@@ -33,6 +33,9 @@ describe('workshop-labor', () => {
     expect(resolveWorkshopLaborSide(UserRole.MANAGER, null, 'packaging')).toBe(
       'pack',
     );
+    expect(resolveWorkshopLaborSide(UserRole.MANAGER, null, 'drying')).toBe(
+      'pack',
+    );
     expect(resolveWorkshopLaborSide(UserRole.MANAGER, null, 'done')).toBeNull();
   });
 

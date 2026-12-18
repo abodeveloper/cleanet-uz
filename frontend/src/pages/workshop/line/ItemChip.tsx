@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import type { WorkshopItemCard } from '@/modules/operations';
 import { formatShortId } from '@/modules/orders';
 import { collectItemPhysicalLocations } from '@/modules/orders/utils/physical-locations';
+import { DryingStatus } from '@/pages/tasks/DryingStatus';
 import { formatItemMeasure } from '@/pages/tasks/task-card.utils';
 import { OrderBadges } from '@/pages/tasks/taskCardParts';
 import { useAuthStore } from '@/stores/auth-store';
@@ -126,6 +127,9 @@ export function ItemChip({
             <p>{t('operations.workshop.shareLabel', { share: formatShareValue(item.share) })}</p>
           ) : null}
         </div>
+        {item.itemStatus === 'washed' ? (
+          <DryingStatus washedAt={item.washedAt} dryReadyAt={item.dryReadyAt} />
+        ) : null}
       </div>
 
       {owner ? (

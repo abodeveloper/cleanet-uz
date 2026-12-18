@@ -2,11 +2,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 
+/**
+ * Bo'limda «bir xodim bir nechta vazifani bajara oladimi».
+ * `separate` — yuvish va qadoqlash turli odamlar; `anyone` — bir kishi hammasini.
+ */
+export type MultiJobPolicy = 'separate' | 'anyone';
+
 /** Yuvish bo'limi: kategoriya unga biriktiriladi, buyum o'sha navbatga tushadi. */
-export type WashLine = { id: string; name: string };
+export type WashLine = {
+  id: string;
+  name: string;
+  /** Bo'lim bo'yicha siyosat; `null`/yo'q — korxona defaulti. */
+  multiJobPolicy?: MultiJobPolicy | null;
+};
 
 export type WashLinesOverview = {
   lines: WashLine[];
+  /** Korxona defaulti — bo'limda siyosat belgilanmagan bo'lsa shu qo'llaniladi. */
+  defaultWorkPolicy?: MultiJobPolicy;
   categories: { key: string; name: string; kind: string; lineId: string | null }[];
   /** Sexdagi qo'shimcha ishlar («Dazmol»). */
   /**
@@ -37,7 +50,14 @@ export function useWashLines(enabled = true) {
 }
 
 type Change =
-  | { kind: 'save'; id: string | null; name: string; categoryKeys: string[] }
+  | {
+      kind: 'save';
+      id: string | null;
+      name: string;
+      categoryKeys: string[];
+      /** Bo'lim siyosati; berilmasa — backend oldingisini saqlaydi. */
+      multiJobPolicy?: MultiJobPolicy | null;
+    }
   | { kind: 'remove'; id: string }
   | { kind: 'worker'; id: string; wash: string[]; pack: string[]; works: string[] };
 
@@ -47,7 +67,12 @@ function send(change: Change) {
     const { id, wash, pack, works } = change;
     return api.put<WashLinesOverview>(`/wash-lines/workers/${id}`, { wash, pack, works });
   }
-  const body = { name: change.name.trim(), categoryKeys: change.categoryKeys };
+  const body: {
+    name: string;
+    categoryKeys: string[];
+    multiJobPolicy?: MultiJobPolicy | null;
+  } = { name: change.name.trim(), categoryKeys: change.categoryKeys };
+  if (change.multiJobPolicy !== undefined) body.multiJobPolicy = change.multiJobPolicy;
   return change.id
     ? api.put<WashLinesOverview>(`/wash-lines/${change.id}`, body)
     : api.post<WashLinesOverview>('/wash-lines', body);
@@ -64,6 +89,22 @@ export function useChangeWashLines() {
         void queryClient.invalidateQueries({ queryKey, predicate: (q) => q.queryKey !== key });
       }
       appToast.success('toast.washLines.saved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
+ * Korxona default siyosatini o'zgartirish — bo'limda aniq siyosat
+ * belgilanmagan bo'lsa shu qiymat qo'llaniladi.
+ */
+export function useSetDefaultPolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (policy: MultiJobPolicy) =>
+      api.put<WashLinesOverview>('/wash-lines/default-policy', { policy }).then((r) => r.data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(key, data);
     },
     onError: appToast.fromError,
   });

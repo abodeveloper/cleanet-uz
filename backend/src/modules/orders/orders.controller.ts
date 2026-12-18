@@ -386,8 +386,8 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Sex joylari bo‘lim sonlari (quritish / javon / sexdagi joy)',
   })
-  getWorkshopLocationCounts() {
-    return this.query.getWorkshopLocationCounts();
+  getWorkshopLocationCounts(@Query('washLine') washLine?: string) {
+    return this.query.getWorkshopLocationCounts(washLine);
   }
 
   @Get('workshop-locations')

@@ -20,5 +20,5 @@ export function resolveOpenTasksCount(
   if (role === 'washer') {
     return queued + (summary.washingItems ?? 0);
   }
-  return queued + (summary.packagingItems ?? 0);
+  return queued + (summary.dryingItems ?? 0) + (summary.packagingItems ?? 0);
 }

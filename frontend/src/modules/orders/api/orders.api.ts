@@ -927,10 +927,12 @@ export const ordersApi = {
   getWarehouseLocations: () =>
     api.get<SlotMap>('/orders/warehouse-locations').then((r) => r.data),
 
-  /** Sex joylari bo‘lim sonlari. */
-  getWorkshopLocationCounts: () =>
+  /** Sex joylari bo‘lim sonlari (`washLine` — bo‘lim filtri). */
+  getWorkshopLocationCounts: (washLine?: string | null) =>
     api
-      .get<WorkshopLocationCounts>('/orders/workshop-locations/counts')
+      .get<WorkshopLocationCounts>('/orders/workshop-locations/counts', {
+        params: washLine ? { washLine } : undefined,
+      })
       .then((r) => r.data),
 
   /** Sex joylaridagi buyumlar (quritish / javon / sexdagi joy). */

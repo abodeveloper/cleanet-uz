@@ -25,7 +25,7 @@ function JobRow({
 }) {
   return (
     <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-muted/40 px-3 transition-colors hover:bg-muted/70">
-      <Checkbox id={id} className="border-muted-foreground/40 bg-card" checked={checked} onCheckedChange={onChange} />
+      <Checkbox id={id} checked={checked} onCheckedChange={onChange} />
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="text-sm font-medium">{label}</span>
       {hint ? <span className="ml-auto text-right text-sm text-muted-foreground">{hint}</span> : null}

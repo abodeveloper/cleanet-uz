@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Archive, Banknote, LayoutGrid, Pencil, Plus, Tags } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { ConfirmDialog, EmptyState, ListToolbar, LoadingState, PageHeader } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { ServiceArchiveDialog } from '@/components/services/ServiceArchiveDialog';
@@ -34,6 +35,9 @@ type TypeDialog = { category: ServiceCategory | null; service: CatalogService | 
  * Xizmatlar — kategoriya kartalari, mijoz ilovasidagi tartibda: ichida turlari
  * va narxi. Rad etilgan (egasi, 2026-12-08): yassi jadval ham, kategoriya bo'yicha
  * bo'limlangan jadval ham.
+ *
+ * `?edit=<categoryKey>` — chuqur havola (pasportda yo'l endi joyida ochiladi,
+ * 2026-12-17); kategoriya oynasini ochadi, so'rov parametrini olib tashlaydi.
  */
 export function ServicesPage() {
   const { t } = useTranslation();
@@ -43,6 +47,7 @@ export function ServicesPage() {
   const deleteService = useDeleteService();
   const deleteCategory = useDeleteServiceCategory();
   const archived = useServiceArchive(isAdmin).data ?? [];
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [active, setActive] = useState('');
   const [typeDialog, setTypeDialog] = useState<TypeDialog | null>(null);
@@ -59,6 +64,18 @@ export function ServicesPage() {
   /** Filtr turlarni yashirishi mumkin — oynaga kategoriyaning TO'LIG'I beriladi. */
   const full = (c: ServiceCategory) => categories.find((x) => x.key === c.key) ?? c;
   const newCategory = () => setTypeDialog({ category: null, service: null });
+
+  // Bo'lim pasportidan «yo'lni tahrirlash» — kategoriya oynasi.
+  useEffect(() => {
+    if (!isAdmin || !data) return;
+    const key = searchParams.get('edit');
+    if (!key) return;
+    const cat = categories.find((c) => c.key === key);
+    if (cat) setCategoryDialog(cat);
+    const next = new URLSearchParams(searchParams);
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+  }, [isAdmin, data, categories, searchParams, setSearchParams]);
 
   return (
     <div className="space-y-6">

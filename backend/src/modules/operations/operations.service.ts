@@ -1018,6 +1018,10 @@ export class OperationsService {
       intakeAreaName: string | null;
       dryingAreaName: string | null;
       rackAreaName: string | null;
+      /** Quritish holati (Asosiy doska); `null` — hali yuvilmagan. */
+      washedAt: string | null;
+      /** `null` yoki = washedAt — quritish kutilmaydi (buyum turida vaqt yo‘q). */
+      dryReadyAt: string | null;
       isLead?: boolean;
       share?: string | null;
       area?: string | null;
@@ -1078,6 +1082,8 @@ export class OperationsService {
         dryingLocation: item.dryingLocation ?? null,
         rackNumber: item.rackNumber ?? null,
         ...areaNames(item),
+        washedAt: item.washedAt ? item.washedAt.toISOString() : null,
+        dryReadyAt: item.dryReadyAt ? item.dryReadyAt.toISOString() : null,
         area: item.area ?? null,
         quantity: item.quantity ?? null,
         unitType: item.service?.unitType ?? null,

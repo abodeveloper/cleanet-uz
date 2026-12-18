@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, Plus, Split, TriangleAlert } from 'lucide-react';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
 import { segmentTabsList, segmentTabsShell, segmentTabsTrigger } from '@/components/common/segment-tabs';
+import { PolicyOption } from '@/components/services/WashLinePolicyPick';
 import { WorkshopJobsTable } from '@/components/services/WorkshopJobsTable';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,7 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
-import { LOOSE_LINE, lineWorkers, missingWashLineJobs, useWashLines, type WashLinesOverview } from '@/modules/services';
+import { LOOSE_LINE, lineWorkers, missingWashLineJobs, useSetDefaultPolicy, useWashLines, type WashLinesOverview } from '@/modules/services';
 
 function LineRow({ data, lineId, title }: { data: WashLinesOverview; lineId: string | null; title: string }) {
   const { t } = useTranslation();
@@ -42,14 +43,14 @@ function LineRow({ data, lineId, title }: { data: WashLinesOverview; lineId: str
 }
 
 /**
- * Yuvish bo'limlari ro'yxati: har bo'lim bitta qator, bosilsa o'z sahifasi
- * (`WashLinePage`) — buyum turlari o'z yo'li bilan, joylar, xodimlar.
- * Rad etilgan (egasi, 2026-12-10): hamma narsa shu sahifada kartalar bilan —
- * buyum darajasidagi ma'lumot kartaga sig'masdi, sahifa chalkash bo'lardi.
+ * Yuvish bo'limlari: «Bo'limlar» — kirish; «Korxona jamoasi» — butun sex
+ * matritsasi + default siyosat. Har bo'limning sozlamasi — pasportda.
+ * Rad etilgan (egasi, 2026-12-10): hamma narsa shu sahifada kartalar bilan.
  */
 export function WashLinesPage() {
   const { t } = useTranslation();
   const { data, isError, refetch } = useWashLines();
+  const setPolicy = useSetDefaultPolicy();
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useUrlTabs<'lines' | 'people'>('tab', ['lines', 'people'], 'lines');
   const loose = data?.categories.some((c) => !c.lineId) ?? false;
@@ -79,7 +80,27 @@ export function WashLinesPage() {
               </TabsTrigger>
             </TabsList>
           </div>
-          <TabsContent value="people" className="mt-0">
+          <TabsContent value="people" className="mt-0 space-y-5">
+            <fieldset className="space-y-1" role="radiogroup" aria-labelledby="company-policy-legend">
+              <legend id="company-policy-legend" className="mb-1.5">
+                <span className="block text-sm font-semibold">{t('washLines.policyTitle')}</span>
+                <span className="block text-sm text-muted-foreground">{t('washLines.policyDefaultHint')}</span>
+              </legend>
+              <PolicyOption
+                label={t('washLines.policySeparate')}
+                hint={t('washLines.policySeparateHint')}
+                checked={(data.defaultWorkPolicy ?? 'anyone') === 'separate'}
+                disabled={setPolicy.isPending}
+                onChange={() => setPolicy.mutate('separate')}
+              />
+              <PolicyOption
+                label={t('washLines.policyAnyone')}
+                hint={t('washLines.policyAnyoneHint')}
+                checked={(data.defaultWorkPolicy ?? 'anyone') === 'anyone'}
+                disabled={setPolicy.isPending}
+                onChange={() => setPolicy.mutate('anyone')}
+              />
+            </fieldset>
             <WorkshopJobsTable data={data} />
           </TabsContent>
           <TabsContent value="lines" className="mt-0 space-y-5">

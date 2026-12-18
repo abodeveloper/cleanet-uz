@@ -21,3 +21,13 @@ export function useDoneCount(lineId: string, side: Side, period?: 'today') {
   });
   return data?.meta.total;
 }
+
+/** Qadoqlash navbati / qurimoqda soni (`stage=queue|drying`). */
+export function usePackStageCount(lineId: string, stage: 'queue' | 'drying') {
+  const params = { department: 'pack' as const, stage, limit: 1, ...lineParam(lineId) };
+  const { data } = useQuery({
+    queryKey: queryKeys.orders.workQueue(params),
+    queryFn: () => ordersApi.getWorkQueue(params),
+  });
+  return data?.meta.total;
+}

@@ -1,8 +1,8 @@
 # Wash lines and workers with two jobs
 
-Applies to: `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `frontend/src/pages/WashLinesPage.tsx`, `frontend/src/pages/WorkshopLinePage.tsx`, `backend/src/modules/operations/operations.service.ts`
+Applies to: `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `frontend/src/pages/ServicesPage.tsx` (`?edit=`), `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `backend/src/migrations/1798100000000-MultiJobPolicy.ts`, `frontend/src/pages/WashLinesPage.tsx`, `frontend/src/pages/WorkshopLinePage.tsx`, `backend/src/modules/operations/operations.service.ts`
 Guard specs: `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
-Last verified: 2026-12-15
+Last verified: 2026-12-17
 
 Why (owner, 2026-12-08): carpets go to the rotor, curtains, pillows and toys go elsewhere, yet
 everything was one queue. In the second place ONE person often washes, irons and packs.
@@ -36,18 +36,38 @@ a wash LINE («bo'lim» in the UI) is the place.
   shown only while it has items.
   - Source: `GET /item-works/lines` (`WorkshopLinesService`), used by the menu AND the pages. Labor counts come from
     `sideLineCounts`, the list from `findWorkQueue` with `?washLine=`; same conditions, so number = list.
-  - «Asosiy» (`LineOverview`) is for the office only: numbers per job, who does what now (item, place, how long), free
-    staff (`useLineTeam` — a person busy in ANOTHER line is not free), stuck, rewash, busiest. A worker has no such page
-    and lands on the first job with a queue (`GET /operations/workshop` is closed to workers).
+  - «Asosiy» (`LineOverview`) is for the office only: **item-status board** first (owner 2026-12-17 —
+    path funnel + by-kind table from `getWorkshop` queues/team + `item-works`). Funnel includes
+    **Qurimoqda** (not a department): washed items with a drying place or a kind drying time
+    (`washedAt` / `dryReadyAt` on the workshop card); list shows place + elapsed / usual; the
+    funnel chip opens the **pack** page `?tab=drying` (packager watches drying — wash page was
+    tried the same day and rejected). Items with no drying time and no place stay in pack queue
+    only. Drying stays a reminder, not a gate
+    ([timings-and-readiness.md](timings-and-readiness.md)). Then numbers per job, who does what now,
+    free staff (`useLineTeam`), stuck, rewash, busiest. Cut is **item status**, not order (later).
+    A worker has no such page. UI: `ItemStatusBoard`.
   - Office job page (`OfficeBoard`): the team board — a card per worker with the items in hand (`ItemChip`: intake place,
-    duration, share), then «Navbatda», «Bajarilgan». «Xodim tayinlash» and «Jamoa» — owner only, as on the server.
-    `AssignWorkerDialog` lists the line's workers first with their load across the WHOLE workshop.
-  - Worker job page (`WorkerQueue`): queue → in hand → done, every item as the FULL `QueueItemCard`.
-    The card only SHOWS; what must be filled in (size, price, helpers, drying place, rack) is asked in the dialog of the
-    button that needs it — start / finish washing, start / finish packing (owner, 2026-12-15). The button always opens the
-    dialog; what is missing is said next to the confirm button. Join requests stay on the card: they wait for an answer. A worker with one line
-    sees «Yuvish», «Qadoqlash» directly in the menu; with several, a pinned group per line and one entry per line in the
-    phone's bottom bar (`NavGroup.mobileItem`), with the jobs as buttons on the page.
+    duration, share), then «Navbatda», «Bajarilgan». On **pack** also «Qurimoqda» (`DryingOfficeBoard` /
+    `stage=drying` → `ItemChip`; pack `stage=queue` excludes drying). Not a department — visibility for the
+    packager (owner, 2026-12-17; wash-page tab and thin custom drying rows rejected the same day).
+    «Xodim tayinlash» and «Jamoa» — owner only, as on the server. `AssignWorkerDialog` lists the line's workers
+    first with their load across the WHOLE workshop.
+  - Worker job page (`WorkerQueue`): queue → in hand → done, every item as the FULL `QueueItemCard`. On **pack**
+    tabs follow «Qurimoqda» → «Qadoqlash kerak» → «Qadoqlanmoqda» → done; page **opens on «Qadoqlash kerak»**.
+    «Qurimoqda» is a **table** (`DryingPanel`, `stage=drying`); rows sort ready/soon first.
+    **UI signals** (beside the `item_dry_ready` notification): compact pill chips (not cards —
+    rejected, owner, 2026-12-17) for ready / soon (≤30 min) / drying / no-timer, zeros kept so
+    the strip does not vanish; tap filters. Pack `stage=queue` excludes drying
+    items so the same carpet is not in two tabs. Each drying row has **«Qadoqlashni boshlash»**
+    (no separate «quridi» status — starting pack is the human check; early pack asks
+    «qurigani aniqmi?», same as `QueueItemCard`; time is a reminder, not a gate — owner, 2026-12-17).
+    Usual drying minutes differ by item kind (`defaultDryingMinutesFor`), editable in category.
+    What must be filled in (size, price, helpers, drying place, rack) is asked in the dialog of the
+    button that needs it — start / finish washing, start / finish packing (owner, 2026-12-15). The
+    button always opens the dialog; what is missing is said next to the confirm button. Join requests
+    stay on the card: they wait for an answer. A worker with one line sees «Yuvish», «Qadoqlash»
+    directly in the menu; with several, a pinned group per line and one entry per line in the phone's
+    bottom bar (`NavGroup.mobileItem`), with the jobs as buttons on the page.
   - **Rejected by the owner the same day** (live for a few hours): one page per line with all jobs as tabs and items as
     short rows opened in a dialog. It mixed washing with packing and hid the intake place, the time in work and who does
     what — «hech narsani ko‘rib bo‘lmaydi». Do not shorten these cards again. Also rejected: line tabs above the job queue
@@ -68,6 +88,37 @@ a wash LINE («bo'lim» in the UI) is the place.
   to no line ([physical-slots.md](physical-slots.md)).
 
 Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md).
+
+## Line passport (setup, owner 2026-12-16; IA 2026-12-17)
+One place to configure a line: `/workshop/lines/:lineId` (`WashLinePage`). The list
+(`/workshop/lines`) is only the entry — two tabs: **Bo‘limlar** (lines) and
+**Korxona jamoasi** (company-wide jobs matrix + default multi-job policy).
+
+Three blocks on the passport (fact lives in ONE place):
+1. **Items and path** — each category shows `kindPath` (wash → extra works → pack).
+   «Yo‘l» opens `ServiceCategoryDialog` **on the passport** (no hop to `/services`).
+   Catalog still owns addons; the owner edits without leaving the line. Rejected
+   (2026-12-17): sending the owner to Xizmatlar for path — broke the «one setup
+   place» model. `/services?edit=` remains a deep-link fallback.
+2. **Team (Jamoa)** — who does which job; **multi-job policy** for THIS line lives
+   here (radio / `ChoiceRow`, not checkboxes). Company default stays on the list's
+   «Korxona jamoasi» tab.
+3. **Places** — intake / drying / rack (aside; edited in `WashLineDialog`).
+
+`WashLineDialog` keeps name, category membership and places only. Rejected: putting
+policy back in the dialog — it mixed «where items go» with «who may combine jobs».
+
+## Multi-job policy (owner, 2026-12-16)
+«Can one worker do several jobs?» — two levels:
+- Company default: `companies.default_work_policy` (`'separate' | 'anyone'`, default `'anyone'`).
+- Per line: `wash_lines[].multiJobPolicy` — `null` = use company default.
+- **Strict:** `setWorker` refuses wash+pack on the same line when the effective policy is
+  `separate` (`BadRequestException`, not a warning). Reason: large rotor line vs small-items
+  line where 1–2 people must do everything.
+- Migration: `MultiJobPolicy1798100000000`. UI: company default on `/workshop/lines?tab=people`;
+  line override on the passport Staff block. `PUT /wash-lines/default-policy` (before `:id`).
+  Pickers use `ChoiceRow` via `PolicyOption` (single-choice radio; owner 2026-12-17:
+  checkboxes were wrong). Not `ChoiceCards` or a 3-button grid.
 
 ## Permissions: line × job
 Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person irons — if permission is given».

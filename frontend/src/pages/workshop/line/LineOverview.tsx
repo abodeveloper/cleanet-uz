@@ -11,6 +11,7 @@ import type { WorkshopWorker } from '@/modules/operations';
 import { formatShortId } from '@/modules/orders';
 import { collectItemPhysicalLocations, placeWithArea } from '@/modules/orders/utils/physical-locations';
 import { MetricCard } from '@/pages/dashboard/_components';
+import { ItemStatusBoard } from './ItemStatusBoard';
 import { useDoneCount } from './labor-query';
 import { spotlightClass } from './spotlight-card';
 import { useLineTeam } from './use-line-team';
@@ -31,8 +32,9 @@ type NowRow = {
 };
 
 /**
- * Bo'limning ASOSIY sahifasi (ofis): ko'rsatkichlar va hozir kim nima
- * qilayotgani. Ishning o'zi — menyudagi «Yuvish», «Qadoqlash» sahifalarida.
+ * Bo'limning ASOSIY sahifasi (ofis): buyum holati (pipeline + turlar),
+ * bosqich sonlari, kim nima qilyapti, diqqat. Ishning o'zi — «Yuvish» /
+ * «Qadoqlash». Holat kesimi — buyum (egasi, 2026-12-17); buyurtma kesimi keyinroq.
  */
 export function LineOverview({ line, known }: { line: WorkshopLineView; known: string[] }) {
   const { t } = useTranslation();
@@ -98,6 +100,8 @@ export function LineOverview({ line, known }: { line: WorkshopLineView; known: s
 
   return (
     <div className="space-y-6">
+      <ItemStatusBoard line={line} known={known} board={data} works={works.data?.items ?? []} />
+
       <div className="grid gap-4 md:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
         {line.steps.map((step) => (
           <StepCard key={step.key} lineId={line.id} step={step} known={known} />

@@ -42,7 +42,8 @@ export function resolveWorkshopLaborSide(
   if (role === UserRole.MANAGER || role === UserRole.COMPANY_ADMIN) {
     if (department === 'wash' || department === 'pack') return department;
     if (stage === 'queued' || stage === 'washing') return 'wash';
-    if (stage === 'queue' || stage === 'packaging') return 'pack';
+    if (stage === 'queue' || stage === 'packaging' || stage === 'drying')
+      return 'pack';
     return null;
   }
   return null;

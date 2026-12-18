@@ -2594,6 +2594,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       queued: 'queuedItems',
       washing: 'washingItems',
       queue: 'queueItems',
+      drying: 'dryingItems',
       packaging: 'packagingItems',
     }[stage] as string;
     // Son ro'yxat bilan bir xil.
@@ -2756,7 +2757,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     for (const line of both) {
       for (const [step, stages] of [
         ['wash', ['queued', 'washing']],
-        ['pack', ['queue', 'packaging']],
+        ['pack', ['drying', 'queue', 'packaging']],
       ] as const) {
         const shown = line.steps.find((x) => x.key === step)!;
         const lists = await Promise.all(
@@ -2771,10 +2772,13 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
             ),
           ),
         );
-        expect(lists.map((l) => l.data.length)).toEqual([
-          shown.waiting,
-          shown.active,
-        ]);
+        const waiting =
+          step === 'pack'
+            ? lists[0].data.length + lists[1].data.length
+            : lists[0].data.length;
+        const active =
+          step === 'pack' ? lists[2].data.length : lists[1].data.length;
+        expect([waiting, active]).toEqual([shown.waiting, shown.active]);
         if (step === 'wash') {
           const ids = (lists[0].data as { id: string }[]).map((i) => i.id);
           expect(ids.includes(carpet.id)).toBe(line.id === rotor);
@@ -3120,11 +3124,11 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     ]);
     expect(renamed.outside).toEqual([]);
 
-    // Navbat kartasi hududni biladi (qadoqlovchi uchun gilam navbatda).
+    // Navbat kartasi hududni biladi (qadoqlovchi uchun gilam «Qurimoqda»).
     const res = await asUser(vali, () =>
       query.findWorkQueue(vali, {
         department: 'pack',
-        stage: 'queue',
+        stage: 'drying',
         limit: 100,
       } as never),
     );
@@ -3311,9 +3315,11 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       expect(of(chair.id).dryReadyAt!.getTime()).toBe(
         of(chair.id).washedAt!.getTime(),
       );
-      const packQueue = await queue(vali, 'pack', 'queue');
-      expect(packQueue).toContain(chair.id);
-      expect(packQueue).toContain(carpet.id);
+      // Joy yozilgan — ikkalasi ham «Qurimoqda»; kursi vaqtsiz.
+      expect(await queue(vali, 'pack', 'drying')).toEqual(
+        expect.arrayContaining([chair.id, carpet.id]),
+      );
+      expect(await queue(vali, 'pack', 'queue')).not.toContain(carpet.id);
       // Qaror qadoqlovchida: hali quriyotgan buyumni ham olish mumkin.
       await asUser(vali, () => workshop.startPackaging(carpet.id, {}, vali));
       expect(await queue(vali, 'pack', 'packaging')).toContain(carpet.id);
@@ -3330,7 +3336,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     await asUser(nodira, () =>
       workshop.completeWash(chair.id, { dryingLocation: 'A' }, nodira),
     );
-    expect(await queue(nodira, 'pack', 'queue')).toContain(chair.id);
+    expect(await queue(nodira, 'pack', 'drying')).toContain(chair.id);
     await asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira));
     expect(await queue(nodira, 'pack', 'packaging')).toContain(chair.id);
     // Jamoada bo'lmagan qadoqlovchi yakunlay olmaydi.
@@ -3395,7 +3401,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     await asUser(washer, () =>
       workshop.completeWash(chair.id, { dryingLocation: 'A' }, washer),
     );
-    expect(await queue(nodira, 'pack', 'queue')).toContain(chair.id);
+    expect(await queue(nodira, 'pack', 'drying')).toContain(chair.id);
     // Hammasi belgilangan — «hamma bo'lim»: keyin ochilgani ham uniki.
     const row = await ds.getRepository(User).findOneByOrFail({ id: WASHER_ID });
     expect(row.workshopJobs).toEqual({ wash: 'all' });
@@ -3574,7 +3580,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         ),
       ).rejects.toThrow('avval uni bekor qiling');
       await act(nodira, 'complete', IRON);
-      expect(await queue(nodira, 'pack', 'queue')).toContain(chair.id);
+      expect(await queue(nodira, 'pack', 'drying')).toContain(chair.id);
 
       // Uch ish — uch haq, hammasi bajarganiga.
       await asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira));

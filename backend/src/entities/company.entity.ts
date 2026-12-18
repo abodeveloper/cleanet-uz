@@ -20,6 +20,7 @@ import { User } from './user.entity';
 import type { CompanyActionPermissions } from '../common/permissions/action-permissions';
 import type { CompanyFieldRules } from '../common/settings/field-rules';
 import type {
+  MultiJobPolicy,
   StoredPlaceAreas,
   WashLine,
 } from '../common/settings/place-areas';
@@ -803,6 +804,18 @@ export class Company {
    */
   @Column({ name: 'wash_lines', type: 'jsonb', default: () => "'[]'::jsonb" })
   washLines: WashLine[];
+
+  /**
+   * Ko'p vazifali siyosatning korxona defaulti — bo'limda `multiJobPolicy`
+   * belgilanmagan bo'lsa shu qo'llaniladi. Default `anyone` (kichik sex mos).
+   */
+  @Column({
+    name: 'default_work_policy',
+    type: 'varchar',
+    length: 10,
+    default: 'anyone',
+  })
+  defaultWorkPolicy: MultiJobPolicy;
 
   /**
    * Sexdagi joy hududlari, «Umumiy»dan tashqari (u — yuqoridagi

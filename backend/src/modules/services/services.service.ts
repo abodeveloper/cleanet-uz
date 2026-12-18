@@ -1,4 +1,5 @@
 import { isSeparateAddons } from '../../common/utils/addon-pricing.util';
+import { defaultDryingMinutesFor } from '../../common/utils/drying-ready.util';
 import {
   BadRequestException,
   ConflictException,
@@ -541,6 +542,15 @@ export class ServicesService {
         variantName: service.variantName,
       });
     }
+    // Sex: quritish vaqti bo'sh qolmasin — turi bo‘yicha (gilam ≠ matras).
+    if (
+      service.dryingMinutes == null &&
+      service.fulfillmentScope !== ServiceFulfillmentScope.ON_SITE
+    ) {
+      service.dryingMinutes = defaultDryingMinutesFor(
+        service.itemKind ?? serviceItemKind(service),
+      );
+    }
     await this.assertNameFree(companyId, service.name);
     normalizeOnSitePrice(service);
     normalizeExpressPrice(service);
@@ -843,7 +853,11 @@ export class ServicesService {
             c.onSiteWasherRate?.toString() ?? from.onSiteWasherRate,
           description: from.description,
           washLineId: from.washLineId,
-          dryingMinutes: from.dryingMinutes,
+          dryingMinutes:
+            from.dryingMinutes ??
+            (from.fulfillmentScope === ServiceFulfillmentScope.ON_SITE
+              ? null
+              : defaultDryingMinutesFor(serviceItemKind(from))),
           // Yangi xizmatga qo'shimchaning o'z `id` si kerak.
           addons: sanitizeServiceAddons(
             (from.addons ?? []).map((a) => ({ ...a, id: undefined })),

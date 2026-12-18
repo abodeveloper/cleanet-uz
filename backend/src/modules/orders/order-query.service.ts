@@ -1,4 +1,7 @@
-import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
+import {
+  dryReadyAtOf,
+  PACK_DRYING_SQL,
+} from '../../common/utils/drying-ready.util';
 import { pendingWorkSql } from '../../common/utils/item-works.util';
 import {
   itemAddonShift,
@@ -715,6 +718,7 @@ export class OrderQueryService {
     const section: WorkshopLocationSection = query.section ?? 'drying';
     const { skip, page, limit } = resolvePagination(query);
     const slot = query.slot?.trim().toUpperCase() || null;
+    const lines = await companyWashLines(this.dataSource.manager, companyId);
 
     const qb = this.itemRepo
       .createQueryBuilder('item')
@@ -724,6 +728,7 @@ export class OrderQueryService {
       .where('item.companyId = :companyId', { companyId });
 
     this.applyWorkshopLocationScope(qb, section);
+    this.filterByLine(qb, query.washLine, lines);
 
     // Hudud: ikki hududda ham «A» bo'lishi mumkin — joy kodi hudud ichida.
     const areaColumn =
@@ -813,7 +818,13 @@ export class OrderQueryService {
         length: item.length,
         rackNumber: item.rackNumber,
         dryingLocation: item.dryingLocation,
+        dryingAreaName:
+          section === 'drying' ? areaName(item.dryingAreaId) : null,
         intakeLocation: intakePlaceOf(item, item.order),
+        intakeAreaName:
+          section === 'intake' ? areaName(item.intakeAreaId) : null,
+        rackAreaName:
+          section === 'packaging_rack' ? areaName(item.rackAreaId) : null,
         slotCode:
           section === 'packaging_rack'
             ? item.rackNumber
@@ -822,8 +833,9 @@ export class OrderQueryService {
               : intakePlaceOf(item, item.order),
         isRewash: item.isRewash,
         createdAt: item.createdAt,
-        washedAt: item.washedAt,
-        packagedAt: item.packagedAt,
+        washedAt: item.washedAt ? item.washedAt.toISOString() : null,
+        dryReadyAt: item.dryReadyAt ? item.dryReadyAt.toISOString() : null,
+        packagedAt: item.packagedAt ? item.packagedAt.toISOString() : null,
       })),
       total,
       page,
@@ -835,15 +847,18 @@ export class OrderQueryService {
    * Bo‘lim sonlari — sidebar/tab badge. Har bo‘lim o‘z jismoniy
    * filtrida, bir-biridan mustaqil.
    */
-  async getWorkshopLocationCounts() {
+  async getWorkshopLocationCounts(washLine?: string) {
     const companyId = this.tenantService.requireCompanyId();
+    const lines = await companyWashLines(this.dataSource.manager, companyId);
 
     const countSection = async (section: WorkshopLocationSection) => {
       const qb = this.itemRepo
         .createQueryBuilder('item')
         .innerJoin('item.order', 'order')
+        .leftJoin('item.service', 'service')
         .where('item.companyId = :companyId', { companyId });
       this.applyWorkshopLocationScope(qb, section);
+      this.filterByLine(qb, washLine, lines);
       return qb.getCount();
     };
 
@@ -870,11 +885,13 @@ export class OrderQueryService {
       const qb = this.itemRepo
         .createQueryBuilder('item')
         .innerJoin('item.order', 'order')
+        .leftJoin('item.service', 'service')
         .select(`COALESCE(${column}, :defaultArea)`, 'areaId')
         .addSelect('COUNT(item.id)', 'count')
         .where('item.companyId = :companyId', { companyId })
         .setParameter('defaultArea', DEFAULT_AREA_ID);
       this.applyWorkshopLocationScope(qb, section);
+      this.filterByLine(qb, washLine, lines);
       const rows = await qb
         .groupBy(`COALESCE(${column}, :defaultArea)`)
         .getRawMany<{ areaId: string; count: string }>();
@@ -2405,12 +2422,20 @@ export class OrderQueryService {
       }
     } else {
       const stage = query.stage ?? 'queue';
-      if (stage === 'queue') {
+      // Qurimoqda vs qadoqlash navbati — bir xil washed, lekin joy/vaqt
+      // bo‘yicha ajratiladi (UI tablar; taqiq emas, egasi 2026-12-17).
+      if (stage === 'drying') {
         qb.andWhere('item.itemStatus = :washedStatus', {
           washedStatus: OrderLifecycleStatus.WASHED,
-        }).andWhere(`NOT ${pendingWorkSql('after_wash')}`);
-        // Quriyotgan buyum ham navbatda: quritish — eslatma, taqiq emas
-        // (kartada qancha vaqt o'tgani ko'rinadi, qarorni qadoqlovchi qiladi).
+        })
+          .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
+          .andWhere(PACK_DRYING_SQL);
+      } else if (stage === 'queue') {
+        qb.andWhere('item.itemStatus = :washedStatus', {
+          washedStatus: OrderLifecycleStatus.WASHED,
+        })
+          .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
+          .andWhere(`NOT ${PACK_DRYING_SQL}`);
       } else if (stage === 'packaging') {
         qb.andWhere('item.itemStatus = :status', {
           status: OrderLifecycleStatus.PACKAGING,
@@ -3187,6 +3212,7 @@ export class OrderQueryService {
     }
 
     if (user.role === UserRole.PACKAGER || laborSide === 'pack') {
+      // Navbat soni `stage=queue` bilan bir xil: quriyotganlar `dryingItems`.
       const queueQb = this.itemRepo
         .createQueryBuilder('item')
         .innerJoin('item.order', 'order')
@@ -3195,23 +3221,38 @@ export class OrderQueryService {
           status: OrderLifecycleStatus.WASHED,
         })
         .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
+        .andWhere(`NOT ${PACK_DRYING_SQL}`)
         .andWhere('order.fulfillmentMode = :mode', {
           mode: OrderFulfillmentMode.WORKSHOP,
         });
       inMyLines(queueQb);
+      const dryingQb = this.itemRepo
+        .createQueryBuilder('item')
+        .innerJoin('item.order', 'order')
+        .where('item.companyId = :companyId', { companyId })
+        .andWhere('item.itemStatus = :status', {
+          status: OrderLifecycleStatus.WASHED,
+        })
+        .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
+        .andWhere(PACK_DRYING_SQL)
+        .andWhere('order.fulfillmentMode = :mode', {
+          mode: OrderFulfillmentMode.WORKSHOP,
+        });
+      inMyLines(dryingQb);
       return Promise.all([
         queueQb.getCount(),
+        dryingQb.getCount(),
         inMyLines(
           this.itemRepo
-          .createQueryBuilder('item')
-          .innerJoin('item.order', 'order')
-          .where('item.companyId = :companyId', { companyId })
-          .andWhere('item.itemStatus = :status', {
-            status: OrderLifecycleStatus.PACKAGING,
-          })
-          .andWhere('order.fulfillmentMode = :mode', {
-            mode: OrderFulfillmentMode.WORKSHOP,
-          }),
+            .createQueryBuilder('item')
+            .innerJoin('item.order', 'order')
+            .where('item.companyId = :companyId', { companyId })
+            .andWhere('item.itemStatus = :status', {
+              status: OrderLifecycleStatus.PACKAGING,
+            })
+            .andWhere('order.fulfillmentMode = :mode', {
+              mode: OrderFulfillmentMode.WORKSHOP,
+            }),
         ).getCount(),
         this.workLogRepo
           .createQueryBuilder('log')
@@ -3226,11 +3267,12 @@ export class OrderQueryService {
           .andWhere('log.role = :role', { role: WorkLogRole.PACKAGER })
           .andWhere('log.completedAt >= :todayStart', { todayStart })
           .getCount(),
-      ]).then(([queueItems, packagingItems, doneItems, doneToday]) => ({
+      ]).then(([queueItems, dryingItems, packagingItems, doneItems, doneToday]) => ({
         pickupTasks: 0,
         pickupDoneTasks: 0,
         deliveryTasks: 0,
         queueItems,
+        dryingItems,
         packagingItems,
         doneItems,
         doneToday,

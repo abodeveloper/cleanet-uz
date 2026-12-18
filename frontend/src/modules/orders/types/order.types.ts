@@ -984,6 +984,8 @@ export interface WorkshopLocationItem {
   isRewash?: boolean;
   createdAt?: string;
   washedAt?: string | null;
+  /** Quritish eslatmasi — washedAt + tur vaqti; taqiq emas. */
+  dryReadyAt?: string | null;
   packagedAt?: string | null;
 }
 
@@ -1084,6 +1086,8 @@ export interface TasksSummary {
   queueItems: number;
   queuedItems?: number;
   washingItems?: number;
+  /** Qadoqlash: joy/vaqt bilan quriyotganlar (`stage=drying`). */
+  dryingItems?: number;
   packagingItems?: number;
   doneItems?: number;
   /** Bugun bajarilgan (washer/packager throughput). */

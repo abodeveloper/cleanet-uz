@@ -41,7 +41,7 @@ export function PackagerDashboard() {
   const intakeCount = useIntakeCount(canIntake).data?.count ?? 0;
 
   const pendingStorageCount = warehousePending?.total ?? 0;
-  const packagingQueue = tasks?.queueItems ?? 0;
+  const packagingQueue = (tasks?.queueItems ?? 0) + (tasks?.dryingItems ?? 0);
 
   const attentionCards = [
     canIntake ? (
