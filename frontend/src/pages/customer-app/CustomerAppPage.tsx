@@ -5,6 +5,7 @@ import { ConsentGate, ConsentSheet, PrivacyScreen } from './consent';
 import { savePendingConsent } from './consent-store';
 import { Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ensureLocale } from '@/i18n/resources';
 import { ArrowLeft, House, Package, Plus, Smartphone, Sparkles, UserRound } from 'lucide-react';
 import {
   brandTones,
@@ -34,6 +35,7 @@ import { OrderScreen, OrdersTab, overviewKey } from './orders';
 import { AddressesScreen, MeTab, PaymentsScreen } from './me';
 import {
   AppProvider,
+  appLang,
   Retry,
   haptic,
   useApp,
@@ -120,6 +122,7 @@ export function CustomerAppPage() {
         // Telegramsiz — oddiy brauzer: mehmon rejimi va SMS kod bilan kirish.
         try {
           const ready = await bootWeb(companyId);
+          await ensureLocale(appLang(ready.session.locale));
           if (alive) setBoot(ready);
         } catch (e) {
           const status = (e as { response?: { status?: number } })?.response?.status;
@@ -143,6 +146,8 @@ export function CustomerAppPage() {
           saveBrandColor(companyId, session.brandColor);
           webApp.setHeaderColor?.(brandTones(session.brandColor)[dark ? 'accentDark' : 'accent']);
         }
+        // Ekran birdan mijoz tilida ochilsin, boshqa tildan almashmasin.
+        await ensureLocale(appLang(session.locale));
         if (alive) setBoot({ kind: 'ready', session, webApp, web: null });
       } catch {
         if (alive) setBoot({ kind: 'error' });

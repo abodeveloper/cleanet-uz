@@ -59,7 +59,7 @@ import { isHumanWrittenPenaltyNote } from '@/modules/payroll/penalty-type-ids';
 import { Button } from '@/components/ui/button';
 import { cn, formatMoney, formatNumber } from '@/lib/utils';
 import { formatMonthYear } from '@/lib/format-date';
-import { resources } from '@/i18n/resources';
+import { dictFor } from '@/i18n/resources';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
@@ -290,7 +290,7 @@ export function AccountStatementView({
   const isCurrent = view
     ? statement.month === view.current
     : statement.month === statement.currentMonth;
-  const months = resources[locale].date.months;
+  const months = dictFor(locale).date.months;
   // Oylik ulushlari kunlarda emas, oy boshidagi blokda (`salaryBlocks`).
   // «Har kuni» stavka ham kunlarda emas — davr ichida bitta blokda.
   const days = daysWithoutFixedDaily(
@@ -312,7 +312,7 @@ export function AccountStatementView({
           const [yy, mm, dd] = view.from.split('-').map(Number);
           const at = (n: number) =>
             new Date(Date.UTC(yy!, mm! - 1, dd! + n)).toISOString().slice(0, 10);
-          return formatDayKeyRange(at(-7), at(-1), resources[locale].date.months, locale === 'en');
+          return formatDayKeyRange(at(-7), at(-1), dictFor(locale).date.months, locale === 'en');
         })()
       : null;
   // Haftalik davr holati: qachon beriladi / berildi.

@@ -51,7 +51,7 @@ import {
   periodColumns,
   type PayrollScope,
 } from '@/modules/payroll';
-import { resources } from '@/i18n';
+import { dictFor } from '@/i18n';
 import { formatMoney } from '@/lib/utils';
 import {
   printPayrollPayslips,
@@ -363,7 +363,7 @@ function CurrentPeriodCard() {
   const { data } = useEmployeeAccounts(today);
   const view = data?.period?.view;
   if (!data || !view?.from || view.kind === 'all') return null;
-  const months = resources[locale as keyof typeof resources].date.months;
+  const months = dictFor(locale).date.months;
   const monthFirst = locale === 'en';
   const total = data.rows.reduce(
     (sum, r) => sum + (r.period ? periodColumns(r.period).earned : 0),
@@ -477,7 +477,7 @@ function PayrollDetailDialog({
 
   // Sarlavha ANIQ sana bilan (chop etilgan qog'oz bilan bir xil) — lekin
   // ixcham: «20–26 sentabr 2026», ikki marta takrorlangan oy/yil emas.
-  const months = resources[locale as keyof typeof resources].date.months;
+  const months = dictFor(locale).date.months;
   const fromKey = data ? toDateLocalValue(data.periodFrom) : '';
   const toKey = data ? toDateLocalValue(data.periodTo) : '';
   const periodTitle = data

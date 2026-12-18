@@ -1,5 +1,6 @@
 import { useCompanyBranding } from '@/modules/companies';
 import type { Locale } from '@/i18n/types';
+import { useLocaleLoaded } from '@/i18n/useLocaleLoaded';
 
 /** Backend `common/settings/print-locale.ts` bilan bir xil ro'yxat. */
 export const PRINT_LOCALES: Locale[] = ['uz-Latn', 'uz-New', 'uz-Cyrl', 'ru', 'en'];
@@ -14,5 +15,8 @@ export function resolvePrintLocale(value: unknown): Locale {
  */
 export function usePrintLocale(): Locale {
   const { data } = useCompanyBranding();
-  return resolvePrintLocale(data?.printLocale);
+  const locale = resolvePrintLocale(data?.printLocale);
+  // Oldindan: chop etish tugmasi bosilganda qog'oz tili tayyor bo'lsin.
+  useLocaleLoaded(locale);
+  return locale;
 }

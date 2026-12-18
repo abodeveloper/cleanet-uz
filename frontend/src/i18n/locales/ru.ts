@@ -512,6 +512,11 @@ export const ru: TranslationSchema = {
     viaPhoneShort: "через телефон",
   },
   common: {
+    pageLoadError: {
+      title: 'Страница не загрузилась',
+      description: 'Проверьте интернет и откройте страницу снова.',
+      reload: 'Открыть снова',
+    },
     unsavedChanges: {
       long: 'Изменения не сохранены',
       short: 'Не сохранено',

@@ -26,7 +26,7 @@ import {
 import { ChartCard, ChartEmpty, DonutChart, VBarChart } from '@/components/charts';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
-import { resources } from '@/i18n/resources';
+import { dictFor } from '@/i18n/resources';
 import type { Locale } from '@/i18n/types';
 import { FulfillmentModeBadge } from '@/components/orders/FulfillmentModeBadge';
 import { WaiverTypeBadge } from '@/components/finance/WaiverTypeBadge';
@@ -36,7 +36,7 @@ import { FinanceSummaryCard } from './FinanceSummaryCard';
 function formatWaiverMonthLabel(month: string, locale: Locale): string {
   const [y, m] = month.split('-').map(Number);
   if (!y || !m) return month;
-  const monthName = resources[locale].date.months[m - 1] ?? month;
+  const monthName = dictFor(locale).date.months[m - 1] ?? month;
   return `${monthName} ${y}`;
 }
 

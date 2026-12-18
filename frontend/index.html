@@ -141,38 +141,43 @@
           splash.querySelector('.splash-name').remove();
         }
         // Dastur yuklanmasa suv abadiy aylanib turmasin: sababi va tugma.
+        function showError() {
+          if (!splash.isConnected) return;
+          if (splash.querySelector('.splash-error')) return;
+          var texts = {
+            'uz-Latn': ['Sahifa ochilmadi. Internetni tekshiring.', 'Qayta ochish'],
+            'uz-Cyrl': ['Саҳифа очилмади. Интернетни текширинг.', 'Қайта очиш'],
+            ru: ['Страница не открылась. Проверьте интернет.', 'Открыть снова'],
+            en: ['The page did not open. Check your internet.', 'Try again'],
+          };
+          var locale;
+          try {
+            locale = JSON.parse(localStorage.getItem('cleanet-locale')).state.locale;
+          } catch (err) {}
+          var text = texts[locale] || texts['uz-Latn'];
+          var box = document.createElement('p');
+          box.className = 'splash-error';
+          box.textContent = text[0];
+          var button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = text[1];
+          button.onclick = function () {
+            location.reload();
+          };
+          box.appendChild(button);
+          splash.querySelector('.splash-drop').style.opacity = '0.5';
+          splash.querySelector('.splash-level').style.animation = 'none';
+          splash.appendChild(box);
+        }
         window.addEventListener(
           'error',
           function (e) {
-            if (!e.target || e.target.tagName !== 'SCRIPT' || !splash.isConnected) return;
-            if (splash.querySelector('.splash-error')) return;
-            var texts = {
-              'uz-Latn': ['Sahifa ochilmadi. Internetni tekshiring.', 'Qayta ochish'],
-              'uz-Cyrl': ['Саҳифа очилмади. Интернетни текширинг.', 'Қайта очиш'],
-              ru: ['Страница не открылась. Проверьте интернет.', 'Открыть снова'],
-              en: ['The page did not open. Check your internet.', 'Try again'],
-            };
-            var locale;
-            try {
-              locale = JSON.parse(localStorage.getItem('cleanet-locale')).state.locale;
-            } catch (err) {}
-            var text = texts[locale] || texts['uz-Latn'];
-            var box = document.createElement('p');
-            box.className = 'splash-error';
-            box.textContent = text[0];
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = text[1];
-            button.onclick = function () {
-              location.reload();
-            };
-            box.appendChild(button);
-            splash.querySelector('.splash-drop').style.opacity = '0.5';
-            splash.querySelector('.splash-level').style.animation = 'none';
-            splash.appendChild(box);
+            if (e.target && e.target.tagName === 'SCRIPT') showError();
           },
           true,
         );
+        // Dastur keldi, lekin til fayli kelmadi (`src/main.tsx`).
+        window.addEventListener('cleanet:start-failed', showError);
       })();
     </script>
     <div id="root"></div>

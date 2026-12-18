@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CircleAlert, RefreshCw } from 'lucide-react';
-import { resources } from '@/i18n/resources';
+import { dictFor } from '@/i18n/resources';
+import { useLocaleLoaded } from '@/i18n/useLocaleLoaded';
 import type { Locale, TranslationParams } from '@/i18n';
 import { getNestedValue, interpolate } from '@/i18n/utils';
 import { formatNumber } from '@/lib/number-format';
@@ -22,18 +23,26 @@ import type {
  */
 export type T = (key: string, params?: TranslationParams) => string;
 
+export function appLang(locale: CustomerAppLocale): Locale {
+  return locale === 'ru' ? 'ru' : locale === 'uz-cyrl' ? 'uz-Cyrl' : locale === 'uz-new' ? 'uz-New' : locale === 'en' ? 'en' : 'uz-Latn';
+}
+
+/**
+ * Til lug'ati alohida bo'lak: ochilish va til tanlash avval
+ * `ensureLocale(appLang(…))` ni kutadi. Bu yerdagi `loaded` — zaxira: til boshqa
+ * yo'l bilan almashsa (kirishdan keyin), lug'at kelgach matn yangilanadi.
+ */
 export function useAppT(locale: CustomerAppLocale): T {
-  const lang: Locale =
-    locale === 'ru' ? 'ru' : locale === 'uz-cyrl' ? 'uz-Cyrl' : locale === 'uz-new' ? 'uz-New' : locale === 'en' ? 'en' : 'uz-Latn';
+  const lang = appLang(locale);
+  const loaded = useLocaleLoaded(lang);
   return useCallback(
     (key, params) =>
       interpolate(
-        getNestedValue(resources[lang] as Record<string, unknown>, key) ??
-          getNestedValue(resources['uz-Latn'] as Record<string, unknown>, key) ??
-          key,
+        getNestedValue(dictFor(lang) as Record<string, unknown>, key) ?? key,
         params,
       ),
-    [lang],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `loaded`: lug'at keldi, `t` yangilansin
+    [lang, loaded],
   );
 }
 

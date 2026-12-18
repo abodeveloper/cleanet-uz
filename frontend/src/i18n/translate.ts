@@ -1,5 +1,5 @@
 import { useLocaleStore } from '@/stores/locale-store';
-import { resources } from './resources';
+import { dictFor } from './resources';
 import { getNestedValue, interpolate } from './utils';
 import type { Locale, TranslationParams } from './types';
 
@@ -7,9 +7,7 @@ import type { Locale, TranslationParams } from './types';
 export function translate(key: string, params?: TranslationParams): string {
   const locale = useLocaleStore.getState().locale;
   const value =
-    getNestedValue(resources[locale] as Record<string, unknown>, key) ??
-    getNestedValue(resources['uz-Latn'] as Record<string, unknown>, key) ??
-    key;
+    getNestedValue(dictFor(locale) as Record<string, unknown>, key) ?? key;
   return typeof value === 'string' ? interpolate(value, params) : key;
 }
 
@@ -23,8 +21,6 @@ export function translateIn(
   params?: TranslationParams,
 ): string {
   const value =
-    getNestedValue(resources[locale] as Record<string, unknown>, key) ??
-    getNestedValue(resources['uz-Latn'] as Record<string, unknown>, key) ??
-    key;
+    getNestedValue(dictFor(locale) as Record<string, unknown>, key) ?? key;
   return typeof value === 'string' ? interpolate(value, params) : key;
 }

@@ -31,8 +31,6 @@ const AUDIT_TABS: ReadonlyArray<{ path: string; labelKey: string; icon: LucideIc
   { path: 'customers', labelKey: 'nav.auditCustomers', icon: Users },
 ];
 
-export const DEFAULT_AUDIT_PATH = `/audit/${AUDIT_TABS[0].path}`;
-
 export function AuditLayout() {
   const { t } = useTranslation();
   const navigate = useNavigate();

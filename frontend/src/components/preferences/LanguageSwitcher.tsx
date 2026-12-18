@@ -14,6 +14,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { appToast } from '@/lib/app-toast';
 import { cn } from '@/lib/utils';
 
 /**
@@ -65,8 +66,13 @@ export function LanguageSwitcher({
   const { t, locale, setLocale } = useTranslation();
   const savePreference = useSavePreference();
   const current = LOCALES.find((l) => l.value === locale) ?? LOCALES[0];
-  const applyLocale = (value: Locale) => {
-    setLocale(value);
+  const applyLocale = async (value: Locale) => {
+    try {
+      await setLocale(value);
+    } catch {
+      appToast.error(t('common.pageLoadError.title'));
+      return;
+    }
     savePreference({ preferredLocale: value });
   };
 
@@ -81,7 +87,7 @@ export function LanguageSwitcher({
             <button
               key={value}
               type="button"
-              onClick={() => applyLocale(value)}
+              onClick={() => void applyLocale(value)}
               className={cn(
                 'flex flex-col items-center gap-1 rounded-lg px-2 py-2.5 text-center transition-all',
                 active
@@ -108,7 +114,7 @@ export function LanguageSwitcher({
   const options = LOCALES.map(({ value, nameKey, scriptKey, isNew }) => (
     <DropdownMenuItem
       key={value}
-      onClick={() => applyLocale(value)}
+      onClick={() => void applyLocale(value)}
       className="gap-2"
     >
       <span className="min-w-0 truncate">{t(nameKey)}</span>

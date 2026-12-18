@@ -1,4 +1,4 @@
-import { resources } from '@/i18n/resources';
+import { dictFor } from '@/i18n/resources';
 import type { Locale } from '@/i18n/types';
 
 const INTL_LOCALE: Record<Locale, string> = {
@@ -57,7 +57,7 @@ function relativeDayLabel(
   const diffDays = Math.round(
     (businessDayUtcMs(bd) - businessDayUtcMs(nowBd)) / DAY_MS,
   );
-  const labels = resources[locale].date;
+  const labels = dictFor(locale).date;
   if (diffDays === 0) return labels.today;
   if (diffDays === -1) return labels.yesterday;
   if (diffDays === 1) return labels.tomorrow;
@@ -78,7 +78,7 @@ function formatTimePart(bd: Date, locale: Locale): string {
 }
 
 function formatManual(bd: Date, locale: Locale, withTime: boolean): string {
-  const months = resources[locale].date.months;
+  const months = dictFor(locale).date.months;
   const day = bd.getUTCDate();
   const month = months[bd.getUTCMonth()];
   const year = bd.getUTCFullYear();
@@ -190,7 +190,7 @@ export function formatDateTimeShort(
   const relative = relativeDayLabel(bd, locale, now);
   if (relative) return `${relative} ${time}`;
 
-  const month = shortMonth(resources[locale].date.months, bd.getUTCMonth());
+  const month = shortMonth(dictFor(locale).date.months, bd.getUTCMonth());
   const day = bd.getUTCDate();
   const year = bd.getUTCFullYear();
   const dayMonth =
@@ -272,7 +272,7 @@ export function formatMonthYear(
   monthIndex: number,
   locale: Locale,
 ): string {
-  const months = resources[locale].date.months;
+  const months = dictFor(locale).date.months;
   const raw = months[monthIndex] ?? months[0];
   const month =
     raw.length > 0 ? raw.charAt(0).toLocaleUpperCase() + raw.slice(1) : raw;

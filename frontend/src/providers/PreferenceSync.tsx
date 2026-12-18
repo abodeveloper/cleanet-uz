@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useThemeStore, type ThemeMode } from '@/stores/theme-store';
+import { LOCALES } from '@/i18n/resources';
 import type { Locale } from '@/i18n/types';
 
-const LOCALES: Locale[] = ['uz-Latn', 'uz-New', 'uz-Cyrl', 'ru', 'en'];
 const THEMES: ThemeMode[] = ['light', 'dark', 'system'];
 
 /**
@@ -25,7 +25,8 @@ export function PreferenceSync() {
     appliedFor.current = userId;
 
     if (preferredLocale && LOCALES.includes(preferredLocale as Locale)) {
-      setLocale(preferredLocale as Locale);
+      // Yuklanmasa hozirgi til qoladi — keyingi ochilishda yana uriniladi.
+      setLocale(preferredLocale as Locale).catch(() => undefined);
     }
     if (themeMode && THEMES.includes(themeMode as ThemeMode)) {
       setTheme(themeMode as ThemeMode);

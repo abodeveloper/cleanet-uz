@@ -11,6 +11,7 @@ import type {
   ItemLabel,
   OrderSummaryLabel,
 } from '@/modules/item-labels';
+import { ensureLocale } from '@/i18n/resources';
 import { translateIn } from '@/i18n/translate';
 import type { Locale } from '@/i18n/types';
 
@@ -364,8 +365,16 @@ export function orderSummaryDocument(summary: OrderSummaryLabel, locale: Locale)
   return `<!doctype html><html><head><meta charset="utf-8"><style>${STYLE}${SUMMARY_STYLE}</style></head><body>${typeset(orderSummaryHtml(summary, t))}</body></html>`;
 }
 
+/**
+ * Qog'oz tili interfeysnikidan boshqa bo'lsa, uning lug'ati hali kelmagan
+ * bo'lishi mumkin. Yuklanmasa ham chop etiladi (ochiq tilda): yorliq kodi
+ * allaqachon chiqarilgan, qog'ozsiz qolgani yomonroq.
+ */
+const paperReady = (locale: Locale) => ensureLocale(locale).catch(() => undefined);
+
 /** Sexdan berishda: buyurtma yorlig'i. */
-export function printOrderSummary(summary: OrderSummaryLabel, locale: Locale) {
+export async function printOrderSummary(summary: OrderSummaryLabel, locale: Locale) {
+  await paperReady(locale);
   printHtml(orderSummaryDocument(summary, locale));
 }
 
@@ -396,7 +405,8 @@ function printHtml(html: string) {
 }
 
 /** Sexdagi USB yorliq printeri: brauzerning oddiy chop etish oynasi. */
-export function printItemLabels(labels: ItemLabel[], locale: Locale) {
+export async function printItemLabels(labels: ItemLabel[], locale: Locale) {
   if (labels.length === 0) return;
+  await paperReady(locale);
   printHtml(itemLabelsDocument(labels, locale));
 }

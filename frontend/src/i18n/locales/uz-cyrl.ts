@@ -512,6 +512,11 @@ export const uzCyrl: TranslationSchema = {
     viaPhoneShort: "телефон орқали",
   },
   common: {
+    pageLoadError: {
+      title: 'Саҳифа юкланмади',
+      description: 'Интернетни текширинг ва саҳифани қайта очинг.',
+      reload: 'Қайта очиш',
+    },
     unsavedChanges: {
       long: 'Ўзгаришлар сақланмаган',
       short: 'Сақланмаган',

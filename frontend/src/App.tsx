@@ -1,110 +1,123 @@
-import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import {
+  createRoutesFromElements,
+  matchRoutes,
+  Navigate,
+  Route,
+  useLocation,
+  useRoutes,
+  useSearchParams,
+} from 'react-router-dom';
+import { Children, isValidElement, useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import { LoadingState } from '@/components/common';
+import { lazyPage } from '@/lib/lazy-page';
 import { hideSplash } from '@/lib/splash';
-import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { RoleRoute } from '@/components/layout/RoleRoute';
-import { LoginPage } from '@/pages/LoginPage';
-import { DashboardPage } from '@/pages/DashboardPage';
-import { OrdersPage } from '@/pages/OrdersPage';
-import { CreateOrderPage } from '@/pages/CreateOrderPage';
-import { OrderDetailPage } from '@/pages/OrderDetailPage';
-import { ItemDetailPage } from '@/pages/ItemDetailPage';
-import { TasksPage } from '@/pages/TasksPage';
-import { DriverPlanPage } from '@/pages/DriverPlanPage';
-import { ReadyOrdersPage } from '@/pages/ReadyOrdersPage';
-import { ReturnedOrdersPage } from '@/pages/ReturnedOrdersPage';
-import { DispatchPage } from '@/pages/DispatchPage';
-import { IntakePage } from '@/pages/IntakePage';
-import { WarehousePage } from '@/pages/WarehousePage';
-import { WorkshopLinePage, WorkshopLineRedirect } from '@/pages/WorkshopLinePage';
-import { WashLinePage } from '@/pages/WashLinePage';
-import { WashLinesPage } from '@/pages/WashLinesPage';
-import { MyWorkPage } from '@/pages/MyWorkPage';
-import { MyReportsPage } from '@/pages/MyReportsPage';
-import { MyAccountSelfPage } from '@/pages/me/MyAccountSelfPage';
-import { CreateCustomerPage } from '@/pages/CreateCustomerPage';
-import { CustomerDetailPage } from '@/pages/CustomerDetailPage';
-import { CustomersPage } from '@/pages/CustomersPage';
-import { DebtorsPage } from '@/pages/DebtorsPage';
-import { IncomePage } from '@/pages/finance/IncomePage';
-import { ExpensesPage } from '@/pages/finance/ExpensesPage';
-import { PayrollPage } from '@/pages/PayrollPage';
-import { EmployeeAccountsPage } from '@/pages/EmployeeAccountsPage';
-import { PaydayPage } from '@/pages/PaydayPage';
-import { EmployeeAccountDetailPage } from '@/pages/EmployeeAccountDetailPage';
-import { ReportsOverviewPage } from '@/pages/reports/ReportsOverviewPage';
-import { RewashPage } from '@/pages/RewashPage';
-import { NotFoundPage } from '@/pages/NotFoundPage';
-import { ReportsOrdersPage } from '@/pages/reports/ReportsOrdersPage';
-import { ReportsServicesPage } from '@/pages/reports/ReportsServicesPage';
-import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
-import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage';
-import { MarketingPage } from '@/pages/reports/MarketingPage';
-import { AnnouncementsPage } from '@/pages/announcements/AnnouncementsPage';
-import { AnnouncementFormPage } from '@/pages/announcements/AnnouncementFormPage';
-import { AnnouncementViewPage } from '@/pages/announcements/AnnouncementViewPage';
-import { PromoSmsPage } from '@/pages/promo-sms/PromoSmsPage';
-import { SmsAccountPage } from '@/pages/sms/SmsAccountPage';
-import { SmsAutoPage } from '@/pages/sms/SmsAutoPage';
-import { PromotionsPage } from '@/pages/promotions/PromotionsPage';
-import { PromotionFormPage } from '@/pages/promotions/PromotionFormPage';
-import { PromotionPage } from '@/pages/promotions/PromotionPage';
-import { BonusProgramPage } from '@/pages/promotions/BonusProgramPage';
-import { PromoSmsNewPage } from '@/pages/promo-sms/PromoSmsNewPage';
-import { PromoSmsReportPage } from '@/pages/promo-sms/PromoSmsReportPage';
-import { InstagramCallbackPage } from '@/pages/InstagramCallbackPage';
-import { CustomerResultsPage } from '@/pages/CustomerResultsPage';
-import { LeadOperatorPage } from '@/pages/LeadOperatorPage';
-import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
-import { ReportsCashFlowPage } from '@/pages/reports/ReportsCashFlowPage';
-import { ClosedDaysPage } from '@/pages/finance/ClosedDaysPage';
-import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsPage';
-import { LogisticsMapPage } from '@/pages/operations/LogisticsMapPage';
-import { VehicleDetailPage } from '@/pages/vehicles/VehicleDetailPage';
-import { VehiclesPage } from '@/pages/vehicles/VehiclesPage';
-import { WaiversPage } from '@/pages/finance/WaiversPage';
-import { WaiverRequestsPage } from '@/pages/finance/WaiverRequestsPage';
-import { CashClosePage } from '@/pages/finance/CashClosePage';
-import { OwnerAccountPage } from '@/pages/finance/OwnerAccountPage';
-import { CashboxDetailPage } from '@/pages/finance/CashboxDetailPage';
-import { CashboxesPage } from '@/pages/finance/CashboxesPage';
-import { FinancialAuditPage } from '@/pages/finance/FinancialAuditPage';
-import { SecurityAuditPage } from '@/pages/security/SecurityAuditPage';
-import { UsersAuditPage } from '@/pages/audit/UsersAuditPage';
-import { OrdersAuditPage } from '@/pages/audit/OrdersAuditPage';
-import { SettingsAuditPage } from '@/pages/audit/SettingsAuditPage';
-import { CustomersAuditPage } from '@/pages/audit/CustomersAuditPage';
-import { AuditLayout, DEFAULT_AUDIT_PATH } from '@/pages/audit/AuditLayout';
-import { ServicesPage } from '@/pages/ServicesPage';
-import { UsersPage } from '@/pages/UsersPage';
-import { UserDetailPage } from '@/pages/UserDetailPage';
-import { CompaniesPage } from '@/pages/CompaniesPage';
-import { CompanyDetailPage } from '@/pages/CompanyDetailPage';
-import { CashHandoverPage } from '@/pages/CashHandoverPage';
-import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
-import { RulesPage } from '@/pages/RulesPage';
-import { LossesPage } from '@/pages/LossesPage';
-import { InsightsPage } from '@/pages/InsightsPage';
-import { AssistantPage } from '@/pages/AssistantPage';
-import { OrderRequestsPage } from '@/pages/OrderRequestsPage';
-import { AttendancePage } from '@/pages/AttendancePage';
-import { KioskPage } from '@/pages/KioskPage';
-import { LegalPage } from '@/pages/legal/LegalPage';
-import { CustomerAppPage, CustomerAppShortLink } from '@/pages/customer-app/CustomerAppPage';
-import { IncentivesPage } from '@/pages/IncentivesPage';
-import { IncentiveDetailPage } from '@/pages/IncentiveDetailPage';
-import { LossCaseDetailPage } from '@/pages/LossCaseDetailPage';
-import { SettingsPage } from '@/pages/SettingsPage';
-import { FollowUpsPage } from '@/pages/FollowUpsPage';
-import { FollowUpsLegacyRedirect } from '@/pages/FollowUpsLegacyRedirect';
-import { PlatformAboutPage } from '@/pages/PlatformAboutPage';
-import { PlatformAiPage } from '@/pages/platform/PlatformAiPage';
-import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
-import { PlatformOutboxPage } from '@/pages/platform/PlatformOutboxPage';
-import { PlatformBillingPage } from '@/pages/platform/PlatformBillingPage';
-import { PlatformSmsPage } from '@/pages/platform/PlatformSmsPage';
+
+// Har sahifa alohida bo'lak — kod faqat ochilganda yuklanadi (`lib/lazy-page.tsx`).
+const DashboardLayout = lazyPage(() => import('@/components/layout/DashboardLayout').then((m) => m.DashboardLayout));
+const LoginPage = lazyPage(() => import('@/pages/LoginPage').then((m) => m.LoginPage));
+const DashboardPage = lazyPage(() => import('@/pages/DashboardPage').then((m) => m.DashboardPage));
+const OrdersPage = lazyPage(() => import('@/pages/OrdersPage').then((m) => m.OrdersPage));
+const CreateOrderPage = lazyPage(() => import('@/pages/CreateOrderPage').then((m) => m.CreateOrderPage));
+const OrderDetailPage = lazyPage(() => import('@/pages/OrderDetailPage').then((m) => m.OrderDetailPage));
+const ItemDetailPage = lazyPage(() => import('@/pages/ItemDetailPage').then((m) => m.ItemDetailPage));
+const TasksPage = lazyPage(() => import('@/pages/TasksPage').then((m) => m.TasksPage));
+const DriverPlanPage = lazyPage(() => import('@/pages/DriverPlanPage').then((m) => m.DriverPlanPage));
+const ReadyOrdersPage = lazyPage(() => import('@/pages/ReadyOrdersPage').then((m) => m.ReadyOrdersPage));
+const ReturnedOrdersPage = lazyPage(() => import('@/pages/ReturnedOrdersPage').then((m) => m.ReturnedOrdersPage));
+const DispatchPage = lazyPage(() => import('@/pages/DispatchPage').then((m) => m.DispatchPage));
+const IntakePage = lazyPage(() => import('@/pages/IntakePage').then((m) => m.IntakePage));
+const WarehousePage = lazyPage(() => import('@/pages/WarehousePage').then((m) => m.WarehousePage));
+const WorkshopLinePage = lazyPage(() => import('@/pages/WorkshopLinePage').then((m) => m.WorkshopLinePage));
+const WorkshopLineRedirect = lazyPage(() => import('@/pages/WorkshopLinePage').then((m) => m.WorkshopLineRedirect));
+const WashLinePage = lazyPage(() => import('@/pages/WashLinePage').then((m) => m.WashLinePage));
+const WashLinesPage = lazyPage(() => import('@/pages/WashLinesPage').then((m) => m.WashLinesPage));
+const MyWorkPage = lazyPage(() => import('@/pages/MyWorkPage').then((m) => m.MyWorkPage));
+const MyReportsPage = lazyPage(() => import('@/pages/MyReportsPage').then((m) => m.MyReportsPage));
+const MyAccountSelfPage = lazyPage(() => import('@/pages/me/MyAccountSelfPage').then((m) => m.MyAccountSelfPage));
+const CreateCustomerPage = lazyPage(() => import('@/pages/CreateCustomerPage').then((m) => m.CreateCustomerPage));
+const CustomerDetailPage = lazyPage(() => import('@/pages/CustomerDetailPage').then((m) => m.CustomerDetailPage));
+const CustomersPage = lazyPage(() => import('@/pages/CustomersPage').then((m) => m.CustomersPage));
+const DebtorsPage = lazyPage(() => import('@/pages/DebtorsPage').then((m) => m.DebtorsPage));
+const IncomePage = lazyPage(() => import('@/pages/finance/IncomePage').then((m) => m.IncomePage));
+const ExpensesPage = lazyPage(() => import('@/pages/finance/ExpensesPage').then((m) => m.ExpensesPage));
+const PayrollPage = lazyPage(() => import('@/pages/PayrollPage').then((m) => m.PayrollPage));
+const EmployeeAccountsPage = lazyPage(() => import('@/pages/EmployeeAccountsPage').then((m) => m.EmployeeAccountsPage));
+const PaydayPage = lazyPage(() => import('@/pages/PaydayPage').then((m) => m.PaydayPage));
+const EmployeeAccountDetailPage = lazyPage(() => import('@/pages/EmployeeAccountDetailPage').then((m) => m.EmployeeAccountDetailPage));
+const ReportsOverviewPage = lazyPage(() => import('@/pages/reports/ReportsOverviewPage').then((m) => m.ReportsOverviewPage));
+const RewashPage = lazyPage(() => import('@/pages/RewashPage').then((m) => m.RewashPage));
+const NotFoundPage = lazyPage(() => import('@/pages/NotFoundPage').then((m) => m.NotFoundPage));
+const ReportsOrdersPage = lazyPage(() => import('@/pages/reports/ReportsOrdersPage').then((m) => m.ReportsOrdersPage));
+const ReportsServicesPage = lazyPage(() => import('@/pages/reports/ReportsServicesPage').then((m) => m.ReportsServicesPage));
+const ReportsWorkforcePage = lazyPage(() => import('@/pages/reports/ReportsWorkforcePage').then((m) => m.ReportsWorkforcePage));
+const ReportsWorkerDetailPage = lazyPage(() => import('@/pages/reports/ReportsWorkerDetailPage').then((m) => m.ReportsWorkerDetailPage));
+const MarketingPage = lazyPage(() => import('@/pages/reports/MarketingPage').then((m) => m.MarketingPage));
+const AnnouncementsPage = lazyPage(() => import('@/pages/announcements/AnnouncementsPage').then((m) => m.AnnouncementsPage));
+const AnnouncementFormPage = lazyPage(() => import('@/pages/announcements/AnnouncementFormPage').then((m) => m.AnnouncementFormPage));
+const AnnouncementViewPage = lazyPage(() => import('@/pages/announcements/AnnouncementViewPage').then((m) => m.AnnouncementViewPage));
+const PromoSmsPage = lazyPage(() => import('@/pages/promo-sms/PromoSmsPage').then((m) => m.PromoSmsPage));
+const SmsAccountPage = lazyPage(() => import('@/pages/sms/SmsAccountPage').then((m) => m.SmsAccountPage));
+const SmsAutoPage = lazyPage(() => import('@/pages/sms/SmsAutoPage').then((m) => m.SmsAutoPage));
+const PromotionsPage = lazyPage(() => import('@/pages/promotions/PromotionsPage').then((m) => m.PromotionsPage));
+const PromotionFormPage = lazyPage(() => import('@/pages/promotions/PromotionFormPage').then((m) => m.PromotionFormPage));
+const PromotionPage = lazyPage(() => import('@/pages/promotions/PromotionPage').then((m) => m.PromotionPage));
+const BonusProgramPage = lazyPage(() => import('@/pages/promotions/BonusProgramPage').then((m) => m.BonusProgramPage));
+const PromoSmsNewPage = lazyPage(() => import('@/pages/promo-sms/PromoSmsNewPage').then((m) => m.PromoSmsNewPage));
+const PromoSmsReportPage = lazyPage(() => import('@/pages/promo-sms/PromoSmsReportPage').then((m) => m.PromoSmsReportPage));
+const InstagramCallbackPage = lazyPage(() => import('@/pages/InstagramCallbackPage').then((m) => m.InstagramCallbackPage));
+const CustomerResultsPage = lazyPage(() => import('@/pages/CustomerResultsPage').then((m) => m.CustomerResultsPage));
+const LeadOperatorPage = lazyPage(() => import('@/pages/LeadOperatorPage').then((m) => m.LeadOperatorPage));
+const ReportsFinancePage = lazyPage(() => import('@/pages/reports/ReportsFinancePage').then((m) => m.ReportsFinancePage));
+const ReportsCashFlowPage = lazyPage(() => import('@/pages/reports/ReportsCashFlowPage').then((m) => m.ReportsCashFlowPage));
+const ClosedDaysPage = lazyPage(() => import('@/pages/finance/ClosedDaysPage').then((m) => m.ClosedDaysPage));
+const OperationsLogisticsPage = lazyPage(() => import('@/pages/operations/OperationsLogisticsPage').then((m) => m.OperationsLogisticsPage));
+const LogisticsMapPage = lazyPage(() => import('@/pages/operations/LogisticsMapPage').then((m) => m.LogisticsMapPage));
+const VehicleDetailPage = lazyPage(() => import('@/pages/vehicles/VehicleDetailPage').then((m) => m.VehicleDetailPage));
+const VehiclesPage = lazyPage(() => import('@/pages/vehicles/VehiclesPage').then((m) => m.VehiclesPage));
+const WaiversPage = lazyPage(() => import('@/pages/finance/WaiversPage').then((m) => m.WaiversPage));
+const WaiverRequestsPage = lazyPage(() => import('@/pages/finance/WaiverRequestsPage').then((m) => m.WaiverRequestsPage));
+const CashClosePage = lazyPage(() => import('@/pages/finance/CashClosePage').then((m) => m.CashClosePage));
+const OwnerAccountPage = lazyPage(() => import('@/pages/finance/OwnerAccountPage').then((m) => m.OwnerAccountPage));
+const CashboxDetailPage = lazyPage(() => import('@/pages/finance/CashboxDetailPage').then((m) => m.CashboxDetailPage));
+const CashboxesPage = lazyPage(() => import('@/pages/finance/CashboxesPage').then((m) => m.CashboxesPage));
+const FinancialAuditPage = lazyPage(() => import('@/pages/finance/FinancialAuditPage').then((m) => m.FinancialAuditPage));
+const SecurityAuditPage = lazyPage(() => import('@/pages/security/SecurityAuditPage').then((m) => m.SecurityAuditPage));
+const UsersAuditPage = lazyPage(() => import('@/pages/audit/UsersAuditPage').then((m) => m.UsersAuditPage));
+const OrdersAuditPage = lazyPage(() => import('@/pages/audit/OrdersAuditPage').then((m) => m.OrdersAuditPage));
+const SettingsAuditPage = lazyPage(() => import('@/pages/audit/SettingsAuditPage').then((m) => m.SettingsAuditPage));
+const CustomersAuditPage = lazyPage(() => import('@/pages/audit/CustomersAuditPage').then((m) => m.CustomersAuditPage));
+const AuditLayout = lazyPage(() => import('@/pages/audit/AuditLayout').then((m) => m.AuditLayout));
+const ServicesPage = lazyPage(() => import('@/pages/ServicesPage').then((m) => m.ServicesPage));
+const UsersPage = lazyPage(() => import('@/pages/UsersPage').then((m) => m.UsersPage));
+const UserDetailPage = lazyPage(() => import('@/pages/UserDetailPage').then((m) => m.UserDetailPage));
+const CompaniesPage = lazyPage(() => import('@/pages/CompaniesPage').then((m) => m.CompaniesPage));
+const CompanyDetailPage = lazyPage(() => import('@/pages/CompanyDetailPage').then((m) => m.CompanyDetailPage));
+const CashHandoverPage = lazyPage(() => import('@/pages/CashHandoverPage').then((m) => m.CashHandoverPage));
+const DriverMyCashPage = lazyPage(() => import('@/pages/DriverMyCashPage').then((m) => m.DriverMyCashPage));
+const RulesPage = lazyPage(() => import('@/pages/RulesPage').then((m) => m.RulesPage));
+const LossesPage = lazyPage(() => import('@/pages/LossesPage').then((m) => m.LossesPage));
+const InsightsPage = lazyPage(() => import('@/pages/InsightsPage').then((m) => m.InsightsPage));
+const AssistantPage = lazyPage(() => import('@/pages/AssistantPage').then((m) => m.AssistantPage));
+const OrderRequestsPage = lazyPage(() => import('@/pages/OrderRequestsPage').then((m) => m.OrderRequestsPage));
+const AttendancePage = lazyPage(() => import('@/pages/AttendancePage').then((m) => m.AttendancePage));
+const KioskPage = lazyPage(() => import('@/pages/KioskPage').then((m) => m.KioskPage));
+const LegalPage = lazyPage(() => import('@/pages/legal/LegalPage').then((m) => m.LegalPage));
+const CustomerAppPage = lazyPage(() => import('@/pages/customer-app/CustomerAppPage').then((m) => m.CustomerAppPage));
+const CustomerAppShortLink = lazyPage(() => import('@/pages/customer-app/CustomerAppPage').then((m) => m.CustomerAppShortLink));
+const IncentivesPage = lazyPage(() => import('@/pages/IncentivesPage').then((m) => m.IncentivesPage));
+const IncentiveDetailPage = lazyPage(() => import('@/pages/IncentiveDetailPage').then((m) => m.IncentiveDetailPage));
+const LossCaseDetailPage = lazyPage(() => import('@/pages/LossCaseDetailPage').then((m) => m.LossCaseDetailPage));
+const SettingsPage = lazyPage(() => import('@/pages/SettingsPage').then((m) => m.SettingsPage));
+const FollowUpsPage = lazyPage(() => import('@/pages/FollowUpsPage').then((m) => m.FollowUpsPage));
+const FollowUpsLegacyRedirect = lazyPage(() => import('@/pages/FollowUpsLegacyRedirect').then((m) => m.FollowUpsLegacyRedirect));
+const PlatformAboutPage = lazyPage(() => import('@/pages/PlatformAboutPage').then((m) => m.PlatformAboutPage));
+const PlatformAiPage = lazyPage(() => import('@/pages/platform/PlatformAiPage').then((m) => m.PlatformAiPage));
+const PlatformAuditPage = lazyPage(() => import('@/pages/platform/PlatformAuditPage').then((m) => m.PlatformAuditPage));
+const PlatformOutboxPage = lazyPage(() => import('@/pages/platform/PlatformOutboxPage').then((m) => m.PlatformOutboxPage));
+const PlatformBillingPage = lazyPage(() => import('@/pages/platform/PlatformBillingPage').then((m) => m.PlatformBillingPage));
+const PlatformSmsPage = lazyPage(() => import('@/pages/platform/PlatformSmsPage').then((m) => m.PlatformSmsPage));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((s) => s.token);
@@ -178,9 +191,8 @@ function GuardedPage({
   );
 }
 
-function AppRoutes() {
-  return (
-    <Routes>
+const ROUTES = createRoutesFromElements(
+    <>
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
       {/* Korxonadagi davomat qurilmasi — xodim sessiyasisiz, o'z kaliti bilan. */}
       <Route path="/kiosk" element={<KioskPage />} />
@@ -455,7 +467,7 @@ function AppRoutes() {
           path="audit"
           element={<GuardedPage path="/audit" element={<AuditLayout />} />}
         >
-          <Route index element={<Navigate to={DEFAULT_AUDIT_PATH} replace />} />
+          <Route index element={<Navigate to="/audit/security" replace />} />
           <Route path="security" element={<SecurityAuditPage />} />
           <Route path="finance" element={<FinancialAuditPage />} />
           <Route path="users" element={<UsersAuditPage />} />
@@ -725,11 +737,45 @@ function AppRoutes() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+    </>,
+);
+
+/** `element` ichidagi (qorovullar ostidagi ham) sahifalarni yuklaydi. */
+function preloadElement(node: React.ReactNode, jobs: Promise<unknown>[]) {
+  Children.forEach(node, (child) => {
+    if (!isValidElement<{ element?: React.ReactNode; children?: React.ReactNode }>(child)) return;
+    const { type, props } = child;
+    if (typeof type !== 'string' && 'preload' in type) {
+      jobs.push((type as { preload: () => Promise<unknown> }).preload());
+    }
+    preloadElement(props.element, jobs);
+    preloadElement(props.children, jobs);
+  });
+}
+
+/**
+ * Ochilayotgan manzilning bo'laklari (menyu qobig'i va sahifa) birinchi
+ * chizishdan OLDIN, bir vaqtda yuklanadi. Busiz ular navbat bilan kelardi:
+ * avval qobiq, u chizilgach sahifa.
+ */
+export function preloadFirstPage(): Promise<unknown> {
+  const { pathname } = window.location;
+  const matches = matchRoutes(ROUTES, pathname) ?? [];
+  const guard = matches[0]?.route.element;
+  const guardType = isValidElement(guard) ? guard.type : null;
+  const signedIn = Boolean(useAuthStore.getState().token);
+  const target =
+    guardType === ProtectedRoute && !signedIn
+      ? matchRoutes(ROUTES, '/login')
+      : guardType === GuestRoute && signedIn
+        ? matchRoutes(ROUTES, '/')
+        : matches;
+  const jobs: Promise<unknown>[] = [];
+  for (const match of target ?? []) preloadElement(match.route.element, jobs);
+  return Promise.all(jobs);
 }
 
 export default function App() {
   useEffect(hideSplash, []);
-  return <AppRoutes />;
+  return useRoutes(ROUTES);
 }

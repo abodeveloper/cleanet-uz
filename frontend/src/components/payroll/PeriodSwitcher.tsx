@@ -9,7 +9,7 @@ import {
   shiftMonth,
   type StatementPeriodView,
 } from '@/modules/payroll';
-import { resources } from '@/i18n';
+import { dictFor, type Locale } from '@/i18n';
 
 /**
  * Davr tanlagichi — «‹ Sentabr 2026 › | Hammasi». Korxona jadvali
@@ -125,7 +125,7 @@ function WeekSwitcher({
   locale: string;
 }) {
   const { t } = useTranslation();
-  const months = resources[locale as keyof typeof resources].date.months;
+  const months = dictFor(locale as Locale).date.months;
   const label =
     !isAll && view.from
       ? formatDayKeyRange(view.from, view.to, months, locale === 'en')

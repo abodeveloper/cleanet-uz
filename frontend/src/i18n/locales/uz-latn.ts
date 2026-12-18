@@ -510,6 +510,11 @@ export const uzLatn = {
     viaPhoneShort: "telefon orqali",
   },
   common: {
+    pageLoadError: {
+      title: 'Sahifa yuklanmadi',
+      description: 'Internetni tekshiring va sahifani qayta oching.',
+      reload: 'Qayta ochish',
+    },
     unsavedChanges: {
       long: 'O‘zgarishlar saqlanmagan',
       short: 'Saqlanmagan',

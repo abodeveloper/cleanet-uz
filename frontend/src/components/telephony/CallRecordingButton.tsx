@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
+import { loadChunk } from '@/lib/load-chunk';
 
 /**
  * To'lqin chizuvchi kutubxona (wavesurfer) alohida bo'lakka ajratiladi —
@@ -17,7 +18,7 @@ import { useTranslation } from '@/i18n';
  * yuklab olishi shart emas.
  */
 const RecordingPlayer = lazy(() =>
-  import('./RecordingPlayer').then((m) => ({ default: m.RecordingPlayer })),
+  loadChunk(() => import('./RecordingPlayer')).then((m) => ({ default: m.RecordingPlayer })),
 );
 
 function PlayerFallback() {

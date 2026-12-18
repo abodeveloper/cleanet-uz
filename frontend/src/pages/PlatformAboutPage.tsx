@@ -39,7 +39,7 @@ import {
 import { PlatformLogo, segmentTabsList, segmentTabsShell, segmentTabsTrigger } from '@/components/common';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { resources, useTranslation } from '@/i18n';
+import { LOCALES, useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
   instagramHref,
@@ -117,7 +117,7 @@ const HERO_STATS = [
   { key: 'modes', icon: Layers, value: String(MODES.length) },
   { key: 'roles', icon: Users, value: String(ROLE_ITEMS.length) },
   { key: 'modules', icon: Boxes, value: String(CAPABILITY_ITEMS.length) },
-  { key: 'languages', icon: Languages, value: String(Object.keys(resources).length) },
+  { key: 'languages', icon: Languages, value: String(LOCALES.length) },
 ] as const;
 
 interface ContactItem {
