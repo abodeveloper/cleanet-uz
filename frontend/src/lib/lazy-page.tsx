@@ -74,12 +74,15 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
     );
     return job;
   };
-  const Lazy = lazy(() => preload().then((page) => ({ default: page }))) as unknown as ComponentType<P>;
+  // Har ochilishda yangi: `lazy` xatoni eslab qoladi va internet qaytgach ham
+  // menyudan qayta kirilgan sahifa xato ko'rsataverardi. Yuklash baribir bitta (`job`).
+  const pending = () =>
+    lazy(() => preload().then((page) => ({ default: page }))) as unknown as ComponentType<P>;
 
   function Page(props: P) {
     // Yuklab bo'lingan sahifa kutish ekranisiz chiziladi. Tanlov ochilishda bir
     // marta: keyin almashsa sahifa qayta o'rnatilib, holati yo'qolardi.
-    const [Content] = useState<ComponentType<P>>(() => ready ?? Lazy);
+    const [Content] = useState<ComponentType<P>>(() => ready ?? pending());
     return (
       <ChunkErrorBoundary>
         <Suspense fallback={<PageFallback />}>

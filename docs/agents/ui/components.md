@@ -1,7 +1,7 @@
 # Shared UI parts and settings page structure
 
 Applies to: `frontend/src/components/common/**`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/pages/audit/AuditLayout.tsx`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
-Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`
+Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`, `frontend/src/lib/lazy-page.spec.ts`, `frontend/src/lib/load-chunk.spec.ts`
 Last verified: 2026-12-18
 
 ## Reuse first, create when needed (owner, 2026-12-18)
@@ -265,10 +265,31 @@ Palette from the logo: green, black, white.
 
 ## Opening screen (owner, 2026-12-18)
 The logo drop fills with water while the app loads. It lives in `frontend/index.html`, not in
-React: the bundle is several MB and the page used to stay blank until it arrived.
-- `hideSplash` (`frontend/src/lib/splash.ts`) closes it after the first render. No minimum
+React: the page used to stay blank until the code arrived.
+- `hideSplash` (`frontend/src/lib/splash.ts`) closes it after the first render, and
+  `holdSplash` keeps it while the first page's chunk is still loading. No minimum
   time on purpose: it would cost everyone time on every refresh.
 - `cssAfterSplash` (`frontend/vite.config.ts`) moves the stylesheet link below the splash,
   otherwise the browser paints nothing until the CSS is loaded.
-- If the script fails to load, the splash shows the reason and a retry button.
+- If the script or the language file fails to load, the splash shows the reason and a retry button.
 - The Kabinet (`/tg`, `/c`) shows only the drop, no name: the customer knows the company.
+
+## First load: pages and languages are separate chunks (2026-12-18)
+One main file held every page and all four languages (9 MB, 2.35 MB gzip); staff open the
+app on phones with slow internet. Now a page downloads only its own code and one language.
+- **A page** is `lazyPage(() => import(…))` in `App.tsx` (`frontend/src/lib/lazy-page.tsx`), never a
+  static import. Each page has its OWN `Suspense` with `LoadingState`. Rejected: one boundary
+  around `<Outlet />` — the router navigates in a transition, so the old page froze and a tap
+  looked broken on a slow network.
+- `preloadFirstPage` downloads the shell, the page and the language together before the first
+  render; otherwise they came one after another.
+- **A language:** `t()` stays synchronous. `main.tsx` waits for the saved language and `setLocale`
+  switches only after the new one arrived, so the store's `locale` is always loaded. Text in ANOTHER
+  language (receipts, the Kabinet) calls `ensureLocale` / `useLocaleLoaded` first; read a
+  dictionary with `dictFor`, not `resources[...]`.
+- **A chunk that does not load** (`loadChunk` in `frontend/src/lib/load-chunk.ts`): if the server already has another
+  version, the tab reloads ONCE per version; if not (no internet), the page shows the
+  reason and a button. The response code says nothing: the server answers a missing file with
+  `index.html` and 200. Rejected: reloading on every failure — without internet it ends on the
+  browser's own error page.
+- Wrap every other `import()` of UI code in `loadChunk` too. Guards: `lazy-page.spec.ts`, `load-chunk.spec.ts`.
