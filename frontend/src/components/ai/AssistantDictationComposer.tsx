@@ -121,7 +121,7 @@ export function AssistantDictationComposer({
     >
       <div
         className={cn(
-          "rounded-2xl border bg-card shadow-xs transition-colors dark:bg-white/5",
+          "rounded-lg border bg-card shadow-xs transition-colors dark:bg-white/5",
           "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25",
           recording
             ? "border-primary/45 ring-2 ring-primary/15"
@@ -129,7 +129,7 @@ export function AssistantDictationComposer({
         )}
       >
         {notice ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-t-2xl border-b border-border/70 bg-muted/50 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-t-lg border-b border-border/70 bg-muted/50 px-3.5 py-2.5">
             {notice}
           </div>
         ) : null}
@@ -145,7 +145,7 @@ export function AssistantDictationComposer({
                 </span>
                 <button
                   type="button"
-                  className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                   aria-label={t("assistant.voice.cancel")}
                   onClick={() => void onCancelVoice()}
                 >
@@ -163,7 +163,7 @@ export function AssistantDictationComposer({
               <button
                 type="button"
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-full",
+                  "flex size-9 shrink-0 items-center justify-center rounded-md",
                   "bg-primary text-primary-foreground shadow-sm",
                   "hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
@@ -209,7 +209,7 @@ export function AssistantDictationComposer({
 
             {transcribing ? (
               <div
-                className="flex size-9 shrink-0 items-center justify-center rounded-full text-primary"
+                className="flex size-9 shrink-0 items-center justify-center rounded-md text-primary"
                 aria-label={t("assistant.voice.transcribing")}
               >
                 <Loader2 className="size-4 animate-spin" />
@@ -219,7 +219,7 @@ export function AssistantDictationComposer({
                 type="button"
                 onClick={onStop}
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-full",
+                  "flex size-9 shrink-0 items-center justify-center rounded-md",
                   "bg-foreground text-background shadow-sm hover:bg-foreground/85",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
@@ -233,7 +233,7 @@ export function AssistantDictationComposer({
                 type="submit"
                 disabled={!hasText || asking || blocked}
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-full",
+                  "flex size-9 shrink-0 items-center justify-center rounded-md",
                   "bg-primary text-primary-foreground shadow-sm",
                   "hover:bg-primary/90 disabled:opacity-40",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -251,7 +251,7 @@ export function AssistantDictationComposer({
                 type="button"
                 disabled={asking || blocked}
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-full",
+                  "flex size-9 shrink-0 items-center justify-center rounded-md",
                   "text-muted-foreground hover:bg-muted hover:text-foreground",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}

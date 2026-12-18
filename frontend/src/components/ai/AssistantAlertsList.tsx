@@ -55,7 +55,7 @@ export function AssistantAlertsList({ inSidebar }: { inSidebar: boolean }) {
   const list = sortAlerts(alerts ?? []);
   if (list.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border px-3 py-4 text-[13px] leading-relaxed text-muted-foreground">
+      <div className="rounded-lg border border-dashed border-border px-3 py-4 text-[13px] leading-relaxed text-muted-foreground">
         <p className="font-medium text-foreground">{t('assistant.alerts.empty')}</p>
         <p className="mt-1">{t('assistant.alerts.emptyHint')}</p>
       </div>

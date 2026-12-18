@@ -43,7 +43,7 @@ export function AssistantUserMessage({ text, busy, onEdit }: Props) {
 
   if (editing) {
     return (
-      <div className="w-full rounded-2xl border border-border bg-muted/60 p-2">
+      <div className="w-full rounded-lg border border-border bg-muted/60 p-2">
         <textarea
           ref={ref}
           value={draft}
@@ -100,7 +100,7 @@ export function AssistantUserMessage({ text, busy, onEdit }: Props) {
 
   return (
     <div className="group/user flex max-w-[85%] flex-col items-end">
-      <div className="whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[14px] leading-[1.6] text-foreground">
+      <div className="whitespace-pre-wrap break-words rounded-lg bg-muted px-3.5 py-2 text-[14px] leading-[1.6] text-foreground">
         {text}
       </div>
       <div

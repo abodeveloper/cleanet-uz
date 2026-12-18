@@ -106,7 +106,7 @@ export function AssistantStreamingText({
         uiAt={uiAt}
       />
       {uiPending ? (
-        <div className="mt-3 h-24 animate-pulse rounded-xl bg-muted/50" aria-hidden />
+        <div className="mt-3 h-24 animate-pulse rounded-lg bg-muted/50" aria-hidden />
       ) : null}
     </div>
   );

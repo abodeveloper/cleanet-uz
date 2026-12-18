@@ -79,10 +79,10 @@ export function AssistantErrorNotice({
     : t(`assistant.errors.${kind}.title` as 'assistant.errors.generic.title');
 
   return (
-    <div className="flex gap-3 rounded-xl border border-border bg-muted/40 px-3.5 py-3">
+    <div className="flex gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-3">
       <span
         className={cn(
-          'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg',
+          'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md',
           WAIT_KINDS.includes(kind)
             ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
             : 'bg-destructive/10 text-destructive',
@@ -108,7 +108,7 @@ export function AssistantErrorNotice({
           <button
             type="button"
             onClick={onRetry}
-            className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
           >
             <RotateCw className="size-3.5" />
             {t('assistant.errors.retry')}

@@ -122,7 +122,7 @@ export function AssistantActionCard({
   return (
     <div
       className={cn(
-        'rounded-xl border p-3',
+        'rounded-lg border p-3',
         // Kutayotgan karta ajralib tursin (bosish kerak), hal bo'lgani — sokin.
         state === 'pending' && !expired
           ? 'border-primary/50 bg-primary/5'
