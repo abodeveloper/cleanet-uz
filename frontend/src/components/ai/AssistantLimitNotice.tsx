@@ -47,7 +47,7 @@ export function AssistantLimitNotice({
   const key = limitMessageKey(info);
   return (
     <>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
         <Gauge className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
@@ -64,7 +64,7 @@ export function AssistantLimitNotice({
         <Link
           to={AI_USAGE_HREF}
           onClick={() => onNavigate?.()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[12.5px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-[12.5px] font-medium text-foreground shadow-xs transition-colors hover:bg-muted"
         >
           <Settings2 className="size-3.5" />
           {t('assistant.limit.usageLink')}

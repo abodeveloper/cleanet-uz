@@ -246,3 +246,10 @@ Palette from the logo: green, black, white.
   `unreadOnly`); unread is a bold title and a dot, not a tinted row; loading is a
   row-shaped skeleton. Toasts (`sonner.tsx`, `NotificationToast`) are white cards with the
   meaning in the icon colour. Rejected: `richColors` (the whole card green or red).
+- **Corners in the chat (owner, 2026-12-18):** everything you press is `rounded-md` (same as
+  `Button`), every surface (composer, message, card) is `rounded-lg`. `rounded-full` is only for
+  counters and the header AI pill. Rejected: pill links next to square suggestions and a round
+  send button — three shapes in one answer.
+- The page scrollbar stays in place on computers (`index.css`): Radix hid it when a menu opened
+  and the docked panel and header jumped 6px. Rejected: `scrollbar-gutter` — Chrome on a Mac
+  reserved no space.

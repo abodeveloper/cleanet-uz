@@ -186,7 +186,7 @@ export function AssistantMessageFooter({
               type="button"
               disabled={busy}
               onClick={() => onAsk(q)}
-              className="inline-flex max-w-full items-start gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-left text-[13px] leading-snug text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"
+              className="inline-flex max-w-full items-start gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-left text-[13px] leading-snug text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"
             >
               <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
               <span>{q}</span>

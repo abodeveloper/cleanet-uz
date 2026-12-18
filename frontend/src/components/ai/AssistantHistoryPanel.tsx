@@ -193,7 +193,7 @@ export function AssistantHistoryPanel({
         </p>
       </div>
 
-      <label className="flex items-center gap-2 rounded-lg border border-input bg-card px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
+      <label className="flex items-center gap-2 rounded-md border border-input bg-card px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
         <Search className="size-4 shrink-0 text-muted-foreground" />
         <input
           value={query}
@@ -222,7 +222,7 @@ export function AssistantHistoryPanel({
       </label>
 
       {grouped.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border px-3 py-4 text-[13px] leading-relaxed text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border px-3 py-4 text-[13px] leading-relaxed text-muted-foreground">
           {query.trim()
             ? t("assistant.historyNoMatch")
             : t("assistant.historyEmpty")}
@@ -243,7 +243,7 @@ export function AssistantHistoryPanel({
                     {
                       <div
                         className={cn(
-                          "group/row flex items-center gap-1 rounded-lg pr-1 transition-colors",
+                          "group/row flex items-center gap-1 rounded-md pr-1 transition-colors",
                           // Tanlangani ustun fonidan aniq ajralsin (oq + soya),
                           // kulrang ustida kulrang qo'shilib ketardi.
                           active

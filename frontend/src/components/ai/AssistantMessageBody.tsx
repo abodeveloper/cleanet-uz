@@ -564,7 +564,7 @@ export function AssistantMessageBody({
       <div className="space-y-3 text-[14px] leading-[1.65] text-foreground">
         {renderBlocks(headBlocks, 'h')}
         {ui ? (
-          <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-muted/50" />}>
+          <Suspense fallback={<div className="h-24 animate-pulse rounded-lg bg-muted/50" />}>
             <RichUiView ui={ui} onAsk={onAsk} onNavigate={onNavigate} />
           </Suspense>
         ) : null}
@@ -576,7 +576,7 @@ export function AssistantMessageBody({
           {children}
           {visibleLinks.length > 0 && (
             <div className="border-t border-border/60 pt-2">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">
                 {t('assistant.linksTitle')}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -585,10 +585,10 @@ export function AssistantMessageBody({
                     key={link.href}
                     to={link.href}
                     onClick={() => onNavigate?.()}
-                    className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                    className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-[13px] font-medium leading-snug text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5"
                   >
                     <span className="truncate">{linkLabel(link)}</span>
-                    <ArrowUpRight className="size-3 shrink-0" />
+                    <ArrowUpRight className="size-3.5 shrink-0 text-primary" />
                   </Link>
                 ))}
               </div>

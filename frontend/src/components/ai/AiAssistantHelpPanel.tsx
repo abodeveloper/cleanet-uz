@@ -222,7 +222,7 @@ export function AiAssistantHelpPanel({
                       {hint(ex.id)}
                     </span>
                   </span>
-                  <span className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary/12 px-2 py-1 text-[11px] font-semibold text-primary opacity-90 group-hover:bg-primary group-hover:text-primary-foreground">
+                  <span className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary/12 px-2 py-1 text-[11px] font-semibold text-primary opacity-90 group-hover:bg-primary group-hover:text-primary-foreground">
                     {t('assistant.help.askCta')}
                     <TextCursorInput className="size-3.5" />
                   </span>
