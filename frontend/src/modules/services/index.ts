@@ -30,6 +30,7 @@ export {
 export {
   useWashLines,
   useChangeWashLines,
+  useSetDefaultPolicy,
   missingWashLineJobs,
   jobColumns,
   type JobColumn,
@@ -40,6 +41,7 @@ export {
   type LineTeamRow,
   type WashLine,
   type WashLinesOverview,
+  type MultiJobPolicy,
 } from './wash-lines';
 export {
   filterServicesForFulfillment,

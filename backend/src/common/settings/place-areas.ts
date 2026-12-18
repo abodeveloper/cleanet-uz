@@ -75,11 +75,21 @@ export type LinePlaces = Partial<Record<PlaceStage, string | string[]>>;
 /** Bo'lim bir nechta hudud belgilay oladigan bosqichlar. */
 export const MULTI_PLACE_STAGES: readonly PlaceStage[] = ['drying', 'rack'];
 
+/**
+ * Bo'limda «bir xodim bir nechta vazifani bajara oladimi».
+ * `separate` — yuvish va qadoqlash turli odamlar (kichik sexda ham sifat
+ * nazorati); `anyone` — bir kishi hammasini qiladi (kichik sex uchun mos).
+ * `null`/yo'q — korxona defaulti (`Company.defaultWorkPolicy`) qo'llaniladi.
+ */
+export type MultiJobPolicy = 'separate' | 'anyone';
+
 /** `companies.wash_lines` qatori. */
 export interface WashLine {
   id: string;
   name: string;
   places?: LinePlaces;
+  /** Bo'lim bo'yicha ko'p vazifali siyosat; `null` — korxona defaulti. */
+  multiJobPolicy?: MultiJobPolicy | null;
   // Quritish vaqti bo'limda EMAS — buyum turida (`Service.dryingMinutes`):
   // bir bo'limga gilam ham, ko'rpa ham tushadi, ular bir xil qurimaydi.
 }

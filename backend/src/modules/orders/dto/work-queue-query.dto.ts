@@ -3,19 +3,19 @@ import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
 
-/** Yuvuvchi: queued | washing | done. Qadoqlovchi: queue | packaging | done */
+/** Yuvuvchi: queued | washing | done. Qadoqlovchi: drying | queue | packaging | done */
 export class WorkQueueQueryDto extends IntersectionType(
   SearchPaginationQueryDto,
   DateRangeQueryDto,
 ) {
   @ApiPropertyOptional({
-    enum: ['queued', 'washing', 'done', 'queue', 'packaging'],
+    enum: ['queued', 'washing', 'done', 'drying', 'queue', 'packaging'],
     description:
-      'Yuvuvchi: queued (navbat), washing (men yuvyapman), done (men yuvgan). Qadoqlovchi: queue (navbat), packaging (men qadoqlayapman), done (men qadoqlagan)',
+      'Yuvuvchi: queued (navbat), washing (men yuvyapman), done (men yuvgan). Qadoqlovchi: drying (qurimoqda), queue (navbat), packaging (men qadoqlayapman), done (men qadoqlagan)',
   })
   @IsOptional()
-  @IsIn(['queued', 'washing', 'done', 'queue', 'packaging'])
-  stage?: 'queued' | 'washing' | 'done' | 'queue' | 'packaging';
+  @IsIn(['queued', 'washing', 'done', 'drying', 'queue', 'packaging'])
+  stage?: 'queued' | 'washing' | 'done' | 'drying' | 'queue' | 'packaging';
 
   /** Menejer (ikkala bo‘lim) uchun majburiy: wash | pack. Field rollarda e’tiborsiz. */
   @ApiPropertyOptional({ enum: ['wash', 'pack'] })

@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, MapPin, Pencil, Shirt, Split, Users } from 'lucide-react';
 import {
@@ -13,7 +13,9 @@ import {
   UserAvatar,
 } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
+import { ServiceCategoryDialog } from '@/components/services/ServiceCategoryDialog';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
+import { PolicyOption } from '@/components/services/WashLinePolicyPick';
 import { WashLineWorkerDialog } from '@/components/services/WashLineWorkerDialog';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
@@ -21,16 +23,22 @@ import {
   AREA_NOT_ASKED,
   DEFAULT_AREA_ID,
   LOOSE_LINE,
+  groupServiceCategories,
   kindPath,
   lineTeam,
   lineWorkers,
   missingWashLineJobs,
   useChangeWashLines,
+  useDeleteServiceCategory,
   usePlaceAreas,
+  useServiceCatalog,
   useWashLines,
   type LineTeamRow,
+  type MultiJobPolicy,
   type PlaceAreasOverview,
   type PlaceStage,
+  type ServiceCategory,
+  type WashLine,
   type WashLinesOverview,
 } from '@/modules/services';
 
@@ -88,7 +96,17 @@ function Step({ row, categoryKey, t }: { row: LineTeamRow; categoryKey: string; 
   );
 }
 
-function Items({ data, lineId, t }: { data: WashLinesOverview; lineId: string | null; t: Translate }) {
+function Items({
+  data,
+  lineId,
+  t,
+  onEditPath,
+}: {
+  data: WashLinesOverview;
+  lineId: string | null;
+  t: Translate;
+  onEditPath: (key: string) => void;
+}) {
   const items = data.categories.filter((c) => c.lineId === lineId);
   if (!items.length) return <p className="text-sm text-muted-foreground">{t('washLines.noCategories')}</p>;
   return (
@@ -99,7 +117,7 @@ function Items({ data, lineId, t }: { data: WashLinesOverview; lineId: string | 
             <ServiceArt flat name={c.name} kind={c.kind} size={28} />
             <span className="truncate text-sm font-medium">{c.name}</span>
           </span>
-          <ol className="flex flex-wrap items-center gap-1.5 text-xs">
+          <ol className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs">
             {kindPath(data, lineId, c.key).map((row, i) => (
               <Fragment key={row.kind === 'job' ? row.job : row.work.key}>
                 {i ? (
@@ -113,9 +131,67 @@ function Items({ data, lineId, t }: { data: WashLinesOverview; lineId: string | 
               </Fragment>
             ))}
           </ol>
+          {/* Yo'l — pasportda ochiladi (kategoriya oynasi); Xizmatlarga sakrash yo'q. */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="shrink-0 self-start sm:self-center"
+            onClick={() => onEditPath(c.key)}
+          >
+            <Pencil className="size-3.5" />
+            {t('washLines.editPath')}
+          </Button>
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Bo'limning ko'p vazifa siyosati — pasport «Xodimlar» ichida.
+ * Xodim dialogidagi checkbox qatorlari (JobRow) bilan bir uslub.
+ */
+function LinePolicy({ data, line, t }: { data: WashLinesOverview; line: WashLine; t: Translate }) {
+  const change = useChangeWashLines();
+  const policy = line.multiJobPolicy ?? null;
+  const company = data.defaultWorkPolicy ?? 'anyone';
+  const categoryKeys = data.categories.filter((c) => c.lineId === line.id).map((c) => c.key);
+  const setPolicy = (next: MultiJobPolicy | null) =>
+    change.mutate({
+      kind: 'save',
+      id: line.id,
+      name: line.name,
+      categoryKeys,
+      multiJobPolicy: next,
+    });
+  const companyHint = company === 'separate' ? t('washLines.policySeparate') : t('washLines.policyAnyone');
+
+  return (
+    <fieldset className="mb-5 space-y-1" role="radiogroup" aria-label={t('washLines.linePolicyHint')}>
+      <p className="mb-1.5 text-sm text-muted-foreground">{t('washLines.linePolicyHint')}</p>
+      <PolicyOption
+        label={t('washLines.policyDefault')}
+        hint={companyHint}
+        checked={policy === null}
+        disabled={change.isPending}
+        onChange={() => setPolicy(null)}
+      />
+      <PolicyOption
+        label={t('washLines.policySeparate')}
+        hint={t('washLines.policySeparateHint')}
+        checked={policy === 'separate'}
+        disabled={change.isPending}
+        onChange={() => setPolicy('separate')}
+      />
+      <PolicyOption
+        label={t('washLines.policyAnyone')}
+        hint={t('washLines.policyAnyoneHint')}
+        checked={policy === 'anyone'}
+        disabled={change.isPending}
+        onChange={() => setPolicy('anyone')}
+      />
+    </fieldset>
   );
 }
 
@@ -151,12 +227,12 @@ function Staff({ data, lineId, onPick, t }: { data: WashLinesOverview; lineId: s
 }
 
 /**
- * Bitta bo'lim sahifasi: buyum turlari — har biri o'z yo'li bilan, joylar va
- * xodimlar. Qo'shimcha ish buyum turi qatorida turadi: u buyum darajasidagi
- * ish («Dazmol» — pardada, yostiqda emas).
- * Rad etilgan (egasi, 2026-12-10): hamma bo'lim bitta sahifada kartalar bilan —
- * avval yorliq/qiymat qatorlari, keyin bo'lim yo'li («ish oqimi»): ikkinchisida
- * dazmol bo'limdagi hamma buyumning qadamidek ko'rinardi.
+ * Bo'lim pasporti — shu bo'limning bitta sozlash joyi (egasi, 2026-12-17):
+ * buyumlar + yo'l (joyida tahrir), jamoa + siyosat, joylar.
+ * Qo'shimcha ish buyum turi qatorida: «Dazmol» — pardada, yostiqda emas.
+ * Rad etilgan (2026-12-10): hamma bo'lim bitta sahifada; bo'lim yo'li («ish
+ * oqimi»); (2026-12-16) yo'l uchun Xizmatlarga sakrash — egasi pasportda
+ * qolishni xohlaydi.
  */
 export function WashLinePage() {
   const { t } = useTranslation();
@@ -164,10 +240,15 @@ export function WashLinePage() {
   const navigate = useNavigate();
   const { data, isError, refetch } = useWashLines();
   const { data: areas } = usePlaceAreas();
+  const { data: catalog } = useServiceCatalog();
+  const categories = useMemo(() => groupServiceCategories(catalog ?? []), [catalog]);
   const change = useChangeWashLines();
+  const deleteCategory = useDeleteServiceCategory();
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [workerId, setWorkerId] = useState<string | null>(null);
+  const [pathCategory, setPathCategory] = useState<ServiceCategory | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<ServiceCategory | null>(null);
   const back = { to: '/workshop/lines', label: t('washLines.title') };
 
   if (isError && !data) {
@@ -232,9 +313,18 @@ export function WashLinePage() {
         }
       >
         <DetailSection icon={Shirt} title={t('washLines.items')} description={t('washLines.itemsHint')}>
-          <Items data={data} lineId={id} t={t} />
+          <Items
+            data={data}
+            lineId={id}
+            t={t}
+            onEditPath={(key) => {
+              const cat = categories.find((c) => c.key === key);
+              if (cat) setPathCategory(cat);
+            }}
+          />
         </DetailSection>
         <DetailSection icon={Users} title={t('washLines.staff')} description={t('washLines.staffHint')}>
+          {line ? <LinePolicy data={data} line={line} t={t} /> : null}
           <Staff data={data} lineId={id} onPick={setWorkerId} t={t} />
         </DetailSection>
       </DetailLayout>
@@ -250,6 +340,16 @@ export function WashLinePage() {
         />
       ) : null}
       {worker ? <WashLineWorkerDialog data={data} worker={worker} onClose={() => setWorkerId(null)} /> : null}
+      {pathCategory ? (
+        <ServiceCategoryDialog
+          category={pathCategory}
+          onClose={() => setPathCategory(null)}
+          onDelete={() => {
+            setCategoryToDelete(pathCategory);
+            setPathCategory(null);
+          }}
+        />
+      ) : null}
       <ConfirmDialog
         open={removing}
         onOpenChange={setRemoving}
@@ -259,6 +359,20 @@ export function WashLinePage() {
           line && change.mutate({ kind: 'remove', id: line.id }, { onSuccess: () => navigate(back.to, { replace: true }) })
         }
         isLoading={change.isPending}
+      />
+      <ConfirmDialog
+        open={!!categoryToDelete}
+        onOpenChange={(open) => !open && setCategoryToDelete(null)}
+        title={t('servicesPage.category.deleteTitle')}
+        description={t('servicesPage.category.deleteText', {
+          name: categoryToDelete?.name ?? '',
+          count: categoryToDelete?.types.length ?? 0,
+        })}
+        onConfirm={() =>
+          categoryToDelete &&
+          deleteCategory.mutate(categoryToDelete.key, { onSuccess: () => setCategoryToDelete(null) })
+        }
+        isLoading={deleteCategory.isPending}
       />
     </div>
   );

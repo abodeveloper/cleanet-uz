@@ -40,4 +40,13 @@ export class WorkshopLocationsQueryDto extends SearchPaginationQueryDto {
   @IsString()
   @MaxLength(64)
   areaId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Yuvish bo‘limi id yoki `none` (bo‘limsiz). Bo‘sh = barcha bo‘limlar',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  washLine?: string;
 }

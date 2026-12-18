@@ -123,10 +123,10 @@ export function useWarehouseLocations(enabled = true) {
 }
 
 /** Sex joylari bo‘lim sonlari (quritish / javon / sexdagi joy). */
-export function useWorkshopLocationCounts(enabled = true) {
+export function useWorkshopLocationCounts(enabled = true, washLine?: string | null) {
   return useQuery({
-    queryKey: queryKeys.orders.workshopLocationCounts,
-    queryFn: ordersApi.getWorkshopLocationCounts,
+    queryKey: [...queryKeys.orders.workshopLocationCounts, washLine ?? null],
+    queryFn: () => ordersApi.getWorkshopLocationCounts(washLine),
     enabled,
     staleTime: 30 * 1000,
   });

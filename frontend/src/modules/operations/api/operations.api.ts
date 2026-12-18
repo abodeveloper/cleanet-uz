@@ -267,6 +267,9 @@ export type WorkshopItemCard = {
   intakeAreaName?: string | null;
   dryingAreaName?: string | null;
   rackAreaName?: string | null;
+  /** Quritish holati; eski serverda yo‘q bo‘lishi mumkin. */
+  washedAt?: string | null;
+  dryReadyAt?: string | null;
   isLead?: boolean;
   share?: string | null;
   /** O'lchov — `formatItemMeasure` uchun. */

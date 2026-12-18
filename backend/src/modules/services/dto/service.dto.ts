@@ -28,6 +28,7 @@ import {
   ServiceFulfillmentScope,
   ServiceUnitType,
 } from '../../../common/enums';
+import type { MultiJobPolicy } from '../../../common/settings/place-areas';
 
 /** Xizmat tavsifining eng ko'p uzunligi — bot javobi tor. */
 export const SERVICE_DESCRIPTION_MAX = 500;
@@ -371,6 +372,15 @@ export class SaveWashLineDto {
   @ArrayMaxSize(200)
   @IsString({ each: true })
   categoryKeys: string[];
+
+  /**
+   * Bo'lim bo'yicha ko'p vazifali siyosat. `null`/berilmagan — korxona
+   * defaulti (`Company.defaultWorkPolicy`) qo'llaniladi.
+   */
+  @ApiPropertyOptional({ enum: ['separate', 'anyone'] })
+  @IsOptional()
+  @IsIn(['separate', 'anyone'])
+  multiJobPolicy?: MultiJobPolicy | null;
 }
 
 export class WashLineWorkerDto {

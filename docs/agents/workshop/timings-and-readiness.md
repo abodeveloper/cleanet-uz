@@ -21,14 +21,23 @@ comes, how long an express order waits all differ per company.
   dropped the same day) fits. Migration `ServiceDryingMinutes1797500000000` copied the line value, else the
   company value, into every workshop service. The company key stays in `COMPANY_TIMINGS` ONLY as the fallback
   for items washed before (empty `dry_ready_at`); it is no longer in Settings or the AI settings list.
+- **Default drying time by item KIND** (owner, 2026-12-17 — a flat 4 h for every kind was rejected
+  the same day: carpet ≠ mattress): `defaultDryingMinutesFor` / `DEFAULT_DRYING_MINUTES_BY_KIND`
+  (carpet 4 h, quilt 6 h, mattress 8 h, pillow/curtain 3 h, toy 2 h, …). Migration
+  `DefaultDryingMinutes1798200000000` first filled nulls with 240; `DryingMinutesByKind1798300000000`
+  retargets those 240s by `item_kind` and refreshes washed `dry_ready_at`. New services use the kind
+  default. Category dialog still overrides per kind; clearing the field means no reminder.
+  Fallback constant `DEFAULT_SERVICE_DRYING_MINUTES` (240) remains for unknown kinds.
 - It is FROZEN on the item at wash end (`order_items.dry_ready_at`; no drying time → `washedAt` itself, so the
   old company fallback never applies to a new wash). Every reader goes through `dryReadyAtOf`.
-- **Drying is a REMINDER, not a gate** (owner, 2026-12-09). A washed item shows in the packer queue at once;
-  the card shows «Quriyapti · N o'tdi · odatda M» (`DryingStatus`), green «Qurigan bo'lishi mumkin» when the
-  time is up. Starting packing early only asks «qurigani aniqmi?» in the confirm dialog. When the time is up
-  the scheduler sends `item_dry_ready` («Buyum qurigan bo'lishi mumkin») to packers (`dryingReadyReminders`).
-  Rejected: the old gate (`applyDryingFilter` hid the item, `ensureDried` refused `startPackaging`) — weather
-  and season change drying; whether it is dry is a human check. Guard `workshop-gates.spec.ts` keeps it a reminder.
+- **Drying is a REMINDER, not a gate** (owner, 2026-12-09; pack UI split 2026-12-17). A washed item with a
+  drying place or kind time sits on pack «Qurimoqda» (`stage=drying`); pack `stage=queue` is the rest.
+  The card shows «Quriyapti · N o'tdi · odatda M» (`DryingStatus`), green «Qurigan bo'lishi mumkin» when the
+  time is up. Starting packing from drying (including early) only asks «qurigani aniqmi?» in the confirm
+  dialog. When the time is up the scheduler sends `item_dry_ready` («Buyum qurigan bo'lishi mumkin») to
+  packers (`dryingReadyReminders`). Rejected: the old gate (`applyDryingFilter` hid the item,
+  `ensureDried` refused `startPackaging`) — weather and season change drying; whether it is dry is a human
+  check. Guard `workshop-gates.spec.ts` keeps it a reminder. Pack tabs are visibility, not a gate.
 - **The scheduler sees all companies in one tick**, so the query window opens on the WIDEST setting,
   then each order is filtered with its own company's limit (`CompanyTimingsService.forCompanies` —
   one query, no N+1).

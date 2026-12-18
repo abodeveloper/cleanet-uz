@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CheckCircle2, ListOrdered, Loader2, Package } from 'lucide-react';
+import { CheckCircle2, ListOrdered, Loader2, Package, Wind } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { DateRangeFilter, ListToolbar, PaginatedListView } from '@/components/common';
 import { SceneIllustration, washQueueScene } from '@/components/illustrations';
@@ -17,11 +17,14 @@ import {
   taskMainTabsShell,
   taskMainTabsTrigger,
 } from '@/pages/tasks/TaskTabStyles';
-import { lineParam, useDoneCount, WORK_STAGES, type Side } from './labor-query';
+import { DryingPanel } from './DryingPanel';
+import { lineParam, useDoneCount, usePackStageCount, WORK_STAGES, type Side } from './labor-query';
 
 const TABS = {
   wash: ['queued', 'washing', 'done'],
-  pack: ['queue', 'packaging', 'done'],
+  // Pipeline: qurimoqda → navbat → qo‘lda → bajarilgan. Ochilganda «queue»
+  // (ish), «drying» birinchi tab emas (egasi, 2026-12-17).
+  pack: ['drying', 'queue', 'packaging', 'done'],
 } as const;
 
 /**
@@ -29,41 +32,90 @@ const TABS = {
  * har buyum TO'LIQ karta (`QueueItemCard`): qabul joyi, qancha vaqtdan beri,
  * o'lcham, narx, jamoa. Ixcham qatorlar bir kun turdi va rad etildi
  * (egasi, 2026-12-15): «hech narsani ko'rib bo'lmaydi».
+ * «Qurimoqda» — qadoqlash sahifasida; yuvishda emas (egasi, 2026-12-17).
  */
 export function WorkerQueue({ lineId, side, step }: { lineId: string; side: Side; step: WorkshopLineStep }) {
   const { t } = useTranslation();
   const keys = TABS[side];
-  const [tab, setTab] = useUrlTabs<string>('tab', keys, keys[0]);
+  const wash = side === 'wash';
+  // Qadoqlash: tartib pipeline, lekin birinchi ochiladigan — ish navbati.
+  const [tab, setTab] = useUrlTabs<string>('tab', keys, wash ? 'queued' : 'queue');
   const doneToday = useDoneCount(lineId, side, 'today');
   const doneTotal = useDoneCount(lineId, side);
-  const wash = side === 'wash';
-  const stages = [
-    {
-      value: keys[0],
-      icon: wash ? ListOrdered : Package,
-      label: t(wash ? 'tasks.queue.tabQueued' : 'tasks.queue.tabPackagingQueue'),
-      short: t('tasks.queue.tabQueueShort'),
-      empty: t(wash ? 'tasks.queue.emptyQueued' : 'tasks.queue.emptyPackagingQueue'),
-      count: step.waiting,
-      illustration: wash ? <SceneIllustration scene={washQueueScene(doneToday)} /> : undefined,
-    },
-    {
-      value: keys[1],
-      icon: Loader2,
-      label: t(wash ? 'tasks.queue.tabWashing' : 'tasks.queue.tabPackaging'),
-      short: t(wash ? 'tasks.queue.tabWashing' : 'tasks.queue.tabPackaging'),
-      empty: t(wash ? 'tasks.queue.emptyWashing' : 'tasks.queue.emptyPackaging'),
-      count: step.active,
-    },
-    {
-      value: keys[2],
-      icon: CheckCircle2,
-      label: t('tasks.queue.tabDone'),
-      short: t('tasks.queue.tabDoneShort'),
-      empty: t('tasks.queue.emptyDone'),
-      count: doneTotal,
-    },
-  ];
+  const dryingCount = usePackStageCount(lineId, 'drying');
+  const packReadyCount = usePackStageCount(lineId, 'queue');
+
+  const stages: {
+    value: string;
+    icon: typeof ListOrdered;
+    label: string;
+    short: string;
+    empty: string;
+    count: number | undefined;
+    illustration?: ReactNode;
+  }[] = wash
+    ? [
+        {
+          value: 'queued',
+          icon: ListOrdered,
+          label: t('tasks.queue.tabQueued'),
+          short: t('tasks.queue.tabQueueShort'),
+          empty: t('tasks.queue.emptyQueued'),
+          count: step.waiting,
+          illustration: <SceneIllustration scene={washQueueScene(doneToday)} />,
+        },
+        {
+          value: 'washing',
+          icon: Loader2,
+          label: t('tasks.queue.tabWashing'),
+          short: t('tasks.queue.tabWashing'),
+          empty: t('tasks.queue.emptyWashing'),
+          count: step.active,
+        },
+        {
+          value: 'done',
+          icon: CheckCircle2,
+          label: t('tasks.queue.tabDone'),
+          short: t('tasks.queue.tabDoneShort'),
+          empty: t('tasks.queue.emptyDone'),
+          count: doneTotal,
+        },
+      ]
+    : [
+        {
+          value: 'drying',
+          icon: Wind,
+          label: t('tasks.queue.tabDrying'),
+          short: t('tasks.queue.tabDryingShort'),
+          empty: t('tasks.queue.emptyDrying'),
+          count: dryingCount,
+        },
+        {
+          value: 'queue',
+          icon: Package,
+          label: t('tasks.queue.tabPackagingQueue'),
+          short: t('tasks.queue.tabQueueShort'),
+          empty: t('tasks.queue.emptyPackagingQueue'),
+          count: packReadyCount,
+        },
+        {
+          value: 'packaging',
+          icon: Loader2,
+          label: t('tasks.queue.tabPackaging'),
+          short: t('tasks.queue.tabPackaging'),
+          empty: t('tasks.queue.emptyPackaging'),
+          count: step.active,
+        },
+        {
+          value: 'done',
+          icon: CheckCircle2,
+          label: t('tasks.queue.tabDone'),
+          short: t('tasks.queue.tabDoneShort'),
+          empty: t('tasks.queue.emptyDone'),
+          count: doneTotal,
+        },
+      ];
+
   return (
     <Tabs value={tab} onValueChange={setTab}>
       <div className={taskMainTabsShell}>
@@ -82,7 +134,11 @@ export function WorkerQueue({ lineId, side, step }: { lineId: string; side: Side
       </div>
       {stages.map(({ value, empty, illustration }) => (
         <TabsContent key={value} value={value} className="mt-5 space-y-4">
-          <StagePanel lineId={lineId} side={side} stage={value} empty={empty} illustration={illustration} />
+          {value === 'drying' ? (
+            <DryingPanel lineId={lineId} />
+          ) : (
+            <StagePanel lineId={lineId} side={side} stage={value} empty={empty} illustration={illustration} />
+          )}
         </TabsContent>
       ))}
     </Tabs>

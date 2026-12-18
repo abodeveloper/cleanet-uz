@@ -23,22 +23,29 @@ import type { WorkshopItemCard, WorkshopWorker } from '@/modules/operations';
 import { useOrderFormData, type QueueItem } from '@/modules/orders';
 import { AssignWorkerDialog } from './AssignWorkerDialog';
 import { DoneStep } from './DoneStep';
+import { DryingOfficeBoard } from './DryingPanel';
 import { ItemChip } from './ItemChip';
-import { lineParam, useDoneCount, WORK_STAGES, type Side } from './labor-query';
+import { lineParam, useDoneCount, usePackStageCount, WORK_STAGES, type Side } from './labor-query';
 import { useLineTeam } from './use-line-team';
 
-const TABS = ['team', 'queue', 'done'] as const;
+const WASH_TABS = ['team', 'queue', 'done'] as const;
+/** Ofis: jamoa (hozir) birinchi; keyin pipeline — qurimoqda → navbat → bajarilgan. */
+const PACK_TABS = ['team', 'drying', 'queue', 'done'] as const;
 const GRID = 'grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3';
 
 /**
  * Ofisning yuvish yoki qadoqlash sahifasi: har xodim qo'lidagi buyumlari bilan,
  * navbat va bajarilgan ish. Jamoa doskasi bir kun olib tashlangan edi —
  * egasi qaytartirdi (2026-12-15): kim nimani yuvayotgani ko'rinmay qolgan.
+ * «Qurimoqda» — qadoqlashda (yuvishda emas); bo‘lim emas (egasi, 2026-12-17).
  */
 export function OfficeBoard({ lineId, side, step }: { lineId: string; side: Side; step: WorkshopLineStep }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useUrlTabs('tab', TABS, 'team');
+  const tabsAllowed = side === 'wash' ? WASH_TABS : PACK_TABS;
+  const [tab, setTab] = useUrlTabs('tab', tabsAllowed, 'team');
   const done = useDoneCount(lineId, side);
+  const dryingCount = usePackStageCount(lineId, 'drying');
+  const packReadyCount = usePackStageCount(lineId, 'queue');
   const [assignItem, setAssignItem] = useState<WorkshopItemCard | null>(null);
   const [manageItem, setManageItem] = useState<WorkshopItemCard | null>(null);
   const labelGate = useLabelGate();
@@ -47,14 +54,22 @@ export function OfficeBoard({ lineId, side, step }: { lineId: string; side: Side
       { orderId: item.orderId, itemId: item.itemId, step: side === 'wash' ? 'wash_start' : 'pack_start' },
       () => setAssignItem(item),
     );
-  const tabs = [
-    { key: 'team', label: t(side === 'wash' ? 'linePage.washing' : 'linePage.packing'), count: step.active },
-    { key: 'queue', label: t('linePage.queue'), count: step.waiting },
-    { key: 'done', label: t('linePage.done'), count: done },
-  ] as const;
+  const tabs =
+    side === 'pack'
+      ? [
+          { key: 'team' as const, label: t('linePage.packing'), count: step.active },
+          { key: 'drying' as const, label: t('linePage.status.drying'), count: dryingCount },
+          { key: 'queue' as const, label: t('linePage.queue'), count: packReadyCount },
+          { key: 'done' as const, label: t('linePage.done'), count: done },
+        ]
+      : [
+          { key: 'team' as const, label: t('linePage.washing'), count: step.active },
+          { key: 'queue' as const, label: t('linePage.queue'), count: step.waiting },
+          { key: 'done' as const, label: t('linePage.done'), count: done },
+        ];
   return (
     <div className="space-y-5">
-      <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof TABS)[number])}>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof tabsAllowed)[number])}>
         <div className={segmentTabsShell}>
           <TabsList className={segmentTabsList}>
             {tabs.map(({ key, label, count }) => (
@@ -70,6 +85,8 @@ export function OfficeBoard({ lineId, side, step }: { lineId: string; side: Side
         <TeamBoard lineId={lineId} side={side} onAssign={onAssign} onManage={setManageItem} />
       ) : tab === 'queue' ? (
         <QueueBoard lineId={lineId} side={side} onAssign={onAssign} onManage={setManageItem} />
+      ) : tab === 'drying' ? (
+        <DryingOfficeBoard lineId={lineId} onAssign={onAssign} onManage={setManageItem} />
       ) : (
         <DoneStep lineId={lineId} side={side} />
       )}
@@ -195,6 +212,8 @@ function queueCard(item: QueueItem): WorkshopItemCard {
     area: item.area,
     quantity: item.quantity,
     unitType: item.unitType as WorkshopItemCard['unitType'],
+    washedAt: item.washedAt,
+    dryReadyAt: item.dryReadyAt,
   };
 }
 

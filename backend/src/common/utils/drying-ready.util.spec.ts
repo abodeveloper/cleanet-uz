@@ -1,4 +1,8 @@
-import { dryReadyAtOf } from './drying-ready.util';
+import {
+  defaultDryingMinutesFor,
+  DEFAULT_DRYING_MINUTES_BY_KIND,
+  dryReadyAtOf,
+} from './drying-ready.util';
 
 describe('dryReadyAtOf', () => {
   const washedAt = new Date('2026-12-09T10:00:00Z');
@@ -19,5 +23,22 @@ describe('dryReadyAtOf', () => {
     );
     expect(dryReadyAtOf({ washedAt, dryReadyAt: null }, 0)).toBeNull();
     expect(dryReadyAtOf({ washedAt: null, dryReadyAt: null }, 4)).toBeNull();
+  });
+});
+
+describe('defaultDryingMinutesFor', () => {
+  it('turlar farq qiladi — gilam va matras bir xil emas', () => {
+    expect(defaultDryingMinutesFor('carpet')).toBe(
+      DEFAULT_DRYING_MINUTES_BY_KIND.carpet,
+    );
+    expect(defaultDryingMinutesFor('mattress')).toBe(
+      DEFAULT_DRYING_MINUTES_BY_KIND.mattress,
+    );
+    expect(defaultDryingMinutesFor('carpet')).not.toBe(
+      defaultDryingMinutesFor('mattress'),
+    );
+    expect(defaultDryingMinutesFor('quilt')).toBeGreaterThan(
+      defaultDryingMinutesFor('pillow'),
+    );
   });
 });

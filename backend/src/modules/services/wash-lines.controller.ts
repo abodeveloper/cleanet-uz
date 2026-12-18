@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
+import type { MultiJobPolicy } from '../../common/settings/place-areas';
 import { SaveWashLineDto, WashLineWorkerDto } from './dto/service.dto';
 import { WashLinesService } from './wash-lines.service';
 
@@ -42,6 +43,12 @@ export class WashLinesController {
     @Body() dto: WashLineWorkerDto,
   ) {
     return this.washLines.setWorker(workerId, dto);
+  }
+
+  /** Korxona default siyosati — bo'limda aniq siyosat belgilanmagan bo'lsa qo'llaniladi. */
+  @Put('default-policy')
+  setDefaultPolicy(@Body() body: { policy: MultiJobPolicy }) {
+    return this.washLines.setDefaultPolicy(body.policy);
   }
 
   @Put(':id')

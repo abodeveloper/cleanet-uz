@@ -100,8 +100,15 @@ export function WashLineDialog({
           className="flex min-h-0 flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault();
+            // Siyosat pasportning «Xodimlar» bo'limida — bu oyna faqat
+            // nom, buyumlar va joylar (egasi, 2026-12-16).
             change.mutate(
-              { kind: 'save', id: line?.id ?? null, name, categoryKeys: picked },
+              {
+                kind: 'save',
+                id: line?.id ?? null,
+                name,
+                categoryKeys: picked,
+              },
               {
                 onSuccess: (saved) => {
                   const lineId =

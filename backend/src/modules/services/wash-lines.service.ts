@@ -33,6 +33,7 @@ import {
   type WorkshopJobs,
   type WorkshopWorker,
 } from '../../common/utils/workshop-labor.util';
+import type { MultiJobPolicy } from '../../common/settings/place-areas';
 import { Company } from '../../entities/company.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
@@ -87,7 +88,7 @@ export class WashLinesService {
     const [company, services, workers] = await Promise.all([
       manager.findOne(Company, {
         where: { id: companyId },
-        select: ['id', 'washLines'],
+        select: ['id', 'washLines', 'defaultWorkPolicy'],
       }),
       this.serviceRepo.find({
         where: { companyId },
@@ -145,6 +146,8 @@ export class WashLinesService {
     const grants = workGrants(active);
     return {
       lines,
+      /** Korxona defaulti — bo'limda siyosat belgilanmagan bo'lsa shu qo'llaniladi. */
+      defaultWorkPolicy: company?.defaultWorkPolicy ?? 'anyone',
       works: works.map((x) => {
         const categoryKeys = [...(workKinds.get(x.key) ?? [])].filter((k) =>
           categories.has(k),
@@ -182,15 +185,23 @@ export class WashLinesService {
       if (id) {
         const line = lines.find((l) => l.id === id);
         if (!line) throw new NotFoundException('Bo‘lim topilmadi');
-        // Joy hududlari va quritish vaqti saqlanib qoladi.
-        lines[lines.indexOf(line)] = { ...line, name };
+        // Joy hududlari va quritish vaqti saqlanib qoladi. Siyosat berilmagan
+        // bo'lsa oldingisi qoladi (`undefined`), `null` — defaultga qaytadi.
+        lines[lines.indexOf(line)] = {
+          ...line,
+          name,
+          multiJobPolicy:
+            dto.multiJobPolicy !== undefined
+              ? dto.multiJobPolicy
+              : (line.multiJobPolicy ?? null),
+        };
       } else {
         if (lines.length >= WASH_LINES_MAX) {
           throw new BadRequestException(
             `Ko‘pi bilan ${WASH_LINES_MAX} ta bo‘lim ochiladi`,
           );
         }
-        lines.push({ id: lineId, name });
+        lines.push({ id: lineId, name, multiJobPolicy: dto.multiJobPolicy ?? null });
       }
       const keys = new Set(dto.categoryKeys);
       const repo = manager.getRepository(Service);
@@ -252,9 +263,26 @@ export class WashLinesService {
     }
     const company = await manager.findOneOrFail(Company, {
       where: { id: companyId },
-      select: ['id', 'washLines'],
+      select: ['id', 'washLines', 'defaultWorkPolicy'],
     });
     const lines = company.washLines ?? [];
+    // «Ajratilgan» siyosатli bo'limda yuvish va qadoqlash bir xil xodimga
+    // biriktirilmaydi — egasi tanlagan qattiq cheglov (2026-12-16).
+    const policyOf = (lineId: string) =>
+      lines.find((l) => l.id === lineId)?.multiJobPolicy ??
+      company.defaultWorkPolicy ??
+      'anyone';
+    const conflict = dto.wash.filter(
+      (id) => dto.pack.includes(id) && policyOf(id) === 'separate',
+    );
+    if (conflict.length) {
+      const names = conflict
+        .map((id) => lines.find((l) => l.id === id)?.name ?? id)
+        .join(', ');
+      throw new BadRequestException(
+        `«${names}» bo'limi «ajratilgan» siyosatda — yuvish va qadoqlashni bitta xodimga berib bo'lmaydi`,
+      );
+    }
     const label = (w: User) => ({
       workshopWorker: [
         w.fullName,
@@ -302,6 +330,23 @@ export class WashLinesService {
       workshopWorks: works,
     });
     await this.audit(companyId, before, label(worker));
+    return this.overview();
+  }
+
+  /**
+   * Korxona default siyosati — bo'limda aniq siyosat belgilanmagan
+   * (`multiJobPolicy === null`) bo'lsa shu qiymat qo'llaniladi.
+   */
+  async setDefaultPolicy(policy: MultiJobPolicy) {
+    if (policy !== 'separate' && policy !== 'anyone') {
+      throw new BadRequestException(
+        'Siyosat «separate» yoki «anyone» qiymatini oladi',
+      );
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    await this.serviceRepo.manager.update(Company, companyId, {
+      defaultWorkPolicy: policy,
+    });
     return this.overview();
   }
 
