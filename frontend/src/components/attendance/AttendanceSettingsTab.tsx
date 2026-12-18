@@ -800,7 +800,7 @@ export function AttendanceSettingsTab() {
                       className={cn(
                         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
                         online
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/12 dark:text-emerald-400'
                           : 'bg-muted text-muted-foreground',
                       )}
                     >

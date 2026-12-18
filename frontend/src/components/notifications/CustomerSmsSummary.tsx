@@ -90,9 +90,9 @@ export function SmsVerdict({
           <span
             className={cn(
               'flex size-11 shrink-0 items-center justify-center rounded-xl',
-              tone === 'ok' && 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
-              tone === 'warn' && 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
-              tone === 'danger' && 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400',
+              tone === 'ok' && 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/12 dark:text-emerald-400',
+              tone === 'warn' && 'bg-amber-100 text-amber-700 dark:bg-amber-400/12 dark:text-amber-400',
+              tone === 'danger' && 'bg-red-100 text-red-700 dark:bg-red-400/12 dark:text-red-400',
               tone === 'muted' && 'bg-muted text-muted-foreground',
             )}
           >

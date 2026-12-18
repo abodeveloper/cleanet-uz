@@ -197,10 +197,10 @@ picture.
   van), washer `heroWasher` (helmet, brush, carpet), on-site washer `heroOnSite`
   (house, bucket), packager `heroPackager` (apron, rack), super admin `heroPlatform`
   (laptop, companies). This is a role PICTURE, not a state: no data-dependent verdict.
-- The card background is dark in the light theme and light green in the dark theme, so
-  parts must read in both (the till body is white: a green body merged into the
-  background). Green marks sit in a white circle so they do not merge with the green
-  background in the dark theme. Chosen style and rejected variants:
+- The card background is dark in both themes (dark green in light, graphite to deep green
+  in dark since 2026-12-18; the bright green slab hurt the eyes), so parts must read on
+  dark (the till body is white: a green body merged into the background). Green marks sit
+  in a white circle. Chosen style and rejected variants:
   [ADR 0010](../../decisions/0010-auth-ui-platform.md#character-style-of-scene-illustrations).
 - Guard: `scene-rules.spec.ts`. When checking by headless screenshot, a one-shot
   animation can stay on the first frame: check with `prefers-reduced-motion`.
@@ -228,8 +228,8 @@ items; check both places when you add or rename a page.
 ## Look of lists, header and messages (owner, 2026-12-18)
 Palette from the logo: green, black, white.
 - **Green** is for the main action button, the active menu mark, the page title icon and
-  «ready». A selected segment tab and the current page number are BLACK (white in dark
-  theme): with both green nobody saw which one was the action.
+  «ready». A selected segment tab and the current page number are BLACK (soft grey
+  in dark theme): with both green nobody saw which one was the action.
 - `PageHeader`: the icon stands in the title row, green, without a tinted tile.
 - List page: search, filters, table and pagination sit in ONE card (`ListToolbar`,
   `PaginatedListView` with `toolbar`). Filters are grey; an active one has a black border
@@ -253,3 +253,22 @@ Palette from the logo: green, black, white.
 - The page scrollbar stays in place on computers (`index.css`): Radix hid it when a menu opened
   and the docked panel and header jumped 6px. Rejected: `scrollbar-gutter` — Chrome on a Mac
   reserved no space.
+
+## Dark theme (owner, 2026-12-18)
+- Surfaces are neutral graphite and get LIGHTER with each layer: page → header and sidebar →
+  card → popover (`.dark` in `index.css`). Green only for the action, the active mark and
+  «ready». Rejected: the former all-teal theme (`#002a30`) — page, card and button were one
+  hue and the owner called it suffocating; also rejected near-black.
+- A coloured fill in dark is a soft tint of the same colour, `dark:bg-amber-400/12`. Never
+  `*-950` (turns brown on graphite) and never `bg-black/*` (looks like a hole).
+- The theme is saved on the account, so two browsers with one login switch each other.
+
+## Opening screen (owner, 2026-12-18)
+The logo drop fills with water while the app loads. It lives in `frontend/index.html`, not in
+React: the bundle is several MB and the page used to stay blank until it arrived.
+- `hideSplash` (`frontend/src/lib/splash.ts`) closes it after the first render. No minimum
+  time on purpose: it would cost everyone time on every refresh.
+- `cssAfterSplash` (`frontend/vite.config.ts`) moves the stylesheet link below the splash,
+  otherwise the browser paints nothing until the CSS is loaded.
+- If the script fails to load, the splash shows the reason and a retry button.
+- The Kabinet (`/tg`, `/c`) shows only the drop, no name: the customer knows the company.

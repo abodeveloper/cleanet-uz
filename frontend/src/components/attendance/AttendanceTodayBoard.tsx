@@ -88,7 +88,7 @@ const GROUP_DOT: Record<AttendanceGroup, string> = {
 
 /** Tizim hukmi belgisi: kechikdi, erta ketdi. */
 const FLAG_CLASS =
-  'inline-flex rounded-full bg-amber-100 px-2 py-0.5 font-medium whitespace-nowrap text-amber-800 dark:bg-amber-950/40 dark:text-amber-300';
+  'inline-flex rounded-full bg-amber-100 px-2 py-0.5 font-medium whitespace-nowrap text-amber-800 dark:bg-amber-400/12 dark:text-amber-300';
 
 const METRIC_ICON: Record<TodayMetricKind, LucideIcon> = {
   arrived: CircleCheck,

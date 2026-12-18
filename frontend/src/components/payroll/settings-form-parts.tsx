@@ -106,7 +106,7 @@ export function RateInput({
         className={cn(
           'h-10 border-border/80 bg-card pr-14 font-semibold tabular-nums shadow-none',
           isUnset &&
-            'border-amber-400 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/20',
+            'border-amber-400 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-400/8',
         )}
       />
       <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs tabular-nums text-muted-foreground">

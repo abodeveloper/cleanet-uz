@@ -102,9 +102,9 @@ function WorkItemList({ items }: { items: PlanWorkItem[] }) {
               className={cn(
                 'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md',
                 item.kind === 'percent' &&
-                  'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
+                  'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400',
                 item.kind === 'fixed' &&
-                  'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
+                  'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400',
                 item.kind === 'service' && 'bg-primary/10 text-primary',
                 item.kind === 'info' && 'bg-muted text-muted-foreground',
               )}
@@ -327,7 +327,7 @@ export function CompensationPlanCard({
               'flex flex-col justify-between rounded-2xl px-4 py-4',
               workOnly
                 ? 'bg-muted/40 ring-1 ring-border/50'
-                : 'bg-sky-50/80 ring-1 ring-sky-200/70 dark:bg-sky-950/30 dark:ring-sky-800/40',
+                : 'bg-sky-50/80 ring-1 ring-sky-200/70 dark:bg-sky-400/12 dark:ring-sky-800/40',
             )}
           >
             <div className="flex items-center gap-2.5">
@@ -336,7 +336,7 @@ export function CompensationPlanCard({
                   'flex size-9 shrink-0 items-center justify-center rounded-xl',
                   workOnly
                     ? 'bg-background text-muted-foreground ring-1 ring-border/60'
-                    : 'bg-sky-100 text-sky-700 dark:bg-sky-900/60 dark:text-sky-300',
+                    : 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
                 )}
               >
                 {workOnly ? (

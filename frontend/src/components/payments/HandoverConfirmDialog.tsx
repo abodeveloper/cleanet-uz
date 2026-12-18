@@ -70,23 +70,23 @@ const DISPUTE_META: Record<
 };
 
 const toneSelected: Record<string, string> = {
-  red: 'border-red-300 bg-red-50/80 ring-1 ring-red-200/80 dark:border-red-800/50 dark:bg-red-950/25 dark:ring-red-900/40',
+  red: 'border-red-300 bg-red-50/80 ring-1 ring-red-200/80 dark:border-red-800/50 dark:bg-red-400/8 dark:ring-red-900/40',
   amber:
-    'border-amber-300 bg-amber-50/80 ring-1 ring-amber-200/80 dark:border-amber-700/50 dark:bg-amber-950/25 dark:ring-amber-900/40',
+    'border-amber-300 bg-amber-50/80 ring-1 ring-amber-200/80 dark:border-amber-700/50 dark:bg-amber-400/8 dark:ring-amber-900/40',
   slate:
-    'border-slate-300 bg-slate-50/80 ring-1 ring-slate-200/80 dark:border-slate-600/50 dark:bg-slate-950/25 dark:ring-slate-800/40',
+    'border-slate-300 bg-slate-50/80 ring-1 ring-slate-200/80 dark:border-slate-600/50 dark:bg-slate-400/8 dark:ring-slate-800/40',
   violet:
-    'border-violet-300 bg-violet-50/80 ring-1 ring-violet-200/80 dark:border-violet-700/50 dark:bg-violet-950/25 dark:ring-violet-900/40',
+    'border-violet-300 bg-violet-50/80 ring-1 ring-violet-200/80 dark:border-violet-700/50 dark:bg-violet-400/8 dark:ring-violet-900/40',
 };
 
 const toneIcon: Record<string, string> = {
-  red: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300',
+  red: 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-300',
   amber:
-    'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
+    'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
   slate:
     'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
   violet:
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300',
+    'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300',
 };
 
 function MethodIcon({ method }: { method: string }) {
@@ -200,16 +200,16 @@ export function HandoverConfirmDialog({
           className={cn(
             'flex items-center gap-2.5 border-b px-4 py-2.5',
             isCash
-              ? 'border-amber-200/70 bg-amber-50/80 dark:border-amber-800/40 dark:bg-amber-950/30'
-              : 'border-sky-200/60 bg-sky-50/70 dark:border-sky-900/40 dark:bg-sky-950/30',
+              ? 'border-amber-200/70 bg-amber-50/80 dark:border-amber-800/40 dark:bg-amber-400/12'
+              : 'border-sky-200/60 bg-sky-50/70 dark:border-sky-900/40 dark:bg-sky-400/12',
           )}
         >
           <div
             className={cn(
               'flex size-8 shrink-0 items-center justify-center rounded-lg',
               isCash
-                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-100'
-                : 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-100',
+                ? 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-100'
+                : 'bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-100',
             )}
           >
             <MethodIcon method={paymentMethod} />
@@ -271,7 +271,7 @@ export function HandoverConfirmDialog({
                 </div>
               ) : (
                 <div className="flex items-start gap-3 px-3.5 py-3 text-sm text-muted-foreground">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/12 dark:text-amber-300">
                     <AlertTriangle className="size-4" />
                   </span>
                   <div className="min-w-0 pt-0.5">
@@ -348,7 +348,7 @@ export function HandoverConfirmDialog({
               className={cn(
                 'border-l border-border/70 px-3.5 py-3',
                 remaining > 0.01
-                  ? 'bg-amber-50/70 dark:bg-amber-950/20'
+                  ? 'bg-amber-50/70 dark:bg-amber-400/8'
                   : 'bg-muted/10',
               )}
             >
@@ -467,8 +467,8 @@ export function HandoverConfirmDialog({
                 className={cn(
                   'rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed',
                   chargesEmployee(reason)
-                    ? 'border-red-200/80 bg-red-50/70 text-red-800 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-200'
-                    : 'border-amber-200/80 bg-amber-50/70 text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200',
+                    ? 'border-red-200/80 bg-red-50/70 text-red-800 dark:border-red-900/40 dark:bg-red-400/12 dark:text-red-200'
+                    : 'border-amber-200/80 bg-amber-50/70 text-amber-900 dark:border-amber-900/40 dark:bg-amber-400/12 dark:text-amber-200',
                 )}
               >
                 {chargesEmployee(reason)
@@ -546,9 +546,9 @@ function QuickChip({
         'flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all disabled:opacity-40',
         active
           ? tone === 'danger'
-            ? 'border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-950/30 dark:ring-red-900/40'
+            ? 'border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-400/12 dark:ring-red-900/40'
             : tone === 'success'
-              ? 'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:ring-emerald-900/40'
+              ? 'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200 dark:border-emerald-800/50 dark:bg-emerald-400/12 dark:ring-emerald-900/40'
               : 'border-primary/45 bg-primary/5 ring-1 ring-primary/20'
           : 'border-border/70 bg-background hover:border-muted-foreground/30 hover:bg-muted/30',
       )}
@@ -558,9 +558,9 @@ function QuickChip({
           'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg',
           active
             ? tone === 'danger'
-              ? 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+              ? 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-300'
               : tone === 'success'
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
                 : 'bg-primary/10 text-primary'
             : 'bg-muted text-muted-foreground',
         )}

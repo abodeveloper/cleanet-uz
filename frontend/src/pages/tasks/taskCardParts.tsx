@@ -146,7 +146,7 @@ export function RewashBadge({
   const rewashed = !!itemStatus && REWASHED_STATUSES.includes(itemStatus);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border border-orange-200/90 bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800 dark:border-orange-400/40 dark:bg-black/35 dark:text-orange-200 ${className ?? ""}`}
+      className={`inline-flex items-center gap-1 rounded-full border border-orange-200/90 bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800 dark:border-orange-400/25 dark:bg-orange-400/15 dark:text-orange-200 ${className ?? ""}`}
     >
       <RefreshCw className="size-3" />
       {rewashed ? t("tasks.fields.rewashed") : t("tasks.fields.rewash")}
@@ -163,14 +163,14 @@ export function WorkLogBadge({ status }: { status: "counted" | "returned" }) {
   const { t } = useTranslation();
   if (status === "returned") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/90 bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-400/40 dark:bg-black/35 dark:text-amber-200">
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/90 bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-200">
         <RefreshCw className="size-3" />
         {t("tasks.workLog.returned")}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-400/40 dark:bg-black/35 dark:text-emerald-200">
+    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-200">
       <CheckCircle2 className="size-3" />
       {t("tasks.workLog.counted")}
     </span>
@@ -315,17 +315,17 @@ export type InfoIconTone =
 
 const INFO_ICON_TONES: Record<InfoIconTone, string> = {
   neutral:
-    "bg-muted text-muted-foreground dark:border dark:border-white/10 dark:bg-black/30",
-  blue: "bg-sky-100 text-sky-700 dark:border dark:border-sky-400/35 dark:bg-black/35 dark:text-sky-300",
+    "bg-muted text-muted-foreground dark:border dark:border-white/10 dark:bg-white/5",
+  blue: "bg-sky-100 text-sky-700 dark:border dark:border-sky-400/25 dark:bg-sky-400/15 dark:text-sky-300",
   amber:
-    "bg-amber-100 text-amber-700 dark:border dark:border-amber-400/35 dark:bg-black/35 dark:text-amber-300",
+    "bg-amber-100 text-amber-700 dark:border dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-300",
   green:
-    "bg-emerald-100 text-emerald-700 dark:border dark:border-emerald-400/35 dark:bg-black/35 dark:text-emerald-300",
+    "bg-emerald-100 text-emerald-700 dark:border dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-300",
   purple:
-    "bg-violet-100 text-violet-700 dark:border dark:border-violet-400/35 dark:bg-black/35 dark:text-violet-300",
+    "bg-violet-100 text-violet-700 dark:border dark:border-violet-400/25 dark:bg-violet-400/15 dark:text-violet-300",
   orange:
-    "bg-orange-100 text-orange-700 dark:border dark:border-orange-400/35 dark:bg-black/35 dark:text-orange-300",
-  rose: "bg-rose-100 text-rose-700 dark:border dark:border-rose-400/35 dark:bg-black/35 dark:text-rose-300",
+    "bg-orange-100 text-orange-700 dark:border dark:border-orange-400/25 dark:bg-orange-400/15 dark:text-orange-300",
+  rose: "bg-rose-100 text-rose-700 dark:border dark:border-rose-400/25 dark:bg-rose-400/15 dark:text-rose-300",
 };
 
 /** Vazifa kartasidagi bitta ma'lumot qatori — ikonka rangli o'ramda, yorliq va qiymat ustma-ust. */
@@ -420,9 +420,9 @@ export function WorkshopDispatchProgress({
       className={cn(
         "rounded-xl border px-3 py-3",
         waitingOnStaff
-          ? "border-amber-200/90 bg-amber-50/80 dark:border-amber-800/40 dark:bg-amber-950/30"
+          ? "border-amber-200/90 bg-amber-50/80 dark:border-amber-800/40 dark:bg-amber-400/12"
           : waitingOnDriver
-            ? "border-sky-200/90 bg-sky-50/80 dark:border-sky-800/40 dark:bg-sky-950/30"
+            ? "border-sky-200/90 bg-sky-50/80 dark:border-sky-800/40 dark:bg-sky-400/12"
             : "border-border/70 bg-muted/30",
         className,
       )}
@@ -1327,7 +1327,7 @@ export function TaskCardPhoneRow({
         className,
       )}
     >
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
         <Phone className="size-4" />
       </div>
       <div className="min-w-0 flex-1">
@@ -1379,19 +1379,19 @@ export function DriverAssignmentHint({
   > = {
     pool: {
       Icon: Users,
-      box: "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/40 dark:text-sky-100",
+      box: "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-400/12 dark:text-sky-100",
       icon: "text-sky-600 dark:text-sky-300",
       text: t("tasks.driver.openPool"),
     },
     mine: {
       Icon: UserCheck,
-      box: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-100",
+      box: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-400/12 dark:text-emerald-100",
       icon: "text-emerald-600 dark:text-emerald-300",
       text: t("tasks.driver.assignedToMe"),
     },
     other: {
       Icon: UserRound,
-      box: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-100",
+      box: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/50 dark:bg-amber-400/12 dark:text-amber-100",
       icon: "text-amber-600 dark:text-amber-300",
       text: t("tasks.driver.assignedOther"),
     },
@@ -1475,7 +1475,7 @@ export function DeliveredBanner({
 
   // 3) Hammasi tasdiqlangan va qarz yo'q.
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-100">
+    <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-400/12 dark:text-emerald-100">
       <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
       <div>
         <p className="font-medium">{t("tasks.driver.deliveredPaidTitle")}</p>

@@ -56,10 +56,10 @@ const KIND_ICON: Record<CloseDayKind, LucideIcon> = {
   unclosed: CalendarX2,
 };
 const KIND_TONE: Record<CloseDayKind, string> = {
-  ok: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
-  shortage: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
-  surplus: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
-  unclosed: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
+  ok: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400',
+  shortage: 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400',
+  surplus: 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400',
+  unclosed: 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400',
 };
 const KIND_TEXT: Record<CloseDayKind, string> = {
   ok: 'text-foreground',

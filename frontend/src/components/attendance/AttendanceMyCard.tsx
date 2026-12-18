@@ -85,7 +85,7 @@ export function AttendanceMyCard({ me }: { me: TrackedMe }) {
             className={cn(
               'flex size-12 shrink-0 items-center justify-center rounded-xl',
               here
-                ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+                ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400'
                 : 'bg-primary/10 text-primary',
             )}
           >

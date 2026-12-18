@@ -29,22 +29,22 @@ const SEVERITY_TONE: Record<
 > = {
   info: {
     shell:
-      'border-sky-200/70 bg-gradient-to-r from-sky-50/80 via-card to-card shadow-sm dark:border-sky-900/40 dark:from-sky-950/25 dark:via-card dark:to-card',
-    icon: 'bg-sky-100 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400',
+      'border-sky-200/70 bg-gradient-to-r from-sky-50/80 via-card to-card shadow-sm dark:border-sky-900/40 dark:from-sky-400/8 dark:via-card dark:to-card',
+    icon: 'bg-sky-100 text-sky-600 dark:bg-sky-400/15 dark:text-sky-400',
     eyebrow: 'text-sky-700/80 dark:text-sky-300/80',
     Icon: Info,
   },
   warning: {
     shell:
-      'border-amber-200/70 bg-gradient-to-r from-amber-50/80 via-card to-card shadow-sm dark:border-amber-900/40 dark:from-amber-950/25 dark:via-card dark:to-card',
-    icon: 'bg-amber-100 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400',
+      'border-amber-200/70 bg-gradient-to-r from-amber-50/80 via-card to-card shadow-sm dark:border-amber-900/40 dark:from-amber-400/8 dark:via-card dark:to-card',
+    icon: 'bg-amber-100 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400',
     eyebrow: 'text-amber-800/80 dark:text-amber-300/80',
     Icon: AlertTriangle,
   },
   critical: {
     shell:
-      'border-red-200/70 bg-gradient-to-r from-red-50/80 via-card to-card shadow-sm dark:border-red-900/40 dark:from-red-950/25 dark:via-card dark:to-card',
-    icon: 'bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400',
+      'border-red-200/70 bg-gradient-to-r from-red-50/80 via-card to-card shadow-sm dark:border-red-900/40 dark:from-red-400/8 dark:via-card dark:to-card',
+    icon: 'bg-red-100 text-red-600 dark:bg-red-400/15 dark:text-red-400',
     eyebrow: 'text-red-800/80 dark:text-red-300/80',
     Icon: Lock,
   },

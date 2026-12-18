@@ -142,7 +142,7 @@ function WorkerCard({ worker, elsewhere, onAssign, onManage }: { worker: Worksho
           className={cn(
             'flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
             busy
-              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200'
               : 'bg-muted text-muted-foreground',
           )}
           aria-hidden
@@ -159,7 +159,7 @@ function WorkerCard({ worker, elsewhere, onAssign, onManage }: { worker: Worksho
               className={cn(
                 'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium',
                 busy
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200'
                   : 'bg-muted text-muted-foreground',
               )}
             >

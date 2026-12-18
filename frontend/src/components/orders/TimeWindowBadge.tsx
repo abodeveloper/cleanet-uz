@@ -10,10 +10,10 @@ import {
 } from '@/modules/orders/utils/time-window';
 
 const TONE = {
-  info: 'bg-sky-50 text-sky-800 border border-sky-200/90 dark:border-sky-400/40 dark:bg-black/35 dark:text-sky-300',
-  open: 'bg-emerald-50 text-emerald-800 border border-emerald-200/90 dark:border-emerald-400/40 dark:bg-black/35 dark:text-emerald-300',
-  soon: 'bg-amber-50 text-amber-700 border border-amber-200/90 dark:border-amber-400/40 dark:bg-black/35 dark:text-amber-300',
-  late: 'bg-destructive/10 text-destructive border border-destructive/30 dark:border-red-400/40 dark:bg-black/35 dark:text-red-300',
+  info: 'bg-sky-50 text-sky-800 border border-sky-200/90 dark:border-sky-400/25 dark:bg-sky-400/15 dark:text-sky-300',
+  open: 'bg-emerald-50 text-emerald-800 border border-emerald-200/90 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-300',
+  soon: 'bg-amber-50 text-amber-700 border border-amber-200/90 dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-300',
+  late: 'bg-destructive/10 text-destructive border border-destructive/30 dark:border-red-400/25 dark:bg-red-400/15 dark:text-red-300',
 } as const;
 
 /**

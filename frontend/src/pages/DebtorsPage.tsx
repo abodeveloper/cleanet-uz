@@ -47,9 +47,9 @@ function SummaryCard({
           className={cn(
             'flex size-10 items-center justify-center rounded-md',
             tone === 'red'
-              ? 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400'
+              ? 'bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400'
               : tone === 'amber'
-                ? 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
+                ? 'bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400'
                 : 'bg-muted text-muted-foreground',
           )}
         >
@@ -166,7 +166,7 @@ export function DebtorsPage() {
                         <Calendar className="size-3.5" />
                         {formatDate(d.debtDueAt)}
                         {d.overdue && (
-                          <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/40 dark:text-red-400">
+                          <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-400/12 dark:text-red-400">
                             {t('debtors.overdue')}
                           </span>
                         )}

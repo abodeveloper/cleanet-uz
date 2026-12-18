@@ -1,5 +1,5 @@
 import path from 'path';
-import { defineConfig, type ProxyOptions } from 'vite';
+import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -30,8 +30,32 @@ const apiProxy: ProxyOptions = {
   configure: stripLocalOrigin(),
 };
 
+/**
+ * Uslublar fayli `<head>` da bo'lsa, brauzer uni (va undagi shriftni) kutib hech
+ * narsa chizmaydi — `index.html` dagi ochilish ekrani ham kechikardi. Havola
+ * ekrandan KEYIN qo'yiladi: logo darhol chiqadi, dastur esa uslubni kutadi.
+ */
+function cssAfterSplash(): Plugin {
+  return {
+    name: 'css-after-splash',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const links = html.match(/<link rel="stylesheet"[^>]*>/g) ?? [];
+        const anchor = '<div id="root"></div>';
+        if (!links.length || !html.includes(anchor)) {
+          throw new Error('css-after-splash: index.html tuzilishi o‘zgargan');
+        }
+        const rest = links.reduce((h, link) => h.replace(link, ''), html);
+        return rest.replace(anchor, () => `${links.join('\n    ')}\n    ${anchor}`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), cssAfterSplash()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

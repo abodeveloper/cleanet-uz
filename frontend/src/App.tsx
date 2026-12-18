@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-rou
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import { LoadingState } from '@/components/common';
+import { hideSplash } from '@/lib/splash';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { RoleRoute } from '@/components/layout/RoleRoute';
 import { LoginPage } from '@/pages/LoginPage';
@@ -729,5 +730,6 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useEffect(hideSplash, []);
   return <AppRoutes />;
 }

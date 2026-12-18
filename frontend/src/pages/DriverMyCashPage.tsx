@@ -48,12 +48,12 @@ function methodIcon(method: string) {
 
 function methodTone(method: string) {
   if (method === 'cash') {
-    return 'border-amber-200/80 bg-amber-50 text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-100';
+    return 'border-amber-200/80 bg-amber-50 text-amber-900 dark:border-amber-800/50 dark:bg-amber-400/12 dark:text-amber-100';
   }
   if (method === 'click') {
-    return 'border-sky-200/80 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/40 dark:text-sky-100';
+    return 'border-sky-200/80 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-400/12 dark:text-sky-100';
   }
-  return 'border-violet-200/80 bg-violet-50 text-violet-900 dark:border-violet-800/50 dark:bg-violet-950/40 dark:text-violet-100';
+  return 'border-violet-200/80 bg-violet-50 text-violet-900 dark:border-violet-800/50 dark:bg-violet-400/12 dark:text-violet-100';
 }
 
 

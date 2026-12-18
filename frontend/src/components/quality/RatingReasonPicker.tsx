@@ -48,7 +48,7 @@ export function RatingReasonPicker({
             className={cn(
               'flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[13px] leading-tight transition-colors',
               active
-                ? 'border-red-300 bg-red-50 font-medium text-red-700 ring-1 ring-red-200 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300'
+                ? 'border-red-300 bg-red-50 font-medium text-red-700 ring-1 ring-red-200 dark:border-red-900 dark:bg-red-400/12 dark:text-red-300'
                 : 'border-border bg-background text-foreground/80 hover:border-muted-foreground/40 hover:bg-muted/40',
             )}
           >

@@ -121,14 +121,14 @@ function visualOf(m: PlaceMovement, n: number): { icon: LucideIcon; tone: string
     return {
       icon: Scale,
       tone: n < 0
-        ? 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400'
-        : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
+        ? 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400'
+        : 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400',
     };
   }
   if (m.type === 'opening') {
     return { icon: Wallet, tone: 'bg-muted text-muted-foreground' };
   }
   return n > 0
-    ? { icon: ArrowDownLeft, tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400' }
-    : { icon: ArrowUpRight, tone: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400' };
+    ? { icon: ArrowDownLeft, tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400' }
+    : { icon: ArrowUpRight, tone: 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400' };
 }

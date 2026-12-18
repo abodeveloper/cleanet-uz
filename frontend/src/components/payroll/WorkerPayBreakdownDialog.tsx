@@ -71,9 +71,9 @@ function IconLine({
 }) {
   const box =
     tone === 'plus'
-      ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+      ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400'
       : tone === 'minus'
-        ? 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400'
+        ? 'bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400'
         : tone === 'total'
           ? 'bg-primary/15 text-primary'
           : 'bg-muted text-muted-foreground';

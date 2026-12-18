@@ -18,11 +18,11 @@ export const PLACE_ICON: Record<MoneyPlaceKind, LucideIcon> = {
 };
 
 export const PLACE_TONE: Record<MoneyPlaceKind, string> = {
-  cash_drawer: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+  cash_drawer: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400',
   owner_cash: 'bg-primary/10 text-primary',
-  bank: 'bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400',
-  card: 'bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400',
-  click: 'bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400',
+  bank: 'bg-sky-100 text-sky-600 dark:bg-sky-400/12 dark:text-sky-400',
+  card: 'bg-violet-100 text-violet-600 dark:bg-violet-400/12 dark:text-violet-400',
+  click: 'bg-sky-100 text-sky-600 dark:bg-sky-400/12 dark:text-sky-400',
 };
 
 /** Naqd (kassalar) ↔ naqdsiz (bank, karta, Click). */

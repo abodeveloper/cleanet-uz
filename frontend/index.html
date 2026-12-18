@@ -24,8 +24,157 @@
         } catch (e) {}
       })();
     </script>
+    <!--
+      Ochilish ekrani (rahbar, 2026-12-18). Shu yerda, ilova kodida EMAS: dastur
+      bir necha MB, u yuklanguncha sahifa bo'sh turardi. Shakllar manbasi —
+      `brand/mark.svg` va `brand/cleanet/cleanet-wordmark.svg`. Harakat faqat
+      `transform` da: dastur ishga tushayotganda ham qotib qolmaydi.
+      Yopilishi — `src/lib/splash.ts`.
+    -->
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        background: #ffffff;
+        color: #002a30;
+        transition: opacity 0.3s ease;
+      }
+      .dark #splash {
+        background: #171a19;
+        color: #eceeed;
+      }
+      #splash.splash-done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .splash-drop {
+        position: relative;
+        width: 72px;
+        height: 100px;
+        overflow: hidden;
+        background: rgb(20 211 75 / 0.2);
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4.8 2.4 14.4 20'%3E%3Cpath fill-rule='evenodd' d='M12 2.4C12 2.4 4.8 10.7 4.8 15.2C4.8 19.18 7.98 22.4 12 22.4C16.02 22.4 19.2 19.18 19.2 15.2C19.2 10.7 12 2.4 12 2.4ZM12 10.6L15.9 15.3L12 20L8.1 15.3Z'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4.8 2.4 14.4 20'%3E%3Cpath fill-rule='evenodd' d='M12 2.4C12 2.4 4.8 10.7 4.8 15.2C4.8 19.18 7.98 22.4 12 22.4C16.02 22.4 19.2 19.18 19.2 15.2C19.2 10.7 12 2.4 12 2.4ZM12 10.6L15.9 15.3L12 20L8.1 15.3Z'/%3E%3C/svg%3E") center / contain no-repeat;
+      }
+      .splash-level {
+        position: absolute;
+        inset: 0;
+        animation: splash-rise 1.5s ease-in-out infinite alternate;
+        will-change: transform;
+      }
+      .splash-water {
+        position: absolute;
+        top: -8px;
+        left: 0;
+        width: 216px;
+        height: 120px;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 10' preserveAspectRatio='none'%3E%3Cpath fill='%2314d34b' d='M0 5Q20 -3 40 5T80 5V10H0Z'/%3E%3C/svg%3E") 0 0 / 72px 10px repeat-x,
+          linear-gradient(#14d34b, #14d34b) 0 9px / 100% 100% no-repeat;
+        animation: splash-flow 1.1s linear infinite;
+        will-change: transform;
+      }
+      .splash-name {
+        width: 132px;
+        height: auto;
+      }
+      .splash-error {
+        margin: 0;
+        padding: 0 24px;
+        text-align: center;
+        font: 500 15px/1.5 system-ui, sans-serif;
+      }
+      .splash-error button {
+        display: block;
+        margin: 12px auto 0;
+        padding: 10px 18px;
+        border: 0;
+        border-radius: 6px;
+        background: #14d34b;
+        color: #002a30;
+        font: 600 14px/1.4 system-ui, sans-serif;
+        cursor: pointer;
+      }
+      @keyframes splash-rise {
+        from {
+          transform: translateY(82%);
+        }
+        to {
+          transform: translateY(0);
+        }
+      }
+      @keyframes splash-flow {
+        to {
+          transform: translateX(-72px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .splash-level,
+        .splash-water {
+          animation: none;
+        }
+        #splash {
+          transition: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Cleanet">
+      <div class="splash-drop" aria-hidden="true">
+        <div class="splash-level"><div class="splash-water"></div></div>
+      </div>
+      <svg class="splash-name" viewBox="0 0 169.15 36.91" fill="currentColor" aria-hidden="true">
+        <path transform="translate(0 36.336)" d="M20.16 0.58Q16.32 0.58 13.03 -0.82Q9.74 -2.21 7.3 -4.7Q4.85 -7.2 3.48 -10.56Q2.11 -13.92 2.11 -17.9Q2.11 -21.89 3.46 -25.27Q4.8 -28.66 7.25 -31.13Q9.7 -33.6 12.98 -34.97Q16.27 -36.34 20.16 -36.34Q24.05 -36.34 27.14 -35.04Q30.24 -33.74 32.4 -31.58Q34.56 -29.42 35.47 -26.78L28.9 -23.62Q27.98 -26.21 25.7 -27.91Q23.42 -29.62 20.16 -29.62Q16.99 -29.62 14.59 -28.13Q12.19 -26.64 10.87 -24.02Q9.55 -21.41 9.55 -17.9Q9.55 -14.4 10.87 -11.76Q12.19 -9.12 14.59 -7.63Q16.99 -6.14 20.16 -6.14Q23.42 -6.14 25.7 -7.85Q27.98 -9.55 28.9 -12.14L35.47 -8.98Q34.56 -6.34 32.4 -4.18Q30.24 -2.02 27.14 -0.72Q24.05 0.58 20.16 0.58ZM37.3 0V-36.34H44.5V0ZM60 0.58Q55.82 0.58 52.75 -1.27Q49.68 -3.12 48 -6.24Q46.32 -9.36 46.32 -13.15Q46.32 -17.09 48.07 -20.16Q49.82 -23.23 52.8 -25.01Q55.78 -26.78 59.52 -26.78Q62.64 -26.78 65.04 -25.8Q67.44 -24.82 69.1 -23.04Q70.75 -21.26 71.62 -18.94Q72.48 -16.61 72.48 -13.87Q72.48 -13.1 72.41 -12.36Q72.34 -11.62 72.14 -11.09H52.51V-16.37H68.06L64.66 -13.87Q65.14 -15.94 64.61 -17.54Q64.08 -19.15 62.76 -20.09Q61.44 -21.02 59.52 -21.02Q57.65 -21.02 56.3 -20.11Q54.96 -19.2 54.29 -17.42Q53.62 -15.65 53.76 -13.1Q53.57 -10.9 54.29 -9.22Q55.01 -7.54 56.5 -6.6Q57.98 -5.66 60.1 -5.66Q62.02 -5.66 63.38 -6.43Q64.75 -7.2 65.52 -8.54L71.28 -5.81Q70.51 -3.89 68.86 -2.45Q67.2 -1.01 64.94 -0.22Q62.69 0.58 60 0.58ZM82.42 0.58Q79.58 0.58 77.52 -0.34Q75.46 -1.25 74.35 -2.95Q73.25 -4.66 73.25 -7.01Q73.25 -9.22 74.26 -10.92Q75.26 -12.62 77.35 -13.78Q79.44 -14.93 82.56 -15.41L90.58 -16.7V-11.42L83.86 -10.22Q82.32 -9.94 81.5 -9.24Q80.69 -8.54 80.69 -7.25Q80.69 -6.05 81.6 -5.38Q82.51 -4.7 83.86 -4.7Q85.63 -4.7 86.98 -5.47Q88.32 -6.24 89.06 -7.56Q89.81 -8.88 89.81 -10.46V-17.28Q89.81 -18.77 88.63 -19.78Q87.46 -20.78 85.44 -20.78Q83.52 -20.78 82.06 -19.73Q80.59 -18.67 79.92 -16.94L74.16 -19.68Q74.93 -21.89 76.61 -23.47Q78.29 -25.06 80.64 -25.92Q82.99 -26.78 85.78 -26.78Q89.09 -26.78 91.63 -25.58Q94.18 -24.38 95.59 -22.25Q97.01 -20.11 97.01 -17.28V0H90.29V-4.22L91.92 -4.51Q90.77 -2.78 89.38 -1.66Q87.98 -0.53 86.26 0.02Q84.53 0.58 82.42 0.58ZM99.89 0V-26.21H106.61V-21.02L106.22 -22.18Q107.14 -24.53 109.18 -25.66Q111.22 -26.78 113.95 -26.78Q116.93 -26.78 119.16 -25.54Q121.39 -24.29 122.64 -22.06Q123.89 -19.82 123.89 -16.85V0H116.69V-15.31Q116.69 -16.85 116.09 -17.95Q115.49 -19.06 114.41 -19.68Q113.33 -20.3 111.89 -20.3Q110.5 -20.3 109.39 -19.68Q108.29 -19.06 107.69 -17.95Q107.09 -16.85 107.09 -15.31V0ZM138.86 0.58Q134.69 0.58 131.62 -1.27Q128.54 -3.12 126.86 -6.24Q125.18 -9.36 125.18 -13.15Q125.18 -17.09 126.94 -20.16Q128.69 -23.23 131.66 -25.01Q134.64 -26.78 138.38 -26.78Q141.5 -26.78 143.9 -25.8Q146.3 -24.82 147.96 -23.04Q149.62 -21.26 150.48 -18.94Q151.34 -16.61 151.34 -13.87Q151.34 -13.1 151.27 -12.36Q151.2 -11.62 151.01 -11.09H131.38V-16.37H146.93L143.52 -13.87Q144 -15.94 143.47 -17.54Q142.94 -19.15 141.62 -20.09Q140.3 -21.02 138.38 -21.02Q136.51 -21.02 135.17 -20.11Q133.82 -19.2 133.15 -17.42Q132.48 -15.65 132.62 -13.1Q132.43 -10.9 133.15 -9.22Q133.87 -7.54 135.36 -6.6Q136.85 -5.66 138.96 -5.66Q140.88 -5.66 142.25 -6.43Q143.62 -7.2 144.38 -8.54L150.14 -5.81Q149.38 -3.89 147.72 -2.45Q146.06 -1.01 143.81 -0.22Q141.55 0.58 138.86 0.58ZM165.79 0.29Q161.04 0.29 158.42 -2.28Q155.81 -4.85 155.81 -9.46V-19.97H151.39V-26.21H151.63Q153.65 -26.21 154.73 -27.22Q155.81 -28.22 155.81 -30.24V-32.16H163.01V-26.21H169.15V-19.97H163.01V-9.94Q163.01 -8.59 163.49 -7.7Q163.97 -6.82 164.98 -6.38Q165.98 -5.95 167.47 -5.95Q167.81 -5.95 168.24 -6Q168.67 -6.05 169.15 -6.1V0Q168.43 0.1 167.52 0.19Q166.61 0.29 165.79 0.29Z" />
+      </svg>
+    </div>
+    <script>
+      (function () {
+        var splash = document.getElementById('splash');
+        // Kabinetda mijoz KORXONANI biladi, Cleanet'ni emas — faqat tomchi.
+        if (/^\/(tg|c)\//.test(location.pathname)) {
+          splash.querySelector('.splash-name').remove();
+        }
+        // Dastur yuklanmasa suv abadiy aylanib turmasin: sababi va tugma.
+        window.addEventListener(
+          'error',
+          function (e) {
+            if (!e.target || e.target.tagName !== 'SCRIPT' || !splash.isConnected) return;
+            if (splash.querySelector('.splash-error')) return;
+            var texts = {
+              'uz-Latn': ['Sahifa ochilmadi. Internetni tekshiring.', 'Qayta ochish'],
+              'uz-Cyrl': ['Саҳифа очилмади. Интернетни текширинг.', 'Қайта очиш'],
+              ru: ['Страница не открылась. Проверьте интернет.', 'Открыть снова'],
+              en: ['The page did not open. Check your internet.', 'Try again'],
+            };
+            var locale;
+            try {
+              locale = JSON.parse(localStorage.getItem('cleanet-locale')).state.locale;
+            } catch (err) {}
+            var text = texts[locale] || texts['uz-Latn'];
+            var box = document.createElement('p');
+            box.className = 'splash-error';
+            box.textContent = text[0];
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = text[1];
+            button.onclick = function () {
+              location.reload();
+            };
+            box.appendChild(button);
+            splash.querySelector('.splash-drop').style.opacity = '0.5';
+            splash.querySelector('.splash-level').style.animation = 'none';
+            splash.appendChild(box);
+          },
+          true,
+        );
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

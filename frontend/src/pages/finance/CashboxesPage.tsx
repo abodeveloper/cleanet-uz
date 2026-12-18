@@ -515,18 +515,18 @@ function PlaceTile({
       {negative || pendingOut > 0 || pendingIn > 0 ? (
         <div className="mt-auto flex flex-wrap gap-1.5">
           {negative ? (
-            <span className="rounded-md bg-red-100 px-2 py-1 text-xs font-medium text-red-800 dark:bg-red-950/50 dark:text-red-300">
+            <span className="rounded-md bg-red-100 px-2 py-1 text-xs font-medium text-red-800 dark:bg-red-400/15 dark:text-red-300">
               {t("cashboxes.negativeShort")}
             </span>
           ) : null}
           {pendingOut > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-400/15 dark:text-amber-300">
               <ArrowUpRight className="size-3.5" />
               {t("cashboxes.pendingOutShort", { amount: formatMoney(pendingOut) })}
             </span>
           ) : null}
           {pendingIn > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-sky-100 px-2 py-1 text-xs font-medium text-sky-900 dark:bg-sky-950/50 dark:text-sky-300">
+            <span className="inline-flex items-center gap-1 rounded-md bg-sky-100 px-2 py-1 text-xs font-medium text-sky-900 dark:bg-sky-400/15 dark:text-sky-300">
               <ArrowDownLeft className="size-3.5" />
               {t("cashboxes.pendingInShort", { amount: formatMoney(pendingIn) })}
             </span>

@@ -37,7 +37,7 @@ export function WaiverRejectReasonNote({
   return (
     <div
       className={cn(
-        'rounded-lg border border-red-200/90 bg-red-50/90 px-2.5 py-2 dark:border-red-900/45 dark:bg-red-950/35',
+        'rounded-lg border border-red-200/90 bg-red-50/90 px-2.5 py-2 dark:border-red-900/45 dark:bg-red-400/12',
         className,
       )}
       title={text}

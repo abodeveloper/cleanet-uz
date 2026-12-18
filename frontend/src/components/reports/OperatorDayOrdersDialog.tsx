@@ -102,7 +102,7 @@ function OrdersTable({
                   className={cn(
                     'font-normal',
                     o.status === 'cancelled' &&
-                      'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400',
+                      'bg-red-100 text-red-700 dark:bg-red-400/12 dark:text-red-400',
                   )}
                 >
                   {t(`orderStatus.${o.status}`)}

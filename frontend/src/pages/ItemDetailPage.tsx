@@ -161,9 +161,9 @@ function TeamCard({
         className={cn(
           'flex size-8 items-center justify-center rounded-lg',
           tone === 'wash' &&
-            'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+            'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
           tone === 'pack' &&
-            'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+            'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/12 dark:text-emerald-300',
         )}
       >
         <Icon className="size-3.5" />
@@ -222,9 +222,9 @@ function TeamCard({
             className={cn(
               'flex size-8 items-center justify-center rounded-lg',
               tone === 'wash' &&
-                'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+                'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
               tone === 'pack' &&
-                'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+                'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/12 dark:text-emerald-300',
             )}
           >
             <Icon className="size-3.5" />
@@ -265,7 +265,7 @@ function WorkSessionCard({
       className={cn(
         'rounded-xl border p-3.5',
         session.status === 'returned'
-          ? 'border-amber-200/90 bg-amber-50/40 dark:border-amber-800/40 dark:bg-amber-950/20'
+          ? 'border-amber-200/90 bg-amber-50/40 dark:border-amber-800/40 dark:bg-amber-400/8'
           : 'border-border/70 bg-card',
       )}
     >
@@ -275,8 +275,8 @@ function WorkSessionCard({
             className={cn(
               'flex size-8 items-center justify-center rounded-lg',
               isWash
-                ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
-                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+                ? 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300'
+                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/12 dark:text-emerald-300',
             )}
           >
             {isWash ? (
@@ -696,8 +696,8 @@ export function ItemDetailPage() {
 
       {isLost ? (
         <details className="group overflow-hidden rounded-xl border border-border bg-card shadow-sm dark:border-white/10">
-          <summary className="flex cursor-pointer list-none items-start gap-3 bg-muted/40 px-4 py-3.5 marker:content-none hover:bg-muted/55 dark:bg-black/25 [&::-webkit-details-marker]:hidden">
-            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-sm ring-1 ring-border/60 dark:bg-black/40">
+          <summary className="flex cursor-pointer list-none items-start gap-3 bg-muted/40 px-4 py-3.5 marker:content-none hover:bg-muted/55 dark:bg-white/5 [&::-webkit-details-marker]:hidden">
+            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-sm ring-1 ring-border/60 dark:bg-white/5">
               <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
             </span>
             <div className="min-w-0 flex-1">

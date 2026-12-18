@@ -23,14 +23,14 @@ const STRUCTURE_VISUAL: Record<
   work_only: {
     Icon: Briefcase,
     chip:
-      'bg-gradient-to-b from-amber-50 to-amber-100/80 text-amber-900 ring-1 ring-amber-300/70 dark:from-amber-950/50 dark:to-amber-950/30 dark:text-amber-100 dark:ring-amber-700/50',
+      'bg-gradient-to-b from-amber-50 to-amber-100/80 text-amber-900 ring-1 ring-amber-300/70 dark:from-amber-400/15 dark:to-amber-400/12 dark:text-amber-100 dark:ring-amber-700/50',
     iconWrap:
       'bg-amber-500/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300',
   },
   base_only: {
     Icon: Wallet,
     chip:
-      'bg-gradient-to-b from-sky-50 to-sky-100/70 text-sky-950 ring-1 ring-sky-300/70 dark:from-sky-950/45 dark:to-sky-950/25 dark:text-sky-100 dark:ring-sky-700/45',
+      'bg-gradient-to-b from-sky-50 to-sky-100/70 text-sky-950 ring-1 ring-sky-300/70 dark:from-sky-400/12 dark:to-sky-400/8 dark:text-sky-100 dark:ring-sky-700/45',
     iconWrap:
       'bg-sky-500/15 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
   },
@@ -46,7 +46,7 @@ const STRUCTURE_VISUAL: Record<
 const MISSING_VISUAL = {
   Icon: AlertTriangle as LucideIcon,
   chip:
-    'bg-gradient-to-b from-rose-50 to-rose-100/80 text-rose-900 ring-1 ring-rose-300/70 dark:from-rose-950/50 dark:to-rose-950/30 dark:text-rose-100 dark:ring-rose-700/50',
+    'bg-gradient-to-b from-rose-50 to-rose-100/80 text-rose-900 ring-1 ring-rose-300/70 dark:from-rose-400/15 dark:to-rose-400/12 dark:text-rose-100 dark:ring-rose-700/50',
   iconWrap:
     'bg-rose-500/15 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300',
 };

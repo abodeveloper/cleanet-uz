@@ -63,35 +63,41 @@
   --shadow-float: 0 16px 48px rgb(0 42 48 / 0.12);
 }
 
+/*
+ * Qorong'i rejim — neytral qora-kulrang, yashil FAQAT amal va holatda (rahbar,
+ * 2026-12-18: «juda bo'g'ib qo'yibdi»). Oldin fon, karta, menyu va tugma hammasi
+ * to'q ko'k-yashil (#002a30) edi — ekran bitta bo'yoqqa botib, qatlamlar
+ * ajralmasdi. Qatlam yuqoriga chiqqan sari OCHROQ: fon → panel → karta → oyna.
+ */
 .dark {
-  --color-background: #002a30;
-  --color-foreground: #f0fdf4;
-  --color-header: #0a363c;
-  --color-card: #0a363c;
-  --color-card-foreground: #f0fdf4;
-  --color-elevated: #0d3f46;
-  --color-popover: #0d3f46;
-  --color-popover-foreground: #f0fdf4;
+  --color-background: #171a19;
+  --color-foreground: #eceeed;
+  --color-header: #1c201e;
+  --color-card: #222624;
+  --color-card-foreground: #eceeed;
+  --color-elevated: #2a2f2d;
+  --color-popover: #2a2f2d;
+  --color-popover-foreground: #eceeed;
   --color-primary: #14d34b;
-  --color-primary-foreground: #002a30;
-  --color-secondary: #0d3f46;
-  --color-secondary-foreground: #f0fdf4;
-  --color-muted: #0d3f46;
-  --color-muted-foreground: #8fb0b5;
-  --color-accent: #0a4d28;
+  --color-primary-foreground: #04170c;
+  --color-secondary: #313735;
+  --color-secondary-foreground: #eceeed;
+  --color-muted: #313735;
+  --color-muted-foreground: #aab4b0;
+  --color-accent: #1b3826;
   --color-accent-foreground: #86efac;
   --color-destructive: #f87171;
-  --color-destructive-foreground: #002a30;
-  --color-border: rgb(255 255 255 / 0.14);
-  --color-divider: rgb(255 255 255 / 0.08);
+  --color-destructive-foreground: #1c0a0a;
+  --color-border: rgb(255 255 255 / 0.1);
+  --color-divider: rgb(255 255 255 / 0.07);
   --color-input: rgb(255 255 255 / 0.16);
   --color-ring: #14d34b;
-  --color-sidebar: #002a30;
-  --color-sidebar-foreground: #f0fdf4;
+  --color-sidebar: #1c201e;
+  --color-sidebar-foreground: #eceeed;
   --color-sidebar-muted: #14d34b;
-  --color-sidebar-accent: #0a363c;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px rgb(0 0 0 / 0.3);
-  --shadow-float: 0 16px 48px rgb(0 0 0 / 0.45);
+  --color-sidebar-accent: #2c312f;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-float: 0 16px 48px rgb(0 0 0 / 0.5);
 }
 
 /*
@@ -104,7 +110,7 @@
 }
 
 .dark .login-stage {
-  background: #000f12;
+  background: #121514;
 }
 
 .login-stage-glow {
@@ -572,17 +578,17 @@ body {
   --ill-ink: #002a30;
 }
 .dark {
-  --ill-blob: #0b4d3a;
-  --ill-blob2: #0c3d55;
+  --ill-blob: #1b3826;
+  --ill-blob2: #1f2f3a;
   --ill-shadow: rgb(0 0 0 / 0.45);
   --ill-metal: #5e9aa0;
   --ill-pants: #2f6e77;
   --ill-cap: #3a8087;
-  --ill-road: #12484f;
+  --ill-road: #3d4441;
   --ill-wall-a: #e8f4f1;
   --ill-wall-b: #c4dad5;
-  --ill-card: #0d3f46;
-  --ill-ink: #f0fdf4;
+  --ill-card: #313735;
+  --ill-ink: #eceeed;
 }
 .ill .ill-fb { transform-box: fill-box; transform-origin: center; }
 .ill .ill-vb { transform-box: view-box; }

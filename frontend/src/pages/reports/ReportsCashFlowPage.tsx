@@ -21,10 +21,10 @@ import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 
 const CASH_FLOW_ACCOUNTS: Record<CashFlowAccount, { icon: LucideIcon; tone: string }> = {
-  cash: { icon: Banknote, tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" },
-  click: { icon: Smartphone, tone: "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400" },
+  cash: { icon: Banknote, tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/12 dark:text-emerald-400" },
+  click: { icon: Smartphone, tone: "bg-sky-100 text-sky-700 dark:bg-sky-400/12 dark:text-sky-400" },
   bank: { icon: Landmark, tone: "bg-primary/10 text-primary" },
-  card: { icon: CreditCard, tone: "bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-400" },
+  card: { icon: CreditCard, tone: "bg-violet-100 text-violet-700 dark:bg-violet-400/12 dark:text-violet-400" },
 };
 
 /**

@@ -66,12 +66,12 @@ const ACTIONS: FinancialAuditRow['action'][] = [
 ];
 
 const actionTone: Record<FinancialAuditRow['action'], string> = {
-  create: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
-  update: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-400',
-  delete: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
-  approve: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
-  reject: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
-  refund: 'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400'};
+  create: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400',
+  update: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-400',
+  delete: 'bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400',
+  approve: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400',
+  reject: 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400',
+  refund: 'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400'};
 
 const SNAPSHOT_FIELD_KEYS = [
   'amount',

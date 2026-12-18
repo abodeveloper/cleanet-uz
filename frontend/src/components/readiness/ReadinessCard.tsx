@@ -38,15 +38,15 @@ type RowTone = 'done' | 'blocker' | 'review' | 'optional';
 const TONE: Record<RowTone, { icon: LucideIcon; wrap: string }> = {
   done: {
     icon: Check,
-    wrap: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+    wrap: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400',
   },
   blocker: {
     icon: AlertOctagon,
-    wrap: 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400',
+    wrap: 'bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400',
   },
   review: {
     icon: CircleDashed,
-    wrap: 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
+    wrap: 'bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400',
   },
   optional: {
     icon: Sparkles,
@@ -232,7 +232,7 @@ function ReadinessRow({ item }: { item: ReadinessItem }) {
               {t(`readiness.items.${item.key}.title`)}
             </p>
             {blocker && (
-              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-950/40 dark:text-red-400">
+              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-400/12 dark:text-red-400">
                 {t('readiness.level.blocker')}
               </span>
             )}

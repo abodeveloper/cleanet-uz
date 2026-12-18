@@ -20,13 +20,13 @@ const METHODS: {
     icon: Banknote,
     iconClass: 'text-emerald-600 dark:text-emerald-400',
     chipClass:
-      'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+      'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300',
   },
   {
     key: 'click',
     icon: Smartphone,
     iconClass: 'text-sky-600 dark:text-sky-400',
-    chipClass: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+    chipClass: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
   },
 ];
 

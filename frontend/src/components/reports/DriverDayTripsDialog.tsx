@@ -127,7 +127,7 @@ export function DriverDayTripsDialog({
                           className={cn(
                             'font-normal',
                             trip.kind === 'pickup'
-                              ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400'
+                              ? 'bg-sky-100 text-sky-700 dark:bg-sky-400/12 dark:text-sky-400'
                               : 'bg-primary/10 text-primary',
                           )}
                         >

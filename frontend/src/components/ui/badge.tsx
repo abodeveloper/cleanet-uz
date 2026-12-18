@@ -22,30 +22,30 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          'border-transparent bg-primary/10 text-accent-foreground dark:bg-black/30 dark:border-primary/35',
+          'border-transparent bg-primary/10 text-accent-foreground dark:bg-primary/15',
         success:
-          'border-transparent bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/35 dark:bg-black/30 dark:text-emerald-300',
+          'border-transparent bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300',
         warning:
-          'border-transparent bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-black/30 dark:text-amber-300',
+          'border-transparent bg-amber-500/10 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
         danger:
-          'border-transparent bg-red-500/10 text-red-700 dark:border-red-400/35 dark:bg-black/30 dark:text-red-300',
+          'border-transparent bg-red-500/10 text-red-700 dark:bg-red-400/15 dark:text-red-300',
         info:
-          'border-transparent bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/35 dark:bg-black/30 dark:text-indigo-300',
+          'border-transparent bg-indigo-500/10 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300',
         // Buyurtma bosqichlari uchun — `StatusBadge` dagi xaritaga qarang.
         sky:
-          'border-transparent bg-sky-500/12 text-sky-800 dark:border-sky-400/35 dark:bg-black/30 dark:text-sky-300',
+          'border-transparent bg-sky-500/12 text-sky-800 dark:bg-sky-400/15 dark:text-sky-300',
         blue:
-          'border-transparent bg-blue-500/12 text-blue-800 dark:border-blue-400/35 dark:bg-black/30 dark:text-blue-300',
+          'border-transparent bg-blue-500/12 text-blue-800 dark:bg-blue-400/15 dark:text-blue-300',
         violet:
-          'border-transparent bg-violet-500/12 text-violet-800 dark:border-violet-400/35 dark:bg-black/30 dark:text-violet-300',
+          'border-transparent bg-violet-500/12 text-violet-800 dark:bg-violet-400/15 dark:text-violet-300',
         teal:
-          'border-transparent bg-teal-500/12 text-teal-800 dark:border-teal-400/35 dark:bg-black/30 dark:text-teal-300',
+          'border-transparent bg-teal-500/12 text-teal-800 dark:bg-teal-400/15 dark:text-teal-300',
         orange:
-          'border-transparent bg-orange-500/12 text-orange-800 dark:border-orange-400/35 dark:bg-black/30 dark:text-orange-300',
+          'border-transparent bg-orange-500/12 text-orange-800 dark:bg-orange-400/15 dark:text-orange-300',
         muted:
-          'border-transparent bg-muted text-muted-foreground dark:border-white/15 dark:bg-black/25 dark:text-foreground/75',
+          'border-transparent bg-muted text-muted-foreground dark:bg-white/10 dark:text-foreground/80',
         outline:
-          'border-border bg-muted/60 text-foreground dark:border-white/20 dark:bg-black/25',
+          'border-border bg-muted/60 text-foreground dark:border-white/15 dark:bg-transparent',
       },
     },
     defaultVariants: { variant: 'default' },

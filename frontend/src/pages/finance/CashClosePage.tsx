@@ -853,10 +853,10 @@ export function CashClosePage() {
                       className={cn(
                         "rounded-lg px-3 py-2.5",
                         displayDiff === 0
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300"
                           : displayDiff! > 0
-                            ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300"
-                            : "bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300",
+                            ? "bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-300"
+                            : "bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300",
                       )}
                     >
                       <div className="flex items-baseline justify-between gap-3">

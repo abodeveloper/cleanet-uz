@@ -391,7 +391,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
         </div>
 
         {isCustomerDelivery ? (
-          <div className="flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2.5 text-sm text-violet-900 dark:border-violet-800/50 dark:bg-violet-950/40 dark:text-violet-100">
+          <div className="flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2.5 text-sm text-violet-900 dark:border-violet-800/50 dark:bg-violet-400/12 dark:text-violet-100">
             <User className="mt-0.5 size-4 shrink-0 text-violet-600 dark:text-violet-300" />
             <p className="leading-snug">
               {t("createOrder.fields.customerDeliveryHint")}

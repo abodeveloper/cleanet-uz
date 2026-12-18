@@ -2126,7 +2126,7 @@ export function DriverTaskCard({
                                     className={cn(
                                       "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
                                       itemSelected
-                                        ? "border-orange-400/80 bg-orange-50 dark:border-orange-700 dark:bg-orange-950/40"
+                                        ? "border-orange-400/80 bg-orange-50 dark:border-orange-700 dark:bg-orange-400/12"
                                         : "border-border/70 bg-background hover:bg-muted/50",
                                     )}
                                   >

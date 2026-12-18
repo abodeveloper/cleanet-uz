@@ -17,24 +17,24 @@ const selectedCard: Record<Tone, string> = {
   primary:
     'border-primary/50 bg-primary/5 ring-1 ring-primary/20 dark:border-primary/40 dark:bg-primary/10',
   amber:
-    'border-amber-300 bg-amber-50 ring-1 ring-amber-200 dark:border-amber-700/50 dark:bg-amber-950/20 dark:ring-amber-800/40',
-  red: 'border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-950/20 dark:ring-red-800/40',
+    'border-amber-300 bg-amber-50 ring-1 ring-amber-200 dark:border-amber-700/50 dark:bg-amber-400/8 dark:ring-amber-800/40',
+  red: 'border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-400/8 dark:ring-red-800/40',
   slate:
-    'border-slate-300 bg-slate-50 ring-1 ring-slate-200 dark:border-slate-600/50 dark:bg-slate-950/20 dark:ring-slate-700/40',
+    'border-slate-300 bg-slate-50 ring-1 ring-slate-200 dark:border-slate-600/50 dark:bg-slate-400/8 dark:ring-slate-700/40',
   violet:
-    'border-violet-300 bg-violet-50 ring-1 ring-violet-200 dark:border-violet-700/50 dark:bg-violet-950/20 dark:ring-violet-800/40',
+    'border-violet-300 bg-violet-50 ring-1 ring-violet-200 dark:border-violet-700/50 dark:bg-violet-400/8 dark:ring-violet-800/40',
   emerald:
-    'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200 dark:border-emerald-700/50 dark:bg-emerald-950/20 dark:ring-emerald-800/40',
+    'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200 dark:border-emerald-700/50 dark:bg-emerald-400/8 dark:ring-emerald-800/40',
 };
 
 const selectedChip: Record<Tone, string> = {
   primary: 'bg-primary text-primary-foreground',
-  amber: 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
-  red: 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400',
+  amber: 'bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400',
+  red: 'bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400',
   slate: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  violet: 'bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400',
+  violet: 'bg-violet-100 text-violet-600 dark:bg-violet-400/12 dark:text-violet-400',
   emerald:
-    'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+    'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400',
 };
 
 const selectedText: Record<Tone, string> = {

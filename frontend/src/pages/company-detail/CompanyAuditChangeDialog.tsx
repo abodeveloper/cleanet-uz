@@ -107,7 +107,7 @@ export function CompanyAuditChangeDialog({
                   {t('auditHub.domain.colActor')}
                 </p>
                 <div className="mt-1 flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400">
+                  <span className="flex size-7 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-400/12 dark:text-violet-400">
                     <UserRound className="size-3.5" strokeWidth={1.75} />
                   </span>
                   <div className="min-w-0">
@@ -135,7 +135,7 @@ export function CompanyAuditChangeDialog({
                   {t('auditHub.domain.colDate')}
                 </p>
                 <div className="mt-1 flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400">
+                  <span className="flex size-7 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-400/12 dark:text-sky-400">
                     <Clock className="size-3.5" strokeWidth={1.75} />
                   </span>
                   <p className="text-sm font-medium tabular-nums">

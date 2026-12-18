@@ -17,17 +17,17 @@ import { useAuthStore } from '@/stores/auth-store';
 export const FINDING_TONE = {
   critical: {
     dot: 'bg-red-500',
-    icon: 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400',
+    icon: 'bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400',
     badge: 'danger',
   },
   warning: {
     dot: 'bg-amber-500',
-    icon: 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
+    icon: 'bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400',
     badge: 'warning',
   },
   info: {
     dot: 'bg-sky-500',
-    icon: 'bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400',
+    icon: 'bg-sky-100 text-sky-600 dark:bg-sky-400/12 dark:text-sky-400',
     badge: 'info',
   },
 } as const;

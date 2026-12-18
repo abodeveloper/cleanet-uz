@@ -9,7 +9,7 @@ import { resolveOrderHighlightTone } from '@/modules/orders/utils/order-highligh
 
 const surfaceCritical = (className?: string) =>
   cn(
-    'rounded-md border border-red-200/80 bg-red-50 text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-100',
+    'rounded-md border border-red-200/80 bg-red-50 text-red-900 dark:border-red-900/50 dark:bg-red-400/12 dark:text-red-100',
     className,
   );
 

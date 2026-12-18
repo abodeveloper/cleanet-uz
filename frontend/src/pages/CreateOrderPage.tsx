@@ -113,14 +113,14 @@ const OUTCOME_OPTIONS = [
 const outcomeSelectedCard: Record<OutcomeTone, string> = {
   primary: "border-primary/50 bg-primary/5 ring-1 ring-primary/20",
   amber:
-    "border-amber-300 bg-amber-50 ring-1 ring-amber-200 dark:border-amber-700/50 dark:bg-amber-950/20 dark:ring-amber-800/40",
-  red: "border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-950/20 dark:ring-red-800/40",
+    "border-amber-300 bg-amber-50 ring-1 ring-amber-200 dark:border-amber-700/50 dark:bg-amber-400/8 dark:ring-amber-800/40",
+  red: "border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-400/8 dark:ring-red-800/40",
 };
 
 const outcomeSelectedChip: Record<OutcomeTone, string> = {
   primary: "bg-primary text-primary-foreground",
-  amber: "bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400",
-  red: "bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400",
+  amber: "bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400",
+  red: "bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400",
 };
 
 const outcomeSelectedText: Record<OutcomeTone, string> = {
@@ -527,16 +527,16 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                   className={cn(
                     "flex items-start gap-3 rounded-xl border p-4",
                     isInactiveCustomer
-                      ? "border-amber-200 bg-amber-50/50 dark:border-amber-900/40 dark:bg-amber-950/20"
-                      : "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20",
+                      ? "border-amber-200 bg-amber-50/50 dark:border-amber-900/40 dark:bg-amber-400/8"
+                      : "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-400/8",
                   )}
                 >
                   <div
                     className={cn(
                       "flex size-11 shrink-0 items-center justify-center rounded-xl",
                       isInactiveCustomer
-                        ? "bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"
-                        : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400",
+                        ? "bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400"
+                        : "bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400",
                     )}
                   >
                     <User className="size-5" />
@@ -990,7 +990,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                           className={cn(
                             "flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors",
                             isUrgent
-                              ? "border-red-200/80 bg-red-50/80 dark:border-red-900/50 dark:bg-red-950/25"
+                              ? "border-red-200/80 bg-red-50/80 dark:border-red-900/50 dark:bg-red-400/8"
                               : "border-border",
                           )}
                         >
@@ -999,7 +999,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                               className={cn(
                                 "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
                                 isUrgent
-                                  ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                                  ? "bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400"
                                   : "bg-muted text-muted-foreground",
                               )}
                             >
