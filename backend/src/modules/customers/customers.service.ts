@@ -208,11 +208,11 @@ export class CustomersService {
       query.sortOrder,
       {
         fullName: 'customer.fullName',
-        debtBalance: 'CAST(customer.debtBalance AS DECIMAL)',
+        debtBalance: 'customer.debtBalance',
         debtDueAt: 'customer.debtDueAt',
         createdAt: 'customer.createdAt',
       },
-      { column: 'CAST(customer.debtBalance AS DECIMAL)', direction: 'DESC' },
+      { column: 'customer.debtBalance', direction: 'DESC' },
     );
 
     qb.skip(skip).take(limit);
@@ -582,7 +582,7 @@ export class CustomersService {
         address: 'customer.address',
         segment: 'customer.segment',
         source: 'customer.source',
-        debtBalance: 'CAST(customer.debtBalance AS DECIMAL)',
+        debtBalance: 'customer.debtBalance',
         createdAt: 'customer.createdAt',
       },
       { column: 'customer.createdAt', direction: 'DESC' },

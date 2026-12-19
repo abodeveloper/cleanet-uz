@@ -15,6 +15,7 @@ import { IntakeIntentBadge } from '@/components/orders/IntakeIntentBadge';
 import { WaiverTypeBadge } from '@/components/finance/WaiverTypeBadge';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { HintTooltip } from '@/components/common/HintTooltip';
 import { cn } from '@/lib/utils';
 import {
   ORDER_STATUS_FLOW,
@@ -35,6 +36,7 @@ export function StatusGlossaryDialog({
   open: openProp,
   onOpenChange,
   hideTrigger = false,
+  compact = false,
 }: {
   variant?: StatusGlossaryVariant;
   className?: string;
@@ -43,6 +45,8 @@ export function StatusGlossaryDialog({
   onOpenChange?: (open: boolean) => void;
   /** Trigger tugmasiz — faqat dialog (controlled `open` bilan). */
   hideTrigger?: boolean;
+  /** Faqat «?» — holat filtri yonida, asosiy tugma bilan bellashmasin. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const { orderStatus } = useLabels();
@@ -102,7 +106,20 @@ export function StatusGlossaryDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {!hideTrigger ? (
+      {compact ? (
+        <HintTooltip label={buttonLabel}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={buttonLabel}
+            className="size-9 shrink-0 text-muted-foreground"
+            onClick={() => setOpen(true)}
+          >
+            <CircleHelp className="size-4" />
+          </Button>
+        </HintTooltip>
+      ) : !hideTrigger ? (
         <DialogTrigger asChild>
           <Button
             type="button"

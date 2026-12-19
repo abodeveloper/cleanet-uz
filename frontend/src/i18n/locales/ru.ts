@@ -629,6 +629,8 @@ export const ru: TranslationSchema = {
       title: 'Фильтры',
       all: '{{label}}: все',
       clear: 'Сбросить фильтры',
+      show: 'Показать',
+      showResults: 'Показать результаты: {{count}}',
     },
     emptyFiltered: {
       title: 'Ничего не найдено',
@@ -7858,7 +7860,8 @@ export const ru: TranslationSchema = {
     title: 'Заказы',
     description: 'Список всех заказов и их статусы',
     searchPlaceholder: '№ заказа или имя клиента...',
-    filters: { status: 'Статус', orderType: 'Тип', urgent: 'Срочный', fulfillmentMode: 'Выполнение', focus: 'Внимание' },
+    filters: { status: 'Статус', orderType: 'Тип', urgent: 'Срочный', fulfillmentMode: 'Выполнение', focus: 'Внимание', showResults: 'Показать заказы: {{count}}' },
+    sort: { newest: 'Сначала новые', oldest: 'Сначала старые', amountHigh: 'Сумма больше', amountLow: 'Сумма меньше', customer: 'По имени клиента', status: 'По статусу' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Закрытые' },
     focus: { all: 'Все', today: 'Сегодня' },
@@ -18027,7 +18030,7 @@ export const ru: TranslationSchema = {
           hint: 'Руководитель может следить и за выручкой и расходами; «каждый день» — 30 дней.',
         },
         pageHow: {
-          ask: 'Что делается на этой странице и какие кнопки относятся ко мне?',
+          ask: 'Для чего эта страница и что мне здесь делать?',
           hint: 'Назначение текущего экрана и шаги по роли.',
         },
         roleHow: {

@@ -316,3 +316,17 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   when the open page is not one of the bottom tabs. The header shows the brand and company.
 - Header actions fill their row (`PageHeader`); `MetricCard` goes two per row, the label wraps
   and is never cut, an odd last card takes the full row.
+- Filters open in ONE bottom sheet (`FilterSheet`, owner 2026-12-20): choices are visible
+  buttons, the calendar opens only under «Boshqa oraliq», sorting is there too
+  (`ListToolbar` `sort`; the card list has no header). A choice works at once, so the count
+  on the bottom button is the list's own total; the button only closes the sheet. Chosen
+  filters stay under the search, each with its ✕. Used by `ListToolbar embedded`; desktop
+  keeps filters in a row. Rejected: a sheet on desktop too (one click more for nothing);
+  filters unfolding above the list (they pushed it down and the calendar was cut off).
+
+## Page help (owner, 2026-12-20)
+
+`PageHeader` «Sahifa haqida» goes away page by page (`showHelp={false}`, `/orders` first):
+it only sent a ready question to the assistant. The assistant window now offers that
+question first on every page (`pageHow`). The status glossary is a small «?» beside the
+status filter (`StatusGlossaryDialog compact`), not a button next to the main action.

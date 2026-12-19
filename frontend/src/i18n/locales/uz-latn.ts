@@ -627,6 +627,8 @@ export const uzLatn = {
       title: 'Filtrlar',
       all: '{{label}}: barchasi',
       clear: 'Filtrlarni tozalash',
+      show: 'Ko\'rsatish',
+      showResults: '{{count}} ta natijani ko\'rsatish',
     },
     emptyFiltered: {
       title: 'Natija topilmadi',
@@ -7891,7 +7893,8 @@ export const uzLatn = {
     title: 'Buyurtmalar',
     description: "Barcha buyurtmalar ro'yxati va holati",
     searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
-    filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi', focus: 'Diqqat' },
+    filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi', focus: 'Diqqat', showResults: '{{count}} ta buyurtmani ko\'rsatish' },
+    sort: { newest: 'Avval yangilari', oldest: 'Avval eskilari', amountHigh: 'Summasi kattasi', amountLow: 'Summasi kichigi', customer: 'Mijoz ismi bo\'yicha', status: 'Holati bo\'yicha' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Yopilgan' },
     focus: { all: 'Barchasi', today: 'Bugun' },
@@ -18092,7 +18095,7 @@ export const uzLatn = {
           hint: 'Rahbar tushum va chiqimni ham kuzata oladi; «har kuni» desangiz — 30 kun.',
         },
         pageHow: {
-          ask: 'Shu sahifada nima qilinadi va qaysi tugmalar menga tegishli?',
+          ask: 'Bu sahifa nima uchun va men bu yerda nima qilaman?',
           hint: 'Joriy ekran vazifasi va rolga mos qadamlar.',
         },
         roleHow: {

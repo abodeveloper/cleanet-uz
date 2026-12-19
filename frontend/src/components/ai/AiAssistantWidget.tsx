@@ -346,7 +346,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     }
   }
 
-  const starters = getAssistantStarters(userRole);
+  // Oynada birinchi savol — ochiq turgan sahifa haqida: sahifalardagi
+  // «Sahifa haqida» tugmasi o'rniga (egasi, 2026-12-20).
+  const roleStarters = getAssistantStarters(userRole);
+  const starters = isPage
+    ? roleStarters
+    : (["pageHow", ...roleStarters.filter((id) => id !== "pageHow")] as const);
 
   const resizeComposer = useCallback(() => {
     syncComposerHeight(inputRef.current);

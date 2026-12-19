@@ -18,6 +18,7 @@ import {
 } from "@/lib/resolve-date-range";
 import { embeddedFilterClass, useListToolbarMode } from "./list-toolbar-context";
 import { ClearMark } from "./ClearMark";
+import { AppliedFilter, FilterChoice, FilterSection } from "./FilterSheet";
 
 export interface DateRangeValue {
   period: string;
@@ -46,7 +47,99 @@ const PRESETS = [
   "thisYear",
 ] as const;
 
-export function DateRangeFilter({
+/** Filtr oynasida birinchi ko'rinadiganlar; qolgani «Boshqa oraliq» ostida. */
+const COMMON_PRESETS: readonly string[] = ["today", "yesterday", "last7", "thisMonth"];
+
+export function DateRangeFilter(props: DateRangeFilterProps) {
+  const mode = useListToolbarMode();
+  if (mode === "sheet") return <DateRangeSheetSection {...props} />;
+  if (mode === "applied") return <AppliedDateRange {...props} />;
+  return <DateRangePopover {...props} />;
+}
+
+function AppliedDateRange({ value, onChange }: DateRangeFilterProps) {
+  const { t } = useTranslation();
+  if (!value.period) return null;
+  const bounds = resolveDateRangeBounds(value);
+  return (
+    <AppliedFilter
+      label={
+        value.period === "custom" && bounds
+          ? formatDateRangeBounds(bounds)
+          : t(`common.dateFilter.${value.period}`)
+      }
+      onClear={() => onChange({ period: "", dateFrom: "", dateTo: "" })}
+    />
+  );
+}
+
+/** Telefondagi filtr oynasida: avval tez tanlovlar, kalendar so'ralganda. */
+function DateRangeSheetSection({ value, onChange, label }: DateRangeFilterProps) {
+  const { t } = useTranslation();
+  const isRare = Boolean(value.period) && !COMMON_PRESETS.includes(value.period);
+  const [expanded, setExpanded] = useState(isRare);
+  const bounds = resolveDateRangeBounds(value);
+  const [draft, setDraft] = useState(
+    value.period === "custom" && bounds ? bounds : { from: "", to: "" },
+  );
+  // «Tozalash» tashqaridan kelsa kalendar ham bo'shasin.
+  const shownDraft = value.period === "custom" ? draft : { from: "", to: "" };
+
+  const select = (period: string) => {
+    onChange({ period, dateFrom: "", dateTo: "" });
+    if (!period || COMMON_PRESETS.includes(period)) setExpanded(false);
+  };
+  const presetChoice = (preset: string) => (
+    <FilterChoice
+      key={preset}
+      active={value.period === preset}
+      onClick={() => select(preset)}
+    >
+      {t(`common.dateFilter.${preset}`)}
+    </FilterChoice>
+  );
+
+  return (
+    <FilterSection title={label ?? t("common.dateFilter.label")}>
+      <FilterChoice active={!value.period} onClick={() => select("")}>
+        {t("common.dateFilter.all")}
+      </FilterChoice>
+      {COMMON_PRESETS.map(presetChoice)}
+      <FilterChoice active={isRare} onClick={() => setExpanded((v) => !v)}>
+        <span className="inline-flex items-center gap-1.5">
+          {value.period === "custom" && bounds
+            ? formatDateRangeBounds(bounds)
+            : t("common.dateFilter.custom")}
+          <ChevronDown
+            className={cn("size-4 transition-transform", expanded && "rotate-180")}
+          />
+        </span>
+      </FilterChoice>
+      {expanded ? (
+        <div className="w-full space-y-3 rounded-lg border border-border p-3">
+          <div className="flex flex-wrap gap-2">
+            {PRESETS.filter((p) => !COMMON_PRESETS.includes(p)).map(presetChoice)}
+          </div>
+          <RangeCalendar
+            value={shownDraft}
+            onChange={(next) => {
+              setDraft(next);
+              // Bitta kun ham oraliq: ikkinchi bosish uni kengaytiradi.
+              onChange({
+                period: next.from ? "custom" : "",
+                dateFrom: next.from,
+                dateTo: next.to || next.from,
+              });
+            }}
+            today={businessTodayYmd()}
+          />
+        </div>
+      ) : null}
+    </FilterSection>
+  );
+}
+
+function DateRangePopover({
   value,
   onChange,
   label: fieldLabel,

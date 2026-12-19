@@ -16,7 +16,8 @@ import {
   SortableTableHead,
   TableIndexHead,
   TableIndexCell,
-  DateRangeFilter
+  DateRangeFilter,
+  type ListFilterConfig,
 } from "@/components/common";
 import { useListFilters } from "@/hooks/useListFilters";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -82,7 +83,10 @@ export function OrdersPage() {
     params,
     sortBy,
     sortOrder,
-    toggleSort} = useListFilters(
+    toggleSort,
+    setSort,
+    resetFilters,
+  } = useListFilters(
     {
       status: "",
       /*
@@ -231,10 +235,7 @@ export function OrdersPage() {
    * doiralar shu tariqa yo'qoladi, ma'lumot esa qoladi.
    */
   const toolbarFilters = useMemo(() => {
-    const withCount = (label: string, count?: number) =>
-      count == null ? label : `${label} (${count})`;
-
-    const list = [];
+    const list: ListFilterConfig[] = [];
 
     if (showFulfillmentFilter) {
       list.push({
@@ -244,17 +245,13 @@ export function OrdersPage() {
         options: [
           {
             value: "workshop",
-            label: withCount(
-              t("fulfillmentMode.workshop"),
-              viewCounts?.workshop,
-            ),
+            label: t("fulfillmentMode.workshop"),
+            count: viewCounts?.workshop,
           },
           {
             value: "on_site",
-            label: withCount(
-              t("fulfillmentMode.on_site"),
-              viewCounts?.onSite,
-            ),
+            label: t("fulfillmentMode.on_site"),
+            count: viewCounts?.onSite,
           },
         ],
         onChange: setFulfillmentMode,
@@ -267,6 +264,18 @@ export function OrdersPage() {
       value: filters.status,
       options: statusFilterOptions,
       onChange: (value: string) => setFilter("status", value),
+      help: (
+        <StatusGlossaryDialog
+          compact
+          variant={
+            fulfillmentScope === "on_site"
+              ? "on_site"
+              : fulfillmentScope === "workshop"
+                ? "order"
+                : "orders"
+          }
+        />
+      ),
     });
 
     // Arxivda diqqat ma'nosiz — yopilgan buyurtma «kechikkan» bo'lib
@@ -279,31 +288,26 @@ export function OrdersPage() {
         options: [
           {
             value: "overdue",
-            label: withCount(
-              t("orders.quickFilters.overdue"),
-              viewCounts?.overdue,
-            ),
+            label: t("orders.quickFilters.overdue"),
+            count: viewCounts?.overdue,
           },
           {
             value: "today",
-            label: withCount(t("orders.focus.today"), viewCounts?.today),
+            label: t("orders.focus.today"),
+            count: viewCounts?.today,
           },
           ...(isOnSiteView
             ? []
             : [
                 {
                   value: "urgent",
-                  label: withCount(
-                    t("orders.quickFilters.urgent"),
-                    viewCounts?.urgent,
-                  ),
+                  label: t("orders.quickFilters.urgent"),
+            count: viewCounts?.urgent,
                 },
                 {
                   value: "express",
-                  label: withCount(
-                    t("orders.quickFilters.express"),
-                    viewCounts?.express,
-                  ),
+                  label: t("orders.quickFilters.express"),
+            count: viewCounts?.express,
                 },
               ]),
         ],
@@ -325,6 +329,7 @@ export function OrdersPage() {
     setFilter,
     setFocus,
     setFulfillmentMode,
+    fulfillmentScope,
   ]);
 
   const handleDelete = async () => {
@@ -355,6 +360,27 @@ export function OrdersPage() {
     });
   };
 
+  const phoneSort = {
+    value: `${sortBy}:${sortOrder}`,
+    defaultValue: "createdAt:desc",
+    options: [
+      { value: "createdAt:desc", label: t("orders.sort.newest") },
+      { value: "createdAt:asc", label: t("orders.sort.oldest") },
+      { value: "totalAmount:desc", label: t("orders.sort.amountHigh") },
+      { value: "totalAmount:asc", label: t("orders.sort.amountLow") },
+      { value: "customer:asc", label: t("orders.sort.customer") },
+      { value: "status:asc", label: t("orders.sort.status") },
+    ],
+    onChange: (value: string) => {
+      const [column, order] = value.split(":");
+      setSort!(column, order as "asc" | "desc");
+    },
+  };
+  // Oynadagi «Tozalash» qidiruvga tegmaydi — u oynada ko'rinmaydi.
+  const hasSheetChoice =
+    phoneSort.value !== phoneSort.defaultValue ||
+    Object.entries(filters).some(([key, value]) => key !== "stage" && value);
+
   const dateRangeValue = {
     period: filters.period,
     dateFrom: filters.dateFrom,
@@ -366,26 +392,17 @@ export function OrdersPage() {
         title={t("orders.title")}
         description={t("orders.description")}
         icon={ShoppingBag}
+        // Yordam — AI yordamchining birinchi savoli (egasi, 2026-12-20).
+        showHelp={false}
         action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <StatusGlossaryDialog
-              variant={
-                fulfillmentScope === "on_site"
-                  ? "on_site"
-                  : fulfillmentScope === "workshop"
-                    ? "order"
-                    : "orders"
-              }
-            />
-            {showCreate ? (
-              <Button asChild>
-                <Link to="/orders/new">
-                  <Plus size={16} />
-                  {t("nav.newOrder")}
-                </Link>
-              </Button>
-            ) : null}
-          </div>
+          showCreate ? (
+            <Button asChild>
+              <Link to="/orders/new">
+                <Plus size={16} />
+                {t("nav.newOrder")}
+              </Link>
+            </Button>
+          ) : null
         }
       />
 
@@ -439,7 +456,10 @@ export function OrdersPage() {
               />
             }
             filters={toolbarFilters}
-            showClear={hasNarrowing}
+            showClear={hasSheetChoice}
+            onClear={() => resetFilters(["stage"])}
+            sort={phoneSort}
+            resultsLabel={(count) => t("orders.filters.showResults", { count })}
           />
         }
         queryKey={queryKeys.orders.all}
@@ -464,6 +484,8 @@ export function OrdersPage() {
             yo'qolmasin — buyurtma raqami chapda qotib turadi.
           */
           <Table phone="cards" className="sm:[&_td]:px-4 sm:[&_th]:px-4">
+            {/* Telefonda saralash filtr oynasida. */}
+            {isPhone ? null : (
             <TableHeader>
               <TableRow>
                 <TableIndexHead />
@@ -524,6 +546,7 @@ export function OrdersPage() {
                 </TableHead>
               </TableRow>
             </TableHeader>
+            )}
             <TableBody>
               {orders.map((order, index) => {
                 const deletable =

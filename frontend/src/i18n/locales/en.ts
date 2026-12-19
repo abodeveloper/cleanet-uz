@@ -629,6 +629,8 @@ export const en: TranslationSchema = {
       title: 'Filters',
       all: '{{label}}: all',
       clear: 'Clear filters',
+      show: 'Show',
+      showResults: 'Show results: {{count}}',
     },
     emptyFiltered: {
       title: 'No results found',
@@ -7855,7 +7857,8 @@ export const en: TranslationSchema = {
     title: 'Orders',
     description: 'List of all orders and their status',
     searchPlaceholder: 'Order № or customer name...',
-    filters: { status: 'Status', orderType: 'Type', urgent: 'Urgent', fulfillmentMode: 'Fulfillment', focus: 'Attention' },
+    filters: { status: 'Status', orderType: 'Type', urgent: 'Urgent', fulfillmentMode: 'Fulfillment', focus: 'Attention', showResults: 'Show orders: {{count}}' },
+    sort: { newest: 'Newest first', oldest: 'Oldest first', amountHigh: 'Highest amount', amountLow: 'Lowest amount', customer: 'By customer name', status: 'By status' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Closed' },
     focus: { all: 'All', today: 'Today' },
@@ -18018,7 +18021,7 @@ export const en: TranslationSchema = {
           hint: 'Owners can also watch revenue and expenses; say «every day» for 30 days.',
         },
         pageHow: {
-          ask: 'What is done on this page and which buttons are mine?',
+          ask: 'What is this page for and what do I do here?',
           hint: 'Purpose of the current screen and steps for your role.',
         },
         roleHow: {

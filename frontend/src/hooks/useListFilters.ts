@@ -167,6 +167,30 @@ export function useListFilters<T extends Record<string, string>>(
     searchParam,
   ]);
 
+  /**
+   * Filtr va saralashni BITTA yozuvda tozalaydi (qidiruv va `keep` qoladi):
+   * ketma-ket ikki `setSearchParams` bir-birining natijasini ko'rmaydi.
+   */
+  const resetFilters = useCallback(
+    (keep: (keyof T)[] = []) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const key of filterKeys) {
+            if (!keep.includes(key)) next.delete(urlKey(String(key)));
+          }
+          if (sortOptions) {
+            next.delete(SORT_BY_PARAM);
+            next.delete(SORT_ORDER_PARAM);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [filterKeys, setSearchParams, sortOptions, urlKey],
+  );
+
   const hasActiveFilters = useMemo(() => {
     if (search.trim()) return true;
     return Object.values(filters).some((value) => value !== '');
@@ -194,10 +218,12 @@ export function useListFilters<T extends Record<string, string>>(
     setFilter,
     setFilters,
     clearAll,
+    resetFilters,
     hasActiveFilters,
     params,
     sortBy: sort?.sortBy,
     sortOrder: sort?.sortOrder,
     toggleSort: sort?.toggleSort,
+    setSort: sort?.setSort,
   };
 }

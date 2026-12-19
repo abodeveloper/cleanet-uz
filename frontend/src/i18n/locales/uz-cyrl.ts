@@ -629,6 +629,8 @@ export const uzCyrl: TranslationSchema = {
       title: 'Филтрлар',
       all: '{{label}}: барчаси',
       clear: 'Фильтрларни тозалаш',
+      show: 'Кўрсатиш',
+      showResults: '{{count}} та натижани кўрсатиш',
     },
     emptyFiltered: {
       title: 'Натижа топилмади',
@@ -7881,7 +7883,8 @@ export const uzCyrl: TranslationSchema = {
     title: 'Буюртмалар',
     description: 'Барча буюртмалар рўйхати ва ҳолати',
     searchPlaceholder: 'Буюртма № ёки мижоз номи...',
-    filters: { status: 'Ҳолат', orderType: 'Тури', urgent: 'Шошилинч', fulfillmentMode: 'Бажариш тури', focus: 'Диққат' },
+    filters: { status: 'Ҳолат', orderType: 'Тури', urgent: 'Шошилинч', fulfillmentMode: 'Бажариш тури', focus: 'Диққат', showResults: '{{count}} та буюртмани кўрсатиш' },
+    sort: { newest: 'Аввал янгилари', oldest: 'Аввал эскилари', amountHigh: 'Суммаси каттаси', amountLow: 'Суммаси кичиги', customer: 'Мижоз исми бўйича', status: 'Ҳолати бўйича' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Ёпилган' },
     focus: { all: 'Барчаси', today: 'Бугун' },
@@ -18057,7 +18060,7 @@ export const uzCyrl: TranslationSchema = {
           hint: 'Раҳбар тушум ва чиқимни ҳам кузата олади; «ҳар куни» десангиз — 30 кун.',
         },
         pageHow: {
-          ask: 'Шу саҳифада нима қилинади ва қайси тугмалар менга тегишли?',
+          ask: 'Бу саҳифа нима учун ва мен бу ерда нима қиламан?',
           hint: 'Жорий экран вазифаси ва ролга мос қадамлар.',
         },
         roleHow: {

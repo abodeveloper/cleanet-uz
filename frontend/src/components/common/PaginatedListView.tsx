@@ -7,6 +7,7 @@ import { Pagination, usePaginatedQuery } from '@/modules/pagination';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
+import { ListTotalContext } from './list-toolbar-context';
 import { EmptyState, ErrorAlert, ListLoadingState } from './PageHeader';
 import { getErrorMessage } from '@/lib/app-toast';
 
@@ -74,7 +75,9 @@ export function PaginatedListView<T>({
   const inToolbarCard = (body: ReactNode, footer?: ReactNode, flush = false) =>
     toolbar ? (
       <Card className="overflow-hidden shadow-[var(--shadow-card)]">
-        <div className="border-b border-divider p-3">{toolbar}</div>
+        <div className="border-b border-divider p-3">
+          <ListTotalContext.Provider value={error ? null : meta?.total}>{toolbar}</ListTotalContext.Provider>
+        </div>
         <div className={flush ? undefined : 'p-4'}>{body}</div>
         {footer ? (
           <div className="border-t border-divider px-4 py-3 empty:hidden">{footer}</div>
