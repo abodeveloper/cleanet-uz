@@ -2,7 +2,7 @@
 
 Applies to: `frontend/src/components/common/**`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/pages/audit/AuditLayout.tsx`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
 Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`, `frontend/src/lib/lazy-page.spec.ts`, `frontend/src/lib/load-chunk.spec.ts`
-Last verified: 2026-12-18
+Last verified: 2026-12-20
 
 ## Reuse first, create when needed (owner, 2026-12-18)
 
@@ -73,6 +73,8 @@ the `section` of its topic (`inSection`). Rejected: one «Menyu» label over 50+
 - Top of the sidebar (`SidebarBrand`): the Cleanet mark and name, under it the company name
   in up to two lines. Rejected (owner, 2026-12-19): a 16px company logo before the name — it
   cut the name and read as a second logo.
+- The logo opens the home page. The «Cleanet haqida» page (`/platform`) was removed (owner,
+  2026-12-20); the old address goes home.
 - The user card is only in the header (`HeaderUserMenu`), not in the sidebar too. Language
   and theme live in that menu; the theme is three inline icons, not a submenu.
 - «Nazorat jurnali» is ONE item (`/audit`); the six journals are tabs in
@@ -179,7 +181,7 @@ picture.
   workspace is header + chat + right column (`RequestWorkspaceLoading`). A lone «…» or
   a generic «Ma'lumot yuklanmoqda» does not go into a small panel. A hand-written
   `<Skeleton>` on a page is forbidden (guard `loading-state-usage.spec.ts`, allowlist:
-  `PlatformAboutPage`, `customer-app/ui`); the shape component lives in `components/`.
+  `customer-app/ui`); the shape component lives in `components/`.
 - Do not draw an empty state by hand (no dashed box): use `EmptyState`. A
   non-existent address renders `NotFoundPage` (no silent redirect). Inside a known section (2026-11-30,
   owner: «not found pictures are all the same») it draws `searchEmpty` — the magnifier over THAT section's
@@ -298,59 +300,4 @@ app on phones with slow internet. Now a page downloads only its own code and one
   browser's own error page.
 - Wrap every other `import()` of UI code in `loadChunk` too. Guards: `lazy-page.spec.ts`, `load-chunk.spec.ts`.
 
-## Phone
-
-Most staff work from a phone, so every screen is checked at 360 px, per role.
-
-- A page never scrolls sideways (2026-12-19). `src/index.css` gives every direct child of a
-  `.grid` `min-width: 0`, because an unbounded phone column grew to its longest `truncate`
-  line and the browser shrank the whole page. `<main>` is also `overflow-x-clip`. Rejected:
-  writing `grid-cols-1` by hand in ~190 places (forgotten in the next one); `overflow-hidden`
-  on `<main>` (breaks `sticky` panels).
-- A list table becomes cards (2026-12-19): `<Table phone="cards">` shows the first named
-  column as the title, the rest under it in two columns with their names, actions last; only
-  the sort buttons of the header stay. Names come from the header (`cardCells`). Comparison
-  tables in reports keep `phone="scroll"`. The order list has its own card,
-  `OrderPhoneCard`, built from the SAME cells, so no badge or warning is lost. Rejected: a
-  12-column table scrolled sideways; a hand-written `label` on every cell.
-- The header has no menu button: the menu is «Boshqa» in the bottom bar, which is highlighted
-  when the open page is not one of the bottom tabs. The header shows the brand and company.
-- Header actions fill their row (`PageHeader`); `MetricCard` goes two per row, the label wraps
-  and is never cut, an odd last card takes the full row.
-- Filters open in ONE bottom sheet (`FilterSheet`, owner 2026-12-20): choices are visible
-  buttons, the calendar opens only under «Boshqa oraliq», sorting is there too (`ListToolbar`
-  `sort`, built with `listSort`; a card list has no header). A choice works at once, so the
-  count on the bottom button is the list's own total; the button only closes the sheet.
-  Chosen filters stay under the search, each with its ✕. The button is an icon: with a label
-  the search was too narrow (owner, 2026-12-20). Desktop keeps filters in a row and the
-  search takes the rest of the width.
-  Every `ListToolbar` does this; give it to the list as `PaginatedListView` `above` (or pass
-  `total`), otherwise the button has no count. `DateRangeFilter` alone opens its own sheet.
-  Rejected: a sheet on desktop too (one click more for nothing); filters unfolding above the
-  list (they pushed it down and the calendar was cut off).
-- `/orders` has NO status filter (owner, 2026-12-20): the stage tabs and «Diqqat» are enough.
-  It appears only when the page is opened with `?status=`, so the list is never cut silently.
-
-- Header (owner, 2026-12-20): 64 px on phone too (56 px looked small); brand, AI pill, bell
-  and picture only.
-- Profile sheet (owner, 2026-12-20): one plain list that fits the screen. The name row opens
-  Profil; language is one row that unfolds in place; theme is three icons in its row.
-  Rejected: language and theme tiles on top — they took half of the sheet for something
-  changed once, and pushed the personal items out of sight.
-- Main action of a work card (owner, 2026-12-20): on phone `TaskCardFooter` keeps the main
-  BUTTON above the bottom bar while its card is on screen; notes, undo and secondary actions
-  stay at the end of the card. It appears only once the top 8rem of the card shows, so it never hides the
-  number of the order it belongs to. The card needs `overflow-clip`, not `overflow-hidden`.
-  Rejected: one page-level bar — with several cards it is unclear whose button it is.
-- The bottom bar keeps its labels off the screen edge (`safe-tabbar`); a full-height page
-  subtracts `--tabbar-height`, not a hand-written number.
-- Touch targets (2026-12-20): `Button` `sm` is 36 px high on phone. A small mark that must
-  stay small (help «?», order number, photo chip) gets the `.tap` class: same look, wider
-  touch area. A search hint is at most ~25 characters, otherwise it is cut at 360 px.
-
-## Page help (owner, 2026-12-20)
-
-`PageHeader` has no «Sahifa haqida» button: it only sent a ready question to the assistant.
-The assistant window offers that question first on every page (`pageHow`). On `/orders` the
-status glossary is a small «?» by the title (`StatusGlossaryDialog compact`), not a button
-next to the main action.
+Phone screens and page help: [phone.md](phone.md).

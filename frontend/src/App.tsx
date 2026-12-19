@@ -112,7 +112,6 @@ const LossCaseDetailPage = lazyPage(() => import('@/pages/LossCaseDetailPage').t
 const SettingsPage = lazyPage(() => import('@/pages/SettingsPage').then((m) => m.SettingsPage));
 const FollowUpsPage = lazyPage(() => import('@/pages/FollowUpsPage').then((m) => m.FollowUpsPage));
 const FollowUpsLegacyRedirect = lazyPage(() => import('@/pages/FollowUpsLegacyRedirect').then((m) => m.FollowUpsLegacyRedirect));
-const PlatformAboutPage = lazyPage(() => import('@/pages/PlatformAboutPage').then((m) => m.PlatformAboutPage));
 const PlatformAiPage = lazyPage(() => import('@/pages/platform/PlatformAiPage').then((m) => m.PlatformAiPage));
 const PlatformAuditPage = lazyPage(() => import('@/pages/platform/PlatformAuditPage').then((m) => m.PlatformAuditPage));
 const PlatformOutboxPage = lazyPage(() => import('@/pages/platform/PlatformOutboxPage').then((m) => m.PlatformOutboxPage));
@@ -732,7 +731,8 @@ const ROUTES = createRoutesFromElements(
             />
           }
         />
-        <Route path="platform" element={<PlatformAboutPage />} />
+        {/* «Cleanet haqida» sahifasi olib tashlandi (rahbar, 2026-12-20) — eski havola uchun. */}
+        <Route path="platform" element={<Navigate to="/" replace />} />
         {/* Mavjud bo'lmagan manzil — jim yo'naltirish emas, 404 sahifasi. */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>

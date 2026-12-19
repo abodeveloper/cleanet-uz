@@ -20,8 +20,7 @@ import { join, relative } from 'node:path';
  * ilovada uch xil «kutib turing». Foydalanuvchi buni ko'rsatgan.
  *
  * Istisno — ro'yxat komponentining o'zi (`PaginatedListView`, `common/`
- * ichida) va to'q fonli ochiq sahifa (`PlatformAboutPage`: oq karta u
- * yerda begona), shuningdek mijozning Telegram Mini App'i
+ * ichida), shuningdek mijozning Telegram Mini App'i
  * (`pages/customer-app/ui.tsx`): u foydalanuvchining TELEGRAM mavzusida
  * chiziladi, xodim interfeysining kartasi u yerda begona — skelet faqat
  * o'sha UI qatlamida, bitta. Qator ichidagi kichik chip o'rinbosari (masalan
@@ -55,7 +54,6 @@ describe('yuklanish — LoadingState', () => {
 
   it('sahifalarda qo‘lda chizilgan skelet yo‘q', () => {
     const allowed = new Set([
-      'pages/PlatformAboutPage.tsx',
       'pages/customer-app/ui.tsx',
     ]);
     const hits = walk(join(SRC, 'pages'))

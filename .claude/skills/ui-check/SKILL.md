@@ -50,7 +50,7 @@ Done when every page in scope has an answer to all six.
 - Ask the owner: removing, moving or merging anything on the page. Give one line per item
   with what you recommend.
 
-Check the owner's earlier decisions in `docs/agents/ui/components.md` before proposing;
+Check the owner's earlier decisions in `docs/agents/ui/components.md` and `docs/agents/ui/phone.md` before proposing;
 several "obvious" ideas are already rejected there. Rerun step 1 on the changed pages.
 
 ## Keep it learning

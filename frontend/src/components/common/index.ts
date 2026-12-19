@@ -34,7 +34,6 @@ export { MultiImageUpload } from './MultiImageUpload';
 export { SortableTableHead } from './SortableTableHead';
 export { CompanyLogo } from './CompanyLogo';
 export { PlatformLogo, BrandMark } from './PlatformLogo';
-export { PlatformBrand } from './PlatformBrand';
 export { SidebarBrand } from './SidebarBrand';
 export {
   NestedFieldAddButton,
