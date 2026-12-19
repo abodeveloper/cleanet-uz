@@ -69,15 +69,15 @@ export function FilterSection({
 export function AppliedFilter({ label, onClear }: { label: string; onClear: () => void }) {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex min-w-0 max-w-full items-center rounded-md border border-foreground bg-card pl-2.5 text-sm font-medium">
+    <span className="inline-flex min-w-0 max-w-full items-center rounded-md border border-foreground bg-card pl-2 text-xs font-medium">
       <span className="min-w-0 truncate">{label}</span>
       <button
         type="button"
         onClick={onClear}
         aria-label={`${label}: ${t('common.dateFilter.clear')}`}
-        className="flex size-9 shrink-0 cursor-pointer items-center justify-center text-muted-foreground"
+        className="flex h-9 w-7 shrink-0 cursor-pointer items-center justify-center text-muted-foreground"
       >
-        <X className="size-4" />
+        <X className="size-3.5" />
       </button>
     </span>
   );

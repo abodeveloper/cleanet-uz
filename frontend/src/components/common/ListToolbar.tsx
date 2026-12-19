@@ -242,7 +242,7 @@ export function ListToolbar({
             </Button>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-2 empty:hidden">
+        <div className="flex flex-wrap gap-1.5 empty:hidden">
           <ListToolbarContext.Provider value="applied">{dateFilter}</ListToolbarContext.Provider>
           {filters
             ?.filter((filter) => filter.value !== '')
