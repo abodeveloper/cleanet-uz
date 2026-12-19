@@ -70,6 +70,9 @@ the `section` of its topic (`inSection`). Rejected: one «Menyu» label over 50+
 - Collapsed sidebar: ONE icon per group, its pages open in a flyout (`CollapsedNavGroup`);
   before, every page was its own icon and the owner had 54. Toggle: the header button or
   Ctrl/⌘+B.
+- Top of the sidebar (`SidebarBrand`): the Cleanet mark and name, under it the company name
+  in up to two lines. Rejected (owner, 2026-12-19): a 16px company logo before the name — it
+  cut the name and read as a second logo.
 - The user card is only in the header (`HeaderUserMenu`), not in the sidebar too. Language
   and theme live in that menu; the theme is three inline icons, not a submenu.
 - «Nazorat jurnali» is ONE item (`/audit`); the six journals are tabs in

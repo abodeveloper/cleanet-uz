@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import type { AuthUser } from '@/stores/auth-store';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { CompanyLogo } from './CompanyLogo';
 import { PlatformLogo } from './PlatformLogo';
 import {
   Tooltip,
@@ -16,7 +15,10 @@ interface SidebarBrandProps {
   className?: string;
 }
 
-/** Sidebar yuqori qismi — Cleanet brendi va ostida KORXONA nomi (logosi bilan).
+/** Sidebar yuqori qismi — Cleanet brendi va ostida KORXONA nomi, ikki
+ *  qatorgacha. Korxona logosi bu yerda YO'Q: 16px da nimaligi bilinmaydi, nomdan
+ *  joy olib uni kesardi va Cleanet belgisi yonida ikkinchi logo bo'lib qolardi
+ *  (rahbar, 2026-12-19).
  *  Shior o'rnida: uni har kuni o'qish shart emas, pastdagi profil kartasi esa
  *  headerdagini takrorlab menyu joyini olardi (rahbar, 2026-12-18).
  *  Balandlik ota `TOPBAR_ROW` dan — asosiy header bilan bir chiziqda. */
@@ -44,22 +46,12 @@ export function SidebarBrand({ collapsed, user, className }: SidebarBrandProps) 
           <p className="truncate font-brand text-base font-extrabold leading-tight tracking-tighter text-sidebar-foreground">
             {name}
           </p>
-          <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-            {companyName && user?.companyLogoUrl ? (
-              <CompanyLogo
-                logoUrl={user.companyLogoUrl}
-                name={companyName}
-                alt=""
-                className="size-4 rounded-sm"
-              />
-            ) : null}
-            <p
-              className="truncate text-xs leading-snug text-sidebar-foreground/65"
-              title={subtitle}
-            >
-              {subtitle}
-            </p>
-          </div>
+          <p
+            className="mt-0.5 line-clamp-2 text-xs leading-tight text-sidebar-foreground/65"
+            title={subtitle}
+          >
+            {subtitle}
+          </p>
         </div>
       )}
     </>
