@@ -2385,7 +2385,7 @@ export const uzLatn = {
     },
     overdue: 'Muddat o‘tdi',
     noDue: 'Muddat belgilanmagan',
-    searchPlaceholder: 'Buyurtma raqami, mijoz yoki buyum kodi',
+    searchPlaceholder: 'Buyurtma, mijoz yoki kod',
     actions: {
       resolve: 'Ishni yopish',
       reopen: 'Qayta ochish',
@@ -7893,7 +7893,7 @@ export const uzLatn = {
   orders: {
     title: 'Buyurtmalar',
     description: "Barcha buyurtmalar ro'yxati va holati",
-    searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
+    searchPlaceholder: 'Buyurtma № yoki mijoz',
     filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi', focus: 'Diqqat', showResults: '{{count}} ta buyurtmani ko\'rsatish' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Yopilgan' },

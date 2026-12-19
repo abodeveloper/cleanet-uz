@@ -194,19 +194,23 @@ export function ListToolbar({
         }
       : undefined;
     const phone = (
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2">
         <div className="flex min-w-0 gap-2">
           {searchInput}
           {hasFilterControls || sort ? (
             <Button
               type="button"
               variant="outline"
-              className="shrink-0 gap-1.5 px-3"
+              size="icon"
+              // Yozuvsiz: yozuv bilan qidiruv maydoni torayib, ko'rsatma
+              // matni kesilardi. Tanlangan filtrlar pastda ko'rinib turadi.
+              className="shrink-0"
               aria-haspopup="dialog"
+              aria-label={t('common.filters.title')}
+              title={t('common.filters.title')}
               onClick={() => setFiltersOpen(true)}
             >
-              <SlidersHorizontal className="size-4" />
-              {t('common.filters.title')}
+              <SlidersHorizontal className="size-5" />
             </Button>
           ) : null}
         </div>
@@ -289,7 +293,8 @@ export function ListToolbar({
     return (
       <ListToolbarContext.Provider value="embedded">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="flex min-w-0 sm:w-72">{searchInput}</div>
+          {/* Filtrlardan ortgan joy qidiruvniki (egasi, 2026-12-20). */}
+          <div className="flex min-w-0 sm:min-w-64 sm:flex-1">{searchInput}</div>
           {hasFilterControls ? (
             <div className="flex flex-wrap items-center gap-2">
               {dateFilter}

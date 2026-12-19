@@ -2387,7 +2387,7 @@ export const ru: TranslationSchema = {
     },
     overdue: 'Срок истёк',
     noDue: 'Срок не задан',
-    searchPlaceholder: 'Номер заказа, клиент или код предмета',
+    searchPlaceholder: 'Заказ, клиент или код',
     actions: {
       resolve: 'Закрыть дело',
       reopen: 'Открыть снова',
@@ -7860,7 +7860,7 @@ export const ru: TranslationSchema = {
   orders: {
     title: 'Заказы',
     description: 'Список всех заказов и их статусы',
-    searchPlaceholder: '№ заказа или имя клиента...',
+    searchPlaceholder: '№ заказа или клиент',
     filters: { status: 'Статус', orderType: 'Тип', urgent: 'Срочный', fulfillmentMode: 'Выполнение', focus: 'Внимание', showResults: 'Показать заказы: {{count}}' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Закрытые' },

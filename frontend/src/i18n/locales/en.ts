@@ -2387,7 +2387,7 @@ export const en: TranslationSchema = {
     },
     overdue: 'Past deadline',
     noDue: 'No deadline set',
-    searchPlaceholder: 'Order number, customer or item code',
+    searchPlaceholder: 'Order, customer or code',
     actions: {
       resolve: 'Close case',
       reopen: 'Reopen',
@@ -7857,7 +7857,7 @@ export const en: TranslationSchema = {
   orders: {
     title: 'Orders',
     description: 'List of all orders and their status',
-    searchPlaceholder: 'Order № or customer name...',
+    searchPlaceholder: 'Order № or customer',
     filters: { status: 'Status', orderType: 'Type', urgent: 'Urgent', fulfillmentMode: 'Fulfillment', focus: 'Attention', showResults: 'Show orders: {{count}}' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Closed' },

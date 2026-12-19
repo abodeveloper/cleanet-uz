@@ -2387,7 +2387,7 @@ export const uzCyrl: TranslationSchema = {
     },
     overdue: 'Муддат ўтди',
     noDue: 'Муддат белгиланмаган',
-    searchPlaceholder: 'Буюртма рақами, мижоз ёки буюм коди',
+    searchPlaceholder: 'Буюртма, мижоз ёки код',
     actions: {
       resolve: 'Ишни ёпиш',
       reopen: 'Қайта очиш',
@@ -7883,7 +7883,7 @@ export const uzCyrl: TranslationSchema = {
   orders: {
     title: 'Буюртмалар',
     description: 'Барча буюртмалар рўйхати ва ҳолати',
-    searchPlaceholder: 'Буюртма № ёки мижоз номи...',
+    searchPlaceholder: 'Буюртма № ёки мижоз',
     filters: { status: 'Ҳолат', orderType: 'Тури', urgent: 'Шошилинч', fulfillmentMode: 'Бажариш тури', focus: 'Диққат', showResults: '{{count}} та буюртмани кўрсатиш' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Ёпилган' },
