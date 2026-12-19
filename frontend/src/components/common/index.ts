@@ -74,3 +74,4 @@ export {
   DetailStatus,
 } from './DetailPage';
 export { BackButton } from './HeaderActions';
+export { ListCard } from './ListCard';

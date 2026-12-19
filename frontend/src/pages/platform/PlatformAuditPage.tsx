@@ -73,7 +73,7 @@ export function PlatformAuditPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('platformAudit.title')}
         description={t('platformAudit.description')}
@@ -82,7 +82,7 @@ export function PlatformAuditPage() {
       />
 
       <PaginatedListView<PlatformAuditRow>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

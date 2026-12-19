@@ -127,7 +127,6 @@ export function CustomersPage() {
   // Xarita ham, ro'yxat ham shu filtr bilan.
   const toolbar = (
     <ListToolbar
-      filterLayout="stacked"
       search={search}
       onSearchChange={setSearch}
       searchPlaceholder={t('customers.searchPlaceholder')}
@@ -200,7 +199,7 @@ export function CustomersPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('customers.title')}
         description={t('customers.description')}
@@ -259,7 +258,7 @@ export function CustomersPage() {
         </>
       ) : (
         <PaginatedListView<Customer>
-          above={toolbar}
+          toolbar={toolbar}
           queryKey={queryKeys.customers.all}
           url="/customers"
           params={params}
@@ -282,6 +281,7 @@ export function CustomersPage() {
                   <SortableTableHead
                     label={t('common.fields.fullName')}
                     column="fullName"
+                    pinned
                     sortBy={sortBy!}
                     sortOrder={sortOrder!}
                     onSort={toggleSort!}
@@ -335,7 +335,7 @@ export function CustomersPage() {
                     onClick={() => navigate(`/customers/${c.id}`)}
                   >
                     <TableIndexCell index={index} rowOffset={rowOffset} />
-                    <TableCell>
+                    <TableCell pinned>
                       <div className="flex flex-wrap items-center gap-2">
                         {c.nameUnknown ? (
                           <span className="text-muted-foreground italic">

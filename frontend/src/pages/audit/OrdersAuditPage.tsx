@@ -249,7 +249,7 @@ export function OrdersAuditPage() {
     dateTo: filters.dateTo};
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('auditHub.orders.title')}
         description={t('auditHub.orders.description')}
@@ -284,7 +284,7 @@ export function OrdersAuditPage() {
       />
 
       <PaginatedListView<OrderActivityAuditRow>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

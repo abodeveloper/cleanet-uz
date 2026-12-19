@@ -237,9 +237,15 @@ Palette from the logo: green, black, white.
   «ready». A selected segment tab and the current page number are BLACK (soft grey
   in dark theme): with both green nobody saw which one was the action.
 - `PageHeader`: the icon stands in the title row, green, without a tinted tile.
-- List page: search, filters, table and pagination sit in ONE card (`ListToolbar`,
-  `PaginatedListView` with `toolbar`). Filters are grey; an active one has a black border
-  and its own ✕ (`ClearMark`). Used on `/orders`; other lists move over one by one.
+- List page (owner, 2026-12-20: the `/orders` look on EVERY list): search, filters, table
+  and pagination sit in ONE card, `PaginatedListView` `toolbar`; a list assembled by hand uses
+  `ListCard`. Rows that are separate work cards keep the search in its own card (`bare` +
+  `above`). `ListToolbar` looks the same in both: filters are grey and show only their name; an
+  active one has a black border and its own ✕ (`ClearMark`). A filter whose empty value is not
+  «all» needs `emptyLabel`. Segment tabs are as wide as their content on a computer
+  (`segmentTabsShell`). A table wider than the page pins its main column (`pinned` on
+  `TableHead` and `TableCell`). Rejected: a separate card for the search with white selects
+  («Aksiya SMS:…» was cut), tabs stretched over the full row.
 - Every order stage has its own colour and icon in the status badge. A restyle never drops
   icons, warnings or units that were already there.
 - Date range: presets plus a two-month calendar (`range-calendar.tsx`, one month on a

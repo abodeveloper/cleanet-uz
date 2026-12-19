@@ -14,6 +14,7 @@ import {
   ReceiptText,
 } from 'lucide-react';
 import {
+  ListCard,
   PageHeader,
   EmptyState,
   ListToolbar,
@@ -21,10 +22,6 @@ import {
 import { Pagination } from '@/modules/pagination/components/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/api/types';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import {
-  Card,
-  CardContent,
-} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -150,7 +147,7 @@ export function PayrollPage() {
   // yerda yopish ekrani «To'planmoqda» raqamini ikkinchi marta ko'rsatib
   // turardi va foydalanuvchi uni haqli ravishda «ortiqcha» deb ko'rsatgan.
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('payroll.title')}
         description={t('payroll.description')}
@@ -171,8 +168,18 @@ export function PayrollPage() {
           {t('payroll.history.title')}
         </h2>
 
-        {listRows.length > 0 ? (
-          <ListToolbar
+        {listRows.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title={t('payroll.history.empty')}
+            description={t('payroll.history.emptyHint')}
+          />
+        ) : (
+          <ListCard
+            total={filteredHistory.length}
+            padded={filteredHistory.length === 0}
+            toolbar={
+              <ListToolbar
             total={filteredHistory.length}
             search={historySearch}
             onSearchChange={(v) => {
@@ -223,29 +230,31 @@ export function PayrollPage() {
             onClear={resetHistoryFilters}
             showClear={historyFiltersActive}
           />
-        ) : null}
-
-        {listRows.length === 0 ? (
-          <EmptyState
-            icon={History}
-            title={t('payroll.history.empty')}
-            description={t('payroll.history.emptyHint')}
-          />
-        ) : filteredHistory.length === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title={t('common.emptyFiltered.title')}
-            description={t('common.emptyFiltered.description')}
-            action={
-              <Button variant="outline" onClick={resetHistoryFilters}>
-                {t('common.filters.clear')}
-              </Button>
             }
-          />
-        ) : (
-          <Card>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
+            footer={filteredHistory.length === 0 ? undefined : (
+                <Pagination
+                  meta={historyMeta}
+                  onPageChange={setHistoryPage}
+                  onLimitChange={(limit) => {
+                    setHistoryLimit(limit);
+                    setHistoryPage(1);
+                  }}
+                />
+            )}
+          >
+            {filteredHistory.length === 0 ? (
+              <EmptyState
+                bare
+                icon={SearchX}
+                title={t('common.emptyFiltered.title')}
+                description={t('common.emptyFiltered.description')}
+                action={
+                  <Button variant="outline" onClick={resetHistoryFilters}>
+                    {t('common.filters.clear')}
+                  </Button>
+                }
+              />
+            ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -316,19 +325,8 @@ export function PayrollPage() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
-              <div className="border-t border-border/60 px-4 py-3">
-                <Pagination
-                  meta={historyMeta}
-                  onPageChange={setHistoryPage}
-                  onLimitChange={(limit) => {
-                    setHistoryLimit(limit);
-                    setHistoryPage(1);
-                  }}
-                />
-              </div>
-            </CardContent>
-          </Card>
+            )}
+          </ListCard>
         )}
       </div>
       </div>

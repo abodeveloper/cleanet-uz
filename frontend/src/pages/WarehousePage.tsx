@@ -62,7 +62,7 @@ export function WarehousePage() {
   const { data: counts } = useWarehouseCounts({ status: stage });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t("tasks.warehouse.title")}
         description={t("tasks.warehouse.description")}

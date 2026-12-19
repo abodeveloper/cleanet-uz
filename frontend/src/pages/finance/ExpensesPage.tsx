@@ -194,7 +194,7 @@ export function ExpensesPage() {
   const listSection = (
     <>
       <PaginatedListView<Expense>
-        above={
+        toolbar={
           canViewFinance && !isQueue ? (
             <ListToolbar
               search={filters.search}
@@ -483,7 +483,7 @@ export function ExpensesPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('finance.expenses.title')}
         description={t('finance.expenses.description')}

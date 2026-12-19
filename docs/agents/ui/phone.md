@@ -49,8 +49,8 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   Chosen filters stay under the search, each with its ✕. The button is an icon: with a label
   the search was too narrow (owner, 2026-12-20). Desktop keeps filters in a row and the
   search takes the rest of the width.
-  Every `ListToolbar` does this; give it to the list as `PaginatedListView` `above` (or pass
-  `total`), otherwise the button has no count. `DateRangeFilter` alone opens its own sheet.
+  Every `ListToolbar` does this; give it to the list as `PaginatedListView` `toolbar` or
+  `above`, or to `ListCard` (or pass `total`), otherwise the button has no count. `DateRangeFilter` alone opens its own sheet.
   Rejected: a sheet on desktop too (one click more for nothing); filters unfolding above the
   list (they pushed it down and the calendar was cut off).
 - `/orders` has NO status filter (owner, 2026-12-20): the stage tabs and «Diqqat» are enough.

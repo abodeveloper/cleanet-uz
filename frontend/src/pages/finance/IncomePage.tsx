@@ -46,7 +46,7 @@ export function IncomePage() {
     refunded: t('finance.income.status.refunded')};
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('finance.income.title')}
         description={t('finance.income.description')}
@@ -76,7 +76,7 @@ export function IncomePage() {
       </div>
 
       <PaginatedListView<IncomeRecord>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

@@ -171,7 +171,7 @@ export function UsersPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('users.title')}
         description={t('users.description')}
@@ -193,7 +193,7 @@ export function UsersPage() {
       </div>
 
       <PaginatedListView<UserItem>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

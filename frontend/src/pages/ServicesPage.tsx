@@ -78,7 +78,7 @@ export function ServicesPage() {
   }, [isAdmin, data, categories, searchParams, setSearchParams]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('servicesPage.title')}
         description={t('servicesPage.description')}

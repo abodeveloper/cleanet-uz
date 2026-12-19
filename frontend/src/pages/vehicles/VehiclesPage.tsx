@@ -190,8 +190,8 @@ export function VehiclesPage() {
         <LoadingState kind="data" />
       ) : (
         <>
-          <ListToolbar search={query} onSearchChange={setQuery} searchPlaceholder={t('vehicles.search')} />
           <VehicleTable
+            toolbar={<ListToolbar search={query} onSearchChange={setQuery} searchPlaceholder={t('vehicles.search')} />}
             vehicles={vehicles}
             now={now}
             filter={filter}

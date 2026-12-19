@@ -464,7 +464,7 @@ export function OrderRequestsPage() {
                 onClick={() => setTabsGuide(true)}
                 className={cn(
                   segmentTabsShell,
-                  "flex w-[50px] shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-primary",
+                  "flex w-[50px] sm:w-[50px] shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-primary",
                 )}
               >
                 <CircleHelp className="size-5" />

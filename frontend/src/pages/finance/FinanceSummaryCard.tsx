@@ -67,7 +67,7 @@ export function FinanceSummaryCard({
 
   const content = (
     <div className={cn('p-3 sm:p-3.5', bare && 'h-full')}>
-        <div className="flex items-center gap-2.5">
+        <div className={cn('flex items-center gap-2.5', bare && 'flex-wrap')}>
           <div
             className={cn(
               'flex size-9 shrink-0 items-center justify-center rounded-md',
@@ -76,7 +76,8 @@ export function FinanceSummaryCard({
           >
             <Icon className="size-4" />
           </div>
-          <div className="min-w-0 flex-1">
+          {/* Tor katakda matn ikonka OSTIGA tushadi: «2 877 280 s / o'm» bo'linardi. */}
+          <div className={cn('min-w-0 flex-1', bare && 'basis-32')}>
             <div className="flex min-w-0 items-center gap-1">
               <span
                 className={cn(

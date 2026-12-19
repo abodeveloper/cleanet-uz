@@ -13,6 +13,7 @@ import {
 import { queryKeys } from '@/api';
 import { Pagination, usePaginatedQuery } from '@/modules/pagination';
 import {
+  ListCard,
   ConfirmDialog,
   DateRangeFilter,
   EmptyState,
@@ -494,7 +495,11 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
         </TabsContent>
 
         <TabsContent value="liabilities" className="mt-0 space-y-4">
-          <ListToolbar
+          <ListCard
+            total={liabilitiesQ.meta?.total}
+            padded={!liabilityRows.length && !liabilitiesQ.isLoading}
+            toolbar={
+              <ListToolbar
             total={liabilitiesQ.meta?.total}
             search={liabilitySearch}
             onSearchChange={setLiabilitySearch}
@@ -503,6 +508,7 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
               <DateRangeFilter
                 value={liabilityDateRange}
                 onChange={setLiabilityFilters}
+                label={t('common.dateFilter.byCreated')}
               />
             }
             filters={[
@@ -518,45 +524,47 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
               },
             ]}
           />
-          {liabilitiesQ.isLoading && !liabilityRows.length ? (
-            <LoadingState kind="data" />
-          ) : !liabilityRows.length ? (
-            liabilityHasFilters ? (
-              <EmptyState
-                icon={SearchX}
-                title={t('common.emptyFiltered.title')}
-                description={t('common.emptyFiltered.description')}
-                action={
-                  <Button variant="outline" onClick={clearLiabilityFilters}>
-                    {t('common.filters.clear')}
-                  </Button>
-                }
-              />
+            }
+            footer={
+              liabilityRows.length && liabilitiesQ.meta ? (
+                <Pagination
+                  meta={liabilitiesQ.meta}
+                  onPageChange={liabilitiesQ.goToPage}
+                  onLimitChange={liabilitiesQ.setLimit}
+                />
+              ) : undefined
+            }
+          >
+            {liabilitiesQ.isLoading && !liabilityRows.length ? (
+              <LoadingState bare kind="data" />
+            ) : !liabilityRows.length ? (
+              liabilityHasFilters ? (
+                <EmptyState
+                  bare
+                  icon={SearchX}
+                  title={t('common.emptyFiltered.title')}
+                  description={t('common.emptyFiltered.description')}
+                  action={
+                    <Button variant="outline" onClick={clearLiabilityFilters}>
+                      {t('common.filters.clear')}
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  bare
+                  icon={Scale}
+                  title={t('staffLiabilities.empty')}
+                  description={t('staffLiabilities.emptyHint')}
+                />
+              )
             ) : (
-              <EmptyState
-                icon={Scale}
-                title={t('staffLiabilities.empty')}
-                description={t('staffLiabilities.emptyHint')}
-              />
-            )
-          ) : (
-            <Card>
-              <CardContent className="space-y-4 p-0 pb-4">
-                <LiabilitiesTable
+              <LiabilitiesTable
                   rows={liabilityRows}
                   rowOffset={liabilitiesRowOffset}
                 />
-                {liabilitiesQ.meta ? (
-                  <Pagination
-                    meta={liabilitiesQ.meta}
-                    onPageChange={liabilitiesQ.goToPage}
-                    onLimitChange={liabilitiesQ.setLimit}
-                    className="px-4"
-                  />
-                ) : null}
-              </CardContent>
-            </Card>
-          )}
+            )}
+          </ListCard>
         </TabsContent>
 
         <TabsContent value="applied" className="mt-0">

@@ -769,7 +769,7 @@ export function CustomerDetailPage() {
 
         <TabsContent value="orders" className="mt-4 space-y-4">
           <PaginatedListView<Order>
-            above={
+            toolbar={
               <ListToolbar
                 search={orderFilters.search}
                 onSearchChange={orderFilters.setSearch}
@@ -933,7 +933,7 @@ export function CustomerDetailPage() {
             </Button>
           </div>
           <PaginatedListView<CustomerCallLog>
-            above={
+            toolbar={
               <ListToolbar
                 search={callFilters.search}
                 onSearchChange={callFilters.setSearch}

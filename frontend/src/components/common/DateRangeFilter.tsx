@@ -13,10 +13,9 @@ import { useTranslation } from "@/i18n";
 import {
   businessTodayYmd,
   formatDateRangeBounds,
-  formatShortYmd,
   resolveDateRangeBounds,
 } from "@/lib/resolve-date-range";
-import { embeddedFilterClass, useListToolbarMode } from "./list-toolbar-context";
+import { toolbarFilterClass, useListToolbarMode } from "./list-toolbar-context";
 import { ClearMark } from "./ClearMark";
 import { AppliedFilter, FilterChoice, FilterSection, FilterSheet } from "./FilterSheet";
 
@@ -200,44 +199,11 @@ function DateRangePopover({
 
   const isActive = Boolean(value.period);
   const isSolid = variant === "solid";
-  const matchSelect = Boolean(inListToolbar) && !isSolid;
-  const embedded = inListToolbar === "embedded" && !isSolid;
+  const inToolbar = inListToolbar === "row" && !isSolid;
   const showRangeHint = isActive && value.period !== "custom" && !!rangeText;
-  // Jadval kartasida bir qatorli nom yetadi — aniq sanalar `title` da.
-  const toolbarStackedLabel =
-    matchSelect &&
-    !embedded &&
-    isActive &&
-    bounds &&
-    (value.period === "custom" || rangeText);
-
+  // Filtr qatorida bir qatorli nom yetadi — aniq sanalar `title` da.
   const triggerLabel = (() => {
-    if (toolbarStackedLabel && bounds) {
-      if (value.period === "custom") {
-        return (
-          <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5 leading-none">
-            <span className="max-w-full truncate text-[10px] tabular-nums text-foreground">
-              {formatShortYmd(bounds.from)}
-            </span>
-            <span className="max-w-full truncate text-[10px] tabular-nums text-muted-foreground">
-              {formatShortYmd(bounds.to)}
-            </span>
-          </span>
-        );
-      }
-      return (
-        <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5 leading-none">
-          <span className="max-w-full truncate text-[10px] font-medium text-foreground/90">
-            {label}
-          </span>
-          <span className="max-w-full truncate text-[10px] tabular-nums text-muted-foreground">
-            {rangeText}
-          </span>
-        </span>
-      );
-    }
-
-    if (showRangeHint && !embedded) {
+    if (showRangeHint && !inToolbar) {
       return (
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <span
@@ -266,7 +232,9 @@ function DateRangePopover({
         )}
       >
         {/* Bo'sh holatda filtr NOMI: «Barchasi» nimaning barchasi ekanini aytmasdi. */}
-        {embedded && !isActive ? (fieldLabel ?? label) : label}
+        {inToolbar && !isActive
+          ? (fieldLabel ?? t("common.dateFilter.label"))
+          : label}
       </span>
     );
   })();
@@ -280,14 +248,13 @@ function DateRangePopover({
         className={cn(
           "w-full gap-2 font-normal transition-colors",
           "focus-visible:ring-2 focus-visible:ring-ring/40",
-          matchSelect
+          inToolbar
             ? cn(
-                "min-h-10 justify-between rounded-md border border-input bg-card px-3 py-1.5 text-sm shadow-none",
+                "h-10 justify-between rounded-md border border-input bg-card px-3 py-1.5 text-sm shadow-none",
                 "hover:bg-card hover:text-foreground",
                 "focus:bg-card focus:text-foreground focus-visible:bg-card",
                 "data-[state=open]:bg-card",
                 "dark:border-white/12 dark:bg-muted dark:hover:bg-muted dark:focus:bg-muted dark:focus-visible:bg-muted",
-                toolbarStackedLabel ? "h-auto" : "h-10",
               )
             : cn(
                 "h-10 justify-start",
@@ -299,9 +266,9 @@ function DateRangePopover({
                       "sm:w-auto",
                     ),
               ),
-          !isActive && !matchSelect && "text-muted-foreground",
-          matchSelect && isActive && "text-foreground",
-          embedded && embeddedFilterClass(isActive),
+          !isActive && !inToolbar && "text-muted-foreground",
+          inToolbar && isActive && "text-foreground",
+          inToolbar && toolbarFilterClass(isActive),
         )}
         title={
           showRangeHint
@@ -330,7 +297,7 @@ function DateRangePopover({
         <ChevronDown
           className={cn(
             "size-3.5 shrink-0 text-muted-foreground/80 transition-transform duration-200",
-            matchSelect && "size-4 opacity-50",
+            inToolbar && "size-4 opacity-50",
             open && "rotate-180",
           )}
         />
@@ -339,10 +306,7 @@ function DateRangePopover({
 
   return (
     <div
-      className={cn(
-        "relative w-full min-w-0",
-        matchSelect && !embedded ? "min-w-[140px] sm:w-[180px]" : "sm:w-auto",
-      )}
+      className="relative w-full min-w-0 sm:w-auto"
     >
       {roomy ? (
         <Popover open={open} onOpenChange={handleOpenChange}>
@@ -425,7 +389,7 @@ function DateRangePopover({
           </FilterSheet>
         </>
       )}
-      {embedded && isActive ? (
+      {inToolbar && isActive ? (
         <ClearMark label={fieldLabel ?? label} onClear={clear} />
       ) : null}
     </div>

@@ -123,7 +123,7 @@ export function CompaniesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('companies.title')}
         description={t('companies.description')}
@@ -132,14 +132,11 @@ export function CompaniesPage() {
       />
 
       <PaginatedListView<Company>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}
             searchPlaceholder={t('companies.searchPlaceholder')}
-            // Qidiruv alohida qatorda: olti boshqaruv bir qatorda turganda qidiruv
-            // maydoni torayib, yozuvi kesilardi (2026-12-05).
-            filterLayout="stacked"
             dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
             filters={[
               {

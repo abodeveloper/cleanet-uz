@@ -238,7 +238,7 @@ export function FinancialAuditPage() {
       formatDateTime});
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('finance.audit.title')}
         description={t('finance.audit.description')}
@@ -273,7 +273,7 @@ export function FinancialAuditPage() {
       />
 
       <PaginatedListView<FinancialAuditRow>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

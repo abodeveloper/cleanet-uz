@@ -8,9 +8,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { ListTotalContext } from './list-toolbar-context';
+import { ListCard } from './ListCard';
 import { EmptyState, ErrorAlert, ListLoadingState } from './PageHeader';
 import { getErrorMessage } from '@/lib/app-toast';
-import { cn } from '@/lib/utils';
 
 export interface PaginatedListRenderContext {
   rowOffset: number;
@@ -37,7 +37,7 @@ interface PaginatedListViewProps<T> {
    */
   loadingState?: ReactNode;
   /**
-   * Qidiruv/filtr qatori (`ListToolbar embedded`) — jadval bilan BITTA karta.
+   * Qidiruv/filtr qatori (`ListToolbar`) — jadval bilan BITTA karta.
    * Yuklanish, bo'sh va xato holatda ham o'z joyida qoladi: aks holda
    * yozayotgan odamning qidiruv maydoni fokusni yo'qotardi.
    */
@@ -48,7 +48,8 @@ interface PaginatedListViewProps<T> {
    */
   phoneCards?: boolean;
   /**
-   * Ro'yxat ustidagi qidiruv/filtr (o'z kartasida). Shu yerda berilsa telefon
+   * Qidiruv/filtr o'z kartasida — faqat `bare` ro'yxat (qatorlari alohida
+   * kartalar) uchun; jadvalda `toolbar`. Shu yerda berilsa telefon
    * filtr oynasi natija sonini biladi; yonma-yon qo'yilsa — bilmaydi.
    */
   above?: ReactNode;
@@ -95,33 +96,15 @@ function ListBody<T>({
   const split = phoneCards && isPhone;
   const inToolbarCard = (body: ReactNode, footer?: ReactNode, flush = false) =>
     toolbar ? (
-      <Card
-        className={
-          split
-            ? 'rounded-none border-0 bg-transparent shadow-none'
-            : 'overflow-hidden shadow-[var(--shadow-card)]'
-        }
+      <ListCard
+        toolbar={toolbar}
+        total={error ? null : meta?.total}
+        footer={footer}
+        padded={!flush}
+        split={split}
       >
-        <div
-          className={
-            split ? 'pb-3 [&_input]:bg-card' : 'border-b border-divider p-3'
-          }
-        >
-          <ListTotalContext.Provider value={error ? null : meta?.total}>{toolbar}</ListTotalContext.Provider>
-        </div>
-        <div
-          className={
-            flush ? undefined : cn('p-4', split && 'rounded-xl border border-border/70 bg-card')
-          }
-        >
-          {body}
-        </div>
-        {footer ? (
-          <div className={split ? 'pt-3 empty:hidden' : 'border-t border-divider px-4 py-3 empty:hidden'}>
-            {footer}
-          </div>
-        ) : null}
-      </Card>
+        {body}
+      </ListCard>
     ) : (
       <>{body}</>
     );
@@ -258,6 +241,8 @@ interface PaginatedListViewControlledProps {
   meta?: PaginationMeta;
   emptyTitle: string;
   emptyAction?: ReactNode;
+  /** Qidiruv/filtr qatori — jadval bilan bitta karta. */
+  toolbar?: ReactNode;
   onPageChange: (page: number) => void;
   onLimitChange?: (limit: number) => void;
   children: ReactNode;
@@ -270,34 +255,33 @@ export function PaginatedListViewControlled({
   meta,
   emptyTitle,
   emptyAction,
+  toolbar,
   onPageChange,
   onLimitChange,
   children,
 }: PaginatedListViewControlledProps) {
+  const card = (body: ReactNode, footer?: ReactNode, padded = false) => (
+    <ListCard toolbar={toolbar} total={meta?.total} footer={footer} padded={padded}>
+      {body}
+    </ListCard>
+  );
+
   if (error) {
-    return <ErrorAlert message={getErrorMessage(error) ?? ''} />;
+    return card(<ErrorAlert message={getErrorMessage(error) ?? ''} />, undefined, true);
   }
 
   if (isLoading && !dataLength) {
-    return <ListLoadingState />;
+    return card(<ListLoadingState bare />);
   }
 
   if (!dataLength) {
-    return <EmptyState title={emptyTitle} action={emptyAction} />;
+    return card(<EmptyState bare title={emptyTitle} action={emptyAction} />, undefined, true);
   }
 
-  return (
-    <div className="space-y-4">
-      <Card className="overflow-hidden shadow-[var(--shadow-card)]">
-        <CardContent className="p-0">{children}</CardContent>
-      </Card>
-      {meta && (
-        <Pagination
-          meta={meta}
-          onPageChange={onPageChange}
-          onLimitChange={onLimitChange}
-        />
-      )}
-    </div>
+  return card(
+    children,
+    meta ? (
+      <Pagination meta={meta} onPageChange={onPageChange} onLimitChange={onLimitChange} />
+    ) : undefined,
   );
 }

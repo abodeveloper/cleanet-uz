@@ -276,7 +276,7 @@ export function SecurityAuditPage({
     dateTo: filters.dateTo};
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t(titleKey)}
         description={t(descriptionKey)}
@@ -311,7 +311,7 @@ export function SecurityAuditPage({
       />
 
       <PaginatedListView<SecurityAuditRow>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

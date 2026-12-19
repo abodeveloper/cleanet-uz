@@ -124,13 +124,13 @@ export function WaiversAppliedTab() {
       </div>
 
       <PaginatedListView<WaiverRecord>
-        above={
-          <>
+        toolbar={
+          <div className="space-y-3">
             <ListToolbar
               search={search}
               onSearchChange={setSearch}
               searchPlaceholder={t('orders.searchPlaceholder')}
-              dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} />}
+              dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byCreated')} />}
               filters={[
                 {
                   key: 'fulfillmentMode',
@@ -199,7 +199,7 @@ export function WaiversAppliedTab() {
                 )}
               </ChartCard>
             </div>
-          </>
+          </div>
         }
         queryKey={['reports', 'finance', 'waivers', params]}
         url="/reports/finance/waivers"

@@ -47,7 +47,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cn, formatMoney } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import {
@@ -411,7 +411,7 @@ export function OrdersPage() {
         bo'lib turadi: ular kamdan-kam o'zgaradi va ularni ham chip qatori
         qilib qo'yish sahifani filtr sho'rvasiga aylantirardi.
       */}
-      <div className={cn(segmentTabsShell, 'w-full sm:w-fit')}>
+      <div className={segmentTabsShell}>
         <Tabs value={stageValue} onValueChange={setStage}>
           <TabsList className={segmentTabsList}>
             <TabsTrigger value="open" className={segmentTabsTrigger}>
@@ -441,7 +441,6 @@ export function OrdersPage() {
         phoneCards
         toolbar={
           <ListToolbar
-            embedded
             search={search}
             onSearchChange={setSearch}
             searchPlaceholder={t("orders.searchPlaceholder")}
@@ -491,7 +490,7 @@ export function OrdersPage() {
             yopishib, belgilar yo'qolgan edi. Surilganda qaysi buyurtma ekani
             yo'qolmasin — buyurtma raqami chapda qotib turadi.
           */
-          <Table className="[&_td]:px-4 [&_th]:px-4">
+          <Table>
             <TableHeader>
               <TableRow>
                 <TableIndexHead />
@@ -501,7 +500,7 @@ export function OrdersPage() {
                   sortBy={sortBy!}
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
-                  className="sticky left-0 z-20 shadow-[inset_-1px_-1px_0_var(--color-divider)] bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-card))]"
+                  pinned
                 />
                 <SortableTableHead
                   label={t("common.fields.customer")}
@@ -558,11 +557,11 @@ export function OrdersPage() {
                 return (
                   <TableRow
                     key={order.id}
-                    className="group/row cursor-pointer"
+                    className="cursor-pointer"
                     onClick={() => navigate(`/orders/${order.id}`)}
                   >
                     <TableIndexCell index={index} rowOffset={rowOffset} />
-                    <TableCell className="sticky left-0 z-10 whitespace-nowrap bg-card shadow-[inset_-1px_-1px_0_var(--color-divider)] font-semibold transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-card))]">
+                    <TableCell pinned className="whitespace-nowrap font-semibold">
                       <span className="inline-flex items-center gap-1">
                         № {order.orderNumber}
                         {order.status === "completed" ? (

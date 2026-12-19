@@ -306,7 +306,7 @@ export function AiAssistantLogsSection() {
       </Card>
 
       <PaginatedListView<AiAssistantLogRow>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

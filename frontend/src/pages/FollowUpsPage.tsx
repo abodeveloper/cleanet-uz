@@ -124,7 +124,7 @@ export function FollowUpsPage({ section }: Props) {
   const pageDescriptionKey = `followUps.pages.${pageKey}.description` as const;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t(pageTitleKey)}
         description={t(pageDescriptionKey)}
@@ -139,7 +139,7 @@ export function FollowUpsPage({ section }: Props) {
       {section === 'logs' ? (
         <div className="space-y-4">
           <PaginatedListView<CompanyCallLog>
-            above={
+            toolbar={
               <ListToolbar
                 search={allFilters.search}
                 onSearchChange={allFilters.setSearch}
@@ -319,8 +319,8 @@ export function FollowUpsPage({ section }: Props) {
           </h3>
 
           <PaginatedListView<FollowUpHistoryItem>
-            above={
-              <>
+            toolbar={
+              <div className="space-y-3">
                 <ListToolbar
                   search={qualityHistoryFilters.search}
                   onSearchChange={qualityHistoryFilters.setSearch}
@@ -371,7 +371,7 @@ export function FollowUpsPage({ section }: Props) {
                     count: qualityHistoryCounts[filterKey],
                   }))}
                 />
-              </>
+              </div>
             }
             queryKey={[
               ...queryKeys.followUps.qualityHistory(
@@ -400,7 +400,7 @@ export function FollowUpsPage({ section }: Props) {
           </p>
 
           <PaginatedListView<TelephonyCall>
-            above={
+            toolbar={
               <ListToolbar
                 search={telephonyFilters.search}
                 onSearchChange={telephonyFilters.setSearch}
