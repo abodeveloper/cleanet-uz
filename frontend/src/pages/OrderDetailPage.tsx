@@ -1067,7 +1067,7 @@ export function OrderDetailPage() {
         {/* Faqat chiqish — title dan og'irlik va oraliq bilan ajraladi */}
         <Link
           to="/orders"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{t("nav.orders")}</span>

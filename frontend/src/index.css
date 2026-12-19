@@ -20,6 +20,17 @@
   ::file-selector-button {
     border-color: var(--color-border);
   }
+
+  /*
+    Katakdagi bitta uzun qator (`truncate`) butun SAHIFANI yonga cho'zmasin:
+    telefonda `grid gap-4 sm:grid-cols-2` ning ustuni cheklanmagan — brauzer
+    uni eng uzun matn eniga yoyib, sahifani kichraytirib ko'rsatardi
+    (rahbar telefonida, 2026-12-19). `grid-cols-1` ni ~190 joyga qo'lda
+    yozish rad etildi: yangisida yana unutilardi.
+  */
+  .grid > * {
+    min-width: 0;
+  }
 }
 
 @theme {
