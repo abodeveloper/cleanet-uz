@@ -76,7 +76,7 @@ export function PeriodSwitcher({
           type="button"
           onClick={() => isAll && onChange(currentMonth)}
           className={cn(
-            'min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold sm:min-w-[8.5rem] sm:flex-none sm:px-0',
+            'h-9 min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold sm:min-w-[8.5rem] sm:flex-none sm:px-0',
             fetching && 'opacity-60',
           )}
         >
@@ -152,7 +152,7 @@ function WeekSwitcher({
           type="button"
           onClick={() => isAll && onChange(view.current)}
           className={cn(
-            'min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold sm:min-w-[9.5rem] sm:flex-none sm:px-0',
+            'h-9 min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold sm:min-w-[9.5rem] sm:flex-none sm:px-0',
             fetching && 'opacity-60',
           )}
         >

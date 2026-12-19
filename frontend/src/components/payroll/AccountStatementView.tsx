@@ -1450,17 +1450,21 @@ function PendingWorkCard({
               {t('payroll.statement.pending.orders', { count })}
             </span>
           </span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+          {/* Telefonda summa yonda tursa, izohga joy qolmay kesilardi. */}
+          <span className="mt-0.5 block text-base font-semibold tabular-nums sm:hidden">
+            ≈ {money(pending.total)}
+          </span>
+          <span className="mt-0.5 block text-xs text-muted-foreground sm:truncate">
             {selfView
               ? t('payroll.statement.pending.subtitleSelf')
               : t('payroll.statement.pending.subtitle')}
           </span>
         </span>
-        <span className="flex shrink-0 flex-col items-end">
+        <span className="hidden shrink-0 flex-col items-end sm:flex">
           <span className="text-base font-semibold tabular-nums text-foreground">
             ≈ {money(pending.total)}
           </span>
-          <span className="hidden text-[11px] text-muted-foreground sm:block">
+          <span className="text-[11px] text-muted-foreground">
             {t('payroll.statement.pending.amountNote')}
           </span>
         </span>

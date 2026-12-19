@@ -5972,7 +5972,7 @@ export const uzLatn = {
       title: "Moliya o'zgarishlari jurnali",
       description:
         "Kim, qachon va nimani o'zgartirgani: chiqim, xodimga to'lov, bonus/jarima yoki to'lov tahrirlandi, o'chirildi yoki qaytarildi.",
-      searchPlaceholder: 'Ijrochi, izoh yoki ID bo‘yicha qidirish…',
+      searchPlaceholder: 'Ijrochi, izoh yoki ID',
       filterAll: 'Barchasi',
       colAction: 'Amal',
       colEntity: 'Turi',
@@ -8476,7 +8476,7 @@ export const uzLatn = {
     },
     allCalls: {
       logCall: 'Qo\'ng\'iroq qayd etish',
-      searchPlaceholder: 'Mijoz, telefon, izoh yoki buyurtma...',
+      searchPlaceholder: 'Mijoz, telefon yoki izoh',
       empty: {
         title: 'Qo\'ng\'iroqlar yo\'q',
         description: 'Operator qo\'ng\'iroqlarini qayd etganda ular shu yerda ko\'rinadi',
@@ -9469,7 +9469,7 @@ export const uzLatn = {
     onSite: {
       title: 'Joyida yuvish vazifalari',
       description: 'Mijoz manzilidagi yuvish ishlarini yo‘lga chiqishdan yakunlashgacha boshqaring',
-      searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
+      searchPlaceholder: 'Buyurtma № yoki mijoz',
       stages: {
         pool: 'Biriktirilmagan buyurtmalar',
         assigned: 'Biriktirilgan',
@@ -9560,7 +9560,7 @@ export const uzLatn = {
       title: 'Mening vazifalarim',
       description: 'Operator tomonidan sizga tayinlangan faol buyurtmalar',
       descriptionV3: 'Olib kelish va yetkazib berish vazifalari — barcha amallar shu yerda',
-      searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
+      searchPlaceholder: 'Buyurtma № yoki mijoz',
       empty: 'Hozircha tayinlangan vazifa yo\'q',
       viewList: 'Ro‘yxat',
       viewMap: 'Xarita',
@@ -9997,7 +9997,7 @@ export const uzLatn = {
       title: 'Tayyor buyurtmalar',
       description:
         'Qadoqlangan buyurtmalar — mijoz bilan yetkazish vaqtini kelishing. Vaqt belgilangach «Rejalashtirilgan»da qoladi; gilam sexda bo‘lsa «Sexdan berish»da ham chiqadi.',
-      searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
+      searchPlaceholder: 'Buyurtma № yoki mijoz',
       empty: 'Tayyor buyurtma yo\'q',
       tabUnscheduled: 'Rejalashtirilmagan',
       tabScheduled: 'Rejalashtirilgan',
@@ -10166,7 +10166,7 @@ export const uzLatn = {
     warehouse: {
       title: 'Ombor',
       description: 'Vaqtincha saqlashga qo\'yilgan buyurtmalar. Mijoz tayyor bo\'lganda yetkazishni rejalashtiring.',
-      searchPlaceholder: 'Buyurtma №, mijoz yoki joy...',
+      searchPlaceholder: 'Buyurtma, mijoz yoki joy',
       stage: {
         pending: "Omborga qo'yish",
         stored: 'Omborda',
@@ -10236,7 +10236,7 @@ export const uzLatn = {
           pack: 'Javonda',
         },
       },
-      searchPlaceholder: 'Buyurtma №, qisqa ID yoki mijoz…',
+      searchPlaceholder: 'Buyurtma, ID yoki mijoz',
       section: {
         drying: 'Quritish',
         packaging_rack: 'Qadoqlash javoni',
@@ -10271,7 +10271,7 @@ export const uzLatn = {
       titleWasher: 'Yuvish ishlari',
       titlePackager: 'Qadoqlash ishlari',
       description: 'Yuvish va qadoqlash uchun kutayotgan buyumlar',
-      searchPlaceholder: 'Qisqa ID, mijoz yoki buyurtma №...',
+      searchPlaceholder: 'Buyurtma, ID yoki mijoz',
       empty: 'Kutilayotgan buyum yo\'q',
       tabQueued: 'Yuvilishi kerak',
       tabWashing: 'Yuvilmoqda',
@@ -10702,13 +10702,13 @@ export const uzLatn = {
     noteLabel: 'Izoh (ixtiyoriy)',
     notePlaceholder: 'Masalan: kassada topshirildi',
     settleConfirm: 'Yopildi deb belgilash',
-    searchPlaceholder: 'Buyurtma №, mijoz, xodim yoki rad sababi…',
+    searchPlaceholder: 'Buyurtma, mijoz yoki xodim',
   },
   cashHandover: {
     title: 'To\'lov qabul qilish',
     description:
       'Haydovchi va joyida yuvuvchilardan kutilayotgan to\'lovlar',
-    searchPlaceholder: 'Buyurtma №, mijoz yoki xodim...',
+    searchPlaceholder: 'Buyurtma, mijoz yoki xodim',
     filters: { driver: 'Yig\'uvchi' },
     emptyTitle: 'Kutilayotgan to\'lov yo\'q',
     emptyDescription:
@@ -12214,7 +12214,7 @@ export const uzLatn = {
     title: 'Kelgan pul',
     description:
       'Qaysi korxonadan qancha pul kelgani: obuna to‘lovlari va SMS balansini to‘ldirish.',
-    searchPlaceholder: 'Korxona, izoh yoki tashqi ID…',
+    searchPlaceholder: 'Korxona, izoh yoki ID',
     empty: 'Hozircha to‘lov yo‘q',
     stats: {
       paidAmount: 'Kelgan pul',
@@ -12274,7 +12274,7 @@ export const uzLatn = {
     title: 'Platforma jurnali',
     description:
       'Korxonalar va obunalar bo‘yicha platforma amallari: kim, qachon, nimani o‘zgartirgani.',
-    searchPlaceholder: 'Korxona, izoh yoki ijrochi…',
+    searchPlaceholder: 'Korxona, izoh yoki ijrochi',
     empty: 'Hozircha platforma amali yo‘q',
     deleted: 'o‘chirilgan',
   },
@@ -12789,7 +12789,7 @@ export const uzLatn = {
       title: 'Buyurtmalar jurnali',
       description:
         'Buyurtmadagi amallar: kim, qachon va nima o‘zgargani.',
-      searchPlaceholder: 'Buyurtma №, short ID yoki ism…',
+      searchPlaceholder: 'Buyurtma, ID yoki ism',
       empty: 'Buyurtma amali yo‘q',
       colOrder: 'Buyurtma',
       colType: 'Amal turi',
@@ -12880,7 +12880,7 @@ export const uzLatn = {
       title: 'Xavfsizlik jurnali',
       description:
         'Kim, qachon va qayerdan tizimga kirgani: login va parol o‘zgarishlari.',
-      searchPlaceholder: 'Ism, telefon yoki IP bo‘yicha qidirish…',
+      searchPlaceholder: 'Ism, telefon yoki IP',
       colEvent: 'Hodisa',
       colResult: 'Natija',
       colDetail: 'Tafsilot',
@@ -12989,7 +12989,7 @@ export const uzLatn = {
     tab: 'Telefoniya',
     description:
       "IP telefoniyadan avtomatik yozilgan qo'ng'iroqlar. Operator qo'lda kiritmaydi.",
-    searchPlaceholder: "Raqam yoki mijoz ismi bo'yicha qidirish",
+    searchPlaceholder: "Raqam yoki mijoz ismi",
     unknownCustomer: 'Notanish raqam',
     hasRecording: 'Suhbat yozuvi bor',
     direction: { incoming: 'Kiruvchi', outgoing: 'Chiquvchi', internal: 'Ichki' },

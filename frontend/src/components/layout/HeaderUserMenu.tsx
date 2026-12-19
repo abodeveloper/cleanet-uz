@@ -1,6 +1,6 @@
 import { useState, type ComponentPropsWithoutRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronRight, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronRight, Globe, LogOut, Palette } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -17,8 +17,8 @@ import {
 import { MobileBottomSheet } from '@/components/common/MobileBottomSheet';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import {
+  CurrentLanguage,
   LanguageSwitcher,
-  PreferencesPanel,
   ThemeModeSwitcher,
 } from '@/components/preferences';
 import { cn } from '@/lib/utils';
@@ -52,7 +52,7 @@ function UserMenuTrigger({
       <UserAvatar
         avatarUrl={user?.avatarUrl}
         fullName={user?.fullName ?? ''}
-        className="size-8"
+        className="size-8 max-lg:size-9"
         fallbackClassName="bg-primary/15 text-xs font-bold text-primary"
       />
       <span className="hidden max-w-24 truncate text-sm font-medium sm:inline">
@@ -102,31 +102,95 @@ function UserIdentity({
   );
 }
 
-function PersonalSheetItems({
+const SHEET_ROW =
+  'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors hover:bg-accent';
+
+/**
+ * Telefondagi profil oynasi — oddiy ro'yxat. Ilgari oynaning yarmini til va
+ * mavzu plitkalari egallab, shaxsiy bandlar pastda ko'rinmay qolardi (rahbar,
+ * 2026-12-20). Til kamdan-kam almashadi: bitta qator, bosilsa shu joyda ochiladi.
+ */
+function ProfileSheetBody({
+  user,
+  roleLabel,
   items,
   onOpen,
+  onLogout,
 }: {
+  user: ReturnType<typeof useAuthStore.getState>['user'];
+  roleLabel: string;
   items: readonly SettingsNavItem[];
   onOpen: (value: string) => void;
+  onLogout: () => void;
 }) {
   const { t } = useTranslation();
-  if (!items.length) return null;
+  const [languageOpen, setLanguageOpen] = useState(false);
+
   return (
-    <div className="p-2">
-      {items.map(({ value, labelKey, icon: Icon }) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => onOpen(value)}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-accent"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <Icon className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">{t(labelKey)}</span>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
-        </button>
-      ))}
+    <div className="px-2">
+      {/* Ism qatorining o'zi profilga olib boradi — alohida «Profil» bandi yo'q. */}
+      <button
+        type="button"
+        onClick={() => onOpen('profile')}
+        aria-label={t('settings.tabs.profile')}
+        className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-accent"
+      >
+        <span className="min-w-0 flex-1">
+          <UserIdentity user={user} roleLabel={roleLabel} size="lg" />
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground/60" />
+      </button>
+
+      <div className="mx-3 my-1.5 border-t border-divider" />
+
+      {items
+        .filter((i) => i.value !== 'profile')
+        .map(({ value, labelKey, icon: Icon }) => (
+          <button key={value} type="button" onClick={() => onOpen(value)} className={SHEET_ROW}>
+            <Icon className="size-5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1">{t(labelKey)}</span>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground/60" />
+          </button>
+        ))}
+
+      <div className="mx-3 my-1.5 border-t border-divider" />
+
+      <button
+        type="button"
+        aria-expanded={languageOpen}
+        onClick={() => setLanguageOpen((v) => !v)}
+        className={SHEET_ROW}
+      >
+        <Globe className="size-5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">{t('locale.title')}</span>
+        <span className="font-normal text-muted-foreground">
+          <CurrentLanguage />
+        </span>
+        <ChevronDown
+          className={cn(
+            'size-5 shrink-0 text-muted-foreground/60 transition-transform',
+            languageOpen && 'rotate-180',
+          )}
+        />
+      </button>
+      {languageOpen && <LanguageSwitcher variant="list" className="ml-8" />}
+
+      <div className="flex min-h-12 items-center gap-3 px-3 text-sm font-medium">
+        <Palette className="size-5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">{t('theme.title')}</span>
+        <ThemeModeSwitcher variant="segment" />
+      </div>
+
+      <div className="mx-3 my-1.5 border-t border-divider" />
+
+      <button
+        type="button"
+        onClick={onLogout}
+        className={cn(SHEET_ROW, 'text-destructive hover:bg-destructive/10')}
+      >
+        <LogOut className="size-5 shrink-0" />
+        {t('common.logout')}
+      </button>
     </div>
   );
 }
@@ -139,33 +203,12 @@ function UserMenuActions({
   items,
   onOpen,
   onLogout,
-  variant = 'dropdown',
 }: {
   items: readonly SettingsNavItem[];
   onOpen: (value: string) => void;
   onLogout: () => void;
-  variant?: 'dropdown' | 'sheet';
 }) {
   const { t } = useTranslation();
-
-  if (variant === 'sheet') {
-    return (
-      <div className="p-2">
-        <PersonalSheetItems items={items} onOpen={onOpen} />
-        {items.length > 0 && <div className="my-1 border-t border-divider" />}
-        <button
-          type="button"
-          onClick={onLogout}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-            <LogOut className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">{t('common.logout')}</span>
-        </button>
-      </div>
-    );
-  }
 
   return (
     <>
@@ -221,32 +264,22 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
         <UserMenuTrigger
           user={user}
           firstName={firstName}
+          aria-label={t('settings.tabs.profile')}
           onClick={() => setOpen(true)}
         />
         <MobileBottomSheet
           open={open}
           onOpenChange={setOpen}
           title={t('settings.tabs.profile')}
-          // Pastda faqat «Chiqish»: shaxsiy bandlar yuqorida, aylanadigan
-          // qismda — aks holda katta footer til/mavzu panelini siqib qo'yardi.
-          footer={
-            <UserMenuActions
-              variant="sheet"
-              items={[]}
-              onOpen={handleOpen}
-              onLogout={handleLogout}
-            />
-          }
+          className="max-h-[calc(100dvh-3rem)]"
         >
-          <div className="border-b border-divider px-4 pb-4 pt-1">
-            <UserIdentity user={user} roleLabel={roleLabel} size="lg" />
-          </div>
-
-          <div className="border-b border-divider px-4 py-4">
-            <PreferencesPanel />
-          </div>
-
-          <PersonalSheetItems items={personalItems} onOpen={handleOpen} />
+          <ProfileSheetBody
+            user={user}
+            roleLabel={roleLabel}
+            items={personalItems}
+            onOpen={handleOpen}
+            onLogout={handleLogout}
+          />
         </MobileBottomSheet>
       </>
     );
@@ -272,7 +305,6 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
         <DropdownMenuSeparator />
 
         <UserMenuActions
-          variant="dropdown"
           items={personalItems}
           onOpen={handleOpen}
           onLogout={handleLogout}

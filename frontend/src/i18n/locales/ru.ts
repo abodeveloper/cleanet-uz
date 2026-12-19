@@ -5959,7 +5959,7 @@ export const ru: TranslationSchema = {
       title: 'Журнал финансовых изменений',
       description:
         'Кто, когда и что изменил: расход, выплата сотруднику, бонус/штраф или платёж изменён, удалён или возвращён.',
-      searchPlaceholder: 'Поиск по исполнителю, примечанию или ID…',
+      searchPlaceholder: 'Исполнитель или ID',
       filterAll: 'Все',
       colAction: 'Действие',
       colEntity: 'Тип',
@@ -6698,7 +6698,7 @@ export const ru: TranslationSchema = {
       queue: 'Ждут подтверждения',
       all: 'Все',
     },
-    searchPlaceholder: 'Примечание или имя сотрудника...',
+    searchPlaceholder: 'Примечание или имя',
     approve: 'Подтвердить',
     reject: 'Отклонить',
     viewReceipt: 'Чек',
@@ -8318,7 +8318,7 @@ export const ru: TranslationSchema = {
         description: 'Журнал входящих и исходящих звонков через IP-телефонию',
       },
     },
-    searchPlaceholder: 'Имя или телефон клиента...',
+    searchPlaceholder: 'Имя или телефон',
     scheduledAt: 'Запланировано: {{date}}',
     filters: {
       all: 'Все',
@@ -8442,7 +8442,7 @@ export const ru: TranslationSchema = {
     },
     allCalls: {
       logCall: 'Записать звонок',
-      searchPlaceholder: 'Клиент, телефон, заметка или заказ...',
+      searchPlaceholder: 'Клиент или телефон',
       empty: {
         title: 'Звонков пока нет',
         description: 'Здесь появятся звонки, записанные оператором',
@@ -9416,7 +9416,7 @@ export const ru: TranslationSchema = {
     onSite: {
       title: 'Задачи выездной мойки',
       description: 'Мойка у клиента: от выезда до завершения',
-      searchPlaceholder: 'Номер заказа или имя клиента...',
+      searchPlaceholder: '№ заказа или клиент',
       stages: {
         pool: 'Неназначенные заказы',
         assigned: 'Назначено',
@@ -9507,7 +9507,7 @@ export const ru: TranslationSchema = {
       title: 'Мои задачи',
       description: 'Активные заказы, назначенные вам оператором',
       descriptionV3: 'Забор и доставка — все действия на этой странице',
-      searchPlaceholder: '№ заказа или имя клиента...',
+      searchPlaceholder: '№ заказа или клиент',
       empty: 'Нет назначенных задач',
       viewList: 'Список',
       viewMap: 'Карта',
@@ -9944,7 +9944,7 @@ export const ru: TranslationSchema = {
       title: 'Готовые заказы',
       description:
         'Упакованные заказы — согласуйте время доставки с клиентом. После планирования остаются в «Запланировано»; если ещё в цехе — также на «Выдача из цеха».',
-      searchPlaceholder: '№ заказа или имя клиента...',
+      searchPlaceholder: '№ заказа или клиент',
       empty: 'Нет готовых заказов',
       tabUnscheduled: 'Не запланировано',
       tabScheduled: 'Запланировано',
@@ -10113,7 +10113,7 @@ export const ru: TranslationSchema = {
     warehouse: {
       title: 'Склад',
       description: 'Заказы на временном хранении. Запланируйте доставку, когда клиент будет готов.',
-      searchPlaceholder: 'Заказ №, клиент или место...',
+      searchPlaceholder: 'Заказ, клиент или место',
       stage: {
         pending: 'Разместить на складе',
         stored: 'На складе',
@@ -10180,7 +10180,7 @@ export const ru: TranslationSchema = {
           pack: 'На стеллаже',
         },
       },
-      searchPlaceholder: '№ заказа, короткий ID или клиент…',
+      searchPlaceholder: 'Заказ, ID или клиент',
       section: {
         drying: 'Сушка',
         packaging_rack: 'Стеллаж упаковки',
@@ -10215,7 +10215,7 @@ export const ru: TranslationSchema = {
       titleWasher: 'Задачи стирки',
       titlePackager: 'Задачи упаковки',
       description: 'Предметы, ожидающие стирки или упаковки',
-      searchPlaceholder: 'Короткий ID, клиент или № заказа...',
+      searchPlaceholder: 'Заказ, ID или клиент',
       empty: 'Нет ожидающих предметов',
       tabQueued: 'Нужно постирать',
       tabWashing: 'Стирается',
@@ -10646,13 +10646,13 @@ export const ru: TranslationSchema = {
     noteLabel: 'Комментарий (необязательно)',
     notePlaceholder: 'Например: сдано в кассу',
     settleConfirm: 'Отметить закрытым',
-    searchPlaceholder: '№ заказа, клиент, сотрудник или причина отклонения…',
+    searchPlaceholder: 'Заказ, клиент, сотрудник',
   },
   cashHandover: {
     title: 'Приём платежа',
     description:
       'Платежи от водителей и выездных мойщиков, ожидающие приёма',
-    searchPlaceholder: '№ заказа, клиент или сотрудник...',
+    searchPlaceholder: 'Заказ, клиент, сотрудник',
     filters: { driver: 'Сборщик' },
     emptyTitle: 'Нет ожидающих платежей',
     emptyDescription: 'Когда сотрудник примет платёж, он появится здесь',
@@ -10963,7 +10963,7 @@ export const ru: TranslationSchema = {
     unknownName: 'Имя неизвестно',
     title: 'Клиенты',
     description: 'База клиентов и задолженности',
-    searchPlaceholder: 'Имя, телефон или адрес...',
+    searchPlaceholder: 'Имя, телефон или адрес',
     filters: { debt: 'Долг', withDebt: 'Только с долгом', segment: 'Профиль', source: 'Источник', status: 'Статус', statusActiveOnly: 'Статус: только активные', openOrder: "Заказ", withOpenOrder: "Есть открытый заказ", location: "Местоположение", withLocation: "Указано", withoutLocation: "Не указано", promoSms: "Рекламные SMS", promoSmsYes: "Согласен", promoSmsNo: "Не согласен" },
     views: { list: "Список", map: "На карте" },
     map: {
@@ -12155,7 +12155,7 @@ export const ru: TranslationSchema = {
     title: 'Поступления',
     description:
       'Сколько денег пришло от каждой компании: оплата подписки и пополнение баланса SMS.',
-    searchPlaceholder: 'Компания, заметка или внешний ID…',
+    searchPlaceholder: 'Компания или ID',
     empty: 'Платежей пока нет',
     stats: {
       paidAmount: 'Поступило',
@@ -12215,7 +12215,7 @@ export const ru: TranslationSchema = {
     title: 'Журнал платформы',
     description:
       'Действия платформы по компаниям и подпискам: кто, когда и что изменил.',
-    searchPlaceholder: 'Компания, заметка или исполнитель…',
+    searchPlaceholder: 'Компания, исполнитель',
     empty: 'Пока нет действий платформы',
     deleted: 'удалена',
   },
@@ -12426,7 +12426,7 @@ export const ru: TranslationSchema = {
     },
     title: 'Компании',
     description: 'Компании по чистке ковров на платформе',
-    searchPlaceholder: 'Название или телефон компании...',
+    searchPlaceholder: 'Название или телефон',
     filters: {
       grace: 'В льготном периоде',
       admin: 'Руководитель',
@@ -12725,7 +12725,7 @@ export const ru: TranslationSchema = {
     orders: {
       title: 'Журнал заказов',
       description: 'Действия по заказам: кто, когда и что изменил.',
-      searchPlaceholder: '№ заказа, short ID или имя…',
+      searchPlaceholder: 'Заказ, ID или имя',
       empty: 'Нет действий по заказам',
       colOrder: 'Заказ',
       colType: 'Тип действия',
@@ -12816,7 +12816,7 @@ export const ru: TranslationSchema = {
       title: 'Журнал безопасности',
       description:
         'Кто, когда и откуда вошёл: вход и смена пароля.',
-      searchPlaceholder: 'Поиск по имени, телефону или IP…',
+      searchPlaceholder: 'Имя, телефон или IP',
       colEvent: 'Событие',
       colResult: 'Результат',
       colDetail: 'Детали',
@@ -12925,7 +12925,7 @@ export const ru: TranslationSchema = {
     tab: 'Телефония',
     description:
       'Звонки, записанные автоматически из IP-телефонии. Оператор ничего не вводит вручную.',
-    searchPlaceholder: 'Поиск по номеру или имени клиента',
+    searchPlaceholder: 'Номер или имя клиента',
     unknownCustomer: 'Неизвестный номер',
     hasRecording: 'Есть запись разговора',
     direction: {

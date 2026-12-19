@@ -5968,7 +5968,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'Молия ўзгаришлари журнали',
       description:
         'Ким, қачон ва нимани ўзгартиргани: чиқим, ходимга тўлов, бонус/жарима ёки тўлов таҳрирланди, ўчирилди ёки қайтарилди.',
-      searchPlaceholder: 'Ижрочи, изоҳ ёки ID бўйича қидириш…',
+      searchPlaceholder: 'Ижрочи, изоҳ ёки ID',
       filterAll: 'Барчаси',
       colAction: 'Амал',
       colEntity: 'Тури',
@@ -8465,7 +8465,7 @@ export const uzCyrl: TranslationSchema = {
     },
     allCalls: {
       logCall: 'Қўнғироқ қайд этиш',
-      searchPlaceholder: 'Мижоз, телефон, изоҳ ёки буюртма...',
+      searchPlaceholder: 'Мижоз, телефон ёки изоҳ',
       empty: {
         title: 'Қўнғироқлар йўқ',
         description: 'Оператор қўнғироқларини қайд этганда улар шу ерда кўринади',
@@ -9440,7 +9440,7 @@ export const uzCyrl: TranslationSchema = {
     onSite: {
       title: 'Жойида ювиш вазифалари',
       description: 'Мижоз манзилидаги ювиш ишларини йўлга чиқишдан якунлашгача бошқаринг',
-      searchPlaceholder: 'Буюртма № ёки мижоз номи...',
+      searchPlaceholder: 'Буюртма № ёки мижоз',
       stages: {
         pool: 'Бириктирилмаган буюртмалар',
         assigned: 'Бириктирилган',
@@ -9531,7 +9531,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'Менинг вазифаларим',
       description: 'Оператор томонидан сизга тайинланган фаол буюртмалар',
       descriptionV3: 'Олиб келиш ва етказиб бериш вазифалари — барча амаллар шу ерда',
-      searchPlaceholder: 'Буюртма № ёки мижоз номи...',
+      searchPlaceholder: 'Буюртма № ёки мижоз',
       empty: 'Ҳозирча тайинланган вазифа йўқ',
       viewList: 'Рўйхат',
       viewMap: 'Харита',
@@ -9968,7 +9968,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'Тайёр буюртмалар',
       description:
         'Қадоқланган буюртмалар — мижоз билан етказиш вақтини келишинг. Вақт белгилангач «Режалаштирилган»да қолади; гилам сехда бўлса «Сехдан бериш»да ҳам чиқади.',
-      searchPlaceholder: 'Буюртма № ёки мижоз номи...',
+      searchPlaceholder: 'Буюртма № ёки мижоз',
       empty: 'Тайёр буюртма йўқ',
       tabUnscheduled: 'Режалаштирилмаган',
       tabScheduled: 'Режалаштирилган',
@@ -10137,7 +10137,7 @@ export const uzCyrl: TranslationSchema = {
     warehouse: {
       title: 'Омбор (Склад)',
       description: 'Вақтинча сақлашга қўйилган буюртмалар. Мижоз тайёр бўлганда етказишни режалаштиринг.',
-      searchPlaceholder: 'Буюртма №, мижоз ёки жой...',
+      searchPlaceholder: 'Буюртма, мижоз ёки жой',
       stage: {
         pending: 'Омборга қўйиш',
         stored: 'Омборда',
@@ -10204,7 +10204,7 @@ export const uzCyrl: TranslationSchema = {
           pack: 'Жавонда',
         },
       },
-      searchPlaceholder: 'Буюртма №, қисқа ID ёки мижоз…',
+      searchPlaceholder: 'Буюртма, ID ёки мижоз',
       section: {
         drying: 'Қуритиш',
         packaging_rack: 'Қадоқлаш жавони',
@@ -10239,7 +10239,7 @@ export const uzCyrl: TranslationSchema = {
       titleWasher: 'Ювиш ишлари',
       titlePackager: 'Қадоқлаш ишлари',
       description: 'Ювиш ва қадоқлаш учун кутилаётган буюмлар',
-      searchPlaceholder: 'Қисқа ID, мижоз ёки буюртма №...',
+      searchPlaceholder: 'Буюртма, ID ёки мижоз',
       empty: 'Кутилаётган буюм йўқ',
       tabQueued: 'Ювилиши керак',
       tabWashing: 'Ювилмоқда',
@@ -10670,13 +10670,13 @@ export const uzCyrl: TranslationSchema = {
     noteLabel: 'Изоҳ (ихтиёрий)',
     notePlaceholder: 'Масалан: кассада топширилди',
     settleConfirm: 'Ёпилди деб белгилаш',
-    searchPlaceholder: 'Буюртма №, мижоз, ходим ёки рад сабаби…',
+    searchPlaceholder: 'Буюртма, мижоз ёки ходим',
   },
   cashHandover: {
     title: 'Тўлов қабул қилиш',
     description:
       'Ҳайдовчи ва жойида ювувчилардан кутилаётган тўловлар',
-    searchPlaceholder: 'Буюртма №, мижоз ёки ходим...',
+    searchPlaceholder: 'Буюртма, мижоз ёки ходим',
     filters: { driver: 'Йиғувчи' },
     emptyTitle: 'Кутилаётган тўлов йўқ',
     emptyDescription: 'Ходим мижоздан тўлов олганда, бу ерда кўринади',
@@ -12180,7 +12180,7 @@ export const uzCyrl: TranslationSchema = {
     title: 'Келган пул',
     description:
       'Қайси корхонадан қанча пул келгани: обуна тўловлари ва SMS балансини тўлдириш.',
-    searchPlaceholder: 'Корхона, изоҳ ёки ташқи ID…',
+    searchPlaceholder: 'Корхона, изоҳ ёки ID',
     empty: 'Ҳозирча тўлов йўқ',
     stats: {
       paidAmount: 'Келган пул',
@@ -12240,7 +12240,7 @@ export const uzCyrl: TranslationSchema = {
     title: 'Платформа журнали',
     description:
       'Корхоналар ва обуналар бўйича платформа амаллари: ким, қачон, нимани ўзгартиргани.',
-    searchPlaceholder: 'Корхона, изоҳ ёки ижрочи…',
+    searchPlaceholder: 'Корхона, изоҳ ёки ижрочи',
     empty: 'Ҳозирча платформа амали йўқ',
     deleted: 'ўчирилган',
   },
@@ -12753,7 +12753,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'Буюртмалар журнали',
       description:
         'Буюртмадаги амаллар: ким, қачон ва нима ўзгаргани.',
-      searchPlaceholder: 'Буюртма №, short ID ёки исм…',
+      searchPlaceholder: 'Буюртма, ID ёки исм',
       empty: 'Буюртма амали йўқ',
       colOrder: 'Буюртма',
       colType: 'Амал тури',
@@ -12844,7 +12844,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'Хавфсизлик журнали',
       description:
         'Ким, қачон ва қаердан тизимга киргани: логин ва парол ўзгаришлари.',
-      searchPlaceholder: 'Исм, телефон ёки IP бўйича қидириш…',
+      searchPlaceholder: 'Исм, телефон ёки IP',
       colEvent: 'Ҳодиса',
       colResult: 'Натижа',
       colDetail: 'Тафсилот',
@@ -12953,7 +12953,7 @@ export const uzCyrl: TranslationSchema = {
     tab: 'Телефония',
     description:
       'IP телефониядан автоматик ёзилган қўнғироқлар. Оператор қўлда киритмайди.',
-    searchPlaceholder: 'Рақам ёки мижоз исми бўйича қидириш',
+    searchPlaceholder: 'Рақам ёки мижоз исми',
     unknownCustomer: 'Нотаниш рақам',
     hasRecording: 'Суҳбат ёзуви бор',
     direction: { incoming: 'Кирувчи', outgoing: 'Чиқувчи', internal: 'Ички' },

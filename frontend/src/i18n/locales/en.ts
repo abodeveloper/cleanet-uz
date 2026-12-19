@@ -5956,7 +5956,7 @@ export const en: TranslationSchema = {
       title: 'Finance changes journal',
       description:
         'Who changed what and when: expenses, employee payments, bonuses/penalties or payments edited, deleted or refunded.',
-      searchPlaceholder: 'Search by actor, note or ID…',
+      searchPlaceholder: 'Actor, note or ID',
       filterAll: 'All',
       colAction: 'Action',
       colEntity: 'Type',
@@ -8439,7 +8439,7 @@ export const en: TranslationSchema = {
     },
     allCalls: {
       logCall: 'Log a call',
-      searchPlaceholder: 'Customer, phone, notes, or order...',
+      searchPlaceholder: 'Customer, phone or note',
       empty: {
         title: 'No calls yet',
         description: 'Logged operator calls will appear here',
@@ -9410,7 +9410,7 @@ export const en: TranslationSchema = {
     onSite: {
       title: 'On-site wash tasks',
       description: 'Wash orders at the customer location from arrival through completion',
-      searchPlaceholder: 'Order № or customer name...',
+      searchPlaceholder: 'Order № or customer',
       stages: {
         pool: 'Unassigned orders',
         assigned: 'Assigned',
@@ -9501,7 +9501,7 @@ export const en: TranslationSchema = {
       title: 'My tasks',
       description: 'Active orders assigned to you by the operator',
       descriptionV3: 'Pickup and delivery tasks — all actions inline',
-      searchPlaceholder: 'Order № or customer name...',
+      searchPlaceholder: 'Order № or customer',
       empty: 'No assigned tasks yet',
       viewList: 'List',
       viewMap: 'Map',
@@ -9938,7 +9938,7 @@ export const en: TranslationSchema = {
       title: 'Ready orders',
       description:
         'Packaged orders — agree delivery time with the customer. After scheduling they stay under «Scheduled»; if still in the workshop they also appear on «Workshop dispatch».',
-      searchPlaceholder: 'Order № or customer name...',
+      searchPlaceholder: 'Order № or customer',
       empty: 'No ready orders',
       tabUnscheduled: 'Unscheduled',
       tabScheduled: 'Scheduled',
@@ -10107,7 +10107,7 @@ export const en: TranslationSchema = {
     warehouse: {
       title: 'Warehouse',
       description: 'Orders placed in temporary storage. Schedule delivery when the customer is ready.',
-      searchPlaceholder: 'Order #, customer or location...',
+      searchPlaceholder: 'Order, customer or place',
       stage: {
         pending: 'To place',
         stored: 'In warehouse',
@@ -10174,7 +10174,7 @@ export const en: TranslationSchema = {
           pack: 'On rack',
         },
       },
-      searchPlaceholder: 'Order #, short ID or customer…',
+      searchPlaceholder: 'Order, ID or customer',
       section: {
         drying: 'Drying',
         packaging_rack: 'Packaging rack',
@@ -10209,7 +10209,7 @@ export const en: TranslationSchema = {
       titleWasher: 'Washing tasks',
       titlePackager: 'Packaging tasks',
       description: 'Items waiting for washing or packaging',
-      searchPlaceholder: 'Short ID, customer or order №...',
+      searchPlaceholder: 'Order, ID or customer',
       empty: 'No waiting items',
       tabQueued: 'Needs washing',
       tabWashing: 'Washing',
@@ -10640,13 +10640,13 @@ export const en: TranslationSchema = {
     noteLabel: 'Note (optional)',
     notePlaceholder: 'e.g. handed over at cashier',
     settleConfirm: 'Mark settled',
-    searchPlaceholder: 'Order №, customer, employee or reject reason…',
+    searchPlaceholder: 'Order, customer or staff',
   },
   cashHandover: {
     title: 'Accept payment',
     description:
       'Payments from drivers and on-site washers awaiting acceptance',
-    searchPlaceholder: 'Order №, customer or staff...',
+    searchPlaceholder: 'Order, customer or staff',
     filters: { driver: 'Collector' },
     emptyTitle: 'No pending payments',
     emptyDescription: 'When staff collect a payment, it will appear here',
@@ -12148,7 +12148,7 @@ export const en: TranslationSchema = {
     title: 'Payments received',
     description:
       'How much each company paid: subscription payments and SMS balance top-ups.',
-    searchPlaceholder: 'Company, note, or external ID…',
+    searchPlaceholder: 'Company, note or ID',
     empty: 'No payments yet',
     stats: {
       paidAmount: 'Received',
@@ -12717,7 +12717,7 @@ export const en: TranslationSchema = {
     orders: {
       title: 'Orders journal',
       description: 'Order actions: who changed what and when.',
-      searchPlaceholder: 'Order #, short ID or name…',
+      searchPlaceholder: 'Order, ID or name',
       empty: 'No order activity',
       colOrder: 'Order',
       colType: 'Action type',
@@ -12808,7 +12808,7 @@ export const en: TranslationSchema = {
       title: 'Security journal',
       description:
         'Who signed in, when and from where: logins and password changes.',
-      searchPlaceholder: 'Search by name, phone or IP…',
+      searchPlaceholder: 'Name, phone or IP',
       colEvent: 'Event',
       colResult: 'Result',
       colDetail: 'Detail',
@@ -12917,7 +12917,7 @@ export const en: TranslationSchema = {
     tab: 'Telephony',
     description:
       'Calls logged automatically from IP telephony. Operators enter nothing by hand.',
-    searchPlaceholder: 'Search by number or customer name',
+    searchPlaceholder: 'Number or customer name',
     unknownCustomer: 'Unknown number',
     hasRecording: 'Recording available',
     direction: {

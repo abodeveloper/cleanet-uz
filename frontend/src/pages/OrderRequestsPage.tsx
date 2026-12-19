@@ -253,7 +253,7 @@ export function OrderRequestsPage() {
     <div
       // Sarlavha (h-14 / sm:h-16) + main bo'shlig'i (2rem) + telefonda pastki
       // menyu (~4.1rem, `AssistantPage` bilan bir o'lchov) va AI tugmasi (3.5rem).
-      className="flex h-[calc(100dvh-9rem-4.1rem-env(safe-area-inset-bottom))] min-h-[28rem] flex-col gap-4 sm:h-[calc(100dvh-9.5rem-4.1rem-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-6rem)]"
+      className="flex h-[calc(100dvh-9.5rem-var(--tabbar-height))] min-h-[28rem] flex-col gap-4 lg:h-[calc(100dvh-6rem)]"
     >
       {/* Ikki BARQAROR qator (2026-11-21, rahbar: «tab yoki tanlov
           almashganda tepa-past o'ynayapti»): 1) sarlavha va ko'rinish,

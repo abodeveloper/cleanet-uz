@@ -116,7 +116,7 @@ export const DialogContent = React.forwardRef<
             {children}
           </DialogSurfaceContext.Provider>
           {showCloseButton ? (
-            <DialogPrimitive.Close className="absolute top-4 right-4 z-10 rounded-lg p-1.5 text-muted-foreground opacity-70 transition hover:bg-muted hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring/40">
+            <DialogPrimitive.Close className="absolute top-3 right-3 z-10 rounded-lg p-2.5 text-muted-foreground opacity-70 transition hover:bg-muted hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring/40">
               <X className="size-4" />
               <span className="sr-only">Yopish</span>
             </DialogPrimitive.Close>

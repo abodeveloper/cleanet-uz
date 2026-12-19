@@ -51,7 +51,7 @@ export function PricingSummaryLine({
 }) {
   return (
     <div className="py-1.5">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-3">
         <span
           className={cn(
             'inline-flex min-w-0 items-center gap-2',
@@ -60,7 +60,7 @@ export function PricingSummaryLine({
           )}
         >
           <Icon className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{label}</span>
+          <span className="min-w-0">{label}</span>
         </span>
         <span
           className={cn(

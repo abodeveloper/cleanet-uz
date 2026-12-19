@@ -273,6 +273,27 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Telefondagi pastki menyu: iPhone chizig'i bo'lmasa ham yozuv ekran chetiga
+   yopishmasin. Balandligi `--tabbar-height` bilan hisobga olinadi. */
+:root {
+  --tabbar-height: calc(4.1rem + max(env(safe-area-inset-bottom, 0px), 0.75rem));
+}
+
+.safe-tabbar {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
+}
+
+/* Kichik belgi (izoh, raqam, rasm): ko'rinishi o'zgarmaydi, barmoq tegadigan
+   joyi kengayadi. Oddiy tugmaga emas — unga haqiqiy o'lcham beriladi. */
+.tap {
+  position: relative;
+}
+.tap::after {
+  content: '';
+  position: absolute;
+  inset: -0.75rem;
+}
+
 .table-scroll {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;

@@ -345,7 +345,7 @@ function NotificationTrigger({
       aria-label={t("notifications.ariaLabel")}
       {...props}
     >
-      <Bell className="size-[18px]" />
+      <Bell className="max-lg:size-[22px]! lg:size-[18px]" />
       {unreadCount > 0 && (
         <span className="absolute -right-0.5 -top-0.5 flex min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-card">
           {unreadCount > 99 ? "99+" : unreadCount}

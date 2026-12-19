@@ -81,7 +81,7 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
-const TOPBAR_HEIGHT = 'box-border h-14 shrink-0 sm:h-16';
+const TOPBAR_HEIGHT = 'box-border h-16 shrink-0';
 const TOPBAR_ROW = `${TOPBAR_HEIGHT} flex items-center border-b`;
 const MOBILE_TAB_COUNT = 3;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -726,7 +726,7 @@ export function DashboardLayout() {
           <div
             className={cn(
               TOPBAR_ROW,
-              'gap-2 border-divider px-4 sm:gap-3 sm:px-6',
+              'gap-2 border-divider pl-4 pr-2 sm:gap-3 sm:px-6',
             )}
           >
             {/* Menyu pastda, «Boshqa» da — tepada ikkinchi tugmasi yo'q
@@ -769,13 +769,16 @@ export function DashboardLayout() {
                 // kulrang yozuv esa tugmaga o'xshamasdi (rahbar, 2026-12-18).
                 <Button
                   variant="ghost"
-                  className="ai-button relative h-9 gap-2 overflow-hidden rounded-full bg-primary/12 px-3.5 text-foreground hover:bg-primary/20 dark:text-foreground aria-expanded:bg-primary/25 dark:bg-primary/15 dark:hover:bg-primary/25 dark:aria-expanded:bg-primary/30 max-lg:size-10 max-lg:px-0 lg:mr-2"
+                  className="ai-button relative h-9 gap-2 overflow-hidden rounded-full bg-primary/12 px-3.5 text-foreground hover:bg-primary/20 dark:text-foreground aria-expanded:bg-primary/25 dark:bg-primary/15 dark:hover:bg-primary/25 dark:aria-expanded:bg-primary/30 max-lg:mr-1 max-lg:gap-1.5 max-lg:px-3 lg:mr-2"
                   onClick={() => (assistantOpen ? closeAssistant() : openAssistant())}
                   aria-label={t(assistantOpen ? 'assistant.close' : 'assistant.open')}
                   aria-expanded={assistantOpen}
                 >
                   <Sparkles className="ai-button-icon text-primary" />
+                  {/* Telefonda «AI» yozuvi bilan: yolg'iz yulduzcha och doirada
+                      nimaligi bilinmay, begona belgidek turardi (2026-12-20). */}
                   <span className="max-lg:hidden">{t('assistant.title')}</span>
+                  <span className="font-semibold lg:hidden" aria-hidden>AI</span>
                 </Button>
               )}
 
@@ -820,7 +823,7 @@ export function DashboardLayout() {
         {aiEnabled && !onAssistantPage && <AiAssistantWidget />}
         <IncomingCallCard />
 
-        <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden">
+        <nav className="safe-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden">
           <div
             className="mx-auto grid max-w-md gap-0"
             style={{

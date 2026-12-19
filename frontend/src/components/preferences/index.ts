@@ -1,3 +1,3 @@
-export { LanguageSwitcher } from './LanguageSwitcher';
+export { CurrentLanguage, LanguageSwitcher } from './LanguageSwitcher';
 export { ThemeModeSwitcher } from './ThemeModeSwitcher';
-export { PreferencesPanel, HeaderPreferences } from './PreferencesPanel';
+export { HeaderPreferences } from './PreferencesPanel';

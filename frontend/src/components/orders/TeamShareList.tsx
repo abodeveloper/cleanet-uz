@@ -27,7 +27,7 @@ export function LeadStar({
         <button
           type="button"
           className={cn(
-            'inline-flex size-3.5 shrink-0 items-center justify-center rounded-sm text-amber-600 outline-none hover:text-amber-700 focus-visible:ring-2 focus-visible:ring-amber-500/40 dark:text-amber-400 dark:hover:text-amber-300',
+            'tap inline-flex size-3.5 shrink-0 items-center justify-center rounded-sm text-amber-600 outline-none hover:text-amber-700 focus-visible:ring-2 focus-visible:ring-amber-500/40 dark:text-amber-400 dark:hover:text-amber-300',
             className,
           )}
           aria-label={tooltip}

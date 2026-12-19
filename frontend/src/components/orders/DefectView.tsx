@@ -118,7 +118,7 @@ export function DefectView({
             <button
               type="button"
               onClick={() => setIndex(0)}
-              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-300/70 bg-amber-100/60 px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/50 dark:bg-amber-400/12 dark:text-amber-200"
+              className="tap ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-300/70 bg-amber-100/60 px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/50 dark:bg-amber-400/12 dark:text-amber-200"
             >
               <Images className="size-3.5" />
               {t('orderDetail.defect.viewPhotos', { count: pics.length })}

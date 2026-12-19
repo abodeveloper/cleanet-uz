@@ -244,7 +244,8 @@ Palette from the logo: green, black, white.
 - **AI assistant:** a soft green borderless pill in the header; the label stays (a bare
   icon says nothing to a new employee). The sheen runs once in 7 s and not under reduced
   motion. Rejected: the floating corner button (it covered the last table columns), grey
-  ghost text, an outlined white button (it looked like «Sahifa haqida»).
+  ghost text, an outlined white button (it looked like «Sahifa haqida»). On phone the pill
+  says «AI»; a lone sparkle in a pale circle was rejected (owner, 2026-12-20).
 - **Notifications** (`NotificationBell`): «Hammasi / O'qilmagan» tabs (the server filters,
   `unreadOnly`); unread is a bold title and a dot, not a tinted row; loading is a
   row-shaped skeleton. Toasts (`sonner.tsx`, `NotificationToast`) are white cards with the
@@ -329,6 +330,18 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   list (they pushed it down and the calendar was cut off).
 - `/orders` has NO status filter (owner, 2026-12-20): the stage tabs and «Diqqat» are enough.
   It appears only when the page is opened with `?status=`, so the list is never cut silently.
+
+- Header (owner, 2026-12-20): 64 px on phone too (56 px looked small); brand, AI pill, bell
+  and picture only.
+- Profile sheet (owner, 2026-12-20): one plain list that fits the screen. The name row opens
+  Profil; language is one row that unfolds in place; theme is three icons in its row.
+  Rejected: language and theme tiles on top — they took half of the sheet for something
+  changed once, and pushed the personal items out of sight.
+- The bottom bar keeps its labels off the screen edge (`safe-tabbar`); a full-height page
+  subtracts `--tabbar-height`, not a hand-written number.
+- Touch targets (2026-12-20): `Button` `sm` is 36 px high on phone. A small mark that must
+  stay small (help «?», order number, photo chip) gets the `.tap` class: same look, wider
+  touch area. A search hint is at most ~25 characters, otherwise it is cut at 360 px.
 
 ## Page help (owner, 2026-12-20)
 

@@ -1923,7 +1923,7 @@ export function DriverTaskCard({
                           type="button"
                           size="icon"
                           variant={hasEvidence ? "secondary" : "outline"}
-                          className="size-8"
+                          className="size-8 max-sm:size-9"
                           onClick={() => openEvidence(item)}
                           aria-label={
                             hasEvidence
