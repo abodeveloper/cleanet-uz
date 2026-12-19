@@ -51,7 +51,7 @@ export function IncomePage() {
         title={t('finance.income.title')}
         description={t('finance.income.description')}
         icon={TrendingUp}
-        action={<StatusGlossaryDialog variant="payment" />}
+        help={(compact) => <StatusGlossaryDialog compact={compact} variant="payment" />}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

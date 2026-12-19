@@ -15,7 +15,8 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   on `<main>` (breaks `sticky` panels).
 - A list table becomes cards (2026-12-19): `<Table phone="cards">` shows the first named
   column as the title, the rest under it in two columns with their names, actions last; only
-  the sort buttons of the header stay. Names come from the header (`cardCells`). Comparison
+  the sort buttons of the header stay. These rows stay GLUED in one frame and desktop stays a
+  table: separate cards are for `/orders` only (owner, 2026-12-20). Names come from the header (`cardCells`). Comparison
   tables in reports keep `phone="scroll"`. The order list has its own card,
   `OrderPhoneCard` (next item). Rejected: a
   12-column table scrolled sideways; a hand-written `label` on every cell.
@@ -28,13 +29,17 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
 - The header has no menu button: the menu is «Boshqa» in the bottom bar, which is highlighted
   when the open page is not one of the bottom tabs. The header shows the brand and company.
 - Page actions (owner, 2026-12-20): `PageHeader` `primary` is ONE button next to the title
-  with a short name on phone («Yangi»), `menu` goes under «⋯»; desktop shows them all. Use
-  these in a new page. The old `action` (buttons fill their own rows) stays only until a page
-  is moved over: it pushed the list down by two rows.
+  with a short name on phone («Yangi»), `menu` goes under «⋯»; desktop shows them all.
+  `outline` marks a single secondary action, `overflow` keeps a rare one under «⋯» on desktop
+  too. `help` is a «?» by the title on phone and a named button on desktop. `inline` is for a
+  button that is an icon on phone (`.phone-icon`: Excel export, refresh); its name stays in a
+  `<span>` for a screen reader. `action` is only for a control that needs its own row: the date
+  range of a report. Rejected: every button in its own full row — it pushed the list down by two.
 - Back (owner, 2026-12-20): `BackButton`, a 40 px «←» at the LEFT of the title, the list name
-  under the title; the same on desktop (`PageHeader` `back`). `DetailHeader` pages still have
-  the old link above the title and move over next. Rejected: that link (20 px high, hard to
-  tap) and a full-width «Orqaga» button on forms.
+  under the title unless the page has its own description; the same on desktop, on every inner
+  page and form (`PageHeader` `back`, `DetailHeader`). «Amallar» of a record is «⋯» at the right
+  of the title. Rejected: a link above the title (20 px high, hard to tap) and a full-width
+  «Orqaga» button on forms.
 - `MetricCard` goes two per row, the label wraps
   and is never cut, an odd last card takes the full row.
 - Filters open in ONE bottom sheet (`FilterSheet`, owner 2026-12-20): choices are visible

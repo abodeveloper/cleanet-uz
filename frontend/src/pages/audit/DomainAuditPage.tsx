@@ -304,7 +304,7 @@ export function DomainAuditPage({
         title={t(titleKey)}
         description={t(descriptionKey)}
         icon={Icon}
-        action={
+        inline={
           <AuditCsvExportButton<DomainAuditRow>
             filename={`audit-${category}`}
             title={t(titleKey)}

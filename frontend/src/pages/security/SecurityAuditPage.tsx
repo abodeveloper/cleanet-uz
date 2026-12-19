@@ -281,7 +281,7 @@ export function SecurityAuditPage({
         title={t(titleKey)}
         description={t(descriptionKey)}
         icon={Shield}
-        action={
+        inline={
           <AuditCsvExportButton<SecurityAuditRow>
             filename={`xavfsizlik-audit-${category}`}
             title={t(titleKey)}

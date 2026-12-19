@@ -155,14 +155,7 @@ export function PayrollPage() {
         title={t('payroll.title')}
         description={t('payroll.description')}
         icon={ReceiptText}
-        action={
-          <Button asChild variant="outline">
-            <Link to="/payroll/accounts">
-              <HandCoins className="size-4" />
-              {t('nav.employeeAccounts')}
-            </Link>
-          </Button>
-        }
+        primary={{ label: t('nav.employeeAccounts'), shortLabel: t('payroll.accountsShort'), icon: HandCoins, to: '/payroll/accounts', outline: true }}
       />
 
       <InfoCallout title={t('payroll.sealing.autoTitle')}>

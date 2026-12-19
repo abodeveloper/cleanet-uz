@@ -38,7 +38,6 @@ import {
   IconActionButton,
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -177,14 +176,7 @@ export function UsersPage() {
         title={t('users.title')}
         description={t('users.description')}
         icon={UserCog}
-        action={
-          isAdmin ? (
-            <Button onClick={() => setModalOpen(true)}>
-              <Plus size={16} />
-              {t('users.actions.new')}
-            </Button>
-          ) : undefined
-        }
+        primary={isAdmin ? { label: t('users.actions.new'), shortLabel: t('common.actions.new'), icon: Plus, onClick: () => setModalOpen(true) } : null}
       />
 
       <div className={segmentTabsShell}>

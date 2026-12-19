@@ -1,5 +1,5 @@
 import { ClipboardList, Droplets, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
-import { Link, Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { EmptyState, LoadingState, PageHeader, segmentTabsCountBadge } from '@/components/common';
 import { IncentiveStrip } from '@/components/incentives/IncentiveStrip';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
@@ -69,16 +69,7 @@ function OverviewPage({ line, known }: { line: WorkshopLineView; known: string[]
         title={lineName(line, t) ?? t('nav.workshopFloor')}
         description={t('linePage.overviewHint')}
         icon={LayoutDashboard}
-        action={
-          owner ? (
-            <Button asChild variant="outline">
-              <Link to={line.id === 'all' ? '/workshop/lines' : `/workshop/lines/${line.id}`}>
-                <Settings2 className="size-4" />
-                {t('linePage.setup')}
-              </Link>
-            </Button>
-          ) : null
-        }
+        primary={owner ? { label: t('linePage.setup'), shortLabel: t('linePage.setupShort'), icon: Settings2, to: line.id === 'all' ? '/workshop/lines' : `/workshop/lines/${line.id}`, outline: true } : null}
       />
       <LineOverview line={line} known={known} />
     </div>
@@ -109,16 +100,22 @@ function StepPage({
         title={name ? `${name} · ${label(step)}` : label(step)}
         description={step.kinds.length ? t('washLines.onlyKind', { name: step.kinds.join(', ').toLowerCase() }) : undefined}
         icon={ICON[step.kind]}
-        action={
-          step.kind === 'work' ? null : (
-            <>
-              <Button variant="outline" onClick={() => setParams(places ? {} : { view: 'locations' })}>
-                {places ? <ClipboardList className="size-4" /> : <MapPinned className="size-4" />}
-                {t(places ? 'tasks.workshopLocations.view.work' : `tasks.workshopLocations.view.stock.${step.kind}`)}
-              </Button>
-              <StatusGlossaryDialog variant={step.kind === 'wash' ? 'washer' : 'packager'} />
-            </>
-          )
+        primary={
+          step.kind === 'work'
+            ? null
+            : {
+                label: t(places ? 'tasks.workshopLocations.view.work' : `tasks.workshopLocations.view.stock.${step.kind}`),
+                icon: places ? ClipboardList : MapPinned,
+                onClick: () => setParams(places ? {} : { view: 'locations' }),
+                outline: true,
+              }
+        }
+        help={
+          step.kind === 'work'
+            ? undefined
+            : (compact) => (
+                <StatusGlossaryDialog compact={compact} variant={step.kind === 'wash' ? 'washer' : 'packager'} />
+              )
         }
       />
       {/* Telefonda pastki panelda faqat bo'lim turadi — bosqichlar shu yerda.

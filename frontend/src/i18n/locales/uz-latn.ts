@@ -2152,6 +2152,7 @@ export const uzLatn = {
     },
   },
   insights: {
+    askAiShort: 'AI tahlil',
     problems: {
       resolvedBadge: 'Hal bo‘ldi',
       sub: 'Tahlil har soatda yangilanadi. Qatorni bossangiz — isbot va keyingi qadam.',
@@ -2845,6 +2846,7 @@ export const uzLatn = {
     },
   },
   nav: {
+    platformOutboxShort: 'Navbat',
     sections: {
       daily: "Kundalik ish",
       money: "Moliya",
@@ -4058,6 +4060,7 @@ export const uzLatn = {
     accrualDetail: 'Davr tarkibi',
   },
   payroll: {
+    accountsShort: 'Hisoblar',
     cancelAdjustment: {
       titleBonus: 'Mukofotni bekor qilish',
       titlePenalty: 'Jarimani bekor qilish',
@@ -8477,6 +8480,7 @@ export const uzLatn = {
       },
     },
     allCalls: {
+      logCallShort: 'Qayd etish',
       logCall: 'Qo\'ng\'iroq qayd etish',
       searchPlaceholder: 'Mijoz, telefon yoki izoh',
       empty: {
@@ -11320,6 +11324,7 @@ export const uzLatn = {
     driver: { pickup: 'Olib ketishda bajaring', delivery: 'Yetkazganda bajaring' },
   },
   linePage: {
+    setupShort: 'Sozlash',
     washing: 'Yuvilmoqda',
     packing: 'Qadoqlanmoqda',
     assign: 'Xodim tayinlash',

@@ -135,10 +135,10 @@ function AnnouncementView({ a }: { a: Announcement }) {
         }
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button variant="outline" asChild className="phone-icon">
               <Link to={`/announcements/${a.id}/edit`}>
                 <Pencil className="size-4" />
-                {t('announcements.actions.edit')}
+                <span>{t('announcements.actions.edit')}</span>
               </Link>
             </Button>
             <DropdownMenu>

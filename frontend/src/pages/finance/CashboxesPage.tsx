@@ -139,7 +139,7 @@ export function CashboxesPage() {
         title={t("cashboxes.title")}
         description={t("cashboxes.description")}
         icon={ArrowLeftRight}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
       {isLoading ? (

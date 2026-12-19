@@ -67,7 +67,7 @@ function IntakeQueue() {
         title={t('tasks.intake.title')}
         description={t('tasks.intake.description')}
         icon={Inbox}
-        action={<StatusGlossaryDialog variant="intake" />}
+        help={(compact) => <StatusGlossaryDialog compact={compact} variant="intake" />}
       />
 
       <div className="space-y-2">

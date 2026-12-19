@@ -73,3 +73,4 @@ export {
   DetailSection,
   DetailStatus,
 } from './DetailPage';
+export { BackButton } from './HeaderActions';

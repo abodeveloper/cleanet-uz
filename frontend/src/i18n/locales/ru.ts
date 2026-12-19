@@ -2154,6 +2154,7 @@ export const ru: TranslationSchema = {
     },
   },
   insights: {
+    askAiShort: 'AI-анализ',
     problems: {
       resolvedBadge: 'Решено',
       sub: 'Анализ обновляется каждый час. Нажмите на строку — доказательства и следующий шаг.',
@@ -2847,6 +2848,7 @@ export const ru: TranslationSchema = {
     },
   },
   nav: {
+    platformOutboxShort: 'Очередь',
     sections: {
       daily: "Ежедневная работа",
       money: "Финансы",
@@ -4045,6 +4047,7 @@ export const ru: TranslationSchema = {
     accrualDetail: 'Состав периода',
   },
   payroll: {
+    accountsShort: 'Счета',
     cancelAdjustment: {
       titleBonus: 'Отменить премию',
       titlePenalty: 'Отменить штраф',
@@ -8443,6 +8446,7 @@ export const ru: TranslationSchema = {
       },
     },
     allCalls: {
+      logCallShort: 'Записать',
       logCall: 'Записать звонок',
       searchPlaceholder: 'Клиент или телефон',
       empty: {
@@ -11261,6 +11265,7 @@ export const ru: TranslationSchema = {
     driver: { pickup: 'Сделать при заборе', delivery: 'Сделать при доставке' },
   },
   linePage: {
+    setupShort: 'Настроить',
     washing: 'Стирается',
     packing: 'Упаковывается',
     assign: 'Назначить сотрудника',

@@ -129,16 +129,7 @@ export function FollowUpsPage({ section }: Props) {
         title={t(pageTitleKey)}
         description={t(pageDescriptionKey)}
         icon={section === 'telephony' ? PhoneCall : BadgeCheck}
-        action={
-          section === 'logs' && canLogCall ? (
-            <Button asChild>
-              <Link to="/orders/new">
-                <Phone className="size-4" />
-                {t('followUps.allCalls.logCall')}
-              </Link>
-            </Button>
-          ) : undefined
-        }
+        primary={section === 'logs' && canLogCall ? { label: t('followUps.allCalls.logCall'), shortLabel: t('followUps.allCalls.logCallShort'), icon: Phone, to: '/orders/new' } : null}
       />
 
       {isQuality ? <QualityTabs value={section as QualityTab} /> : null}

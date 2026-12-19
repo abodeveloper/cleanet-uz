@@ -550,7 +550,7 @@ export function CashHandoverPage() {
         title={t("cashHandover.title")}
         description={t("cashHandover.description")}
         icon={Banknote}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
       {payments?.length ? (

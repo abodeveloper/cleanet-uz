@@ -65,7 +65,7 @@ export function PaydayPage() {
         title={t('payday.title')}
         description={t('payday.subtitle')}
         icon={CalendarClock}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
       {isLoading || !data ? <LoadingState kind="data" /> : null}

@@ -2,6 +2,7 @@ import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  CircleHelp,
   Calculator,
   TrendingDown,
   Clock,
@@ -102,6 +103,7 @@ export function ExpensesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const prefillItemId = searchParams.get('orderItemId');
   const [addOpen, setAddOpen] = useState(Boolean(prefillItemId));
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
   const prefill = prefillItemId
     ? {
         orderItemId: prefillItemId,
@@ -486,17 +488,16 @@ export function ExpensesPage() {
         title={t('finance.expenses.title')}
         description={t('finance.expenses.description')}
         icon={TrendingDown}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <MoneyGuideButton />
-            <StatusGlossaryDialog variant="expense" />
-            <Button onClick={() => setAddOpen(true)}>
-              <Plus className="size-4" />
-              {t('expenses.form.title')}
-            </Button>
-          </div>
-        }
+        primary={{
+          label: t('expenses.form.title'),
+          shortLabel: t('common.actions.add'),
+          icon: Plus,
+          onClick: () => setAddOpen(true),
+        }}
+        menu={[{ label: t('statusGlossary.button'), icon: CircleHelp, onClick: () => setGlossaryOpen(true) }]}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
+      <StatusGlossaryDialog variant="expense" hideTrigger open={glossaryOpen} onOpenChange={setGlossaryOpen} />
 
       {canViewFinance && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

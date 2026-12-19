@@ -135,7 +135,8 @@ alone is for screen readers only. KEEP `aria-label` too (mobile/keyboard). No gu
 `components/common/DetailPage.tsx` (agreed 2026-11-28; the sketch is an internal
 claude.ai artifact «Umumiy andoza», may not open outside). For ONE record's page
 (customer, employee, vehicle, cash place, announcement …) and its edit form:
-- `DetailHeader`: a «← <list name>» link («← Ro'yxat nomi») ABOVE the title; identity (picture/icon,
+- `DetailHeader`: `BackButton` «←» at the LEFT of the title (owner, 2026-12-20; it was a link
+  above the title, see `phone.md` «Back»); identity (picture/icon,
   title, status chips `DetailStatus`, icon facts `DetailFact`); on the right ONE main
   button + «⋯».
 - optional summary row, then `DetailLayout`: sections on the left, «Ma'lumot»

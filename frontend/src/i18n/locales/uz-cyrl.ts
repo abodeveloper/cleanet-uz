@@ -2154,6 +2154,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   insights: {
+    askAiShort: 'AI таҳлил',
     problems: {
       resolvedBadge: 'Ҳал бўлди',
       sub: 'Таҳлил ҳар соатда янгиланади. Қаторни боссангиз — исбот ва кейинги қадам.',
@@ -2847,6 +2848,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   nav: {
+    platformOutboxShort: 'Навбат',
     sections: {
       daily: "Кундалик иш",
       money: "Молия",
@@ -4054,6 +4056,7 @@ export const uzCyrl: TranslationSchema = {
     accrualDetail: 'Давр таркиби',
   },
   payroll: {
+    accountsShort: 'Ҳисоблар',
     cancelAdjustment: {
       titleBonus: 'Мукофотни бекор қилиш',
       titlePenalty: 'Жаримани бекор қилиш',
@@ -8466,6 +8469,7 @@ export const uzCyrl: TranslationSchema = {
       },
     },
     allCalls: {
+      logCallShort: 'Қайд этиш',
       logCall: 'Қўнғироқ қайд этиш',
       searchPlaceholder: 'Мижоз, телефон ёки изоҳ',
       empty: {
@@ -11286,6 +11290,7 @@ export const uzCyrl: TranslationSchema = {
     driver: { pickup: 'Олиб кетишда бажаринг', delivery: 'Етказганда бажаринг' },
   },
   linePage: {
+    setupShort: 'Созлаш',
     washing: 'Ювилмоқда',
     packing: 'Қадоқланмоқда',
     assign: 'Ходим тайинлаш',

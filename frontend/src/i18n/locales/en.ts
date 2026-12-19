@@ -2154,6 +2154,7 @@ export const en: TranslationSchema = {
     },
   },
   insights: {
+    askAiShort: 'AI review',
     problems: {
       resolvedBadge: 'Resolved',
       sub: 'Analysis refreshes every hour. Click a row for the evidence and next step.',
@@ -2847,6 +2848,7 @@ export const en: TranslationSchema = {
     },
   },
   nav: {
+    platformOutboxShort: 'Queue',
     sections: {
       daily: "Daily work",
       money: "Finance",
@@ -4044,6 +4046,7 @@ export const en: TranslationSchema = {
     accrualDetail: 'Period composition',
   },
   payroll: {
+    accountsShort: 'Accounts',
     cancelAdjustment: {
       titleBonus: 'Cancel bonus',
       titlePenalty: 'Cancel penalty',
@@ -8440,6 +8443,7 @@ export const en: TranslationSchema = {
       },
     },
     allCalls: {
+      logCallShort: 'Log call',
       logCall: 'Log a call',
       searchPlaceholder: 'Customer, phone or note',
       empty: {
@@ -11254,6 +11258,7 @@ export const en: TranslationSchema = {
     driver: { pickup: 'Do this at pickup', delivery: 'Do this at delivery' },
   },
   linePage: {
+    setupShort: 'Set up',
     washing: 'Being washed',
     packing: 'Being packed',
     assign: 'Assign worker',

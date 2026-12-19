@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Cake, Coins, Gift } from 'lucide-react';
+import { Cake, Gift } from 'lucide-react';
 import { LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -54,15 +53,11 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <Button asChild variant="ghost" size="sm" className="-ml-2 mb-1">
-          <Link to="/promotions">
-            <ArrowLeft className="size-4" />
-            {t('promotions.title')}
-          </Link>
-        </Button>
-        <PageHeader icon={Coins} title={t(`${k}.title`)} description={t(`${k}.description`)} />
-      </div>
+      <PageHeader
+        back={{ to: '/promotions', label: t('promotions.title') }}
+        title={t(`${k}.title`)}
+        description={t(`${k}.description`)}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg bg-amber-100 p-4 dark:bg-amber-500/15">

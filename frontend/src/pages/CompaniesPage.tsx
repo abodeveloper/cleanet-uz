@@ -128,12 +128,7 @@ export function CompaniesPage() {
         title={t('companies.title')}
         description={t('companies.description')}
         icon={Building2}
-        action={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus size={16} />
-            {t('companies.actions.new')}
-          </Button>
-        }
+        primary={{ label: t('companies.actions.new'), shortLabel: t('common.actions.new'), icon: Plus, onClick: () => setCreateOpen(true) }}
       />
 
       <PaginatedListView<Company>

@@ -268,7 +268,7 @@ export function CashClosePage() {
         title={t("finance.cashClose.title")}
         description={t("finance.cashClose.description")}
         icon={LockKeyhole}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
       {/* BITTA boshqaruv qatori: ko'rinish (Kun / Tarix), sana va kassa.

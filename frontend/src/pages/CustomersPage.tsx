@@ -205,16 +205,7 @@ export function CustomersPage() {
         title={t('customers.title')}
         description={t('customers.description')}
         icon={Users}
-        action={
-          canManage ? (
-            <Button asChild>
-              <Link to="/customers/new">
-                <Plus size={16} />
-                {t('customers.actions.new')}
-              </Link>
-            </Button>
-          ) : undefined
-        }
+        primary={canManage ? { label: t('customers.actions.new'), shortLabel: t('common.actions.new'), icon: Plus, to: '/customers/new' } : null}
       />
 
       <Tabs value={view} onValueChange={setView}>

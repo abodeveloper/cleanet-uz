@@ -5,12 +5,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   CalendarClock,
   Check,
   Clock3,
   Factory,
-  Handshake,
   MapPin,
   PhoneOff,
   ShoppingBag,
@@ -481,13 +479,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       <PageHeader
         title={t("operatorCall.title")}
         description={t("operatorCall.description")}
-        icon={Handshake}
-        action={
-          <Button variant="outline" onClick={() => navigate("/orders")}>
-            <ArrowLeft size={16} />
-            {t("common.actions.back")}
-          </Button>
-        }
+        back={{ to: "/orders", label: t("nav.orders") }}
       />
       )}
 

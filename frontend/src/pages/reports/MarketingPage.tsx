@@ -100,16 +100,16 @@ export function MarketingPage() {
         title={t('marketing.title')}
         description={t('marketing.description')}
         icon={Target}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <DateRangeFilter value={range} onChange={setRange} variant="solid" />
-            {isOwner ? (
-              <Button onClick={() => setEditing('new')}>
-                <Plus size={16} />
-                {t('marketing.actions.add')}
-              </Button>
-            ) : null}
-          </div>
+        action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
+        primary={
+          isOwner
+            ? {
+                label: t('marketing.actions.add'),
+                shortLabel: t('common.actions.add'),
+                icon: Plus,
+                onClick: () => setEditing('new'),
+              }
+            : null
         }
       />
 

@@ -83,19 +83,20 @@ export function ServicesPage() {
         title={t('servicesPage.title')}
         description={t('servicesPage.description')}
         icon={Tags}
-        action={
-          isAdmin ? (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setTemplatesOpen(true)}>
-                <LayoutGrid size={16} />
-                {t('servicesPage.templates.open')}
-              </Button>
-              <Button onClick={newCategory}>
-                <Plus size={16} />
-                {t('servicesPage.category.add')}
-              </Button>
-            </div>
-          ) : undefined
+        primary={
+          isAdmin
+            ? {
+                label: t('servicesPage.category.add'),
+                shortLabel: t('common.actions.add'),
+                icon: Plus,
+                onClick: newCategory,
+              }
+            : null
+        }
+        menu={
+          isAdmin
+            ? [{ label: t('servicesPage.templates.open'), icon: LayoutGrid, onClick: () => setTemplatesOpen(true) }]
+            : []
         }
       />
 

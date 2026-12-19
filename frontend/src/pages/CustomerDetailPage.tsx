@@ -242,16 +242,15 @@ export function CustomerDetailPage() {
       <DetailHeader
         back={{ to: '/customers', label: t('nav.customers') }}
         title={customer.nameUnknown ? t('customers.unknownName') : customer.fullName}
-        description={t('customers.detail.description')}
         icon={User}
         actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             {canEditCustomer || canDelete ? (
               <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="phone-icon gap-2">
                   <MoreHorizontal className="size-4" />
-                  {t('common.fields.actions')}
+                  <span>{t('common.fields.actions')}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">

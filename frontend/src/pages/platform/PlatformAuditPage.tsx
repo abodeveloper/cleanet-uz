@@ -10,7 +10,6 @@ import {
   TableIndexCell,
 } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -79,14 +78,7 @@ export function PlatformAuditPage() {
         title={t('platformAudit.title')}
         description={t('platformAudit.description')}
         icon={ScrollText}
-        action={
-          <Button variant="outline" asChild>
-            <Link to="/platform/outbox">
-              <Inbox className="size-4" />
-              {t('nav.platformOutbox')}
-            </Link>
-          </Button>
-        }
+        primary={{ label: t('nav.platformOutbox'), shortLabel: t('nav.platformOutboxShort'), icon: Inbox, to: '/platform/outbox', outline: true }}
       />
 
       <PaginatedListView<PlatformAuditRow>

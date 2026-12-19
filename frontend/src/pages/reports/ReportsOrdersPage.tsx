@@ -870,14 +870,9 @@ export function ReportsOrdersPage() {
         title={t("reports.orders.title")}
         description={t("reports.orders.description")}
         icon={PackageSearch}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <DateRangeFilter
-              value={range}
-              onChange={setRange}
-              variant="solid"
-            />
-            <CsvExportButton
+        action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
+        inline={
+          <CsvExportButton
               filename={`buyurtmalar-${String(data?.from ?? "").slice(0, 10) || "davr"}`}
               title="Buyurtmalar holati"
               from={data?.from}
@@ -889,7 +884,6 @@ export function ReportsOrdersPage() {
                   Soni: row.count})) ?? []
               }
             />
-          </div>
         }
       />
 <ChannelScopeTabs

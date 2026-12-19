@@ -243,7 +243,7 @@ export function FinancialAuditPage() {
         title={t('finance.audit.title')}
         description={t('finance.audit.description')}
         icon={ScrollText}
-        action={
+        inline={
           <AuditCsvExportButton<FinancialAuditRow>
             filename="moliya-audit"
             title={t('finance.audit.title')}
