@@ -28,19 +28,21 @@ export function WorkQueueStagePanel({
 
   return (
     <div className="space-y-4">
-      <ListToolbar
-        search={filters.search}
-        onSearchChange={filters.setSearch}
-        searchPlaceholder={t('tasks.queue.searchPlaceholder')}
-        dateFilter={
-          isHistory ? (
-            <DateRangeFilter value={dateRangeValue} onChange={filters.setFilters} label={t('common.dateFilter.byDone')} />
-          ) : undefined
-        }
-        onClear={filters.clearAll}
-        showClear={filters.hasActiveFilters}
-      />
       <PaginatedListView<QueueItem>
+        above={
+          <ListToolbar
+            search={filters.search}
+            onSearchChange={filters.setSearch}
+            searchPlaceholder={t('tasks.queue.searchPlaceholder')}
+            dateFilter={
+              isHistory ? (
+                <DateRangeFilter value={dateRangeValue} onChange={filters.setFilters} label={t('common.dateFilter.byDone')} />
+              ) : undefined
+            }
+            onClear={filters.clearAll}
+            showClear={filters.hasActiveFilters}
+          />
+        }
         bare
         queryKey={queryKeys.orders.workQueue({ ...filters.params, stage, ...(department ? { department } : {}) })}
         url="/orders/items/queue"

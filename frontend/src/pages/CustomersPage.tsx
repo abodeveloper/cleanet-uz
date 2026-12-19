@@ -21,6 +21,7 @@ import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
+  listSort,
   ConfirmDialog,
   IconActionButton,
   SortableTableHead,
@@ -69,7 +70,7 @@ export function CustomersPage() {
       label: t('common.filters.all', { label: t('customers.filters.status') }),
     },
   ];
-  const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
+  const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort, setSort } =
     useListFilters(
       { stage: '', hasDebt: '', hasOpenOrder: '', hasLocation: '', promoSms: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
       300,
@@ -93,6 +94,16 @@ export function CustomersPage() {
   const { data: stageCounts } = useCustomerStageCounts(params);
   const lapsedList = filters.stage === 'lapsed' && view === 'list';
 
+  const sort = listSort({ sortBy, sortOrder, setSort }, [
+    { value: 'createdAt:desc', label: t('common.sort.newest') },
+    { value: 'createdAt:asc', label: t('common.sort.oldest') },
+    { value: 'fullName:asc', label: t('common.sort.name') },
+    { value: 'debtBalance:desc', label: t('common.sort.debtHigh') },
+    { value: 'phoneNumber:asc', label: t('common.sort.phone') },
+    { value: 'segment:asc', label: t('common.sort.segment') },
+    { value: 'source:asc', label: t('common.sort.source') },
+  ]);
+
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
 
   const deleteCustomer = useDeleteCustomer();
@@ -112,6 +123,81 @@ export function CustomersPage() {
     });
     setBlockTarget(null);
   };
+
+  // Xarita ham, ro'yxat ham shu filtr bilan.
+  const toolbar = (
+    <ListToolbar
+      filterLayout="stacked"
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder={t('customers.searchPlaceholder')}
+      dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
+      filters={[
+        {
+          key: 'isActive',
+          label: t('customers.filters.status'),
+          emptyLabel: t('customers.filters.statusActiveOnly'),
+          value: filters.isActive,
+          options: statusFilterOptions,
+          onChange: (value) => setFilter('isActive', value),
+        },
+        {
+          key: 'hasDebt',
+          label: t('customers.filters.debt'),
+          value: filters.hasDebt,
+          options: [{ value: 'true', label: t('customers.filters.withDebt') }],
+          onChange: (value) => setFilter('hasDebt', value),
+        },
+        {
+          key: 'hasOpenOrder',
+          label: t('customers.filters.openOrder'),
+          value: filters.hasOpenOrder,
+          options: [{ value: 'true', label: t('customers.filters.withOpenOrder') }],
+          onChange: (value) => setFilter('hasOpenOrder', value),
+        },
+        {
+          key: 'hasLocation',
+          label: t('customers.filters.location'),
+          value: filters.hasLocation,
+          options: [
+            { value: 'true', label: t('customers.filters.withLocation') },
+            { value: 'false', label: t('customers.filters.withoutLocation') },
+          ],
+          onChange: (value) => setFilter('hasLocation', value),
+        },
+        {
+          key: 'promoSms',
+          label: t('customers.filters.promoSms'),
+          value: filters.promoSms,
+          options: [
+            { value: 'yes', label: t('customers.filters.promoSmsYes') },
+            { value: 'no', label: t('customers.filters.promoSmsNo') },
+          ],
+          onChange: (value) => setFilter('promoSms', value),
+        },
+        {
+          key: 'segment',
+          label: t('customers.filters.segment'),
+          value: filters.segment,
+          options: buildCustomerSegmentOptions(t, { withDescription: false }),
+          onChange: (value) => setFilter('segment', value),
+        },
+        {
+          key: 'source',
+          label: t('customers.filters.source'),
+          value: filters.source,
+          options: CUSTOMER_SOURCES.map((value) => ({
+            value,
+            label: t(`customerSource.${value}`),
+          })),
+          onChange: (value) => setFilter('source', value),
+        },
+      ]}
+      sort={sort}
+      onClear={clearAll}
+      showClear={hasActiveFilters}
+    />
+  );
 
   return (
     <div className="space-y-6">
@@ -162,96 +248,27 @@ export function CustomersPage() {
       {/* «Yo'qotilgan» — o'z ro'yxati: qaytarish ishi shu yerda. */}
       {lapsedList ? <WinbackPanel /> : null}
 
-      {lapsedList ? null : (
-      <ListToolbar
-        filterLayout="stacked"
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('customers.searchPlaceholder')}
-        dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
-        filters={[
-          {
-            key: 'isActive',
-            label: t('customers.filters.status'),
-            emptyLabel: t('customers.filters.statusActiveOnly'),
-            value: filters.isActive,
-            options: statusFilterOptions,
-            onChange: (value) => setFilter('isActive', value),
-          },
-          {
-            key: 'hasDebt',
-            label: t('customers.filters.debt'),
-            value: filters.hasDebt,
-            options: [{ value: 'true', label: t('customers.filters.withDebt') }],
-            onChange: (value) => setFilter('hasDebt', value),
-          },
-          {
-            key: 'hasOpenOrder',
-            label: t('customers.filters.openOrder'),
-            value: filters.hasOpenOrder,
-            options: [{ value: 'true', label: t('customers.filters.withOpenOrder') }],
-            onChange: (value) => setFilter('hasOpenOrder', value),
-          },
-          {
-            key: 'hasLocation',
-            label: t('customers.filters.location'),
-            value: filters.hasLocation,
-            options: [
-              { value: 'true', label: t('customers.filters.withLocation') },
-              { value: 'false', label: t('customers.filters.withoutLocation') },
-            ],
-            onChange: (value) => setFilter('hasLocation', value),
-          },
-          {
-            key: 'promoSms',
-            label: t('customers.filters.promoSms'),
-            value: filters.promoSms,
-            options: [
-              { value: 'yes', label: t('customers.filters.promoSmsYes') },
-              { value: 'no', label: t('customers.filters.promoSmsNo') },
-            ],
-            onChange: (value) => setFilter('promoSms', value),
-          },
-          {
-            key: 'segment',
-            label: t('customers.filters.segment'),
-            value: filters.segment,
-            options: buildCustomerSegmentOptions(t, { withDescription: false }),
-            onChange: (value) => setFilter('segment', value),
-          },
-          {
-            key: 'source',
-            label: t('customers.filters.source'),
-            value: filters.source,
-            options: CUSTOMER_SOURCES.map((value) => ({
-              value,
-              label: t(`customerSource.${value}`),
-            })),
-            onChange: (value) => setFilter('source', value),
-          },
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-      )}
-
       {lapsedList ? null : view === 'map' ? (
-        <CustomersMap
-          params={params}
-          onShowMissing={() =>
-            setSearchParams(
-              (prev) => {
-                const next = new URLSearchParams(prev);
-                next.delete('view');
-                next.set('hasLocation', 'false');
-                return next;
-              },
-              { replace: true },
-            )
-          }
-        />
+        <>
+          {toolbar}
+          <CustomersMap
+            params={params}
+            onShowMissing={() =>
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.delete('view');
+                  next.set('hasLocation', 'false');
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+          />
+        </>
       ) : (
         <PaginatedListView<Customer>
+          above={toolbar}
           queryKey={queryKeys.customers.all}
           url="/customers"
           params={params}

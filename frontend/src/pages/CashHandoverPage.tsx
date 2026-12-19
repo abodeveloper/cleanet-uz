@@ -550,7 +550,6 @@ export function CashHandoverPage() {
         title={t("cashHandover.title")}
         description={t("cashHandover.description")}
         icon={Banknote}
-        showHelp={false}
         action={<MoneyGuideButton />}
       />
 
@@ -595,6 +594,7 @@ export function CashHandoverPage() {
 
       {payments?.length ? (
         <ListToolbar
+          total={allGroups.length}
           search={filters.search}
           onSearchChange={(v) => handleFilterChange(() => filters.setSearch(v))}
           searchPlaceholder={t("cashHandover.searchPlaceholder")}

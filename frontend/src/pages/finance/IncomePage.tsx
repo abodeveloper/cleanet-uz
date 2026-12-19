@@ -75,39 +75,40 @@ export function IncomePage() {
         />
       </div>
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('orders.searchPlaceholder')}
-        dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byPayment')} />}
-        filters={[
-          {
-            key: 'paymentMethod',
-            label: t('finance.income.method'),
-            value: filters.paymentMethod,
-            options: paymentMethods.map((m) => ({ value: m.value, label: m.label })),
-            onChange: (value) => setFilter('paymentMethod', value)},
-          {
-            key: 'recordedById',
-            label: t('finance.income.recordedBy'),
-            value: filters.recordedById,
-            options: (recorders ?? []).map((r) => ({ value: r.id, label: r.fullName })),
-            onChange: (value) => setFilter('recordedById', value)},
-          {
-            key: 'fulfillmentMode',
-            label: t('orders.filters.fulfillmentMode'),
-            value: filters.fulfillmentMode,
-            options: [
-              { value: 'workshop', label: t('fulfillmentMode.workshop') },
-              { value: 'on_site', label: t('fulfillmentMode.on_site') },
-            ],
-            onChange: (value) => setFilter('fulfillmentMode', value)},
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
       <PaginatedListView<IncomeRecord>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('orders.searchPlaceholder')}
+            dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byPayment')} />}
+            filters={[
+              {
+                key: 'paymentMethod',
+                label: t('finance.income.method'),
+                value: filters.paymentMethod,
+                options: paymentMethods.map((m) => ({ value: m.value, label: m.label })),
+                onChange: (value) => setFilter('paymentMethod', value)},
+              {
+                key: 'recordedById',
+                label: t('finance.income.recordedBy'),
+                value: filters.recordedById,
+                options: (recorders ?? []).map((r) => ({ value: r.id, label: r.fullName })),
+                onChange: (value) => setFilter('recordedById', value)},
+              {
+                key: 'fulfillmentMode',
+                label: t('orders.filters.fulfillmentMode'),
+                value: filters.fulfillmentMode,
+                options: [
+                  { value: 'workshop', label: t('fulfillmentMode.workshop') },
+                  { value: 'on_site', label: t('fulfillmentMode.on_site') },
+                ],
+                onChange: (value) => setFilter('fulfillmentMode', value)},
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
+          />
+        }
         queryKey={['reports', 'finance', 'income', params]}
         url="/reports/finance/income"
         params={params}

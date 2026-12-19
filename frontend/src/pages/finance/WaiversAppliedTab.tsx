@@ -123,81 +123,84 @@ export function WaiversAppliedTab() {
         />
       </div>
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('orders.searchPlaceholder')}
-        dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} />}
-        filters={[
-          {
-            key: 'fulfillmentMode',
-            label: t('orders.filters.fulfillmentMode'),
-            value: filters.fulfillmentMode,
-            options: [
-              { value: 'workshop', label: t('fulfillmentMode.workshop') },
-              { value: 'on_site', label: t('fulfillmentMode.on_site') },
-            ],
-            onChange: (value) => setFilter('fulfillmentMode', value),
-          },
-          {
-            key: 'waiveType',
-            label: t('finance.waivers.type'),
-            value: filters.waiveType,
-            options: [
-              ...WAIVER_TYPE_IDS.map((id) => ({
-                value: id,
-                label: t(`waiver.types.${id}` as 'waiver.types.other'),
-              })),
-              { value: 'none', label: t('finance.waivers.typeUnset') },
-            ],
-            onChange: (value) => setFilter('waiveType', value),
-          },
-          {
-            key: 'performedById',
-            label: t('finance.waivers.performedBy'),
-            value: filters.performedById,
-            options: (performers ?? []).map((p) => ({
-              value: p.id,
-              label: p.fullName,
-            })),
-            onChange: (value) => setFilter('performedById', value),
-          },
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard
-          title={t('finance.waivers.chartByType')}
-          hint={t('finance.waivers.chartByTypeHint')}
-        >
-          {typeTotal > 0 ? (
-            <DonutChart
-              slices={typeSlices}
-              centerValue={formatMoney(typeTotal)}
-              centerLabel={t('finance.summary.waived')}
-              formatValue={(n) => formatMoney(n)}
-              legendBelow
-              legendIncludeZero
-            />
-          ) : (
-            <ChartEmpty label={t('finance.waivers.empty')} />
-          )}
-        </ChartCard>
-        <ChartCard
-          title={t('finance.waivers.chartByMonth')}
-          hint={t('finance.waivers.chartByMonthHint')}
-        >
-          {hasMonthData ? (
-            <VBarChart items={monthBars} formatValue={(n) => formatMoney(n)} />
-          ) : (
-            <ChartEmpty label={t('finance.waivers.empty')} />
-          )}
-        </ChartCard>
-      </div>
-
       <PaginatedListView<WaiverRecord>
+        above={
+          <>
+            <ListToolbar
+              search={search}
+              onSearchChange={setSearch}
+              searchPlaceholder={t('orders.searchPlaceholder')}
+              dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} />}
+              filters={[
+                {
+                  key: 'fulfillmentMode',
+                  label: t('orders.filters.fulfillmentMode'),
+                  value: filters.fulfillmentMode,
+                  options: [
+                    { value: 'workshop', label: t('fulfillmentMode.workshop') },
+                    { value: 'on_site', label: t('fulfillmentMode.on_site') },
+                  ],
+                  onChange: (value) => setFilter('fulfillmentMode', value),
+                },
+                {
+                  key: 'waiveType',
+                  label: t('finance.waivers.type'),
+                  value: filters.waiveType,
+                  options: [
+                    ...WAIVER_TYPE_IDS.map((id) => ({
+                      value: id,
+                      label: t(`waiver.types.${id}` as 'waiver.types.other'),
+                    })),
+                    { value: 'none', label: t('finance.waivers.typeUnset') },
+                  ],
+                  onChange: (value) => setFilter('waiveType', value),
+                },
+                {
+                  key: 'performedById',
+                  label: t('finance.waivers.performedBy'),
+                  value: filters.performedById,
+                  options: (performers ?? []).map((p) => ({
+                    value: p.id,
+                    label: p.fullName,
+                  })),
+                  onChange: (value) => setFilter('performedById', value),
+                },
+              ]}
+              onClear={clearAll}
+              showClear={hasActiveFilters}
+            />
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ChartCard
+                title={t('finance.waivers.chartByType')}
+                hint={t('finance.waivers.chartByTypeHint')}
+              >
+                {typeTotal > 0 ? (
+                  <DonutChart
+                    slices={typeSlices}
+                    centerValue={formatMoney(typeTotal)}
+                    centerLabel={t('finance.summary.waived')}
+                    formatValue={(n) => formatMoney(n)}
+                    legendBelow
+                    legendIncludeZero
+                  />
+                ) : (
+                  <ChartEmpty label={t('finance.waivers.empty')} />
+                )}
+              </ChartCard>
+              <ChartCard
+                title={t('finance.waivers.chartByMonth')}
+                hint={t('finance.waivers.chartByMonthHint')}
+              >
+                {hasMonthData ? (
+                  <VBarChart items={monthBars} formatValue={(n) => formatMoney(n)} />
+                ) : (
+                  <ChartEmpty label={t('finance.waivers.empty')} />
+                )}
+              </ChartCard>
+            </div>
+          </>
+        }
         queryKey={['reports', 'finance', 'waivers', params]}
         url="/reports/finance/waivers"
         params={params}

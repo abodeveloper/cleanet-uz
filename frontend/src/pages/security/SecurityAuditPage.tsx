@@ -310,47 +310,48 @@ export function SecurityAuditPage({
         }
       />
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('security.audit.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={dateRangeValue}
-            onChange={setFilters}
-            label={t('common.dateFilter.byCreated')}
+      <PaginatedListView<SecurityAuditRow>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('security.audit.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={dateRangeValue}
+                onChange={setFilters}
+                label={t('common.dateFilter.byCreated')}
+              />
+            }
+            filters={[
+              {
+                key: 'actorId',
+                label: t('security.audit.colActor'),
+                value: filters.actorId,
+                options: actorOptions,
+                onChange: (value) => setFilter('actorId', value)},
+              {
+                key: 'event',
+                label: t('security.audit.colEvent'),
+                value: filters.event,
+                options: eventOptions.map((event) => ({
+                  value: event,
+                  label: t(`security.audit.event.${event}`)})),
+                onChange: (value) => setFilter('event', value)},
+              {
+                key: 'success',
+                label: t('security.audit.colResult'),
+                value: filters.success,
+                options: [
+                  { value: 'true', label: t('security.audit.result.ok') },
+                  { value: 'false', label: t('security.audit.result.fail') },
+                ],
+                onChange: (value) => setFilter('success', value)},
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
           />
         }
-        filters={[
-          {
-            key: 'actorId',
-            label: t('security.audit.colActor'),
-            value: filters.actorId,
-            options: actorOptions,
-            onChange: (value) => setFilter('actorId', value)},
-          {
-            key: 'event',
-            label: t('security.audit.colEvent'),
-            value: filters.event,
-            options: eventOptions.map((event) => ({
-              value: event,
-              label: t(`security.audit.event.${event}`)})),
-            onChange: (value) => setFilter('event', value)},
-          {
-            key: 'success',
-            label: t('security.audit.colResult'),
-            value: filters.success,
-            options: [
-              { value: 'true', label: t('security.audit.result.ok') },
-              { value: 'false', label: t('security.audit.result.fail') },
-            ],
-            onChange: (value) => setFilter('success', value)},
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <PaginatedListView<SecurityAuditRow>
         queryKey={['security', 'audit', category, listParams]}
         url="/audit/security"
         params={listParams}

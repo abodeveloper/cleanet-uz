@@ -147,42 +147,43 @@ export function FollowUpsPage({ section }: Props) {
 
       {section === 'logs' ? (
         <div className="space-y-4">
-          <ListToolbar
-            search={allFilters.search}
-            onSearchChange={allFilters.setSearch}
-            searchPlaceholder={t('followUps.allCalls.searchPlaceholder')}
-            dateFilter={
-              <DateRangeFilter
-                value={allDateRange}
-                onChange={allFilters.setFilters}
-                label={t('common.dateFilter.byCall')}
+          <PaginatedListView<CompanyCallLog>
+            above={
+              <ListToolbar
+                search={allFilters.search}
+                onSearchChange={allFilters.setSearch}
+                searchPlaceholder={t('followUps.allCalls.searchPlaceholder')}
+                dateFilter={
+                  <DateRangeFilter
+                    value={allDateRange}
+                    onChange={allFilters.setFilters}
+                    label={t('common.dateFilter.byCall')}
+                  />
+                }
+                filters={[
+                  {
+                    key: 'type',
+                    label: t('customers.calls.filters.type'),
+                    value: allFilters.filters.type,
+                    options: customerCallLogTypeOptions,
+                    onChange: (value) => allFilters.setFilter('type', value),
+                  },
+                  {
+                    key: 'operatorId',
+                    label: t('customers.calls.filters.operator'),
+                    value: allFilters.filters.operatorId,
+                    options: (operators ?? []).map((op) => ({
+                      value: op.id,
+                      label: op.fullName,
+                    })),
+                    onChange: (value) =>
+                      allFilters.setFilter('operatorId', value),
+                  },
+                ]}
+                onClear={allFilters.clearAll}
+                showClear={allFilters.hasActiveFilters}
               />
             }
-            filters={[
-              {
-                key: 'type',
-                label: t('customers.calls.filters.type'),
-                value: allFilters.filters.type,
-                options: customerCallLogTypeOptions,
-                onChange: (value) => allFilters.setFilter('type', value),
-              },
-              {
-                key: 'operatorId',
-                label: t('customers.calls.filters.operator'),
-                value: allFilters.filters.operatorId,
-                options: (operators ?? []).map((op) => ({
-                  value: op.id,
-                  label: op.fullName,
-                })),
-                onChange: (value) =>
-                  allFilters.setFilter('operatorId', value),
-              },
-            ]}
-            onClear={allFilters.clearAll}
-            showClear={allFilters.hasActiveFilters}
-          />
-
-          <PaginatedListView<CompanyCallLog>
             queryKey={[...queryKeys.followUps.logs(allFilters.params)]}
             url="/follow-ups/logs"
             params={allFilters.params}
@@ -256,42 +257,45 @@ export function FollowUpsPage({ section }: Props) {
 
       {section === 'quality' ? (
         <div className="space-y-4">
-          <ListToolbar
-            search={qualityFilters.search}
-            onSearchChange={qualityFilters.setSearch}
-            searchPlaceholder={t('followUps.searchPlaceholder')}
-            filters={[
-              {
-                key: 'fulfillmentMode',
-                label: t('orders.filters.fulfillmentMode'),
-                value: qualityFilters.filters.fulfillmentMode,
-                options: [
-                  { value: 'workshop', label: t('fulfillmentMode.workshop') },
-                  { value: 'on_site', label: t('fulfillmentMode.on_site') },
-                ],
-                onChange: (value) =>
-                  qualityFilters.setFilter('fulfillmentMode', value),
-              },
-            ]}
-            onClear={qualityFilters.clearAll}
-            showClear={qualityFilters.hasActiveFilters}
-          />
-
-          <FilterCountChips
-            activeValue={qualityFilters.filters.filter}
-            onSelect={(value) => qualityFilters.setFilter('filter', value)}
-            items={QUEUE_URGENCY_FILTERS.map((filterKey) => ({
-              value: filterKey === 'all' ? '' : filterKey,
-              label: t(`followUps.filters.${filterKey}`),
-              count: qualityCounts
-                ? filterKey === 'all'
-                  ? qualityCounts.total
-                  : qualityCounts[filterKey]
-                : undefined,
-            }))}
-          />
-
           <PaginatedListView<FollowUpQueueItem>
+            above={
+              <>
+                <ListToolbar
+                  search={qualityFilters.search}
+                  onSearchChange={qualityFilters.setSearch}
+                  searchPlaceholder={t('followUps.searchPlaceholder')}
+                  filters={[
+                    {
+                      key: 'fulfillmentMode',
+                      label: t('orders.filters.fulfillmentMode'),
+                      value: qualityFilters.filters.fulfillmentMode,
+                      options: [
+                        { value: 'workshop', label: t('fulfillmentMode.workshop') },
+                        { value: 'on_site', label: t('fulfillmentMode.on_site') },
+                      ],
+                      onChange: (value) =>
+                        qualityFilters.setFilter('fulfillmentMode', value),
+                    },
+                  ]}
+                  onClear={qualityFilters.clearAll}
+                  showClear={qualityFilters.hasActiveFilters}
+                />
+
+                <FilterCountChips
+                  activeValue={qualityFilters.filters.filter}
+                  onSelect={(value) => qualityFilters.setFilter('filter', value)}
+                  items={QUEUE_URGENCY_FILTERS.map((filterKey) => ({
+                    value: filterKey === 'all' ? '' : filterKey,
+                    label: t(`followUps.filters.${filterKey}`),
+                    count: qualityCounts
+                      ? filterKey === 'all'
+                        ? qualityCounts.total
+                        : qualityCounts[filterKey]
+                      : undefined,
+                  }))}
+                />
+              </>
+            }
             bare
             queryKey={[
               ...queryKeys.followUps.qualityQueue(
@@ -323,58 +327,61 @@ export function FollowUpsPage({ section }: Props) {
             {t('qualityComplaints.results.historyTitle')}
           </h3>
 
-          <ListToolbar
-            search={qualityHistoryFilters.search}
-            onSearchChange={qualityHistoryFilters.setSearch}
-            searchPlaceholder={t('followUps.searchPlaceholder')}
-            dateFilter={
-              <DateRangeFilter
-                value={qualityHistoryDateRange}
-                onChange={qualityHistoryFilters.setFilters}
-                label={t('common.dateFilter.byRated')}
-              />
-            }
-            filters={[
-              {
-                key: 'satisfaction',
-                label: t('followUps.quality.history.filters.satisfaction'),
-                value: qualityHistoryFilters.filters.satisfaction,
-                options: QUALITY_HISTORY_SATISFACTION_FILTERS.map((filterKey) => ({
-                  value: filterKey === 'all' ? '' : filterKey,
-                  label: t(`followUps.quality.history.filters.${filterKey}`),
-                })),
-                onChange: (value) =>
-                  qualityHistoryFilters.setFilter('satisfaction', value),
-              },
-              {
-                key: 'fulfillmentMode',
-                label: t('orders.filters.fulfillmentMode'),
-                value: qualityHistoryFilters.filters.fulfillmentMode,
-                options: [
-                  { value: 'workshop', label: t('fulfillmentMode.workshop') },
-                  { value: 'on_site', label: t('fulfillmentMode.on_site') },
-                ],
-                onChange: (value) =>
-                  qualityHistoryFilters.setFilter('fulfillmentMode', value),
-              },
-            ]}
-            onClear={qualityHistoryFilters.clearAll}
-            showClear={qualityHistoryFilters.hasActiveFilters}
-          />
-
-          <FilterCountChips
-            activeValue={qualityHistoryFilters.filters.satisfaction}
-            onSelect={(value) =>
-              qualityHistoryFilters.setFilter('satisfaction', value)
-            }
-            items={QUALITY_HISTORY_SATISFACTION_FILTERS.map((filterKey) => ({
-              value: filterKey === 'all' ? '' : filterKey,
-              label: t(`followUps.quality.history.filters.${filterKey}`),
-              count: qualityHistoryCounts[filterKey],
-            }))}
-          />
-
           <PaginatedListView<FollowUpHistoryItem>
+            above={
+              <>
+                <ListToolbar
+                  search={qualityHistoryFilters.search}
+                  onSearchChange={qualityHistoryFilters.setSearch}
+                  searchPlaceholder={t('followUps.searchPlaceholder')}
+                  dateFilter={
+                    <DateRangeFilter
+                      value={qualityHistoryDateRange}
+                      onChange={qualityHistoryFilters.setFilters}
+                      label={t('common.dateFilter.byRated')}
+                    />
+                  }
+                  filters={[
+                    {
+                      key: 'satisfaction',
+                      label: t('followUps.quality.history.filters.satisfaction'),
+                      value: qualityHistoryFilters.filters.satisfaction,
+                      options: QUALITY_HISTORY_SATISFACTION_FILTERS.map((filterKey) => ({
+                        value: filterKey === 'all' ? '' : filterKey,
+                        label: t(`followUps.quality.history.filters.${filterKey}`),
+                      })),
+                      onChange: (value) =>
+                        qualityHistoryFilters.setFilter('satisfaction', value),
+                    },
+                    {
+                      key: 'fulfillmentMode',
+                      label: t('orders.filters.fulfillmentMode'),
+                      value: qualityHistoryFilters.filters.fulfillmentMode,
+                      options: [
+                        { value: 'workshop', label: t('fulfillmentMode.workshop') },
+                        { value: 'on_site', label: t('fulfillmentMode.on_site') },
+                      ],
+                      onChange: (value) =>
+                        qualityHistoryFilters.setFilter('fulfillmentMode', value),
+                    },
+                  ]}
+                  onClear={qualityHistoryFilters.clearAll}
+                  showClear={qualityHistoryFilters.hasActiveFilters}
+                />
+
+                <FilterCountChips
+                  activeValue={qualityHistoryFilters.filters.satisfaction}
+                  onSelect={(value) =>
+                    qualityHistoryFilters.setFilter('satisfaction', value)
+                  }
+                  items={QUALITY_HISTORY_SATISFACTION_FILTERS.map((filterKey) => ({
+                    value: filterKey === 'all' ? '' : filterKey,
+                    label: t(`followUps.quality.history.filters.${filterKey}`),
+                    count: qualityHistoryCounts[filterKey],
+                  }))}
+                />
+              </>
+            }
             queryKey={[
               ...queryKeys.followUps.qualityHistory(
                 qualityHistoryFilters.params,
@@ -401,61 +408,62 @@ export function FollowUpsPage({ section }: Props) {
             {t('telephonyCalls.description')}
           </p>
 
-          <ListToolbar
-            search={telephonyFilters.search}
-            onSearchChange={telephonyFilters.setSearch}
-            searchPlaceholder={t('telephonyCalls.searchPlaceholder')}
-            filters={[
-              {
-                key: 'direction',
-                label: t('telephonyCalls.table.direction'),
-                value: telephonyFilters.filters.direction,
-                options: [
-                  {
-                    value: 'incoming',
-                    label: t('telephonyCalls.direction.incoming'),
-                  },
-                  {
-                    value: 'outgoing',
-                    label: t('telephonyCalls.direction.outgoing'),
-                  },
-                  {
-                    value: 'internal',
-                    label: t('telephonyCalls.direction.internal'),
-                  },
-                ],
-                onChange: (value) =>
-                  telephonyFilters.setFilter('direction', value),
-              },
-              {
-                key: 'status',
-                label: t('telephonyCalls.table.status'),
-                value: telephonyFilters.filters.status,
-                options: [
-                  {
-                    value: 'answered',
-                    label: t('telephonyCalls.status.answered'),
-                  },
-                  { value: 'missed', label: t('telephonyCalls.status.missed') },
-                  { value: 'busy', label: t('telephonyCalls.status.busy') },
-                  {
-                    value: 'cancelled',
-                    label: t('telephonyCalls.status.cancelled'),
-                  },
-                  {
-                    value: 'failed',
-                    label: t('telephonyCalls.status.failed'),
-                  },
-                ],
-                onChange: (value) =>
-                  telephonyFilters.setFilter('status', value),
-              },
-            ]}
-            onClear={telephonyFilters.clearAll}
-            showClear={telephonyFilters.hasActiveFilters}
-          />
-
           <PaginatedListView<TelephonyCall>
+            above={
+              <ListToolbar
+                search={telephonyFilters.search}
+                onSearchChange={telephonyFilters.setSearch}
+                searchPlaceholder={t('telephonyCalls.searchPlaceholder')}
+                filters={[
+                  {
+                    key: 'direction',
+                    label: t('telephonyCalls.table.direction'),
+                    value: telephonyFilters.filters.direction,
+                    options: [
+                      {
+                        value: 'incoming',
+                        label: t('telephonyCalls.direction.incoming'),
+                      },
+                      {
+                        value: 'outgoing',
+                        label: t('telephonyCalls.direction.outgoing'),
+                      },
+                      {
+                        value: 'internal',
+                        label: t('telephonyCalls.direction.internal'),
+                      },
+                    ],
+                    onChange: (value) =>
+                      telephonyFilters.setFilter('direction', value),
+                  },
+                  {
+                    key: 'status',
+                    label: t('telephonyCalls.table.status'),
+                    value: telephonyFilters.filters.status,
+                    options: [
+                      {
+                        value: 'answered',
+                        label: t('telephonyCalls.status.answered'),
+                      },
+                      { value: 'missed', label: t('telephonyCalls.status.missed') },
+                      { value: 'busy', label: t('telephonyCalls.status.busy') },
+                      {
+                        value: 'cancelled',
+                        label: t('telephonyCalls.status.cancelled'),
+                      },
+                      {
+                        value: 'failed',
+                        label: t('telephonyCalls.status.failed'),
+                      },
+                    ],
+                    onChange: (value) =>
+                      telephonyFilters.setFilter('status', value),
+                  },
+                ]}
+                onClear={telephonyFilters.clearAll}
+                showClear={telephonyFilters.hasActiveFilters}
+              />
+            }
             queryKey={[...queryKeys.telephony.calls(telephonyFilters.params)]}
             url="/telephony/calls"
             params={telephonyFilters.params}

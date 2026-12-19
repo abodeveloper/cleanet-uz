@@ -180,6 +180,7 @@ export function PayrollPage() {
 
         {listRows.length > 0 ? (
           <ListToolbar
+            total={filteredHistory.length}
             search={historySearch}
             onSearchChange={(v) => {
               setHistorySearch(v);

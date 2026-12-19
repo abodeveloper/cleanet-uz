@@ -191,34 +191,35 @@ export function ExpensesPage() {
    */
   const listSection = (
     <>
-      {canViewFinance && !isQueue && (
-        <ListToolbar
-          search={filters.search}
-          onSearchChange={filters.setSearch}
-          searchPlaceholder={t('expenses.searchPlaceholder')}
-          dateFilter={<DateRangeFilter value={dateRangeValue} onChange={filters.setFilters} label={t('common.dateFilter.bySpent')} />}
-          filters={[
-            {
-              key: 'status',
-              label: t('expenses.filters.status'),
-              value: filters.filters.status,
-              options: ['pending', 'approved', 'rejected'].map((s) => ({
-                value: s,
-                label: expenseStatus[s]})),
-              onChange: (v) => filters.setFilter('status', v)},
-            {
-              key: 'category',
-              label: t('expenses.filters.category'),
-              value: filters.filters.category,
-              options: expenseCategories.map((c) => ({ value: c.value, label: c.label })),
-              onChange: (v) => filters.setFilter('category', v)},
-          ]}
-          onClear={filters.clearAll}
-          showClear={filters.hasActiveFilters}
-        />
-      )}
-
       <PaginatedListView<Expense>
+        above={
+          canViewFinance && !isQueue ? (
+            <ListToolbar
+              search={filters.search}
+              onSearchChange={filters.setSearch}
+              searchPlaceholder={t('expenses.searchPlaceholder')}
+              dateFilter={<DateRangeFilter value={dateRangeValue} onChange={filters.setFilters} label={t('common.dateFilter.bySpent')} />}
+              filters={[
+                {
+                  key: 'status',
+                  label: t('expenses.filters.status'),
+                  value: filters.filters.status,
+                  options: ['pending', 'approved', 'rejected'].map((s) => ({
+                    value: s,
+                    label: expenseStatus[s]})),
+                  onChange: (v) => filters.setFilter('status', v)},
+                {
+                  key: 'category',
+                  label: t('expenses.filters.category'),
+                  value: filters.filters.category,
+                  options: expenseCategories.map((c) => ({ value: c.value, label: c.label })),
+                  onChange: (v) => filters.setFilter('category', v)},
+              ]}
+              onClear={filters.clearAll}
+              showClear={filters.hasActiveFilters}
+            />
+          ) : undefined
+        }
         queryKey={['expenses', 'list', listParams]}
         url="/expenses"
         params={listParams}
@@ -485,7 +486,6 @@ export function ExpensesPage() {
         title={t('finance.expenses.title')}
         description={t('finance.expenses.description')}
         icon={TrendingDown}
-        showHelp={false}
         action={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <MoneyGuideButton />

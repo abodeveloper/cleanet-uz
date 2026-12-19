@@ -95,31 +95,32 @@ export function DispatchPage() {
         </Tabs>
       </div>
 
-      <ListToolbar
-        search={filters.search}
-        onSearchChange={filters.setSearch}
-        searchPlaceholder={t('tasks.operator.searchPlaceholder')}
-        filters={[
-          {
-            key: 'orderType',
-            label: t('orders.filters.orderType'),
-            value: filters.filters.orderType,
-            options: orderTypeOptions,
-            onChange: (value) => filters.setFilter('orderType', value),
-          },
-          {
-            key: 'urgent',
-            label: t('orders.filters.urgent'),
-            value: filters.filters.urgent,
-            options: [{ value: 'true', label: t('orderUrgent.badge') }],
-            onChange: (value) => filters.setFilter('urgent', value),
-          },
-        ]}
-        onClear={filters.clearAll}
-        showClear={filters.hasActiveFilters}
-      />
-
       <PaginatedListView<OperatorReadyOrder>
+        above={
+          <ListToolbar
+            search={filters.search}
+            onSearchChange={filters.setSearch}
+            searchPlaceholder={t('tasks.operator.searchPlaceholder')}
+            filters={[
+              {
+                key: 'orderType',
+                label: t('orders.filters.orderType'),
+                value: filters.filters.orderType,
+                options: orderTypeOptions,
+                onChange: (value) => filters.setFilter('orderType', value),
+              },
+              {
+                key: 'urgent',
+                label: t('orders.filters.urgent'),
+                value: filters.filters.urgent,
+                options: [{ value: 'true', label: t('orderUrgent.badge') }],
+                onChange: (value) => filters.setFilter('urgent', value),
+              },
+            ]}
+            onClear={filters.clearAll}
+            showClear={filters.hasActiveFilters}
+          />
+        }
         bare
         queryKey={['orders', 'operator-ready', params]}
         url="/orders/operator-ready"

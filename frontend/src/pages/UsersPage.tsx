@@ -26,6 +26,7 @@ import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
+  listSort,
   SortableTableHead,
   UserAvatar,
   PresenceDot,
@@ -75,7 +76,7 @@ export function UsersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserItem | null>(null);
   const [blockTarget, setBlockTarget] = useState<UserItem | null>(null);
-  const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
+  const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort, setSort, resetFilters } =
     useListFilters(
       {
         role: '',
@@ -88,6 +89,14 @@ export function UsersPage() {
       300,
       { defaultSortBy: 'createdAt', defaultSortOrder: 'desc' },
     );
+
+  const sort = listSort({ sortBy, sortOrder, setSort }, [
+    { value: 'createdAt:desc', label: t('common.sort.newest') },
+    { value: 'createdAt:asc', label: t('common.sort.oldest') },
+    { value: 'fullName:asc', label: t('common.sort.name') },
+    { value: 'phone:asc', label: t('common.sort.phone') },
+    { value: 'isActive:desc', label: t('common.sort.account') },
+  ]);
 
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
 
@@ -102,9 +111,8 @@ export function UsersPage() {
     search || filters.isActive || filters.payStructure || filters.period || filters.dateFrom || filters.dateTo,
   );
   const clearToolbar = () => {
-    const role = filters.role;
-    clearAll();
-    if (role) setFilter('role', role);
+    setSearch('');
+    resetFilters(['role']);
   };
 
   const createUser = useCreateUser();
@@ -192,32 +200,34 @@ export function UsersPage() {
         </Tabs>
       </div>
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('users.searchPlaceholder')}
-        dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
-        filters={[
-          {
-            key: 'payStructure',
-            label: t('users.filters.payStructure'),
-            value: filters.payStructure,
-            options: payStructureOptions,
-            onChange: (value) => setFilter('payStructure', value),
-          },
-          {
-            key: 'isActive',
-            label: t('users.filters.status'),
-            value: filters.isActive,
-            options: statusOptions,
-            onChange: (value) => setFilter('isActive', value),
-          },
-        ]}
-        onClear={clearToolbar}
-        showClear={hasToolbarFilters}
-      />
-
       <PaginatedListView<UserItem>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('users.searchPlaceholder')}
+            dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
+            filters={[
+              {
+                key: 'payStructure',
+                label: t('users.filters.payStructure'),
+                value: filters.payStructure,
+                options: payStructureOptions,
+                onChange: (value) => setFilter('payStructure', value),
+              },
+              {
+                key: 'isActive',
+                label: t('users.filters.status'),
+                value: filters.isActive,
+                options: statusOptions,
+                onChange: (value) => setFilter('isActive', value),
+              },
+            ]}
+            sort={sort}
+            onClear={clearToolbar}
+            showClear={hasToolbarFilters}
+          />
+        }
         queryKey={queryKeys.users.all}
         url="/users"
         params={params}

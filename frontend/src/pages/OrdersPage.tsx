@@ -17,6 +17,7 @@ import {
   TableIndexHead,
   TableIndexCell,
   DateRangeFilter,
+  listSort,
   type ListFilterConfig,
 } from "@/components/common";
 import { useListFilters } from "@/hooks/useListFilters";
@@ -258,25 +259,18 @@ export function OrdersPage() {
       });
     }
 
-    list.push({
-      key: "status",
-      label: t("orders.filters.status"),
-      value: filters.status,
-      options: statusFilterOptions,
-      onChange: (value: string) => setFilter("status", value),
-      help: (
-        <StatusGlossaryDialog
-          compact
-          variant={
-            fulfillmentScope === "on_site"
-              ? "on_site"
-              : fulfillmentScope === "workshop"
-                ? "order"
-                : "orders"
-          }
-        />
-      ),
-    });
+    // «Holat» filtri YO'Q (egasi, 2026-12-20): bosqich tablari va «Diqqat»
+    // yetadi, holat qatorning o'zida. Eski havola (`?status=`) bilan kelinsa
+    // ko'rinadi — ro'yxat bildirmasdan qisqarib turmasin.
+    if (filters.status) {
+      list.push({
+        key: "status",
+        label: t("orders.filters.status"),
+        value: filters.status,
+        options: statusFilterOptions,
+        onChange: (value: string) => setFilter("status", value),
+      });
+    }
 
     // Arxivda diqqat ma'nosiz — yopilgan buyurtma «kechikkan» bo'lib
     // kutmaydi. Joyida yuvishda esa tur ham, shoshilinch ham yo'q.
@@ -329,7 +323,6 @@ export function OrdersPage() {
     setFilter,
     setFocus,
     setFulfillmentMode,
-    fulfillmentScope,
   ]);
 
   const handleDelete = async () => {
@@ -360,25 +353,15 @@ export function OrdersPage() {
     });
   };
 
-  const phoneSort = {
-    value: `${sortBy}:${sortOrder}`,
-    defaultValue: "createdAt:desc",
-    options: [
-      { value: "createdAt:desc", label: t("orders.sort.newest") },
-      { value: "createdAt:asc", label: t("orders.sort.oldest") },
-      { value: "totalAmount:desc", label: t("orders.sort.amountHigh") },
-      { value: "totalAmount:asc", label: t("orders.sort.amountLow") },
-      { value: "customer:asc", label: t("orders.sort.customer") },
-      { value: "status:asc", label: t("orders.sort.status") },
-    ],
-    onChange: (value: string) => {
-      const [column, order] = value.split(":");
-      setSort!(column, order as "asc" | "desc");
-    },
-  };
-  // Oynadagi «Tozalash» qidiruvga tegmaydi — u oynada ko'rinmaydi.
+  const phoneSort = listSort({ sortBy, sortOrder, setSort }, [
+    { value: "createdAt:desc", label: t("common.sort.newest") },
+    { value: "createdAt:asc", label: t("common.sort.oldest") },
+    { value: "totalAmount:desc", label: t("common.sort.amountHigh") },
+    { value: "totalAmount:asc", label: t("common.sort.amountLow") },
+    { value: "customer:asc", label: t("common.sort.customer") },
+    { value: "status:asc", label: t("common.sort.status") },
+  ]);
   const hasSheetChoice =
-    phoneSort.value !== phoneSort.defaultValue ||
     Object.entries(filters).some(([key, value]) => key !== "stage" && value);
 
   const dateRangeValue = {
@@ -392,8 +375,18 @@ export function OrdersPage() {
         title={t("orders.title")}
         description={t("orders.description")}
         icon={ShoppingBag}
-        // Yordam — AI yordamchining birinchi savoli (egasi, 2026-12-20).
-        showHelp={false}
+        titleAdornment={
+          <StatusGlossaryDialog
+            compact
+            variant={
+              fulfillmentScope === "on_site"
+                ? "on_site"
+                : fulfillmentScope === "workshop"
+                  ? "order"
+                  : "orders"
+            }
+          />
+        }
         action={
           showCreate ? (
             <Button asChild>

@@ -298,36 +298,9 @@ body {
     display: block;
   }
 
-  /* Sarlavhadan faqat saralash qoladi — yonga suriladigan qatorda. */
+  /* Ustun nomi kartaning o'zida, saralash esa filtr oynasida. */
   .table-cards thead {
-    display: block;
-    border-bottom: 1px solid var(--color-divider);
-  }
-  .table-cards thead:not(:has(th button)) {
     display: none;
-  }
-  .table-cards thead tr {
-    display: flex;
-    gap: 1.25rem;
-    overflow-x: auto;
-    border: 0;
-    padding: 0 1rem;
-    scrollbar-width: none;
-  }
-  .table-cards thead th {
-    position: static;
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    padding: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .table-cards thead th:not(:has(button)) {
-    display: none;
-  }
-  .table-cards thead th button {
-    min-height: 2.5rem;
   }
 
   .table-cards tbody tr {

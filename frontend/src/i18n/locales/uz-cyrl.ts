@@ -624,7 +624,8 @@ export const uzCyrl: TranslationSchema = {
       placeholder: 'Қидириш...',
       noResults: 'Натижа топилмади',
     },
-    sort: { title: 'Саралаш', asc: 'Ўсиш', desc: 'Камайиш', hint: 'Бир хил устунни қайта босинг — тартиб тескарисига ўгирилади.' },
+    sort: { title: 'Саралаш', asc: 'Ўсиш', desc: 'Камайиш', hint: 'Бир хил устунни қайта босинг — тартиб тескарисига ўгирилади.',
+      newest: 'Аввал янгилари', oldest: 'Аввал эскилари', amountHigh: 'Суммаси каттаси', amountLow: 'Суммаси кичиги', customer: 'Мижоз исми бўйича', status: 'Ҳолати бўйича', name: 'Номи бўйича (А–Я)', phone: 'Телефон рақами бўйича', account: 'Аввал очиқ ҳисоблар', expiresSoon: 'Муддати яқинлари', debtHigh: 'Қарзи каттаси', segment: 'Профили бўйича', source: 'Қаердан келгани бўйича' },
     filters: {
       title: 'Филтрлар',
       all: '{{label}}: барчаси',
@@ -7884,7 +7885,6 @@ export const uzCyrl: TranslationSchema = {
     description: 'Барча буюртмалар рўйхати ва ҳолати',
     searchPlaceholder: 'Буюртма № ёки мижоз номи...',
     filters: { status: 'Ҳолат', orderType: 'Тури', urgent: 'Шошилинч', fulfillmentMode: 'Бажариш тури', focus: 'Диққат', showResults: '{{count}} та буюртмани кўрсатиш' },
-    sort: { newest: 'Аввал янгилари', oldest: 'Аввал эскилари', amountHigh: 'Суммаси каттаси', amountLow: 'Суммаси кичиги', customer: 'Мижоз исми бўйича', status: 'Ҳолати бўйича' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Ёпилган' },
     focus: { all: 'Барчаси', today: 'Бугун' },
@@ -17965,10 +17965,6 @@ export const uzCyrl: TranslationSchema = {
     hoursAgo: '{{n}} соат олдин',
     yesterday: 'Кеча',
     errorGeneric: 'Жавоб олишда хатолик юз берди. Кейинроқ қайта уриниб кўринг.',
-    pageHelp: 'Саҳифа ҳақида',
-    pageHelpPrompt:
-      '«{{title}}» саҳифаси ({{path}}) нинг вазифаси нима, қандай ишлайди ва бу ерда қандай ишлар бажарилади?{{descriptionExtra}} Ролимга қараб қисқа тушунтиринг.',
-    pageHelpDescriptionExtra: ' Саҳифа тавсифи: {{description}}.',
     quick: {
       whatIsThis: 'Бу саҳифа нима учун?',
       myRole: 'Менинг ролим нима қила олади?',

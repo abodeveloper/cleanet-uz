@@ -333,46 +333,47 @@ export function DomainAuditPage({
         }
       />
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('auditHub.domain.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={dateRangeValue}
-            onChange={setFilters}
-            label={t('common.dateFilter.byCreated')}
+      <PaginatedListView<DomainAuditRow>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('auditHub.domain.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={dateRangeValue}
+                onChange={setFilters}
+                label={t('common.dateFilter.byCreated')}
+              />
+            }
+            filters={[
+              {
+                key: 'actorId',
+                label: t('auditHub.domain.colActor'),
+                value: filters.actorId,
+                options: actorOptions,
+                onChange: (value) => setFilter('actorId', value)},
+              {
+                key: 'entityType',
+                label: t('auditHub.domain.colEntity'),
+                value: filters.entityType,
+                options: entityTypes.map((type) => ({
+                  value: type,
+                  label: t(`auditHub.domain.entity.${type}`)})),
+                onChange: (value) => setFilter('entityType', value)},
+              {
+                key: 'action',
+                label: t('auditHub.domain.colAction'),
+                value: filters.action,
+                options: ACTIONS.map((action) => ({
+                  value: action,
+                  label: t(`auditHub.domain.action.${action}`)})),
+                onChange: (value) => setFilter('action', value)},
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
           />
         }
-        filters={[
-          {
-            key: 'actorId',
-            label: t('auditHub.domain.colActor'),
-            value: filters.actorId,
-            options: actorOptions,
-            onChange: (value) => setFilter('actorId', value)},
-          {
-            key: 'entityType',
-            label: t('auditHub.domain.colEntity'),
-            value: filters.entityType,
-            options: entityTypes.map((type) => ({
-              value: type,
-              label: t(`auditHub.domain.entity.${type}`)})),
-            onChange: (value) => setFilter('entityType', value)},
-          {
-            key: 'action',
-            label: t('auditHub.domain.colAction'),
-            value: filters.action,
-            options: ACTIONS.map((action) => ({
-              value: action,
-              label: t(`auditHub.domain.action.${action}`)})),
-            onChange: (value) => setFilter('action', value)},
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <PaginatedListView<DomainAuditRow>
         queryKey={['audit', 'domain', category, listParams]}
         url="/audit/domain"
         params={listParams}

@@ -237,6 +237,7 @@ export function EmployeeAccountsPage() {
       </Card>
 
       <ListToolbar
+        total={filteredRows.length}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder={t('payroll.accounts.searchPlaceholder')}

@@ -622,7 +622,8 @@ export const uzLatn = {
       placeholder: 'Qidirish...',
       noResults: 'Natija topilmadi',
     },
-    sort: { title: 'Saralash', asc: 'O\'sish', desc: 'Kamayish', hint: 'Bir xil ustunni qayta bosing — tartib teskarisiga o\'giriladi.' },
+    sort: { title: 'Saralash', asc: 'O\'sish', desc: 'Kamayish', hint: 'Bir xil ustunni qayta bosing — tartib teskarisiga o\'giriladi.',
+      newest: 'Avval yangilari', oldest: 'Avval eskilari', amountHigh: 'Summasi kattasi', amountLow: 'Summasi kichigi', customer: 'Mijoz ismi bo\'yicha', status: 'Holati bo\'yicha', name: 'Nomi bo\'yicha (A–Z)', phone: 'Telefon raqami bo\'yicha', account: 'Avval ochiq hisoblar', expiresSoon: 'Muddati yaqinlari', debtHigh: 'Qarzi kattasi', segment: 'Profili bo\'yicha', source: 'Qayerdan kelgani bo\'yicha' },
     filters: {
       title: 'Filtrlar',
       all: '{{label}}: barchasi',
@@ -7894,7 +7895,6 @@ export const uzLatn = {
     description: "Barcha buyurtmalar ro'yxati va holati",
     searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
     filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi', focus: 'Diqqat', showResults: '{{count}} ta buyurtmani ko\'rsatish' },
-    sort: { newest: 'Avval yangilari', oldest: 'Avval eskilari', amountHigh: 'Summasi kattasi', amountLow: 'Summasi kichigi', customer: 'Mijoz ismi bo\'yicha', status: 'Holati bo\'yicha' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Yopilgan' },
     focus: { all: 'Barchasi', today: 'Bugun' },
@@ -18000,10 +18000,6 @@ export const uzLatn = {
     hoursAgo: '{{n}} soat oldin',
     yesterday: 'Kecha',
     errorGeneric: 'Javob olishda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring.',
-    pageHelp: 'Sahifa haqida',
-    pageHelpPrompt:
-      '«{{title}}» sahifasi ({{path}}) ning vazifasi nima, qanday ishlaydi va bu yerda qanday ishlar bajariladi?{{descriptionExtra}} Rolimga qarab qisqa tushuntiring.',
-    pageHelpDescriptionExtra: ' Sahifa tavsifi: {{description}}.',
     quick: {
       whatIsThis: 'Bu sahifa nima uchun?',
       myRole: 'Mening rolim nima qila oladi?',

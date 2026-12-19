@@ -624,7 +624,8 @@ export const ru: TranslationSchema = {
       placeholder: 'Поиск...',
       noResults: 'Ничего не найдено',
     },
-    sort: { title: 'Сортировка', asc: 'По возрастанию', desc: 'По убыванию', hint: 'Нажмите тот же столбец ещё раз — порядок изменится на обратный.' },
+    sort: { title: 'Сортировка', asc: 'По возрастанию', desc: 'По убыванию', hint: 'Нажмите тот же столбец ещё раз — порядок изменится на обратный.',
+      newest: 'Сначала новые', oldest: 'Сначала старые', amountHigh: 'Сумма больше', amountLow: 'Сумма меньше', customer: 'По имени клиента', status: 'По статусу', name: 'По названию (А–Я)', phone: 'По номеру телефона', account: 'Сначала активные', expiresSoon: 'Скоро истекает', debtHigh: 'Долг больше', segment: 'По профилю', source: 'По источнику' },
     filters: {
       title: 'Фильтры',
       all: '{{label}}: все',
@@ -7861,7 +7862,6 @@ export const ru: TranslationSchema = {
     description: 'Список всех заказов и их статусы',
     searchPlaceholder: '№ заказа или имя клиента...',
     filters: { status: 'Статус', orderType: 'Тип', urgent: 'Срочный', fulfillmentMode: 'Выполнение', focus: 'Внимание', showResults: 'Показать заказы: {{count}}' },
-    sort: { newest: 'Сначала новые', oldest: 'Сначала старые', amountHigh: 'Сумма больше', amountLow: 'Сумма меньше', customer: 'По имени клиента', status: 'По статусу' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Закрытые' },
     focus: { all: 'Все', today: 'Сегодня' },
@@ -17935,10 +17935,6 @@ export const ru: TranslationSchema = {
     hoursAgo: '{{n}} ч назад',
     yesterday: 'Вчера',
     errorGeneric: 'Не удалось получить ответ. Попробуйте позже.',
-    pageHelp: 'О странице',
-    pageHelpPrompt:
-      'Какова задача страницы «{{title}}» ({{path}}), как она работает и какие действия здесь выполняют?{{descriptionExtra}} Кратко для моей роли.',
-    pageHelpDescriptionExtra: ' Описание страницы: {{description}}.',
     quick: {
       whatIsThis: 'Для чего эта страница?',
       myRole: 'Что может делать моя роль?',

@@ -283,38 +283,39 @@ export function OrdersAuditPage() {
         }
       />
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('auditHub.orders.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={dateRangeValue}
-            onChange={setFilters}
-            label={t('common.dateFilter.byCreated')}
+      <PaginatedListView<OrderActivityAuditRow>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('auditHub.orders.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={dateRangeValue}
+                onChange={setFilters}
+                label={t('common.dateFilter.byCreated')}
+              />
+            }
+            filters={[
+              {
+                key: 'performedById',
+                label: t('auditHub.orders.colActor'),
+                value: filters.performedById,
+                options: actorOptions,
+                onChange: (value) => setFilter('performedById', value)},
+              {
+                key: 'activityType',
+                label: t('auditHub.orders.colType'),
+                value: filters.activityType,
+                options: ORDER_ACTIVITY_TYPES.map((type) => ({
+                  value: type,
+                  label: activityTypeLabel(type, t)})),
+                onChange: (value) => setFilter('activityType', value)},
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
           />
         }
-        filters={[
-          {
-            key: 'performedById',
-            label: t('auditHub.orders.colActor'),
-            value: filters.performedById,
-            options: actorOptions,
-            onChange: (value) => setFilter('performedById', value)},
-          {
-            key: 'activityType',
-            label: t('auditHub.orders.colType'),
-            value: filters.activityType,
-            options: ORDER_ACTIVITY_TYPES.map((type) => ({
-              value: type,
-              label: activityTypeLabel(type, t)})),
-            onChange: (value) => setFilter('activityType', value)},
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <PaginatedListView<OrderActivityAuditRow>
         queryKey={['audit', 'orders', params]}
         url="/audit/orders"
         params={params}

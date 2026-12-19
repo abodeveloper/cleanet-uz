@@ -43,10 +43,13 @@ export function FilterChoice({
 
 export function FilterSection({
   title,
+  hideTitle = false,
   help,
   children,
 }: {
   title: string;
+  /** Oyna sarlavhasi shu nomning o'zi — ikki marta yozilmasin. */
+  hideTitle?: boolean;
   /** Nom yonidagi kichik «?» (masalan holatlar lug'ati). */
   help?: ReactNode;
   children: ReactNode;
@@ -54,7 +57,7 @@ export function FilterSection({
   const id = useId();
   return (
     <section role="group" aria-labelledby={id} className="space-y-2">
-      <div className="flex min-h-8 items-center gap-1">
+      <div className={cn('flex min-h-8 items-center gap-1', hideTitle && 'sr-only')}>
         <h3 id={id} className="text-sm font-semibold">
           {title}
         </h3>
@@ -96,6 +99,8 @@ export function FilterSheet({
   onClear,
   canClear,
   resultsLabel,
+  total: ownTotal,
+  title,
   children,
 }: {
   open: boolean;
@@ -103,20 +108,24 @@ export function FilterSheet({
   onClear?: () => void;
   canClear?: boolean;
   resultsLabel?: (count: number) => string;
+  total?: number;
+  title?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const total = useListTotal();
+  const listTotal = useListTotal();
+  const total = ownTotal ?? listTotal;
+  const heading = title ?? t('common.filters.title');
   return (
     <MobileBottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={t('common.filters.title')}
+      title={heading}
       className="max-h-[calc(100dvh-env(safe-area-inset-top,0px)-2rem)]"
       header={
         <div className="flex items-center justify-between border-b border-divider pb-1.5 pl-4 pr-2">
           <p className="text-base font-semibold" aria-hidden>
-            {t('common.filters.title')}
+            {heading}
           </p>
           <Button
             type="button"

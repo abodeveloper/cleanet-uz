@@ -29,23 +29,25 @@ export function OnSiteTasksList({
 
   return (
     <div className="space-y-4">
-      <ListToolbar
-        search={filters.search}
-        onSearchChange={filters.setSearch}
-        searchPlaceholder={t('tasks.onSite.searchPlaceholder')}
-        dateFilter={
-          isHistory ? (
-            <DateRangeFilter
-              value={dateRangeValue}
-              onChange={filters.setFilters}
-              label={t('common.dateFilter.byDone')}
-            />
-          ) : undefined
-        }
-        onClear={filters.clearAll}
-        showClear={filters.hasActiveFilters}
-      />
       <PaginatedListView<OnSiteTask>
+        above={
+          <ListToolbar
+            search={filters.search}
+            onSearchChange={filters.setSearch}
+            searchPlaceholder={t('tasks.onSite.searchPlaceholder')}
+            dateFilter={
+              isHistory ? (
+                <DateRangeFilter
+                  value={dateRangeValue}
+                  onChange={filters.setFilters}
+                  label={t('common.dateFilter.byDone')}
+                />
+              ) : undefined
+            }
+            onClear={filters.clearAll}
+            showClear={filters.hasActiveFilters}
+          />
+        }
         bare
         queryKey={queryKeys.orders.myTasks(params)}
         url="/orders/my-tasks"

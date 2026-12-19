@@ -317,16 +317,20 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
 - Header actions fill their row (`PageHeader`); `MetricCard` goes two per row, the label wraps
   and is never cut, an odd last card takes the full row.
 - Filters open in ONE bottom sheet (`FilterSheet`, owner 2026-12-20): choices are visible
-  buttons, the calendar opens only under «Boshqa oraliq», sorting is there too
-  (`ListToolbar` `sort`; the card list has no header). A choice works at once, so the count
-  on the bottom button is the list's own total; the button only closes the sheet. Chosen
-  filters stay under the search, each with its ✕. Used by `ListToolbar embedded`; desktop
-  keeps filters in a row. Rejected: a sheet on desktop too (one click more for nothing);
-  filters unfolding above the list (they pushed it down and the calendar was cut off).
+  buttons, the calendar opens only under «Boshqa oraliq», sorting is there too (`ListToolbar`
+  `sort`, built with `listSort`; a card list has no header). A choice works at once, so the
+  count on the bottom button is the list's own total; the button only closes the sheet.
+  Chosen filters stay under the search, each with its ✕. Desktop keeps filters in a row.
+  Every `ListToolbar` does this; give it to the list as `PaginatedListView` `above` (or pass
+  `total`), otherwise the button has no count. `DateRangeFilter` alone opens its own sheet.
+  Rejected: a sheet on desktop too (one click more for nothing); filters unfolding above the
+  list (they pushed it down and the calendar was cut off).
+- `/orders` has NO status filter (owner, 2026-12-20): the stage tabs and «Diqqat» are enough.
+  It appears only when the page is opened with `?status=`, so the list is never cut silently.
 
 ## Page help (owner, 2026-12-20)
 
-`PageHeader` «Sahifa haqida» goes away page by page (`showHelp={false}`, `/orders` first):
-it only sent a ready question to the assistant. The assistant window now offers that
-question first on every page (`pageHow`). The status glossary is a small «?» beside the
-status filter (`StatusGlossaryDialog compact`), not a button next to the main action.
+`PageHeader` has no «Sahifa haqida» button: it only sent a ready question to the assistant.
+The assistant window offers that question first on every page (`pageHow`). On `/orders` the
+status glossary is a small «?» by the title (`StatusGlossaryDialog compact`), not a button
+next to the main action.

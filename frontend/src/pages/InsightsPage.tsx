@@ -87,7 +87,6 @@ export function InsightsPage() {
         title={t('insights.title')}
         description={t('insights.description')}
         icon={Lightbulb}
-        showHelp={false}
         action={
           <div className="flex flex-wrap gap-2">
             <Button

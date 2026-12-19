@@ -5,16 +5,12 @@ import {
   emptySceneFor,
   type SceneName,
 } from '@/components/illustrations';
-import { AlertCircle, CheckCircle2, CircleHelp, Inbox } from "lucide-react";
+import { AlertCircle, CheckCircle2, Inbox } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "@/i18n";
-import { useAssistantUiStore } from "@/stores/assistant-ui-store";
-import { useAiEnabled } from "@/modules/companies";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
-import { HintTooltip } from "./HintTooltip";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
@@ -22,13 +18,13 @@ interface PageHeaderProps {
   description?: string;
   /**
    * Sarlavha ostidagi kichik meta — masalan «Yangilandi: Bugun 16:48».
-   * Tugmalar qatoriga qo‘yilmasin: u yerda «Sahifa haqida» bilan aralashib ketadi.
+   * Tugmalar qatoriga qo‘yilmasin: u yerda amallar bilan aralashib ketadi.
    */
   meta?: React.ReactNode;
   /**
-   * Sahifa amallari — «Sahifa haqida» tugmasi yonida turadi.
-   * Standart o'lchamdagi `<Button>` bering: `size="sm"` bersangiz yonidagi
-   * yordam tugmasidan past bo'lib qoladi va sarlavha qatori qiyshayadi.
+   * Sahifa amallari, standart o'lchamdagi `<Button>`. «Sahifa haqida» tugmasi
+   * YO'Q (egasi, 2026-12-20): u AI yordamchiga tayyor savol yuborardi xolos —
+   * endi o'sha savol yordamchi oynasida birinchi turadi.
    */
   action?: React.ReactNode;
   icon?: LucideIcon;
@@ -38,15 +34,6 @@ interface PageHeaderProps {
    * tegishli ekani bilinmasdi.
    */
   titleAdornment?: React.ReactNode;
-  /** false = sahifa yordam tugmasini yashirish */
-  showHelp?: boolean;
-  /**
-   * Yordam tugmasi matni. Default: «Sahifa haqida».
-   * Maxsus matn kerak bo‘lsa qo‘lda bering.
-   */
-  helpLabel?: string;
-  /** AI ga yuboriladigan boshlang‘ich savol (ixtiyoriy). */
-  helpPrompt?: string;
 }
 
 export function PageHeader({
@@ -56,60 +43,9 @@ export function PageHeader({
   action,
   icon: Icon,
   titleAdornment,
-  showHelp = true,
-  helpLabel,
-  helpPrompt,
 }: PageHeaderProps) {
-  const { t } = useTranslation();
-  const { pathname } = useLocation();
-  const openChat = useAssistantUiStore((s) => s.openChat);
-  // Korxonada AI o'chiq bo'lsa yordam tugmasi chat ochib qo'ymasin.
-  const aiEnabled = useAiEnabled();
-
-  const helpButtonLabel = helpLabel ?? t('assistant.pageHelp');
-  const helpButtonPrompt =
-    helpPrompt ??
-    t('assistant.pageHelpPrompt', {
-      title,
-      path: pathname,
-      descriptionExtra: description?.trim()
-        ? t('assistant.pageHelpDescriptionExtra', {
-            description: description.trim(),
-          })
-        : '',
-    });
-
-  // Kompyuterda — yozuvli tugma, telefonda — sarlavha yonida faqat ikonka:
-  // yozuvli tugma amallar qatorini ikki qatorga o'rab, ishni ekrandan
-  // pastga surib yuborardi (foydalanuvchi ko'rsatgan).
-  const helpButton = showHelp && aiEnabled ? (
-    <Button
-      type="button"
-      variant="outline"
-      onClick={() => openChat(helpButtonPrompt)}
-      className="justify-center gap-2 max-sm:hidden"
-    >
-      <CircleHelp className="size-4 shrink-0" />
-      {helpButtonLabel}
-    </Button>
-  ) : null;
-  const helpIcon = showHelp && aiEnabled ? (
-    <HintTooltip label={helpButtonLabel}>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={() => openChat(helpButtonPrompt)}
-        aria-label={helpButtonLabel}
-        className="size-9 shrink-0 text-muted-foreground sm:hidden"
-      >
-        <CircleHelp className="size-5" />
-      </Button>
-    </HintTooltip>
-  ) : null;
-
   const actions =
-    helpButton || action ? (
+    action ? (
       <div
         className={cn(
           "flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center gap-2 sm:w-auto sm:max-w-full",
@@ -117,11 +53,8 @@ export function PageHeader({
           // yopishib, o'ngda bo'sh joy qoldirib sochilib turardi (rahbar,
           // 2026-12-19). Faqat ikonkali tugma o'z enida qoladi.
           "max-sm:[&>*:not(.size-10)]:flex-auto max-sm:[&>div>*:not(.size-10)]:flex-auto",
-          // Telefonda faqat yordam bo'lsa qator bo'sh qolmasin.
-          !action && "max-sm:hidden",
         )}
       >
-        {helpButton}
         {action}
       </div>
     ) : null;
@@ -165,7 +98,6 @@ export function PageHeader({
             </p>
           ) : null}
         </div>
-        {helpIcon}
       </div>
       {actions}
     </div>

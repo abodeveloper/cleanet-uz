@@ -624,7 +624,8 @@ export const en: TranslationSchema = {
       placeholder: 'Search...',
       noResults: 'No results found',
     },
-    sort: { title: 'Sort', asc: 'Ascending', desc: 'Descending', hint: 'Tap the same column again to reverse the order.' },
+    sort: { title: 'Sort', asc: 'Ascending', desc: 'Descending', hint: 'Tap the same column again to reverse the order.',
+      newest: 'Newest first', oldest: 'Oldest first', amountHigh: 'Highest amount', amountLow: 'Lowest amount', customer: 'By customer name', status: 'By status', name: 'By name (A–Z)', phone: 'By phone number', account: 'Active accounts first', expiresSoon: 'Expiring soon', debtHigh: 'Highest debt', segment: 'By profile', source: 'By source' },
     filters: {
       title: 'Filters',
       all: '{{label}}: all',
@@ -7858,7 +7859,6 @@ export const en: TranslationSchema = {
     description: 'List of all orders and their status',
     searchPlaceholder: 'Order № or customer name...',
     filters: { status: 'Status', orderType: 'Type', urgent: 'Urgent', fulfillmentMode: 'Fulfillment', focus: 'Attention', showResults: 'Show orders: {{count}}' },
-    sort: { newest: 'Newest first', oldest: 'Oldest first', amountHigh: 'Highest amount', amountLow: 'Lowest amount', customer: 'By customer name', status: 'By status' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Closed' },
     focus: { all: 'All', today: 'Today' },
@@ -17926,10 +17926,6 @@ export const en: TranslationSchema = {
     hoursAgo: '{{n}} h ago',
     yesterday: 'Yesterday',
     errorGeneric: 'Could not get an answer. Please try again later.',
-    pageHelp: 'About this page',
-    pageHelpPrompt:
-      'What is the purpose of the «{{title}}» page ({{path}}), how does it work, and what tasks are done here?{{descriptionExtra}} Explain briefly for my role.',
-    pageHelpDescriptionExtra: ' Page description: {{description}}.',
     quick: {
       whatIsThis: 'What is this page for?',
       myRole: 'What can my role do?',

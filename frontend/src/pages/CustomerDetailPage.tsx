@@ -58,6 +58,7 @@ import { DetailHeader, DetailSection,
   ErrorAlert,
   PaginatedListView,
   ListToolbar,
+  listSort,
   IconActionButton,
   SortableTableHead,
   TableIndexHead,
@@ -157,6 +158,14 @@ export function CustomerDetailPage() {
     defaultSortBy: 'createdAt',
     defaultSortOrder: 'desc',
   });
+  const orderSort = listSort(orderFilters, [
+    { value: 'createdAt:desc', label: t('common.sort.newest') },
+    { value: 'createdAt:asc', label: t('common.sort.oldest') },
+    { value: 'totalAmount:desc', label: t('common.sort.amountHigh') },
+    { value: 'totalAmount:asc', label: t('common.sort.amountLow') },
+    { value: 'status:asc', label: t('common.sort.status') },
+  ]);
+
   const callFilters = useListFilters({ type: '' }, 300, undefined, {
     persistSearchInUrl: false,
   });
@@ -760,23 +769,26 @@ export function CustomerDetailPage() {
         </TabsContent>
 
         <TabsContent value="orders" className="mt-4 space-y-4">
-          <ListToolbar
-            search={orderFilters.search}
-            onSearchChange={orderFilters.setSearch}
-            searchPlaceholder={t('customers.orders.searchPlaceholder')}
-            filters={[
-              {
-                key: 'status',
-                label: t('customers.orders.filters.status'),
-                value: orderFilters.filters.status,
-                options: orderStatusOptions,
-                onChange: (value) => orderFilters.setFilter('status', value),
-              },
-            ]}
-            onClear={orderFilters.clearAll}
-            showClear={orderFilters.hasActiveFilters}
-          />
           <PaginatedListView<Order>
+            above={
+              <ListToolbar
+                search={orderFilters.search}
+                onSearchChange={orderFilters.setSearch}
+                searchPlaceholder={t('customers.orders.searchPlaceholder')}
+                filters={[
+                  {
+                    key: 'status',
+                    label: t('customers.orders.filters.status'),
+                    value: orderFilters.filters.status,
+                    options: orderStatusOptions,
+                    onChange: (value) => orderFilters.setFilter('status', value),
+                  },
+                ]}
+                sort={orderSort}
+                onClear={orderFilters.clearAll}
+                showClear={orderFilters.hasActiveFilters}
+              />
+            }
             queryKey={queryKeys.orders.byCustomer(customer.id)}
             url="/orders"
             params={{ customerId: customer.id, ...orderFilters.params }}
@@ -792,7 +804,7 @@ export function CustomerDetailPage() {
             }
           >
             {(orders, { rowOffset }) => (
-              <Table>
+              <Table phone="cards">
                 <TableHeader>
                   <TableRow>
                     <TableIndexHead />
@@ -921,23 +933,25 @@ export function CustomerDetailPage() {
               </Link>
             </Button>
           </div>
-          <ListToolbar
-            search={callFilters.search}
-            onSearchChange={callFilters.setSearch}
-            searchPlaceholder={t('customers.calls.searchPlaceholder')}
-            filters={[
-              {
-                key: 'type',
-                label: t('customers.calls.filters.type'),
-                value: callFilters.filters.type,
-                options: customerCallLogTypeOptions,
-                onChange: (value) => callFilters.setFilter('type', value),
-              },
-            ]}
-            onClear={callFilters.clearAll}
-            showClear={callFilters.hasActiveFilters}
-          />
           <PaginatedListView<CustomerCallLog>
+            above={
+              <ListToolbar
+                search={callFilters.search}
+                onSearchChange={callFilters.setSearch}
+                searchPlaceholder={t('customers.calls.searchPlaceholder')}
+                filters={[
+                  {
+                    key: 'type',
+                    label: t('customers.calls.filters.type'),
+                    value: callFilters.filters.type,
+                    options: customerCallLogTypeOptions,
+                    onChange: (value) => callFilters.setFilter('type', value),
+                  },
+                ]}
+                onClear={callFilters.clearAll}
+                showClear={callFilters.hasActiveFilters}
+              />
+            }
             queryKey={[
               ...queryKeys.followUps.customerLogs(customer.id, callFilters.params),
             ]}

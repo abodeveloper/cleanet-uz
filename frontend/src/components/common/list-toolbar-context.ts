@@ -14,8 +14,8 @@ export function useListToolbarMode(): ListToolbarMode {
   return useContext(ListToolbarContext);
 }
 
-/** Hozirgi filtrlar bo'yicha jami son: `undefined` — yuklanmoqda, `null` — xato. */
-export const ListTotalContext = createContext<number | null | undefined>(undefined);
+/** Hozirgi filtrlar bo'yicha jami son: `undefined` — yuklanmoqda, `null` — noma'lum. */
+export const ListTotalContext = createContext<number | null | undefined>(null);
 
 export function useListTotal(): number | null | undefined {
   return useContext(ListTotalContext);

@@ -19,17 +19,19 @@ export function DoneStep({ lineId, side }: { lineId: string; side: Side }) {
   const params = { ...filters.params, department: side, stage: 'done', ...lineParam(lineId) };
   return (
     <div className="space-y-4">
-      <ListToolbar
-        search={filters.search}
-        onSearchChange={filters.setSearch}
-        searchPlaceholder={t('tasks.queue.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter value={{ period, dateFrom, dateTo }} onChange={filters.setFilters} label={t('common.dateFilter.byDone')} />
-        }
-        onClear={filters.clearAll}
-        showClear={filters.hasActiveFilters}
-      />
       <PaginatedListView<QueueItem>
+        above={
+          <ListToolbar
+            search={filters.search}
+            onSearchChange={filters.setSearch}
+            searchPlaceholder={t('tasks.queue.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter value={{ period, dateFrom, dateTo }} onChange={filters.setFilters} label={t('common.dateFilter.byDone')} />
+            }
+            onClear={filters.clearAll}
+            showClear={filters.hasActiveFilters}
+          />
+        }
         bare
         queryKey={queryKeys.orders.workQueue(params)}
         url="/orders/items/queue"

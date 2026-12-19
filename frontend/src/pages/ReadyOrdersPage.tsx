@@ -42,37 +42,39 @@ function UnscheduledList() {
 
   return (
     <div className="space-y-4">
-      <ListToolbar
-        search={filters.search}
-        onSearchChange={filters.setSearch}
-        searchPlaceholder={t('tasks.operator.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={dateRangeValue}
-            onChange={filters.setFilters}
-            label={t('common.dateFilter.byCreated')}
+      <PaginatedListView<OperatorReadyOrder>
+        above={
+          <ListToolbar
+            search={filters.search}
+            onSearchChange={filters.setSearch}
+            searchPlaceholder={t('tasks.operator.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={dateRangeValue}
+                onChange={filters.setFilters}
+                label={t('common.dateFilter.byCreated')}
+              />
+            }
+            filters={[
+              {
+                key: 'orderType',
+                label: t('orders.filters.orderType'),
+                value: filters.filters.orderType,
+                options: orderTypeOptions,
+                onChange: (value) => filters.setFilter('orderType', value),
+              },
+              {
+                key: 'urgent',
+                label: t('orders.filters.urgent'),
+                value: filters.filters.urgent,
+                options: [{ value: 'true', label: t('orderUrgent.badge') }],
+                onChange: (value) => filters.setFilter('urgent', value),
+              },
+            ]}
+            onClear={filters.clearAll}
+            showClear={filters.hasActiveFilters}
           />
         }
-        filters={[
-          {
-            key: 'orderType',
-            label: t('orders.filters.orderType'),
-            value: filters.filters.orderType,
-            options: orderTypeOptions,
-            onChange: (value) => filters.setFilter('orderType', value),
-          },
-          {
-            key: 'urgent',
-            label: t('orders.filters.urgent'),
-            value: filters.filters.urgent,
-            options: [{ value: 'true', label: t('orderUrgent.badge') }],
-            onChange: (value) => filters.setFilter('urgent', value),
-          },
-        ]}
-        onClear={filters.clearAll}
-        showClear={filters.hasActiveFilters}
-      />
-      <PaginatedListView<OperatorReadyOrder>
         bare
         queryKey={['orders', 'operator-ready', params]}
         url="/orders/operator-ready"
@@ -106,43 +108,47 @@ function ScheduledList({ counts }: { counts?: WarehouseCounts }) {
 
   return (
     <div className="space-y-4">
-      <ListToolbar
-        search={filters.search}
-        onSearchChange={filters.setSearch}
-        searchPlaceholder={t('tasks.operator.searchPlaceholder')}
-        filters={[
-          {
-            key: 'orderType',
-            label: t('orders.filters.orderType'),
-            value: filters.filters.orderType,
-            options: orderTypeOptions,
-            onChange: (value) => filters.setFilter('orderType', value),
-          },
-          {
-            key: 'urgent',
-            label: t('orders.filters.urgent'),
-            value: filters.filters.urgent,
-            options: [{ value: 'true', label: t('orderUrgent.badge') }],
-            onChange: (value) => filters.setFilter('urgent', value),
-          },
-        ]}
-        onClear={filters.clearAll}
-        showClear={filters.hasActiveFilters}
-      />
-      <FilterCountChips
-        activeValue={filters.filters.urgency}
-        onSelect={(value) => filters.setFilter('urgency', value)}
-        items={URGENCY_FILTERS.map((key) => ({
-          value: key === 'all' ? '' : key,
-          label: t(`tasks.warehouse.filters.${key}`),
-          count: counts
-            ? key === 'all'
-              ? counts.total
-              : counts[key]
-            : undefined,
-        }))}
-      />
       <PaginatedListView<OperatorReadyOrder>
+        above={
+          <>
+            <ListToolbar
+              search={filters.search}
+              onSearchChange={filters.setSearch}
+              searchPlaceholder={t('tasks.operator.searchPlaceholder')}
+              filters={[
+                {
+                  key: 'orderType',
+                  label: t('orders.filters.orderType'),
+                  value: filters.filters.orderType,
+                  options: orderTypeOptions,
+                  onChange: (value) => filters.setFilter('orderType', value),
+                },
+                {
+                  key: 'urgent',
+                  label: t('orders.filters.urgent'),
+                  value: filters.filters.urgent,
+                  options: [{ value: 'true', label: t('orderUrgent.badge') }],
+                  onChange: (value) => filters.setFilter('urgent', value),
+                },
+              ]}
+              onClear={filters.clearAll}
+              showClear={filters.hasActiveFilters}
+            />
+            <FilterCountChips
+              activeValue={filters.filters.urgency}
+              onSelect={(value) => filters.setFilter('urgency', value)}
+              items={URGENCY_FILTERS.map((key) => ({
+                value: key === 'all' ? '' : key,
+                label: t(`tasks.warehouse.filters.${key}`),
+                count: counts
+                  ? key === 'all'
+                    ? counts.total
+                    : counts[key]
+                  : undefined,
+              }))}
+            />
+          </>
+        }
         bare
         queryKey={['orders', 'operator-ready', params]}
         url="/orders/operator-ready"

@@ -41,13 +41,31 @@ interface PaginatedListViewProps<T> {
    * yozayotgan odamning qidiruv maydoni fokusni yo'qotardi.
    */
   toolbar?: ReactNode;
+  /**
+   * Ro'yxat ustidagi qidiruv/filtr (o'z kartasida). Shu yerda berilsa telefon
+   * filtr oynasi natija sonini biladi; yonma-yon qo'yilsa — bilmaydi.
+   */
+  above?: ReactNode;
   children: (data: T[], context: PaginatedListRenderContext) => ReactNode;
 }
 
-export function PaginatedListView<T>({
-  queryKey,
-  url,
-  params,
+/** `above` doim bir joyda turadi: ro'yxat holati almashsa ham fokus qolsin. */
+export function PaginatedListView<T>(props: PaginatedListViewProps<T>) {
+  const { above, queryKey, url, params, refetchInterval } = props;
+  const query = usePaginatedQuery<T>(queryKey, url, { params, refetchInterval });
+  const body = <ListBody {...props} query={query} />;
+  if (!above) return body;
+  return (
+    <>
+      <ListTotalContext.Provider value={query.error ? null : query.meta?.total}>
+        {above}
+      </ListTotalContext.Provider>
+      {body}
+    </>
+  );
+}
+
+function ListBody<T>({
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -55,18 +73,13 @@ export function PaginatedListView<T>({
   hasActiveFilters,
   onClearFilters,
   bare = false,
-  refetchInterval,
   loadingState,
   toolbar,
   children,
-}: PaginatedListViewProps<T>) {
+  query,
+}: PaginatedListViewProps<T> & { query: ReturnType<typeof usePaginatedQuery<T>> }) {
   const { t } = useTranslation();
-  const { data, meta, page, limit, isLoading, isFetching, error, goToPage, setLimit } =
-    usePaginatedQuery<T>(
-    queryKey,
-    url,
-    { params, refetchInterval },
-  );
+  const { data, meta, page, limit, isLoading, isFetching, error, goToPage, setLimit } = query;
 
   const rowOffset = (page - 1) * limit;
   const isPhone = useMediaQuery('(max-width: 639px)');

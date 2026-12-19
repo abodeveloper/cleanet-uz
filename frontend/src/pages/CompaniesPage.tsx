@@ -13,7 +13,7 @@ import {
 import { SubscriptionExpiryCell } from '@/components/subscription/SubscriptionExpiryCell';
 import { TRIAL_DAY_OPTIONS } from '@/modules/subscription';
 import { FormDialog, FormInput, FormSelect } from '@/components/forms';
-import { CompanyLogo, PageHeader, PaginatedListView, ListToolbar, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter,
+import { CompanyLogo, PageHeader, PaginatedListView, ListToolbar, listSort, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter,
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
@@ -46,7 +46,7 @@ export function CompaniesPage() {
   const { formatDate } = useFormatDate();
   const { subscriptionState, subscriptionStatusOptions } = useLabels();
   const { data: plans } = usePlans();
-  const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
+  const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort, setSort } =
     useListFilters(
       {
         subscriptionStatus: '',
@@ -77,6 +77,14 @@ export function CompaniesPage() {
       !filters.dateFrom &&
       !filters.dateTo
     );
+
+  const sort = listSort({ sortBy, sortOrder, setSort }, [
+    { value: 'createdAt:desc', label: t('common.sort.newest') },
+    { value: 'createdAt:asc', label: t('common.sort.oldest') },
+    { value: 'name:asc', label: t('common.sort.name') },
+    { value: 'subscriptionStatus:asc', label: t('common.sort.status') },
+    { value: 'subscriptionExpiresAt:asc', label: t('common.sort.expiresSoon') },
+  ]);
 
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
   const [createOpen, setCreateOpen] = useState(false);
@@ -128,62 +136,64 @@ export function CompaniesPage() {
         }
       />
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('companies.searchPlaceholder')}
-        // Qidiruv alohida qatorda: olti boshqaruv bir qatorda turganda qidiruv
-        // maydoni torayib, yozuvi kesilardi (2026-12-05).
-        filterLayout="stacked"
-        dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
-        filters={[
-          {
-            key: 'subscriptionStatus',
-            label: t('companies.filters.subscription'),
-            value: filters.subscriptionStatus,
-            options: subscriptionStatusOptions,
-            onChange: (value) => setFilter('subscriptionStatus', value)},
-          // Tarif — «Tariflar va obuna» kartasidagi «N ta korxona» shu filtr bilan ochadi.
-          {
-            key: 'plan',
-            label: t('companies.filters.plan'),
-            value: filters.plan,
-            options: (plans ?? []).map((p) => ({ value: p.code, label: p.name })),
-            onChange: (value) => setFilter('plan', value)},
-          {
-            key: 'expiry',
-            label: t('companies.filters.expiry'),
-            value: filters.expiry,
-            options: [
-              { value: 'expiring', label: t('companies.filters.expiringSoon') },
-              { value: 'grace', label: t('companies.filters.grace') },
-              { value: 'expired', label: t('companies.filters.expired') },
-              { value: 'unlimited', label: t('subscription.unlimited') },
-            ],
-            onChange: (value) => setFilter('expiry', value)},
-          {
-            key: 'admin',
-            label: t('companies.filters.admin'),
-            value: filters.admin,
-            options: [{ value: 'none', label: t('companies.filters.noAdmin') }],
-            onChange: (value) => setFilter('admin', value)},
-          {
-            key: 'archived',
-            label: t('companies.view.label'),
-            value: archivedView,
-            options: [
-              { value: 'hide', label: t('companies.view.active') },
-              { value: 'only', label: t('companies.view.archived') },
-              { value: 'cleanup', label: t('companies.view.cleanup') },
-              { value: 'all', label: t('companies.view.all') },
-            ],
-            onChange: (value) => setFilter('archived', value)},
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveListFilters}
-      />
-
       <PaginatedListView<Company>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('companies.searchPlaceholder')}
+            // Qidiruv alohida qatorda: olti boshqaruv bir qatorda turganda qidiruv
+            // maydoni torayib, yozuvi kesilardi (2026-12-05).
+            filterLayout="stacked"
+            dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
+            filters={[
+              {
+                key: 'subscriptionStatus',
+                label: t('companies.filters.subscription'),
+                value: filters.subscriptionStatus,
+                options: subscriptionStatusOptions,
+                onChange: (value) => setFilter('subscriptionStatus', value)},
+              // Tarif — «Tariflar va obuna» kartasidagi «N ta korxona» shu filtr bilan ochadi.
+              {
+                key: 'plan',
+                label: t('companies.filters.plan'),
+                value: filters.plan,
+                options: (plans ?? []).map((p) => ({ value: p.code, label: p.name })),
+                onChange: (value) => setFilter('plan', value)},
+              {
+                key: 'expiry',
+                label: t('companies.filters.expiry'),
+                value: filters.expiry,
+                options: [
+                  { value: 'expiring', label: t('companies.filters.expiringSoon') },
+                  { value: 'grace', label: t('companies.filters.grace') },
+                  { value: 'expired', label: t('companies.filters.expired') },
+                  { value: 'unlimited', label: t('subscription.unlimited') },
+                ],
+                onChange: (value) => setFilter('expiry', value)},
+              {
+                key: 'admin',
+                label: t('companies.filters.admin'),
+                value: filters.admin,
+                options: [{ value: 'none', label: t('companies.filters.noAdmin') }],
+                onChange: (value) => setFilter('admin', value)},
+              {
+                key: 'archived',
+                label: t('companies.view.label'),
+                value: archivedView,
+                options: [
+                  { value: 'hide', label: t('companies.view.active') },
+                  { value: 'only', label: t('companies.view.archived') },
+                  { value: 'cleanup', label: t('companies.view.cleanup') },
+                  { value: 'all', label: t('companies.view.all') },
+                ],
+                onChange: (value) => setFilter('archived', value)},
+            ]}
+            sort={sort}
+            onClear={clearAll}
+            showClear={hasActiveListFilters}
+          />
+        }
         queryKey={queryKeys.companies.all}
         url="/companies"
         params={listParams}
@@ -197,7 +207,7 @@ export function CompaniesPage() {
         }
       >
         {(companies, { rowOffset }) => (
-          <Table>
+          <Table phone="cards">
             <TableHeader>
               <TableRow>
                 <TableIndexHead />
