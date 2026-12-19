@@ -243,7 +243,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   return (
     <Card
       className={cn(
-        "overflow-hidden",
+        "overflow-clip",
         orderCardHighlightClass({
           orderType: order.orderType,
           isUrgent: order.isUrgent,

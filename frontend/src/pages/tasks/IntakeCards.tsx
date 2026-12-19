@@ -816,7 +816,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       {notArrivedDialog}
       <Card
       className={cn(
-        "overflow-hidden",
+        "overflow-clip",
         orderCardHighlightClass({
           orderType: order.orderType,
           isUrgent: order.isUrgent,

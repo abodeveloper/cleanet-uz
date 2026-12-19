@@ -340,7 +340,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   return (
     <Card
       className={cn(
-        "overflow-hidden",
+        "overflow-clip",
         orderCardHighlightClass({
           orderType: order.orderType,
           isUrgent: order.isUrgent,

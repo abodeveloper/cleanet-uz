@@ -337,6 +337,11 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   Profil; language is one row that unfolds in place; theme is three icons in its row.
   Rejected: language and theme tiles on top — they took half of the sheet for something
   changed once, and pushed the personal items out of sight.
+- Main action of a work card (owner, 2026-12-20): on phone `TaskCardFooter` keeps the main
+  BUTTON above the bottom bar while its card is on screen; notes, undo and secondary actions
+  stay at the end of the card. It appears only once the top 8rem of the card shows, so it never hides the
+  number of the order it belongs to. The card needs `overflow-clip`, not `overflow-hidden`.
+  Rejected: one page-level bar — with several cards it is unclear whose button it is.
 - The bottom bar keeps its labels off the screen edge (`safe-tabbar`); a full-height page
   subtracts `--tabbar-height`, not a hand-written number.
 - Touch targets (2026-12-20): `Button` `sm` is 36 px high on phone. A small mark that must
