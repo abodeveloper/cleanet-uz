@@ -19,6 +19,7 @@ import {
   DateRangeFilter
 } from "@/components/common";
 import { useListFilters } from "@/hooks/useListFilters";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useOrderViewCounts } from "@/modules/orders/hooks/useOrders";
 import { Button } from "@/components/ui/button";
 import { OrderStatusCell } from "@/components/orders/OrderStatusCell";
@@ -26,6 +27,7 @@ import { OrderAttentionCell } from "@/components/orders/OrderAttentionCell";
 import { OrderPaymentBalanceCell } from "@/components/orders/OrderPaymentBalanceCell";
 import { FulfillmentModeBadge } from "@/components/orders/FulfillmentModeBadge";
 import { OrderBadges } from "@/pages/tasks/taskCardParts";
+import { OrderPhoneCard } from "@/components/orders/OrderPhoneCard";
 import { OrderDeadlineCell } from "@/components/orders/OrderDeadlineCell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -56,6 +58,7 @@ export function OrdersPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { formatDateTime, formatDateTimeCompact } = useFormatDate();
+  const isPhone = useMediaQuery("(max-width: 639px)");
   const { orderStatus, orderStatusOnSite } = useLabels();
   const user = useAuthStore((s) => s.user);
   // Obuna tugagan bo'lsa yaratish tugmasi ko'rsatilmaydi — sahifa ochilsa ham
@@ -375,9 +378,7 @@ export function OrdersPage() {
               }
             />
             {showCreate ? (
-              /* Telefonda asosiy amal — yordam tugmalari ostida o'z
-                 qatorida, to'liq enda. */
-              <Button asChild className="w-full justify-center sm:w-auto">
+              <Button asChild>
                 <Link to="/orders/new">
                   <Plus size={16} />
                   {t("nav.newOrder")}
@@ -462,7 +463,7 @@ export function OrdersPage() {
             yopishib, belgilar yo'qolgan edi. Surilganda qaysi buyurtma ekani
             yo'qolmasin — buyurtma raqami chapda qotib turadi.
           */
-          <Table className="sm:[&_td]:px-4 sm:[&_th]:px-4">
+          <Table phone="cards" className="sm:[&_td]:px-4 sm:[&_th]:px-4">
             <TableHeader>
               <TableRow>
                 <TableIndexHead />
@@ -525,6 +526,27 @@ export function OrdersPage() {
             </TableHeader>
             <TableBody>
               {orders.map((order, index) => {
+                const deletable =
+                  showDelete &&
+                  order.status === "pending" &&
+                  Number(order.paidAmount) === 0;
+                if (isPhone) {
+                  return (
+                    <TableRow
+                      key={order.id}
+                      className="cursor-pointer active:bg-muted/60"
+                      onClick={() => navigate(`/orders/${order.id}`)}
+                    >
+                      <TableCell colSpan={2}>
+                        <OrderPhoneCard
+                          order={order}
+                          showMode={showModeColumn}
+                          onDelete={deletable ? () => setDeleteTarget(order) : undefined}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
                 return (
                   <TableRow
                     key={order.id}
@@ -627,9 +649,7 @@ export function OrdersPage() {
                         >
                           <Eye className="size-4" />
                         </IconActionButton>
-                        {showDelete &&
-                          order.status === "pending" &&
-                          Number(order.paidAmount) === 0 && (
+                        {deletable && (
                             <IconActionButton
                               label={t("common.actions.delete")}
                               className="text-destructive hover:bg-destructive/10 hover:text-destructive"

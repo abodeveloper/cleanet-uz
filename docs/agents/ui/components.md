@@ -306,3 +306,13 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   line and the browser shrank the whole page. `<main>` is also `overflow-x-clip`. Rejected:
   writing `grid-cols-1` by hand in ~190 places (forgotten in the next one); `overflow-hidden`
   on `<main>` (breaks `sticky` panels).
+- A list table becomes cards (2026-12-19): `<Table phone="cards">` shows the first named
+  column as the title, the rest under it in two columns with their names, actions last; only
+  the sort buttons of the header stay. Names come from the header (`cardCells`). Comparison
+  tables in reports keep `phone="scroll"`. The order list has its own card,
+  `OrderPhoneCard`, built from the SAME cells, so no badge or warning is lost. Rejected: a
+  12-column table scrolled sideways; a hand-written `label` on every cell.
+- The header has no menu button: the menu is «Boshqa» in the bottom bar, which is highlighted
+  when the open page is not one of the bottom tabs. The header shows the brand and company.
+- Header actions fill their row (`PageHeader`); `MetricCard` goes two per row, the label wraps
+  and is never cut, an odd last card takes the full row.

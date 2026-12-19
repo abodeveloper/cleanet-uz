@@ -666,7 +666,6 @@ export const en: TranslationSchema = {
     logout: 'Log out',
     settings: 'Settings',
     more: 'More',
-    openMenu: 'Open menu',
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
     superAdmin: 'Super Admin',

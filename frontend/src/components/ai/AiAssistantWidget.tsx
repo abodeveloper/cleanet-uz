@@ -289,7 +289,9 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   useEffect(() => {
     if (!open) return;
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    // Bo'sh suhbat BOSHIDAN ochiladi: telefonda pastga surilib, salomlashuv
+    // sarlavha ostida kesilib qolardi (2026-12-19).
+    if (el) el.scrollTop = messages.length && !historyOpen ? el.scrollHeight : 0;
   }, [messages, open, asking, stages, historyOpen]);
 
   /**
@@ -1125,7 +1127,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           title={t("assistant.title")}
           header={chatHeader}
           footer={chatComposer}
-          className="h-[min(42rem,calc(100dvh-env(safe-area-inset-top,0px)-0.75rem))] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)]"
+          className="h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)]"
           bodyClassName="flex flex-col overflow-hidden p-0 pb-0"
         >
           {chatArea}

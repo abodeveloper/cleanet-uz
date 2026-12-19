@@ -29,6 +29,7 @@ export function TableIndexCell({
 }) {
   return (
     <TableCell
+      data-cell="index"
       className={cn(
         'w-12 shrink-0 text-center text-sm tabular-nums text-muted-foreground',
         className,

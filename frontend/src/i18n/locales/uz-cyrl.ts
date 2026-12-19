@@ -666,7 +666,6 @@ export const uzCyrl: TranslationSchema = {
     logout: 'Чиқиш',
     settings: 'Созламалар',
     more: 'Бошқа',
-    openMenu: 'Менюни очиш',
     collapseSidebar: 'Менюни йиғиш',
     expandSidebar: 'Менюни ёйиш',
     superAdmin: 'Платформа бошқарувчиси',

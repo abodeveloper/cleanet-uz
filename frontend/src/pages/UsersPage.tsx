@@ -233,7 +233,7 @@ export function UsersPage() {
             location: users.some((u) => u.attendance?.locationChecked != null),
           });
           return (
-          <Table>
+          <Table phone="cards">
             <TableHeader>
               <TableRow>
                 <TableIndexHead />

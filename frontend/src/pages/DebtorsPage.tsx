@@ -128,7 +128,7 @@ export function DebtorsPage() {
         onClearFilters={clearAll}
       >
         {(debtors, { rowOffset }) => (
-          <Table>
+          <Table phone="cards">
             <TableHeader>
               <TableRow>
                 <TableIndexHead />

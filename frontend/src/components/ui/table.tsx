@@ -1,18 +1,30 @@
+import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
+import { useCardCells } from "./use-card-cells";
 
 export function Table({
   className,
   inset,
+  phone = "scroll",
   ...props
 }: React.HTMLAttributes<HTMLTableElement> & {
   /** Kartaning ichida: tashqi chiziq o‘rniga yumshoq fon. */
   inset?: boolean;
+  /**
+   * `cards` — telefonda har qator karta: nomi tepada, qolgan ustunlar ostida
+   * ikki ustunda, amallar pastda (`index.css` `.table-cards`). Ro'yxatlar shu
+   * bilan; ustunlari solishtiriladigan hisobot jadvali `scroll` da qoladi.
+   */
+  phone?: "scroll" | "cards";
 }) {
+  const ref = useRef<HTMLTableElement>(null);
+  useCardCells(ref, phone === "cards");
   return (
     <div
       className={cn(
         "table-scroll relative w-full overflow-auto",
+        phone === "cards" && "table-cards",
         /*
           `overflow-hidden` QO'YILMAYDI: `cn` (tailwind-merge) qarama-qarshi
           utilitalardan OXIRGISINI qoldiradi, ya'ni u yuqoridagi
@@ -26,6 +38,7 @@ export function Table({
       )}
     >
       <table
+        ref={ref}
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />

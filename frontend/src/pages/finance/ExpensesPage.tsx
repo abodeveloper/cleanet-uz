@@ -230,7 +230,7 @@ export function ExpensesPage() {
       >
         {(rows, { rowOffset }) => (
           // Ixcham kataklar — ustunlar ko'p, keng chet jadvalni ekrandan chiqarardi.
-          <Table className="[&_td]:px-3 [&_th]:px-3">
+          <Table phone="cards" className="sm:[&_td]:px-3 sm:[&_th]:px-3">
             <TableHeader>
               <TableRow>
                 <TableIndexHead />

@@ -666,7 +666,6 @@ export const ru: TranslationSchema = {
     logout: 'Выйти',
     settings: 'Настройки',
     more: 'Ещё',
-    openMenu: 'Открыть меню',
     collapseSidebar: 'Свернуть боковую панель',
     expandSidebar: 'Развернуть боковую панель',
     superAdmin: 'Super Admin',

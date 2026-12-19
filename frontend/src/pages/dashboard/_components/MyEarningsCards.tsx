@@ -29,7 +29,7 @@ export function MyEarningsCards() {
   // Haydovchi: safar bo'yicha (olib kelish / yetkazish), buyurtma foizidan haq.
   if (isDriver) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <MetricCard
           label={t('dashboard.myStats.pickups')}
           value={data?.pickupCount ?? empty}
@@ -76,7 +76,7 @@ export function MyEarningsCards() {
           : 'red';
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <MetricCard
         label={t('dashboard.myStats.doneThisMonth')}
         value={workCount}

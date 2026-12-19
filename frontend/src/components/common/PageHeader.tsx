@@ -113,6 +113,10 @@ export function PageHeader({
       <div
         className={cn(
           "flex w-full min-w-0 shrink-0 flex-row flex-wrap items-center gap-2 sm:w-auto sm:max-w-full",
+          // Telefonda tugmalar qatorni TO'LDIRADI: har xil enda chapga
+          // yopishib, o'ngda bo'sh joy qoldirib sochilib turardi (rahbar,
+          // 2026-12-19). Faqat ikonkali tugma o'z enida qoladi.
+          "max-sm:[&>*:not(.size-10)]:flex-auto max-sm:[&>div>*:not(.size-10)]:flex-auto",
           // Telefonda faqat yordam bo'lsa qator bo'sh qolmasin.
           !action && "max-sm:hidden",
         )}

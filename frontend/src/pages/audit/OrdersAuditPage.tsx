@@ -323,7 +323,7 @@ export function OrdersAuditPage() {
         onClearFilters={clearAll}
       >
         {(rows, { rowOffset }) => (
-          <Table>
+          <Table phone="cards">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-8" />

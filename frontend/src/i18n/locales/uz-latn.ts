@@ -664,7 +664,6 @@ export const uzLatn = {
     logout: 'Chiqish',
     settings: 'Sozlamalar',
     more: 'Boshqa',
-    openMenu: 'Menyuni ochish',
     collapseSidebar: 'Menyuni yig‘ish',
     expandSidebar: 'Menyuni yoyish',
     superAdmin: 'Platforma boshqaruvchisi',

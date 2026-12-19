@@ -90,7 +90,7 @@ export function AdminDashboard() {
       {/* Ishlab chiqarish / operatsiya */}
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.section.operations')}</SectionHeading>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
             label={t('dashboard.metric.ordersInProgress')}
             value={stats?.pendingOrders ?? 0}

@@ -12,7 +12,6 @@ import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Menu,
   MoreHorizontal,
   ChevronDown,
   PanelLeft,
@@ -649,6 +648,10 @@ export function DashboardLayout() {
     .flatMap((i) => (isNavGroup(i) ? (i.mobileItem ? [i.mobileItem] : []) : [i]))
     .slice(0, MOBILE_TAB_COUNT);
 
+  const onMoreTab = !mobileTabs.some((tab) =>
+    isNavItemActive(tab.to, location.pathname, tab.excludeActivePaths),
+  );
+
   // Ctrl/⌘+B — `code` bo'yicha: kirill klaviaturasida ham ishlasin.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -726,15 +729,9 @@ export function DashboardLayout() {
               'gap-2 border-divider px-4 sm:gap-3 sm:px-6',
             )}
           >
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground hover:text-foreground lg:hidden"
-              onClick={() => setMenuOpen(true)}
-              aria-label={t('common.openMenu')}
-            >
-              <Menu className="size-5" />
-            </Button>
+            {/* Menyu pastda, «Boshqa» da — tepada ikkinchi tugmasi yo'q
+                (2026-12-19). O'rnida qaysi korxonada ekani ko'rinadi. */}
+            <SidebarBrand user={user} className="lg:hidden" />
 
             <Tooltip>
               <TooltipTrigger asChild>
@@ -756,9 +753,9 @@ export function DashboardLayout() {
               </TooltipContent>
             </Tooltip>
 
-            <div className="flex-1" />
+            <div className="flex-1 max-lg:hidden" />
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <CustomerQrScanButton />
 
               <ItemScanButton />
@@ -882,9 +879,18 @@ export function DashboardLayout() {
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label={t('common.more')}
-              className="flex min-w-0 flex-col items-center gap-0.5 px-1 py-1 text-muted-foreground"
+              className={cn(
+                'flex min-w-0 flex-col items-center gap-0.5 px-1 py-1',
+                // Sahifa pastki tugmalarda yo'q — u shu menyudan ochilgan.
+                onMoreTab ? 'text-primary' : 'text-muted-foreground',
+              )}
             >
-              <div className="flex size-9 items-center justify-center rounded-md">
+              <div
+                className={cn(
+                  'flex size-9 items-center justify-center rounded-md',
+                  onMoreTab && 'bg-primary/15',
+                )}
+              >
                 <MoreHorizontal className="size-5" />
               </div>
               <span className="w-full min-w-0 truncate text-center text-[10px] font-medium leading-tight">

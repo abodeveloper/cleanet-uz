@@ -267,7 +267,7 @@ export function CustomersPage() {
           }
         >
           {(customers, { rowOffset }) => (
-            <Table>
+            <Table phone="cards">
               <TableHeader>
                 <TableRow>
                   <TableIndexHead />

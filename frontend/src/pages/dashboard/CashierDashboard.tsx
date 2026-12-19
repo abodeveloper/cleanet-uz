@@ -61,7 +61,7 @@ export function CashierDashboard() {
           xarajati davr yopilganda yoziladi — raqam sakrardi). */}
       <TodayCashCard variant="strip" />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-3">
         <MetricCard
           label={t('dashboard.metric.todayIncome')}
           value={formatMoney(stats?.todayRevenue ?? 0)}
@@ -91,7 +91,7 @@ export function CashierDashboard() {
 
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.section.revenueByMethod')}</SectionHeading>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2">
           <MetricCard
             label={t('payment.cash')}
             value={formatMoney(finance?.revenueByMethod.cash ?? 0)}
