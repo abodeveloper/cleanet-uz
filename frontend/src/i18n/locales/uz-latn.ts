@@ -531,6 +531,7 @@ export const uzLatn = {
       copyright: '© 2026 Cleanet',
     },
     actions: {
+      new: 'Yangi',
       save: 'Saqlash',
       saving: 'Saqlanmoqda...',
       copy: 'Nusxalash',
@@ -7891,6 +7892,7 @@ export const uzLatn = {
     },
   },
   orders: {
+    card: { open: 'Buyurtmani ochish', callCustomer: 'Mijozga qo‘ng‘iroq' },
     title: 'Buyurtmalar',
     description: "Barcha buyurtmalar ro'yxati va holati",
     searchPlaceholder: 'Buyurtma № yoki mijoz',

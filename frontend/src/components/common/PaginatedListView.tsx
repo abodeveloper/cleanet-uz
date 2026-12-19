@@ -10,6 +10,7 @@ import { useTranslation } from '@/i18n';
 import { ListTotalContext } from './list-toolbar-context';
 import { EmptyState, ErrorAlert, ListLoadingState } from './PageHeader';
 import { getErrorMessage } from '@/lib/app-toast';
+import { cn } from '@/lib/utils';
 
 export interface PaginatedListRenderContext {
   rowOffset: number;
@@ -41,6 +42,11 @@ interface PaginatedListViewProps<T> {
    * yozayotgan odamning qidiruv maydoni fokusni yo'qotardi.
    */
   toolbar?: ReactNode;
+  /**
+   * Telefonda qatorlar ALOHIDA kartalar (rahbar, 2026-12-20): umumiy karta
+   * yechiladi, qidiruv sahifa ustida turadi. `toolbar` bilan.
+   */
+  phoneCards?: boolean;
   /**
    * Ro'yxat ustidagi qidiruv/filtr (o'z kartasida). Shu yerda berilsa telefon
    * filtr oynasi natija sonini biladi; yonma-yon qo'yilsa — bilmaydi.
@@ -75,6 +81,7 @@ function ListBody<T>({
   bare = false,
   loadingState,
   toolbar,
+  phoneCards = false,
   children,
   query,
 }: PaginatedListViewProps<T> & { query: ReturnType<typeof usePaginatedQuery<T>> }) {
@@ -85,15 +92,34 @@ function ListBody<T>({
   const isPhone = useMediaQuery('(max-width: 639px)');
 
   // Toolbar barcha holatlarda daraxtning BIR XIL joyida — fokus saqlansin.
+  const split = phoneCards && isPhone;
   const inToolbarCard = (body: ReactNode, footer?: ReactNode, flush = false) =>
     toolbar ? (
-      <Card className="overflow-hidden shadow-[var(--shadow-card)]">
-        <div className="border-b border-divider p-3">
+      <Card
+        className={
+          split
+            ? 'rounded-none border-0 bg-transparent shadow-none'
+            : 'overflow-hidden shadow-[var(--shadow-card)]'
+        }
+      >
+        <div
+          className={
+            split ? 'pb-3 [&_input]:bg-card' : 'border-b border-divider p-3'
+          }
+        >
           <ListTotalContext.Provider value={error ? null : meta?.total}>{toolbar}</ListTotalContext.Provider>
         </div>
-        <div className={flush ? undefined : 'p-4'}>{body}</div>
+        <div
+          className={
+            flush ? undefined : cn('p-4', split && 'rounded-xl border border-border/70 bg-card')
+          }
+        >
+          {body}
+        </div>
         {footer ? (
-          <div className="border-t border-divider px-4 py-3 empty:hidden">{footer}</div>
+          <div className={split ? 'pt-3 empty:hidden' : 'border-t border-divider px-4 py-3 empty:hidden'}>
+            {footer}
+          </div>
         ) : null}
       </Card>
     ) : (
@@ -107,7 +133,11 @@ function ListBody<T>({
   if (isLoading && !data.length) {
     return inToolbarCard(
       loadingState ?? (
-        <ListLoadingState bare={bare || Boolean(toolbar)} rows={5} variant={bare ? 'cards' : 'table'} />
+        <ListLoadingState
+          bare={bare || Boolean(toolbar)}
+          rows={5}
+          variant={bare || split ? 'cards' : 'table'}
+        />
       ),
       undefined,
       true,

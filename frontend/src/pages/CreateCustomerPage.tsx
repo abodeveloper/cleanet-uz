@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { ArrowLeft, UserPlus } from 'lucide-react';
 import {
   createCustomerSchema,
   useCreateCustomer,
@@ -12,7 +11,7 @@ import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
 import { PageHeader } from '@/components/common';
 import { Form } from '@/components/ui/form';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
 
 export function CreateCustomerPage() {
@@ -34,24 +33,13 @@ export function CreateCustomerPage() {
     <div className="space-y-6">
       <PageHeader
         title={t('customers.actions.new')}
-        description={t('customers.createDialog.description')}
-        icon={UserPlus}
-        action={
-          <Button variant="outline" onClick={() => navigate('/customers')}>
-            <ArrowLeft size={16} />
-            {t('common.actions.back')}
-          </Button>
-        }
+        back={{ to: '/customers', label: t('nav.customers') }}
       />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(handleCreate)} className="space-y-6">
           <Card>
-            <CardHeader>
-              <CardTitle>{t('customers.actions.new')}</CardTitle>
-              <CardDescription>{t('customers.createDialog.description')}</CardDescription>
-            </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
               <CustomerFormFields />
             </CardContent>
           </Card>

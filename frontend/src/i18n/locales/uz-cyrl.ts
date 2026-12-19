@@ -533,6 +533,7 @@ export const uzCyrl: TranslationSchema = {
       copyright: '© 2026 Cleanet',
     },
     actions: {
+      new: 'Янги',
       save: 'Сақлаш',
       saving: 'Сақланмоқда...',
       copy: 'Нусхалаш',
@@ -7881,6 +7882,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   orders: {
+    card: { open: 'Буюртмани очиш', callCustomer: 'Мижозга қўнғироқ' },
     title: 'Буюртмалар',
     description: 'Барча буюртмалар рўйхати ва ҳолати',
     searchPlaceholder: 'Буюртма № ёки мижоз',

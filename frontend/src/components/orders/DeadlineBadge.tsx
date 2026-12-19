@@ -7,6 +7,7 @@ import {
   type DeadlineSource,
   type DeadlineUrgency,
 } from '@/modules/orders/utils/deadline-urgency';
+import { deadlineSignal } from '@/components/orders/deadline-signal';
 import { cn } from '@/lib/utils';
 import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
 
@@ -75,18 +76,15 @@ export function DeadlineBadge({
   const source = sourceProp ?? resolved.source;
   const closedOutcome = closedOutcomeProp ?? resolved.closedOutcome;
 
+  const signal = deadlineSignal({ urgency, source, closedOutcome });
+  if (!signal) return null;
+
   if (closedOutcome === 'on_time' || closedOutcome === 'late') {
     const late = closedOutcome === 'late';
     // `visit` bu shoxga tushmaydi: joyida yuvishda yopilish natijasi
     // hisoblanmaydi (tashrif boshlanishi bilan ish tugashini solishtirish
     // har doim «kechikdi» berardi).
-    const label = late
-      ? source === 'delivery'
-        ? t('orderDeadline.lateDelivery')
-        : t('orderDeadline.latePromise')
-      : source === 'delivery'
-        ? t('orderDeadline.onTimeDelivery')
-        : t('orderDeadline.onTimePromise');
+    const label = t(signal.key);
     const title = late
       ? source === 'delivery'
         ? t('orderDeadline.lateDeliveryHint')
@@ -108,26 +106,10 @@ export function DeadlineBadge({
     );
   }
 
-  if (urgency !== 'overdue' && urgency !== 'today') return null;
-
   const isOverdue = urgency === 'overdue';
   const Icon = isOverdue ? AlertTriangle : CalendarClock;
 
-  const label = isOverdue
-    ? source === 'visit'
-      ? t('orderDeadline.overdueVisit')
-      : source === 'promise'
-        ? t('orderDeadline.overduePromise')
-        : source === 'delivery'
-          ? t('orderDeadline.overdueDelivery')
-          : t('orderDeadline.overdue')
-    : source === 'visit'
-      ? t('orderDeadline.todayVisit')
-      : source === 'promise'
-        ? t('orderDeadline.todayPromise')
-        : source === 'delivery'
-          ? t('orderDeadline.todayDelivery')
-          : t('orderDeadline.today');
+  const label = t(signal.key);
 
   const title = isOverdue
     ? source === 'visit'

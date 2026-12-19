@@ -1,6 +1,6 @@
 # Phone screens and page help
 
-Applies to: `frontend/src/components/common/ListToolbar.tsx`, `frontend/src/components/common/FilterSheet.tsx`, `frontend/src/components/common/list-sort.ts`, `frontend/src/pages/tasks/TaskCardFooter.tsx`, `frontend/src/components/layout/HeaderUserMenu.tsx`, `frontend/src/index.css`
+Applies to: `frontend/src/components/common/ListToolbar.tsx`, `frontend/src/components/common/FilterSheet.tsx`, `frontend/src/components/common/list-sort.ts`, `frontend/src/components/common/HeaderActions.tsx`, `frontend/src/components/orders/OrderPhoneCard.tsx`, `frontend/src/pages/tasks/TaskCardFooter.tsx`, `frontend/src/components/layout/HeaderUserMenu.tsx`, `frontend/src/index.css`
 Guard specs: none — check with `scripts/ui-check.mjs` (skill `ui-check`)
 Last verified: 2026-12-20
 
@@ -17,11 +17,25 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   column as the title, the rest under it in two columns with their names, actions last; only
   the sort buttons of the header stay. Names come from the header (`cardCells`). Comparison
   tables in reports keep `phone="scroll"`. The order list has its own card,
-  `OrderPhoneCard`, built from the SAME cells, so no badge or warning is lost. Rejected: a
+  `OrderPhoneCard` (next item). Rejected: a
   12-column table scrolled sideways; a hand-written `label` on every cell.
+- Order card (owner, 2026-12-20): each order is a SEPARATE card (`PaginatedListView`
+  `phoneCards`; glued rows were rejected) with only what a decision needs: number, urgent or
+  on-site badge, customer, sum, balance, status, ONE deadline line and the warnings. Place of
+  work, all dates, created time, call and delete are in the «⋯» sheet. A tap on the card opens
+  the order. Rejected: a tap opening the sheet (one more tap to reach the order); delete on the
+  card (pressed by accident).
 - The header has no menu button: the menu is «Boshqa» in the bottom bar, which is highlighted
   when the open page is not one of the bottom tabs. The header shows the brand and company.
-- Header actions fill their row (`PageHeader`); `MetricCard` goes two per row, the label wraps
+- Page actions (owner, 2026-12-20): `PageHeader` `primary` is ONE button next to the title
+  with a short name on phone («Yangi»), `menu` goes under «⋯»; desktop shows them all. Use
+  these in a new page. The old `action` (buttons fill their own rows) stays only until a page
+  is moved over: it pushed the list down by two rows.
+- Back (owner, 2026-12-20): `BackButton`, a 40 px «←» at the LEFT of the title, the list name
+  under the title; the same on desktop (`PageHeader` `back`). `DetailHeader` pages still have
+  the old link above the title and move over next. Rejected: that link (20 px high, hard to
+  tap) and a full-width «Orqaga» button on forms.
+- `MetricCard` goes two per row, the label wraps
   and is never cut, an odd last card takes the full row.
 - Filters open in ONE bottom sheet (`FilterSheet`, owner 2026-12-20): choices are visible
   buttons, the calendar opens only under «Boshqa oraliq», sorting is there too (`ListToolbar`

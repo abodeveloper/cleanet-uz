@@ -533,6 +533,7 @@ export const ru: TranslationSchema = {
       copyright: '© 2026 Cleanet',
     },
     actions: {
+      new: 'Создать',
       save: 'Сохранить',
       saving: 'Сохранение...',
       copy: 'Копировать',
@@ -7858,6 +7859,7 @@ export const ru: TranslationSchema = {
     },
   },
   orders: {
+    card: { open: 'Открыть заказ', callCustomer: 'Позвонить клиенту' },
     title: 'Заказы',
     description: 'Список всех заказов и их статусы',
     searchPlaceholder: '№ заказа или клиент',

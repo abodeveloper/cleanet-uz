@@ -102,23 +102,23 @@ export function VehiclesPage() {
         title={t('vehicles.title')}
         description={t('vehicles.description')}
         icon={Car}
-        action={
-          canEdit ? (
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => setPanel('zones')}>
-                <MapPinned className="size-4" />
-                {t('vehicles.zones.open')}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setPanel('rules')}>
-                <Settings2 className="size-4" />
-                {t('vehicles.rules.open')}
-              </Button>
-              <Button type="button" onClick={() => setAction({ kind: 'create' })}>
-                <Plus className="size-4" />
-                {t('vehicles.add')}
-              </Button>
-            </div>
-          ) : null
+        primary={
+          canEdit
+            ? {
+                label: t('vehicles.add'),
+                shortLabel: t('common.actions.add'),
+                icon: Plus,
+                onClick: () => setAction({ kind: 'create' }),
+              }
+            : null
+        }
+        menu={
+          canEdit
+            ? [
+                { label: t('vehicles.zones.open'), icon: MapPinned, onClick: () => setPanel('zones') },
+                { label: t('vehicles.rules.open'), icon: Settings2, onClick: () => setPanel('rules') },
+              ]
+            : []
         }
       />
 

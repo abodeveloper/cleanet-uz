@@ -533,6 +533,7 @@ export const en: TranslationSchema = {
       copyright: '© 2026 Cleanet',
     },
     actions: {
+      new: 'New',
       save: 'Save',
       saving: 'Saving...',
       copy: 'Copy',
@@ -7855,6 +7856,7 @@ export const en: TranslationSchema = {
     },
   },
   orders: {
+    card: { open: 'Open order', callCustomer: 'Call customer' },
     title: 'Orders',
     description: 'List of all orders and their status',
     searchPlaceholder: 'Order № or customer',

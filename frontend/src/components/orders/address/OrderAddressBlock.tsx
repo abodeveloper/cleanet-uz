@@ -187,7 +187,7 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
             <MapPin className="size-5" />
           </span>
           <span className="min-w-0 flex-1 text-sm text-amber-900 dark:text-amber-200">{t('operatorCall.addr.emptyHint')}</span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:flex-auto">
             <Button type="button" variant="outline" size="sm" onClick={() => setEditText(true)}>
               {t('operatorCall.addr.typeText')}
             </Button>
