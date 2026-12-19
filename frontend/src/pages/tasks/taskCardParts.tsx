@@ -670,7 +670,7 @@ export function TaskCardOrderRef({
       {orderHref ? (
         <Link
           to={orderHref}
-          className="rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="tap rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           {orderBadge}
         </Link>

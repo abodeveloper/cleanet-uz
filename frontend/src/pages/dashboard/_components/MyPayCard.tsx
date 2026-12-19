@@ -15,7 +15,7 @@ export function MyPayCard() {
   const workPay = hasWorkPay(useAuthStore((st) => st.user?.role));
 
   return (
-    <div className={workPay ? 'grid gap-4 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-2'}>
+    <div className={workPay ? 'grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-3' : 'grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2'}>
       <MetricCard
         label={t('dashboard.myStats.estEarnings')}
         value={data ? formatMoney(data.earned) : '—'}

@@ -48,7 +48,7 @@ export function DashboardHero({
                 {title}
               </h2>
               {subtitle ? (
-                <p className="mt-1.5 max-w-xl text-sm text-white/75">
+                <p className="mt-1.5 max-w-xl text-sm text-white/75 max-sm:hidden">
                   {subtitle}
                 </p>
               ) : null}
@@ -65,6 +65,11 @@ export function DashboardHero({
               </div>
             ) : null}
           </div>
+          {/* Telefonda izoh rasm ostida, to'liq enda: yonida tor ustunda besh
+              qatorga cho'zilib, tugmani pastga surardi. */}
+          {subtitle ? (
+            <p className="mt-2 text-sm text-white/75 sm:hidden">{subtitle}</p>
+          ) : null}
           {(cta || secondaryCta) && (
             <div className="mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:flex-wrap sm:gap-2.5">
               {cta ? (

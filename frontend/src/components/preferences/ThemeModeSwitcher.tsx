@@ -20,12 +20,12 @@ const MODES: { value: ThemeMode; icon: typeof Sun; labelKey: string }[] = [
 
 interface ThemeModeSwitcherProps {
   /** `menu` — boshqa ochiladigan menyu ichidagi band (profil menyusi). */
-  variant?: 'panel' | 'compact' | 'sidebar' | 'dropdown' | 'menu';
+  variant?: 'segment' | 'compact' | 'sidebar' | 'dropdown' | 'menu';
   className?: string;
 }
 
 export function ThemeModeSwitcher({
-  variant = 'panel',
+  variant = 'segment',
   className,
 }: ThemeModeSwitcherProps) {
   const { t } = useTranslation();
@@ -128,11 +128,38 @@ export function ThemeModeSwitcher({
     );
   }
 
+  if (variant === 'segment') {
+    return (
+      <div
+        role="radiogroup"
+        aria-label={t('theme.title')}
+        className={cn('flex gap-0.5 rounded-lg bg-muted p-0.5 dark:bg-white/8', className)}
+      >
+        {MODES.map(({ value, icon: Icon, labelKey }) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={theme === value}
+            aria-label={t(labelKey)}
+            title={t(labelKey)}
+            onClick={() => applyTheme(value)}
+            className={cn(
+              'flex h-9 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors',
+              theme === value && 'bg-card text-foreground shadow-sm dark:bg-white/20',
+            )}
+          >
+            <Icon className="size-[18px]" />
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
-        'grid grid-cols-3 gap-1.5',
-        variant === 'sidebar' && 'gap-1',
+        'grid grid-cols-3 gap-1',
         className,
       )}
     >
@@ -145,13 +172,9 @@ export function ThemeModeSwitcher({
             onClick={() => applyTheme(value)}
             className={cn(
               'flex flex-col items-center gap-1.5 rounded-md px-2 py-2.5 text-[11px] font-medium transition-all',
-              variant === 'sidebar'
-                ? active
-                  ? 'bg-sidebar-muted/20 text-sidebar-foreground'
-                  : 'text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-                : active
-                  ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
+              active
+                ? 'bg-sidebar-muted/20 text-sidebar-foreground'
+                : 'text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground',
             )}
           >
             <Icon className="size-4" />

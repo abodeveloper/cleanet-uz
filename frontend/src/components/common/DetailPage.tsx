@@ -84,7 +84,7 @@ export function DetailHeader({
           </div>
         </div>
         {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>*:not(.size-10)]:flex-auto">{actions}</div>
         ) : null}
       </div>
     </div>

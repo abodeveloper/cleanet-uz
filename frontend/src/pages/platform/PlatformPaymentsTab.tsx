@@ -108,55 +108,56 @@ export function PlatformPaymentsTab({ kind }: { kind: PlatformPaymentKind }) {
         />
       </div>
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('platformPayments.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={{
-              period: filters.period,
-              dateFrom: filters.dateFrom,
-              dateTo: filters.dateTo,
-            }}
-            onChange={setFilters}
-            label={t('common.dateFilter.byPayment')}
+      <PaginatedListView<PlatformPaymentRow>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('platformPayments.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={{
+                  period: filters.period,
+                  dateFrom: filters.dateFrom,
+                  dateTo: filters.dateTo,
+                }}
+                onChange={setFilters}
+                label={t('common.dateFilter.byPayment')}
+              />
+            }
+            filters={[
+              {
+                key: 'status',
+                label: t('common.fields.status'),
+                value: filters.status,
+                options: PLATFORM_PAYMENT_STATUSES.map((status) => ({
+                  value: status,
+                  label: t(`subscription.invoiceStatus.${status}`),
+                })),
+                onChange: (value) => setFilter('status', value),
+              },
+              {
+                key: 'method',
+                label: t('common.fields.paymentMethod'),
+                value: filters.method,
+                // SMS balansi faqat Click yoki super admin qo'lda to'ldiradi.
+                options:
+                  kind === 'sms'
+                    ? [
+                        { value: 'click', label: t('subscription.methods.click') },
+                        { value: 'manual', label: t('platformPayments.manual') },
+                      ]
+                    : PLATFORM_PAYMENT_METHODS.map((method) => ({
+                        value: method,
+                        label: t(`subscription.methods.${method}`),
+                      })),
+                onChange: (value) => setFilter('method', value),
+              },
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
           />
         }
-        filters={[
-          {
-            key: 'status',
-            label: t('common.fields.status'),
-            value: filters.status,
-            options: PLATFORM_PAYMENT_STATUSES.map((status) => ({
-              value: status,
-              label: t(`subscription.invoiceStatus.${status}`),
-            })),
-            onChange: (value) => setFilter('status', value),
-          },
-          {
-            key: 'method',
-            label: t('common.fields.paymentMethod'),
-            value: filters.method,
-            // SMS balansi faqat Click yoki super admin qo'lda to'ldiradi.
-            options:
-              kind === 'sms'
-                ? [
-                    { value: 'click', label: t('subscription.methods.click') },
-                    { value: 'manual', label: t('platformPayments.manual') },
-                  ]
-                : PLATFORM_PAYMENT_METHODS.map((method) => ({
-                    value: method,
-                    label: t(`subscription.methods.${method}`),
-                  })),
-            onChange: (value) => setFilter('method', value),
-          },
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <PaginatedListView<PlatformPaymentRow>
         queryKey={['platform', 'payments', listParams]}
         url="/platform/payments"
         params={listParams}

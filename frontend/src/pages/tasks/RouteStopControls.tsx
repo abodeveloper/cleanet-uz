@@ -31,7 +31,7 @@ export function ExpandToggle({
         // Faqat VERTIKAL manfiy chekka: gorizontal `-m` hover kvadratini
         // kartaning ichki chizig'idan 6px o'ngga chiqarib, tepadagi banner
         // bilan bir chiziqda turmasdi.
-        className="-my-1.5 flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground dark:hover:bg-white/10"
+        className="-my-1.5 flex size-8 max-sm:size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground dark:hover:bg-white/10"
       >
         <ChevronDown
           className={cn(

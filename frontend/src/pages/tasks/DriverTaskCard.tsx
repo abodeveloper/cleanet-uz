@@ -1315,7 +1315,7 @@ export function DriverTaskCard({
   return (
     <Card
       className={cn(
-        "overflow-hidden",
+        "overflow-clip",
         orderCardHighlightClass({
           orderType: task.orderType,
           isUrgent: task.isUrgent,
@@ -1923,7 +1923,7 @@ export function DriverTaskCard({
                           type="button"
                           size="icon"
                           variant={hasEvidence ? "secondary" : "outline"}
-                          className="size-8"
+                          className="size-8 max-sm:size-9"
                           onClick={() => openEvidence(item)}
                           aria-label={
                             hasEvidence
@@ -1958,7 +1958,7 @@ export function DriverTaskCard({
       ) : null}
 
       {showRouteOrder || secondaryActions.length > 0 || primaryAction ? (
-        <div className="border-t border-border/70 bg-muted/30">
+        <div className="border-t border-border/70 bg-muted/30 max-lg:contents">
           {showRouteOrder ? (
             <div className="flex items-center justify-end gap-1.5 px-4 py-2.5 sm:px-6">
               <HintTooltip label={t("tasks.driver.routeMoveUp")}>

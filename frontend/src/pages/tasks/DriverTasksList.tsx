@@ -99,38 +99,42 @@ export function DriverTasksList({
 
   return (
     <div className="space-y-4">
-      <ListToolbar
-        search={filters.search}
-        onSearchChange={filters.setSearch}
-        searchPlaceholder={t('tasks.driver.searchPlaceholder')}
-        dateFilter={
-          isHistory ? (
-            <DateRangeFilter
-              value={dateRangeValue}
-              onChange={filters.setFilters}
-              label={t('common.dateFilter.byDone')}
-            />
-          ) : undefined
-        }
-        onClear={filters.clearAll}
-        showClear={filters.hasActiveFilters}
-      />
-      {showUrgency && (
-        <FilterCountChips
-          activeValue={filters.filters.urgency}
-          onSelect={(value) => filters.setFilter('urgency', value)}
-          items={URGENCY_FILTERS.map((key) => ({
-            value: key === 'all' ? '' : key,
-            label: t(`tasks.warehouse.filters.${key}`),
-            count: counts
-              ? key === 'all'
-                ? counts.total
-                : counts[key]
-              : undefined,
-          }))}
-        />
-      )}
       <PaginatedListView<DriverTask>
+        above={
+          <>
+            <ListToolbar
+              search={filters.search}
+              onSearchChange={filters.setSearch}
+              searchPlaceholder={t('tasks.driver.searchPlaceholder')}
+              dateFilter={
+                isHistory ? (
+                  <DateRangeFilter
+                    value={dateRangeValue}
+                    onChange={filters.setFilters}
+                    label={t('common.dateFilter.byDone')}
+                  />
+                ) : undefined
+              }
+              onClear={filters.clearAll}
+              showClear={filters.hasActiveFilters}
+            />
+            {showUrgency && (
+              <FilterCountChips
+                activeValue={filters.filters.urgency}
+                onSelect={(value) => filters.setFilter('urgency', value)}
+                items={URGENCY_FILTERS.map((key) => ({
+                  value: key === 'all' ? '' : key,
+                  label: t(`tasks.warehouse.filters.${key}`),
+                  count: counts
+                    ? key === 'all'
+                      ? counts.total
+                      : counts[key]
+                    : undefined,
+                }))}
+              />
+            )}
+          </>
+        }
         bare
         queryKey={queryKeys.orders.myTasks(params)}
         url="/orders/my-tasks"

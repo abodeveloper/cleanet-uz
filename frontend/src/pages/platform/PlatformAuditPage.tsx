@@ -89,48 +89,49 @@ export function PlatformAuditPage() {
         }
       />
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('platformAudit.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={{
-              period: filters.period,
-              dateFrom: filters.dateFrom,
-              dateTo: filters.dateTo,
-            }}
-            onChange={setFilters}
-            label={t('common.dateFilter.byCreated')}
+      <PaginatedListView<PlatformAuditRow>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('platformAudit.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={{
+                  period: filters.period,
+                  dateFrom: filters.dateFrom,
+                  dateTo: filters.dateTo,
+                }}
+                onChange={setFilters}
+                label={t('common.dateFilter.byCreated')}
+              />
+            }
+            filters={[
+              {
+                key: 'entityType',
+                label: t('auditHub.domain.colEntity'),
+                value: filters.entityType,
+                options: PLATFORM_AUDIT_ENTITY_TYPES.map((type) => ({
+                  value: type,
+                  label: t(`auditHub.domain.entity.${type}`),
+                })),
+                onChange: (value) => setFilter('entityType', value),
+              },
+              {
+                key: 'action',
+                label: t('auditHub.domain.colAction'),
+                value: filters.action,
+                options: PLATFORM_AUDIT_ACTIONS.map((action) => ({
+                  value: action,
+                  label: t(`auditHub.domain.action.${action}`),
+                })),
+                onChange: (value) => setFilter('action', value),
+              },
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
           />
         }
-        filters={[
-          {
-            key: 'entityType',
-            label: t('auditHub.domain.colEntity'),
-            value: filters.entityType,
-            options: PLATFORM_AUDIT_ENTITY_TYPES.map((type) => ({
-              value: type,
-              label: t(`auditHub.domain.entity.${type}`),
-            })),
-            onChange: (value) => setFilter('entityType', value),
-          },
-          {
-            key: 'action',
-            label: t('auditHub.domain.colAction'),
-            value: filters.action,
-            options: PLATFORM_AUDIT_ACTIONS.map((action) => ({
-              value: action,
-              label: t(`auditHub.domain.action.${action}`),
-            })),
-            onChange: (value) => setFilter('action', value),
-          },
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <PaginatedListView<PlatformAuditRow>
         queryKey={['platform', 'audit', params]}
         url="/platform/audit"
         params={params}

@@ -273,6 +273,27 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Telefondagi pastki menyu: iPhone chizig'i bo'lmasa ham yozuv ekran chetiga
+   yopishmasin. Balandligi `--tabbar-height` bilan hisobga olinadi. */
+:root {
+  --tabbar-height: calc(4.1rem + max(env(safe-area-inset-bottom, 0px), 0.75rem));
+}
+
+.safe-tabbar {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
+}
+
+/* Kichik belgi (izoh, raqam, rasm): ko'rinishi o'zgarmaydi, barmoq tegadigan
+   joyi kengayadi. Oddiy tugmaga emas — unga haqiqiy o'lcham beriladi. */
+.tap {
+  position: relative;
+}
+.tap::after {
+  content: '';
+  position: absolute;
+  inset: -0.75rem;
+}
+
 .table-scroll {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -280,6 +301,85 @@ body {
 
 .table-scroll table {
   min-width: 560px;
+}
+
+/*
+  Telefonda jadval qatori — karta (`Table phone="cards"`). Qoidalar qatlamsiz:
+  kataklardagi `whitespace-nowrap`, `min-w-*` utilitalaridan ustun tursin.
+*/
+@media (max-width: 639px) {
+  .table-cards {
+    overflow: visible;
+  }
+  .table-cards table {
+    display: block;
+    min-width: 0;
+  }
+  .table-cards tbody {
+    display: block;
+  }
+
+  /* Ustun nomi kartaning o'zida, saralash esa filtr oynasida. */
+  .table-cards thead {
+    display: none;
+  }
+
+  .table-cards tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem 1rem;
+    padding: 0.875rem 1rem;
+  }
+  .table-cards tbody td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table-cards tbody td[data-cell='index'],
+  .table-cards tbody td:empty {
+    display: none;
+  }
+  .table-cards tbody td[data-cell='field']::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    color: var(--color-muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1rem;
+  }
+  .table-cards tbody td[data-cell='title'],
+  .table-cards tbody td[data-cell='wide'] {
+    grid-column: 1 / -1;
+  }
+  .table-cards tbody td[data-cell='title'] {
+    padding-right: 2rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  /* Belgi ustuni (ochish strelkasi, belgilash katagi) — o'ng burchakda. */
+  .table-cards tbody td[data-cell='mark'] {
+    position: absolute;
+    top: 0.875rem;
+    right: 1rem;
+  }
+  /* Amallar — oxirida, o'z qatorida; nomsiz, tugmalar o'zi aytib turibdi. */
+  .table-cards tbody td[data-cell='field']:last-child:has(button, a) {
+    grid-column: 1 / -1;
+  }
+  .table-cards tbody td[data-cell='field']:last-child:has(button, a)::before {
+    display: none;
+  }
+  .table-cards tbody td[data-cell='field']:last-child:has(button, a) > .flex {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }
 
 @keyframes loading-bar {

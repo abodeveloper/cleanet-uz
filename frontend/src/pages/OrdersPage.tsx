@@ -16,9 +16,12 @@ import {
   SortableTableHead,
   TableIndexHead,
   TableIndexCell,
-  DateRangeFilter
+  DateRangeFilter,
+  listSort,
+  type ListFilterConfig,
 } from "@/components/common";
 import { useListFilters } from "@/hooks/useListFilters";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useOrderViewCounts } from "@/modules/orders/hooks/useOrders";
 import { Button } from "@/components/ui/button";
 import { OrderStatusCell } from "@/components/orders/OrderStatusCell";
@@ -26,6 +29,7 @@ import { OrderAttentionCell } from "@/components/orders/OrderAttentionCell";
 import { OrderPaymentBalanceCell } from "@/components/orders/OrderPaymentBalanceCell";
 import { FulfillmentModeBadge } from "@/components/orders/FulfillmentModeBadge";
 import { OrderBadges } from "@/pages/tasks/taskCardParts";
+import { OrderPhoneCard } from "@/components/orders/OrderPhoneCard";
 import { OrderDeadlineCell } from "@/components/orders/OrderDeadlineCell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -56,6 +60,7 @@ export function OrdersPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { formatDateTime, formatDateTimeCompact } = useFormatDate();
+  const isPhone = useMediaQuery("(max-width: 639px)");
   const { orderStatus, orderStatusOnSite } = useLabels();
   const user = useAuthStore((s) => s.user);
   // Obuna tugagan bo'lsa yaratish tugmasi ko'rsatilmaydi — sahifa ochilsa ham
@@ -79,7 +84,10 @@ export function OrdersPage() {
     params,
     sortBy,
     sortOrder,
-    toggleSort} = useListFilters(
+    toggleSort,
+    setSort,
+    resetFilters,
+  } = useListFilters(
     {
       status: "",
       /*
@@ -228,10 +236,7 @@ export function OrdersPage() {
    * doiralar shu tariqa yo'qoladi, ma'lumot esa qoladi.
    */
   const toolbarFilters = useMemo(() => {
-    const withCount = (label: string, count?: number) =>
-      count == null ? label : `${label} (${count})`;
-
-    const list = [];
+    const list: ListFilterConfig[] = [];
 
     if (showFulfillmentFilter) {
       list.push({
@@ -241,30 +246,31 @@ export function OrdersPage() {
         options: [
           {
             value: "workshop",
-            label: withCount(
-              t("fulfillmentMode.workshop"),
-              viewCounts?.workshop,
-            ),
+            label: t("fulfillmentMode.workshop"),
+            count: viewCounts?.workshop,
           },
           {
             value: "on_site",
-            label: withCount(
-              t("fulfillmentMode.on_site"),
-              viewCounts?.onSite,
-            ),
+            label: t("fulfillmentMode.on_site"),
+            count: viewCounts?.onSite,
           },
         ],
         onChange: setFulfillmentMode,
       });
     }
 
-    list.push({
-      key: "status",
-      label: t("orders.filters.status"),
-      value: filters.status,
-      options: statusFilterOptions,
-      onChange: (value: string) => setFilter("status", value),
-    });
+    // «Holat» filtri YO'Q (egasi, 2026-12-20): bosqich tablari va «Diqqat»
+    // yetadi, holat qatorning o'zida. Eski havola (`?status=`) bilan kelinsa
+    // ko'rinadi — ro'yxat bildirmasdan qisqarib turmasin.
+    if (filters.status) {
+      list.push({
+        key: "status",
+        label: t("orders.filters.status"),
+        value: filters.status,
+        options: statusFilterOptions,
+        onChange: (value: string) => setFilter("status", value),
+      });
+    }
 
     // Arxivda diqqat ma'nosiz — yopilgan buyurtma «kechikkan» bo'lib
     // kutmaydi. Joyida yuvishda esa tur ham, shoshilinch ham yo'q.
@@ -276,31 +282,26 @@ export function OrdersPage() {
         options: [
           {
             value: "overdue",
-            label: withCount(
-              t("orders.quickFilters.overdue"),
-              viewCounts?.overdue,
-            ),
+            label: t("orders.quickFilters.overdue"),
+            count: viewCounts?.overdue,
           },
           {
             value: "today",
-            label: withCount(t("orders.focus.today"), viewCounts?.today),
+            label: t("orders.focus.today"),
+            count: viewCounts?.today,
           },
           ...(isOnSiteView
             ? []
             : [
                 {
                   value: "urgent",
-                  label: withCount(
-                    t("orders.quickFilters.urgent"),
-                    viewCounts?.urgent,
-                  ),
+                  label: t("orders.quickFilters.urgent"),
+            count: viewCounts?.urgent,
                 },
                 {
                   value: "express",
-                  label: withCount(
-                    t("orders.quickFilters.express"),
-                    viewCounts?.express,
-                  ),
+                  label: t("orders.quickFilters.express"),
+            count: viewCounts?.express,
                 },
               ]),
         ],
@@ -352,6 +353,17 @@ export function OrdersPage() {
     });
   };
 
+  const phoneSort = listSort({ sortBy, sortOrder, setSort }, [
+    { value: "createdAt:desc", label: t("common.sort.newest") },
+    { value: "createdAt:asc", label: t("common.sort.oldest") },
+    { value: "totalAmount:desc", label: t("common.sort.amountHigh") },
+    { value: "totalAmount:asc", label: t("common.sort.amountLow") },
+    { value: "customer:asc", label: t("common.sort.customer") },
+    { value: "status:asc", label: t("common.sort.status") },
+  ]);
+  const hasSheetChoice =
+    Object.entries(filters).some(([key, value]) => key !== "stage" && value);
+
   const dateRangeValue = {
     period: filters.period,
     dateFrom: filters.dateFrom,
@@ -363,28 +375,27 @@ export function OrdersPage() {
         title={t("orders.title")}
         description={t("orders.description")}
         icon={ShoppingBag}
+        titleAdornment={
+          <StatusGlossaryDialog
+            compact
+            variant={
+              fulfillmentScope === "on_site"
+                ? "on_site"
+                : fulfillmentScope === "workshop"
+                  ? "order"
+                  : "orders"
+            }
+          />
+        }
         action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <StatusGlossaryDialog
-              variant={
-                fulfillmentScope === "on_site"
-                  ? "on_site"
-                  : fulfillmentScope === "workshop"
-                    ? "order"
-                    : "orders"
-              }
-            />
-            {showCreate ? (
-              /* Telefonda asosiy amal — yordam tugmalari ostida o'z
-                 qatorida, to'liq enda. */
-              <Button asChild className="w-full justify-center sm:w-auto">
-                <Link to="/orders/new">
-                  <Plus size={16} />
-                  {t("nav.newOrder")}
-                </Link>
-              </Button>
-            ) : null}
-          </div>
+          showCreate ? (
+            <Button asChild>
+              <Link to="/orders/new">
+                <Plus size={16} />
+                {t("nav.newOrder")}
+              </Link>
+            </Button>
+          ) : null
         }
       />
 
@@ -438,7 +449,10 @@ export function OrdersPage() {
               />
             }
             filters={toolbarFilters}
-            showClear={hasNarrowing}
+            showClear={hasSheetChoice}
+            onClear={() => resetFilters(["stage"])}
+            sort={phoneSort}
+            resultsLabel={(count) => t("orders.filters.showResults", { count })}
           />
         }
         queryKey={queryKeys.orders.all}
@@ -462,7 +476,9 @@ export function OrdersPage() {
             yopishib, belgilar yo'qolgan edi. Surilganda qaysi buyurtma ekani
             yo'qolmasin — buyurtma raqami chapda qotib turadi.
           */
-          <Table className="sm:[&_td]:px-4 sm:[&_th]:px-4">
+          <Table phone="cards" className="sm:[&_td]:px-4 sm:[&_th]:px-4">
+            {/* Telefonda saralash filtr oynasida. */}
+            {isPhone ? null : (
             <TableHeader>
               <TableRow>
                 <TableIndexHead />
@@ -523,8 +539,30 @@ export function OrdersPage() {
                 </TableHead>
               </TableRow>
             </TableHeader>
+            )}
             <TableBody>
               {orders.map((order, index) => {
+                const deletable =
+                  showDelete &&
+                  order.status === "pending" &&
+                  Number(order.paidAmount) === 0;
+                if (isPhone) {
+                  return (
+                    <TableRow
+                      key={order.id}
+                      className="cursor-pointer active:bg-muted/60"
+                      onClick={() => navigate(`/orders/${order.id}`)}
+                    >
+                      <TableCell colSpan={2}>
+                        <OrderPhoneCard
+                          order={order}
+                          showMode={showModeColumn}
+                          onDelete={deletable ? () => setDeleteTarget(order) : undefined}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
                 return (
                   <TableRow
                     key={order.id}
@@ -627,9 +665,7 @@ export function OrdersPage() {
                         >
                           <Eye className="size-4" />
                         </IconActionButton>
-                        {showDelete &&
-                          order.status === "pending" &&
-                          Number(order.paidAmount) === 0 && (
+                        {deletable && (
                             <IconActionButton
                               label={t("common.actions.delete")}
                               className="text-destructive hover:bg-destructive/10 hover:text-destructive"

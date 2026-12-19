@@ -7,6 +7,7 @@ import { Pagination, usePaginatedQuery } from '@/modules/pagination';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
+import { ListTotalContext } from './list-toolbar-context';
 import { EmptyState, ErrorAlert, ListLoadingState } from './PageHeader';
 import { getErrorMessage } from '@/lib/app-toast';
 
@@ -40,13 +41,31 @@ interface PaginatedListViewProps<T> {
    * yozayotgan odamning qidiruv maydoni fokusni yo'qotardi.
    */
   toolbar?: ReactNode;
+  /**
+   * Ro'yxat ustidagi qidiruv/filtr (o'z kartasida). Shu yerda berilsa telefon
+   * filtr oynasi natija sonini biladi; yonma-yon qo'yilsa — bilmaydi.
+   */
+  above?: ReactNode;
   children: (data: T[], context: PaginatedListRenderContext) => ReactNode;
 }
 
-export function PaginatedListView<T>({
-  queryKey,
-  url,
-  params,
+/** `above` doim bir joyda turadi: ro'yxat holati almashsa ham fokus qolsin. */
+export function PaginatedListView<T>(props: PaginatedListViewProps<T>) {
+  const { above, queryKey, url, params, refetchInterval } = props;
+  const query = usePaginatedQuery<T>(queryKey, url, { params, refetchInterval });
+  const body = <ListBody {...props} query={query} />;
+  if (!above) return body;
+  return (
+    <>
+      <ListTotalContext.Provider value={query.error ? null : query.meta?.total}>
+        {above}
+      </ListTotalContext.Provider>
+      {body}
+    </>
+  );
+}
+
+function ListBody<T>({
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -54,18 +73,13 @@ export function PaginatedListView<T>({
   hasActiveFilters,
   onClearFilters,
   bare = false,
-  refetchInterval,
   loadingState,
   toolbar,
   children,
-}: PaginatedListViewProps<T>) {
+  query,
+}: PaginatedListViewProps<T> & { query: ReturnType<typeof usePaginatedQuery<T>> }) {
   const { t } = useTranslation();
-  const { data, meta, page, limit, isLoading, isFetching, error, goToPage, setLimit } =
-    usePaginatedQuery<T>(
-    queryKey,
-    url,
-    { params, refetchInterval },
-  );
+  const { data, meta, page, limit, isLoading, isFetching, error, goToPage, setLimit } = query;
 
   const rowOffset = (page - 1) * limit;
   const isPhone = useMediaQuery('(max-width: 639px)');
@@ -74,7 +88,9 @@ export function PaginatedListView<T>({
   const inToolbarCard = (body: ReactNode, footer?: ReactNode, flush = false) =>
     toolbar ? (
       <Card className="overflow-hidden shadow-[var(--shadow-card)]">
-        <div className="border-b border-divider p-3">{toolbar}</div>
+        <div className="border-b border-divider p-3">
+          <ListTotalContext.Provider value={error ? null : meta?.total}>{toolbar}</ListTotalContext.Provider>
+        </div>
         <div className={flush ? undefined : 'p-4'}>{body}</div>
         {footer ? (
           <div className="border-t border-divider px-4 py-3 empty:hidden">{footer}</div>

@@ -75,6 +75,27 @@ export function useListSort({
     [defaultSortBy, defaultSortOrder, setSearchParams],
   );
 
+  /** Aniq tanlov (telefondagi «Saralash»): odatiysi URL ga yozilmaydi. */
+  const setSort = useCallback(
+    (column: string, order: SortOrder) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (column === defaultSortBy && order === defaultSortOrder) {
+            next.delete(SORT_BY_PARAM);
+            next.delete(SORT_ORDER_PARAM);
+          } else {
+            next.set(SORT_BY_PARAM, column);
+            next.set(SORT_ORDER_PARAM, order);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [defaultSortBy, defaultSortOrder, setSearchParams],
+  );
+
   const clearSort = useCallback(() => {
     setSearchParams(
       (prev) => {
@@ -104,6 +125,7 @@ export function useListSort({
     sortBy,
     sortOrder,
     toggleSort,
+    setSort,
     clearSort,
     sortParams,
     isSortActive,

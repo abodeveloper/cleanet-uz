@@ -1373,7 +1373,7 @@ export function canAccessRoute(
     );
   }
 
-  if (pathname === '/' || pathname === '/settings' || pathname === '/platform') {
+  if (pathname === '/' || pathname === '/settings') {
     return true;
   }
 

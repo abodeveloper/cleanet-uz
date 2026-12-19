@@ -624,11 +624,14 @@ export const en: TranslationSchema = {
       placeholder: 'Search...',
       noResults: 'No results found',
     },
-    sort: { title: 'Sort', asc: 'Ascending', desc: 'Descending', hint: 'Tap the same column again to reverse the order.' },
+    sort: { title: 'Sort', asc: 'Ascending', desc: 'Descending', hint: 'Tap the same column again to reverse the order.',
+      newest: 'Newest first', oldest: 'Oldest first', amountHigh: 'Highest amount', amountLow: 'Lowest amount', customer: 'By customer name', status: 'By status', name: 'By name (A–Z)', phone: 'By phone number', account: 'Active accounts first', expiresSoon: 'Expiring soon', debtHigh: 'Highest debt', segment: 'By profile', source: 'By source' },
     filters: {
       title: 'Filters',
       all: '{{label}}: all',
       clear: 'Clear filters',
+      show: 'Show',
+      showResults: 'Show results: {{count}}',
     },
     emptyFiltered: {
       title: 'No results found',
@@ -666,7 +669,6 @@ export const en: TranslationSchema = {
     logout: 'Log out',
     settings: 'Settings',
     more: 'More',
-    openMenu: 'Open menu',
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
     superAdmin: 'Super Admin',
@@ -2385,7 +2387,7 @@ export const en: TranslationSchema = {
     },
     overdue: 'Past deadline',
     noDue: 'No deadline set',
-    searchPlaceholder: 'Order number, customer or item code',
+    searchPlaceholder: 'Order, customer or code',
     actions: {
       resolve: 'Close case',
       reopen: 'Reopen',
@@ -5954,7 +5956,7 @@ export const en: TranslationSchema = {
       title: 'Finance changes journal',
       description:
         'Who changed what and when: expenses, employee payments, bonuses/penalties or payments edited, deleted or refunded.',
-      searchPlaceholder: 'Search by actor, note or ID…',
+      searchPlaceholder: 'Actor, note or ID',
       filterAll: 'All',
       colAction: 'Action',
       colEntity: 'Type',
@@ -7855,8 +7857,8 @@ export const en: TranslationSchema = {
   orders: {
     title: 'Orders',
     description: 'List of all orders and their status',
-    searchPlaceholder: 'Order № or customer name...',
-    filters: { status: 'Status', orderType: 'Type', urgent: 'Urgent', fulfillmentMode: 'Fulfillment', focus: 'Attention' },
+    searchPlaceholder: 'Order № or customer',
+    filters: { status: 'Status', orderType: 'Type', urgent: 'Urgent', fulfillmentMode: 'Fulfillment', focus: 'Attention', showResults: 'Show orders: {{count}}' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Closed' },
     focus: { all: 'All', today: 'Today' },
@@ -8437,7 +8439,7 @@ export const en: TranslationSchema = {
     },
     allCalls: {
       logCall: 'Log a call',
-      searchPlaceholder: 'Customer, phone, notes, or order...',
+      searchPlaceholder: 'Customer, phone or note',
       empty: {
         title: 'No calls yet',
         description: 'Logged operator calls will appear here',
@@ -9408,7 +9410,7 @@ export const en: TranslationSchema = {
     onSite: {
       title: 'On-site wash tasks',
       description: 'Wash orders at the customer location from arrival through completion',
-      searchPlaceholder: 'Order № or customer name...',
+      searchPlaceholder: 'Order № or customer',
       stages: {
         pool: 'Unassigned orders',
         assigned: 'Assigned',
@@ -9499,7 +9501,7 @@ export const en: TranslationSchema = {
       title: 'My tasks',
       description: 'Active orders assigned to you by the operator',
       descriptionV3: 'Pickup and delivery tasks — all actions inline',
-      searchPlaceholder: 'Order № or customer name...',
+      searchPlaceholder: 'Order № or customer',
       empty: 'No assigned tasks yet',
       viewList: 'List',
       viewMap: 'Map',
@@ -9936,7 +9938,7 @@ export const en: TranslationSchema = {
       title: 'Ready orders',
       description:
         'Packaged orders — agree delivery time with the customer. After scheduling they stay under «Scheduled»; if still in the workshop they also appear on «Workshop dispatch».',
-      searchPlaceholder: 'Order № or customer name...',
+      searchPlaceholder: 'Order № or customer',
       empty: 'No ready orders',
       tabUnscheduled: 'Unscheduled',
       tabScheduled: 'Scheduled',
@@ -10105,7 +10107,7 @@ export const en: TranslationSchema = {
     warehouse: {
       title: 'Warehouse',
       description: 'Orders placed in temporary storage. Schedule delivery when the customer is ready.',
-      searchPlaceholder: 'Order #, customer or location...',
+      searchPlaceholder: 'Order, customer or place',
       stage: {
         pending: 'To place',
         stored: 'In warehouse',
@@ -10172,7 +10174,7 @@ export const en: TranslationSchema = {
           pack: 'On rack',
         },
       },
-      searchPlaceholder: 'Order #, short ID or customer…',
+      searchPlaceholder: 'Order, ID or customer',
       section: {
         drying: 'Drying',
         packaging_rack: 'Packaging rack',
@@ -10207,7 +10209,7 @@ export const en: TranslationSchema = {
       titleWasher: 'Washing tasks',
       titlePackager: 'Packaging tasks',
       description: 'Items waiting for washing or packaging',
-      searchPlaceholder: 'Short ID, customer or order №...',
+      searchPlaceholder: 'Order, ID or customer',
       empty: 'No waiting items',
       tabQueued: 'Needs washing',
       tabWashing: 'Washing',
@@ -10638,13 +10640,13 @@ export const en: TranslationSchema = {
     noteLabel: 'Note (optional)',
     notePlaceholder: 'e.g. handed over at cashier',
     settleConfirm: 'Mark settled',
-    searchPlaceholder: 'Order №, customer, employee or reject reason…',
+    searchPlaceholder: 'Order, customer or staff',
   },
   cashHandover: {
     title: 'Accept payment',
     description:
       'Payments from drivers and on-site washers awaiting acceptance',
-    searchPlaceholder: 'Order №, customer or staff...',
+    searchPlaceholder: 'Order, customer or staff',
     filters: { driver: 'Collector' },
     emptyTitle: 'No pending payments',
     emptyDescription: 'When staff collect a payment, it will appear here',
@@ -12146,7 +12148,7 @@ export const en: TranslationSchema = {
     title: 'Payments received',
     description:
       'How much each company paid: subscription payments and SMS balance top-ups.',
-    searchPlaceholder: 'Company, note, or external ID…',
+    searchPlaceholder: 'Company, note or ID',
     empty: 'No payments yet',
     stats: {
       paidAmount: 'Received',
@@ -12715,7 +12717,7 @@ export const en: TranslationSchema = {
     orders: {
       title: 'Orders journal',
       description: 'Order actions: who changed what and when.',
-      searchPlaceholder: 'Order #, short ID or name…',
+      searchPlaceholder: 'Order, ID or name',
       empty: 'No order activity',
       colOrder: 'Order',
       colType: 'Action type',
@@ -12806,7 +12808,7 @@ export const en: TranslationSchema = {
       title: 'Security journal',
       description:
         'Who signed in, when and from where: logins and password changes.',
-      searchPlaceholder: 'Search by name, phone or IP…',
+      searchPlaceholder: 'Name, phone or IP',
       colEvent: 'Event',
       colResult: 'Result',
       colDetail: 'Detail',
@@ -12915,7 +12917,7 @@ export const en: TranslationSchema = {
     tab: 'Telephony',
     description:
       'Calls logged automatically from IP telephony. Operators enter nothing by hand.',
-    searchPlaceholder: 'Search by number or customer name',
+    searchPlaceholder: 'Number or customer name',
     unknownCustomer: 'Unknown number',
     hasRecording: 'Recording available',
     direction: {
@@ -14596,323 +14598,6 @@ export const en: TranslationSchema = {
       title: 'Interface settings',
       description: 'Manage language and theme here',
     },
-  },
-  platformAbout: {
-    title: 'Cleanet',
-    description: 'Management system for carpet and upholstery cleaning companies',
-    openHint: 'About Cleanet and contacts',
-    heroEyebrow: 'ERP for cleaning companies',
-    heroHeadline: 'Run the whole company from one system',
-    heroLead:
-      'From the first customer call to the final payment — orders, workshop, logistics, cash desk, and team in one place. Every step is recorded, every amount lands in a report.',
-    ctaTelegram: 'Message on Telegram',
-    ctaCall: 'Call us',
-    ctaEmail: 'Send an email',
-    ctaAllContacts: 'All contact channels',
-    principlesLabel: 'Working principles',
-    principle: {
-      traceability: 'Every item is traceable from intake to handover',
-      roles: 'Every employee sees only their own task',
-      connected: 'Workshop, logistics, and finance run as one chain',
-    },
-    stat: {
-      modes: {
-        label: 'Service modes',
-        hint: 'Workshop cleaning and on-site cleaning',
-      },
-      roles: {
-        label: 'Staff roles',
-        hint: 'From owner to on-site cleaner',
-      },
-      modules: {
-        label: 'Work areas',
-        hint: 'From order intake to analytics',
-      },
-      languages: {
-        label: 'Interface languages',
-        hint: 'Uzbek (Latin, Cyrillic), Russian, English',
-      },
-    },
-    aboutEyebrow: 'Product',
-    aboutTitle: 'A system that speaks your trade',
-    aboutText:
-      'Cleanet is tailored to the real workflow of carpet and upholstery cleaning companies. From the first customer inquiry through pickup, workshop washing and packaging, delivery, and payment — every stage has its place in the system.',
-    aboutTextExtra:
-      'Operators, drivers, washers, packagers, and cashiers work on screens matched to their role. Leadership sees orders, cash flow, and team workload in a single view — no notebooks, no chasing calls, no guesswork.',
-    benefitsEyebrow: 'Advantages',
-    benefitsTitle: 'Why Cleanet',
-    benefitsSubtitle:
-      'Replace daily disorder with a clear process, transparent control, and reliable reporting.',
-    benefit: {
-      orders: {
-        title: 'Orders under control',
-        description:
-          'Where each item is, when it will be ready, who is responsible — one clear picture. Fewer delays and mix-ups.',
-      },
-      team: {
-        title: 'The team works in one rhythm',
-        description:
-          'Each role sees its own work clearly. Duties stay defined and stages connect to each other.',
-      },
-      money: {
-        title: 'Transparent finance',
-        description:
-          'Payments, debt, cash handover, expenses, and payroll — daily and monthly reports you can trust.',
-      },
-      help: {
-        title: 'Help within reach',
-        description:
-          'A built-in AI assistant and direct contact channels. When a question comes up, the answer is fast and precise.',
-      },
-    },
-    modesEyebrow: 'Service modes',
-    modesTitle: 'How an order flows',
-    modesSubtitle:
-      'A company can work in two ways — the system fully supports both modes.',
-    mode: {
-      workshop: {
-        tab: 'Workshop cleaning',
-        badge: 'Full chain',
-        summary:
-          'Items are picked up from the customer, cleaned in the workshop, and returned ready.',
-        step: {
-          s1: {
-            title: 'Order is created',
-            description:
-              'Customer, service, volume, and deadline are set. Urgent jobs get the Express mark.',
-          },
-          s2: {
-            title: 'Pickup and intake',
-            description:
-              'A driver goes to the address or the customer brings items in. The workshop counts and accepts them.',
-          },
-          s3: {
-            title: 'Washing',
-            description:
-              'The washer takes the item from the queue. Every attempt and the time spent are recorded.',
-          },
-          s4: {
-            title: 'Packaging and storage',
-            description:
-              'The packager assigns a rack number. If the customer asks for a later date, the item goes to the warehouse.',
-          },
-          s5: {
-            title: 'Delivery and payment',
-            description:
-              'The ready order is delivered or collected, and payment is confirmed at the cash desk.',
-          },
-        },
-      },
-      onsite: {
-        tab: 'On-site cleaning',
-        badge: 'At the address',
-        summary:
-          'The cleaner works at the customer address — the workshop chain is not used.',
-        step: {
-          s1: {
-            title: 'Order is created in on-site mode',
-            description:
-              'Address and time are agreed, and the task lands in the open queue.',
-          },
-          s2: {
-            title: 'Cleaner takes the task',
-            description:
-              'The task is claimed from the open queue and marked as “on the way”.',
-          },
-          s3: {
-            title: 'Cleaning at the address',
-            description:
-              'The work is done at the customer address; volume and result are entered into the system.',
-          },
-          s4: {
-            title: 'Closing and cash',
-            description:
-              'The order is closed; collected cash is handed over to the cash desk afterwards.',
-          },
-        },
-      },
-    },
-    rolesEyebrow: 'Team',
-    rolesTitle: 'Everyone works on their own screen',
-    rolesSubtitle:
-      'Nothing extra: staff see only their own task, leadership sees the full picture.',
-    role: {
-      admin: {
-        title: 'Company owner',
-        description:
-          'Orders, finance, staff, and settings — the full picture and the final decision.',
-      },
-      operator: {
-        title: 'Operator',
-        description:
-          'Creates orders, keeps the customer card, and tracks deadlines and follow-up calls.',
-      },
-      cashier: {
-        title: 'Cashier',
-        description:
-          'Accepts payments, confirms cash handover, and follows expenses and debt.',
-      },
-      driver: {
-        title: 'Driver',
-        description:
-          'Handles pickup and delivery tasks and hands collected cash over to the cash desk.',
-      },
-      washer: {
-        title: 'Washer',
-        description:
-          'Sees the wash queue, starts and finishes the work — every attempt is recorded.',
-      },
-      packager: {
-        title: 'Packager',
-        description:
-          'Accepts items into the workshop, packages them, assigns a rack number, and places them in storage.',
-      },
-      onsite: {
-        title: 'On-site cleaner',
-        description:
-          'Works at the customer address: claims an open task, travels out, and closes the job on the spot.',
-      },
-    },
-    capabilitiesEyebrow: 'Capabilities',
-    capabilitiesTitle: 'System capabilities',
-    capabilitiesSubtitle:
-      'A toolkit that covers the daily work of the whole company.',
-    capability: {
-      orders: {
-        title: 'Orders and customers',
-        description:
-          'Order creation, customer cards, deadlines and debt, express orders, quality follow-up calls.',
-      },
-      production: {
-        title: 'Workshop operations',
-        description:
-          'Intake, wash queue, packaging, and warehouse. Every item status and work history is kept.',
-      },
-      logistics: {
-        title: 'Logistics',
-        description:
-          'Pickup and delivery tasks, ready orders, workshop status — real-time oversight.',
-      },
-      finance: {
-        title: 'Finance and reports',
-        description:
-          'Payments, cash desk, expenses, payroll, and analytical reports in one system.',
-      },
-      team: {
-        title: 'Staff and permissions',
-        description:
-          'Work distributed by role. Your company defines who may perform which action.',
-      },
-      comms: {
-        title: 'Notifications',
-        description:
-          'Key events — new order, task, ready status — reach the right employee automatically.',
-      },
-      telegram: {
-        title: 'Telegram integration',
-        description:
-          'Bots for staff and customers: order status, address updates, and messages.',
-      },
-      telephony: {
-        title: 'Telephony',
-        description:
-          'Record incoming calls and link them to the customer card.',
-      },
-      ai: {
-        title: 'AI assistant',
-        description:
-          'Answers questions about pages, roles, and workflows inside the system.',
-      },
-      security: {
-        title: 'Audit trail',
-        description:
-          'Order history and change log — who changed what, and when.',
-      },
-      settings: {
-        title: 'Company settings',
-        description:
-          'Service prices, work rules, required fields, and notification types — the company decides.',
-      },
-      languages: {
-        title: 'Multilingual interface',
-        description:
-          'Uzbek (Latin and Cyrillic), Russian, English. Each employee picks the language they prefer.',
-      },
-    },
-    trustEyebrow: 'Trust',
-    trustTitle: 'Data security and oversight',
-    trustSubtitle:
-      'Actions are recorded, and permissions follow your company’s own rules.',
-    trust: {
-      isolation: {
-        title: 'Company data stays separate',
-        description:
-          'Each company’s data is kept apart — an employee works only within their own company.',
-      },
-      permissions: {
-        title: 'Action permissions are configurable',
-        description:
-          'Who accepts intake, who closes the cash desk — set in “Work rules” and enforced on the server.',
-      },
-      audit: {
-        title: 'Audit log',
-        description:
-          'Who changed what, and from which value to which, is stored — evidence when something is disputed.',
-      },
-      retention: {
-        title: 'Retention is yours to set',
-        description:
-          'Order history and audit log retention are configured separately; unlimited by default.',
-      },
-    },
-    faqEyebrow: 'Q&A',
-    faqTitle: 'Frequently asked questions',
-    faqSubtitle: 'What companies ask most before rolling the system out.',
-    faq: {
-      q1: {
-        question: 'Can other companies see our data?',
-        answer:
-          'No. Each company’s data is isolated; a user sees only the orders, customers, and finances of their own company.',
-      },
-      q2: {
-        question: 'Can we decide ourselves who performs which action?',
-        answer:
-          'Yes. Under “Settings → Work rules” you pick the roles for each action. The company owner always keeps access.',
-      },
-      q3: {
-        question: 'Can staff work from a phone?',
-        answer:
-          'Yes. The interface adapts to phone screens, and key events reach staff and customers through the Telegram bot.',
-      },
-      q4: {
-        question: 'What if we work without a workshop, at the customer’s place?',
-        answer:
-          'That is what on-site mode is for: the task lands in the open queue, the cleaner finishes at the address, and collected cash is handed to the cash desk later.',
-      },
-      q5: {
-        question: 'How long is order history kept?',
-        answer:
-          'Unlimited by default. If you prefer, the company sets its own retention period for order history and the audit log.',
-      },
-    },
-    contactsEyebrow: 'Contact',
-    contactsTitle: 'Get in touch',
-    contactsDescription:
-      'A demo, rollout help, or technical support — send your question and our team will answer.',
-    supportLabel: 'Support',
-    salesLabel: 'Sales',
-    telegramLabel: 'Telegram',
-    telegramChannelLabel: 'Telegram channel',
-    emailLabel: 'Email',
-    instagramLabel: 'Instagram',
-    facebookLabel: 'Facebook',
-    websiteLabel: 'Website',
-    copyLabel: 'Copy',
-    copiedLabel: 'Copied',
-    noContacts: 'Contact details will be added shortly',
-    hoursLabel: 'Business hours',
-    hoursValue: 'Monday – Friday, 09:00 – 18:00',
-    versionLabel: 'Version',
   },
   notifications: {
     tabAll: 'All',
@@ -17924,10 +17609,6 @@ export const en: TranslationSchema = {
     hoursAgo: '{{n}} h ago',
     yesterday: 'Yesterday',
     errorGeneric: 'Could not get an answer. Please try again later.',
-    pageHelp: 'About this page',
-    pageHelpPrompt:
-      'What is the purpose of the «{{title}}» page ({{path}}), how does it work, and what tasks are done here?{{descriptionExtra}} Explain briefly for my role.',
-    pageHelpDescriptionExtra: ' Page description: {{description}}.',
     quick: {
       whatIsThis: 'What is this page for?',
       myRole: 'What can my role do?',
@@ -18019,7 +17700,7 @@ export const en: TranslationSchema = {
           hint: 'Owners can also watch revenue and expenses; say «every day» for 30 days.',
         },
         pageHow: {
-          ask: 'What is done on this page and which buttons are mine?',
+          ask: 'What is this page for and what do I do here?',
           hint: 'Purpose of the current screen and steps for your role.',
         },
         roleHow: {

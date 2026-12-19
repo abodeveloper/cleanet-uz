@@ -49,6 +49,11 @@ after trust.
   showed them disabled, the Code tab still loaded them); the committed file is the
   documented "every environment" place. Rejected: `syncClaudeAiPlugins: false` — it
   would remove the plugins from every project on the machine.
+- **Screen check skill (owner, 2026-12-20):** `.claude/skills/ui-check/SKILL.md` +
+  `scripts/ui-check.mjs`. It runs only when a screen changes, and measuring is done by the
+  script, so it costs little in other work. Playwright is taken from the npx cache, not
+  added as a dependency. Rejected: a catalog design-review plugin or the generic design
+  skills — they know neither the roles nor the owner's decisions.
 - Saving the file takes effect IMMEDIATELY in the running session (sandbox and hook
   tested).
 - `Read(...)` deny rules are also projected into the sandbox's denyRead list: after

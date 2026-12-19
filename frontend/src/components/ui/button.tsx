@@ -23,7 +23,8 @@ const buttonVariants = cva(
       },
       size: {
         default: 'h-10 px-3.5',
-        sm: 'h-8 px-2.5 text-xs',
+        // Telefonda 36px: 32px tugmaga barmoq bilan tegish qiyin.
+        sm: 'h-8 px-2.5 text-xs max-sm:h-9',
         lg: 'h-11 px-5',
         icon: 'size-10',
       },

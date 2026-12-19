@@ -24,14 +24,6 @@ export function useMetaWebhookJournal() {
   });
 }
 
-export function usePlatformAbout() {
-  return useQuery({
-    queryKey: queryKeys.platform.about,
-    queryFn: platformSettingsApi.getAbout,
-    staleTime: 60_000,
-  });
-}
-
 export function usePlatformTelegramStatus(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.platform.telegramStatus,
@@ -50,9 +42,6 @@ export function useUpdatePlatformSettings() {
       queryClient.setQueryData(queryKeys.platform.settings, data);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.platform.telegramStatus,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.platform.about,
       });
       appToast.success('settings.platform.saved');
     },

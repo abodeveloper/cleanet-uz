@@ -46,18 +46,6 @@ export interface CompanyCodeTemplates {
 
 import { api } from '@/api';
 
-export interface PlatformAboutView {
-  supportPhone: string | null;
-  salesPhone: string | null;
-  contactTelegram: string | null;
-  contactTelegramChannel: string | null;
-  contactEmail: string | null;
-  contactInstagram: string | null;
-  contactFacebook: string | null;
-  contactWebsite: string | null;
-  platformVersion: string | null;
-}
-
 export interface PlatformSubscriptionRules {
   subscriptionTrialDays: number;
   subscriptionWarnDays: number;
@@ -288,9 +276,6 @@ export interface MetaWebhookJournalEntry {
 export const platformSettingsApi = {
   get: () =>
     api.get<PlatformSettingsView>('/platform/settings').then((r) => r.data),
-
-  getAbout: () =>
-    api.get<PlatformAboutView>('/platform/about').then((r) => r.data),
 
   update: (data: UpdatePlatformSettingsPayload) =>
     api

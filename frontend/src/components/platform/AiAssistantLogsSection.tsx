@@ -305,46 +305,47 @@ export function AiAssistantLogsSection() {
         </CardContent>
       </Card>
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('settings.platform.logsSearchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={{
-              period: filters.period,
-              dateFrom: filters.dateFrom,
-              dateTo: filters.dateTo,
-            }}
-            onChange={setFilters}
-            label={t('common.dateFilter.byCreated')}
+      <PaginatedListView<AiAssistantLogRow>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('settings.platform.logsSearchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={{
+                  period: filters.period,
+                  dateFrom: filters.dateFrom,
+                  dateTo: filters.dateTo,
+                }}
+                onChange={setFilters}
+                label={t('common.dateFilter.byCreated')}
+              />
+            }
+            filters={[
+              {
+                key: 'companyId',
+                label: t('common.fields.company'),
+                value: filters.companyId,
+                options: companyOptions,
+                onChange: (value) => setFilter('companyId', value),
+              },
+              {
+                key: 'rating',
+                label: t('platformAi.logsRating'),
+                value: filters.rating,
+                options: [
+                  { value: 'down', label: t('platformAi.ratingDown') },
+                  { value: 'up', label: t('platformAi.ratingUp') },
+                  { value: 'failed', label: t('settings.platform.logsStatusFailed') },
+                ],
+                onChange: (value) => setFilter('rating', value),
+              },
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
           />
         }
-        filters={[
-          {
-            key: 'companyId',
-            label: t('common.fields.company'),
-            value: filters.companyId,
-            options: companyOptions,
-            onChange: (value) => setFilter('companyId', value),
-          },
-          {
-            key: 'rating',
-            label: t('platformAi.logsRating'),
-            value: filters.rating,
-            options: [
-              { value: 'down', label: t('platformAi.ratingDown') },
-              { value: 'up', label: t('platformAi.ratingUp') },
-              { value: 'failed', label: t('settings.platform.logsStatusFailed') },
-            ],
-            onChange: (value) => setFilter('rating', value),
-          },
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <PaginatedListView<AiAssistantLogRow>
         queryKey={['ai-assistant', 'logs', params]}
         url="/ai/assistant/logs"
         params={params}

@@ -16,6 +16,7 @@ export { RatingStars } from './RatingStars';
 export { PaginatedListView, PaginatedListViewControlled, type PaginatedListRenderContext } from './PaginatedListView';
 export { TableIndexHead, TableIndexCell } from './TableIndex';
 export { getTableRowNumber } from './table-index.util';
+export { listSort } from './list-sort';
 export { ListToolbar, type ListFilterConfig, type ListFilterOption } from './ListToolbar';
 export { DateRangeFilter, type DateRangeValue } from './DateRangeFilter';
 export { DateRangeChips } from './DateRangeChips';
@@ -33,7 +34,6 @@ export { MultiImageUpload } from './MultiImageUpload';
 export { SortableTableHead } from './SortableTableHead';
 export { CompanyLogo } from './CompanyLogo';
 export { PlatformLogo, BrandMark } from './PlatformLogo';
-export { PlatformBrand } from './PlatformBrand';
 export { SidebarBrand } from './SidebarBrand';
 export {
   NestedFieldAddButton,

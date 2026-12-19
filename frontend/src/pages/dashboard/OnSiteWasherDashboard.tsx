@@ -43,7 +43,7 @@ export function OnSiteWasherDashboard() {
       />
       {/* Rag'bat va qayta yuvish — bir qatorli xulosa; batafsil «Natijalarim» da. */}
       <MyTodayCard />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <MetricCard
           label={t('tasks.onSite.stages.pool')}
           value={stages?.pool ?? 0}

@@ -111,51 +111,54 @@ export function PlatformOutboxPage() {
         />
       </div>
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('platformOutbox.searchPlaceholder')}
-        filters={[
-          {
-            key: 'status',
-            label: t('platformOutbox.colStatus'),
-            value: filters.status,
-            options: OUTBOX_STATUSES.map((status) => ({
-              value: status,
-              label: t(`platformOutbox.status.${status}`),
-            })),
-            onChange: (value) => setFilter('status', value),
-          },
-          {
-            key: 'consumer',
-            label: t('platformOutbox.colConsumer'),
-            value: filters.consumer,
-            options: OUTBOX_CONSUMERS.map((consumer) => ({
-              value: consumer,
-              label: t(`platformOutbox.consumer.${consumer}`),
-            })),
-            onChange: (value) => setFilter('consumer', value),
-          },
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      {selected.length > 0 && (
-        <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2">
-          <span className="text-sm text-muted-foreground">
-            {t('platformOutbox.selected', { count: selected.length })}
-          </span>
-          <Button size="sm" onClick={runRetry} disabled={retry.isPending}>
-            <RefreshCw
-              className={cn('size-3.5', retry.isPending && 'animate-spin')}
-            />
-            {t('platformOutbox.retry')}
-          </Button>
-        </div>
-      )}
-
       <PaginatedListView<OutboxRow>
+        above={
+          <>
+            <ListToolbar
+              search={search}
+              onSearchChange={setSearch}
+              searchPlaceholder={t('platformOutbox.searchPlaceholder')}
+              filters={[
+                {
+                  key: 'status',
+                  label: t('platformOutbox.colStatus'),
+                  value: filters.status,
+                  options: OUTBOX_STATUSES.map((status) => ({
+                    value: status,
+                    label: t(`platformOutbox.status.${status}`),
+                  })),
+                  onChange: (value) => setFilter('status', value),
+                },
+                {
+                  key: 'consumer',
+                  label: t('platformOutbox.colConsumer'),
+                  value: filters.consumer,
+                  options: OUTBOX_CONSUMERS.map((consumer) => ({
+                    value: consumer,
+                    label: t(`platformOutbox.consumer.${consumer}`),
+                  })),
+                  onChange: (value) => setFilter('consumer', value),
+                },
+              ]}
+              onClear={clearAll}
+              showClear={hasActiveFilters}
+            />
+
+            {selected.length > 0 && (
+              <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2">
+                <span className="text-sm text-muted-foreground">
+                  {t('platformOutbox.selected', { count: selected.length })}
+                </span>
+                <Button size="sm" onClick={runRetry} disabled={retry.isPending}>
+                  <RefreshCw
+                    className={cn('size-3.5', retry.isPending && 'animate-spin')}
+                  />
+                  {t('platformOutbox.retry')}
+                </Button>
+              </div>
+            )}
+          </>
+        }
         queryKey={['platform', 'outbox', params]}
         url="/platform/outbox"
         params={params}

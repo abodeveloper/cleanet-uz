@@ -6,7 +6,6 @@ export const queryKeys = {
   },
   platform: {
     settings: ['platform', 'settings'] as const,
-    about: ['platform', 'about'] as const,
     telegramStatus: ['platform', 'telegram-status'] as const,
     dashboard: (period?: string) =>
       ['platform', 'dashboard', period ?? '30'] as const,

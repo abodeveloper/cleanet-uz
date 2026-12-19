@@ -268,7 +268,6 @@ export function CashClosePage() {
         title={t("finance.cashClose.title")}
         description={t("finance.cashClose.description")}
         icon={LockKeyhole}
-        showHelp={false}
         action={<MoneyGuideButton />}
       />
 

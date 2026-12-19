@@ -2,7 +2,7 @@
 
 Applies to: `frontend/src/components/common/**`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/pages/audit/AuditLayout.tsx`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
 Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`, `frontend/src/lib/lazy-page.spec.ts`, `frontend/src/lib/load-chunk.spec.ts`
-Last verified: 2026-12-18
+Last verified: 2026-12-20
 
 ## Reuse first, create when needed (owner, 2026-12-18)
 
@@ -73,6 +73,8 @@ the `section` of its topic (`inSection`). Rejected: one «Menyu» label over 50+
 - Top of the sidebar (`SidebarBrand`): the Cleanet mark and name, under it the company name
   in up to two lines. Rejected (owner, 2026-12-19): a 16px company logo before the name — it
   cut the name and read as a second logo.
+- The logo opens the home page. The «Cleanet haqida» page (`/platform`) was removed (owner,
+  2026-12-20); the old address goes home.
 - The user card is only in the header (`HeaderUserMenu`), not in the sidebar too. Language
   and theme live in that menu; the theme is three inline icons, not a submenu.
 - «Nazorat jurnali» is ONE item (`/audit`); the six journals are tabs in
@@ -179,7 +181,7 @@ picture.
   workspace is header + chat + right column (`RequestWorkspaceLoading`). A lone «…» or
   a generic «Ma'lumot yuklanmoqda» does not go into a small panel. A hand-written
   `<Skeleton>` on a page is forbidden (guard `loading-state-usage.spec.ts`, allowlist:
-  `PlatformAboutPage`, `customer-app/ui`); the shape component lives in `components/`.
+  `customer-app/ui`); the shape component lives in `components/`.
 - Do not draw an empty state by hand (no dashed box): use `EmptyState`. A
   non-existent address renders `NotFoundPage` (no silent redirect). Inside a known section (2026-11-30,
   owner: «not found pictures are all the same») it draws `searchEmpty` — the magnifier over THAT section's
@@ -244,7 +246,8 @@ Palette from the logo: green, black, white.
 - **AI assistant:** a soft green borderless pill in the header; the label stays (a bare
   icon says nothing to a new employee). The sheen runs once in 7 s and not under reduced
   motion. Rejected: the floating corner button (it covered the last table columns), grey
-  ghost text, an outlined white button (it looked like «Sahifa haqida»).
+  ghost text, an outlined white button (it looked like «Sahifa haqida»). On phone the pill
+  says «AI»; a lone sparkle in a pale circle was rejected (owner, 2026-12-20).
 - **Notifications** (`NotificationBell`): «Hammasi / O'qilmagan» tabs (the server filters,
   `unreadOnly`); unread is a bold title and a dot, not a tinted row; loading is a
   row-shaped skeleton. Toasts (`sonner.tsx`, `NotificationToast`) are white cards with the
@@ -297,12 +300,4 @@ app on phones with slow internet. Now a page downloads only its own code and one
   browser's own error page.
 - Wrap every other `import()` of UI code in `loadChunk` too. Guards: `lazy-page.spec.ts`, `load-chunk.spec.ts`.
 
-## Phone
-
-Most staff work from a phone, so every screen is checked at 360 px, per role.
-
-- A page never scrolls sideways (2026-12-19). `src/index.css` gives every direct child of a
-  `.grid` `min-width: 0`, because an unbounded phone column grew to its longest `truncate`
-  line and the browser shrank the whole page. `<main>` is also `overflow-x-clip`. Rejected:
-  writing `grid-cols-1` by hand in ~190 places (forgotten in the next one); `overflow-hidden`
-  on `<main>` (breaks `sticky` panels).
+Phone screens and page help: [phone.md](phone.md).

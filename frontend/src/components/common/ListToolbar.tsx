@@ -10,17 +10,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { embeddedFilterClass, ListToolbarContext } from './list-toolbar-context';
+import type { ListSortConfig } from './list-sort';
 import { ClearMark } from './ClearMark';
+import { AppliedFilter, FilterChoice, FilterSection, FilterSheet } from './FilterSheet';
 
 const EMPTY_FILTER_VALUE = '__all__';
+
+/** Bundan uzun ro'yxat (masalan xodimlar) oynani tugmalar bilan to'ldirmaydi. */
+const MAX_VISIBLE_CHOICES = 14;
 
 export interface ListFilterOption {
   value: string;
   label: string;
+  /** Shu tanlovdagi yozuvlar soni. */
+  count?: number;
 }
+
+const optionText = (option: ListFilterOption) =>
+  option.count == null ? option.label : `${option.label} (${option.count})`;
 
 export interface ListFilterConfig {
   key: string;
@@ -35,6 +46,8 @@ export interface ListFilterConfig {
    * ro'yxat «barchasi» deb turadi-yu, aslida filtrlab ko'rsatadi.
    */
   emptyLabel?: string;
+  /** Filtr yonidagi kichik «?» tugma (`embedded` da). */
+  help?: ReactNode;
 }
 
 interface ListToolbarProps {
@@ -56,6 +69,12 @@ interface ListToolbarProps {
    * qidiruv va filtr bir xil oq quticha bo'lib aralashib ketgan edi.
    */
   embedded?: boolean;
+  /** Telefondagi filtr oynasida «Saralash» (`embedded` da). */
+  sort?: ListSortConfig;
+  /** Shu filtrlar bo'yicha jami son — ro'yxat `PaginatedListView` bo'lmasa. */
+  total?: number;
+  /** Filtr oynasidagi tugma: «12 ta buyurtmani ko'rsatish». */
+  resultsLabel?: (count: number) => string;
 }
 
 export function ListToolbar({
@@ -69,40 +88,17 @@ export function ListToolbar({
   children,
   filterLayout = 'inline',
   embedded = false,
+  sort,
+  resultsLabel,
+  total,
 }: ListToolbarProps) {
   const { t } = useTranslation();
-  // Telefonda filtrlar «Filtrlar» tugmasi ortida yig'iladi: ustma-ust
-  // to'liq enli 5–7 ta dropdown ro'yxatning o'zini birinchi ekrandan
-  // pastga surib yuborardi. Kompyuterda doim ochiq.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const isPhone = useMediaQuery('(max-width: 639px)');
   const hasFilterControls = Boolean(
     dateFilter || filters?.length || children,
   );
-  const activeCount = filters?.filter((f) => f.value !== '').length ?? 0;
-
-  const filtersToggle = hasFilterControls ? (
-    <Button
-      type="button"
-      variant={filtersOpen ? 'secondary' : 'outline'}
-      className="shrink-0 gap-1.5 px-3 sm:hidden"
-      aria-expanded={filtersOpen}
-      onClick={() => setFiltersOpen((v) => !v)}
-    >
-      <SlidersHorizontal className="size-4" />
-      {t('common.filters.title')}
-      {activeCount > 0 || showClear ? (
-        <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-primary-foreground">
-          {activeCount > 0 ? activeCount : '•'}
-        </span>
-      ) : null}
-    </Button>
-  ) : null;
-
-  /** Telefonda yopiq panel yashiriladi; ochiqda ikki ustunli to'r. */
-  const panelClass = cn(
-    filtersOpen ? 'grid' : 'hidden',
-    'grid-cols-2 gap-2 sm:flex sm:flex-row sm:flex-wrap sm:items-center',
-  );
+  const searchClear = (embedded || isPhone) && search;
 
   const searchInput = (
     <div className="relative min-w-0 flex-1">
@@ -111,10 +107,10 @@ export function ListToolbar({
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder={searchPlaceholder ?? t("common.search.placeholder")}
-        className={cn("pl-9", embedded && search && "pr-9")}
+        className={cn("pl-9", searchClear && "pr-9")}
         aria-label={t("common.search.label")}
       />
-      {embedded && search ? (
+      {searchClear ? (
         <ClearMark
           label={t("common.search.label")}
           onClear={() => onSearchChange("")}
@@ -154,7 +150,7 @@ export function ListToolbar({
         </SelectItem>
         {filter.options.map((opt) => (
           <SelectItem key={opt.value} value={opt.value}>
-            {opt.label}
+            {optionText(opt)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -162,11 +158,14 @@ export function ListToolbar({
     );
     if (!embedded) return select;
     return (
-      <div key={filter.key} className="relative min-w-0">
-        {select}
-        {filter.value !== "" ? (
-          <ClearMark label={filter.label} onClear={() => filter.onChange("")} />
-        ) : null}
+      <div key={filter.key} className="flex min-w-0 items-center gap-0.5">
+        <div className="relative min-w-0">
+          {select}
+          {filter.value !== "" ? (
+            <ClearMark label={filter.label} onClear={() => filter.onChange("")} />
+          ) : null}
+        </div>
+        {filter.help}
       </div>
     );
   });
@@ -177,7 +176,7 @@ export function ListToolbar({
         // Yashil faqat asosiy amalniki — tozalash yordamchi ish.
         variant="outline"
         type="button"
-        className="col-span-2 px-3"
+        className="px-3"
         onClick={onClear}
       >
         <X className="size-4" />
@@ -185,16 +184,108 @@ export function ListToolbar({
       </Button>
     ) : null;
 
-  // Sana va qo'shimcha boshqaruvlar telefonda to'liq qatorni oladi.
-  const wide = (node: ReactNode) =>
-    node ? <div className="col-span-2 min-w-0 sm:contents">{node}</div> : null;
-
-  const searchRow = (
-    <div className="flex min-w-0 flex-1 gap-2">
-      {searchInput}
-      {filtersToggle}
-    </div>
-  );
+  if (isPhone) {
+    const sorted = sort && sort.value !== sort.defaultValue;
+    // Oynadagi «Tozalash» qidiruvga tegmaydi — u oynada ko'rinmaydi.
+    const clearInSheet = onClear
+      ? () => {
+          onClear();
+          if (search) onSearchChange(search);
+        }
+      : undefined;
+    const phone = (
+      <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 gap-2">
+          {searchInput}
+          {hasFilterControls || sort ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              // Yozuvsiz: yozuv bilan qidiruv maydoni torayib, ko'rsatma
+              // matni kesilardi. Tanlangan filtrlar pastda ko'rinib turadi.
+              className="shrink-0"
+              aria-haspopup="dialog"
+              aria-label={t('common.filters.title')}
+              title={t('common.filters.title')}
+              onClick={() => setFiltersOpen(true)}
+            >
+              <SlidersHorizontal className="size-5" />
+            </Button>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-1.5 empty:hidden">
+          <ListToolbarContext.Provider value="applied">{dateFilter}</ListToolbarContext.Provider>
+          {filters
+            ?.filter((filter) => filter.value !== '')
+            .map((filter) => (
+              <AppliedFilter
+                key={filter.key}
+                label={filter.options.find((o) => o.value === filter.value)?.label ?? filter.label}
+                onClear={() => filter.onChange('')}
+              />
+            ))}
+          {sorted ? (
+            <AppliedFilter
+              label={sort.options.find((o) => o.value === sort.value)?.label ?? t('common.sort.title')}
+              onClear={() => sort.onChange(sort.defaultValue)}
+            />
+          ) : null}
+        </div>
+        <FilterSheet
+          open={filtersOpen}
+          onOpenChange={setFiltersOpen}
+          onClear={clearInSheet}
+          canClear={showClear || sorted}
+          total={total}
+          resultsLabel={resultsLabel}
+        >
+          <ListToolbarContext.Provider value="sheet">{dateFilter}</ListToolbarContext.Provider>
+          {/* Varianti yo'q filtr (hali xodim yozmagan) tanlov bermaydi. */}
+          {filters?.filter((filter) => filter.options.length > 0).map((filter) => (
+            <FilterSection key={filter.key} title={filter.label} help={filter.help}>
+              <FilterChoice active={filter.value === ''} onClick={() => filter.onChange('')}>
+                {filter.emptyLabel ?? t('common.dateFilter.all')}
+              </FilterChoice>
+              {filter.options.length > MAX_VISIBLE_CHOICES ? (
+                <LongChoice filter={filter} />
+              ) : filter.options.map((option) => (
+                <FilterChoice
+                  key={option.value}
+                  active={filter.value === option.value}
+                  count={option.count}
+                  onClick={() => filter.onChange(option.value)}
+                >
+                  {option.label}
+                </FilterChoice>
+              ))}
+            </FilterSection>
+          ))}
+          {children}
+          {sort ? (
+            <FilterSection title={t('common.sort.title')}>
+              {sort.options.map((option) => (
+                <FilterChoice
+                  key={option.value}
+                  active={sort.value === option.value}
+                  onClick={() => sort.onChange(option.value)}
+                >
+                  {option.label}
+                </FilterChoice>
+              ))}
+            </FilterSection>
+          ) : null}
+        </FilterSheet>
+      </div>
+    );
+    return embedded ? (
+      phone
+    ) : (
+      <Card className="shadow-[var(--shadow-card)]">
+        <CardContent className="p-3">{phone}</CardContent>
+      </Card>
+    );
+  }
 
   if (embedded) {
     // Umumiy «Tozalash» YO'Q (egasi, 2026-12-18): natija topilmasa pastda
@@ -202,15 +293,13 @@ export function ListToolbar({
     return (
       <ListToolbarContext.Provider value="embedded">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="flex min-w-0 gap-2 sm:w-72">
-            {searchInput}
-            {filtersToggle}
-          </div>
+          {/* Filtrlardan ortgan joy qidiruvniki (egasi, 2026-12-20). */}
+          <div className="flex min-w-0 sm:min-w-64 sm:flex-1">{searchInput}</div>
           {hasFilterControls ? (
-            <div className={panelClass}>
-              {wide(dateFilter)}
+            <div className="flex flex-wrap items-center gap-2">
+              {dateFilter}
               {filterSelects}
-              {wide(children)}
+              {children}
             </div>
           ) : null}
         </div>
@@ -218,36 +307,46 @@ export function ListToolbar({
     );
   }
 
+  const panel =
+    hasFilterControls || clearButton ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {dateFilter}
+        {filterSelects}
+        {children}
+        {clearButton}
+      </div>
+    ) : null;
+
   return (
     <ListToolbarContext.Provider value={true}>
-    <Card className="shadow-[var(--shadow-card)]">
-      {filterLayout === 'stacked' ? (
-        <CardContent className="flex flex-col gap-3 p-4">
-          {searchRow}
-          {(hasFilterControls || clearButton) ? (
-            <div className={panelClass}>
-              {wide(dateFilter)}
-              {filterSelects}
-              {wide(children)}
-              {clearButton}
-            </div>
-          ) : null}
+      <Card className="shadow-[var(--shadow-card)]">
+        <CardContent
+          className={cn(
+            'flex flex-col gap-3 p-4',
+            filterLayout === 'inline' && 'lg:flex-row lg:items-center',
+          )}
+        >
+          <div className="flex min-w-0 flex-1">{searchInput}</div>
+          {panel}
         </CardContent>
-      ) : (
-      <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
-        {searchRow}
-
-        {(hasFilterControls || clearButton) ? (
-          <div className={cn(panelClass, 'w-full sm:w-auto')}>
-            {filterLayout === 'inline' ? wide(dateFilter) : null}
-            {filterSelects}
-            {wide(children)}
-            {clearButton}
-          </div>
-        ) : null}
-      </CardContent>
-      )}
-    </Card>
+      </Card>
     </ListToolbarContext.Provider>
+  );
+}
+
+function LongChoice({ filter }: { filter: ListFilterConfig }) {
+  return (
+    <Select value={filter.value} onValueChange={filter.onChange}>
+      <SelectTrigger className="w-full" aria-label={filter.label}>
+        <SelectValue placeholder={filter.label} />
+      </SelectTrigger>
+      <SelectContent>
+        {filter.options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {optionText(option)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

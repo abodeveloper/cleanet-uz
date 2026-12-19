@@ -54,9 +54,15 @@ function ScriptBadge({ label, isNew }: { label: string; isNew?: boolean }) {
 }
 
 interface LanguageSwitcherProps {
-  /** `menu` — boshqa ochiladigan menyu ichidagi band (profil menyusi). */
-  variant?: 'default' | 'sidebar' | 'icon' | 'panel' | 'menu';
+  /** `menu` — boshqa ochiladigan menyu ichidagi band (profil menyusi); `list` — telefondagi oynada. */
+  variant?: 'default' | 'sidebar' | 'icon' | 'list' | 'menu';
   className?: string;
+}
+
+/** Tanlangan til nomi — o'z yozuvida. */
+export function CurrentLanguage() {
+  const { t, locale } = useTranslation();
+  return <>{t((LOCALES.find((l) => l.value === locale) ?? LOCALES[0]).nameKey)}</>;
 }
 
 export function LanguageSwitcher({
@@ -76,37 +82,23 @@ export function LanguageSwitcher({
     savePreference({ preferredLocale: value });
   };
 
-  if (variant === 'panel') {
-    // Plitkalar: birinchi qatorda o'zbek variantlari (UZ · ÖZ · УЗ), ostida
-    // yozuvi; ikkinchi qatorda RU · EN.
+  if (variant === 'list') {
     return (
-      <div className={cn('grid grid-cols-3 gap-1.5', className)}>
-        {LOCALES.map(({ value, nameKey, scriptKey, isNew, short }) => {
-          const active = locale === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              onClick={() => void applyLocale(value)}
-              className={cn(
-                'flex flex-col items-center gap-1 rounded-lg px-2 py-2.5 text-center transition-all',
-                active
-                  ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
-            >
-              <span className="text-sm font-semibold leading-none">{short}</span>
-              <span
-                className={cn(
-                  'text-[10px] font-medium leading-snug',
-                  isNew && !active && 'text-primary',
-                )}
-              >
-                {t(scriptKey ?? nameKey)}
-              </span>
-            </button>
-          );
-        })}
+      <div role="radiogroup" aria-label={t('locale.title')} className={className}>
+        {LOCALES.map(({ value, nameKey, scriptKey, isNew }) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={locale === value}
+            onClick={() => void applyLocale(value)}
+            className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm transition-colors hover:bg-accent"
+          >
+            <span className="min-w-0 truncate">{t(nameKey)}</span>
+            {scriptKey && <ScriptBadge label={t(scriptKey)} isNew={isNew} />}
+            {locale === value && <Check className="ml-auto size-5 shrink-0 text-primary" />}
+          </button>
+        ))}
       </div>
     );
   }

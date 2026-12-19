@@ -3,13 +3,22 @@ import { createContext, useContext } from 'react';
 /**
  * ListToolbar ichidagi DateRangeFilter selectlar bilan bir xil ko'rinsin.
  * `embedded` — toolbar jadval kartasining ichida: filtrlar kulrang, chegarasiz.
+ * `sheet` — telefondagi filtr oynasi ichida; `applied` — qidiruv ostidagi
+ * tanlangan filtr belgisi.
  */
-export type ListToolbarMode = boolean | 'embedded';
+export type ListToolbarMode = boolean | 'embedded' | 'sheet' | 'applied';
 
 export const ListToolbarContext = createContext<ListToolbarMode>(false);
 
 export function useListToolbarMode(): ListToolbarMode {
   return useContext(ListToolbarContext);
+}
+
+/** Hozirgi filtrlar bo'yicha jami son: `undefined` — yuklanmoqda, `null` — noma'lum. */
+export const ListTotalContext = createContext<number | null | undefined>(null);
+
+export function useListTotal(): number | null | undefined {
+  return useContext(ListTotalContext);
 }
 
 /**

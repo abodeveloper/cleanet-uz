@@ -174,7 +174,7 @@ export class ServicesService {
       query.sortOrder,
       {
         name: 'service.name',
-        pricePerUnit: 'CAST(service.pricePerUnit AS DECIMAL)',
+        pricePerUnit: 'service.pricePerUnit',
         unitType: 'service.unitType',
         fulfillmentScope: 'service.fulfillmentScope',
         isActive: 'service.isActive',

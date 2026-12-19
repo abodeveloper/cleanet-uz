@@ -495,6 +495,7 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
 
         <TabsContent value="liabilities" className="mt-0 space-y-4">
           <ListToolbar
+            total={liabilitiesQ.meta?.total}
             search={liabilitySearch}
             onSearchChange={setLiabilitySearch}
             searchPlaceholder={t('staffLiabilities.searchPlaceholder')}

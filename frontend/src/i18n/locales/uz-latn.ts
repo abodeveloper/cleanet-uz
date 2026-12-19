@@ -622,11 +622,14 @@ export const uzLatn = {
       placeholder: 'Qidirish...',
       noResults: 'Natija topilmadi',
     },
-    sort: { title: 'Saralash', asc: 'O\'sish', desc: 'Kamayish', hint: 'Bir xil ustunni qayta bosing — tartib teskarisiga o\'giriladi.' },
+    sort: { title: 'Saralash', asc: 'O\'sish', desc: 'Kamayish', hint: 'Bir xil ustunni qayta bosing — tartib teskarisiga o\'giriladi.',
+      newest: 'Avval yangilari', oldest: 'Avval eskilari', amountHigh: 'Summasi kattasi', amountLow: 'Summasi kichigi', customer: 'Mijoz ismi bo\'yicha', status: 'Holati bo\'yicha', name: 'Nomi bo\'yicha (A–Z)', phone: 'Telefon raqami bo\'yicha', account: 'Avval ochiq hisoblar', expiresSoon: 'Muddati yaqinlari', debtHigh: 'Qarzi kattasi', segment: 'Profili bo\'yicha', source: 'Qayerdan kelgani bo\'yicha' },
     filters: {
       title: 'Filtrlar',
       all: '{{label}}: barchasi',
       clear: 'Filtrlarni tozalash',
+      show: 'Ko\'rsatish',
+      showResults: '{{count}} ta natijani ko\'rsatish',
     },
     emptyFiltered: {
       title: 'Natija topilmadi',
@@ -664,7 +667,6 @@ export const uzLatn = {
     logout: 'Chiqish',
     settings: 'Sozlamalar',
     more: 'Boshqa',
-    openMenu: 'Menyuni ochish',
     collapseSidebar: 'Menyuni yig‘ish',
     expandSidebar: 'Menyuni yoyish',
     superAdmin: 'Platforma boshqaruvchisi',
@@ -2383,7 +2385,7 @@ export const uzLatn = {
     },
     overdue: 'Muddat o‘tdi',
     noDue: 'Muddat belgilanmagan',
-    searchPlaceholder: 'Buyurtma raqami, mijoz yoki buyum kodi',
+    searchPlaceholder: 'Buyurtma, mijoz yoki kod',
     actions: {
       resolve: 'Ishni yopish',
       reopen: 'Qayta ochish',
@@ -5970,7 +5972,7 @@ export const uzLatn = {
       title: "Moliya o'zgarishlari jurnali",
       description:
         "Kim, qachon va nimani o'zgartirgani: chiqim, xodimga to'lov, bonus/jarima yoki to'lov tahrirlandi, o'chirildi yoki qaytarildi.",
-      searchPlaceholder: 'Ijrochi, izoh yoki ID bo‘yicha qidirish…',
+      searchPlaceholder: 'Ijrochi, izoh yoki ID',
       filterAll: 'Barchasi',
       colAction: 'Amal',
       colEntity: 'Turi',
@@ -7891,8 +7893,8 @@ export const uzLatn = {
   orders: {
     title: 'Buyurtmalar',
     description: "Barcha buyurtmalar ro'yxati va holati",
-    searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
-    filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi', focus: 'Diqqat' },
+    searchPlaceholder: 'Buyurtma № yoki mijoz',
+    filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi', focus: 'Diqqat', showResults: '{{count}} ta buyurtmani ko\'rsatish' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Yopilgan' },
     focus: { all: 'Barchasi', today: 'Bugun' },
@@ -8474,7 +8476,7 @@ export const uzLatn = {
     },
     allCalls: {
       logCall: 'Qo\'ng\'iroq qayd etish',
-      searchPlaceholder: 'Mijoz, telefon, izoh yoki buyurtma...',
+      searchPlaceholder: 'Mijoz, telefon yoki izoh',
       empty: {
         title: 'Qo\'ng\'iroqlar yo\'q',
         description: 'Operator qo\'ng\'iroqlarini qayd etganda ular shu yerda ko\'rinadi',
@@ -9467,7 +9469,7 @@ export const uzLatn = {
     onSite: {
       title: 'Joyida yuvish vazifalari',
       description: 'Mijoz manzilidagi yuvish ishlarini yo‘lga chiqishdan yakunlashgacha boshqaring',
-      searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
+      searchPlaceholder: 'Buyurtma № yoki mijoz',
       stages: {
         pool: 'Biriktirilmagan buyurtmalar',
         assigned: 'Biriktirilgan',
@@ -9558,7 +9560,7 @@ export const uzLatn = {
       title: 'Mening vazifalarim',
       description: 'Operator tomonidan sizga tayinlangan faol buyurtmalar',
       descriptionV3: 'Olib kelish va yetkazib berish vazifalari — barcha amallar shu yerda',
-      searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
+      searchPlaceholder: 'Buyurtma № yoki mijoz',
       empty: 'Hozircha tayinlangan vazifa yo\'q',
       viewList: 'Ro‘yxat',
       viewMap: 'Xarita',
@@ -9995,7 +9997,7 @@ export const uzLatn = {
       title: 'Tayyor buyurtmalar',
       description:
         'Qadoqlangan buyurtmalar — mijoz bilan yetkazish vaqtini kelishing. Vaqt belgilangach «Rejalashtirilgan»da qoladi; gilam sexda bo‘lsa «Sexdan berish»da ham chiqadi.',
-      searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
+      searchPlaceholder: 'Buyurtma № yoki mijoz',
       empty: 'Tayyor buyurtma yo\'q',
       tabUnscheduled: 'Rejalashtirilmagan',
       tabScheduled: 'Rejalashtirilgan',
@@ -10164,7 +10166,7 @@ export const uzLatn = {
     warehouse: {
       title: 'Ombor',
       description: 'Vaqtincha saqlashga qo\'yilgan buyurtmalar. Mijoz tayyor bo\'lganda yetkazishni rejalashtiring.',
-      searchPlaceholder: 'Buyurtma №, mijoz yoki joy...',
+      searchPlaceholder: 'Buyurtma, mijoz yoki joy',
       stage: {
         pending: "Omborga qo'yish",
         stored: 'Omborda',
@@ -10234,7 +10236,7 @@ export const uzLatn = {
           pack: 'Javonda',
         },
       },
-      searchPlaceholder: 'Buyurtma №, qisqa ID yoki mijoz…',
+      searchPlaceholder: 'Buyurtma, ID yoki mijoz',
       section: {
         drying: 'Quritish',
         packaging_rack: 'Qadoqlash javoni',
@@ -10269,7 +10271,7 @@ export const uzLatn = {
       titleWasher: 'Yuvish ishlari',
       titlePackager: 'Qadoqlash ishlari',
       description: 'Yuvish va qadoqlash uchun kutayotgan buyumlar',
-      searchPlaceholder: 'Qisqa ID, mijoz yoki buyurtma №...',
+      searchPlaceholder: 'Buyurtma, ID yoki mijoz',
       empty: 'Kutilayotgan buyum yo\'q',
       tabQueued: 'Yuvilishi kerak',
       tabWashing: 'Yuvilmoqda',
@@ -10700,13 +10702,13 @@ export const uzLatn = {
     noteLabel: 'Izoh (ixtiyoriy)',
     notePlaceholder: 'Masalan: kassada topshirildi',
     settleConfirm: 'Yopildi deb belgilash',
-    searchPlaceholder: 'Buyurtma №, mijoz, xodim yoki rad sababi…',
+    searchPlaceholder: 'Buyurtma, mijoz yoki xodim',
   },
   cashHandover: {
     title: 'To\'lov qabul qilish',
     description:
       'Haydovchi va joyida yuvuvchilardan kutilayotgan to\'lovlar',
-    searchPlaceholder: 'Buyurtma №, mijoz yoki xodim...',
+    searchPlaceholder: 'Buyurtma, mijoz yoki xodim',
     filters: { driver: 'Yig\'uvchi' },
     emptyTitle: 'Kutilayotgan to\'lov yo\'q',
     emptyDescription:
@@ -12212,7 +12214,7 @@ export const uzLatn = {
     title: 'Kelgan pul',
     description:
       'Qaysi korxonadan qancha pul kelgani: obuna to‘lovlari va SMS balansini to‘ldirish.',
-    searchPlaceholder: 'Korxona, izoh yoki tashqi ID…',
+    searchPlaceholder: 'Korxona, izoh yoki ID',
     empty: 'Hozircha to‘lov yo‘q',
     stats: {
       paidAmount: 'Kelgan pul',
@@ -12272,7 +12274,7 @@ export const uzLatn = {
     title: 'Platforma jurnali',
     description:
       'Korxonalar va obunalar bo‘yicha platforma amallari: kim, qachon, nimani o‘zgartirgani.',
-    searchPlaceholder: 'Korxona, izoh yoki ijrochi…',
+    searchPlaceholder: 'Korxona, izoh yoki ijrochi',
     empty: 'Hozircha platforma amali yo‘q',
     deleted: 'o‘chirilgan',
   },
@@ -12787,7 +12789,7 @@ export const uzLatn = {
       title: 'Buyurtmalar jurnali',
       description:
         'Buyurtmadagi amallar: kim, qachon va nima o‘zgargani.',
-      searchPlaceholder: 'Buyurtma №, short ID yoki ism…',
+      searchPlaceholder: 'Buyurtma, ID yoki ism',
       empty: 'Buyurtma amali yo‘q',
       colOrder: 'Buyurtma',
       colType: 'Amal turi',
@@ -12878,7 +12880,7 @@ export const uzLatn = {
       title: 'Xavfsizlik jurnali',
       description:
         'Kim, qachon va qayerdan tizimga kirgani: login va parol o‘zgarishlari.',
-      searchPlaceholder: 'Ism, telefon yoki IP bo‘yicha qidirish…',
+      searchPlaceholder: 'Ism, telefon yoki IP',
       colEvent: 'Hodisa',
       colResult: 'Natija',
       colDetail: 'Tafsilot',
@@ -12987,7 +12989,7 @@ export const uzLatn = {
     tab: 'Telefoniya',
     description:
       "IP telefoniyadan avtomatik yozilgan qo'ng'iroqlar. Operator qo'lda kiritmaydi.",
-    searchPlaceholder: "Raqam yoki mijoz ismi bo'yicha qidirish",
+    searchPlaceholder: "Raqam yoki mijoz ismi",
     unknownCustomer: 'Notanish raqam',
     hasRecording: 'Suhbat yozuvi bor',
     direction: { incoming: 'Kiruvchi', outgoing: 'Chiquvchi', internal: 'Ichki' },
@@ -14669,323 +14671,6 @@ export const uzLatn = {
       title: 'Interfeys sozlamalari',
       description: 'Til va ko‘rinishni shu yerdan boshqaring',
     },
-  },
-  platformAbout: {
-    title: 'Cleanet',
-    description: 'Gilam va yumshoq mebel yuvish korxonalari uchun boshqaruv tizimi',
-    openHint: 'Cleanet haqida va aloqa',
-    heroEyebrow: 'Yuvish korxonalari uchun ERP',
-    heroHeadline: 'Butun korxonani bitta tizimdan boshqaring',
-    heroLead:
-      'Mijoz murojaatidan yakuniy to‘lovgacha — buyurtmalar, sex, logistika, kassa va jamoa bir joyda. Har bir qadam yozib boriladi, har bir so‘m hisobotga tushadi.',
-    ctaTelegram: 'Telegramda yozish',
-    ctaCall: 'Qo‘ng‘iroq qilish',
-    ctaEmail: 'Xat yuborish',
-    ctaAllContacts: 'Barcha aloqa kanallari',
-    principlesLabel: 'Ish tamoyillari',
-    principle: {
-      traceability: 'Har bir buyum qabuldan topshirishgacha kuzatiladi',
-      roles: 'Har bir xodim faqat o‘z vazifasini ko‘radi',
-      connected: 'Sex, logistika va moliya bitta zanjirda ishlaydi',
-    },
-    stat: {
-      modes: {
-        label: 'Ish rejimi',
-        hint: 'Sexda yuvish va mijoz manzilida yuvish',
-      },
-      roles: {
-        label: 'Xodim roli',
-        hint: 'Rahbardan joyida yuvuvchigacha',
-      },
-      modules: {
-        label: 'Ish bo‘limi',
-        hint: 'Buyurtmadan hisobotgacha',
-      },
-      languages: {
-        label: 'Interfeys tili',
-        hint: 'O‘zbek (lotin, kirill), rus, ingliz',
-      },
-    },
-    aboutEyebrow: 'Mahsulot',
-    aboutTitle: 'Yuvish biznesining o‘z tilida yozilgan tizim',
-    aboutText:
-      'Cleanet gilam va yumshoq mebel yuvish korxonalarining real ish oqimiga moslashtirilgan. Mijoz murojaatidan boshlab olib kelish, sexda yuvish va qadoqlash, yetkazish hamda to‘lovgacha — har bir bosqich tizimda o‘z o‘rniga ega.',
-    aboutTextExtra:
-      'Operator, haydovchi, yuvuvchi, qadoqlovchi va kassir o‘z vazifasiga mos ekranda ishlaydi. Rahbar esa buyurtmalar, pul oqimi va jamoa yukini bitta oynadan ko‘radi — daftar, ortiqcha qo‘ng‘iroq va taxminlarsiz.',
-    benefitsEyebrow: 'Afzalliklar',
-    benefitsTitle: 'Nima uchun Cleanet',
-    benefitsSubtitle:
-      'Kundalik tartibsizlik o‘rniga — aniq jarayon, shaffof nazorat va ishonchli hisobot.',
-    benefit: {
-      orders: {
-        title: 'Buyurtmalar nazorat ostida',
-        description:
-          'Qaysi buyum qayerda, qachon tayyor bo‘ladi, kim javobgar — bitta manzarada. Kechikish va chalkashlik kamayadi.',
-      },
-      team: {
-        title: 'Jamoa bir maromda ishlaydi',
-        description:
-          'Har bir rol o‘z vazifasini aniq ko‘radi. Ish taqsimoti tiniq, bosqichlar bir-biriga ulanadi.',
-      },
-      money: {
-        title: 'Moliya shaffof',
-        description:
-          'To‘lovlar, qarz, kassa topshirig‘i, chiqim va ish haqi — kunlik va oylik hisobotlar ishonchli asosda.',
-      },
-      help: {
-        title: 'Yordam qo‘l ostida',
-        description:
-          'Ichki AI yordamchi va to‘g‘ridan-to‘g‘ri aloqa kanallari. Savol tug‘ilganda javob tez va aniq.',
-      },
-    },
-    modesEyebrow: 'Ish rejimlari',
-    modesTitle: 'Buyurtma qanday oqadi',
-    modesSubtitle:
-      'Korxona ikki xil ishlashi mumkin — tizim ikkala rejimni ham to‘liq qo‘llab-quvvatlaydi.',
-    mode: {
-      workshop: {
-        tab: 'Sexda yuvish',
-        badge: 'To‘liq zanjir',
-        summary:
-          'Buyum mijozdan olinadi, sexda yuviladi va tayyor holida qaytariladi.',
-        step: {
-          s1: {
-            title: 'Buyurtma ochiladi',
-            description:
-              'Mijoz, xizmat, hajm va muddat belgilanadi. Shoshilinch bo‘lsa — Express belgisi.',
-          },
-          s2: {
-            title: 'Olib kelish va qabul',
-            description:
-              'Haydovchi manzilga chiqadi yoki mijoz o‘zi keltiradi. Sex buyumlarni sanab qabul qiladi.',
-          },
-          s3: {
-            title: 'Yuvish',
-            description:
-              'Yuvuvchi navbatdan buyumni oladi. Har bir urinish va sarflangan vaqt yozib boriladi.',
-          },
-          s4: {
-            title: 'Qadoqlash va ombor',
-            description:
-              'Qadoqlovchi javon raqamini belgilaydi. Mijoz keyinroq so‘rasa — buyum omborga qo‘yiladi.',
-          },
-          s5: {
-            title: 'Yetkazish va to‘lov',
-            description:
-              'Tayyor buyurtma yetkaziladi yoki mijoz olib ketadi, to‘lov kassada tasdiqlanadi.',
-          },
-        },
-      },
-      onsite: {
-        tab: 'Joyida yuvish',
-        badge: 'Manzilga chiqib',
-        summary:
-          'Yuvuvchi mijoz manzilida ishlaydi — sex zanjiri ishlatilmaydi.',
-        step: {
-          s1: {
-            title: 'Buyurtma joyida rejimida ochiladi',
-            description:
-              'Manzil va vaqt kelishiladi, vazifa ochiq navbatga tushadi.',
-          },
-          s2: {
-            title: 'Yuvuvchi vazifani oladi',
-            description:
-              'Ochiq navbatdan vazifa olinadi va «yo‘lda» belgisi qo‘yiladi.',
-          },
-          s3: {
-            title: 'Manzilda yuvish',
-            description:
-              'Ish mijoz manzilida bajariladi, hajm va natija tizimga kiritiladi.',
-          },
-          s4: {
-            title: 'Yakun va naqd',
-            description:
-              'Buyurtma yopiladi; yig‘ilgan naqd keyin kassaga topshiriladi.',
-          },
-        },
-      },
-    },
-    rolesEyebrow: 'Jamoa',
-    rolesTitle: 'Har kim o‘z ekranida ishlaydi',
-    rolesSubtitle:
-      'Ortiqcha tugma yo‘q: xodim faqat o‘z vazifasini ko‘radi, rahbar butun manzarani ko‘radi.',
-    role: {
-      admin: {
-        title: 'Korxona rahbari',
-        description:
-          'Buyurtmalar, moliya, xodimlar va sozlamalar — to‘liq ko‘rinish hamda yakuniy qaror.',
-      },
-      operator: {
-        title: 'Operator',
-        description:
-          'Buyurtma ochadi, mijoz kartasini yuritadi, muddat va qayta qo‘ng‘iroqlarni nazorat qiladi.',
-      },
-      cashier: {
-        title: 'Kassir',
-        description:
-          'To‘lovlarni qabul qiladi, kassa topshirig‘ini tasdiqlaydi, chiqim va qarzni kuzatadi.',
-      },
-      driver: {
-        title: 'Haydovchi',
-        description:
-          'Olib kelish va yetkazish vazifalarini bajaradi, yig‘ilgan naqdni kassaga topshiradi.',
-      },
-      washer: {
-        title: 'Yuvuvchi',
-        description:
-          'Yuvish navbatini ko‘radi, ishni boshlaydi va yakunlaydi — har bir urinish yozib boriladi.',
-      },
-      packager: {
-        title: 'Qadoqlovchi',
-        description:
-          'Sexga qabul qiladi, qadoqlaydi, javon raqamini beradi va omborga joylashtiradi.',
-      },
-      onsite: {
-        title: 'Joyida yuvuvchi',
-        description:
-          'Mijoz manzilida yuvadi: ochiq vazifani oladi, yo‘lga chiqadi va ishni joyida yakunlaydi.',
-      },
-    },
-    capabilitiesEyebrow: 'Imkoniyatlar',
-    capabilitiesTitle: 'Tizim imkoniyatlari',
-    capabilitiesSubtitle:
-      'Korxonaning kundalik ishini to‘liq qamrab oluvchi vositalar to‘plami.',
-    capability: {
-      orders: {
-        title: 'Buyurtmalar va mijozlar',
-        description:
-          'Buyurtma ochish, mijoz kartasi, muddat va qarz, tezkor buyurtmalar, sifat nazorati qo‘ng‘iroqlari.',
-      },
-      production: {
-        title: 'Sex jarayonlari',
-        description:
-          'Qabul, yuvish navbati, qadoqlash va ombor. Har bir buyum holati va ish tarixi yuritiladi.',
-      },
-      logistics: {
-        title: 'Logistika',
-        description:
-          'Olib kelish va yetkazish vazifalari, tayyor buyurtmalar, sex holati — real vaqt nazorati.',
-      },
-      finance: {
-        title: 'Moliya va hisobotlar',
-        description:
-          'To‘lovlar, kassa, chiqimlar, ish haqi va tahliliy hisobotlar bitta tizimda.',
-      },
-      team: {
-        title: 'Xodimlar va huquqlar',
-        description:
-          'Rollar bo‘yicha ish taqsimoti. Kim qaysi amalni bajarishi korxona sozlamasidan belgilanadi.',
-      },
-      comms: {
-        title: 'Bildirishnomalar',
-        description:
-          'Muhim hodisalar — yangi buyurtma, vazifa, tayyor holat — kerakli xodimga avtomatik yetkaziladi.',
-      },
-      telegram: {
-        title: 'Telegram integratsiyasi',
-        description:
-          'Xodimlar va mijozlar uchun botlar: buyurtma holati, manzil yangilash va xabarlar.',
-      },
-      telephony: {
-        title: 'Telefoniya',
-        description:
-          'Kiruvchi qo‘ng‘iroqlarni yozib olish va mijoz kartasiga bog‘lash.',
-      },
-      ai: {
-        title: 'AI yordamchi',
-        description:
-          'Sahifalar, rollar va jarayonlar bo‘yicha savolga tizim ichida javob beradi.',
-      },
-      security: {
-        title: 'Nazorat jurnali',
-        description:
-          'Buyurtma tarixi va o‘zgarishlar yozuvi — kim, nimani, qachon o‘zgartirgani.',
-      },
-      settings: {
-        title: 'Korxona sozlamalari',
-        description:
-          'Xizmat narxlari, ish qoidalari, majburiy maydonlar va bildirishnoma turlari — korxona o‘zi belgilaydi.',
-      },
-      languages: {
-        title: 'Ko‘p tilli interfeys',
-        description:
-          'O‘zbek (lotin va kirill), rus, ingliz. Har bir xodim o‘ziga qulay tilni tanlaydi.',
-      },
-    },
-    trustEyebrow: 'Ishonch',
-    trustTitle: 'Ma’lumot xavfsizligi va nazorat',
-    trustSubtitle:
-      'Kim nima qilgani yozib boriladi, ruxsatlar esa korxona qoidasiga bo‘ysunadi.',
-    trust: {
-      isolation: {
-        title: 'Korxona ma’lumoti ajratilgan',
-        description:
-          'Har bir korxona ma’lumoti alohida yuritiladi — xodim faqat o‘z korxonasi doirasida ishlaydi.',
-      },
-      permissions: {
-        title: 'Amal huquqlari sozlanadi',
-        description:
-          'Kim qabul qiladi, kim kassani yopadi — «Ish qoidalari»da belgilanadi va server darajasida tekshiriladi.',
-      },
-      audit: {
-        title: 'Nazorat jurnali',
-        description:
-          'Kim, nimani, nimadan nimaga o‘zgartirgani saqlanadi — bahsli holatda dalil bo‘ladi.',
-      },
-      retention: {
-        title: 'Saqlash muddati sizda',
-        description:
-          'Buyurtma tarixi va nazorat jurnalining saqlanish muddati alohida sozlanadi; standart holatda cheksiz.',
-      },
-    },
-    faqEyebrow: 'Savol-javob',
-    faqTitle: 'Ko‘p so‘raladigan savollar',
-    faqSubtitle: 'Tizimni joriy qilishdan oldin eng ko‘p beriladigan savollar.',
-    faq: {
-      q1: {
-        question: 'Ma’lumotlarimizni boshqa korxona ko‘radimi?',
-        answer:
-          'Yo‘q. Har bir korxona ma’lumoti alohida ajratilgan; foydalanuvchi faqat o‘z korxonasidagi buyurtma, mijoz va moliyani ko‘radi.',
-      },
-      q2: {
-        question: 'Kim qaysi amalni bajarishini o‘zimiz belgilay olamizmi?',
-        answer:
-          'Ha. «Sozlamalar → Ish qoidalari»da har bir amal uchun rollar tanlanadi. Korxona rahbari esa har doim ruxsatli bo‘ladi.',
-      },
-      q3: {
-        question: 'Xodimlar telefondan foydalana oladimi?',
-        answer:
-          'Ha. Interfeys telefon ekraniga moslashgan, muhim hodisalar esa Telegram bot orqali xodim va mijozga yetib boradi.',
-      },
-      q4: {
-        question: 'Sexsiz, mijoz manzilida ishlasak-chi?',
-        answer:
-          'Joyida yuvish rejimi aynan shuning uchun: vazifa ochiq navbatga tushadi, yuvuvchi manzilda yakunlaydi, yig‘ilgan naqd keyin kassaga topshiriladi.',
-      },
-      q5: {
-        question: 'Eski buyurtmalar qancha saqlanadi?',
-        answer:
-          'Standart holatda cheksiz. Korxona xohlasa, buyurtma tarixi va nazorat jurnali uchun saqlash muddatini alohida belgilaydi.',
-      },
-    },
-    contactsEyebrow: 'Aloqa',
-    contactsTitle: 'Biz bilan bog‘laning',
-    contactsDescription:
-      'Demo, joriy etish yoki texnik yordam — savolingizni yozing, jamoamiz javob beradi.',
-    supportLabel: 'Qo‘llab-quvvatlash',
-    salesLabel: 'Savdo',
-    telegramLabel: 'Telegram',
-    telegramChannelLabel: 'Telegram kanal',
-    emailLabel: 'Elektron pochta',
-    instagramLabel: 'Instagram',
-    facebookLabel: 'Facebook',
-    websiteLabel: 'Veb-sayt',
-    copyLabel: 'Nusxalash',
-    copiedLabel: 'Nusxalandi',
-    noContacts: 'Aloqa ma’lumotlari tez orada qo‘shiladi',
-    hoursLabel: 'Ish vaqti',
-    hoursValue: 'Dushanba – Juma, 09:00 – 18:00',
-    versionLabel: 'Versiya',
   },
   notifications: {
     tabAll: 'Hammasi',
@@ -17998,10 +17683,6 @@ export const uzLatn = {
     hoursAgo: '{{n}} soat oldin',
     yesterday: 'Kecha',
     errorGeneric: 'Javob olishda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring.',
-    pageHelp: 'Sahifa haqida',
-    pageHelpPrompt:
-      '«{{title}}» sahifasi ({{path}}) ning vazifasi nima, qanday ishlaydi va bu yerda qanday ishlar bajariladi?{{descriptionExtra}} Rolimga qarab qisqa tushuntiring.',
-    pageHelpDescriptionExtra: ' Sahifa tavsifi: {{description}}.',
     quick: {
       whatIsThis: 'Bu sahifa nima uchun?',
       myRole: 'Mening rolim nima qila oladi?',
@@ -18093,7 +17774,7 @@ export const uzLatn = {
           hint: 'Rahbar tushum va chiqimni ham kuzata oladi; «har kuni» desangiz — 30 kun.',
         },
         pageHow: {
-          ask: 'Shu sahifada nima qilinadi va qaysi tugmalar menga tegishli?',
+          ask: 'Bu sahifa nima uchun va men bu yerda nima qilaman?',
           hint: 'Joriy ekran vazifasi va rolga mos qadamlar.',
         },
         roleHow: {

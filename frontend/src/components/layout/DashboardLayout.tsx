@@ -12,7 +12,6 @@ import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Menu,
   MoreHorizontal,
   ChevronDown,
   PanelLeft,
@@ -82,7 +81,7 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
-const TOPBAR_HEIGHT = 'box-border h-14 shrink-0 sm:h-16';
+const TOPBAR_HEIGHT = 'box-border h-16 shrink-0';
 const TOPBAR_ROW = `${TOPBAR_HEIGHT} flex items-center border-b`;
 const MOBILE_TAB_COUNT = 3;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -649,6 +648,10 @@ export function DashboardLayout() {
     .flatMap((i) => (isNavGroup(i) ? (i.mobileItem ? [i.mobileItem] : []) : [i]))
     .slice(0, MOBILE_TAB_COUNT);
 
+  const onMoreTab = !mobileTabs.some((tab) =>
+    isNavItemActive(tab.to, location.pathname, tab.excludeActivePaths),
+  );
+
   // Ctrl/⌘+B — `code` bo'yicha: kirill klaviaturasida ham ishlasin.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -723,18 +726,12 @@ export function DashboardLayout() {
           <div
             className={cn(
               TOPBAR_ROW,
-              'gap-2 border-divider px-4 sm:gap-3 sm:px-6',
+              'gap-2 border-divider pl-4 pr-2 sm:gap-3 sm:px-6',
             )}
           >
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground hover:text-foreground lg:hidden"
-              onClick={() => setMenuOpen(true)}
-              aria-label={t('common.openMenu')}
-            >
-              <Menu className="size-5" />
-            </Button>
+            {/* Menyu pastda, «Boshqa» da — tepada ikkinchi tugmasi yo'q
+                (2026-12-19). O'rnida qaysi korxonada ekani ko'rinadi. */}
+            <SidebarBrand user={user} className="lg:hidden" />
 
             <Tooltip>
               <TooltipTrigger asChild>
@@ -756,9 +753,9 @@ export function DashboardLayout() {
               </TooltipContent>
             </Tooltip>
 
-            <div className="flex-1" />
+            <div className="flex-1 max-lg:hidden" />
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <CustomerQrScanButton />
 
               <ItemScanButton />
@@ -772,13 +769,16 @@ export function DashboardLayout() {
                 // kulrang yozuv esa tugmaga o'xshamasdi (rahbar, 2026-12-18).
                 <Button
                   variant="ghost"
-                  className="ai-button relative h-9 gap-2 overflow-hidden rounded-full bg-primary/12 px-3.5 text-foreground hover:bg-primary/20 dark:text-foreground aria-expanded:bg-primary/25 dark:bg-primary/15 dark:hover:bg-primary/25 dark:aria-expanded:bg-primary/30 max-lg:size-10 max-lg:px-0 lg:mr-2"
+                  className="ai-button relative h-9 gap-2 overflow-hidden rounded-full bg-primary/12 px-3.5 text-foreground hover:bg-primary/20 dark:text-foreground aria-expanded:bg-primary/25 dark:bg-primary/15 dark:hover:bg-primary/25 dark:aria-expanded:bg-primary/30 max-lg:mr-1 max-lg:gap-1.5 max-lg:px-3 lg:mr-2"
                   onClick={() => (assistantOpen ? closeAssistant() : openAssistant())}
                   aria-label={t(assistantOpen ? 'assistant.close' : 'assistant.open')}
                   aria-expanded={assistantOpen}
                 >
                   <Sparkles className="ai-button-icon text-primary" />
+                  {/* Telefonda «AI» yozuvi bilan: yolg'iz yulduzcha och doirada
+                      nimaligi bilinmay, begona belgidek turardi (2026-12-20). */}
                   <span className="max-lg:hidden">{t('assistant.title')}</span>
+                  <span className="font-semibold lg:hidden" aria-hidden>AI</span>
                 </Button>
               )}
 
@@ -823,7 +823,7 @@ export function DashboardLayout() {
         {aiEnabled && !onAssistantPage && <AiAssistantWidget />}
         <IncomingCallCard />
 
-        <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden">
+        <nav className="safe-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden">
           <div
             className="mx-auto grid max-w-md gap-0"
             style={{
@@ -882,9 +882,18 @@ export function DashboardLayout() {
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label={t('common.more')}
-              className="flex min-w-0 flex-col items-center gap-0.5 px-1 py-1 text-muted-foreground"
+              className={cn(
+                'flex min-w-0 flex-col items-center gap-0.5 px-1 py-1',
+                // Sahifa pastki tugmalarda yo'q — u shu menyudan ochilgan.
+                onMoreTab ? 'text-primary' : 'text-muted-foreground',
+              )}
             >
-              <div className="flex size-9 items-center justify-center rounded-md">
+              <div
+                className={cn(
+                  'flex size-9 items-center justify-center rounded-md',
+                  onMoreTab && 'bg-primary/15',
+                )}
+              >
                 <MoreHorizontal className="size-5" />
               </div>
               <span className="w-full min-w-0 truncate text-center text-[10px] font-medium leading-tight">

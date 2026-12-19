@@ -1151,7 +1151,7 @@ export function OrderDetailPage() {
             </div>
           </div>
 
-          <div className="flex w-full min-w-0 shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+          <div className="flex w-full min-w-0 shrink-0 items-center gap-2 max-sm:[&>*]:flex-1 sm:w-auto sm:justify-end">
             <StatusGlossaryDialog
               variant={isOnSite ? "on_site" : "order"}
               className="h-9 gap-1.5 px-2.5"
@@ -2037,7 +2037,7 @@ export function OrderDetailPage() {
             </div>
           ) : null}
           <div className="overflow-x-auto">
-            <Table>
+            <Table phone="cards">
               <TableHeader>
                 <TableRow className="bg-muted/30">
                   <TableIndexHead />

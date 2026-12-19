@@ -23,7 +23,7 @@ export function WorksDashboard() {
         cta={{ to: '/workshop/works', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
       />
       <MyTodayCard />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {steps.flatMap(({ line, step }) => {
           const to = workshopLinePath(line.id, step.key);
           const sub = line.name ?? undefined;

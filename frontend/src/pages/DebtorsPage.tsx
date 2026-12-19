@@ -102,24 +102,25 @@ export function DebtorsPage() {
         />
       </div>
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('debtors.searchPlaceholder')}
-        filters={[
-          {
-            key: 'overdueOnly',
-            label: t('debtors.filters.overdue'),
-            value: filters.overdueOnly,
-            options: [{ value: 'true', label: t('debtors.filters.overdueOnly') }],
-            onChange: (value) => setFilter('overdueOnly', value),
-          },
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
       <PaginatedListView<Debtor>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('debtors.searchPlaceholder')}
+            filters={[
+              {
+                key: 'overdueOnly',
+                label: t('debtors.filters.overdue'),
+                value: filters.overdueOnly,
+                options: [{ value: 'true', label: t('debtors.filters.overdueOnly') }],
+                onChange: (value) => setFilter('overdueOnly', value),
+              },
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
+          />
+        }
         queryKey={['customers', 'debtors', params]}
         url="/customers/debtors"
         params={params}
@@ -128,7 +129,7 @@ export function DebtorsPage() {
         onClearFilters={clearAll}
       >
         {(debtors, { rowOffset }) => (
-          <Table>
+          <Table phone="cards">
             <TableHeader>
               <TableRow>
                 <TableIndexHead />

@@ -272,46 +272,47 @@ export function FinancialAuditPage() {
         }
       />
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('finance.audit.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={dateRangeValue}
-            onChange={setFilters}
-            label={t('common.dateFilter.byCreated')}
+      <PaginatedListView<FinancialAuditRow>
+        above={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('finance.audit.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={dateRangeValue}
+                onChange={setFilters}
+                label={t('common.dateFilter.byCreated')}
+              />
+            }
+            filters={[
+              {
+                key: 'actorId',
+                label: t('finance.audit.colActor'),
+                value: filters.actorId,
+                options: actorOptions,
+                onChange: (value) => setFilter('actorId', value)},
+              {
+                key: 'entityType',
+                label: t('finance.audit.colEntity'),
+                value: filters.entityType,
+                options: ENTITY_TYPES.map((type) => ({
+                  value: type,
+                  label: t(`finance.audit.entity.${type}`)})),
+                onChange: (value) => setFilter('entityType', value)},
+              {
+                key: 'action',
+                label: t('finance.audit.colAction'),
+                value: filters.action,
+                options: ACTIONS.map((action) => ({
+                  value: action,
+                  label: t(`finance.audit.action.${action}`)})),
+                onChange: (value) => setFilter('action', value)},
+            ]}
+            onClear={clearAll}
+            showClear={hasActiveFilters}
           />
         }
-        filters={[
-          {
-            key: 'actorId',
-            label: t('finance.audit.colActor'),
-            value: filters.actorId,
-            options: actorOptions,
-            onChange: (value) => setFilter('actorId', value)},
-          {
-            key: 'entityType',
-            label: t('finance.audit.colEntity'),
-            value: filters.entityType,
-            options: ENTITY_TYPES.map((type) => ({
-              value: type,
-              label: t(`finance.audit.entity.${type}`)})),
-            onChange: (value) => setFilter('entityType', value)},
-          {
-            key: 'action',
-            label: t('finance.audit.colAction'),
-            value: filters.action,
-            options: ACTIONS.map((action) => ({
-              value: action,
-              label: t(`finance.audit.action.${action}`)})),
-            onChange: (value) => setFilter('action', value)},
-        ]}
-        onClear={clearAll}
-        showClear={hasActiveFilters}
-      />
-
-      <PaginatedListView<FinancialAuditRow>
         queryKey={['reports', 'finance', 'audit', params]}
         url="/reports/finance/audit"
         params={params}

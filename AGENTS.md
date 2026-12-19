@@ -120,7 +120,7 @@ website `npm run build`. `.int.spec` does NOT run in CI.
 | Doc (`docs/agents/`) | When to read |
 |---|---|
 | `glossary.md` | Before writing any doc; when a UI term must map to code |
-| `ui/` (`ui/i18n-brand.md`, `ui/components.md`) | Brand, alphabets, fonts; shared UI parts (`InfoCallout`, `DetailPage`, `EmptyState`) |
+| `ui/` (`ui/i18n-brand.md`, `ui/components.md`, `ui/phone.md`) | Brand, alphabets, fonts; shared UI parts (`InfoCallout`, `DetailPage`, `EmptyState`); phone screens |
 | `ai-assistant/` | AI assistant: providers, usage limits, insights, tools, actions — start at `ai-assistant/README.md` |
 | `permissions-and-rules.md` | Configurable action permissions, manager permissions, internal rulebook |
 | `workshop/` | Labels, handover, slots, warehouse, timings, readiness |

@@ -100,6 +100,7 @@ export function ServicesPage() {
       />
 
       <ListToolbar
+        total={shown.length}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder={t('servicesPage.searchPlaceholder')}

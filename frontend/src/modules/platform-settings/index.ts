@@ -6,13 +6,11 @@ export type {
   LlmProvider,
   SideTaskProvider,
   MetaWebhookJournalEntry,
-  PlatformAboutView,
   PlatformSettingsView,
   UpdatePlatformSettingsPayload,
 } from './api';
 export {
   useMetaWebhookJournal,
-  usePlatformAbout,
   usePlatformSettings,
   usePlatformTelegramStatus,
   useUpdatePlatformSettings,

@@ -93,7 +93,7 @@ export function DriverStopCompact({
         // Hoverda faqat SOYA: fon kulranglashsa karta sahifa foniga
         // qo'shilib ketardi, hoshiya rangi o'zgarsa shoshilinch/tezkor
         // kartaning qizil/sariq chizig'i yo'qolardi.
-        "overflow-hidden transition-shadow hover:shadow-md",
+        "overflow-clip transition-shadow hover:shadow-md",
         orderCardHighlightClass({
           orderType: task.orderType,
           isUrgent: task.isUrgent,

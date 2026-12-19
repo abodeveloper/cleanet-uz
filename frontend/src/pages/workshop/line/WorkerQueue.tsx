@@ -176,23 +176,25 @@ function StagePanel({
   );
   return (
     <div className="space-y-4">
-      <ListToolbar
-        search={filters.search}
-        onSearchChange={filters.setSearch}
-        searchPlaceholder={t('tasks.queue.searchPlaceholder')}
-        dateFilter={
-          stage !== 'done' ? undefined : (
-            <DateRangeFilter
-              value={{ period, dateFrom, dateTo }}
-              onChange={filters.setFilters}
-              label={t('common.dateFilter.byDone')}
-            />
-          )
-        }
-        onClear={filters.clearAll}
-        showClear={filters.hasActiveFilters}
-      />
       <PaginatedListView<QueueItem>
+        above={
+          <ListToolbar
+            search={filters.search}
+            onSearchChange={filters.setSearch}
+            searchPlaceholder={t('tasks.queue.searchPlaceholder')}
+            dateFilter={
+              stage !== 'done' ? undefined : (
+                <DateRangeFilter
+                  value={{ period, dateFrom, dateTo }}
+                  onChange={filters.setFilters}
+                  label={t('common.dateFilter.byDone')}
+                />
+              )
+            }
+            onClear={filters.clearAll}
+            showClear={filters.hasActiveFilters}
+          />
+        }
         bare
         queryKey={queryKeys.orders.workQueue(params)}
         url="/orders/items/queue"

@@ -34,7 +34,7 @@ export function SidebarBrand({ collapsed, user, className }: SidebarBrandProps) 
   const shellClass = cn(
     'flex min-w-0 flex-1 items-center outline-none transition-opacity',
     collapsed ? 'justify-center' : 'gap-3',
-    !isSuperAdmin && 'hover:opacity-80 focus-visible:opacity-80',
+    'hover:opacity-80 focus-visible:opacity-80',
     className,
   );
 
@@ -57,45 +57,22 @@ export function SidebarBrand({ collapsed, user, className }: SidebarBrandProps) 
     </>
   );
 
-  // Tenant uchun — platforma haqida sahifaga.
-  if (!isSuperAdmin) {
-    const link = (
-      <Link to="/platform" className={shellClass}>
-        {body}
-      </Link>
-    );
+  // Logo hamma rolda bosh sahifaga olib boradi — odatdagi kutilgan xatti-harakat.
+  const link = (
+    <Link to="/" className={shellClass}>
+      {body}
+    </Link>
+  );
 
-    if (collapsed) {
-      return (
-        <Tooltip>
-          <TooltipTrigger asChild>{link}</TooltipTrigger>
-          <TooltipContent side="right" sideOffset={8} className="max-w-[200px]">
-            <p className="font-semibold">{name}</p>
-            <p className="text-xs text-background/80">{subtitle}</p>
-            <p className="mt-1 text-[10px] text-background/60">
-              {t('platformAbout.openHint')}
-            </p>
-          </TooltipContent>
-        </Tooltip>
-      );
-    }
+  if (!collapsed) return link;
 
-    return link;
-  }
-
-  if (collapsed) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <div className={shellClass}>{body}</div>
-        </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={8} className="max-w-[200px]">
-          <p className="font-semibold">{name}</p>
-          <p className="text-xs text-background/80">{subtitle}</p>
-        </TooltipContent>
-      </Tooltip>
-    );
-  }
-
-  return <div className={shellClass}>{body}</div>;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={8} className="max-w-[200px]">
+        <p className="font-semibold">{name}</p>
+        <p className="text-xs text-background/80">{subtitle}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
 }
