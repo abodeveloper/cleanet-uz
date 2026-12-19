@@ -296,3 +296,13 @@ app on phones with slow internet. Now a page downloads only its own code and one
   `index.html` and 200. Rejected: reloading on every failure — without internet it ends on the
   browser's own error page.
 - Wrap every other `import()` of UI code in `loadChunk` too. Guards: `lazy-page.spec.ts`, `load-chunk.spec.ts`.
+
+## Phone
+
+Most staff work from a phone, so every screen is checked at 360 px, per role.
+
+- A page never scrolls sideways (2026-12-19). `src/index.css` gives every direct child of a
+  `.grid` `min-width: 0`, because an unbounded phone column grew to its longest `truncate`
+  line and the browser shrank the whole page. `<main>` is also `overflow-x-clip`. Rejected:
+  writing `grid-cols-1` by hand in ~190 places (forgotten in the next one); `overflow-hidden`
+  on `<main>` (breaks `sticky` panels).

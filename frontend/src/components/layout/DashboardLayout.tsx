@@ -799,6 +799,9 @@ export function DashboardLayout() {
         <div className="lg:pr-(--ai-dock)">
         <main
           className={cn(
+            // Sig'magan element sahifani yonga surmasin. `clip`, `hidden` EMAS:
+            // `hidden` ichidagi `sticky` panellarni ishlamay qo'yardi.
+            'overflow-x-clip',
             // AI sahifasi to'liq balandlikda o'zi aylanadi — bo'shliqsiz.
             onAssistantPage
               ? 'p-0'

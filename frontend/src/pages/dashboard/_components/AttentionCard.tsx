@@ -62,7 +62,7 @@ export function AttentionCard({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1">
-              <p className="truncate text-xs font-medium leading-5 text-muted-foreground">
+              <p className="min-w-0 text-xs font-medium leading-5 text-muted-foreground max-sm:line-clamp-3 sm:truncate">
                 {label}
               </p>
               {hint ? <MetricHint text={hint} /> : null}
