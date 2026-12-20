@@ -36,6 +36,8 @@ export type WorkshopLineView = {
   id: string;
   name: string | null;
   count: number;
+  /** «Qo'limda»: xodimning o'zi ishlayotgan buyumlari, hamma ishi bo'yicha. Ofisda 0. */
+  hand: number;
   steps: WorkshopLineStep[];
 };
 
@@ -77,11 +79,16 @@ export class WorkshopLinesService {
     const lineOf = (id: string | null | undefined) =>
       id && sorted.has(id) ? id : 'none';
 
+    const hand = new Map<string, number>();
+    const addHand = (id: string, n: number) =>
+      hand.set(id, (hand.get(id) ?? 0) + n);
+
     const sides = office
       ? (['wash', 'pack'] as const)
       : workshopSidesOf(worker);
     for (const side of sides) {
       for (const row of await this.query.sideLineCounts(user, side)) {
+        addHand(row.id, row.hand);
         // Ko'rmaydigan bo'limida ham jamoadagi buyumi bo'lsa — bosqich chiqadi.
         const has = row.waiting + row.active + row.drying > 0;
         if (!row.visible && !has && (lines.length || row.id !== 'none')) {
@@ -154,6 +161,9 @@ export class WorkshopLinesService {
     for (const { item, work, row, drying } of await this.works.pending(user)) {
       const step = workStep(lineOf(item.service.washLineId), work);
       addKind(step, item.service);
+      if (row && row.workerId === user.userId) {
+        addHand(lineOf(item.service.washLineId), 1);
+      }
       if (row) step.active += 1;
       else if (drying) step.drying += 1;
       else step.waiting += 1;
@@ -169,6 +179,7 @@ export class WorkshopLinesService {
         {
           id: id === 'none' && !lines.length ? 'all' : id,
           name,
+          hand: office ? 0 : (hand.get(id) ?? 0),
           count: steps.reduce(
             (sum, s) => sum + s.waiting + s.active + s.drying,
             0,
