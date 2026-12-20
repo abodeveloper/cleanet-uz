@@ -8,7 +8,7 @@ const queue: WorkshopAnalysis = {
   status: 'queue',
   days: 30,
   workHoursOnly: true,
-  main: { kindName: 'Parda', count: 24, totalMinutes: 540, dryingMinutes: 90 },
+  main: { kindName: 'Parda', count: 24, totalMinutes: 540, dryingMinutes: 90, dryingUnknown: false },
   queue: { job: { type: 'work', workName: 'Dazmol' }, waitMinutes: 300 },
   absence: { worker: 'Zulfiya', awayMinutes: 360, otherMinutes: 150 },
   advice: { type: 'grant', only: 'Zulfiya', worker: 'Nodira' },
@@ -32,6 +32,23 @@ describe('bo‘lim xulosasi matni', () => {
     expect(text(ok)).toBe('Uzoq navbat yo‘q. So‘nggi 30 kunda 24 ta parda sexda o‘rtacha 9 soat turgan.');
     expect(text({ ...ok, main: { ...ok.main, dryingMinutes: 300 } })).toContain('shundan 5 soat qurishga ketgan');
     expect(text({ status: 'thin' })).toContain('ma’lumot hali kam');
+  });
+
+  it('quritish vaqti kiritilmagan — navbat ham, «navbat yo‘q» ham demaydi', () => {
+    const a: WorkshopAnalysis = {
+      ...queue,
+      status: 'unclear',
+      main: { ...queue.main, dryingMinutes: 300, dryingUnknown: true },
+      queue: null,
+      absence: null,
+      advice: { type: 'set_drying' },
+    };
+    expect(text(a)).toBe(
+      'So‘nggi 30 kunda 24 ta parda sexda o‘rtacha 9 soat turgan. Shundan 5 soat yuvilgandan keyin o‘tgan. ' +
+        'Bu turga quritish vaqti kiritilmagan, shuning uchun qanchasi qurish, qanchasi navbat ekani noma’lum. ' +
+        'Tun hisobga kirmagan. Quritish vaqti kiritilsa, navbat aniq ko‘rinadi.',
+    );
+    for (const locale of ['uz-Cyrl', 'ru', 'en'] as const) expect(text(a, locale)).not.toMatch(/\{\{|workshopBrief/);
   });
 
   it('to‘rt tilda ham to‘ldirilmagan joy yo‘q', () => {

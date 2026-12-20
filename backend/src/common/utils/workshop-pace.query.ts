@@ -59,6 +59,8 @@ export type HistoryRow = PaceSample & {
   /** Qo'shimcha ish nomi («Dazmol»); yuvish va qadoqlashda — `null`. */
   workName: string | null;
   washLineId: string | null;
+  /** Turga quritish vaqti kiritilgan — bo'lmasa qurish ham «kutish» bo'lib yoziladi. */
+  dries: boolean;
   workerId: string;
   /** Buyum keyin qayta yuvishga qaytgan. */
   returned: boolean;
@@ -90,10 +92,12 @@ export async function readWorkshopHistory(
     name: string;
     item_name: string | null;
     wash_line_id: string | null;
+    dries: boolean;
   }[] = await manager.query(
     `SELECT l.order_item_id AS item_id, l.worker_id, l.role, l.status,
             l.work_name, l.ready_at, l.started_at, l.completed_at,
-            s.name, s.item_name, s.wash_line_id
+            s.name, s.item_name, s.wash_line_id,
+            COALESCE(s.drying_minutes, 0) > 0 AS dries
        FROM order_item_work_logs l
        JOIN order_items i ON i.id = l.order_item_id
        JOIN services s ON s.id = i.service_id
@@ -118,6 +122,7 @@ export async function readWorkshopHistory(
         kind: serviceGroupKey(service),
         kindName: serviceBaseItemName(service),
         washLineId: r.wash_line_id,
+        dries: r.dries,
         workName,
         job:
           r.role === WorkLogRole.WASHER

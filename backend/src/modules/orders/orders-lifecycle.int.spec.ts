@@ -3966,6 +3966,8 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       await at('after_work');
       await act(nodira, 'undo', IRON);
       await at('drying');
+      await dryAt(-60_000);
+      const driedAt = (await item()).dryReadyAt;
       await act(nodira, 'start', IRON);
       await act(nodira, 'complete', IRON);
       await at('pack_queue');
@@ -3991,6 +3993,8 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       // Yuvish «Chang qoqish» tugagandan keyin mumkin bo'lgan.
       expect(log('washer').readyAt).toEqual(log('Chang qoqish').completedAt);
       expect(log('Dazmol').startedAt).not.toBeNull();
+      // Dazmol navbati QURIGANDAN sanaladi, yuvilgandan emas.
+      expect(log('Dazmol').readyAt).toEqual(driedAt);
       for (const l of logs) {
         if (l.readyAt) {
           expect(l.readyAt.getTime()).toBeLessThanOrEqual(

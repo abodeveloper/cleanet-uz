@@ -40,18 +40,23 @@ export type KindTime = {
   count: number;
   totalMinutes: number;
   dryingMinutes: number;
+  /** Quritish vaqti kiritilmagan: `dryingMinutes` ichida navbat ham bor. */
+  dryingUnknown: boolean;
   steps: { job: AnalysisJob; waitMinutes: number; workMinutes: number }[];
 };
 
 export type AnalysisAdvice =
   /** Ishga faqat `only` ruxsatli; `worker` shu bo'limda va yuki kamroq. */
   | { type: 'grant'; only: string; worker: string }
-  | { type: 'only'; only: string };
+  | { type: 'only'; only: string }
+  /** Turga quritish vaqti kiritilsa navbat qurishdan ajraladi. */
+  | { type: 'set_drying' };
 
 export type LineAnalysis =
   | { status: 'thin' }
   | {
-      status: 'ok' | 'queue';
+      /** `unclear` — uzoq turibdi, lekin qurishmi yoki navbatmi noma'lum. */
+      status: 'ok' | 'queue' | 'unclear';
       /** Necha kunlik tarix: yangi boshlagan korxonada 30 dan kam. */
       days: number;
       /** Korxona ish vaqtini kiritgan — tun hisobga kirmaydi. */
@@ -123,7 +128,12 @@ function sessionsOf(rows: HistoryRow[], clock: WorkClock): Session[] {
 type Trip = {
   total: number;
   sessions: Session[];
-  completedAt: Date;
+  washedAt: Date;
+  dries: boolean;
+  /** Yuvishdan keyingi birinchi ish. */
+  next: Session;
+  /** Yuvilgan zahoti «tayyor» deb yozilgan: quruq chiqqan yoki vaqti yo'q. */
+  noDrying: boolean;
 };
 
 function tripOf(sessions: Session[], clock: WorkClock): Trip | null {
@@ -135,12 +145,51 @@ function tripOf(sessions: Session[], clock: WorkClock): Trip | null {
   const from = Math.min(
     ...sessions.map((s) => (s.row.readyAt ?? s.row.startedAt).getTime()),
   );
-  const completedAt = sessions.find((s) => s.row.job === 'pack')!.row
-    .completedAt;
+  const { completedAt: washedAt, dries } = sessions.find(
+    (s) => s.row.job === 'wash',
+  )!.row;
+  const pack = sessions.find((s) => s.row.job === 'pack')!;
+  const next = sessions
+    .filter((s) => s.row.job !== 'wash' && s.row.startedAt >= washedAt)
+    .reduce((a, b) => (b.row.startedAt < a.row.startedAt ? b : a), pack);
   return {
     sessions,
-    completedAt,
-    total: workMinutesBetween(clock, new Date(from), completedAt),
+    washedAt,
+    dries,
+    next,
+    noDrying:
+      (next.row.readyAt ?? next.row.startedAt).getTime() - washedAt.getTime() <
+      60_000,
+    total: workMinutesBetween(clock, new Date(from), pack.row.completedAt),
+  };
+}
+
+/**
+ * Quritish vaqti kiritilmagan turda buyum yuvilgan zahoti «tayyor» yoziladi:
+ * ikki kun qurigan gilam «qadoqlash navbatida 2 kun» bo'lib chiqardi va karta
+ * bekorga qadoqlovchi so'rardi. Bunday kutish navbat deb sanalmaydi — quritish
+ * bilan birga qoladi. Vaqt keyin kiritilgan bo'lsa, undan oldingi buyumlar
+ * tashlanadi: ertasiga ham eski son chiqmasin.
+ */
+function separateDrying(all: Trip[]): { list: Trip[]; unknown: boolean } {
+  const dries = all.filter((t) => t.dries);
+  if (dries.length) {
+    const from = Math.min(
+      ...dries.filter((t) => !t.noDrying).map((t) => t.washedAt.getTime()),
+    );
+    return {
+      list: dries.filter((t) => t.washedAt.getTime() >= from),
+      unknown: false,
+    };
+  }
+  return {
+    unknown: true,
+    list: all.map((t) => ({
+      ...t,
+      sessions: t.sessions.map((s) =>
+        s === t.next ? { ...s, wait: 0, row: { ...s.row, readyAt: null } } : s,
+      ),
+    })),
   };
 }
 
@@ -149,9 +198,15 @@ type Kind = {
   /** Ishlar vaqti bo'yicha, yaxlitlanmagan: qaror shundan. */
   waits: { key: PaceJob; job: AnalysisJob; wait: number }[];
   busy: number;
+  drying: number;
+  sessions: Session[];
 };
 
-function kindTime(kindName: string, all: Trip[]): Kind | null {
+function kindTime(
+  kindName: string,
+  all: Trip[],
+  dryingUnknown: boolean,
+): Kind | null {
   if (all.length < ANALYSIS_MIN_ITEMS) return null;
   const limit = median(all.map((t) => t.total)) * OUTLIER_TIMES;
   const trips = all.filter((t) => t.total <= limit);
@@ -191,11 +246,14 @@ function kindTime(kindName: string, all: Trip[]): Kind | null {
   return {
     waits: steps,
     busy: total - drying,
+    drying,
+    sessions: all.flatMap((t) => t.sessions),
     time: {
       kindName,
       count: trips.length,
       totalMinutes: roundMinutes(total),
       dryingMinutes: roundMinutes(drying),
+      dryingUnknown,
       steps: steps.map((s) => ({
         job: s.job,
         waitMinutes: roundMinutes(s.wait),
@@ -238,7 +296,8 @@ export function analyzeLine(
     trips.set(kind, known);
   }
   const kinds = [...trips].flatMap(([key, { name, list }]) => {
-    const kind = kindTime(name, list);
+    const known = separateDrying(list);
+    const kind = kindTime(name, known.list, known.unknown);
     return kind ? [{ key, ...kind }] : [];
   });
   if (!kinds.length) return { status: 'thin' };
@@ -256,15 +315,30 @@ export function analyzeLine(
     )
     .sort((a, b) => b.lost - a.lost);
   const worst = queues[0] ?? null;
+  // Aniq navbat topilmadi, lekin buyum yuvilgandan keyin uzoq turibdi: «navbat
+  // yo'q» deyish ham, navbat deyish ham yolg'on bo'lardi.
+  const unclear = worst
+    ? null
+    : (kinds
+        .filter(
+          (k) =>
+            k.time.dryingUnknown &&
+            k.drying >= QUEUE_MIN_MINUTES &&
+            k.drying >= (k.busy + k.drying) * QUEUE_MIN_SHARE,
+        )
+        .sort((a, b) => b.drying * b.time.count - a.drying * a.time.count)[0] ??
+      null);
   const main =
-    worst?.kind ?? [...kinds].sort((a, b) => b.time.count - a.time.count)[0];
+    worst?.kind ??
+    unclear ??
+    [...kinds].sort((a, b) => b.time.count - a.time.count)[0];
 
   const first = Math.min(...rows.map((r) => r.completedAt.getTime()));
   const span = Math.round(
     (Date.parse(today) - Date.parse(workDateOf(new Date(first)))) / 86_400_000,
   );
   return {
-    status: worst ? 'queue' : 'ok',
+    status: worst ? 'queue' : unclear ? 'unclear' : 'ok',
     days: Math.min(ANALYSIS_DAYS, Math.max(1, span)),
     workHoursOnly: clock.hours !== null,
     main: main.time,
@@ -276,24 +350,17 @@ export function analyzeLine(
       .filter((k) => k !== main)
       .sort((a, b) => b.time.count - a.time.count)
       .map((k) => k.time),
-    absence: worst && absenceOf(sessions, worst.kind.key, worst.key, staff),
-    advice: worst && adviceFor(worst.kind.key, worst.job, staff, load),
+    absence: worst && absenceOf(worst.kind.sessions, worst.key, staff),
+    advice: worst
+      ? adviceFor(worst.kind.key, worst.job, staff, load)
+      : unclear && { type: 'set_drying' },
   };
 }
 
 /** Ishni asosan qiladigan odam ishda bo'lmagan kunlari navbat uzayganmi. */
-function absenceOf(
-  sessions: Session[],
-  kind: string,
-  job: PaceJob,
-  staff: AnalysisStaff,
-) {
+function absenceOf(sessions: Session[], job: PaceJob, staff: AnalysisStaff) {
   const own = sessions.filter(
-    (s) =>
-      s.row.kind === kind &&
-      s.row.job === job &&
-      s.row.readyAt &&
-      !s.row.returned,
+    (s) => s.row.job === job && s.row.readyAt && !s.row.returned,
   );
   const done = new Map<string, number>();
   for (const s of own) {
@@ -373,7 +440,7 @@ export function formatLineAnalysis(
 ): string {
   const title = `Bo‘lim: ${clean(line)}`;
   if (analysis.status === 'thin') {
-    return `${title}\nXulosa uchun hali tarix kam: bitta turdan kamida ${ANALYSIS_MIN_ITEMS} ta buyum yuvilib, qadoqlangan bo‘lishi kerak. Sabab yoki o‘rtacha vaqt aytib bo‘lmaydi.`;
+    return `${title}\nXulosa uchun ma’lumot hali kam: bitta turdan kamida ${ANALYSIS_MIN_ITEMS} ta buyum yuvilib, qadoqlangan bo‘lishi kerak. Sabab yoki o‘rtacha vaqt aytib bo‘lmaydi.`;
   }
   const job = (j: AnalysisJob) => clean(jobNameUz(j));
   const kind = (k: KindTime) =>
@@ -383,7 +450,13 @@ export function formatLineAnalysis(
         (s) =>
           `${job(s.job)}: navbatda ${hoursUz(s.waitMinutes)}, ishda ${hoursUz(s.workMinutes)}`,
       ),
-      ...(k.dryingMinutes ? [`quritish ${hoursUz(k.dryingMinutes)}`] : []),
+      ...(k.dryingMinutes
+        ? [
+            k.dryingUnknown
+              ? `yuvilgandan keyin ${hoursUz(k.dryingMinutes)} turgan (quritish vaqti kiritilmagan, qanchasi qurish, qanchasi navbat — noma’lum)`
+              : `quritish ${hoursUz(k.dryingMinutes)}`,
+          ]
+        : []),
     ].join('; ');
   const { queue, absence, advice, main } = analysis;
   return [
@@ -392,18 +465,20 @@ export function formatLineAnalysis(
     ...[main, ...analysis.others].map(kind),
     queue
       ? `Asosiy navbat: ${clean(main.kindName)} — ${job(queue.job)}, o‘rtacha ${hoursUz(queue.waitMinutes)} kutadi.`
-      : 'Uzoq navbat topilmadi.',
+      : analysis.status === 'unclear'
+        ? `${clean(main.kindName)} yuvilgandan keyin uzoq turadi, sababi noma’lum: shu turga quritish vaqti kiritilmagan. Tavsiya: vaqtini kiritish, shunda navbat qurishdan ajraladi.`
+        : 'Uzoq navbat topilmadi.',
     ...(absence
       ? [
           `${clean(absence.worker)} ishda bo‘lmagan kunlari bu navbatda ${hoursUz(absence.awayMinutes)} kutilgan, boshqa kunlari ${hoursUz(absence.otherMinutes)}.`,
         ]
       : []),
-    ...(advice
+    ...(advice && advice.type !== 'set_drying'
       ? [
           `Bu ishga faqat ${clean(advice.only)} ruxsatli.${
             advice.type === 'grant'
               ? ` Tavsiya: ${clean(advice.worker)} ga ham shu ishga ruxsat berish (shu bo‘limda ishlaydi, yuki kamroq).`
-              : ' Shu bo‘limda ruxsat beradigan boshqa bo‘shroq xodim topilmadi.'
+              : ' Tavsiya: yana bir kishiga ruxsat berish. Kimga berishni tizim aytolmaydi.'
           }`,
         ]
       : []),

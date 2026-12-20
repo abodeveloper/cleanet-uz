@@ -168,11 +168,16 @@ this says what is USUALLY wrong in this line, why, and what may help.
   the cause — it named a different one each time.
 - **Same history as the norms** (`readWorkshopHistory`), last `ANALYSIS_DAYS` FULL days. Today is excluded so the numbers do
   not change during the day. Only items recorded from washing to packing, washed once; at least `ANALYSIS_MIN_ITEMS` of a
-  kind, otherwise `thin` («Hali tarix kam») — that is what every company sees until history collects.
+  kind, otherwise `thin` («Xulosa uchun ma’lumot hali kam») — that is what every company sees until history collects.
 - **Averages here, medians in the norms — on purpose.** The sentence «9 soat, shundan 5 soat» needs parts that add up, and
   medians do not. Forgotten items (4× the median) are dropped first. Values are rounded once, on the server (`roundMinutes`).
 - **The queue** = the job that cost the line the most waiting in total (wait × items), only from an hour and a quarter of the
   time without drying. Drying is never called waiting.
+- **No drying time set for the kind** (`services.drying_minutes`) → the journal writes «ready» at the moment of washing, so the
+  wait for the next job also holds the drying. It is never named as a queue: status `unclear`, the card gives the time and asks
+  to enter the drying time (`set_drying`). When it is entered, items washed before the first recorded drying are left out
+  (`separateDrying`). Rejected: trusting `ready_at` as is — a carpet drying for two days became «packing queue, allow one more
+  packer».
 - **Absence** is stated only with real evidence: attendance on, one person does most of that job, two or more days away, five
   items on both sides, at least 1.5× longer. The text gives both numbers and does not blame. Work recorded on a day = present.
 - **Advice** (`grant`) only when exactly ONE person is allowed to do the job: the least loaded person of the same line who

@@ -19,6 +19,7 @@ type Opts = {
   id?: string;
   returned?: boolean;
   drying?: number;
+  dries?: boolean;
 };
 
 /** Bitta buyumning yo'li: ishlar ketma-ket, yuvishdan keyin quritish. */
@@ -36,6 +37,7 @@ function item(day: number, steps: Step[], opts: Opts = {}): HistoryRow[] {
       kind: opts.kind ?? 'parda',
       kindName: opts.kind ?? 'Parda',
       washLineId: 'nozik',
+      dries: opts.dries ?? true,
       workName: job === 'iron' ? 'Dazmol' : null,
       job: job === 'iron' ? paceWork('Dazmol') : job,
       readyAt: at(day, ready),
@@ -120,17 +122,77 @@ describe('bo‘lim tahlili', () => {
 
   it('dazmol hamma buyumda bo‘lmasa o‘rtacha hammasiga bo‘linadi', () => {
     const plain = (d: number) =>
-      item(d, [
-        { job: 'wash', wait: 30, work: 60 },
-        { job: 'pack', wait: 20, work: 10 },
-      ]);
-    const result = run([
-      ...days(5, (d) => curtain(d, 400, { drying: 0 })),
-      ...days(5, plain),
-    ]);
+      item(
+        d,
+        [
+          { job: 'wash', wait: 30, work: 60 },
+          { job: 'pack', wait: 20, work: 10 },
+        ],
+        // «Quruq chiqdi»: vaqti kiritilgan turda bu — haqiqiy navbat.
+        { drying: 0 },
+      );
+    const result = run([...days(5, (d) => curtain(d, 400)), ...days(5, plain)]);
     if (result.status === 'thin') throw new Error('thin');
     expect(result.queue?.waitMinutes).toBe(210);
     expect(result.main.totalMinutes).toBeGreaterThan(210);
+  });
+
+  describe('quritish vaqti kiritilmagan', () => {
+    const carpet = (d: number, wait: number, opts: Opts = {}) =>
+      item(
+        d,
+        [
+          { job: 'wash', wait: 20, work: 60 },
+          { job: 'pack', wait, work: 15 },
+        ],
+        { kind: 'Gilam', dries: false, ...opts },
+      );
+
+    it('qurish navbat deb aytilmaydi, odam ham so‘ralmaydi', () => {
+      const result = run(days(6, (d) => carpet(d, 900)));
+      expect(result).toMatchObject({
+        status: 'unclear',
+        queue: null,
+        absence: null,
+        advice: { type: 'set_drying' },
+        main: { dryingMinutes: 900, dryingUnknown: true },
+      });
+      expect(formatLineAnalysis('Rotor', result)).toContain('noma’lum');
+      // Dazmoldan keyingi kutish — aniq navbat.
+      const after = run(
+        days(6, (d) =>
+          item(
+            d,
+            [
+              { job: 'wash', wait: 20, work: 60 },
+              { job: 'iron', wait: 600, work: 30 },
+              { job: 'pack', wait: 400, work: 10 },
+            ],
+            { dries: false },
+          ),
+        ),
+      );
+      expect(after).toMatchObject({
+        status: 'queue',
+        queue: { job: { type: 'pack' }, waitMinutes: 390 },
+      });
+    });
+
+    it('qisqa turgan bo‘lsa — uzoq navbat yo‘q', () => {
+      expect(run(days(6, (d) => carpet(d, 20))).status).toBe('ok');
+    });
+
+    it('vaqt keyin kiritilsa undan oldingi buyumlar kirmaydi', () => {
+      const old = days(6, (d) => carpet(d, 900, { dries: true }));
+      expect(run(old)).toEqual({ status: 'thin' });
+      const fresh = days(5, (d) =>
+        carpet(d + 6, 20, { dries: true, drying: 600 }),
+      );
+      expect(run([...old, ...fresh])).toMatchObject({
+        status: 'ok',
+        main: { count: 5, dryingMinutes: 600, dryingUnknown: false },
+      });
+    });
   });
 
   it('jamoa — bitta namuna; qayta yuvilgan va unutilgan buyum kirmaydi', () => {
@@ -214,7 +276,7 @@ describe('bo‘lim tahlili', () => {
     expect(text).toContain('DAZMOL, o‘rtacha 5 soat kutadi');
     expect(text).toContain('faqat ZULFIYA ruxsatli');
     expect(formatLineAnalysis('Nozik', { status: 'thin' })).toContain(
-      'tarix kam',
+      'ma’lumot hali kam',
     );
   });
 

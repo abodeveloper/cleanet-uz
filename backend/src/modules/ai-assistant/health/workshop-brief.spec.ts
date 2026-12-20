@@ -14,6 +14,7 @@ const analysis: LineAnalysis = {
     count: 24,
     totalMinutes: 540,
     dryingMinutes: 90,
+    dryingUnknown: false,
     steps: [
       {
         job: { type: 'work', workName: 'Dazmol' },

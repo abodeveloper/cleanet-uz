@@ -29,10 +29,13 @@ export function workshopBriefText(analysis: WorkshopAnalysis, t: T): string {
       }),
       t(`${B}.timeQueue`, { ...base, part: time(queue.waitMinutes) }),
     );
+  } else if (analysis.status === 'unclear') {
+    parts.push(t(`${B}.time`, base), t(`${B}.unclear`, { part: time(main.dryingMinutes) }));
   } else {
     // Vaqtning yarmidan ko'pi quritish bo'lsa aytiladi: aks holda «nega uzoq»
     // degan savol ochiq qoladi.
-    const drying = main.dryingMinutes * 2 >= main.totalMinutes && main.dryingMinutes > 0;
+    const drying =
+      !main.dryingUnknown && main.dryingMinutes * 2 >= main.totalMinutes && main.dryingMinutes > 0;
     parts.push(
       t(`${B}.ok`),
       t(`${B}.${drying ? 'timeDrying' : 'time'}`, {
@@ -51,7 +54,9 @@ export function workshopBriefText(analysis: WorkshopAnalysis, t: T): string {
       }),
     );
   }
-  if (advice) {
+  if (advice?.type === 'set_drying') {
+    parts.push(t(`${B}.setDrying`));
+  } else if (advice) {
     parts.push(
       t(`${B}.only`, { name: advice.only }),
       advice.type === 'grant' ? t(`${B}.grant`, { name: advice.worker }) : t(`${B}.grantAny`),

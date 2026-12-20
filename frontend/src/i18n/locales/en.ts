@@ -11270,6 +11270,8 @@ export const en: TranslationSchema = {
     timeQueue: 'Last {{days}} days, {{count}} items: {{total}} in the workshop on average, {{part}} of it in this queue.',
     timeDrying: '{{kind}}: last {{days}} days, {{count}} items, {{total}} in the workshop on average, {{part}} of it drying.',
     time: '{{kind}}: last {{days}} days, {{count}} items, {{total}} in the workshop on average.',
+    unclear: 'Of that, {{part}} passed after washing. No drying time is set for this kind, so it is unclear how much was drying and how much was waiting.',
+    setDrying: 'Set the drying time to see the queue exactly.',
     noNight: 'Nights are not counted.',
     absence: 'On days when {{name}} is away the wait is {{away}}, on other days {{other}}.',
     only: 'Only {{name}} is allowed to do this work.',

@@ -136,6 +136,9 @@ describe('AssistantToolPlannerService', () => {
       expect(names(q, UserRole.WASHER)).not.toContain('workshop_analysis');
     }
     expect(names('Sexda nechta buyum bor?')).toEqual([]);
+    expect(names('№ 12 yuvishda nega uzoq turibdi?')).not.toContain(
+      'workshop_analysis',
+    );
     expect(names('Nega mijozlar kamaydi?')).not.toContain('workshop_analysis');
   });
 

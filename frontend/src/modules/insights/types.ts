@@ -151,13 +151,15 @@ type BriefKind = {
   count: number;
   totalMinutes: number;
   dryingMinutes: number;
+  /** Quritish vaqti kiritilmagan: shu vaqt ichida navbat ham bor. */
+  dryingUnknown: boolean;
 };
 
 /** Bo'lim tahlili — sabab serverdagi qoidalardan (`workshop-analysis.ts`). */
 export type WorkshopAnalysis =
   | { status: 'thin' }
   | {
-      status: 'ok' | 'queue';
+      status: 'ok' | 'queue' | 'unclear';
       days: number;
       workHoursOnly: boolean;
       main: BriefKind;
@@ -170,6 +172,7 @@ export type WorkshopAnalysis =
       advice:
         | { type: 'grant'; only: string; worker: string }
         | { type: 'only'; only: string }
+        | { type: 'set_drying' }
         | null;
     };
 

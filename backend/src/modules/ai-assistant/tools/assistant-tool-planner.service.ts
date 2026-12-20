@@ -703,6 +703,8 @@ ${message.trim()}
     const name = 'workshop_analysis' as const;
     if (
       !WORKSHOP_ANALYSIS_QUESTION.test(message.toLowerCase()) ||
+      // Bitta buyurtma haqida so'rasa — javob o'sha buyurtmada, o'rtachada emas.
+      extractOrderRef(message) ||
       plan.tools.some((t) => t.name === name) ||
       !toolsForRole(role).some((t) => t.name === name)
     ) {
@@ -711,7 +713,8 @@ ${message.trim()}
     return {
       ...plan,
       needsData: true,
-      tools: [{ name }, ...plan.tools].slice(0, 3),
+      // Model tanlagani oldinda qoladi, lekin tahlil ham albatta kiradi.
+      tools: [...plan.tools.slice(0, 2), { name }],
     };
   }
 

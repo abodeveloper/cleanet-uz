@@ -11336,6 +11336,8 @@ export const uzLatn = {
     timeQueue: 'So‘nggi {{days}} kunda {{count}} ta {{item}} sexda o‘rtacha {{total}} turgan, shundan {{part}} shu navbatda o‘tgan.',
     timeDrying: 'So‘nggi {{days}} kunda {{count}} ta {{item}} sexda o‘rtacha {{total}} turgan, shundan {{part}} qurishga ketgan.',
     time: 'So‘nggi {{days}} kunda {{count}} ta {{item}} sexda o‘rtacha {{total}} turgan.',
+    unclear: 'Shundan {{part}} yuvilgandan keyin o‘tgan. Bu turga quritish vaqti kiritilmagan, shuning uchun qanchasi qurish, qanchasi navbat ekani noma’lum.',
+    setDrying: 'Quritish vaqti kiritilsa, navbat aniq ko‘rinadi.',
     noNight: 'Tun hisobga kirmagan.',
     absence: '{{name}} ishda bo‘lmagan kunlari navbatda {{away}} kutilgan, boshqa kunlari {{other}}.',
     only: 'Bu ishga faqat {{name}} ruxsatli.',
