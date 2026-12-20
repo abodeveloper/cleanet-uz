@@ -94,6 +94,14 @@ export const STAFF_CASH_QUESTION =
 export const OPS_COUNTS_QUESTION =
   /sexda|yuvish navbat|qadoqlash navbat|qayer tiqil|tiqilgan|ish doska|workshop/i;
 
+/**
+ * Sexda buyum NEGA kutyapti («AI xulosasi» kartasidagi «Savol berish» ham shu):
+ * kartadagi sonlar chatda ham o'sha bo'lsin — tool oldindan olinadi, aks holda
+ * model `business_health` dan boshqa raqam aytardi.
+ */
+export const WORKSHOP_ANALYSIS_QUESTION =
+  /(sex|bo.?lim|navbat|yuvish|dazmol|qadoqlash|сех|цех|участ|очеред|бўлим|навбат|дазмол|workshop|wash line|queue).*(nega|nima uchun|sabab|sekin|uzoq|tezlash|tiqil|почему|причин|медленно|долго|ускор|нега|сабаб|секин|узоқ|why|slow|long|faster)/;
+
 /** Murojaatlar. */
 export const ORDER_REQUESTS_QUESTION =
   /botdan|telegram.*(so.?rov|buyurtma)|javobsiz so.?rov|order.?request/i;
@@ -597,7 +605,8 @@ ${message.trim()}
     }
     next = this.mergeLiveOpsHint(next, message, role);
     next = this.mergeChartHint(next, message, role);
-    return this.mergeAnalysisHint(next, message, role);
+    next = this.mergeAnalysisHint(next, message, role);
+    return this.mergeWorkshopHint(next, message, role);
   }
 
   /** Grafik savoli — grafik beradigan tool rejada bo'lmasa qo'shiladi. */
@@ -682,6 +691,27 @@ ${message.trim()}
       ...plan,
       needsData: true,
       tools: [{ name: 'business_health' as const }, ...plan.tools].slice(0, 3),
+    };
+  }
+
+  /** Sex nega sekin — bo'limlar tahlili doim bor; «nega» ni model o'ylab topmasin. */
+  private mergeWorkshopHint(
+    plan: AssistantToolPlan,
+    message: string,
+    role: UserRole,
+  ): AssistantToolPlan {
+    const name = 'workshop_analysis' as const;
+    if (
+      !WORKSHOP_ANALYSIS_QUESTION.test(message.toLowerCase()) ||
+      plan.tools.some((t) => t.name === name) ||
+      !toolsForRole(role).some((t) => t.name === name)
+    ) {
+      return plan;
+    }
+    return {
+      ...plan,
+      needsData: true,
+      tools: [{ name }, ...plan.tools].slice(0, 3),
     };
   }
 

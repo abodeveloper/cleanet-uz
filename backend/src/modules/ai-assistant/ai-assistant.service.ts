@@ -30,6 +30,7 @@ import {
 } from './llm/ai-tasks';
 import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
+import { languageHint } from './llm/language-hint';
 import { AiUsageService } from './llm/ai-usage.service';
 import {
   currentEmbedUsage,
@@ -738,7 +739,7 @@ export class AiAssistantService {
     const { dto, user, knowledge, companyRules, availablePages } = ctx;
     const { dataContext, isAnalysis, toolMode, actions, wantsAction } = p;
     const proposed = { rejected: p.rejected };
-    const languageHint = this.languageHint(ctx.locale);
+    const answerLanguage = languageHint(ctx.locale);
     const roleLabel = ROLE_LABELS[user.role] || user.role;
     const systemInstruction = `
 Siz Cleanet (gilam/soft yuvish multi-tenant SaaS) ichki yordamchisisiz.
@@ -778,7 +779,7 @@ ${ctx.dto.richUi ? RICH_UI_RULE + '\n' : ''}${
      (masalan **Kassaga topshirish**, **Ish statistikasi** — «Kassaga», «Statistika» EMAS).
      Qalin va aynan yozilgan nom interfeysda bosiladigan havolaga aylanadi.
      Ro‘yxatda bo‘lmagan sahifani ayting deyilmagan — bunday sahifa yo‘q.
-7) ${languageHint}
+7) ${answerLanguage}
 8) Rol: foydalanuvchi qila olmaydigan amallarni "siz qilasiz" deb aytmang.
 9) Suhbat tarixi berilgan bo‘lsa — davomiy savolni shu kontekstda tushuning.
 ${
@@ -1236,19 +1237,6 @@ ${dto.message.trim()}
 
   getLogStats() {
     return this.logs.stats();
-  }
-
-  private languageHint(locale: string): string {
-    if (locale.startsWith('uz-cyrl') || locale.includes('cyrl')) {
-      return 'Javobni o‘zbek tilida, kirill yozuvida yozing.';
-    }
-    if (locale.startsWith('ru')) {
-      return 'Отвечайте на русском языке, кратко и понятно.';
-    }
-    if (locale.startsWith('en')) {
-      return 'Answer in clear, simple English.';
-    }
-    return 'Javobni o‘zbek tilida, lotin yozuvida yozing.';
   }
 }
 

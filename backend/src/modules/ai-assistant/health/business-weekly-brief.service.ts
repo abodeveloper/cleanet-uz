@@ -24,10 +24,7 @@ import {
   lastFullWeeks,
   weekdayOf,
 } from '../analytics/weekly-brief-rules';
-import { CompanyAiSettingsService } from '../company-ai/company-ai-settings.service';
-import { AiUsageService } from '../llm/ai-usage.service';
-import { llmFailureReason } from '../llm/llm-errors';
-import { LlmClient } from '../llm/llm.client';
+import { SystemTextService } from '../llm/system-text.service';
 import { BusinessFindingsService } from './business-findings.service';
 import { HEALTH_AREAS_BY_ROLE, type HealthArea } from './business-health-rules';
 
@@ -70,9 +67,7 @@ export class BusinessWeeklyBriefService {
     private readonly forecasts: BusinessForecastService,
     private readonly findings: BusinessFindingsService,
     private readonly notifications: NotificationsService,
-    private readonly companyAi: CompanyAiSettingsService,
-    private readonly llm: LlmClient,
-    private readonly usage: AiUsageService,
+    private readonly systemText: SystemTextService,
   ) {}
 
   @Cron(CronExpression.EVERY_10_MINUTES)
@@ -175,49 +170,13 @@ export class BusinessWeeklyBriefService {
   }
 
   /** LLM matni — faqat raqamlari asosli bo'lsa; aks holda `null` (shablon). */
-  private async llmBrief(
-    companyId: string,
-    facts: string,
-  ): Promise<string | null> {
-    let config;
-    try {
-      config = await this.companyAi.resolveLlmConfig(companyId);
-    } catch {
-      return null;
-    }
-    if (!config) return null;
-    // Oylik AI hisobi tugagan — shablon (hisob xodimlarni to‘xtatgan, tizim
-    // undan ortiq sarflamasin).
-    if (await this.usage.budgetExhausted(companyId).catch(() => false)) {
-      return null;
-    }
-    try {
-      const result = await this.llm.generateText({
-        llm: config,
-        systemInstruction: SYSTEM_PROMPT,
-        userText: `MA'LUMOT:\n<<<\n${facts}\n>>>\n\nShu ma'lumotdan haftalik xulosa yozing.`,
-        maxOutputTokens: 4096,
-      });
-      await this.usage.recordSystem(
-        companyId,
-        result.model,
-        result.usage,
-        config.keySource,
-      );
-      if (acceptBrief(result.text, facts)) return result.text.trim();
-      this.logger.warn(
-        'Haftalik xulosa: LLM javobida asossiz raqam — shablon yuborildi',
-      );
-      return null;
-    } catch (err) {
-      this.logger.warn(`Haftalik xulosa: LLM xato — shablon: ${String(err)}`);
-      // O'z kaliti rad etilgan bo'lsa — rahbar bilsin (xulosa baribir shablon).
-      const reason = llmFailureReason(err);
-      if (config.keySource === 'own' && reason && reason !== 'other') {
-        await this.usage.notifyOwnKeyFailure(companyId, reason);
-      }
-      return null;
-    }
+  private llmBrief(companyId: string, facts: string): Promise<string | null> {
+    return this.systemText.write(companyId, {
+      label: 'Haftalik xulosa',
+      systemInstruction: SYSTEM_PROMPT,
+      userText: `MA'LUMOT:\n<<<\n${facts}\n>>>\n\nShu ma'lumotdan haftalik xulosa yozing.`,
+      accept: (text) => acceptBrief(text, facts),
+    });
   }
 }
 

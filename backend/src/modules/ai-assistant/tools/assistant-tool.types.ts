@@ -30,6 +30,7 @@ export type AssistantDataToolName =
   | 'kpi_trend'
   | 'forecast'
   | 'anomalies'
+  | 'workshop_analysis'
   | 'problem_orders'
   | 'rewash_breakdown'
   | 'staff_performance'

@@ -208,6 +208,16 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       '«nega kecha kam», «g‘alati kun» savollariga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   },
+  {
+    name: 'workshop_analysis',
+    description:
+      'SEX TAHLILI, har yuvish bo‘limi bo‘yicha oxirgi 30 kun: buyum turi sexda o‘rtacha qancha turadi, ' +
+      'yuvish/dazmol/qadoqlash navbatida va ishning o‘zida qancha vaqt o‘tadi, eng ko‘p kutiladigan ish, ' +
+      'xodim ishda bo‘lmagan kunlar ta’siri va kimga ruxsat berish yordam beradi. «Nega sekin», ' +
+      '«qaysi ishda kutib qolyapti», «bo‘lim nega tiqiladi», «sexni qanday tezlashtiraman» savollariga. ' +
+      'HOZIRGI navbat soni kerak bo‘lsa — ops_counts.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
   // ─── Chuqurlashtirish: muammoning SABABI (kim, qaysi buyurtma, qaysi kun) ───
   {
     name: 'problem_orders',

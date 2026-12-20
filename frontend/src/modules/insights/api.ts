@@ -4,6 +4,7 @@ import type {
   InsightFinding,
   InsightsForecast,
   InsightsKpi,
+  WorkshopBrief,
 } from './types';
 
 export const insightsApi = {
@@ -24,6 +25,13 @@ export const insightsApi = {
 
   forecast: () =>
     api.get<InsightsForecast>('/ai/insights/forecast').then((r) => r.data),
+
+  workshop: (washLine: string, locale: string) =>
+    api
+      .get<WorkshopBrief>('/ai/insights/workshop', {
+        params: { washLine, locale },
+      })
+      .then((r) => r.data),
 
   rules: () => api.get<HealthRules>('/ai/insights/rules').then((r) => r.data),
 

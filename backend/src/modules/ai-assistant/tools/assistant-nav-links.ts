@@ -332,6 +332,7 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   kpi_trend: ['/insights'],
   forecast: ['/insights'],
   anomalies: ['/insights'],
+  workshop_analysis: ['/workshop/overview'],
   problem_orders: ['/orders'],
   rewash_breakdown: ['/rewash'],
   staff_performance: ['/reports/workforce'],

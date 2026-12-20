@@ -21,7 +21,7 @@ Providers and prices: [`providers-keys-pricing.md`](providers-keys-pricing.md).
   the model (a cache hit is free). The super admin is not limited. Over the limit: HTTP 429
   with `code: AI_LIMIT`.
 - Side spend is metered with `questions = 0` (money, not a question):
-  - weekly brief: `recordSystem`, `user_id` = `AI_SYSTEM_USER_ID`; in a month with the budget
+  - weekly brief and the wash line brief (`SystemTextService`): `recordSystem`, `user_id` = `AI_SYSTEM_USER_ID`; in a month with the budget
     spent the brief does not call the model (`budgetExhausted`);
   - voice (Gemini STT) and the plan calls of a failed answer: `recordSide`;
   - search (embedding): the API returns no tokens, so it is an estimate

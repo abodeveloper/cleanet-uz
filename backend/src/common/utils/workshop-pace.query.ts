@@ -1,11 +1,16 @@
 import type { EntityManager } from 'typeorm';
 import { Company } from '../../entities/company.entity';
-import { WorkLogRole } from '../enums';
-import { serviceGroupKey } from '../settings/service-catalog';
+import { WorkLogRole, WorkLogStatus } from '../enums';
+import {
+  serviceBaseItemName,
+  serviceGroupKey,
+} from '../settings/service-catalog';
 import {
   buildWorkshopPace,
   paceWork,
   workClockOf,
+  type PaceSample,
+  type WorkClock,
   type WorkshopPace,
 } from './workshop-pace.util';
 
@@ -40,22 +45,55 @@ async function read(
   manager: EntityManager,
   companyId: string,
 ): Promise<WorkshopPace> {
+  const { clock, rows } = await readWorkshopHistory(
+    manager,
+    companyId,
+    HISTORY_DAYS,
+  );
+  return buildWorkshopPace(clock, rows);
+}
+
+/** Bitta xodimning bitta tugagan ishi. */
+export type HistoryRow = PaceSample & {
+  kindName: string;
+  /** Qo'shimcha ish nomi («Dazmol»); yuvish va qadoqlashda — `null`. */
+  workName: string | null;
+  washLineId: string | null;
+  workerId: string;
+  /** Buyum keyin qayta yuvishga qaytgan. */
+  returned: boolean;
+};
+
+/**
+ * Tugagan ishlar jurnali: me'yor (`loadWorkshopPace`) va bo'lim tahlili
+ * (`loadWorkshopAnalysis`) shu yerdan — ekrandagi «odatda» bilan xulosadagi
+ * son ikki xil hisobdan chiqmasin.
+ */
+export async function readWorkshopHistory(
+  manager: EntityManager,
+  companyId: string,
+  days: number,
+): Promise<{ clock: WorkClock; rows: HistoryRow[] }> {
   const company = await manager.findOne(Company, {
     where: { id: companyId },
     select: ['id', 'attendanceRules'],
   });
   const rows: {
     item_id: string;
+    worker_id: string;
     role: WorkLogRole;
+    status: WorkLogStatus;
     work_name: string | null;
     ready_at: Date | null;
     started_at: Date;
     completed_at: Date;
     name: string;
     item_name: string | null;
+    wash_line_id: string | null;
   }[] = await manager.query(
-    `SELECT l.order_item_id AS item_id, l.role, l.work_name, l.ready_at,
-            l.started_at, l.completed_at, s.name, s.item_name
+    `SELECT l.order_item_id AS item_id, l.worker_id, l.role, l.status,
+            l.work_name, l.ready_at, l.started_at, l.completed_at,
+            s.name, s.item_name, s.wash_line_id
        FROM order_item_work_logs l
        JOIN order_items i ON i.id = l.order_item_id
        JOIN services s ON s.id = i.service_id
@@ -65,22 +103,32 @@ async function read(
         AND l.completed_at >= now() - make_interval(days => $2::int)
       ORDER BY l.completed_at DESC
       LIMIT $3`,
-    [companyId, HISTORY_DAYS, HISTORY_ROWS],
+    [companyId, days, HISTORY_ROWS],
   );
-  return buildWorkshopPace(
-    workClockOf(company?.attendanceRules),
-    rows.map((r) => ({
-      itemId: r.item_id,
-      kind: serviceGroupKey({ name: r.name, itemName: r.item_name }),
-      job:
-        r.role === WorkLogRole.WASHER
-          ? ('wash' as const)
-          : r.role === WorkLogRole.PACKAGER
-            ? ('pack' as const)
-            : paceWork(r.work_name ?? ''),
-      readyAt: r.ready_at,
-      startedAt: r.started_at,
-      completedAt: r.completed_at,
-    })),
-  );
+  return {
+    clock: workClockOf(company?.attendanceRules),
+    rows: rows.map((r) => {
+      const service = { name: r.name, itemName: r.item_name };
+      const workName =
+        r.role === WorkLogRole.EXTRA ? (r.work_name ?? '') : null;
+      return {
+        itemId: r.item_id,
+        workerId: r.worker_id,
+        returned: r.status === WorkLogStatus.RETURNED,
+        kind: serviceGroupKey(service),
+        kindName: serviceBaseItemName(service),
+        washLineId: r.wash_line_id,
+        workName,
+        job:
+          r.role === WorkLogRole.WASHER
+            ? ('wash' as const)
+            : r.role === WorkLogRole.PACKAGER
+              ? ('pack' as const)
+              : paceWork(workName ?? ''),
+        readyAt: r.ready_at,
+        startedAt: r.started_at,
+        completedAt: r.completed_at,
+      };
+    }),
+  };
 }

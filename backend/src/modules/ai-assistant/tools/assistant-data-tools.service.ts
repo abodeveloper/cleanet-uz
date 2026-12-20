@@ -1,3 +1,4 @@
+import { WorkshopBriefService } from '../health/workshop-brief.service';
 import { placeLabelUz } from '../../ledger/money-transfer-notification';
 import { summarizeLeadResults } from './assistant-lead-results';
 import { AssistantReminderService } from '../actions/assistant-reminder.service';
@@ -178,6 +179,7 @@ export class AssistantDataToolsService {
     private readonly reminders: AssistantReminderService,
     private readonly orderWatches: AssistantWatchService,
     private readonly metricWatches: AssistantMetricWatchService,
+    private readonly workshopBrief: WorkshopBriefService,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -623,6 +625,8 @@ export class AssistantDataToolsService {
       }
       case 'anomalies':
         return { summary: await this.recentAnomalies(user) };
+      case 'workshop_analysis':
+        return { summary: await this.workshopBrief.facts(user) };
       case 'problem_orders':
         return this.insightPayload(await this.insights.problemOrders());
       case 'rewash_breakdown':

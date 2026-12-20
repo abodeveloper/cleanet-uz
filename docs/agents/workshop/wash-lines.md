@@ -132,7 +132,7 @@ One page showed «Yuvilmoqda 0» and «4»: the board, the queues, the menu and 
   the kind has a drying time or drying places are used. Dry → `dryReadyAt = washedAt`, no drying place, the next job at
   once. The flag missing (mobile, scanner) means wet. Rejected: a setting per kind — the same curtain comes out dry or
   wet depending on the machine.
-- Agreed next: AI analysis (the «AI xulosasi» card on «Asosiy»). Mockup: `docs/mockups/2026-12-20-sex-buyum-yoli.html`.
+- Mockup: `docs/mockups/2026-12-20-sex-buyum-yoli.html`.
 
 ## What is late — norms and signals (owner, 2026-12-20)
 Every item had one flat limit (1.5 h in work, 3 h waiting) and the AI check had its own 12–24 h: the same item was
@@ -159,6 +159,27 @@ Every item had one flat limit (1.5 h in work, 3 h waiting) and the AI check had 
   norms + drying, no queueing, unknown work = 0 — so it warns only when the order really cannot make it. The menu badge =
   the rows of «E’tibor kerak» on that page; a line's «N ta masala» = the rows on its «Asosiy».
 - No push notifications for these signals: the approved plan has only the screens.
+
+## Why items wait — «AI xulosasi» (owner, 2026-12-20)
+The last block of «Asosiy» (`LineBriefCard`, `GET /ai/insights/workshop?washLine=`). «E’tibor kerak» says what is wrong NOW;
+this says what is USUALLY wrong in this line, why, and what may help.
+- **Rules find the cause, AI only words it.** `loadWorkshopAnalysis` → `analyzeLine` (`workshop-analysis.ts`) returns facts;
+  the card, the AI text and the chat tool `workshop_analysis` all read that one result. Rejected: letting the model look for
+  the cause — it named a different one each time.
+- **Same history as the norms** (`readWorkshopHistory`), last `ANALYSIS_DAYS` FULL days. Today is excluded so the numbers do
+  not change during the day. Only items recorded from washing to packing, washed once; at least `ANALYSIS_MIN_ITEMS` of a
+  kind, otherwise `thin` («Hali tarix kam») — that is what every company sees until history collects.
+- **Averages here, medians in the norms — on purpose.** The sentence «9 soat, shundan 5 soat» needs parts that add up, and
+  medians do not. Forgotten items (4× the median) are dropped first. Values are rounded once, on the server (`roundMinutes`).
+- **The queue** = the job that cost the line the most waiting in total (wait × items), only from an hour and a quarter of the
+  time without drying. Drying is never called waiting.
+- **Absence** is stated only with real evidence: attendance on, one person does most of that job, two or more days away, five
+  items on both sides, at least 1.5× longer. The text gives both numbers and does not blame. Work recorded on a day = present.
+- **Advice** (`grant`) only when exactly ONE person is allowed to do the job: the least loaded person of the same line who
+  really worked in the period. In a `separate` line wash/pack is never advised to the same person.
+- Owner and manager see people; the operator gets the same card without absence and advice (attendance is closed to them).
+- AI off, budget spent, model failed or the text rejected → the same facts in words (`workshopBriefText`), in four locales.
+  With AI off the title is «Xulosa» and there is no «Savol berish».
 
 ## Line passport (setup, owner 2026-12-16; IA 2026-12-17)
 One place to configure a line: `/workshop/lines/:lineId` (`WashLinePage`). The list
