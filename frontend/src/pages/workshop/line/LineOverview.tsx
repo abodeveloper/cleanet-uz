@@ -14,7 +14,7 @@ import { MetricCard } from '@/pages/dashboard/_components';
 import { ItemStatusBoard } from './ItemStatusBoard';
 import { useDoneCount } from './labor-query';
 import { spotlightClass } from './spotlight-card';
-import { useLineTeam } from './use-line-team';
+import { unheldWorker, useLineTeam } from './use-line-team';
 import { inLine, minutesSince } from './work-facts';
 
 type NowRow = {
@@ -68,6 +68,7 @@ export function LineOverview({ line, known }: { line: WorkshopLineView; known: s
   const activeWorks = (works.data?.items ?? []).filter((i) => i.startedAt);
   const rows: NowRow[] = [
     ...laborRows(data.washers, t('linePage.doing.wash')),
+    ...laborRows([unheldWorker(data.unheld.wash, t('linePage.unheld'))], t('linePage.doing.wash')),
     ...activeWorks
       .filter((i) => inLine(i.washLineId, line.id, known))
       .map((i) => ({
@@ -80,12 +81,13 @@ export function LineOverview({ line, known }: { line: WorkshopLineView; known: s
         orderNumber: i.orderNumber,
         place: i.location,
         minutes: minutesSince(i.startedAt),
-        stuck: false,
+        stuck: i.isStuck,
       })),
     ...laborRows(data.packagers, t('linePage.doing.pack')),
+    ...laborRows([unheldWorker(data.unheld.pack, t('linePage.unheld'))], t('linePage.doing.pack')),
   ].sort((a, b) => b.minutes - a.minutes);
 
-  const team = new Map([...data.washers, ...data.packagers].map((w) => [w.workerId, w.workerName]));
+  const team = new Map([...data.washers, ...data.packagers].filter((w) => !w.inactive).map((w) => [w.workerId, w.workerName]));
   const busy = new Set([
     ...[...data.washers, ...data.packagers].filter((w) => w.activeCount).map((w) => w.workerId),
     ...busyElsewhere.keys(),
@@ -100,7 +102,7 @@ export function LineOverview({ line, known }: { line: WorkshopLineView; known: s
 
   return (
     <div className="space-y-6">
-      <ItemStatusBoard line={line} known={known} board={data} works={works.data?.items ?? []} />
+      <ItemStatusBoard line={line} board={data} />
 
       <div className="grid gap-4 md:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
         {line.steps.map((step) => (

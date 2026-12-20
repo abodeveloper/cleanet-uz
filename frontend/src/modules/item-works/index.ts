@@ -32,6 +32,8 @@ type WorkCard = {
 export type ItemWork = WorkCard & {
   workId: string;
   startedAt: string | null;
+  /** Odatdagidan uzoq turibdi — server qoidasi. */
+  isStuck: boolean;
   leg: 'before_wash' | 'after_wash';
   /** Shundan keyin yuvish/qadoqlashgacha boshqa ish qolmaydi. */
   last: boolean;
@@ -59,6 +61,8 @@ export type WorkshopLineStep = {
   kinds: string[];
   waiting: number;
   active: number;
+  /** Faqat qadoqlashda: quriyotganlar navbat soniga kirmaydi. */
+  drying: number;
 };
 /** Xodim ishlaydigan bo'lim. `none` — bo'limsiz buyumlar, `all` — korxonada bo'lim yo'q. */
 export type WorkshopLineView = { id: string; name: string | null; count: number; steps: WorkshopLineStep[] };

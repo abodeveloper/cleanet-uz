@@ -25,7 +25,7 @@ export function AssignWorkerDialog({
   const own = useWorkshopOps(lineId !== 'all', lineId);
   const wash = useMeasureAndWash();
   const pack = useStartPackaging();
-  const staff = (data: typeof all.data) => (side === 'wash' ? data?.washers : data?.packagers) ?? [];
+  const staff = (data: typeof all.data) => ((side === 'wash' ? data?.washers : data?.packagers) ?? []).filter((w) => !w.inactive);
   const here = new Set(staff(own.data).map((w) => w.workerId));
   const group = (mine: boolean) =>
     staff(all.data)

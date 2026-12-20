@@ -17,21 +17,6 @@ export function dryingState(washedAt: string | null | undefined, dryReadyAt: str
   };
 }
 
-/** Qurimoqda: joy yozilgan yoki tur vaqti bor. Navbatdan ajratish uchun. */
-export function isDryingItem(
-  item: {
-    itemStatus?: string | null;
-    dryingLocation?: string | null;
-    washedAt?: string | null;
-    dryReadyAt?: string | null;
-  },
-  now = Date.now(),
-) {
-  if (item.itemStatus !== 'washed') return false;
-  if (item.dryingLocation?.trim()) return true;
-  return dryingState(item.washedAt, item.dryReadyAt, now) !== null;
-}
-
 /** Qadoqlashga yaqin — qolgan vaqt shu daqiqadan kam (egasi, 2026-12-17). */
 export const DRYING_SOON_MINUTES = 30;
 

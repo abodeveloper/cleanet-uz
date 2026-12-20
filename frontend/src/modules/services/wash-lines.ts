@@ -182,6 +182,17 @@ export function missingWashLineJobs(data: WashLinesOverview, lineId: string): ('
   return (['wash', 'pack'] as const).filter((job) => !data.workers.some((w) => can(w, job, lineId)));
 }
 
+/**
+ * «Ajratilgan» bo'limda ham yuvadigan, ham qadoqlaydigan xodimlar. Server
+ * ruxsatni SAQLASHDA rad etadi, lekin siyosat keyin yoqilgan bo'lsa eski ruxsat
+ * jim qolardi (egasi, 2026-12-20). O'zi olib tashlamaydi: ish ortiqcha haq ham.
+ */
+export function policyConflicts(data: WashLinesOverview, lineId: string): Worker[] {
+  const own = data.lines.find((l) => l.id === lineId)?.multiJobPolicy;
+  if ((own ?? data.defaultWorkPolicy ?? 'anyone') !== 'separate') return [];
+  return data.workers.filter((w) => can(w, 'wash', lineId) && can(w, 'pack', lineId));
+}
+
 /** Ruxsat jadvalidagi ustun: bo'lim, undagi buyum turlari va qo'shimcha ishlar. */
 export type JobColumn = {
   /** `wash`/`pack` ro'yxatiga yoziladigan kalit; `null` — bo'limsiz buyumlarning qo'shimcha ishlari. */

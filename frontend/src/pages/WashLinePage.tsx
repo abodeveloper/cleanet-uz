@@ -28,6 +28,7 @@ import {
   lineTeam,
   lineWorkers,
   missingWashLineJobs,
+  policyConflicts,
   useChangeWashLines,
   useDeleteServiceCategory,
   usePlaceAreas,
@@ -273,6 +274,7 @@ export function WashLinePage() {
   const id = line?.id ?? null;
   const items = data.categories.filter((c) => c.lineId === id).length;
   const people = lineWorkers(data, id).length;
+  const conflicts = id ? policyConflicts(data, id) : [];
   const worker = data.workers.find((w) => w.id === workerId);
 
   return (
@@ -325,6 +327,11 @@ export function WashLinePage() {
         </DetailSection>
         <DetailSection icon={Users} title={t('washLines.staff')} description={t('washLines.staffHint')}>
           {line ? <LinePolicy data={data} line={line} t={t} /> : null}
+          {conflicts.length ? (
+            <InfoCallout tone="warning" className="mb-4">
+              {t('washLines.policyConflict', { names: conflicts.map((w) => w.fullName).join(', ') })}
+            </InfoCallout>
+          ) : null}
           <Staff data={data} lineId={id} onPick={setWorkerId} t={t} />
         </DetailSection>
       </DetailLayout>

@@ -1871,7 +1871,8 @@ export class AssistantDataToolsService {
     return [
       'Sex / ish doskasi:',
       `- Yuvish navbati: ${s.washQueued}, yuvilyapti: ${s.washing} (yuvuvchi: ${s.washersWorking}/${s.washersTotal})`,
-      `- Qadoqlash navbati: ${s.packQueued}, qadoqlanyapti: ${s.packaging} (qadoqlovchi: ${s.packagersWorking}/${s.packagersTotal})`,
+      `- Qo‘shimcha ishda (masalan, dazmol): ${workshop.steps.before_work + workshop.steps.after_work}, quriyapti: ${workshop.steps.drying}`,
+      `- Qadoqlash navbati: ${workshop.steps.pack_queue}, qadoqlanyapti: ${s.packaging} (qadoqlovchi: ${s.packagersWorking}/${s.packagersTotal})`,
       `- Qayta yuvish (ochiq): ${s.rewashCount}, qotgan: ${s.stuckCount}`,
       s.busiestWasherName
         ? `- Eng band yuvuvchi: ${this.safeText(s.busiestWasherName, 28)} (${s.busiestWasherItems} ta)`
@@ -2000,6 +2001,9 @@ export class AssistantDataToolsService {
     const all: Card[] = [
       ...(workshop.queues?.wash ?? []),
       ...(workshop.queues?.pack ?? []),
+      ...(workshop.queues?.extra ?? []),
+      ...(workshop.unheld?.wash ?? []),
+      ...(workshop.unheld?.pack ?? []),
       ...((workshop.washers ?? []).flatMap(
         (w: { items?: Card[] }) => w.items ?? [],
       ) as Card[]),

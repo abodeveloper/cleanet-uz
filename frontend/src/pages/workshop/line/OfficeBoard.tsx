@@ -26,7 +26,7 @@ import { DoneStep } from './DoneStep';
 import { DryingOfficeBoard } from './DryingPanel';
 import { ItemChip } from './ItemChip';
 import { lineParam, useDoneCount, usePackStageCount, WORK_STAGES, type Side } from './labor-query';
-import { useLineTeam } from './use-line-team';
+import { UNHELD, unheldWorker, useLineTeam } from './use-line-team';
 
 const WASH_TABS = ['team', 'queue', 'done'] as const;
 /** Ofis: jamoa (hozir) birinchi; keyin pipeline — qurimoqda → navbat → bajarilgan. */
@@ -110,7 +110,11 @@ function TeamBoard({ lineId, side, ...actions }: { lineId: string; side: Side } 
     );
   }
   if (!data) return <LoadingState />;
-  const workers = side === 'wash' ? data.washers : data.packagers;
+  const unheld = data.unheld[side];
+  const workers = [
+    ...(unheld.length ? [unheldWorker(unheld, t('linePage.unheld'))] : []),
+    ...(side === 'wash' ? data.washers : data.packagers),
+  ];
   if (!workers.length) return <EmptyState title={t('operations.workshop.noWorkers')} />;
   return (
     <div className={GRID}>
@@ -123,8 +127,11 @@ function TeamBoard({ lineId, side, ...actions }: { lineId: string; side: Side } 
 
 function WorkerCard({ worker, elsewhere, onAssign, onManage }: { worker: WorkshopWorker; elsewhere: number } & Actions) {
   const { t } = useTranslation();
-  const busy = worker.status !== 'idle';
-  const initials = worker.workerName
+  // Bloklangan va «xodimi yo'q» — ishlayapti emas: yashil belgi aldardi.
+  const unheld = worker.workerId === UNHELD;
+  const working = worker.status !== 'idle';
+  const busy = working && !unheld && !worker.inactive;
+  const initials = (unheld ? '?' : worker.workerName)
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -155,7 +162,7 @@ function WorkerCard({ worker, elsewhere, onAssign, onManage }: { worker: Worksho
               <h3 className="truncate text-sm font-semibold leading-tight">{worker.workerName}</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">{worker.phone}</p>
             </div>
-            <span
+            {unheld ? null : <span
               className={cn(
                 'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium',
                 busy
@@ -164,10 +171,18 @@ function WorkerCard({ worker, elsewhere, onAssign, onManage }: { worker: Worksho
               )}
             >
               <span className={cn('size-1.5 rounded-full', busy ? 'bg-emerald-500' : 'bg-muted-foreground/50')} />
-              {t(busy ? 'operations.status.working' : elsewhere ? 'linePage.elsewhere' : 'operations.status.idle')}
-            </span>
+              {t(
+                worker.inactive
+                  ? `linePage.inactive.${worker.inactive}`
+                  : busy
+                    ? 'operations.status.working'
+                    : elsewhere
+                      ? 'linePage.elsewhere'
+                      : 'operations.status.idle',
+              )}
+            </span>}
           </div>
-          {busy ? (
+          {working ? (
             <p className="mt-1.5 text-xs text-muted-foreground">
               {t('operations.workshop.activeItems', { count: worker.activeCount })}
             </p>

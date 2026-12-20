@@ -56,12 +56,12 @@ packed. Different items need different work, and each piece of work may have its
   to the agreed price in `resolveEffectiveUnitPrice`. Rejected: writing that price into `unit_price` — a conditional
   discount («10 m² dan») stuck to the item after the volume dropped; and agreed prices without work — every reader of
   `service_price_overrides` (backend, frontend, frozen mobile) would have changed.
-- The workshop queue SQL (`pendingWorkSql`) reads the item's own list too; `[]` is not hidden by the agreement.
+- The workshop queue SQL (`pendingWorkSql`, used only through `ITEM_STEP_SQL`) reads the item's own list too; `[]` is not hidden by the agreement.
 - A kept item whose edit line omits `addons` keeps its own list (`planPickupItems`): omitted = unchanged.
 
 ## In the workshop
 - Not a new `OrderLifecycleStatus`: the item stays `QUEUED` / `WASHED` and is hidden from the next queue until the work is
-  done (`pendingWorkSql` in lists and counts, `assertWorksDone` on start, also for a direct status change). A new status
+  done (`ITEM_STEP_SQL` in lists and counts, `assertWorksDone` on start, also for a direct status change). A new status
   would reach customer messages, the bot and the frozen mobile app.
 - Works go one by one in catalog order (`nextWork`). Progress is in `order_item_works`, one doer per work, no team shares.
 - The required list is read live from the service. A STARTED work stays even if the owner deletes it from the catalog.

@@ -1,5 +1,15 @@
 import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
-import { pendingWorkSql } from '../../common/utils/item-works.util';
+import { nextWork, requiredWorks } from '../../common/utils/item-works.util';
+import {
+  ITEM_STEPS,
+  isItemStuck,
+  itemStepOf,
+  type ItemStep,
+} from '../../common/utils/item-step.util';
+import {
+  serviceBaseItemName,
+  serviceGroupKey,
+} from '../../common/settings/service-catalog';
 import { intakePlaceOf } from '../../common/utils/intake-place.util';
 import {
   visibleWashLines,
@@ -43,11 +53,11 @@ import {
   resolveSchedule,
   workDateOf,
 } from '../../common/settings/attendance-rules';
-import { openPausesForCompany, returningTripsForCompany } from '../orders/trip-state.query';
 import {
-  elapsedMinutesSince,
-  isStageStuck,
-} from '../../common/utils/stage-timing.util';
+  openPausesForCompany,
+  returningTripsForCompany,
+} from '../orders/trip-state.query';
+import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
 import {
   compareByQueueOrder,
   deadlineUrgencyOf,
@@ -57,6 +67,7 @@ import {
 import { TenantService } from '../../common/services/tenant.service';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { User } from '../../entities/user.entity';
 import { Company } from '../../entities/company.entity';
 import { AttendanceRecord } from '../../entities/attendance-record.entity';
@@ -1000,6 +1011,8 @@ export class OperationsService {
       washLineName: string | null;
       customerName: string;
       itemStatus: OrderLifecycleStatus;
+      /** Buyum hozir qayerda — yagona qoida (`item-step.util.ts`). */
+      step: ItemStep | null;
       isRewash: boolean;
       orderType: string;
       isUrgent: boolean;
@@ -1035,6 +1048,36 @@ export class OperationsService {
 
     const now = Date.now();
 
+    const works = activeItems.length
+      ? await this.itemRepo.manager.find(OrderItemWork, {
+          where: {
+            companyId,
+            orderItemId: In(activeItems.map((item) => item.id)),
+          },
+        })
+      : [];
+    const worksByItem = new Map<string, OrderItemWork[]>();
+    for (const row of works) {
+      worksByItem.set(row.orderItemId, [
+        ...(worksByItem.get(row.orderItemId) ?? []),
+        row,
+      ]);
+    }
+    const stepOf = (item: (typeof activeItems)[number]) =>
+      itemStepOf(
+        item,
+        nextWork(
+          item.itemStatus,
+          requiredWorks(
+            item.serviceId,
+            item.service?.addons,
+            item.order,
+            item.addons,
+          ),
+          worksByItem.get(item.id) ?? [],
+        ) !== null,
+      );
+
     const enrich = (
       item: (typeof activeItems)[number],
       extras: Partial<ItemCard> = {},
@@ -1049,12 +1092,7 @@ export class OperationsService {
               ? (item.washedAt ?? item.updatedAt)
               : (item.queuedAt ?? item.updatedAt);
       const durationMinutes = elapsedMinutesSince(stageStart, now) ?? 0;
-      const active =
-        item.itemStatus === OrderLifecycleStatus.WASHING ||
-        item.itemStatus === OrderLifecycleStatus.PACKAGING;
-      const queued =
-        item.itemStatus === OrderLifecycleStatus.QUEUED ||
-        item.itemStatus === OrderLifecycleStatus.WASHED;
+      const own = worksByItem.get(item.id) ?? [];
       const deadline = item.order ? effectiveDeadline(item.order) : null;
       return {
         itemId: item.id,
@@ -1065,6 +1103,7 @@ export class OperationsService {
         washLineName: washLineOf(item.service, lines)?.name ?? null,
         customerName: item.order?.customer?.fullName ?? '—',
         itemStatus: item.itemStatus,
+        step: stepOf(item),
         isRewash: Boolean(item.isRewash),
         orderType: item.order?.orderType ?? 'standard',
         isUrgent: Boolean(item.order?.isUrgent),
@@ -1089,9 +1128,11 @@ export class OperationsService {
         unitType: item.service?.unitType ?? null,
         updatedAt,
         durationMinutes,
-        isStuck:
-          (queued || active) &&
-          isStageStuck(active ? 'active' : 'waiting', durationMinutes),
+        isStuck: isItemStuck(item, {
+          workStartedAt: own.find((w) => !w.doneAt)?.startedAt,
+          works: own,
+          now,
+        }),
         ...extras,
       };
     };
@@ -1117,139 +1158,120 @@ export class OperationsService {
         return a.durationMinutes - b.durationMinutes;
       });
 
-    // Qo'shimcha ishni kutayotgan buyum yuvish/qadoqlash navbatida emas.
-    const atWork = new Set(
-      (
-        await this.itemRepo
-          .createQueryBuilder('item')
-          .select('item.id', 'id')
-          .where('item.companyId = :companyId', { companyId })
-          .andWhere(
-            `((item.itemStatus = :queued AND ${pendingWorkSql('before_wash')})
-              OR (item.itemStatus = :washed AND ${pendingWorkSql('after_wash')}))`,
-            {
-              queued: OrderLifecycleStatus.QUEUED,
-              washed: OrderLifecycleStatus.WASHED,
-            },
-          )
-          .getRawMany<{ id: string }>()
-      ).map((row) => row.id),
-    );
-
     const washQueued: ItemCard[] = [];
     const packQueued: ItemCard[] = [];
+    const extra: ItemCard[] = [];
 
     type WorkerBucket = {
       workerId: string;
       workerName: string;
       phone: string;
+      /** Bloklangan yoki bu ishga ruxsati olingan: yangi ish olmaydi, lekin buyum qo'lida. */
+      inactive: 'blocked' | 'no_access' | null;
       items: ItemCard[];
     };
+    const bucketsOf = (staff: typeof allStaff) =>
+      new Map<string, WorkerBucket>(
+        staff.map((w) => [
+          w.id,
+          {
+            workerId: w.id,
+            workerName: w.fullName,
+            phone: w.phone,
+            inactive: null,
+            items: [],
+          },
+        ]),
+      );
+    const washerMap = bucketsOf(washers);
+    const packagerMap = bucketsOf(packagers);
+    // Xodimi yozilmagan buyum ham doskada turadi: ilgari u jim yo'qolib,
+    // sahifaning bir joyida 0, ikkinchisida 4 chiqardi (egasi, 2026-12-20).
+    const unheld = { wash: [] as ItemCard[], pack: [] as ItemCard[] };
 
-    const washerMap = new Map<string, WorkerBucket>();
-    for (const w of washers) {
-      washerMap.set(w.id, {
-        workerId: w.id,
-        workerName: w.fullName,
-        phone: w.phone,
-        items: [],
+    const holdersOf = (
+      item: (typeof activeItems)[number],
+      side: 'wash' | 'pack',
+    ) => {
+      const team = (
+        (side === 'wash' ? item.washers : item.packagers) ?? []
+      ).filter((w) => w.approved !== false);
+      const single = side === 'wash' ? item.workerId : item.packagerId;
+      return team.length
+        ? team.map((w) => ({
+            workerId: w.workerId,
+            isLead: Boolean(w.isLead),
+            share: w.share ?? null,
+          }))
+        : single
+          ? [{ workerId: single, isLead: true, share: null }]
+          : [];
+    };
+    const inHand = activeItems.flatMap((item) => {
+      const step = stepOf(item);
+      const side =
+        step === 'washing' ? 'wash' : step === 'packaging' ? 'pack' : null;
+      return side
+        ? [{ item, side, holders: holdersOf(item, side) } as const]
+        : [];
+    });
+    const missing = new Set(
+      inHand.flatMap(({ side, holders }) =>
+        holders
+          .filter(
+            (h) => !(side === 'wash' ? washerMap : packagerMap).has(h.workerId),
+          )
+          .map((h) => h.workerId),
+      ),
+    );
+    // `isActive` filtrisiz: bloklangan xodimning buyumi egasiz ko'rinmasin.
+    const others = missing.size
+      ? await this.userRepo.find({
+          where: { companyId, id: In([...missing]) },
+          select: ['id', 'fullName', 'phone', 'isActive'],
+        })
+      : [];
+    for (const { item, side, holders } of inHand) {
+      const map = side === 'wash' ? washerMap : packagerMap;
+      const known = holders.filter((h) => {
+        if (map.has(h.workerId)) return true;
+        const user = others.find((u) => u.id === h.workerId);
+        if (!user) return false;
+        map.set(user.id, {
+          workerId: user.id,
+          workerName: user.fullName,
+          phone: user.phone,
+          inactive: user.isActive ? 'no_access' : 'blocked',
+          items: [],
+        });
+        return true;
       });
+      if (!known.length) {
+        unheld[side].push(enrich(item));
+        continue;
+      }
+      for (const h of known) {
+        map.get(h.workerId)!.items.push(
+          enrich(item, {
+            isLead: h.isLead,
+            share: h.share,
+            workerIds: holders.map((x) => x.workerId),
+            workerShares: holders.map((x) => ({
+              workerId: x.workerId,
+              share: x.share ?? (holders.length === 1 ? '1' : '0'),
+            })),
+            leadWorkerId: holders.find((x) => x.isLead)?.workerId ?? null,
+          }),
+        );
+      }
     }
-
-    const packagerMap = new Map<string, WorkerBucket>();
-    for (const p of packagers) {
-      packagerMap.set(p.id, {
-        workerId: p.id,
-        workerName: p.fullName,
-        phone: p.phone,
-        items: [],
-      });
-    }
-
     for (const item of activeItems) {
-      if (atWork.has(item.id)) continue;
-      if (item.itemStatus === OrderLifecycleStatus.QUEUED) {
-        washQueued.push(enrich(item));
-      } else if (item.itemStatus === OrderLifecycleStatus.WASHING) {
-        const approved = (item.washers ?? []).filter(
-          (w) => w.approved !== false,
-        );
-        const workerIds = approved.map((w) => w.workerId);
-        const leadWorkerId =
-          approved.find((w) => w.isLead)?.workerId ?? item.workerId ?? null;
-        if (approved.length === 0 && item.workerId) {
-          const bucket = washerMap.get(item.workerId);
-          if (bucket) {
-            bucket.items.push(
-              enrich(item, {
-                isLead: true,
-                share: null,
-                workerIds: [item.workerId],
-                workerShares: [{ workerId: item.workerId, share: '1' }],
-                leadWorkerId: item.workerId,
-              }),
-            );
-          }
-        } else {
-          for (const w of approved) {
-            const bucket = washerMap.get(w.workerId);
-            if (bucket) {
-              bucket.items.push(
-                enrich(item, {
-                  isLead: Boolean(w.isLead),
-                  share: w.share ?? null,
-                  workerIds,
-                  workerShares: approved.map((row) => ({
-                    workerId: row.workerId,
-                    share: row.share ?? '0',
-                  })),
-                  leadWorkerId,
-                }),
-              );
-            }
-          }
-        }
-      } else if (item.itemStatus === OrderLifecycleStatus.WASHED) {
+      const step = stepOf(item);
+      if (step === 'wash_queue') washQueued.push(enrich(item));
+      else if (step === 'drying' || step === 'pack_queue') {
         packQueued.push(enrich(item));
-      } else if (item.itemStatus === OrderLifecycleStatus.PACKAGING) {
-        const approved = (item.packagers ?? []).filter(
-          (p) => p.approved !== false,
-        );
-        const workerIds = approved.map((p) => p.workerId);
-        const leadWorkerId =
-          approved.find((p) => p.isLead)?.workerId ?? item.packagerId ?? null;
-        if (approved.length === 0 && item.packagerId) {
-          const bucket = packagerMap.get(item.packagerId);
-          if (bucket) {
-            bucket.items.push(
-              enrich(item, {
-                isLead: true,
-                share: null,
-                workerIds: [item.packagerId],
-                workerShares: [{ workerId: item.packagerId, share: '1' }],
-                leadWorkerId: item.packagerId,
-              }),
-            );
-          }
-        } else {
-          for (const p of approved) {
-            const bucket = packagerMap.get(p.workerId);
-            if (bucket) {
-              bucket.items.push(
-                enrich(item, {
-                  isLead: Boolean(p.isLead),
-                  share: p.share ?? null,
-                  workerIds,
-                  workerShares: approved.map((row) => ({
-                    workerId: row.workerId,
-                    share: row.share ?? '0',
-                  })),
-                  leadWorkerId,
-                }),
-              );
-            }
-          }
-        }
+      } else if (step === 'before_work' || step === 'after_work') {
+        extra.push(enrich(item));
       }
     }
 
@@ -1259,6 +1281,7 @@ export class OperationsService {
           workerId: b.workerId,
           workerName: b.workerName,
           phone: b.phone,
+          inactive: b.inactive,
           status:
             b.items.length === 0 ? ('idle' as const) : ('working' as const),
           activeCount: b.items.length,
@@ -1274,45 +1297,56 @@ export class OperationsService {
       (p) => packCovers.has(p.workerId) || p.activeCount > 0,
     );
 
-    const washingItemIds = new Set<string>();
-    for (const w of washerRows) {
-      for (const item of w.items) washingItemIds.add(item.itemId);
-    }
-    const packagingItemIds = new Set<string>();
-    for (const p of packagerRows) {
-      for (const item of p.items) packagingItemIds.add(item.itemId);
-    }
-
-    const allActiveCards = [
+    // Hamma son BITTA to'plamdan: buyumlardan, xodim qatorlaridan emas.
+    const cards = [
       ...washQueued,
       ...packQueued,
-      ...washerRows.flatMap((w) => w.items),
-      ...packagerRows.flatMap((p) => p.items),
+      ...extra,
+      ...inHand.map(({ item }) => enrich(item)),
     ];
-    // Unique by itemId for rewash/stuck counts
-    const byId = new Map<string, ItemCard>();
-    for (const c of allActiveCards) {
-      if (!byId.has(c.itemId)) byId.set(c.itemId, c);
+    const steps = Object.fromEntries(
+      ITEM_STEPS.map((step) => [
+        step,
+        cards.filter((c) => c.step === step).length,
+      ]),
+    ) as Record<ItemStep, number>;
+    const byKind = new Map<
+      string,
+      { key: string; name: string; steps: Partial<Record<ItemStep, number>> }
+    >();
+    for (const item of activeItems) {
+      const step = stepOf(item);
+      if (!step || !item.service) continue;
+      const key = serviceGroupKey(item.service);
+      const row = byKind.get(key) ?? {
+        key,
+        name: serviceBaseItemName(item.service),
+        steps: {},
+      };
+      row.steps[step] = (row.steps[step] ?? 0) + 1;
+      byKind.set(key, row);
     }
-    const uniqueCards = [...byId.values()];
-    const rewashCount = uniqueCards.filter((c) => c.isRewash).length;
-    const stuckCount = uniqueCards.filter((c) => c.isStuck).length;
+    const rewashCount = cards.filter((c) => c.isRewash).length;
+    const stuckCount = cards.filter((c) => c.isStuck).length;
 
-    const busiestWasher = pickBusiest(washerRows);
-    const busiestPackager = pickBusiest(packagerRows);
+    // Bloklangan xodim «jami» va «eng band»ga kirmaydi — unga ish berilmaydi.
+    const ownWashers = washerRows.filter((w) => !w.inactive);
+    const ownPackagers = packagerRows.filter((p) => !p.inactive);
+    const busiestWasher = pickBusiest(ownWashers);
+    const busiestPackager = pickBusiest(ownPackagers);
 
     const summary = {
-      washersTotal: washerRows.length,
-      washersWorking: washerRows.filter((w) => w.status === 'working').length,
-      washersIdle: washerRows.filter((w) => w.status === 'idle').length,
-      packagersTotal: packagerRows.length,
-      packagersWorking: packagerRows.filter((p) => p.status === 'working')
+      washersTotal: ownWashers.length,
+      washersWorking: ownWashers.filter((w) => w.status === 'working').length,
+      washersIdle: ownWashers.filter((w) => w.status === 'idle').length,
+      packagersTotal: ownPackagers.length,
+      packagersWorking: ownPackagers.filter((p) => p.status === 'working')
         .length,
-      packagersIdle: packagerRows.filter((p) => p.status === 'idle').length,
+      packagersIdle: ownPackagers.filter((p) => p.status === 'idle').length,
       washQueued: washQueued.length,
-      washing: washingItemIds.size,
+      washing: steps.washing,
       packQueued: packQueued.length,
-      packaging: packagingItemIds.size,
+      packaging: steps.packaging,
       rewashCount,
       stuckCount,
       busiestWasherName: busiestWasher.count > 0 ? busiestWasher.name : null,
@@ -1324,11 +1358,21 @@ export class OperationsService {
 
     return {
       summary,
+      steps,
+      byKind: [...byKind.values()].sort((a, b) =>
+        a.name.localeCompare(b.name, 'uz'),
+      ),
       washers: washerRows,
       packagers: packagerRows,
+      unheld: { wash: sortItems(unheld.wash), pack: sortItems(unheld.pack) },
       queues: {
         wash: sortItems(washQueued).slice(0, 50),
         pack: sortItems(packQueued).slice(0, 50),
+        drying: sortItems(packQueued.filter((c) => c.step === 'drying')).slice(
+          0,
+          50,
+        ),
+        extra: sortItems(extra).slice(0, 50),
       },
       washLines: lines,
       washLine: lineFilter,

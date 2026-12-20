@@ -1,3 +1,4 @@
+import { stepReadyAt, workSpan } from '../../common/utils/item-step.util';
 import { discountBaseOf } from '../../common/utils/addon-pricing.util';
 import { findActiveStopRow, findActiveStopRows } from './active-stop.query';
 import { settleOrderBonus } from '../bonus/order-bonus';
@@ -238,6 +239,7 @@ export class OrderSupportService {
     const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
 
     const completedAt = new Date();
+    const span = await this.workSpanOf(manager, item, role);
     await manager.save(
       rows.map((row) => {
         const worker = workerById.get(row.workerId);
@@ -260,10 +262,28 @@ export class OrderSupportService {
           unitRate: snap.unitRate,
           percent: snap.percent,
           status: WorkLogStatus.COUNTED,
+          ...span,
           completedAt,
         });
       }),
     );
+  }
+
+  /** Shu ish qachondan beri mumkin edi va qachon boshlangan — jurnalda qoladi. */
+  private async workSpanOf(
+    manager: EntityManager,
+    item: OrderItem,
+    role: WorkLogRole,
+  ) {
+    if (role === WorkLogRole.ON_SITE_WASHER) {
+      return workSpan(item.washingStartedAt, null);
+    }
+    const works = await manager.find(OrderItemWork, {
+      where: { companyId: item.companyId, orderItemId: item.id },
+    });
+    return role === WorkLogRole.WASHER
+      ? workSpan(item.washingStartedAt, stepReadyAt(item, 'wash', works))
+      : workSpan(item.packagingStartedAt, stepReadyAt(item, 'pack', works));
   }
 
   /**

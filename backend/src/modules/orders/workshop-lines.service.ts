@@ -25,6 +25,8 @@ export type WorkshopLineStep = {
   kinds: string[];
   waiting: number;
   active: number;
+  /** Faqat qadoqlashda: quriyotganlar navbat soniga kirmaydi. */
+  drying: number;
 };
 
 export type WorkshopLineView = {
@@ -79,7 +81,7 @@ export class WorkshopLinesService {
     for (const side of sides) {
       for (const row of await this.query.sideLineCounts(user, side)) {
         // Ko'rmaydigan bo'limida ham jamoadagi buyumi bo'lsa — bosqich chiqadi.
-        const has = row.waiting + row.active > 0;
+        const has = row.waiting + row.active + row.drying > 0;
         if (!row.visible && !has && (lines.length || row.id !== 'none')) {
           continue;
         }
@@ -92,6 +94,7 @@ export class WorkshopLinesService {
             kinds: [],
             waiting: row.waiting,
             active: row.active,
+            drying: row.drying,
           },
         });
       }
@@ -112,6 +115,7 @@ export class WorkshopLinesService {
         kinds: [],
         waiting: 0,
         active: 0,
+        drying: 0,
       };
       list.push({ order: work.leg === 'before_wash' ? BEFORE : AFTER, step });
       return step;
@@ -160,7 +164,10 @@ export class WorkshopLinesService {
         {
           id: id === 'none' && !lines.length ? 'all' : id,
           name,
-          count: steps.reduce((sum, s) => sum + s.waiting + s.active, 0),
+          count: steps.reduce(
+            (sum, s) => sum + s.waiting + s.active + s.drying,
+            0,
+          ),
           steps,
         },
       ];

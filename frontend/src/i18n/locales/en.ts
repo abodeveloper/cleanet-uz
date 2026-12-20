@@ -3376,7 +3376,7 @@ export const en: TranslationSchema = {
         rewashCount:
           'Items sent back for rewash due to a defect or quality issue.',
         stuckCount:
-          'Items waiting over 3 hours in queue or 1.5 hours in progress. Needs attention.',
+          'Items waiting over 3 hours in queue or 1.5 hours in progress. Drying time is not counted.',
         busiestWasher:
           'The washer with the largest current load: size (m²/kg/pcs × share) first, then item count, then lead (star).',
         busiestPackager:
@@ -11283,6 +11283,8 @@ export const en: TranslationSchema = {
     noLine: 'No line is assigned to you yet',
     doneToday: 'Done today',
     elsewhere: 'Busy on another line',
+    unheld: 'No worker set',
+    inactive: { blocked: 'Blocked', no_access: 'Access removed' },
     attention: 'Needs attention',
     whoDoesWhat: 'Who is doing what now',
     nobodyWorks: 'Nobody is working right now',
@@ -11474,6 +11476,8 @@ export const en: TranslationSchema = {
     policyFromCompany: 'from company setting',
     policySeparate: 'Separate',
     policySeparateHint: 'Wash and pack — different people',
+    policyConflict: 'This line is set to “Separate”, but {{names}} can both wash and pack. Tap the worker and remove one of the jobs.',
+    needsReview: 'Check access',
     policyAnyone: 'One person',
     policyAnyoneHint: 'One worker may both wash and pack',
     policyDefaultHint: 'Used when a section has no policy of its own. Per-section override is on its passport',

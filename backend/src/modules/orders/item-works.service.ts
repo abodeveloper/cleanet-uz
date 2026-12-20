@@ -23,12 +23,17 @@ import { DateRangePeriod } from '../../common/dto/date-range-query.dto';
 import { resolveDateRange } from '../../common/utils/date-range.util';
 import {
   nextWork,
-  pendingWorkSql,
   WORK_LEG_BY_STATUS,
   requiredWorks,
   workshopWorks,
   type ItemWork,
 } from '../../common/utils/item-works.util';
+import {
+  isItemStuck,
+  ITEM_STEP_SQL,
+  stepReadyAt,
+  workSpan,
+} from '../../common/utils/item-step.util';
 import { applyQueueRankOrder } from '../../common/utils/order-queue-rank.util';
 import {
   serviceItemKind,
@@ -54,7 +59,11 @@ type Pending = {
   row: OrderItemWork | null;
   /** Shu ishdan keyin yuvish/qadoqlashgacha yana ish bormi. */
   last: boolean;
+  /** Odatdagidan uzoq turibdi — yuvish va qadoqlash bilan bitta qoida. */
+  stuck: boolean;
 };
+
+const sideOf = (leg: string) => (leg === 'before_wash' ? 'wash' : 'pack');
 
 /** Shu ish qachondan beri kutyapti: navbatga tushgan yoki yuvilgan payt. */
 const waitingSince = (item: OrderItem, work: ItemWork): Date | null =>
@@ -89,12 +98,7 @@ export class ItemWorksService {
         mode: OrderFulfillmentMode.WORKSHOP,
       })
       .andWhere(
-        `((item.itemStatus = :queued AND ${pendingWorkSql('before_wash')})
-          OR (item.itemStatus = :washed AND ${pendingWorkSql('after_wash')}))`,
-        {
-          queued: OrderLifecycleStatus.QUEUED,
-          washed: OrderLifecycleStatus.WASHED,
-        },
+        `(${ITEM_STEP_SQL.before_work} OR ${ITEM_STEP_SQL.after_work})`,
       );
     applyQueueRankOrder(qb).addOrderBy('item.createdAt', 'ASC');
     const items = await qb.take(QUEUE_LIMIT).getMany();
@@ -130,7 +134,11 @@ export class ItemWorksService {
         !doers ||
         row?.workerId === user.userId ||
         doers(work, item.service).includes(user.userId);
-      return mine ? [{ item, work, row, last }] : [];
+      const stuck = isItemStuck(item, {
+        workStartedAt: row?.startedAt,
+        works: own,
+      });
+      return mine ? [{ item, work, row, last, stuck }] : [];
     });
   }
 
@@ -182,7 +190,7 @@ export class ItemWorksService {
       this.tenantService.requireCompanyId(),
     );
     return {
-      items: pending.map(({ item, work, row, last }) => ({
+      items: pending.map(({ item, work, row, last, stuck }) => ({
         ...this.card(item, areaNames(item)),
         workId: work.id,
         workKey: workKey(work.name),
@@ -191,6 +199,7 @@ export class ItemWorksService {
         last,
         since: waitingSince(item, work),
         startedAt: row?.startedAt ?? null,
+        isStuck: stuck,
         workerId: row?.workerId ?? null,
         workerName: row?.worker?.fullName ?? null,
       })),
@@ -390,6 +399,15 @@ export class ItemWorksService {
           unitRate: pay.toFixed(2),
           percent: null,
           status: WorkLogStatus.COUNTED,
+          // Shu ishning o'zi hali hisobga kirmaydi: uning `doneAt` i endi yozildi.
+          ...workSpan(
+            row.startedAt,
+            stepReadyAt(
+              item,
+              sideOf(row.leg),
+              rows.filter((r) => r !== row),
+            ),
+          ),
           completedAt: row.doneAt,
         }),
       );

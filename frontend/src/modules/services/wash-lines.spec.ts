@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jobColumns, kindPath, lineTeam, lineWorkers, type WashLinesOverview } from './wash-lines';
+import { jobColumns, kindPath, lineTeam, lineWorkers, policyConflicts, type WashLinesOverview } from './wash-lines';
 
 type Worker = WashLinesOverview['workers'][number];
 const worker = (id: string, extra: Partial<Worker> = {}): Worker => ({
@@ -95,5 +95,31 @@ describe('lineTeam', () => {
     ]);
     const single = { ...base, lines: [], categories: base.categories.map((c) => ({ ...c, lineId: null })) };
     expect(jobColumns(single).map((c) => [c.lineId, c.works.length])).toEqual([['all', 2]]);
+  });
+});
+
+describe('«Ajratilgan» bo‘limda eski ruxsat jim qolmaydi (egasi, 2026-12-20)', () => {
+  const person = (id: string, wash: string[], pack: string[]) => ({ id, fullName: id, role: 'washer' as const, wash, pack, works: [] });
+  const data = (over: Partial<WashLinesOverview>): WashLinesOverview => ({
+    lines: [
+      { id: 'rotor', name: 'Rotor', multiJobPolicy: null },
+      { id: 'nozik', name: 'Nozik', multiJobPolicy: 'separate' },
+    ],
+    categories: [],
+    works: [],
+    workers: [person('umid', ['rotor', 'nozik'], ['rotor', 'nozik']), person('vali', ['nozik'], ['rotor'])],
+    ...over,
+  });
+  const names = (d: WashLinesOverview, line: string) => policyConflicts(d, line).map((w) => w.id);
+
+  it('bo‘lim siyosati ustun, bo‘lmasa korxonaniki', () => {
+    expect(names(data({}), 'nozik')).toEqual(['umid']);
+    expect(names(data({}), 'rotor')).toEqual([]);
+    expect(names(data({ defaultWorkPolicy: 'separate' }), 'rotor')).toEqual(['umid']);
+  });
+
+  it('bo‘lim ochilmagan korxonada ham', () => {
+    const solo = data({ lines: [], defaultWorkPolicy: 'separate', workers: [person('umid', ['all'], ['all'])] });
+    expect(names(solo, 'all')).toEqual(['umid']);
   });
 });

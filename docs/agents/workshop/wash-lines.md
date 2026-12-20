@@ -1,8 +1,8 @@
 # Wash lines and workers with two jobs
 
-Applies to: `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `frontend/src/pages/ServicesPage.tsx` (`?edit=`), `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `backend/src/migrations/1798100000000-MultiJobPolicy.ts`, `frontend/src/pages/WashLinesPage.tsx`, `frontend/src/pages/WorkshopLinePage.tsx`, `backend/src/modules/operations/operations.service.ts`
-Guard specs: `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
-Last verified: 2026-12-17
+Applies to: `backend/src/common/utils/item-step.util.ts`, `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `frontend/src/pages/ServicesPage.tsx` (`?edit=`), `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `backend/src/migrations/1798100000000-MultiJobPolicy.ts`, `frontend/src/pages/WashLinesPage.tsx`, `frontend/src/pages/WorkshopLinePage.tsx`, `backend/src/modules/operations/operations.service.ts`
+Guard specs: `backend/src/common/utils/item-step.util.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
+Last verified: 2026-12-20
 
 Why (owner, 2026-12-08): carpets go to the rotor, curtains, pillows and toys go elsewhere, yet
 everything was one queue. In the second place ONE person often washes, irons and packs.
@@ -74,7 +74,7 @@ a wash LINE («bo'lim» in the UI) is the place.
     (~~`QueueLineTabs`~~).
   - `getNavItems` is shared with the frozen mobile app: lines appear only when `NavFlags.workshopLines` is passed.
     `/workshop/wash`, `/pack`, `/works` go through `WorkshopLineRedirect` to the line with a queue.
-  - «Uzoq turib qoldi» — `isStageStuck`. The free-staff line does not list people who only iron yet.
+  - «Uzoq turib qoldi» — `isItemStuck` (below). The free-staff line does not list people who only iron yet.
 - Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
   `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».
   The page, built on `DetailHeader` / `DetailSection`: «Buyumlar» — every item kind with ITS path
@@ -88,6 +88,30 @@ a wash LINE («bo'lim» in the UI) is the place.
   to no line ([physical-slots.md](physical-slots.md)).
 
 Extra work («Dazmol») is a separate mechanism: [extra-works.md](extra-works.md).
+
+## Where is the item now — one resolver (owner, 2026-12-20)
+One page showed «Yuvilmoqda 0» and «4»: the board, the queues, the menu and the AI each worked the step out alone.
+- **`itemStepOf`** (and its SQL twin `ITEM_STEP_SQL`) is the only answer: `ITEM_STEPS`. `findWorkQueue`, the menu
+  counts (`sideLineCounts`), `getWorkshop`, the extra-work list and the AI tool all read it. A guard in
+  `item-step.util.spec.ts` keeps the old building blocks out of other files; the twins are compared on a real
+  database in `orders-lifecycle.int.spec.ts` («buyum bosqichi»). It is NOT a stored status (why:
+  [extra-works.md](extra-works.md)).
+- Counts come from ITEMS, never from the team list: `steps`, `byKind`. An item in work with nobody on it is in
+  `unheld` → «Xodimi yozilmagan»; a worker who is blocked or lost the permission but still holds an item stays on the
+  board (`inactive`) and is not offered for new work. Rejected: hiding them — the item vanished from the numbers.
+- **Stuck** = `isItemStuck`: waiting is counted from `stepReadyAt` (dried / the last extra work done), so drying is
+  not a delay; extra works count too. The limits are still flat for every kind, night hours are counted, and the AI
+  health check has its own day-long limits — all three wait for the history below.
+- **History for norms:** `order_item_work_logs.ready_at` / `started_at` (`workSpan`) — waited and worked time per
+  person, kind and job. A rewash wipes the item's own times, the log stays. Old rows were filled only where the
+  match is certain; NULL = unknown, never zero.
+- Company or line set to «separate» while someone has both jobs: `policyConflicts` names them on the passport and the
+  list. Rejected: removing the permission automatically (the owner decides which job stays) and refusing the switch
+  (a new line where everyone has `all` could never be set up).
+- Agreed next (one PR each): the item's own path and setup — «came out dry / wet», drying BEFORE ironing, a dried item
+  moves to the queue; the worker's phone card; «Asosiy» with norms per kind; AI analysis. Mockup:
+  `docs/mockups/2026-12-20-sex-buyum-yoli.html`. Until then a curtain that still needs ironing is NOT in «Qurimoqda»
+  (the server refuses to pack it) and a dried item stays in that tab.
 
 ## Line passport (setup, owner 2026-12-16; IA 2026-12-17)
 One place to configure a line: `/workshop/lines/:lineId` (`WashLinePage`). The list

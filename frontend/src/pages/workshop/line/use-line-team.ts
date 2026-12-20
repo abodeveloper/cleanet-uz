@@ -1,4 +1,16 @@
-import { useWorkshopOps } from '@/modules/operations';
+import { useWorkshopOps, type WorkshopItemCard, type WorkshopWorker } from '@/modules/operations';
+
+export const UNHELD = 'unheld';
+
+/** Ishda turgan, lekin xodimi yozilmagan buyumlar — doskada alohida karta: ko'rinmasa unutiladi. */
+export const unheldWorker = (items: WorkshopItemCard[], title: string): WorkshopWorker => ({
+  workerId: UNHELD,
+  workerName: title,
+  phone: '',
+  status: 'working',
+  activeCount: items.length,
+  items,
+});
 
 /**
  * Bo'lim jamoasi. `busyElsewhere` — shu bo'limda ishi yo'q, lekin boshqasida
