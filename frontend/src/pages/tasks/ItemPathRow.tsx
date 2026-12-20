@@ -24,7 +24,7 @@ export function ItemPathRow({ path }: { path: ItemPathStep[] | undefined }) {
           <li
             key={`${step.kind}:${step.name ?? ''}:${i}`}
             aria-current={now ? 'step' : undefined}
-            className="relative flex min-w-14 flex-1 flex-col items-center gap-1.5"
+            className="relative flex min-w-[3.4rem] flex-1 flex-col items-center gap-1.5"
           >
             {i > 0 ? (
               <span aria-hidden className={cn(line, 'right-1/2 left-0', path[i - 1]!.state === 'done' ? 'bg-primary' : 'bg-border')} />
@@ -45,7 +45,7 @@ export function ItemPathRow({ path }: { path: ItemPathStep[] | undefined }) {
             </span>
             <span
               className={cn(
-                'line-clamp-2 w-full px-0.5 text-center text-[11px] leading-tight break-words sm:text-xs',
+                'line-clamp-2 w-full text-center text-[11px] leading-tight tracking-tight break-words sm:text-xs sm:tracking-normal',
                 done ? 'text-success' : now ? 'font-semibold text-foreground' : 'text-muted-foreground',
               )}
             >

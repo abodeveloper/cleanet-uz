@@ -32,7 +32,10 @@ export function itemPathOf(
   const washed = !['before_work', 'wash_queue', 'washing'].includes(at);
 
   const works = (leg: WorkshopLeg, open: boolean): ItemPathStep[] => {
-    const done = rows.filter((r) => r.leg === leg && r.doneAt);
+    // Qilingan tartibda: baza qatorlarni tartibsiz qaytaradi.
+    const done = rows
+      .filter((r) => r.leg === leg && r.doneAt)
+      .sort((a, b) => +new Date(a.doneAt!) - +new Date(b.doneAt!));
     const left = required.filter(
       (w) =>
         w.leg === leg &&

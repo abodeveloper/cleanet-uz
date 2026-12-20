@@ -161,14 +161,18 @@ export function DialogHeader({
   );
 }
 
+/** `stacked` — tugmalar ustma-ust: uchta uzun yozuv yonma-yon sig'maydi, uzuni ikki qatorga tushadi. */
 export function DialogFooter({
   className,
+  stacked,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: React.HTMLAttributes<HTMLDivElement> & { stacked?: boolean }) {
   return (
     <div
       className={cn(
         'shrink-0 flex flex-col-reverse gap-2 border-t border-divider bg-card px-6 py-4 sm:flex-row sm:justify-end [&>button]:w-full sm:[&>button]:w-auto',
+        stacked &&
+          'flex-col sm:flex-col [&>button]:h-auto [&>button]:min-h-11 [&>button]:py-2 [&>button]:whitespace-normal sm:[&>button]:w-full',
         className,
       )}
       {...props}

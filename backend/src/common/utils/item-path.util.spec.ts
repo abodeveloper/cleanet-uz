@@ -49,6 +49,16 @@ describe('buyumning yo‘li', () => {
     );
   });
 
+  it('tugagan ishlar qilingan tartibda turadi, baza qatorlari tartibida emas', () => {
+    expect(
+      path(
+        { itemStatus: S.PACKAGING, dryReadyAt: ago(50) },
+        [iron, steam],
+        [row(steam, ago(5)), row(iron, ago(20))],
+      ),
+    ).toBe('wash:done dry:done Dazmol:done Bug‘lash:done pack:now');
+  });
+
   it('parda: hozirgi ish bittada turadi, quriyotganda dazmol hali oldinda', () => {
     const all = [shake, iron, steam];
     expect(path({ itemStatus: S.QUEUED }, all)).toBe(

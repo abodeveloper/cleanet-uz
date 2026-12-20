@@ -76,7 +76,7 @@ export function ConfirmDialog({
             ) : null}
           </DialogBody>
         ) : null}
-        <DialogFooter className={andNext ? 'flex-col sm:flex-col [&>button]:w-full' : undefined}>
+        <DialogFooter stacked={!!andNext}>
           {andNext ? (
             <>
               <Button type="button" disabled={isLoading || confirmDisabled} onClick={andNext.onConfirm}>

@@ -50,6 +50,9 @@ Every message answers: who did it, how much money, which customer. Skill §1 has
   key (router `dispatch_staff_handed_watch`): no command, or the watcher's OWN action
   («Haydovchi tayinlang», «Nega kechikayotganini aniqlang»). The lists must not overlap: a
   watcher who is also a doer gets only the doer variant. Guard: `notification-audience.spec.ts`.
+- **The doer is not told about their own item** (owner, 2026-12-20): whoever finished washing or an extra work gets no
+  «buyum kutmoqda» / «qadoqlashga tayyor» for it (`notDoer`) — they often take the next job themselves. The timed
+  `item_dry_ready` is not filtered: by then they have moved on to other items.
 - **A duration over a day is written with days** — «1 kun 15 soat», not «39 soat 25 daqiqa»
   (`formatRemaining`, identical in backend and frontend).
 - **Customer name never stands without a label** (a lone «Sardor Rahimov» line makes the reader ask «bu nima — mijozmi, xodimmi?» — «is this a customer or an employee?»). Always `Mijoz: {{customer}}`, in the body,

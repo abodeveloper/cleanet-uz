@@ -264,7 +264,7 @@ function FinishDialog({ item, handPath, onClose }: { item: ItemWork; handPath?: 
               </p>
             </DialogBody>
           ) : null}
-          <DialogFooter className={job ? 'flex-col sm:flex-col [&>button]:w-full' : undefined}>
+          <DialogFooter stacked={!!job}>
             {job ? (
               <>
                 <Button disabled={busy} onClick={() => next.run({ orderId: item.orderId, itemId: item.itemId }, job, finish)}>
