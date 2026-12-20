@@ -4,69 +4,41 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
-import { workshopLinePath, type ItemWork, type WorkshopLineView } from '@/modules/item-works';
-import type { WorkshopItemCard, WorkshopReport } from '@/modules/operations';
+import { workshopLinePath, type WorkshopLineView } from '@/modules/item-works';
+import type { ItemStep, WorkshopReport } from '@/modules/operations';
 import { formatShortId } from '@/modules/orders';
 import { placeWithArea } from '@/modules/orders/utils/physical-locations';
-import { dryingState, isDryingItem } from '@/pages/tasks/drying-state';
-import { inLine } from './work-facts';
+import { dryingState } from '@/pages/tasks/drying-state';
 
 type StageKey = 'washQueue' | 'washing' | 'extra' | 'drying' | 'packQueue' | 'packaging';
 
-type KindRow = { name: string } & Record<StageKey, number>;
-
 const STAGES: StageKey[] = ['washQueue', 'washing', 'extra', 'drying', 'packQueue', 'packaging'];
 
-function bump(map: Map<string, KindRow>, name: string, stage: StageKey, seen: Set<string>, itemId: string) {
-  const key = `${stage}:${itemId}`;
-  if (seen.has(key)) return;
-  seen.add(key);
-  const row =
-    map.get(name) ??
-    ({ name, washQueue: 0, washing: 0, extra: 0, drying: 0, packQueue: 0, packaging: 0 } satisfies KindRow);
-  row[stage] += 1;
-  map.set(name, row);
-}
+const STEPS: Record<StageKey, ItemStep[]> = {
+  washQueue: ['wash_queue'],
+  washing: ['washing'],
+  extra: ['before_work', 'after_work'],
+  drying: ['drying'],
+  packQueue: ['pack_queue'],
+  packaging: ['packaging'],
+};
+
+const countOf = (steps: Partial<Record<ItemStep, number>>, stage: StageKey) =>
+  STEPS[stage].reduce((n, step) => n + (steps[step] ?? 0), 0);
 
 /**
  * Bo'limdagi buyumlarning joriy holati — ofis «Asosiy» doskasi.
- * Manba: `getWorkshop` + `item-works`. Qurimoqda — washed + joy/vaqt;
- * alohida bo‘lim emas (egasi, 2026-12-17).
+ * Son va bosqich — serverdan (`steps`, `byKind`): bu yerda qayta hisoblanganda
+ * xodimi yo'q yoki 50 tadan keyingi buyum tushib qolardi (egasi, 2026-12-20).
  */
-export function ItemStatusBoard({
-  line,
-  known,
-  board,
-  works,
-}: {
-  line: WorkshopLineView;
-  known: string[];
-  board: WorkshopReport;
-  works: ItemWork[];
-}) {
+export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board: WorkshopReport }) {
   const { t } = useTranslation();
   const now = Date.now();
-  const seen = new Set<string>();
-  const byKind = new Map<string, KindRow>();
-
-  const add = (items: WorkshopItemCard[], stage: StageKey) => {
-    for (const i of items) bump(byKind, i.serviceName, stage, seen, i.itemId);
-  };
-  add(board.queues.wash, 'washQueue');
-  for (const w of board.washers) add(w.items, 'washing');
-  for (const i of works) {
-    if (!inLine(i.washLineId, line.id, known)) continue;
-    bump(byKind, i.itemName || i.serviceName, 'extra', seen, i.itemId);
-  }
-
-  const dryingItems = board.queues.pack.filter((i) => isDryingItem(i, now));
-  const packOnly = board.queues.pack.filter((i) => !isDryingItem(i, now));
-  add(dryingItems, 'drying');
-  add(packOnly, 'packQueue');
-  for (const w of board.packagers) add(w.items, 'packaging');
-
-  const rows = [...byKind.values()].sort((a, b) => a.name.localeCompare(b.name, 'uz'));
-  const total = (stage: StageKey) => rows.reduce((n, r) => n + r[stage], 0);
+  const rows = board.byKind.map((k) => ({
+    name: k.name,
+    ...(Object.fromEntries(STAGES.map((s) => [s, countOf(k.steps, s)])) as Record<StageKey, number>),
+  }));
+  const total = (stage: StageKey) => countOf(board.steps, stage);
   const packHref = `${workshopLinePath(line.id, 'pack')}?tab=queue`;
 
   const pipe: { key: StageKey; label: string; value: number; to: string }[] = [
@@ -111,7 +83,7 @@ export function ItemStatusBoard({
   ];
 
   const inWorkshop = pipe.reduce((n, p) => n + p.value, 0);
-  const dryingSorted = [...dryingItems].sort((a, b) => b.durationMinutes - a.durationMinutes);
+  const dryingSorted = [...board.queues.drying].sort((a, b) => b.durationMinutes - a.durationMinutes);
 
   return (
     <section className="space-y-3">
@@ -121,16 +93,16 @@ export function ItemStatusBoard({
       </div>
       <p className="text-sm text-muted-foreground">{t('linePage.status.hint')}</p>
 
-      <ol className="flex flex-wrap items-stretch gap-1.5 sm:gap-0">
+      <ol className="grid grid-cols-3 gap-1.5 lg:flex lg:gap-0">
         {pipe.map((p, i) => (
-          <li key={p.key} className="flex min-w-0 flex-1 items-center gap-1.5">
-            {i ? <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/50 sm:block" aria-hidden /> : null}
+          <li key={p.key} className="flex min-w-0 flex-1 items-stretch gap-1.5 lg:items-center">
+            {i ? <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/50 lg:block" aria-hidden /> : null}
             <Link
               to={p.to}
-              className="flex min-w-[4.5rem] flex-1 flex-col rounded-xl bg-card px-3 py-2.5 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40"
+              className="flex min-w-0 flex-1 flex-col rounded-xl bg-card px-2 py-2.5 sm:px-3 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40"
             >
               <span className="text-2xl font-semibold tabular-nums leading-tight">{p.value}</span>
-              <span className="mt-0.5 text-xs text-muted-foreground">{p.label}</span>
+              <span className="mt-0.5 break-words text-[11px] text-muted-foreground sm:text-xs">{p.label}</span>
             </Link>
           </li>
         ))}

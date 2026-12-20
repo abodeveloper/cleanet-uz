@@ -102,6 +102,17 @@ export class OrderItemWorkLog extends BaseTenantEntity {
   })
   status: WorkLogStatus;
 
+  /**
+   * Ish qachondan beri mumkin edi (`stepReadyAt`) va qachon boshlangan.
+   * Buyumdagi vaqtlar qayta yuvishda ustidan yoziladi — me'yor va tahlil
+   * uchun tarix shu yerda. Bo'sh — eski yozuv; taxmin yozilmaydi.
+   */
+  @Column({ name: 'ready_at', type: 'timestamptz', nullable: true })
+  readyAt: Date | null;
+
+  @Column({ name: 'started_at', type: 'timestamptz', nullable: true })
+  startedAt: Date | null;
+
   @Column({ name: 'completed_at', type: 'timestamptz' })
   completedAt: Date;
 

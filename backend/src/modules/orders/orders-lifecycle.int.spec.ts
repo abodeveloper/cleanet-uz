@@ -51,6 +51,11 @@ import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { LossCaseService } from '../losses/loss-case.service';
 import { Service } from '../../entities/service.entity';
+import {
+  ITEM_STEPS,
+  ITEM_STEP_SQL,
+  type ItemStep,
+} from '../../common/utils/item-step.util';
 import { pendingWorkSql } from '../../common/utils/item-works.util';
 import { pieceWorksSql } from '../../common/utils/service-addons.util';
 import { User } from '../../entities/user.entity';
@@ -2773,12 +2778,16 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
           ),
         );
         const waiting =
-          step === 'pack'
-            ? lists[0].data.length + lists[1].data.length
-            : lists[0].data.length;
+          step === 'pack' ? lists[1].data.length : lists[0].data.length;
         const active =
           step === 'pack' ? lists[2].data.length : lists[1].data.length;
-        expect([waiting, active]).toEqual([shown.waiting, shown.active]);
+        // Quriyotgan — alohida son: navbatga qo'shilsa ro'yxatdan ko'p chiqardi.
+        const drying = step === 'pack' ? lists[0].data.length : 0;
+        expect([waiting, active, drying]).toEqual([
+          shown.waiting,
+          shown.active,
+          shown.drying,
+        ]);
         if (step === 'wash') {
           const ids = (lists[0].data as { id: string }[]).map((i) => i.id);
           expect(ids.includes(carpet.id)).toBe(line.id === rotor);
@@ -3621,6 +3630,141 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
           where: { orderItemId: chair.id, status: 'returned' as never },
         }),
       ).toBe(4);
+    });
+
+    it('buyum bosqichi: funksiya, SQL, doska va ro‘yxat bitta javob beradi', async () => {
+      const ops = new OperationsService(
+        ds.getRepository(Order),
+        ds.getRepository(OrderItem),
+        ds.getRepository(User),
+        new TenantService(),
+      );
+      const board = () => asUser(admin, () => ops.getWorkshop());
+      const sqlStep = async () => {
+        const [row] = await ds.query(
+          `SELECT ${ITEM_STEPS.map(
+            (s) => `(${ITEM_STEP_SQL[s]}) AS "${s}"`,
+          ).join(', ')} FROM order_items item WHERE item.id = $1`,
+          [chair.id],
+        );
+        return ITEM_STEPS.filter((s) => row[s]);
+      };
+      const LIST = {
+        wash_queue: ['wash', 'queued'],
+        washing: ['wash', 'washing'],
+        drying: ['pack', 'drying'],
+        pack_queue: ['pack', 'queue'],
+        packaging: ['pack', 'packaging'],
+      } as const;
+      const at = async (step: ItemStep) => {
+        // SQL bo'laklari bir-birini istisno qiladi: buyum ikki joyda sanalmaydi.
+        expect(await sqlStep()).toEqual([step]);
+        const b = await board();
+        const everywhere = [
+          ...b.queues.wash,
+          ...b.queues.pack,
+          ...b.queues.extra,
+          ...b.washers.flatMap((w) => w.items),
+          ...b.packagers.flatMap((p) => p.items),
+          ...b.unheld.wash,
+          ...b.unheld.pack,
+        ];
+        expect(
+          new Set(
+            everywhere.filter((c) => c.itemId === chair.id).map((c) => c.step),
+          ),
+        ).toEqual(new Set([step]));
+        for (const s of ITEM_STEPS) {
+          const [{ n }] = await ds.query(
+            `SELECT COUNT(*)::int AS n FROM order_items item
+               JOIN orders o ON o.id = item.order_id
+              WHERE item.company_id = $1 AND o.fulfillment_mode = 'workshop'
+                AND ${ITEM_STEP_SQL[s]}`,
+            [COMPANY],
+          );
+          expect([s, b.steps[s]]).toEqual([s, n]);
+          expect(b.byKind.reduce((sum, k) => sum + (k.steps[s] ?? 0), 0)).toBe(
+            n,
+          );
+        }
+        const list = LIST[step as keyof typeof LIST];
+        if (list) {
+          expect(await queue(admin, ...list)).toContain(chair.id);
+        } else {
+          expect(await mine(admin)).toHaveLength(1);
+        }
+        return b;
+      };
+      const item = () =>
+        ds.getRepository(OrderItem).findOneByOrFail({ id: chair.id });
+
+      await ds
+        .getRepository(OrderItem)
+        .update(chair.id, { queuedAt: new Date(Date.now() - 60_000) });
+      await at('before_work');
+      await act(washer, 'start', SHAKE);
+      await at('before_work');
+      await act(washer, 'complete', SHAKE);
+      await at('wash_queue');
+      await wash(nodira, chair);
+      await at('washing');
+
+      // Xodim bloklandi: buyum doskadan yo'qolmaydi, uning nomida turadi.
+      const users = ds.getRepository(User);
+      await users.update(NODIRA, { isActive: false });
+      const blocked = (await at('washing')).washers.find(
+        (w) => w.workerId === NODIRA,
+      );
+      expect(blocked?.inactive).toBe('blocked');
+      expect(blocked?.items.map((i) => i.itemId)).toEqual([chair.id]);
+      await users.update(NODIRA, { isActive: true });
+
+      await asUser(nodira, () =>
+        workshop.completeWash(chair.id, { dryingLocation: 'A' }, nodira),
+      );
+      await at('after_work');
+      await act(nodira, 'start', IRON);
+      await act(nodira, 'complete', IRON);
+      await at('drying');
+      const repo = ds.getRepository(OrderItem);
+      const { washedAt } = await item();
+      await repo.update(chair.id, {
+        dryingLocation: null as never,
+        dryReadyAt: washedAt,
+      });
+      await at('pack_queue');
+      await asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira));
+      await at('packaging');
+
+      // Xodimi yozilmagan buyum ham sanaladi va ko'rinadi.
+      await ds
+        .getRepository(OrderItemPackager)
+        .delete({ orderItemId: chair.id });
+      await repo.update(chair.id, { packagerId: null as never });
+      const orphan = await at('packaging');
+      expect(orphan.unheld.pack.map((c) => c.itemId)).toContain(chair.id);
+
+      // Har ishning boshlangan va mumkin bo'lgan vaqti jurnalda.
+      const logs = await ds
+        .getRepository(OrderItemWorkLog)
+        .find({ where: { orderItemId: chair.id } });
+      const log = (name: string) =>
+        logs.find((l) => (l.workName ?? l.role) === name)!;
+      const now = await item();
+      expect(log('washer').startedAt).toEqual(now.washingStartedAt);
+      // Yuvish «Chang qoqish» tugagandan keyin mumkin bo'lgan.
+      expect(log('washer').readyAt).toEqual(log('Chang qoqish').completedAt);
+      expect(log('Dazmol').startedAt).not.toBeNull();
+      for (const l of logs) {
+        if (l.readyAt) {
+          expect(l.readyAt.getTime()).toBeLessThanOrEqual(
+            l.startedAt!.getTime(),
+          );
+        }
+        expect(l.startedAt!.getTime()).toBeLessThanOrEqual(
+          l.completedAt.getTime(),
+        );
+      }
     });
 
     it('faqat dazmollaydigan xodim: yuvish/qadoqlash yo‘q, ruxsat bo‘lim bo‘yicha; rahbar boshqani tayinlaydi', async () => {

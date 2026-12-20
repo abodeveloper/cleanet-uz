@@ -3361,7 +3361,7 @@ export const uzLatn = {
         rewashCount:
           'Joriy ishda qayta yuvishga qaytgan buyumlar — nuqson yoki sifat sababli yana yuviladi.',
         stuckCount:
-          'Navbatda 3 soatdan yoki ishda 1,5 soatdan oshgan buyumlar. E’tibor berish kerak.',
+          'Navbatda 3 soatdan yoki ishda 1,5 soatdan oshgan buyumlar. Qurish vaqti hisobga olinmaydi.',
         busiestWasher:
           'Hozir eng katta ish hajmidagi yuvuvchi: avvalo m²/kg/dona × ulush, keyin buyum soni, teng bo‘lsa asosiy (yulduzcha).',
         busiestPackager:
@@ -11331,6 +11331,8 @@ export const uzLatn = {
     noLine: 'Sizga hali bo‘lim biriktirilmagan',
     doneToday: 'Bugun tugadi',
     elsewhere: 'Boshqa bo‘limda band',
+    unheld: 'Xodimi yozilmagan',
+    inactive: { blocked: 'Bloklangan', no_access: 'Ruxsati olingan' },
     attention: 'E’tibor bering',
     whoDoesWhat: 'Hozir kim nima qilyapti',
     nobodyWorks: 'Hozir hech kim ishlamayapti',
@@ -11522,6 +11524,8 @@ export const uzLatn = {
     policyFromCompany: 'korxona sozlamasidan',
     policySeparate: 'Ajratilgan',
     policySeparateHint: 'Yuvish va qadoqlash — turli odamlar',
+    policyConflict: 'Bu bo‘lim «Ajratilgan», lekin {{names}} ham yuvadi, ham qadoqlaydi. Xodimni bosib, bitta ishini olib qo‘ying.',
+    needsReview: 'Ruxsatni tekshiring',
     policyAnyone: 'Bir kishi',
     policyAnyoneHint: 'Bir xodim yuvib ham, qadoqlab ham oladi',
     policyDefaultHint: 'Bo‘lim o‘z siyosatini tanlamasa — shu. Bo‘limdagi o‘zgartirish — uning pasportida',

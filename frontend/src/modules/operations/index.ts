@@ -4,6 +4,7 @@ export type {
   LogisticsOrderCard,
   WorkshopReport,
   WorkshopWorker,
+  ItemStep,
   WorkshopItemCard,
   OpsUrgency,
   LogisticsStep,

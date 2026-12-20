@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Plus, Split, TriangleAlert } from 'lucide-react';
-import { EmptyState, LoadingState, PageHeader } from '@/components/common';
+import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { segmentTabsList, segmentTabsShell, segmentTabsTrigger } from '@/components/common/segment-tabs';
 import { PolicyOption } from '@/components/services/WashLinePolicyPick';
 import { WorkshopJobsTable } from '@/components/services/WorkshopJobsTable';
@@ -11,12 +11,13 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
-import { LOOSE_LINE, lineWorkers, missingWashLineJobs, useSetDefaultPolicy, useWashLines, type WashLinesOverview } from '@/modules/services';
+import { ALL_LINES, LOOSE_LINE, lineWorkers, missingWashLineJobs, policyConflicts, useSetDefaultPolicy, useWashLines, type WashLinesOverview } from '@/modules/services';
 
 function LineRow({ data, lineId, title }: { data: WashLinesOverview; lineId: string | null; title: string }) {
   const { t } = useTranslation();
   const kinds = data.categories.filter((c) => c.lineId === lineId).map((c) => c.name);
   const missing = lineId ? missingWashLineJobs(data, lineId) : [];
+  const conflict = lineId ? policyConflicts(data, lineId).length > 0 : false;
   return (
     <li>
       <Link
@@ -30,10 +31,10 @@ function LineRow({ data, lineId, title }: { data: WashLinesOverview; lineId: str
             {[kinds.join(', ') || t('washLines.noCategories'), t('washLines.people', { count: lineWorkers(data, lineId).length })].join(' · ')}
           </span>
         </span>
-        {missing.length ? (
+        {missing.length || conflict ? (
           <span className="flex shrink-0 items-center gap-1.5 text-sm text-amber-700 dark:text-amber-300">
             <TriangleAlert className="size-4" aria-hidden />
-            <span className="max-sm:sr-only">{t('washLines.needsStaff')}</span>
+            <span className="max-sm:sr-only">{t(missing.length ? 'washLines.needsStaff' : 'washLines.needsReview')}</span>
           </span>
         ) : null}
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -101,6 +102,14 @@ export function WashLinesPage() {
                 onChange={() => setPolicy.mutate('anyone')}
               />
             </fieldset>
+            {(data.lines.length ? data.lines.map((l) => ({ id: l.id, name: l.name })) : [{ id: ALL_LINES, name: '' }]).map(({ id, name }) => {
+              const names = policyConflicts(data, id).map((w) => w.fullName).join(', ');
+              return names ? (
+                <InfoCallout key={id} tone="warning" title={name || undefined}>
+                  {t('washLines.policyConflict', { names })}
+                </InfoCallout>
+              ) : null;
+            })}
             <WorkshopJobsTable data={data} />
           </TabsContent>
           <TabsContent value="lines" className="mt-0 space-y-5">

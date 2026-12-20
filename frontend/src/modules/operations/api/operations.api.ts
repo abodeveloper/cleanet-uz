@@ -239,6 +239,9 @@ export type LogisticsReport = {
   refreshedAt: string;
 };
 
+/** Buyum hozir qayerda — server qoidasi (`item-step.util.ts`), bu yerda hisoblanmaydi. */
+export type ItemStep = 'before_work' | 'wash_queue' | 'washing' | 'after_work' | 'drying' | 'pack_queue' | 'packaging';
+
 export type WorkshopItemCard = {
   itemId: string;
   shortId: string;
@@ -285,6 +288,8 @@ export type WorkshopWorker = {
   workerId: string;
   workerName: string;
   phone: string;
+  /** Bloklangan yoki ruxsati olingan xodim: buyum hali uning nomida. */
+  inactive?: 'blocked' | 'no_access' | null;
   status: 'idle' | 'working';
   activeCount: number;
   items: WorkshopItemCard[];
@@ -309,11 +314,18 @@ export type WorkshopReport = {
     busiestPackagerName: string | null;
     busiestPackagerItems: number;
   };
+  /** Bo'limdagi hamma buyum bosqichi bo'yicha — ro'yxat cheklovidan mustaqil. */
+  steps: Record<ItemStep, number>;
+  byKind: { key: string; name: string; steps: Partial<Record<ItemStep, number>> }[];
   washers: WorkshopWorker[];
   packagers: WorkshopWorker[];
+  /** Ishda turgan, lekin xodimi yozilmagan buyumlar. */
+  unheld: { wash: WorkshopItemCard[]; pack: WorkshopItemCard[] };
   queues: {
     wash: WorkshopItemCard[];
     pack: WorkshopItemCard[];
+    drying: WorkshopItemCard[];
+    extra: WorkshopItemCard[];
   };
   /** Korxona bo‘limlari — filtr uchun; bo‘sh bo‘lsa filtr ko‘rinmaydi. */
   washLines?: { id: string; name: string }[];

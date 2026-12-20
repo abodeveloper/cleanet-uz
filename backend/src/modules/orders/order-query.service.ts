@@ -1,8 +1,9 @@
+import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import {
-  dryReadyAtOf,
-  PACK_DRYING_SQL,
-} from '../../common/utils/drying-ready.util';
-import { pendingWorkSql } from '../../common/utils/item-works.util';
+  isItemStuck,
+  ITEM_STEP_SQL,
+  type ItemStep,
+} from '../../common/utils/item-step.util';
 import {
   itemAddonShift,
   itemPaidWorks,
@@ -88,10 +89,7 @@ import {
 } from '../../common/dto/pagination.dto';
 import { applyListSort } from '../../common/utils/list-sort.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
-import {
-  elapsedMinutesSince,
-  isStageStuck,
-} from '../../common/utils/stage-timing.util';
+import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
 import { DateRangePeriod } from '../../common/dto/date-range-query.dto';
 import {
   OrdersListQueryDto,
@@ -110,6 +108,7 @@ import { Customer } from '../../entities/customer.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Order } from '../../entities/order.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
@@ -2301,32 +2300,35 @@ export class OrderQueryService {
     const actor = await queueActor(manager, user, side);
     const visible = await washLinesFor(manager, actor, side);
     const lines = await companyWashLines(manager, companyId);
-    const [waiting, active] =
+    const steps =
       side === 'wash'
-        ? [OrderLifecycleStatus.QUEUED, OrderLifecycleStatus.WASHING]
-        : [OrderLifecycleStatus.WASHED, OrderLifecycleStatus.PACKAGING];
+        ? { waiting: 'wash_queue', active: 'washing' }
+        : { waiting: 'pack_queue', active: 'packaging', drying: 'drying' };
+    // «Qurimoqda» — alohida son: navbatga qo'shilsa, karta navbatdan ko'p
+    // ko'rsatib, ro'yxati kam chiqardi.
+    const kind = `CASE ${Object.entries(steps)
+      .map(
+        ([name, step]) =>
+          `WHEN ${ITEM_STEP_SQL[step as ItemStep]} THEN '${name}'`,
+      )
+      .join(' ')} END`;
     const qb = this.itemRepo
       .createQueryBuilder('item')
       .innerJoin('item.order', 'order')
       .innerJoin('item.service', 'service')
-      .select('item.itemStatus', 'status')
+      .select(kind, 'kind')
       .addSelect('service.washLineId', 'lineId')
       .addSelect('COUNT(*)::int', 'n')
       .where('item.companyId = :companyId', { companyId })
       .andWhere('order.fulfillmentMode = :mode', {
         mode: OrderFulfillmentMode.WORKSHOP,
       })
-      .andWhere(
-        `(item.itemStatus = :active OR (item.itemStatus = :waiting AND NOT ${pendingWorkSql(
-          side === 'wash' ? 'before_wash' : 'after_wash',
-        )}))`,
-        { active, waiting },
-      )
-      .groupBy('item.itemStatus')
+      .andWhere(`${kind} IS NOT NULL`)
+      .groupBy(kind)
       .addGroupBy('service.washLineId');
     applyWashLines(qb, visible, user.userId, side);
     const rows = await qb.getRawMany<{
-      status: string;
+      kind: string;
       lineId: string | null;
       n: number;
     }>();
@@ -2335,15 +2337,16 @@ export class OrderQueryService {
       const own = rows.filter(
         (r) => (r.lineId && known.has(r.lineId) ? r.lineId : 'none') === id,
       );
-      const sum = (status: string) =>
+      const sum = (name: string) =>
         own
-          .filter((r) => r.status === status)
+          .filter((r) => r.kind === name)
           .reduce((total, r) => total + Number(r.n), 0);
       return {
         id,
         visible: id !== 'none' && (!visible || visible.includes(id)),
-        waiting: sum(waiting),
-        active: sum(active),
+        waiting: sum('waiting'),
+        active: sum('active'),
+        drying: sum('drying'),
       };
     });
   }
@@ -2410,13 +2413,9 @@ export class OrderQueryService {
     if (side === 'wash') {
       const stage = query.stage ?? 'queued';
       if (stage === 'queued') {
-        qb.andWhere('item.itemStatus = :queuedStatus', {
-          queuedStatus: OrderLifecycleStatus.QUEUED,
-        }).andWhere(`NOT ${pendingWorkSql('before_wash')}`);
+        qb.andWhere(ITEM_STEP_SQL.wash_queue);
       } else if (stage === 'washing') {
-        qb.andWhere('item.itemStatus = :status', {
-          status: OrderLifecycleStatus.WASHING,
-        });
+        qb.andWhere(ITEM_STEP_SQL.washing);
       } else {
         throw new BadRequestException("Yuvish uchun noto'g'ri bosqich");
       }
@@ -2425,21 +2424,11 @@ export class OrderQueryService {
       // Qurimoqda vs qadoqlash navbati — bir xil washed, lekin joy/vaqt
       // bo‘yicha ajratiladi (UI tablar; taqiq emas, egasi 2026-12-17).
       if (stage === 'drying') {
-        qb.andWhere('item.itemStatus = :washedStatus', {
-          washedStatus: OrderLifecycleStatus.WASHED,
-        })
-          .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
-          .andWhere(PACK_DRYING_SQL);
+        qb.andWhere(ITEM_STEP_SQL.drying);
       } else if (stage === 'queue') {
-        qb.andWhere('item.itemStatus = :washedStatus', {
-          washedStatus: OrderLifecycleStatus.WASHED,
-        })
-          .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
-          .andWhere(`NOT ${PACK_DRYING_SQL}`);
+        qb.andWhere(ITEM_STEP_SQL.pack_queue);
       } else if (stage === 'packaging') {
-        qb.andWhere('item.itemStatus = :status', {
-          status: OrderLifecycleStatus.PACKAGING,
-        });
+        qb.andWhere(ITEM_STEP_SQL.packaging);
       } else {
         throw new BadRequestException("Qadoqlash uchun noto'g'ri bosqich");
       }
@@ -2483,13 +2472,14 @@ export class OrderQueryService {
     const pendingByItem = new Map<string, WasherEntry[]>();
     const activePackByItem = new Map<string, WasherEntry[]>();
     const pendingPackByItem = new Map<string, WasherEntry[]>();
+    const worksByItem = new Map<string, OrderItemWork[]>();
     let washCounts = new Map<
       string,
       { washCount: number; rewashCount: number }
     >();
     if (data.length > 0) {
       const itemIds = data.map((i) => i.id);
-      const [washerRows, packagerRows, counts] = await Promise.all([
+      const [washerRows, packagerRows, counts, workRows] = await Promise.all([
         this.itemWasherRepo.find({
           where: { orderItemId: In(itemIds), companyId },
           relations: ['worker'],
@@ -2499,8 +2489,17 @@ export class OrderQueryService {
           relations: ['worker'],
         }),
         this.loadWashCounts(companyId, itemIds),
+        this.dataSource.manager.find(OrderItemWork, {
+          where: { orderItemId: In(itemIds), companyId },
+        }),
       ]);
       washCounts = counts;
+      for (const row of workRows) {
+        worksByItem.set(row.orderItemId, [
+          ...(worksByItem.get(row.orderItemId) ?? []),
+          row,
+        ]);
+      }
       for (const row of washerRows) {
         const target = row.approved ? activeByItem : pendingByItem;
         const list = target.get(row.orderItemId) ?? [];
@@ -2688,14 +2687,9 @@ export class OrderQueryService {
           customerPhone: item.order.customer?.phoneNumber ?? null,
           customerAddress: item.order.customer?.address ?? null,
           // Quriyotgan buyum kutib turishi kerak — «uzoq» emas.
-          isStuck:
-            !((dryReadyAtOf(item, 0)?.getTime() ?? 0) > Date.now()) &&
-            isStageStuck(
-              workStage === 'washing' || workStage === 'packaging'
-                ? 'active'
-                : 'waiting',
-              timing.stageElapsedMinutes,
-            ),
+          isStuck: isItemStuck(item, {
+            works: worksByItem.get(item.id),
+          }),
           itemName: item.service ? serviceItemName(item.service) : '',
           itemKind: item.service ? serviceItemKind(item.service) : null,
           washLineName: washLineOf(item.service, lines)?.name ?? null,
@@ -3125,28 +3119,23 @@ export class OrderQueryService {
       return Promise.all([
         inMyLines(
           this.itemRepo
-          .createQueryBuilder('item')
-          .innerJoin('item.order', 'order')
-          .where('item.companyId = :companyId', { companyId })
-          .andWhere('item.itemStatus = :status', {
-            status: OrderLifecycleStatus.QUEUED,
-          })
-          .andWhere(`NOT ${pendingWorkSql('before_wash')}`)
-          .andWhere('order.fulfillmentMode = :mode', {
-            mode: OrderFulfillmentMode.WORKSHOP,
-          }),
+            .createQueryBuilder('item')
+            .innerJoin('item.order', 'order')
+            .where('item.companyId = :companyId', { companyId })
+            .andWhere(ITEM_STEP_SQL.wash_queue)
+            .andWhere('order.fulfillmentMode = :mode', {
+              mode: OrderFulfillmentMode.WORKSHOP,
+            }),
         ).getCount(),
         inMyLines(
           this.itemRepo
-          .createQueryBuilder('item')
-          .innerJoin('item.order', 'order')
-          .where('item.companyId = :companyId', { companyId })
-          .andWhere('item.itemStatus = :status', {
-            status: OrderLifecycleStatus.WASHING,
-          })
-          .andWhere('order.fulfillmentMode = :mode', {
-            mode: OrderFulfillmentMode.WORKSHOP,
-          }),
+            .createQueryBuilder('item')
+            .innerJoin('item.order', 'order')
+            .where('item.companyId = :companyId', { companyId })
+            .andWhere(ITEM_STEP_SQL.washing)
+            .andWhere('order.fulfillmentMode = :mode', {
+              mode: OrderFulfillmentMode.WORKSHOP,
+            }),
         ).getCount(),
         this.workLogRepo
           .createQueryBuilder('log')
@@ -3217,11 +3206,7 @@ export class OrderQueryService {
         .createQueryBuilder('item')
         .innerJoin('item.order', 'order')
         .where('item.companyId = :companyId', { companyId })
-        .andWhere('item.itemStatus = :status', {
-          status: OrderLifecycleStatus.WASHED,
-        })
-        .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
-        .andWhere(`NOT ${PACK_DRYING_SQL}`)
+        .andWhere(ITEM_STEP_SQL.pack_queue)
         .andWhere('order.fulfillmentMode = :mode', {
           mode: OrderFulfillmentMode.WORKSHOP,
         });
@@ -3230,11 +3215,7 @@ export class OrderQueryService {
         .createQueryBuilder('item')
         .innerJoin('item.order', 'order')
         .where('item.companyId = :companyId', { companyId })
-        .andWhere('item.itemStatus = :status', {
-          status: OrderLifecycleStatus.WASHED,
-        })
-        .andWhere(`NOT ${pendingWorkSql('after_wash')}`)
-        .andWhere(PACK_DRYING_SQL)
+        .andWhere(ITEM_STEP_SQL.drying)
         .andWhere('order.fulfillmentMode = :mode', {
           mode: OrderFulfillmentMode.WORKSHOP,
         });
@@ -3247,9 +3228,7 @@ export class OrderQueryService {
             .createQueryBuilder('item')
             .innerJoin('item.order', 'order')
             .where('item.companyId = :companyId', { companyId })
-            .andWhere('item.itemStatus = :status', {
-              status: OrderLifecycleStatus.PACKAGING,
-            })
+            .andWhere(ITEM_STEP_SQL.packaging)
             .andWhere('order.fulfillmentMode = :mode', {
               mode: OrderFulfillmentMode.WORKSHOP,
             }),
