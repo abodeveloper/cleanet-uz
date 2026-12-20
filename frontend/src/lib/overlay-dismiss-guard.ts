@@ -40,6 +40,11 @@ export function setOverlayLayerOpen(id: symbol, open: boolean): void {
   }
 }
 
+/** Eng ustki (oxirgi ochilgan) qatlammi — Escape faqat shuni yopadi. */
+export function isTopOverlayLayer(id: symbol): boolean {
+  return [...openLayers].pop() === id;
+}
+
 /** Modal dismiss qilinmasligi kerakmi. */
 export function isOverlayLayerOpen(): boolean {
   return (

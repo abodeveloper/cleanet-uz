@@ -26,6 +26,7 @@ import {
   LoadingState,
   UnsavedChangesBar,
 } from '@/components/common';
+import { DateField } from '@/components/ui/date-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -329,10 +330,10 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('announcements.form.startsAt')}>
-              <Input type="date" value={d.startDate} onChange={(e) => set('startDate', e.target.value)} />
+              <DateField value={d.startDate} onChange={(next) => set('startDate', next)} />
             </Field>
             <Field label={t('announcements.form.endsAt')} hint={t('announcements.form.endsAtHint')}>
-              <Input type="date" value={d.endDate} min={d.startDate} onChange={(e) => set('endDate', e.target.value)} />
+              <DateField value={d.endDate} min={d.startDate} onChange={(next) => set('endDate', next)} />
             </Field>
           </div>
           <Field label={t('announcements.form.audience')}>
@@ -397,11 +398,10 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
             {d.botWhen === 'other' ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={t('announcements.bot.date')}>
-                  <Input
-                    type="date"
+                  <DateField
                     value={d.botDate}
                     min={tashkentDateKey(new Date())}
-                    onChange={(e) => set('botDate', e.target.value)}
+                    onChange={(next) => set('botDate', next)}
                   />
                 </Field>
                 <Field label={t('announcements.bot.time')}>

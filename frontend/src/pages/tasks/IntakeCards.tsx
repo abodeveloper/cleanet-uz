@@ -46,12 +46,12 @@ import {
 } from "@/components/item-labels/use-item-labels";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import { useForm, useFormState, useWatch } from "react-hook-form";
+import { DateTimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogBody,
@@ -1202,10 +1202,9 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                             <DispositionField
                               label={t("tasks.warehouse.expectedLabel")}
                             >
-                              <Input
-                                type="datetime-local"
+                              <DateTimeField
                                 value={expectedAt}
-                                onChange={(e) => setExpectedAt(e.target.value)}
+                                onChange={(next) => setExpectedAt(next)}
                               />
                             </DispositionField>
                           </>

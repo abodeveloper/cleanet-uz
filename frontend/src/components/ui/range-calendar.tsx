@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
 import {
@@ -25,26 +25,36 @@ const ARROW_DAYS: Record<string, number> = {
 /**
  * Oraliq kalendari: birinchi bosish — boshlanish, ikkinchisi — tugash.
  * shadcn `Calendar mode="range"` tartibi, lekin `react-day-picker` siz —
- * bevosita bog'liqlik qo'shilmagan, bizga faqat shu bitta rejim kerak.
+ * bevosita bog'liqlik qo'shilmagan. `onPick` berilsa bitta kun tanlanadi
+ * (`DateField`): ishga kirgan sana yillar oldin bo'lishi mumkin, shuning
+ * uchun yilga o'tish tugmalari ham chiqadi.
  */
 export function RangeCalendar({
   value,
   onChange,
+  onPick,
   today,
   months = 1,
+  min,
+  max,
 }: {
   value: RangeDraft;
-  onChange: (value: RangeDraft) => void;
+  onChange?: (value: RangeDraft) => void;
+  /** Bitta kun rejimi. */
+  onPick?: (day: string) => void;
   /** YYYY-MM-DD, biznes mintaqasida. */
   today: string;
   months?: 1 | 2;
+  /** YYYY-MM-DD; oraliqdan tashqaridagi kun bosilmaydi. */
+  min?: string;
+  max?: string;
 }) {
   const { t } = useTranslation();
   const { formatMonth, formatDateAbsolute } = useFormatDate();
   const [hovered, setHovered] = useState('');
   // O'ngdagi oy — oraliq oxiri (yoki bugun): kelajakdagi bo'sh oy turmasin.
   const [first, setFirst] = useState<CalendarMonth>(() =>
-    shiftMonth(monthOfYmd(value.to || value.from || today), 1 - months),
+    shiftMonth(monthOfYmd(value.to || value.from || (min && min > today ? min : max && max < today ? max : today)), 1 - months),
   );
 
   // Tugash tanlanmaguncha sichqoncha ostidagi kungacha bo'yab ko'rsatamiz.
@@ -84,16 +94,30 @@ export function RangeCalendar({
         <div key={monthKey(month)} className="w-63">
           <div className="mb-2 flex h-8 items-center justify-between">
             {index === 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                aria-label={t('attendance.timesheet.prevMonth')}
-                onClick={() => setFirst(shiftMonth(first, -1))}
-              >
-                <ChevronLeft className="size-4" />
-              </Button>
+              <span className="flex">
+                {onPick ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={t('common.dateField.prevYear')}
+                    onClick={() => setFirst(shiftMonth(first, -12))}
+                  >
+                    <ChevronsLeft className="size-4" />
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t('attendance.timesheet.prevMonth')}
+                  onClick={() => setFirst(shiftMonth(first, -1))}
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+              </span>
             ) : (
               <span className="size-8" />
             )}
@@ -101,16 +125,30 @@ export function RangeCalendar({
               {formatMonth(month.year, month.month)}
             </p>
             {index === months - 1 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                aria-label={t('attendance.timesheet.nextMonth')}
-                onClick={() => setFirst(shiftMonth(first, 1))}
-              >
-                <ChevronRight className="size-4" />
-              </Button>
+              <span className="flex">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t('attendance.timesheet.nextMonth')}
+                  onClick={() => setFirst(shiftMonth(first, 1))}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+                {onPick ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={t('common.dateField.nextYear')}
+                    onClick={() => setFirst(shiftMonth(first, 12))}
+                  >
+                    <ChevronsRight className="size-4" />
+                  </Button>
+                ) : null}
+              </span>
             ) : (
               <span className="size-8" />
             )}
@@ -130,6 +168,7 @@ export function RangeCalendar({
               const isEnd = day === end;
               const inRange = Boolean(start) && day >= start && day <= end;
               const isEdge = isStart || isEnd;
+              const blocked = Boolean((min && day < min) || (max && day > max));
               return (
                 <div
                   key={day}
@@ -146,7 +185,12 @@ export function RangeCalendar({
                     aria-label={formatDateAbsolute(day)}
                     aria-pressed={inRange}
                     aria-current={day === today ? 'date' : undefined}
-                    onClick={() => onChange(nextRange(value, day))}
+                    aria-disabled={blocked || undefined}
+                    onClick={() => {
+                      if (blocked) return;
+                      if (onPick) onPick(day);
+                      else onChange?.(nextRange(value, day));
+                    }}
                     onMouseEnter={() => setHovered(day)}
                     onFocus={() => setHovered(day)}
                     onKeyDown={(event) => onKeyDown(event, day)}
@@ -155,7 +199,9 @@ export function RangeCalendar({
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       isEdge
                         ? 'bg-foreground font-semibold text-background'
-                        : 'hover:bg-foreground/10',
+                        : blocked
+                          ? 'cursor-not-allowed text-muted-foreground/50'
+                          : 'hover:bg-foreground/10',
                       day === today && !isEdge && 'font-semibold ring-1 ring-inset ring-border',
                     )}
                   >

@@ -1,5 +1,5 @@
 import { CalendarClock, PhoneMissed, PhoneOff, ShoppingBag } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { DateTimeField } from '@/components/ui/date-field';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
@@ -75,11 +75,10 @@ export function FollowUpCompleteFields({
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
               {t('operatorCall.fields.scheduledAt')}
             </label>
-            <Input
-              type="datetime-local"
+            <DateTimeField
               value={value.followUpScheduledAt ?? ''}
-              onChange={(e) =>
-                onChange({ ...value, followUpScheduledAt: e.target.value })
+              onChange={(next) =>
+                onChange({ ...value, followUpScheduledAt: next })
               }
             />
           </div>
@@ -185,11 +184,10 @@ export function FollowUpCompleteFields({
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
               {t('followUps.complete.retryAt')}
             </label>
-            <Input
-              type="datetime-local"
+            <DateTimeField
               value={value.retryScheduledAt ?? ''}
-              onChange={(e) =>
-                onChange({ ...value, retryScheduledAt: e.target.value })
+              onChange={(next) =>
+                onChange({ ...value, retryScheduledAt: next })
               }
             />
           </div>

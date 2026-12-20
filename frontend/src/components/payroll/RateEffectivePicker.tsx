@@ -7,7 +7,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect } from 'react';
-import { Input } from '@/components/ui/input';
+import { DateField } from '@/components/ui/date-field';
 import { Card, CardContent } from '@/components/ui/card';
 import { useInDialog } from '@/components/ui/dialog';
 import { SectionHeader, InfoCallout } from '@/components/common';
@@ -208,11 +208,11 @@ export function RateEffectivePicker({
         </div>
 
         {value.mode === 'date' ? (
-          <Input
-            type="date"
+          <DateField
             min={tomorrow}
             value={value.date}
-            onChange={(e) => onChange({ mode: 'date', date: e.target.value })}
+            required
+            onChange={(next) => onChange({ mode: 'date', date: next })}
             className="@lg:max-w-xs"
           />
         ) : null}

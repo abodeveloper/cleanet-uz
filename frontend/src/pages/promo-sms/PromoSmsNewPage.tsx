@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Check, Clock, Crown, Send, ShoppingBag, UserMinus, UserPlus, Users, Wallet } from 'lucide-react';
 import { ChoiceCards, ConfirmDialog, InfoCallout, LoadingState } from '@/components/common';
+import { DateField } from '@/components/ui/date-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -297,7 +298,7 @@ export function PromoSmsNewPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="promo-date">{t('smsCampaigns.send.date')}</Label>
-              <Input id="promo-date" type="date" value={date} min={tashkentDateKey(new Date())} onChange={(e) => setDate(e.target.value)} />
+              <DateField id="promo-date" value={date} min={tashkentDateKey(new Date())} onChange={(next) => setDate(next)} />
             </div>
             <div className="space-y-1.5">
               <Label>{t('smsCampaigns.send.time')}</Label>

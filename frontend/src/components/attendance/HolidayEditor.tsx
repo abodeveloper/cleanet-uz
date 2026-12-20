@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useFormatDate, useTranslation } from '@/i18n';
+import { DateField } from '@/components/ui/date-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -72,11 +73,10 @@ export function HolidayEditor({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Input
-          type="date"
+        <DateField
           value={date}
           min={today}
-          onChange={(e) => setDate(e.target.value)}
+          onChange={(next) => setDate(next)}
           className="w-44"
         />
         <Input

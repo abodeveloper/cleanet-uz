@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BriefcaseBusiness, Loader2, LogOut, Pencil, RotateCcw, UserPlus } from 'lucide-react';
+import { DateField } from '@/components/ui/date-field';
 import {
   Dialog,
   DialogBody,
@@ -297,12 +298,11 @@ function TerminateDialog({
         <DialogBody className="space-y-4">
           <div className="space-y-1.5">
             <Label>{t('users.employment.endedOn')}</Label>
-            <Input
-              type="date"
+            <DateField
               min={bounds.min}
               max={bounds.max}
               value={endedOn}
-              onChange={(e) => setEndedOn(e.target.value)}
+              onChange={(next) => setEndedOn(next)}
             />
             <p className="text-xs text-muted-foreground">{t('users.employment.endedOnHint')}</p>
           </div>
@@ -370,11 +370,10 @@ function RehireDialog({
         </DialogHeader>
         <DialogBody className="space-y-1.5">
           <Label>{t('users.employment.startedOn')}</Label>
-          <Input
-            type="date"
+          <DateField
             min={min}
             value={startedOn}
-            onChange={(e) => setStartedOn(e.target.value)}
+            onChange={(next) => setStartedOn(next)}
           />
         </DialogBody>
         <DialogFooter>
@@ -440,22 +439,20 @@ function EditPeriodDialog({
         <DialogBody className="space-y-4">
           <div className="space-y-1.5">
             <Label>{t('users.employment.startedOn')}</Label>
-            <Input
-              type="date"
+            <DateField
               min={min}
               value={startedOn}
-              onChange={(e) => setStartedOn(e.target.value)}
+              onChange={(next) => setStartedOn(next)}
             />
           </div>
           {period?.endedOn ? (
             <div className="space-y-1.5">
               <Label>{t('users.employment.endedOn')}</Label>
-              <Input
-                type="date"
+              <DateField
                 min={min}
                 max={today}
                 value={endedOn}
-                onChange={(e) => setEndedOn(e.target.value)}
+                onChange={(next) => setEndedOn(next)}
               />
             </div>
           ) : null}

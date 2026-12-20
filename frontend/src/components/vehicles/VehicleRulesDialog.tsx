@@ -7,6 +7,7 @@ import {
   type VehicleRules,
 } from "@/modules/driver-tracking";
 import { InfoCallout, LoadingState } from "@/components/common";
+import { TimeField } from "@/components/ui/time-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -116,20 +117,18 @@ function RulesForm({
               <Label htmlFor="vr-from">
                 {t("vehicles.rules.afterHours.from")}
               </Label>
-              <Input
+              <TimeField
                 id="vr-from"
-                type="time"
                 value={rules.afterHours.from}
-                onChange={(e) => setHours({ from: e.target.value })}
+                onChange={(next) => setHours({ from: next })}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="vr-to">{t("vehicles.rules.afterHours.to")}</Label>
-              <Input
+              <TimeField
                 id="vr-to"
-                type="time"
                 value={rules.afterHours.to}
-                onChange={(e) => setHours({ to: e.target.value })}
+                onChange={(next) => setHours({ to: next })}
               />
             </div>
           </div>
@@ -180,11 +179,10 @@ function RulesForm({
               <Label htmlFor="vr-return">
                 {t("vehicles.rules.returnToBase.time")}
               </Label>
-              <Input
+              <TimeField
                 id="vr-return"
-                type="time"
                 value={rules.returnToBase.time}
-                onChange={(e) => setReturn({ time: e.target.value })}
+                onChange={(next) => setReturn({ time: next })}
                 className="w-32"
               />
             </div>

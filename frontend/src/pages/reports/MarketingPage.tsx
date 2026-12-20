@@ -19,6 +19,7 @@ import {
   DateRangeFilter,
   type DateRangeValue,
 } from '@/components/common/DateRangeFilter';
+import { DateField } from '@/components/ui/date-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -440,7 +441,7 @@ function SpendDialog({
         <DialogBody className="grid gap-4">
           {canEdit ? (
             <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
-              <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
+              <DateField value={day} max={today} required onChange={(next) => setDay(next)} />
               <MoneyInput value={amount} onChange={setAmount} placeholder={t('marketing.spend.amount')} />
               <Input
                 className="sm:col-span-2"
