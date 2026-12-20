@@ -1,6 +1,5 @@
 import { MessageCircle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/i18n';
 import { useAiEnabled } from '@/modules/companies';
 import { useWorkshopBrief, workshopBriefText } from '@/modules/insights';
@@ -28,14 +27,9 @@ export function LineBriefCard({ lineId, lineName }: { lineId: string; lineName: 
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold">{t(aiEnabled ? 'workshopBrief.title' : 'workshopBrief.titlePlain')}</h2>
-          {data ? (
-            <p className="mt-1 max-w-[74ch] text-sm text-muted-foreground">{data.text ?? workshopBriefText(data.analysis, t)}</p>
-          ) : (
-            <div className="mt-2 max-w-[74ch] space-y-2" aria-hidden>
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-          )}
+          <p className="mt-1 max-w-[74ch] text-sm text-muted-foreground">
+            {data ? (data.text ?? workshopBriefText(data.analysis, t)) : t('common.loadingData')}
+          </p>
         </div>
       </div>
       {aiEnabled && data && data.analysis.status !== 'thin' ? (
