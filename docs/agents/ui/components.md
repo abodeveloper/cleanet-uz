@@ -258,7 +258,8 @@ Palette from the logo: green, black, white.
   `HH:mm`, `YYYY-MM-DDTHH:mm`; a half-filled date+time is empty and says what is missing.
   Rejected: native inputs (phone language, AM/PM), `react-day-picker` (a dependency), a
   time list only (attendance needs 08:47). The Kabinet keeps its own birthday input.
-  Confirm with `ConfirmDialog`, never `window.confirm`.
+  Confirm with `ConfirmDialog`, never `window.confirm`. Two ways forward («Tugatib, dazmolni boshlash» / «Faqat
+  yuvishni tugatish») — `andNext`: buttons stacked, long names wrap.
 - **AI assistant:** a soft green borderless pill in the header; the label stays (a bare
   icon says nothing to a new employee). The sheen runs once in 7 s and not under reduced
   motion. Rejected: the floating corner button (it covered the last table columns), grey

@@ -1,17 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, Droplets, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
+import { ClipboardList, Droplets, Hand, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { queryKeys } from '@/api';
-import { EmptyState, LoadingState, PageHeader, segmentTabsCountBadge } from '@/components/common';
+import { EmptyState, LoadingState, PageHeader } from '@/components/common';
 import { IncentiveStrip } from '@/components/incentives/IncentiveStrip';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
 import { Button } from '@/components/ui/button';
+import { useCenterCurrent } from '@/hooks/useCenterCurrent';
 import { useTranslation } from '@/i18n';
 import { canAccessOperationsBoards } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
-import { useMyWorkshopLines, workshopLinePath, type WorkshopLineStep, type WorkshopLineView } from '@/modules/item-works';
+import { HAND_STEP, useMyWorkshopLines, workshopLinePath, type WorkshopLineStep, type WorkshopLineView } from '@/modules/item-works';
 import { useAuthStore } from '@/stores/auth-store';
+import { HandStep } from './workshop/line/HandStep';
 import { LineOverview } from './workshop/line/LineOverview';
 import { OfficeBoard } from './workshop/line/OfficeBoard';
 import { WorkerQueue } from './workshop/line/WorkerQueue';
@@ -48,15 +50,20 @@ export function WorkshopLinePage() {
     // Bo'lim o'chgan yoki xodim boshqa bo'limga o'tkazilgan; «Bo'limsiz» bo'shab qolgan.
     return data.length ? <Navigate to={workshopLinePath(data[0]!.id)} replace /> : <EmptyState title={t('linePage.noLine')} />;
   }
+  const known = data.map((l) => l.id);
+  const hand = !office && hasHand(line);
+  if (hand && stepKey === HAND_STEP) return <HandPage line={line} known={known} />;
   const step = line.steps.find((s) => s.key === stepKey);
   if (!step) {
-    if (office) return stepKey ? <Navigate to={workshopLinePath(line.id)} replace /> : <OverviewPage line={line} known={data.map((l) => l.id)} />;
-    // Xodimda asosiy sahifa yo'q: ko'rsatkichlar ofisniki, u to'g'ri ishga tushadi.
+    if (office) return stepKey ? <Navigate to={workshopLinePath(line.id)} replace /> : <OverviewPage line={line} known={known} />;
+    // Xodimda asosiy sahifa yo'q: ko'rsatkichlar ofisniki, u to'g'ri ishga tushadi —
+    // avval qo'lidagisi, bo'sh bo'lsa navbat.
+    if (hand && line.hand > 0) return <Navigate to={workshopLinePath(line.id, HAND_STEP)} replace />;
     const first = firstStep(line.steps.map((s) => ({ step: s })))?.step;
     return first ? <Navigate to={workshopLinePath(line.id, first.key)} replace /> : <EmptyState title={t('linePage.noLine')} />;
   }
   return (
-    <StepPage key={`${line.id}:${step.key}`} line={line} step={step} known={data.map((l) => l.id)} office={office} many={data.length > 1} />
+    <StepPage key={`${line.id}:${step.key}`} line={line} step={step} known={known} office={office} />
   );
 }
 
@@ -83,6 +90,55 @@ function lineName(line: WorkshopLineView, t: (key: string) => string): string | 
   return line.name ?? (line.id === 'none' ? t('operations.workshop.lineNone') : null);
 }
 
+const stepLabel = (s: WorkshopLineStep, t: (key: string) => string): string =>
+  s.kind === 'work' ? (s.name ?? '') : t(`washLines.job.${s.kind}`);
+
+/** Bitta ish qiladigan xodimda «Qo'limda» yo'q: uning sahifasidagi «Yuvilmoqda» shuning o'zi. */
+const hasHand = (line: WorkshopLineView) => line.steps.length > 1;
+
+/**
+ * Xodimning ishlari telefonda: pastki panelda faqat bo'lim turadi. Kompyuterda
+ * ular yon menyuda, shuning uchun takrorlanmaydi. Maket `2026-12-20-sex-3`.
+ */
+function JobRow({ line, current }: { line: WorkshopLineView; current: string }) {
+  const { t } = useTranslation();
+  const row = useCenterCurrent<HTMLElement>(current);
+  if (!hasHand(line)) return null;
+  const jobs = [
+    { key: HAND_STEP, label: t('linePage.hand'), count: line.hand },
+    ...line.steps.map((s) => ({ key: s.key, label: stepLabel(s, t), count: s.waiting + s.active })),
+  ];
+  return (
+    <nav ref={row} className="flex gap-1.5 overflow-x-auto lg:hidden">
+      {jobs.map((job) => (
+        <NavLink
+          key={job.key}
+          to={workshopLinePath(line.id, job.key)}
+          className={cn(
+            'flex min-w-[4.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-2 text-center text-[13px] leading-tight font-medium',
+            job.key === current ? 'bg-foreground text-background dark:bg-white/15 dark:text-foreground' : 'bg-card text-foreground shadow-[var(--shadow-card)]',
+          )}
+        >
+          <span className="line-clamp-2">{job.label}</span>
+          <span className="text-xs tabular-nums opacity-80">{job.count}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+function HandPage({ line, known }: { line: WorkshopLineView; known: string[] }) {
+  const { t } = useTranslation();
+  const name = lineName(line, t);
+  return (
+    <div className="space-y-6">
+      <PageHeader title={name ? `${name} · ${t('linePage.hand')}` : t('linePage.hand')} icon={Hand} />
+      <JobRow line={line} current={HAND_STEP} />
+      <HandStep line={line} known={known} />
+    </div>
+  );
+}
+
 function OverviewPage({ line, known }: { line: WorkshopLineView; known: string[] }) {
   const { t } = useTranslation();
   const owner = useAuthStore((s) => s.user?.role) === 'company_admin';
@@ -104,23 +160,21 @@ function StepPage({
   step,
   known,
   office,
-  many,
 }: {
   line: WorkshopLineView;
   step: WorkshopLineStep;
   known: string[];
   office: boolean;
-  many: boolean;
 }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const places = params.get('view') === 'locations';
-  const label = (s: WorkshopLineStep) => (s.kind === 'work' ? (s.name ?? '') : t(`washLines.job.${s.kind}`));
+  const handPath = !office && hasHand(line) ? workshopLinePath(line.id, HAND_STEP) : undefined;
   const name = lineName(line, t);
   return (
     <div className="space-y-6">
       <PageHeader
-        title={name ? `${name} · ${label(step)}` : label(step)}
+        title={name ? `${name} · ${stepLabel(step, t)}` : stepLabel(step, t)}
         description={step.kinds.length ? t('washLines.onlyKind', { name: step.kinds.join(', ').toLowerCase() }) : undefined}
         icon={ICON[step.kind]}
         primary={
@@ -141,25 +195,7 @@ function StepPage({
               )
         }
       />
-      {/* Telefonda pastki panelda faqat bo'lim turadi — bosqichlar shu yerda.
-          Kompyuterda ular yon menyuda, shuning uchun takrorlanmaydi. */}
-      {!office && many && line.steps.length > 1 ? (
-        <nav className="flex gap-2 lg:hidden">
-          {line.steps.map((s) => (
-            <NavLink
-              key={s.key}
-              to={workshopLinePath(line.id, s.key)}
-              className={cn(
-                'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-1.5 text-sm font-medium',
-                s.key === step.key ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground shadow-[var(--shadow-card)]',
-              )}
-            >
-              {label(s)}
-              <span className={segmentTabsCountBadge}>{s.waiting + s.active}</span>
-            </NavLink>
-          ))}
-        </nav>
-      ) : null}
+      {office ? null : <JobRow line={line} current={step.key} />}
       {step.kind === 'work' ? (
         office ? (
           <WorkStep lineId={line.id} workKey={step.key.slice('work:'.length)} known={known} />
@@ -169,7 +205,7 @@ function StepPage({
             workKey={step.key.slice('work:'.length)}
             name={step.name ?? ''}
             known={known}
-            canPack={line.steps.some((s) => s.kind === 'pack')}
+            handPath={handPath}
             dries={step.leg === 'after_wash'}
           />
         )
@@ -181,7 +217,7 @@ function StepPage({
           ) : office ? (
             <OfficeBoard lineId={line.id} side={step.kind} step={step} />
           ) : (
-            <WorkerQueue lineId={line.id} side={step.kind} step={step} />
+            <WorkerQueue lineId={line.id} side={step.kind} step={step} handPath={handPath} />
           )}
         </>
       )}

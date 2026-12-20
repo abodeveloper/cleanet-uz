@@ -34,7 +34,7 @@ const TABS = {
  * (egasi, 2026-12-15): «hech narsani ko'rib bo'lmaydi».
  * «Qurimoqda» — qadoqlash sahifasida; yuvishda emas (egasi, 2026-12-17).
  */
-export function WorkerQueue({ lineId, side, step }: { lineId: string; side: Side; step: WorkshopLineStep }) {
+export function WorkerQueue({ lineId, side, step, handPath }: { lineId: string; side: Side; step: WorkshopLineStep; handPath?: string }) {
   const { t } = useTranslation();
   const keys = TABS[side];
   const wash = side === 'wash';
@@ -137,7 +137,7 @@ export function WorkerQueue({ lineId, side, step }: { lineId: string; side: Side
           {value === 'drying' ? (
             <DryingPanel lineId={lineId} />
           ) : (
-            <StagePanel lineId={lineId} side={side} stage={value} empty={empty} illustration={illustration} />
+            <StagePanel lineId={lineId} side={side} stage={value} empty={empty} illustration={illustration} handPath={handPath} />
           )}
         </TabsContent>
       ))}
@@ -151,7 +151,9 @@ function StagePanel({
   stage,
   empty,
   illustration,
+  handPath,
 }: {
+  handPath?: string;
   lineId: string;
   side: Side;
   stage: string;
@@ -170,7 +172,7 @@ function StagePanel({
   const cards = (items: QueueItem[]) => (
     <div className="space-y-4">
       {items.map((item) => (
-        <QueueItemCard key={item.id} item={item} laborRole={side === 'wash' ? 'washer' : 'packager'} />
+        <QueueItemCard key={item.id} item={item} laborRole={side === 'wash' ? 'washer' : 'packager'} handPath={handPath} />
       ))}
     </div>
   );

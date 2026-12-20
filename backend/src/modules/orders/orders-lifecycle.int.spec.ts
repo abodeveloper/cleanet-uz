@@ -3859,6 +3859,107 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         .update(PIECE_SERVICE, { dryingMinutes: null });
     });
 
+    it('«Qo‘limda»: son ro‘yxat bilan bir xil, so‘rov hali qo‘lda emas; keyingi ish egasi ma’lum', async () => {
+      const floor = new WorkshopLinesService(
+        ds,
+        new TenantService(),
+        query,
+        works,
+      );
+      type Card = {
+        id: string;
+        path: { kind: string; name: string | null; state: string }[];
+        nextJob: { kind: string; name: string | null; mine: boolean } | null;
+      };
+      const cards = async (user: AuthUser, department: string, stage: string) =>
+        (
+          await asUser(user, () =>
+            query.findWorkQueue(user, {
+              department,
+              stage,
+              mine: true,
+              limit: 100,
+            } as never),
+          )
+        ).data as unknown as Card[];
+      /** Son va ro'yxat birga; chair shu odamning qo'lidami. */
+      const holds = async (user: AuthUser) => {
+        const extra = (
+          await asUser(user, () => works.overview(user))
+        ).items.filter((i) => i.startedAt && i.workerId === user.userId);
+        const all = await asUser(user, () => floor.mine(user));
+        // Ekran ham faqat xodimning o'z ishlarini so'raydi.
+        const does = (key: string) =>
+          all.some((l) => l.steps.some((x) => x.key === key));
+        const ids = [
+          ...(does('wash') ? await cards(user, 'wash', 'washing') : []),
+          ...extra.map((i) => ({ id: i.itemId })),
+          ...(does('pack') ? await cards(user, 'pack', 'packaging') : []),
+        ].map((c) => c.id);
+        expect(all.reduce((sum, l) => sum + l.hand, 0)).toBe(ids.length);
+        return ids.filter((id) => id === chair.id).length;
+      };
+      const path = (c: Card) =>
+        c.path.map((x) => `${x.name ?? x.kind}:${x.state}`).join(' ');
+
+      await act(washer, 'start', SHAKE);
+      expect(await holds(washer)).toBe(1);
+      expect(await holds(nodira)).toBe(0);
+      await act(washer, 'complete', SHAKE);
+      expect(await holds(washer)).toBe(0);
+      await wash(nodira, chair);
+      expect(await holds(nodira)).toBe(1);
+      const washing = async () =>
+        (await cards(nodira, 'wash', 'washing')).find((c) => c.id === chair.id)!;
+      expect(path(await washing())).toBe(
+        'Chang qoqish:done wash:now Dazmol:next pack:next',
+      );
+      expect((await washing()).nextJob).toMatchObject({
+        kind: 'work',
+        name: 'Dazmol',
+        mine: true,
+      });
+
+      // Qo'shilish so'rovi: yetakchi tasdiqlamaguncha qo'lida emas.
+      await asUser(washer, () => workshop.joinWash(chair.id, washer));
+      expect(await holds(washer)).toBe(0);
+      await asUser(nodira, () =>
+        workshop.approveWasher(chair.id, WASHER_ID, nodira),
+      );
+      expect(await holds(washer)).toBe(1);
+      const helper = (await cards(washer, 'wash', 'washing')).find(
+        (c) => c.id === chair.id,
+      )!;
+      expect(helper.nextJob?.mine).toBe(
+        (await asUser(admin, () => works.people(chair.id, IRON))).find(
+          (p) => p.id === WASHER_ID,
+        )!.allowed,
+      );
+
+      await asUser(nodira, () =>
+        workshop.completeWash(chair.id, { dry: true }, nodira),
+      );
+      expect([await holds(nodira), await holds(washer)]).toEqual([0, 0]);
+      await act(nodira, 'start', IRON);
+      expect(await holds(nodira)).toBe(1);
+      const ironing = (
+        await asUser(nodira, () => works.overview(nodira))
+      ).items.find((i) => i.itemId === chair.id)!;
+      expect(path(ironing as unknown as Card)).toBe(
+        'Chang qoqish:done wash:done Dazmol:now pack:next',
+      );
+      expect(ironing.nextJob).toMatchObject({ kind: 'pack', mine: true });
+      expect(ironing.washerNames[0]).toBe('Nodira');
+      expect(ironing.washerNames).toHaveLength(2);
+      await act(nodira, 'complete', IRON);
+      await asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira));
+      expect(await holds(nodira)).toBe(1);
+
+      // Ofis ishlamaydi — uning qo'lida buyum bo'lmaydi.
+      const office = await asUser(admin, () => floor.mine(admin));
+      expect(office.every((l) => l.hand === 0)).toBe(true);
+    });
+
     it('faqat dazmollaydigan xodim: yuvish/qadoqlash yo‘q, ruxsat bo‘lim bo‘yicha; rahbar boshqani tayinlaydi', async () => {
       const save = (wash: string[], pack: string[], grants: string[]) =>
         asUser(admin, () =>

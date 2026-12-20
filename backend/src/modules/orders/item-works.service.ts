@@ -42,10 +42,25 @@ import {
   serviceItemKind,
   serviceItemName,
 } from '../../common/settings/service-catalog';
-import { isWorkshopLeg, workKey } from '../../common/utils/service-addons.util';
-import { workAccess } from '../../common/utils/workshop-worker';
+import {
+  itemPathOf,
+  nextJobOf,
+  type ItemPathStep,
+  type NextJob,
+} from '../../common/utils/item-path.util';
+import {
+  isWorkshopLeg,
+  workKey,
+  type WorkshopLeg,
+} from '../../common/utils/service-addons.util';
+import {
+  jobAccess,
+  nextJobView,
+  workAccess,
+} from '../../common/utils/workshop-worker';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
+import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Service } from '../../entities/service.entity';
@@ -62,6 +77,9 @@ type Pending = {
   row: OrderItemWork | null;
   /** Shu ishdan keyin yuvish/qadoqlashgacha yana ish bormi. */
   last: boolean;
+  /** Keyingi ish va buyumning yo'li — kartaga. */
+  path: ItemPathStep[];
+  next: NextJob | null;
   /** Odatdagidan uzoq turibdi — yuvish va qadoqlash bilan bitta qoida. */
   stuck: boolean;
   /** Hali quriyapti: ro'yxatda «Qurimoqda», lekin erta boshlasa ham bo'ladi. */
@@ -143,7 +161,11 @@ export class ItemWorksService {
       });
       const drying = itemStepOf(item, true, own) === 'drying';
       const since = stepReadyAt(item, sideOf(work.leg), own);
-      return mine ? [{ item, work, row, last, stuck, drying, since }] : [];
+      const path = itemPathOf(item, required, own, item.service.dryingMinutes);
+      const next = nextJobOf(work.leg as WorkshopLeg, required, own, work.id);
+      return mine
+        ? [{ item, work, row, last, stuck, drying, since, path, next }]
+        : [];
     });
   }
 
@@ -190,27 +212,40 @@ export class ItemWorksService {
       .take(QUEUE_LIMIT);
     if (worker) qb.andWhere('log.workerId = :me', { me: user.userId });
     const done = await qb.getMany();
+    const access = pending.length
+      ? await jobAccess(this.dataSource.manager, companyId)
+      : null;
+    const washers = await this.washerNames(
+      companyId,
+      pending.map((p) => p.item.id),
+    );
     const areaNames = await loadPlaceAreaNames(
       this.dataSource.manager,
       this.tenantService.requireCompanyId(),
     );
     return {
-      items: pending.map(({ item, work, row, last, stuck, drying, since }) => ({
-        ...this.card(item, areaNames(item)),
-        workId: work.id,
-        workKey: workKey(work.name),
-        workName: work.name,
-        leg: work.leg,
-        last,
-        since,
-        drying,
-        washedAt: item.washedAt ?? null,
-        dryReadyAt: dryReadyAtOf(item, 0),
-        startedAt: row?.startedAt ?? null,
-        isStuck: stuck,
-        workerId: row?.workerId ?? null,
-        workerName: row?.worker?.fullName ?? null,
-      })),
+      items: pending.map(
+        ({ item, work, row, last, stuck, drying, since, path, next }) => ({
+          ...this.card(item, areaNames(item)),
+          path,
+          nextJob:
+            access && nextJobView(next, item.service, access, user.userId),
+          washerNames: washers.get(item.id) ?? [],
+          workId: work.id,
+          workKey: workKey(work.name),
+          workName: work.name,
+          leg: work.leg,
+          last,
+          since,
+          drying,
+          washedAt: item.washedAt ?? null,
+          dryReadyAt: dryReadyAtOf(item, 0),
+          startedAt: row?.startedAt ?? null,
+          isStuck: stuck,
+          workerId: row?.workerId ?? null,
+          workerName: row?.worker?.fullName ?? null,
+        }),
+      ),
       done: done.map((log) => ({
         ...this.card(log.orderItem, areaNames(log.orderItem)),
         workId: log.workId,
@@ -221,6 +256,28 @@ export class ItemWorksService {
         completedAt: log.completedAt,
       })),
     };
+  }
+
+  /** Kim yuvgan: dazmolda savol chiqsa o'sha odamga beriladi (maket, 2026-12-20). */
+  private async washerNames(
+    companyId: string,
+    itemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const names = new Map<string, string[]>();
+    if (!itemIds.length) return names;
+    const team = await this.dataSource.manager.find(OrderItemWasher, {
+      where: { companyId, orderItemId: In(itemIds), approved: true },
+      relations: ['worker'],
+      order: { isLead: 'DESC' },
+    });
+    for (const { orderItemId, worker } of team) {
+      if (!worker) continue;
+      names.set(orderItemId, [
+        ...(names.get(orderItemId) ?? []),
+        worker.fullName,
+      ]);
+    }
+    return names;
   }
 
   private card(item: OrderItem, names: PlaceAreaNames) {

@@ -28,6 +28,12 @@ interface ConfirmDialogProps {
    * «bekor qilish» bo'lsa ikki tugma bir xil nomda turardi.
    */
   dismissLabel?: string;
+  /**
+   * Asosiy amaldan davom etadigan ikkinchi yo'l («Tugatib, dazmolni boshlash»).
+   * Bor bo'lsa u birinchi turadi, tugmalar ustma-ust: yonma-yon uch uzun yozuv
+   * telefonda sig'masdi.
+   */
+  andNext?: { label: string; onConfirm: () => void };
   /** Tasdiqdan oldin to'ldiriladigan qo'shimcha maydonlar (masalan joy). */
   children?: React.ReactNode;
   /** Kengroq oyna — masalan qabulda buyum qatorlari va joy tugmalari. */
@@ -47,6 +53,7 @@ export function ConfirmDialog({
   confirmDisabled,
   confirmHint,
   dismissLabel,
+  andNext,
   children,
   wide,
 }: ConfirmDialogProps) {
@@ -69,7 +76,17 @@ export function ConfirmDialog({
             ) : null}
           </DialogBody>
         ) : null}
-        <DialogFooter>
+        <DialogFooter stacked={!!andNext}>
+          {andNext ? (
+            <>
+              <Button type="button" disabled={isLoading || confirmDisabled} onClick={andNext.onConfirm}>
+                {andNext.label}
+              </Button>
+              <Button type="button" variant="outline" disabled={isLoading || confirmDisabled} onClick={onConfirm}>
+                {label}
+              </Button>
+            </>
+          ) : null}
           {confirmHint ? (
             <p aria-live="polite" className="order-last text-sm text-muted-foreground sm:order-none sm:mr-auto sm:self-center">
               {confirmHint}
@@ -77,20 +94,22 @@ export function ConfirmDialog({
           ) : null}
           <Button
             type="button"
-            variant="outline"
+            variant={andNext ? 'ghost' : 'outline'}
             disabled={isLoading}
             onClick={() => onOpenChange(false)}
           >
             {dismissLabel ?? t('common.actions.cancel')}
           </Button>
-          <Button
-            type="button"
-            variant={confirmVariant}
-            disabled={isLoading || confirmDisabled}
-            onClick={onConfirm}
-          >
-            {label}
-          </Button>
+          {andNext ? null : (
+            <Button
+              type="button"
+              variant={confirmVariant}
+              disabled={isLoading || confirmDisabled}
+              onClick={onConfirm}
+            >
+              {label}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

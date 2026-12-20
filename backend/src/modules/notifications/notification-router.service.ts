@@ -154,6 +154,10 @@ export class NotificationRouterService {
     });
 
     /** Qo'shimcha ishni kutayotgan buyumlar — bajaradiganlarga; bittasi bo'lsa ham `true`. */
+    // Yuvishni (dazmolni) hozir tugatgan odam keyingi ishni o'zi ham qilsa,
+    // unga «buyum kutmoqda» deb xabar berilmaydi: buyum uning qo'lida.
+    const notDoer = (ids: Iterable<string>) =>
+      [...ids].filter((id) => id !== event.performedById);
     const workWaiting = async (items: OrderItem[]): Promise<boolean> => {
       const byWork = new Map<string, { ids: Set<string>; items: OrderItem[] }>();
       for (const item of items) {
@@ -166,7 +170,7 @@ export class NotificationRouterService {
       }
       for (const [work, group] of byWork) {
         const shortId = group.items.map((i) => i.shortId).join(', ');
-        this.addAll(result, [...group.ids], {
+        this.addAll(result, notDoer(group.ids), {
           category: NotificationCategory.TASK,
           type: 'item_work_ready',
           title: `${work}: buyum kutmoqda — № ${n}`,
@@ -604,7 +608,7 @@ export class NotificationRouterService {
                   .map((i) => i.serviceId),
               );
           // Kim yuvgani muhim: savol o'sha odamga beriladi.
-          this.addAll(result, receivers, {
+          this.addAll(result, notDoer(receivers), {
             category: NotificationCategory.TASK,
             type: work ? 'item_work_ready' : 'item_washed',
             title: `${who} buyumni yuvib bo'ldi — № ${n}`,
@@ -1204,10 +1208,12 @@ export class NotificationRouterService {
         const work = this.metaStr(event, 'work') ?? '';
         this.addAll(
           result,
-          await this.recipients.forWorkshop(
-            companyId,
-            'pack',
-            items.map((i) => i.serviceId),
+          notDoer(
+            await this.recipients.forWorkshop(
+              companyId,
+              'pack',
+              items.map((i) => i.serviceId),
+            ),
           ),
           {
             category: NotificationCategory.TASK,

@@ -11,6 +11,7 @@ import {
   Contact,
   Droplets,
   Factory,
+  Hand,
   HandHeart,
   IdCard,
   LockKeyhole,
@@ -706,7 +707,12 @@ function workshopLinePages(line: NavLine, office: boolean): NavItem[] {
     icon: LINE_STEP_ICON[step.kind],
     count: step.waiting + step.active,
   }));
-  if (!office) return steps;
+  // Bir nechta ish qiladigan xodim: qaysi ishdaligidan qat'i nazar qo'lidagisi.
+  if (!office) {
+    return steps.length > 1
+      ? [{ to: lineStepPath(line.id, 'hand'), labelKey: 'linePage.hand', icon: Hand, count: line.hand }, ...steps]
+      : steps;
+  }
   return [
     {
       to: `/workshop/line/${line.id}`,
@@ -732,14 +738,19 @@ function officeLineItems(lines: NavLine[]): NavItem[] {
   );
 }
 
-/** Xodimda bitta bo'lim bo'lsa — Yuvish, Qadoqlash alohida bandlar; ko'p bo'lsa har biri guruh. */
+/**
+ * Bitta bo'limda bitta ishi bor xodimda shu ishning o'zi turadi. Ishi ko'p bo'lsa
+ * telefonning pastki panelida faqat bo'lim: «Qo'limda» bilan to'rtta band u yerga
+ * sig'maydi, ular sahifa tepasidagi qatorda (maket `2026-12-20-sex-3`).
+ */
 function workerLineItems(lines: NavLine[]): NavEntry[] {
-  if (lines.length === 1) return workshopLinePages(lines[0]!, false);
+  if (lines.length === 1 && lines[0]!.steps.length === 1) return workshopLinePages(lines[0]!, false);
+  const title = (line: NavLine) => (line.id === 'all' ? { labelKey: 'nav.operations' } : lineTitle(line));
   return lines.map((line) => ({
-    ...lineTitle(line),
+    ...title(line),
     icon: Split,
     pinned: true,
-    mobileItem: { ...lineTitle(line), to: `/workshop/line/${line.id}`, icon: Split, count: line.count },
+    mobileItem: { ...title(line), to: `/workshop/line/${line.id}`, icon: Split, count: line.count },
     children: workshopLinePages(line, false),
   }));
 }
@@ -937,6 +948,8 @@ export interface NavFlags {
     id: string;
     name: string | null;
     count: number;
+    /** Xodimning qo'lidagi buyumlar («Qo'limda»). */
+    hand?: number;
     steps: { key: string; kind: 'wash' | 'pack' | 'work'; name: string | null; waiting: number; active: number }[];
   }[];
   /** Sexda qo'shimcha ish bor va odamga tegishli (`/item-works/summary`). */

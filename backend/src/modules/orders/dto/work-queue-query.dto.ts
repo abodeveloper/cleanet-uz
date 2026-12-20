@@ -1,5 +1,12 @@
 import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
 
@@ -29,4 +36,11 @@ export class WorkQueueQueryDto extends IntersectionType(
   @IsString()
   @MaxLength(40)
   washLine?: string;
+
+  /** «Qo'limda»: faqat men ishlayotgan buyumlar (washing va packaging bosqichida). */
+  @ApiPropertyOptional({ description: 'Faqat o‘zi ishlayotgan buyumlar' })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  mine?: boolean;
 }

@@ -9,6 +9,7 @@ import type { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
+import type { NextJob } from './item-path.util';
 import {
   nextWork,
   requiredWorks,
@@ -189,24 +190,77 @@ export async function workshopRecipients(
     .map((w) => w.id);
 }
 
-/** Qo'shimcha ishni kim ko'radi va qiladi: buyum turi bo'yicha ruxsat. */
-export async function workAccess(manager: EntityManager, companyId: string) {
+type AccessService = Pick<Service, 'name' | 'itemName' | 'washLineId'>;
+
+/** Sexdagi ishni kim qila oladi — keyingi ishga o'tish tugmasi uchun ikkalasi birga. */
+export async function jobAccess(manager: EntityManager, companyId: string) {
   const staff = await loadStaff(manager, companyId);
   const lineIds = (await loadLines(manager, companyId)).map((l) => l.id);
-  return (
-    work: { name: string; leg: string },
-    service: Pick<Service, 'name' | 'itemName' | 'washLineId'>,
-  ): string[] =>
-    workDoers(
-      staff,
-      work,
-      {
-        categoryKey: serviceGroupKey(service),
-        washLineId: service.washLineId,
-      },
-      lineIds,
-    ).map((w) => w.id);
+  return {
+    work: (
+      work: { name: string; leg: string },
+      service: AccessService,
+    ): string[] =>
+      workDoers(
+        staff,
+        work,
+        {
+          categoryKey: serviceGroupKey(service),
+          washLineId: service.washLineId,
+        },
+        lineIds,
+      ).map((w) => w.id),
+    /** `assertWashLine` bilan bir xil: bo'limsiz buyumni shu ishi borlarning hammasi. */
+    pack: (service: Pick<Service, 'washLineId'>): string[] =>
+      staff
+        .filter((w) => {
+          if (!workshopSidesOf(w).includes('pack')) return false;
+          const lines = visibleWashLines(w, 'pack', staff, lineIds);
+          return (
+            !lines || !service.washLineId || lines.includes(service.washLineId)
+          );
+        })
+        .map((w) => w.id),
+  };
 }
+
+export type JobAccess = Awaited<ReturnType<typeof jobAccess>>;
+
+/** Keyingi ish ekranga: `mine` — shu odam uni davom ettira oladi. */
+export function nextJobView(
+  next: NextJob | null,
+  service: AccessService,
+  access: JobAccess,
+  userId: string,
+) {
+  if (!next) return null;
+  const doers = next.work
+    ? access.work(next.work, service)
+    : access.pack(service);
+  return {
+    kind: next.kind,
+    workId: next.work?.id ?? null,
+    name: next.work?.name ?? null,
+    mine: doers.includes(userId),
+  };
+}
+
+const inHandSql = (team: string) =>
+  `EXISTS (SELECT 1 FROM ${team} ih_t WHERE ih_t.order_item_id = item.id
+    AND ih_t.worker_id = :handUser AND ih_t.approved = true)`;
+
+/**
+ * «Qo'limda»: xodim jamoada TURGAN buyumlar (yordamchi bo'lsa ham). Qo'shilish
+ * so'rovi tasdiqlanmagan bo'lsa — hali uning qo'lida emas.
+ */
+export const IN_HAND_SQL: Record<WorkshopLaborSide, string> = {
+  wash: inHandSql('order_item_washers'),
+  pack: inHandSql('order_item_packagers'),
+};
+
+/** Qo'shimcha ishni kim ko'radi va qiladi: buyum turi bo'yicha ruxsat. */
+export const workAccess = async (manager: EntityManager, companyId: string) =>
+  (await jobAccess(manager, companyId)).work;
 
 /** Buyum shu bosqichda qaysi ishni kutyapti (`null` — keyingi bosqichga tayyor). */
 export async function pendingWorkOf(

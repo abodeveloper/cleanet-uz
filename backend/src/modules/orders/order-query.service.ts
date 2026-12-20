@@ -5,6 +5,7 @@ import {
   ITEM_STEP_SQL,
   type ItemStep,
 } from '../../common/utils/item-step.util';
+import { itemPathOf, nextJobOf } from '../../common/utils/item-path.util';
 import { requiredWorks } from '../../common/utils/item-works.util';
 import {
   itemAddonShift,
@@ -161,6 +162,9 @@ import {
 import {
   applyWashLines,
   companyWashLines,
+  IN_HAND_SQL,
+  jobAccess,
+  nextJobView,
   queueActor,
   washLineOf,
   washLinesFor,
@@ -2324,6 +2328,11 @@ export class OrderQueryService {
       .select(kind, 'kind')
       .addSelect('service.washLineId', 'lineId')
       .addSelect('COUNT(*)::int', 'n')
+      .addSelect(
+        `(COUNT(*) FILTER (WHERE ${ITEM_STEP_SQL[steps.active as ItemStep]} AND ${IN_HAND_SQL[side]}))::int`,
+        'hand',
+      )
+      .setParameter('handUser', user.userId)
       .where('item.companyId = :companyId', { companyId })
       .andWhere('order.fulfillmentMode = :mode', {
         mode: OrderFulfillmentMode.WORKSHOP,
@@ -2336,6 +2345,7 @@ export class OrderQueryService {
       kind: string;
       lineId: string | null;
       n: number;
+      hand: number;
     }>();
     const known = new Set(lines.map((l) => l.id));
     return [...lines.map((l) => l.id), 'none'].map((id) => {
@@ -2352,6 +2362,8 @@ export class OrderQueryService {
         waiting: sum('waiting'),
         active: sum('active'),
         drying: sum('drying'),
+        /** Shulardan so'rovchining o'zi ishlayotgani («Qo'limda»). */
+        hand: own.reduce((total, r) => total + Number(r.hand), 0),
       };
     });
   }
@@ -2438,6 +2450,9 @@ export class OrderQueryService {
       } else {
         throw new BadRequestException("Qadoqlash uchun noto'g'ri bosqich");
       }
+    }
+    if (query.mine) {
+      qb.andWhere(IN_HAND_SQL[side], { handUser: user.userId });
     }
 
     if (query.search?.trim()) {
@@ -2648,6 +2663,11 @@ export class OrderQueryService {
     // Buyum bo'limining joy hududlari: taklif shu hudud ichida, karta
     // tanlagichi shu hudud sxemasi va rejimi bilan ishlaydi.
     const places = await this.companyFieldRules.placeSource(companyId);
+    // «Tugatib, dazmolni boshlash» faqat yuvish ketayotganda kerak.
+    const access =
+      query.stage === 'washing' && data.length
+        ? await jobAccess(this.dataSource.manager, companyId)
+        : null;
     const areaView = (area: PlaceArea | null) =>
       area ? { id: area.id, name: area.name, mode: area.mode } : null;
     const inAreas = <T extends { area: string }>(
@@ -2676,6 +2696,13 @@ export class OrderQueryService {
           ...buildStageTiming(resolveWorkItemStageStart(item, workStage)),
           stageDurationKind: null as null,
         };
+        const required = requiredWorks(
+          item.serviceId,
+          item.service?.addons,
+          item.order,
+          item.addons,
+        );
+        const rows = worksByItem.get(item.id) ?? [];
         return {
           id: item.id,
           shortId: item.shortId,
@@ -2692,6 +2719,16 @@ export class OrderQueryService {
           customerFullName: item.order.customer?.fullName ?? '',
           customerPhone: item.order.customer?.phoneNumber ?? null,
           customerAddress: item.order.customer?.address ?? null,
+          path: itemPathOf(item, required, rows, item.service?.dryingMinutes),
+          nextJob:
+            access && item.service
+              ? nextJobView(
+                  nextJobOf('after_wash', required, rows, null),
+                  item.service,
+                  access,
+                  user.userId,
+                )
+              : null,
           // Quriyotgan buyum kutib turishi kerak — «uzoq» emas.
           isStuck: isItemStuck(item, {
             works: worksByItem.get(item.id),
@@ -2734,13 +2771,8 @@ export class OrderQueryService {
           // «Yuvish tugadimi?» oynasi: odatda qancha quriydi va keyin qaysi ish.
           dryingMinutes: item.service?.dryingMinutes ?? null,
           nextWorkName:
-            side === 'wash' && item.service
-              ? (requiredWorks(
-                  item.serviceId,
-                  item.service.addons,
-                  item.order,
-                  item.addons,
-                ).find((w) => w.leg === 'after_wash')?.name ?? null)
+            side === 'wash'
+              ? (required.find((w) => w.leg === 'after_wash')?.name ?? null)
               : null,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
           intakeLocation: intakePlaceOf(item, item.order),

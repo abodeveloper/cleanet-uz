@@ -9,6 +9,8 @@ export type {
   DriverTaskItem,
   OnSiteTask,
   OnSiteTaskItem,
+  ItemPathStep,
+  NextJob,
   QueueItem,
   RewashHistoryEntry,
   ItemDetail,
