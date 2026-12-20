@@ -130,15 +130,23 @@ describe('bo‘lim menyusi — Asosiy, Yuvish, Qadoqlash alohida (egasi, 2026-12
     expect(paths).toEqual(expect.arrayContaining(['/workshop/line/all', '/workshop/line/all/wash', '/workshop/line/all/pack']));
   });
 
-  it('xodim: bitta bo‘lim — ishlar to‘g‘ridan, ko‘p bo‘lsa guruh va telefonda bitta band; «Asosiy» yo‘q', () => {
-    expect(nav('washer', [rotor]).map((i) => i.to)).toEqual(
-      expect.arrayContaining(['/workshop/line/rotor/wash', '/workshop/line/rotor/pack']),
-    );
-    const groups = nav('washer', [rotor, nozik]).filter((i) => i.children);
-    expect(groups.map((g) => [g.label, g.mobileItem?.to, g.children!.length])).toEqual([
-      ['Rotor', '/workshop/line/rotor', 2],
-      ['Nozik', '/workshop/line/nozik', 3],
+  it('xodim: bitta ishi — o‘zi turadi; ishi ko‘p bo‘lsa guruh, telefonda bitta band, birinchisi «Qo‘limda»; «Asosiy» yo‘q', () => {
+    const washOnly = { ...rotor, steps: [step('wash', 'wash')] };
+    expect(nav('washer', [washOnly]).map((i) => i.to)).toContain('/workshop/line/rotor/wash');
+    expect(nav('washer', [washOnly]).some((i) => i.children)).toBe(false);
+    const groups = (lines: (typeof rotor)[]) =>
+      nav('washer', lines)
+        .filter((i) => i.children)
+        .map((g) => [g.label, g.mobileItem?.to, g.children!.map((c) => c.to.split('/').pop())]);
+    expect(groups([rotor])).toEqual([['Rotor', '/workshop/line/rotor', ['hand', 'wash', 'pack']]]);
+    expect(groups([rotor, nozik])).toEqual([
+      ['Rotor', '/workshop/line/rotor', ['hand', 'wash', 'pack']],
+      ['Nozik', '/workshop/line/nozik', ['hand', 'wash', 'work%3Adazmol', 'pack']],
     ]);
+    // Ko'p bo'limda bitta ishi borida «Qo'limda» yo'q.
+    expect(groups([washOnly, nozik])[0]).toEqual(['Rotor', '/workshop/line/rotor', ['wash']]);
+    // Ofis ishlamaydi.
+    expect(JSON.stringify(office([rotor]))).not.toContain('/hand');
   });
 
   it('bayroq uzatilmasa (mobil) eski bandlar qoladi', () => {

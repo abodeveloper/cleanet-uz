@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { CheckCircle2, Clock, ListOrdered, Loader2, MapPin, Package, Scale, StickyNote, Undo2, Wind } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { CheckCircle2, Clock, Droplets, ListOrdered, Loader2, MapPin, Package, Scale, Shirt, StickyNote, Undo2, Wind } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ConfirmDialog, EmptyState, LoadingState } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
-import { useLabelGate } from '@/components/item-labels/useLabelGate';
 import { DeadlineBadge } from '@/components/orders/DeadlineBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,13 +15,15 @@ import { useLabels } from '@/i18n/useLabels';
 import { formatTimeOfDay } from '@/lib/format-date';
 import { formatDurationMinutes, formatElapsedSince } from '@/lib/stage-duration';
 import { cn, formatNumber } from '@/lib/utils';
-import { useChangeItemWork, useItemWorks, workshopLinePath, type DoneItemWork, type ItemWork } from '@/modules/item-works';
-import { formatShortId, useStartPackaging } from '@/modules/orders';
+import { useChangeItemWork, useItemWorks, type DoneItemWork, type ItemWork } from '@/modules/item-works';
+import { formatShortId } from '@/modules/orders';
 import { dryingState } from '@/pages/tasks/drying-state';
 import { DryingStatus } from '@/pages/tasks/DryingStatus';
+import { ItemPathRow } from '@/pages/tasks/ItemPathRow';
 import { TaskCardFooter } from '@/pages/tasks/TaskCardFooter';
 import { InfoPanel, InfoRow, OrderBadges, TaskCardOrderRef, TaskCardSubject } from '@/pages/tasks/taskCardParts';
 import { taskMainTabsCountBadge, taskMainTabsList, taskMainTabsShell, taskMainTabsTrigger } from '@/pages/tasks/TaskTabStyles';
+import { useNextJob } from '@/pages/tasks/useNextJob';
 import { useAuthStore } from '@/stores/auth-store';
 import { inLine, minutesSince } from './work-facts';
 
@@ -35,15 +36,15 @@ export function WorkQueueStep({
   workKey,
   name,
   known,
-  canPack,
+  handPath,
   dries,
 }: {
   lineId: string;
   workKey: string;
   name: string;
   known: string[];
-  /** Shu bo'limda qadoqlashga ham ruxsati bor — tugatgach davom ettira oladi. */
-  canPack: boolean;
+  /** «Qo'limda» sahifasi — bir nechta ish qiladigan xodimda. */
+  handPath?: string;
   /** Yuvishdan keyingi ish: buyum avval quriydi. Oldingisida («Chang qoqish») — yo'q. */
   dries: boolean;
 }) {
@@ -86,7 +87,7 @@ export function WorkQueueStep({
       {tabs.map(({ value, items: list }) => (
         <TabsContent key={value} value={value} className="mt-5 space-y-4">
           {list.length ? (
-            list.map((i) => <WorkCard key={`${i.itemId}:${i.workId}`} item={i} mine={i.workerId === me} canPack={canPack} onStarted={() => setTab('active')} packPath={`${workshopLinePath(lineId, 'pack')}?tab=packaging`} />)
+            list.map((i) => <WorkCard key={`${i.itemId}:${i.workId}`} item={i} mine={i.workerId === me} handPath={handPath} onStarted={() => setTab('active')} />)
           ) : (
             <EmptyState title={t(value === 'drying' ? 'tasks.queue.emptyDrying' : 'itemWorks.empty')} description={value === 'queue' ? t('itemWorks.emptyHint') : undefined} />
           )}
@@ -96,18 +97,16 @@ export function WorkQueueStep({
   );
 }
 
-function WorkCard({
+export function WorkCard({
   item,
   mine,
-  canPack,
+  handPath,
   onStarted,
-  packPath,
 }: {
-  packPath: string;
   item: ItemWork | DoneItemWork;
   mine: boolean;
-  canPack: boolean;
-  onStarted: () => void;
+  handPath?: string;
+  onStarted?: () => void;
 }) {
   const { t, locale } = useTranslation();
   const { serviceUnits } = useLabels();
@@ -124,7 +123,7 @@ function WorkCard({
       await change.mutateAsync({ itemId: item.itemId, workId: item.workId, step });
       // Promise bilan: boshlangan karta bu yorliqdan chiqib ketadi va
       // `mutate` ning qaytarma chaqiruvi ishlamay qolardi.
-      if (step === 'start') onStarted();
+      if (step === 'start') onStarted?.();
     } catch {
       // Sababi xabarda chiqdi (`onError`).
     }
@@ -160,6 +159,7 @@ function WorkCard({
             <TaskCardOrderRef orderNumber={item.orderNumber} customerName={item.customerName ?? '—'} orderHref={`/orders/${item.orderId}`} />
           </div>
         </div>
+        <ItemPathRow path={open?.path} />
       </CardHeader>
       <CardContent className="space-y-3">
         {open && !open.startedAt && open.leg === 'after_wash' ? <DryingStatus washedAt={open.washedAt} dryReadyAt={open.dryReadyAt} /> : null}
@@ -175,6 +175,7 @@ function WorkCard({
           ) : null}
           {done ? <InfoRow icon={CheckCircle2} iconTone="green" label={t('linePage.doneToday')} value={formatTimeOfDay(done.completedAt, locale)} /> : null}
           <InfoRow icon={Scale} label={t('itemWorks.amount')} value={size > 0 ? `${formatNumber(size)}\u00a0${serviceUnits[item.unitType]}` : null} />
+          <InfoRow icon={Droplets} iconTone="blue" label={t('itemWorks.washedBy')} value={open?.washerNames?.join(', ') || null} />
           <InfoRow
             icon={MapPin}
             iconTone="green"
@@ -217,35 +218,30 @@ function WorkCard({
         />
       ) : null}
       {finishing && open ? (
-        <FinishDialog item={open} packPath={packPath} pack={canPack && open.leg === 'after_wash' && open.last} onClose={() => setFinishing(false)} />
+        <FinishDialog item={open} handPath={handPath} onClose={() => setFinishing(false)} />
       ) : null}
     </Card>
   );
 }
 
-/** Keyingi ishi ham o'ziniki bo'lsa, buyumni qadoqlash navbatidan qayta izlamaydi. */
-function FinishDialog({ item, pack, packPath, onClose }: { item: ItemWork; pack: boolean; packPath: string; onClose: () => void }) {
-  const navigate = useNavigate();
+/** Keyingi ishi ham o'ziniki bo'lsa, buyumni uning navbatidan qayta izlamaydi. */
+function FinishDialog({ item, handPath, onClose }: { item: ItemWork; handPath?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const change = useChangeItemWork();
-  const start = useStartPackaging();
-  const gate = useLabelGate();
-  const busy = change.isPending || start.isPending;
+  const next = useNextJob(handPath);
+  const job = item.nextJob?.mine ? item.nextJob : null;
+  const busy = change.isPending || next.busy;
   // Promise bilan: ish tugagach karta ro'yxatdan chiqadi, `mutate` ning
   // qaytarma chaqiruvi yopilgan kartada ishlamay qolardi.
-  const finish = async (pack: boolean) => {
+  const finish = async () => {
     try {
       await change.mutateAsync({ itemId: item.itemId, workId: item.workId, step: 'complete' });
-      if (!pack) return onClose();
-      await start.mutateAsync({ itemId: item.itemId });
-      navigate(packPath);
     } catch {
-      // Sababi xabarda chiqdi (`onError`); oyna ochiq qoladi.
+      return false; // Sababi xabarda chiqdi (`onError`); oyna ochiq qoladi.
     }
+    onClose();
+    return true;
   };
-  // Yorliq skaneri majburiy bo'lsa — avval skaner: keyin rad etilsa ish yarim qolardi.
-  const both = () =>
-    void gate.guard({ orderId: item.orderId, itemId: item.itemId, step: 'pack_start' }, () => void finish(true));
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
@@ -256,37 +252,41 @@ function FinishDialog({ item, pack, packPath, onClose }: { item: ItemWork; pack:
               {item.serviceName}, {formatShortId(item.shortId)}
             </DialogDescription>
           </DialogHeader>
-          {pack ? (
+          {job ? (
             <DialogBody>
               <p className="flex gap-3 rounded-lg bg-muted/50 p-3 text-sm">
-                <Package className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-                {t('itemWorks.nextPack')}
+                {job.kind === 'pack' ? (
+                  <Package className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                ) : (
+                  <Shirt className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                )}
+                {t('itemWorks.nextMine', { name: next.nameOf(job) })}
               </p>
             </DialogBody>
           ) : null}
-          <DialogFooter className={pack ? 'flex-col sm:flex-col [&>button]:w-full' : undefined}>
-            {pack ? (
+          <DialogFooter className={job ? 'flex-col sm:flex-col [&>button]:w-full' : undefined}>
+            {job ? (
               <>
-                <Button disabled={busy} onClick={both}>
-                  {t('itemWorks.finishAndPack')}
+                <Button disabled={busy} onClick={() => next.run({ orderId: item.orderId, itemId: item.itemId }, job, finish)}>
+                  {next.label(job)}
                 </Button>
-                <Button variant="outline" disabled={busy} onClick={() => void finish(false)}>
+                <Button variant="outline" disabled={busy} onClick={() => void finish()}>
                   {t('itemWorks.finishOnly', { name: item.workName })}
                 </Button>
               </>
             ) : null}
-            <Button variant={pack ? 'ghost' : 'outline'} disabled={busy} onClick={onClose}>
+            <Button variant={job ? 'ghost' : 'outline'} disabled={busy} onClick={onClose}>
               {t('common.actions.cancel')}
             </Button>
-            {pack ? null : (
-              <Button disabled={busy} onClick={() => void finish(false)}>
+            {job ? null : (
+              <Button disabled={busy} onClick={() => void finish()}>
                 {t('itemWorks.finishName', { name: item.workName })}
               </Button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {gate.gate}
+      {next.gate}
     </>
   );
 }

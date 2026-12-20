@@ -377,6 +377,21 @@ export interface OnSiteTask
   discountValue?: string | null;
 }
 
+/** Kartadagi yo'l qatorining bosqichi (`itemPathOf`). `name` — qo'shimcha ish nomi. */
+export type ItemPathStep = {
+  kind: 'wash' | 'dry' | 'work' | 'pack';
+  name: string | null;
+  state: 'done' | 'now' | 'next';
+};
+
+/** Hozirgi ish tugagach keladigan ish. `mine` — shu odam davom ettira oladi. */
+export type NextJob = {
+  kind: 'work' | 'pack';
+  workId: string | null;
+  name: string | null;
+  mine: boolean;
+};
+
 export interface QueueItem {
   id: string;
   /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
@@ -454,6 +469,10 @@ export interface QueueItem {
   dryReadyAt?: string | null;
   /** Yuvish navbatida: turi odatda qancha quriydi (bo'sh — quritilmaydi). */
   dryingMinutes?: number | null;
+  /** Shu buyumning yo'li (ishlangan tarix yozuvida yo'q). */
+  path?: ItemPathStep[];
+  /** Yuvilayotgan buyumda: tugagach qaysi ish va uni shu odam qila oladimi. */
+  nextJob?: NextJob | null;
   /** Yuvish navbatida: yuvishdan keyingi ish («Dazmol»); `null` — qadoqlash. */
   nextWorkName?: string | null;
   /** Quritish joyi taklifi — buyurtmaning OXIRGI qo'yilgan joyi. */

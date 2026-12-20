@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
+import type { ItemPathStep, NextJob } from '@/modules/orders/types/order.types';
 
 type WorkCard = {
   itemId: string;
@@ -35,8 +36,11 @@ export type ItemWork = WorkCard & {
   /** Odatdagidan uzoq turibdi — server qoidasi. */
   isStuck: boolean;
   leg: 'before_wash' | 'after_wash';
-  /** Shundan keyin yuvish/qadoqlashgacha boshqa ish qolmaydi. */
-  last: boolean;
+  path?: ItemPathStep[];
+  /** `null` — yuvishdan oldingi oxirgi ish: yuvish o'z oynasi bilan boshlanadi. */
+  nextJob?: NextJob | null;
+  /** Kim yuvgan, yetakchi birinchi. */
+  washerNames?: string[];
   /** Qachondan beri kutyapti: qurigan yoki oldingi ish tugagan payt. */
   since: string | null;
   /** Hali quriyapti — «Qurimoqda» yorlig'ida; erta boshlasa ham bo'ladi. */
@@ -72,7 +76,17 @@ export type WorkshopLineStep = {
   drying: number;
 };
 /** Xodim ishlaydigan bo'lim. `none` — bo'limsiz buyumlar, `all` — korxonada bo'lim yo'q. */
-export type WorkshopLineView = { id: string; name: string | null; count: number; steps: WorkshopLineStep[] };
+export type WorkshopLineView = {
+  id: string;
+  name: string | null;
+  count: number;
+  /** Xodimning o'zi ishlayotgan buyumlari («Qo'limda»); ofisda 0. */
+  hand: number;
+  steps: WorkshopLineStep[];
+};
+
+/** «Qo'limda» sahifasi bosqich emas — manzildagi kaliti. */
+export const HAND_STEP = 'hand';
 
 /** Bo'limlar (xodimga o'ziniki, ofisga hammasi): yon menyu va bo'lim sahifasi bitta javobdan. */
 export function useMyWorkshopLines(enabled = true) {

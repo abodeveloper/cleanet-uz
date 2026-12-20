@@ -66,9 +66,25 @@ a wash LINE («bo'lim» in the UI) is the place.
     What must be filled in (size, price, helpers, drying place, rack) is asked in the dialog of the
     button that needs it — start / finish washing, start / finish packing (owner, 2026-12-15). The
     button always opens the dialog; what is missing is said next to the confirm button. Join requests
-    stay on the card: they wait for an answer. A worker with one line sees «Yuvish», «Qadoqlash»
-    directly in the menu; with several, a pinned group per line and one entry per line in the phone's
-    bottom bar (`NavGroup.mobileItem`), with the jobs as buttons on the page.
+    stay on the card: they wait for an answer.
+  - Worker menu (`workerLineItems`): one line and one job — the job itself. Otherwise a pinned group per line and
+    ONE entry per line in the phone's bottom bar (`NavGroup.mobileItem`); the jobs are the row on top of the page
+    (`JobRow`). Before 2026-12-20 one line with several jobs put each job in the bottom bar; with «Qo‘limda» they
+    no longer fit there.
+  - **«Qo‘limda»** (`HandStep`, `/workshop/line/:lineId/hand`; owner, 2026-12-20) — everything the worker is working on
+    in this line now, whatever the job: washing, ironing, packing, first taken on top. Only for a worker with several
+    jobs in the line; with one job «Yuvilmoqda» is the same list. The line opens on it while it is not empty. The count
+    (`WorkshopLineView.hand`) and the lists (`mine` in `WorkQueueQueryDto`) share `IN_HAND_SQL`: a helper's item is
+    in hand, a join request that nobody approved is not.
+  - **Path row** (`ItemPathRow`, server `itemPathOf`): every card shows the path of THIS item, not of its kind — two
+    curtains in one order may differ. A passed stage lists only work that was really done; an item that came out dry
+    has no «Quritish».
+  - **«Tugatib, dazmolni boshlash»** (`useNextJob`, server `nextJobOf` + `nextJobView.mine`): the finish dialog offers
+    the next job when the same person may do it — washing → ironing, washing → packing, ironing → packing. Not for a
+    wet item, and not into washing (it starts with size and helpers). Two ordinary requests, one after the other: if
+    the second is refused (attendance, pay rate), the first is still done and the item waits in the next queue. The
+    packing scan, if required, comes BEFORE both. Rejected: one combined endpoint — it would repeat every check of both.
+    The person who has just finished gets no «buyum kutmoqda» notification (`notDoer`).
   - **Rejected by the owner the same day** (live for a few hours): one page per line with all jobs as tabs and items as
     short rows opened in a dialog. It mixed washing with packing and hid the intake place, the time in work and who does
     what — «hech narsani ko‘rib bo‘lmaydi». Do not shorten these cards again. Also rejected: line tabs above the job queue
@@ -120,7 +136,7 @@ One page showed «Yuvilmoqda 0» and «4»: the board, the queues, the menu and 
   the kind has a drying time or drying places are used. Dry → `dryReadyAt = washedAt`, no drying place, the next job at
   once. The flag missing (mobile, scanner) means wet. Rejected: a setting per kind — the same curtain comes out dry or
   wet depending on the machine.
-- Agreed next (one PR each): the worker's phone card; «Asosiy» with norms per kind; AI analysis. Mockup:
+- Agreed next (one PR each): «Asosiy» with norms per kind and «Sex → Umumiy»; AI analysis. Mockup:
   `docs/mockups/2026-12-20-sex-buyum-yoli.html`.
 
 ## Line passport (setup, owner 2026-12-16; IA 2026-12-17)

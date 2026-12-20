@@ -9420,6 +9420,7 @@ export const ru: TranslationSchema = {
     },
   },
   tasks: {
+    path: { title: 'Путь изделия', done: 'готово', wash: 'Стирка', dry: 'Сушка', pack: 'Упаковка' },
     dryness: {
       wet: 'Мокрая, ставлю на сушку',
       wetHint: 'Обычно сохнет {{time}}, можно взять и раньше',
@@ -10355,6 +10356,7 @@ export const ru: TranslationSchema = {
       startWash: 'Начать стирку',
       joinWash: 'Присоединиться к стирке',
       completeWash: 'Отметить как выстиранное',
+      completeWashOnly: 'Завершить только стирку',
       undoWashStart: 'Отменить стирку',
       undoWashComplete: 'Отменить «выстирано»',
       cancelWashJoin: 'Отменить присоединение',
@@ -11285,6 +11287,9 @@ export const ru: TranslationSchema = {
     driver: { pickup: 'Сделать при заборе', delivery: 'Сделать при доставке' },
   },
   linePage: {
+    hand: 'У меня',
+    handEmpty: 'Сейчас у вас нет изделий',
+    handEmptyHint: 'Возьмите изделие из очереди — оно будет здесь, пока вы не закончите.',
     setupShort: 'Настроить',
     washing: 'Стирается',
     packing: 'Упаковывается',
@@ -11351,8 +11356,10 @@ export const ru: TranslationSchema = {
     startName: '{{name}}: начать',
     finishName: '{{name}}: завершить',
     finishTitle: '{{name}}: готово?',
-    nextPack: 'Следующая работа — упаковка. Её тоже можете сделать вы.',
+    nextMine: 'Следующая работа — {{name}}. Её тоже можете сделать вы.',
+    washedBy: 'Стирал(а)',
     finishAndPack: 'Завершить и начать упаковку',
+    finishAndStart: 'Завершить и начать «{{name}}»',
     finishOnly: 'Завершить только эту работу',
     assignTitle: '{{name}}: кто сделает?',
     notAllowed: 'Нет доступа к этой работе, но назначить можно',

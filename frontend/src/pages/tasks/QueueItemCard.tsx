@@ -135,15 +135,21 @@ import {
 import { useCompanyBranding } from "@/modules/companies";
 import { offerFinalLabel, printFinalLabel } from "@/components/item-labels/print-final-label";
 import { useLabelGate } from "@/components/item-labels/useLabelGate";
+import { ServiceArt } from "@/components/illustrations/ServiceArt";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 import { DryingStatus } from "./DryingStatus";
 import { dryingState } from "./drying-state";
+import { ItemPathRow } from "./ItemPathRow";
+import { useNextJob } from "./useNextJob";
 
 export function QueueItemCard({
   item,
   laborRole,
+  handPath,
 }: {
   item: QueueItem;
+  /** «Qo'limda» — «Tugatib, dazmolni boshlash» dan keyin shu yerga o'tiladi. */
+  handPath?: string;
   /** Menejer sahifada yuvish/qadoqlash sifatida ishlaydi. */
   laborRole?: "washer" | "packager";
 }) {
@@ -159,6 +165,7 @@ export function QueueItemCard({
   const approveWasher = useApproveWasher();
   const rejectWasher = useRejectWasher();
   const completeWash = useCompleteWash();
+  const next = useNextJob(handPath);
   const undoWashStart = useUndoWashStart();
   const undoWashComplete = useUndoWashComplete();
   const cancelWashJoin = useCancelWashJoin();
@@ -272,6 +279,24 @@ export function QueueItemCard({
   const asksDryness = dryingVisible || Boolean(item.dryingMinutes);
   const needsDryingPlace =
     dryingRequired && !cameDry && !effectiveDrying.trim();
+  // Ho'l buyumning keyingi ishi qurigandan keyin: hozir boshlanmaydi.
+  const nextJob =
+    item.nextJob?.mine && (cameDry || !asksDryness) ? item.nextJob : null;
+  const finishWash = async () => {
+    const place = cameDry ? "" : effectiveDrying.trim();
+    try {
+      await completeWash.mutateAsync({
+        itemId: item.id,
+        dry: cameDry || undefined,
+        dryingLocation: place || undefined,
+        dryingAreaId: place ? effectiveDryArea : undefined,
+      });
+    } catch {
+      return false; // Sababi xabarda chiqdi; oyna ochiq qoladi.
+    }
+    setConfirmCompleteWash(false);
+    return true;
+  };
   const setRack = (code: string, areaId?: string) => {
     setRackState(code);
     if (areaId) setRackAreaSel(areaId);
@@ -811,18 +836,28 @@ export function QueueItemCard({
           </div>
         </div>
 
-        <TaskCardSubject
-          serviceName={item.serviceName}
-          unitLabel={unitLabel}
-        />
-
         {/* Yuvuvchi/qadoqlovchi sexda ishlaydi — mijoz telefoni/manzili kerak emas,
             faqat buyurtma va mijoz nomi (kimning buyumi ekanini bilish uchun) */}
-        <TaskCardOrderRef
-          orderNumber={item.orderNumber}
-          customerName={item.customerFullName}
-          orderHref={`/orders/${item.orderId}`}
-        />
+        <div className="flex items-center gap-3">
+          <ServiceArt
+            flat
+            name={item.itemName || item.serviceName}
+            kind={item.itemKind}
+            size={48}
+          />
+          <div className="min-w-0 space-y-1.5">
+            <TaskCardSubject
+              serviceName={item.serviceName}
+              unitLabel={unitLabel}
+            />
+            <TaskCardOrderRef
+              orderNumber={item.orderNumber}
+              customerName={item.customerFullName}
+              orderHref={`/orders/${item.orderId}`}
+            />
+          </div>
+        </div>
+        <ItemPathRow path={item.path} />
         {orderProgressView ? (
           <OrderItemProgress view={orderProgressView} />
         ) : null}
@@ -1175,6 +1210,7 @@ export function QueueItemCard({
 
       <TaskCardFooter secondary={secondaryActions} primary={primaryAction} />
       {labelGate.gate}
+      {next.gate}
 
       <ConfirmDialog
         wide
@@ -1186,19 +1222,28 @@ export function QueueItemCard({
             ? `${item.serviceName}, ${formatShortId(item.shortId)}`
             : t("tasks.confirm.completeWashDesc")
         }
-        onConfirm={() => {
-          const place = cameDry ? "" : effectiveDrying.trim();
-          completeWash.mutate({
-            itemId: item.id,
-            dry: cameDry || undefined,
-            dryingLocation: place || undefined,
-            dryingAreaId: place ? effectiveDryArea : undefined,
-          }, { onSuccess: () => setConfirmCompleteWash(false) });
-        }}
-        isLoading={completeWash.isPending}
+        onConfirm={() => void finishWash()}
+        andNext={
+          nextJob
+            ? {
+                label: next.label(nextJob),
+                onConfirm: () =>
+                  next.run(
+                    { orderId: item.orderId, itemId: item.id },
+                    nextJob,
+                    finishWash,
+                  ),
+              }
+            : undefined
+        }
+        isLoading={completeWash.isPending || next.busy}
         confirmDisabled={needsDryingPlace}
         confirmHint={needsDryingPlace ? t("tasks.queue.pickPlace") : null}
-        confirmLabel={t("tasks.actions.completeWash")}
+        confirmLabel={t(
+          nextJob
+            ? "tasks.actions.completeWashOnly"
+            : "tasks.actions.completeWash",
+        )}
         confirmVariant="default"
       >
         {asksDryness ? (

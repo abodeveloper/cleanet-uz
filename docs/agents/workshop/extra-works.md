@@ -87,8 +87,8 @@ packed. Different items need different work, and each piece of work may have its
   absent that day. It is for one item; the permission does not change.
 - A rewash deletes the progress: all workshop work is done again. Drying is counted from washing and comes before
   the work after washing (see «one resolver» in [wash-lines.md](wash-lines.md)); the work page has its own «Qurimoqda».
-- The worker does it on its own page (`WorkQueueStep`: waiting → in work → done, the full card). Someone who may also pack
-  in that line can finish and start packing in one dialog; the label scan, if required, comes first. The office page is
+- The worker does it on its own page (`WorkQueueStep`: waiting → in work → done, the full card). Someone who may do the next job too
+  finishes and starts it in one dialog (`useNextJob`, see [wash-lines.md](wash-lines.md)). The office page is
   `WorkStep`. It is NOT in the office menu (owner, 2026-12-15: «bu faqat pardaga tegishli»): next to «Yuvish» and
   «Qadoqlash» it read as a step of every item. It opens from «Asosiy», with the item kinds written under its name (`kinds`). A washed item with no drying place keeps showing its intake place, labelled
   (`locationKind`). The page lists only items that need the work, so it does not

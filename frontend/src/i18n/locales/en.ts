@@ -9414,6 +9414,7 @@ export const en: TranslationSchema = {
     },
   },
   tasks: {
+    path: { title: 'Item path', done: 'done', wash: 'Washing', dry: 'Drying', pack: 'Packing' },
     dryness: {
       wet: 'Wet, I’ll put it to dry',
       wetHint: 'Usually dries in {{time}}, can be taken earlier',
@@ -10349,6 +10350,7 @@ export const en: TranslationSchema = {
       startWash: 'Start wash',
       joinWash: 'Join wash',
       completeWash: 'Mark as washed',
+      completeWashOnly: 'Finish washing only',
       undoWashStart: 'Cancel wash',
       undoWashComplete: 'Undo “washed”',
       cancelWashJoin: 'Cancel join',
@@ -11278,6 +11280,9 @@ export const en: TranslationSchema = {
     driver: { pickup: 'Do this at pickup', delivery: 'Do this at delivery' },
   },
   linePage: {
+    hand: 'In hand',
+    handEmpty: 'You have no items in hand',
+    handEmptyHint: 'Take an item from a queue and it stays here until you finish.',
     setupShort: 'Set up',
     washing: 'Being washed',
     packing: 'Being packed',
@@ -11344,8 +11349,10 @@ export const en: TranslationSchema = {
     startName: '{{name}}: start',
     finishName: '{{name}}: finish',
     finishTitle: '{{name}}: done?',
-    nextPack: 'Packing is next. You can do it too.',
+    nextMine: 'Next job: {{name}}. You can do it too.',
+    washedBy: 'Washed by',
     finishAndPack: 'Finish and start packing',
+    finishAndStart: 'Finish and start “{{name}}”',
     finishOnly: 'Finish this work only',
     assignTitle: '{{name}}: who will do it?',
     notAllowed: 'No permission for this work, but you can assign them',
