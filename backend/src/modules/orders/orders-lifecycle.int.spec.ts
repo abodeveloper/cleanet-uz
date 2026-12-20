@@ -3617,6 +3617,34 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     await setWorker(WASHER_ID, [rotor], false);
   });
 
+  it('«Ajratilgan»: yangi ikki ish berilmaydi, eskisi boshqa bo‘limni to‘smaydi', async () => {
+    const save = (id: string, washIn: string[], packIn: string[]) =>
+      asUser(admin, () =>
+        lines.setWorker(id, { wash: washIn, pack: packIn, works: [] }),
+      );
+    const companies = ds.getRepository(Company);
+    const { washLines } = await companies.findOneByOrFail({ id: COMPANY });
+    await save(NODIRA, [rotor, soft], [rotor, soft]);
+    await companies.update(COMPANY, {
+      washLines: washLines!.map((l) =>
+        l.id === soft ? { ...l, multiJobPolicy: 'separate' as const } : l,
+      ),
+    });
+    // Rotordagi ish olindi — «Nozik» dagi eski holat saqlashni to'smaydi.
+    await save(NODIRA, [rotor, soft], [soft]);
+    const row = await ds.getRepository(User).findOneByOrFail({ id: NODIRA });
+    expect(row.workshopJobs).toEqual({ wash: 'all', pack: [soft] });
+    await expect(save(WASHER_ID, [rotor, soft], [soft])).rejects.toThrow(
+      '«Nozik» bo‘limi «Ajratilgan»',
+    );
+    // Bir marta tuzatilgach qaytib qo'yilmaydi.
+    await save(NODIRA, [rotor, soft], []);
+    await expect(save(NODIRA, [soft], [soft])).rejects.toThrow('«Ajratilgan»');
+    await companies.update(COMPANY, { washLines });
+    await setWorker(NODIRA, [soft], true);
+    await setWorker(WASHER_ID, [rotor], false);
+  });
+
   it('bo‘lim o‘chsa kategoriya va xodim bo‘shaydi', async () => {
     await asUser(admin, () => lines.remove(rotor));
     const after = await asUser(admin, () => lines.remove(soft));

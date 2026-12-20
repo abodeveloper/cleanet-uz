@@ -263,6 +263,20 @@ function kindTime(
   };
 }
 
+/**
+ * Shu bo'lim odamiga yana shu ishni berish mumkinmi. Bo'limda faqat dazmollaydigan
+ * odam ham bor (egasi, 2026-12-20): u ham shu yerda ishlaydi, qadoqlashga
+ * nomzod. «Ajratilgan» yuvish va qadoqlashga tegishli, dazmolga emas.
+ */
+export function canTakeJob(
+  own: { sides: ('wash' | 'pack')[]; works: boolean; hasJob: boolean },
+  type: AnalysisJob['type'],
+  separate: boolean,
+): boolean {
+  if (own.hasJob || (!own.sides.length && !own.works)) return false;
+  return type === 'work' || !separate || !own.sides.length;
+}
+
 /** Kim shu ishga ruxsatli va bo'limda yana kim bor — so'rov qatlamidan. */
 export type AnalysisStaff = {
   nameOf(workerId: string): string | null;

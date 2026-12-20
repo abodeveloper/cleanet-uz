@@ -32,6 +32,7 @@ export {
   useChangeWashLines,
   useSetDefaultPolicy,
   missingWashLineJobs,
+  isSeparateLine,
   policyConflicts,
   jobColumns,
   type JobColumn,

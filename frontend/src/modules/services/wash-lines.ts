@@ -183,14 +183,19 @@ export function missingWashLineJobs(data: WashLinesOverview, lineId: string): ('
   return (['wash', 'pack'] as const).filter((job) => !data.workers.some((w) => can(w, job, lineId)));
 }
 
+/** Bo'limda yuvish va qadoqlash bitta odamga berilmaydi (o'z siyosati yoki korxonaniki). */
+export function isSeparateLine(data: WashLinesOverview, lineId: string): boolean {
+  const own = data.lines.find((l) => l.id === lineId)?.multiJobPolicy;
+  return (own ?? data.defaultWorkPolicy ?? 'anyone') === 'separate';
+}
+
 /**
  * «Ajratilgan» bo'limda ham yuvadigan, ham qadoqlaydigan xodimlar. Server
  * ruxsatni SAQLASHDA rad etadi, lekin siyosat keyin yoqilgan bo'lsa eski ruxsat
  * jim qolardi (egasi, 2026-12-20). O'zi olib tashlamaydi: ish ortiqcha haq ham.
  */
 export function policyConflicts(data: WashLinesOverview, lineId: string): Worker[] {
-  const own = data.lines.find((l) => l.id === lineId)?.multiJobPolicy;
-  if ((own ?? data.defaultWorkPolicy ?? 'anyone') !== 'separate') return [];
+  if (!isSeparateLine(data, lineId)) return [];
   return data.workers.filter((w) => can(w, 'wash', lineId) && can(w, 'pack', lineId));
 }
 

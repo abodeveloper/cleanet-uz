@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jobColumns, kindPath, lineTeam, lineWorkers, policyConflicts, type WashLinesOverview } from './wash-lines';
+import { isSeparateLine, jobColumns, kindPath, lineTeam, lineWorkers, policyConflicts, type WashLinesOverview } from './wash-lines';
 
 type Worker = WashLinesOverview['workers'][number];
 const worker = (id: string, extra: Partial<Worker> = {}): Worker => ({
@@ -116,6 +116,7 @@ describe('«Ajratilgan» bo‘limda eski ruxsat jim qolmaydi (egasi, 2026-12-20)
     expect(names(data({}), 'nozik')).toEqual(['umid']);
     expect(names(data({}), 'rotor')).toEqual([]);
     expect(names(data({ defaultWorkPolicy: 'separate' }), 'rotor')).toEqual(['umid']);
+    expect([isSeparateLine(data({}), 'nozik'), isSeparateLine(data({}), 'rotor')]).toEqual([true, false]);
   });
 
   it('bo‘lim ochilmagan korxonada ham', () => {
