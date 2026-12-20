@@ -62,12 +62,12 @@ function IntakeQueue() {
         : 'tasks.intake.tabHint.all';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('tasks.intake.title')}
         description={t('tasks.intake.description')}
         icon={Inbox}
-        action={<StatusGlossaryDialog variant="intake" />}
+        help={(compact) => <StatusGlossaryDialog compact={compact} variant="intake" />}
       />
 
       <div className="space-y-2">

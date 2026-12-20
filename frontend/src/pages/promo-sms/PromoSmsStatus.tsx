@@ -71,7 +71,7 @@ export function PromoSmsStatusStrip({
             </HintTooltip>
           </span>
           <span className="text-lg font-bold tabular-nums">{formatMoney(o.balance)}</span>
-          <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+          <span className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">
             {keep > 0 ? (
               <span className={cn(short && 'font-medium text-destructive')}>
                 {t(`${H}.status.forPromo`, { sum: formatMoney(forPromo), count: formatNumber(left) })}

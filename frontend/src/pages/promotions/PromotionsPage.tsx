@@ -69,16 +69,7 @@ export function PromotionsPage() {
         icon={TicketPercent}
         title={t('promotions.title')}
         description={t('promotions.description')}
-        action={
-          rows.length ? (
-            <Button asChild>
-              <Link to="/promotions/new">
-                <Plus className="size-4" />
-                {t('promotions.new')}
-              </Link>
-            </Button>
-          ) : undefined
-        }
+        primary={rows.length ? { label: t('promotions.new'), shortLabel: t('common.actions.new'), icon: Plus, to: '/promotions/new' } : null}
       />
       {list.isLoading ? (
         <LoadingState />

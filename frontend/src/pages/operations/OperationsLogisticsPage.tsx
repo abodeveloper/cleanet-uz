@@ -153,26 +153,25 @@ export function OperationsLogisticsPage() {
           ? t(`${L}.refreshedAt`, { time: formatDateTime(data.refreshedAt) })
           : null
       }
-      action={
-        <div className="flex flex-wrap items-center gap-2">
-          <DispatchModeChip />
-          <Button asChild variant="outline">
-            <Link to="/operations/logistics/map">
-              <MapIcon className="size-4" />
-              {t(`${D}.openMap`)}
-            </Link>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={t("operations.refresh")}
-            onClick={() => refetch()}
-            disabled={isFetching}
-          >
-            <RefreshCw className={cn("size-4", isFetching && "animate-spin")} />
-          </Button>
-        </div>
+      action={<DispatchModeChip />}
+      primary={{
+        label: t(`${D}.openMap`),
+        shortLabel: t("nav.logisticsMap"),
+        icon: MapIcon,
+        to: "/operations/logistics/map",
+        outline: true,
+      }}
+      inline={
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={t("operations.refresh")}
+          onClick={() => refetch()}
+          disabled={isFetching}
+        >
+          <RefreshCw className={cn("size-4", isFetching && "animate-spin")} />
+        </Button>
       }
     />
   );

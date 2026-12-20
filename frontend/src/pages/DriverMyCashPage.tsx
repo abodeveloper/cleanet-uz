@@ -263,7 +263,7 @@ export function DriverMyCashPage() {
         title={t('driverCash.title')}
         description={t('driverCash.pageDescription')}
         icon={Banknote}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
       <Tabs

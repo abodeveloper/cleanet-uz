@@ -276,12 +276,12 @@ export function SecurityAuditPage({
     dateTo: filters.dateTo};
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t(titleKey)}
         description={t(descriptionKey)}
         icon={Shield}
-        action={
+        inline={
           <AuditCsvExportButton<SecurityAuditRow>
             filename={`xavfsizlik-audit-${category}`}
             title={t(titleKey)}
@@ -311,7 +311,7 @@ export function SecurityAuditPage({
       />
 
       <PaginatedListView<SecurityAuditRow>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

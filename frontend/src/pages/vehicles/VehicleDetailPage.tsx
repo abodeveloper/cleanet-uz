@@ -163,10 +163,11 @@ export function VehicleDetailPage() {
                 <Button
                   type="button"
                   variant="outline"
+                  className="phone-icon"
                   onClick={() => setAction({ kind: "edit", vehicle })}
                 >
                   <Pencil className="size-4" />
-                  {t("vehicles.menu.edit")}
+                  <span>{t("vehicles.menu.edit")}</span>
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

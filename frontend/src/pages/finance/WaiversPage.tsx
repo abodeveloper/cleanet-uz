@@ -24,7 +24,7 @@ export function WaiversPage() {
         title={t('finance.waivers.title')}
         description={t('finance.waivers.description')}
         icon={HandHeart}
-        action={<StatusGlossaryDialog variant="waiver" />}
+        help={(compact) => <StatusGlossaryDialog compact={compact} variant="waiver" />}
       />
 
       <WaiversPageBody

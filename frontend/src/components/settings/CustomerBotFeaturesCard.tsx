@@ -2,8 +2,8 @@ import { Clock, MessageSquareHeart, ShoppingBasket } from 'lucide-react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { SectionHeader } from '@/components/common';
+import { TimeField } from '@/components/ui/time-field';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import type { CompanySettingsFormData } from '@/modules/auth';
 import { cn } from '@/lib/utils';
@@ -91,18 +91,28 @@ export function CustomerBotFeaturesCard({ form }: Props) {
                 )}
               />
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Input
-                  type="time"
-                  className="h-9 w-32"
-                  aria-label={t('settings.company.customerBot.features.open')}
-                  {...form.register('customerBot.open')}
+                <Controller
+                  control={form.control}
+                  name="customerBot.open"
+                  render={({ field }) => (
+                    <TimeField
+                      {...field}
+                      className="h-9 w-32"
+                      aria-label={t('settings.company.customerBot.features.open')}
+                    />
+                  )}
                 />
                 <span className="text-muted-foreground">—</span>
-                <Input
-                  type="time"
-                  className="h-9 w-32"
-                  aria-label={t('settings.company.customerBot.features.close')}
-                  {...form.register('customerBot.close')}
+                <Controller
+                  control={form.control}
+                  name="customerBot.close"
+                  render={({ field }) => (
+                    <TimeField
+                      {...field}
+                      className="h-9 w-32"
+                      aria-label={t('settings.company.customerBot.features.close')}
+                    />
+                  )}
                 />
               </div>
               {closeError ? (

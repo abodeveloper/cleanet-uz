@@ -11,6 +11,7 @@ import {
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { InfoCallout } from '@/components/common';
+import { TimeField } from '@/components/ui/time-field';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,7 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import {
@@ -308,11 +308,10 @@ export function AttendanceRecordDialog({
             <div className="space-y-3">
               <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t('attendance.edit.checkOutAsk')}
-                <Input
-                  type="time"
+                <TimeField
                   autoFocus
                   value={checkOut}
-                  onChange={(e) => setCheckOut(e.target.value)}
+                  onChange={(next) => setCheckOut(next)}
                 />
               </label>
               {workEndText && (
@@ -368,10 +367,9 @@ export function AttendanceRecordDialog({
                 <div className="grid grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                     {t('attendance.edit.checkIn')}
-                    <Input
-                      type="time"
+                    <TimeField
                       value={checkIn}
-                      onChange={(e) => setCheckIn(e.target.value)}
+                      onChange={(next) => setCheckIn(next)}
                     />
                     {r?.checkInEdit?.note && !inChanged && (
                       <span className="block font-normal">
@@ -395,10 +393,9 @@ export function AttendanceRecordDialog({
                   </label>
                   <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                     {t('attendance.edit.checkOut')}
-                    <Input
-                      type="time"
+                    <TimeField
                       value={checkOut}
-                      onChange={(e) => setCheckOut(e.target.value)}
+                      onChange={(next) => setCheckOut(next)}
                     />
                     {r?.checkOutEdit?.note && !outChanged && (
                       <span className="block font-normal">

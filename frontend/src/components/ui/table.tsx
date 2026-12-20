@@ -83,7 +83,7 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        "transition-colors hover:bg-muted/40 data-[state=selected]:bg-muted/60",
+        "group/row transition-colors hover:bg-muted/40 data-[state=selected]:bg-muted/60",
         className,
       )}
       {...props}
@@ -91,14 +91,27 @@ export function TableRow({
   );
 }
 
+// Chapda qotgan ustun: yonga surilganda qaysi yozuv ekani yo'qolmasin. Fon
+// shaffof emas — ostidan boshqa ustunlar ko'rinib qolardi. Telefonda kerak
+// emas: u yerda qator karta bo'ladi.
+const pinnedClass =
+  "sm:sticky sm:left-0 sm:shadow-[inset_-1px_-1px_0_var(--color-divider)]";
+const pinnedTint =
+  "bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-card))]";
+
 export function TableHead({
   className,
+  pinned,
   ...props
-}: React.ThHTMLAttributes<HTMLTableCellElement>) {
+}: React.ThHTMLAttributes<HTMLTableCellElement> & {
+  /** Keng jadvalda chapda qotib turadigan asosiy ustun (`TableCell` da ham). */
+  pinned?: boolean;
+}) {
   return (
     <th
       className={cn(
-        "h-10 whitespace-nowrap px-4 text-left align-middle text-xs font-medium text-muted-foreground first:pl-5 last:pr-5 sm:px-5",
+        "h-10 whitespace-nowrap px-4 text-left align-middle text-xs font-medium text-muted-foreground first:pl-5 last:pr-5",
+        pinned && cn(pinnedClass, "z-20", pinnedTint),
         className,
       )}
       {...props}
@@ -131,12 +144,18 @@ export function TableHeadLabel({
 
 export function TableCell({
   className,
+  pinned,
   ...props
-}: React.TdHTMLAttributes<HTMLTableCellElement>) {
+}: React.TdHTMLAttributes<HTMLTableCellElement> & { pinned?: boolean }) {
   return (
     <td
       className={cn(
-        "px-4 py-2.5 align-middle text-sm first:pl-5 last:pr-5 sm:px-5",
+        "px-4 py-2.5 align-middle text-sm first:pl-5 last:pr-5",
+        pinned &&
+          cn(
+            pinnedClass,
+            "z-10 bg-card transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-card))]",
+          ),
         className,
       )}
       {...props}

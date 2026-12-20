@@ -64,7 +64,7 @@ export function WashLinesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('washLines.title')} description={t('washLines.description')} icon={Split} action={data?.lines.length && tab === 'lines' ? add : undefined} />
+      <PageHeader title={t('washLines.title')} description={t('washLines.description')} icon={Split} primary={data?.lines.length && tab === 'lines' ? { label: t('washLines.add'), shortLabel: t('common.actions.add'), icon: Plus, onClick: () => setAdding(true) } : null} />
       {isError && !data ? (
         <EmptyState title={t('washLines.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />
       ) : !data ? (

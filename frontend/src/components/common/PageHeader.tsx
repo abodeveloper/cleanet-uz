@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { BackButton, HeaderActions, type HeaderAction } from './HeaderActions';
 
 interface PageHeaderProps {
   title: string;
@@ -27,6 +28,19 @@ interface PageHeaderProps {
    * endi o'sha savol yordamchi oynasida birinchi turadi.
    */
   action?: React.ReactNode;
+  /**
+   * Asosiy tugma va qolgan amallar (rahbar, 2026-12-20): telefonda asosiysi
+   * sarlavha YONIDA qisqa nom bilan, qolgani «⋯» ichida — tugmalar qatori
+   * ro'yxatni pastga surmasin. Yangi sahifada `action` emas, shular.
+   */
+  primary?: HeaderAction | null;
+  menu?: HeaderAction[];
+  /** Sarlavha qatorida turadigan ikonkali tugma (`.phone-icon`: Excel, yangilash). */
+  inline?: React.ReactNode;
+  /** Yordam: telefonda sarlavha yonida «?» (`compact`), kompyuterda nomli tugma. */
+  help?: (compact: boolean) => React.ReactNode;
+  /** Ichki sahifa yoki forma: «←» sarlavha chapida, ostida ro'yxat nomi. */
+  back?: { to: string; label: string };
   icon?: LucideIcon;
   /**
    * Sarlavha YONIDAGI kichik belgi (masalan holat: «Faol»). `meta` ga
@@ -41,9 +55,16 @@ export function PageHeader({
   description,
   meta,
   action,
+  primary,
+  menu,
+  inline,
+  help,
+  back,
   icon: Icon,
   titleAdornment,
 }: PageHeaderProps) {
+  const compact = Boolean(primary || menu?.length || inline);
+  const subtitle = description ?? back?.label;
   const actions =
     action ? (
       <div
@@ -52,6 +73,7 @@ export function PageHeader({
           // Telefonda tugmalar qatorni TO'LDIRADI: har xil enda chapga
           // yopishib, o'ngda bo'sh joy qoldirib sochilib turardi (rahbar,
           // 2026-12-19). Faqat ikonkali tugma o'z enida qoladi.
+          compact && "max-sm:mt-2",
           "max-sm:[&>*:not(.size-10)]:flex-auto max-sm:[&>div>*:not(.size-10)]:flex-auto",
         )}
       >
@@ -62,16 +84,29 @@ export function PageHeader({
   return (
     // Joy yetmasa amallar pastki qatorga tushadi: ilgari sarlavha siqilib,
     // tavsifi tugmalar ostiga kirib ketardi (planshet kengligida).
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-      <div className="flex min-w-0 items-center gap-3.5 max-sm:gap-3 sm:flex-1 sm:basis-72">
+    <div
+      className={cn(
+        "mb-6 flex gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4",
+        compact ? "flex-row flex-wrap items-center gap-y-1" : "flex-col",
+      )}
+    >
+      <div
+        className={cn(
+          "flex min-w-0 items-center gap-3.5 max-sm:gap-3 sm:flex-1 sm:basis-72",
+          // `DetailHeader` bilan bir xil balandlikda: «←» sarlavha qatorida.
+          back && "items-start",
+          compact && "flex-1 basis-0",
+        )}
+      >
+        {back ? <BackButton {...back} /> : null}
         <div className="min-w-0 flex-1">
           {/* Ikonka sarlavha QATORIDA, rangli katagisiz: ikki qatorli matn
               o'rtasiga tekislangan katak na sarlavhaga, na izohga bog'lanib
               osilib turardi (rahbar, 2026-12-18). Izoh esa sahifaning chap
               chizig'idan boshlanadi. */}
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <div className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1", help && "max-sm:gap-x-1")}>
             <h1 className="flex min-w-0 items-start gap-2 text-lg font-semibold tracking-tight sm:gap-2.5 sm:text-xl">
-              {Icon ? (
+              {Icon && !back ? (
                 // `h-[1lh]` — sarlavha ikki qatorga tushsa ham birinchi qatorda tursin.
                 <span className="flex h-[1lh] shrink-0 items-center">
                   <Icon className="size-5 text-primary sm:size-[22px]" aria-hidden />
@@ -80,25 +115,43 @@ export function PageHeader({
               <span className="min-w-0">{title}</span>
             </h1>
             {titleAdornment}
+            {help ? <span className="-mx-2 -my-1.5 sm:hidden">{help(true)}</span> : null}
           </div>
           {/* Telefonda ham ko'rinadi (foydalanuvchi so'ragan) — lekin ko'pi
               bilan IKKI qator: uzun izoh sarlavhani cho'zib, ishni pastga
               surmasin; to'liq matn `title` da. */}
-          {description && (
+          {subtitle && (
             <p
-              title={description}
-              className="mt-0.5 text-xs text-muted-foreground max-sm:line-clamp-2 sm:text-sm"
+              title={subtitle}
+              className={cn(
+                "mt-0.5 text-xs text-muted-foreground max-sm:line-clamp-2 sm:text-sm",
+                compact && "max-sm:hidden",
+              )}
             >
-              {description}
+              {subtitle}
             </p>
           )}
           {meta ? (
-            <p className="mt-1 text-[11px] leading-4 text-muted-foreground/80">
+            <p className={cn("mt-1 text-[11px] leading-4 text-muted-foreground/80", compact && "max-sm:hidden")}>
               {meta}
             </p>
           ) : null}
         </div>
       </div>
+      {help || compact ? (
+        <div className={cn("flex shrink-0 items-center gap-2 sm:order-last", !compact && "max-sm:hidden")}>
+          {help ? <div className="max-sm:hidden">{help(false)}</div> : null}
+          <HeaderActions primary={primary} menu={menu} />
+          {inline}
+        </div>
+      ) : null}
+      {/* Tugma yonida izohga tor joy qolib kesilardi — telefonda to'liq qatorda. */}
+      {compact && subtitle ? (
+        <p className="line-clamp-2 w-full text-xs text-muted-foreground sm:hidden">{subtitle}</p>
+      ) : null}
+      {compact && meta ? (
+        <p className="w-full text-[11px] leading-4 text-muted-foreground/80 sm:hidden">{meta}</p>
+      ) : null}
       {actions}
     </div>
   );
@@ -218,7 +271,7 @@ export function EmptyState({
     );
   }
   return (
-    <Card className="border-dashed border-border/70 bg-gradient-to-b from-card to-muted/25 shadow-[var(--shadow-card)]">
+    <Card>
       <CardContent
         className={cn(
           'flex flex-col items-center justify-center px-6 text-center',

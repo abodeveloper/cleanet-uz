@@ -3,10 +3,10 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Tafsilot sahifalari BITTA andozada (`DetailPage.tsx`): «← Ro'yxat» sarlavha
- * ustida, amallar o'ngda. Ilgari «Orqaga» beshta sahifada besh xil joyda
+ * Tafsilot sahifalari BITTA andozada (`DetailPage.tsx`): «←» sarlavhaning chap
+ * tomonida (`BackButton`), amallar o'ngda. Ilgari «Orqaga» beshta sahifada besh xil joyda
  * turardi (o'ngdagi tugma, sarlavha yonidagi kvadrat, rangsiz tugma).
- * Buyurtma sahifasi — andozaning namunasi (havola o'sha uslubda, o'zi yozilgan).
+ * Buyurtma sahifasi sarlavhani o'zi chizadi, lekin tugma o'sha `BackButton`.
  */
 const SRC = join(__dirname, '../..');
 const DETAIL_PAGES = [
@@ -22,6 +22,14 @@ const DETAIL_PAGES = [
   'pages/ItemDetailPage.tsx',
   'pages/WashLinePage.tsx',
 ];
+
+it("«Orqaga» ikonkasi faqat BackButton da — qo'lda yozilgan havola qaytmasin", () => {
+  for (const file of ['components/common/DetailPage.tsx', 'pages/OrderDetailPage.tsx', 'pages/finance/CashboxDetailPage.tsx', 'pages/CreateOrderPage.tsx']) {
+    const src = readFileSync(join(SRC, file), 'utf8');
+    expect(src).not.toContain('ArrowLeft');
+    expect(src).toMatch(/BackButton|back=\{/);
+  }
+});
 
 describe('tafsilot sahifasi andozasi', () => {
   it.each(DETAIL_PAGES)('%s — tepasi DetailHeader', (file) => {

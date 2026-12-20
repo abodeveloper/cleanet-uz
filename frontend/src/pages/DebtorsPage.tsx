@@ -75,7 +75,7 @@ export function DebtorsPage() {
     useListFilters({ overdueOnly: '' }, 300, { defaultSortBy: 'debtBalance', defaultSortOrder: 'desc' });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('debtors.title')}
         description={t('debtors.description')}
@@ -103,7 +103,7 @@ export function DebtorsPage() {
       </div>
 
       <PaginatedListView<Debtor>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

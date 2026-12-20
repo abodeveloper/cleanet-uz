@@ -87,14 +87,9 @@ export function ReportsOverviewPage() {
         title={t("reports.overview.title")}
         description={t("reports.overview.description")}
         icon={LineChart}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <DateRangeFilter
-              value={range}
-              onChange={setRange}
-              variant="solid"
-            />
-            <CsvExportButton
+        action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
+        inline={
+          <CsvExportButton
               filename={`kunlik-hisobot-${String(data?.from ?? "").slice(0, 10) || "davr"}`}
               title="Kunlik hisobot"
               from={data?.from}
@@ -107,7 +102,6 @@ export function ReportsOverviewPage() {
                   Buyurtmalar: row.orders})) ?? []
               }
             />
-          </div>
         }
       />
 {isLoading || !k ? (

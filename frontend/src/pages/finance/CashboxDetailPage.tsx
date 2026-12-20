@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   ArrowDownLeft,
-  ArrowLeft,
   ArrowUpRight,
   Landmark,
   MoreVertical,
@@ -11,7 +10,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { MetricCard } from '@/pages/dashboard/_components';
-import { DetailHeader, InfoCallout, LoadingState } from '@/components/common';
+import { BackButton, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { ClickSettlementDialog } from '@/components/finance/ClickSettlementDialog';
 import { MoneyCardDialog } from '@/components/finance/MoneyCardDialog';
 import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
@@ -77,7 +76,7 @@ export function CashboxDetailPage() {
   if (isLoading || !data) {
     return (
       <div className="space-y-5">
-        <BackLink />
+        <BackButton to="/finance/cashboxes" label={t('cashboxes.detail.back')} />
         <LoadingState kind="data" />
       </div>
     );
@@ -103,7 +102,8 @@ export function CashboxDetailPage() {
         icon={PLACE_ICON[kind]}
         actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <MoneyGuideButton />
+            <span className="sm:hidden"><MoneyGuideButton compact /></span>
+            <span className="max-sm:hidden"><MoneyGuideButton /></span>
             {/* Sozlash amallari — kamdan-kam kerak bo'ladi, shuning uchun
                 «⋯» ichida. Boshlang'ich qoldiq BIR MARTALIK sozlash: u tepada
                 doim turganda har kuni ko'rinadigan, ma'nosi noaniq tushuncha
@@ -260,20 +260,6 @@ export function CashboxDetailPage() {
 function signed(n: number, sign: '+' | '−') {
   return n > 0.005 ? `${sign}${formatMoney(n)}` : formatMoney(0);
 }
-
-function BackLink() {
-  const { t } = useTranslation();
-  return (
-    <Link
-      to="/finance/cashboxes"
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="size-4" />
-      {t('cashboxes.detail.back')}
-    </Link>
-  );
-}
-
 
 /** Kartadagi qisqa izoh kaliti bilan bir xil (`CashboxesPage` → `shortKey`). */
 function shortKindKey(p: { kind: string; name?: string | null; userId: string | null }): string {

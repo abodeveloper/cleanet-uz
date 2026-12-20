@@ -8,7 +8,7 @@ import {
   SunMedium,
   type LucideIcon,
 } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { DateField } from '@/components/ui/date-field';
 import {
   Select,
   SelectContent,
@@ -162,18 +162,16 @@ export function TimeWindowField({
               </DayChip>
             ))}
             {pickingDate ? (
-              <div className="col-span-4 flex items-center rounded-lg border border-primary bg-primary/5 px-1.5 @[34rem]:col-span-1 dark:bg-primary/15">
-                <CalendarDays className="ml-1 size-4 text-primary" />
-                <Input
-                  type="date"
-                  value={value.date}
-                  min={today}
-                  disabled={disabled}
-                  onChange={(e) => set({ date: e.target.value })}
-                  className="h-9 w-auto border-0 bg-transparent text-sm shadow-none focus-visible:ring-0"
-                  aria-label={t('timeWindow.otherDate')}
-                />
-              </div>
+              <DateField
+                value={value.date}
+                min={today}
+                required
+                defaultOpen
+                disabled={disabled}
+                onChange={(next) => set({ date: next })}
+                className="col-span-4 h-auto min-h-11 rounded-lg border-primary bg-primary/5 @[34rem]:w-36 dark:bg-primary/15"
+                aria-label={t('timeWindow.otherDate')}
+              />
             ) : (
               <DayChip
                 selected={false}

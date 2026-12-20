@@ -16,7 +16,6 @@ import { RecordComplaintDialog } from "@/components/quality/RecordComplaintDialo
 import { complaintPickItems } from "@/modules/quality-complaints";
 import {
   AlertCircle,
-  ArrowLeft,
   Star,
   Ban,
   Bot,
@@ -102,6 +101,7 @@ import {
 } from "@/modules/orders";
 import { FormDialog } from "@/components/forms";
 import {
+  BackButton,
   LoadingState,
   TableIndexHead,
   TableIndexCell,
@@ -1064,20 +1064,12 @@ export function OrderDetailPage() {
     <div className={cn("space-y-6", showNextStep && "lg:pb-24")}>
       {/* ── Header: back + amallar bir qatorda, keyin sarlavha ── */}
       <div className="space-y-6">
-        {/* Faqat chiqish — title dan og'irlik va oraliq bilan ajraladi */}
-        <Link
-          to="/orders"
-          className="inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{t("nav.orders")}</span>
-        </Link>
-
         {/* Identitet + kontekstli boshqaruv bir qatorda */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-1.5">
+        <div className="flex items-start gap-3 sm:justify-between">
+          <BackButton to="/orders" label={t("nav.orders")} />
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+              <h1 className="text-lg font-bold tracking-tight sm:text-2xl">
                 {t("orderDetail.titleWord")}{" "}
                 <span className="font-mono tabular-nums text-primary">
                   № {order.orderNumber}
@@ -1137,7 +1129,7 @@ export function OrderDetailPage() {
               {order.customer?.fullName ? (
                 <>
                   <span
-                    className="h-4 w-px shrink-0 bg-muted-foreground/50"
+                    className="h-4 w-px shrink-0 bg-muted-foreground/50 max-sm:hidden"
                     aria-hidden
                   />
                   <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -1151,10 +1143,13 @@ export function OrderDetailPage() {
             </div>
           </div>
 
-          <div className="flex w-full min-w-0 shrink-0 items-center gap-2 max-sm:[&>*]:flex-1 sm:w-auto sm:justify-end">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <span className="sm:hidden">
+              <StatusGlossaryDialog compact variant={isOnSite ? "on_site" : "order"} />
+            </span>
             <StatusGlossaryDialog
               variant={isOnSite ? "on_site" : "order"}
-              className="h-9 gap-1.5 px-2.5"
+              className="h-9 gap-1.5 px-2.5 max-sm:hidden"
             />
             {canMarkUrgent || canCancelOrder || canRecordComplaint ? (
               <DropdownMenu>
@@ -1162,11 +1157,11 @@ export function OrderDetailPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-9 w-full justify-center gap-2 sm:w-auto"
+                    className="phone-icon h-9 justify-center gap-2"
                     aria-label={t("common.fields.actions")}
                   >
                     <MoreHorizontal className="size-4" />
-                    {t("common.fields.actions")}
+                    <span>{t("common.fields.actions")}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">

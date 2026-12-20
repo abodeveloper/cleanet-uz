@@ -1,12 +1,6 @@
-import {
-  CalendarCheck,
-  CalendarClock,
-  PackageCheck,
-  Timer,
-  type LucideIcon,
-} from 'lucide-react';
 import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
 import { DeadlineBadge } from '@/components/orders/DeadlineBadge';
+import { DEADLINE_LINE_META, deadlineLineLabel } from '@/components/orders/deadline-line';
 import { useFormatDate, useTranslation } from '@/i18n';
 import {
   resolveOrderDeadline,
@@ -15,48 +9,8 @@ import {
 import { cn } from '@/lib/utils';
 import {
   resolveDeadlineDisplayLines,
-  type DeadlineDisplayKind,
   type DeadlineDisplayOrder,
 } from '@/modules/orders/utils/order-deadline-display';
-
-function lineLabel(
-  kind: DeadlineDisplayKind,
-  t: (key: string) => string,
-): string {
-  if (kind === 'visit') return t('tasks.fields.visitAt');
-  if (kind === 'delivery') return t('orderDeadline.listDelivery');
-  if (kind === 'delivered') return t('orderDeadline.listDelivered');
-  if (kind === 'ready') return t('orderDeadline.listReady');
-  return t('orderDeadline.listPromise');
-}
-
-/** Tafsilotdagi InfoRow tone'lari bilan mos — jadvalda ham bir xil til. */
-const LINE_META: Record<
-  DeadlineDisplayKind,
-  { Icon: LucideIcon; chip: string }
-> = {
-  delivery: {
-    Icon: CalendarCheck,
-    chip: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400',
-  },
-  ready: {
-    Icon: PackageCheck,
-    chip: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  },
-  delivered: {
-    Icon: CalendarCheck,
-    chip: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  },
-  promise: {
-    Icon: Timer,
-    // Rangi muddatga qarab — `PROMISE_CHIP`.
-    chip: 'bg-muted text-muted-foreground',
-  },
-  visit: {
-    Icon: CalendarClock,
-    chip: 'bg-sky-500/10 text-sky-700 dark:text-sky-400',
-  },
-};
 
 /**
  * Va'da ikonkasi faqat diqqat kerak bo'lganda rangli: har qatorda qizil
@@ -108,7 +62,7 @@ export function OrderDeadlineCell({
     <div className="flex flex-col items-start gap-2">
       {lines.map((line) => {
         const secondary = line.kind === 'promise' && hasDelivery;
-        const { Icon, chip } = LINE_META[line.kind];
+        const { Icon, chip } = DEADLINE_LINE_META[line.kind];
         return (
           <div
             key={line.kind}
@@ -130,7 +84,7 @@ export function OrderDeadlineCell({
             </span>
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="text-[11px] font-medium leading-none text-muted-foreground">
-                {lineLabel(line.kind, t)}
+                {deadlineLineLabel(line.kind, t)}
               </p>
               <p
                 className={cn(

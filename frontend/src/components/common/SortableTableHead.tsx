@@ -10,6 +10,7 @@ interface SortableTableHeadProps {
   sortOrder: SortOrder;
   onSort: (column: string) => void;
   className?: string;
+  pinned?: boolean;
 }
 
 export function SortableTableHead({
@@ -19,6 +20,7 @@ export function SortableTableHead({
   sortOrder,
   onSort,
   className,
+  pinned,
 }: SortableTableHeadProps) {
   const isActive = sortBy === column;
   const Icon = !isActive
@@ -28,7 +30,7 @@ export function SortableTableHead({
       : ArrowDown;
 
   return (
-    <TableHead className={className}>
+    <TableHead className={className} pinned={pinned}>
       <button
         type="button"
         onClick={() => onSort(column)}

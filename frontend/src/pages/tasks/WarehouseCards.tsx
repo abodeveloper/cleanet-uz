@@ -20,10 +20,10 @@ import {
   warehouseOriginSlot,
   physicalLocationIcon,
 } from "@/modules/orders";
+import { DateTimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -451,10 +451,9 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t("tasks.warehouse.expectedLabel")}
               </label>
-              <Input
-                type="datetime-local"
+              <DateTimeField
                 value={confirmExpected}
-                onChange={(e) => setConfirmExpected(e.target.value)}
+                onChange={(next) => setConfirmExpected(next)}
               />
             </div>
           </DialogBody>
@@ -500,10 +499,9 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t("tasks.warehouse.expectedLabel")}
               </label>
-              <Input
-                type="datetime-local"
+              <DateTimeField
                 value={editExpected}
-                onChange={(e) => setEditExpected(e.target.value)}
+                onChange={(next) => setEditExpected(next)}
               />
             </div>
             <div>

@@ -1,5 +1,6 @@
 import { Clock3, Minus, PackageOpen, Plus, Shuffle, Sunrise, Truck, type LucideIcon } from 'lucide-react';
 import { ChoiceRow, InfoCallout, SectionHeader } from '@/components/common';
+import { TimeField } from '@/components/ui/time-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -53,33 +54,30 @@ export function DispatchSettingsCard({
             <p className="text-sm font-semibold">{t(`${K}.autoTitle`)}</p>
             <div className="divide-y divide-border/60 rounded-xl border border-border/70">
               <RuleRow icon={Sunrise} title={t(`${K}.offers`)} hint={t(`${K}.offersHint`)}>
-                <Input
-                  type="time"
-                  step={900}
+                <TimeField
+                  minuteStep={15}
                   aria-label={t(`${K}.offers`)}
                   className="h-9 w-28"
                   value={draft.offersFrom}
-                  onChange={(e) => set({ offersFrom: e.target.value })}
+                  onChange={(next) => set({ offersFrom: next })}
                 />
               </RuleRow>
               <RuleRow icon={Clock3} title={t(`${K}.hours`)} hint={t(`${K}.hoursHint`)}>
                 <div className="flex items-center gap-1.5">
-                  <Input
-                    type="time"
-                    step={900}
+                  <TimeField
+                    minuteStep={15}
                     aria-label={t(`${K}.from`)}
                     className="h-9 w-28"
                     value={draft.from}
-                    onChange={(e) => set({ from: e.target.value })}
+                    onChange={(next) => set({ from: next })}
                   />
                   <span className="text-muted-foreground">–</span>
-                  <Input
-                    type="time"
-                    step={900}
+                  <TimeField
+                    minuteStep={15}
                     aria-label={t(`${K}.to`)}
                     className="h-9 w-28"
                     value={draft.to}
-                    onChange={(e) => set({ to: e.target.value })}
+                    onChange={(next) => set({ to: next })}
                   />
                 </div>
               </RuleRow>

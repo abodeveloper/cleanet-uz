@@ -93,13 +93,14 @@ export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board
       </div>
       <p className="text-sm text-muted-foreground">{t('linePage.status.hint')}</p>
 
-      <ol className="grid grid-cols-3 gap-1.5 lg:flex lg:gap-0">
+      {/* Tor ekranda 3 tadan ikki qator: bitta qatorda olti katak ustma-ust chiqardi. */}
+      <ol className="grid grid-cols-3 gap-1.5 xl:flex xl:items-stretch xl:gap-0">
         {pipe.map((p, i) => (
-          <li key={p.key} className="flex min-w-0 flex-1 items-stretch gap-1.5 lg:items-center">
-            {i ? <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/50 lg:block" aria-hidden /> : null}
+          <li key={p.key} className="flex min-w-0 items-stretch gap-1.5 xl:flex-1 xl:items-center">
+            {i ? <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/50 xl:block" aria-hidden /> : null}
             <Link
               to={p.to}
-              className="flex min-w-0 flex-1 flex-col rounded-xl bg-card px-2 py-2.5 sm:px-3 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40"
+              className="flex min-w-0 flex-1 flex-col rounded-xl bg-card px-2 py-2.5 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-3"
             >
               <span className="text-2xl font-semibold tabular-nums leading-tight">{p.value}</span>
               <span className="mt-0.5 break-words text-[11px] text-muted-foreground sm:text-xs">{p.label}</span>

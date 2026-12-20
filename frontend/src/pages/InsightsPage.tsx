@@ -29,7 +29,6 @@ import { HealthRulesDialog } from '@/components/insights/HealthRulesDialog';
 import { InsightsProblemsPanel } from '@/components/insights/InsightsProblemsPanel';
 import { InsightsTrendCard } from '@/components/insights/InsightsTrendCard';
 import { Sparkline } from '@/components/insights/Sparkline';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
@@ -87,27 +86,17 @@ export function InsightsPage() {
         title={t('insights.title')}
         description={t('insights.description')}
         icon={Lightbulb}
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setRulesOpen(true)}
-            >
-              <SlidersHorizontal className="size-4" />
-              {t('insights.rules.button')}
-            </Button>
-            {aiEnabled && (
-              <Button
-                type="button"
-                onClick={() => openChat(t('assistant.healthPrompt'))}
-              >
-                <Sparkles className="size-4" />
-                {t('insights.askAi')}
-              </Button>
-            )}
-          </div>
+        primary={
+          aiEnabled
+            ? {
+                label: t('insights.askAi'),
+                shortLabel: t('insights.askAiShort'),
+                icon: Sparkles,
+                onClick: () => openChat(t('assistant.healthPrompt')),
+              }
+            : null
         }
+        menu={[{ label: t('insights.rules.button'), icon: SlidersHorizontal, onClick: () => setRulesOpen(true) }]}
       />
 
       <InsightsProblemsPanel

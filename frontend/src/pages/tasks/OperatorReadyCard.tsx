@@ -24,10 +24,10 @@ import { FormDialog } from "@/components/forms";
 import { HandoverCheckFields } from "@/components/quality/HandoverCheckFields";
 import { useHandoverCheck } from "@/components/quality/use-handover-check";
 import { complaintPickItems } from "@/modules/quality-complaints";
+import { DateTimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -549,10 +549,9 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t("tasks.warehouse.expectedLabel")}
               </label>
-              <Input
-                type="datetime-local"
+              <DateTimeField
                 value={expectedRetrievalAt}
-                onChange={(e) => setExpectedRetrievalAt(e.target.value)}
+                onChange={(next) => setExpectedRetrievalAt(next)}
               />
             </div>
           </DialogBody>

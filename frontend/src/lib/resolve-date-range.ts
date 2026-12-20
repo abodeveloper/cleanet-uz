@@ -131,7 +131,7 @@ export function formatDateRangeBounds(bounds: DateRangeBounds): string {
   return `${fd}.${fm}.${fy} — ${td}.${tm}.${ty}`;
 }
 
-/** Toolbar trigger: `02.08.2026` */
+/** Sana maydoni: `02.08.2026` */
 export function formatShortYmd(ymd: string): string {
   const [y, m, d] = ymd.split('-');
   return `${d}.${m}.${y}`;

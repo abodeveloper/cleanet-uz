@@ -251,9 +251,9 @@ export function CompanyDetailPage() {
         }
         actions={
           <>
-            <Button variant="outline" onClick={openCompanyEdit}>
+            <Button variant="outline" className="phone-icon" onClick={openCompanyEdit}>
               <Pencil size={16} />
-              {t('common.actions.edit')}
+              <span>{t('common.actions.edit')}</span>
             </Button>
             <CompanyActionsMenu
               id={id}

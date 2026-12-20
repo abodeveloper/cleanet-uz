@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, MessageSquareText, type LucideIcon } from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -126,16 +125,9 @@ export function PromoSmsSubHeader({
   const { t } = useTranslation();
   return (
     <div>
-      <Link
-        to="/promo-sms"
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
-        {t('smsCampaigns.back')}
-      </Link>
       <PageHeader
         title={title}
-        icon={MessageSquareText}
+        back={{ to: '/promo-sms', label: t('smsCampaigns.back') }}
         titleAdornment={adornment}
         description={description}
         action={action}

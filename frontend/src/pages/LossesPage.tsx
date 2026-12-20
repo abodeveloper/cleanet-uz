@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  ListCard,
+  LoadingState,
   ConfirmDialog,
   DateRangeFilter,
   EmptyState,
@@ -22,12 +24,10 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
   InfoCallout,
-  LoadingState,
 } from '@/components/common';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -371,188 +371,191 @@ export function LossesPage() {
         </div>
       ) : null}
 
-      <ListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t('losses.searchPlaceholder')}
-        dateFilter={
-          <DateRangeFilter
-            value={{
-              period: filters.period,
-              dateFrom: filters.dateFrom,
-              dateTo: filters.dateTo,
-            }}
-            onChange={setFilters}
-          />
-        }
-      />
-
-      {list.isLoading && rows.length === 0 ? (
-        <LoadingState kind="data" />
-      ) : rows.length === 0 ? (
-        hasActiveFilters || search ? (
-          <EmptyState
-            icon={SearchX}
-            title={t('common.emptyFiltered.title')}
-            description={t('common.emptyFiltered.description')}
-            action={
-              <Button variant="outline" onClick={clearAll}>
-                {t('common.filters.clear')}
-              </Button>
+      <ListCard
+        total={list.isLoading ? undefined : rows.length}
+        padded={rows.length === 0}
+        toolbar={
+          <ListToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t('losses.searchPlaceholder')}
+            dateFilter={
+              <DateRangeFilter
+                value={{
+                  period: filters.period,
+                  dateFrom: filters.dateFrom,
+                  dateTo: filters.dateTo,
+                }}
+                onChange={setFilters}
+                label={t('common.dateFilter.byCreated')}
+              />
             }
           />
+        }
+      >
+        {list.isLoading && rows.length === 0 ? (
+          <LoadingState bare kind="data" />
+        ) : rows.length === 0 ? (
+          hasActiveFilters || search ? (
+            <EmptyState
+              bare
+              icon={SearchX}
+              title={t('common.emptyFiltered.title')}
+              description={t('common.emptyFiltered.description')}
+              action={
+                <Button variant="outline" onClick={clearAll}>
+                  {t('common.filters.clear')}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              bare
+              icon={PackageSearch}
+              title={t(`losses.empty.${section}.title`)}
+              description={t(`losses.empty.${section}.description`)}
+            />
+          )
         ) : (
-          <EmptyState
-            icon={PackageSearch}
-            title={t(`losses.empty.${section}.title`)}
-            description={t(`losses.empty.${section}.description`)}
-          />
-        )
-      ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableIndexHead />
-                    <TableHead>{t('losses.columns.item')}</TableHead>
-                    <TableHead>{t('losses.columns.order')}</TableHead>
-                    <TableHead className="hidden md:table-cell">
-                      {t('losses.columns.customer')}
-                    </TableHead>
-                    <TableHead className="min-w-48 whitespace-nowrap">
-                      {section === 'closed'
-                        ? t('losses.columns.result')
-                        : section === 'open'
-                          ? t('losses.columns.trace')
-                          : t('losses.columns.caseInfo')}
-                    </TableHead>
-                    <TableHead className="text-right whitespace-nowrap">
-                      {t('losses.columns.netLoss')}
-                    </TableHead>
-                    <TableHead className="sticky right-0 z-10 w-0 bg-muted/40 text-right whitespace-nowrap backdrop-blur-sm dark:bg-muted/20">
-                      {t('common.fields.actions')}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row, index) => {
-                    const closed = row.status === 'resolved';
-                    const compensated = Number(row.compensatedAmount);
-                    const penalty = Number(row.penaltyAmount);
-                    const net = Number(row.netLoss);
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableIndexHead />
+                  <TableHead>{t('losses.columns.item')}</TableHead>
+                  <TableHead>{t('losses.columns.order')}</TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    {t('losses.columns.customer')}
+                  </TableHead>
+                  <TableHead className="min-w-48 whitespace-nowrap">
+                    {section === 'closed'
+                      ? t('losses.columns.result')
+                      : section === 'open'
+                        ? t('losses.columns.trace')
+                        : t('losses.columns.caseInfo')}
+                  </TableHead>
+                  <TableHead className="text-right whitespace-nowrap">
+                    {t('losses.columns.netLoss')}
+                  </TableHead>
+                  <TableHead className="sticky right-0 z-10 w-0 bg-muted/40 text-right whitespace-nowrap backdrop-blur-sm dark:bg-muted/20">
+                    {t('common.fields.actions')}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row, index) => {
+                  const closed = row.status === 'resolved';
+                  const compensated = Number(row.compensatedAmount);
+                  const penalty = Number(row.penaltyAmount);
+                  const net = Number(row.netLoss);
 
-                    return (
-                      <TableRow key={row.id}>
-                        <TableIndexCell index={index} rowOffset={0} />
-                        <TableCell>
-                          <Link
-                            to={`/losses/${row.id}`}
-                            className="font-medium tabular-nums text-primary hover:underline"
-                          >
-                            {row.shortId}
-                          </Link>
-                          {row.serviceName ? (
-                            <p className="text-xs text-muted-foreground">
-                              {row.serviceName}
-                            </p>
-                          ) : null}
-                          {row.overdue && !closed ? (
-                            <p className="mt-0.5 text-[11px] font-medium text-destructive">
-                              {t('losses.overdue')}
-                            </p>
-                          ) : null}
-                        </TableCell>
-                        <TableCell>
-                          <Link
-                            to={`/orders/${row.orderId}`}
-                            className="font-medium tabular-nums text-primary hover:underline"
-                          >
-                            № {row.orderNumber}
-                          </Link>
-                        </TableCell>
-                        <TableCell className="hidden md:table-cell">
-                          {row.customerName ?? '—'}
-                        </TableCell>
-                        <TableCell className="min-w-48 align-top">
-                          {closed ? (
-                            <ClosedResultCell
-                              row={row}
-                              formatDateTime={formatDateTime}
-                              t={t}
-                            />
-                          ) : (
-                            <OpenTraceCell
-                              row={row}
-                              handledLabel={handledLabel}
-                              formatDateTime={formatDateTime}
-                              t={t}
-                            />
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right align-top">
-                          <NetLossCell
-                            closed={closed}
-                            net={net}
-                            compensated={compensated}
-                            penalty={penalty}
-                            outcome={row.outcome}
+                  return (
+                    <TableRow key={row.id}>
+                      <TableIndexCell index={index} rowOffset={0} />
+                      <TableCell>
+                        <Link
+                          to={`/losses/${row.id}`}
+                          className="font-medium tabular-nums text-primary hover:underline"
+                        >
+                          {row.shortId}
+                        </Link>
+                        {row.serviceName ? (
+                          <p className="text-xs text-muted-foreground">
+                            {row.serviceName}
+                          </p>
+                        ) : null}
+                        {row.overdue && !closed ? (
+                          <p className="mt-0.5 text-[11px] font-medium text-destructive">
+                            {t('losses.overdue')}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <Link
+                          to={`/orders/${row.orderId}`}
+                          className="font-medium tabular-nums text-primary hover:underline"
+                        >
+                          № {row.orderNumber}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        {row.customerName ?? '—'}
+                      </TableCell>
+                      <TableCell className="min-w-48 align-top">
+                        {closed ? (
+                          <ClosedResultCell
+                            row={row}
+                            formatDateTime={formatDateTime}
                             t={t}
                           />
-                        </TableCell>
-                        <TableCell className="sticky right-0 z-10 bg-card text-right whitespace-nowrap dark:bg-card">
-                          <div className="inline-flex items-center justify-end gap-1">
-                            {!closed && row.itemStatus === 'lost' ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={markFound.isPending}
-                                onClick={() => setFinding(row)}
-                                className="gap-1.5"
-                              >
-                                <PackageSearch className="size-3.5 shrink-0" />
-                                <span className="hidden min-[480px]:inline">
-                                  {t('losses.actions.found')}
-                                </span>
-                              </Button>
-                            ) : null}
-                            {!closed ? (
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  setResolving(row);
-                                  setOutcome(
-                                    Number(row.compensatedAmount) > 0
-                                      ? 'compensated'
-                                      : 'written_off',
-                                  );
-                                  setConclusion('');
-                                }}
-                                className="gap-1.5"
-                              >
-                                <Gavel className="size-3.5 shrink-0" />
-                                <span className="hidden min-[480px]:inline">
-                                  {t('losses.actions.resolve')}
-                                </span>
-                              </Button>
-                            ) : null}
-                            <Button size="sm" variant="ghost" asChild>
-                              <Link to={`/losses/${row.id}`}>
-                                {t('losses.actions.detail')}
-                              </Link>
+                        ) : (
+                          <OpenTraceCell
+                            row={row}
+                            handledLabel={handledLabel}
+                            formatDateTime={formatDateTime}
+                            t={t}
+                          />
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right align-top">
+                        <NetLossCell
+                          closed={closed}
+                          net={net}
+                          compensated={compensated}
+                          penalty={penalty}
+                          outcome={row.outcome}
+                          t={t}
+                        />
+                      </TableCell>
+                      <TableCell className="sticky right-0 z-10 bg-card text-right whitespace-nowrap dark:bg-card">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {!closed && row.itemStatus === 'lost' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={markFound.isPending}
+                              onClick={() => setFinding(row)}
+                              className="gap-1.5"
+                            >
+                              <PackageSearch className="size-3.5 shrink-0" />
+                              <span className="hidden min-[480px]:inline">
+                                {t('losses.actions.found')}
+                              </span>
                             </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+                          ) : null}
+                          {!closed ? (
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setResolving(row);
+                                setOutcome(
+                                  Number(row.compensatedAmount) > 0
+                                    ? 'compensated'
+                                    : 'written_off',
+                                );
+                                setConclusion('');
+                              }}
+                              className="gap-1.5"
+                            >
+                              <Gavel className="size-3.5 shrink-0" />
+                              <span className="hidden min-[480px]:inline">
+                                {t('losses.actions.resolve')}
+                              </span>
+                            </Button>
+                          ) : null}
+                          <Button size="sm" variant="ghost" asChild>
+                            <Link to={`/losses/${row.id}`}>
+                              {t('losses.actions.detail')}
+                            </Link>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+        )}
+      </ListCard>
 
       <ConfirmDialog
         open={finding !== null}

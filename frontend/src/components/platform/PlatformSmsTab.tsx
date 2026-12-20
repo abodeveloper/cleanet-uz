@@ -19,7 +19,7 @@ import {
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { appToast } from '@/lib/app-toast';
-import { DetailSection, HintTooltip, InfoCallout, LoadingState } from '@/components/common';
+import { ConfirmDialog, DetailSection, HintTooltip, InfoCallout, LoadingState } from '@/components/common';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { useEskizHealth, useSmsPriceCheck } from '@/modules/sms-balance';
 import { Badge } from '@/components/ui/badge';
@@ -162,6 +162,7 @@ function SmsStatusCard({ settings }: { settings: Settings }) {
   const h = health.data;
   const configured = settings.eskizConfigured;
   const smsOn = settings.smsEnabled !== false;
+  const [confirmStop, setConfirmStop] = useState(false);
   // Aksiya Eskiz'da zaxiradan ortig'ini ishlatadi (`eskizCoversPromo`).
   const room = h?.eskiz != null ? Math.max(0, h.eskiz - h.reserve) : null;
   return (
@@ -186,13 +187,24 @@ function SmsStatusCard({ settings }: { settings: Settings }) {
               disabled={update.isPending}
               aria-label={t(`${P}.switchLabel`)}
               onCheckedChange={(v) => {
-                if (!v && !window.confirm(t(`${P}.switchConfirm`))) return;
-                update.mutate({ smsEnabled: v });
+                if (v) update.mutate({ smsEnabled: true });
+                else setConfirmStop(true);
               }}
             />
           </label>
       }
     >
+      <ConfirmDialog
+        open={confirmStop}
+        onOpenChange={setConfirmStop}
+        title={t(`${P}.switchConfirmTitle`)}
+        description={t(`${P}.switchConfirm`)}
+        confirmLabel={t(`${P}.switchConfirmAction`)}
+        isLoading={update.isPending}
+        onConfirm={() =>
+          update.mutate({ smsEnabled: false }, { onSuccess: () => setConfirmStop(false) })
+        }
+      />
       <div className="space-y-4">
         {!smsOn ? <InfoCallout tone="warning">{t(`${P}.switchOffHint`)}</InfoCallout> : null}
 

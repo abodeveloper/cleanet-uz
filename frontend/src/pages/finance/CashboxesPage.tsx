@@ -139,7 +139,7 @@ export function CashboxesPage() {
         title={t("cashboxes.title")}
         description={t("cashboxes.description")}
         icon={ArrowLeftRight}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
       {isLoading ? (
@@ -591,7 +591,7 @@ function AddTile({
         type="button"
         onClick={onClick}
         disabled={disabled}
-        className="flex h-full w-full items-center gap-3 rounded-xl border border-dashed border-border bg-card/50 p-4 text-left transition-colors hover:border-primary/50 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:p-5"
+        className="flex h-full w-full items-center gap-3 rounded-xl border border-dashed border-border bg-card p-4 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:p-5"
       >
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
           <Icon className="size-5" strokeWidth={1.75} />

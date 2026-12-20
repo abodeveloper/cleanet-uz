@@ -304,6 +304,28 @@ body {
 }
 
 /*
+  Telefonda faqat ikonka, kompyuterda nomli tugma: sarlavha qatoriga sig'sin
+  (egasi, 2026-12-20). Nomi `<span>` ichida — ekran o'quvchiga qoladi.
+*/
+@media (max-width: 639px) {
+  .phone-icon.phone-icon.phone-icon {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    min-height: 0;
+    padding: 0;
+  }
+  .phone-icon > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/*
   Telefonda jadval qatori — karta (`Table phone="cards"`). Qoidalar qatlamsiz:
   kataklardagi `whitespace-nowrap`, `min-w-*` utilitalaridan ustun tursin.
 */

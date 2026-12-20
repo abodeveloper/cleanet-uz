@@ -25,6 +25,7 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { ChoiceRow, ConfirmDialog, InfoCallout, LoadingState, SectionHeader, UnsavedChangesBar, UserAvatar } from '@/components/common';
 import { PersonCell } from '@/components/common/PersonCell';
+import { TimeField } from '@/components/ui/time-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -576,18 +577,16 @@ export function AttendanceSettingsTab() {
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
             {t('attendance.settings.workStart')}
-            <Input
-              type="time"
+            <TimeField
               value={form.workStart}
-              onChange={(e) => set('workStart', e.target.value)}
+              onChange={(next) => set('workStart', next)}
             />
           </label>
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
             {t('attendance.settings.workEnd')}
-            <Input
-              type="time"
+            <TimeField
               value={form.workEnd}
-              onChange={(e) => set('workEnd', e.target.value)}
+              onChange={(next) => set('workEnd', next)}
             />
           </label>
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">

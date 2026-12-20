@@ -109,7 +109,7 @@ export function PlatformPaymentsTab({ kind }: { kind: PlatformPaymentKind }) {
       </div>
 
       <PaginatedListView<PlatformPaymentRow>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

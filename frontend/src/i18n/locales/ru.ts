@@ -533,6 +533,7 @@ export const ru: TranslationSchema = {
       copyright: '© 2026 Cleanet',
     },
     actions: {
+      new: 'Создать',
       save: 'Сохранить',
       saving: 'Сохранение...',
       copy: 'Копировать',
@@ -636,6 +637,17 @@ export const ru: TranslationSchema = {
     emptyFiltered: {
       title: 'Ничего не найдено',
       description: 'Нет записей по выбранным фильтрам. Измените или сбросьте фильтры.',
+    },
+    dateField: {
+      pick: 'Дата',
+      time: 'Время',
+      openClock: 'Выбрать время',
+      hour: 'Часы',
+      minute: 'Минуты',
+      needTime: 'Укажите и время',
+      needDate: 'Выберите и дату',
+      prevYear: 'Предыдущий год',
+      nextYear: 'Следующий год',
     },
     dateFilter: {
       label: 'Период',
@@ -2153,6 +2165,7 @@ export const ru: TranslationSchema = {
     },
   },
   insights: {
+    askAiShort: 'AI-анализ',
     problems: {
       resolvedBadge: 'Решено',
       sub: 'Анализ обновляется каждый час. Нажмите на строку — доказательства и следующий шаг.',
@@ -2846,6 +2859,7 @@ export const ru: TranslationSchema = {
     },
   },
   nav: {
+    platformOutboxShort: 'Очередь',
     sections: {
       daily: "Ежедневная работа",
       money: "Финансы",
@@ -4044,6 +4058,7 @@ export const ru: TranslationSchema = {
     accrualDetail: 'Состав периода',
   },
   payroll: {
+    accountsShort: 'Счета',
     cancelAdjustment: {
       titleBonus: 'Отменить премию',
       titlePenalty: 'Отменить штраф',
@@ -7858,6 +7873,7 @@ export const ru: TranslationSchema = {
     },
   },
   orders: {
+    card: { open: 'Открыть заказ', callCustomer: 'Позвонить клиенту' },
     title: 'Заказы',
     description: 'Список всех заказов и их статусы',
     searchPlaceholder: '№ заказа или клиент',
@@ -8441,6 +8457,7 @@ export const ru: TranslationSchema = {
       },
     },
     allCalls: {
+      logCallShort: 'Записать',
       logCall: 'Записать звонок',
       searchPlaceholder: 'Клиент или телефон',
       empty: {
@@ -11259,6 +11276,7 @@ export const ru: TranslationSchema = {
     driver: { pickup: 'Сделать при заборе', delivery: 'Сделать при доставке' },
   },
   linePage: {
+    setupShort: 'Настроить',
     washing: 'Стирается',
     packing: 'Упаковывается',
     assign: 'Назначить сотрудника',
@@ -13473,6 +13491,8 @@ export const ru: TranslationSchema = {
       smsPage: {
         switchLabel: 'Отправка SMS',
         switchOffHint: 'Сейчас SMS не отправляются. Сотрудники восстанавливают пароль только через Telegram, вход в Кабинет из браузера закрыт.',
+        switchConfirmTitle: 'Остановить SMS?',
+        switchConfirmAction: 'Остановить',
         switchConfirm: 'Остановить все SMS? Коды сотрудникам и сообщения клиентам не будут отправляться.',
         pausedBadge: 'Остановлено',
         subtitle: "Коды сотрудников и клиентов, SMS о заказах и рассылки уходят с этого счёта Eskiz.",
@@ -13780,6 +13800,8 @@ export const ru: TranslationSchema = {
       metaVerifyTokenHint: 'Шаг 3 «Configure webhooks» → Verify token. Создаётся само после сохранения App ID.',
       metaVerifyTokenMissing: 'Появится после сохранения App ID',
       metaRegenerate: 'Создать новое слово',
+      metaRegenerateTitle: 'Создать новое слово?',
+      metaRegenerateAction: 'Обновить',
       metaRegenerateConfirm: 'Старое слово перестанет работать — его нужно обновить и в панели Meta. Продолжить?',
       metaUrlMissing: 'Сначала сохраните адрес API (Настройки → Бот)',
       metaCopied: 'Скопировано',
@@ -15372,6 +15394,7 @@ export const ru: TranslationSchema = {
       },
       placeholder: 'Напишите текст акции или новости',
       tooLong: 'Слишком длинно — не больше 2 SMS, сократите.',
+      removeConfirmTitle: 'Удалить текст?',
       removeConfirm: 'Текст удалится здесь, но останется в кабинете Eskiz — Eskiz не даёт удалять через API, удалите его там сами. Результаты прошлых отправок сохранятся. Удалить?',
       add: 'Добавить текст',
       editTitle: 'Исправить текст',

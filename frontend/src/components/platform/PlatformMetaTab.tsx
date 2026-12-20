@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Activity, Check, Copy, RefreshCw } from "lucide-react";
 import { useTranslation } from "@/i18n";
 import { appToast } from "@/lib/app-toast";
-import { LoadingState, SectionHeader } from "@/components/common";
+import { ConfirmDialog, LoadingState, SectionHeader } from "@/components/common";
 import { InstagramGlyph } from "@/components/common/social-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ export function PlatformMetaTab() {
   const { t } = useTranslation();
   const { data: settings, isLoading } = usePlatformSettings(true);
   const updatePlatform = useUpdatePlatformSettings();
+
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
 
   const {
     value: form,
@@ -60,12 +62,21 @@ export function PlatformMetaTab() {
   };
 
   const handleRegenerate = async () => {
-    if (!window.confirm(t("settings.platform.metaRegenerateConfirm"))) return;
     await updatePlatform.mutateAsync({ metaRegenerateVerifyToken: true });
+    setConfirmRegenerate(false);
   };
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        open={confirmRegenerate}
+        onOpenChange={setConfirmRegenerate}
+        title={t("settings.platform.metaRegenerateTitle")}
+        description={t("settings.platform.metaRegenerateConfirm")}
+        confirmLabel={t("settings.platform.metaRegenerateAction")}
+        isLoading={updatePlatform.isPending}
+        onConfirm={() => void handleRegenerate()}
+      />
       <Card>
         <SectionHeader
           icon={InstagramGlyph}
@@ -186,7 +197,7 @@ export function PlatformMetaTab() {
                       variant="ghost"
                       size="sm"
                       className="h-auto px-0"
-                      onClick={handleRegenerate}
+                      onClick={() => setConfirmRegenerate(true)}
                       disabled={updatePlatform.isPending}
                     >
                       <RefreshCw className="size-3.5" />

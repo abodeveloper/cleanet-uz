@@ -6,8 +6,10 @@
  * amal ekani bilinmasdi. Qorong'ida — och kulrang: oppoq tasma ko'zni qamashtirardi.
  */
 
+// Kompyuterda mazmuni eniga (egasi, 2026-12-20): butun qatorga cho'zilganda
+// ikki variantli tanlov ulkan tugmadek ko'rinardi. Oynada `sm:w-full` qo'shiladi.
 export const segmentTabsShell =
-  'rounded-lg border border-border bg-card p-1 shadow-[var(--shadow-card)] dark:bg-card';
+  'w-full sm:w-fit sm:max-w-full rounded-lg border border-border bg-card p-1 shadow-[var(--shadow-card)] dark:bg-card';
 
 /**
  * Telefonda ham YONMA-YON: ustma-ust qo'yilganda ikki variantli tanlov

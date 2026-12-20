@@ -47,7 +47,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cn, formatMoney } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import {
@@ -369,6 +369,9 @@ export function OrdersPage() {
     dateFrom: filters.dateFrom,
     dateTo: filters.dateTo};
 
+  const isDeletable = (order: Order) =>
+    showDelete && order.status === "pending" && Number(order.paidAmount) === 0;
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -387,15 +390,15 @@ export function OrdersPage() {
             }
           />
         }
-        action={
-          showCreate ? (
-            <Button asChild>
-              <Link to="/orders/new">
-                <Plus size={16} />
-                {t("nav.newOrder")}
-              </Link>
-            </Button>
-          ) : null
+        primary={
+          showCreate
+            ? {
+                label: t("nav.newOrder"),
+                shortLabel: t("common.actions.new"),
+                icon: Plus,
+                to: "/orders/new",
+              }
+            : null
         }
       />
 
@@ -408,7 +411,7 @@ export function OrdersPage() {
         bo'lib turadi: ular kamdan-kam o'zgaradi va ularni ham chip qatori
         qilib qo'yish sahifani filtr sho'rvasiga aylantirardi.
       */}
-      <div className={cn(segmentTabsShell, 'w-full sm:w-fit')}>
+      <div className={segmentTabsShell}>
         <Tabs value={stageValue} onValueChange={setStage}>
           <TabsList className={segmentTabsList}>
             <TabsTrigger value="open" className={segmentTabsTrigger}>
@@ -435,9 +438,9 @@ export function OrdersPage() {
       </div>
 
       <PaginatedListView<Order>
+        phoneCards
         toolbar={
           <ListToolbar
-            embedded
             search={search}
             onSearchChange={setSearch}
             searchPlaceholder={t("orders.searchPlaceholder")}
@@ -469,16 +472,25 @@ export function OrdersPage() {
           ) : undefined
         }
       >
-        {(orders, { rowOffset }) => (
+        {(orders, { rowOffset }) => isPhone ? (
+          <div className="space-y-2.5">
+            {orders.map((order) => (
+              <OrderPhoneCard
+                key={order.id}
+                order={order}
+                showMode={showModeColumn}
+                onDelete={isDeletable(order) ? () => setDeleteTarget(order) : undefined}
+              />
+            ))}
+          </div>
+        ) : (
           /*
             12 ustun — keng ekranda to'liq, torida yon tomonga suriladi. Ularni
             1440px ga tiqish rad etilgan (egasi, 2026-12-18): kataklar bir-biriga
             yopishib, belgilar yo'qolgan edi. Surilganda qaysi buyurtma ekani
             yo'qolmasin — buyurtma raqami chapda qotib turadi.
           */
-          <Table phone="cards" className="sm:[&_td]:px-4 sm:[&_th]:px-4">
-            {/* Telefonda saralash filtr oynasida. */}
-            {isPhone ? null : (
+          <Table>
             <TableHeader>
               <TableRow>
                 <TableIndexHead />
@@ -488,7 +500,7 @@ export function OrdersPage() {
                   sortBy={sortBy!}
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
-                  className="sticky left-0 z-20 shadow-[inset_-1px_-1px_0_var(--color-divider)] bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-card))]"
+                  pinned
                 />
                 <SortableTableHead
                   label={t("common.fields.customer")}
@@ -539,38 +551,17 @@ export function OrdersPage() {
                 </TableHead>
               </TableRow>
             </TableHeader>
-            )}
             <TableBody>
               {orders.map((order, index) => {
-                const deletable =
-                  showDelete &&
-                  order.status === "pending" &&
-                  Number(order.paidAmount) === 0;
-                if (isPhone) {
-                  return (
-                    <TableRow
-                      key={order.id}
-                      className="cursor-pointer active:bg-muted/60"
-                      onClick={() => navigate(`/orders/${order.id}`)}
-                    >
-                      <TableCell colSpan={2}>
-                        <OrderPhoneCard
-                          order={order}
-                          showMode={showModeColumn}
-                          onDelete={deletable ? () => setDeleteTarget(order) : undefined}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                }
+                const deletable = isDeletable(order);
                 return (
                   <TableRow
                     key={order.id}
-                    className="group/row cursor-pointer"
+                    className="cursor-pointer"
                     onClick={() => navigate(`/orders/${order.id}`)}
                   >
                     <TableIndexCell index={index} rowOffset={rowOffset} />
-                    <TableCell className="sticky left-0 z-10 whitespace-nowrap bg-card shadow-[inset_-1px_-1px_0_var(--color-divider)] font-semibold transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--color-muted)_40%,var(--color-card))]">
+                    <TableCell pinned className="whitespace-nowrap font-semibold">
                       <span className="inline-flex items-center gap-1">
                         № {order.orderNumber}
                         {order.status === "completed" ? (

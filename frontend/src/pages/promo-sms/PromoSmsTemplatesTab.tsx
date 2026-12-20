@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, Clock, Info, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react';
-import { EmptyState, HintTooltip, LoadingState } from '@/components/common';
+import { ConfirmDialog, EmptyState, HintTooltip, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -153,6 +153,7 @@ function TemplateRow({
   const { formatDateTime } = useFormatDate();
   const resubmit = useResubmitPromoTemplate();
   const remove = useRemovePromoTemplate();
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const state = tpl.moderation ?? 'none';
   const editable = tpl.moderation === 'rejected' || tpl.moderation === null;
   const canResubmit = submitAllowed && (tpl.stale || tpl.missing || (tpl.moderation === null && !tpl.missing));
@@ -169,9 +170,6 @@ function TemplateRow({
         ? t('smsCampaigns.templates.rejectedShort')
         : null;
 
-  const onRemove = () => {
-    if (window.confirm(t('smsCampaigns.templates.removeConfirm'))) remove.mutate(tpl.id);
-  };
   // Korxona nomi har qatorda bir xil — so'nik, matnning o'zi ko'zga tashlansin.
   const shown = tpl.full ?? tpl.text;
   // Nom matn ichida bo'lsa boshida prefiks yo'q — «birinchi ': '» emas
@@ -229,12 +227,20 @@ function TemplateRow({
               {editable ? (
                 <DropdownMenuItem onSelect={onEdit}>{t('smsCampaigns.templates.edit')}</DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onRemove}>
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirmRemove(true)}>
                 {t('smsCampaigns.templates.remove')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        <ConfirmDialog
+          open={confirmRemove}
+          onOpenChange={setConfirmRemove}
+          title={t('smsCampaigns.templates.removeConfirmTitle')}
+          description={t('smsCampaigns.templates.removeConfirm')}
+          isLoading={remove.isPending}
+          onConfirm={() => remove.mutate(tpl.id, { onSuccess: () => setConfirmRemove(false) })}
+        />
       </TableCell>
     </TableRow>
   );

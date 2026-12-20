@@ -299,12 +299,12 @@ export function DomainAuditPage({
     formatAuditValue(key, value, { formatDateTime });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t(titleKey)}
         description={t(descriptionKey)}
         icon={Icon}
-        action={
+        inline={
           <AuditCsvExportButton<DomainAuditRow>
             filename={`audit-${category}`}
             title={t(titleKey)}
@@ -334,7 +334,7 @@ export function DomainAuditPage({
       />
 
       <PaginatedListView<DomainAuditRow>
-        above={
+        toolbar={
           <ListToolbar
             search={search}
             onSearchChange={setSearch}

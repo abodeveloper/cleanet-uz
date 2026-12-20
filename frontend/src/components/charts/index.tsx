@@ -131,7 +131,7 @@ export function ChartEmpty({
   icon?: LucideIcon;
 }) {
   return (
-    <div className="flex min-h-44 w-full flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/60 bg-gradient-to-b from-muted/30 to-muted/10 px-4 py-8 text-center">
+    <div className="flex min-h-44 w-full flex-1 flex-col items-center justify-center gap-3 rounded-xl bg-muted/40 px-4 py-8 text-center">
       <div className="relative">
         <div className="absolute inset-0 -z-10 rounded-full bg-muted-foreground/10 blur-xl" />
         <div className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-muted to-background text-muted-foreground shadow-sm ring-1 ring-border/70">

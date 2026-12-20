@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
-import { ArrowLeft, Check } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Check } from 'lucide-react';
+import { BackButton } from './HeaderActions';
 import { cn } from '@/lib/utils';
 
 /**
@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
  * turardi, sarlavha va bo'limlar ham har sahifada boshqacha edi.
  *
  * Tartib DOIM bir xil:
- * 1. `DetailHeader` — tepada «← Ro'yxat» havolasi (sarlavha USTIDA, chapda),
+ * 1. `DetailHeader` — «←» sarlavhaning CHAP tomonida (`BackButton`, 40 px),
  *    identitet qatori (rasm/ikonka, sarlavha, holat belgilari, ikonkali
  *    faktlar) va o'ngda amallar (bitta asosiy tugma + «⋯»);
  * 2. ixtiyoriy xulosa qatori — hozir nima bo'layotgani bitta jumla (sahifa
@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
  * 3. `DetailLayout` — chapda asosiy bo'limlar, o'ngda `aside` («Ma'lumot»,
  *    «Tarix»); har bo'lim `DetailSection` (ikonka, nom, bir qator izoh).
  *
- * «Orqaga» ni boshqa joyga (o'ngdagi tugma, sarlavha yonidagi kvadrat) QO'YMA —
+ * «Orqaga» ni boshqa joyga (o'ngdagi tugma, sarlavha ustidagi yozuv) QO'YMA —
  * guard: `components/common/detail-page.spec.ts`.
  */
 export function DetailHeader({
@@ -48,45 +48,42 @@ export function DetailHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="space-y-4">
-      <Link
-        to={back.to}
-        onClick={back.onClick}
-        className="inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{back.label}</span>
-      </Link>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          {media ? (
-            <div className="size-16 shrink-0 overflow-hidden rounded-2xl bg-muted sm:size-[4.5rem]">
-              {media}
-            </div>
-          ) : Icon ? (
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary sm:size-14">
-              <Icon className="size-6" aria-hidden />
+    // Telefonda amal sig'sa sarlavha yonida, sig'masa to'liq keyingi qatorda:
+    // sarlavha bo'sh joyni deyarli to'liq oladi (`grow-[999]`), tugma qolganini.
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-3 sm:flex-nowrap sm:gap-4">
+      <div className="flex min-w-0 grow-[999] basis-52 items-start gap-3 sm:gap-4">
+        <BackButton {...back} />
+        {media ? (
+          <div className="size-12 shrink-0 overflow-hidden rounded-2xl bg-muted sm:size-[4.5rem]">
+            {media}
+          </div>
+        ) : Icon ? (
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary max-sm:hidden">
+            <Icon className="size-6" aria-hidden />
+          </div>
+        ) : null}
+        <div className="min-w-0 flex-1 space-y-1 sm:space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="min-w-0 break-words text-lg font-bold tracking-tight sm:text-2xl">
+              {title}
+            </h1>
+            {badges}
+          </div>
+          {facts ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+              {facts}
             </div>
           ) : null}
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 break-words text-xl font-bold tracking-tight sm:text-2xl">
-                {title}
-              </h1>
-              {badges}
-            </div>
-            {facts ? (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
-                {facts}
-              </div>
-            ) : null}
-            {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-          </div>
+          {description || !facts ? (
+            <p className="text-xs text-muted-foreground sm:text-sm">{description ?? back.label}</p>
+          ) : null}
         </div>
-        {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>*:not(.size-10)]:flex-auto">{actions}</div>
-        ) : null}
       </div>
+      {actions ? (
+        <div className="flex min-w-0 grow flex-wrap items-center gap-2 max-sm:[&>*:not(.size-10)]:flex-auto sm:grow-0 sm:shrink-0">
+          {actions}
+        </div>
+      ) : null}
     </div>
   );
 }

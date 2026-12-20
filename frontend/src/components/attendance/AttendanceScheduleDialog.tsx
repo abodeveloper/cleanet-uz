@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CalendarClock, Check, MapPin, UserMinus } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
+import { TimeField } from '@/components/ui/time-field';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import {
@@ -123,22 +123,20 @@ export function AttendanceScheduleDialog({
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t('attendance.settings.workStart')}
-                <Input
-                  type="time"
+                <TimeField
                   value={start}
-                  onChange={(e) => {
-                    setStart(e.target.value);
+                  onChange={(next) => {
+                    setStart(next);
                     setHoursTouched(true);
                   }}
                 />
               </label>
               <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t('attendance.settings.workEnd')}
-                <Input
-                  type="time"
+                <TimeField
                   value={end}
-                  onChange={(e) => {
-                    setEnd(e.target.value);
+                  onChange={(next) => {
+                    setEnd(next);
                     setHoursTouched(true);
                   }}
                 />

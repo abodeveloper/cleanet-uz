@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { api, type PaginatedResponse } from '@/api';
@@ -47,7 +47,7 @@ export function AuditCsvExportButton<T>({
       type="button"
       variant="outline"
       className={cn(
-        'h-auto min-h-10 w-full self-stretch sm:w-auto',
+        'phone-icon',
         className,
       )}
       disabled={loading}
@@ -89,8 +89,9 @@ export function AuditCsvExportButton<T>({
         }
       }}
     >
-      <Download className="size-4" />
-      {loading ? '…' : 'Excelga yuklash'}
+      {loading ? <Loader2 className="size-4 animate-spin sm:hidden" /> : null}
+      <Download className={cn('size-4', loading && 'max-sm:hidden')} />
+      <span>{loading ? '…' : 'Excelga yuklash'}</span>
     </Button>
   );
 }

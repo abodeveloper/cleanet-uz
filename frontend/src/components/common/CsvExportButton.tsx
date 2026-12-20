@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { Download } from 'lucide-react';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import {
@@ -43,7 +44,7 @@ export function CsvExportButton({
       type="button"
       variant={variant}
       size={size}
-      className={className}
+      className={cn('phone-icon', className)}
       disabled={disabled || rows.length === 0}
       onClick={() =>
         downloadExcelTable({
@@ -56,7 +57,7 @@ export function CsvExportButton({
       }
     >
       <Download className="size-4" />
-      Excelga yuklash
+      <span>Excelga yuklash</span>
     </Button>
   );
 }

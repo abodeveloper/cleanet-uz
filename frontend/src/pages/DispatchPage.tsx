@@ -69,7 +69,7 @@ export function DispatchPage() {
         : t('tasks.operator.emptyDispatch');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('tasks.dispatchPage.title')}
         description={t('tasks.dispatchPage.description')}
