@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, BookOpenText, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowRight, BookOpenText, ChevronDown, ChevronRight, CircleHelp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -24,7 +24,7 @@ import { useAuthStore } from '@/stores/auth-store';
  * har qadamda ish qilinadigan sahifaga tugma. Joriy sahifa holati birinchi
  * va ochiq; faqat foydalanuvchi roliga tegishli holatlar.
  */
-export function MoneyGuideButton() {
+export function MoneyGuideButton({ compact = false }: { compact?: boolean } = {}) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const role = useAuthStore((s) => s.user?.role);
@@ -36,10 +36,23 @@ export function MoneyGuideButton() {
 
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-        <BookOpenText className="size-4" />
-        {t('moneyGuide.title')}
-      </Button>
+      {compact ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-9 text-muted-foreground"
+          aria-label={t('moneyGuide.title')}
+          onClick={() => setOpen(true)}
+        >
+          <CircleHelp className="size-4" />
+        </Button>
+      ) : (
+        <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+          <BookOpenText className="size-4" />
+          {t('moneyGuide.title')}
+        </Button>
+      )}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="right"

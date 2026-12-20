@@ -25,6 +25,7 @@ import { CloseCorrectionDialog } from "@/components/finance/CloseCorrectionDialo
 import { useLabels } from "@/i18n/useLabels";
 import { useQueryClient } from "@tanstack/react-query";
 import { HeroChip, MoneyHero, heroSecondaryButton } from "@/components/finance/MoneyHero";
+import { DateField } from "@/components/ui/date-field";
 import {
   Select,
   SelectContent,
@@ -268,7 +269,7 @@ export function CashClosePage() {
         title={t("finance.cashClose.title")}
         description={t("finance.cashClose.description")}
         icon={LockKeyhole}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
       {/* BITTA boshqaruv qatori: ko'rinish (Kun / Tarix), sana va kassa.
@@ -286,11 +287,11 @@ export function CashClosePage() {
               >
                 <ChevronLeft className="size-4" />
               </Button>
-              <Input
-                type="date"
+              <DateField
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="h-8 w-[124px] border-0 sm:w-[140px] bg-transparent shadow-none focus-visible:ring-0"
+                required
+                onChange={(next) => setDate(next)}
+                className="h-8 w-auto border-0 bg-transparent px-2 text-sm dark:bg-transparent"
               />
               <Button
                 type="button"

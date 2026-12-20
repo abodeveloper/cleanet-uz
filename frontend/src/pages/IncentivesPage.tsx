@@ -25,7 +25,6 @@ import {
 } from '@/components/common';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -114,14 +113,7 @@ export function IncentivesPage() {
         title={t('incentives.page.title')}
         description={t('incentives.page.subtitle')}
         icon={Trophy}
-        action={
-          canManage ? (
-            <Button onClick={() => setCreating(true)}>
-              <Plus className="size-4" />
-              {t('incentives.new')}
-            </Button>
-          ) : null
-        }
+        primary={canManage ? { label: t('incentives.new'), shortLabel: t('common.actions.new'), icon: Plus, onClick: () => setCreating(true) } : null}
       />
 
       {rules.length ? (

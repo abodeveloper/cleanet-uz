@@ -170,7 +170,7 @@ export function EmployeeAccountsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('payroll.accounts.title')}
         description={t('payroll.accounts.description')}
@@ -236,7 +236,9 @@ export function EmployeeAccountsPage() {
         </div>
       </Card>
 
-      <ListToolbar
+      <PaginatedListViewControlled
+        toolbar={
+          <ListToolbar
         total={filteredRows.length}
         search={search}
         onSearchChange={setSearch}
@@ -264,8 +266,7 @@ export function EmployeeAccountsPage() {
         }}
         showClear={hasFilters}
       />
-
-      <PaginatedListViewControlled
+        }
         isLoading={isLoading}
         dataLength={filteredRows.length}
         meta={filteredRows.length > 0 ? paginationMeta : undefined}

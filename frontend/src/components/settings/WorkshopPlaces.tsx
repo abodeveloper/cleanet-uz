@@ -179,7 +179,7 @@ function AreaCard({
   // O'chirilgan joyda hali turgan buyumlar — «olinganda bo'shaydi».
   const occupied = useOccupied(stage, off ? area.id : null);
   return (
-    <Card className={cn(off && 'bg-muted/30')}>
+    <Card>
       <CardContent className="space-y-3 py-4">
         <div className="flex flex-wrap items-center gap-3">
           <span

@@ -178,7 +178,7 @@ export function LabelPreviewButton() {
           </DialogHeader>
           <DialogBody className="space-y-4">
             <Tabs value={kind} onValueChange={(v) => setKind(v as PreviewKind)}>
-              <div className={segmentTabsShell}>
+              <div className={`${segmentTabsShell} sm:w-full`}>
                 <TabsList className={segmentTabsList}>
                   {PREVIEW_KINDS.map((k) => (
                     <TabsTrigger key={k} value={k} className={segmentTabsTrigger}>

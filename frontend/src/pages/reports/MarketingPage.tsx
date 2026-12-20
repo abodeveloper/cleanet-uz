@@ -19,6 +19,7 @@ import {
   DateRangeFilter,
   type DateRangeValue,
 } from '@/components/common/DateRangeFilter';
+import { DateField } from '@/components/ui/date-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -100,16 +101,16 @@ export function MarketingPage() {
         title={t('marketing.title')}
         description={t('marketing.description')}
         icon={Target}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <DateRangeFilter value={range} onChange={setRange} variant="solid" />
-            {isOwner ? (
-              <Button onClick={() => setEditing('new')}>
-                <Plus size={16} />
-                {t('marketing.actions.add')}
-              </Button>
-            ) : null}
-          </div>
+        action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
+        primary={
+          isOwner
+            ? {
+                label: t('marketing.actions.add'),
+                shortLabel: t('common.actions.add'),
+                icon: Plus,
+                onClick: () => setEditing('new'),
+              }
+            : null
         }
       />
 
@@ -440,7 +441,7 @@ function SpendDialog({
         <DialogBody className="grid gap-4">
           {canEdit ? (
             <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
-              <Input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
+              <DateField value={day} max={today} required onChange={(next) => setDay(next)} />
               <MoneyInput value={amount} onChange={setAmount} placeholder={t('marketing.spend.amount')} />
               <Input
                 className="sm:col-span-2"

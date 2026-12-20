@@ -130,7 +130,7 @@ export function VehicleEngineDialog({
           </p>
 
           {gprsOpen ? (
-            <div className={segmentTabsShell}>
+            <div className={`${segmentTabsShell} sm:w-full`}>
               <Tabs
                 value={channel}
                 onValueChange={(v) => setChannel(v as VehicleEngineChannel)}

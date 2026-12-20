@@ -368,20 +368,16 @@ export function UserDetailPage() {
           ),
         }}
         title={user.fullName}
-        description={
-          subjectIsStaff
-            ? t("users.detail.description")
-            : t("users.detail.ownerDescription")
-        }
+        description={subjectIsStaff ? undefined : t("users.detail.ownerDescription")}
         icon={UserCog}
         actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             {isAdmin ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="w-full gap-2 sm:w-auto">
+                <Button variant="outline" className="phone-icon gap-2">
                   <MoreHorizontal className="size-4" />
-                  {t("common.fields.actions")}
+                  <span>{t("common.fields.actions")}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">

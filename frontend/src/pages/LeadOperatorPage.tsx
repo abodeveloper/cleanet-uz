@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   Clock3,
   Percent,
   PhoneMissed,
   UsersRound,
   Wallet,
-  ChartColumn,
 } from 'lucide-react';
 import {
   Bar as RBar,
@@ -60,17 +58,10 @@ export function LeadOperatorPage() {
 
   return (
     <div className="space-y-5">
-      <Link
-        to="/customer-results"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {t('customerResults.title')}
-      </Link>
       <PageHeader
         title={data?.person.name ?? t(`${K}.title`)}
         description={data ? t(`roles.${data.person.role}`) : undefined}
-        icon={ChartColumn}
+        back={{ to: '/customer-results', label: t('customerResults.title') }}
         action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
       />
       {isLoading || !data ? (

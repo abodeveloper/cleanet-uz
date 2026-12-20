@@ -91,14 +91,9 @@ export function ReportsServicesPage() {
         title={t("reports.services.title")}
         description={t("reports.services.description")}
         icon={Layers}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <DateRangeFilter
-              value={range}
-              onChange={setRange}
-              variant="solid"
-            />
-            <CsvExportButton
+        action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
+        inline={
+          <CsvExportButton
               filename={`xizmatlar-${String(data?.from ?? "").slice(0, 10) || "davr"}`}
               title="Xizmatlar hisoboti"
               from={data?.from}
@@ -127,7 +122,6 @@ export function ReportsServicesPage() {
                   "Qayta yuvish %": row.rewashRate})) ?? []
               }
             />
-          </div>
         }
       />
 <ChannelScopeTabs

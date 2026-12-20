@@ -27,7 +27,7 @@ export function OwnerAccountPage() {
         title={t('nav.ownerAccount')}
         description={t('cashboxes.owner.pageDescription')}
         icon={UserRound}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
       {isLoading ? <LoadingState kind="data" /> : <OwnerAccountCard places={sortMoneyPlaces(places ?? [])} />}
       <section className="space-y-3">

@@ -533,6 +533,7 @@ export const uzCyrl: TranslationSchema = {
       copyright: '© 2026 Cleanet',
     },
     actions: {
+      new: 'Янги',
       save: 'Сақлаш',
       saving: 'Сақланмоқда...',
       copy: 'Нусхалаш',
@@ -636,6 +637,17 @@ export const uzCyrl: TranslationSchema = {
     emptyFiltered: {
       title: 'Натижа топилмади',
       description: 'Танланган фильтрларга мос ёзув йўқ. Фильтрларни ўзгартириб ёки тозалаб кўринг.',
+    },
+    dateField: {
+      pick: 'Сана',
+      time: 'Вақт',
+      openClock: 'Соатни танлаш',
+      hour: 'Соат',
+      minute: 'Дақиқа',
+      needTime: 'Вақтни ҳам киритинг',
+      needDate: 'Санани ҳам танланг',
+      prevYear: 'Олдинги йил',
+      nextYear: 'Кейинги йил',
     },
     dateFilter: {
       label: 'Вақт',
@@ -2153,6 +2165,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   insights: {
+    askAiShort: 'AI таҳлил',
     problems: {
       resolvedBadge: 'Ҳал бўлди',
       sub: 'Таҳлил ҳар соатда янгиланади. Қаторни боссангиз — исбот ва кейинги қадам.',
@@ -2846,6 +2859,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   nav: {
+    platformOutboxShort: 'Навбат',
     sections: {
       daily: "Кундалик иш",
       money: "Молия",
@@ -4053,6 +4067,7 @@ export const uzCyrl: TranslationSchema = {
     accrualDetail: 'Давр таркиби',
   },
   payroll: {
+    accountsShort: 'Ҳисоблар',
     cancelAdjustment: {
       titleBonus: 'Мукофотни бекор қилиш',
       titlePenalty: 'Жаримани бекор қилиш',
@@ -7881,6 +7896,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   orders: {
+    card: { open: 'Буюртмани очиш', callCustomer: 'Мижозга қўнғироқ' },
     title: 'Буюртмалар',
     description: 'Барча буюртмалар рўйхати ва ҳолати',
     searchPlaceholder: 'Буюртма № ёки мижоз',
@@ -8464,6 +8480,7 @@ export const uzCyrl: TranslationSchema = {
       },
     },
     allCalls: {
+      logCallShort: 'Қайд этиш',
       logCall: 'Қўнғироқ қайд этиш',
       searchPlaceholder: 'Мижоз, телефон ёки изоҳ',
       empty: {
@@ -11284,6 +11301,7 @@ export const uzCyrl: TranslationSchema = {
     driver: { pickup: 'Олиб кетишда бажаринг', delivery: 'Етказганда бажаринг' },
   },
   linePage: {
+    setupShort: 'Созлаш',
     washing: 'Ювилмоқда',
     packing: 'Қадоқланмоқда',
     assign: 'Ходим тайинлаш',
@@ -13494,6 +13512,8 @@ export const uzCyrl: TranslationSchema = {
       smsPage: {
         switchLabel: 'SMS юбориш',
         switchOffHint: 'Ҳозир ҳеч қандай SMS кетмайди. Ходимлар паролни фақат Telegram орқали тиклайди, браузердан Кабинетга кириш ёпиқ.',
+        switchConfirmTitle: 'SMS тўхтатилсинми?',
+        switchConfirmAction: 'Тўхтатиш',
         switchConfirm: 'Барча SMS’ларни тўхтатасизми? Ходим кодлари ва мижоз хабарлари кетмайди.',
         pausedBadge: 'Тўхтатилган',
         subtitle: "Ходим ва мижоз кодлари, буюртма ва акция SMS’лари шу Eskiz ҳисобидан кетади.",
@@ -13802,6 +13822,8 @@ export const uzCyrl: TranslationSchema = {
       metaVerifyTokenHint: '3-қадам «Configure webhooks» → Verify token. App ID сақланганда ўзи яратилади.',
       metaVerifyTokenMissing: 'App ID сақлангач пайдо бўлади',
       metaRegenerate: 'Янги сўз яратиш',
+      metaRegenerateTitle: 'Янги сўз яратилсинми?',
+      metaRegenerateAction: 'Янгилаш',
       metaRegenerateConfirm: 'Эски сўз ишламай қолади — Meta панелида ҳам янгилаш керак. Давом этасизми?',
       metaUrlMissing: 'Аввал API манзилини сақланг (Созламалар → Бот)',
       metaCopied: 'Нусхаланди',
@@ -15397,6 +15419,7 @@ export const uzCyrl: TranslationSchema = {
       },
       placeholder: 'Акция ёки янгилик матнини ёзинг',
       tooLong: 'Жуда узун — 2 SMS’дан ошмасин, қисқартиринг.',
+      removeConfirmTitle: 'Матн ўчирилсинми?',
       removeConfirm: 'Матн бу ердан ўчади, лекин Eskiz кабинетида қолади — Eskiz ўчиришга рухсат бермайди, у ердан ўзингиз ўчиринг. Юборилган жўнатмалар натижаси сақланади. Ўчирасизми?',
       add: 'Матн қўшиш',
       editTitle: 'Матнни тузатиш',

@@ -192,14 +192,9 @@ export function ReportsWorkforcePage() {
         title={t("reports.workforce.title")}
         description={t("reports.workforce.description")}
         icon={UserRoundSearch}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <DateRangeFilter
-              value={range}
-              onChange={setRange}
-              variant="solid"
-            />
-            {staffPay ? (
+        action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
+        inline={
+          staffPay ? (
             <CsvExportButton
               filename={`xodimlar-${String(data?.from ?? "").slice(0, 10) || "davr"}`}
               title="Xodimlar ish haqi"
@@ -223,8 +218,7 @@ export function ReportsWorkforcePage() {
                   Buyumlar: row.workCount})) ?? []
               }
             />
-            ) : null}
-          </div>
+            ) : null
         }
       />
 <ChannelScopeTabs

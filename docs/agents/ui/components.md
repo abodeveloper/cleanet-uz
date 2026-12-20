@@ -135,7 +135,8 @@ alone is for screen readers only. KEEP `aria-label` too (mobile/keyboard). No gu
 `components/common/DetailPage.tsx` (agreed 2026-11-28; the sketch is an internal
 claude.ai artifact «Umumiy andoza», may not open outside). For ONE record's page
 (customer, employee, vehicle, cash place, announcement …) and its edit form:
-- `DetailHeader`: a «← <list name>» link («← Ro'yxat nomi») ABOVE the title; identity (picture/icon,
+- `DetailHeader`: `BackButton` «←» at the LEFT of the title (owner, 2026-12-20; it was a link
+  above the title, see `phone.md` «Back»); identity (picture/icon,
   title, status chips `DetailStatus`, icon facts `DetailFact`); on the right ONE main
   button + «⋯».
 - optional summary row, then `DetailLayout`: sections on the left, «Ma'lumot»
@@ -236,13 +237,28 @@ Palette from the logo: green, black, white.
   «ready». A selected segment tab and the current page number are BLACK (soft grey
   in dark theme): with both green nobody saw which one was the action.
 - `PageHeader`: the icon stands in the title row, green, without a tinted tile.
-- List page: search, filters, table and pagination sit in ONE card (`ListToolbar`,
-  `PaginatedListView` with `toolbar`). Filters are grey; an active one has a black border
-  and its own ✕ (`ClearMark`). Used on `/orders`; other lists move over one by one.
+- List page (owner, 2026-12-20: the `/orders` look on EVERY list): search, filters, table
+  and pagination sit in ONE card, `PaginatedListView` `toolbar`; a list assembled by hand uses
+  `ListCard`. Rows that are separate work cards keep the search in its own card (`bare` +
+  `above`). `ListToolbar` looks the same in both: filters are grey and show only their name; an
+  active one has a black border and its own ✕ (`ClearMark`). A filter whose empty value is not
+  «all» needs `emptyLabel`. Segment tabs are as wide as their content on a computer
+  (`segmentTabsShell`). A table wider than the page pins its main column (`pinned` on
+  `TableHead` and `TableCell`). Rejected: a separate card for the search with white selects
+  («Aksiya SMS:…» was cut), tabs stretched over the full row.
+- A card standing on the page is plain `Card`: white, solid line (owner, 2026-12-20). No
+  dashed line, fade to grey or see-through fill there: it melted into the page. Dashed is only
+  for an «add» button. Rejected: the faded dashed card `EmptyState` used to draw.
 - Every order stage has its own colour and icon in the status badge. A restyle never drops
   icons, warnings or units that were already there.
 - Date range: presets plus a two-month calendar (`range-calendar.tsx`, one month on a
   phone). Own grid (`calendar-grid.ts`): no new dependency.
+- Date and time inputs (owner, 2026-12-20): `DateField`, `DateTimeField` (`date-field.tsx`) and
+  `TimeField` (`time-field.tsx`); `FormInput` picks them by `type`. Values stay `YYYY-MM-DD`,
+  `HH:mm`, `YYYY-MM-DDTHH:mm`; a half-filled date+time is empty and says what is missing.
+  Rejected: native inputs (phone language, AM/PM), `react-day-picker` (a dependency), a
+  time list only (attendance needs 08:47). The Kabinet keeps its own birthday input.
+  Confirm with `ConfirmDialog`, never `window.confirm`.
 - **AI assistant:** a soft green borderless pill in the header; the label stays (a bare
   icon says nothing to a new employee). The sheen runs once in 7 s and not under reduced
   motion. Rejected: the floating corner button (it covered the last table columns), grey

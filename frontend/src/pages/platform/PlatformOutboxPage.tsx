@@ -112,8 +112,8 @@ export function PlatformOutboxPage() {
       </div>
 
       <PaginatedListView<OutboxRow>
-        above={
-          <>
+        toolbar={
+          <div className="space-y-3">
             <ListToolbar
               search={search}
               onSearchChange={setSearch}
@@ -157,7 +157,7 @@ export function PlatformOutboxPage() {
                 </Button>
               </div>
             )}
-          </>
+          </div>
         }
         queryKey={['platform', 'outbox', params]}
         url="/platform/outbox"

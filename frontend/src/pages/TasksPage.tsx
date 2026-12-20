@@ -37,7 +37,7 @@ function TasksPageHeader({
       title={title}
       description={description}
       icon={ClipboardList}
-      action={<StatusGlossaryDialog variant={glossaryVariant} />}
+      help={(compact) => <StatusGlossaryDialog compact={compact} variant={glossaryVariant} />}
     />
   );
 }

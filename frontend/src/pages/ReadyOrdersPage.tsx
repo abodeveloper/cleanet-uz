@@ -195,12 +195,12 @@ export function ReadyOrdersPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('tasks.operator.title')}
         description={t('tasks.operator.description')}
         icon={PackageCheck}
-        action={<StatusGlossaryDialog variant="operator" />}
+        help={(compact) => <StatusGlossaryDialog compact={compact} variant="operator" />}
       />
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
         <div className={segmentTabsShell}>

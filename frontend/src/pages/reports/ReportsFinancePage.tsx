@@ -171,14 +171,9 @@ export function ReportsFinancePage() {
         title={t("reports.finance.title")}
         description={t("reports.finance.description")}
         icon={PieChart}
-        action={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <DateRangeFilter
-              value={range}
-              onChange={setRange}
-              variant="solid"
-            />
-            <CsvExportButton
+        action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
+        inline={
+          <CsvExportButton
               filename={`xarajatlar-${String(data?.from ?? "").slice(0, 10) || "davr"}`}
               title="Xarajatlar (kategoriya bo'yicha)"
               from={data?.from}
@@ -191,7 +186,6 @@ export function ReportsFinancePage() {
                   "Daromad %": row.percentOfRevenue ?? ""})) ?? []
               }
             />
-          </div>
         }
       />
 {isLoading || !data ? (

@@ -24,9 +24,8 @@ import {
   type Vehicle,
   type VehicleFilter,
 } from "@/modules/driver-tracking";
-import { EmptyState, UserAvatar } from "@/components/common";
+import { EmptyState, ListCard, UserAvatar } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,6 +61,7 @@ import { PlateNumber } from "./PlateNumber";
  * qaysi mashina «tirik» ekanini ko'radi.
  */
 export function VehicleTable({
+  toolbar,
   vehicles,
   now,
   filter,
@@ -70,6 +70,7 @@ export function VehicleTable({
   onOpen,
   onAction,
 }: {
+  toolbar: React.ReactNode;
   vehicles: Vehicle[];
   now: number;
   filter: VehicleFilter;
@@ -115,15 +116,17 @@ export function VehicleTable({
   }, [vehicles, now, t, filter, query, placeOf]);
 
   // Mashina umuman yo'q holatni sahifa o'zi chizadi (hamma bo'limda bir xil);
-  // bu yerda faqat qidiruv/filtr hech narsa topmagani. EmptyState o'z kartasini
-  // chizadi — Card ichiga o'ralsa karta ichida karta bo'lib qolardi.
+  // bu yerda faqat qidiruv/filtr hech narsa topmagani.
   if (rows.length === 0) {
-    return <EmptyState icon={Car} scene="searchEmpty" title={t("vehicles.nothingFound")} />;
+    return (
+      <ListCard toolbar={toolbar} total={0} padded>
+        <EmptyState bare icon={Car} scene="searchEmpty" title={t("vehicles.nothingFound")} />
+      </ListCard>
+    );
   }
 
   return (
-    <Card className="overflow-hidden shadow-[var(--shadow-card)]">
-      <CardContent className="p-0">
+    <ListCard toolbar={toolbar} total={rows.length}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -392,8 +395,7 @@ export function VehicleTable({
             ))}
           </TableBody>
         </Table>
-      </CardContent>
-    </Card>
+    </ListCard>
   );
 }
 

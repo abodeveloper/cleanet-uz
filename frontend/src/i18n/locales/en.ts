@@ -533,6 +533,7 @@ export const en: TranslationSchema = {
       copyright: '© 2026 Cleanet',
     },
     actions: {
+      new: 'New',
       save: 'Save',
       saving: 'Saving...',
       copy: 'Copy',
@@ -636,6 +637,17 @@ export const en: TranslationSchema = {
     emptyFiltered: {
       title: 'No results found',
       description: 'No records match the selected filters. Try adjusting or clearing them.',
+    },
+    dateField: {
+      pick: 'Date',
+      time: 'Time',
+      openClock: 'Pick a time',
+      hour: 'Hour',
+      minute: 'Minute',
+      needTime: 'Enter the time too',
+      needDate: 'Pick the date too',
+      prevYear: 'Previous year',
+      nextYear: 'Next year',
     },
     dateFilter: {
       label: 'Time',
@@ -2153,6 +2165,7 @@ export const en: TranslationSchema = {
     },
   },
   insights: {
+    askAiShort: 'AI review',
     problems: {
       resolvedBadge: 'Resolved',
       sub: 'Analysis refreshes every hour. Click a row for the evidence and next step.',
@@ -2846,6 +2859,7 @@ export const en: TranslationSchema = {
     },
   },
   nav: {
+    platformOutboxShort: 'Queue',
     sections: {
       daily: "Daily work",
       money: "Finance",
@@ -4043,6 +4057,7 @@ export const en: TranslationSchema = {
     accrualDetail: 'Period composition',
   },
   payroll: {
+    accountsShort: 'Accounts',
     cancelAdjustment: {
       titleBonus: 'Cancel bonus',
       titlePenalty: 'Cancel penalty',
@@ -7855,6 +7870,7 @@ export const en: TranslationSchema = {
     },
   },
   orders: {
+    card: { open: 'Open order', callCustomer: 'Call customer' },
     title: 'Orders',
     description: 'List of all orders and their status',
     searchPlaceholder: 'Order № or customer',
@@ -8438,6 +8454,7 @@ export const en: TranslationSchema = {
       },
     },
     allCalls: {
+      logCallShort: 'Log call',
       logCall: 'Log a call',
       searchPlaceholder: 'Customer, phone or note',
       empty: {
@@ -11252,6 +11269,7 @@ export const en: TranslationSchema = {
     driver: { pickup: 'Do this at pickup', delivery: 'Do this at delivery' },
   },
   linePage: {
+    setupShort: 'Set up',
     washing: 'Being washed',
     packing: 'Being packed',
     assign: 'Assign worker',
@@ -13461,6 +13479,8 @@ export const en: TranslationSchema = {
       smsPage: {
         switchLabel: 'Sending SMS',
         switchOffHint: 'No SMS is sent right now. Staff reset passwords via Telegram only, browser sign-in to the Kabinet is closed.',
+        switchConfirmTitle: 'Pause SMS?',
+        switchConfirmAction: 'Pause',
         switchConfirm: 'Pause all SMS? Staff codes and customer messages will not be sent.',
         pausedBadge: 'Paused',
         subtitle: "Staff and customer codes, order SMS and campaigns go out from this Eskiz account.",
@@ -13768,6 +13788,8 @@ export const en: TranslationSchema = {
       metaVerifyTokenHint: 'Step 3 «Configure webhooks» → Verify token. Created automatically once the App ID is saved.',
       metaVerifyTokenMissing: 'Appears once the App ID is saved',
       metaRegenerate: 'Create a new token',
+      metaRegenerateTitle: 'Create a new token?',
+      metaRegenerateAction: 'Regenerate',
       metaRegenerateConfirm: 'The old token will stop working — update it in the Meta dashboard too. Continue?',
       metaUrlMissing: 'Save the API address first (Settings → Bot)',
       metaCopied: 'Copied',
@@ -15359,6 +15381,7 @@ export const en: TranslationSchema = {
       },
       placeholder: 'Write the promo or news text',
       tooLong: 'Too long — keep it within 2 SMS, shorten it.',
+      removeConfirmTitle: 'Delete the text?',
       removeConfirm: 'The text is deleted here but stays in the Eskiz account — Eskiz does not allow deleting via API, delete it there yourself. Results of past sends are kept. Delete?',
       add: 'Add text',
       editTitle: 'Fix text',

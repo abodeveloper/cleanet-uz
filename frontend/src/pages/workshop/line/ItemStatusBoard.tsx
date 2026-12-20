@@ -121,13 +121,14 @@ export function ItemStatusBoard({
       </div>
       <p className="text-sm text-muted-foreground">{t('linePage.status.hint')}</p>
 
-      <ol className="flex flex-wrap items-stretch gap-1.5 sm:gap-0">
+      {/* Telefonda 3 tadan ikki qator: bitta qatorda olti katak ustma-ust chiqardi. */}
+      <ol className="grid grid-cols-3 gap-1.5 sm:flex sm:items-stretch sm:gap-0">
         {pipe.map((p, i) => (
-          <li key={p.key} className="flex min-w-0 flex-1 items-center gap-1.5">
+          <li key={p.key} className="flex min-w-0 items-stretch gap-1.5 sm:flex-1 sm:items-center">
             {i ? <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/50 sm:block" aria-hidden /> : null}
             <Link
               to={p.to}
-              className="flex min-w-[4.5rem] flex-1 flex-col rounded-xl bg-card px-3 py-2.5 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40"
+              className="flex min-w-0 flex-1 flex-col rounded-xl bg-card px-3 py-2.5 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40"
             >
               <span className="text-2xl font-semibold tabular-nums leading-tight">{p.value}</span>
               <span className="mt-0.5 text-xs text-muted-foreground">{p.label}</span>

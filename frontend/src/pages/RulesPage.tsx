@@ -144,50 +144,40 @@ export function RulesPage() {
         title={t('rules.title')}
         description={t('rules.description')}
         icon={BookMarked}
-        action={
-          canEdit ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                onClick={() => {
+        primary={
+          canEdit
+            ? {
+                label: t('rules.addSection'),
+                shortLabel: t('common.actions.add'),
+                icon: Plus,
+                outline: true,
+                onClick: () => {
                   setEditing(null);
                   setDialogOpen(true);
-                }}
-              >
-                <Plus className="size-4" />
-                {t('rules.addSection')}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={announce.isPending}
-                onClick={() =>
-                  announce
-                    .mutateAsync(undefined)
-                    .then((res) =>
-                      toast.success(
-                        t('rules.announced', { count: res.notified }),
-                      ),
-                    )
-                }
-              >
-                <Send className="size-4" />
-                {t('rules.announce')}
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon">
-                    <MoreVertical className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setResetAllOpen(true)}>
-                    <RotateCcw className="size-4" />
-                    {t('rules.resetAll')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ) : undefined
+                },
+              }
+            : null
+        }
+        menu={
+          canEdit
+            ? [
+                {
+                  label: t('rules.announce'),
+                  icon: Send,
+                  disabled: announce.isPending,
+                  onClick: () =>
+                    void announce
+                      .mutateAsync(undefined)
+                      .then((res) => toast.success(t('rules.announced', { count: res.notified }))),
+                },
+                {
+                  label: t('rules.resetAll'),
+                  icon: RotateCcw,
+                  overflow: true,
+                  onClick: () => setResetAllOpen(true),
+                },
+              ]
+            : []
         }
       />
 

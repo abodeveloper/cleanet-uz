@@ -284,9 +284,9 @@ export function WashLinePage() {
         description={line ? t('washLines.summary', { items, people }) : t('washLines.looseHint')}
         actions={
           line ? (
-            <Button variant="outline" onClick={() => setEditing(true)}>
+            <Button variant="outline" className="phone-icon" onClick={() => setEditing(true)}>
               <Pencil className="size-4" />
-              {t('common.actions.edit')}
+              <span>{t('common.actions.edit')}</span>
             </Button>
           ) : undefined
         }

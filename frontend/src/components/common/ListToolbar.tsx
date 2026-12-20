@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { useContext, useState, type ReactNode } from 'react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import {
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { embeddedFilterClass, ListToolbarContext } from './list-toolbar-context';
+import { InListCardContext, ListToolbarContext, toolbarFilterClass } from './list-toolbar-context';
 import type { ListSortConfig } from './list-sort';
 import { ClearMark } from './ClearMark';
 import { AppliedFilter, FilterChoice, FilterSection, FilterSheet } from './FilterSheet';
@@ -46,7 +46,7 @@ export interface ListFilterConfig {
    * ro'yxat «barchasi» deb turadi-yu, aslida filtrlab ko'rsatadi.
    */
   emptyLabel?: string;
-  /** Filtr yonidagi kichik «?» tugma (`embedded` da). */
+  /** Filtr yonidagi kichik «?» tugma */
   help?: ReactNode;
 }
 
@@ -60,16 +60,7 @@ interface ListToolbarProps {
   onClear?: () => void;
   showClear?: boolean;
   children?: ReactNode;
-  /** Desktopda qidiruv/sana va select filterlarni alohida qatorga ajratadi. */
-  filterLayout?: 'inline' | 'stacked';
-  /**
-   * Jadval kartasining ICHIDA turadi (`PaginatedListView toolbar`): o'z
-   * kartasi yo'q, filtrlar esa kulrang — qidiruv maydoni bilan adashmasin.
-   * Tablarni shu qatorga qo'yish rad etilgan (egasi, 2026-12-18): tab,
-   * qidiruv va filtr bir xil oq quticha bo'lib aralashib ketgan edi.
-   */
-  embedded?: boolean;
-  /** Telefondagi filtr oynasida «Saralash» (`embedded` da). */
+  /** Telefondagi filtr oynasida «Saralash» */
   sort?: ListSortConfig;
   /** Shu filtrlar bo'yicha jami son — ro'yxat `PaginatedListView` bo'lmasa. */
   total?: number;
@@ -77,6 +68,13 @@ interface ListToolbarProps {
   resultsLabel?: (count: number) => string;
 }
 
+/**
+ * Qidiruv va filtr qatori — hamma ro'yxatda bir xil (egasi, 2026-12-20):
+ * filtrlar kulrang va qisqa nomli, qidiruv maydoni bilan adashmasin. Jadvalli
+ * ro'yxatda `ListCard` ichida turadi; qatorlari alohida karta bo'lsa — o'z
+ * kartasida. Tablarni shu qatorga qo'yish rad etilgan (2026-12-18): tab,
+ * qidiruv va filtr bir xil oq quticha bo'lib aralashib ketgan edi.
+ */
 export function ListToolbar({
   search,
   onSearchChange,
@@ -86,19 +84,17 @@ export function ListToolbar({
   onClear,
   showClear,
   children,
-  filterLayout = 'inline',
-  embedded = false,
   sort,
   resultsLabel,
   total,
 }: ListToolbarProps) {
   const { t } = useTranslation();
+  const inCard = useContext(InListCardContext);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const isPhone = useMediaQuery('(max-width: 639px)');
   const hasFilterControls = Boolean(
     dateFilter || filters?.length || children,
   );
-  const searchClear = (embedded || isPhone) && search;
 
   const searchInput = (
     <div className="relative min-w-0 flex-1">
@@ -107,10 +103,10 @@ export function ListToolbar({
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder={searchPlaceholder ?? t("common.search.placeholder")}
-        className={cn("pl-9", searchClear && "pr-9")}
+        className={cn("pl-9", search && "pr-9")}
         aria-label={t("common.search.label")}
       />
-      {searchClear ? (
+      {search ? (
         <ClearMark
           label={t("common.search.label")}
           onClear={() => onSearchChange("")}
@@ -130,15 +126,13 @@ export function ListToolbar({
     >
       <SelectTrigger
         className={cn(
-          "w-full min-w-0",
-          embedded
-            ? cn("sm:w-auto sm:max-w-[200px]", embeddedFilterClass(filter.value !== ""))
-            : "sm:w-[180px] sm:min-w-[140px]",
+          "w-full min-w-0 sm:w-auto sm:max-w-[200px]",
+          toolbarFilterClass(filter.value !== ""),
         )}
         aria-label={filter.label}
       >
-        {embedded && filter.value === "" ? (
-          <span>{filter.label}</span>
+        {filter.value === "" ? (
+          <span>{filter.emptyLabel ?? filter.label}</span>
         ) : (
           <SelectValue placeholder={filter.label} />
         )}
@@ -156,7 +150,6 @@ export function ListToolbar({
       </SelectContent>
     </Select>
     );
-    if (!embedded) return select;
     return (
       <div key={filter.key} className="flex min-w-0 items-center gap-0.5">
         <div className="relative min-w-0">
@@ -169,20 +162,6 @@ export function ListToolbar({
       </div>
     );
   });
-
-  const clearButton =
-    showClear && onClear ? (
-      <Button
-        // Yashil faqat asosiy amalniki — tozalash yordamchi ish.
-        variant="outline"
-        type="button"
-        className="px-3"
-        onClick={onClear}
-      >
-        <X className="size-4" />
-        {t("common.filters.clear")}
-      </Button>
-    ) : null;
 
   if (isPhone) {
     const sorted = sort && sort.value !== sort.defaultValue;
@@ -278,7 +257,7 @@ export function ListToolbar({
         </FilterSheet>
       </div>
     );
-    return embedded ? (
+    return inCard ? (
       phone
     ) : (
       <Card className="shadow-[var(--shadow-card)]">
@@ -287,50 +266,29 @@ export function ListToolbar({
     );
   }
 
-  if (embedded) {
-    // Umumiy «Tozalash» YO'Q (egasi, 2026-12-18): natija topilmasa pastda
-    // xuddi shu tugma chiqib, ikkita bo'lib qolardi. Har filtr o'z ✕ i bilan.
-    return (
-      <ListToolbarContext.Provider value="embedded">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          {/* Filtrlardan ortgan joy qidiruvniki (egasi, 2026-12-20). */}
-          <div className="flex min-w-0 sm:min-w-64 sm:flex-1">{searchInput}</div>
-          {hasFilterControls ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {dateFilter}
-              {filterSelects}
-              {children}
-            </div>
-          ) : null}
-        </div>
-      </ListToolbarContext.Provider>
-    );
-  }
-
-  const panel =
-    hasFilterControls || clearButton ? (
+  // Umumiy «Tozalash» YO'Q (egasi, 2026-12-18): natija topilmasa pastda
+  // xuddi shu tugma chiqib, ikkita bo'lib qolardi. Har filtr o'z ✕ i bilan.
+  const row = (
+    <ListToolbarContext.Provider value="row">
       <div className="flex flex-wrap items-center gap-2">
-        {dateFilter}
-        {filterSelects}
-        {children}
-        {clearButton}
+        {/* Filtrlardan ortgan joy qidiruvniki (egasi, 2026-12-20). */}
+        <div className="flex min-w-64 flex-1">{searchInput}</div>
+        {hasFilterControls ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {dateFilter}
+            {filterSelects}
+            {children}
+          </div>
+        ) : null}
       </div>
-    ) : null;
-
-  return (
-    <ListToolbarContext.Provider value={true}>
-      <Card className="shadow-[var(--shadow-card)]">
-        <CardContent
-          className={cn(
-            'flex flex-col gap-3 p-4',
-            filterLayout === 'inline' && 'lg:flex-row lg:items-center',
-          )}
-        >
-          <div className="flex min-w-0 flex-1">{searchInput}</div>
-          {panel}
-        </CardContent>
-      </Card>
     </ListToolbarContext.Provider>
+  );
+  return inCard ? (
+    row
+  ) : (
+    <Card className="shadow-[var(--shadow-card)]">
+      <CardContent className="p-3">{row}</CardContent>
+    </Card>
   );
 }
 

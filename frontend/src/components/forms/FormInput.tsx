@@ -10,6 +10,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { PhoneInput } from '@/components/ui/phone-input';
+import { DateField, DateTimeField } from '@/components/ui/date-field';
 import { MoneyInput } from '@/components/ui/money-input';
 import { PhoneCheckingStatus } from '@/components/customers/PhoneCheckingStatus';
 import { useTranslation } from '@/i18n';
@@ -83,6 +84,16 @@ export function FormInput<T extends FieldValues>({
                 onBlur={field.onBlur}
                 name={field.name}
                 ref={field.ref}
+              />
+            ) : type === 'date' ? (
+              <DateField {...field} value={field.value ?? ''} disabled={disabled} />
+            ) : type === 'datetime-local' ? (
+              <DateTimeField
+                value={field.value ?? ''}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                ref={field.ref}
+                disabled={disabled}
               />
             ) : type === 'password' ? (
               <PasswordInput

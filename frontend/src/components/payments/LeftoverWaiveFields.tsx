@@ -5,6 +5,7 @@ import {
   HandCoins,
   type LucideIcon,
 } from 'lucide-react';
+import { DateField } from '@/components/ui/date-field';
 import { MoneyInput } from '@/components/ui/money-input';
 import { WaiverTypePicker } from '@/components/payments/WaiverTypePicker';
 import {
@@ -266,12 +267,10 @@ export function LeftoverWaiveFields({
                 ? t('customers.debt.dueDateHint')
                 : t('orderDetail.paymentDialog.dueDateLabel'))}
           </label>
-          <input
-            type="date"
+          <DateField
             value={debtDueAt}
             disabled={disabled}
-            onChange={(e) => onDebtDueAtChange(e.target.value)}
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
+            onChange={(next) => onDebtDueAtChange(next)}
           />
         </div>
       ) : null}

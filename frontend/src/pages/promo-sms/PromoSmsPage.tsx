@@ -79,15 +79,6 @@ export function PromoSmsPage() {
   const canSend = !off && approved > 0 && o?.rulesAccepted !== false;
   // Sarlavhadagi tugma faqat jo'natmalar bor va yuborish mumkin bo'lganda: bo'sh
   // sahifada keyingi to'g'ri qadamni «3 qadam» kartasi o'zi aytadi (takror tugma yo'q).
-  const newButton = !hasCampaigns || !canSend ? undefined : (
-    <Button asChild>
-      <Link to="/promo-sms/new">
-        <Plus className="size-4" />
-        {t('smsCampaigns.new')}
-      </Link>
-    </Button>
-  );
-
   const setupInput = {
     rules: o?.rulesAccepted !== false,
     texts: texts.length,
@@ -105,7 +96,7 @@ export function PromoSmsPage() {
         title={t('smsCampaigns.pageTitle')}
         description={t('smsCampaigns.pageSubtitle')}
         icon={MessageSquareText}
-        action={newButton}
+        primary={hasCampaigns && canSend ? { label: t('smsCampaigns.new'), shortLabel: t('common.actions.new'), icon: Plus, to: '/promo-sms/new' } : null}
       />
 
       {off ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}

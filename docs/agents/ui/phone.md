@@ -1,6 +1,6 @@
 # Phone screens and page help
 
-Applies to: `frontend/src/components/common/ListToolbar.tsx`, `frontend/src/components/common/FilterSheet.tsx`, `frontend/src/components/common/list-sort.ts`, `frontend/src/pages/tasks/TaskCardFooter.tsx`, `frontend/src/components/layout/HeaderUserMenu.tsx`, `frontend/src/index.css`
+Applies to: `frontend/src/components/common/ListToolbar.tsx`, `frontend/src/components/common/FilterSheet.tsx`, `frontend/src/components/common/list-sort.ts`, `frontend/src/components/common/HeaderActions.tsx`, `frontend/src/components/orders/OrderPhoneCard.tsx`, `frontend/src/pages/tasks/TaskCardFooter.tsx`, `frontend/src/components/layout/HeaderUserMenu.tsx`, `frontend/src/index.css`
 Guard specs: none — check with `scripts/ui-check.mjs` (skill `ui-check`)
 Last verified: 2026-12-20
 
@@ -15,13 +15,32 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   on `<main>` (breaks `sticky` panels).
 - A list table becomes cards (2026-12-19): `<Table phone="cards">` shows the first named
   column as the title, the rest under it in two columns with their names, actions last; only
-  the sort buttons of the header stay. Names come from the header (`cardCells`). Comparison
+  the sort buttons of the header stay. These rows stay GLUED in one frame and desktop stays a
+  table: separate cards are for `/orders` only (owner, 2026-12-20). Names come from the header (`cardCells`). Comparison
   tables in reports keep `phone="scroll"`. The order list has its own card,
-  `OrderPhoneCard`, built from the SAME cells, so no badge or warning is lost. Rejected: a
+  `OrderPhoneCard` (next item). Rejected: a
   12-column table scrolled sideways; a hand-written `label` on every cell.
+- Order card (owner, 2026-12-20): each order is a SEPARATE card (`PaginatedListView`
+  `phoneCards`; glued rows were rejected) with only what a decision needs: number, urgent or
+  on-site badge, customer, sum, balance, status, ONE deadline line and the warnings. Place of
+  work, all dates, created time, call and delete are in the «⋯» sheet. A tap on the card opens
+  the order. Rejected: a tap opening the sheet (one more tap to reach the order); delete on the
+  card (pressed by accident).
 - The header has no menu button: the menu is «Boshqa» in the bottom bar, which is highlighted
   when the open page is not one of the bottom tabs. The header shows the brand and company.
-- Header actions fill their row (`PageHeader`); `MetricCard` goes two per row, the label wraps
+- Page actions (owner, 2026-12-20): `PageHeader` `primary` is ONE button next to the title
+  with a short name on phone («Yangi»), `menu` goes under «⋯»; desktop shows them all.
+  `outline` marks a single secondary action, `overflow` keeps a rare one under «⋯» on desktop
+  too. `help` is a «?» by the title on phone and a named button on desktop. `inline` is for a
+  button that is an icon on phone (`.phone-icon`: Excel export, refresh); its name stays in a
+  `<span>` for a screen reader. `action` is only for a control that needs its own row: the date
+  range of a report. Rejected: every button in its own full row — it pushed the list down by two.
+- Back (owner, 2026-12-20): `BackButton`, a 40 px «←» at the LEFT of the title, the list name
+  under the title unless the page has its own description; the same on desktop, on every inner
+  page and form (`PageHeader` `back`, `DetailHeader`). «Amallar» of a record is «⋯» at the right
+  of the title. Rejected: a link above the title (20 px high, hard to tap) and a full-width
+  «Orqaga» button on forms.
+- `MetricCard` goes two per row, the label wraps
   and is never cut, an odd last card takes the full row.
 - Filters open in ONE bottom sheet (`FilterSheet`, owner 2026-12-20): choices are visible
   buttons, the calendar opens only under «Boshqa oraliq», sorting is there too (`ListToolbar`
@@ -30,8 +49,8 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   Chosen filters stay under the search, each with its ✕. The button is an icon: with a label
   the search was too narrow (owner, 2026-12-20). Desktop keeps filters in a row and the
   search takes the rest of the width.
-  Every `ListToolbar` does this; give it to the list as `PaginatedListView` `above` (or pass
-  `total`), otherwise the button has no count. `DateRangeFilter` alone opens its own sheet.
+  Every `ListToolbar` does this; give it to the list as `PaginatedListView` `toolbar` or
+  `above`, or to `ListCard` (or pass `total`), otherwise the button has no count. `DateRangeFilter` alone opens its own sheet.
   Rejected: a sheet on desktop too (one click more for nothing); filters unfolding above the
   list (they pushed it down and the calendar was cut off).
 - `/orders` has NO status filter (owner, 2026-12-20): the stage tabs and «Diqqat» are enough.

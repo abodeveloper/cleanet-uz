@@ -63,7 +63,7 @@ export function AnnouncementsPage() {
         title={t('announcements.title')}
         description={t('announcements.subtitle')}
         icon={Megaphone}
-        action={newButton}
+        primary={{ label: t('announcements.new'), shortLabel: t('common.actions.new'), icon: Plus, to: '/announcements/new' }}
       />
 
       {isLoading ? (

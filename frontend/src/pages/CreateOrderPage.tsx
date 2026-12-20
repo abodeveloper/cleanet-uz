@@ -5,12 +5,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   CalendarClock,
   Check,
   Clock3,
   Factory,
-  Handshake,
   MapPin,
   PhoneOff,
   ShoppingBag,
@@ -37,6 +35,7 @@ import {
   FormSelect,
   FormTextarea,
 } from "@/components/forms";
+import { DateTimeField } from "@/components/ui/date-field";
 import { Form } from "@/components/ui/form";
 import {
   countsWorkingDays,
@@ -56,7 +55,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatPhoneOrDash } from "@/lib/phone";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -481,13 +479,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       <PageHeader
         title={t("operatorCall.title")}
         description={t("operatorCall.description")}
-        icon={Handshake}
-        action={
-          <Button variant="outline" onClick={() => navigate("/orders")}>
-            <ArrowLeft size={16} />
-            {t("common.actions.back")}
-          </Button>
-        }
+        back={{ to: "/orders", label: t("nav.orders") }}
       />
       )}
 
@@ -1123,11 +1115,10 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                           <label className="mb-1 block text-sm font-medium">
                             {t("createOrder.fields.onSiteScheduledAt")}
                           </label>
-                          <Input
-                            type="datetime-local"
+                          <DateTimeField
                             value={onSiteScheduledAt}
-                            onChange={(e) =>
-                              form.setValue("onSiteScheduledAt", e.target.value)
+                            onChange={(next) =>
+                              form.setValue("onSiteScheduledAt", next)
                             }
                           />
                           {/*
@@ -1311,11 +1302,10 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                       <label className="mb-1 block text-sm font-medium">
                         {t("operatorCall.fields.scheduledAt")}
                       </label>
-                      <Input
-                        type="datetime-local"
+                      <DateTimeField
                         value={followUpScheduledAt}
-                        onChange={(e) =>
-                          form.setValue("followUpScheduledAt", e.target.value)
+                        onChange={(next) =>
+                          form.setValue("followUpScheduledAt", next)
                         }
                       />
                     </div>

@@ -127,10 +127,10 @@ import {
   type AdvanceDialogMode,
 } from "@/modules/payments";
 import { nonCashTenderMissingReceipt } from "@/modules/payments/utils/tender-receipt";
+import { DateTimeField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -2183,11 +2183,10 @@ export function DriverTaskCard({
                           <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
                             {t("tasks.warehouse.expectedLabel")}
                           </label>
-                          <Input
-                            type="datetime-local"
+                          <DateTimeField
                             value={returnExpectedAt}
-                            onChange={(e) =>
-                              setReturnExpectedAt(e.target.value)
+                            onChange={(next) =>
+                              setReturnExpectedAt(next)
                             }
                           />
                         </div>

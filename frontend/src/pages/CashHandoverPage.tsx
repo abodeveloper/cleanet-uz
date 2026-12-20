@@ -533,7 +533,7 @@ export function CashHandoverPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <PageHeader
           title={t("cashHandover.title")}
           description={t("cashHandover.description")}
@@ -545,12 +545,12 @@ export function CashHandoverPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t("cashHandover.title")}
         description={t("cashHandover.description")}
         icon={Banknote}
-        action={<MoneyGuideButton />}
+        help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
       {payments?.length ? (

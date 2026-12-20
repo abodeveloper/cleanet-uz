@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, CircleAlert, CircleCheck, Lock } from 'lucide-react';
 import { DetailHeader, InfoCallout, LoadingState } from '@/components/common';
+import { DateField } from '@/components/ui/date-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -383,11 +384,11 @@ function PromotionForm({
         {form.duration === 'custom' || form.startsAt ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('promotions.form.startsAt')}>
-              <Input type="date" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
+              <DateField value={form.startsAt} onChange={(next) => set('startsAt', next)} />
             </Field>
             {form.duration === 'custom' ? (
               <Field label={t('promotions.form.endsAt')}>
-                <Input type="date" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
+                <DateField value={form.endsAt} onChange={(next) => set('endsAt', next)} />
               </Field>
             ) : null}
           </div>

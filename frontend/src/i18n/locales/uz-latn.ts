@@ -531,6 +531,7 @@ export const uzLatn = {
       copyright: '© 2026 Cleanet',
     },
     actions: {
+      new: 'Yangi',
       save: 'Saqlash',
       saving: 'Saqlanmoqda...',
       copy: 'Nusxalash',
@@ -634,6 +635,17 @@ export const uzLatn = {
     emptyFiltered: {
       title: 'Natija topilmadi',
       description: 'Tanlangan filtrlarga mos yozuv yo\'q. Filtrlarni o\'zgartirib yoki tozalab ko\'ring.',
+    },
+    dateField: {
+      pick: 'Sana',
+      time: 'Vaqt',
+      openClock: 'Soatni tanlash',
+      hour: 'Soat',
+      minute: 'Daqiqa',
+      needTime: 'Vaqtni ham kiriting',
+      needDate: 'Sanani ham tanlang',
+      prevYear: 'Oldingi yil',
+      nextYear: 'Keyingi yil',
     },
     dateFilter: {
       label: 'Vaqt',
@@ -2151,6 +2163,7 @@ export const uzLatn = {
     },
   },
   insights: {
+    askAiShort: 'AI tahlil',
     problems: {
       resolvedBadge: 'Hal bo‘ldi',
       sub: 'Tahlil har soatda yangilanadi. Qatorni bossangiz — isbot va keyingi qadam.',
@@ -2844,6 +2857,7 @@ export const uzLatn = {
     },
   },
   nav: {
+    platformOutboxShort: 'Navbat',
     sections: {
       daily: "Kundalik ish",
       money: "Moliya",
@@ -4057,6 +4071,7 @@ export const uzLatn = {
     accrualDetail: 'Davr tarkibi',
   },
   payroll: {
+    accountsShort: 'Hisoblar',
     cancelAdjustment: {
       titleBonus: 'Mukofotni bekor qilish',
       titlePenalty: 'Jarimani bekor qilish',
@@ -7891,6 +7906,7 @@ export const uzLatn = {
     },
   },
   orders: {
+    card: { open: 'Buyurtmani ochish', callCustomer: 'Mijozga qo‘ng‘iroq' },
     title: 'Buyurtmalar',
     description: "Barcha buyurtmalar ro'yxati va holati",
     searchPlaceholder: 'Buyurtma № yoki mijoz',
@@ -8475,6 +8491,7 @@ export const uzLatn = {
       },
     },
     allCalls: {
+      logCallShort: 'Qayd etish',
       logCall: 'Qo\'ng\'iroq qayd etish',
       searchPlaceholder: 'Mijoz, telefon yoki izoh',
       empty: {
@@ -11318,6 +11335,7 @@ export const uzLatn = {
     driver: { pickup: 'Olib ketishda bajaring', delivery: 'Yetkazganda bajaring' },
   },
   linePage: {
+    setupShort: 'Sozlash',
     washing: 'Yuvilmoqda',
     packing: 'Qadoqlanmoqda',
     assign: 'Xodim tayinlash',
@@ -13531,6 +13549,8 @@ export const uzLatn = {
       smsPage: {
         switchLabel: 'SMS yuborish',
         switchOffHint: 'Hozir hech qanday SMS ketmaydi. Xodimlar parolni faqat Telegram orqali tiklaydi, brauzerdan Kabinetga kirish yopiq.',
+        switchConfirmTitle: 'SMS to‘xtatilsinmi?',
+        switchConfirmAction: 'To‘xtatish',
         switchConfirm: 'Barcha SMS’larni to‘xtatasizmi? Xodim kodlari va mijoz xabarlari ketmaydi.',
         pausedBadge: 'To‘xtatilgan',
         subtitle: "Xodim va mijoz kodlari, buyurtma va aksiya SMS’lari shu Eskiz hisobidan ketadi.",
@@ -13838,6 +13858,8 @@ export const uzLatn = {
       metaVerifyTokenHint: '3-qadam «Configure webhooks» → Verify token. App ID saqlanganda o‘zi yaratiladi.',
       metaVerifyTokenMissing: 'App ID saqlangach paydo bo‘ladi',
       metaRegenerate: 'Yangi so‘z yaratish',
+      metaRegenerateTitle: 'Yangi so‘z yaratilsinmi?',
+      metaRegenerateAction: 'Yangilash',
       metaRegenerateConfirm: 'Eski so‘z ishlamay qoladi — Meta panelida ham yangilash kerak. Davom etasizmi?',
       metaUrlMissing: 'Avval API manzilini saqlang (Sozlamalar → Bot)',
       metaCopied: 'Nusxalandi',
@@ -15432,6 +15454,7 @@ export const uzLatn = {
       },
       placeholder: 'Aksiya yoki yangilik matnini yozing',
       tooLong: 'Juda uzun — 2 SMS’dan oshmasin, qisqartiring.',
+      removeConfirmTitle: 'Matn o‘chirilsinmi?',
       removeConfirm: 'Matn bu yerdan o‘chadi, lekin Eskiz kabinetida qoladi — Eskiz o‘chirishga ruxsat bermaydi, u yerdan o‘zingiz o‘chiring. Yuborilgan jo‘natmalar natijasi saqlanadi. O‘chirasizmi?',
       add: 'Matn qo‘shish',
       editTitle: 'Matnni tuzatish',

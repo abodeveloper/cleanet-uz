@@ -37,7 +37,7 @@ export function ReturnedOrdersPage() {
     { value: 'returned', label: t('tasks.intake.tab.notTaken'), count: counts?.returned },
   ];
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={t('nav.returnedOrders')}
         description={t('tasks.intake.tabHint.cameBack')}

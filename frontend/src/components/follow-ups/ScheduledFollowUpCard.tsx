@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CalendarClock, ClipboardList, PhoneCall, X } from 'lucide-react';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { TimeCountdownBadge } from '@/components/common';
+import { DateTimeField } from '@/components/ui/date-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -239,10 +240,9 @@ export function ScheduledFollowUpCard({ item, allowOrder = true }: Props) {
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('operatorCall.fields.scheduledAt')}
               </label>
-              <Input
-                type="datetime-local"
+              <DateTimeField
                 value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
+                onChange={(next) => setScheduledAt(next)}
               />
             </div>
             <div>
