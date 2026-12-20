@@ -27,6 +27,7 @@ import { loadWorkshopStaff } from './workshop-team';
 import {
   ANALYSIS_DAYS,
   analyzeLine,
+  canTakeJob,
   type AnalysisJob,
   type AnalysisStaff,
   type LineAnalysis,
@@ -102,6 +103,14 @@ export async function loadWorkshopAnalysis(
     const policy =
       lines.find((l) => l.id === lineId)?.multiJobPolicy ??
       company.defaultWorkPolicy;
+    const lineWorks = catalog
+      .filter((c) => lineOf(c.service.washLineId) === lineId)
+      .flatMap((c) =>
+        (c.service.addons ?? []).map((a) => ({
+          kind: c.kindKey,
+          name: a.name,
+        })),
+      );
     const people: AnalysisStaff = {
       nameOf: (workerId) =>
         staff.find((w) => w.id === workerId)?.fullName ?? null,
@@ -122,12 +131,18 @@ export async function loadWorkshopAnalysis(
             const sides = (['wash', 'pack'] as const).filter((s) =>
               covers(w, s),
             );
-            if (!sides.length) return false;
-            if (job.type === 'work') {
-              return !hasWork(w, kind, job.workName ?? '');
-            }
-            // «Ajratilgan» bo'limda ikkala ishni bir kishiga berib bo'lmaydi.
-            return policy !== 'separate' && !sides.includes(job.type);
+            return canTakeJob(
+              {
+                sides,
+                works: lineWorks.some((x) => hasWork(w, x.kind, x.name)),
+                hasJob:
+                  job.type === 'work'
+                    ? hasWork(w, kind, job.workName ?? '')
+                    : sides.includes(job.type),
+              },
+              job.type,
+              policy === 'separate',
+            );
           })
           .map((w) => w.id),
     };

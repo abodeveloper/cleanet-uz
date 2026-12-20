@@ -2,6 +2,7 @@ import type { HistoryRow } from '../../common/utils/workshop-pace.query';
 import { paceWork, workClockOf } from '../../common/utils/workshop-pace.util';
 import {
   analyzeLine,
+  canTakeJob,
   formatLineAnalysis,
   roundMinutes,
   type AnalysisStaff,
@@ -266,6 +267,19 @@ describe('bo‘lim tahlili', () => {
     it('bir necha odam ruxsatli bo‘lsa ruxsat haqida gap yo‘q', () => {
       expect(advice(staff({ allowed: () => ['zulfiya', 'umid'] }))).toBeNull();
     });
+  });
+
+  it('faqat dazmollaydigan odam ham nomzod; «Ajratilgan» dazmolga tegmaydi', () => {
+    const ironer = { sides: [], works: true, hasJob: false };
+    expect(canTakeJob(ironer, 'pack', false)).toBe(true);
+    expect(canTakeJob(ironer, 'pack', true)).toBe(true);
+    const washer = { sides: ['wash' as const], works: false, hasJob: false };
+    expect(canTakeJob(washer, 'pack', false)).toBe(true);
+    expect(canTakeJob(washer, 'pack', true)).toBe(false);
+    expect(canTakeJob(washer, 'work', true)).toBe(true);
+    // Boshqa bo'lim odami va shu ishni allaqachon qiladigan — yo'q.
+    expect(canTakeJob({ ...ironer, works: false }, 'pack', false)).toBe(false);
+    expect(canTakeJob({ ...ironer, hasJob: true }, 'work', false)).toBe(false);
   });
 
   it('matn: hamma son tayyor holda, nomlar tozalangan', () => {

@@ -212,8 +212,13 @@ policy back in the dialog — it mixed «where items go» with «who may combine
 «Can one worker do several jobs?» — two levels:
 - Company default: `companies.default_work_policy` (`'separate' | 'anyone'`, default `'anyone'`).
 - Per line: `wash_lines[].multiJobPolicy` — `null` = use company default.
-- **Strict:** `setWorker` refuses wash+pack on the same line when the effective policy is
-  `separate` (`BadRequestException`, not a warning). Reason: large rotor line vs small-items
+- **Jobs belong to the PERSON, the policy is only a limit** (owner, 2026-12-20): in one line one person may do everything while
+  another only irons. So `anyone` is called «Ruxsat bo‘yicha», not ~~«Bir kishi»~~ (it read as «one person does it all»).
+  `separate` is about wash + pack only, never about extra works. An ironing-only person counts as staff of the line and may
+  be advised for another job (`canTakeJob`).
+- **Strict:** `setWorker` refuses a NEW wash+pack pair on the same line when the effective policy is
+  `separate` (`BadRequestException`, not a warning). A pair saved before the policy was switched on does not block a change
+  in another line; the dialog and the passport show it (`isSeparateLine`, `policyConflicts`). Reason: large rotor line vs small-items
   line where 1–2 people must do everything.
 - Migration: `MultiJobPolicy1798100000000`. UI: company default on `/workshop/lines?tab=people`;
   line override on the passport Staff block. `PUT /wash-lines/default-policy` (before `:id`).

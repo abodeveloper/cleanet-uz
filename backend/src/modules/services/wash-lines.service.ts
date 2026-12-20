@@ -282,21 +282,36 @@ export class WashLinesService {
       select: ['id', 'washLines', 'defaultWorkPolicy'],
     });
     const lines = company.washLines ?? [];
-    // «Ajratilgan» siyosатli bo'limda yuvish va qadoqlash bir xil xodimga
-    // biriktirilmaydi — egasi tanlagan qattiq cheglov (2026-12-16).
+    // «Ajratilgan» bo'limda yuvish va qadoqlash bitta xodimga berilmaydi —
+    // egasi tanlagan qattiq cheklov (2026-12-16). Faqat YANGI ruxsatga: eskisi
+    // siyosat yoqilishidan oldin berilgan bo'lsa pasportda ogohlantiriladi,
+    // boshqa bo'limdagi o'zgarishni to'smaydi (egasi, 2026-12-20).
+    const ids = lines.length ? lines.map((l) => l.id) : [ALL_LINES];
+    const had = (side: 'wash' | 'pack', id: string) =>
+      jobLines(
+        worker,
+        side,
+        lines.map((l) => l.id),
+      ).includes(id);
     const policyOf = (lineId: string) =>
       lines.find((l) => l.id === lineId)?.multiJobPolicy ??
       company.defaultWorkPolicy ??
       'anyone';
-    const conflict = dto.wash.filter(
-      (id) => dto.pack.includes(id) && policyOf(id) === 'separate',
+    const conflict = ids.filter(
+      (id) =>
+        dto.wash.includes(id) &&
+        dto.pack.includes(id) &&
+        policyOf(id) === 'separate' &&
+        !(had('wash', id) && had('pack', id)),
     );
     if (conflict.length) {
       const names = conflict
-        .map((id) => lines.find((l) => l.id === id)?.name ?? id)
+        .map((id) => lines.find((l) => l.id === id)?.name)
+        .filter(Boolean)
+        .map((name) => `«${name}»`)
         .join(', ');
       throw new BadRequestException(
-        `«${names}» bo'limi «ajratilgan» siyosatda — yuvish va qadoqlashni bitta xodimga berib bo'lmaydi`,
+        `${names ? `${names} bo‘limi ` : ''}«Ajratilgan»: bitta xodimga ham yuvish, ham qadoqlashni berib bo‘lmaydi`,
       );
     }
     const label = (w: User) => ({
