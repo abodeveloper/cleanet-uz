@@ -166,7 +166,11 @@ function KindTable({ rows, withWork }: { rows: WorkshopKindRow[]; withWork: bool
               key: 'extra',
               label: t('linePage.status.extra'),
               value: row.hasWork ? extra : null,
-              sub: extra ? row.works.join(', ').toLowerCase() : null,
+              sub: extra
+                ? row.workActive
+                  ? row.works.join(', ').toLowerCase()
+                  : t('linePage.status.waitsWork', { works: row.works.join(', ').toLowerCase() })
+                : null,
             },
           ]
         : []),

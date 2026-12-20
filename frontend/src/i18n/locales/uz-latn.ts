@@ -11411,6 +11411,7 @@ export const uzLatn = {
       extraOnly: '{{name}}, faqat {{kinds}}',
       dryingCol: 'Quritish',
       readyCol: 'Bugun tayyor',
+      waitsWork: '{{works}} kutyapti',
       ofWashing: '{{count}} tasi yuvilmoqda',
       ofPackaging: '{{count}} tasi qadoqlanmoqda',
       title: 'Buyumlar holati',
@@ -11449,6 +11450,7 @@ export const uzLatn = {
   workshopOverview: {
     title: 'Sex · Umumiy',
     hint: 'Buyurtmalar bo‘limlar bo‘yicha: nima tayyor, nima kutyapti',
+    total: '{{count}} ta buyum',
     lines: 'Bo‘limlar',
     line: 'Bo‘lim',
     stateCol: 'Holati',
@@ -11461,7 +11463,8 @@ export const uzLatn = {
     due: 'Tayyor bo‘lishi kerak',
     empty: 'Hozir sexda buyurtma yo‘q',
     emptyTab: 'Bunday buyurtma yo‘q',
-    tabs: { all: 'Hammasi', partial: 'Qismi tayyor', split: 'Ikki bo‘limda', due: 'Muddati yaqin' },
+    partialShort: 'Qismi tayyor',
+    tabs: { all: 'Hammasi', partial: 'Bir qismi tayyor', split: 'Ikki bo‘limda', due: 'Muddati yaqin' },
     state: {
       washQueue: 'Yuvish navbatida',
       washing: 'Yuvilmoqda',

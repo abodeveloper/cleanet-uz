@@ -11377,6 +11377,7 @@ export const uzCyrl: TranslationSchema = {
       extraOnly: '{{name}}, фақат {{kinds}}',
       dryingCol: 'Қуритиш',
       readyCol: 'Бугун тайёр',
+      waitsWork: '{{works}} кутяпти',
       ofWashing: '{{count}} таси ювилмоқда',
       ofPackaging: '{{count}} таси қадоқланмоқда',
       title: 'Буюмлар ҳолати',
@@ -11415,6 +11416,7 @@ export const uzCyrl: TranslationSchema = {
   workshopOverview: {
     title: 'Сех · Умумий',
     hint: 'Буюртмалар бўлимлар бўйича: нима тайёр, нима кутяпти',
+    total: '{{count}} та буюм',
     lines: 'Бўлимлар',
     line: 'Бўлим',
     stateCol: 'Ҳолати',
@@ -11427,7 +11429,8 @@ export const uzCyrl: TranslationSchema = {
     due: 'Тайёр бўлиши керак',
     empty: 'Ҳозир сехда буюртма йўқ',
     emptyTab: 'Бундай буюртма йўқ',
-    tabs: { all: 'Ҳаммаси', partial: 'Қисми тайёр', split: 'Икки бўлимда', due: 'Муддати яқин' },
+    partialShort: 'Қисми тайёр',
+    tabs: { all: 'Ҳаммаси', partial: 'Бир қисми тайёр', split: 'Икки бўлимда', due: 'Муддати яқин' },
     state: {
       washQueue: 'Ювиш навбатида',
       washing: 'Ювилмоқда',

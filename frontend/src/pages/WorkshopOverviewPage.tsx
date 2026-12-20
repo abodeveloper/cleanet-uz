@@ -115,7 +115,7 @@ function LinesSection({ lines }: { lines: Line[] }) {
         <h2 className="text-base font-semibold">{t('workshopOverview.lines')}</h2>
         <p className="text-sm text-muted-foreground">
           {t('linePage.status.inWorkshop')}{' '}
-          <span className="font-semibold text-foreground tabular-nums">{t('linePage.status.pieces', { count: total })}</span>
+          <span className="font-semibold text-foreground tabular-nums">{t('workshopOverview.total', { count: total })}</span>
         </p>
       </div>
       <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)] max-md:hidden">
@@ -213,7 +213,8 @@ function OrdersSection({ data }: { data: WorkshopOverview }) {
           <TabsList className={segmentTabsList}>
             {tabs.map((key) => (
               <TabsTrigger key={key} value={key} className={cn(segmentTabsTrigger, 'max-sm:px-2')}>
-                {t(`workshopOverview.tabs.${key}`)}
+                <span className={key === 'partial' ? 'max-sm:hidden' : undefined}>{t(`workshopOverview.tabs.${key}`)}</span>
+                {key === 'partial' ? <span className="sm:hidden">{t('workshopOverview.partialShort')}</span> : null}
                 <span className={segmentTabsCountBadge}>{data.orders.filter(IN_TAB[key]).length}</span>
               </TabsTrigger>
             ))}

@@ -120,6 +120,8 @@ type WorkshopKindRow = {
   steps: Partial<Record<ItemStep, number>>;
   /** Hozir qaysi qo'shimcha ishda yoki shuni kutyapti. */
   works: string[];
+  /** Nechtasida ish boshlangan; 0 — hammasi kutyapti. */
+  workActive: number;
   /** Shu turda bunday bosqich umuman bormi: yo'q bo'lsa «0» emas, chiziqcha. */
   hasWork: boolean;
   hasDrying: boolean;
@@ -1332,6 +1334,7 @@ export class OperationsService {
         itemKind,
         steps: {},
         works: [],
+        workActive: 0,
         hasWork: false,
         hasDrying: false,
         doneToday: 0,
@@ -1339,13 +1342,14 @@ export class OperationsService {
       byKind.set(key, row);
       return row;
     };
-    for (const { item, kindKey, kindName, step, work } of live) {
+    for (const { item, kindKey, kindName, step, work, works } of live) {
       if (!step || !kindKey) continue;
       const row = kindRow(kindKey, kindName, item.service?.itemKind ?? null);
       row.steps[step] = (row.steps[step] ?? 0) + 1;
       if (step === 'before_work' || step === 'after_work') {
         row.hasWork = true;
         if (work && !row.works.includes(work.name)) row.works.push(work.name);
+        if (works.some((w) => !w.doneAt)) row.workActive += 1;
       }
       if (step === 'drying') row.hasDrying = true;
     }
@@ -1361,6 +1365,8 @@ export class OperationsService {
       row.hasWork ||= s.hasWork;
       row.hasDrying ||= s.hasDrying;
     }
+    const inWork = (row: WorkshopKindRow) =>
+      Object.values(row.steps).reduce((n, v) => n + (v ?? 0), 0);
     const countDone = (rows: typeof done) =>
       rows.reduce((n, d) => n + d.count, 0);
 
@@ -1462,8 +1468,8 @@ export class OperationsService {
     return {
       summary,
       steps,
-      byKind: [...byKind.values()].sort((a, b) =>
-        a.name.localeCompare(b.name, 'uz'),
+      byKind: [...byKind.values()].sort(
+        (a, b) => inWork(b) - inWork(a) || a.name.localeCompare(b.name, 'uz'),
       ),
       signals,
       people: team.peopleOf(

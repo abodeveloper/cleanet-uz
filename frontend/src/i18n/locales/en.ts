@@ -11345,6 +11345,7 @@ export const en: TranslationSchema = {
       extraOnly: '{{name}}, only {{kinds}}',
       dryingCol: 'Drying',
       readyCol: 'Ready today',
+      waitsWork: 'waiting: {{works}}',
       ofWashing: '{{count}} being washed',
       ofPackaging: '{{count}} being packed',
       title: 'Item status',
@@ -11383,6 +11384,7 @@ export const en: TranslationSchema = {
   workshopOverview: {
     title: 'Workshop · All lines',
     hint: 'Orders by line: what is ready, what is waiting',
+    total: '{{count}}',
     lines: 'Lines',
     line: 'Line',
     stateCol: 'Status',
@@ -11395,6 +11397,7 @@ export const en: TranslationSchema = {
     due: 'Must be ready',
     empty: 'No orders in the workshop now',
     emptyTab: 'No such orders',
+    partialShort: 'Partly ready',
     tabs: { all: 'All', partial: 'Partly ready', split: 'In two lines', due: 'Due soon' },
     state: {
       washQueue: 'In the washing queue',

@@ -306,6 +306,8 @@ export type WorkshopKindRow = {
   steps: Partial<Record<ItemStep, number>>;
   /** Hozir qaysi qo‘shimcha ishda yoki shuni kutyapti. */
   works: string[];
+  /** Nechtasida ish boshlangan; 0 — hammasi kutyapti. */
+  workActive: number;
   /** Shu turda bunday bosqich umuman bormi: yo‘q bo‘lsa chiziqcha. */
   hasWork: boolean;
   hasDrying: boolean;

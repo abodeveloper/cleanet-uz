@@ -11352,6 +11352,7 @@ export const ru: TranslationSchema = {
       extraOnly: '{{name}}, только {{kinds}}',
       dryingCol: 'Сушка',
       readyCol: 'Готово сегодня',
+      waitsWork: 'ждёт: {{works}}',
       ofWashing: 'в стирке {{count}}',
       ofPackaging: 'упаковывается {{count}}',
       title: 'Состояние вещей',
@@ -11390,6 +11391,7 @@ export const ru: TranslationSchema = {
   workshopOverview: {
     title: 'Цех · Общая',
     hint: 'Заказы по отделам: что готово, что ждёт',
+    total: '{{count}}',
     lines: 'Отделы',
     line: 'Отдел',
     stateCol: 'Состояние',
@@ -11402,6 +11404,7 @@ export const ru: TranslationSchema = {
     due: 'Должно быть готово',
     empty: 'Сейчас в цехе нет заказов',
     emptyTab: 'Таких заказов нет',
+    partialShort: 'Часть готова',
     tabs: { all: 'Все', partial: 'Часть готова', split: 'В двух отделах', due: 'Срок близко' },
     state: {
       washQueue: 'В очереди на стирку',
