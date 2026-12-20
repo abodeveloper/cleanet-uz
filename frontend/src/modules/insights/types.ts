@@ -144,3 +144,37 @@ export interface InsightsForecast {
     daily: ForecastRange[];
   }>;
 }
+
+type BriefJob = { type: 'wash' | 'pack' | 'work'; workName: string | null };
+type BriefKind = {
+  kindName: string;
+  count: number;
+  totalMinutes: number;
+  dryingMinutes: number;
+  /** Quritish vaqti kiritilmagan: shu vaqt ichida navbat ham bor. */
+  dryingUnknown: boolean;
+};
+
+/** Bo'lim tahlili — sabab serverdagi qoidalardan (`workshop-analysis.ts`). */
+export type WorkshopAnalysis =
+  | { status: 'thin' }
+  | {
+      status: 'ok' | 'queue' | 'unclear';
+      days: number;
+      workHoursOnly: boolean;
+      main: BriefKind;
+      queue: { job: BriefJob; waitMinutes: number } | null;
+      absence: {
+        worker: string;
+        awayMinutes: number;
+        otherMinutes: number;
+      } | null;
+      advice:
+        | { type: 'grant'; only: string; worker: string }
+        | { type: 'only'; only: string }
+        | { type: 'set_drying' }
+        | null;
+    };
+
+/** `text` — AI yozgan matn; `null` bo'lsa tahlilning o'zi so'z bilan aytiladi. */
+export type WorkshopBrief = { analysis: WorkshopAnalysis; text: string | null };

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/query-keys';
+import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { insightsApi } from './api';
 import type { HealthRules } from './types';
@@ -34,6 +35,16 @@ export function useInsightsForecast() {
     queryFn: insightsApi.forecast,
     // Prognoz kunlik ma'lumotdan — kun ichida o'zgarmaydi.
     staleTime: 30 * 60 * 1000,
+  });
+}
+
+/** «AI xulosasi»: faktlar kunlik, shuning uchun jonli yangilanish kerak emas. */
+export function useWorkshopBrief(washLine: string) {
+  const { locale } = useTranslation();
+  return useQuery({
+    queryKey: queryKeys.insights.workshop(washLine, locale),
+    queryFn: () => insightsApi.workshop(washLine, locale),
+    staleTime: 5 * 60 * 1000,
   });
 }
 

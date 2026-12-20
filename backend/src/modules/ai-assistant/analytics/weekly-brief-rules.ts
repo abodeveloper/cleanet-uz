@@ -64,13 +64,18 @@ export function numbersIn(text: string): string[] {
 
 /**
  * Javobdagi har raqam ma'lumotda bormi. Kichik butun sonlar (≤ 7: «3 ta
- * band», «7 kun») ruxsat — ular matn tuzilishi, hisobot raqami emas.
+ * band», «7 kun») ruxsat — ular matn tuzilishi, hisobot raqami emas. Sex
+ * xulosasida «5 soat» — aynan da'voning o'zi, u yerda `freeUpTo` = 0.
  */
-export function numbersGrounded(answer: string, facts: string): boolean {
+export function numbersGrounded(
+  answer: string,
+  facts: string,
+  freeUpTo = 7,
+): boolean {
   const allowed = new Set(numbersIn(facts));
   return numbersIn(answer).every((num) => {
     const v = Number(num);
-    if (Number.isInteger(v) && v <= 7) return true;
+    if (Number.isInteger(v) && v <= freeUpTo) return true;
     return allowed.has(num);
   });
 }

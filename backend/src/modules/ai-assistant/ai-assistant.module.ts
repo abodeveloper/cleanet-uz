@@ -33,6 +33,8 @@ import { BusinessDayStat } from '../../entities/business-day-stat.entity';
 import { BusinessFinding } from '../../entities/business-finding.entity';
 import { BusinessFindingsService } from './health/business-findings.service';
 import { BusinessWeeklyBriefService } from './health/business-weekly-brief.service';
+import { WorkshopBriefService } from './health/workshop-brief.service';
+import { SystemTextService } from './llm/system-text.service';
 import { AiInsightsController } from './ai-insights.controller';
 import { BusinessStatsService } from './analytics/business-stats.service';
 import { BusinessForecastService } from './analytics/business-forecast.service';
@@ -142,6 +144,8 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     BusinessForecastService,
     BusinessFindingsService,
     BusinessWeeklyBriefService,
+    SystemTextService,
+    WorkshopBriefService,
     KnowledgeRetrieverService,
     CompanyRulesRetrieverService,
     AssistantDataToolsService,

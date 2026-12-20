@@ -106,6 +106,7 @@ import {
   loadWorkshopStaff,
   loadWorkshopTeam,
 } from './workshop-team';
+import { loadWorkshopAnalysis } from './workshop-analysis.query';
 
 type Urgency = DeadlineUrgency;
 
@@ -1031,6 +1032,14 @@ export class OperationsService {
       ...(await loadWorkshopOrders(this.itemRepo.manager, data)),
       refreshedAt: data.now.toISOString(),
     };
+  }
+
+  /** Bo'limlar tahlili: qayerda va nega kutilyapti (`loadWorkshopAnalysis`). */
+  getWorkshopAnalysis() {
+    return loadWorkshopAnalysis(
+      this.itemRepo.manager,
+      this.tenantService.requireCompanyId(),
+    );
   }
 
   private workshopView(

@@ -119,6 +119,29 @@ describe('AssistantToolPlannerService', () => {
     expect(names('grafik ko‘rsat', UserRole.WASHER)).not.toContain('kpi_trend');
   });
 
+  it('«bo‘lim nega sekin» — sex tahlili oldindan, to‘rt tilda', () => {
+    const names = (q: string, role = UserRole.COMPANY_ADMIN) =>
+      service.seedCalls(q, role).map((c) => c.name);
+    // Kartadagi «Savol berish» matnlari (`workshopBrief.askPrompt`).
+    for (const q of [
+      '«Nozik buyumlar» bo‘limida buyumlar nega uzoq kutyapti va nima qilsa tezlashadi?',
+      'Sexda buyumlar nega uzoq kutyapti va nima qilsa tezlashadi?',
+      '«Нозик» бўлимида буюмлар нега узоқ кутяпти ва нима қилса тезлашади?',
+      'Почему на участке «Нозик» изделия долго ждут и как это ускорить?',
+      'Сехда буюмлар нега узоқ кутяпти ва нима қилса тезлашади?',
+      'Why do items wait so long in the “Nozik” wash line and how can we make it faster?',
+    ]) {
+      expect(names(q)).toEqual(['workshop_analysis']);
+      expect(names(q, UserRole.OPERATOR)).toEqual(['workshop_analysis']);
+      expect(names(q, UserRole.WASHER)).not.toContain('workshop_analysis');
+    }
+    expect(names('Sexda nechta buyum bor?')).toEqual([]);
+    expect(names('№ 12 yuvishda nega uzoq turibdi?')).not.toContain(
+      'workshop_analysis',
+    );
+    expect(names('Nega mijozlar kamaydi?')).not.toContain('workshop_analysis');
+  });
+
   it('savoldagi buyurtma raqami model taxminidan ustun turadi', async () => {
     respond({
       needsData: true,

@@ -25,6 +25,7 @@ import {
   summarizePeriod,
 } from './analytics/business-stats-rules';
 import { BusinessFindingsService } from './health/business-findings.service';
+import { WorkshopBriefService } from './health/workshop-brief.service';
 import { HealthRulesDto } from './dto/health-rules.dto';
 import { HEALTH_AREAS_BY_ROLE } from './health/business-health-rules';
 
@@ -46,6 +47,7 @@ export class AiInsightsController {
     private readonly findings: BusinessFindingsService,
     private readonly stats: BusinessStatsService,
     private readonly forecasts: BusinessForecastService,
+    private readonly workshopBrief: WorkshopBriefService,
   ) {}
 
   /** Keyingi 7 / 30 kun: buyurtmalar va (faqat rahbarga) tushum. */
@@ -71,6 +73,27 @@ export class AiInsightsController {
     return this.findings.list(
       user,
       status === 'resolved' ? 'resolved' : 'open',
+    );
+  }
+
+  /**
+   * Sex bo'limining «AI xulosasi». Bo'lim sahifasini ko'radigan operatorga ham
+   * ochiq, lekin davomat va ruxsat tavsiyasi unga berilmaydi.
+   */
+  @Get('workshop')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
+  @ApiOperation({
+    summary: 'Yuvish bo‘limi xulosasi: qayerda va nega kutilyapti',
+  })
+  workshop(
+    @CurrentUser() user: AuthUser,
+    @Query('washLine') washLine?: string,
+    @Query('locale') locale?: string,
+  ) {
+    return this.workshopBrief.brief(
+      user,
+      washLine || 'all',
+      locale || 'uz-latn',
     );
   }
 

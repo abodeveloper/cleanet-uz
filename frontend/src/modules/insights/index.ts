@@ -6,6 +6,7 @@ export {
   useInsightsForecast,
   useInsightsKpi,
   useSaveHealthRules,
+  useWorkshopBrief,
 } from './hooks';
 export {
   findingAgeDays,
@@ -28,6 +29,8 @@ export {
   type InsightsKpi,
   type InsightDay,
   type ThresholdPair,
+  type WorkshopAnalysis,
+  type WorkshopBrief,
 } from './types';
 export {
   sparkSeries,
@@ -37,3 +40,4 @@ export {
   type TrendMetric,
   type TrendPoint,
 } from './insights-trend';
+export { workshopBriefText } from './workshop-brief';

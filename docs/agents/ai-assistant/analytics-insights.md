@@ -101,6 +101,20 @@ type/topic `business_health_weekly` / `business_health`.
   NOT `orders`: it already means «#12, #15»); the LLM text goes to Telegram/push. Tap opens
   «Tahlil». It does not count toward the question limit.
 
+## Wash line brief («AI xulosasi»)
+
+`health/workshop-brief.service.ts`, rules `health/workshop-brief-rules.ts`. What it says and why:
+[wash lines](../workshop/wash-lines.md). Here — only the AI side.
+
+- The model is called only when the rules found a queue; one call per line, locale and day (memory, key = facts). Rejected: a
+  table — a restart costs one cheap call per opened line, a table costs a migration. A failed or rejected text is retried
+  after an hour. The page waits 12 s at most, then shows the rule text.
+- Stricter check than the weekly brief (`acceptWorkshopBrief`): EVERY number must be in the facts, small ones too («5 soat»
+  is the claim itself), and no staff name outside the facts (`namesGrounded`, Cyrillic included) — a wrong name is a wrong
+  decision about a person.
+- The weekly brief and this one write through `SystemTextService`: AI switch, spent budget, `recordSystem`, own-key failure.
+  A new system text goes there too.
+
 ## Morning analysis message
 
 `health/business-health-notifier.service.ts`, type/topic `business_health_daily` /

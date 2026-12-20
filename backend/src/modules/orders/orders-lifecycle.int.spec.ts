@@ -2983,6 +2983,109 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     forgetWorkshopPace();
   });
 
+  it('bo‘lim tahlili: navbat, odam ishda bo‘lmagan kunlar, bugun va boshqa bo‘lim kirmaydi', async () => {
+    const ops = new OperationsService(
+      ds.getRepository(Order),
+      ds.getRepository(OrderItem),
+      ds.getRepository(User),
+      new TenantService(),
+    );
+    const items = ds.getRepository(OrderItem);
+    const logs = ds.getRepository(OrderItemWorkLog);
+    const companies = ds.getRepository(Company);
+    const users = ds.getRepository(User);
+    const company = await companies.findOneByOrFail({ id: COMPANY });
+    const washer = await users.findOneByOrFail({ id: WASHER_ID });
+    const source = await items.findOneByOrFail({ id: chair.id });
+
+    // 10 kun, kuniga bitta kursi: oxirgi 5 kunda yuvuvchi ishda yo'q.
+    const made = await items.save(
+      Array.from({ length: 11 }, (_, i) =>
+        items.create({ ...source, id: undefined, shortId: `T-${i}` }),
+      ),
+    );
+    const dayStart = (daysAgo: number) =>
+      new Date(
+        Date.parse(
+          `${new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10)}T08:00:00+05:00`,
+        ) -
+          daysAgo * 86_400_000,
+      );
+    const row = (
+      itemId: string,
+      role: string,
+      workerId: string,
+      from: Date,
+      [ready, start, end]: number[],
+    ) => {
+      const at = (m: number) => new Date(from.getTime() + m * 60_000);
+      return logs.create({
+        companyId: COMPANY,
+        orderId: chair.orderId,
+        orderItemId: itemId,
+        workerId,
+        role: role as never,
+        status: 'counted' as never,
+        share: '1',
+        readyAt: at(ready),
+        startedAt: at(start),
+        completedAt: at(end),
+      });
+    };
+    const history = await logs.save(
+      made.flatMap((item, daysAgo) => {
+        // Yo'q kunlarda ertasiga yuvadi.
+        const wait = daysAgo >= 1 && daysAgo <= 5 ? 20 * 60 : 120;
+        const from = dayStart(daysAgo === 0 ? 0 : daysAgo * 2);
+        return [
+          row(item.id, 'washer', WASHER_ID, from, [0, wait, wait + 30]),
+          row(item.id, 'packager', NODIRA, from, [
+            wait + 30,
+            wait + 40,
+            wait + 50,
+          ]),
+        ];
+      }),
+    );
+    await companies.update(COMPANY, {
+      attendanceEnabled: true,
+      attendanceEnabledAt: dayStart(40),
+    });
+    await ds.query(`UPDATE users SET created_at = $2 WHERE id = $1`, [
+      WASHER_ID,
+      dayStart(40),
+    ]);
+
+    const result = await asUser(admin, () => ops.getWorkshopAnalysis());
+    const of = (id: string) => result.find((l) => l.id === id)!.analysis;
+    expect(of(rotor)).toEqual({ status: 'thin' });
+    const line = of(soft);
+    if (line.status === 'thin') throw new Error('thin');
+    // Bugungi buyum sanalmaydi: 11 tadan 10 tasi.
+    expect(line.main.count).toBe(10);
+    expect(line.queue).toEqual({
+      job: { type: 'wash', workName: null },
+      waitMinutes: 660,
+    });
+    expect(line.absence).toEqual({
+      worker: washer.fullName,
+      awayMinutes: 1200,
+      otherMinutes: 120,
+    });
+
+    await logs.remove(history);
+    await items.remove(made);
+    await companies.update(COMPANY, {
+      attendanceEnabled: company.attendanceEnabled,
+      attendanceEnabledAt: company.attendanceEnabledAt,
+    });
+    await users.query(`UPDATE users SET created_at = $2 WHERE id = $1`, [
+      WASHER_ID,
+      washer.createdAt,
+    ]);
+    forgetWorkshopPace();
+  });
+
   it('qabul: joy hudud bo‘yicha — umumiy hududda bitta joy, alohidasida o‘ziniki', async () => {
     const id = carpet.orderId;
     const toIntake = async () => {
@@ -3863,6 +3966,8 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       await at('after_work');
       await act(nodira, 'undo', IRON);
       await at('drying');
+      await dryAt(-60_000);
+      const driedAt = (await item()).dryReadyAt;
       await act(nodira, 'start', IRON);
       await act(nodira, 'complete', IRON);
       await at('pack_queue');
@@ -3888,6 +3993,8 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       // Yuvish «Chang qoqish» tugagandan keyin mumkin bo'lgan.
       expect(log('washer').readyAt).toEqual(log('Chang qoqish').completedAt);
       expect(log('Dazmol').startedAt).not.toBeNull();
+      // Dazmol navbati QURIGANDAN sanaladi, yuvilgandan emas.
+      expect(log('Dazmol').readyAt).toEqual(driedAt);
       for (const l of logs) {
         if (l.readyAt) {
           expect(l.readyAt.getTime()).toBeLessThanOrEqual(

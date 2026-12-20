@@ -12,6 +12,7 @@ import { formatShortId } from '@/modules/orders';
 import { collectItemPhysicalLocations, placeWithArea } from '@/modules/orders/utils/physical-locations';
 import { useAuthStore } from '@/stores/auth-store';
 import { AttentionList } from '../AttentionList';
+import { LineBriefCard } from './LineBriefCard';
 import { ItemStatusBoard } from './ItemStatusBoard';
 import { unheldWorker } from './use-line-team';
 import { inLine, minutesSince } from './work-facts';
@@ -118,6 +119,8 @@ export function LineOverview({ line, known }: { line: WorkshopLineView; known: s
           ) : null}
         </p>
       </section>
+
+      <LineBriefCard lineId={line.id} lineName={line.name} />
     </div>
   );
 }
