@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  Megaphone,
   BadgePercent,
   CalendarClock,
   CalendarDays,
@@ -255,6 +256,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
   return (
     <div className="space-y-5 pb-28">
       <DetailHeader
+        icon={Megaphone}
         back={backTo}
         title={existing ? t('announcements.form.edit') : t('announcements.form.new')}
         description={existing ? t('announcements.editHint') : t('announcements.newHint')}

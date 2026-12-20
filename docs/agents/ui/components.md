@@ -135,10 +135,10 @@ alone is for screen readers only. KEEP `aria-label` too (mobile/keyboard). No gu
 `components/common/DetailPage.tsx` (agreed 2026-11-28; the sketch is an internal
 claude.ai artifact «Umumiy andoza», may not open outside). For ONE record's page
 (customer, employee, vehicle, cash place, announcement …) and its edit form:
-- `DetailHeader`: `BackButton` «←» at the LEFT of the title (owner, 2026-12-20; it was a link
-  above the title, see `phone.md` «Back»); identity (picture/icon,
-  title, status chips `DetailStatus`, icon facts `DetailFact`); on the right ONE main
-  button + «⋯».
+- `DetailHeader`: «← list name» above, then the list page header (see `phone.md`
+  «Back»): small green icon or picture, title, status chips `DetailStatus`; below it a
+  description or icon facts `DetailFact`; on the right ONE main button + «⋯». The name stands
+  only in the header: the contact card below does not repeat it.
 - optional summary row, then `DetailLayout`: sections on the left, «Ma'lumot»
   (`DetailFacts`) on the right; each section is a `DetailSection` (icon, name, one
   line of hint).

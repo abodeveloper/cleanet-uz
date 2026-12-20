@@ -3,10 +3,10 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Tafsilot sahifalari BITTA andozada (`DetailPage.tsx`): «←» sarlavhaning chap
- * tomonida (`BackButton`), amallar o'ngda. Ilgari «Orqaga» beshta sahifada besh xil joyda
+ * Tafsilot sahifalari BITTA andozada (`DetailPage.tsx`): «← Ro'yxat nomi»
+ * sarlavha ustida (`BackButton`), amallar o'ngda. Ilgari «Orqaga» beshta sahifada besh xil joyda
  * turardi (o'ngdagi tugma, sarlavha yonidagi kvadrat, rangsiz tugma).
- * Buyurtma sahifasi sarlavhani o'zi chizadi, lekin tugma o'sha `BackButton`.
+ * Buyurtma sahifasi sarlavhani o'zi chizadi, lekin qismlar o'sha (`BackButton`, `TitleRow`).
  */
 const SRC = join(__dirname, '../..');
 const DETAIL_PAGES = [

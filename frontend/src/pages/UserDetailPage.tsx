@@ -368,7 +368,7 @@ export function UserDetailPage() {
           ),
         }}
         title={user.fullName}
-        description={subjectIsStaff ? undefined : t("users.detail.ownerDescription")}
+        description={t(subjectIsStaff ? "users.detail.headerHint" : "users.detail.ownerDescription")}
         icon={UserCog}
         actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
@@ -453,9 +453,9 @@ export function UserDetailPage() {
         }
       />
 
-      {/* Shaxs — faqat kimligi va aloqa; rol/hisob/maosh metrikalarda */}
+      {/* Shaxs — rasm va aloqa (ism sarlavhada); rol/hisob/maosh metrikalarda */}
       <Card className="overflow-hidden shadow-(--shadow-card)">
-        <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+        <CardContent className="flex items-center gap-3 p-3.5 sm:gap-4 sm:p-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="relative shrink-0">
               <UserAvatar
@@ -468,17 +468,9 @@ export function UserDetailPage() {
               />
               <PresenceDot online={user.isOnline} />
             </div>
-            <div className="min-w-0 flex-1 sm:hidden">
-              <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
-                {user.fullName}
-              </h2>
-            </div>
           </div>
 
           <div className="min-w-0 flex-1 space-y-1.5">
-            <h2 className="hidden truncate text-base font-semibold tracking-tight text-foreground sm:block">
-              {user.fullName}
-            </h2>
             <div className="flex flex-col gap-1.5 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
               <a
                 href={`tel:${user.phone}`}

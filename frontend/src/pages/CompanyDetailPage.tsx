@@ -229,6 +229,7 @@ export function CompanyDetailPage() {
       <DetailHeader
         back={{ to: '/companies', label: t('nav.companies') }}
         title={data.companyName}
+        description={t('companies.detail.headerHint')}
         media={
           overview?.profile.logoUrl ? (
             <CompanyLogo
@@ -236,7 +237,7 @@ export function CompanyDetailPage() {
               name={data.companyName}
               alt={data.companyName}
               className="size-full rounded-none"
-              fallbackClassName="text-2xl"
+              fallbackClassName="text-sm"
             />
           ) : undefined
         }

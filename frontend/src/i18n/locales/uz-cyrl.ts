@@ -11197,6 +11197,7 @@ export const uzCyrl: TranslationSchema = {
     },
     createDialog: { description: 'Мижоз маълумотларини киритинг' },
     detail: {
+      headerHint: 'Мижоз маълумотлари, буюртмалари ва тўловлари',
       title: 'Мижоз профили',
       description: 'Мижоз маълумотлари ва қарзи',
       debt: 'Қарз',
@@ -11857,6 +11858,7 @@ export const uzCyrl: TranslationSchema = {
         'Исм, телефон, парол ва рол — ойлик кейин ходим саҳифасидан тайинланади',
     },
     detail: {
+      headerHint: 'Ходим маълумотлари, ҳисоби ва натижалари',
       title: 'Ходим профили',
       profileCardTitle: 'Шахсий маълумотлар',
       description: 'Рол, ҳисоб, иш ҳақи ва боғланишлар',
@@ -12411,6 +12413,7 @@ export const uzCyrl: TranslationSchema = {
     },
     editTitle: 'Корхона маълумотларини тузатиш',
     detail: {
+      headerHint: 'Корхона маълумотлари, обунаси ва созламалари',
       profileTitle: 'Корхона маълумотлари',
       pageDescription:
         'Корхонанинг ҳолати, фаоллиги ва жорий созламалари шу саҳифада жамланган.',
@@ -15203,6 +15206,7 @@ export const uzCyrl: TranslationSchema = {
       app: 'Мижоз иловаси (Кабинет)',
     },
     form: {
+      editHint: 'Акция шартларини ўзгартириш',
       stepIdentityCode: 'Номи ва коди',
       stepIdentityChannel: 'Номи ва қаердан',
       stepIdentityReferral: 'Номи ва таклиф қилганга',

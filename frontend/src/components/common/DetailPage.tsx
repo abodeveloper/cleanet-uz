@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { Check } from 'lucide-react';
-import { BackButton } from './HeaderActions';
+import { BackButton, TitleRow } from './HeaderActions';
 import { cn } from '@/lib/utils';
 
 /**
@@ -11,22 +11,22 @@ import { cn } from '@/lib/utils';
  * turardi, sarlavha va bo'limlar ham har sahifada boshqacha edi.
  *
  * Tartib DOIM bir xil:
- * 1. `DetailHeader` — «←» sarlavhaning CHAP tomonida (`BackButton`, 40 px),
- *    identitet qatori (rasm/ikonka, sarlavha, holat belgilari, ikonkali
- *    faktlar) va o'ngda amallar (bitta asosiy tugma + «⋯»);
+ * 1. `DetailHeader` — ustida «← Ro'yxat nomi» (`BackButton`), keyin ro'yxat
+ *    sahifasi sarlavhasining o'zi (`TitleRow`): kichik yashil belgi, sarlavha,
+ *    holat belgilari; ostida izoh yoki faktlar, o'ngda amallar (bitta asosiy tugma + «⋯»);
  * 2. ixtiyoriy xulosa qatori — hozir nima bo'layotgani bitta jumla (sahifa
  *    o'zi chizadi, `DetailSection` emas);
  * 3. `DetailLayout` — chapda asosiy bo'limlar, o'ngda `aside` («Ma'lumot»,
  *    «Tarix»); har bo'lim `DetailSection` (ikonka, nom, bir qator izoh).
  *
- * «Orqaga» ni boshqa joyga (o'ngdagi tugma, sarlavha ustidagi yozuv) QO'YMA —
+ * «Orqaga» ni boshqa joyga (o'ngdagi tugma, sarlavha qatori) QO'YMA —
  * guard: `components/common/detail-page.spec.ts`.
  */
 export function DetailHeader({
   back,
   title,
   media,
-  icon: Icon,
+  icon,
   badges,
   facts,
   actions,
@@ -35,55 +35,41 @@ export function DetailHeader({
   /** «← Ro'yxat nomi» — qaytish manzili va ro'yxat nomi. */
   back: { to: string; label: string; onClick?: () => void };
   title: React.ReactNode;
-  /** Rasm (e'lon, mashina surati) — `icon` o'rniga. */
+  /** Kichik rasm (korxona logosi, e'lon surati) — `icon` o'rniga. */
   media?: React.ReactNode;
   icon?: LucideIcon;
   /** Sarlavha yonidagi holat belgilari. */
   badges?: React.ReactNode;
   /** Sarlavha ostidagi ikonkali faktlar — `DetailFact` lar. */
   facts?: React.ReactNode;
-  /** Sarlavha ostidagi oddiy matn (faktlar yo'q sahifada). */
+  /** Sarlavha ostidagi izoh: sahifada nima borligi. Ro'yxat nomi emas. */
   description?: React.ReactNode;
   /** O'ngda: bitta asosiy tugma + «⋯». */
   actions?: React.ReactNode;
 }) {
   return (
-    // Telefonda amal sig'sa sarlavha yonida, sig'masa to'liq keyingi qatorda:
-    // sarlavha bo'sh joyni deyarli to'liq oladi (`grow-[999]`), tugma qolganini.
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-3 sm:flex-nowrap sm:gap-4">
-      <div className="flex min-w-0 grow-[999] basis-52 items-start gap-3 sm:gap-4">
-        <BackButton {...back} />
-        {media ? (
-          <div className="size-12 shrink-0 overflow-hidden rounded-2xl bg-muted sm:size-[4.5rem]">
-            {media}
-          </div>
-        ) : Icon ? (
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary max-sm:hidden">
-            <Icon className="size-6" aria-hidden />
-          </div>
-        ) : null}
-        <div className="min-w-0 flex-1 space-y-1 sm:space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 break-words text-lg font-bold tracking-tight sm:text-2xl">
-              {title}
-            </h1>
-            {badges}
-          </div>
+    <div>
+      <BackButton {...back} />
+      {/* Telefonda amal sig'sa sarlavha yonida, sig'masa to'liq keyingi qatorda:
+          sarlavha bo'sh joyni deyarli to'liq oladi (`grow-[999]`), tugma qolganini. */}
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-3 sm:flex-nowrap sm:gap-4">
+        <div className="min-w-0 grow-[999] basis-52">
+          <TitleRow icon={icon} media={media} title={title} badges={badges} />
           {facts ? (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
               {facts}
             </div>
           ) : null}
-          {description || !facts ? (
-            <p className="text-xs text-muted-foreground sm:text-sm">{description ?? back.label}</p>
+          {description ? (
+            <p className="text-xs text-muted-foreground sm:text-sm">{description}</p>
           ) : null}
         </div>
+        {actions ? (
+          <div className="flex min-w-0 grow flex-wrap items-center gap-2 max-sm:[&>*:not(.size-10)]:flex-auto sm:grow-0 sm:shrink-0">
+            {actions}
+          </div>
+        ) : null}
       </div>
-      {actions ? (
-        <div className="flex min-w-0 grow flex-wrap items-center gap-2 max-sm:[&>*:not(.size-10)]:flex-auto sm:grow-0 sm:shrink-0">
-          {actions}
-        </div>
-      ) : null}
     </div>
   );
 }

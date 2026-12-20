@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, CircleAlert, CircleCheck, Lock } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, CircleCheck, Lock, TicketPercent } from 'lucide-react';
 import { DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { DateField } from '@/components/ui/date-field';
 import { Button } from '@/components/ui/button';
@@ -103,6 +103,7 @@ export function PromotionFormPage() {
       <div className="space-y-5 pb-10">
         <DetailHeader
           back={{ to: '/promotions', label: t('promotions.title') }}
+          icon={TicketPercent}
           title={t('promotions.templates.title')}
           description={t('promotions.templates.hint')}
         />
@@ -242,7 +243,7 @@ function PromotionForm({
     formatMoney,
   );
 
-  const { icon: KindIcon, tile } = KIND_LOOK[form.kind];
+  const { icon: KindIcon } = KIND_LOOK[form.kind];
   const identityTitle =
     form.kind === 'code'
       ? t('promotions.form.stepIdentityCode')
@@ -258,14 +259,10 @@ function PromotionForm({
             ? { to: `/promotions/${id}`, label: p?.name ?? t('promotions.title') }
             : { to: '/promotions/new', label: t('promotions.templates.title') }
         }
-        media={
-          <div className={cn('flex size-full items-center justify-center', tile)}>
-            <KindIcon className="size-7" aria-hidden />
-          </div>
-        }
+        icon={KindIcon}
         title={p ? p.name : t('promotions.form.newTitle')}
         description={
-          id ? undefined : (
+          id ? t('promotions.form.editHint') : (
             <>
               {t('promotions.form.fromTemplate')}{' '}
               <span className="font-medium text-foreground">{t(`promotions.templates.${templateId ?? 'custom'}.title`)}</span>

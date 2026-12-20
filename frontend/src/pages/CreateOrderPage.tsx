@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import {
+  PhoneCall,
   CalendarClock,
   Check,
   Clock3,
@@ -489,6 +490,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       <PageHeader
         title={t("operatorCall.title")}
         description={t("operatorCall.description")}
+        icon={PhoneCall}
         back={{ to: "/orders", label: t("nav.orders") }}
       />
       )}

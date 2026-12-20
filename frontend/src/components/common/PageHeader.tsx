@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { BackButton, HeaderActions, type HeaderAction } from './HeaderActions';
+import { BackButton, TitleRow, HeaderActions, type HeaderAction } from './HeaderActions';
 
 interface PageHeaderProps {
   title: string;
@@ -39,7 +39,7 @@ interface PageHeaderProps {
   inline?: React.ReactNode;
   /** Yordam: telefonda sarlavha yonida «?» (`compact`), kompyuterda nomli tugma. */
   help?: (compact: boolean) => React.ReactNode;
-  /** Ichki sahifa yoki forma: «←» sarlavha chapida, ostida ro'yxat nomi. */
+  /** Ichki sahifa yoki forma: sarlavha ustida «← Ro'yxat nomi» (`BackButton`). */
   back?: { to: string; label: string };
   icon?: LucideIcon;
   /**
@@ -64,7 +64,7 @@ export function PageHeader({
   titleAdornment,
 }: PageHeaderProps) {
   const compact = Boolean(primary || menu?.length || inline);
-  const subtitle = description ?? back?.label;
+  const subtitle = description;
   const actions =
     action ? (
       <div
@@ -81,7 +81,7 @@ export function PageHeader({
       </div>
     ) : null;
 
-  return (
+  const row = (
     // Joy yetmasa amallar pastki qatorga tushadi: ilgari sarlavha siqilib,
     // tavsifi tugmalar ostiga kirib ketardi (planshet kengligida).
     <div
@@ -93,30 +93,31 @@ export function PageHeader({
       <div
         className={cn(
           "flex min-w-0 items-center gap-3.5 max-sm:gap-3 sm:flex-1 sm:basis-72",
-          // `DetailHeader` bilan bir xil balandlikda: «←» sarlavha qatorida.
-          back && "items-start",
           compact && "flex-1 basis-0",
         )}
       >
-        {back ? <BackButton {...back} /> : null}
         <div className="min-w-0 flex-1">
           {/* Ikonka sarlavha QATORIDA, rangli katagisiz: ikki qatorli matn
               o'rtasiga tekislangan katak na sarlavhaga, na izohga bog'lanib
               osilib turardi (rahbar, 2026-12-18). Izoh esa sahifaning chap
               chizig'idan boshlanadi. */}
-          <div className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1", help && "max-sm:gap-x-1")}>
-            <h1 className="flex min-w-0 items-start gap-2 text-lg font-semibold tracking-tight sm:gap-2.5 sm:text-xl">
-              {Icon && !back ? (
-                // `h-[1lh]` — sarlavha ikki qatorga tushsa ham birinchi qatorda tursin.
-                <span className="flex h-[1lh] shrink-0 items-center">
-                  <Icon className="size-5 text-primary sm:size-[22px]" aria-hidden />
-                </span>
-              ) : null}
-              <span className="min-w-0">{title}</span>
-            </h1>
-            {titleAdornment}
-            {help ? <span className="-mx-2 -my-1.5 sm:hidden">{help(true)}</span> : null}
-          </div>
+          {back ? (
+            <TitleRow icon={Icon} title={title} badges={titleAdornment} />
+          ) : (
+            <div className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1", help && "max-sm:gap-x-1")}>
+              <h1 className="flex min-w-0 items-start gap-2 text-lg font-semibold tracking-tight sm:gap-2.5 sm:text-xl">
+                {Icon ? (
+                  // `h-[1lh]` — sarlavha ikki qatorga tushsa ham birinchi qatorda tursin.
+                  <span className="flex h-[1lh] shrink-0 items-center">
+                    <Icon className="size-5 text-primary sm:size-[22px]" aria-hidden />
+                  </span>
+                ) : null}
+                <span className="min-w-0">{title}</span>
+              </h1>
+              {titleAdornment}
+              {help ? <span className="-mx-2 -my-1.5 sm:hidden">{help(true)}</span> : null}
+            </div>
+          )}
           {/* Telefonda ham ko'rinadi (foydalanuvchi so'ragan) — lekin ko'pi
               bilan IKKI qator: uzun izoh sarlavhani cho'zib, ishni pastga
               surmasin; to'liq matn `title` da. */}
@@ -124,7 +125,8 @@ export function PageHeader({
             <p
               title={subtitle}
               className={cn(
-                "mt-0.5 text-xs text-muted-foreground max-sm:line-clamp-2 sm:text-sm",
+                "text-xs text-muted-foreground max-sm:line-clamp-2 sm:text-sm",
+                !back && "mt-0.5",
                 compact && "max-sm:hidden",
               )}
             >
@@ -154,6 +156,14 @@ export function PageHeader({
       ) : null}
       {actions}
     </div>
+  );
+  return back ? (
+    <div>
+      <BackButton {...back} />
+      {row}
+    </div>
+  ) : (
+    row
   );
 }
 

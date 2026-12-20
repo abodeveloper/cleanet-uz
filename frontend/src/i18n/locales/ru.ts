@@ -11172,6 +11172,7 @@ export const ru: TranslationSchema = {
     },
     createDialog: { description: 'Введите данные клиента' },
     detail: {
+      headerHint: 'Данные клиента, заказы и оплаты',
       title: 'Профиль клиента',
       description: 'Данные клиента и задолженность',
       debt: 'Долг',
@@ -11832,6 +11833,7 @@ export const ru: TranslationSchema = {
         'Имя, телефон, пароль и роль — оклад затем назначается на странице сотрудника',
     },
     detail: {
+      headerHint: 'Данные сотрудника, счёт и результаты',
       title: 'Профиль сотрудника',
       profileCardTitle: 'Личные данные',
       description: 'Роль, аккаунт, зарплата и связи',
@@ -12386,6 +12388,7 @@ export const ru: TranslationSchema = {
     },
     editTitle: 'Исправить данные компании',
     detail: {
+      headerHint: 'Данные компании, подписка и настройки',
       profileTitle: 'Данные компании',
       pageDescription:
         'Статус, активность и текущие настройки компании собраны на этой странице.',
@@ -15174,6 +15177,7 @@ export const ru: TranslationSchema = {
       app: 'Приложение клиента (Кабинет)',
     },
     form: {
+      editHint: 'Изменение условий акции',
       stepIdentityCode: 'Название и код',
       stepIdentityChannel: 'Название и откуда',
       stepIdentityReferral: 'Название и пригласившему',

@@ -11165,6 +11165,7 @@ export const en: TranslationSchema = {
     },
     createDialog: { description: 'Enter customer details' },
     detail: {
+      headerHint: 'Customer details, orders and payments',
       title: 'Customer profile',
       description: 'Customer information and debt',
       debt: 'Debt',
@@ -11825,6 +11826,7 @@ export const en: TranslationSchema = {
         'Name, phone, password and role — salary is set later on the employee page',
     },
     detail: {
+      headerHint: 'Employee details, account and results',
       title: 'Employee profile',
       profileCardTitle: 'Personal details',
       description: 'Role, account, pay and links',
@@ -12379,6 +12381,7 @@ export const en: TranslationSchema = {
     },
     editTitle: 'Correct company details',
     detail: {
+      headerHint: 'Company details, subscription and settings',
       profileTitle: 'Company details',
       pageDescription:
         'Company status, activity and current settings are gathered on this page.',
@@ -15165,6 +15168,7 @@ export const en: TranslationSchema = {
       app: 'Customer app (Kabinet)',
     },
     form: {
+      editHint: 'Edit the promotion terms',
       stepIdentityCode: 'Name and code',
       stepIdentityChannel: 'Name and where from',
       stepIdentityReferral: 'Name and referrer reward',

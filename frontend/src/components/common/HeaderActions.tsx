@@ -27,9 +27,11 @@ export interface HeaderAction {
 }
 
 /**
- * «Orqaga» — hamma ichki sahifa va formada BIR XIL: sarlavhaning chap tomonida,
- * 40 px (rahbar, 2026-12-20). Sarlavha ustidagi 20 px li yozuv barmoqqa kichik
- * edi, formalarda esa butun enli tugma bo'lib turardi.
+ * «← Xodimlar» — hamma ichki sahifa va formada BIR XIL: sarlavha USTIDAGI
+ * alohida qatorda, qaytadigan joyining nomi bilan (rahbar to'rt variantdan
+ * tanladi, 2026-12-20). Bosiladigan joyi 40 px — ilgarigi 20 px li yozuv
+ * barmoqqa kichik edi. Sarlavha qatoriga QO'YMA: u yerda «←» ramka bilan ham,
+ * ramkasiz ham belgiga yopishib, rahbarga yoqmagan.
  */
 export function BackButton({
   to,
@@ -42,11 +44,51 @@ export function BackButton({
 }) {
   const { t } = useTranslation();
   return (
-    <Button asChild variant="outline" size="icon" className="shrink-0">
-      <Link to={to} onClick={onClick} aria-label={`${t('common.actions.back')}: ${label}`} title={label}>
-        <ArrowLeft className="size-5" />
+    <Button
+      asChild
+      variant="ghost"
+      className="-ml-2.5 -mt-2 flex h-10 w-fit max-w-full justify-start gap-1.5 px-2.5 font-normal text-muted-foreground"
+    >
+      <Link to={to} onClick={onClick} aria-label={`${t('common.actions.back')}: ${label}`}>
+        <ArrowLeft className="size-4" />
+        <span className="truncate">{label}</span>
       </Link>
     </Button>
+  );
+}
+
+/**
+ * Ichki sahifa sarlavhasi — ro'yxat sahifasidagining o'zi: kichik yashil belgi
+ * va sarlavha. Ustida `BackButton`, ostida izoh. `PageHeader` (`back`),
+ * `DetailHeader` va buyurtma sahifasi shu bitta qatorni chizadi.
+ */
+export function TitleRow({
+  icon: Icon,
+  media,
+  title,
+  badges,
+}: {
+  icon?: LucideIcon;
+  /** Kichik rasm (korxona logosi, e'lon surati) — `icon` o'rniga. */
+  media?: React.ReactNode;
+  title: React.ReactNode;
+  badges?: React.ReactNode;
+}) {
+  return (
+    // `py-1.5` + 28 px qator = 40 px: o'ngdagi tugma bilan bir chiziqda.
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 py-1.5">
+      <h1 className="flex min-w-0 items-start gap-2 text-lg font-semibold tracking-tight sm:gap-2.5 sm:text-xl">
+        {media ? (
+          <span className="block size-7 shrink-0 overflow-hidden rounded-md bg-muted">{media}</span>
+        ) : Icon ? (
+          <span className="flex h-[1lh] shrink-0 items-center">
+            <Icon className="size-5 text-primary sm:size-[22px]" aria-hidden />
+          </span>
+        ) : null}
+        <span className="min-w-0 break-words">{title}</span>
+      </h1>
+      {badges}
+    </div>
   );
 }
 

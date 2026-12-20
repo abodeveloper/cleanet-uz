@@ -1,3 +1,4 @@
+import { UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -33,6 +34,7 @@ export function CreateCustomerPage() {
     <div className="space-y-6">
       <PageHeader
         title={t('customers.actions.new')}
+        icon={UserPlus}
         back={{ to: '/customers', label: t('nav.customers') }}
       />
 

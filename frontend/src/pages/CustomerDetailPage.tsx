@@ -242,6 +242,7 @@ export function CustomerDetailPage() {
       <DetailHeader
         back={{ to: '/customers', label: t('nav.customers') }}
         title={customer.nameUnknown ? t('customers.unknownName') : customer.fullName}
+        description={t('customers.detail.headerHint')}
         icon={User}
         actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
@@ -337,7 +338,7 @@ export function CustomerDetailPage() {
         }
       />
 
-      {/* Profil sarlavhasi */}
+      {/* Belgilar va aloqa — ism sarlavhada, takrorlanmaydi. */}
       <Card className="overflow-hidden shadow-(--shadow-card)">
         <CardContent className="p-5">
           <div className="flex flex-wrap items-start gap-4">
@@ -346,9 +347,6 @@ export function CustomerDetailPage() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-lg font-bold tracking-tight">
-                  {customer.nameUnknown ? t('customers.unknownName') : customer.fullName}
-                </p>
                 {customer.stage && customer.stage !== 'customer' ? (
                   <Badge variant={customer.stage === 'lapsed' ? 'warning' : customer.stage === 'lead' ? 'info' : 'muted'}>
                     {t(`customers.stageBadge.${customer.stage}`)}
