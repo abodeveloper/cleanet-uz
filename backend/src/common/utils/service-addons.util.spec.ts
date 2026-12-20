@@ -34,6 +34,8 @@ describe('Qo‘shimcha xizmatlar', () => {
     expect(usual).toMatchObject({ price: 5000, always: false, usual: true });
     expect(always).not.toHaveProperty('usual');
     expect(plain).not.toHaveProperty('usual');
+    // Haydovchi ishida yo'q.
+    expect(sanitizeServiceAddons([{ ...iron, leg: 'delivery', usual: true }])[0]).not.toHaveProperty('usual');
     const { addons } = freezeOrderAddons(
       [usual, plain].map((a) => ({ serviceId: 's', addonId: a.id })),
       [{ id: 's', addons: [usual, plain] }],

@@ -128,7 +128,11 @@ export function sanitizeServiceAddons(raw: unknown): ServiceAddon[] {
       price: Math.round(price * 100) / 100,
       leg: row.leg as AddonLeg,
       always,
-      ...(!always && row.usual === true ? { usual: true } : {}),
+      // Faqat sexdagi ish: haydovchi ishi buyum yozilmasidan uning kartasida
+      // turadi — faqat gilam beradigan mijozda ham «Ilish» chiqardi.
+      ...(!always && row.usual === true && isWorkshopLeg(row.leg as AddonLeg)
+        ? { usual: true }
+        : {}),
       ...(!always && row.per === 'piece' ? { per: 'piece' as const } : {}),
       pay: Number.isFinite(pay) && pay > 0 ? Math.round(pay * 100) / 100 : 0,
     });
@@ -329,7 +333,7 @@ export function freezeOrderAddons(
 }
 
 /**
- * Mijozga ko'rsatiladiganlari: oldindan belgilangan ish faqat buyumi bor
+ * Ko'rsatiladiganlari: oldindan belgilangan ish faqat buyumi bor
  * bo'lsa. Aks holda faqat gilam bergan mijozning buyurtmasida «Dazmol» turardi.
  */
 export const shownAddons = (

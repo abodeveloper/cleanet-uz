@@ -243,15 +243,12 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   const requestPending = fromRequest && !botRequest;
   useEffect(() => {
     if (requestPending || form.getValues("serviceAddons")) return;
-    const usual = usualPicks(orderAddonGroups);
-    const asked = botRequest
-      ? picksFromRequest(botRequest.services, formData?.services ?? [])
-      : [];
+    const requested = botRequest?.services ?? [];
     const picks = [
-      ...usual,
-      ...asked.filter(
-        (a) =>
-          !usual.some((u) => u.serviceId === a.serviceId && u.addonId === a.addonId),
+      ...picksFromRequest(requested, formData?.services ?? []),
+      ...usualPicks(
+        orderAddonGroups,
+        requested.map((s) => s.id),
       ),
     ];
     if (picks.length) form.setValue("serviceAddons", picks);

@@ -137,6 +137,21 @@ function toPriceRules(
  * qotib qolardi). Yuborilgan qatorlar aynan amaldagi narxlar bo'lsa va
  * qoidalarda shart bor bo'lsa — bu o'zgarish emas, qayta yuborish.
  */
+/**
+ * Tarix uchun. Bir xil ish har xizmatda alohida qator («odatda» ishi hamma
+ * parda turiga yoziladi) — takror nom o'rniga «×3»; soni o'zgarsa tarixda ko'rinadi.
+ */
+function addonsHistoryText(addons: OrderServiceAddon[]): string {
+  const rows = new Map<string, number>();
+  for (const a of addons) {
+    const text = `${a.name} +${Number(a.price)}`;
+    rows.set(text, (rows.get(text) ?? 0) + 1);
+  }
+  return [...rows]
+    .map(([text, n]) => (n > 1 ? `${text} ×${n}` : text))
+    .join(', ');
+}
+
 function isStaleRulesResend(
   order: Order,
   rows: ServicePriceOverrideDto[],
@@ -2183,9 +2198,7 @@ export class OrdersService {
         ? JSON.stringify(order.servicePriceRules)
         : null,
       serviceAddons: order.serviceAddons?.length
-        ? order.serviceAddons
-            .map((a) => `${a.name} +${Number(a.price)}`)
-            .join(', ')
+        ? addonsHistoryText(order.serviceAddons)
         : null,
       totalAmount: order.totalAmount,
     };

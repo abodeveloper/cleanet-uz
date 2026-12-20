@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { FormInput, FormSelect } from '@/components/forms';
@@ -73,9 +74,14 @@ function WorkFields({
 }) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
-  const { control } = useFormContext<CreateServiceFormData>();
+  const { control, setValue } = useFormContext<CreateServiceFormData>();
   const row = useWatch({ control, name: `addons.${index}` });
   const workshop = isWorkshopLeg(row?.leg ?? 'pickup');
+  // «Odatda» — faqat sexdagi ishda; bosqich haydovchiga o'tsa tanlov bo'sh qolmasin.
+  const misplaced = !workshop && row?.always === 'usual';
+  useEffect(() => {
+    if (misplaced) setValue(`addons.${index}.always`, 'no');
+  }, [misplaced, index, setValue]);
   // Dona narxi faqat «Alohida qator» hisobida (server ham rad etadi); donalab
   // yuviladigan buyumda birlikning o'zi dona — tanlov ortiqcha.
   const { data: branding } = useCompanyBranding();
@@ -98,7 +104,7 @@ function WorkFields({
         label={t('serviceAddons.when')}
         options={[
           { value: 'yes', label: t('serviceAddons.always') },
-          { value: 'usual', label: t('serviceAddons.usual') },
+          ...(workshop ? [{ value: 'usual', label: t('serviceAddons.usual') }] : []),
           { value: 'no', label: t('serviceAddons.onRequest') },
         ]}
       />

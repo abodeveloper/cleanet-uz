@@ -356,6 +356,15 @@ describe('o‘chirish va arxiv', () => {
     expect((await service.remove(b.id)).archived).toBe(true);
   });
 
+  it('oldindan belgilangan «odatda» ishi turni ishlatilgan qilmaydi', async () => {
+    const s = await add({ itemName: 'Parda' });
+    const pick = { serviceId: s.id, addonId: 'x', name: 'Dazmol', price: '1' };
+    await order([], {
+      serviceAddons: [{ ...pick, leg: 'after_wash', usual: true }],
+    });
+    expect((await service.remove(s.id)).archived).toBe(false);
+  });
+
   it('kategoriya: aralash turlari birdan; begona korxonaniki va boshqa kategoriya tegilmaydi', async () => {
     const a = await add({ itemName: 'Ko‘rpa', variantName: 'a' });
     await add({ itemName: 'Ko‘rpa', variantName: 'b' });

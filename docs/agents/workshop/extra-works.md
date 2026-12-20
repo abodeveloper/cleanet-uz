@@ -15,11 +15,14 @@ packed. Different items need different work, and each piece of work may have its
 - **`usual`** («Odatda qilinadi», owner, 2026-12-20: «aksariyat hollarda dazmollanadi, lekin dazmollanmaydigani ham
   bo‘ladi») — keeps its own price, but is already ticked where a PERSON sees it: the new order form (`usualPicks`) and
   the driver's / intake item window (`agreedWorkIds`). The server never adds it by itself: it costs money. Never
-  together with `always`. Not ticked when editing an open order, in the Kabinet, or by the bot.
+  together with `always`, and only for workshop legs: the driver's card lists home work before items exist. Not ticked
+  when editing an open order, in the Kabinet, or by the bot. From a Kabinet request the customer's own choice wins for the
+  services they picked (they saw the price without it).
   - `orders.service_addons`: NULL = nobody asked, `[]` = the operator removed everything. Only NULL pre-ticks in the
     item window (`addonsAgreed`, `agreementOf`) — otherwise the driver would put back what the customer refused.
   - The order form has no items yet, so the tick goes to every service that has it. The frozen row carries `usual`, and
-    lists hide it while no item of that service is in the order (`shownAddons`) — «Dazmol» must not show on a carpet order.
+    lists hide it while no item of that service is in the order (`shownAddons`) — «Dazmol» must not show on a carpet order. For the same
+    reason such a row does not count as «used» when a type is deleted (`isUsed`).
   - Rejected: a third value inside `always` — the frozen mobile app reads it as a boolean.
 - New work starts as «Mijoz so‘rasa», workshop work too; the owner chooses «Har doim» when they want it (owner,
   2026-12-11: ironing — «kimgadir bu xizmat kerak bo‘lmaydi»). Rejected: «Har doim» as the default for workshop work —

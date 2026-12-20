@@ -106,20 +106,24 @@ export function addonGroups(
     .filter((g) => g.options.length > 0);
 }
 
-/** «Odatda qilinadi» ishlari — yangi buyurtmada oldindan belgilangan turadi. */
-export const usualPicks = (groups: AddonGroup[]): OrderAddonPick[] =>
-  groups.flatMap((g) => g.options.filter((o) => o.usual).map((o) => ({ serviceId: g.serviceId, addonId: o.addonId })));
+/**
+ * «Odatda qilinadi» ishlari — yangi buyurtmada oldindan belgilangan turadi.
+ * `asked` — mijoz Kabinetda o'zi tanlagan xizmatlar: ishni ko'rib, belgilamagan
+ * va narxni usiz bilgan, unga qo'shib qo'yilmaydi.
+ */
+export const usualPicks = (groups: AddonGroup[], asked: string[] = []): OrderAddonPick[] =>
+  groups.filter((g) => !asked.includes(g.serviceId)).flatMap((g) => g.options.filter((o) => o.usual).map((o) => ({ serviceId: g.serviceId, addonId: o.addonId })));
 
 /**
- * Oldindan belgilangan ish formadagi HAMMA xizmatga yoziladi. Buyumlar
- * ma'lum bo'lgach faqat buyumi borlari ko'rinadi: gilam buyurtmasida «Dazmol —
- * Parda» turmasin.
+ * Oldindan belgilangan ish formadagi HAMMA xizmatga yoziladi, shuning uchun
+ * faqat buyumi bori ko'rinadi (server `shownAddons` bilan bir): gilam
+ * buyurtmasida «Dazmol — Parda» turmasin.
  */
 export const shownAddons = (
   addons: OrderServiceAddon[] | null | undefined,
   items: { serviceId?: string | null }[] | null | undefined,
 ): OrderServiceAddon[] =>
-  (addons ?? []).filter((a) => !a.usual || !items?.length || items.some((i) => i.serviceId === a.serviceId));
+  (addons ?? []).filter((a) => !a.usual || items?.some((i) => i.serviceId === a.serviceId));
 
 /** Mijoz so'rovda belgilagani — faqat katalogda HALI bori (aks holda server rad etadi). */
 export function picksFromRequest(

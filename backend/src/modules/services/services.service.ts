@@ -1096,8 +1096,15 @@ export class ServicesService {
       .andWhere(
         `(o.servicePriceRules @> :ref::jsonb
           OR o.servicePriceOverrides @> :ref::jsonb
-          OR o.serviceAddons @> :ref::jsonb)`,
-        { ref: JSON.stringify([{ serviceId: id }]) },
+          OR EXISTS (
+            SELECT 1 FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(o.serviceAddons) = 'array' THEN o.serviceAddons ELSE '[]' END
+            ) a
+            WHERE a->>'serviceId' = :serviceId
+              -- «Odatda» ishi hamma buyurtmaga oldindan yoziladi, kelishuv emas:
+              -- sanalsa, ishlatilmagan tur ham hech qachon o'chmasdi.
+              AND a->>'usual' IS DISTINCT FROM 'true'))`,
+        { ref: JSON.stringify([{ serviceId: id }]), serviceId: id },
       )
       .getExists();
   }
