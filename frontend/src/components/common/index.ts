@@ -73,5 +73,5 @@ export {
   DetailSection,
   DetailStatus,
 } from './DetailPage';
-export { BackButton, BackTitleRow } from './HeaderActions';
+export { BackButton, TitleRow } from './HeaderActions';
 export { ListCard } from './ListCard';

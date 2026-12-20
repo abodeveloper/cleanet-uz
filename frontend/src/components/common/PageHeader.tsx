@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { BackTitleRow, HeaderActions, type HeaderAction } from './HeaderActions';
+import { BackButton, TitleRow, HeaderActions, type HeaderAction } from './HeaderActions';
 
 interface PageHeaderProps {
   title: string;
@@ -39,7 +39,7 @@ interface PageHeaderProps {
   inline?: React.ReactNode;
   /** Yordam: telefonda sarlavha yonida «?» (`compact`), kompyuterda nomli tugma. */
   help?: (compact: boolean) => React.ReactNode;
-  /** Ichki sahifa yoki forma: sarlavha qatorida «←» (`BackTitleRow`). */
+  /** Ichki sahifa yoki forma: sarlavha ustida «← Ro'yxat nomi» (`BackButton`). */
   back?: { to: string; label: string };
   icon?: LucideIcon;
   /**
@@ -81,7 +81,7 @@ export function PageHeader({
       </div>
     ) : null;
 
-  return (
+  const row = (
     // Joy yetmasa amallar pastki qatorga tushadi: ilgari sarlavha siqilib,
     // tavsifi tugmalar ostiga kirib ketardi (planshet kengligida).
     <div
@@ -102,7 +102,7 @@ export function PageHeader({
               osilib turardi (rahbar, 2026-12-18). Izoh esa sahifaning chap
               chizig'idan boshlanadi. */}
           {back ? (
-            <BackTitleRow back={back} icon={Icon} title={title} badges={titleAdornment} />
+            <TitleRow icon={Icon} title={title} badges={titleAdornment} />
           ) : (
             <div className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1", help && "max-sm:gap-x-1")}>
               <h1 className="flex min-w-0 items-start gap-2 text-lg font-semibold tracking-tight sm:gap-2.5 sm:text-xl">
@@ -156,6 +156,14 @@ export function PageHeader({
       ) : null}
       {actions}
     </div>
+  );
+  return back ? (
+    <div>
+      <BackButton {...back} />
+      {row}
+    </div>
+  ) : (
+    row
   );
 }
 

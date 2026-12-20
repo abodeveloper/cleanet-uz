@@ -101,7 +101,8 @@ import {
 } from "@/modules/orders";
 import { FormDialog } from "@/components/forms";
 import {
-  BackTitleRow,
+  BackButton,
+  TitleRow,
   LoadingState,
   TableIndexHead,
   TableIndexCell,
@@ -1079,160 +1080,162 @@ export function OrderDetailPage() {
 
   return (
     <div className={cn("space-y-6", showNextStep && "lg:pb-24")}>
-      {/* ── Header: back + amallar bir qatorda, keyin sarlavha ── */}
+      {/* ── Header: «← Buyurtmalar», keyin sarlavha + amallar ── */}
       <div className="space-y-6">
-        {/* Identitet + kontekstli boshqaruv bir qatorda */}
-        <div className="flex items-start gap-3 sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <BackTitleRow
-              back={{ to: "/orders", label: t("nav.orders") }}
-              icon={ShoppingBag}
-              title={
-                <>
-                  {t("orderDetail.titleWord")}{" "}
-                  <span className="font-mono tabular-nums text-primary">
-                    № {order.orderNumber}
-                  </span>
-                </>
-              }
-              badges={
-                <>
-                  <OrderStatusBadge
-                    status={order.status}
-                    fulfillmentMode={order.fulfillmentMode}
-                  />
-                  {headerIntakeIntent && canSeeIntakeAttention ? (
-                    <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-400/12 dark:text-amber-200">
-                      {t("orders.attention.intakeTitle")}
-                      {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
+        <div>
+          <BackButton to="/orders" label={t("nav.orders")} />
+          {/* Identitet + kontekstli boshqaruv bir qatorda */}
+          <div className="flex items-start gap-3 sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <TitleRow
+                icon={ShoppingBag}
+                title={
+                  <>
+                    {t("orderDetail.titleWord")}{" "}
+                    <span className="font-mono tabular-nums text-primary">
+                      № {order.orderNumber}
                     </span>
-                  ) : null}
-                  <OrderFlagBadges
-                    orderType={order.orderType}
-                    status={order.status}
-                  />
-                  <DeadlineBadge
-                    deliveryScheduledAt={order.deliveryScheduledAt}
-                    deliveryWindowEnd={order.deliveryWindowEnd}
-                    deliveryWindowKind={order.deliveryWindowKind}
-                    promisedAt={order.promisedAt}
-                    readyAt={order.readyAt}
-                    status={order.status}
-                    deliveredAt={order.deliveredAt}
-                    completedAt={order.completedAt}
-                    fulfillmentMode={order.fulfillmentMode}
-                    pickedUpAt={order.pickedUpAt}
-                  />
-                </>
-              }
-            />
-            <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-sm">
-              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <Calendar className="size-3.5 shrink-0" aria-hidden />
-                {formatDateTime(order.createdAt)}
-              </span>
-              {/* Operator formasidan ochilgan buyurtma ham murojaatga yoziladi
-                  (`call`) — bu odatiy yo'l, belgi kerak emas. */}
-              {order.fromOrderRequest &&
-              order.fromOrderRequest.source !== "call" ? (
-                // Qayerdan kelgani — yaratilgan vaqt yonida. So'rov matni
-                // izohga yozilmaydi, shuning uchun manba shu belgida.
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                  {order.fromOrderRequest.source === "missed_call" ? (
-                    <PhoneMissed className="size-3.5 shrink-0" aria-hidden />
-                  ) : (
-                    <Bot className="size-3.5 shrink-0" aria-hidden />
-                  )}
-                  {order.fromOrderRequest.source === "missed_call"
-                    ? t("orderRequests.call.fromRequest")
-                    : order.fromOrderRequest.source === "outreach"
-                      ? t("orderRequests.sourceCall.fromOutreach")
-                      : t("orderRequests.fromRequest")}
+                  </>
+                }
+                badges={
+                  <>
+                    <OrderStatusBadge
+                      status={order.status}
+                      fulfillmentMode={order.fulfillmentMode}
+                    />
+                    {headerIntakeIntent && canSeeIntakeAttention ? (
+                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-400/12 dark:text-amber-200">
+                        {t("orders.attention.intakeTitle")}
+                        {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
+                      </span>
+                    ) : null}
+                    <OrderFlagBadges
+                      orderType={order.orderType}
+                      status={order.status}
+                    />
+                    <DeadlineBadge
+                      deliveryScheduledAt={order.deliveryScheduledAt}
+                      deliveryWindowEnd={order.deliveryWindowEnd}
+                      deliveryWindowKind={order.deliveryWindowKind}
+                      promisedAt={order.promisedAt}
+                      readyAt={order.readyAt}
+                      status={order.status}
+                      deliveredAt={order.deliveredAt}
+                      completedAt={order.completedAt}
+                      fulfillmentMode={order.fulfillmentMode}
+                      pickedUpAt={order.pickedUpAt}
+                    />
+                  </>
+                }
+              />
+              <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-sm">
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <Calendar className="size-3.5 shrink-0" aria-hidden />
+                  {formatDateTime(order.createdAt)}
                 </span>
-              ) : null}
-              {order.customer?.fullName ? (
-                <>
-                  <span
-                    className="h-4 w-px shrink-0 bg-muted-foreground/50 max-sm:hidden"
-                    aria-hidden
-                  />
-                  <span className="inline-flex min-w-0 items-center gap-1.5">
-                    <User className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate font-medium text-foreground">
-                      {order.customer.fullName}
-                    </span>
+                {/* Operator formasidan ochilgan buyurtma ham murojaatga yoziladi
+                    (`call`) — bu odatiy yo'l, belgi kerak emas. */}
+                {order.fromOrderRequest &&
+                order.fromOrderRequest.source !== "call" ? (
+                  // Qayerdan kelgani — yaratilgan vaqt yonida. So'rov matni
+                  // izohga yozilmaydi, shuning uchun manba shu belgida.
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                    {order.fromOrderRequest.source === "missed_call" ? (
+                      <PhoneMissed className="size-3.5 shrink-0" aria-hidden />
+                    ) : (
+                      <Bot className="size-3.5 shrink-0" aria-hidden />
+                    )}
+                    {order.fromOrderRequest.source === "missed_call"
+                      ? t("orderRequests.call.fromRequest")
+                      : order.fromOrderRequest.source === "outreach"
+                        ? t("orderRequests.sourceCall.fromOutreach")
+                        : t("orderRequests.fromRequest")}
                   </span>
-                </>
+                ) : null}
+                {order.customer?.fullName ? (
+                  <>
+                    <span
+                      className="h-4 w-px shrink-0 bg-muted-foreground/50 max-sm:hidden"
+                      aria-hidden
+                    />
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <User className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate font-medium text-foreground">
+                        {order.customer.fullName}
+                      </span>
+                    </span>
+                  </>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <span className="sm:hidden">
+                <StatusGlossaryDialog compact variant={isOnSite ? "on_site" : "order"} />
+              </span>
+              <StatusGlossaryDialog
+                variant={isOnSite ? "on_site" : "order"}
+                className="h-9 gap-1.5 px-2.5 max-sm:hidden"
+              />
+              {canMarkUrgent || canCancelOrder || canRecordComplaint ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="phone-icon h-9 justify-center gap-2"
+                      aria-label={t("common.fields.actions")}
+                    >
+                      <MoreHorizontal className="size-4" />
+                      <span>{t("common.fields.actions")}</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    {canMarkUrgent ? (
+                      <DropdownMenuItem
+                        onClick={() =>
+                          setUrgentDialog(order.isUrgent ? "clear" : "mark")
+                        }
+                      >
+                        <TriangleAlert
+                          className={cn(
+                            "size-4",
+                            !order.isUrgent && "text-amber-600",
+                          )}
+                        />
+                        {t(
+                          order.isUrgent
+                            ? "orderDetail.urgent.clearAction"
+                            : "orderDetail.urgent.markAction",
+                        )}
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canRecordComplaint ? (
+                      <DropdownMenuItem onClick={() => setComplaintOpen(true)}>
+                        <MessageSquareWarning className="size-4" />
+                        {t("qualityComplaints.record.action")}
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canCancelOrder ? (
+                      <>
+                        {canMarkUrgent || canRecordComplaint ? <DropdownMenuSeparator /> : null}
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => {
+                            setCancelCategory("");
+                            setCancelReason("");
+                            setCancelOpen(true);
+                          }}
+                        >
+                          <Ban className="size-4" />
+                          {t("orderDetail.cancel.button")}
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : null}
             </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <span className="sm:hidden">
-              <StatusGlossaryDialog compact variant={isOnSite ? "on_site" : "order"} />
-            </span>
-            <StatusGlossaryDialog
-              variant={isOnSite ? "on_site" : "order"}
-              className="h-9 gap-1.5 px-2.5 max-sm:hidden"
-            />
-            {canMarkUrgent || canCancelOrder || canRecordComplaint ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="phone-icon h-9 justify-center gap-2"
-                    aria-label={t("common.fields.actions")}
-                  >
-                    <MoreHorizontal className="size-4" />
-                    <span>{t("common.fields.actions")}</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  {canMarkUrgent ? (
-                    <DropdownMenuItem
-                      onClick={() =>
-                        setUrgentDialog(order.isUrgent ? "clear" : "mark")
-                      }
-                    >
-                      <TriangleAlert
-                        className={cn(
-                          "size-4",
-                          !order.isUrgent && "text-amber-600",
-                        )}
-                      />
-                      {t(
-                        order.isUrgent
-                          ? "orderDetail.urgent.clearAction"
-                          : "orderDetail.urgent.markAction",
-                      )}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canRecordComplaint ? (
-                    <DropdownMenuItem onClick={() => setComplaintOpen(true)}>
-                      <MessageSquareWarning className="size-4" />
-                      {t("qualityComplaints.record.action")}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canCancelOrder ? (
-                    <>
-                      {canMarkUrgent || canRecordComplaint ? <DropdownMenuSeparator /> : null}
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={() => {
-                          setCancelCategory("");
-                          setCancelReason("");
-                          setCancelOpen(true);
-                        }}
-                      >
-                        <Ban className="size-4" />
-                        {t("orderDetail.cancel.button")}
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
           </div>
         </div>
 

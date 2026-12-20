@@ -35,14 +35,14 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   button that is an icon on phone (`.phone-icon`: Excel export, refresh); its name stays in a
   `<span>` for a screen reader. `action` is only for a control that needs its own row: the date
   range of a report. Rejected: every button in its own full row — it pushed the list down by two.
-- Back (owner, 2026-12-20): the header of an inner page is the list page header with a
-  BORDERLESS «←» (40 px tap area) first in the title row: «←», small green icon, title; the
-  description starts at the left edge below. One part draws it, `BackTitleRow`, for `PageHeader`
-  `back`, `DetailHeader` and the order page; the same on desktop. The description says what the
-  page holds, never the list name. Rejected: a bordered «←» box next to a tinted icon tile
-  («xunuk», two boxes pressed on the title). «Amallar» of a record is «⋯» at the right
-  of the title. Also rejected: a link above the title (20 px high, hard to tap) and a full-width
-  «Orqaga» button on forms.
+- Back (owner picked it from four drawings, 2026-12-20): «← Xodimlar» in its own row ABOVE the
+  title, with the name of the page it returns to; 40 px tap area (`BackButton`). Below it the list
+  page header unchanged: small green icon, title (`TitleRow`), description, «⋯» at the right. The
+  same on desktop, on every inner page and form (`PageHeader` `back`, `DetailHeader`, the order
+  page). The description says what the page holds, never the list name. Rejected: «←» in the title
+  row, bordered or borderless (it sticks to the icon, «xunuk»); a round white button; a thin
+  divider; back in the logo row (takes the logo's place on phone); a 20 px link (hard to tap);
+  a full-width «Orqaga» button on forms.
 - `MetricCard` goes two per row, the label wraps
   and is never cut, an odd last card takes the full row.
 - Filters open in ONE bottom sheet (`FilterSheet`, owner 2026-12-20): choices are visible

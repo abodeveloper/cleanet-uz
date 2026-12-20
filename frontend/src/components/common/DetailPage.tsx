@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { Check } from 'lucide-react';
-import { BackTitleRow } from './HeaderActions';
+import { BackButton, TitleRow } from './HeaderActions';
 import { cn } from '@/lib/utils';
 
 /**
@@ -11,15 +11,15 @@ import { cn } from '@/lib/utils';
  * turardi, sarlavha va bo'limlar ham har sahifada boshqacha edi.
  *
  * Tartib DOIM bir xil:
- * 1. `DetailHeader` — ro'yxat sahifasi sarlavhasining o'zi, oldida ramkasiz
- *    «←» (`BackTitleRow`): kichik yashil belgi, sarlavha, holat belgilari;
- *    ostida izoh yoki faktlar, o'ngda amallar (bitta asosiy tugma + «⋯»);
+ * 1. `DetailHeader` — ustida «← Ro'yxat nomi» (`BackButton`), keyin ro'yxat
+ *    sahifasi sarlavhasining o'zi (`TitleRow`): kichik yashil belgi, sarlavha,
+ *    holat belgilari; ostida izoh yoki faktlar, o'ngda amallar (bitta asosiy tugma + «⋯»);
  * 2. ixtiyoriy xulosa qatori — hozir nima bo'layotgani bitta jumla (sahifa
  *    o'zi chizadi, `DetailSection` emas);
  * 3. `DetailLayout` — chapda asosiy bo'limlar, o'ngda `aside` («Ma'lumot»,
  *    «Tarix»); har bo'lim `DetailSection` (ikonka, nom, bir qator izoh).
  *
- * «Orqaga» ni boshqa joyga (o'ngdagi tugma, sarlavha ustidagi yozuv) QO'YMA —
+ * «Orqaga» ni boshqa joyga (o'ngdagi tugma, sarlavha qatori) QO'YMA —
  * guard: `components/common/detail-page.spec.ts`.
  */
 export function DetailHeader({
@@ -48,25 +48,28 @@ export function DetailHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    // Telefonda amal sig'sa sarlavha yonida, sig'masa to'liq keyingi qatorda:
-    // sarlavha bo'sh joyni deyarli to'liq oladi (`grow-[999]`), tugma qolganini.
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-3 sm:flex-nowrap sm:gap-4">
-      <div className="min-w-0 grow-[999] basis-52">
-        <BackTitleRow back={back} icon={icon} media={media} title={title} badges={badges} />
-        {facts ? (
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
-            {facts}
+    <div>
+      <BackButton {...back} />
+      {/* Telefonda amal sig'sa sarlavha yonida, sig'masa to'liq keyingi qatorda:
+          sarlavha bo'sh joyni deyarli to'liq oladi (`grow-[999]`), tugma qolganini. */}
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-3 sm:flex-nowrap sm:gap-4">
+        <div className="min-w-0 grow-[999] basis-52">
+          <TitleRow icon={icon} media={media} title={title} badges={badges} />
+          {facts ? (
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+              {facts}
+            </div>
+          ) : null}
+          {description ? (
+            <p className="text-xs text-muted-foreground sm:text-sm">{description}</p>
+          ) : null}
+        </div>
+        {actions ? (
+          <div className="flex min-w-0 grow flex-wrap items-center gap-2 max-sm:[&>*:not(.size-10)]:flex-auto sm:grow-0 sm:shrink-0">
+            {actions}
           </div>
         ) : null}
-        {description ? (
-          <p className="text-xs text-muted-foreground sm:text-sm">{description}</p>
-        ) : null}
       </div>
-      {actions ? (
-        <div className="flex min-w-0 grow flex-wrap items-center gap-2 max-sm:[&>*:not(.size-10)]:flex-auto sm:grow-0 sm:shrink-0">
-          {actions}
-        </div>
-      ) : null}
     </div>
   );
 }
