@@ -160,14 +160,19 @@ describe('biznes salomatligi qoidalari', () => {
 
   it('tiqilish — eng ko‘p bosqich sarlavhada', () => {
     const f = judgeStuckStages([
-      { stage: 'queued', count: 1, oldestHours: 30 },
-      { stage: 'washed', count: 4, oldestHours: 50 },
+      { stage: 'wash_queue', count: 1, oldestHours: 30 },
+      { stage: 'pack_queue', count: 4, oldestHours: 50 },
     ]);
-    expect(f!.title).toContain('ko‘pi «Qadoqlashni kutish» bosqichida');
+    expect(f!.title).toContain('ko‘pi «Qadoqlash navbati» bosqichida');
     expect(f!.facts[1]).toBe(
       '«Yuvish navbati» bosqichida 1 ta buyum, eng uzog‘i 1 kundan beri',
     );
     expect(f!.severity).toBe('critical');
+    // Bir necha soatlik kechikish — ogohlantirish, hali jiddiy emas.
+    expect(
+      judgeStuckStages([{ stage: 'washing', count: 6, oldestHours: 4 }])!
+        .severity,
+    ).toBe('warning');
   });
 
   it('foiz o‘zbekcha — o‘nlik vergul bilan', () => {

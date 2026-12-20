@@ -28,3 +28,14 @@ export function useWorkshopOps(enabled = true, washLine: string | null = null) {
     refetchInterval: REFETCH_MS,
   });
 }
+
+/** «Sex → Umumiy». Menyu belgisi ham shundan: sahifadagi son bilan bir xil bo‘lsin. */
+export function useWorkshopOverview(enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'workshop', 'overview'],
+    queryFn: () => operationsApi.workshopOverview(),
+    placeholderData: (prev) => prev,
+    enabled,
+    refetchInterval: REFETCH_MS,
+  });
+}

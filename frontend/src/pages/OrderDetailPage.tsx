@@ -7,7 +7,7 @@ import {
   timeWindowDraftOf,
   type TimeWindowDraft,
 } from "@/modules/orders/utils/time-window";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import type { LucideIcon,
@@ -735,6 +735,13 @@ export function OrderDetailPage() {
   const [selectedReady, setSelectedReady] = useState<string[]>([]);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
+  // «Sex → Umumiy» dagi «Tayyorini yetkazish» shu oynani darrov ochadi.
+  const [params, setParams] = useSearchParams();
+  const splitAsked = params.get("split") === "1";
+  const closeSplit = () => {
+    setSplitOpen(false);
+    if (splitAsked) setParams({}, { replace: true });
+  };
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [pickupOpen, setPickupOpen] = useState(false);
   const [onSiteWasherOpen, setOnSiteWasherOpen] = useState(false);
@@ -817,11 +824,19 @@ export function OrderDetailPage() {
     setPaymentOpen(false);
   };
 
+  const splitIds = () =>
+    selectedReady.length || !splitAsked
+      ? selectedReady
+      : liveItems(order?.items ?? [])
+          .filter((i) => DELIVERABLE_ITEM_STATUSES.includes(i.itemStatus))
+          .map((i) => i.id);
+
   const handleSplit = async () => {
-    if (!selectedReady.length) return;
-    await splitOrder.mutateAsync(selectedReady);
+    const ids = splitIds();
+    if (!ids.length) return;
+    await splitOrder.mutateAsync(ids);
     setSelectedReady([]);
-    setSplitOpen(false);
+    closeSplit();
   };
 
   const toggleReadyItem = (itemId: string) => {
@@ -2823,18 +2838,21 @@ export function OrderDetailPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={splitOpen} onOpenChange={setSplitOpen}>
+      <Dialog
+        open={splitOpen || (splitAsked && showPartialReady)}
+        onOpenChange={(open) => (open ? setSplitOpen(true) : closeSplit())}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("orderDetail.splitDialog.title")}</DialogTitle>
             <DialogDescription>
               {t("orderDetail.splitDialog.description", {
-                count: selectedReady.length,
+                count: splitIds().length,
               })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSplitOpen(false)}>
+            <Button variant="outline" onClick={closeSplit}>
               {t("common.actions.cancel")}
             </Button>
             <Button onClick={handleSplit} disabled={splitOrder.isPending}>

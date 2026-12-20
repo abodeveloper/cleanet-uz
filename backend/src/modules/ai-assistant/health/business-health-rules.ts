@@ -118,9 +118,12 @@ export function durationText(hours: number): string {
 
 const STAGE_LABEL: Record<string, string> = {
   pending_intake: 'Sexga qabul',
-  queued: 'Yuvish navbati',
+  before_work: 'Qo‘shimcha ish',
+  wash_queue: 'Yuvish navbati',
   washing: 'Yuvish',
-  washed: 'Qadoqlashni kutish',
+  drying: 'Quritish',
+  after_work: 'Qo‘shimcha ish',
+  pack_queue: 'Qadoqlash navbati',
   packaging: 'Qadoqlash',
   pending_storage: 'Omborga qo‘yish',
 };
@@ -145,7 +148,10 @@ export function judgeStuckStages(rows: StuckStageRow[]): HealthFinding | null {
   return {
     id: 'stuck_stage',
     area: 'workshop',
-    severity: total >= 5 || oldest >= 72 ? 'critical' : 'warning',
+    // Belgi endi soatlarda chiqadi; jiddiy esa — bir sutkadan oshgani, aks holda
+    // oddiy ish kuni ham har kuni «jiddiy» bo'lib turardi.
+    severity:
+      oldest >= 72 || (total >= 5 && oldest >= 24) ? 'critical' : 'warning',
     // Bitta bosqich — «ko'pi» deyilmaydi va dalil sarlavhani takrorlamaydi.
     title:
       stuck.length === 1

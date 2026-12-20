@@ -31,14 +31,16 @@ import {
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import {
   DRYING_FOR_SQL,
-  isItemStuck,
+  itemDelay,
   ITEM_STEP_SQL,
   itemStepOf,
   stepReadyAt,
   workSpan,
 } from '../../common/utils/item-step.util';
 import { applyQueueRankOrder } from '../../common/utils/order-queue-rank.util';
+import { loadWorkshopPace } from '../../common/utils/workshop-pace.query';
 import {
+  serviceGroupKey,
   serviceItemKind,
   serviceItemName,
 } from '../../common/settings/service-catalog';
@@ -82,6 +84,8 @@ type Pending = {
   next: NextJob | null;
   /** Odatdagidan uzoq turibdi — yuvish va qadoqlash bilan bitta qoida. */
   stuck: boolean;
+  /** Odatda qancha; tarix kam bo'lsa `null`. */
+  usual: number | null;
   /** Hali quriyapti: ro'yxatda «Qurimoqda», lekin erta boshlasa ham bo'ladi. */
   drying: boolean;
   /** Shu ish qachondan beri kutyapti: qurigan yoki oldingi ish tugagan payt. */
@@ -131,6 +135,7 @@ export class ItemWorksService {
     const doers = WORKER_ROLES.includes(user.role)
       ? await workAccess(manager, companyId)
       : null;
+    const pace = await loadWorkshopPace(manager, companyId);
     return items.flatMap((item) => {
       const own = rows.filter((r) => r.orderItemId === item.id);
       const required = requiredWorks(
@@ -155,16 +160,21 @@ export class ItemWorksService {
         !doers ||
         row?.workerId === user.userId ||
         doers(work, item.service).includes(user.userId);
-      const stuck = isItemStuck(item, {
+      const delay = itemDelay(item, {
+        pace,
+        kind: serviceGroupKey(item.service),
+        work,
         workStartedAt: row?.startedAt,
         works: own,
       });
+      const stuck = delay?.late ?? false;
+      const usual = delay?.usual ?? null;
       const drying = itemStepOf(item, true, own) === 'drying';
       const since = stepReadyAt(item, sideOf(work.leg), own);
       const path = itemPathOf(item, required, own, item.service.dryingMinutes);
       const next = nextJobOf(work.leg as WorkshopLeg, required, own, work.id);
       return mine
-        ? [{ item, work, row, last, stuck, drying, since, path, next }]
+        ? [{ item, work, row, last, stuck, usual, drying, since, path, next }]
         : [];
     });
   }
@@ -225,7 +235,18 @@ export class ItemWorksService {
     );
     return {
       items: pending.map(
-        ({ item, work, row, last, stuck, drying, since, path, next }) => ({
+        ({
+          item,
+          work,
+          row,
+          last,
+          stuck,
+          usual,
+          drying,
+          since,
+          path,
+          next,
+        }) => ({
           ...this.card(item, areaNames(item)),
           path,
           nextJob:
@@ -242,6 +263,7 @@ export class ItemWorksService {
           dryReadyAt: dryReadyAtOf(item, 0),
           startedAt: row?.startedAt ?? null,
           isStuck: stuck,
+          usualMinutes: usual,
           workerId: row?.workerId ?? null,
           workerName: row?.worker?.fullName ?? null,
         }),

@@ -263,6 +263,8 @@ export type WorkshopItemCard = {
   updatedAt: string;
   durationMinutes: number;
   isStuck: boolean;
+  /** Shu turdagi buyum shu ishda odatda qancha turadi; tarix kam bo‘lsa `null`. */
+  usualMinutes?: number | null;
   /** Sexdagi joy, quritish joyi va javon raqami. */
   intakeLocation: string | null;
   dryingLocation: string | null;
@@ -297,6 +299,79 @@ export type WorkshopWorker = {
   items: WorkshopItemCard[];
 };
 
+export type WorkshopKindRow = {
+  key: string;
+  name: string;
+  itemKind: string | null;
+  steps: Partial<Record<ItemStep, number>>;
+  /** Hozir qaysi qo‘shimcha ishda yoki shuni kutyapti. */
+  works: string[];
+  /** Nechtasida ish boshlangan; 0 — hammasi kutyapti. */
+  workActive: number;
+  /** Shu turda bunday bosqich umuman bormi: yo‘q bo‘lsa chiziqcha. */
+  hasWork: boolean;
+  hasDrying: boolean;
+  doneToday: number;
+};
+
+export type SignalJob = { job: 'wash' | 'pack' | 'dry' | 'work'; workName: string | null; stepKey: string };
+
+export type SignalStaff = {
+  absent: string[];
+  busy: { name: string; doing: string; workName: string | null }[];
+  free: string[];
+};
+
+/** «E’tibor kerak» — server qoidasi (`workshop-signals.ts`), matn ekranda. */
+export type LineSignal =
+  | (SignalJob & { type: 'waiting'; kindName: string; count: number; oldestMinutes: number; usualMinutes: number | null; staff: SignalStaff })
+  | (SignalJob & { type: 'active'; kindName: string; shortId: string; orderId: string; minutes: number; usualMinutes: number | null; workers: string[] })
+  | { type: 'unheld'; job: 'wash' | 'pack'; shortIds: string[] }
+  | { type: 'inactive'; job: 'wash' | 'pack'; worker: string; reason: 'blocked' | 'no_access'; count: number };
+
+export type OrderCellState =
+  | { type: 'step'; step: ItemStep; workName: string | null; started: boolean; late: boolean }
+  | { type: 'ready'; place: string | null }
+  | { type: 'status'; status: string };
+
+export type OrderSignal =
+  | {
+      type: 'partial';
+      ready: { kindName: string; count: number }[];
+      readySince: string;
+      waiting: { kindName: string; count: number; step: ItemStep | null; workName: string | null }[];
+      overdue: boolean;
+    }
+  | {
+      type: 'overdue' | 'risk';
+      deadline: string;
+      kindName: string;
+      step: ItemStep | null;
+      workName: string | null;
+      readyAt: string | null;
+    };
+
+export type WorkshopOrderRow = {
+  orderId: string;
+  orderNumber: number;
+  customerName: string;
+  orderType: string;
+  isUrgent: boolean;
+  deadlineAt: string | null;
+  urgency: OpsUrgency;
+  /** Bir qismi tayyor, qolgani hali sexda. */
+  partial: boolean;
+  lineCount: number;
+  cells: { lineId: string; kindName: string; itemKind: string | null; ready: number; total: number; state: OrderCellState }[];
+  signal: OrderSignal | null;
+};
+
+export type WorkshopOverview = {
+  lines: { id: string; name: string | null; steps: Record<ItemStep, number>; hasWork: boolean; signals: number }[];
+  orders: WorkshopOrderRow[];
+  refreshedAt: string;
+};
+
 export type WorkshopReport = {
   summary: {
     washersTotal: number;
@@ -318,7 +393,16 @@ export type WorkshopReport = {
   };
   /** Bo'limdagi hamma buyum bosqichi bo'yicha — ro'yxat cheklovidan mustaqil. */
   steps: Record<ItemStep, number>;
-  byKind: { key: string; name: string; steps: Partial<Record<ItemStep, number>> }[];
+  byKind: WorkshopKindRow[];
+  signals: LineSignal[];
+  /** Ishda emas (kelmagan, dam olishda, ketgan) va hozir bo‘sh odamlar. */
+  people: { free: string[]; away: { name: string; jobs: ('wash' | 'pack')[]; works: string[] }[] };
+  /** Bosqichdagi eng uzoq turgani (daqiqa) va uzoq turib qolganlari soni. */
+  oldest: Partial<Record<ItemStep, number>>;
+  late: Partial<Record<ItemStep, number>>;
+  drying: { soon: number; nextMinutes: number | null };
+  doneToday: { wash: number; pack: number };
+  hasWork: boolean;
   washers: WorkshopWorker[];
   packagers: WorkshopWorker[];
   /** Ishda turgan, lekin xodimi yozilmagan buyumlar. */
@@ -337,6 +421,7 @@ export type WorkshopReport = {
 };
 
 export const operationsApi = {
+  workshopOverview: () => api.get<WorkshopOverview>('/operations/workshop/overview').then((r) => r.data),
   logistics: () => api.get<LogisticsReport>('/operations/logistics').then((r) => r.data),
   workshop: (washLine?: string | null) =>
     api

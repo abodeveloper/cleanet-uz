@@ -1,15 +1,12 @@
 import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
-import { nextWork, requiredWorks } from '../../common/utils/item-works.util';
+import {
+  loadWorkshopItems,
+  type LiveItem,
+} from '../../common/utils/workshop-items.query';
 import {
   ITEM_STEPS,
-  isItemStuck,
-  itemStepOf,
   type ItemStep,
 } from '../../common/utils/item-step.util';
-import {
-  serviceBaseItemName,
-  serviceGroupKey,
-} from '../../common/settings/service-catalog';
 import { intakePlaceOf } from '../../common/utils/intake-place.util';
 import {
   visibleWashLines,
@@ -67,7 +64,6 @@ import {
 import { TenantService } from '../../common/services/tenant.service';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
-import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { User } from '../../entities/user.entity';
 import { Company } from '../../entities/company.entity';
 import { AttendanceRecord } from '../../entities/attendance-record.entity';
@@ -99,8 +95,39 @@ import {
   type LogisticsLimits,
 } from './logistics-rules';
 import { compareWorkshopLoad, pickBusiest } from './workshop-load';
+import {
+  loadWorkshopOrders,
+  workshopCatalog,
+  workshopDoneToday,
+} from './workshop-overview.query';
+import { lineSignals, type SignalItem } from './workshop-signals';
+import {
+  holdersOf,
+  loadWorkshopStaff,
+  loadWorkshopTeam,
+} from './workshop-team';
 
 type Urgency = DeadlineUrgency;
+
+/** Quriyotgan buyumning «vaqti yaqin» deb sanaladigan oralig'i. */
+const DRYING_SOON_MINUTES = 60;
+
+type WorkshopKindRow = {
+  key: string;
+  name: string;
+  /** Rasmi uchun (`SERVICE_ITEM_KINDS`). */
+  itemKind: string | null;
+  steps: Partial<Record<ItemStep, number>>;
+  /** Hozir qaysi qo'shimcha ishda yoki shuni kutyapti. */
+  works: string[];
+  /** Nechtasida ish boshlangan; 0 — hammasi kutyapti. */
+  workActive: number;
+  /** Shu turda bunday bosqich umuman bormi: yo'q bo'lsa «0» emas, chiziqcha. */
+  hasWork: boolean;
+  hasDrying: boolean;
+  /** Bugun qadoqlab bo'lingan buyum soni. */
+  doneToday: number;
+};
 
 /** Bitta manzil vaqti tarixdan bir soatda bir marta o'qiladi. */
 const STOP_CYCLE_CACHE_MS = 60 * 60_000;
@@ -913,39 +940,110 @@ export class OperationsService {
     return { pickedUp, delivered, byDriver };
   }
 
-  /** Sex: yuvuvchi va qadoqlovchi — kim ishlayapti, navbat. */
+  /** Doska, «Umumiy» va signallar uchun umumiy ma'lumot: bir marta o'qiladi. */
+  private async workshopData() {
+    const companyId = this.tenantService.requireCompanyId();
+    const manager = this.itemRepo.manager;
+    const now = new Date();
+    const lines = await companyWashLines(manager, companyId);
+    const areaNames = await loadPlaceAreaNames(manager, companyId);
+    const allStaff = await loadWorkshopStaff(manager, companyId);
+    const { items, pace } = await loadWorkshopItems(
+      manager,
+      companyId,
+      now.getTime(),
+    );
+    const team = await loadWorkshopTeam(
+      manager,
+      companyId,
+      allStaff,
+      items,
+      lines,
+      now,
+    );
+    const known = new Set(allStaff.map((w) => w.id));
+    const missing = new Set(
+      items.flatMap(({ item, step }) =>
+        step === 'washing' || step === 'packaging'
+          ? holdersOf(item, step === 'washing' ? 'wash' : 'pack')
+              .map((h) => h.workerId)
+              .filter((id) => !known.has(id))
+          : [],
+      ),
+    );
+    // `isActive` filtrisiz: bloklangan xodimning buyumi egasiz ko'rinmasin.
+    const gone = missing.size
+      ? await this.userRepo.find({
+          where: { companyId, id: In([...missing]) },
+          select: ['id', 'fullName', 'phone', 'isActive'],
+        })
+      : [];
+    return {
+      companyId,
+      now,
+      lines,
+      areaNames,
+      allStaff,
+      items,
+      pace,
+      team,
+      others: [...allStaff, ...gone].map((u) => ({
+        id: u.id,
+        fullName: u.fullName,
+        phone: u.phone,
+        isActive: known.has(u.id) || (u as User).isActive,
+      })),
+      doneToday: await workshopDoneToday(manager, companyId, now),
+      catalog: await workshopCatalog(manager, companyId),
+    };
+  }
+
   /**
+   * Sex: yuvuvchi va qadoqlovchi — kim ishlayapti, navbat.
    * `washLine` — bo'lim id'si yoki `none` (bo'limsiz buyumlar). Filtr
    * serverda: plitkalar, navbat va jamoa bitta to'plamdan sanaladi.
    */
   async getWorkshop(washLine?: string) {
-    const companyId = this.tenantService.requireCompanyId();
-    const lines = await companyWashLines(this.itemRepo.manager, companyId);
-    const areaNames = await loadPlaceAreaNames(
-      this.itemRepo.manager,
-      companyId,
-    );
+    return this.workshopView(await this.workshopData(), washLine);
+  }
+
+  /** «Sex → Umumiy»: bo'limlar yonma-yon va buyurtmalar kesimi. */
+  async getWorkshopOverview() {
+    const data = await this.workshopData();
+    const lineOf = (item: OrderItem) =>
+      washLineOf(item.service, data.lines)?.id ?? 'none';
+    const stray = data.items.some(({ item }) => lineOf(item) === 'none');
+    // Bo'limi yo'q korxonada — bitta «Sex»; aks holda bo'limsizlar faqat bor bo'lsa.
+    const lines = !data.lines.length
+      ? [{ id: 'all', name: null }]
+      : [...data.lines, ...(stray ? [{ id: 'none', name: null }] : [])];
+    return {
+      lines: lines.map(({ id, name }) => {
+        const view = this.workshopView(data, id === 'all' ? undefined : id);
+        return {
+          id,
+          name,
+          steps: view.steps,
+          hasWork: view.hasWork,
+          signals: view.signals.length,
+        };
+      }),
+      ...(await loadWorkshopOrders(this.itemRepo.manager, data)),
+      refreshedAt: data.now.toISOString(),
+    };
+  }
+
+  private workshopView(
+    data: Awaited<ReturnType<OperationsService['workshopData']>>,
+    washLine?: string,
+  ) {
+    const { lines, areaNames, allStaff, others, team } = data;
     const lineIds = lines.map((l) => l.id);
     const lineFilter =
       washLine === 'none' || (washLine && lineIds.includes(washLine))
         ? washLine
         : null;
 
-    const allStaff = await this.userRepo.find({
-      where: {
-        companyId,
-        role: In([UserRole.WASHER, UserRole.PACKAGER]),
-        isActive: true,
-      },
-      order: { fullName: 'ASC' },
-      select: [
-        'id',
-        'fullName',
-        'phone',
-        'role',
-        'workshopJobs',
-      ],
-    });
     // Bo'lim tanlanganda — shu bo'limni o'z navbatida ko'radigan xodimlar
     // (navbatlardagi `visibleWashLines` qoidasi bilan bir xil). Bo'limsiz
     // buyumni hamma ko'radi.
@@ -969,37 +1067,12 @@ export class OperationsService {
       packagers.filter((u) => coversLine(u, 'pack')).map((u) => u.id),
     );
 
-    const activeItems = await this.itemRepo
-      .createQueryBuilder('item')
-      .innerJoinAndSelect('item.order', 'order')
-      .leftJoinAndSelect('order.customer', 'customer')
-      .leftJoinAndSelect('item.service', 'service')
-      .leftJoinAndSelect('item.washers', 'iw')
-      .leftJoinAndSelect('iw.worker', 'iwWorker')
-      .leftJoinAndSelect('item.packagers', 'ip')
-      .leftJoinAndSelect('ip.worker', 'ipWorker')
-      .where('item.companyId = :companyId', { companyId })
-      .andWhere('order.fulfillmentMode = :workshopMode', {
-        workshopMode: OrderFulfillmentMode.WORKSHOP,
-      })
-      .andWhere('item.itemStatus IN (:...statuses)', {
-        statuses: [
-          OrderLifecycleStatus.QUEUED,
-          OrderLifecycleStatus.WASHING,
-          OrderLifecycleStatus.WASHED,
-          OrderLifecycleStatus.PACKAGING,
-        ],
-      })
-      .orderBy('item.updatedAt', 'DESC')
-      .getMany()
-      .then((rows) =>
-        lineFilter
-          ? rows.filter(
-              (item) =>
-                (washLineOf(item.service, lines)?.id ?? 'none') === lineFilter,
-            )
-          : rows,
-      );
+    const now = data.now.getTime();
+    const inLine = (service: OrderItem['service'] | undefined) =>
+      !lineFilter || (washLineOf(service, lines)?.id ?? 'none') === lineFilter;
+    const live = data.items.filter(({ item }) => inLine(item.service));
+    const liveOf = new Map(live.map((l) => [l.item.id, l]));
+    const activeItems = live.map((l) => l.item);
 
     type ItemCard = {
       itemId: string;
@@ -1026,6 +1099,8 @@ export class OperationsService {
       updatedAt: string;
       durationMinutes: number;
       isStuck: boolean;
+      /** Shu turdagi buyum shu ishda odatda qancha turadi; tarix kam bo'lsa `null`. */
+      usualMinutes: number | null;
       /** Sexdagi joy, quritish joyi va javon raqami. */
       intakeLocation: string | null;
       dryingLocation: string | null;
@@ -1048,39 +1123,10 @@ export class OperationsService {
       leadWorkerId?: string | null;
     };
 
-    const now = Date.now();
-
-    const works = activeItems.length
-      ? await this.itemRepo.manager.find(OrderItemWork, {
-          where: {
-            companyId,
-            orderItemId: In(activeItems.map((item) => item.id)),
-          },
-        })
-      : [];
-    const worksByItem = new Map<string, OrderItemWork[]>();
-    for (const row of works) {
-      worksByItem.set(row.orderItemId, [
-        ...(worksByItem.get(row.orderItemId) ?? []),
-        row,
-      ]);
-    }
-    const workOf = (item: (typeof activeItems)[number]) =>
-      nextWork(
-        item.itemStatus,
-        requiredWorks(
-          item.serviceId,
-          item.service?.addons,
-          item.order,
-          item.addons,
-        ),
-        worksByItem.get(item.id) ?? [],
-      );
-    const stepOf = (item: (typeof activeItems)[number]) =>
-      itemStepOf(item, workOf(item) !== null, worksByItem.get(item.id), now);
+    const stepOf = (item: OrderItem) => liveOf.get(item.id)?.step ?? null;
 
     const enrich = (
-      item: (typeof activeItems)[number],
+      item: OrderItem,
       extras: Partial<ItemCard> = {},
     ): ItemCard => {
       const updatedAt = item.updatedAt.toISOString();
@@ -1093,7 +1139,7 @@ export class OperationsService {
               ? (item.washedAt ?? item.updatedAt)
               : (item.queuedAt ?? item.updatedAt);
       const durationMinutes = elapsedMinutesSince(stageStart, now) ?? 0;
-      const own = worksByItem.get(item.id) ?? [];
+      const { work, delay } = liveOf.get(item.id)!;
       const deadline = item.order ? effectiveDeadline(item.order) : null;
       return {
         itemId: item.id,
@@ -1106,7 +1152,7 @@ export class OperationsService {
         itemStatus: item.itemStatus,
         step: stepOf(item),
         // Quriyotgan buyum qaysi ishga boradi: «Dazmol»; `null` — qadoqlashga.
-        nextWork: workOf(item)?.name ?? null,
+        nextWork: work?.name ?? null,
         isRewash: Boolean(item.isRewash),
         orderType: item.order?.orderType ?? 'standard',
         isUrgent: Boolean(item.order?.isUrgent),
@@ -1131,11 +1177,8 @@ export class OperationsService {
         unitType: item.service?.unitType ?? null,
         updatedAt,
         durationMinutes,
-        isStuck: isItemStuck(item, {
-          workStartedAt: own.find((w) => !w.doneAt)?.startedAt,
-          works: own,
-          now,
-        }),
+        isStuck: delay?.late ?? false,
+        usualMinutes: delay?.usual ?? null,
         ...extras,
       };
     };
@@ -1193,24 +1236,6 @@ export class OperationsService {
     // sahifaning bir joyida 0, ikkinchisida 4 chiqardi (egasi, 2026-12-20).
     const unheld = { wash: [] as ItemCard[], pack: [] as ItemCard[] };
 
-    const holdersOf = (
-      item: (typeof activeItems)[number],
-      side: 'wash' | 'pack',
-    ) => {
-      const team = (
-        (side === 'wash' ? item.washers : item.packagers) ?? []
-      ).filter((w) => w.approved !== false);
-      const single = side === 'wash' ? item.workerId : item.packagerId;
-      return team.length
-        ? team.map((w) => ({
-            workerId: w.workerId,
-            isLead: Boolean(w.isLead),
-            share: w.share ?? null,
-          }))
-        : single
-          ? [{ workerId: single, isLead: true, share: null }]
-          : [];
-    };
     const inHand = activeItems.flatMap((item) => {
       const step = stepOf(item);
       const side =
@@ -1219,22 +1244,6 @@ export class OperationsService {
         ? [{ item, side, holders: holdersOf(item, side) } as const]
         : [];
     });
-    const missing = new Set(
-      inHand.flatMap(({ side, holders }) =>
-        holders
-          .filter(
-            (h) => !(side === 'wash' ? washerMap : packagerMap).has(h.workerId),
-          )
-          .map((h) => h.workerId),
-      ),
-    );
-    // `isActive` filtrisiz: bloklangan xodimning buyumi egasiz ko'rinmasin.
-    const others = missing.size
-      ? await this.userRepo.find({
-          where: { companyId, id: In([...missing]) },
-          select: ['id', 'fullName', 'phone', 'isActive'],
-        })
-      : [];
     for (const { item, side, holders } of inHand) {
       const map = side === 'wash' ? washerMap : packagerMap;
       const known = holders.filter((h) => {
@@ -1315,22 +1324,117 @@ export class OperationsService {
         cards.filter((c) => c.step === step).length,
       ]),
     ) as Record<ItemStep, number>;
-    const byKind = new Map<
-      string,
-      { key: string; name: string; steps: Partial<Record<ItemStep, number>> }
-    >();
-    for (const item of activeItems) {
-      const step = stepOf(item);
-      if (!step || !item.service) continue;
-      const key = serviceGroupKey(item.service);
-      const row = byKind.get(key) ?? {
+    const byKind = new Map<string, WorkshopKindRow>();
+    const kindRow = (key: string, name: string, itemKind: string | null) => {
+      const known = byKind.get(key);
+      if (known) return known;
+      const row: WorkshopKindRow = {
         key,
-        name: serviceBaseItemName(item.service),
+        name,
+        itemKind,
         steps: {},
+        works: [],
+        workActive: 0,
+        hasWork: false,
+        hasDrying: false,
+        doneToday: 0,
       };
-      row.steps[step] = (row.steps[step] ?? 0) + 1;
       byKind.set(key, row);
+      return row;
+    };
+    for (const { item, kindKey, kindName, step, work, works } of live) {
+      if (!step || !kindKey) continue;
+      const row = kindRow(kindKey, kindName, item.service?.itemKind ?? null);
+      row.steps[step] = (row.steps[step] ?? 0) + 1;
+      if (step === 'before_work' || step === 'after_work') {
+        row.hasWork = true;
+        if (work && !row.works.includes(work.name)) row.works.push(work.name);
+        if (works.some((w) => !w.doneAt)) row.workActive += 1;
+      }
+      if (step === 'drying') row.hasDrying = true;
     }
+    const done = data.doneToday.filter((d) => inLine(d.service));
+    const packedToday = done.filter((d) => d.side === 'pack');
+    for (const d of packedToday) {
+      kindRow(d.kindKey, d.kindName, d.itemKind).doneToday += d.count;
+    }
+    const catalog = data.catalog.filter((s) => inLine(s.service));
+    for (const s of catalog) {
+      const row = byKind.get(s.kindKey);
+      if (!row) continue;
+      row.hasWork ||= s.hasWork;
+      row.hasDrying ||= s.hasDrying;
+    }
+    const inWork = (row: WorkshopKindRow) =>
+      Object.values(row.steps).reduce((n, v) => n + (v ?? 0), 0);
+    const countDone = (rows: typeof done) =>
+      rows.reduce((n, d) => n + d.count, 0);
+
+    // Bosqichdagi eng uzoq kutish va «uzoq turib qoldi»lar — kartochkalar uchun.
+    const oldest: Partial<Record<ItemStep, number>> = {};
+    const late: Partial<Record<ItemStep, number>> = {};
+    for (const { step, delay } of live) {
+      if (!step || !delay) continue;
+      oldest[step] = Math.max(oldest[step] ?? 0, delay.minutes);
+      if (delay.late) late[step] = (late[step] ?? 0) + 1;
+    }
+    const dryingLeft = live
+      .filter((l) => l.step === 'drying' && l.item.dryReadyAt)
+      .map((l) =>
+        Math.max(0, Math.round((+l.item.dryReadyAt! - now) / 60_000)),
+      );
+
+    const entryOf = (id: string) => liveOf.get(id)!;
+    const signalItem = (entry: LiveItem): SignalItem => {
+      const side =
+        entry.step === 'washing'
+          ? 'wash'
+          : entry.step === 'packaging'
+            ? 'pack'
+            : null;
+      const started = entry.works.find((w) => !w.doneAt)?.workerId;
+      const ids = side
+        ? holdersOf(entry.item, side).map((h) => h.workerId)
+        : started
+          ? [started]
+          : [];
+      return {
+        itemId: entry.item.id,
+        shortId: entry.item.shortId,
+        orderId: entry.item.orderId,
+        kindKey: entry.kindKey,
+        kindName: entry.kindName,
+        step: entry.step,
+        delay: entry.delay,
+        workName: entry.work?.name ?? null,
+        workers: ids.flatMap(
+          (id) => others.find((u) => u.id === id)?.fullName ?? [],
+        ),
+      };
+    };
+    const signals = lineSignals({
+      items: live.filter((l) => l.step).map(signalItem),
+      unheld: {
+        wash: unheld.wash.map((c) => signalItem(entryOf(c.itemId))),
+        pack: unheld.pack.map((c) => signalItem(entryOf(c.itemId))),
+      },
+      inactive: (['wash', 'pack'] as const).flatMap((job) =>
+        (job === 'wash' ? washerRows : packagerRows).flatMap((w) =>
+          w.inactive && w.activeCount
+            ? [
+                {
+                  worker: w.workerName,
+                  reason: w.inactive,
+                  job,
+                  count: w.activeCount,
+                },
+              ]
+            : [],
+        ),
+      ),
+      staffOf: (job, item) => team.staffOf(job, entryOf(item.itemId)),
+    });
+
     const rewashCount = cards.filter((c) => c.isRewash).length;
     const stuckCount = cards.filter((c) => c.isStuck).length;
 
@@ -1364,9 +1468,28 @@ export class OperationsService {
     return {
       summary,
       steps,
-      byKind: [...byKind.values()].sort((a, b) =>
-        a.name.localeCompare(b.name, 'uz'),
+      byKind: [...byKind.values()].sort(
+        (a, b) => inWork(b) - inWork(a) || a.name.localeCompare(b.name, 'uz'),
       ),
+      signals,
+      people: team.peopleOf(
+        lineFilter && lineFilter !== 'none' ? lineFilter : null,
+        live,
+      ),
+      oldest,
+      late,
+      drying: {
+        soon: dryingLeft.filter((m) => m <= DRYING_SOON_MINUTES).length,
+        nextMinutes: dryingLeft.length ? Math.min(...dryingLeft) : null,
+      },
+      doneToday: {
+        wash: countDone(done.filter((d) => d.side === 'wash')),
+        pack: countDone(packedToday),
+      },
+      /** Shu bo'limda qo'shimcha ishi bor buyum turi bormi — ustun kerakmi. */
+      hasWork:
+        catalog.some((s) => s.hasWork) ||
+        steps.before_work + steps.after_work > 0,
       washers: washerRows,
       packagers: packagerRows,
       unheld: { wash: sortItems(unheld.wash), pack: sortItems(unheld.pack) },

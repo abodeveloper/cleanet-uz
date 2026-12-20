@@ -35,6 +35,7 @@ export type ItemWork = WorkCard & {
   startedAt: string | null;
   /** Odatdagidan uzoq turibdi — server qoidasi. */
   isStuck: boolean;
+  usualMinutes?: number | null;
   leg: 'before_wash' | 'after_wash';
   path?: ItemPathStep[];
   /** `null` — yuvishdan oldingi oxirgi ish: yuvish o'z oynasi bilan boshlanadi. */

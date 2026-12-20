@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import {
+  canAccessOperationsBoards,
   canAccessReadyOrders,
   canAccessDispatch,
   canAccessFollowUps,
@@ -33,6 +34,7 @@ import {
 } from '@/modules/payments';
 import { useExpensePendingCount } from '@/modules/expenses';
 import { useMoneyIncomingCount } from '@/modules/money';
+import { useWorkshopOverview } from '@/modules/operations';
 import { useReadiness } from '@/modules/readiness';
 import { useInboxCounts } from '@/modules/order-requests';
 import { useOrderRequestsEnabled } from '@/modules/companies/hooks/useCompanyBranding';
@@ -86,6 +88,7 @@ export function useNavBadges(): NavBadges {
   // «Qoldi» va «Hozir» ro'yxati bilan bir manba). Ilgari barcha ochiq ish
   // (ertangisi ham) sanalib, menyuda 5, sahifada 1 turardi.
   const driverRoute = useDriverRoute(role === 'driver');
+  const workshop = useWorkshopOverview(canAccessOperationsBoards(role));
   const followUps = useFollowUpCounts(followUpsEnabled);
   // Murojaatlar — bayroq yoqilgan korxonada, qo'ng'iroq qiladiganlarga.
   const botOrdering = useOrderRequestsEnabled();
@@ -142,6 +145,12 @@ export function useNavBadges(): NavBadges {
           overdue: (ops.data.lossesOverdue ?? 0) > 0,
         };
       }
+    }
+
+    // «Umumiy» dagi «E'tibor kerak» qatorlari soni — sahifa bilan bir manba.
+    const signals = workshop.data?.orders.filter((o) => o.signal).length ?? 0;
+    if (signals) {
+      badges.workshopSignals = { count: signals, overdue: true };
     }
 
     if (access.canDispatch && readyCounts.data?.dispatch != null) {
@@ -226,6 +235,7 @@ export function useNavBadges(): NavBadges {
   }, [
     opsEnabled,
     ops.data,
+    workshop.data,
     tasksEnabled,
     tasks.data,
     driverRoute.data,

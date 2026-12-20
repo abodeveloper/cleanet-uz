@@ -17,10 +17,11 @@ import {
 } from '../promotions/referral-rule';
 import { Promotion } from '../../entities/promotion.entity';
 import { join } from 'path';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { OrdersService } from './orders.service';
+import { forgetWorkshopPace } from '../../common/utils/workshop-pace.query';
 import { TenantService } from '../../common/services/tenant.service';
 import { TenantContext } from '../../common/context/tenant.context';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
@@ -2892,6 +2893,94 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       intake.items.find((i) => i.id === id)?.washLineName;
     expect(name(carpet.id)).toBe('Rotor');
     expect(name(chair.id)).toBe('Nozik');
+  });
+
+  it('«Umumiy» va signallar: tayyor gilamni kursi ushlab turibdi, yuvish odatdagidan uzoq', async () => {
+    const ops = new OperationsService(
+      ds.getRepository(Order),
+      ds.getRepository(OrderItem),
+      ds.getRepository(User),
+      new TenantService(),
+    );
+    const items = ds.getRepository(OrderItem);
+    const logs = ds.getRepository(OrderItemWorkLog);
+    const hour = 3_600_000;
+    const ago = (h: number) => new Date(Date.now() - h * hour);
+    const before = await items.findBy({ id: In([carpet.id, chair.id]) });
+
+    await items.update(carpet.id, {
+      itemStatus: S.IN_STORAGE,
+      packagedAt: ago(30),
+      rackNumber: 'A2',
+    });
+    await items.update(chair.id, {
+      itemStatus: S.WASHING,
+      washingStartedAt: ago(1.2),
+      workerId: WASHER_ID,
+    });
+    const history = await logs.save(
+      [2, 3, 4, 5, 6].map((day) =>
+        logs.create({
+          companyId: COMPANY,
+          orderId: chair.orderId,
+          orderItemId: chair.id,
+          workerId: WASHER_ID,
+          role: 'washer' as never,
+          status: 'counted' as never,
+          share: '1',
+          startedAt: ago(day * 24),
+          completedAt: new Date(ago(day * 24).getTime() + 25 * 60_000),
+        }),
+      ),
+    );
+    // Tarix yo'q paytda 72 daqiqa — hali «uzoq» emas (1,5 soat); odatda 25 daqiqa
+    // bo'lsa — uzoq.
+    forgetWorkshopPace();
+    const late = await asUser(admin, () => ops.getWorkshop(soft));
+    expect(late.signals).toContainEqual(
+      expect.objectContaining({
+        type: 'active',
+        job: 'wash',
+        shortId: chair.shortId,
+        usualMinutes: 25,
+      }),
+    );
+    expect(late.late.washing).toBe(1);
+
+    const view = await asUser(admin, () => ops.getWorkshopOverview());
+    expect(view.lines.map((l) => l.id).slice(0, 2)).toEqual([rotor, soft]);
+    const softRow = view.lines.find((l) => l.id === soft)!;
+    expect(softRow.signals).toBe(late.signals.length);
+    expect(softRow.steps).toEqual(late.steps);
+    const order = view.orders.find((o) => o.orderId === carpet.orderId)!;
+    expect([order.partial, order.lineCount]).toEqual([true, 2]);
+    const cell = (line: string) =>
+      order.cells.find((c) => c.lineId === line);
+    expect(cell(rotor)).toMatchObject({
+      ready: 1,
+      total: 1,
+      state: { type: 'ready', place: 'A2' },
+    });
+    expect(cell(soft)).toMatchObject({
+      ready: 0,
+      state: { type: 'step', step: 'washing', late: true },
+    });
+    expect(order.signal).toMatchObject({
+      type: 'partial',
+      waiting: [{ count: 1, step: 'washing' }],
+    });
+
+    await logs.remove(history);
+    for (const old of before) {
+      await items.update(old.id, {
+        itemStatus: old.itemStatus,
+        packagedAt: old.packagedAt,
+        rackNumber: old.rackNumber,
+        washingStartedAt: old.washingStartedAt,
+        workerId: old.workerId,
+      });
+    }
+    forgetWorkshopPace();
   });
 
   it('qabul: joy hudud bo‘yicha — umumiy hududda bitta joy, alohidasida o‘ziniki', async () => {

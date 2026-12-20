@@ -36,16 +36,13 @@ a wash LINE («bo'lim» in the UI) is the place.
   shown only while it has items.
   - Source: `GET /item-works/lines` (`WorkshopLinesService`), used by the menu AND the pages. Labor counts come from
     `sideLineCounts`, the list from `findWorkQueue` with `?washLine=`; same conditions, so number = list.
-  - «Asosiy» (`LineOverview`) is for the office only: **item-status board** first (owner 2026-12-17 —
-    path funnel + by-kind table from `getWorkshop` queues/team + `item-works`). Funnel includes
-    **Qurimoqda** (not a department): washed items with a drying place or a kind drying time
-    (`washedAt` / `dryReadyAt` on the workshop card); list shows place + elapsed / usual; the
-    funnel chip opens the **pack** page `?tab=drying` (packager watches drying — wash page was
-    tried the same day and rejected). Items with no drying time and no place stay in pack queue
-    only. Drying stays a reminder, not a gate
-    ([timings-and-readiness.md](timings-and-readiness.md)). Then numbers per job, who does what now,
-    free staff (`useLineTeam`), stuck, rewash, busiest. Cut is **item status**, not order (later).
-    A worker has no such page. UI: `ItemStatusBoard`.
+  - «Asosiy» (`LineOverview`) is for the office only, top to bottom as in mockup `2026-12-20-sex-1` (owner,
+    2026-12-20): «E’tibor kerak» (`AttentionList`), the path as cards + by-kind table (`ItemStatusBoard`), who does what
+    now + free / away people. A card opens the job page; «Qurimoqda» opens `DryingDialog`, because it counts ALL drying
+    items while the pack page lists only its own. By-kind table: a dash = this kind has no such step at all, 0 = it has
+    one but nothing is there. Removed the same day, facts moved: the job cards with three numbers (→ path cards), the
+    «uzoq turganlar» / «qayta yuvish» number cards (→ signals, summary line), the busiest-worker cards (→ who does what).
+    A worker has no such page.
   - Office job page (`OfficeBoard`): the team board — a card per worker with the items in hand (`ItemChip`: intake place,
     duration, share), then «Navbatda», «Bajarilgan». On **pack** also «Qurimoqda» (`DryingOfficeBoard` /
     `stage=drying` → `ItemChip`; pack `stage=queue` excludes drying). Not a department — visibility for the
@@ -91,7 +88,7 @@ a wash LINE («bo'lim» in the UI) is the place.
     (~~`QueueLineTabs`~~).
   - `getNavItems` is shared with the frozen mobile app: lines appear only when `NavFlags.workshopLines` is passed.
     `/workshop/wash`, `/pack`, `/works` go through `WorkshopLineRedirect` to the line with a queue.
-  - «Uzoq turib qoldi» — `isItemStuck` (below). The free-staff line does not list people who only iron yet.
+  - «Uzoq turib qoldi» — `itemDelay` (below).
 - Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
   `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».
   The page, built on `DetailHeader` / `DetailSection`: «Buyumlar» — every item kind with ITS path
@@ -116,9 +113,8 @@ One page showed «Yuvilmoqda 0» and «4»: the board, the queues, the menu and 
 - Counts come from ITEMS, never from the team list: `steps`, `byKind`. An item in work with nobody on it is in
   `unheld` → «Xodimi yozilmagan»; a worker who is blocked or lost the permission but still holds an item stays on the
   board (`inactive`) and is not offered for new work. Rejected: hiding them — the item vanished from the numbers.
-- **Stuck** = `isItemStuck`: waiting is counted from `stepReadyAt` (dried / the last extra work done), so drying is
-  not a delay; extra works count too. The limits are still flat for every kind, night hours are counted, and the AI
-  health check has its own day-long limits — all three wait for the history below.
+- **Stuck** = `itemDelay(...).late`, see «What is late» below. Waiting is counted from `stepReadyAt` (dried / the last
+  extra work done), so drying is not a delay.
 - **History for norms:** `order_item_work_logs.ready_at` / `started_at` (`workSpan`) — waited and worked time per
   person, kind and job. A rewash wipes the item's own times, the log stays. Old rows were filled only where the
   match is certain; NULL = unknown, never zero.
@@ -136,8 +132,33 @@ One page showed «Yuvilmoqda 0» and «4»: the board, the queues, the menu and 
   the kind has a drying time or drying places are used. Dry → `dryReadyAt = washedAt`, no drying place, the next job at
   once. The flag missing (mobile, scanner) means wet. Rejected: a setting per kind — the same curtain comes out dry or
   wet depending on the machine.
-- Agreed next (one PR each): «Asosiy» with norms per kind and «Sex → Umumiy»; AI analysis. Mockup:
-  `docs/mockups/2026-12-20-sex-buyum-yoli.html`.
+- Agreed next: AI analysis (the «AI xulosasi» card on «Asosiy»). Mockup: `docs/mockups/2026-12-20-sex-buyum-yoli.html`.
+
+## What is late — norms and signals (owner, 2026-12-20)
+Every item had one flat limit (1.5 h in work, 3 h waiting) and the AI check had its own 12–24 h: the same item was
+«stuck» on the screen and fine in the AI summary.
+- **Norm** (`loadWorkshopPace` → `buildWorkshopPace`) = the MEDIAN of the company's own last 60 days per item kind + job
+  (extra work by name, `paceWork`), worked and waited time apart. A team item is one sample. Below `PACE_MIN_SAMPLES`
+  there is no norm: the flat `STUCK_DEFAULT` applies and the text never says «odatda». Cached five minutes per company.
+  Average rejected: one item left open overnight moved it.
+- **Late** (`stuckLimit`) = twice the norm. The waiting limit never exceeds the flat 3 h: if ironing always waits five
+  hours, five hours must not become «normal» and silence the signal. Working time may exceed the flat one (a mattress).
+- **Night does not count** (`workMinutesBetween`), for history and for live items alike. Hours and days come from what
+  the company SAVED in attendance rules (`workClockOf`); nothing saved = every hour counts. The 09–18 attendance default
+  is not used: nobody chose it, and a night workshop would go silent. Drying runs at night. The time SHOWN is clock time.
+- A drying item without a drying time is late after a day (`DRYING_FORGOTTEN`), else it would lie there unseen.
+- **One loader** (`loadWorkshopItems`) feeds the board, «Umumiy» and the AI check `stuckStages`; intake and storage keep
+  their own AI limits (not workshop jobs). AI severity is «critical» only past a day — limits are now in hours.
+- **Signals** are decided on the server (`lineSignals`, `orderSignal` in `workshop-signals.ts`), worded on the client
+  (`workshop-attention.ts`). Waiting items are GROUPED by kind and job; items in work are listed one by one. People who
+  could do the job are named with what they do now (`loadWorkshopTeam`); «ishda yo‘q» only when attendance is on and the
+  person is not working on an item.
+- **«Sex → Umumiy»** (`/workshop/overview`, `WorkshopOverviewPage`, `getWorkshopOverview`): the cut is the ORDER. One
+  signal per order: part of it ready since yesterday or earlier while another item holds it (opens the existing split
+  dialog, `?split=1`), overdue, or may miss the deadline. The forecast (`earliestReady`) is a LOWER bound — remaining
+  norms + drying, no queueing, unknown work = 0 — so it warns only when the order really cannot make it. The menu badge =
+  the rows of «E’tibor kerak» on that page; a line's «N ta masala» = the rows on its «Asosiy».
+- No push notifications for these signals: the approved plan has only the screens.
 
 ## Line passport (setup, owner 2026-12-16; IA 2026-12-17)
 One place to configure a line: `/workshop/lines/:lineId` (`WashLinePage`). The list

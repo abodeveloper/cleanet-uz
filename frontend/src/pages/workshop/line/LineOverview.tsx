@@ -1,4 +1,4 @@
-import { ChevronRight, Droplets, Gauge, MapPin, Package, RefreshCw, Shirt, TriangleAlert } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
@@ -6,15 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
-import { useItemWorks, workshopLinePath, type WorkshopLineStep, type WorkshopLineView } from '@/modules/item-works';
-import type { WorkshopWorker } from '@/modules/operations';
+import { useItemWorks, type WorkshopLineView } from '@/modules/item-works';
+import { lineSignalRow, useWorkshopOps, type WorkshopWorker } from '@/modules/operations';
 import { formatShortId } from '@/modules/orders';
 import { collectItemPhysicalLocations, placeWithArea } from '@/modules/orders/utils/physical-locations';
-import { MetricCard } from '@/pages/dashboard/_components';
+import { useAuthStore } from '@/stores/auth-store';
+import { AttentionList } from '../AttentionList';
 import { ItemStatusBoard } from './ItemStatusBoard';
-import { useDoneCount } from './labor-query';
-import { spotlightClass } from './spotlight-card';
-import { unheldWorker, useLineTeam } from './use-line-team';
+import { unheldWorker } from './use-line-team';
 import { inLine, minutesSince } from './work-facts';
 
 type NowRow = {
@@ -29,16 +28,18 @@ type NowRow = {
   place: string | null;
   minutes: number;
   stuck: boolean;
+  usual: number | null;
 };
 
 /**
- * Bo'limning ASOSIY sahifasi (ofis): buyum holati (pipeline + turlar),
- * bosqich sonlari, kim nima qilyapti, diqqat. Ishning o'zi — «Yuvish» /
- * «Qadoqlash». Holat kesimi — buyum (egasi, 2026-12-17); buyurtma kesimi keyinroq.
+ * Bo'limning ASOSIY sahifasi (ofis), maket `2026-12-20-sex-1`: avval nima
+ * e'tibor so'rayapti, keyin buyumlar qayerda, keyin kim nima qilyapti. Ishning
+ * o'zi — «Yuvish» / «Qadoqlash». Buyurtma kesimi — «Sex → Umumiy» da.
  */
 export function LineOverview({ line, known }: { line: WorkshopLineView; known: string[] }) {
   const { t } = useTranslation();
-  const { data, isError, refetch, busyElsewhere } = useLineTeam(line.id);
+  const { data, isError, refetch } = useWorkshopOps(true, line.id === 'all' ? null : line.id);
+  const owner = useAuthStore((s) => s.user?.role) === 'company_admin';
   const works = useItemWorks();
   if (isError && !data) {
     return (
@@ -46,7 +47,6 @@ export function LineOverview({ line, known }: { line: WorkshopLineView; known: s
     );
   }
   if (!data) return <LoadingState />;
-  const { summary } = data;
 
   const laborRows = (workers: WorkshopWorker[], doing: string): NowRow[] =>
     workers.flatMap((w) =>
@@ -63,6 +63,7 @@ export function LineOverview({ line, known }: { line: WorkshopLineView; known: s
           (placeWithArea(i.intakeLocation, i.intakeAreaName) || null),
         minutes: i.durationMinutes,
         stuck: i.isStuck,
+        usual: i.usualMinutes ?? null,
       })),
     );
   const activeWorks = (works.data?.items ?? []).filter((i) => i.startedAt);
@@ -82,141 +83,43 @@ export function LineOverview({ line, known }: { line: WorkshopLineView; known: s
         place: i.location,
         minutes: minutesSince(i.startedAt),
         stuck: i.isStuck,
+        usual: i.usualMinutes ?? null,
       })),
     ...laborRows(data.packagers, t('linePage.doing.pack')),
     ...laborRows([unheldWorker(data.unheld.pack, t('linePage.unheld'))], t('linePage.doing.pack')),
   ].sort((a, b) => b.minutes - a.minutes);
 
-  const team = new Map([...data.washers, ...data.packagers].filter((w) => !w.inactive).map((w) => [w.workerId, w.workerName]));
-  const busy = new Set([
-    ...[...data.washers, ...data.packagers].filter((w) => w.activeCount).map((w) => w.workerId),
-    ...busyElsewhere.keys(),
-    ...activeWorks.map((i) => i.workerId),
-  ]);
-  const free = [...team].filter(([id]) => !busy.has(id)).map(([, name]) => name);
-
-  const busiest = [
-    { key: 'washer', label: t('operations.workshop.busiestWasher'), name: summary.busiestWasherName, count: summary.busiestWasherItems, hint: t('operations.workshop.hints.busiestWasher') },
-    { key: 'packager', label: t('operations.workshop.busiestPackager'), name: summary.busiestPackagerName, count: summary.busiestPackagerItems, hint: t('operations.workshop.hints.busiestPackager') },
-  ];
-
+  const { free, away } = data.people;
   return (
     <div className="space-y-6">
+      <AttentionList rows={data.signals.map((signal) => lineSignalRow(signal, line.id, owner, t))} />
       <ItemStatusBoard line={line} board={data} />
-
-      <div className="grid gap-4 md:grid-cols-2 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
-        {line.steps.map((step) => (
-          <StepCard key={step.key} lineId={line.id} step={step} known={known} />
-        ))}
-      </div>
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">{t('linePage.whoDoesWhat')}</h2>
         {rows.length ? <NowTable rows={rows} /> : <EmptyState title={t('linePage.nobodyWorks')} />}
-        {free.length ? (
-          <p className="text-sm text-muted-foreground">
-            {t('linePage.free')}: <span className="font-medium text-foreground">{free.join(', ')}</span>
-          </p>
-        ) : null}
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">{t('linePage.attention')}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard
-            label={t('operations.workshop.stuckCount')}
-            value={summary.stuckCount}
-            icon={TriangleAlert}
-            tone={summary.stuckCount ? 'amber' : 'default'}
-            hint={t('operations.workshop.hints.stuckCount')}
-            sub={t(summary.stuckCount ? 'operations.workshop.stuckBusy' : 'operations.workshop.stuckClear')}
-            className={spotlightClass(summary.stuckCount ? 'warning' : 'ok')}
-          />
-          <MetricCard
-            label={t('operations.workshop.rewashCount')}
-            value={summary.rewashCount}
-            icon={RefreshCw}
-            tone={summary.rewashCount ? 'red' : 'default'}
-            hint={t('operations.workshop.hints.rewashCount')}
-            sub={t(summary.rewashCount ? 'operations.workshop.rewashBusy' : 'operations.workshop.rewashClear')}
-            className={spotlightClass(summary.rewashCount ? 'danger' : 'ok')}
-          />
-          {busiest.map(({ key, label, name, count, hint }) => (
-            <MetricCard
-              key={key}
-              label={label}
-              value={count > 0 && name ? name : '—'}
-              icon={Gauge}
-              tone={count > 0 ? 'blue' : 'default'}
-              hint={hint}
-              sub={count > 0 ? t('operations.workshop.activeItems', { count }) : t('operations.workshop.loadHintIdle')}
-              className={spotlightClass(count > 0 ? 'info' : 'ok')}
-            />
-          ))}
-        </div>
+        <p className="text-sm text-muted-foreground">
+          {free.length ? (
+            <>
+              {t('linePage.free')}: <span className="font-medium text-foreground">{free.join(', ')}</span>
+            </>
+          ) : (
+            t('linePage.freeNone')
+          )}
+          {away.length ? (
+            <>
+              . {t('linePage.away')}:{' '}
+              <span className="font-medium text-foreground">
+                {away
+                  .map((w) => `${w.name} (${[...w.jobs.map((j) => t(`washLines.job.${j}`)), ...w.works].join(', ')})`)
+                  .join(', ')}
+              </span>
+            </>
+          ) : null}
+        </p>
       </section>
     </div>
   );
-}
-
-const STEP_ICON = { wash: Droplets, pack: Package, work: Shirt } as const;
-
-/** Bosqichning uch soni bitta kartada; har son o'sha ro'yxatni ochadi. */
-function StepCard({ lineId, step, known }: { lineId: string; step: WorkshopLineStep; known: string[] }) {
-  const { t } = useTranslation();
-  const to = workshopLinePath(lineId, step.key);
-  const Icon = STEP_ICON[step.kind];
-  const work = step.kind === 'work';
-  return (
-    <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-card)]">
-      <Link to={to} className="group flex items-center gap-2.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-          <Icon className="size-4" aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-semibold">{work ? step.name : t(`washLines.job.${step.kind}`)}</h2>
-          {step.kinds.length ? (
-            <span className="block truncate text-xs text-muted-foreground">{t('washLines.onlyKind', { name: step.kinds.join(', ').toLowerCase() })}</span>
-          ) : null}
-        </span>
-        <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
-      </Link>
-      <div className="-mx-2 mt-3 flex justify-between gap-1">
-        <StepNumber label={t('linePage.queue')} value={step.waiting} to={work ? to : `${to}?tab=queue`} />
-        <StepNumber
-          label={t(work ? 'itemWorks.active' : step.kind === 'wash' ? 'linePage.washing' : 'linePage.packing')}
-          value={step.active}
-          to={to}
-        />
-        {step.kind === 'work' ? (
-          <WorkDone lineId={lineId} workKey={step.key.slice('work:'.length)} known={known} to={to} />
-        ) : (
-          <LaborDone lineId={lineId} side={step.kind} to={`${to}?tab=done&done_period=today`} />
-        )}
-      </div>
-    </section>
-  );
-}
-
-function StepNumber({ label, value, to }: { label: string; value: number | undefined; to: string }) {
-  return (
-    <Link to={to} className="min-w-0 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/60">
-      <p className="text-2xl font-semibold leading-tight tabular-nums">{value ?? '—'}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{label}</p>
-    </Link>
-  );
-}
-
-function LaborDone({ lineId, side, to }: { lineId: string; side: 'wash' | 'pack'; to: string }) {
-  const { t } = useTranslation();
-  return <StepNumber label={t('linePage.doneToday')} value={useDoneCount(lineId, side, 'today')} to={to} />;
-}
-
-function WorkDone({ lineId, workKey, known, to }: { lineId: string; workKey: string; known: string[]; to: string }) {
-  const { t } = useTranslation();
-  const { data } = useItemWorks();
-  const done = data?.done.filter((i) => i.workKey === workKey && inLine(i.washLineId, lineId, known));
-  return <StepNumber label={t('linePage.doneToday')} value={done?.length} to={to} />;
 }
 
 function NowTable({ rows }: { rows: NowRow[] }) {
@@ -224,7 +127,11 @@ function NowTable({ rows }: { rows: NowRow[] }) {
   const since = (r: NowRow) => (
     <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">
       {formatDurationMinutes(r.minutes, t)}
-      {r.stuck ? <Badge variant="warning">{t('linePage.stuck')}</Badge> : null}
+      {r.stuck ? (
+        <Badge variant="warning">
+          {r.usual === null ? t('linePage.stuck') : t('linePage.usually', { time: formatDurationMinutes(r.usual, t) })}
+        </Badge>
+      ) : null}
     </span>
   );
   const order = (r: NowRow) => (
@@ -267,9 +174,9 @@ function NowTable({ rows }: { rows: NowRow[] }) {
       <ul className="space-y-3 md:hidden">
         {rows.map((r) => (
           <li key={r.key} className="space-y-1 rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-card)]">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className="font-semibold">{r.worker}</p>
-              <span className="shrink-0">{since(r)}</span>
+              {since(r)}
             </div>
             <p>
               {r.doing} · {r.item}

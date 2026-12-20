@@ -29,4 +29,13 @@ export class OperationsController {
   getWorkshop(@Query('washLine') washLine?: string) {
     return this.operationsService.getWorkshop(washLine);
   }
+
+  @Get('workshop/overview')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
+  @ApiOperation({
+    summary: 'Sex, umumiy: bo‘limlar va sexdagi buyurtmalar, e’tibor kerak',
+  })
+  getWorkshopOverview() {
+    return this.operationsService.getWorkshopOverview();
+  }
 }

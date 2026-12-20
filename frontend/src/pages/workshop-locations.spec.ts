@@ -119,6 +119,13 @@ describe('bo‘lim menyusi — Asosiy, Yuvish, Qadoqlash alohida (egasi, 2026-12
     ]);
   });
 
+  it('«Umumiy» — «Sex» ning birinchi bandi, faqat ofisga', () => {
+    expect(office([rotor, nozik])[0]).toMatchObject({ to: '/workshop/overview', badgeKey: 'workshopSignals' });
+    expect(canAccessRoute('operator', '/workshop/overview')).toBe(true);
+    expect(canAccessRoute('washer', '/workshop/overview')).toBe(false);
+    expect(canAccessRoute('driver', '/workshop/overview')).toBe(false);
+  });
+
   it('«Asosiy» ichki sahifada yonib turmaydi', () => {
     const [main] = office([rotor]).find((i) => i.children)!.children as unknown as [{ to: string; excludeActivePaths: string[] }];
     expect(isNavItemActive(main.to, '/workshop/line/rotor', main.excludeActivePaths)).toBe(true);

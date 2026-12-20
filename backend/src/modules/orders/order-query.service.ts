@@ -1,12 +1,13 @@
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import {
   DRYING_FOR_SQL,
-  isItemStuck,
+  itemDelay,
   ITEM_STEP_SQL,
   type ItemStep,
 } from '../../common/utils/item-step.util';
 import { itemPathOf, nextJobOf } from '../../common/utils/item-path.util';
-import { requiredWorks } from '../../common/utils/item-works.util';
+import { nextWork, requiredWorks } from '../../common/utils/item-works.util';
+import { loadWorkshopPace } from '../../common/utils/workshop-pace.query';
 import {
   itemAddonShift,
   itemPaidWorks,
@@ -141,6 +142,7 @@ import { OrderSupportService } from './order-support.service';
 import { OrderOnSiteService } from './order-on-site.service';
 import {
   serviceItemKind,
+  serviceGroupKey,
   serviceItemName,
 } from '../../common/settings/service-catalog';
 import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
@@ -2663,6 +2665,7 @@ export class OrderQueryService {
     // Buyum bo'limining joy hududlari: taklif shu hudud ichida, karta
     // tanlagichi shu hudud sxemasi va rejimi bilan ishlaydi.
     const places = await this.companyFieldRules.placeSource(companyId);
+    const pace = await loadWorkshopPace(this.dataSource.manager, companyId);
     // «Tugatib, dazmolni boshlash» faqat yuvish ketayotganda kerak.
     const access =
       query.stage === 'washing' && data.length
@@ -2730,9 +2733,13 @@ export class OrderQueryService {
                 )
               : null,
           // Quriyotgan buyum kutib turishi kerak — «uzoq» emas.
-          isStuck: isItemStuck(item, {
-            works: worksByItem.get(item.id),
-          }),
+          isStuck:
+            itemDelay(item, {
+              pace,
+              kind: item.service ? serviceGroupKey(item.service) : '',
+              work: nextWork(item.itemStatus, required, rows),
+              works: rows,
+            })?.late ?? false,
           itemName: item.service ? serviceItemName(item.service) : '',
           itemKind: item.service ? serviceItemKind(item.service) : null,
           washLineName: washLineOf(item.service, lines)?.name ?? null,

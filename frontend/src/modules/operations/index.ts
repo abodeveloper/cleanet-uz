@@ -6,6 +6,12 @@ export type {
   WorkshopWorker,
   ItemStep,
   WorkshopItemCard,
+  WorkshopKindRow,
+  WorkshopOrderRow,
+  WorkshopOverview,
+  LineSignal,
+  OrderSignal,
+  OrderCellState,
   OpsUrgency,
   LogisticsStep,
   LogisticsDriverSteps,
@@ -36,7 +42,7 @@ export {
   type DriverNow,
   type SignalState,
 } from './logistics-board';
-export { useLogisticsOps, useWorkshopOps } from './hooks/useOperations';
+export { useLogisticsOps, useWorkshopOps, useWorkshopOverview } from './hooks/useOperations';
 export {
   deskAttention,
   deskRows,
@@ -53,3 +59,10 @@ export {
   type DriverDeskState,
   type QueueRow,
 } from './logistics-desk';
+export {
+  cellBadge,
+  lineSignalRow,
+  orderSignalRow,
+  type AttentionIcon,
+  type AttentionRow,
+} from './workshop-attention';

@@ -24,7 +24,12 @@ describe('workshop-load', () => {
     const large = {
       workerName: 'Umid',
       items: [
-        { unitType: ServiceUnitType.SQ_METER, area: '40', share: '1', isLead: true },
+        {
+          unitType: ServiceUnitType.SQ_METER,
+          area: '40',
+          share: '1',
+          isLead: true,
+        },
       ],
     };
     expect(itemVolume(large.items[0])).toBe(40);
@@ -45,9 +50,7 @@ describe('workshop-load', () => {
     };
     const fullSmall = {
       workerName: 'Azizbek',
-      items: [
-        { unitType: ServiceUnitType.SQ_METER, area: '8', share: '1' },
-      ],
+      items: [{ unitType: ServiceUnitType.SQ_METER, area: '8', share: '1' }],
     };
     expect(pickBusiest([fullSmall, halfBig]).name).toBe('Umid');
   });
@@ -70,15 +73,35 @@ describe('workshop-load', () => {
     const helper = {
       workerName: 'Azizbek Usmonov',
       items: [
-        { isLead: false, share: '0.25', area: '10', unitType: ServiceUnitType.SQ_METER },
-        { isLead: false, share: '0.5', area: '8', unitType: ServiceUnitType.SQ_METER },
+        {
+          isLead: false,
+          share: '0.25',
+          area: '10',
+          unitType: ServiceUnitType.SQ_METER,
+        },
+        {
+          isLead: false,
+          share: '0.5',
+          area: '8',
+          unitType: ServiceUnitType.SQ_METER,
+        },
       ],
     };
     const lead = {
       workerName: 'Umid Qodirov',
       items: [
-        { isLead: true, share: '0.25', area: '10', unitType: ServiceUnitType.SQ_METER },
-        { isLead: true, share: '0.5', area: '8', unitType: ServiceUnitType.SQ_METER },
+        {
+          isLead: true,
+          share: '0.25',
+          area: '10',
+          unitType: ServiceUnitType.SQ_METER,
+        },
+        {
+          isLead: true,
+          share: '0.5',
+          area: '8',
+          unitType: ServiceUnitType.SQ_METER,
+        },
       ],
     };
     expect(pickBusiest([helper, lead]).name).toBe('Umid Qodirov');
@@ -86,8 +109,9 @@ describe('workshop-load', () => {
 
   it('bo‘sh jamoa — hech kim', () => {
     expect(pickBusiest([])).toEqual({ name: null, count: 0 });
-    expect(
-      pickBusiest([{ workerName: 'A', items: [] }]),
-    ).toEqual({ name: null, count: 0 });
+    expect(pickBusiest([{ workerName: 'A', items: [] }])).toEqual({
+      name: null,
+      count: 0,
+    });
   });
 });

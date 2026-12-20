@@ -1,11 +1,16 @@
 import { OrderLifecycleStatus } from '../enums';
 import { dryReadyAtOf, DRYING_NOW_SQL, isDryingNow } from './drying-ready.util';
+import { pendingWorkSql, workBegunSql, type WorkRow } from './item-works.util';
+import { elapsedMinutesSince } from './stage-timing.util';
 import {
-  pendingWorkSql,
-  workBegunSql,
-  type WorkRow,
-} from './item-works.util';
-import { elapsedMinutesSince, isStageStuck } from './stage-timing.util';
+  DRYING_FORGOTTEN,
+  paceWork,
+  stuckLimit,
+  workMinutesBetween,
+  type PaceJob,
+  type PaceStage,
+  type WorkshopPace,
+} from './workshop-pace.util';
 
 /**
  * «BUYUM HOZIR QAYERDA?» — yagona javob. Doska, navbatlar, menyudagi sonlar va
@@ -135,39 +140,88 @@ export function workSpan(
   };
 }
 
+export type ItemDelay = {
+  stage: PaceStage;
+  job: PaceJob;
+  /** Shu bosqich qachon boshlangan (ishda) yoki qachondan beri mumkin (navbatda). */
+  since: Date;
+  /** Oddiy soat bo'yicha — ekranda shu ko'rinadi. */
+  minutes: number;
+  /** Odatda qancha; tarix kam bo'lsa `null` — «odatda» deb yozilmaydi. */
+  usual: number | null;
+  late: boolean;
+};
+
 /**
- * Buyum odatdagidan uzoq turibdimi — hamma sahifa va qo'shimcha ishlar uchun.
- * Boshlangan ishda — boshlanganidan, kutayotganda — tayyor bo'lganidan.
+ * Buyum shu bosqichda qancha turibdi va odatdagidan uzoqmi — hamma sahifa,
+ * signal va AI uchun YAGONA hisob. Boshlangan ishda — boshlanganidan, kutayotganda
+ * — tayyor bo'lganidan. `late` ISH daqiqalari bilan o'lchanadi: kechqurun
+ * qolgan buyum ertalab «14 soat kutdi» deb signal bermasin.
  */
-export function isItemStuck(
+export function itemDelay(
   item: StepItem,
   opts: {
-    /** Ochiq qo'shimcha ish boshlangan payt; bo'lmasa `null`. */
+    pace: WorkshopPace;
+    /** Buyum turi (`serviceGroupKey`). */
+    kind: string;
+    /** Navbatdagi yoki ketayotgan qo'shimcha ish (`nextWork`). */
+    work: { name: string } | null;
+    /** Shu ish boshlangan payt; boshlanmagan bo'lsa `null`. */
     workStartedAt?: Date | null;
     works?: WorkRow[];
     now?: number;
-  } = {},
-): boolean {
+  },
+): ItemDelay | null {
   const now = opts.now ?? Date.now();
-  // Eski buyumda bosqich vaqti bo'sh bo'lishi mumkin: ekrandagi «qancha vaqtdan
-  // beri» ham `updatedAt` dan sanaydi — belgi u bilan bir xil bo'lsin.
-  const started =
-    opts.workStartedAt ??
-    (item.itemStatus === OrderLifecycleStatus.WASHING
-      ? (item.washingStartedAt ?? item.updatedAt)
-      : item.itemStatus === OrderLifecycleStatus.PACKAGING
-        ? (item.packagingStartedAt ?? item.updatedAt)
-        : null);
-  if (started) return isStageStuck('active', elapsedMinutesSince(started, now));
+  const status = item.itemStatus as OrderLifecycleStatus;
   const side =
-    item.itemStatus === OrderLifecycleStatus.QUEUED
+    status === OrderLifecycleStatus.QUEUED ||
+    status === OrderLifecycleStatus.WASHING
       ? 'wash'
-      : item.itemStatus === OrderLifecycleStatus.WASHED
+      : status === OrderLifecycleStatus.WASHED ||
+          status === OrderLifecycleStatus.PACKAGING
         ? 'pack'
         : null;
-  if (!side) return false;
-  const ready = stepReadyAt(item, side, opts.works) ?? item.updatedAt;
-  return Boolean(
-    ready && isStageStuck('waiting', elapsedMinutesSince(ready, now)),
-  );
+  if (!side) return null;
+  if (itemStepOf(item, Boolean(opts.work), opts.works, now) === 'drying') {
+    // Quriyotgani kechikish emas. Vaqti yozilmagani esa hech qachon «qurimaydi»:
+    // bir sutkadan keyin eslatamiz, aks holda joyda unutilib qolardi.
+    const washed = item.washedAt ?? item.updatedAt;
+    if (!washed) return null;
+    const minutes = elapsedMinutesSince(washed, now) ?? 0;
+    return {
+      stage: 'waiting',
+      job: 'dry',
+      since: new Date(washed),
+      minutes,
+      usual: null,
+      late: !item.dryReadyAt && minutes >= DRYING_FORGOTTEN,
+    };
+  }
+  // Eski buyumda bosqich vaqti bo'sh bo'lishi mumkin — `updatedAt` dan.
+  const started =
+    opts.workStartedAt ??
+    (status === OrderLifecycleStatus.WASHING
+      ? (item.washingStartedAt ?? item.updatedAt)
+      : status === OrderLifecycleStatus.PACKAGING
+        ? (item.packagingStartedAt ?? item.updatedAt)
+        : null);
+  const since =
+    started ?? stepReadyAt(item, side, opts.works) ?? item.updatedAt;
+  if (!since) return null;
+  const stage = started ? 'active' : 'waiting';
+  const open =
+    status === OrderLifecycleStatus.QUEUED ||
+    status === OrderLifecycleStatus.WASHED;
+  const job = open && opts.work ? paceWork(opts.work.name) : side;
+  const usual = opts.pace.usual(opts.kind, job, stage);
+  const worked = workMinutesBetween(opts.pace.clock, since, new Date(now));
+  return {
+    stage,
+    job,
+    since,
+    minutes: elapsedMinutesSince(since, now) ?? 0,
+    usual,
+    late: worked >= stuckLimit(stage, usual),
+  };
 }

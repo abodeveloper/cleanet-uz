@@ -868,6 +868,7 @@ export function QueueItemCard({
             <TaskCardElapsedRow
               startedAt={item.stageStartedAt}
               elapsedMinutes={item.stageElapsedMinutes}
+              stuck={item.isStuck}
               context={
                 item.itemStatus === "washing"
                   ? "wash"

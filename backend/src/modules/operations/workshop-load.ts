@@ -52,10 +52,7 @@ export function itemVolume(item: WorkshopLoadItem): number {
 export function workshopLoad(worker: WorkshopLoadWorker) {
   const items = worker.items.length;
   const leads = worker.items.filter((item) => item.isLead).length;
-  const volume = worker.items.reduce(
-    (sum, item) => sum + itemVolume(item),
-    0,
-  );
+  const volume = worker.items.reduce((sum, item) => sum + itemVolume(item), 0);
   return { items, leads, volume };
 }
 
