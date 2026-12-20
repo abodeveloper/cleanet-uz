@@ -23,6 +23,8 @@ const STEPS: Record<StageKey, ItemStep[]> = {
   packaging: ['packaging'],
 };
 
+const DRYING_LIST = 'drying-list';
+
 const countOf = (steps: Partial<Record<ItemStep, number>>, stage: StageKey) =>
   STEPS[stage].reduce((n, step) => n + (steps[step] ?? 0), 0);
 
@@ -41,6 +43,7 @@ export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board
   const total = (stage: StageKey) => countOf(board.steps, stage);
   const packHref = `${workshopLinePath(line.id, 'pack')}?tab=queue`;
 
+  const dryingSorted = [...board.queues.drying].sort((a, b) => b.durationMinutes - a.durationMinutes);
   const pipe: { key: StageKey; label: string; value: number; to: string }[] = [
     {
       key: 'washQueue',
@@ -66,7 +69,9 @@ export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board
       key: 'drying',
       label: t('linePage.status.drying'),
       value: total('drying'),
-      to: `${workshopLinePath(line.id, 'pack')}?tab=drying`,
+      // Son — hamma quriyotgan: gilam qadoqlashga, parda dazmolga boradi. Ikkovi
+      // ham shu sahifadagi ro'yxatda; qadoqlash sahifasida faqat o'ziniki.
+      to: `#${DRYING_LIST}`,
     },
     {
       key: 'packQueue',
@@ -83,8 +88,6 @@ export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board
   ];
 
   const inWorkshop = pipe.reduce((n, p) => n + p.value, 0);
-  const dryingSorted = [...board.queues.drying].sort((a, b) => b.durationMinutes - a.durationMinutes);
-
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -100,6 +103,14 @@ export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board
             {i ? <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/50 xl:block" aria-hidden /> : null}
             <Link
               to={p.to}
+              onClick={
+                p.key === 'drying'
+                  ? (e) => {
+                      e.preventDefault();
+                      document.getElementById(DRYING_LIST)?.scrollIntoView({ behavior: 'smooth' });
+                    }
+                  : undefined
+              }
               className="flex min-w-0 flex-1 flex-col rounded-xl bg-card px-2 py-2.5 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-3"
             >
               <span className="text-2xl font-semibold tabular-nums leading-tight">{p.value}</span>
@@ -110,7 +121,7 @@ export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board
       </ol>
 
       {dryingSorted.length ? (
-        <div className="space-y-2">
+        <div id={DRYING_LIST} className="scroll-mt-20 space-y-2">
           <h3 className="pt-1 text-sm font-semibold">{t('linePage.status.dryingList')}</h3>
           <p className="text-sm text-muted-foreground">{t('linePage.status.dryingHint')}</p>
           <ul className="space-y-2">
@@ -130,6 +141,9 @@ export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board
                         <Link to={`/orders/${i.orderId}`} className="hover:underline">
                           {t('operations.orderNum', { number: i.orderNumber })}
                         </Link>
+                      </p>
+                      <p className="text-[13px] text-muted-foreground">
+                        {t('tasks.dryness.next', { name: (i.nextWork ?? t('washLines.job.pack')).toLowerCase() })}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">

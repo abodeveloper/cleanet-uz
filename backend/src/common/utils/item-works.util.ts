@@ -98,6 +98,11 @@ export function nextWork(
   );
 }
 
+/** Shu bosqichdagi biror ish boshlangan (tugagan ham): buyum qo'lga olingan. */
+export const workBegunSql = (leg: WorkshopLeg, item = 'item'): string =>
+  `EXISTS (SELECT 1 FROM order_item_works iw_g
+      WHERE iw_g.order_item_id = ${item}.id AND iw_g.leg = '${leg}')`;
+
 /** Xuddi shu qoida navbat so'rovi uchun: buyum shu bosqichda ishni kutyapti. */
 export function pendingWorkSql(leg: WorkshopLeg, item = 'item'): string {
   const array = (col: string) =>

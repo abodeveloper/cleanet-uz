@@ -1,9 +1,11 @@
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import {
+  DRYING_FOR_SQL,
   isItemStuck,
   ITEM_STEP_SQL,
   type ItemStep,
 } from '../../common/utils/item-step.util';
+import { requiredWorks } from '../../common/utils/item-works.util';
 import {
   itemAddonShift,
   itemPaidWorks,
@@ -2303,7 +2305,7 @@ export class OrderQueryService {
     const steps =
       side === 'wash'
         ? { waiting: 'wash_queue', active: 'washing' }
-        : { waiting: 'pack_queue', active: 'packaging', drying: 'drying' };
+        : { waiting: 'pack_queue', active: 'packaging' };
     // «Qurimoqda» — alohida son: navbatga qo'shilsa, karta navbatdan ko'p
     // ko'rsatib, ro'yxati kam chiqardi.
     const kind = `CASE ${Object.entries(steps)
@@ -2311,7 +2313,9 @@ export class OrderQueryService {
         ([name, step]) =>
           `WHEN ${ITEM_STEP_SQL[step as ItemStep]} THEN '${name}'`,
       )
-      .join(' ')} END`;
+      .join(
+        ' ',
+      )}${side === 'pack' ? ` WHEN ${DRYING_FOR_SQL.pack} THEN 'drying'` : ''} END`;
     const qb = this.itemRepo
       .createQueryBuilder('item')
       .innerJoin('item.order', 'order')
@@ -2424,7 +2428,8 @@ export class OrderQueryService {
       // Qurimoqda vs qadoqlash navbati — bir xil washed, lekin joy/vaqt
       // bo‘yicha ajratiladi (UI tablar; taqiq emas, egasi 2026-12-17).
       if (stage === 'drying') {
-        qb.andWhere(ITEM_STEP_SQL.drying);
+        // Dazmolga boradigani — «Dazmol» sahifasida (`DRYING_FOR_SQL`).
+        qb.andWhere(DRYING_FOR_SQL.pack);
       } else if (stage === 'queue') {
         qb.andWhere(ITEM_STEP_SQL.pack_queue);
       } else if (stage === 'packaging') {
@@ -2725,6 +2730,17 @@ export class OrderQueryService {
           // muzlatilgan «qurigan bo'lishi mumkin» vaqti (`null` — kutilmaydi).
           washedAt: item.washedAt ? item.washedAt.toISOString() : null,
           dryReadyAt: dryReadyAtOf(item, 0)?.toISOString() ?? null,
+          // «Yuvish tugadimi?» oynasi: odatda qancha quriydi va keyin qaysi ish.
+          dryingMinutes: item.service?.dryingMinutes ?? null,
+          nextWorkName:
+            side === 'wash' && item.service
+              ? (requiredWorks(
+                  item.serviceId,
+                  item.service.addons,
+                  item.order,
+                  item.addons,
+                ).find((w) => w.leg === 'after_wash')?.name ?? null)
+              : null,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
           intakeLocation: intakePlaceOf(item, item.order),
           ...placeAreaNames(places.company, item),
@@ -3215,7 +3231,7 @@ export class OrderQueryService {
         .createQueryBuilder('item')
         .innerJoin('item.order', 'order')
         .where('item.companyId = :companyId', { companyId })
-        .andWhere(ITEM_STEP_SQL.drying)
+        .andWhere(DRYING_FOR_SQL.pack)
         .andWhere('order.fulfillmentMode = :mode', {
           mode: OrderFulfillmentMode.WORKSHOP,
         });

@@ -63,6 +63,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'item_dry_ready',
   // Sexdagi qo'shimcha ish (dazmol)
   'item_work_ready',
+  'item_work_dry_ready',
   'item_works_done',
   'item_rewash',
   'item_rewash_mine',

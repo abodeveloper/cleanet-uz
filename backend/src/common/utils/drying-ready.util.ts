@@ -56,14 +56,28 @@ export const DRY_READY_SQL =
   "(CASE WHEN item.dryReadyAt IS NOT NULL THEN item.dryReadyAt ELSE item.washedAt + (:dryingHours * INTERVAL '1 hour') END)";
 
 /**
- * Qadoqlash «Qurimoqda» vs «Navbatda»: joy yoki tur vaqti bor.
- * `findWorkQueue` murakkab ifodada TypeORM camelCase ni yozmaydi — snake_case.
+ * Yuvilgan buyum hozir quriyaptimi. Vaqti bor bo'lsa — o'sha vaqtgacha: keyin
+ * buyum navbatga O'ZI o'tadi (egasi, 2026-12-20; ilgari joyi yozilgan buyum
+ * kimdir olguncha «Qurimoqda» da qolib ketardi). Vaqti yo'q, lekin joyga
+ * qo'yilgan — qachon qurishi noma'lum, odam olguncha quriyapti.
  */
-export const PACK_DRYING_SQL = `(
-  (item.drying_location IS NOT NULL AND TRIM(item.drying_location) <> '')
-  OR (
-    item.washed_at IS NOT NULL
-    AND item.dry_ready_at IS NOT NULL
-    AND item.dry_ready_at > item.washed_at
-  )
-)`;
+export function isDryingNow(
+  item: {
+    washedAt?: Date | null;
+    dryReadyAt?: Date | null;
+    dryingLocation?: string | null;
+  },
+  now: number = Date.now(),
+): boolean {
+  const ready = dryReadyAtOf(item, 0);
+  return ready ? ready.getTime() > now : Boolean(item.dryingLocation?.trim());
+}
+
+/**
+ * `isDryingNow` ning so'rovdagi juftligi (`item` taxallusi). `findWorkQueue`
+ * murakkab ifodada TypeORM camelCase ni yozmaydi — snake_case.
+ */
+export const DRYING_NOW_SQL = `(CASE
+  WHEN item.dry_ready_at > item.washed_at THEN item.dry_ready_at > now()
+  ELSE COALESCE(TRIM(item.drying_location), '') <> ''
+END)`;

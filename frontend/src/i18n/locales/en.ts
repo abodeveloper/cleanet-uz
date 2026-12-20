@@ -9414,6 +9414,13 @@ export const en: TranslationSchema = {
     },
   },
   tasks: {
+    dryness: {
+      wet: 'Wet, I’ll put it to dry',
+      wetHint: 'Usually dries in {{time}}, can be taken earlier',
+      wetNoTime: 'You’ll see for yourself when it’s dry',
+      dry: 'Came out dry',
+      next: 'Next job: {{name}}',
+    },
     drying: {
       drying: 'Drying',
       ready: 'Likely dry',
@@ -11311,7 +11318,7 @@ export const en: TranslationSchema = {
       packaging: 'Packing',
     },
     dryingBoard: {
-      hint: 'Pills above are statuses; green/amber — check those. Time by item kind (Services); packing early is fine',
+      hint: 'When the time is up, the item moves to the queue by itself. The time depends on the item kind (Services); you can pack it earlier',
       signalAll: 'All',
       signalClear: 'Clear filter',
       signalReady: 'Likely dry',
@@ -17021,7 +17028,7 @@ export const en: TranslationSchema = {
     fmt: {
       gift: { percent: "{{value}}% off the next order", amount: "{{value}} UZS off the next order", bonus: "{{value}} UZS bonus" },
       botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
-      batch: { loss_case_overdue: '{{count}} loss cases are overdue', debt_prior: '{{count}} customer debts are due tomorrow', debt_today: '{{count}} customer debts are due today', pickup_reminder: '{{count}} pickups are coming up', onsite_reminder: '{{count}} visits are coming up', delivery_reminder: '{{count}} deliveries are coming up', storage_prior: '{{count}} orders to hand over from storage tomorrow', storage_today: '{{count}} orders to hand over from storage today', promise_prior: '{{count}} orders must be ready tomorrow', promise_today: '{{count}} orders must be ready today', promise_overdue: '{{count}} orders are past their ready-by date', item_dry_ready: '{{count}} items are likely dry', express_waiting: '{{count}} express orders not taken yet', urgent_waiting: '{{count}} urgent orders not taken yet', express_stuck_wash: '{{count}} express orders waiting for washing', express_stuck_pack: '{{count}} express orders waiting for packing', express_stuck_ready: '{{count}} express orders waiting for delivery', urgent_stuck_wash: '{{count}} urgent orders waiting for washing', urgent_stuck_pack: '{{count}} urgent orders waiting for packing', urgent_stuck_ready: '{{count}} urgent orders waiting for delivery' },
+      batch: { loss_case_overdue: '{{count}} loss cases are overdue', debt_prior: '{{count}} customer debts are due tomorrow', debt_today: '{{count}} customer debts are due today', pickup_reminder: '{{count}} pickups are coming up', onsite_reminder: '{{count}} visits are coming up', delivery_reminder: '{{count}} deliveries are coming up', storage_prior: '{{count}} orders to hand over from storage tomorrow', storage_today: '{{count}} orders to hand over from storage today', promise_prior: '{{count}} orders must be ready tomorrow', promise_today: '{{count}} orders must be ready today', promise_overdue: '{{count}} orders are past their ready-by date', item_dry_ready: '{{count}} items are likely dry', item_work_dry_ready: '{{count}} items are likely dry and waiting for work', express_waiting: '{{count}} express orders not taken yet', urgent_waiting: '{{count}} urgent orders not taken yet', express_stuck_wash: '{{count}} express orders waiting for washing', express_stuck_pack: '{{count}} express orders waiting for packing', express_stuck_ready: '{{count}} express orders waiting for delivery', urgent_stuck_wash: '{{count}} urgent orders waiting for washing', urgent_stuck_pack: '{{count}} urgent orders waiting for packing', urgent_stuck_ready: '{{count}} urgent orders waiting for delivery' },
       botVia: { bot: 'Bot form', app: 'Customer app (Cabinet)', ai: 'AI chat in the bot' },
       andMore: '… and {{count}} more',
       healthFinding: {
@@ -17284,8 +17291,9 @@ export const en: TranslationSchema = {
     order_transfer_expired: { title: 'No answer to handing over № {{n}}', body: '{{actor}} did not answer · The order stays with you.' },
     onsite_released: { title: '{{actor}} released the on-site job — № {{n}}', body: 'The order is back in the open list.' },
     onsite_rewash_requested_pending: { title: 'Rewash needed — № {{n}}', body: 'Customer: {{customer}} · Opened by: {{actor}} · Mark on site which items they are. · No charge.' },
-    item_drying: { title: '{{actor}} finished washing an item — № {{n}}', body: 'Item: {{shortId}} · Drying spot: {{location}} · Likely dry by: {{when}}' },
+    item_drying: { title: '{{actor}} finished washing an item — № {{n}}', body: 'Item: {{shortId}} · Drying spot: {{location}} · Likely dry by: {{when}} · Next job: {{work}}' },
     item_dry_ready: { title: 'Item is likely dry — № {{n}}', body: 'Item: {{shortId}} · Drying spot: {{location}} · Check it and take it to packing.' },
+    item_work_dry_ready: { title: '{{work}}: an item is likely dry — № {{n}}', body: 'Item: {{shortId}} · Drying spot: {{location}} · Check it and start the work.' },
     item_rewash_mine: { title: 'An item you washed came back for a rewash — № {{n}}', body: 'Item: {{shortId}} · Sent by: {{actor}}' },
     item_rewash_driver_mine: { title: 'An item you washed came back from the customer — № {{n}}', body: 'Item: {{shortId}} · Sent by: {{actor}} · Wash it again.' },
     item_rewash_packager_mine: { title: 'An item you washed failed the packing check — № {{n}}', body: 'Item: {{shortId}} · Sent by: {{actor}} · Wash it again.' },

@@ -22,7 +22,7 @@ type OfficeActions = {
   onManage: (item: WorkshopItemCard) => void;
 };
 
-type SignalFilter = 'all' | 'ready' | 'soon' | 'drying' | 'none';
+type SignalFilter = 'all' | 'soon' | 'drying' | 'none';
 
 const SIGNAL_ORDER: Record<DryingSignal, number> = {
   ready: 0,
@@ -161,8 +161,8 @@ function DryingTable({
       return ar - br;
     });
   const toggle = (key: SignalFilter) => setSignal((s) => (s === key ? 'all' : key));
-  const chips: { key: SignalFilter; label: string; count: number; tone: 'ready' | 'soon' | 'muted' }[] = [
-    { key: 'ready', label: t('linePage.dryingBoard.signalReady'), count: counts.ready, tone: 'ready' },
+  // «Tayyor» chipi yo'q: vaqti to'lgan buyum navbatga o'zi o'tadi (egasi, 2026-12-20).
+  const chips: { key: SignalFilter; label: string; count: number; tone: 'soon' | 'muted' }[] = [
     { key: 'soon', label: t('linePage.dryingBoard.signalSoon'), count: counts.soon, tone: 'soon' },
     { key: 'drying', label: t('linePage.dryingBoard.signalDrying'), count: counts.drying, tone: 'muted' },
     { key: 'none', label: t('linePage.dryingBoard.signalNone'), count: counts.none, tone: 'muted' },
@@ -179,11 +179,9 @@ function DryingTable({
             className={cn(
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors',
               signal === c.key
-                ? c.tone === 'ready'
-                  ? 'border-primary bg-primary text-primary-foreground shadow-none'
-                  : c.tone === 'soon'
-                    ? 'border-amber-500 bg-amber-500 text-amber-950 shadow-none'
-                    : 'border-foreground bg-foreground text-background shadow-none'
+                ? c.tone === 'soon'
+                  ? 'border-amber-500 bg-amber-500 text-amber-950 shadow-none'
+                  : 'border-foreground bg-foreground text-background shadow-none'
                 : 'border-border/80 bg-card text-foreground hover:bg-muted/50',
             )}
           >
@@ -192,11 +190,9 @@ function DryingTable({
                 'size-1.5 rounded-full',
                 signal === c.key
                   ? 'bg-current opacity-80'
-                  : c.tone === 'ready'
-                    ? 'bg-primary'
-                    : c.tone === 'soon'
-                      ? 'bg-amber-500'
-                      : 'bg-muted-foreground/60',
+                  : c.tone === 'soon'
+                    ? 'bg-amber-500'
+                    : 'bg-muted-foreground/60',
               )}
               aria-hidden
             />

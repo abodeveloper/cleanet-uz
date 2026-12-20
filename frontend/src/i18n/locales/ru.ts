@@ -9420,6 +9420,13 @@ export const ru: TranslationSchema = {
     },
   },
   tasks: {
+    dryness: {
+      wet: 'Мокрая, ставлю на сушку',
+      wetHint: 'Обычно сохнет {{time}}, можно взять и раньше',
+      wetNoTime: 'Вы сами увидите, когда высохнет',
+      dry: 'Вышла сухой',
+      next: 'Следующая работа: {{name}}',
+    },
     drying: {
       drying: 'Сохнет',
       ready: 'Возможно, высохло',
@@ -11318,7 +11325,7 @@ export const ru: TranslationSchema = {
       packaging: 'Упаковывается',
     },
     dryingBoard: {
-      hint: 'Метки сверху — статусы; зелёный/жёлтый — проверить. Время по типу вещи (Услуги); упаковать можно раньше',
+      hint: 'Когда время выйдет, вещь сама перейдёт в очередь. Время зависит от вида вещи (Услуги); упаковать можно и раньше',
       signalAll: 'Все',
       signalClear: 'Сбросить фильтр',
       signalReady: 'Возможно, высохло',
@@ -17030,7 +17037,7 @@ export const ru: TranslationSchema = {
     fmt: {
       gift: { percent: "скидка {{value}}% на следующий заказ", amount: "скидка {{value}} сум на следующий заказ", bonus: "бонус {{value}} сум" },
       botWhen: { today: 'Сегодня', tomorrow: 'Завтра', agree: 'согласует с оператором' },
-      batch: { loss_case_overdue: 'Просрочено дел о потере: {{count}}', debt_prior: 'Долг клиентов истекает завтра: {{count}}', debt_today: 'Долг клиентов истекает сегодня: {{count}}', pickup_reminder: 'Скоро забор заказов: {{count}}', onsite_reminder: 'Скоро визиты: {{count}}', delivery_reminder: 'Скоро доставка заказов: {{count}}', storage_prior: 'Завтра выдать со склада: {{count}}', storage_today: 'Сегодня выдать со склада: {{count}}', promise_prior: 'Завтра должны быть готовы: {{count}}', promise_today: 'Сегодня должны быть готовы: {{count}}', promise_overdue: 'Просрочен срок готовности: {{count}}', item_dry_ready: 'Возможно, высохли изделия: {{count}}', express_waiting: 'Срочные заказы ещё не взяты: {{count}}', urgent_waiting: 'Неотложные заказы ещё не взяты: {{count}}', express_stuck_wash: 'Срочные заказы ждут стирки: {{count}}', express_stuck_pack: 'Срочные заказы ждут упаковки: {{count}}', express_stuck_ready: 'Срочные заказы ждут доставки: {{count}}', urgent_stuck_wash: 'Неотложные заказы ждут стирки: {{count}}', urgent_stuck_pack: 'Неотложные заказы ждут упаковки: {{count}}', urgent_stuck_ready: 'Неотложные заказы ждут доставки: {{count}}' },
+      batch: { loss_case_overdue: 'Просрочено дел о потере: {{count}}', debt_prior: 'Долг клиентов истекает завтра: {{count}}', debt_today: 'Долг клиентов истекает сегодня: {{count}}', pickup_reminder: 'Скоро забор заказов: {{count}}', onsite_reminder: 'Скоро визиты: {{count}}', delivery_reminder: 'Скоро доставка заказов: {{count}}', storage_prior: 'Завтра выдать со склада: {{count}}', storage_today: 'Сегодня выдать со склада: {{count}}', promise_prior: 'Завтра должны быть готовы: {{count}}', promise_today: 'Сегодня должны быть готовы: {{count}}', promise_overdue: 'Просрочен срок готовности: {{count}}', item_dry_ready: 'Возможно, высохли изделия: {{count}}', item_work_dry_ready: 'Вещей, которые, возможно, высохли и ждут работы: {{count}}', express_waiting: 'Срочные заказы ещё не взяты: {{count}}', urgent_waiting: 'Неотложные заказы ещё не взяты: {{count}}', express_stuck_wash: 'Срочные заказы ждут стирки: {{count}}', express_stuck_pack: 'Срочные заказы ждут упаковки: {{count}}', express_stuck_ready: 'Срочные заказы ждут доставки: {{count}}', urgent_stuck_wash: 'Неотложные заказы ждут стирки: {{count}}', urgent_stuck_pack: 'Неотложные заказы ждут упаковки: {{count}}', urgent_stuck_ready: 'Неотложные заказы ждут доставки: {{count}}' },
       botVia: { bot: 'Форма в боте', app: 'Приложение клиента (Кабинет)', ai: 'Чат с AI в боте' },
       andMore: '… и ещё {{count}} чел.',
       healthFinding: {
@@ -17293,8 +17300,9 @@ export const ru: TranslationSchema = {
     order_transfer_expired: { title: 'Нет ответа на передачу № {{n}}', body: '{{actor}} не ответил · Заказ остался у вас.' },
     onsite_released: { title: '{{actor}} отказался от мойки на месте — № {{n}}', body: 'Заказ вернулся в список свободных.' },
     onsite_rewash_requested_pending: { title: 'Нужна перемойка — № {{n}}', body: 'Клиент: {{customer}} · Открыл: {{actor}} · Отметьте на месте, какие это вещи. · Оплата не берётся.' },
-    item_drying: { title: '{{actor}} закончил мойку вещи — № {{n}}', body: 'Вещь: {{shortId}} · Место сушки: {{location}} · Возможно, высохнет к: {{when}}' },
+    item_drying: { title: '{{actor}} закончил мойку вещи — № {{n}}', body: 'Вещь: {{shortId}} · Место сушки: {{location}} · Возможно, высохнет к: {{when}} · Следующая работа: {{work}}' },
     item_dry_ready: { title: 'Вещь, возможно, высохла — № {{n}}', body: 'Вещь: {{shortId}} · Место сушки: {{location}} · Проверьте и возьмите в упаковку.' },
+    item_work_dry_ready: { title: '{{work}}: вещь, возможно, высохла — № {{n}}', body: 'Вещь: {{shortId}} · Место сушки: {{location}} · Проверьте и начните работу.' },
     item_rewash_mine: { title: 'Вымытая вами вещь вернулась на перемойку — № {{n}}', body: 'Вещь: {{shortId}} · Отправил: {{actor}}' },
     item_rewash_driver_mine: { title: 'Вымытая вами вещь вернулась от клиента — № {{n}}', body: 'Вещь: {{shortId}} · Отправил: {{actor}} · Перемойте.' },
     item_rewash_packager_mine: { title: 'Вымытая вами вещь не прошла проверку при упаковке — № {{n}}', body: 'Вещь: {{shortId}} · Отправил: {{actor}} · Перемойте.' },

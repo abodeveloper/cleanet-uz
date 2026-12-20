@@ -28,9 +28,12 @@ import {
   workshopWorks,
   type ItemWork,
 } from '../../common/utils/item-works.util';
+import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import {
+  DRYING_FOR_SQL,
   isItemStuck,
   ITEM_STEP_SQL,
+  itemStepOf,
   stepReadyAt,
   workSpan,
 } from '../../common/utils/item-step.util';
@@ -61,13 +64,13 @@ type Pending = {
   last: boolean;
   /** Odatdagidan uzoq turibdi — yuvish va qadoqlash bilan bitta qoida. */
   stuck: boolean;
+  /** Hali quriyapti: ro'yxatda «Qurimoqda», lekin erta boshlasa ham bo'ladi. */
+  drying: boolean;
+  /** Shu ish qachondan beri kutyapti: qurigan yoki oldingi ish tugagan payt. */
+  since: Date | null;
 };
 
 const sideOf = (leg: string) => (leg === 'before_wash' ? 'wash' : 'pack');
-
-/** Shu ish qachondan beri kutyapti: navbatga tushgan yoki yuvilgan payt. */
-const waitingSince = (item: OrderItem, work: ItemWork): Date | null =>
-  (work.leg === 'before_wash' ? item.queuedAt : item.washedAt) ?? null;
 
 /**
  * Sexdagi qo'shimcha ishlar («Dazmol», «Chang qoqish»): navbat, boshlash,
@@ -98,7 +101,7 @@ export class ItemWorksService {
         mode: OrderFulfillmentMode.WORKSHOP,
       })
       .andWhere(
-        `(${ITEM_STEP_SQL.before_work} OR ${ITEM_STEP_SQL.after_work})`,
+        `(${ITEM_STEP_SQL.before_work} OR ${ITEM_STEP_SQL.after_work} OR ${DRYING_FOR_SQL.work})`,
       );
     applyQueueRankOrder(qb).addOrderBy('item.createdAt', 'ASC');
     const items = await qb.take(QUEUE_LIMIT).getMany();
@@ -138,7 +141,9 @@ export class ItemWorksService {
         workStartedAt: row?.startedAt,
         works: own,
       });
-      return mine ? [{ item, work, row, last, stuck }] : [];
+      const drying = itemStepOf(item, true, own) === 'drying';
+      const since = stepReadyAt(item, sideOf(work.leg), own);
+      return mine ? [{ item, work, row, last, stuck, drying, since }] : [];
     });
   }
 
@@ -190,14 +195,17 @@ export class ItemWorksService {
       this.tenantService.requireCompanyId(),
     );
     return {
-      items: pending.map(({ item, work, row, last, stuck }) => ({
+      items: pending.map(({ item, work, row, last, stuck, drying, since }) => ({
         ...this.card(item, areaNames(item)),
         workId: work.id,
         workKey: workKey(work.name),
         workName: work.name,
         leg: work.leg,
         last,
-        since: waitingSince(item, work),
+        since,
+        drying,
+        washedAt: item.washedAt ?? null,
+        dryReadyAt: dryReadyAtOf(item, 0),
         startedAt: row?.startedAt ?? null,
         isStuck: stuck,
         workerId: row?.workerId ?? null,

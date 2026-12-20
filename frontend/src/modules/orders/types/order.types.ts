@@ -450,6 +450,10 @@ export interface QueueItem {
    */
   washedAt?: string | null;
   dryReadyAt?: string | null;
+  /** Yuvish navbatida: turi odatda qancha quriydi (bo'sh — quritilmaydi). */
+  dryingMinutes?: number | null;
+  /** Yuvish navbatida: yuvishdan keyingi ish («Dazmol»); `null` — qadoqlash. */
+  nextWorkName?: string | null;
   /** Quritish joyi taklifi — buyurtmaning OXIRGI qo'yilgan joyi. */
   orderDryingLocation?: string | null;
   orderDryingLocationAreaId?: string | null;

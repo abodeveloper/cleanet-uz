@@ -1,5 +1,8 @@
+import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, Droplets, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { queryKeys } from '@/api';
 import { EmptyState, LoadingState, PageHeader, segmentTabsCountBadge } from '@/components/common';
 import { IncentiveStrip } from '@/components/incentives/IncentiveStrip';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
@@ -33,6 +36,7 @@ export function WorkshopLinePage() {
   const { t } = useTranslation();
   const office = canAccessOperationsBoards(useAuthStore((s) => s.user?.role));
   const { data, isError, refetch } = useMyWorkshopLines();
+  useListsFollowCounts(data);
   if (isError && !data) {
     return (
       <EmptyState title={t('itemWorks.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />
@@ -54,6 +58,25 @@ export function WorkshopLinePage() {
   return (
     <StepPage key={`${line.id}:${step.key}`} line={line} step={step} known={data.map((l) => l.id)} office={office} many={data.length > 1} />
   );
+}
+
+/**
+ * Buyum qurigach navbatga O'ZI o'tadi — hech kim tugma bosmaydi, jonli oqimda
+ * hodisa yo'q. Sonlar vaqti-vaqti bilan yangilanadi (`useMyWorkshopLines`):
+ * ular o'zgarsa ochiq turgan ro'yxat va doska ham yangilanadi.
+ */
+function useListsFollowCounts(lines: WorkshopLineView[] | undefined) {
+  const queryClient = useQueryClient();
+  const counts = lines?.map((l) => l.steps.map((s) => `${s.waiting}:${s.drying}`).join()).join('|');
+  const seen = useRef(counts);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = counts;
+    if (before === undefined || before === counts) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orders.workQueue().slice(0, 2) });
+    void queryClient.invalidateQueries({ queryKey: [...queryKeys.orders.all, 'item-works'] });
+    void queryClient.invalidateQueries({ queryKey: ['operations'] });
+  }, [counts, queryClient]);
 }
 
 function lineName(line: WorkshopLineView, t: (key: string) => string): string | null {
@@ -147,6 +170,7 @@ function StepPage({
             name={step.name ?? ''}
             known={known}
             canPack={line.steps.some((s) => s.kind === 'pack')}
+            dries={step.leg === 'after_wash'}
           />
         )
       ) : (

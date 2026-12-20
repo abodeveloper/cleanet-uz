@@ -1,6 +1,10 @@
 import { OrderLifecycleStatus } from '../enums';
-import { dryReadyAtOf, PACK_DRYING_SQL } from './drying-ready.util';
-import { pendingWorkSql, type WorkRow } from './item-works.util';
+import { dryReadyAtOf, DRYING_NOW_SQL, isDryingNow } from './drying-ready.util';
+import {
+  pendingWorkSql,
+  workBegunSql,
+  type WorkRow,
+} from './item-works.util';
 import { elapsedMinutesSince, isStageStuck } from './stage-timing.util';
 
 /**
@@ -36,18 +40,27 @@ export type StepItem = {
 /**
  * `hasWork` — buyum qo'shimcha ish kutyapti yoki ish ustida (`nextWork`).
  * `null` — buyum sex ishida emas (qabulda, omborda, yetkazishda).
+ *
+ * Yuvilgan buyum avval QURIYDI, keyin dazmol kabi ishga o'tadi (egasi,
+ * 2026-12-20). Ilgari ish birinchi turardi: ho'l parda «Dazmol kutyapti» deb
+ * chiqib, dazmoldan keyin yana «Qurimoqda» ga tushardi. Qurish — eslatma,
+ * taqiq emas: ish erta boshlangan bo'lsa, qurigani shu bilan tasdiqlangan.
  */
-export function itemStepOf(item: StepItem, hasWork: boolean): ItemStep | null {
+export function itemStepOf(
+  item: StepItem,
+  hasWork: boolean,
+  works: WorkRow[] = [],
+  now: number = Date.now(),
+): ItemStep | null {
   switch (item.itemStatus as OrderLifecycleStatus) {
     case OrderLifecycleStatus.QUEUED:
       return hasWork ? 'before_work' : 'wash_queue';
     case OrderLifecycleStatus.WASHING:
       return 'washing';
     case OrderLifecycleStatus.WASHED:
-      if (hasWork) return 'after_work';
-      return item.dryingLocation?.trim() || dryReadyAtOf(item, 0)
-        ? 'drying'
-        : 'pack_queue';
+      if (isDryingNow(item, now) && !works.some((w) => w.leg === 'after_wash'))
+        return 'drying';
+      return hasWork ? 'after_work' : 'pack_queue';
     case OrderLifecycleStatus.PACKAGING:
       return 'packaging';
     default:
@@ -56,6 +69,7 @@ export function itemStepOf(item: StepItem, hasWork: boolean): ItemStep | null {
 }
 
 const is = (status: OrderLifecycleStatus) => `item.item_status = '${status}'`;
+const IS_DRYING = `(${DRYING_NOW_SQL} AND NOT ${workBegunSql('after_wash')})`;
 
 /**
  * Xuddi shu qoida so'rovlar uchun (`item` taxallusi). Funksiya bilan bir xilligini
@@ -65,11 +79,21 @@ export const ITEM_STEP_SQL: Record<ItemStep, string> = {
   before_work: `(${is(OrderLifecycleStatus.QUEUED)} AND ${pendingWorkSql('before_wash')})`,
   wash_queue: `(${is(OrderLifecycleStatus.QUEUED)} AND NOT ${pendingWorkSql('before_wash')})`,
   washing: is(OrderLifecycleStatus.WASHING),
-  after_work: `(${is(OrderLifecycleStatus.WASHED)} AND ${pendingWorkSql('after_wash')})`,
-  drying: `(${is(OrderLifecycleStatus.WASHED)} AND NOT ${pendingWorkSql('after_wash')} AND ${PACK_DRYING_SQL})`,
-  pack_queue: `(${is(OrderLifecycleStatus.WASHED)} AND NOT ${pendingWorkSql('after_wash')} AND NOT ${PACK_DRYING_SQL})`,
+  after_work: `(${is(OrderLifecycleStatus.WASHED)} AND NOT ${IS_DRYING} AND ${pendingWorkSql('after_wash')})`,
+  drying: `(${is(OrderLifecycleStatus.WASHED)} AND ${IS_DRYING})`,
+  pack_queue: `(${is(OrderLifecycleStatus.WASHED)} AND NOT ${IS_DRYING} AND NOT ${pendingWorkSql('after_wash')})`,
   packaging: is(OrderLifecycleStatus.PACKAGING),
 };
+
+/**
+ * Quriyotgan buyum KEYINGI ishi sahifasida turadi: parda — «Dazmol» da, gilam —
+ * «Qadoqlash» da. Ikkovida turganda qadoqlovchiga pardani berib, server rad
+ * etardi, menyudagi son esa uni ikki marta sanardi.
+ */
+export const DRYING_FOR_SQL = {
+  work: `(${ITEM_STEP_SQL.drying} AND ${pendingWorkSql('after_wash')})`,
+  pack: `(${ITEM_STEP_SQL.drying} AND NOT ${pendingWorkSql('after_wash')})`,
+} as const;
 
 const latest = (...dates: (Date | null | undefined)[]): Date | null =>
   dates.reduce<Date | null>(
@@ -90,10 +114,12 @@ export function stepReadyAt(
   const leg = side === 'wash' ? 'before_wash' : 'after_wash';
   const from = side === 'wash' ? item.queuedAt : item.washedAt;
   if (!from) return null;
+  const own = works.filter((w) => w.leg === leg);
   return latest(
     from,
-    side === 'pack' ? dryReadyAtOf(item, 0) : null,
-    ...works.filter((w) => w.leg === leg).map((w) => w.doneAt),
+    // Ish boshlangan — buyum o'sha payt quruq edi, belgilangan vaqt endi kutilmaydi.
+    side === 'pack' && !own.length ? dryReadyAtOf(item, 0) : null,
+    ...own.map((w) => w.doneAt),
   );
 }
 
