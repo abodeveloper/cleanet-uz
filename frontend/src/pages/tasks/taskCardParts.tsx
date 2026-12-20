@@ -589,10 +589,13 @@ export function TaskCardElapsedRow({
   startedAt,
   elapsedMinutes,
   context = "generic",
+  stuck,
 }: {
   startedAt?: string | null;
   elapsedMinutes?: number | null;
   context?: ElapsedContext;
+  /** Server xulosasi (turi bo'yicha me'yor). Berilsa, umumiy 1,5/3 soat chegarasi ishlamaydi. */
+  stuck?: boolean;
 }) {
   const { t } = useTranslation();
   const now = useNow(Boolean(startedAt));
@@ -609,7 +612,8 @@ export function TaskCardElapsedRow({
 
   if (minutes == null) return null;
 
-  const level = elapsedStuckLevel(minutes);
+  const level =
+    stuck === undefined ? elapsedStuckLevel(minutes) : stuck ? "warn" : "ok";
   const iconTone: InfoIconTone =
     level === "stuck" ? "rose" : level === "warn" ? "amber" : "neutral";
 

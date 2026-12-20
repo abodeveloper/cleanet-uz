@@ -30,6 +30,7 @@ const DispatchPage = lazyPage(() => import('@/pages/DispatchPage').then((m) => m
 const IntakePage = lazyPage(() => import('@/pages/IntakePage').then((m) => m.IntakePage));
 const WarehousePage = lazyPage(() => import('@/pages/WarehousePage').then((m) => m.WarehousePage));
 const WorkshopLinePage = lazyPage(() => import('@/pages/WorkshopLinePage').then((m) => m.WorkshopLinePage));
+const WorkshopOverviewPage = lazyPage(() => import('@/pages/WorkshopOverviewPage').then((m) => m.WorkshopOverviewPage));
 const WorkshopLineRedirect = lazyPage(() => import('@/pages/WorkshopLinePage').then((m) => m.WorkshopLineRedirect));
 const WashLinePage = lazyPage(() => import('@/pages/WashLinePage').then((m) => m.WashLinePage));
 const WashLinesPage = lazyPage(() => import('@/pages/WashLinesPage').then((m) => m.WashLinesPage));
@@ -271,6 +272,10 @@ const ROUTES = createRoutesFromElements(
               element={<WorkshopLineRedirect kind="pack" />}
             />
           }
+        />
+        <Route
+          path="workshop/overview"
+          element={<GuardedPage path="/workshop/overview" element={<WorkshopOverviewPage />} />}
         />
         <Route
           path="workshop/line/:lineId/:step?"

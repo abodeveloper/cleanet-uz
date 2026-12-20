@@ -307,14 +307,3 @@ export function applyItemStageTimestamps(
     item.packagingStartedAt = now;
   }
 }
-
-/**
- * Buyum sexda haddan ortiq turib qoldimi: ishda 1,5 soat, navbatda 3 soat.
- * Rahbarning bo'lim sahifasi va AI xulosasi bitta chegaradan.
- */
-export function isStageStuck(
-  stage: 'active' | 'waiting',
-  elapsedMinutes: number | null | undefined,
-): boolean {
-  return (elapsedMinutes ?? 0) >= (stage === 'active' ? 90 : 180);
-}

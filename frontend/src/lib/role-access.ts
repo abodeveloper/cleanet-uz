@@ -70,6 +70,7 @@ import {
   MessageSquareText,
   TicketPercent,
   Shirt,
+  Gauge,
   Split,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
@@ -85,6 +86,8 @@ import type { UserRole } from '@/stores/auth-store';
 export type NavBadgeKey =
   | 'extraTasks'
   | 'itemWorks'
+  /** Sexda e'tibor kutayotgan buyurtmalar — «Sex → Umumiy» dagi ro'yxat soni. */
+  | 'workshopSignals'
   /** Shoshilinch buyurtmalar — «Buyurtmalar» bandida, qizil. */
   | 'urgent'
   | 'intake'
@@ -762,6 +765,10 @@ function workshopNavGroup(
   allowedActions?: AllowedActions,
 ): NavGroup[] {
   const children: NavItem[] = [];
+  // Faqat webda (mobil `workshopLines` uzatmaydi): buyurtmalar bo'limlar kesimida.
+  if (flags?.workshopLines && canAccessOperationsBoards(role)) {
+    children.push({ to: '/workshop/overview', labelKey: 'nav.workshopAll', icon: Gauge, badgeKey: 'workshopSignals' });
+  }
   if (canAccessIntake(role, perms, allowedActions)) {
     children.push({ to: '/intake', labelKey: 'nav.intake', icon: Inbox, badgeKey: 'intake' });
     if (flags?.logisticsPages === true) {
@@ -1464,6 +1471,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/workshop/line/')) {
     return isWorkshopWorker(role) || canAccessOperationsBoards(role);
   }
+  if (pathname.startsWith('/workshop/overview')) return canAccessOperationsBoards(role);
   if (pathname.startsWith('/workshop/lines')) return role === 'company_admin';
   if (pathname.startsWith('/workshop/works')) return canAccessItemWorks(role);
   if (pathname.startsWith('/workshop/pack')) {

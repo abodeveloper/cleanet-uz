@@ -7,10 +7,7 @@ import {
   resolveHealthRules,
   type HealthRules,
 } from '../../../common/settings/health-rules';
-import {
-  type CompanyTimingRules,
-  resolveAllTimings,
-} from '../../../common/settings/timing-rules';
+import { loadWorkshopItems } from '../../../common/utils/workshop-items.query';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { PayrollService } from '../../payroll/payroll.service';
 import { AttendanceService } from '../../attendance/attendance.service';
@@ -77,6 +74,7 @@ import {
   judgeLowRatings,
   judgeOverdueOpen,
   judgePendingMoney,
+  type StuckStageRow,
   judgeReadyIdle,
   judgeRevenue,
   judgeRewash,
@@ -309,16 +307,18 @@ export class BusinessHealthService {
   // ─── Sex ──────────────────────────────────────────────────────────────────
 
   private async stuckStages(c: string) {
-    const company = await this.one<{ timing_rules: CompanyTimingRules | null }>(
-      `SELECT timing_rules FROM companies WHERE id = $1`,
-      [c],
-    );
-    const dryingHours = resolveAllTimings(
-      company?.timing_rules ?? null,
-    ).drying_hours;
-
-    // Bosqichga kirgan payt va me'yor (soat). Quritish vaqti «yuvilgan»
-    // bosqichiga qo'shiladi — quriyotgan buyum tiqilgan emas.
+    // Yuvishdan qadoqlashgacha — doskadagi «uzoq turib qoldi»ning O'ZI. Bu yerda
+    // alohida 12–24 soatlik chegara turganda AI ekrandagi signalni ko'rmasdi.
+    const { items } = await loadWorkshopItems(this.db.manager, c);
+    const byStage = new Map<string, StuckStageRow>();
+    for (const { step, delay } of items) {
+      if (!step || !delay?.late) continue;
+      const row = byStage.get(step) ?? { stage: step, count: 0, oldestHours: 0 };
+      row.count += 1;
+      row.oldestHours = Math.max(row.oldestHours, delay.minutes / 60);
+      byStage.set(step, row);
+    }
+    // Sexga qabul va omborga qo'yish sex ishi emas — o'z chegarasi bilan.
     const rows: Array<{ stage: string; count: string; oldest: string }> =
       await this.db.query(
         `SELECT stage, COUNT(*) AS count,
@@ -327,37 +327,30 @@ export class BusinessHealthService {
            SELECT i.item_status::text AS stage,
                   CASE i.item_status
                     WHEN 'pending_intake' THEN COALESCE(o.return_handed_at, o.picked_up_at)
-                    WHEN 'queued' THEN i.queued_at
-                    WHEN 'washing' THEN i.washing_started_at
-                    WHEN 'washed' THEN COALESCE(i.dry_ready_at, i.washed_at + make_interval(hours => $2::int))
-                    WHEN 'packaging' THEN i.packaging_started_at
-                    WHEN 'pending_storage' THEN i.packaged_at
+                    ELSE i.packaged_at
                   END AS since,
-                  CASE i.item_status
-                    WHEN 'pending_intake' THEN 6
-                    WHEN 'washing' THEN 12
-                    WHEN 'packaging' THEN 12
-                    ELSE 24
-                  END AS limit_h
+                  CASE i.item_status WHEN 'pending_intake' THEN 6 ELSE 24 END AS limit_h
              FROM order_items i
              JOIN orders o ON o.id = i.order_id
             WHERE i.company_id = $1
               AND o.fulfillment_mode = 'workshop'
               AND o.status <> 'cancelled'
-              AND i.item_status IN ('pending_intake','queued','washing','washed','packaging','pending_storage')
+              AND i.item_status IN ('pending_intake','pending_storage')
          ) s
         WHERE since IS NOT NULL AND since < now() - make_interval(hours => limit_h)
         GROUP BY stage`,
-        [c, dryingHours],
+        [c],
       );
-    return judgeStuckStages(
-      rows.map((r) => ({
+    return judgeStuckStages([
+      ...byStage.values(),
+      ...rows.map((r) => ({
         stage: r.stage,
         count: this.n(r.count),
         oldestHours: this.n(r.oldest),
       })),
-    );
+    ]);
   }
+
 
   private async overdueOpen(c: string) {
     // «Kechikkan» ta'rifi ro'yxat va sonlar bilan BIR XIL (`effectiveDeadlineSql`).

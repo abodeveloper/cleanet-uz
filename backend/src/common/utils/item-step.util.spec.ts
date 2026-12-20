@@ -1,16 +1,20 @@
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { OrderLifecycleStatus as S } from '../enums';
-import {
-  isItemStuck,
-  itemStepOf,
-  stepReadyAt,
-  workSpan,
-} from './item-step.util';
+import { itemDelay, itemStepOf, stepReadyAt, workSpan } from './item-step.util';
 import type { WorkRow } from './item-works.util';
+import { buildWorkshopPace, workClockOf } from './workshop-pace.util';
 
 const now = Date.parse('2026-12-20T12:00:00Z');
 const ago = (minutes: number) => new Date(now - minutes * 60_000);
+/** Tarixi yo'q korxona: ishda 1,5 soat, navbatda 3 soat. */
+const noHistory = buildWorkshopPace(workClockOf({}), []);
+const isItemStuck = (
+  item: Parameters<typeof itemDelay>[0],
+  opts: Partial<Parameters<typeof itemDelay>[1]>,
+) =>
+  itemDelay(item, { pace: noHistory, kind: 'x', work: null, ...opts })?.late ??
+  false;
 
 describe('buyum bosqichi', () => {
   it('holat + qo‘shimcha ish + quritish', () => {
@@ -56,9 +60,9 @@ describe('buyum bosqichi', () => {
     expect(at(wet, false, iron(ago(5)))).toBe('pack_queue');
     expect(stepReadyAt(wet, 'pack', iron(ago(5)))).toEqual(ago(5));
     // Yuvishdan oldingi ish qurigan degani emas.
-    expect(
-      at(wet, true, [{ ...iron(ago(90))[0], leg: 'before_wash' }]),
-    ).toBe('drying');
+    expect(at(wet, true, [{ ...iron(ago(90))[0], leg: 'before_wash' }])).toBe(
+      'drying',
+    );
   });
 
   it('quritish vaqti kechikish emas: kutish qurigandan sanaladi', () => {
@@ -116,16 +120,17 @@ describe('buyum bosqichi', () => {
     const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))
       .filter(
-        (f) => !/item-step\.util|item-works\.util|drying-ready\.util/.test(f),
+        (f) =>
+          !/item-step\.util|item-works\.util|drying-ready\.util|workshop-pace\.util/.test(
+            f,
+          ),
       );
     const users = files.filter((f) =>
-      /pendingWorkSql|workBegunSql|DRYING_NOW_SQL|isDryingNow|isStageStuck\(/.test(
+      /pendingWorkSql|workBegunSql|DRYING_NOW_SQL|isDryingNow|stuckLimit\(/.test(
         readFileSync(join(root, f), 'utf8'),
       ),
     );
-    // Yangi ro'yxat yoki son — `ITEM_STEP_SQL` / `itemStepOf` / `isItemStuck`.
-    expect(users.filter((f) => !f.endsWith('stage-timing.util.ts'))).toEqual(
-      [],
-    );
+    // Yangi ro'yxat yoki son — `ITEM_STEP_SQL` / `itemStepOf` / `itemDelay`.
+    expect(users).toEqual([]);
   });
 });

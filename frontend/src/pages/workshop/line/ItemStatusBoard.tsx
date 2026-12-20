@@ -1,33 +1,25 @@
-import { ChevronRight, MapPin } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge } from '@/components/ui/badge';
+import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
+import { cn } from '@/lib/utils';
 import { workshopLinePath, type WorkshopLineView } from '@/modules/item-works';
-import type { ItemStep, WorkshopReport } from '@/modules/operations';
-import { formatShortId } from '@/modules/orders';
-import { placeWithArea } from '@/modules/orders/utils/physical-locations';
-import { dryingState } from '@/pages/tasks/drying-state';
+import type { ItemStep, WorkshopKindRow, WorkshopReport } from '@/modules/operations';
+import { DryingDialog } from './DryingDialog';
 
-type StageKey = 'washQueue' | 'washing' | 'drying' | 'extra' | 'packQueue' | 'packaging';
+type Steps = Partial<Record<ItemStep, number>>;
+const sum = (steps: Steps, keys: ItemStep[]) => keys.reduce((n, s) => n + (steps[s] ?? 0), 0);
 
-// Quritish ishdan OLDIN: ho'l parda dazmollanmaydi (egasi, 2026-12-20).
-const STAGES: StageKey[] = ['washQueue', 'washing', 'drying', 'extra', 'packQueue', 'packaging'];
-
-const STEPS: Record<StageKey, ItemStep[]> = {
-  washQueue: ['wash_queue'],
-  washing: ['washing'],
-  extra: ['before_work', 'after_work'],
-  drying: ['drying'],
-  packQueue: ['pack_queue'],
-  packaging: ['packaging'],
+type Stage = {
+  key: 'washQueue' | 'washing' | 'drying' | 'extra' | 'packQueue' | 'packaging';
+  steps: ItemStep[];
+  sub: string | null;
+  /** Havola yoki shu sahifada ochiladigan oyna. */
+  to: string | (() => void);
 };
-
-const DRYING_LIST = 'drying-list';
-
-const countOf = (steps: Partial<Record<ItemStep, number>>, stage: StageKey) =>
-  STEPS[stage].reduce((n, step) => n + (steps[step] ?? 0), 0);
 
 /**
  * Bo'limdagi buyumlarning joriy holati — ofis «Asosiy» doskasi.
@@ -36,205 +28,222 @@ const countOf = (steps: Partial<Record<ItemStep, number>>, stage: StageKey) =>
  */
 export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board: WorkshopReport }) {
   const { t } = useTranslation();
-  const now = Date.now();
-  const rows = board.byKind.map((k) => ({
-    name: k.name,
-    ...(Object.fromEntries(STAGES.map((s) => [s, countOf(k.steps, s)])) as Record<StageKey, number>),
-  }));
-  const total = (stage: StageKey) => countOf(board.steps, stage);
-  const packHref = `${workshopLinePath(line.id, 'pack')}?tab=queue`;
+  const [drying, setDrying] = useState(false);
+  const { steps, summary, doneToday } = board;
+  const time = (minutes: number) => formatDurationMinutes(minutes, t);
+  const oldest = (step: ItemStep) =>
+    steps[step] && board.oldest[step] !== undefined ? t('linePage.status.oldest', { time: time(board.oldest[step]!) }) : null;
+  // Sariq karta o'z sababini aytsin: «bugun 8 ta tugadi» sariq hoshiya bilan mos emas.
+  const working = (step: ItemStep, done: number) =>
+    (board.late[step] ? oldest(step) : null) ?? t('linePage.status.doneToday', { count: done });
+  const works = line.steps.filter((s) => s.kind === 'work');
+  const page = (step: string, tab?: string) => `${workshopLinePath(line.id, step)}${tab ? `?tab=${tab}` : ''}`;
+  const extraSteps: ItemStep[] = ['before_work', 'after_work'];
 
-  const dryingSorted = [...board.queues.drying].sort((a, b) => b.durationMinutes - a.durationMinutes);
-  const pipe: { key: StageKey; label: string; value: number; to: string }[] = [
-    {
-      key: 'washQueue',
-      label: t('linePage.status.washQueue'),
-      value: total('washQueue'),
-      to: `${workshopLinePath(line.id, 'wash')}?tab=queue`,
-    },
-    {
-      key: 'washing',
-      label: t('linePage.status.washing'),
-      value: total('washing'),
-      to: workshopLinePath(line.id, 'wash'),
-    },
+  const stages: Stage[] = [
+    { key: 'washQueue', steps: ['wash_queue'], sub: oldest('wash_queue'), to: page('wash', 'queue') },
+    { key: 'washing', steps: ['washing'], sub: working('washing', doneToday.wash), to: page('wash') },
+    // Quritish ishdan OLDIN: ho'l parda dazmollanmaydi (egasi, 2026-12-20).
     {
       key: 'drying',
-      label: t('linePage.status.drying'),
-      value: total('drying'),
-      // Son — hamma quriyotgan: gilam qadoqlashga, parda dazmolga boradi. Ikkovi
-      // ham shu sahifadagi ro'yxatda; qadoqlash sahifasida faqat o'ziniki.
-      to: `#${DRYING_LIST}`,
+      steps: ['drying'],
+      sub: board.drying.soon
+        ? t('linePage.status.dryingSoon', { count: board.drying.soon })
+        : board.drying.nextMinutes !== null
+          ? t('linePage.status.dryingNext', { time: time(board.drying.nextMinutes) })
+          : null,
+      to: () => setDrying(true),
     },
-    {
-      key: 'extra',
-      label: t('linePage.status.extra'),
-      value: total('extra'),
-      to: line.steps.find((s) => s.kind === 'work')
-        ? workshopLinePath(line.id, line.steps.find((s) => s.kind === 'work')!.key)
-        : workshopLinePath(line.id),
-    },
-    {
-      key: 'packQueue',
-      label: t('linePage.status.packQueue'),
-      value: total('packQueue'),
-      to: packHref,
-    },
-    {
-      key: 'packaging',
-      label: t('linePage.status.packaging'),
-      value: total('packaging'),
-      to: workshopLinePath(line.id, 'pack'),
-    },
+    ...(works.length || sum(steps, extraSteps)
+      ? [
+          {
+            key: 'extra' as const,
+            steps: extraSteps,
+            sub:
+              works.length === 1
+                ? t('linePage.status.extraOnly', { name: works[0]!.name ?? '', kinds: works[0]!.kinds.join(', ').toLowerCase() })
+                : works.map((w) => w.name).join(', ') || null,
+            to: works.length ? page(works[0]!.key) : workshopLinePath(line.id),
+          },
+        ]
+      : []),
+    { key: 'packQueue', steps: ['pack_queue'], sub: oldest('pack_queue'), to: page('pack', 'queue') },
+    { key: 'packaging', steps: ['packaging'], sub: working('packaging', doneToday.pack), to: page('pack') },
   ];
+  const total = stages.reduce((n, s) => n + sum(steps, s.steps), 0);
 
-  const inWorkshop = pipe.reduce((n, p) => n + p.value, 0);
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-base font-semibold">{t('linePage.status.title')}</h2>
-        <p className="text-sm text-muted-foreground">{t('linePage.status.total', { count: inWorkshop })}</p>
+        <p className="text-sm text-muted-foreground">
+          {t('linePage.status.inWorkshop')} <Count>{total}</Count>
+          {summary.rewashCount ? (
+            <>
+              , {t('linePage.status.rewash')} <Count>{summary.rewashCount}</Count>
+            </>
+          ) : null}
+          . {t('linePage.status.readyToday')} <Count>{doneToday.pack}</Count>
+        </p>
       </div>
-      <p className="text-sm text-muted-foreground">{t('linePage.status.hint')}</p>
 
-      {/* Tor ekranda 3 tadan ikki qator: bitta qatorda olti katak ustma-ust chiqardi. */}
-      <ol className="grid grid-cols-3 gap-1.5 xl:flex xl:items-stretch xl:gap-0">
-        {pipe.map((p, i) => (
-          <li key={p.key} className="flex min-w-0 items-stretch gap-1.5 xl:flex-1 xl:items-center">
-            {i ? <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground/50 xl:block" aria-hidden /> : null}
-            <Link
-              to={p.to}
-              onClick={
-                p.key === 'drying'
-                  ? (e) => {
-                      e.preventDefault();
-                      document.getElementById(DRYING_LIST)?.scrollIntoView({ behavior: 'smooth' });
-                    }
-                  : undefined
-              }
-              className="flex min-w-0 flex-1 flex-col rounded-xl bg-card px-2 py-2.5 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-3"
-            >
-              <span className="text-2xl font-semibold tabular-nums leading-tight">{p.value}</span>
-              <span className="mt-0.5 break-words text-[11px] text-muted-foreground sm:text-xs">{p.label}</span>
-            </Link>
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:flex xl:items-stretch">
+        {stages.map((s, i) => (
+          <li key={s.key} className="flex min-w-0 items-stretch gap-2 xl:flex-1 xl:items-center">
+            {i ? <ChevronRight className="hidden size-4 shrink-0 text-muted-foreground/50 xl:block" aria-hidden /> : null}
+            <StageCard
+              to={s.to}
+              value={sum(steps, s.steps)}
+              label={t(`linePage.status.${s.key}`)}
+              sub={s.sub}
+              late={sum(board.late, s.steps) > 0}
+            />
           </li>
         ))}
       </ol>
 
-      {dryingSorted.length ? (
-        <div id={DRYING_LIST} className="scroll-mt-20 space-y-2">
-          <h3 className="pt-1 text-sm font-semibold">{t('linePage.status.dryingList')}</h3>
-          <p className="text-sm text-muted-foreground">{t('linePage.status.dryingHint')}</p>
-          <ul className="space-y-2">
-            {dryingSorted.map((i) => {
-              const dry = dryingState(i.washedAt, i.dryReadyAt, now);
-              const place =
-                placeWithArea(i.dryingLocation, i.dryingAreaName) ||
-                placeWithArea(i.intakeLocation, i.intakeAreaName) ||
-                null;
-              return (
-                <li key={i.itemId} className="rounded-xl bg-card p-3 text-sm shadow-[var(--shadow-card)]">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-medium">{i.serviceName}</p>
-                      <p className="text-[13px] text-muted-foreground">
-                        <span className="mr-1.5 font-mono font-semibold text-foreground">{formatShortId(i.shortId)}</span>
-                        <Link to={`/orders/${i.orderId}`} className="hover:underline">
-                          {t('operations.orderNum', { number: i.orderNumber })}
-                        </Link>
-                      </p>
-                      <p className="text-[13px] text-muted-foreground">
-                        {t('tasks.dryness.next', { name: (i.nextWork ?? t('washLines.job.pack')).toLowerCase() })}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      {dry ? (
-                        <>
-                          <p className={dry.ready ? 'font-medium text-success' : 'text-muted-foreground'}>
-                            {t(dry.ready ? 'tasks.drying.ready' : 'tasks.drying.drying')}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {t('tasks.drying.passed', { time: formatDurationMinutes(dry.passed, t) })}
-                            {' · '}
-                            {t('tasks.drying.usual', { time: formatDurationMinutes(dry.usual, t) })}
-                          </p>
-                        </>
-                      ) : (
-                        <Badge variant="muted">{t('linePage.status.dryingNoTimer')}</Badge>
-                      )}
-                    </div>
-                  </div>
-                  {place ? (
-                    <p className="mt-1.5 flex items-center gap-1.5 text-[13px]">
-                      <MapPin className="size-3.5 text-muted-foreground" aria-hidden />
-                      {place}
-                    </p>
-                  ) : (
-                    <p className="mt-1.5 text-[13px] text-muted-foreground">{t('linePage.status.dryingNoPlace')}</p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
-
-      {rows.length ? (
-        <>
-          <h3 className="pt-2 text-sm font-semibold">{t('linePage.status.byKind')}</h3>
-          <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)] max-md:hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('linePage.status.kind')}</TableHead>
-                  {STAGES.map((s) => (
-                    <TableHead key={s} className="text-right">
-                      {t(`linePage.status.${s}`)}
-                    </TableHead>
-                  ))}
-                  <TableHead className="text-right">{t('linePage.status.rowTotal')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => {
-                  const sum = STAGES.reduce((n, s) => n + r[s], 0);
-                  return (
-                    <TableRow key={r.name}>
-                      <TableCell className="font-medium">{r.name}</TableCell>
-                      {STAGES.map((s) => (
-                        <TableCell key={s} className="text-right tabular-nums">
-                          {r[s] || '—'}
-                        </TableCell>
-                      ))}
-                      <TableCell className="text-right font-semibold tabular-nums">{sum}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-          <ul className="space-y-2 md:hidden">
-            {rows.map((r) => {
-              const sum = STAGES.reduce((n, s) => n + r[s], 0);
-              return (
-                <li key={r.name} className="rounded-xl bg-card p-3 text-sm shadow-[var(--shadow-card)]">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-medium">{r.name}</span>
-                    <span className="tabular-nums text-muted-foreground">{sum}</span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    {STAGES.filter((s) => r[s])
-                      .map((s) => `${t(`linePage.status.${s}`)} ${r[s]}`)
-                      .join(' · ')}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+      {board.byKind.length ? (
+        <KindTable rows={board.byKind} withWork={board.hasWork} />
       ) : (
         <p className="text-sm text-muted-foreground">{t('linePage.status.empty')}</p>
       )}
+      <DryingDialog items={board.queues.drying} open={drying} onClose={() => setDrying(false)} />
     </section>
+  );
+}
+
+function Count({ children }: { children: number }) {
+  const { t } = useTranslation();
+  return <span className="font-semibold text-foreground tabular-nums">{t('linePage.status.pieces', { count: children })}</span>;
+}
+
+/** Hoshiya faqat uzoq turib qolgan buyumi bor bosqichda: rang ma'noli bo'lsin. */
+function StageCard({ to, value, label, sub, late }: { to: Stage['to']; value: number; label: string; sub: string | null; late: boolean }) {
+  const { t } = useTranslation();
+  const className = cn(
+    'flex h-full min-w-0 flex-1 flex-col rounded-xl border bg-card px-3 py-2.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-4',
+    late ? 'border-amber-500' : 'border-transparent',
+  );
+  const body = (
+    <>
+      <span className="text-2xl font-semibold leading-tight tabular-nums">{value}</span>
+      <span className="mt-0.5 text-sm font-medium break-words">{label}</span>
+      {sub ? (
+        <span className={cn('text-xs', late ? 'text-amber-800 dark:text-amber-300' : 'text-muted-foreground')}>{sub}</span>
+      ) : null}
+      {late ? <span className="sr-only">{t('linePage.stuck')}</span> : null}
+    </>
+  );
+  return typeof to === 'string' ? (
+    <Link to={to} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <button type="button" onClick={to} className={className}>
+      {body}
+    </button>
+  );
+}
+
+type Cell = { key: string; label: string; value: number | null; sub: string | null; strong?: boolean };
+
+function KindTable({ rows, withWork }: { rows: WorkshopKindRow[]; withWork: boolean }) {
+  const { t } = useTranslation();
+  const cellsOf = (row: WorkshopKindRow): Cell[] => {
+    const { steps } = row;
+    const extra = sum(steps, ['before_work', 'after_work']);
+    return [
+      {
+        key: 'wash',
+        label: t('washLines.job.wash'),
+        value: sum(steps, ['wash_queue', 'washing']),
+        sub: steps.washing ? t('linePage.status.ofWashing', { count: steps.washing }) : null,
+      },
+      { key: 'dry', label: t('linePage.status.dryingCol'), value: row.hasDrying ? (steps.drying ?? 0) : null, sub: null },
+      ...(withWork
+        ? [
+            {
+              key: 'extra',
+              label: t('linePage.status.extra'),
+              value: row.hasWork ? extra : null,
+              sub: extra ? row.works.join(', ').toLowerCase() : null,
+            },
+          ]
+        : []),
+      {
+        key: 'pack',
+        label: t('washLines.job.pack'),
+        value: sum(steps, ['pack_queue', 'packaging']),
+        sub: steps.packaging ? t('linePage.status.ofPackaging', { count: steps.packaging }) : null,
+      },
+      { key: 'total', label: t('linePage.status.rowTotal'), value: Object.values(steps).reduce((n, v) => n + (v ?? 0), 0), sub: null },
+      { key: 'ready', label: t('linePage.status.readyCol'), value: row.doneToday, sub: null },
+    ];
+  };
+  const name = (row: WorkshopKindRow): ReactNode => (
+    <span className="flex items-center gap-3">
+      <ServiceArt flat name={row.name} kind={row.itemKind} size={36} />
+      <span className="font-medium">{row.name}</span>
+    </span>
+  );
+  return (
+    <>
+      <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)] max-md:hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('linePage.status.kind')}</TableHead>
+              {cellsOf(rows[0]!).map((c) => (
+                <TableHead key={c.key} className="text-center">
+                  {c.label}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.key}>
+                <TableCell>{name(row)}</TableCell>
+                {cellsOf(row).map((c) => (
+                  <TableCell key={c.key} className="text-center">
+                    <CellValue value={c.value} />
+                    {c.sub ? <p className="text-xs text-muted-foreground">{c.sub}</p> : null}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ul className="space-y-2 md:hidden">
+        {rows.map((row) => (
+          <li key={row.key} className="rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-card)]">
+            {name(row)}
+            <dl className="mt-3 grid grid-cols-3 gap-x-2 gap-y-3">
+              {cellsOf(row).map((c) => (
+                <div key={c.key} className="min-w-0">
+                  <dd>
+                    <CellValue value={c.value} />
+                  </dd>
+                  <dt className="text-xs text-muted-foreground">{c.label}</dt>
+                  {c.sub ? <dd className="text-xs text-muted-foreground">{c.sub}</dd> : null}
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Chiziqcha — bunday bosqich bu turda umuman yo'q; 0 — bor, lekin hozir bo'sh. */
+export function CellValue({ value }: { value: number | null }) {
+  return value === null ? (
+    <span className="text-muted-foreground/50" aria-label="—">
+      —
+    </span>
+  ) : (
+    <span className={cn('text-base tabular-nums', value ? 'font-semibold' : 'text-muted-foreground/60')}>{value}</span>
   );
 }
