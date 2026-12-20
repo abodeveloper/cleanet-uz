@@ -1873,7 +1873,6 @@ export class ReportsService {
     const countQb = this.workLogRepo
       .createQueryBuilder('w')
       .select('w.worker_id', 'workerId')
-      .addSelect('w.role', 'role')
       .addSelect('w.status', 'status')
       .addSelect('COUNT(*)', 'count')
       .where('w.company_id = :companyId', { companyId })
@@ -1893,7 +1892,6 @@ export class ReportsService {
       .innerJoin(OrderItem, 'i', 'i.id = w.order_item_id')
       .innerJoin('i.service', 's')
       .select('w.worker_id', 'workerId')
-      .addSelect('w.role', 'role')
       .addSelect('s.unit_type', 'unitType')
       .addSelect(
         `COALESCE(SUM(
@@ -1924,21 +1922,17 @@ export class ReportsService {
     ] = await Promise.all([
       countQb
         .groupBy('w.worker_id')
-        .addGroupBy('w.role')
         .addGroupBy('w.status')
         .getRawMany<{
           workerId: string;
-          role: string;
           status: string;
           count: string;
         }>(),
       measureQb
         .groupBy('w.worker_id')
-        .addGroupBy('w.role')
         .addGroupBy('s.unit_type')
         .getRawMany<{
           workerId: string;
-          role: string;
           unitType: string;
           measure: string;
         }>(),
@@ -2074,9 +2068,11 @@ export class ReportsService {
       })(),
     ]);
 
+    // Ish jurnalining roli lavozimdan farq qilishi mumkin (`roleScorecard`) —
+    // xodim bo'yicha yig'iladi.
     const rewashMap = new Map<string, { counted: number; returned: number }>();
     for (const r of countRows) {
-      const key = `${r.workerId}:${r.role}`;
+      const key = r.workerId;
       const agg = rewashMap.get(key) ?? { counted: 0, returned: 0 };
       if ((r.status as WorkLogStatus) === WorkLogStatus.COUNTED)
         agg.counted += Number(r.count);
@@ -2087,7 +2083,7 @@ export class ReportsService {
 
     const measureMap = new Map<string, { sqm: number; kg: number }>();
     for (const r of measureRows) {
-      const key = `${r.workerId}:${r.role}`;
+      const key = r.workerId;
       const agg = measureMap.get(key) ?? { sqm: 0, kg: 0 };
       const m = Number(r.measure);
       if (r.unitType === 'sq_meter') agg.sqm += m;
@@ -2176,7 +2172,7 @@ export class ReportsService {
 
     const rows = staff.map((u) => {
       const v = valuationMap.get(u.id);
-      const rw = rewashMap.get(`${u.id}:${u.role}`) ?? {
+      const rw = rewashMap.get(u.id) ?? {
         counted: 0,
         returned: 0,
       };
@@ -2193,7 +2189,7 @@ export class ReportsService {
       const deliveryOnTime = delivery?.onTime ?? 0;
       const pickupScheduled = pickup?.scheduled ?? 0;
       const pickupOnTime = pickup?.onTime ?? 0;
-      const measure = measureMap.get(`${u.id}:${u.role}`) ?? { sqm: 0, kg: 0 };
+      const measure = measureMap.get(u.id) ?? { sqm: 0, kg: 0 };
       // Filtrda workCount — filtered COUNTED; filtrsiz — valuation ulushi.
       const workCountFromLogs = mode ? rw.counted : (v?.workCount ?? 0);
       return {
@@ -3430,13 +3426,12 @@ export class ReportsService {
     const companyId = this.tenantService.requireCompanyId();
     const between = { from: range.from, to: range.to };
 
-    // Menejer ham sexda yuvadi/qadoqlaydi — uning ish yozuvi «yuvuvchi» yoki
-    // «qadoqlovchi» roli bilan yoziladi, shuning uchun u yerda rol filtri
-    // qo'yilmaydi (`logRole`). Ilgari menejer uchun KPI umuman qaytmasdi.
+    // Rol filtri YO'Q: yuvuvchi qadoqlashi va dazmollashi, qadoqlovchi faqat
+    // dazmollashi mumkin — jurnalda bu boshqa rol bilan yoziladi. Filtr bilan
+    // haqi bor, «bajarilgan ishlari» esa 0 chiqardi (egasi, 2026-12-20).
     const workshopRole =
       role === 'washer' || role === 'packager' || role === 'on_site_washer';
     if (workshopRole || role === 'manager') {
-      const logRole = workshopRole ? role : null;
       const [
         workRow,
         daysRow,
@@ -3498,7 +3493,6 @@ export class ReportsService {
           )
           .where('w.company_id = :companyId', { companyId })
           .andWhere('w.worker_id = :workerId', { workerId })
-          .andWhere(logRole ? 'w.role = :role' : 'TRUE', { role: logRole })
           .andWhere(WORK_LOG_STATUS_PERIOD, {
             ...WORK_LOG_STATUS_PERIOD_PARAMS,
             ...between,
@@ -3521,7 +3515,6 @@ export class ReportsService {
           )
           .where('w.company_id = :companyId', { companyId })
           .andWhere('w.worker_id = :workerId', { workerId })
-          .andWhere(logRole ? 'w.role = :role' : 'TRUE', { role: logRole })
           .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
           .andWhere('w.completed_at BETWEEN :from AND :to', between)
           .getRawOne<{ days: string }>(),
@@ -3553,7 +3546,6 @@ export class ReportsService {
           .addSelect('COUNT(*)', 'count')
           .where('w.company_id = :companyId', { companyId })
           .andWhere('w.worker_id = :workerId', { workerId })
-          .andWhere(logRole ? 'w.role = :role' : 'TRUE', { role: logRole })
           .andWhere('w.status = :st', { st: WorkLogStatus.RETURNED })
           .andWhere(WORK_LOG_RETURNED_PERIOD, between)
           .groupBy('s.id')
@@ -3574,7 +3566,6 @@ export class ReportsService {
           .addSelect('COUNT(*)', 'count')
           .where('w.company_id = :companyId', { companyId })
           .andWhere('w.worker_id = :workerId', { workerId })
-          .andWhere(logRole ? 'w.role = :role' : 'TRUE', { role: logRole })
           .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
           .andWhere('w.completed_at BETWEEN :from AND :to', between)
           .groupBy('s.id')
