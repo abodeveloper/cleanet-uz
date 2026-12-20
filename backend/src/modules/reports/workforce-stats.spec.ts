@@ -19,9 +19,12 @@ describe('xodim statistikasi', () => {
     expect(src).toContain('pickupCountGrowth = this.growth(scorecard.pickups, prevScorecard.pickups);');
   });
 
-  it('sexda ishlagan menejer ham sex KPI’sini oladi (rol filtrisiz)', () => {
+  it('sexda qilingan HAR ish sanaladi — lavozim ishi bo‘lmasa ham', () => {
     expect(src).toContain("if (workshopRole || role === 'manager') {");
-    expect(src).toContain("const logRole = workshopRole ? role : null;");
+    // Yuvuvchining qadoqlashi va dazmoli boshqa rol bilan yoziladi.
+    expect(src).not.toContain('w.role = :role');
+    expect(src).toContain('rewashMap.get(u.id)');
+    expect(src).toContain('measureMap.get(u.id)');
   });
 
   it('sex ishi — ish TUGAGAN kun bo‘yicha (buyurtma yopilishi emas)', () => {
