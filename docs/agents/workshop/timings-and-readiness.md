@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/settings/timing-rules.ts`, `backend/src/common/settings/company-readiness.ts`, `backend/src/modules/payroll/pay-readiness.service.ts`, `backend/src/modules/readiness/**`, `backend/src/modules/notifications/notification-scheduler.service.ts`, `frontend/src/modules/readiness/**`
 Guard specs: `backend/src/common/settings/timing-rules.spec.ts`, `backend/src/common/settings/company-readiness.spec.ts`, `backend/src/modules/payroll/pay-readiness.spec.ts`, `backend/src/modules/orders/workshop-gates.spec.ts`, `frontend/src/modules/readiness/readiness.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-20
 
 Why behind these rules: [ADR 0006 §7 and §8](../../decisions/0006-workshop-orders.md).
 The settings screens («Sozlamalar → Ish qoidalari») are described in the conventions doc. Timing settings UI: «Sozlamalar → Ish qoidalari → Muddat va eslatma sozlamalari» (four groups: promise period, workshop, reminders, express and urgent).
@@ -31,11 +31,12 @@ comes, how long an express order waits all differ per company.
 - It is FROZEN on the item at wash end (`order_items.dry_ready_at`; no drying time → `washedAt` itself, so the
   old company fallback never applies to a new wash). Every reader goes through `dryReadyAtOf`.
 - **Drying is a REMINDER, not a gate** (owner, 2026-12-09; pack UI split 2026-12-17). A washed item with a
-  drying place or kind time sits on pack «Qurimoqda» (`stage=drying`); pack `stage=queue` is the rest.
+  drying place or kind time sits in «Qurimoqda» of its next job — the extra work after washing, else packing
+  (`stage=drying`) — and moves to that queue when the time is up; pack `stage=queue` is the rest.
   The card shows «Quriyapti · N o'tdi · odatda M» (`DryingStatus`), green «Qurigan bo'lishi mumkin» when the
-  time is up. Starting packing from drying (including early) only asks «qurigani aniqmi?» in the confirm
+  time is up. Starting the next job from drying (including early) only asks «qurigani aniqmi?» in the confirm
   dialog. When the time is up the scheduler sends `item_dry_ready` («Buyum qurigan bo'lishi mumkin») to
-  packers (`dryingReadyReminders`). Rejected: the old gate (`applyDryingFilter` hid the item,
+  packers (`dryingReadyReminders`), or to whoever does the next extra work (text `item_work_dry_ready`). Rejected: the old gate (`applyDryingFilter` hid the item,
   `ensureDried` refused `startPackaging`) — weather and season change drying; whether it is dry is a human
   check. Guard `workshop-gates.spec.ts` keeps it a reminder. Pack tabs are visibility, not a gate.
 - **The scheduler sees all companies in one tick**, so the query window opens on the WIDEST setting,

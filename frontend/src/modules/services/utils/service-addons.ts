@@ -12,6 +12,8 @@ export type ServiceAddon = {
   price: number;
   leg: AddonLeg;
   always?: boolean;
+  /** Odatda qilinadi: buyurtmada belgilangan turadi, mijoz xohlamasa olinadi. */
+  usual?: boolean;
   /** Narx buyumning DONASIGA; yo'q — xizmat birligiga (m² / kg). */
   per?: 'piece';
   /** Bajargan xodimga: sexda — birlikka, haydovchida — donaga. */
@@ -28,6 +30,7 @@ export type OrderServiceAddon = {
   price: string;
   leg: AddonLeg;
   per?: 'piece';
+  usual?: boolean;
 };
 export type OrderAddonPick = { serviceId: string; addonId: string };
 
@@ -67,7 +70,7 @@ export type AddonGroup = {
   serviceId: string;
   serviceName: string;
   unitType: 'sq_meter' | 'piece' | 'kg';
-  options: { addonId: string; name: string; price: number; leg: AddonLeg; per?: 'piece' }[];
+  options: { addonId: string; name: string; price: number; leg: AddonLeg; per?: 'piece'; usual?: boolean }[];
 };
 
 /**
@@ -93,15 +96,30 @@ export function addonGroups(
         serviceName: s.name,
         unitType: s.unitType,
         options: [
-          ...kept.map((a) => ({ addonId: a.addonId, name: a.name, price: Number(a.price), leg: a.leg, per: a.per })),
+          ...kept.map((a) => ({ addonId: a.addonId, name: a.name, price: Number(a.price), leg: a.leg, per: a.per, usual: a.usual })),
           ...(s.addons ?? [])
             .filter((a) => !a.always && !kept.some((k) => k.addonId === a.id))
-            .map((a) => ({ addonId: a.id, name: a.name, price: a.price, leg: a.leg, per: a.per })),
+            .map((a) => ({ addonId: a.id, name: a.name, price: a.price, leg: a.leg, per: a.per, usual: a.usual })),
         ],
       };
     })
     .filter((g) => g.options.length > 0);
 }
+
+/** «Odatda qilinadi» ishlari — yangi buyurtmada oldindan belgilangan turadi. */
+export const usualPicks = (groups: AddonGroup[]): OrderAddonPick[] =>
+  groups.flatMap((g) => g.options.filter((o) => o.usual).map((o) => ({ serviceId: g.serviceId, addonId: o.addonId })));
+
+/**
+ * Oldindan belgilangan ish formadagi HAMMA xizmatga yoziladi. Buyumlar
+ * ma'lum bo'lgach faqat buyumi borlari ko'rinadi: gilam buyurtmasida «Dazmol —
+ * Parda» turmasin.
+ */
+export const shownAddons = (
+  addons: OrderServiceAddon[] | null | undefined,
+  items: { serviceId?: string | null }[] | null | undefined,
+): OrderServiceAddon[] =>
+  (addons ?? []).filter((a) => !a.usual || !items?.length || items.some((i) => i.serviceId === a.serviceId));
 
 /** Mijoz so'rovda belgilagani — faqat katalogda HALI bori (aks holda server rad etadi). */
 export function picksFromRequest(

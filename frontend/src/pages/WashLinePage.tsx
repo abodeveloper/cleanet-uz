@@ -13,12 +13,14 @@ import {
   UserAvatar,
 } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
+import { ItemPathDialog } from '@/components/services/ItemPathDialog';
 import { ServiceCategoryDialog } from '@/components/services/ServiceCategoryDialog';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
 import { PolicyOption } from '@/components/services/WashLinePolicyPick';
 import { WashLineWorkerDialog } from '@/components/services/WashLineWorkerDialog';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
+import { formatDurationMinutes } from '@/lib/stage-duration';
 import {
   AREA_NOT_ASKED,
   DEFAULT_AREA_ID,
@@ -80,17 +82,22 @@ function PlaceValue({ areas, lineId, stage, t }: { areas: PlaceAreasOverview; li
   );
 }
 
-/** Yo'ldagi bitta qadam: yuvish/qadoqlash — kulrang, qo'shimcha ish — kim qilishi bilan. */
+const STEP = 'rounded-md bg-muted px-2 py-1';
+
+/** Yo'ldagi bitta qadam; qo'shimcha ish — qachon qilinishi va kim qilishi bilan. */
 function Step({ row, categoryKey, t }: { row: LineTeamRow; categoryKey: string; t: Translate }) {
   if (row.kind === 'job') {
-    return <span className="rounded-md bg-muted px-2 py-1">{t(`washLines.job.${row.job}`)}</span>;
+    return <span className={STEP}>{t(`washLines.job.${row.job}`)}</span>;
   }
   const who = row.people.map((w) => w.fullName).join(', ');
   return (
-    <span className="rounded-md border border-border px-2 py-1">
-      <span className="font-medium">{row.work.name}</span>
+    <span className={STEP}>
+      {row.work.name}
       {row.work.optionalKeys.includes(categoryKey) ? (
-        <span className="text-muted-foreground"> ({t('washLines.optional')})</span>
+        <span className="text-muted-foreground">
+          {' '}
+          {t(row.work.usualKeys?.includes(categoryKey) ? 'serviceAddons.usualShort' : 'washLines.optional')}
+        </span>
       ) : null}
       <span className="text-muted-foreground"> · {who || t(`washLines.workFallback.${row.work.leg}`)}</span>
     </span>
@@ -129,13 +136,24 @@ function Items({
                 <li>
                   <Step row={row} categoryKey={c.key} t={t} />
                 </li>
+                {row.kind === 'job' && row.job === 'wash' && c.dryingMinutes ? (
+                  <>
+                    <li aria-hidden className="text-muted-foreground/60">
+                      <ChevronRight className="size-3.5" />
+                    </li>
+                    <li className={STEP}>
+                      {t('servicesPage.category.drying')}{' '}
+                      <span className="text-muted-foreground">{formatDurationMinutes(c.dryingMinutes, t)}</span>
+                    </li>
+                  </>
+                ) : null}
               </Fragment>
             ))}
           </ol>
-          {/* Yo'l — pasportda ochiladi (kategoriya oynasi); Xizmatlarga sakrash yo'q. */}
+          {/* Yo'l — pasportda ochiladi; Xizmatlarga sakrash yo'q. */}
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             className="shrink-0 self-start sm:self-center"
             onClick={() => onEditPath(c.key)}
@@ -248,6 +266,7 @@ export function WashLinePage() {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [workerId, setWorkerId] = useState<string | null>(null);
+  const [fullCategory, setFullCategory] = useState<ServiceCategory | null>(null);
   const [pathCategory, setPathCategory] = useState<ServiceCategory | null>(null);
   const [categoryToDelete, setCategoryToDelete] = useState<ServiceCategory | null>(null);
   const back = { to: '/workshop/lines', label: t('washLines.title') };
@@ -348,12 +367,22 @@ export function WashLinePage() {
       ) : null}
       {worker ? <WashLineWorkerDialog data={data} worker={worker} onClose={() => setWorkerId(null)} /> : null}
       {pathCategory ? (
-        <ServiceCategoryDialog
+        <ItemPathDialog
           category={pathCategory}
           onClose={() => setPathCategory(null)}
-          onDelete={() => {
-            setCategoryToDelete(pathCategory);
+          onFull={() => {
+            setFullCategory(pathCategory);
             setPathCategory(null);
+          }}
+        />
+      ) : null}
+      {fullCategory ? (
+        <ServiceCategoryDialog
+          category={fullCategory}
+          onClose={() => setFullCategory(null)}
+          onDelete={() => {
+            setCategoryToDelete(fullCategory);
+            setFullCategory(null);
           }}
         />
       ) : null}

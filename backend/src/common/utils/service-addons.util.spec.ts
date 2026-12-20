@@ -6,6 +6,7 @@ import {
   mentionsAddon,
   requestAddonFields,
   sanitizeServiceAddons,
+  shownAddons,
 } from './service-addons.util';
 
 describe('Qo‘shimcha xizmatlar', () => {
@@ -21,6 +22,25 @@ describe('Qo‘shimcha xizmatlar', () => {
     ]);
     expect(sanitizeServiceAddons(rows)).toEqual(rows);
     expect(sanitizeServiceAddons('x')).toEqual([]);
+  });
+
+  it('«odatda»: o‘z narxi qoladi, buyurtmada belgisi bilan; buyumi yo‘q bo‘lsa mijozga chiqmaydi', () => {
+    const iron = { name: 'Dazmol', price: 5000, leg: 'after_wash' };
+    const [usual, always, plain] = sanitizeServiceAddons([
+      { ...iron, usual: true },
+      { ...iron, name: 'Ilish', usual: true, always: true },
+      { ...iron, name: 'Yamash' },
+    ]);
+    expect(usual).toMatchObject({ price: 5000, always: false, usual: true });
+    expect(always).not.toHaveProperty('usual');
+    expect(plain).not.toHaveProperty('usual');
+    const { addons } = freezeOrderAddons(
+      [usual, plain].map((a) => ({ serviceId: 's', addonId: a.id })),
+      [{ id: 's', addons: [usual, plain] }],
+    );
+    expect(addons!.map((a) => a.usual)).toEqual([true, undefined]);
+    expect(shownAddons(addons, [{ serviceId: 'x' }]).map((a) => a.name)).toEqual(['Yamash']);
+    expect(shownAddons(addons, [{ serviceId: 's' }])).toHaveLength(2);
   });
 
   it('narx faqat sexda va o‘z xizmatiga qo‘shiladi', () => {

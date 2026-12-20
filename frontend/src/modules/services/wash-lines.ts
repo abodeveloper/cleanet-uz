@@ -20,13 +20,14 @@ export type WashLinesOverview = {
   lines: WashLine[];
   /** Korxona defaulti — bo'limda siyosat belgilanmagan bo'lsa shu qo'llaniladi. */
   defaultWorkPolicy?: MultiJobPolicy;
-  categories: { key: string; name: string; kind: string; lineId: string | null }[];
+  categories: { key: string; name: string; kind: string; lineId: string | null; /** Odatda qancha quriydi; `null` — quritilmaydi. */ dryingMinutes?: number | null }[];
   /** Sexdagi qo'shimcha ishlar («Dazmol»). */
   /**
    * `categoryKeys` — ish yozilgan buyum turlari (`categories[].key`);
-   * `optionalKeys` — ulardan ish faqat mijoz tanlasa qilinadiganlari.
+   * `optionalKeys` — ulardan ish «har doim» emaslari; `usualKeys` — shulardan
+   * odatda qilinadiganlari (buyurtmada belgilangan turadi).
    */
-  works: { key: string; name: string; leg: 'before_wash' | 'after_wash'; categoryKeys: string[]; optionalKeys: string[] }[];
+  works: { key: string; name: string; leg: 'before_wash' | 'after_wash'; categoryKeys: string[]; optionalKeys: string[]; usualKeys?: string[] }[];
   workers: {
     id: string;
     fullName: string;

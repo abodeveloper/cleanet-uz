@@ -51,7 +51,8 @@ function addonsPayload(addons: CreateServiceFormData['addons']) {
     price: a.always === 'yes' ? 0 : (toNumberValue(a.price) ?? 0),
     leg: a.leg,
     always: a.always === 'yes',
-    ...(a.always === 'no' && a.per === 'piece' ? { per: 'piece' as const } : {}),
+    ...(a.always === 'usual' ? { usual: true } : {}),
+    ...(a.always !== 'yes' && a.per === 'piece' ? { per: 'piece' as const } : {}),
     pay: toNumberValue(a.pay ?? '') ?? 0,
   }));
 }

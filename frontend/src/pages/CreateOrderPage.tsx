@@ -78,6 +78,7 @@ import {
   addonGroups,
   catalogForFulfillment,
   picksFromRequest,
+  usualPicks,
 } from "@/modules/services";
 import { useSubscriptionWriteBlocked } from "@/modules/subscription";
 import { SubscriptionLockedNotice } from "@/components/subscription/SubscriptionLockedNotice";
@@ -232,17 +233,29 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     const draft = requestWhenDraft(botRequest.preferredWhen, botRequest.createdAt);
     if (draft) form.setValue("pickupWindow", draft);
   }, [botRequest, form]);
-  // Mijoz Kabinetda belgilagan qo'shimchalar — bir marta, operator o'zgartira oladi.
   const serviceAddons = useWatch({ control: form.control, name: "serviceAddons" });
-  useEffect(() => {
-    if (!botRequest || !formData || form.getValues("serviceAddons")) return;
-    const picks = picksFromRequest(botRequest.services, formData.services);
-    if (picks.length) form.setValue("serviceAddons", picks);
-  }, [botRequest, formData, form]);
   const orderAddonGroups = useMemo(
     () => addonGroups(formData?.services ?? []),
     [formData?.services],
   );
+  // «Odatda qilinadi» ishlari va mijoz Kabinetda belgilagani — bir marta:
+  // operator olib tashlagani qaytib belgilanmasin.
+  const requestPending = fromRequest && !botRequest;
+  useEffect(() => {
+    if (requestPending || form.getValues("serviceAddons")) return;
+    const usual = usualPicks(orderAddonGroups);
+    const asked = botRequest
+      ? picksFromRequest(botRequest.services, formData?.services ?? [])
+      : [];
+    const picks = [
+      ...usual,
+      ...asked.filter(
+        (a) =>
+          !usual.some((u) => u.serviceId === a.serviceId && u.addonId === a.addonId),
+      ),
+    ];
+    if (picks.length) form.setValue("serviceAddons", picks);
+  }, [requestPending, botRequest, formData, orderAddonGroups, form]);
   const followUpScheduledAt = useWatch({
     control: form.control,
     name: "followUpScheduledAt",

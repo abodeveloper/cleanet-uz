@@ -197,6 +197,8 @@ export interface DriverTask {
   phase: 'pickup' | 'delivery' | 'pickup-done';
   /** Kelishilgan qo'shimcha xizmatlar — narxi birlik narxi ichida. Eski serverda yo'q. */
   serviceAddons?: OrderServiceAddon[] | null;
+  /** `false` — operator qo'shimcha ishni so'ramagan; eski serverda yo'q. */
+  addonsAgreed?: boolean;
   notes: string | null;
   driverNote?: string | null;
   onSiteNote?: string | null;
@@ -816,6 +818,8 @@ export interface IntakeOrder {
   driverName?: string | null;
   /** Kelishilgan qo'shimcha ishlar (har doim bajariladiganlari bilan). */
   serviceAddons?: OrderServiceAddon[] | null;
+  /** `false` — operator qo'shimcha ishni so'ramagan; eski serverda yo'q. */
+  addonsAgreed?: boolean;
   items?: (TerminalItemFields & {
     id: string;
     shortId: string;

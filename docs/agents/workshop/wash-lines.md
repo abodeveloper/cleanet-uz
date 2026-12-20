@@ -54,9 +54,10 @@ a wash LINE («bo'lim» in the UI) is the place.
     first with their load across the WHOLE workshop.
   - Worker job page (`WorkerQueue`): queue → in hand → done, every item as the FULL `QueueItemCard`. On **pack**
     tabs follow «Qurimoqda» → «Qadoqlash kerak» → «Qadoqlanmoqda» → done; page **opens on «Qadoqlash kerak»**.
-    «Qurimoqda» is a **table** (`DryingPanel`, `stage=drying`); rows sort ready/soon first.
+    «Qurimoqda» is a **table** (`DryingPanel`, `stage=drying`); rows sort soonest first.
     **UI signals** (beside the `item_dry_ready` notification): compact pill chips (not cards —
-    rejected, owner, 2026-12-17) for ready / soon (≤30 min) / drying / no-timer, zeros kept so
+    rejected, owner, 2026-12-17) for soon (≤30 min) / drying / no-timer (no «ready» since 2026-12-20: a dried
+    item is already in the queue), zeros kept so
     the strip does not vanish; tap filters. Pack `stage=queue` excludes drying
     items so the same carpet is not in two tabs. Each drying row has **«Qadoqlashni boshlash»**
     (no separate «quridi» status — starting pack is the human check; early pack asks
@@ -78,7 +79,7 @@ a wash LINE («bo'lim» in the UI) is the place.
 - Each line has its OWN page (2026-12-10, `/workshop/lines/:lineId`, `WashLinePage`; items without a line —
   `LOOSE_LINE`). The list (`WashLinesPage`) is one row per line: item kinds, people count, «Xodim yetishmaydi».
   The page, built on `DetailHeader` / `DetailSection`: «Buyumlar» — every item kind with ITS path
-  (`kindPath`: washing, packing and only the extra work written on that kind, «mijoz tanlasa» when not `always`);
+  (`kindPath`: washing, packing and only the extra work written on that kind, «odatda» / «mijoz tanlasa» when not `always`);
   «Joylar» (aside, read-only, edited in the line dialog, rule `areasForLine`); «Xodimlar» (`lineWorkers`, the
   server's `visibleWashLines` / `workAccess` rule; a row opens the worker dialog). Missing staff warns at the top.
   Rejected by the owner the same day, in order: two lists under the cards («Qo‘shimcha ishlar», «Xodimlar» — one
@@ -108,10 +109,19 @@ One page showed «Yuvilmoqda 0» and «4»: the board, the queues, the menu and 
 - Company or line set to «separate» while someone has both jobs: `policyConflicts` names them on the passport and the
   list. Rejected: removing the permission automatically (the owner decides which job stays) and refusing the switch
   (a new line where everyone has `all` could never be set up).
-- Agreed next (one PR each): the item's own path and setup — «came out dry / wet», drying BEFORE ironing, a dried item
-  moves to the queue; the worker's phone card; «Asosiy» with norms per kind; AI analysis. Mockup:
-  `docs/mockups/2026-12-20-sex-buyum-yoli.html`. Until then a curtain that still needs ironing is NOT in «Qurimoqda»
-  (the server refuses to pack it) and a dried item stays in that tab.
+- **Drying comes BEFORE the extra work** (owner, 2026-12-20): a wet curtain is not ironed. A washed item is `drying`
+  while `isDryingNow` (until `dryReadyAt`; with a drying place but no usual time — until someone takes it), then
+  `after_work` if a work is pending, else `pack_queue`. When the time is up it moves to the next queue by itself. A work
+  that has STARTED means the item is dry: it never falls back (undoing the start deletes the row, so it dries again).
+  A drying item is listed on the page of its NEXT job only (`DRYING_FOR_SQL`): ironing or packing, never both.
+  Rejected: ironing first (the old order — the page offered wet curtains), and a dried item staying in «Qurimoqda»
+  until taken (the queue looked empty while work was waiting). Still a reminder, not a gate.
+- **«Quruq chiqdi» / «Ho‘l»** — the worker says it in the finish-wash dialog (`CompleteWashDto.dry`), asked only where
+  the kind has a drying time or drying places are used. Dry → `dryReadyAt = washedAt`, no drying place, the next job at
+  once. The flag missing (mobile, scanner) means wet. Rejected: a setting per kind — the same curtain comes out dry or
+  wet depending on the machine.
+- Agreed next (one PR each): the worker's phone card; «Asosiy» with norms per kind; AI analysis. Mockup:
+  `docs/mockups/2026-12-20-sex-buyum-yoli.html`.
 
 ## Line passport (setup, owner 2026-12-16; IA 2026-12-17)
 One place to configure a line: `/workshop/lines/:lineId` (`WashLinePage`). The list
@@ -119,8 +129,11 @@ One place to configure a line: `/workshop/lines/:lineId` (`WashLinePage`). The l
 **Korxona jamoasi** (company-wide jobs matrix + default multi-job policy).
 
 Three blocks on the passport (fact lives in ONE place):
-1. **Items and path** — each category shows `kindPath` (wash → extra works → pack).
-   «Yo‘l» opens `ServiceCategoryDialog` **on the passport** (no hop to `/services`).
+1. **Items and path** — each category shows `kindPath` plus its drying time (wash → drying → extra works → pack).
+   «Yo‘l» opens `ItemPathDialog` (owner, 2026-12-20): the steps in order, drying on/off with its time, and when each
+   workshop work is done (always / usually / on request). It saves through the same category request
+   (`categoryFormValues`); price, pay, adding a work and deleting stay in `ServiceCategoryDialog`, one button away.
+   Rejected: opening the full dialog at once — the path was lost among names and translations. No hop to `/services`.
    Catalog still owns addons; the owner edits without leaving the line. Rejected
    (2026-12-17): sending the owner to Xizmatlar for path — broke the «one setup
    place» model. `/services?edit=` remains a deep-link fallback.

@@ -200,6 +200,7 @@ import {
   catalogForFulfillment,
   catalogUnitPrice,
   describeAddons,
+  shownAddons,
 } from "@/modules/services";
 import { RewashBadge } from "./tasks/TaskCards";
 import {
@@ -714,6 +715,7 @@ export function OrderDetailPage() {
       ),
     [formData?.services, order?.fulfillmentMode, order?.orderType],
   );
+  const agreedWorks = shownAddons(order?.serviceAddons, order?.items);
   const completePayment = useCompletePayment(id ?? "");
   const splitOrder = useSplitOrder(id ?? "");
   const cancelOrder = useCancelOrder(id ?? "");
@@ -1571,16 +1573,16 @@ export function OrderDetailPage() {
               />
             )}
             {!isOnSite &&
-              (order.serviceAddons?.length ||
+              (agreedWorks.length ||
                 (canEditOrder && addonGroups(catalogServices).length > 0)) && (
                 <InfoRow
                   icon={Sparkles}
                   tone="indigo"
                   label={t("serviceAddons.title")}
                   value={
-                    order.serviceAddons?.length ? (
+                    agreedWorks.length ? (
                       <span className="text-muted-foreground">
-                        {describeAddons(order.serviceAddons, catalogServices)}
+                        {describeAddons(agreedWorks, catalogServices)}
                       </span>
                     ) : (
                       ""

@@ -2198,7 +2198,10 @@ export class OrdersService {
     wanted: OrderServiceAddonDto[] | undefined,
     frozen: OrderServiceAddon[] | null = null,
   ): Promise<OrderServiceAddon[] | null> {
-    if (!wanted?.length) return null;
+    if (!wanted) return null;
+    // Bo'sh ro'yxat — operator hammasini OLIB TASHLAGAN; `null` — so'ralmagan.
+    // Farqi haydovchida: so'ralmaganda «odatda» ishi belgilangan turadi.
+    if (!wanted.length) return [];
     const services = await manager.find(Service, {
       where: {
         id: In([...new Set(wanted.map((w) => w.serviceId))]),

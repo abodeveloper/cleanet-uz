@@ -98,6 +98,7 @@ function WorkFields({
         label={t('serviceAddons.when')}
         options={[
           { value: 'yes', label: t('serviceAddons.always') },
+          { value: 'usual', label: t('serviceAddons.usual') },
           { value: 'no', label: t('serviceAddons.onRequest') },
         ]}
       />

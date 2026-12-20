@@ -3,28 +3,23 @@ import { Trash2 } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { InfoCallout } from '@/components/common';
 import { FormDialog, FormInput } from '@/components/forms';
+import { DryingTimeFields } from '@/components/services/DryingTimeFields';
 import { ItemKindPicker } from '@/components/services/ItemKindPicker';
 import { ServiceAddonsFields } from '@/components/services/ServiceAddonsFields';
 import { ServiceFormSection } from '@/components/services/ServiceFormSection';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
+  categoryFormValues,
   serviceCategorySchema,
   useUpdateServiceCategory,
   useWashLines,
   type ServiceCategory,
   type ServiceCategoryFormData,
 } from '@/modules/services';
-
-/** Daqiqa → forma maydonlari (soat, daqiqa); `null` — ikkalasi bo'sh. */
-function dryParts(total: number | null): { dryHours: string; dryMinutes: string } {
-  if (!total) return { dryHours: '', dryMinutes: '' };
-  return { dryHours: String(Math.floor(total / 60)), dryMinutes: total % 60 ? String(total % 60) : '' };
-}
 
 /** Kategoriyaning umumiy qismi — hamma turiga birdan. Narxlar turning o'zida. */
 export function ServiceCategoryDialog({
@@ -43,23 +38,7 @@ export function ServiceCategoryDialog({
   const unit = serviceUnits[first.unitType] ?? first.unitType;
   const form = useForm<ServiceCategoryFormData>({
     resolver: zodResolver(serviceCategorySchema),
-    defaultValues: {
-      itemName: category.name,
-      itemKind: category.kind as ServiceCategoryFormData['itemKind'],
-      itemNameRu: first.translations?.ru?.itemName ?? '',
-      itemNameEn: first.translations?.en?.itemName ?? '',
-      addons: category.addons.map((a) => ({
-        id: a.id,
-        name: a.name,
-        leg: a.leg,
-        price: String(a.price),
-        always: a.always ? 'yes' : 'no',
-        per: a.per ?? 'unit',
-        pay: a.pay ? String(a.pay) : '',
-      })),
-      washLineId: category.types.find((s) => s.washLineId)?.washLineId ?? '',
-      ...dryParts(category.types.find((s) => s.dryingMinutes)?.dryingMinutes ?? null),
-    },
+    defaultValues: categoryFormValues(category),
   });
   const workshop = category.types.some((s) => s.fulfillmentScope !== 'on_site');
   const lines = useWashLines(workshop).data?.lines ?? [];
@@ -118,31 +97,7 @@ export function ServiceCategoryDialog({
         ) : null}
         {workshop ? (
           <ServiceFormSection title={t('servicesPage.category.drying')} hint={t('servicesPage.category.dryingHint')}>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Input
-                aria-label={t('servicesPage.category.dryHours')}
-                type="number"
-                min={0}
-                max={72}
-                inputMode="numeric"
-                placeholder="0"
-                className="w-20 text-center"
-                {...form.register('dryHours')}
-              />
-              <span>{t('servicesPage.category.dryHours')}</span>
-              <Input
-                aria-label={t('servicesPage.category.dryMinutes')}
-                type="number"
-                min={0}
-                max={59}
-                step={5}
-                inputMode="numeric"
-                placeholder="0"
-                className="ml-2 w-20 text-center"
-                {...form.register('dryMinutes')}
-              />
-              <span>{t('servicesPage.category.dryMinutes')}</span>
-            </div>
+            <DryingTimeFields />
             <p className="text-xs text-muted-foreground">{t('servicesPage.category.dryingNote')}</p>
           </ServiceFormSection>
         ) : null}

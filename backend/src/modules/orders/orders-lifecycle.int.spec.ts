@@ -1034,6 +1034,13 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect(await money(id)).toEqual({ unit: [25000, 50000], total: 200000 });
   });
 
+  it('operator hamma ishni olib tashlagani «so‘ralmagan»dan farq qiladi', async () => {
+    const agreedOf = async (dto: object) =>
+      (await readOrder(await newOrder([], dto))).serviceAddons;
+    expect(await agreedOf({})).toBeNull();
+    expect(await agreedOf({ serviceAddons: [] })).toEqual([]);
+  });
+
   it('ish BUYUMGA: 2 gilamdan 1 tasiga yig‘ib olish va solib berish', async () => {
     // Kelishuvda ikkala ish bor, kelishilgan narx 15 000 (+5 000 ish = 20 000).
     const id = await newOrder([], {
@@ -1282,7 +1289,7 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect(await money(id)).toEqual({ unit: [32000], total: 64000 });
     await edit(id, { serviceAddons: [] });
     expect(await money(id)).toEqual({ unit: [30000], total: 60000 });
-    expect((await readOrder(id)).serviceAddons).toBeNull();
+    expect((await readOrder(id)).serviceAddons).toEqual([]);
   });
 
   it('buyurtma bo‘linsa ikkala yarmida ham bir martadan', async () => {

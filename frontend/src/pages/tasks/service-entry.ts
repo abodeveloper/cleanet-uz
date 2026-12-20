@@ -109,13 +109,28 @@ export function unitsFromLine(
   }));
 }
 
-/** Kelishuvdagi ishlar — tegilmagan buyumning boshlang'ich belgilari. */
+/**
+ * Operator bilan kelishilgani. `null` — qo'shimcha ish umuman so'ralmagan
+ * (`addonsAgreed`): ro'yxatdagi «har doim» qatorlari kelishuv emas.
+ */
+export const agreementOf = (order: {
+  serviceAddons?: OrderServiceAddon[] | null;
+  addonsAgreed?: boolean;
+}): OrderServiceAddon[] | null =>
+  order.addonsAgreed === false ? null : (order.serviceAddons ?? null);
+
+/**
+ * Tegilmagan buyumning boshlang'ich belgilari — kelishuvdan; so'ralmagan
+ * bo'lsa «odatda» ishlari. Operator olib tashlagani qaytadan belgilanmaydi.
+ */
 export const agreedWorkIds = (
   service: OrderFormService,
   agreement: OrderServiceAddon[] | null | undefined,
 ): string[] =>
   optionalAddons(service)
-    .filter((a) => (agreement ?? []).some((x) => x.serviceId === service.id && x.addonId === a.id))
+    .filter((a) =>
+      agreement ? agreement.some((x) => x.serviceId === service.id && x.addonId === a.id) : a.usual,
+    )
     .map((a) => a.id);
 
 /**

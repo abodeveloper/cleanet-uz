@@ -337,7 +337,7 @@ function withAlwaysWorks(order: Order): OrderServiceAddon[] | null {
       });
     }
   }
-  return out.length ? out : null;
+  return out.length ? out : order.serviceAddons;
 }
 
 @Injectable()
@@ -2105,6 +2105,7 @@ export class OrderQueryService {
             discountValue: order.discountValue,
             servicePriceOverrides: order.servicePriceOverrides ?? null,
             serviceAddons: withAlwaysWorks(order),
+            addonsAgreed: order.serviceAddons != null,
             customer: this.taskCustomerLocation(order),
             pickedUpAt: order.pickedUpAt,
             deliveredAt: order.deliveredAt,
@@ -4431,6 +4432,7 @@ export class OrderQueryService {
       servicePriceOverrides: order.servicePriceOverrides ?? null,
       // Buyum kartasi va oynasi haydovchidagidek: kelishilgan ishlar shundan.
       serviceAddons: withAlwaysWorks(order),
+      addonsAgreed: order.serviceAddons != null,
       totalAmount: order.totalAmount,
       paidAmount: order.paidAmount,
       waivedAmount: order.waivedAmount,

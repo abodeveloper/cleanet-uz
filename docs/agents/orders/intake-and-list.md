@@ -165,6 +165,8 @@ yuvish») is the SERVICE: price, reports, pay tariffs, staff lists, the request 
     overrides back into rules must subtract it (`splitItemsIntoSubOrder`).
   - Changing the type or the add-ons of an open order: `repriceItemsAfterEdit` (the add-on difference also
     reaches a hand-typed price).
+  - «Odatda qilinadi» works are ticked in advance in the new order form; an empty list means «refused», NULL «not
+    asked» (`usual` in `docs/agents/workshop/extra-works.md`).
   - The driver sees only the work of the current leg on the task card (`describeAddons`).
   - Rejected: add-ons as ready-made tariffs (three names for two ticks).
   - The list now also holds WORKSHOP work and work done always, with the doer's pay:

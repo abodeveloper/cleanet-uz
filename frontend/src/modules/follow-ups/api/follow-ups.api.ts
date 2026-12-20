@@ -135,7 +135,8 @@ export const followUpsApi = {
       // chiqmagani ma'qul).
       if (data.fulfillmentMode !== 'on_site') {
         payload.orderType = data.orderType;
-        if (data.serviceAddons?.length) payload.serviceAddons = data.serviceAddons;
+        // Bo'sh ro'yxat ham yuboriladi: operator «odatda» ishini olib tashlagan.
+        if (data.serviceAddons) payload.serviceAddons = data.serviceAddons;
         const promised = fromDatetimeLocalValue(data.promisedAt);
         if (promised) payload.promisedAt = promised;
         if (data.isUrgent) {

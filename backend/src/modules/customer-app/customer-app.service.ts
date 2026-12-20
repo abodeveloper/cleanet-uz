@@ -66,7 +66,7 @@ import { OrderVisit } from '../../entities/order-visit.entity';
 import { visitArrivedAt } from '../driver-tracking/order-visit-rules';
 import { catalogUnitPrice, expressUnitPrice } from '../../common/utils/order-pricing.util';
 import { isSeparateAddons } from '../../common/utils/addon-pricing.util';
-import { isPiecePriced, localizedAddonName, optionalAddons } from '../../common/utils/service-addons.util';
+import { isPiecePriced, localizedAddonName, optionalAddons, shownAddons } from '../../common/utils/service-addons.util';
 import { customerLeadDays } from '../../common/utils/promise-deadline.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -908,7 +908,7 @@ export class CustomerAppService {
         // Birlik narxiga kirgan qo'shimchalar — mijoz nega qimmatroq ekanini ko'rsin.
         addons: [
           ...new Set(
-            (order.serviceAddons ?? []).map((a) =>
+            shownAddons(order.serviceAddons, order.items).map((a) =>
               localizedAddonName(a.name, app === 'en' ? 'en' : baseLocaleOf(app)),
             ),
           ),

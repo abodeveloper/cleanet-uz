@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import {
+  agreedWorkIds,
+  agreementOf,
   entryCost,
   itemLineAddons,
   itemWorkNames,
@@ -36,6 +38,15 @@ describe('service entry', () => {
       addonId: 'solib',
       count: 1,
     });
+  });
+
+  it('usual work is pre-ticked only when nobody has asked the customer yet', () => {
+    const parda = { ...gilam, addons: [{ id: 'iron', name: 'Dazmol', price: 5000, leg: 'after_wash' as const, usual: true }] };
+    const asked = { serviceAddons: agreed, addonsAgreed: true };
+    expect(agreedWorkIds(parda, agreementOf({ serviceAddons: [], addonsAgreed: false }))).toEqual(['iron']);
+    // The operator unticked it — the driver must not see it ticked again.
+    expect(agreedWorkIds(parda, agreementOf({ serviceAddons: [], addonsAgreed: true }))).toEqual([]);
+    expect(agreedWorkIds(parda, agreementOf(asked))).toEqual([]);
   });
 
   it('card names: always-included work first, then the item’s own', () => {

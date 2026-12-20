@@ -286,7 +286,7 @@ function CategoryCard({
                 <div key={a.id} className="flex gap-2">
                   <dt>{a.name}</dt>
                   <dd className="whitespace-nowrap tabular-nums text-muted-foreground">
-                    {a.always ? t('serviceAddons.always') : `+${formatNumber(a.price)}${a.per ? `/${serviceUnits[a.per]}` : ''}`}
+                    {a.always ? t('serviceAddons.always') : `+${formatNumber(a.price)}${a.per ? `/${serviceUnits[a.per]}` : ''}${a.usual ? ` · ${t('serviceAddons.usualShort')}` : ''}`}
                   </dd>
                 </div>
               ))}
