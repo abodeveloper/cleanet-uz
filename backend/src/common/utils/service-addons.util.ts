@@ -35,6 +35,12 @@ export type ServiceAddon = {
   leg: AddonLeg;
   /** Eski yozuvda yo'q — tanlanadigan. */
   always?: boolean;
+  /**
+   * Odatda qilinadi: buyurtmada oldindan belgilangan turadi, mijoz xohlamasa
+   * olinadi (egasi, 2026-12-20). O'z narxi bor, shuning uchun server uni O'ZI
+   * qo'shmaydi — belgi faqat xodim ko'radigan joyda qo'yiladi.
+   */
+  usual?: boolean;
   /** Narx buyumning DONASIGA; yo'q — xizmat birligiga (m² / kg). */
   per?: 'piece';
   /**
@@ -52,6 +58,11 @@ export type OrderServiceAddon = {
   price: string;
   leg: AddonLeg;
   per?: 'piece';
+  /**
+   * «Odatda» ishi: operator formasi uni HAMMA xizmatda belgilaydi, hali
+   * buyum yo'q. Ro'yxatda buyumi chiqmagan qator ko'rsatilmaydi (`shownAddons`).
+   */
+  usual?: boolean;
 };
 
 export const isPiecePriced = (a: { per?: string | null }): boolean =>
@@ -117,6 +128,11 @@ export function sanitizeServiceAddons(raw: unknown): ServiceAddon[] {
       price: Math.round(price * 100) / 100,
       leg: row.leg as AddonLeg,
       always,
+      // Faqat sexdagi ish: haydovchi ishi buyum yozilmasidan uning kartasida
+      // turadi — faqat gilam beradigan mijozda ham «Ilish» chiqardi.
+      ...(!always && row.usual === true && isWorkshopLeg(row.leg as AddonLeg)
+        ? { usual: true }
+        : {}),
       ...(!always && row.per === 'piece' ? { per: 'piece' as const } : {}),
       pay: Number.isFinite(pay) && pay > 0 ? Math.round(pay * 100) / 100 : 0,
     });
@@ -309,11 +325,24 @@ export function freezeOrderAddons(
         price: fresh.price.toFixed(2),
         leg: fresh.leg,
         ...(isPiecePriced(fresh) ? { per: 'piece' as const } : {}),
+        ...(fresh.usual ? { usual: true } : {}),
       });
     else unknown = true;
   }
   return { addons: out.size ? [...out.values()] : null, unknown };
 }
+
+/**
+ * Ko'rsatiladiganlari: oldindan belgilangan ish faqat buyumi bor
+ * bo'lsa. Aks holda faqat gilam bergan mijozning buyurtmasida «Dazmol» turardi.
+ */
+export const shownAddons = (
+  addons: OrderServiceAddon[] | null | undefined,
+  items: { serviceId?: string | null }[] | null | undefined,
+): OrderServiceAddon[] =>
+  (addons ?? []).filter(
+    (a) => !a.usual || items?.some((i) => i.serviceId === a.serviceId),
+  );
 
 /** Tayyor nomlar tarjimasi — rahbar o'zi yozgan nom o'zbekcha qoladi. */
 const ADDON_DICTIONARY: Record<string, { ru: string; en: string }> = {

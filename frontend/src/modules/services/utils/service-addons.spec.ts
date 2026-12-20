@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalogUnitPrice } from './fulfillment-scope';
-import { addonGroups, addonPresets, picksFromRequest } from './service-addons';
+import { addonGroups, addonPresets, picksFromRequest, shownAddons, usualPicks } from './service-addons';
 
 const lay = { id: 'lay', name: 'Solib berish', price: 2000, leg: 'delivery' as const };
 const carpet = { id: 'c', name: 'Gilam yuvish', unitType: 'sq_meter' as const, addons: [lay] };
@@ -34,5 +34,28 @@ describe('Qo‘shimcha xizmatlar', () => {
     expect(Number(catalogUnitPrice(s, { fulfillmentMode: 'workshop', serviceAddons: frozen }))).toBe(17500);
     expect(Number(catalogUnitPrice(s, { fulfillmentMode: 'workshop', orderType: 'express', serviceAddons: frozen }))).toBe(21500);
     expect(Number(catalogUnitPrice(s, { fulfillmentMode: 'on_site', serviceAddons: frozen }))).toBe(16000);
+  });
+});
+
+describe('«odatda qilinadi»', () => {
+  const iron = { id: 'iron', name: 'Dazmol', price: 3000, leg: 'after_wash' as const, usual: true };
+  const groups = addonGroups([
+    { id: 'tyul', name: 'Tyul', unitType: 'kg', addons: [iron] },
+    { id: 'qalin', name: 'Qalin', unitType: 'kg', addons: [iron, { ...iron, id: 'hang', usual: undefined }] },
+  ]);
+
+  it('oldindan belgilanadi, mijoz Kabinetda o‘zi tanlagan xizmatdan tashqari', () => {
+    expect(usualPicks(groups)).toEqual([
+      { serviceId: 'tyul', addonId: 'iron' },
+      { serviceId: 'qalin', addonId: 'iron' },
+    ]);
+    expect(usualPicks(groups, ['tyul'])).toEqual([{ serviceId: 'qalin', addonId: 'iron' }]);
+  });
+
+  it('buyumi yo‘q buyurtmada ko‘rinmaydi', () => {
+    const row = { serviceId: 'tyul', addonId: 'iron', name: 'Dazmol', price: '3000', leg: 'after_wash' as const, usual: true };
+    expect(shownAddons([row], [])).toEqual([]);
+    expect(shownAddons([row], [{ serviceId: 'gilam' }])).toEqual([]);
+    expect(shownAddons([row], [{ serviceId: 'tyul' }])).toEqual([row]);
   });
 });

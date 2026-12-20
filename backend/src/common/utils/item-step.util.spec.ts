@@ -7,6 +7,7 @@ import {
   stepReadyAt,
   workSpan,
 } from './item-step.util';
+import type { WorkRow } from './item-works.util';
 
 const now = Date.parse('2026-12-20T12:00:00Z');
 const ago = (minutes: number) => new Date(now - minutes * 60_000);
@@ -14,16 +15,14 @@ const ago = (minutes: number) => new Date(now - minutes * 60_000);
 describe('buyum bosqichi', () => {
   it('holat + qo‘shimcha ish + quritish', () => {
     const washed = { itemStatus: S.WASHED, washedAt: ago(60) };
+    const step = (item: object, hasWork: boolean) =>
+      itemStepOf({ ...washed, ...item }, hasWork, [], now);
     expect(itemStepOf({ itemStatus: S.QUEUED }, true)).toBe('before_work');
     expect(itemStepOf({ itemStatus: S.QUEUED }, false)).toBe('wash_queue');
     expect(itemStepOf({ itemStatus: S.WASHING }, false)).toBe('washing');
     expect(itemStepOf(washed, true)).toBe('after_work');
-    expect(itemStepOf({ ...washed, dryReadyAt: ago(-60) }, false)).toBe(
-      'drying',
-    );
-    expect(itemStepOf({ ...washed, dryingLocation: 'A1' }, false)).toBe(
-      'drying',
-    );
+    // Vaqtsiz joy: qachon qurishi noma'lum, odam olguncha quriyapti.
+    expect(step({ dryingLocation: 'A1' }, false)).toBe('drying');
     // Quritish kutilmaydi: vaqt yuvilgan paytning o'zi, joy ham yo'q.
     expect(
       itemStepOf(
@@ -33,6 +32,33 @@ describe('buyum bosqichi', () => {
     ).toBe('pack_queue');
     expect(itemStepOf({ itemStatus: S.PACKAGING }, false)).toBe('packaging');
     expect(itemStepOf({ itemStatus: S.PENDING_STORAGE }, false)).toBeNull();
+  });
+
+  it('avval quriydi, keyin dazmol; vaqti to‘lgach navbatga o‘zi o‘tadi', () => {
+    const curtain = {
+      itemStatus: S.WASHED,
+      washedAt: ago(60),
+      dryingLocation: 'A1',
+    };
+    const wet = { ...curtain, dryReadyAt: ago(-60) };
+    const dried = { ...curtain, dryReadyAt: ago(1) };
+    const at = (item: object, hasWork: boolean, works: WorkRow[] = []) =>
+      itemStepOf({ ...curtain, ...item }, hasWork, works, now);
+    const iron = (doneAt: Date | null) => [
+      { addonId: 'i', name: 'Dazmol', leg: 'after_wash', doneAt },
+    ];
+    expect(at(wet, true)).toBe('drying');
+    expect(at(wet, false)).toBe('drying');
+    expect(at(dried, true)).toBe('after_work');
+    expect(at(dried, false)).toBe('pack_queue');
+    // Dazmol erta boshlandi — qurigani shu bilan tasdiqlandi, orqaga qaytmaydi.
+    expect(at(wet, true, iron(null))).toBe('after_work');
+    expect(at(wet, false, iron(ago(5)))).toBe('pack_queue');
+    expect(stepReadyAt(wet, 'pack', iron(ago(5)))).toEqual(ago(5));
+    // Yuvishdan oldingi ish qurigan degani emas.
+    expect(
+      at(wet, true, [{ ...iron(ago(90))[0], leg: 'before_wash' }]),
+    ).toBe('drying');
   });
 
   it('quritish vaqti kechikish emas: kutish qurigandan sanaladi', () => {
@@ -93,7 +119,7 @@ describe('buyum bosqichi', () => {
         (f) => !/item-step\.util|item-works\.util|drying-ready\.util/.test(f),
       );
     const users = files.filter((f) =>
-      /pendingWorkSql|PACK_DRYING_SQL|isStageStuck\(/.test(
+      /pendingWorkSql|workBegunSql|DRYING_NOW_SQL|isDryingNow|isStageStuck\(/.test(
         readFileSync(join(root, f), 'utf8'),
       ),
     );

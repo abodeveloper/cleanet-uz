@@ -108,7 +108,13 @@ export class WashLinesService {
     const known = new Set(lines.map((l) => l.id));
     const categories = new Map<
       string,
-      { key: string; name: string; kind: string; lineId: string | null }
+      {
+        key: string;
+        name: string;
+        kind: string;
+        lineId: string | null;
+        dryingMinutes: number | null;
+      }
     >();
     for (const s of services) {
       // Joyida yuviladigan buyum sexga kelmaydi — bo'lim so'ralmaydi.
@@ -118,12 +124,17 @@ export class WashLinesService {
       )
         continue;
       const key = serviceGroupKey(s);
-      if (categories.has(key)) continue;
+      const seen = categories.get(key);
+      if (seen) {
+        seen.dryingMinutes ??= s.dryingMinutes || null;
+        continue;
+      }
       categories.set(key, {
         key,
         name: serviceBaseItemName(s),
         kind: serviceItemKind(s),
         lineId: s.washLineId && known.has(s.washLineId) ? s.washLineId : null,
+        dryingMinutes: s.dryingMinutes || null,
       });
     }
     const active = services.filter((s) => !s.archivedAt && s.isActive);
@@ -134,6 +145,7 @@ export class WashLinesService {
     // buyum yo'lida «mijoz tanlasa» deb chiqadi.
     const workKinds = new Map<string, Set<string>>();
     const alwaysKinds = new Map<string, Set<string>>();
+    const usualKinds = new Map<string, Set<string>>();
     const mark = (map: Map<string, Set<string>>, key: string, kind: string) =>
       map.set(key, (map.get(key) ?? new Set<string>()).add(kind));
     for (const s of active) {
@@ -141,6 +153,7 @@ export class WashLinesService {
         if (!isWorkshopLeg(a.leg)) continue;
         mark(workKinds, workKey(a.name), serviceGroupKey(s));
         if (a.always) mark(alwaysKinds, workKey(a.name), serviceGroupKey(s));
+        if (a.usual) mark(usualKinds, workKey(a.name), serviceGroupKey(s));
       }
     }
     const grants = workGrants(active);
@@ -157,6 +170,9 @@ export class WashLinesService {
           ...x,
           categoryKeys,
           optionalKeys: categoryKeys.filter((k) => !always?.has(k)),
+          usualKeys: categoryKeys.filter(
+            (k) => !always?.has(k) && usualKinds.get(x.key)?.has(k),
+          ),
         };
       }),
       categories: [...categories.values()],

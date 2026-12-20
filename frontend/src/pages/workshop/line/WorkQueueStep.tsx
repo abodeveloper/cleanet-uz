@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { CheckCircle2, Clock, ListOrdered, Loader2, MapPin, Package, Scale, StickyNote, Undo2 } from 'lucide-react';
+import { CheckCircle2, Clock, ListOrdered, Loader2, MapPin, Package, Scale, StickyNote, Undo2, Wind } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { EmptyState, LoadingState } from '@/components/common';
+import { ConfirmDialog, EmptyState, LoadingState } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { useLabelGate } from '@/components/item-labels/useLabelGate';
 import { DeadlineBadge } from '@/components/orders/DeadlineBadge';
@@ -14,10 +14,12 @@ import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { formatTimeOfDay } from '@/lib/format-date';
-import { formatElapsedSince } from '@/lib/stage-duration';
+import { formatDurationMinutes, formatElapsedSince } from '@/lib/stage-duration';
 import { cn, formatNumber } from '@/lib/utils';
 import { useChangeItemWork, useItemWorks, workshopLinePath, type DoneItemWork, type ItemWork } from '@/modules/item-works';
 import { formatShortId, useStartPackaging } from '@/modules/orders';
+import { dryingState } from '@/pages/tasks/drying-state';
+import { DryingStatus } from '@/pages/tasks/DryingStatus';
 import { TaskCardFooter } from '@/pages/tasks/TaskCardFooter';
 import { InfoPanel, InfoRow, OrderBadges, TaskCardOrderRef, TaskCardSubject } from '@/pages/tasks/taskCardParts';
 import { taskMainTabsCountBadge, taskMainTabsList, taskMainTabsShell, taskMainTabsTrigger } from '@/pages/tasks/TaskTabStyles';
@@ -25,7 +27,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { inLine, minutesSince } from './work-facts';
 
 /**
- * Xodimning qo'shimcha ishi («Dazmol»): kutyapti → bajarilyapti → bajarilgan,
+ * Xodimning qo'shimcha ishi («Dazmol»): quriyapti → kutyapti → bajarilyapti → bajarilgan,
  * yuvish navbati bilan bir xil karta. Maket `2026-12-15-sex-4`, `-5`.
  */
 export function WorkQueueStep({
@@ -34,6 +36,7 @@ export function WorkQueueStep({
   name,
   known,
   canPack,
+  dries,
 }: {
   lineId: string;
   workKey: string;
@@ -41,6 +44,8 @@ export function WorkQueueStep({
   known: string[];
   /** Shu bo'limda qadoqlashga ham ruxsati bor — tugatgach davom ettira oladi. */
   canPack: boolean;
+  /** Yuvishdan keyingi ish: buyum avval quriydi. Oldingisida («Chang qoqish») — yo'q. */
+  dries: boolean;
 }) {
   const { t } = useTranslation();
   const { data, isError, refetch } = useItemWorks();
@@ -48,13 +53,18 @@ export function WorkQueueStep({
   const here = (i: { workKey: string; washLineId?: string | null }) => i.workKey === workKey && inLine(i.washLineId, lineId, known);
   const items = (data?.items ?? []).filter(here);
   const active = items.filter((i) => i.startedAt);
-  const [tab, setTab] = useUrlTabs<string>('tab', ['queue', 'active', 'done'], 'queue');
+  const waiting = items.filter((i) => !i.startedAt);
+  // Qadoqlashdagidek: «Qurimoqda» birinchi turadi, lekin ochiladigani — navbat.
+  const [tab, setTab] = useUrlTabs<string>('tab', [...(dries ? ['drying'] : []), 'queue', 'active', 'done'], 'queue');
   if (isError && !data) {
     return <EmptyState title={t('itemWorks.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />;
   }
   if (!data) return <LoadingState />;
   const tabs = [
-    { value: 'queue', icon: ListOrdered, label: t('itemWorks.need', { name }), short: t('tasks.queue.tabQueueShort'), items: items.filter((i) => !i.startedAt) },
+    ...(dries
+      ? [{ value: 'drying', icon: Wind, label: t('tasks.queue.tabDrying'), short: t('tasks.queue.tabDryingShort'), items: waiting.filter((i) => i.drying) }]
+      : []),
+    { value: 'queue', icon: ListOrdered, label: t('itemWorks.need', { name }), short: t('tasks.queue.tabQueueShort'), items: waiting.filter((i) => !i.drying) },
     // Avval o'ziniki: boshqaning qo'lidagisi faqat ko'rinadi.
     { value: 'active', icon: Loader2, label: t('itemWorks.active'), short: t('itemWorks.active'), items: [...active.filter((i) => i.workerId === me), ...active.filter((i) => i.workerId !== me)] },
     { value: 'done', icon: CheckCircle2, label: t('itemWorks.done'), short: t('tasks.queue.tabDoneShort'), items: data.done.filter(here) },
@@ -78,7 +88,7 @@ export function WorkQueueStep({
           {list.length ? (
             list.map((i) => <WorkCard key={`${i.itemId}:${i.workId}`} item={i} mine={i.workerId === me} canPack={canPack} onStarted={() => setTab('active')} packPath={`${workshopLinePath(lineId, 'pack')}?tab=packaging`} />)
           ) : (
-            <EmptyState title={t('itemWorks.empty')} description={value === 'queue' ? t('itemWorks.emptyHint') : undefined} />
+            <EmptyState title={t(value === 'drying' ? 'tasks.queue.emptyDrying' : 'itemWorks.empty')} description={value === 'queue' ? t('itemWorks.emptyHint') : undefined} />
           )}
         </TabsContent>
       ))}
@@ -103,6 +113,7 @@ function WorkCard({
   const { serviceUnits } = useLabels();
   const change = useChangeItemWork();
   const [finishing, setFinishing] = useState(false);
+  const [early, setEarly] = useState(false);
   const done = 'completedAt' in item ? item : null;
   const open = 'completedAt' in item ? null : item;
   const name = item.workName;
@@ -118,7 +129,10 @@ function WorkCard({
       // Sababi xabarda chiqdi (`onError`).
     }
   };
-  const since = open?.startedAt ?? open?.since ?? null;
+  const drying = Boolean(open?.drying);
+  const dry = drying ? dryingState(open!.washedAt, open!.dryReadyAt, Date.now()) : null;
+  // Quriyotganda `since` hali kelmagan vaqt; vaqti yo'q bo'lsa — yuvilgandan beri.
+  const since = drying ? (dry ? null : open!.washedAt) : (open?.startedAt ?? open?.since ?? null);
   return (
     <Card>
       <CardHeader className="space-y-3 pb-3">
@@ -135,7 +149,7 @@ function WorkCard({
             <DeadlineBadge promisedAt={item.promisedAt} />
             <OrderBadges orderType={item.orderType} isUrgent={item.isUrgent} />
             <Badge variant={open && !open.startedAt ? 'muted' : 'success'}>
-              {done ? t('linePage.done') : open?.startedAt ? t('itemWorks.active') : t('itemWorks.need', { name })}
+              {done ? t('linePage.done') : open?.startedAt ? t('itemWorks.active') : drying ? t('tasks.queue.tabDrying') : t('itemWorks.need', { name })}
             </Badge>
           </div>
         </div>
@@ -147,13 +161,14 @@ function WorkCard({
           </div>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
+        {open && !open.startedAt && open.leg === 'after_wash' ? <DryingStatus washedAt={open.washedAt} dryReadyAt={open.dryReadyAt} /> : null}
         <InfoPanel>
           {since ? (
             <InfoRow
               icon={Clock}
               iconTone="amber"
-              label={open?.startedAt ? t('itemWorks.active') : t('linePage.since.waiting')}
+              label={open?.startedAt ? t('itemWorks.active') : drying ? t('tasks.queue.tabDrying') : t('linePage.since.waiting')}
               value={formatElapsedSince(minutesSince(since), t)}
               hint={open?.startedAt && !mine ? item.workerName : undefined}
             />
@@ -180,11 +195,25 @@ function WorkCard({
             done ? undefined : open?.startedAt ? (
               <Button onClick={() => setFinishing(true)}>{t('itemWorks.finishName', { name })}</Button>
             ) : (
-              <Button disabled={change.isPending} onClick={() => void act('start')}>
+              <Button variant={drying ? 'outline' : 'default'} disabled={change.isPending} onClick={() => (dry && !dry.ready ? setEarly(true) : void act('start'))}>
                 {t('itemWorks.startName', { name })}
               </Button>
             )
           }
+        />
+      ) : null}
+      {/* Vaqt — eslatma, taqiq emas: qadoqlashdagi savolning o'zi. */}
+      {dry && early ? (
+        <ConfirmDialog
+          open
+          onOpenChange={setEarly}
+          title={t('tasks.drying.confirmTitle')}
+          description={t('tasks.drying.confirmDesc', { passed: formatDurationMinutes(dry.passed, t), usual: formatDurationMinutes(dry.usual, t) })}
+          dismissLabel={t('tasks.drying.wait')}
+          onConfirm={() => void act('start')}
+          isLoading={change.isPending}
+          confirmLabel={t('tasks.drying.confirmYes')}
+          confirmVariant="default"
         />
       ) : null}
       {finishing && open ? (

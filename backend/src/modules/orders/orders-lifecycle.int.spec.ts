@@ -1034,6 +1034,13 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect(await money(id)).toEqual({ unit: [25000, 50000], total: 200000 });
   });
 
+  it('operator hamma ishni olib tashlagani «so‘ralmagan»dan farq qiladi', async () => {
+    const agreedOf = async (dto: object) =>
+      (await readOrder(await newOrder([], dto))).serviceAddons;
+    expect(await agreedOf({})).toBeNull();
+    expect(await agreedOf({ serviceAddons: [] })).toEqual([]);
+  });
+
   it('ish BUYUMGA: 2 gilamdan 1 tasiga yig‘ib olish va solib berish', async () => {
     // Kelishuvda ikkala ish bor, kelishilgan narx 15 000 (+5 000 ish = 20 000).
     const id = await newOrder([], {
@@ -1282,7 +1289,7 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect(await money(id)).toEqual({ unit: [32000], total: 64000 });
     await edit(id, { serviceAddons: [] });
     expect(await money(id)).toEqual({ unit: [30000], total: 60000 });
-    expect((await readOrder(id)).serviceAddons).toBeNull();
+    expect((await readOrder(id)).serviceAddons).toEqual([]);
   });
 
   it('buyurtma bo‘linsa ikkala yarmida ham bir martadan', async () => {
@@ -3589,7 +3596,9 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         ),
       ).rejects.toThrow('avval uni bekor qiling');
       await act(nodira, 'complete', IRON);
-      expect(await queue(nodira, 'pack', 'drying')).toContain(chair.id);
+      // Dazmollangan buyum quruq — qadoqlash navbatida, «Qurimoqda» da emas.
+      expect(await queue(nodira, 'pack', 'queue')).toContain(chair.id);
+      expect(await queue(nodira, 'pack', 'drying')).not.toContain(chair.id);
 
       // Uch ish — uch haq, hammasi bajarganiga.
       await asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira));
@@ -3663,6 +3672,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         const everywhere = [
           ...b.queues.wash,
           ...b.queues.pack,
+          ...b.queues.drying,
           ...b.queues.extra,
           ...b.washers.flatMap((w) => w.items),
           ...b.packagers.flatMap((p) => p.items),
@@ -3687,11 +3697,16 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
             n,
           );
         }
+        // Ro'yxat bitta: quriyotgan buyum keyingi ishi sahifasida turadi.
+        const work = (await mine(admin)).length;
         const list = LIST[step as keyof typeof LIST];
         if (list) {
-          expect(await queue(admin, ...list)).toContain(chair.id);
+          const found = (await queue(admin, ...list)).includes(chair.id);
+          expect([found, work]).toEqual(
+            step === 'drying' && work ? [false, 1] : [true, 0],
+          );
         } else {
-          expect(await mine(admin)).toHaveLength(1);
+          expect(work).toBe(1);
         }
         return b;
       };
@@ -3722,16 +3737,45 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       await asUser(nodira, () =>
         workshop.completeWash(chair.id, { dryingLocation: 'A' }, nodira),
       );
-      await at('after_work');
-      await act(nodira, 'start', IRON);
-      await act(nodira, 'complete', IRON);
+      // Joyga qo'yilgan, vaqti yo'q — odam olguncha quriyapti.
       await at('drying');
       const repo = ds.getRepository(OrderItem);
-      const { washedAt } = await item();
-      await repo.update(chair.id, {
-        dryingLocation: null as never,
-        dryReadyAt: washedAt,
-      });
+      const hour = 3_600_000;
+      const dryAt = (ms: number) =>
+        repo.update(chair.id, {
+          washedAt: new Date(Date.now() - 2 * hour),
+          dryReadyAt: new Date(Date.now() + ms),
+        });
+      const lineSteps = async () => {
+        const floor = new WorkshopLinesService(
+          ds,
+          new TenantService(),
+          query,
+          works,
+        );
+        const [line] = await asUser(nodira, () => floor.mine(nodira));
+        const of = (key: string) => line.steps.find((x) => x.key === key)!;
+        return [of('work:dazmol').drying, of('work:dazmol').waiting];
+      };
+      await dryAt(hour);
+      expect(
+        (await at('drying')).queues.drying.find((c) => c.itemId === chair.id)
+          ?.nextWork,
+      ).toBe('Dazmol');
+      const [drying, waiting] = await lineSteps();
+      expect(drying).toBeGreaterThan(0);
+      // Vaqti to'ldi — dazmol navbatiga O'ZI o'tdi.
+      await dryAt(-60_000);
+      await at('after_work');
+      expect(await lineSteps()).toEqual([drying - 1, waiting + 1]);
+      // Erta boshlasa ham bo'ladi va buyum «Qurimoqda» ga qaytmaydi.
+      await dryAt(hour);
+      await act(nodira, 'start', IRON);
+      await at('after_work');
+      await act(nodira, 'undo', IRON);
+      await at('drying');
+      await act(nodira, 'start', IRON);
+      await act(nodira, 'complete', IRON);
       await at('pack_queue');
       await asUser(nodira, () => workshop.startPackaging(chair.id, {}, nodira));
       await at('packaging');
@@ -3765,6 +3809,54 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
           l.completedAt.getTime(),
         );
       }
+    });
+
+    it('«Quruq chiqdi»: quritish o‘tkaziladi, joy so‘ralmaydi, tarixda qoladi', async () => {
+      await ds
+        .getRepository(Service)
+        .update(PIECE_SERVICE, { dryingMinutes: 180 });
+      await act(washer, 'start', SHAKE);
+      await act(washer, 'complete', SHAKE);
+      await wash(nodira, chair);
+      const [card] = (
+        await asUser(admin, () =>
+          query.findWorkQueue(admin, {
+            department: 'wash',
+            stage: 'washing',
+          } as never),
+        )
+      ).data.filter((i) => i.id === chair.id) as {
+        dryingMinutes: number;
+        nextWorkName: string;
+      }[];
+      expect([card.dryingMinutes, card.nextWorkName]).toEqual([180, 'Dazmol']);
+      await asUser(nodira, () =>
+        workshop.completeWash(
+          chair.id,
+          { dry: true, dryingLocation: 'A' },
+          nodira,
+        ),
+      );
+      const item = await ds
+        .getRepository(OrderItem)
+        .findOneByOrFail({ id: chair.id });
+      expect(item.dryReadyAt).toEqual(item.washedAt);
+      expect(item.dryingLocation).toBeNull();
+      expect(
+        (await asUser(nodira, () => works.overview(nodira))).items.find(
+          (i) => i.itemId === chair.id,
+        ),
+      ).toMatchObject({ drying: false, workName: 'Dazmol' });
+      const [event] = await ds.query(
+        `SELECT metadata FROM order_activity_logs
+          WHERE order_item_id = $1 AND to_status = 'washed'
+          ORDER BY created_at DESC LIMIT 1`,
+        [chair.id],
+      );
+      expect(event.metadata.dry).toBe(true);
+      await ds
+        .getRepository(Service)
+        .update(PIECE_SERVICE, { dryingMinutes: null });
     });
 
     it('faqat dazmollaydigan xodim: yuvish/qadoqlash yo‘q, ruxsat bo‘lim bo‘yicha; rahbar boshqani tayinlaydi', async () => {

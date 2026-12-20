@@ -22,7 +22,7 @@ import { liveItems } from '@/modules/orders/utils/terminal-item';
 import { ItemCard, ItemCardDetails, ItemCardName, ItemCardPrice } from './ItemCard';
 import { ServiceEntryDialog } from './ServiceEntryDialog';
 import { buildPickupPayloadKeepingItems, pickupLinesFromItems, type PickupLine } from './pickup-lines';
-import { itemLineAddons } from './service-entry';
+import { agreementOf, itemLineAddons } from './service-entry';
 
 /**
  * Haydovchi mijoz oldida: har buyum — karta (turi, o'lchami, ishlari ✓ bilan,
@@ -116,7 +116,7 @@ export function PickupItemsPanel({
 
   const pricing = (item: DriverTaskItem) => ({
     service: serviceOf(item),
-    agreement: task.serviceAddons,
+    agreement: agreementOf(task),
     overrides: task.servicePriceOverrides,
   });
 
@@ -199,7 +199,7 @@ export function PickupItemsPanel({
         open={adding || !!editing}
         onOpenChange={(open) => !open && closeEntry()}
         services={services}
-        agreement={task.serviceAddons}
+        agreement={agreementOf(task)}
         servicePriceOverrides={task.servicePriceOverrides}
         initial={editing}
         item={

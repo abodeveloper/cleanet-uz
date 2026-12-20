@@ -1345,6 +1345,14 @@ export class PackageItemDto {
 
 export class CompleteWashDto {
   @ApiPropertyOptional({
+    description:
+      'Buyum yuvishdan quruq chiqdi — quritish o‘tkazib yuboriladi, joy so‘ralmaydi. Berilmasa — ho‘l',
+  })
+  @IsOptional()
+  @IsBoolean()
+  dry?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Quritish joyi — majburiyligi korxona sozlamasidan',
   })
   @IsOptional()

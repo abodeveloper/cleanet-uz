@@ -23,9 +23,11 @@ export type WorkshopLineStep = {
   name: string | null;
   /** Qo'shimcha ish qaysi buyum turlarida («Parda»): hammasiga tegishlidek o'qilmasin. */
   kinds: string[];
+  /** Qo'shimcha ish yuvishdan oldinmi, keyinmi; yuvish va qadoqlashda `null`. */
+  leg: string | null;
   waiting: number;
   active: number;
-  /** Faqat qadoqlashda: quriyotganlar navbat soniga kirmaydi. */
+  /** Quriyotganlar navbat soniga kirmaydi; har biri keyingi ishi bosqichida. */
   drying: number;
 };
 
@@ -92,6 +94,7 @@ export class WorkshopLinesService {
             kind: side,
             name: null,
             kinds: [],
+            leg: null,
             waiting: row.waiting,
             active: row.active,
             drying: row.drying,
@@ -113,6 +116,7 @@ export class WorkshopLinesService {
         kind: 'work',
         name: work.name,
         kinds: [],
+        leg: work.leg,
         waiting: 0,
         active: 0,
         drying: 0,
@@ -147,10 +151,11 @@ export class WorkshopLinesService {
         }
       }
     }
-    for (const { item, work, row } of await this.works.pending(user)) {
+    for (const { item, work, row, drying } of await this.works.pending(user)) {
       const step = workStep(lineOf(item.service.washLineId), work);
       addKind(step, item.service);
       if (row) step.active += 1;
+      else if (drying) step.drying += 1;
       else step.waiting += 1;
     }
 

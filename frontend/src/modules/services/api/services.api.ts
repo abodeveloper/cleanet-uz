@@ -1,5 +1,6 @@
 import { api } from '@/api';
 import { toNumberValue } from '@/lib/number-format';
+import { isWorkshopLeg } from '../utils/service-addons';
 import type {
   CreateServiceFormData,
   ServiceCategoryFormData,
@@ -51,7 +52,8 @@ function addonsPayload(addons: CreateServiceFormData['addons']) {
     price: a.always === 'yes' ? 0 : (toNumberValue(a.price) ?? 0),
     leg: a.leg,
     always: a.always === 'yes',
-    ...(a.always === 'no' && a.per === 'piece' ? { per: 'piece' as const } : {}),
+    ...(a.always === 'usual' && isWorkshopLeg(a.leg) ? { usual: true } : {}),
+    ...(a.always !== 'yes' && a.per === 'piece' ? { per: 'piece' as const } : {}),
     pay: toNumberValue(a.pay ?? '') ?? 0,
   }));
 }

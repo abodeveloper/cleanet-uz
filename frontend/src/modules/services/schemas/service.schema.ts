@@ -68,7 +68,7 @@ const serviceFields = {
           name: requiredString('Nomini kiriting').max(60, '60 belgidan oshmasin'),
           price: z.string(),
           leg: z.enum(ADDON_LEGS),
-          always: z.enum(['yes', 'no']),
+          always: z.enum(['yes', 'usual', 'no']),
           /** Narx nimaga: xizmat birligiga yoki buyumning donasiga. */
           per: z.enum(['unit', 'piece']),
           pay: workerRate,

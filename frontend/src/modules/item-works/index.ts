@@ -37,8 +37,13 @@ export type ItemWork = WorkCard & {
   leg: 'before_wash' | 'after_wash';
   /** Shundan keyin yuvish/qadoqlashgacha boshqa ish qolmaydi. */
   last: boolean;
-  /** Qachondan beri kutyapti. */
+  /** Qachondan beri kutyapti: qurigan yoki oldingi ish tugagan payt. */
   since: string | null;
+  /** Hali quriyapti — «Qurimoqda» yorlig'ida; erta boshlasa ham bo'ladi. */
+  drying: boolean;
+  washedAt: string | null;
+  /** `null` — quritish vaqti belgilanmagan. */
+  dryReadyAt: string | null;
 };
 export type DoneItemWork = WorkCard & { completedAt: string };
 
@@ -61,7 +66,9 @@ export type WorkshopLineStep = {
   kinds: string[];
   waiting: number;
   active: number;
-  /** Faqat qadoqlashda: quriyotganlar navbat soniga kirmaydi. */
+  /** Yuvishdan oldingi ishda quritish bo'lmaydi; `null` — yuvish va qadoqlash. */
+  leg: 'before_wash' | 'after_wash' | null;
+  /** Quriyotganlar navbat soniga kirmaydi; har biri keyingi ishi bosqichida. */
   drying: number;
 };
 /** Xodim ishlaydigan bo'lim. `none` — bo'limsiz buyumlar, `all` — korxonada bo'lim yo'q. */

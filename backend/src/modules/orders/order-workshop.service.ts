@@ -1134,16 +1134,18 @@ export class OrderWorkshopService {
       select: ['id', 'serviceId'],
     });
     if (!washed) throw new NotFoundException('Buyum topilmadi');
-    const { code: dryingLocation, areaId: dryingAreaId } =
-      await this.companyFieldRules.normalizeAreaPlace(
-        companyId,
-        'drying',
-        washed.serviceId,
-        dto?.dryingLocation,
-        'Quritish joyini tanlang',
-        // Bo'lim bir nechta quritish joyini ishlatsa — xodim tanlagani.
-        dto?.dryingAreaId,
-      );
+    // Quruq chiqqan buyum quritishga qo'yilmaydi — majburiy joy ham so'ralmaydi.
+    const { code: dryingLocation, areaId: dryingAreaId } = dto?.dry
+      ? { code: null, areaId: null }
+      : await this.companyFieldRules.normalizeAreaPlace(
+          companyId,
+          'drying',
+          washed.serviceId,
+          dto?.dryingLocation,
+          'Quritish joyini tanlang',
+          // Bo'lim bir nechta quritish joyini ishlatsa — xodim tanlagani.
+          dto?.dryingAreaId,
+        );
     return this.updateItemStatus(
       itemId,
       {
@@ -1154,6 +1156,7 @@ export class OrderWorkshopService {
           : undefined,
       },
       user,
+      { dry: dto?.dry === true },
     );
   }
 
@@ -2006,6 +2009,8 @@ export class OrderWorkshopService {
     itemId: string,
     dto: UpdateItemStatusDto,
     user: AuthUser,
+    /** `dry` — yuvishdan quruq chiqdi (`completeWash`): quritish kutilmaydi. */
+    opts: { dry?: boolean } = {},
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
@@ -2186,9 +2191,16 @@ export class OrderWorkshopService {
             select: ['id', 'dryingMinutes'],
           })
         )?.dryingMinutes ?? 0;
+      // «Quruq chiqdi» ham shu belgi bilan: keyingi ish navbatiga darhol o'tadi.
       item.dryReadyAt = new Date(
-        item.washedAt.getTime() + Math.max(dryingMinutes, 0) * 60_000,
+        item.washedAt.getTime() +
+          (opts.dry ? 0 : Math.max(dryingMinutes, 0)) * 60_000,
       );
+      if (opts.dry) {
+        // Qayta yuvishdan qolgan eski joy «Qurimoqda» ga qaytarib qo'ymasin.
+        item.dryingLocation = null;
+        item.dryingAreaId = null;
+      }
       // Yuvish yakunlandi — qayta yuvilgan bo'lsa ham KPI'ga qaytadi.
       item.kpiCounted = true;
     }
@@ -2297,6 +2309,8 @@ export class OrderWorkshopService {
             // shu ikkisidan «qachon qadoqlashga tayyor bo'ladi»ni chiqaradi.
             dryingLocation: item.dryingLocation ?? null,
             washedAt: item.washedAt ? item.washedAt.toISOString() : null,
+            // Tur odatda quriydi, lekin quruq chiqdi — xodim aytgani tarixda.
+            ...(opts.dry ? { dry: true } : {}),
           },
         },
         manager,

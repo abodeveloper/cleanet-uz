@@ -48,7 +48,7 @@ import {
   type PhysicalLocationCode,
 } from "@/modules/orders/utils/physical-locations";
 import { useOnValueChange } from "@/hooks/useOnValueChange";
-import { InfoCallout, MultiImageUpload } from "@/components/common";
+import { ChoiceRow, InfoCallout, MultiImageUpload } from "@/components/common";
 import {
   resolveItemProcessMinutes,
   formatDurationMinutes,
@@ -201,6 +201,8 @@ export function QueueItemCard({
   /** `null` = odam hali tanlamagan (javondagi bilan bir xil qoida). */
   const [dryingLocation, setDryingLocation] = useState<string | null>(null);
   const [dryingAreaSel, setDryingAreaSel] = useState<string | null>(null);
+  /** «Quruq chiqdi» — quritish o'tkaziladi. Odatda ho'l (egasi, 2026-12-20). */
+  const [cameDry, setCameDry] = useState(false);
   const packRules = useCompanyFieldRules();
   const effectiveRack = rack ?? item.rackNumber ?? item.orderRackNumber ?? "";
   /*
@@ -266,6 +268,10 @@ export function QueueItemCard({
     dryArea === undefined
       ? isFieldRequired(COMPANY_FIELDS.DRYING_LOCATION, packRules)
       : dryAreas.some((a) => a.mode === "required");
+  // Turi quritilmasa va joy ham so'ralmasa — tanlov yo'q, oyna avvalgidek.
+  const asksDryness = dryingVisible || Boolean(item.dryingMinutes);
+  const needsDryingPlace =
+    dryingRequired && !cameDry && !effectiveDrying.trim();
   const setRack = (code: string, areaId?: string) => {
     setRackState(code);
     if (areaId) setRackAreaSel(areaId);
@@ -1175,25 +1181,57 @@ export function QueueItemCard({
         open={confirmCompleteWash}
         onOpenChange={setConfirmCompleteWash}
         title={t("tasks.confirm.completeWashTitle")}
-        description={t("tasks.confirm.completeWashDesc")}
+        description={
+          asksDryness
+            ? `${item.serviceName}, ${formatShortId(item.shortId)}`
+            : t("tasks.confirm.completeWashDesc")
+        }
         onConfirm={() => {
+          const place = cameDry ? "" : effectiveDrying.trim();
           completeWash.mutate({
             itemId: item.id,
-            dryingLocation: effectiveDrying.trim() || undefined,
-            dryingAreaId: effectiveDrying.trim() ? effectiveDryArea : undefined,
+            dry: cameDry || undefined,
+            dryingLocation: place || undefined,
+            dryingAreaId: place ? effectiveDryArea : undefined,
           }, { onSuccess: () => setConfirmCompleteWash(false) });
         }}
         isLoading={completeWash.isPending}
-        confirmDisabled={dryingRequired && !effectiveDrying.trim()}
-        confirmHint={
-          dryingRequired && !effectiveDrying.trim()
-            ? t("tasks.queue.pickPlace")
-            : null
-        }
+        confirmDisabled={needsDryingPlace}
+        confirmHint={needsDryingPlace ? t("tasks.queue.pickPlace") : null}
         confirmLabel={t("tasks.actions.completeWash")}
         confirmVariant="default"
       >
-        {dryingVisible ? (
+        {asksDryness ? (
+          <div
+            role="radiogroup"
+            aria-label={t("tasks.confirm.completeWashTitle")}
+            className="space-y-2"
+          >
+            <ChoiceRow
+              checked={!cameDry}
+              title={t("tasks.dryness.wet")}
+              hint={
+                item.dryingMinutes
+                  ? t("tasks.dryness.wetHint", {
+                      time: formatDurationMinutes(item.dryingMinutes, t),
+                    })
+                  : t("tasks.dryness.wetNoTime")
+              }
+              onSelect={() => setCameDry(false)}
+            />
+            <ChoiceRow
+              checked={cameDry}
+              title={t("tasks.dryness.dry")}
+              hint={t("tasks.dryness.next", {
+                name: (
+                  item.nextWorkName ?? t("washLines.job.pack")
+                ).toLowerCase(),
+              })}
+              onSelect={() => setCameDry(true)}
+            />
+          </div>
+        ) : null}
+        {dryingVisible && !cameDry ? (
           <TaskCardFormField
             label={`${t(physicalLocationLabelKey("drying_location"))}${areaSuffix(dryAreas)}${dryingRequired ? " *" : ""}`}
           >

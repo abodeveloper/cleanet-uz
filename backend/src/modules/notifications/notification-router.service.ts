@@ -554,24 +554,7 @@ export class NotificationRouterService {
       }
 
       case OrderActivityType.ITEM_STATUS_CHANGED: {
-        // Yuvildi, lekin dazmol kabi ish bor — qadoqlovchiga hali erta.
-        if (
-          event.toStatus === OrderLifecycleStatus.WASHED &&
-          (await workWaiting(
-            (order.items ?? []).filter((i) => i.id === event.orderItemId),
-          ))
-        ) {
-          break;
-        }
         if (event.toStatus === OrderLifecycleStatus.WASHED) {
-          // Yuvildi -> qadoqlovchilar. Kim yuvgani muhim: savol o'sha odamga beriladi.
-          const packagers = await this.recipients.forWorkshop(
-            companyId,
-            'pack',
-            (order.items ?? [])
-              .filter((i) => !event.orderItemId || i.id === event.orderItemId)
-              .map((i) => i.serviceId),
-          );
           // Quritish muddati sozlangan bo'lsa buyum HALI tayyor emas: qachon
           // tayyor bo'lishini aytamiz, «tayyor» xabarini scheduler yuboradi.
           const dryingHours = await this.timings.valueOf(
@@ -600,9 +583,30 @@ export class NotificationRouterService {
             : null;
           const readyLabel = readyAt ? businessDateTimeLabel(readyAt) : null;
 
-          this.addAll(result, packagers, {
+          // Xabar KEYINGI ishni qiladiganga: dazmol bor bo'lsa — dazmolchiga,
+          // aks holda qadoqlovchilarga. Quruq buyum navbatda darhol kutmoqda.
+          const work = washedItem
+            ? await this.recipients.forPendingWork(order, washedItem)
+            : null;
+          if (work && !readyAt) {
+            await workWaiting([washedItem!]);
+            break;
+          }
+          const receivers = work
+            ? work.ids
+            : await this.recipients.forWorkshop(
+                companyId,
+                'pack',
+                (order.items ?? [])
+                  .filter(
+                    (i) => !event.orderItemId || i.id === event.orderItemId,
+                  )
+                  .map((i) => i.serviceId),
+              );
+          // Kim yuvgani muhim: savol o'sha odamga beriladi.
+          this.addAll(result, receivers, {
             category: NotificationCategory.TASK,
-            type: 'item_washed',
+            type: work ? 'item_work_ready' : 'item_washed',
             title: `${who} buyumni yuvib bo'ldi — № ${n}`,
             body: facts(
               event.shortId ? `Buyum: ${event.shortId}` : null,
@@ -610,11 +614,13 @@ export class NotificationRouterService {
               readyLabel
                 ? `Qurigan bo'lishi mumkin: ${readyLabel}`
                 : 'Qadoqlashga tayyor.',
+              work ? `Keyingi ish: ${work.name}` : null,
             ),
             data: data(readyLabel ? 'item_drying' : 'item_washed', {
               shortId: event.shortId ?? '',
               ...(dryLocation ? { location: dryLocation } : {}),
               ...(readyAt ? { scheduledAt: readyAt.toISOString() } : {}),
+              ...(work ? { work: work.name, url: '/workshop/works' } : {}),
             }),
           });
         } else if (
@@ -1187,13 +1193,8 @@ export class NotificationRouterService {
         if (await workWaiting(items)) break;
         // Yuvishdan oldingi ish: yuvuvchi bu buyurtma haqida allaqachon biladi.
         if (event.metadata?.leg !== 'after_wash') break;
-        // Buyum hali quriyotgan bo'lsa «tayyor» xabarini scheduler yuboradi.
-        const dryingHours = await this.timings.valueOf(
-          companyId,
-          COMPANY_TIMINGS.DRYING_HOURS,
-        );
-        const dryAt = items[0] ? dryReadyAtOf(items[0], dryingHours) : null;
-        if (dryAt && dryAt.getTime() > Date.now()) break;
+        // Ish tugagan — buyum quruq: belgilangan quritish vaqti kutilmaydi
+        // (`itemStepOf`), qadoqlash navbatida u allaqachon turibdi.
         const location = await dryingPlaceLabel(
           () => this.companyRepo.manager,
           companyId,

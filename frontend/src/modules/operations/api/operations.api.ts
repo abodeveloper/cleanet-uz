@@ -272,6 +272,8 @@ export type WorkshopItemCard = {
   rackAreaName?: string | null;
   /** Quritish holati; eski serverda yo‘q bo‘lishi mumkin. */
   washedAt?: string | null;
+  /** Hozirgi yoki quriganidan keyingi qo'shimcha ish («Dazmol»). */
+  nextWork?: string | null;
   dryReadyAt?: string | null;
   isLead?: boolean;
   share?: string | null;

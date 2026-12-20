@@ -7,6 +7,7 @@ import { formatTimeOfDay } from '@/lib/format-date';
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { useAssignItemWork, useChangeItemWork, useItemWorks, useWorkPeople, type ItemWork } from '@/modules/item-works';
 import { formatShortId } from '@/modules/orders';
+import { DryingStatus } from '@/pages/tasks/DryingStatus';
 import { useAuthStore } from '@/stores/auth-store';
 import { AssignPeopleDialog } from './AssignPeopleDialog';
 import { LineList, LineRow, LineSection, PersonTag } from './LineRows';
@@ -28,7 +29,8 @@ export function WorkStep({ lineId, workKey, known }: { lineId: string; workKey: 
   const items = data.items.filter(here);
   const done = data.done.filter(here);
   const active = items.filter((i) => i.startedAt);
-  const waiting = items.filter((i) => !i.startedAt);
+  const waiting = items.filter((i) => !i.startedAt && !i.drying);
+  const drying = items.filter((i) => i.drying);
   return (
     <div className="space-y-6">
       {active.length ? (
@@ -73,6 +75,33 @@ export function WorkStep({ lineId, workKey, known }: { lineId: string; workKey: 
           )}
         </LineSection>
       )}
+      {drying.length ? (
+        <LineSection title={`${t('tasks.queue.tabDrying')} (${drying.length})`}>
+          <LineList>
+            {drying.map((i) => (
+              <LineRow
+                key={i.itemId}
+                item={{
+                  ...facts(i),
+                  note: (
+                    <>
+                      {i.orderNotes}
+                      <DryingStatus washedAt={i.washedAt} dryReadyAt={i.dryReadyAt} />
+                    </>
+                  ),
+                }}
+              >
+                {owner ? (
+                  <Button variant="outline" onClick={() => setAssigning(i)}>
+                    <UserPlus className="size-4" />
+                    {t('linePage.assign')}
+                  </Button>
+                ) : null}
+              </LineRow>
+            ))}
+          </LineList>
+        </LineSection>
+      ) : null}
       {done.length ? (
         <LineSection title={`${t('itemWorks.done')} (${done.length})`}>
           <LineList>

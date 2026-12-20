@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/utils/item-works.util.ts`, `backend/src/common/utils/service-addons.util.ts`, `backend/src/modules/orders/item-works.service.ts`, `frontend/src/pages/workshop/line/WorkStep.tsx`, `frontend/src/components/services/ServiceAddonsFields.tsx`
 Guard specs: `backend/src/common/utils/item-works.util.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («qo‘shimcha ishlar»), `backend/src/modules/services/service-category.int.spec.ts`
-Last verified: 2026-12-15
+Last verified: 2026-12-20
 
 Why (owner, 2026-12-08): a curtain is taken down, washed, ironed, packed and hung; a pillow is only washed and
 packed. Different items need different work, and each piece of work may have its own doer and pay.
@@ -12,6 +12,18 @@ packed. Different items need different work, and each piece of work may have its
   `delivery` — the driver; `before_wash`, `after_wash` — the workshop.
 - `always` — done on every item, price inside the service price (`price` is forced to 0). Otherwise the customer picks
   it and its price goes on top, as before (`orders.service_addons`). Every picker shows only `optionalAddons`.
+- **`usual`** («Odatda qilinadi», owner, 2026-12-20: «aksariyat hollarda dazmollanadi, lekin dazmollanmaydigani ham
+  bo‘ladi») — keeps its own price, but is already ticked where a PERSON sees it: the new order form (`usualPicks`) and
+  the driver's / intake item window (`agreedWorkIds`). The server never adds it by itself: it costs money. Never
+  together with `always`, and only for workshop legs: the driver's card lists home work before items exist. Not ticked
+  when editing an open order, in the Kabinet, or by the bot. From a Kabinet request the customer's own choice wins for the
+  services they picked (they saw the price without it).
+  - `orders.service_addons`: NULL = nobody asked, `[]` = the operator removed everything. Only NULL pre-ticks in the
+    item window (`addonsAgreed`, `agreementOf`) — otherwise the driver would put back what the customer refused.
+  - The order form has no items yet, so the tick goes to every service that has it. The frozen row carries `usual`, and
+    lists hide it while no item of that service is in the order (`shownAddons`) — «Dazmol» must not show on a carpet order. For the same
+    reason such a row does not count as «used» when a type is deleted (`isUsed`).
+  - Rejected: a third value inside `always` — the frozen mobile app reads it as a boolean.
 - New work starts as «Mijoz so‘rasa», workshop work too; the owner chooses «Har doim» when they want it (owner,
   2026-12-11: ironing — «kimgadir bu xizmat kerak bo‘lmaydi»). Rejected: «Har doim» as the default for workshop work —
   the owner got unremovable ironing without choosing it. Existing catalogs were not migrated.
@@ -73,7 +85,8 @@ packed. Different items need different work, and each piece of work may have its
   (`WorksDashboard`). The role stays washer/packager in the database — known: the role label still says «Qadoqlovchi».
 - The owner assigns a waiting work (`ItemWorksService.assign`), also to a person WITHOUT the permission: the ironer may be
   absent that day. It is for one item; the permission does not change.
-- A rewash deletes the progress: all workshop work is done again. Drying time is unchanged and counted from washing.
+- A rewash deletes the progress: all workshop work is done again. Drying is counted from washing and comes before
+  the work after washing (see «one resolver» in [wash-lines.md](wash-lines.md)); the work page has its own «Qurimoqda».
 - The worker does it on its own page (`WorkQueueStep`: waiting → in work → done, the full card). Someone who may also pack
   in that line can finish and start packing in one dialog; the label scan, if required, comes first. The office page is
   `WorkStep`. It is NOT in the office menu (owner, 2026-12-15: «bu faqat pardaga tegishli»): next to «Yuvish» and
@@ -81,8 +94,9 @@ packed. Different items need different work, and each piece of work may have its
   (`locationKind`). The page lists only items that need the work, so it does not
   read as a step of every item.
 - On a line's page (`/workshop/lines/:lineId`) a work shows in the row of each item kind that carries it, with its
-  doer and «mijoz tanlasa» when it is not `always` (`kindPath`; `WashLinesService.overview` → `works[].categoryKeys`,
-  `works[].optionalKeys`). That page only assigns WHO does it; what it is and on which kind lives in the catalog.
+  doer and «odatda» / «mijoz tanlasa» when it is not `always` (`kindPath`; `WashLinesService.overview` →
+  `works[].categoryKeys`, `works[].optionalKeys`, `works[].usualKeys`). There the owner sets WHO does it and how often
+  (`ItemPathDialog`); its name, price and pay live in the catalog.
   Rejected: a separate «Qo‘shimcha ishlar» list, then a step on the line's path —
   both read as if every item got the work (owner, 2026-12-10: «bu buyum darajasidagi ish»).
 

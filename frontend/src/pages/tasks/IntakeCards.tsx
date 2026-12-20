@@ -96,6 +96,7 @@ import {
 import { IntakeItemsPanel } from "./IntakeItemsPanel";
 import { IntakePlaceRows, intakeItemName, type IntakePlaceGroup } from "./IntakePlaceRows";
 import { ServiceEntryDialog } from "./ServiceEntryDialog";
+import { agreementOf } from "./service-entry";
 import {
   buildPickupPayloadKeepingItems,
   type PickupLine,
@@ -1051,7 +1052,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           if (!open) setExtraNote("");
         }}
         services={catalogServices}
-        agreement={order.serviceAddons}
+        agreement={agreementOf(order)}
         servicePriceOverrides={order.servicePriceOverrides}
         heading={t("tasks.intake.extraItem")}
         footnote={t("tasks.intake.extraNotify")}

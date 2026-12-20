@@ -41,6 +41,7 @@ import {
 } from '../../common/enums';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
+import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { Customer } from '../../entities/customer.entity';
 import { DomainAuditLog } from '../../entities/domain-audit-log.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
@@ -1169,10 +1170,11 @@ export class NotificationSchedulerService {
   // ===== Quritish vaqti to'ldi — buyum qurigan bo'lishi mumkin =====
 
   /**
-   * Buyum turining quritish vaqti to'ldi — qadoqlovchiga «qurigan bo'lishi
-   * mumkin» eslatmasi. Bu taqiq EMAS: buyum navbatda yuvilishi bilan
-   * ko'rinadi, eslatma faqat «endi tekshirib ko'ring» deydi. Vaqt yuvishda
-   * buyumga muzlatiladi (`dryReadyAt`); vaqt yo'q bo'lsa xabar routerdan.
+   * Buyum turining quritish vaqti to'ldi va buyum navbatga o'tdi — KEYINGI
+   * ishni qiladiganga (dazmolchi yoki qadoqlovchi) «qurigan bo'lishi mumkin»
+   * eslatmasi. Bu taqiq EMAS: erta boshlash mumkin edi, eslatma faqat «endi
+   * tekshirib ko'ring» deydi. Vaqt yuvishda buyumga muzlatiladi
+   * (`dryReadyAt`); vaqt yo'q bo'lsa xabar routerdan.
    */
   private async dryingReadyReminders(): Promise<void> {
     // 15 daqiqadan qisqa quritishga eslatma yo'q, shuning uchun juda yangi
@@ -1203,10 +1205,11 @@ export class NotificationSchedulerService {
       if (!dryAt) continue;
       const readyAt = dryAt.getTime();
       if (now < readyAt) continue;
-      // Dazmol kabi ish tugamagan — «tayyor» xabari ish tugagach ketadi.
+      // Dazmol erta boshlangan — qurigani ma'lum, keyingi xabar ish tugagach.
       if (
-        item.order &&
-        (await this.recipients.forPendingWork(item.order, item))
+        await this.itemRepo.manager.exists(OrderItemWork, {
+          where: { orderItemId: item.id, leg: 'after_wash' },
+        })
       ) {
         continue;
       }
@@ -1216,12 +1219,15 @@ export class NotificationSchedulerService {
         continue;
       }
 
-      const packagers = await this.recipients.forWorkshop(
-        item.companyId,
-        'pack',
-        [item.serviceId],
-      );
-      if (packagers.length === 0) continue;
+      const work = item.order
+        ? await this.recipients.forPendingWork(item.order, item)
+        : null;
+      const receivers = work
+        ? work.ids
+        : await this.recipients.forWorkshop(item.companyId, 'pack', [
+            item.serviceId,
+          ]);
+      if (receivers.length === 0) continue;
 
       const orderNumber = item.order?.orderNumber;
       const location = await dryingPlaceLabel(
@@ -1230,15 +1236,17 @@ export class NotificationSchedulerService {
         item,
         item.dryingLocation,
       );
-      const inApp: RoutedNotification[] = packagers.map((recipientId) => ({
+      const inApp: RoutedNotification[] = receivers.map((recipientId) => ({
         recipientId,
         category: NotificationCategory.TASK,
-        type: 'item_washed',
-        title: `Buyum qurigan bo'lishi mumkin — № ${orderNumber ?? ''}`,
+        type: work ? 'item_work_ready' : 'item_washed',
+        title: work
+          ? `${work.name}: buyum qurigan bo'lishi mumkin — № ${orderNumber ?? ''}`
+          : `Buyum qurigan bo'lishi mumkin — № ${orderNumber ?? ''}`,
         body: [
           `Buyum: ${item.shortId}`,
           location ? `Quritish joyi: ${location}` : null,
-          'Tekshirib, qadoqlashga oling.',
+          work ? 'Tekshirib, ishni boshlang.' : 'Tekshirib, qadoqlashga oling.',
         ]
           .filter(Boolean)
           .join(' · '),
@@ -1246,8 +1254,9 @@ export class NotificationSchedulerService {
           orderId: item.orderId,
           orderNumber,
           orderItemId: item.id,
-          url: `/orders/${item.orderId}`,
-          msg: 'item_dry_ready',
+          url: work ? '/workshop/works' : `/orders/${item.orderId}`,
+          msg: work ? 'item_work_dry_ready' : 'item_dry_ready',
+          ...(work ? { work: work.name } : {}),
           shortId: item.shortId,
           ...(location ? { location } : {}),
         },

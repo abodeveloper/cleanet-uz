@@ -431,7 +431,7 @@ export const ordersApi = {
 
   completeWash: (
     itemId: string,
-    data?: { dryingLocation?: string; dryingAreaId?: string },
+    data?: { dry?: boolean; dryingLocation?: string; dryingAreaId?: string },
   ) =>
     api.patch(`/orders/items/${itemId}/complete-wash`, data).then((r) => r.data),
 

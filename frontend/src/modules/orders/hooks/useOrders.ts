@@ -1071,8 +1071,9 @@ export function useSetWashers() {
 export function useCompleteWash() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { itemId: string; dryingLocation?: string; dryingAreaId?: string }) =>
+    mutationFn: (input: { itemId: string; dry?: boolean; dryingLocation?: string; dryingAreaId?: string }) =>
       ordersApi.completeWash(input.itemId, {
+        dry: input.dry,
         dryingLocation: input.dryingLocation,
         dryingAreaId: input.dryingAreaId,
       }),

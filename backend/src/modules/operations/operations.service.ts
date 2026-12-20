@@ -1013,6 +1013,8 @@ export class OperationsService {
       itemStatus: OrderLifecycleStatus;
       /** Buyum hozir qayerda — yagona qoida (`item-step.util.ts`). */
       step: ItemStep | null;
+      /** Hozirgi yoki quriganidan keyingi qo'shimcha ish; `null` — yo'q. */
+      nextWork: string | null;
       isRewash: boolean;
       orderType: string;
       isUrgent: boolean;
@@ -1063,20 +1065,19 @@ export class OperationsService {
         row,
       ]);
     }
-    const stepOf = (item: (typeof activeItems)[number]) =>
-      itemStepOf(
-        item,
-        nextWork(
-          item.itemStatus,
-          requiredWorks(
-            item.serviceId,
-            item.service?.addons,
-            item.order,
-            item.addons,
-          ),
-          worksByItem.get(item.id) ?? [],
-        ) !== null,
+    const workOf = (item: (typeof activeItems)[number]) =>
+      nextWork(
+        item.itemStatus,
+        requiredWorks(
+          item.serviceId,
+          item.service?.addons,
+          item.order,
+          item.addons,
+        ),
+        worksByItem.get(item.id) ?? [],
       );
+    const stepOf = (item: (typeof activeItems)[number]) =>
+      itemStepOf(item, workOf(item) !== null, worksByItem.get(item.id), now);
 
     const enrich = (
       item: (typeof activeItems)[number],
@@ -1104,6 +1105,8 @@ export class OperationsService {
         customerName: item.order?.customer?.fullName ?? '—',
         itemStatus: item.itemStatus,
         step: stepOf(item),
+        // Quriyotgan buyum qaysi ishga boradi: «Dazmol»; `null` — qadoqlashga.
+        nextWork: workOf(item)?.name ?? null,
         isRewash: Boolean(item.isRewash),
         orderType: item.order?.orderType ?? 'standard',
         isUrgent: Boolean(item.order?.isUrgent),
@@ -1160,6 +1163,7 @@ export class OperationsService {
 
     const washQueued: ItemCard[] = [];
     const packQueued: ItemCard[] = [];
+    const drying: ItemCard[] = [];
     const extra: ItemCard[] = [];
 
     type WorkerBucket = {
@@ -1268,9 +1272,9 @@ export class OperationsService {
     for (const item of activeItems) {
       const step = stepOf(item);
       if (step === 'wash_queue') washQueued.push(enrich(item));
-      else if (step === 'drying' || step === 'pack_queue') {
-        packQueued.push(enrich(item));
-      } else if (step === 'before_work' || step === 'after_work') {
+      else if (step === 'drying') drying.push(enrich(item));
+      else if (step === 'pack_queue') packQueued.push(enrich(item));
+      else if (step === 'before_work' || step === 'after_work') {
         extra.push(enrich(item));
       }
     }
@@ -1301,6 +1305,7 @@ export class OperationsService {
     const cards = [
       ...washQueued,
       ...packQueued,
+      ...drying,
       ...extra,
       ...inHand.map(({ item }) => enrich(item)),
     ];
@@ -1368,10 +1373,7 @@ export class OperationsService {
       queues: {
         wash: sortItems(washQueued).slice(0, 50),
         pack: sortItems(packQueued).slice(0, 50),
-        drying: sortItems(packQueued.filter((c) => c.step === 'drying')).slice(
-          0,
-          50,
-        ),
+        drying: sortItems(drying).slice(0, 50),
         extra: sortItems(extra).slice(0, 50),
       },
       washLines: lines,

@@ -11,7 +11,7 @@ import { liveItems } from '@/modules/orders/utils/terminal-item';
 import { ItemCard } from './ItemCard';
 import { ServiceEntryDialog } from './ServiceEntryDialog';
 import { pickupLinesFromItems, type PickupLine } from './pickup-lines';
-import { itemLineAddons } from './service-entry';
+import { agreementOf, itemLineAddons } from './service-entry';
 
 type IntakeItem = NonNullable<IntakeOrder['items']>[number];
 
@@ -128,7 +128,7 @@ export function IntakeItemsPanel({
             key={item.id}
             item={item}
             service={serviceOf(item)}
-            agreement={order.serviceAddons}
+            agreement={agreementOf(order)}
             overrides={order.servicePriceOverrides}
             onOpen={editable ? () => setEditing(lineOf(item)) : undefined}
             disabled={saving}
@@ -169,7 +169,7 @@ export function IntakeItemsPanel({
         open={adding || !!editing}
         onOpenChange={(open) => !open && close()}
         services={services}
-        agreement={order.serviceAddons}
+        agreement={agreementOf(order)}
         servicePriceOverrides={order.servicePriceOverrides}
         initial={editing}
         item={
