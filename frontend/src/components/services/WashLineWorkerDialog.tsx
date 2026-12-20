@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
-import { jobColumns, useChangeWashLines, type WashLinesOverview } from '@/modules/services';
+import { InfoCallout } from '@/components/common';
+import { isSeparateLine, jobColumns, useChangeWashLines, type WashLinesOverview } from '@/modules/services';
 
 const toggle = (list: string[], key: string) => (list.includes(key) ? list.filter((x) => x !== key) : [...list, key]);
 
@@ -52,6 +53,10 @@ export function WashLineWorkerDialog({
   const [jobs, setJobs] = useState({ wash: worker.wash, pack: worker.pack });
   const [works, setWorks] = useState(worker.works);
   const none = !jobs.wash.length && !jobs.pack.length && !works.length;
+  const both = (own: { wash: string[]; pack: string[] }, lineId: string) =>
+    isSeparateLine(data, lineId) && own.wash.includes(lineId) && own.pack.includes(lineId);
+  // Eski nomuvofiqlik saqlashni to'smaydi (server ham shunday), yangisi to'sadi.
+  const blocked = jobs.wash.some((id) => both(jobs, id) && !both(worker, id));
   const job = (side: 'wash' | 'pack', lineId: string) => (
     <JobRow
       id={`job-${side}-${lineId}`}
@@ -90,6 +95,7 @@ export function WashLineWorkerDialog({
                 />
               ))}
               {c.lineId ? job('pack', c.lineId) : null}
+              {c.lineId && both(jobs, c.lineId) ? <InfoCallout tone="warning">{t('washLines.policyPickOne')}</InfoCallout> : null}
             </fieldset>
           ))}
           <p className="text-sm text-muted-foreground">{t('washLines.payHint')}</p>
@@ -105,7 +111,7 @@ export function WashLineWorkerDialog({
           </Button>
           <Button
             type="button"
-            disabled={change.isPending || none}
+            disabled={change.isPending || none || blocked}
             onClick={() => change.mutate({ kind: 'worker', id: worker.id, ...jobs, works }, { onSuccess: onClose })}
           >
             {t(change.isPending ? 'common.actions.saving' : 'common.actions.save')}
