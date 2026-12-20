@@ -54,6 +54,7 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
   return (
     <div className="space-y-5">
       <PageHeader
+        icon={Gift}
         back={{ to: '/promotions', label: t('promotions.title') }}
         title={t(`${k}.title`)}
         description={t(`${k}.description`)}

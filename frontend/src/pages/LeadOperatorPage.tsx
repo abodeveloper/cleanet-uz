@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  BarChart3,
   Clock3,
   Percent,
   PhoneMissed,
@@ -61,6 +62,7 @@ export function LeadOperatorPage() {
       <PageHeader
         title={data?.person.name ?? t(`${K}.title`)}
         description={data ? t(`roles.${data.person.role}`) : undefined}
+        icon={BarChart3}
         back={{ to: '/customer-results', label: t('customerResults.title') }}
         action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
       />

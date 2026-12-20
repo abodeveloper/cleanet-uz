@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { type LucideIcon } from 'lucide-react';
+import { MessageSquareText, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -127,6 +127,7 @@ export function PromoSmsSubHeader({
     <div>
       <PageHeader
         title={title}
+        icon={MessageSquareText}
         back={{ to: '/promo-sms', label: t('smsCampaigns.back') }}
         titleAdornment={adornment}
         description={description}

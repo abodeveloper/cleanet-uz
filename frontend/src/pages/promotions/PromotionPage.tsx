@@ -29,7 +29,7 @@ import {
   type PromotionReportRow,
 } from '@/modules/promotions';
 import { PromotionDelivery } from './PromotionDelivery';
-import { KIND_LOOK, LIVE_STATUSES, MUTED_TILE, STATUS_PILL } from './promotion-look';
+import { KIND_LOOK, LIVE_STATUSES, STATUS_PILL } from './promotion-look';
 import { channelKey } from './promotion-templates';
 
 const DAY = 86_400_000;
@@ -64,7 +64,7 @@ export function PromotionPage() {
   }
 
   const live = LIVE_STATUSES.has(p.status);
-  const { icon: Icon, tile } = KIND_LOOK[p.kind];
+  const { icon: Icon } = KIND_LOOK[p.kind];
   const row = report.data?.rows.find((r) => r.promotionId === p.id);
   // Faqat qo'lda to'xtatilgan aksiya qayta yoqiladi; tugagani — muddatni uzaytirish.
   const canResume = !p.isActive;
@@ -73,11 +73,7 @@ export function PromotionPage() {
     <div className="space-y-4 pb-10">
       <DetailHeader
         back={{ to: '/promotions', label: t('promotions.title') }}
-        media={
-          <div className={cn('flex size-full items-center justify-center', live ? tile : MUTED_TILE)}>
-            <Icon className="size-7" aria-hidden />
-          </div>
-        }
+        icon={Icon}
         title={p.name}
         badges={
           <>

@@ -5,7 +5,7 @@ import {
   CalendarDays,
   FileText,
   MoreHorizontal,
-  Newspaper,
+  Megaphone,
   Pencil,
   Pin,
   Send,
@@ -103,15 +103,8 @@ function AnnouncementView({ a }: { a: Announcement }) {
       <DetailHeader
         back={{ to: '/announcements', label: t('announcements.title') }}
         title={a.title}
-        media={
-          photo ? (
-            <img src={photo} alt="" className="size-full object-cover" />
-          ) : (
-            <span className="flex size-full items-center justify-center text-muted-foreground">
-              <Newspaper className="size-6" />
-            </span>
-          )
-        }
+        icon={Megaphone}
+        media={photo ? <img src={photo} alt="" className="size-full object-cover" /> : undefined}
         badges={
           <>
             <DetailStatus tone={PHASE_TONE[a.phase]}>{t(`announcements.tabs.${a.phase}`)}</DetailStatus>

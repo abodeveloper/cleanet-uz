@@ -101,7 +101,7 @@ import {
 } from "@/modules/orders";
 import { FormDialog } from "@/components/forms";
 import {
-  BackButton,
+  BackTitleRow,
   LoadingState,
   TableIndexHead,
   TableIndexCell,
@@ -1083,43 +1083,50 @@ export function OrderDetailPage() {
       <div className="space-y-6">
         {/* Identitet + kontekstli boshqaruv bir qatorda */}
         <div className="flex items-start gap-3 sm:justify-between">
-          <BackButton to="/orders" label={t("nav.orders")} />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold tracking-tight sm:text-2xl">
-                {t("orderDetail.titleWord")}{" "}
-                <span className="font-mono tabular-nums text-primary">
-                  № {order.orderNumber}
-                </span>
-              </h1>
-              <OrderStatusBadge
-                status={order.status}
-                fulfillmentMode={order.fulfillmentMode}
-              />
-              {headerIntakeIntent && canSeeIntakeAttention ? (
-                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-400/12 dark:text-amber-200">
-                  {t("orders.attention.intakeTitle")}
-                  {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
-                </span>
-              ) : null}
-              <OrderFlagBadges
-                orderType={order.orderType}
-                status={order.status}
-              />
-              <DeadlineBadge
-                deliveryScheduledAt={order.deliveryScheduledAt}
-                deliveryWindowEnd={order.deliveryWindowEnd}
-                deliveryWindowKind={order.deliveryWindowKind}
-                promisedAt={order.promisedAt}
-                readyAt={order.readyAt}
-                status={order.status}
-                deliveredAt={order.deliveredAt}
-                completedAt={order.completedAt}
-                fulfillmentMode={order.fulfillmentMode}
-                pickedUpAt={order.pickedUpAt}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 text-sm">
+          <div className="min-w-0 flex-1">
+            <BackTitleRow
+              back={{ to: "/orders", label: t("nav.orders") }}
+              icon={ShoppingBag}
+              title={
+                <>
+                  {t("orderDetail.titleWord")}{" "}
+                  <span className="font-mono tabular-nums text-primary">
+                    № {order.orderNumber}
+                  </span>
+                </>
+              }
+              badges={
+                <>
+                  <OrderStatusBadge
+                    status={order.status}
+                    fulfillmentMode={order.fulfillmentMode}
+                  />
+                  {headerIntakeIntent && canSeeIntakeAttention ? (
+                    <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-400/12 dark:text-amber-200">
+                      {t("orders.attention.intakeTitle")}
+                      {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
+                    </span>
+                  ) : null}
+                  <OrderFlagBadges
+                    orderType={order.orderType}
+                    status={order.status}
+                  />
+                  <DeadlineBadge
+                    deliveryScheduledAt={order.deliveryScheduledAt}
+                    deliveryWindowEnd={order.deliveryWindowEnd}
+                    deliveryWindowKind={order.deliveryWindowKind}
+                    promisedAt={order.promisedAt}
+                    readyAt={order.readyAt}
+                    status={order.status}
+                    deliveredAt={order.deliveredAt}
+                    completedAt={order.completedAt}
+                    fulfillmentMode={order.fulfillmentMode}
+                    pickedUpAt={order.pickedUpAt}
+                  />
+                </>
+              }
+            />
+            <div className="mt-0.5 flex flex-wrap items-center gap-2.5 text-sm">
               <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                 <Calendar className="size-3.5 shrink-0" aria-hidden />
                 {formatDateTime(order.createdAt)}

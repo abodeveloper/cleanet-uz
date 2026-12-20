@@ -11231,6 +11231,7 @@ export const uzLatn = {
     },
     createDialog: { description: "Mijoz ma'lumotlarini kiriting" },
     detail: {
+      headerHint: 'Mijoz ma’lumotlari, buyurtmalari va to‘lovlari',
       title: 'Mijoz profili',
       description: "Mijoz ma'lumotlari va qarzi",
       debt: 'Qarz',
@@ -11890,6 +11891,7 @@ export const uzLatn = {
         "Ism, telefon, parol va rol — oylik keyin xodim sahifasidan tayinlanadi",
     },
     detail: {
+      headerHint: 'Xodim ma’lumotlari, hisobi va natijalari',
       title: 'Xodim profili',
       profileCardTitle: 'Shaxsiy ma’lumotlar',
       description: 'Rol, hisob, ish haqi va bog‘lanishlar',
@@ -12445,6 +12447,7 @@ export const uzLatn = {
     },
     editTitle: "Korxona ma'lumotlarini tuzatish",
     detail: {
+      headerHint: 'Korxona ma’lumotlari, obunasi va sozlamalari',
       profileTitle: "Korxona ma'lumotlari",
       pageDescription:
         'Korxonaning holati, faolligi va joriy sozlamalari shu sahifada jamlangan.',
@@ -15237,6 +15240,7 @@ export const uzLatn = {
       app: 'Mijoz ilovasi (Kabinet)',
     },
     form: {
+      editHint: 'Aksiya shartlarini o‘zgartirish',
       stepIdentityCode: 'Nomi va kodi',
       stepIdentityChannel: 'Nomi va qayerdan',
       stepIdentityReferral: 'Nomi va taklif qilganga',
