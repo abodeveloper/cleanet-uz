@@ -10,9 +10,10 @@ import { formatShortId } from '@/modules/orders';
 import { placeWithArea } from '@/modules/orders/utils/physical-locations';
 import { dryingState } from '@/pages/tasks/drying-state';
 
-type StageKey = 'washQueue' | 'washing' | 'extra' | 'drying' | 'packQueue' | 'packaging';
+type StageKey = 'washQueue' | 'washing' | 'drying' | 'extra' | 'packQueue' | 'packaging';
 
-const STAGES: StageKey[] = ['washQueue', 'washing', 'extra', 'drying', 'packQueue', 'packaging'];
+// Quritish ishdan OLDIN: ho'l parda dazmollanmaydi (egasi, 2026-12-20).
+const STAGES: StageKey[] = ['washQueue', 'washing', 'drying', 'extra', 'packQueue', 'packaging'];
 
 const STEPS: Record<StageKey, ItemStep[]> = {
   washQueue: ['wash_queue'],
@@ -58,20 +59,20 @@ export function ItemStatusBoard({ line, board }: { line: WorkshopLineView; board
       to: workshopLinePath(line.id, 'wash'),
     },
     {
-      key: 'extra',
-      label: t('linePage.status.extra'),
-      value: total('extra'),
-      to: line.steps.find((s) => s.kind === 'work')
-        ? workshopLinePath(line.id, line.steps.find((s) => s.kind === 'work')!.key)
-        : workshopLinePath(line.id),
-    },
-    {
       key: 'drying',
       label: t('linePage.status.drying'),
       value: total('drying'),
       // Son — hamma quriyotgan: gilam qadoqlashga, parda dazmolga boradi. Ikkovi
       // ham shu sahifadagi ro'yxatda; qadoqlash sahifasida faqat o'ziniki.
       to: `#${DRYING_LIST}`,
+    },
+    {
+      key: 'extra',
+      label: t('linePage.status.extra'),
+      value: total('extra'),
+      to: line.steps.find((s) => s.kind === 'work')
+        ? workshopLinePath(line.id, line.steps.find((s) => s.kind === 'work')!.key)
+        : workshopLinePath(line.id),
     },
     {
       key: 'packQueue',

@@ -11313,7 +11313,7 @@ export const en: TranslationSchema = {
       extra: 'Extra work',
       drying: 'Drying',
       dryingList: 'Items drying',
-      dryingHint: 'Where and for how long. Some kinds have no drying time — drying is not expected',
+      dryingHint: 'When the time is up, the item moves to the next job’s queue by itself',
       dryingNoTimer: 'No time set',
       dryingNoPlace: 'No drying place written',
       packQueue: 'Pack queue',

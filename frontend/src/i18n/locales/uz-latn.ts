@@ -11379,7 +11379,7 @@ export const uzLatn = {
       extra: 'Qo‘shimcha ish',
       drying: 'Qurimoqda',
       dryingList: 'Quritishdagi buyumlar',
-      dryingHint: 'Qayerda, qancha vaqtdan. Ba’zi buyumlarda vaqt sozlanmagan — quritish kutilmaydi',
+      dryingHint: 'Vaqti to‘lgan buyum keyingi ish navbatiga o‘zi o‘tadi',
       dryingNoTimer: 'Vaqt belgilamagani',
       dryingNoPlace: 'Quritish joyi yozilmagan',
       packQueue: 'Qadoqlash navbati',

@@ -120,8 +120,8 @@ function Items({
   return (
     <ul className="-my-3 divide-y divide-border/70">
       {items.map((c) => (
-        <li key={c.key} data-kind={c.name} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4">
-          <span className="flex min-w-0 items-center gap-2.5 sm:w-48 sm:shrink-0">
+        <li key={c.key} data-kind={c.name} className="relative flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4">
+          <span className="flex min-h-9 min-w-0 items-center gap-2.5 max-sm:pr-24 sm:w-48 sm:shrink-0">
             <ServiceArt flat name={c.name} kind={c.kind} size={28} />
             <span className="truncate text-sm font-medium">{c.name}</span>
           </span>
@@ -155,7 +155,7 @@ function Items({
             type="button"
             variant="outline"
             size="sm"
-            className="shrink-0 self-start sm:self-center"
+            className="shrink-0 max-sm:absolute max-sm:right-0 max-sm:top-2"
             onClick={() => onEditPath(c.key)}
           >
             <Pencil className="size-3.5" />

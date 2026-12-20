@@ -11345,7 +11345,7 @@ export const uzCyrl: TranslationSchema = {
       extra: 'Қўшимча иш',
       drying: 'Қуримоқда',
       dryingList: 'Қуритишдаги буюмлар',
-      dryingHint: 'Қаерда, қанча вақтдан. Баъзи буюмларда вақт созланмаган — қуритиш кутилмайди',
+      dryingHint: 'Вақти тўлган буюм кейинги иш навбатига ўзи ўтади',
       dryingNoTimer: 'Вақт белгиланмагани',
       dryingNoPlace: 'Қуритиш жойи ёзилмаган',
       packQueue: 'Қадоқлаш навбати',

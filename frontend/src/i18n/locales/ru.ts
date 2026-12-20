@@ -11320,7 +11320,7 @@ export const ru: TranslationSchema = {
       extra: 'Доп. работа',
       drying: 'Сушится',
       dryingList: 'Вещи на сушке',
-      dryingHint: 'Где и сколько уже. У части вещей время не задано — сушка не ожидается',
+      dryingHint: 'Когда время выйдет, вещь сама перейдёт в очередь следующей работы',
       dryingNoTimer: 'Время не задано',
       dryingNoPlace: 'Место сушки не указано',
       packQueue: 'Очередь упаковки',

@@ -16,7 +16,7 @@ export function DryingTimeFields() {
         max={72}
         inputMode="numeric"
         placeholder="0"
-        className="w-20 text-center"
+        className="w-16 text-center sm:w-20"
         {...register('dryHours')}
       />
       <span>{t('servicesPage.category.dryHours')}</span>
@@ -28,7 +28,7 @@ export function DryingTimeFields() {
         step={5}
         inputMode="numeric"
         placeholder="0"
-        className="ml-2 w-20 text-center"
+        className="w-16 text-center sm:ml-2 sm:w-20"
         {...register('dryMinutes')}
       />
       <span>{t('servicesPage.category.dryMinutes')}</span>
