@@ -474,7 +474,7 @@ function Person({
 function EmptyState() {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/80 px-6 pb-8 pt-4 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-6 pb-8 pt-4 shadow-[var(--shadow-card)] text-center">
       <SceneIllustration scene="moneyEmpty" className="max-w-[220px]" />
       <p className="text-sm font-semibold">{t('payday.emptyTitle')}</p>
       <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{t('payday.emptyBody')}</p>

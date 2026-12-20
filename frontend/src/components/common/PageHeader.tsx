@@ -271,7 +271,7 @@ export function EmptyState({
     );
   }
   return (
-    <Card className="border-dashed border-border/70 bg-gradient-to-b from-card to-muted/25 shadow-[var(--shadow-card)]">
+    <Card>
       <CardContent
         className={cn(
           'flex flex-col items-center justify-center px-6 text-center',

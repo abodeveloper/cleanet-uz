@@ -246,6 +246,9 @@ Palette from the logo: green, black, white.
   (`segmentTabsShell`). A table wider than the page pins its main column (`pinned` on
   `TableHead` and `TableCell`). Rejected: a separate card for the search with white selects
   («Aksiya SMS:…» was cut), tabs stretched over the full row.
+- A card standing on the page is plain `Card`: white, solid line (owner, 2026-12-20). No
+  dashed line, fade to grey or see-through fill there: it melted into the page. Dashed is only
+  for an «add» button. Rejected: the faded dashed card `EmptyState` used to draw.
 - Every order stage has its own colour and icon in the status badge. A restyle never drops
   icons, warnings or units that were already there.
 - Date range: presets plus a two-month calendar (`range-calendar.tsx`, one month on a

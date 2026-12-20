@@ -288,7 +288,7 @@ export function AiAssistantLogsSection() {
 
   return (
     <section className="space-y-4">
-      <Card className="border-border/70 bg-gradient-to-br from-card to-muted/20 shadow-[var(--shadow-card)]">
+      <Card>
         <CardContent className="flex items-start gap-3 p-4 sm:p-5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <MessagesSquare className="size-5" />
