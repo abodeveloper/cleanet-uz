@@ -3490,7 +3490,7 @@ export class OrderQueryService {
         break;
       case OrderLifecycleStatus.QUEUED:
         stageStart = order.pickedUpAt ?? order.storedAt ?? order.createdAt;
-        hints.push('Sex navbatida — yuvishni kutmoqda.');
+        hints.push('Tsex navbatida — yuvishni kutmoqda.');
         break;
       case OrderLifecycleStatus.WASHING:
         stageStart = order.pickedUpAt ?? order.createdAt;
@@ -4577,7 +4577,7 @@ export class OrderQueryService {
         COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
       );
       if (!allowed) {
-        throw new ForbiddenException("Sexdan berish sahifasiga ruxsat yo'q");
+        throw new ForbiddenException("Tsexdan berish sahifasiga ruxsat yo'q");
       }
       return;
     }

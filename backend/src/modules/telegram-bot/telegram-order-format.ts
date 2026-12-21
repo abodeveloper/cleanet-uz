@@ -82,8 +82,8 @@ export function customerFacingStatus(
         : pickupMode === OrderLogisticsMode.CUSTOMER
           ? {
               emoji: '📝',
-              title: L('Sexga olib kelishingiz kutilmoqda', 'Ждём заказ в цехе', 'Waiting for you to drop it off'),
-              hint: L('Buyurtmangizni sexga olib keling — qabul qilgach yuvishni boshlaymiz.', 'Привезите заказ в цех — после приёма начнём стирку.', 'Bring your order to the workshop — we start washing once it is checked in.'),
+              title: L('Bizga olib kelishingiz kutilmoqda', 'Ждём заказ в цехе', 'Waiting for you to drop it off'),
+              hint: L('Buyurtmangizni bizga olib keling — qabul qilgach yuvishni boshlaymiz.', 'Привезите заказ в цех — после приёма начнём стирку.', 'Bring your order to the workshop — we start washing once it is checked in.'),
             }
           : {
               emoji: '📝',
@@ -107,7 +107,7 @@ export function customerFacingStatus(
     case OrderLifecycleStatus.PENDING_INTAKE:
       return {
         emoji: '🏭',
-        title: L('Sexga yetib keldi', 'Заказ в цехе', 'Arrived at the workshop'),
+        title: L('Yuvishga qabul qilindi', 'Заказ в цехе', 'Arrived at the workshop'),
         hint: L('Buyurtmangiz qabul qilinmoqda — tez orada ish boshlanadi.', 'Заказ принимают — скоро начнём работу.', 'Your order is being checked in — work will start soon.'),
       };
     case OrderLifecycleStatus.QUEUED:
@@ -134,7 +134,7 @@ export function customerFacingStatus(
       return {
         emoji: '💧',
         title: L('Hozir yuvilmoqda', 'Сейчас стирается', 'Being washed now'),
-        hint: L('Buyurtmangiz sexda yuvilmoqda.', 'Ваш заказ стирается в цехе.', 'Your order is being washed at the workshop.'),
+        hint: L('Buyurtmangiz yuvilmoqda.', 'Ваш заказ стирается в цехе.', 'Your order is being washed at the workshop.'),
       };
     case OrderLifecycleStatus.WASHED:
       return {
@@ -244,7 +244,7 @@ export function customerOrderStatus(order: {
     return {
       emoji: '✅',
       title: L('Olib ketishga tayyor', 'Готов к выдаче', 'Ready for pickup'),
-      hint: L('Buyurtmangizni sexdan olib ketishingiz mumkin.', 'Заказ можно забрать в цехе.', 'You can collect your order at the workshop.'),
+      hint: L('Buyurtmangizni bizdan olib ketishingiz mumkin.', 'Заказ можно забрать в цехе.', 'You can collect your order at the workshop.'),
     };
   }
   if (!onSite && order.status === OrderLifecycleStatus.IN_TRANSIT) {
@@ -293,7 +293,7 @@ export function customerItemsEmptyText(order: {
   }
   if (order.pickupMode === OrderLogisticsMode.CUSTOMER) {
     return L(
-      'Buyumlarni sexga olib kelganingizda o‘lchab, ro‘yxatga kiritamiz — narx shu yerda chiqadi.',
+      'Buyumlarni bizga olib kelganingizda o‘lchab, ro‘yxatga kiritamiz — narx shu yerda chiqadi.',
       'Когда вы привезёте изделия в цех, мы их измерим — цена появится здесь.',
       'We will measure the items when you bring them to the workshop — the price will appear here.',
     );

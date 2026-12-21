@@ -275,7 +275,7 @@ export class WashLinesService {
       select: ['id', 'fullName', 'role', 'workshopJobs', 'workshopWorks'],
     });
     if (!worker || !isWorkshopRole(worker.role)) {
-      throw new NotFoundException('Sex xodimi topilmadi');
+      throw new NotFoundException('Tsex xodimi topilmadi');
     }
     const company = await manager.findOneOrFail(Company, {
       where: { id: companyId },

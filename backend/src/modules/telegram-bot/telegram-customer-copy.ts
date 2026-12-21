@@ -1096,16 +1096,16 @@ export const CUSTOMER_COPY = {
 
   orderAskMode: () =>
     [
-      head(L('Qayerda yuvamiz?', 'Где стираем?')),
+      head(L('Qanday yuvamiz?', 'Где стираем?')),
       '',
       card([
-        `<b>${esc(L('Sexda', 'В цехе'))}</b> — ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
+        `<b>${esc(L('Olib ketib yuvish', 'В цехе'))}</b> — ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
         `<b>${esc(L('Joyida', 'На месте'))}</b> — ${esc(L('yuvuvchi manzilingizga keladi', 'мойщик приедет к вам'))}`,
       ]),
     ].join('\n'),
 
   /** Tugmada emoji bilan, xulosa kartasida (`icon: false`) — oddiy so'z. */
-  modeWorkshop: (icon = true) => `${icon ? '🏭 ' : ''}${L('Sexda', 'В цехе')}`,
+  modeWorkshop: (icon = true) => `${icon ? '🏭 ' : ''}${L('Olib ketib yuvish', 'В цехе')}`,
   modeOnSite: (icon = true) => `${icon ? '🏠 ' : ''}${L('Joyida', 'На месте')}`,
 
   orderAskServices: (selected: number) =>

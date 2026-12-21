@@ -2,7 +2,7 @@ import { toLatin } from '../../driver-tracking/geo-place-rules';
 import { numbersGrounded } from '../analytics/weekly-brief-rules';
 
 export const WORKSHOP_BRIEF_PROMPT = `
-Siz gilam va to'qimachilik yuvish sexining tahlilchisisiz. Rahbarga bitta bo'lim haqida QISQA xulosa yozing.
+Siz gilam va to'qimachilik yuvish tsexining tahlilchisisiz. Rahbarga bitta bo'lim haqida QISQA xulosa yozing.
 QOIDALAR:
 1) 2–4 gap, bitta xatboshi. Oddiy matn — ro'yxat, sarlavha, markdown YO'Q.
 2) Tartib: buyumlar qayerda kutyapti → nega → nima qilish kerak.

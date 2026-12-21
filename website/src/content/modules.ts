@@ -27,7 +27,7 @@ const logistics: Localized = {
   uz: {
     slug: 'logistika',
     meta: {
-      title: "Haydovchilar va logistika dasturi — gilam yuvish sexi uchun | Cleanet",
+      title: "Haydovchilar va logistika dasturi — gilam yuvish tsexi uchun | Cleanet",
       description:
         "Haydovchilarni xaritada kuzatish, buyurtmalarni avtomatik taqsimlash, reys tartibi va yetib borish vaqti, kechikish ogohlantirishi, GPS tracker va mashinalar nazorati.",
     },
@@ -45,11 +45,11 @@ const logistics: Localized = {
       { title: "Taqsimlash — sozlanadi", text: "Qo'lda, tavsiya yoki avtomatik. Avtomatik rejimda buyurtma ishdagi, mashinasi bo'sh va yo'li yaqin haydovchiga beriladi." },
       { title: 'Reys va yetib borish vaqti', text: "Haydovchi bugungi manzillarini tartib bilan ko'radi: «~14:20 yetib borasiz · 4,2 km». Tizim qulayroq tartibni tavsiya qiladi." },
       { title: "«Yetib keldim» va mijozga xabar", text: "Haydovchi yetib kelganini tugma bilan yoki joydan aniqlaydi. Yetkazishda mijozga Telegram'da xabar boradi." },
-      { title: "To'xtash va sexga qaytish", text: "Yoqilg'i, tushlik, ta'mir — sabab va vaqt bilan. Mashina to'lsa «Sexga qaytaman», qolgan manzillar keyingi reysga." },
+      { title: "To'xtash va tsexga qaytish", text: "Yoqilg'i, tushlik, ta'mir — sabab va vaqt bilan. Mashina to'lsa «Tsexga qaytaman», qolgan manzillar keyingi reysga." },
       { title: 'Nechta haydovchi kerak', text: "Bugungi manzillar va qolgan vaqtdan hisoblaydi. Yetmasa — «Haydovchilarni chaqirish» bitta tugmada." },
       { title: "Muammolar ro'yxati", text: "Kechikkan, signal yo'q, mijoz topilmagan, qaytarish so'rovi — har biri o'z tugmasi bilan: boshqaga berish, qo'ng'iroq, yangi vaqt." },
       { title: 'GPS tracker va mashinalar', text: "Kun yo'lini qayta ko'rish, to'xtashlar, tezlik chegarasi, ish vaqtidan tashqari harakat va kechqurun bazaga qaytmagan mashina." },
-      { title: "Xizmat hududi", text: "Sex atrofidagi doira: manzil qidiruvi avval shu hududdan izlaydi, uzoqdagi so'rov belgilanadi yoki rad etiladi." },
+      { title: "Xizmat hududi", text: "Tsex atrofidagi doira: manzil qidiruvi avval shu hududdan izlaydi, uzoqdagi so'rov belgilanadi yoki rad etiladi." },
     ],
     gallery: [
       { screen: 'vehicles', title: 'Mashinalar', text: "Har mashinaning holati, kim haydayapti va tracker aloqasi bir jadvalda." },

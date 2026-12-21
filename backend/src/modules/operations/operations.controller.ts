@@ -24,7 +24,7 @@ export class OperationsController {
   @Get('workshop')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({
-    summary: 'Sex: yuvuvchi va qadoqlovchilarning jonli holati',
+    summary: 'Tsex: yuvuvchi va qadoqlovchilarning jonli holati',
   })
   getWorkshop(@Query('washLine') washLine?: string) {
     return this.operationsService.getWorkshop(washLine);
@@ -33,7 +33,7 @@ export class OperationsController {
   @Get('workshop/overview')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({
-    summary: 'Sex, umumiy: bo‘limlar va sexdagi buyurtmalar, e’tibor kerak',
+    summary: 'Tsex, umumiy: bo‘limlar va tsexdagi buyurtmalar, e’tibor kerak',
   })
   getWorkshopOverview() {
     return this.operationsService.getWorkshopOverview();

@@ -117,7 +117,7 @@ export function durationText(hours: number): string {
 }
 
 const STAGE_LABEL: Record<string, string> = {
-  pending_intake: 'Sexga qabul',
+  pending_intake: 'Tsexga qabul',
   before_work: 'Qo‘shimcha ish',
   wash_queue: 'Yuvish navbati',
   washing: 'Yuvish',
@@ -156,7 +156,7 @@ export function judgeStuckStages(rows: StuckStageRow[]): HealthFinding | null {
     title:
       stuck.length === 1
         ? `«${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida ${total} ta buyum odatdagidan uzoq turibdi`
-        : `Sexda ${total} ta buyum odatdagidan uzoq turibdi — ko‘pi «${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida`,
+        : `Tsexda ${total} ta buyum odatdagidan uzoq turibdi — ko‘pi «${STAGE_LABEL[worst.stage] ?? worst.stage}» bosqichida`,
     facts:
       stuck.length === 1
         ? [
@@ -232,7 +232,7 @@ export function judgeLateCompletion(
       m.prevCompleted > 0 ? `Solishtirish uchun: ${trend(prev, cur)}` : '',
     ].filter(Boolean),
     action:
-      'Qaysi bosqich sekinlashtirayotganini «Buyurtmalar hisoboti»dagi bosqich vaqtlaridan aniqlang; tayyor bo‘lish muddati sozlamasi real sex tezligiga mosmi — tekshiring.',
+      'Qaysi bosqich sekinlashtirayotganini «Buyurtmalar hisoboti»dagi bosqich vaqtlaridan aniqlang; tayyor bo‘lish muddati sozlamasi real tsex tezligiga mosmi — tekshiring.',
     href: '/reports/orders',
   };
 }
@@ -662,7 +662,7 @@ export function judgeCustomerQueues(
           ]
         : [],
     action:
-      '«Murojaatlar → Javob kutmoqda» dagilarga hozir javob bering — kutgan mijoz boshqa sexga buyurtma beradi.',
+      '«Murojaatlar → Javob kutmoqda» dagilarga hozir javob bering — kutgan mijoz boshqa tsexga buyurtma beradi.',
     href: m.requests > 0 ? '/order-requests' : '/follow-ups/quality',
   };
 }
@@ -715,7 +715,7 @@ export function sortFindings(findings: HealthFinding[]): HealthFinding[] {
 }
 
 const AREA_LABEL: Record<HealthArea, string> = {
-  workshop: 'Sex va muddatlar',
+  workshop: 'Tsex va muddatlar',
   quality: 'Sifat',
   sales: 'Savdo',
   money: 'Pul',

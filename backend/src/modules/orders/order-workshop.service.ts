@@ -204,7 +204,7 @@ export class OrderWorkshopService {
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
 
     if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
-      throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+      throw new BadRequestException('Bu amal faqat olib ketib yuviladigan buyurtmalar uchun');
     }
     if (order.workshopReleasedAt) {
       return;
@@ -223,7 +223,7 @@ export class OrderWorkshopService {
       }
     } else if (order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY) {
       throw new BadRequestException(
-        'Avval yetkazishni rejalashtiring — keyin sexdan beriladi',
+        'Avval yetkazishni rejalashtiring — keyin tsexdan beriladi',
       );
     }
 
@@ -245,7 +245,7 @@ export class OrderWorkshopService {
 
     if (!asDriver && !asStaff) {
       throw new ForbiddenException(
-        'Sexdan berib yuborishga ruxsat yo‘q — huquqli xodim yoki tayinlangan haydovchi',
+        'Tsexdan berib yuborishga ruxsat yo‘q — huquqli xodim yoki tayinlangan haydovchi',
       );
     }
 
@@ -262,7 +262,7 @@ export class OrderWorkshopService {
         order.workshopDispatchDriverById === user.userId
       ) {
         throw new BadRequestException(
-          'Bir xil odam sex va haydovchi tomonini tasdiqlay olmaydi',
+          'Bir xil odam tsex va haydovchi tomonini tasdiqlay olmaydi',
         );
       }
       patch.workshopDispatchStaffAt = now;
@@ -277,7 +277,7 @@ export class OrderWorkshopService {
         order.workshopDispatchStaffById === user.userId
       ) {
         throw new BadRequestException(
-          'Bir xil odam sex va haydovchi tomonini tasdiqlay olmaydi',
+          'Bir xil odam tsex va haydovchi tomonini tasdiqlay olmaydi',
         );
       }
       patch.workshopDispatchDriverAt = now;
@@ -411,7 +411,7 @@ export class OrderWorkshopService {
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
 
     if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
-      throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+      throw new BadRequestException('Bu amal faqat olib ketib yuviladigan buyurtmalar uchun');
     }
     if (order.deliveryMode === OrderLogisticsMode.CUSTOMER) {
       throw new BadRequestException(
@@ -445,7 +445,7 @@ export class OrderWorkshopService {
 
     if (asStaff) {
       if (!order.workshopDispatchStaffAt) {
-        throw new BadRequestException('Sex hali topshirishni tasdiqlamagan');
+        throw new BadRequestException('Tsex hali topshirishni tasdiqlamagan');
       }
       patch.workshopDispatchStaffAt = null;
       patch.workshopDispatchStaffById = null;
@@ -786,7 +786,7 @@ export class OrderWorkshopService {
     }
     if (!isOnSite && user.role === UserRole.ON_SITE_WASHER) {
       throw new ForbiddenException(
-        'Sex buyumiga faqat sex yuvuvchisi qo‘shila oladi',
+        'Tsex buyumiga faqat tsex yuvuvchisi qo‘shila oladi',
       );
     }
     await assertWashLine(

@@ -732,7 +732,7 @@ export function locationRejection(input: {
   if (reason === 'low_accuracy') {
     return `Joylashuv aniq emas (±${Math.round(input.accuracy ?? 0)} m). GPSni yoqing, ochiq joyga chiqing va qaytadan urining.`;
   }
-  return `Siz sex hududida emassiz — ${distanceLabel(input.distance ?? 0)} uzoqdasiz. Davomat faqat sexda belgilanadi.`;
+  return `Siz tsex hududida emassiz — ${distanceLabel(input.distance ?? 0)} uzoqdasiz. Davomat faqat tsexda belgilanadi.`;
 }
 
 // ── Kun holati ──────────────────────────────────────────────────────────

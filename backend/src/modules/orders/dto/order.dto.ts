@@ -809,7 +809,7 @@ export class AddItemsAtIntakeLineDto {
 
   @ApiPropertyOptional({
     description:
-      'Bitta buyum vazni (kg) — faqat kg xizmatda; bo‘sh bo‘lsa sexda tortiladi',
+      'Bitta buyum vazni (kg) — faqat kg xizmatda; bo‘sh bo‘lsa tsexda tortiladi',
   })
   @IsOptional()
   @Type(() => Number)
@@ -897,7 +897,7 @@ export class ConfirmIntakeDto {
    * Majburiyligi korxona sozlamasidan (`field_rules.intake_location`).
    */
   @ApiPropertyOptional({
-    description: 'Sexdagi joy (masalan "2-blok, 5-qator")',
+    description: 'Tsexdagi joy (masalan "2-blok, 5-qator")',
   })
   @IsOptional()
   @IsString()
@@ -910,7 +910,7 @@ export class ConfirmIntakeDto {
    * olinadi; umuman yuborilmasa — hudud bitta deb hisoblanadi.
    */
   @ApiPropertyOptional({
-    description: "Hudud bo'yicha sexdagi joy: { [areaId | 'default']: joy }",
+    description: "Hudud bo'yicha tsexdagi joy: { [areaId | 'default']: joy }",
     example: { default: '12' },
   })
   @IsOptional()
@@ -922,7 +922,7 @@ export class ConfirmIntakeDto {
    * adyol B ga. Kalit — buyum id'si; yo'q kalitga `areaLocations` / `intakeLocation`.
    */
   @ApiPropertyOptional({
-    description: "Buyum bo'yicha sexdagi joy: { [itemId]: joy }",
+    description: "Buyum bo'yicha tsexdagi joy: { [itemId]: joy }",
   })
   @IsOptional()
   @IsObject()
@@ -979,7 +979,7 @@ export class UpdateIntakeLocationDto {
    * «ixtiyoriy» bo'lsa bo'sh yuborish joyni tozalaydi.
    */
   @ApiPropertyOptional({
-    description: 'Sexdagi joy (masalan "2-blok, 5-qator")',
+    description: 'Tsexdagi joy (masalan "2-blok, 5-qator")',
   })
   @IsOptional()
   @IsString()
@@ -1093,7 +1093,7 @@ export class RecordPickupLineDto {
 
   @ApiPropertyOptional({
     description:
-      'Bitta buyum vazni (kg) — faqat kg xizmatda; bo‘sh bo‘lsa sexda tortiladi',
+      'Bitta buyum vazni (kg) — faqat kg xizmatda; bo‘sh bo‘lsa tsexda tortiladi',
   })
   @IsOptional()
   @Type(() => Number)

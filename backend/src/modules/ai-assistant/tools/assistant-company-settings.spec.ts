@@ -49,7 +49,7 @@ describe('company_settings matni', () => {
 
   it('rahbar alohida, qolgan rollar nomi bilan', () => {
     const text = formatCompanySettings(base);
-    expect(text).toContain('- Sexga qabul qilish: rahbar + Qadoqlovchi');
+    expect(text).toContain('- Tsexga qabul qilish: rahbar + Qadoqlovchi');
     expect(text).toContain('- Chiqimni tasdiqlash: faqat rahbar');
   });
 

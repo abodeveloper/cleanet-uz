@@ -119,7 +119,7 @@ export class WorkshopBriefService {
     });
     const names = staff.map((u) => u.fullName);
     return this.systemText.write(companyId, {
-      label: 'Sex xulosasi',
+      label: 'Tsex xulosasi',
       systemInstruction: `${WORKSHOP_BRIEF_PROMPT}\n9) ${hint}`,
       userText: `MA'LUMOT:\n<<<\n${facts}\n>>>\n\nShu ma'lumotdan xulosa yozing.`,
       accept: (text) => acceptWorkshopBrief(text, facts, names),
@@ -129,7 +129,7 @@ export class WorkshopBriefService {
 
 const factsOf = (line: WorkshopAnalysis) =>
   formatLineAnalysis(
-    line.name ?? (line.id === 'none' ? 'Bo‘limsiz buyumlar' : 'Sex'),
+    line.name ?? (line.id === 'none' ? 'Bo‘limsiz buyumlar' : 'Tsex'),
     line.analysis,
     (s) => sanitizePromptText(s, 60),
   );

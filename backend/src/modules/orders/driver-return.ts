@@ -56,7 +56,7 @@ export function assertDriverCanHandBack(state: HandBackState): void {
     throw new BadRequestException(
       state.leg === 'pickup'
         ? 'Faqat hali yo‘lga chiqilmagan olib kelishni qaytarish mumkin'
-        : 'Faqat hali sexdan olinmagan yetkazishni qaytarish mumkin',
+        : 'Faqat hali tsexdan olinmagan yetkazishni qaytarish mumkin',
     );
   }
 }

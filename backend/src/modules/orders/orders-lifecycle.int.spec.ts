@@ -2078,7 +2078,7 @@ describe('Qabulda buyum kelmadi', () => {
     // O'CHIRILMAYDI — bu nomuvofiqlik dalili.
     expect(item.itemStatus).toBe(OrderLifecycleStatus.LOST);
     expect(item.lostFromStatus).toBe(OrderLifecycleStatus.PENDING_INTAKE);
-    expect(item.lostReason).toContain('Sexga yetib kelmadi');
+    expect(item.lostReason).toContain('Tsexga yetib kelmadi');
     expect(item.lostReason).toContain('Haydovchi 2 ta dedi');
     // Mijoz kelmagan buyum uchun to'lamaydi.
     expect(Number((await readOrder(id)).totalAmount)).toBe(100000);
@@ -2093,7 +2093,7 @@ describe('Qabulda buyum kelmadi', () => {
     );
 
     const item = (await itemsOf(id)).find((i) => i.id === a.id)!;
-    expect(item.lostReason).toBe('Sexga yetib kelmadi (qabulda aniqlandi)');
+    expect(item.lostReason).toBe('Tsexga yetib kelmadi (qabulda aniqlandi)');
   });
 
   it('jurnalga alohida hodisa turi bilan yoziladi', async () => {
@@ -3153,7 +3153,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     );
     await expect(
       confirm({ areaLocations: { default: 'R1', [softIntake]: 'Z' } }),
-    ).rejects.toThrow('Sexdagi qabul joyi');
+    ).rejects.toThrow('Qabul joyi');
     await confirm({ areaLocations: { default: 'R1', [softIntake]: 'b' } });
 
     const after = await itemsOf(id);
@@ -3182,7 +3182,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     await toIntake();
     await expect(
       confirm({ areaLocations: { default: 'R1' }, itemLocations: { [chair.id]: 'Z' } }),
-    ).rejects.toThrow('Sexdagi qabul joyi');
+    ).rejects.toThrow('Qabul joyi');
     await confirm({ areaLocations: { default: 'R1', [softIntake]: 'b' } });
 
     // Ekranlar kod yonida joy nomini oladi: «Nozik qabuli · B», umumiyda — faqat kod.

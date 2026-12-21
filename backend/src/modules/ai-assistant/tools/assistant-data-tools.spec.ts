@@ -272,7 +272,7 @@ describe('AssistantDataToolsService', () => {
       deliveryScheduledAt: null,
       cancelledAt: null,
       cancelReason: null,
-      delayHints: ['Sex navbatida — yuvishni kutmoqda.'],
+      delayHints: ['Tsex navbatida — yuvishni kutmoqda.'],
       stageElapsedMinutes: 120,
       isDeliveryLate: false,
     });
@@ -441,7 +441,7 @@ describe('AssistantDataToolsService', () => {
     expect(results[0].summary).toContain('[JIDDIY]');
     expect(results[0].summary).toContain('Sahifa: Yo‘qotishlar');
     expect(results[0].summary).toContain(
-      'Muammo topilmagan sohalar: Sex va muddatlar',
+      'Muammo topilmagan sohalar: Tsex va muddatlar',
     );
     expect(results[0].summary).toContain('Tekshirib bo‘lmadi');
   });

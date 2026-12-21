@@ -1262,7 +1262,7 @@ export class PayrollService {
     });
     if (place && isCashierHeld(place, user)) {
       throw new ForbiddenException(
-        'Sexdagi kassadan oylikni kassir beradi — o‘z kassangiz, karta yoki bankni tanlang',
+        'Tsexdagi kassadan oylikni kassir beradi — o‘z kassangiz, karta yoki bankni tanlang',
       );
     }
   }

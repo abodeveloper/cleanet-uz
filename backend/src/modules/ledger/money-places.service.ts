@@ -776,7 +776,7 @@ export class MoneyPlacesService {
           fromPlaceId: placeId,
           toPlaceId: mainId,
           amount,
-          note: 'Rahbar ilgari qabul qilgan pul — sexdagi qutida turibdi',
+          note: 'Rahbar ilgari qabul qilgan pul — tsexdagi qutida turibdi',
         },
         user,
       );

@@ -914,7 +914,7 @@ export class OperationsService {
            FROM orders
           WHERE company_id = $1 AND fulfillment_mode::text = $3 AND pickup_mode::text = $4
             AND driver_id IS NOT NULL AND picked_up_at >= $2
-            -- Sexga topshirilgan, lekin qabul tasdiqlanmagan — hali «bajarildi» emas.
+            -- Tsexga topshirilgan, lekin qabul tasdiqlanmagan — hali «bajarildi» emas.
             AND NOT (status::text = 'pending_intake' AND intake_reason::text = 'pickup')
           GROUP BY driver_id
          UNION ALL

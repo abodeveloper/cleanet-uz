@@ -336,7 +336,7 @@ describe('mijoz boti AI — joyida narx', () => {
     expect(e?.unitPrice).toBe(25000);
     expect(e?.total).toBe(300000);
   });
-  it('tur aytilmasa — sex narxi', () => {
+  it('tur aytilmasa — tsex narxi', () => {
     const e = estimateTotal(
       {
         estimateServiceId: 'svc-both',
@@ -1542,13 +1542,13 @@ describe('mijoz boti AI — muomala va uslub', () => {
     expect('reply' in j && j.reply.answer).toBe('Ha, gilam yuvamiz.');
   });
 
-  it('prompt: «usta» emas «yuvuvchi»; sexda/joyida mijoz tilida; narx ro‘yxat bo‘lib', () => {
+  it('prompt: «usta» emas «yuvuvchi»; olib ketib/joyida mijoz tilida; narx ro‘yxat bo‘lib', () => {
     const p = systemPrompt(facts());
     expect(p).toMatch(/«usta» DEMANG — «yuvuvchi»/);
     expect(p).not.toMatch(/usta uy/);
     expect(p).toMatch(/har xizmat ALOHIDA qatorda/);
     expect(p).toMatch(/UMUMIY gap QO'SHMANG/);
-    expect(p).toMatch(/sexda — olib ketamiz/);
+    expect(p).toMatch(/olib ketib yuvish — olib ketamiz/);
   });
 
   it('namunalarda raqam yo‘q — model narxni faqat MA’LUMOT dan oladi', () => {
@@ -1566,7 +1566,7 @@ describe('mijoz boti AI — tezkor va standart', () => {
   it('ma’lumot: tezkor muddati standart bilan yonma-yon, narx aytilmaydi', () => {
     const t = factsText(facts({ leadDays: 3, expressLeadDays: 1 }));
     expect(t).toContain(
-      'Tezkor xizmat (faqat sexda yuvishda): bor — odatda buyum olingandan keyin 1 ish kuni ichida; standart — buyum olingandan keyin 3 ish kuni ichida; tezkor narxini operator tasdiqlaydi.',
+      'Tezkor xizmat (faqat olib ketib yuvishda): bor — odatda buyum olingandan keyin 1 ish kuni ichida; standart — buyum olingandan keyin 3 ish kuni ichida; tezkor narxini operator tasdiqlaydi.',
     );
     expect(
       expressFactsText({ leadDays: 1, expressLeadDays: 0, services: SERVICES }),
@@ -1716,10 +1716,10 @@ describe('mijoz boti AI — tezkor narxi katalogdan', () => {
       facts({ services: priced, leadDays: 3, expressLeadDays: 1 }),
     );
     expect(t).toContain(
-      "Gilam yuvish (sexda — olib ketamiz) — standart 15 000 so'm/m² · tezkor: 22 000 so'm/m²",
+      "Gilam yuvish (olib ketib yuvish — olib ketamiz) — standart 15 000 so'm/m² · tezkor: 22 000 so'm/m²",
     );
     // Tezkor narxi yo'q xizmat — eskicha, «standart» so'zisiz.
-    expect(t).toMatch(/Ko'rpa yuvish \(sexda — olib ketamiz\) — 40 000 so'm/);
+    expect(t).toMatch(/Ko'rpa yuvish \(olib ketib yuvish — olib ketamiz\) — 40 000 so'm/);
     expect(t).toContain('narxi — XIZMATLAR dagi «tezkor:» narx');
     expect(t).not.toContain('tezkor narxini operator tasdiqlaydi');
   });
@@ -1731,7 +1731,7 @@ describe('mijoz boti AI — tezkor narxi katalogdan', () => {
       services: priced,
     });
     expect(t).toMatch(
-      /^Tezkor xizmat \(faqat sexda yuvishda\): bor — muddatini operator aytadi; narxi — XIZMATLAR/,
+      /^Tezkor xizmat \(faqat olib ketib yuvishda\): bor — muddatini operator aytadi; narxi — XIZMATLAR/,
     );
   });
 

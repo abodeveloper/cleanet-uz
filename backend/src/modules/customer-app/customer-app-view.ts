@@ -77,8 +77,8 @@ export function customerStages(order: {
             ? {
                 title: () =>
                   order.status === S.PENDING
-                    ? L('Sexga olib kelishingiz kutilmoqda', 'Ждём заказ в цехе', 'Waiting for you to drop it off')
-                    : L('Sexga topshirildi', 'Сдан в цех', 'Dropped off'),
+                    ? L('Bizga olib kelishingiz kutilmoqda', 'Ждём заказ в цехе', 'Waiting for you to drop it off')
+                    : L('Yuvishga topshirildi', 'Сдан в цех', 'Dropped off'),
                 statuses: [S.PENDING],
                 at: order.pickedUpAt,
               }
@@ -99,7 +99,7 @@ export function customerStages(order: {
             // «Sexga yetib keldi» paytida bosqich «Yuvilmoqda» deb turardi.
             title: () =>
               order.status === S.PENDING_INTAKE
-                ? L('Sexga yetib keldi', 'Заказ в цехе', 'Arrived at the workshop')
+                ? L('Yuvishga qabul qilindi', 'Заказ в цехе', 'Arrived at the workshop')
                 : order.status === S.QUEUED
                   ? L('Yuvish navbatida', 'В очереди на стирку', 'Queued for washing')
                   : order.status === S.WASHED

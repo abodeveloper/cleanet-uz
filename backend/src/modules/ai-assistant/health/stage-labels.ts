@@ -6,7 +6,7 @@
 export const ORDER_STAGE_LABEL_UZ: Record<string, string> = {
   pending: 'olib kelish kutilmoqda',
   in_transit: 'yo‘lda',
-  pending_intake: 'sexga qabul kutmoqda',
+  pending_intake: 'tsexga qabul kutmoqda',
   queued: 'yuvish navbatida',
   washing: 'yuvilmoqda',
   washed: 'yuvilgan',

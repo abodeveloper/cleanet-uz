@@ -109,7 +109,7 @@ export class PaymentsController {
   )
   @ApiOperation({
     summary:
-      'Olib kelish / sex stolida mijozdan avans qabul qilish (buyurtma yopilmaydi)',
+      'Olib kelish / tsex stolida mijozdan avans qabul qilish (buyurtma yopilmaydi)',
   })
   collectAdvance(
     @Param('orderId') orderId: string,

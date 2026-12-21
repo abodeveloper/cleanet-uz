@@ -336,7 +336,7 @@ export class ItemWorksService {
 
   async start(itemId: string, workId: string, user: AuthUser) {
     if (!WORKER_ROLES.includes(user.role)) {
-      throw new ForbiddenException('Bu ishni sex xodimi boshlaydi');
+      throw new ForbiddenException('Bu ishni tsex xodimi boshlaydi');
     }
     const companyId = this.tenantService.requireCompanyId();
     await this.attendance.assertCanStartWork(companyId, user.userId);
@@ -363,7 +363,7 @@ export class ItemWorksService {
       },
       select: ['id'],
     });
-    if (!worker) throw new NotFoundException('Sex xodimi topilmadi');
+    if (!worker) throw new NotFoundException('Tsex xodimi topilmadi');
     return this.begin(companyId, itemId, workId, worker.id, user, false);
   }
 

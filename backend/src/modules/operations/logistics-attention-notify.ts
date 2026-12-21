@@ -143,7 +143,7 @@ export function buildLogisticsAttentionNotification(
           : `Mashinada tiqilib qoldi — № ${n}`,
         body:
           item.phase === 'pickup'
-            ? `${duration}dan beri mashinada, sexga topshirilmagan · Haydovchi: ${driver}`
+            ? `${duration}dan beri mashinada, tsexga topshirilmagan · Haydovchi: ${driver}`
             : `${duration}dan beri mashinada, yetkazishga chiqilmagan · Haydovchi: ${driver}`,
       };
     case 'stuck_handover':
@@ -153,8 +153,8 @@ export function buildLogisticsAttentionNotification(
         title: `Topshirish kutmoqda — № ${n}`,
         body:
           item.step === 'returning'
-            ? `Qaytarilgan, ${duration}dan beri sex tasdiqlamagan · Haydovchi: ${driver}`
-            : `Sexga topshirilgan, ${duration}dan beri qabul kutmoqda · Haydovchi: ${driver}`,
+            ? `Qaytarilgan, ${duration}dan beri tsex tasdiqlamagan · Haydovchi: ${driver}`
+            : `Tsexga topshirilgan, ${duration}dan beri qabul kutmoqda · Haydovchi: ${driver}`,
       };
     case 'signal_lost':
       if (!driver || !duration) return null;

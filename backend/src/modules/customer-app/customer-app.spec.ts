@@ -85,7 +85,7 @@ describe('Mini App — mijoz bosqichlari', () => {
         pickupMode: OrderLogisticsMode.CUSTOMER,
         deliveryMode: OrderLogisticsMode.CUSTOMER,
       }),
-    ).toEqual(['Buyurtma ochildi', 'Sexga topshirildi', 'Yuvilmoqda', 'Tayyor', 'Topshirildi']);
+    ).toEqual(['Buyurtma ochildi', 'Yuvishga topshirildi', 'Yuvilmoqda', 'Tayyor', 'Topshirildi']);
   });
 
   it('gilam hali mijozda — joriy qadam KUTISH, «Buyurtma ochildi» o‘tgan', () => {
@@ -98,7 +98,7 @@ describe('Mini App — mijoz bosqichlari', () => {
     const own = withBotLocale('uz', () =>
       customerStages({ status: 'pending', fulfillmentMode: 'workshop', pickupMode: 'customer' }),
     );
-    expect(own[1]).toMatchObject({ title: 'Sexga olib kelishingiz kutilmoqda', state: 'current' });
+    expect(own[1]).toMatchObject({ title: 'Bizga olib kelishingiz kutilmoqda', state: 'current' });
   });
 
   it('joyida yuvish — «Buyurtma ochildi» o‘tgan, keyin usta, ish, yakun', () => {
@@ -111,7 +111,7 @@ describe('Mini App — mijoz bosqichlari', () => {
     expect(t('in_transit')[1]).toMatchObject({ title: 'Yuvuvchi yo‘lda', state: 'current' });
     expect(t('washing')[1]).toMatchObject({ title: 'Yuvuvchi keldi', state: 'done' });
     const wash = withBotLocale('uz', () => customerFacingStatus('washing', 'on_site'));
-    expect(wash.hint).not.toContain('sexda');
+    expect(wash.hint).not.toContain('tsexda');
     const road = withBotLocale('uz', () => customerFacingStatus('in_transit', 'on_site'));
     expect(road.hint).not.toContain('Haydovchi');
   });
@@ -141,7 +141,7 @@ describe('Mini App — mijoz bosqichlari', () => {
     const drv = withBotLocale('uz', () => customerFacingStatus('pending', 'workshop', 'driver'));
     expect(drv.title).toBe('Olib ketish kutilmoqda');
     const own = withBotLocale('uz', () => customerFacingStatus('pending', 'workshop', 'customer'));
-    expect(own.hint).toContain('sexga olib keling');
+    expect(own.hint).toContain('bizga olib keling');
     expect(own.hint).not.toContain('olib ketishadi');
   });
 
@@ -281,7 +281,7 @@ describe('Mini App — tizim bilan bir xil gapiradi', () => {
     ).toBe('master');
   });
 
-  it('ish vaqti bayramni biladi, bugun/ertaga sex kalendaridan, baho sababi botdagidek', () => {
+  it('ish vaqti bayramni biladi, bugun/ertaga tsex kalendaridan, baho sababi botdagidek', () => {
     const service = readFileSync(join(__dirname, 'customer-app.service.ts'), 'utf8');
     expect(service).not.toContain('isWithinCustomerHours');
     expect(service).toContain('this.flow.scheduleFor(');

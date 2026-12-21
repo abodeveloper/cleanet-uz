@@ -15,7 +15,7 @@ export class FinanceReportQueryDto extends IntersectionType(
 ) {
   @ApiPropertyOptional({
     enum: OrderFulfillmentMode,
-    description: 'Barcha | sex (workshop) | joyida (on_site)',
+    description: 'Barcha | olib ketib (workshop) | joyida (on_site)',
   })
   @IsOptional()
   @IsEnum(OrderFulfillmentMode)

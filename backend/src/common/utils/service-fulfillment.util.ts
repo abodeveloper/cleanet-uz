@@ -27,7 +27,7 @@ export function assertServiceMatchesFulfillment(
 ): void {
   if (serviceMatchesFulfillment(scope, mode)) return;
   const where =
-    mode === OrderFulfillmentMode.ON_SITE ? 'joyida yuvish' : 'sexda yuvish';
+    mode === OrderFulfillmentMode.ON_SITE ? 'joyida yuvish' : 'olib ketib yuvish';
   const name = serviceName ? `«${serviceName}»` : 'Bu xizmat';
   throw new BadRequestException(
     `${name} ${where} buyurtmasiga qo‘shib bo‘lmaydi`,

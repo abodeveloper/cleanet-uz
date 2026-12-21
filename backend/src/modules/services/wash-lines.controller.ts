@@ -26,7 +26,7 @@ export class WashLinesController {
   constructor(private readonly washLines: WashLinesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Bo‘limlar, kategoriyalari va sex xodimlari' })
+  @ApiOperation({ summary: 'Bo‘limlar, kategoriyalari va tsex xodimlari' })
   overview() {
     return this.washLines.overview();
   }

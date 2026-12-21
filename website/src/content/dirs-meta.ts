@@ -2,8 +2,8 @@ import { cyrillize } from '@/lib/cyrillic';
 
 /** «Imkoniyatlar» ro'yxati sahifasining sarlavhasi (qidiruv uchun). */
 const uz = {
-  title: "Cleanet imkoniyatlari — AI tahlil, AI sotuvchi, sex, logistika, kassa | Cleanet",
-  description: "Gilam yuvish biznesini boshqarish tizimining barcha yo'nalishlari: AI tahlil, AI sotuvchi, AI yordamchi, murojaatlar, sex va QR yorliq, logistika, GPS, mijozlar, kassa, maosh, davomat va nazorat.",
+  title: "Cleanet imkoniyatlari — AI tahlil, AI sotuvchi, tsex, logistika, kassa | Cleanet",
+  description: "Gilam yuvish biznesini boshqarish tizimining barcha yo'nalishlari: AI tahlil, AI sotuvchi, AI yordamchi, murojaatlar, tsex va QR yorliq, logistika, GPS, mijozlar, kassa, maosh, davomat va nazorat.",
 };
 
 export const INDEX_META = {

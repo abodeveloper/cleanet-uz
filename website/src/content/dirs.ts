@@ -44,10 +44,10 @@ const OWN: Record<string, Own> = {
     uz: {
       meta: {
         title: "AI sotuvchi: Telegram va Instagram'da mijozga darhol javob | Cleanet",
-        description: "Gilam yuvish sexi uchun AI sotuvchi: mijozga kechasi ham javob beradi, narxni katalogdan hisoblaydi, manzil va vaqtni so'raydi, buyurtma so'rovini operatorga tayyor holda beradi.",
+        description: "Gilam yuvish tsexi uchun AI sotuvchi: mijozga kechasi ham javob beradi, narxni katalogdan hisoblaydi, manzil va vaqtni so'raydi, buyurtma so'rovini operatorga tayyor holda beradi.",
       },
       problems: [
-        { before: "Kechasi yozgan mijoz ertalabgacha kutadi va boshqa sexga ketadi", after: "AI darhol javob beradi va suhbatni buyurtma so'roviga olib boradi" },
+        { before: "Kechasi yozgan mijoz ertalabgacha kutadi va boshqa tsexga ketadi", after: "AI darhol javob beradi va suhbatni buyurtma so'roviga olib boradi" },
         { before: "Operator bir xil savolga kuniga o'nlab marta javob beradi", after: "Narx, muddat, xizmatlar haqidagi savollarni AI o'zi yopadi" },
         { before: "Narxni har kim o'zicha aytadi", after: "Summa faqat sizning katalogingizdan, «yakuniy summa o'lchangandan keyin» deb" },
       ],

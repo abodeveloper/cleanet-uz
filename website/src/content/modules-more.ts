@@ -9,19 +9,19 @@ export const MORE_MODULES: Localized[] = [
   {
     uz: {
       slug: 'buyurtmalar',
-      meta: { title: 'Gilam yuvish buyurtmalari dasturi — muddat, holat, tarix | Cleanet', description: "Sexda va joyida yuvish buyurtmalari, tezkor va shoshilinch, avtomatik tayyor bo'lish muddati, buyum darajasidagi holat va har o'zgarish tarixi." },
+      meta: { title: 'Gilam yuvish buyurtmalari dasturi — muddat, holat, tarix | Cleanet', description: "Olib ketib va joyida yuvish buyurtmalari, tezkor va shoshilinch, avtomatik tayyor bo'lish muddati, buyum darajasidagi holat va har o'zgarish tarixi." },
       crumb: 'Buyurtmalar',
       title: "Har buyurtma — qayerda, kimda va qachon tayyor bo'ladi",
       lead: "Buyurtma mijoz qo'ng'irog'idan to topshirishgacha bitta kartada: holat, muddat, buyumlar, pul va kim nima qilgani.",
       screen: 'orders',
       screenAlt: "Cleanet buyurtmalar ro'yxati: holat, muddat va bajarish turi",
       problems: [
-        { before: "«№ 25 qayerda?» — sexga qo'ng'iroq qilasiz", after: "Holat va jismoniy joy kartada: javonda, omborda yoki mashinada" },
+        { before: "«№ 25 qayerda?» — tsexga qo'ng'iroq qilasiz", after: "Holat va jismoniy joy kartada: javonda, omborda yoki mashinada" },
         { before: "Muddatni har kim o'zicha aytadi", after: "Tayyor bo'lish muddati ish kunlari bo'yicha o'zi hisoblanadi" },
         { before: "Nizoda «kim o'zgartirdi?» ga javob yo'q", after: "Har o'zgarish tarixda: kim, qachon, nimadan nimaga" },
       ],
       features: [
-        { title: 'Sexda va joyida yuvish', text: "Formada birinchi savol — bajarish turi. Joyida yuvishda tashrif vaqti, sexda olib kelish va yetkazish vaqti so'raladi." },
+        { title: 'Sexda va joyida yuvish', text: "Formada birinchi savol — bajarish turi. Joyida yuvishda tashrif vaqti, tsexda olib kelish va yetkazish vaqti so'raladi." },
         { title: 'Tezkor va shoshilinch — alohida', text: "Tezkor — mijoz bilan kelishilgan qisqa muddat. Shoshilinch — sabab bilan qo'yiladigan «hozir shu bilan shug'ullaning» belgisi." },
         { title: "Tayyor bo'lish muddati", text: "Buyum qo'lga tekkan kundan, faqat ish kunlari sanaladi. Tayyor bo'lgan buyurtma «kechikkan» bo'lib turmaydi." },
         { title: 'Ish tartibidagi navbat', text: "Ro'yxat ochiq ishni tepaga chiqaradi: shoshilinch, kechikkan, bugungi, tezkor, so'ng qolganlari." },
@@ -35,7 +35,7 @@ export const MORE_MODULES: Localized[] = [
       faq: [
         { q: "Buyurtma raqami qanday ko'rinadi?", a: "«№ 12» shaklida — hamma ekranda, chekda va mijozga xabarda bir xil." },
         { q: "Mijoz kelishgan sanani qo'lda qo'yish mumkinmi?", a: "Ha. «Boshqa sana kelishildi» bilan qo'yiladi va avtomatik hisob uni bosib ketmaydi." },
-        { q: "Narx qanday hisoblanadi?", a: "Xizmat katalogidan — m², dona yoki kg bo'yicha. O'lcham sexda kiritilgach yakuniy summa chiqadi." },
+        { q: "Narx qanday hisoblanadi?", a: "Xizmat katalogidan — m², dona yoki kg bo'yicha. O'lcham tsexda kiritilgach yakuniy summa chiqadi." },
       ],
     },
     ru: {
@@ -137,7 +137,7 @@ export const MORE_MODULES: Localized[] = [
   {
     uz: {
       slug: 'gps-mashinalar',
-      meta: { title: 'GPS tracker va mashinalar nazorati — gilam yuvish sexi uchun | Cleanet', description: "Mashinalar 24 soat xaritada, kun yo'lini qayta ko'rish, tezlik va ish vaqtidan tashqari harakat, hududlar, dvigatelni masofadan bloklash va oylik km hisoboti." },
+      meta: { title: 'GPS tracker va mashinalar nazorati — gilam yuvish tsexi uchun | Cleanet', description: "Mashinalar 24 soat xaritada, kun yo'lini qayta ko'rish, tezlik va ish vaqtidan tashqari harakat, hududlar, dvigatelni masofadan bloklash va oylik km hisoboti." },
       crumb: 'GPS va mashinalar',
       title: "Mashina qayerda, kim haydayapti va qancha yurdi",
       lead: "GPS tracker mashinani kecha-kunduz ko'rsatadi. Kim haydaganini tizim vaqt bo'yicha yozib boradi — kilometr ham shu odamga.",
@@ -151,7 +151,7 @@ export const MORE_MODULES: Localized[] = [
       features: [
         { title: "Kun yo'lini qayta ko'rish", text: "Safarlar, to'xtashlar va hodisalar vaqt chizig'ida. Istalgan paytga bosib, mashina o'sha payt qayerda bo'lganini ko'rasiz." },
         { title: 'Kim haydadi — vaqt jurnali', text: "Haydovchi mashinani o'zi oladi yoki so'raydi, rahbar sabab bilan almashtiradi. Band mashinani tortib olib bo'lmaydi." },
-        { title: 'Hududlar', text: "Sex va boshqa joylar doira bilan. Kirdi va chiqdi yoziladi, kechqurun bazada bo'lmagan mashina xabar beradi." },
+        { title: 'Hududlar', text: "Tsex va boshqa joylar doira bilan. Kirdi va chiqdi yoziladi, kechqurun bazada bo'lmagan mashina xabar beradi." },
         { title: 'Qoidalar', text: "Tezlik chegarasi va ish vaqtidan tashqari harakat — korxona o'zi yoqadi, xabar mashina mas'ullariga." },
         { title: 'Dvigatelni bloklash', text: "Alohida huquq bilan, sabab majburiy, yurib turgan mashinada to'siladi. GPRS yoki SMS orqali." },
         { title: 'Oylik hisobot', text: "Mashina va haydovchi kesimida km, yo'ldagi vaqt va buzilishlar." },
@@ -195,21 +195,21 @@ export const MORE_MODULES: Localized[] = [
   {
     uz: {
       slug: 'qr-yorliq',
-      meta: { title: "QR yorliq: har bir gilam skaner bilan kuzatiladi | Cleanet", description: "Har buyumga QR yorliq: haydovchi mijoz uyida chop etadi, sexga qabul, yuvish, qadoqlash, ombor va topshirish skaner bilan tasdiqlanadi. 58×60 termoprinter." },
+      meta: { title: "QR yorliq: har bir gilam skaner bilan kuzatiladi | Cleanet", description: "Har buyumga QR yorliq: haydovchi mijoz uyida chop etadi, tsexga qabul, yuvish, qadoqlash, ombor va topshirish skaner bilan tasdiqlanadi. 58×60 termoprinter." },
       crumb: 'QR yorliq',
       title: "Har bir gilamda o'z yorlig'i — adashish va almashish yo'q",
       lead: "Yoqilsa, yorliqsiz gilam keyingi bosqichga o'tmaydi. Kim, qachon, qaysi buyumni qo'lga olgani skaner bilan yoziladi.",
       screen: 'intake',
-      screenAlt: "Cleanet sexga qabul ekrani: buyumlar, o'lcham va narx",
+      screenAlt: "Cleanet tsexga qabul ekrani: buyumlar, o'lcham va narx",
       problems: [
         { before: "Ikki o'xshash gilam almashib ketadi", after: "Har gilamda tasodifiy kodli QR — skaner aynan qaysi buyumligini aytadi" },
         { before: "«Yuvildi» deb belgilangan, aslida yuvilmagan", after: "Yuvish va qadoqlash skanersiz boshlanmaydi" },
-        { before: "Gilam yo'qolsa, kimda ekani noma'lum", after: "Berish ikki tomonlama: sex ham, haydovchi ham skanerlaydi" },
+        { before: "Gilam yo'qolsa, kimda ekani noma'lum", after: "Berish ikki tomonlama: tsex ham, haydovchi ham skanerlaydi" },
       ],
       features: [
         { title: 'Mijoz uyida chop etiladi', text: "Haydovchi yorliqni gilam olinganda chiqaradi va yopishtiradi. Printer ishlamasa — sababi yozilib, ish to'xtamaydi." },
-        { title: "Sexga qabul — o'qish va tasdiq", text: "Kod o'qilganda buyum kartasi chiqadi: «Ha, shu buyum» yoki «Mos emas». Begona QR xato hisoblanmaydi." },
-        { title: 'Har bosqichda isbot', text: "Yuvish, qadoqlash, ombor, sexdan berish va topshirish — skaner bilan. Isbot bir martalik." },
+        { title: "Tsexga qabul — o'qish va tasdiq", text: "Kod o'qilganda buyum kartasi chiqadi: «Ha, shu buyum» yoki «Mos emas». Begona QR xato hisoblanmaydi." },
+        { title: 'Har bosqichda isbot', text: "Yuvish, qadoqlash, ombor, tsexdan berish va topshirish — skaner bilan. Isbot bir martalik." },
         { title: 'Yakuniy yorliq narx bilan', text: "Qadoqlangach yangi yorliq chiqadi: «5/6», o'lcham × narx va summa." },
         { title: 'Kamera yoki USB skaner', text: "Telefon kamerasida to'liq ekranli skaner yoki klaviaturadek yozadigan USB skaner." },
         { title: 'Buyumni tekshirish', text: "Istalgan gilamni skanerlab, tizim bo'yicha u qayerda va kimda ekanini ko'rasiz." },
@@ -375,20 +375,20 @@ export const MORE_MODULES: Localized[] = [
   {
     uz: {
       slug: 'davomat',
-      meta: { title: "Davomat: yuz bilan keldim-ketdim, kechikish va tabel | Cleanet", description: "Xodim ishga kelgani va ketganini yuzi bilan belgilaydi — telefonda yoki eshik oldidagi planshetda. Sex doirasi, kechikish, erta ketish va oylik tabel." },
+      meta: { title: "Davomat: yuz bilan keldim-ketdim, kechikish va tabel | Cleanet", description: "Xodim ishga kelgani va ketganini yuzi bilan belgilaydi — telefonda yoki eshik oldidagi planshetda. Tsex doirasi, kechikish, erta ketish va oylik tabel." },
       crumb: 'Davomat',
       title: "Kim keldi, kim kechikdi — yuz bilan, aldab bo'lmaydi",
-      lead: "Xodim telefonda yoki eshik oldidagi planshetda yuzini ko'rsatadi. Joy sex doirasi bilan solishtiriladi, kechikish va erta ketish o'zi yoziladi.",
+      lead: "Xodim telefonda yoki eshik oldidagi planshetda yuzini ko'rsatadi. Joy tsex doirasi bilan solishtiriladi, kechikish va erta ketish o'zi yoziladi.",
       screen: 'attendance',
       screenAlt: "Cleanet davomat sahifasi: bugungi holat va xodimlar",
       problems: [
         { before: "Daftarga boshqasi yozib qo'yadi", after: "Yuz serverda tekshiriladi, surat dalil sifatida saqlanadi" },
-        { before: "Uydan turib «keldim» deyiladi", after: "Joy sex doirasidan tashqarida bo'lsa rad etiladi" },
+        { before: "Uydan turib «keldim» deyiladi", after: "Joy tsex doirasidan tashqarida bo'lsa rad etiladi" },
         { before: "Oy oxirida tabelni qo'lda yig'ish", after: "Oy bo'yicha ko'rinish: kelmagan, kechikkan, erta ketgan" },
       ],
       features: [
         { title: 'Telefon yoki planshet', text: "O'z telefonida boshni burish buyrug'i bilan, eshik oldidagi qurilmada esa yuzidan taniydi." },
-        { title: 'Sex doirasi', text: "Sex joyi xaritada belgilanadi. Noaniq GPS yoki uzoq joydan belgilash qabul qilinmaydi." },
+        { title: 'Sex doirasi', text: "Tsex joyi xaritada belgilanadi. Noaniq GPS yoki uzoq joydan belgilash qabul qilinmaydi." },
         { title: 'Xulosa so\'z bilan', text: "«Bugun 3 kishi kechikdi», «2 kishi belgilamasdan ishlayapti» — raqamlar ostida." },
         { title: 'Tuzatish tarixi bilan', text: "Rahbar vaqtni sabab bilan tuzatadi, asl belgilash va surati tarixda qoladi." },
         { title: 'Xabarlar', text: "Kechikish va kelmaganlar ro'yxati rahbarga, xodimga esa eslatma." },
@@ -397,7 +397,7 @@ export const MORE_MODULES: Localized[] = [
       gallery: [{ screen: 'staff', title: 'Xodimlar', text: "Har xodimning jadvali, yuzi kiritilganmi va joy tekshiruvi." }],
       faq: [
         { q: 'Yuz rasmi qayerda saqlanadi?', a: "Bazada, ochiq papkada emas. Faqat rahbar ko'radi, muddati sozlanadi." },
-        { q: 'Haydovchi sexga kelmasa-chi?', a: "Joyi tekshirilmaydigan lavozim yoki xodim sozlamada belgilanadi." },
+        { q: 'Haydovchi tsexga kelmasa-chi?', a: "Joyi tekshirilmaydigan lavozim yoki xodim sozlamada belgilanadi." },
         { q: 'Planshet qanday ulanadi?', a: "Rahbar ulash kodi oladi, planshetda kiritiladi — rahbar paroli kerak emas." },
       ],
     },
@@ -445,7 +445,7 @@ export const MORE_MODULES: Localized[] = [
         { before: "Ertangi ish hajmini bilmaysiz", after: "Keyingi 7 kun prognozi oraliq bilan" },
       ],
       features: [
-        { title: "19 dan ortiq tekshiruv", text: "Sex tiqilishi, kechikkan muddat, qayta yuvish, past baho, bekor qilish, kassa kamomadi, qarz, javobsiz so'rovlar." },
+        { title: "19 dan ortiq tekshiruv", text: "Tsex tiqilishi, kechikkan muddat, qayta yuvish, past baho, bekor qilish, kassa kamomadi, qarz, javobsiz so'rovlar." },
         { title: 'Pul — maosh ritmida', text: "Maosh berilmaganmi, ish haqi ulushi o'sdimi, chiqim tushumdan tez o'syaptimi, zarar bormi." },
         { title: 'Xodimlar va transport', text: "Davomat, unumdorlik, haydovchi kechikishi va mashina qoidabuzarliklari — hukm emas, signal." },
         { title: "G'ayrioddiy kun", text: "Kecha haftaning o'sha kuni bilan solishtiriladi — keskin pasayish alohida aytiladi." },
@@ -454,7 +454,7 @@ export const MORE_MODULES: Localized[] = [
       ],
       gallery: [
         { screen: 'dashboard', title: 'Bosh sahifa', text: "Rahbar ertalab ko'radigan birinchi ekran: muammo, pul va ish jarayoni." },
-        { screen: 'reports', title: 'Hisobotlar', text: "Sex va joyida yuvish, moliya, kunlik daromad va buyurtmalar." },
+        { screen: 'reports', title: 'Hisobotlar', text: "Olib ketib va joyida yuvish, moliya, kunlik daromad va buyurtmalar." },
       ],
       faq: [
         { q: 'Tahlil AI bilan qilinadimi?', a: "Yo'q. Muammoni qoidalar topadi, raqamlar bazadan. AI faqat tushuntirishda yordam beradi." },
@@ -615,12 +615,12 @@ export const MORE_MODULES: Localized[] = [
       slug: 'nazorat',
       meta: { title: "Huquq va nazorat: kim nima qila oladi, jurnal, xavfsizlik | Cleanet", description: "Amal huquqlari korxona sozlamasida, menejer huquqlari o'chirgichda, har o'zgarish nazorat jurnalida, qurilmalar ro'yxati va yuz orqali kirish." },
       crumb: 'Huquq va nazorat',
-      title: "Kim nima qila oladi — sizning sexingiz qoidasi bilan",
+      title: "Kim nima qila oladi — sizning tsexingiz qoidasi bilan",
       lead: "Har korxonada ish turlicha taqsimlanadi. Qaysi lavozim qaysi amalni bajarishini o'zingiz belgilaysiz, har o'zgarish esa jurnalda qoladi.",
       screen: 'rules',
       screenAlt: "Cleanet «Ish qoidalari»: lavozimlar bo'yicha amal huquqlari",
       problems: [
-        { before: "Dastur «qadoqlovchi omborga qo'yadi» deb majburlaydi", after: "Sexga qabul, ombor, shoshilinch — kim qilishini o'zingiz tanlaysiz" },
+        { before: "Dastur «qadoqlovchi omborga qo'yadi» deb majburlaydi", after: "Tsexga qabul, ombor, shoshilinch — kim qilishini o'zingiz tanlaysiz" },
         { before: "Bir login bilan bir necha kishi ishlaydi", after: "Faol qurilmalar ro'yxati, parol o'zgarsa boshqalar chiqadi" },
         { before: "Narx yoki sozlamani kim o'zgartirgani noma'lum", after: "Nazorat jurnali: kim, qachon, nimadan nimaga" },
       ],

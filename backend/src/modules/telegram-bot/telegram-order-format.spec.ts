@@ -319,11 +319,11 @@ describe('bo‘sh buyumlar — holatga qarab', () => {
     expect(text).toContain('Usta kelgach');
   });
 
-  it('mijoz o‘zi olib keladi — sexda o‘lchaymiz', () => {
+  it('mijoz o‘zi olib keladi — tsexda o‘lchaymiz', () => {
     const text = formatCustomerOrderDetail(
       baseOrder({ status: OrderLifecycleStatus.PENDING, pickupMode: 'customer' } as Partial<Order>),
     );
-    expect(text).toContain('sexga olib kelganingizda');
+    expect(text).toContain('bizga olib kelganingizda');
   });
 });
 

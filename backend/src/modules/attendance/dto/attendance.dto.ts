@@ -25,7 +25,7 @@ export class UpdateAttendanceSettingsDto {
   enabled?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Usullar, ish jadvali, kechikishga ruxsat, sex joyi',
+    description: 'Usullar, ish jadvali, kechikishga ruxsat, tsex joyi',
   })
   @IsOptional()
   @IsObject()
@@ -119,7 +119,7 @@ export class UpdateAttendanceScheduleDto {
 }
 
 export class CreateAttendanceKioskDto {
-  @ApiProperty({ description: 'Qurilma nomi (masalan «Sex eshigi»)' })
+  @ApiProperty({ description: 'Qurilma nomi (masalan «Tsex eshigi»)' })
   @IsString()
   @Length(2, 80)
   name: string;

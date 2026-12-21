@@ -18,7 +18,7 @@ export type WorkshopLocationSection =
 export class WorkshopLocationsQueryDto extends SearchPaginationQueryDto {
   @ApiPropertyOptional({
     enum: WORKSHOP_LOCATION_SECTIONS,
-    description: 'Bo‘lim: quritish, qadoqlash javoni yoki sexdagi qabul joyi',
+    description: 'Bo‘lim: quritish, qadoqlash javoni yoki tsexdagi qabul joyi',
   })
   @IsOptional()
   @IsIn([...WORKSHOP_LOCATION_SECTIONS])

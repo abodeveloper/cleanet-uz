@@ -16,7 +16,7 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { ItemWorksService } from './item-works.service';
 import { WorkshopLinesService } from './workshop-lines.service';
 
-@ApiTags('Sexdagi qo‘shimcha ishlar')
+@ApiTags('Tsexdagi qo‘shimcha ishlar')
 @ApiBearerAuth()
 @Controller('item-works')
 @UseGuards(RolesGuard)

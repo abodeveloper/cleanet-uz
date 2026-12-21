@@ -17,7 +17,7 @@ import { LinePlacesDto, SavePlaceAreaDto } from './dto/place-areas.dto';
 import { PlaceAreasService } from './place-areas.service';
 
 /** Joy sozlamasi korxona rahbarida — boshqa joy sozlamalari bilan bir xil. */
-@ApiTags('Sexdagi joy hududlari')
+@ApiTags('Tsexdagi joy hududlari')
 @ApiBearerAuth()
 @Controller('place-areas')
 @UseGuards(RolesGuard)

@@ -193,7 +193,7 @@ export const uzLatn = {
     stopAtCustomer: "Mijoz oldida",
     stopNext: "Keyin: {{orders}}",
     stopInVan: "Mashinada: {{orders}}",
-    stopCarrying: "Mashinada, sexga: {{orders}}",
+    stopCarrying: "Mashinada, tsexga: {{orders}}",
     etaIndependentHint:
       "Har raqam — hozirgi joydan shu mijozgacha. Ketma-ket marshrut emas.",
     legendPerson: "Haydovchi (telefon orqali)",
@@ -270,8 +270,8 @@ export const uzLatn = {
       unassignedRow: "Haydovchi belgilanmagan",
       unassignedHint: "Hech kim belgilanmagan paytda yurilgan — kim haydaganini aniqlang",
     },
-    rules: { open: "Qoidalar", title: "Qoidalar va xabarlar", saved: "Qoidalar saqlandi", afterHours: { title: "Ish vaqtidan tashqari harakat", hint: "Mashina shu vaqtdan tashqarida yursa — xabar (kuniga bir marta).", from: "Ish boshlanishi", to: "Ish tugashi" }, speed: { title: "Tezlik chegarasi", hint: "Mashina shundan tez yursa — xabar, haydovchining o'ziga ham.", limit: "Chegara", unit: "km/soat", range: "20 dan 200 gacha bo'lsin" }, returnToBase: { title: "Kechqurun bazaga qaytmadi", hint: "Shu soatda «Baza» hududidan tashqarida qolgan mashinalar — bitta ro‘yxat bo‘lib keladi (kuniga bir marta).", time: "Tekshiruv soati", noBase: "«Baza» hududi yo‘q — avval «Hududlar» da sex nuqtasini belgilang yoki hududni «Baza» qiling." }, assignment: { title: "Mashina olish", hint: "Haydovchi mashinani yonida turib oladi; band yoki boshqaning mashinasini — so‘rov bilan.", radius: "Mashinadan qancha uzoqlikda olish mumkin", off: "Tekshirilmasin", ttl: "So‘rov qancha kutadi", meters: "{{n}} m", minutes: "{{n}} daqiqa" }, always: { title: "Doim keladigan xabarlar", text: "Tracker quvvatdan uzilsa, bir soat signal bo'lmasa va yo'ldagi haydovchi mashinasiz qolsa — sozlamasiz, mashinalarni boshqarish huquqi borlarga." } },
-    zones: { open: "Hududlar", title: "Hududlar", hint: "Mashina hududga kirsa va chiqsa kun xronologiyasiga yoziladi. «Baza» — mashina kechqurun turishi kerak bo‘lgan joy.", add: "Hudud qo‘shish", edit: "Hududni tahrirlash", newTitle: "Yangi hudud", name: "Nomi", namePlaceholder: "Masalan: Ombor, Garaj", base: "Baza", baseHint: "Mashina kechqurun shu yerda turishi kerak", workshopBadge: "Sex nuqtasidan", workshopHint: "Markazi — korxonaning sex nuqtasi, u «Sozlamalar → Korxona» da o‘zgartiriladi. Bu yerda faqat radius va nom.", workshopMissing: "Sex nuqtasi belgilanmagan. «Sozlamalar → Korxona → Mijozlar uchun aloqa» da xaritadagi joy qo‘yilgach, «Sex» hududi o‘zi paydo bo‘ladi.", radiusHint: "Mashina shu doira ichida bo‘lsa — hududda", meters: "{{meters}} m", empty: "Hali hudud yo‘q", removeTitle: "Hududni o‘chirish", removeText: "«{{name}}» o‘chiriladi. O‘tgan kunlardagi kirdi/chiqdi yozuvlari qoladi.", saved: "Hudud saqlandi", removed: "Hudud o‘chirildi", nameRequired: "Nomini kiriting", pointRequired: "Xaritada joyni belgilang" },
+    rules: { open: "Qoidalar", title: "Qoidalar va xabarlar", saved: "Qoidalar saqlandi", afterHours: { title: "Ish vaqtidan tashqari harakat", hint: "Mashina shu vaqtdan tashqarida yursa — xabar (kuniga bir marta).", from: "Ish boshlanishi", to: "Ish tugashi" }, speed: { title: "Tezlik chegarasi", hint: "Mashina shundan tez yursa — xabar, haydovchining o'ziga ham.", limit: "Chegara", unit: "km/soat", range: "20 dan 200 gacha bo'lsin" }, returnToBase: { title: "Kechqurun bazaga qaytmadi", hint: "Shu soatda «Baza» hududidan tashqarida qolgan mashinalar — bitta ro‘yxat bo‘lib keladi (kuniga bir marta).", time: "Tekshiruv soati", noBase: "«Baza» hududi yo‘q — avval «Hududlar» da tsex nuqtasini belgilang yoki hududni «Baza» qiling." }, assignment: { title: "Mashina olish", hint: "Haydovchi mashinani yonida turib oladi; band yoki boshqaning mashinasini — so‘rov bilan.", radius: "Mashinadan qancha uzoqlikda olish mumkin", off: "Tekshirilmasin", ttl: "So‘rov qancha kutadi", meters: "{{n}} m", minutes: "{{n}} daqiqa" }, always: { title: "Doim keladigan xabarlar", text: "Tracker quvvatdan uzilsa, bir soat signal bo'lmasa va yo'ldagi haydovchi mashinasiz qolsa — sozlamasiz, mashinalarni boshqarish huquqi borlarga." } },
+    zones: { open: "Hududlar", title: "Hududlar", hint: "Mashina hududga kirsa va chiqsa kun xronologiyasiga yoziladi. «Baza» — mashina kechqurun turishi kerak bo‘lgan joy.", add: "Hudud qo‘shish", edit: "Hududni tahrirlash", newTitle: "Yangi hudud", name: "Nomi", namePlaceholder: "Masalan: Ombor, Garaj", base: "Baza", baseHint: "Mashina kechqurun shu yerda turishi kerak", workshopBadge: "Tsex nuqtasidan", workshopHint: "Markazi — korxonaning tsex nuqtasi, u «Sozlamalar → Korxona» da o‘zgartiriladi. Bu yerda faqat radius va nom.", workshopMissing: "Tsex nuqtasi belgilanmagan. «Sozlamalar → Korxona → Mijozlar uchun aloqa» da xaritadagi joy qo‘yilgach, «Tsex» hududi o‘zi paydo bo‘ladi.", radiusHint: "Mashina shu doira ichida bo‘lsa — hududda", meters: "{{meters}} m", empty: "Hali hudud yo‘q", removeTitle: "Hududni o‘chirish", removeText: "«{{name}}» o‘chiriladi. O‘tgan kunlardagi kirdi/chiqdi yozuvlari qoladi.", saved: "Hudud saqlandi", removed: "Hudud o‘chirildi", nameRequired: "Nomini kiriting", pointRequired: "Xaritada joyni belgilang" },
     title: "Mashinalar",
     description: "Korxona mashinalari va GPS trackerlari — har mashina hozir qayerda va nima qilyapti.",
     privacyHint: "Mashinalar tracker orqali 24 soat ko'rinadi. Telefon orqali kuzatiladigan haydovchining joyi esa faqat yo'lda yoziladi.",
@@ -426,8 +426,8 @@ export const uzLatn = {
       stop: "To‘xtagan joyi (5 daqiqadan uzoq)",
       stopEngine: "Dvigatel yoniq turgan joyi",
       event: "Hodisa: tezlik oshdi, tracker quvvatdan uzildi …",
-      workshop: "Sex",
-      zone: "Hudud (sex, ombor …)",
+      workshop: "Tsex",
+      zone: "Hudud (tsex, ombor …)",
       stopTip: "To‘xtash · {{from}}–{{to}} · {{duration}}",
       engineOnTip: "dvigatel yoniq",
       route: "Oddiy tezlik",
@@ -754,11 +754,11 @@ export const uzLatn = {
       storageRequested: 'Buyurtma omborga qo\'yishga yuborildi',
       returnedToStorage: 'Buyurtma omborga qaytarildi',
       returnHandoverUndone: 'Qaytarish bekor qilindi — buyum sizda qoldi',
-      pickupHandoverUndone: 'Sexga topshirish bekor qilindi — buyum sizda qoldi',
+      pickupHandoverUndone: 'Tsexga topshirish bekor qilindi — buyum sizda qoldi',
       returnedForRewash: 'Buyum(lar) qayta yuvishga qaytarildi',
       cancelled: 'Buyurtma bekor qilindi',
-      intakeConfirmed: 'Sexga qabul qilindi',
-      intakeLocationUpdated: 'Sexdagi qabul joyi yangilandi',
+      intakeConfirmed: 'Tsexga qabul qilindi',
+      intakeLocationUpdated: 'Qabul joyi yangilandi',
       storageConfirmed: 'Buyurtma omborga joylashtirildi',
       storageUpdated: 'Ombor ma\'lumotlari yangilandi',
       itemStatusUpdated: 'Buyum holati yangilandi',
@@ -770,10 +770,10 @@ export const uzLatn = {
       pickupDriverAssigned: 'Olib kelish haydovchisi tayinlandi',
       onSiteWasherAssigned: 'Joyida yuvuvchi tayinlandi',
       customerDropoffConfirmed: 'Buyumlar yozildi — endi joyiga qo‘yib «Qabul qildim» bosing',
-      workshopReleased: 'Sexdan berib yuborildi',
+      workshopReleased: 'Tsexdan berib yuborildi',
       workshopDispatchAwaitingDriver:
         'Berib yuborildi — haydovchi qabulini kutmoqda',
-      workshopDispatchAwaitingStaff: 'Qabulga tayyor — sex berishini kutmoqda',
+      workshopDispatchAwaitingStaff: 'Qabulga tayyor — tsex berishini kutmoqda',
       workshopDispatchUndone: 'Tasdiq bekor qilindi',
       customerCollected: 'Mijoz buyurtmani olib ketdi',
       customerCollectedPending:
@@ -786,7 +786,7 @@ export const uzLatn = {
       enRoute: 'Yo\'lda ekanligingiz qayd etildi',
       enRouteUndone: '«Yo\'lda» bekor qilindi',
       pickupRecorded:
-        'Buyumlar sexga topshirildi — qabul qiluvchi tasdiqlashi kutilmoqda',
+        'Buyumlar tsexga topshirildi — qabul qiluvchi tasdiqlashi kutilmoqda',
       pickupSaved: 'Buyumlar saqlandi',
       pickupInVan: 'Gilamlar mashinaga olindi',
       pickupInVanUndone: 'Mashinadan Yo‘ldaga qaytarildi',
@@ -828,7 +828,7 @@ export const uzLatn = {
       itemsAddedAtIntake: 'Buyum qo‘shildi — haydovchi va rahbarga xabar ketdi',
       itemLost: 'Buyum yo\'qolgan deb belgilandi',
       itemMissingAtDispatch:
-        'Buyum «sexdan berishda topilmadi» deb belgilandi — yo‘qotish ishi ochildi',
+        'Buyum «tsexdan berishda topilmadi» deb belgilandi — yo‘qotish ishi ochildi',
       itemFound: 'Buyum oqimga qaytarildi',
     },
     followUps: {
@@ -972,7 +972,7 @@ export const uzLatn = {
     code: { sendAt: 'Kod olish — {{time}} dan', tomorrowAt: 'ertaga {{time}}', phoneTitle: 'Raqamni almashtirish', phoneText: 'Yangi raqamingizni yozing — unga SMS kod yuboramiz. Eski raqamingiz qo‘shimcha raqam bo‘lib qoladi.', newPhoneLabel: 'Yangi raqamingiz', phoneSent: '{{phone}} raqamiga kod yubordik', or: 'yoki', tgButton: 'Telegram orqali kirish', tgTitle: 'Telegram’da tasdiqlang', tgText: 'Botda «Start» ni bosing va raqamingizni ulashing.', tgOpen: 'Telegram’ni ochish', tgExpired: 'Havola eskirdi — qayta urinib ko‘ring.', tgRetry: 'Qayta urinish', tgBusy: 'Telegram orqali kirib bo‘lmadi — birozdan keyin urinib ko‘ring', buttonBoth: 'Kirish yoki ro‘yxatdan o‘tish', loginTextNew: 'Buyurtmalar, to‘lovlar va qarz — bir joyda.', loginSentNew: '{{phone}} raqamiga kod yubordik', noCodeNew: 'Kod kelmadimi? Raqamni tekshiring', familyPhoneLabel: 'Yaqiningizning raqami', askText: 'Telegram botimizga yozing — javob beramiz', phoneLabel: 'Telefon raqamingiz', send: 'Kod olish', enterTitle: 'Kodni kiriting', changePhone: 'Raqamni o‘zgartirish', resendIn: 'Qayta yuborish — {{time}}', resend: 'Kodni qayta yuborish', back: 'Orqaga', noCode: 'Kod kelmadimi? Korxonaga qo‘ng‘iroq qiling', loginTitle: 'Kabinetga kirish', loginText: 'Buyurtmalar, to‘lovlar va qarz — bir joyda.', loginSent: '{{phone}} raqamiga kod yubordik', button: 'Telefon raqami bilan kirish', note: 'Parol kerak emas — SMS kod keladi', openBot: 'Telegram botimizda ochish', offNote: 'Hozircha kirish faqat Telegram botimiz orqali', familyRow: 'Yaqinimning buyurtmalarini kuzatish', familyRowText: 'Ota-onangiz yoki boshqa yaqiningizning buyurtmalari', familyTitle: 'Yaqiningizning buyurtmalarini kuzatish', familyText: 'Uning raqamini yozing — kod unga Telegram botimiz orqali boradi, u sizga aytadi.', familySent: 'Kodni {{phone}} egasiga Telegram botimiz orqali yubordik. Yaqiningiz kodni sizga aytsin.', signOut: 'Chiqish', signOutConfirm: 'Kabinetdan chiqasizmi?', tgSignOutConfirm: 'Buyurtma xabarlari Telegram’da kelmay qoladi.', errors: { dailyAt: 'Bu raqamga bugun kod ko‘p so‘raldi. {{time}} dan keyin qayta urinib ko‘ring.', familyDailyAt: 'Bugun ko‘p raqam tekshirildi. {{time}} dan keyin qayta urinib ko‘ring.', unavailable: 'Hozircha telefon raqami bilan kirib bo‘lmaydi — korxonaga qo‘ng‘iroq qiling', cooldown: 'Qayta yuborish uchun {{seconds}} soniya kuting', daily: 'Bugun bu raqamga kod ko‘p so‘raldi — ertaga urinib ko‘ring', busy: 'Hozir kod yuborib bo‘lmadi — birozdan keyin urinib ko‘ring', off: 'Bu korxonada brauzerdan kirish yoqilmagan', phone: 'Telefon raqamini to‘liq kiriting', wrong: 'Kod noto‘g‘ri', expired: 'Kod eskirgan — yangisini so‘rang', attempts: 'Urinishlar tugadi — yangi kod so‘rang', notSent: 'Bu raqamga kod yuborib bo‘lmadi — korxonaga qo‘ng‘iroq qiling', familyNotFound: 'Bu raqam bizda yo‘q — yaqiningiz avval buyurtma bergan bo‘lishi kerak', familyOwn: 'Bu o‘zingizning raqamingiz', familyDuplicate: 'Siz bu odamning buyurtmalarini allaqachon kuzatyapsiz', familyDaily: 'Bugun ko‘p raqam tekshirildi — ertaga urinib ko‘ring', phoneTaken: 'Bu raqam boshqa hisobda — korxonaga qo‘ng‘iroq qiling', phoneSame: 'Bu hozirgi raqamingiz', familyLimit: 'Bu odamni kuzatadiganlar soni to‘lgan' } },
     family: { cardsTitle: 'Kimning buyurtmalari', myCard: 'Meniki', relativeCard: 'Yaqiningiz', current: 'Hozir ochiq', backToMine: 'O‘zimnikiga qaytish', switchLabel: 'Yaqinlar', me: 'Men', viewing: '{{name}} buyurtmalari', groupTitle: 'Yaqiningiz', notifyTitle: 'Botdagi xabarlar yoqilgan', notifyText: 'Uning buyurtmalari haqida botga ham xabar keladi. O‘chirish uchun bosing.', mutedTitle: 'Botdagi xabarlar o‘chirilgan', mutedText: 'Xabarlar faqat shu yerda — Kabinetda. Yoqish uchun bosing.', leave: 'Kuzatishni to‘xtatish', leaveText: 'Uning buyurtmalari Kabinetingizdan olib tashlanadi', leaveConfirm: '{{name}} buyurtmalarini kuzatishni to‘xtatasizmi?', followersTitle: 'Kuzatadigan yaqinlaringiz', followerText: 'Buyurtmalaringizni Kabinetdan ko‘radi', remove: 'Olib tashlash', removeConfirm: '{{name}} olib tashlansinmi?', notifySwitch: 'Botga xabar kelsin', notifySwitchText: 'Uning buyurtmalari haqida botga ham xabar keladi.', open: 'Buyurtmalarini ko‘rish', manage: 'Sozlash', relativeMuted: 'Yaqiningiz · botga xabar kelmaydi', leaveHint: 'Qayta qo‘shish uchun yana kod kerak bo‘ladi.', addressesReadOnly: 'Manzillarni uning o‘zi o‘zgartiradi' },
     home: { debtUntil: 'Qarz · {{due}} gacha', debtOverdue: 'Qarz · to‘lash muddati o‘tgan', overdueDays: '{{due}} edi — {{days}} kun o‘tdi' },
-    calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Buyumlarni qo‘shing — umumiy narx taxminan chiqadi', remove: 'Olib tashlash', total: 'Jami taxminan', order: 'Shu bilan buyurtma berish', title: 'Narxini hisoblang', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Bu taxminiy hisob. Aniq summa buyumingiz sexda o‘lchangach aniqlanadi.' },
+    calc: { sqm: 'm²', kgUnit: 'kg', meter: 'm', lead: 'Buyumlarni qo‘shing — umumiy narx taxminan chiqadi', remove: 'Olib tashlash', total: 'Jami taxminan', order: 'Shu bilan buyurtma berish', title: 'Narxini hisoblang', width: 'Eni, m', length: 'Bo‘yi, m', count: 'Soni', weight: 'Og‘irligi, kg', pieces: 'dona', note: 'Bu taxminiy hisob. Aniq summa buyumingiz o‘lchangach aniqlanadi.' },
     ratings: { count: '{{count}} ta mijoz bahosi' },
     ask: { titleWeb: 'Biz bilan bog‘laning', title: 'Yordam kerakmi?', text: 'Bot chatida yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz', textAi: 'Narx, buyurtma yoki to‘lov bo‘yicha shu yerda yozing' },
     chat: {
@@ -1021,7 +1021,7 @@ export const uzLatn = {
       seeAll: 'Barcha ishlar · {{count}}',
       howTitle: 'Biz qanday ishlaymiz',
       howLead: 'To‘rt oddiy qadam — siz faqat so‘rov qoldirasiz, qolganini o‘zimiz qilamiz',
-      how: { pickup: 'So‘rov qoldirasiz', wash: 'Sexda yuvamiz', ready: 'Tayyor bo‘lsa xabar beramiz', back: 'Toza holda topshiramiz' },
+      how: { pickup: 'So‘rov qoldirasiz', wash: 'O‘zimizda yuvamiz', ready: 'Tayyor bo‘lsa xabar beramiz', back: 'Toza holda topshiramiz' },
       howText: { pickup: 'Xizmat va manzilni yozasiz — operator qo‘ng‘iroq qilib, vaqtni kelishadi.', wash: 'Har bir buyum alohida tozalanadi va quritiladi.', ready: 'Tayyor bo‘lishi bilan Telegram’da xabar keladi.', back: 'Qulay vaqtda qadoqlangan holda topshiramiz.' },
       title: "Ishlarimiz",
       subtitle: "Natijani o‘zingiz ko‘ring",
@@ -1246,7 +1246,7 @@ export const uzLatn = {
       title: 'Yangi buyurtma',
       modeQ: 'Qanday yuvamiz?',
       mode: {
-        workshop: 'Sexda yuvish',
+        workshop: 'Olib ketib yuvish',
         on_site: 'Joyida yuvish',
       },
       modeHint: {
@@ -1293,7 +1293,7 @@ export const uzLatn = {
     },
     prices: {
       empty: 'Narxlar hali kiritilmagan.',
-      workshop: 'Sexda yuvish',
+      workshop: 'Olib ketib yuvish',
       onSite: 'Joyida yuvish',
       note: 'Yakuniy summa buyumlar o‘lchangach hisoblanadi.',
       express: 'Tezkor: {{price}}',
@@ -1993,7 +1993,7 @@ export const uzLatn = {
         description: 'Natijasi yozilgan so\'rovlar shu yerda saqlanadi.',
       },
     },
-    mode: { workshop: 'Sexda yuvish', on_site: 'Joyida yuvish', none: 'Turi tanlanmagan' },
+    mode: { workshop: 'Olib ketib yuvish', on_site: 'Joyida yuvish', none: 'Turi tanlanmagan' },
     whenLabel: { workshop: 'Olib ketish', on_site: 'Yuvuvchi kelishi', none: 'Vaqt' },
     waiting: {
       justNow: 'hozirgina',
@@ -2022,7 +2022,7 @@ export const uzLatn = {
       address: 'ko\'rsatmagan — qo\'ng\'iroqda so\'rang',
       servicesShort: 'xizmat tanlanmagan',
     },
-    outsideArea: 'Xizmat hududidan tashqarida · sexdan {{km}} km',
+    outsideArea: 'Xizmat hududidan tashqarida · tsexdan {{km}} km',
     openMap: 'Xaritada ochish',
     via: { bot: "Botdagi forma", app: "Mijoz ilovasi (Kabinet)", ai: "Botdagi AI suhbati", unknown: "Telegram" },
     sources: {
@@ -2206,7 +2206,7 @@ export const uzLatn = {
       saved: 'Chegaralar saqlandi',
       unitPoints: 'p.',
       groups: {
-        workshop: 'Sex va sifat',
+        workshop: 'Tsex va sifat',
         sales: 'Savdo',
         money: 'Pul',
         staff: 'Xodimlar',
@@ -2277,7 +2277,7 @@ export const uzLatn = {
     },
     area: {
       staff: 'Xodimlar va transport',
-      workshop: 'Sex',
+      workshop: 'Tsex',
       quality: 'Sifat',
       sales: 'Savdo',
       money: 'Pul',
@@ -2307,7 +2307,7 @@ export const uzLatn = {
   },
   losses: {
     title: 'Yo‘qotishlar',
-    subtitle: 'Yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishlar',
+    subtitle: 'Yo‘qolgan va tsexga kelmagan buyumlar bo‘yicha ishlar',
     sections: { open: 'Ochiq', closed: 'Yopilgan', all: 'Hammasi' },
     counts: {
       overdue: 'Muddati o‘tgan: {{count}}',
@@ -2323,13 +2323,13 @@ export const uzLatn = {
       },
       all: {
         title: 'Yo‘qotish qayd etilmagan',
-        description: 'Buyum yo‘qolgan yoki sexga kelmagan deb belgilansa, ish shu yerda ochiladi.',
+        description: 'Buyum yo‘qolgan yoki tsexga kelmagan deb belgilansa, ish shu yerda ochiladi.',
       },
     },
     status: { open: 'Ochiq', resolved: 'Yopilgan' },
     kind: {
-      not_arrived: 'Sexga kelmadi',
-      missing_at_dispatch: 'Sexdan berishda topilmadi',
+      not_arrived: 'Tsexga kelmadi',
+      missing_at_dispatch: 'Tsexdan berishda topilmadi',
       lost: 'Yo‘qolgan',
     },
     outcome: {
@@ -2368,12 +2368,12 @@ export const uzLatn = {
       lastSeen: 'Oxirgi ish',
       marked: 'Yo‘qolgan deb belgilandi',
       markedByKind: {
-        not_arrived: 'Sexga kelmadi deb qayd etildi',
-        missing_at_dispatch: 'Sexdan berishda topilmadi deb qayd etildi',
+        not_arrived: 'Tsexga kelmadi deb qayd etildi',
+        missing_at_dispatch: 'Tsexdan berishda topilmadi deb qayd etildi',
         lost: 'Yo‘qolgan deb belgilandi',
       },
       dispatchContext:
-        'Buyurtma sexdan berilishi kerak edi — gilam javon/omborda topilmadi. Aniq yo‘qolish daqiqasi noma’lum; quyidagi oralikda yo‘qolgan.',
+        'Buyurtma tsexdan berilishi kerak edi — gilam javon/omborda topilmadi. Aniq yo‘qolish daqiqasi noma’lum; quyidagi oralikda yo‘qolgan.',
       stageUnknown: 'Bosqich noma’lum',
       gap: 'Shu oralikda yo‘qolgan',
       hint: 'Yetkazishni rejalashtirish bu yerga kirmaydi — u gilamni qo‘lga tekkizmaydi.',
@@ -2381,8 +2381,8 @@ export const uzLatn = {
       action: {
         pending: 'Buyurtmani ochdi',
         in_transit: 'Olib kelishga chiqdi',
-        pending_intake: 'Sexga topshirishni yozdi',
-        queued: 'Sexga qabul qildi',
+        pending_intake: 'Tsexga topshirishni yozdi',
+        queued: 'Tsexga qabul qildi',
         washing: 'Yuvishni boshladi',
         washed: 'Yuvib, quritishga qo‘ydi',
         packaging: 'Qadoqlashni boshladi',
@@ -2453,7 +2453,7 @@ export const uzLatn = {
       moneyTitle: 'Tovon va jarima',
       moneyHint: 'Tovon — mijozga kassadan beriladigan pul. Jarima — aybdor xodimning ish haqidan. Ikkalasi ham majburiy emas; ish yopilmaguncha tahrirlash mumkin. Yopilgandan keyin — «Qayta ochish».',
       itemTitle: 'Buyum',
-      itemHint: 'Izlash uchun o‘lchov va oxirgi joylar. Sex jamoasi va seanslar — buyum sahifasida.',
+      itemHint: 'Izlash uchun o‘lchov va oxirgi joylar. Tsex jamoasi va seanslar — buyum sahifasida.',
       service: 'Xizmat',
       historyTitle: 'Yopish va qayta ochish',
       historyResolved: 'Yopildi',
@@ -2530,9 +2530,9 @@ export const uzLatn = {
     statusStale: "Yorliq eskirgan",
     pickupProgress: "{{total}} tadan {{done}} tasiga yorliq chop etildi",
     pickupAllPrinted: "Yorliqlar chop etildi — gilamlarga yopishtiring",
-    handedAllPrinted: "Yorliqlar gilamlarda — sexga qabulda skanerlanadi",
-    handedNeedPrint: "{{n}} ta buyumga yorliq sexda chop etiladi — qabul qiluvchiga ayting",
-    handedScanned: "Sexda {{done}} / {{total}} ta buyum skanerlandi",
+    handedAllPrinted: "Yorliqlar gilamlarda — tsexga qabulda skanerlanadi",
+    handedNeedPrint: "{{n}} ta buyumga yorliq tsexda chop etiladi — qabul qiluvchiga ayting",
+    handedScanned: "Tsexda {{done}} / {{total}} ta buyum skanerlandi",
     pickupReprintHint: "Yorliq yaroqsiz chiqsa, buyum qatoridagi «⋯» → «Yorliqni qayta chop etish».",
     summary: {
       moreServices: "Yana {{n}} ta xizmat",
@@ -2565,9 +2565,9 @@ export const uzLatn = {
       tabFinal: "Qadoqda",
       tabOrder: "Buyurtma cheki",
       size: "58 × 60 mm",
-      whenFirst: "Gilam mijozdan olinganda yoki sexga qabulda chiqadi. Narx hali yo‘q — o‘lcham keyin aniqlanadi.",
+      whenFirst: "Gilam mijozdan olinganda yoki tsexga qabulda chiqadi. Narx hali yo‘q — o‘lcham keyin aniqlanadi.",
       whenFinal: "Qadoqlash tugagach tugma bilan chiqariladi: aniq narx, summa va buyurtmadagi tartib raqami bilan.",
-      whenOrder: "Sexdan berishda bitta qadoqqa yopishtiriladi: hisob-kitob va to‘lash kerak bo‘lgan summa.",
+      whenOrder: "Tsexdan berishda bitta qadoqqa yopishtiriladi: hisob-kitob va to‘lash kerak bo‘lgan summa.",
     },
     money: "{{n}} so‘m",
     finalAgain: "Yakuniy yorliqni chop etish",
@@ -2580,14 +2580,14 @@ export const uzLatn = {
       wash_start: "Yuvishni boshlash",
       pack_start: "Qadoqlashni boshlash",
       storage: "Omborga qo‘yish",
-      load: "Sexdan olish",
-      dispatch: "Sexdan berish",
+      load: "Tsexdan olish",
+      dispatch: "Tsexdan berish",
       delivery: "Mijozga topshirish",
     },
     printerFailed: "Printer ishlamadi",
-    printerFailedHint: "Buyumni marker bilan belgilang. Yorliq sexga qabulda chop etiladi.",
+    printerFailedHint: "Buyumni marker bilan belgilang. Yorliq tsexga qabulda chop etiladi.",
     printerFailedReason: "Sababi: nima bo‘ldi",
-    statusSkipped: "Yorliq sexda",
+    statusSkipped: "Yorliq tsexda",
     checking: "Tekshirilmoqda…",
     confirmCode: "Tasdiqlash",
     moreActions: "Amallar",
@@ -2663,21 +2663,21 @@ export const uzLatn = {
         removed: "Oqimdan chiqib ketgan",
         customer: "Mijozda — hali olib kelinmagan",
         van: "Haydovchi mashinasida",
-        handover: "Sexga keldi — qabul kutilmoqda",
-        workshop: "Sexda",
+        handover: "Tsexga keldi — qabul kutilmoqda",
+        workshop: "Tsexda",
         rack: "Qadoqlash javonida",
         warehouse: "Omborda",
-        delivery: "Sexdan chiqqan — yetkazishda",
+        delivery: "Tsexdan chiqqan — yetkazishda",
         delivered: "Mijozga topshirilgan",
         on_site: "Mijozning uyida — joyida yuvish",
       },
       hint: {
-        van: "Mijozdan olingan, sexga olib kelinmoqda",
+        van: "Mijozdan olingan, tsexga olib kelinmoqda",
         customerPickup: "Haydovchi olib kelishi kerak",
         customerBrings: "Mijoz o'zi olib keladi",
         handover: "Qabul tasdiqlansa, yuvish navbatiga tushadi",
         delivery: "Haydovchi mijozga olib bormoqda",
-        deliveryPlanned: "Yetkazish rejalashtirilgan — hali sexdan berilmagan",
+        deliveryPlanned: "Yetkazish rejalashtirilgan — hali tsexdan berilmagan",
         pendingStorage: "Omborga qo'yilishi kutilmoqda",
       },
       person: {
@@ -2879,9 +2879,9 @@ export const uzLatn = {
     menu: 'Menyu',
     dashboard: 'Bosh sahifa',
     orders: 'Buyurtmalar',
-    intake: 'Sexga qabul',
+    intake: 'Tsexga qabul',
     readyOrders: 'Tayyor buyurtmalar',
-    dispatch: 'Sexdan berish',
+    dispatch: 'Tsexdan berish',
     warehouse: 'Ombor',
     workshopFloor: 'Yuvish va qadoqlash',
     workshopOverview: 'Asosiy',
@@ -2962,14 +2962,14 @@ export const uzLatn = {
     reportsFinance: 'Foyda va zarar',
     reportsCashFlow: 'Pul harakati',
     closedDays: 'Yopilgan kunlar',
-    operations: 'Sex',
+    operations: 'Tsex',
     operationsLogistics: 'Logistika',
     logisticsDrivers: "Haydovchilar",
     logisticsMap: "Xarita",
     returnedOrders: "Qaytgan buyurtmalar",
     failedVisits: "Bajarilmagan ishlar",
     vehicles: "Mashinalar",
-    operationsWorkshop: 'Sex',
+    operationsWorkshop: 'Tsex',
   },
   operations: {
     empty: "Ma'lumot yo'q",
@@ -3001,7 +3001,7 @@ export const uzLatn = {
         title: "{{name}} buyurtmalarini boshqasiga berish",
         hint: "Mashina buzilgan yoki haydovchi ishni davom ettira olmasa. Hali olinmagan buyurtmalar tanlangan haydovchiga o‘tadi — u har biriga o‘zi «Yo‘ldaman» bosadi.",
         moving: "O‘tadi: {{count}} ta",
-        staying: "Mashinada qoladi: {{orders}}. Gilam shu mashinada — uni sexga yetkazish kerak, boshqa haydovchiga berilmaydi.",
+        staying: "Mashinada qoladi: {{orders}}. Gilam shu mashinada — uni tsexga yetkazish kerak, boshqa haydovchiga berilmaydi.",
         submit: "{{count}} ta buyurtmani berish",
         done: "{{count}} ta buyurtma boshqa haydovchiga berildi",
         failed: "№ {{number}} berilmadi: {{reason}}",
@@ -3032,8 +3032,8 @@ export const uzLatn = {
           moreIssues: "yana {{count}} ta",
           paused: 'To\'xtashda: {{reason}} · {{time}} qoldi',
           pausedOver: 'To\'xtashda: {{reason}} · {{time}} oshdi',
-          returningTo: "Sexga qaytyapti: {{reason}}",
-          returningToPlain: "Sexga qaytyapti",
+          returningTo: "Tsexga qaytyapti: {{reason}}",
+          returningToPlain: "Tsexga qaytyapti",
           title: "Haydovchilar",
           working: "{{count}} kishi ishda",
           off: "{{count}} kishi ishda emas",
@@ -3050,10 +3050,10 @@ export const uzLatn = {
           atCustomer: "Mijoz oldida",
           pickupRoad: "Mijozga ketyapti",
           deliveryRoad: "Yetkazyapti",
-          pickupCarry: "Gilamni oldi — sexga olib kelyapti",
+          pickupCarry: "Gilamni oldi — tsexga olib kelyapti",
           loaded: "Yukladi — hali yo'lga chiqmagan",
-          handover: "Sexga topshirdi — qabul kutilmoqda",
-          returning: "Qaytardi — sex tasdiqlashi kutilmoqda",
+          handover: "Tsexga topshirdi — qabul kutilmoqda",
+          returning: "Qaytardi — tsex tasdiqlashi kutilmoqda",
           waiting: "Ishini hali boshlamagan",
           idle: "Bo'sh — ishi yo'q",
           left: "Ishdan ketdi",
@@ -3068,7 +3068,7 @@ export const uzLatn = {
           suggestFree: "Bo'sh: {{driver}}",
           returnedBy: "{{driver}} qaytardi",
           returned: "Haydovchi qaytardi",
-          notLoaded: "{{driver}} sexdan olmadi — navbatga qaytdi",
+          notLoaded: "{{driver}} tsexdan olmadi — navbatga qaytdi",
           give: "Berish",
         },
         panel: {
@@ -3102,10 +3102,10 @@ export const uzLatn = {
           overdue: "Muddati {{duration}} o'tdi",
           enRoute: "{{duration}}dan beri yo'lda — mijozga yetib bormadi",
           inVanOvernight: "Kechadan beri mashinada qolgan",
-          inVanPickup: "Uzoq turibdi — sexga topshirilmagan",
+          inVanPickup: "Uzoq turibdi — tsexga topshirilmagan",
           inVanDelivery: "Uzoq turibdi — yetkazishga chiqilmagan",
-          handedOver: "Uzoq turibdi — sex hali qabul qilmagan",
-          returning: "Uzoq turibdi — sex hali tasdiqlamagan",
+          handedOver: "Uzoq turibdi — tsex hali qabul qilmagan",
+          returning: "Uzoq turibdi — tsex hali tasdiqlamagan",
           missingCoords: "Xaritada nuqta yo‘q — haydovchi qidirib boradi",
         },
         count: "{{count}} ta muammo",
@@ -3138,12 +3138,12 @@ export const uzLatn = {
           detail: "{{phase}}: {{duration}}dan beri yo'lda, mijozga yetib kelmadi · Haydovchi: {{driver}}",
         },
         stuck_in_van: {
-          detailPickup: "{{duration}}dan beri mashinada, sexga topshirilmagan · Haydovchi: {{driver}}",
+          detailPickup: "{{duration}}dan beri mashinada, tsexga topshirilmagan · Haydovchi: {{driver}}",
           detailDelivery: "{{duration}}dan beri mashinada, yetkazishga chiqilmagan · Haydovchi: {{driver}}",
         },
         stuck_handover: {
-          detailHandedOver: "Sexga topshirilgan, {{duration}}dan beri qabul kutmoqda · Haydovchi: {{driver}}",
-          detailReturning: "Qaytarilgan, {{duration}}dan beri sex tasdiqlamagan · Haydovchi: {{driver}}",
+          detailHandedOver: "Tsexga topshirilgan, {{duration}}dan beri qabul kutmoqda · Haydovchi: {{driver}}",
+          detailReturning: "Qaytarilgan, {{duration}}dan beri tsex tasdiqlamagan · Haydovchi: {{driver}}",
         },
         signal_lost: {
           title: "{{driver}} — joy kelmayapti",
@@ -3228,13 +3228,13 @@ export const uzLatn = {
           assigned: "Olib kelishi kerak",
           en_route: "Mijozga ketyapti",
           in_van: "Mashinada",
-          handed_over: "Sexga topshirdi — qabul kutilmoqda",
+          handed_over: "Tsexga topshirdi — qabul kutilmoqda",
         },
         delivery: {
-          assigned: "Sexdan olishi kerak",
+          assigned: "Tsexdan olishi kerak",
           in_van: "Mashinada",
           en_route: "Yetkazyapti",
-          returning: "Qaytardi — sex tasdiqlashi kutilmoqda",
+          returning: "Qaytardi — tsex tasdiqlashi kutilmoqda",
         },
       },
       title: 'Logistika',
@@ -3319,7 +3319,7 @@ export const uzLatn = {
       },
     },
     workshop: {
-      title: 'Sex',
+      title: 'Tsex',
       description:
         'Yuvish va qadoqlash: kim ishlayapti, navbatda nima turibdi.',
       washQueued: 'Yuvish navbati',
@@ -3395,12 +3395,12 @@ export const uzLatn = {
     fulfillmentFilter: {
       label: 'Rejim',
       all: 'Barchasi',
-      workshopHint: 'Sex (WIP faqat sex)',
+      workshopHint: 'Olib ketib yuvish (ochiq buyurtmalar faqat shu turdan)',
       onSiteHint: 'Joyida yuvish',
       opsHint:
         'Faqat buyurtma, xizmat va xodim ko‘rsatkichlari. Foyda va xarajat — «Foyda va zarar» sahifasida, butun kompaniya bo‘yicha.',
       opsHintShort: 'Faqat ish ko‘rsatkichlari — foyda emas',
-      splitTitle: 'Sexda va joyida',
+      splitTitle: 'Olib ketib va joyida',
       splitNote:
         'Ikki oqimni solishtirish. Pastdagi daromad, xarajat va foyda — butun kompaniya bo‘yicha.',
       created: 'Yaratilgan',
@@ -3411,29 +3411,29 @@ export const uzLatn = {
     },
     channelScope: {
       all: 'Umumiy',
-      workshop: 'Sexda yuvish',
+      workshop: 'Olib ketib yuvish',
       on_site: 'Joyida yuvish',
       hintAll:
-        'Sexda va joyida yuvish birgalikda ko‘rsatiladi. Alohida oqim uchun tegishli tabni tanlang.',
+        'Olib ketib va joyida yuvish birgalikda ko‘rsatiladi. Alohida oqim uchun tegishli tabni tanlang.',
       hintWorkshop:
-        'Faqat sex oqimi: olib ketishdan yetkazishgacha — yuvish va qadoqlash bilan.',
+        'Faqat olib ketib yuvish: olib ketishdan yetkazishgacha — yuvish va qadoqlash bilan.',
       hintOnSite:
-        'Faqat joyida yuvish: mijoz manzilida ish. Sexdagi navbat va yetkazish bu yerda yo‘q.',
+        'Faqat joyida yuvish: mijoz manzilida ish. Tsexdagi navbat va yetkazish bu yerda yo‘q.',
     },
     channelViews: {
       allTitle: 'Umumiy ko‘rsatkichlar',
       allIntro:
-        'Jami natijalar va sex bilan joyida yuvishni solishtirish. Batafsil ma’lumot — tegishli tabda.',
+        'Jami natijalar va olib ketib yuvish bilan joyida yuvishni solishtirish. Batafsil ma’lumot — tegishli tabda.',
       allSplitHint: 'Har bir oqimning buyurtma hajmi (foyda emas).',
       allCta:
-        'Sex oqimi uchun «Sexda yuvish», joyida uchun «Joyida yuvish» tabini oching.',
-      workshopTitle: 'Sex oqimi',
+        'Olib ketib yuvish uchun «Olib ketib yuvish», joyida uchun «Joyida yuvish» tabini oching.',
+      workshopTitle: 'Olib ketib yuvish',
       workshopIntro:
-        'Olib ketish → sexda yuvish → qadoqlash → yetkazish. Joyida buyurtmalar bu yerda yo‘q.',
-      workshopWip: 'Sexdagi ochiq buyurtmalar',
+        'Olib ketish → tsexda yuvish → qadoqlash → yetkazish. Joyida buyurtmalar bu yerda yo‘q.',
+      workshopWip: 'Tsexdagi ochiq buyurtmalar',
       onSiteTitle: 'Joyida yuvish',
       onSiteIntro:
-        'Qisqa oqim: yo‘lda → mijozda ish → yakun. Sex, qadoqlash va yetkazish ko‘rsatkichlari yo‘q.',
+        'Qisqa oqim: yo‘lda → mijozda ish → yakun. Tsex, qadoqlash va yetkazish ko‘rsatkichlari yo‘q.',
       onSiteOpen: 'Jarayondagi',
       onSiteCycle: 'O‘rtacha sikl',
       onSiteFlow: 'Joyida holatlar',
@@ -3443,10 +3443,10 @@ export const uzLatn = {
       onSiteStatusWashing: 'Mijozda ish',
       workforceOnSiteTitle: 'Joyida yuvuvchilar',
       workforceOnSiteIntro:
-        'Faqat joyida yuvuvchilar. Sexdagi yuvuvchi, qadoqlovchi va haydovchi bu yerda ko‘rinmaydi.',
-      workforceWorkshopTitle: 'Sex jamoasi',
+        'Faqat joyida yuvuvchilar. Tsexdagi yuvuvchi, qadoqlovchi va haydovchi bu yerda ko‘rinmaydi.',
+      workforceWorkshopTitle: 'Tsex jamoasi',
       workforceWorkshopIntro:
-        'Sex yuvuvchi, qadoqlovchi, haydovchi va operator. Joyida yuvuvchi bu yerda ko‘rinmaydi.',
+        'Tsex yuvuvchi, qadoqlovchi, haydovchi va operator. Joyida yuvuvchi bu yerda ko‘rinmaydi.',
     },
     losses: {
       item: 'Buyum',
@@ -3508,7 +3508,7 @@ export const uzLatn = {
       totalWaived:
         'Tanlangan davrda mijozdan olinmay, kechib yuborilgan summa. Bu xarajat emas — qoplamasdan qolgan daromad (ish qilingan, pul kelmagan).',
       returnedFrom:
-        'Qayta yuvish so‘rovi qayerdan kelgani: sex (qadoqlash) yoki yetkazish/mijoz. Haydovchi so‘ragan — yetkazish; qadoqlovchi yoki admin — sex.',
+        'Qayta yuvish so‘rovi qayerdan kelgani: tsex (qadoqlash) yoki yetkazish/mijoz. Haydovchi so‘ragan — yetkazish; qadoqlovchi yoki admin — tsex.',
       margin: 'Foydaning daromadga nisbati (foizda).',
       discounts: 'Bekor qilinmagan buyurtmalardagi chegirmalar yig‘indisi.',
       servicesRevenue:
@@ -3541,7 +3541,7 @@ export const uzLatn = {
       collectionRate:
         'To‘langan summaning (to‘langan + undirilmagan) ichidagi foizi.',
       wipOpen:
-        'Hozir sexda ochiq turgan buyurtmalar (yakunlangan va bekorlar chiqarilgan).',
+        'Hozir tsexda ochiq turgan buyurtmalar (yakunlangan va bekorlar chiqarilgan).',
       stages:
         'Har bosqich uchun o‘rtacha soat: yuvish, qadoqlash, yetkazib berish.',
       debtAging: 'Mijoz qarzi muddatiga qarab taqsimlanadi (hozirgi holat).',
@@ -3556,7 +3556,7 @@ export const uzLatn = {
     overview: {
       title: 'Asosiy ko‘rsatkichlar',
       description:
-        'Moliyaviy holat, buyurtmalar va sex bilan joyida yuvishni bir qarashda solishtiring',
+        'Moliyaviy holat, buyurtmalar va olib ketib yuvish bilan joyida yuvishni bir qarashda solishtiring',
       revenueTrend: 'Kunlik daromad',
       ordersTrend: 'Kunlik buyurtmalar',
       totalItems: 'Jami buyum',
@@ -3565,9 +3565,9 @@ export const uzLatn = {
       topWorkers: 'Eng ko‘p ishlagan xodimlar',
       unpaid: 'Undirilmagan summa',
       collectionRate: 'To‘lov yig‘ilishi',
-      wipOpen: 'Ochiq buyurtmalar (sex)',
+      wipOpen: 'Ochiq buyurtmalar (olib ketib yuvish)',
       operations: 'Ish jarayoni',
-      wipByStatus: 'Ochiq buyurtmalar holati (sex)',
+      wipByStatus: 'Ochiq buyurtmalar holati (olib ketib yuvish)',
     },
     orders: {
       title: 'Buyurtmalar tahlili',
@@ -3606,7 +3606,7 @@ export const uzLatn = {
       lateCount: '{{count}} kechikkan',
       whoReturned: 'Kim qaytargan',
       returnedFrom: 'Qayerdan qaytgan',
-      rewashSourceWorkshop: 'Sex (qadoqlash)',
+      rewashSourceWorkshop: 'Tsex (qadoqlash)',
       rewashSourceDelivery: 'Yetkazish / mijoz',
       rewashSourceOnSite: 'Joyida yuvish',
       rewashSourceOther: 'Noma’lum',
@@ -3638,7 +3638,7 @@ export const uzLatn = {
     workforce: {
       title: 'Xodimlar',
       description:
-        'Xodimlar ishi, sifat va haq — umumiy, sex jamoasi yoki joyida yuvuvchilar',
+        'Xodimlar ishi, sifat va haq — umumiy, tsex jamoasi yoki joyida yuvuvchilar',
       payCompanyWideNote:
         'Oqim tanlanganda ish haqi yashiriladi — oylik kanalga bo‘linmaydi. Faqat ish ko‘rsatkichlari ko‘rsatiladi.',
       payHiddenWhenFiltered:
@@ -3794,7 +3794,7 @@ export const uzLatn = {
       linesHint:
         'Har bir buyum: o‘lchami, sizning ulushingiz va shu ulush bo‘yicha hajm/haq.',
       linesRewashHint:
-        'Qayta yuvishga qaytarilgan buyurtma va buyumlar: sababi, qayerdan (mijoz/sex) va sanasi.',
+        'Qayta yuvishga qaytarilgan buyurtma va buyumlar: sababi, qayerdan (mijoz/tsex) va sanasi.',
       linesRewashHintOnSite:
         'Qayta yuvishga ochilgan buyumlar: sababi, kim ochgani va sanasi.',
       linesCount: '{{count}} ta yozuv',
@@ -3806,7 +3806,7 @@ export const uzLatn = {
       returnSource: 'Qayerdan',
       returnSourceOnSite: 'Kim ochgan',
       returnFromClient: 'Mijozdan',
-      returnFromShop: 'Sexda topilgan',
+      returnFromShop: 'Tsexda topilgan',
       returnOpenedOnSite: 'Qayta yuvish ochilgan',
       returnedBy: 'Qaytargan: {{who}}',
       openedBy: 'Ochgan: {{who}}',
@@ -3864,8 +3864,8 @@ export const uzLatn = {
       pnlBasisNote:
         'Bu yerda daromad va xarajatlar solishtiriladi. Haqiqiy pul kirimi–chiqimi — «Pul harakati» hisobotida.',
       companyWideNote:
-        'Hisobot butun kompaniya uchun. Sex va joyida oqimlarining to‘lov daromadi pastda solishtiriladi; foyda umumiy (xarajatlar kanalga bo‘linmagan).',
-      revenueByChannel: 'Daromad: Sex va joyida',
+        'Hisobot butun kompaniya uchun. Olib ketib va joyida yuvishning to‘lov daromadi pastda solishtiriladi; foyda umumiy (xarajatlar kanalga bo‘linmagan).',
+      revenueByChannel: 'Daromad: olib ketib va joyida',
       revenueByChannelNote:
         'Faqat kassaga kelgan to‘lovlar bo‘yicha solishtirish — bu sof foyda emas.',
       cashFlowCat: {
@@ -3992,16 +3992,16 @@ export const uzLatn = {
   payBreakdown: {
     title: 'Ish haqi tafsiloti',
     modelIntro:
-      'Sex ishi (yuvish, qadoqlash) — ish tugagan kun; haydovchi va operator haqi — buyurtma yakunlanganda; kunlik stavka — tanlangan rejimga qarab (har kuni yoki ishlagan kuni).',
+      'Tsex ishi (yuvish, qadoqlash) — ish tugagan kun; haydovchi va operator haqi — buyurtma yakunlanganda; kunlik stavka — tanlangan rejimga qarab (har kuni yoki ishlagan kuni).',
     modelRulesTitle: 'Hisoblash qoidalari',
     ruleDaily:
       'Kunlik — ishlangan kun (yuvish/qadoqlash yozuvi, haydovchi amali). Buyurtma hali ochiq bo‘lsa ham hisoblanadi.',
     ruleVariable:
-      'Sex ishi (m², dona) — ish tugagan kuni; haydovchi va operator foizi — faqat yakunlangan buyurtmalar.',
+      'Tsex ishi (m², dona) — ish tugagan kuni; haydovchi va operator foizi — faqat yakunlangan buyurtmalar.',
     ruleMonthly:
       'Oylik — tanlangan davr kunlariga mutanosib (kalendar).',
     completedOnlyNote:
-      'Sex ishi ish tugagan kuni hisoblanadi (qayta yuvishga qaytsa — avtomatik qaytariladi). Haydovchi va operator haqi — buyurtma yakunlanganda.',
+      'Tsex ishi ish tugagan kuni hisoblanadi (qayta yuvishga qaytsa — avtomatik qaytariladi). Haydovchi va operator haqi — buyurtma yakunlanganda.',
     accrualTitle: 'Davrda hisoblangan',
     accrualHint:
       'Faqat shu qism «Ish haqi»da yopiladi. Hisobdagi mukofot/jarima bu yerga kirmaydi.',
@@ -4018,7 +4018,7 @@ export const uzLatn = {
       'Oyiga {{monthly}} — har kuni teng qismi: {{periodDays}} kun / oy {{daysInMonth}} kun',
     variable: 'Ish bo‘yicha haq',
     variableHint:
-      'Tarif bo‘yicha — sex ishi ish tugagan kuni, haydovchi va operator — yakunlangan buyurtmadan',
+      'Tarif bo‘yicha — tsex ishi ish tugagan kuni, haydovchi va operator — yakunlangan buyurtmadan',
     payrollBonus: 'Rejadagi mukofot',
     payrollBonusHint: 'Ish haqi rejasiga qo‘yilgan mukofot (yopishda qo‘shiladi)',
     rewashPenalty: 'Qayta yuvish jarimasi',
@@ -4077,7 +4077,7 @@ export const uzLatn = {
       },
       rewash: {
         byClient: 'Mijoz qaytardi',
-        byWorkshop: 'Sexda qaytarildi',
+        byWorkshop: 'Tsexda qaytarildi',
         item: 'Buyum',
         work: 'Ish',
         workedAt: 'Ish qilingan',
@@ -4092,7 +4092,7 @@ export const uzLatn = {
       },
       workDialog: {
         work: 'Ish',
-        groupShop: 'Sex ishi',
+        groupShop: 'Tsex ishi',
         groupOrders: 'Buyurtmalar',
         title: 'Ish haqi — {{date}}',
         hint: 'Haq buyurtma yopilgan kuni hisoblanadi.',
@@ -4337,7 +4337,7 @@ export const uzLatn = {
       'Yopish = ishlab topilgan haqni hisobga olish (naqd emas). Mukofot, jarima va to‘lov — «Xodim hisoblari»da.',
     completedOnlyTitle: 'Muhim qoida',
     completedOnlyRule:
-      'Sex ishi (yuvish, qadoqlash tarifi) — ish tugagan kuni; haydovchi va operator foizi — faqat yakunlangan buyurtmalar.',
+      'Tsex ishi (yuvish, qadoqlash tarifi) — ish tugagan kuni; haydovchi va operator foizi — faqat yakunlangan buyurtmalar.',
     guide: {
       title: 'Qanday ishlaydi?',
       subtitle:
@@ -4347,7 +4347,7 @@ export const uzLatn = {
         'Davr yoki bitta xodim — asosiy oylik + yakunlangan buyurtmalar bo‘yicha haq.',
       step2Title: 'Yoping',
       step2Body:
-        'Sex ishi — ish tugagan kuni, haydovchi va operator haqi — buyurtma yakunlanganda, asosiy maosh — kunlik stavka bo‘yicha hisobga tushadi.',
+        'Tsex ishi — ish tugagan kuni, haydovchi va operator haqi — buyurtma yakunlanganda, asosiy maosh — kunlik stavka bo‘yicha hisobga tushadi.',
       step3Title: 'To‘lang',
       step3Body:
         'Naqd, mukofot va qoldiq — «Xodim hisoblari»dan.',
@@ -4530,7 +4530,7 @@ export const uzLatn = {
         'Tanlangan oxirgi sanagacha barcha ochiq ish/jarima kiradi — oldingi yopishdan keyin qolib ketganlar ham.',
       modeWorkerHint: 'Faqat bitta xodim — vaqtinchalik yoki erta to‘lov uchun.',
       leftoverHint:
-        'Kunlik — ishlangan kun; sex ishi — ish tugagan kun; haydovchi va operator haqi — yakunlangan buyurtma; oylik — davrga mutanosib.',
+        'Kunlik — ishlangan kun; tsex ishi — ish tugagan kun; haydovchi va operator haqi — yakunlangan buyurtma; oylik — davrga mutanosib.',
       calcRulesTitle: 'Hisoblash qoidalari',
       payGroup: 'To‘lov guruhi',
       payGroupDaily: 'Kunlik',
@@ -4544,7 +4544,7 @@ export const uzLatn = {
       ruleDaily:
         'Kunlik: ishlangan kun (yuvish/qadoqlash yozuvi). Buyurtma ochiq bo‘lsa ham kiradi.',
       ruleVariable:
-        'Sex ishi — ish tugagan kuni; haydovchi va operator foizi — faqat yakunlangan buyurtmalar.',
+        'Tsex ishi — ish tugagan kuni; haydovchi va operator foizi — faqat yakunlangan buyurtmalar.',
       ruleMonthly: 'Oylik: davr kunlariga mutanosib.',
       ruleCloseAtDayEnd:
         'Davrni kun oxirida yoki ertasi kuni yoping: yopilgandan keyin o‘sha kunga tushgan ish yozuvi kunlik asosiyga kirmay qoladi. Ish bo‘yicha haq esa yo‘qolmaydi — keyingi yopishda o‘zi tushadi.',
@@ -4754,7 +4754,7 @@ export const uzLatn = {
         perWindow: '{{window}} ta ishda {{count}} ta',
         freeCount: '{{count}} ta bepul',
         windowCount: 'oxirgi {{count}} ta ish',
-        shop: 'Sexda topilganda',
+        shop: 'Tsexda topilganda',
         client: 'Mijoz qaytarganda',
       },
     },
@@ -4774,7 +4774,7 @@ export const uzLatn = {
       amount: 'Jarima summasi',
       freeQuota: 'Bepul qaytish',
       windowSize: 'Ishlar soni',
-      internalWasherPercent: 'Sexda — yuvuvchi ulushi',
+      internalWasherPercent: 'Tsexda — yuvuvchi ulushi',
       clientWasherPercent: 'Mijozdan — yuvuvchi ulushi',
     },
     how: {
@@ -4828,7 +4828,7 @@ export const uzLatn = {
       clean: 'Sifatli',
       returns: 'Qaytgan buyumlar',
       fromClient: 'Mijozdan',
-      fromShop: 'Sexda topilgan',
+      fromShop: 'Tsexda topilgan',
       rate: 'Qaytish ulushi',
       rateSub: '{{count}} ta bajarilgan ishdan',
       rateHint: 'Shu oy bajarilgan yuvish/qadoqlash ishlaridan nechtasi qaytgani (qayta yuvilgan buyum qaytadan sanaladi). 5% gacha — odatiy, 10% dan ko‘pi — jiddiy.',
@@ -4901,8 +4901,8 @@ export const uzLatn = {
     title: 'Ish haqi tariflari',
     description: 'Jamoa mehnat haqi modeli va stavkalarini boshqaring',
     completedOnlyRule:
-      'Sex ishi ish tugagan kuni hisobga tushadi; buyum qayta yuvishga qaytsa, o‘sha ish haqi avtomatik qaytariladi. Haydovchi va operator foizi — faqat mijozga topshirilgan buyurtmalar bo‘yicha.',
-    workshop: 'Sex jamoasi',
+      'Tsex ishi ish tugagan kuni hisobga tushadi; buyum qayta yuvishga qaytsa, o‘sha ish haqi avtomatik qaytariladi. Haydovchi va operator foizi — faqat mijozga topshirilgan buyurtmalar bo‘yicha.',
+    workshop: 'Tsex jamoasi',
     workshopHint:
       'Yuvuvchi, qadoqlovchi va joyida yuvuvchi — har xizmat uchun birlik tarifi (m², dona).',
     washer: 'Yuvuvchi',
@@ -4917,7 +4917,7 @@ export const uzLatn = {
       '{{count}} ta xizmatda stavka yo‘q — ular uchun haq hisoblanmaydi.',
     serviceRatesEmpty: 'Faol xizmat yo‘q. Avval «Xizmatlar»da qo‘shing.',
     rateNotSet: 'Belgilanmagan',
-    rateWorkshopOnly: 'Faqat sexda',
+    rateWorkshopOnly: 'Faqat olib ketib yuvishda',
     rateOnSiteOnly: 'Faqat joyida',
     driver: 'Haydovchi',
     driverHint:
@@ -4948,8 +4948,8 @@ export const uzLatn = {
     rewashLimitInvalid: 'Bepul qaytishlar soni ishlar sonidan kichik bo‘lishi kerak (ishlar soni 1 dan 1000 gacha).',
     rewashRateThreshold: 'Foiz chegarasi',
     rewashSplitTitle: 'Jarima kimga tushadi',
-    rewashSplitHint: 'Yuvuvchi ulushini kiriting — qolgani qadoqlovchiga. Sexda topilgan va mijoz qaytargan holatlar alohida belgilanadi.',
-    rewashSplitInternalWasher: 'Sexda topilganda — yuvuvchi',
+    rewashSplitHint: 'Yuvuvchi ulushini kiriting — qolgani qadoqlovchiga. Tsexda topilgan va mijoz qaytargan holatlar alohida belgilanadi.',
+    rewashSplitInternalWasher: 'Tsexda topilganda — yuvuvchi',
     rewashSplitClientWasher: 'Mijoz qaytarganda — yuvuvchi',
     rewashSplitPackagerHint: 'Qadoqlovchi: {{pct}}%',
     rewashModes: {
@@ -5163,7 +5163,7 @@ export const uzLatn = {
       starts: 'Boshlanadi',
       who: 'Kimga',
       whoValue: 'Yuvuvchilar',
-      whatValue: 'Sexda yuvilgan m² — butun jamoa, kunlik',
+      whatValue: 'Tsexda yuvilgan m² — butun jamoa, kunlik',
       minimum: 'Har bir xodim kamida',
       minimumValue: '{{value}} {{unit}}',
       tier: '{{threshold}} {{unit}} — har {{unit}} ga {{reward}} so‘m',
@@ -5414,7 +5414,7 @@ export const uzLatn = {
     },
     progress: {
       title: 'Bugungi jamoa rejasi',
-      team: 'Sex bugun',
+      team: 'Tsex bugun',
       remaining: 'yana {{value}} {{unit}}',
       reached: '{{threshold}} {{unit}} ga yetildi | har {{unit}} +{{reward}} so‘m',
       next: 'Keyingi pog‘ona: {{threshold}} {{unit}} — yana {{value}} {{unit}}',
@@ -5515,7 +5515,7 @@ export const uzLatn = {
       versionCancelled: 'O‘zgarish bekor qilindi',
       awardCancelled: 'Rag‘bat bekor qilindi',
     },
-    emptyHint: 'Masalan: «Sex bir kunda 400 m² yuvsa — har {{unit}} uchun 200 so‘m» yoki «Haydovchi haftada 60 safar qilsa — 150 000 so‘m».',
+    emptyHint: 'Masalan: «Tsex bir kunda 400 m² yuvsa — har {{unit}} uchun 200 so‘m» yoki «Haydovchi haftada 60 safar qilsa — 150 000 so‘m».',
     description: 'Rejaga yetilsa — qo‘shimcha pul',
     unit: {
       sqm: 'm²',
@@ -5533,7 +5533,7 @@ export const uzLatn = {
       driver_orders: 'Haydovchilar — safarlar',
     },
     metricHint: {
-      washed_area: 'Sexda yuvilgan m² — har gilam bir marta, qabul qilingan yuvishi',
+      washed_area: 'Tsexda yuvilgan m² — har gilam bir marta, qabul qilingan yuvishi',
       packed_area: 'Qadoqlangan m² — har buyum bir marta',
       on_site_area: 'Mijoz manzilida yuvilgan m² — har buyum bir marta',
       driver_orders: 'Safarlar soni: har olib kelish va har yetkazish — bittadan',
@@ -5657,7 +5657,7 @@ export const uzLatn = {
       address: 'manzil',
     },
     modes: {
-      workshop: 'sexda yuvish',
+      workshop: 'olib ketib yuvish',
       on_site: 'joyida yuvish',
     },
     missing: {
@@ -5696,11 +5696,11 @@ export const uzLatn = {
       },
       opening_balance: {
         title: 'Kassadagi boshlang‘ich pul',
-        hint: 'Tizimgacha kassada bo‘lgan pulni kiriting, bo‘sh bo‘lsa 0 so‘m deb saqlang. Aks holda kassa qoldig‘i noto‘g‘ri chiqadi, sexdagi kassani birinchi yopishda esa farq chiqadi.',
+        hint: 'Tizimgacha kassada bo‘lgan pulni kiriting, bo‘sh bo‘lsa 0 so‘m deb saqlang. Aks holda kassa qoldig‘i noto‘g‘ri chiqadi, tsexdagi kassani birinchi yopishda esa farq chiqadi.',
       },
       workshop_location: {
-        title: 'Sex xaritadagi joyi',
-        hint: 'Haydovchi reysi sexdan hisoblanadi, mijoz botida va mijozlar xaritasida sex ko‘rinadi.',
+        title: 'Tsex xaritadagi joyi',
+        hint: 'Haydovchi reysi tsexdan hisoblanadi, mijoz botida va mijozlar xaritasida tsex ko‘rinadi.',
       },
       click: {
         title: 'Click onlayn to‘lov',
@@ -5735,7 +5735,7 @@ export const uzLatn = {
     edit: 'Sozlash',
     summaryHint: 'Asosiy maosh va ish bo‘yicha haq — saqlangan qiymatlar',
     completedOnlyNote:
-      'Sex ishi — ish tugagan kuni; haydovchi va operator foizi — faqat yakunlangan buyurtmadan. Asosiy maosh — alohida.',
+      'Tsex ishi — ish tugagan kuni; haydovchi va operator foizi — faqat yakunlangan buyurtmadan. Asosiy maosh — alohida.',
     wageType: 'Maosh turi',
     monthly: 'Oyiga',
     daily: 'Ishlagan kuni uchun',
@@ -5743,7 +5743,7 @@ export const uzLatn = {
     monthlyHint:
       'Oyiga kelishilgan summa. Har kuni teng qismi hisobga yoziladi — ish bo‘lmagan kuni ham.',
     dailyHint:
-      'Faqat ish qilingan kunga yoziladi: sexda yuvish yoki qadoqlash, haydovchida buyurtma bilan yo‘lga chiqqan kun. Ish bo‘lmagan kun yozilmaydi.',
+      'Faqat ish qilingan kunga yoziladi: tsexda yuvish yoki qadoqlash, haydovchida buyurtma bilan yo‘lga chiqqan kun. Ish bo‘lmagan kun yozilmaydi.',
     dailyModeHint: 'Hamma lavozimda kunlik stavka — faqat QACHON yozilishini tanlang.',
     mode: {
       fixedShort: 'Ish bo‘lmagan kuni ham',
@@ -5862,9 +5862,9 @@ export const uzLatn = {
     roleHintCashier:
       'Kassir — faqat asosiy maosh (kunlik stavka). Buyurtma yoki ish bo‘yicha haq yo‘q.',
     roleHintAdmin:
-      'Rahbar — faqat asosiy maosh (kunlik stavka). Sex yoki buyurtma haqi hisoblanmaydi.',
+      'Rahbar — faqat asosiy maosh (kunlik stavka). Tsex yoki buyurtma haqi hisoblanmaydi.',
     roleHintManager:
-      'Menejer — kunlik stavka. Sexda ishlamaydi, faqat nazorat qiladi.',
+      'Menejer — kunlik stavka. Tsexda ishlamaydi, faqat nazorat qiladi.',
     roleHintDriver:
       'Haydovchi — kunlik stavka + olib kelish/yetkazish foizi (yakunlangan buyurtmadan).',
     roleHintOperator:
@@ -6302,7 +6302,7 @@ export const uzLatn = {
       toast: 'Bank qo‘shildi',
     },
     short: {
-      main: 'Sexdagi kassa',
+      main: 'Tsexdagi kassa',
       drawer: 'Qo‘shimcha kassa',
       owner: 'Rahbar qo‘lidagi korxona puli',
       bank: 'Korxona hisob raqami',
@@ -6312,7 +6312,7 @@ export const uzLatn = {
     pendingOutShort: '{{amount}} berildi — oluvchi hali tasdiqlamagan',
     pendingInShort: '{{amount}} kelyapti — «Qabul qildim» kutilmoqda',
     purpose: {
-      main: 'Sexdagi kassa qutisi. Kun davomida qabul qilingan naqd shu yerga tushadi, oylik va xarajat shu yerdan beriladi. Kun oxirida sanalib yopiladi.',
+      main: 'Tsexdagi kassa qutisi. Kun davomida qabul qilingan naqd shu yerga tushadi, oylik va xarajat shu yerdan beriladi. Kun oxirida sanalib yopiladi.',
       drawer: 'Qo‘shimcha kassa. Mas’ul xodim qabul qilgan naqd shu yerga tushadi va kunni u yopadi.',
       owner: 'Rahbarning qo‘lidagi korxona puli: kassir topshirgan va rahbar o‘zi qabul qilgan naqd. Bu yerdan bankka qo‘yiladi yoki rahbar o‘ziga oladi.',
       bank: 'Korxonaning bank hisob raqamidagi pul.',
@@ -6332,7 +6332,7 @@ export const uzLatn = {
       add: 'Kassa qo‘shish',
       addTitle: 'Kassa qo‘shish',
       editTitle: 'Kassani tahrirlash',
-      description: 'Qo‘shimcha naqd kassa — masalan ikkinchi kassir stoli yoki filial. Odatda bitta «Asosiy kassa» yetarli: sexdagi barcha xodim qabul qilgan naqd o‘sha yerga tushadi.',
+      description: 'Qo‘shimcha naqd kassa — masalan ikkinchi kassir stoli yoki filial. Odatda bitta «Asosiy kassa» yetarli: tsexdagi barcha xodim qabul qilgan naqd o‘sha yerga tushadi.',
       name: 'Kassa nomi',
       namePlaceholder: 'Masalan: Filial kassasi',
       owner: 'Mas’ul xodim',
@@ -6542,7 +6542,7 @@ export const uzLatn = {
     cancel: 'Bekor qilish',
     rejectTitle: 'Pulni rad etasizmi?',
     moveHint: {
-      title: 'Rahbar kassasida {{amount}} bor — bu pul sexdagi qutidami?',
+      title: 'Rahbar kassasida {{amount}} bor — bu pul tsexdagi qutidami?',
       hint: 'Bu pulni ilgari mijozdan o‘zingiz qabul qilgansiz. Qutida tursa — «Asosiy kassa»ga topshiriladi va kassir sanab qabul qilgach o‘tadi. Bir marta so‘raladi.',
       move: 'Ha, qutida',
       keep: 'Yo‘q, pul menda',
@@ -6929,10 +6929,10 @@ export const uzLatn = {
     packager: 'Qadoqlovchi',
   },
   fulfillmentMode: {
-    workshop: 'Sexda yuvish',
+    workshop: 'Olib ketib yuvish',
     on_site: 'Joyida yuvish',
     short: {
-      workshop: 'Sex',
+      workshop: 'Tsex',
       on_site: 'Joyida',
     },
   },
@@ -6964,11 +6964,11 @@ export const uzLatn = {
     orders: {
       title: 'Buyurtma holatlari',
       intro:
-        'Sexda va joyida yuvish — alohida oqimlar. Jadvaldagi Holat matni bajarish turiga qarab chiqadi (masalan, yakun: Yetkazildi vs Bajarilgan).',
+        'Olib ketib va joyida yuvish — alohida oqimlar. Jadvaldagi Holat matni bajarish turiga qarab chiqadi (masalan, yakun: Yetkazildi vs Bajarilgan).',
     },
     intake: {
-      title: 'Sexga qabul niyati (nega qaytdi)',
-      intro: 'Har bir buyum qanday maqsadda sexga kelgani va keyin qayerga yo\'naltirilishi.',
+      title: 'Tsexga qabul niyati (nega qaytdi)',
+      intro: 'Har bir buyum qanday maqsadda tsexga kelgani va keyin qayerga yo\'naltirilishi.',
       pickup: 'Haydovchi mijozdan yangi olib keldi — yuvishga tushadi.',
       rework: 'Yetkazildi, ammo sifatdan norozi — qayta yuvishga qaytarildi.',
       storage: 'Yetkazishga chiqdi, ammo mijoz hozir ololmadi (masalan ta\'mir) — qaytarilib omborga qo\'yiladi.',
@@ -6988,7 +6988,7 @@ export const uzLatn = {
       ready_for_delivery: 'Operator yetkazish vaqtini belgiladi, haydovchi kutmoqda.',
       out_for_delivery: 'Haydovchi mijozga yetkazish yo\'lida.',
       completed: 'Buyum mijozga yetkazildi, buyurtma yakunlandi.',
-      pending_intake: 'Haydovchi buyumlarni sexga keltirdi — qabul qiluvchi jismonan tasdiqlashi kutilmoqda.',
+      pending_intake: 'Haydovchi buyumlarni tsexga keltirdi — qabul qiluvchi jismonan tasdiqlashi kutilmoqda.',
       pending_storage: 'Mijoz buyurtmani hozir olmoqchi emas — u omborga joylashtirilishi kutilmoqda.',
       in_storage: 'Buyurtma omborda vaqtincha saqlanmoqda. Mijoz tayyor bo\'lganda operator yetkazishni rejalashtiradi.',
     },
@@ -6999,20 +6999,20 @@ export const uzLatn = {
       tabPool: 'Hech qaysi haydovchiga biriktirilmagan — istalgan haydovchi olishi mumkin.',
       tabAssigned: 'Aniq haydovchiga biriktirilgan vazifa.',
       tabEnRoute: 'Haydovchi yo\'lda.',
-      tabInVan: 'Olib kelishda: gilamlar yozilgan, mashinada — sexga hali topshirilmagan. Yetkazishda: sexdan olingan, hali yo‘lga chiqilmagan.',
+      tabInVan: 'Olib kelishda: gilamlar yozilgan, mashinada — tsexga hali topshirilmagan. Yetkazishda: tsexdan olingan, hali yo‘lga chiqilmagan.',
       tabDone: 'Bajarilgan vazifalar tarixi.',
       pickupPending: 'Buyurtma yaratilgan, haydovchi uni olishi yoki yo\'lga chiqishi mumkin.',
       pickupEnRoute: 'Haydovchi mijoz manziliga yo\'lda.',
-      pickupInVan: 'Haydovchi gilamlarni yozgan, mashinada. Sexga topshirish kutilmoqda.',
+      pickupInVan: 'Haydovchi gilamlarni yozgan, mashinada. Tsexga topshirish kutilmoqda.',
       pickupPendingIntake:
-        'Haydovchi buyumlarni sexga topshirdi — qabul qiluvchi tasdiqlashi kutilmoqda.',
-      pickupAccepted: 'Sexda jismonan qabul qilindi — buyum yuvish navbatida.',
-      pickupDone: 'Sexda jismonan qabul qilindi — buyum yuvish navbatida.',
+        'Haydovchi buyumlarni tsexga topshirdi — qabul qiluvchi tasdiqlashi kutilmoqda.',
+      pickupAccepted: 'Tsexda jismonan qabul qilindi — buyum yuvish navbatida.',
+      pickupDone: 'Tsexda jismonan qabul qilindi — buyum yuvish navbatida.',
       deliveryPendingIntake:
-        'Haydovchi buyurtmani sexga qaytardi (mijoz olmadi) — qabul qiluvchi tasdiqlashi kutilmoqda. Tasdiqlanmaguncha buyum haydovchida hisoblanadi.',
+        'Haydovchi buyurtmani tsexga qaytardi (mijoz olmadi) — qabul qiluvchi tasdiqlashi kutilmoqda. Tasdiqlanmaguncha buyum haydovchida hisoblanadi.',
       deliveryScheduled: 'Buyurtma qadoqlangan, yetkazish vaqti belgilangan.',
       deliveryInVan:
-        'Buyurtma sexdan olindi va mashinada — mijozga yo‘lga chiqish kutilmoqda.',
+        'Buyurtma tsexdan olindi va mashinada — mijozga yo‘lga chiqish kutilmoqda.',
       deliveryEnRoute: 'Haydovchi buyumni mijozga olib ketmoqda.',
       deliveryDone: 'Buyum mijozga topshirildi va buyurtma yakunlandi.',
     },
@@ -7026,7 +7026,7 @@ export const uzLatn = {
     },
     washer: {
       title: 'Yuvish ishlari',
-      intro: 'Sexda yuvish bosqichlari va tablar.',
+      intro: 'Yuvish bosqichlari va tablar.',
       queued: 'Yuvish navbatida — o\'lchamni tekshirib yuvishni boshlang.',
       washing: 'Hozir yuvilayotgan buyum.',
       done: 'Yuvish tugagan buyumlar (bajarilgan ishlar tarixi).',
@@ -7425,7 +7425,7 @@ export const uzLatn = {
       titlePart1: 'Buyurtmadan yetkazib berishgacha —',
       titleHighlight: 'hammasi bir platformada',
       subtitle:
-        'Mijozlar, buyurtmalar, logistika, sex va moliyani yagona tizimda boshqaring.',
+        'Mijozlar, buyurtmalar, logistika, tsex va moliyani yagona tizimda boshqaring.',
     },
     features: {
       orders: 'Buyurtma va yetkazib berish nazorati',
@@ -7512,7 +7512,7 @@ export const uzLatn = {
     overduePromise: 'Tayyor bo‘lish muddati o‘tgan',
     overdueDelivery: 'Yetkazish muddati o‘tgan',
     overduePromiseHint:
-      'Gilam shu vaqtgacha qadoqlanib tayyor bo‘lishi kerak edi — sexda hali tugamagan',
+      'Gilam shu vaqtgacha qadoqlanib tayyor bo‘lishi kerak edi — tsexda hali tugamagan',
     overdueDeliveryHint: 'Rejalashtirilgan yetkazish vaqti o‘tgan',
     today: 'Bugun',
     todayPromise: 'Bugun tayyor bo‘lishi kerak',
@@ -7673,7 +7673,7 @@ export const uzLatn = {
     },
     operator: {
       heroSubtitle: 'Buyurtmalarni qabul qiling va jarayonni muvofiqlashtiring',
-      managerHeroSubtitle: 'Sex va logistika holatini shu yerdan kuzating',
+      managerHeroSubtitle: 'Tsex va logistika holatini shu yerdan kuzating',
       todayOrders: 'Bugungi buyurtmalar',
     },
     cashier: {
@@ -7745,7 +7745,7 @@ export const uzLatn = {
     },
     metricHints: {
       queue:
-        'Sexda yuvish navbatida turgan buyumlar. «Ish navbati» sahifasida ko‘rasiz.',
+        'Yuvish navbatida turgan buyumlar. «Ish navbati» sahifasida ko‘rasiz.',
       inProgress:
         'Hozir yuvilayotgan buyumlar — siz yoki jamoangiz ustida.',
       washedToday:
@@ -7772,7 +7772,7 @@ export const uzLatn = {
         'Ertaga va keyingi kunlarda yetkazish rejalashtirilgan buyurtmalar.',
       packagingInProgress: 'Hozir qadoqlanayotgan buyumlar.',
       ordersInProgress:
-        'Yakunlanmagan, jarayondagi buyurtmalar (sex va joyida).',
+        'Yakunlanmagan, jarayondagi buyurtmalar (olib ketib va joyida).',
       readyToSchedule:
         'Tayyor, lekin yetkazish vaqti hali belgilanmagan buyurtmalar.',
       warehouse: 'Omborda saqlanayotgan buyurtmalar.',
@@ -7803,7 +7803,7 @@ export const uzLatn = {
       todayDelivery:
         'Bugun yetkazish kerak bo‘lgan buyurtmalar soni.',
       pendingIntake:
-        'Sexga qabul qilinmagan buyurtmalar — «Qabul» sahifasida kutmoqda.',
+        'Tsexga qabul qilinmagan buyurtmalar — «Qabul» sahifasida kutmoqda.',
       pendingStorage:
         'Omborga joylashtirilishi kerak buyurtmalar.',
       packagingQueue:
@@ -7868,7 +7868,7 @@ export const uzLatn = {
       noCallbacks: "Qo'ng'iroq yo'q",
       qualityCallsDue: "Sifat qo'ng'iroqlari",
       noQualityCalls: "Sifat qo'ng'irog'i yo'q",
-      pendingIntake: 'Sexga qabul qilish',
+      pendingIntake: 'Tsexga qabul qilish',
       noIntake: "Qabul kutayotgani yo'q",
       pendingStorage: 'Omborga joylashtirish',
       noPendingStorage: "Joylash kutayotgani yo'q",
@@ -7904,8 +7904,8 @@ export const uzLatn = {
     attention: {
       title: 'To\'lov qabul qilish',
       hint: 'Haydovchi yig\'gan to\'lovlar hali kassada tasdiqlanmagan',
-      intakeTitle: 'Sexga qabul',
-      intakeHint: 'Haydovchi buyumlarni sexga keltirdi — qabul qiluvchi jismonan tasdiqlashi kerak',
+      intakeTitle: 'Tsexga qabul',
+      intakeHint: 'Haydovchi buyumlarni tsexga keltirdi — qabul qiluvchi jismonan tasdiqlashi kerak',
       pickupDriverUnassigned: 'Haydovchi tayinlanmagan',
       pickupDriverUnassignedHint: 'Olib kelish uchun haydovchi hali biriktirilmagan',
       deliveryDriverUnassigned: 'Yetkazuvchi tayinlanmagan',
@@ -7979,7 +7979,7 @@ export const uzLatn = {
       promiseRule: 'Buyum olingandan keyin {{days}} kun ichida tayyor bo‘ladi.',
       promiseRuleSameDay: 'Buyum olingan kuni tayyor bo‘ladi.',
       promiseRuleWorkDays: 'Buyum olingandan keyin {{days}} ish kuni ichida tayyor bo‘ladi.',
-      promisedAtDayOff: 'Bu kun sexda dam olish kuni. Mijoz bilan shu kunga kelishilgan bo‘lsa, saqlayvering.',
+      promisedAtDayOff: 'Bu kun tsexda dam olish kuni. Mijoz bilan shu kunga kelishilgan bo‘lsa, saqlayvering.',
       promiseRuleManual: 'Mijoz bilan boshqa sana kelishildi.',
       promisedAtOverride: 'Boshqa sana kelishildi',
       promisedAtUseAuto: 'Avtomatik muddatga qaytish',
@@ -7997,7 +7997,7 @@ export const uzLatn = {
       pickupMode: 'Olib kelish usuli',
       deliveryMode: 'Yetkazish usuli',
       customerPickupHint:
-        'Mijoz buyumlarni o‘zi olib keladi — haydovchi tayinlanmaydi. Buyurtma «Sexga qabul»da chiqadi.',
+        'Mijoz buyumlarni o‘zi olib keladi — haydovchi tayinlanmaydi. Buyurtma «Tsexga qabul»da chiqadi.',
       customerDeliveryHint: 'Mijoz tayyor buyurtmani o‘zi olib ketadi — yetkazish haydovchisi yo‘q.',
     },
     logisticsMode: {
@@ -8536,7 +8536,7 @@ export const uzLatn = {
       expenseNote: 'Yo‘qolgan buyum uchun tovon — {{shortId}}',
       hint: 'Tovon, jarima va yopish — «Yo‘qotish ishi» sahifasida.',
     },
-    workshopHistoryTitle: 'Sex ishi tarixi',
+    workshopHistoryTitle: 'Tsex ishi tarixi',
     workshopHistoryOpen: 'Ochish',
     workshopHistoryHint:
       'Buyum yo‘qolgan — jamoa va seanslar izlash uchun kerak bo‘lsa oching. Asosiy ish «Yo‘qotish ishi»da.',
@@ -8572,7 +8572,7 @@ export const uzLatn = {
     evidenceTitle: 'Dalil',
   },
   orderDetail: {
-    partialReady: { text: '{{ready}} ta buyum tayyor, {{waiting}} tasi hali sexda. Tayyorini alohida yetkazish mumkin.', action: 'Tayyorini yetkazish' },
+    partialReady: { text: '{{ready}} ta buyum tayyor, {{waiting}} tasi hali tsexda. Tayyorini alohida yetkazish mumkin.', action: 'Tayyorini yetkazish' },
     promo: {
       referralFriend: 'Taklif qilgan: {{name}}',
       referralReward: 'Do‘st taklifi uchun mukofot · {{name}}',
@@ -8628,8 +8628,8 @@ export const uzLatn = {
       visitArrived: 'Yetib kelindi',
       onSiteWork: 'Ish jarayonida',
       onSiteWorkDone: 'Joyida yuvildi',
-      workshop: 'Sex · {{count}} ta buyum',
-      workshopCycle: 'Sex ({{n}}-tsikli) · {{count}} ta buyum',
+      workshop: 'Tsex · {{count}} ta buyum',
+      workshopCycle: 'Tsex ({{n}}-tsikli) · {{count}} ta buyum',
       washQueue: 'Yuvish navbati',
       wash: 'Yuvish',
       packQueue: 'Qadoqlash navbati',
@@ -8697,7 +8697,7 @@ export const uzLatn = {
     },
     task: {
       dropoffTitle: 'Mijoz buyumlarni olib keldimi?',
-      dropoffHint: 'Tasdiqlasangiz, buyumlar sexga qabul navbatiga tushadi.',
+      dropoffHint: 'Tasdiqlasangiz, buyumlar tsexga qabul navbatiga tushadi.',
       collectTitle: 'Mijoz buyurtmani olib ketdimi?',
       collectHint: 'Tasdiqlasangiz, buyurtma yakunlanadi.',
       closeTitle: 'Buyurtmani yopish',
@@ -8724,11 +8724,11 @@ export const uzLatn = {
       pickupMode: 'Olib kelish',
       deliveryMode: 'Yetkazish',
       fulfillmentMode: 'Bajarish turi',
-      intakeLocation: 'Sexdagi qabul joyi',
+      intakeLocation: 'Qabul joyi',
     },
     /** Jadval/kartada — bosqich aniq ko‘rinsin (sozlamadagi qisqa nom emas). */
     physicalLocationLabels: {
-      intake_location: 'Sexdagi qabul joyi',
+      intake_location: 'Qabul joyi',
       drying_location: 'Quritishdagi joy',
       packaging_rack: 'Qadoqlash javoni',
       warehouse_location: 'Ombor joyi',
@@ -8738,18 +8738,18 @@ export const uzLatn = {
      * keyingi qadamni aytadi, bu qator buyurtma jismonan qayerda
      * turganini. Sahifa BUYURTMA haqida, shuning uchun matn ham
      * buyurtma nomidan gapiradi (buyum darajasidagi joylar jadvalda).
-     * Rol NOMLANMAYDI: sexdan kim berishi sozlamadan keladi.
+     * Rol NOMLANMAYDI: tsexdan kim berishi sozlamadan keladi.
      */
     physicalState: {
       warehouse: 'Buyurtma omborda',
       packaging_rack: 'Buyurtma qadoqlash javonida',
-      released: 'Buyurtma sexdan chiqarilgan',
+      released: 'Buyurtma tsexdan chiqarilgan',
       noLocation: 'joy belgilanmagan',
       deliveryPlanned:
-        'Yetkazish rejalashtirilgan — sexdan berilguncha omborda turadi',
+        'Yetkazish rejalashtirilgan — tsexdan berilguncha omborda turadi',
       deliveryNotPlanned: 'Yetkazish hali rejalashtirilmagan',
       awaitingDispatch:
-        'Yetkazish rejalashtirilgan — sexdan berilishi kutilmoqda',
+        'Yetkazish rejalashtirilgan — tsexdan berilishi kutilmoqda',
       releasedHint: 'Omborda yo‘q — topshirish jarayonida',
     },
     cancel: {
@@ -8797,7 +8797,7 @@ export const uzLatn = {
       itemAddons: 'Buyum ishlari',
       serviceAddons: 'Qo‘shimcha xizmatlar',
       totalAmount: 'Yakuniy summa',
-      intakeLocation: 'Sexdagi qabul joyi',
+      intakeLocation: 'Qabul joyi',
       warehouseLocation: 'Ombor joyi',
       storageReason: 'Omborga qo\u2019yish sababi',
       rackNumber: 'Javon raqami',
@@ -8834,7 +8834,7 @@ export const uzLatn = {
       deliveryDriverAssigned: 'Yetkazish haydovchisi tayinlandi: {{name}}',
       deliveryDriverReassigned: 'Yetkazish haydovchisi o\'zgartirildi: {{from}} → {{to}}',
       deliveryDriverRemoved: 'Yetkazish haydovchisi olib tashlandi',
-      customerDropoffConfirmed: 'Mijoz olib keldi — {{count}} ta buyum sexga topshirildi',
+      customerDropoffConfirmed: 'Mijoz olib keldi — {{count}} ta buyum tsexga topshirildi',
       customerCollected: 'Mijoz buyurtmani olib ketdi',
       logisticsModeChanged: 'Olib kelish / yetkazish usuli o‘zgartirildi',
       pickupModeChanged: 'Olib kelish: {{to}}',
@@ -8907,14 +8907,14 @@ export const uzLatn = {
       rewashCharged: 'Qayta yuvish uchun xodimlardan {{amount}} ushlandi · {{count}} kishi',
       itemWork: { start: '«{{work}}» boshlandi: {{shortId}}', done: '«{{work}}» tugatildi: {{shortId}}', undo: '«{{work}}» bekor qilindi: {{shortId}}' },
       rewashChargedNone: 'Qayta yuvish: xodimlardan ushlanma yo‘q',
-      intakePending: 'Sexga keldi — qabul qilinishi kutilmoqda',
-      intakeConfirmed: 'Sexga qabul qilindi',
-      dispatchConfirmed: 'Sexdan berish yakunlandi',
-      dispatchStaffHanded: 'Sex buyurtmani berdi',
+      intakePending: 'Tsexga keldi — qabul qilinishi kutilmoqda',
+      intakeConfirmed: 'Tsexga qabul qilindi',
+      dispatchConfirmed: 'Tsexdan berish yakunlandi',
+      dispatchStaffHanded: 'Tsex buyurtmani berdi',
       dispatchDriverReceived: 'Haydovchi qabul qildi',
       dispatchUndone: 'Berish bekor qilindi',
-      returnHandoverUndone: 'Haydovchi sexga qaytarishni bekor qildi — buyum unda qoldi',
-      pickupHandoverUndone: 'Haydovchi sexga topshirishni bekor qildi — buyum unda qoldi',
+      returnHandoverUndone: 'Haydovchi tsexga qaytarishni bekor qildi — buyum unda qoldi',
+      pickupHandoverUndone: 'Haydovchi tsexga topshirishni bekor qildi — buyum unda qoldi',
       orderStatusChanged: 'Buyurtma holati: {{from}} → {{to}}',
       orderCancelled:
         'Buyurtma bekor qilindi{{fromStatus}}{{category}}{{reason}}',
@@ -8929,7 +8929,7 @@ export const uzLatn = {
       orderItemLost: '{{shortId}} buyumi yo‘qoldi{{stage}}{{reason}}',
       orderItemFound: '{{shortId}} buyumi topildi — «{{status}}» bosqichiga qaytarildi',
       orderItemNotArrived:
-        '{{shortId}} buyumi sexga yetib kelmadi — haydovchiga xabar berildi{{note}}',
+        '{{shortId}} buyumi tsexga yetib kelmadi — haydovchiga xabar berildi{{note}}',
       lossCaseResolved:
         '{{shortId}} buyumi bo‘yicha yo‘qotish ishi yopildi — natija: {{outcome}}{{conclusion}}',
       lossCaseReopened:
@@ -9020,7 +9020,7 @@ export const uzLatn = {
       },
     },
     intakeLocation: {
-      title: 'Sexdagi qabul joyini o\u2019zgartirish',
+      title: 'Qabul joyini o\u2019zgartirish',
       description:
         'Buyumlar boshqa joyga ko\u2019chirilgan bo\u2019lsa, yangi joyni yozing \u2014 keyin izlab yurilmasin.',
     },
@@ -9060,14 +9060,14 @@ export const uzLatn = {
       */
       state: {
         notArrived: {
-          label: 'Sexga kelmadi',
+          label: 'Tsexga kelmadi',
           explain:
-            'Haydovchi ro‘yxatida bor edi, sexga esa yetib kelmadi. Buyum o‘chirilmadi: xato yozuvmi yoki haqiqatan yo‘qolganmi — rahbar hal qiladi.',
+            'Haydovchi ro‘yxatida bor edi, tsexga esa yetib kelmadi. Buyum o‘chirilmadi: xato yozuvmi yoki haqiqatan yo‘qolganmi — rahbar hal qiladi.',
         },
         missingAtDispatch: {
-          label: 'Sexdan berishda topilmadi',
+          label: 'Tsexdan berishda topilmadi',
           explain:
-            'Sexdan berishda javon/omborda topilmadi. Mijoz undan to‘lamaydi.',
+            'Tsexdan berishda javon/omborda topilmadi. Mijoz undan to‘lamaydi.',
         },
         lost: {
           label: 'Yo‘qolgan',
@@ -9124,7 +9124,7 @@ export const uzLatn = {
         'Buyurtma yakunlanadi. Mijoz buyumlarni o‘zi olib ketganini tasdiqlaysizmi?',
       customerPickupTitle: 'Mijoz o‘zi olib keladimi?',
       customerPickupDesc:
-        'Olib kelish haydovchisi olib tashlanadi. Buyumlar sexda qabul qilinadi.',
+        'Olib kelish haydovchisi olib tashlanadi. Buyumlar tsexda qabul qilinadi.',
       driverPickupTitle: 'Haydovchi olib keladimi?',
       driverPickupDesc:
         'Buyurtma haydovchi olib kelishiga o‘tkaziladi. Keyin haydovchi tayinlashingiz mumkin.',
@@ -9138,8 +9138,8 @@ export const uzLatn = {
     customerDropoff: {
       title: 'Mijoz olib keldi',
       description:
-        'Mijoz olib kelgan buyumlar «Sexga qabul» sahifasida qabul qilinadi.',
-      submit: 'Sexga topshirish',
+        'Mijoz olib kelgan buyumlar «Tsexga qabul» sahifasida qabul qilinadi.',
+      submit: 'Tsexga topshirish',
       submitting: 'Topshirilmoqda...',
     },
     urgent: {
@@ -9593,15 +9593,15 @@ export const uzLatn = {
       deliverySection: 'Yetkazib berish',
       pickupEmpty: 'Olib kelish vazifasi yo\'q',
       deliveryEmpty: 'Yetkazib berish vazifasi yo\'q',
-      pickedUpSection: 'Sexga topshirilgan',
-      pickedUpEmpty: 'Sex qabul qilgan buyurtma yo‘q',
+      pickedUpSection: 'Tsexga topshirilgan',
+      pickedUpEmpty: 'Tsex qabul qilgan buyurtma yo‘q',
       stageFilter: 'Holat',
       tabs: {
         pickupPool: 'Biriktirilmagan buyurtmalar',
         pickupAssigned: 'Menga biriktirilgan',
         pickupEnRoute: 'Yo\'lda',
         pickupInVan: 'Mashinada',
-        pickupPickedUp: 'Sexga qabul qilingan',
+        pickupPickedUp: 'Tsexga qabul qilingan',
         deliveryPool: 'Biriktirilmagan buyurtmalar',
         deliveryAssigned: 'Menga biriktirilgan',
         deliveryInVan: 'Mashinada',
@@ -9631,18 +9631,18 @@ export const uzLatn = {
       routeFinish: "Hammasini taxminan {{time}} da tugatasiz",
       routeTotalKm: "jami {{km}} yo‘l",
       routeFromFact: {
-        afterReturn: "Keyingi reys sexdan boshlanadi — mashinadagilarni topshirishga ~10 daqiqa olindi",
+        afterReturn: "Keyingi reys tsexdan boshlanadi — mashinadagilarni topshirishga ~10 daqiqa olindi",
         active: "Hozirgi mijoz № {{number}} tugagach hisoblandi (~{{time}} qoldi)",
         activeNoPin: "Avval № {{number}} ni tugatasiz — u yerda xaritada nuqta yo‘q, shuning uchun vaqtlar u tugagan paytni hisobga olmaydi",
         vehicle: "Hisob mashinangiz turgan joydan boshlandi",
         phone: "Hisob hozirgi joyingizdan boshlandi",
-        workshop: "Joyingiz noma’lum — hisob sexdan boshlandi",
+        workshop: "Joyingiz noma’lum — hisob tsexdan boshlandi",
       },
       routeKmFrom: {
         active: "hozirgi mijozdan {{km}}",
         vehicle: "mashinangizdan {{km}}",
         phone: "joyingizdan {{km}}",
-        workshop: "sexdan {{km}}",
+        workshop: "tsexdan {{km}}",
         prev: "oldingi mijozdan {{km}}",
       },
       routeStopFact: "Har bir mijoz oldida ~{{min}} daqiqa turasiz deb olindi",
@@ -9674,8 +9674,8 @@ export const uzLatn = {
       looseTitle: "Bugun olib kelinadi — {{count}} ta",
       looseHint: "Nuqtasi taxminiy yoki yo‘q — reysga vaqt bilan kirmaydi. Borishdan oldin mijozga qo‘ng‘iroq qiling, eshik oldida aniq joyni belgilang.",
       routeRebuilding: "Reys qayta tuzilmoqda…",
-      nowScreen: { noWorkTitle: "Hozircha manzil yo‘q", noWorkHint: "Sizga buyurtma berilsa, shu yerda chiqadi.", startHint: "Yuqoridagi «Ishni boshlash» tugmasini bosing — tizim sizga buyurtma bera boshlaydi.", restTitle: "Keyin — bugungi reys ({{count}})", moreActions: "Boshqa amallar", hideActions: "Yig‘ish", vanLink: "Mashinamda: {{count}} ta buyurtma", flow: { load: "Yuklash", route: "Reys", road: "Yo‘lda", return: "Sexga", done: "Tugadi" }, flowHint: { load: "Bugungi {{count}} ta yetkazishning gilami sexda: avval oling («Qabul qildim»). Boshqa ishdan boshlamoqchi bo‘lsangiz — «Olib kelishga ketaman».", route: "Tartibni tekshiring, kerak bo‘lsa o‘zgartiring va yo‘lga chiqing.", road: "Joriy mijoz bilan ishlang, tugagach keyingisiga o‘tasiz.", paused: "To‘xtashdasiz — avval yuqoridagi «Davom etish»ni bosing, so‘ng mijozga o‘tasiz.", return: "Sexga boring va mashinadagilarni topshiring.", done: "Bugungi manzillar tugadi." }, startTrip: "Yo‘lga chiqish", skipLoad: "Olib kelishga ketaman", skipLoadTitle: "Yetkazishlarni olmasdan chiqasizmi?", skipLoadText: "{{count}} ta yetkazish sexda qoladi. Olib kelishga chiqasiz — ularni keyingi reysda olasiz.", skipLoadBanner: "{{count}} ta yetkazish sexda qoldi — keyingi reysda olasiz", vanFullBtn: "Mashina to‘ldi", vanFullTitle: "Mashina to‘ldimi?", vanFullText: "{{count}} ta buyurtma sexda qoladi. Ularni mashina bo‘shagach keyingi reysda olasiz. Shu paytgacha tizim sizga yangi buyurtma bermaydi.", vanFullBanner: "Mashina to‘ldi: {{count}} ta buyurtma sexda qoldi, keyingi reysda olasiz", vanFullUndo: "Bekor qilish", tabCurrent: "Hozirgi ish", tabVan: "Mashinamda", tabNext: "Keyingi manzillar", metricLeft: "Qolgan manzil", metricLate: "Kechikayotgan", metricCash: "Qo‘limdagi pul", noNext: "Keyingi manzil yo‘q", fullPlan: "To‘liq reja", vanEmpty: "Mashina bo‘sh", atWorkshop: "Hali sexdasiz: mashinada {{count}} ta buyurtma. Birinchi mijozga yo‘lga chiqqaningizda reys boshlanadi.", atWorkshopLoading: "Mashinada allaqachon {{count}} ta buyurtma bor. Qolgan yetkazishlarni oling, «Mashina to‘ldi» deng yoki «Olib kelishga ketaman» ni bosing.", loadFirstTitle: "Avval sexdan yuklang", loadFirstHint: "Hali sexda turgan yetkazishlar bor. Ularni oling yoki «Olib kelishga ketaman» ni bosing — keyin yo‘lga chiqasiz.", title: "Hozir", description: "Hozirgi ish va bugungi manzillar", planTitle: "Reja", planDescription: "Bugungi va keyingi kunlar, korxona navbati", next: "Keyingi manzil", rest: "Keyin", allInPlan: "Hammasi «Reja» da ({{count}})", late: "{{count}} ta mijozga ulgurmaysiz — «Reja» da ko‘ring", vanTitle: "Mashinamda: {{count}} ta buyurtma", vanSplit: "Yetkazish {{delivery}} · Sexga topshirish {{pickup}}", vanDelivery: "Mijozga yetkazish", vanPickup: "Sexga topshirish", vanOpen: "Ochish", vanClose: "Yopish", doneTitle: "Bugungi reys tugadi", doneHint: "Mashina bo‘sh, bugungi manzillar qolmadi.", cash: "Kassaga topshirish", tomorrow: "Ertaga: {{count}} ta manzil", queue: "Navbat", others: "Boshqa haydovchilarda bugun: {{count}} ta buyurtma", planNow: "Hozir: № {{number}} · {{name}}", goNow: "Hozirga o‘tish", queuePickup: "Olib kelish navbati", queueDelivery: "Yetkazish navbati" },
-      workshopStop: { handoverTitle: "Sexga topshirish — {{count}} ta buyurtma", handoverWhy: "Mashinadagi gilamlarni sexga topshirasiz.", bothTitle: "Sex — {{give}} ta topshirish, {{take}} ta olish", title: "Sexdan olish — {{count}} ta buyurtma", why: "Bu yetkazishlar sizda, gilamlari hali sexda — avval shu yerga kelasiz.", loadLead: "Gilamni joyidan oling — har kartada «Qabul qildim».", placeLabel: "Joy", startsHere: "Reys sexdan boshlanadi", rack: "Javon {{code}}", warehouse: "Ombor {{code}}", noPlace: "joyi belgilanmagan", hint: "Sexdagi xodim gilamni berganda, pastdagi o‘sha buyurtma kartasida «Qabul qildim» ni bosing." },
+      nowScreen: { noWorkTitle: "Hozircha manzil yo‘q", noWorkHint: "Sizga buyurtma berilsa, shu yerda chiqadi.", startHint: "Yuqoridagi «Ishni boshlash» tugmasini bosing — tizim sizga buyurtma bera boshlaydi.", restTitle: "Keyin — bugungi reys ({{count}})", moreActions: "Boshqa amallar", hideActions: "Yig‘ish", vanLink: "Mashinamda: {{count}} ta buyurtma", flow: { load: "Yuklash", route: "Reys", road: "Yo‘lda", return: "Tsexga", done: "Tugadi" }, flowHint: { load: "Bugungi {{count}} ta yetkazishning gilami tsexda: avval oling («Qabul qildim»). Boshqa ishdan boshlamoqchi bo‘lsangiz — «Olib kelishga ketaman».", route: "Tartibni tekshiring, kerak bo‘lsa o‘zgartiring va yo‘lga chiqing.", road: "Joriy mijoz bilan ishlang, tugagach keyingisiga o‘tasiz.", paused: "To‘xtashdasiz — avval yuqoridagi «Davom etish»ni bosing, so‘ng mijozga o‘tasiz.", return: "Tsexga boring va mashinadagilarni topshiring.", done: "Bugungi manzillar tugadi." }, startTrip: "Yo‘lga chiqish", skipLoad: "Olib kelishga ketaman", skipLoadTitle: "Yetkazishlarni olmasdan chiqasizmi?", skipLoadText: "{{count}} ta yetkazish tsexda qoladi. Olib kelishga chiqasiz — ularni keyingi reysda olasiz.", skipLoadBanner: "{{count}} ta yetkazish tsexda qoldi — keyingi reysda olasiz", vanFullBtn: "Mashina to‘ldi", vanFullTitle: "Mashina to‘ldimi?", vanFullText: "{{count}} ta buyurtma tsexda qoladi. Ularni mashina bo‘shagach keyingi reysda olasiz. Shu paytgacha tizim sizga yangi buyurtma bermaydi.", vanFullBanner: "Mashina to‘ldi: {{count}} ta buyurtma tsexda qoldi, keyingi reysda olasiz", vanFullUndo: "Bekor qilish", tabCurrent: "Hozirgi ish", tabVan: "Mashinamda", tabNext: "Keyingi manzillar", metricLeft: "Qolgan manzil", metricLate: "Kechikayotgan", metricCash: "Qo‘limdagi pul", noNext: "Keyingi manzil yo‘q", fullPlan: "To‘liq reja", vanEmpty: "Mashina bo‘sh", atWorkshop: "Hali tsexdasiz: mashinada {{count}} ta buyurtma. Birinchi mijozga yo‘lga chiqqaningizda reys boshlanadi.", atWorkshopLoading: "Mashinada allaqachon {{count}} ta buyurtma bor. Qolgan yetkazishlarni oling, «Mashina to‘ldi» deng yoki «Olib kelishga ketaman» ni bosing.", loadFirstTitle: "Avval tsexdan yuklang", loadFirstHint: "Hali tsexda turgan yetkazishlar bor. Ularni oling yoki «Olib kelishga ketaman» ni bosing — keyin yo‘lga chiqasiz.", title: "Hozir", description: "Hozirgi ish va bugungi manzillar", planTitle: "Reja", planDescription: "Bugungi va keyingi kunlar, korxona navbati", next: "Keyingi manzil", rest: "Keyin", allInPlan: "Hammasi «Reja» da ({{count}})", late: "{{count}} ta mijozga ulgurmaysiz — «Reja» da ko‘ring", vanTitle: "Mashinamda: {{count}} ta buyurtma", vanSplit: "Yetkazish {{delivery}} · Tsexga topshirish {{pickup}}", vanDelivery: "Mijozga yetkazish", vanPickup: "Tsexga topshirish", vanOpen: "Ochish", vanClose: "Yopish", doneTitle: "Bugungi reys tugadi", doneHint: "Mashina bo‘sh, bugungi manzillar qolmadi.", cash: "Kassaga topshirish", tomorrow: "Ertaga: {{count}} ta manzil", queue: "Navbat", others: "Boshqa haydovchilarda bugun: {{count}} ta buyurtma", planNow: "Hozir: № {{number}} · {{name}}", goNow: "Hozirga o‘tish", queuePickup: "Olib kelish navbati", queueDelivery: "Yetkazish navbati" },
+      workshopStop: { handoverTitle: "Tsexga topshirish — {{count}} ta buyurtma", handoverWhy: "Mashinadagi gilamlarni tsexga topshirasiz.", bothTitle: "Tsex — {{give}} ta topshirish, {{take}} ta olish", title: "Tsexdan olish — {{count}} ta buyurtma", why: "Bu yetkazishlar sizda, gilamlari hali tsexda — avval shu yerga kelasiz.", loadLead: "Gilamni joyidan oling — har kartada «Qabul qildim».", placeLabel: "Joy", startsHere: "Reys tsexdan boshlanadi", rack: "Javon {{code}}", warehouse: "Ombor {{code}}", noPlace: "joyi belgilanmagan", hint: "Tsexdagi xodim gilamni berganda, pastdagi o‘sha buyurtma kartasida «Qabul qildim» ni bosing." },
       routeSameVisit: "Bitta tashrif — shu manzilda {{count}} ta ish",
       routeBetterModeFewer: "«{{mode}}» tartibda {{count}} ta mijozga kamroq kechikasiz",
       routeBetterModeLess: "«{{mode}}» tartibda kechikish {{time}} kamayadi",
@@ -9697,7 +9697,7 @@ export const uzLatn = {
       routeHowT3: "Kelishilgan vaqt",
       routeHowT4: "«Optimal tartib»",
       routeHowT5: "O‘zingiz o‘zgartirsangiz",
-      routeHowD1: "Mashinangiz yoki telefoningiz turgan joydan. Joyingiz noma’lum bo‘lsa — sexdan.",
+      routeHowD1: "Mashinangiz yoki telefoningiz turgan joydan. Joyingiz noma’lum bo‘lsa — tsexdan.",
       routeHowD2: "Xaritadagi yo‘l bo‘yicha hisoblanadi (tirbandlik hisobga olinmaydi) va har mijoz oldida ~{{min}} daqiqa turish qo‘shiladi.",
       routeHowD3: "Mijoz aytgan vaqtdan oldin yetib borsangiz — kutasiz. Vaqt tugagach yetsangiz — kechikkan bo‘lasiz (qizil bilan ko‘rsatiladi).",
       routeHowD4: "Avval hech kimga kechikmaslikni, keyin aniq soat aytgan mijozga o‘z vaqtida borishni, so‘ng eng qisqa yo‘lni tanlaydi.",
@@ -9721,8 +9721,8 @@ export const uzLatn = {
       routeTitlePlan: "Bugungi reja: {{count}} ta mijoz",
       routeTitleNext: "Keyingi reys: {{count}} ta mijoz",
       routeFinishPlan: "Hozir chiqsangiz, taxminan {{time}} da tugatasiz",
-      routeWorkshopEta: "Sexga ~{{time}} qaytasiz",
-      routeReturnAt: "sexga ~{{time}}",
+      routeWorkshopEta: "Tsexga ~{{time}} qaytasiz",
+      routeReturnAt: "tsexga ~{{time}}",
       routePauseFact: "To‘xtash: {{reason}} — vaqtlar ~{{time}}ga surildi",
       trip: {
         extend: "Uzaytirish",
@@ -9734,11 +9734,11 @@ export const uzLatn = {
         extended: "To'xtash {{count}} daqiqaga uzaytirildi",
         resumeTitle: "Ishni davom ettirasizmi?",
         resumeText: "To‘xtash yakunlanadi — reys vaqtlari hozirdan qayta hisoblanadi.",
-        cancelReturnTitle: "Sexga qaytishni bekor qilasizmi?",
+        cancelReturnTitle: "Tsexga qaytishni bekor qilasizmi?",
         cancelReturnText: "Qolgan mijozlar yana shu reysga qaytadi va vaqtlari hozirgi joyingizdan hisoblanadi.",
         cancelReturnConfirm: "Ha, bekor qilish",
         handoverTitle: "Mashinadagi {{count}} ta buyurtmani topshirasizmi?",
-        handoverText: "Har biri sex qabuliga o‘tadi. Qabul qiluvchi tasdiqlaguncha har birini bekor qila olasiz.",
+        handoverText: "Har biri tsex qabuliga o‘tadi. Qabul qiluvchi tasdiqlaguncha har birini bekor qila olasiz.",
         notStarted: "Hali yo‘lga chiqmagansiz",
         notStartedHint: "Birinchi manzilga yo‘lga chiqqaningizda boshlanadi",
         planBreak: "Tanaffus",
@@ -9748,16 +9748,16 @@ export const uzLatn = {
         paused: "To‘xtash: {{reason}}",
         pausedLeft: "~{{time}} qoldi",
         pausedOver: "rejadan {{time}} oshdi",
-        returning: "Sexga qaytyapsiz",
+        returning: "Tsexga qaytyapsiz",
         returningHint: "Qolgan mijozlar keyingi reysda",
         pause: "To‘xtash",
         resume: "Davom etish",
         resumeFirstTitle: "To‘xtashdasiz",
         resumeFirstHint: "Ishni davom ettirish uchun yuqoridagi «Davom etish»ni bosing — shundan keyin yo‘lga chiqasiz.",
-        returnBtn: "Sexga qaytaman",
+        returnBtn: "Tsexga qaytaman",
         cancelReturn: "Bekor qilish",
         handoverAll: "Mashinadagilarni topshirish ({{count}})",
-        handoverDone: "{{count}} ta buyurtma sexga topshirildi",
+        handoverDone: "{{count}} ta buyurtma tsexga topshirildi",
         handoverFailed: "№ {{number}} topshirilmadi: {{reason}}",
         pauseTitle: "To‘xtash",
         pauseReason: "Sabab",
@@ -9765,16 +9765,16 @@ export const uzLatn = {
         minutes: "{{count}} daqiqa",
         pauseSubmit: "To‘xtashni boshlash",
         pauseHint: "Reys vaqtlari shuncha suriladi, dispetcher sababni ko‘radi",
-        returnTitle: "Sexga qaytasizmi?",
-        returnText: "Qolgan mijozlar keyingi reysga o‘tadi — vaqtlari sexdan qayta hisoblanadi. Sabab dispetcherga ko‘rinadi.",
+        returnTitle: "Tsexga qaytasizmi?",
+        returnText: "Qolgan mijozlar keyingi reysga o‘tadi — vaqtlari tsexdan qayta hisoblanadi. Sabab dispetcherga ko‘rinadi.",
         returnReason: "Nega qaytyapsiz?",
         returnReasons: { full: "Mashina to‘ldi", day_end: "Ish vaqti tugadi", other: "Boshqa" },
-        returningWith: "Sexga qaytyapsiz: {{reason}}",
+        returningWith: "Tsexga qaytyapsiz: {{reason}}",
       },
       routeTodayEmpty: "Bugun reys yo‘q",
       routeGoToDay: "{{day}} — {{count}} ta",
       takenFromCustomer: "Mijozdan olindi",
-      takenFromWorkshop: "Sexdan olindi",
+      takenFromWorkshop: "Tsexdan olindi",
       takenAt: "{{time}} · {{ago}}",
       agoShort: "{{time}} oldin",
       noPhoneHint: "Mijozning telefon raqami kiritilmagan",
@@ -9801,12 +9801,12 @@ export const uzLatn = {
         pickupEnRoute: 'Olib kelish — yo\'lda',
         pickupAtCustomer: 'Olib kelish — mijoz oldida',
         pickupInVan: 'Olib kelish — mashinada',
-        pickupPendingIntake: 'Sexda qabul qilinmoqda',
+        pickupPendingIntake: 'Tsexda qabul qilinmoqda',
         pickupAccepted: 'Qabul qilindi',
         pickupDone: 'Qabul qilindi',
-        deliveryPendingIntake: 'Sex tasdiqlashini kutmoqda',
+        deliveryPendingIntake: 'Tsex tasdiqlashini kutmoqda',
         deliveryInVan: 'Yetkazish — mashinada',
-        deliveryScheduled: 'Yetkazish — sexda',
+        deliveryScheduled: 'Yetkazish — tsexda',
         deliveryEnRoute: 'Yetkazish — yo\'lda',
         deliveryAtCustomer: 'Yetkazish — mijoz oldida',
         deliveryDone: 'Mijozga yetkazilgan',
@@ -9829,7 +9829,7 @@ export const uzLatn = {
       stage: {
         pending: 'Olib kelish kutilmoqda — yo\'lga chiqing',
         inTransit: 'Yo\'lda — mijozda qabul qiling',
-        pickedUp: 'Sexga topshirilgan',
+        pickedUp: 'Tsexga topshirilgan',
         readyForDelivery: 'Yetkazishga tayyor',
         outForDelivery: 'Yetkazilmoqda',
       },
@@ -9860,11 +9860,11 @@ export const uzLatn = {
       cancelCashAdvanceTitle: 'Naqd avansni bekor qilish',
       cancelCashAdvanceDesc:
         'Kutilayotgan naqd avans o‘chiriladi. Onlayn havola o‘zgarishsiz qoladi.',
-      returnDispositionHint: 'Buyurtma nega qaytyapti? Sababini tanlang — sexda shu bo\'yicha ish qilinadi. Bilmasangiz, rahbar hal qiladi.',
-      returnDialogTitle: 'Buyurtmani sexga qaytarish',
-      returnSubmit: 'Sexga qaytarish',
-      pickupAwaitingIntakeConfirm: 'Sexga topshirdingiz — qabul qiluvchi tasdiqlashini kutmoqda. Tasdiqlangunicha buyum sizda hisoblanadi.',
-      returnAwaitingConfirm: 'Sexga qaytardingiz — qabul qiluvchi tasdiqlashini kutmoqda. Tasdiqlangunicha buyum sizda hisoblanadi.',
+      returnDispositionHint: 'Buyurtma nega qaytyapti? Sababini tanlang — tsexda shu bo\'yicha ish qilinadi. Bilmasangiz, rahbar hal qiladi.',
+      returnDialogTitle: 'Buyurtmani tsexga qaytarish',
+      returnSubmit: 'Tsexga qaytarish',
+      pickupAwaitingIntakeConfirm: 'Tsexga topshirdingiz — qabul qiluvchi tasdiqlashini kutmoqda. Tasdiqlangunicha buyum sizda hisoblanadi.',
+      returnAwaitingConfirm: 'Tsexga qaytardingiz — qabul qiluvchi tasdiqlashini kutmoqda. Tasdiqlangunicha buyum sizda hisoblanadi.',
       returnUndoAction: 'Qaytarishni bekor qilish',
       returnUndoTitle: 'Qaytarishni bekor qilasizmi?',
       returnUndoDesc: 'Buyurtma yana sizning yetkazish vazifangizga qaytadi — buyum mashinangizda qoladi.',
@@ -9920,9 +9920,9 @@ export const uzLatn = {
       updateOrderLocationDesc:
         'Bu safar mijoz boshqa manzilda — joy faqat shu buyurtmaga yoziladi, mijozning doimiy manzili o‘zgarmaydi',
       pickedUpAt: 'Olib kelingan vaqt',
-      handoverAt: 'Sexga topshirilgan vaqt',
+      handoverAt: 'Tsexga topshirilgan vaqt',
       intakeAcceptedAt: 'Qabul qilingan vaqt',
-      pendingIntakeTitle: 'Sex qabulini kuting',
+      pendingIntakeTitle: 'Tsex qabulini kuting',
       pendingIntakeHint:
         'Qabul qiluvchi tasdiqlaguncha olib kelish yakunlanmaydi.',
       deliveredAt: 'Yetkazilgan vaqt',
@@ -9932,7 +9932,7 @@ export const uzLatn = {
       recordTitle: 'Mijozda qabul qilingan xizmatlar',
       recordHint: 'Har bir xizmat uchun alohida qator qo\'shing',
       addService: 'Buyum qo‘shish',
-      optionalMeasure: 'O\'lcham ixtiyoriy — bo\'sh qoldirsangiz, sexda o\'lchanadi',
+      optionalMeasure: 'O\'lcham ixtiyoriy — bo\'sh qoldirsangiz, tsexda o\'lchanadi',
       totalItems: 'Jami: {{count}} ta buyum qabul qilinadi',
       nthItem: '{{n}}-{{name}}',
       eachApart: "Har biri alohida",
@@ -9942,8 +9942,8 @@ export const uzLatn = {
       extraAllItems: 'Hammasiga',
       stepExtras: 'Qo‘shimcha ishlar',
       extraIncluded: 'Narx ichida: {{names}}',
-      lineMeasured: 'summasi sexda o‘lchangach chiqadi',
-      lineWeighed: 'summasi sexda tortilgach chiqadi',
+      lineMeasured: 'summasi tsexda o‘lchangach chiqadi',
+      lineWeighed: 'summasi tsexda tortilgach chiqadi',
       pickItem: 'Buyumni tanlang',
       pickSize: 'O‘lcham',
       pickType: 'Turi',
@@ -9959,9 +9959,9 @@ export const uzLatn = {
       costWash: 'Yuvish',
       costItem: 'Buyum summasi',
       costAll: 'Jami',
-      costPendingWeight: 'Yana {{count}} tasining summasi sexda tortilgach qo‘shiladi',
-      costPendingSize: 'Yana {{count}} tasining summasi sexda o‘lchangach qo‘shiladi',
-      partialTotalHint: 'Qolgani sexda o‘lchangach yoki tortilgach qo‘shiladi',
+      costPendingWeight: 'Yana {{count}} tasining summasi tsexda tortilgach qo‘shiladi',
+      costPendingSize: 'Yana {{count}} tasining summasi tsexda o‘lchangach qo‘shiladi',
+      partialTotalHint: 'Qolgani tsexda o‘lchangach yoki tortilgach qo‘shiladi',
       deleteTitle: '{{id}} o‘chirilsinmi?',
       deleteDesc: 'Buyum buyurtmadan olib tashlanadi.',
       deleteLabelled: 'Buyum buyurtmadan olib tashlanadi. Yorlig‘i endi ishlamaydi — uni buyumdan olib tashlang.',
@@ -9971,13 +9971,13 @@ export const uzLatn = {
       reviewPrint: 'To‘g‘ri, {{count}} ta yorliq chiqarish',
       reviewLoad: 'To‘g‘ri, mashinaga oldim',
       staleLabelHint: 'Avval {{ids}} ga yangi yorliq chiqaring',
-      optionalWeight: 'Vazni ixtiyoriy — tarozi bo‘lmasa bo‘sh qoldiring, sexda tortiladi',
+      optionalWeight: 'Vazni ixtiyoriy — tarozi bo‘lmasa bo‘sh qoldiring, tsexda tortiladi',
       voidLabelsTitle: '{{count}} ta yorliq bekor bo‘ladi',
       voidLabelsDesc:
         'Bu buyumlar o‘chirildi yoki xizmati o‘zgardi. Ularning yorlig‘ini gilamdan olib tashlang — yangi buyumga yangi yorliq chiqadi.',
     },
     dispatch: {
-      staffStep: 'Sex beradi',
+      staffStep: 'Tsex beradi',
       driverStep: 'Haydovchi oladi',
       waitingElapsed: 'Kutyapti · {{time}}',
       stepDone: 'Tayyor',
@@ -9996,23 +9996,23 @@ export const uzLatn = {
     operator: {
       title: 'Tayyor buyurtmalar',
       description:
-        'Qadoqlangan buyurtmalar — mijoz bilan yetkazish vaqtini kelishing. Vaqt belgilangach «Rejalashtirilgan»da qoladi; gilam sexda bo‘lsa «Sexdan berish»da ham chiqadi.',
+        'Qadoqlangan buyurtmalar — mijoz bilan yetkazish vaqtini kelishing. Vaqt belgilangach «Rejalashtirilgan»da qoladi; gilam tsexda bo‘lsa «Tsexdan berish»da ham chiqadi.',
       searchPlaceholder: 'Buyurtma № yoki mijoz',
       empty: 'Tayyor buyurtma yo\'q',
       tabUnscheduled: 'Rejalashtirilmagan',
       tabScheduled: 'Rejalashtirilgan',
-      tabDispatch: 'Sexdan berish',
+      tabDispatch: 'Tsexdan berish',
       dispatchHint:
-        'Avval sex beradi yoki haydovchi qabulga tayyorligini bildiradi. Ikkalasi bo‘lgach yo‘lga chiqiladi.',
+        'Avval tsex beradi yoki haydovchi qabulga tayyorligini bildiradi. Ikkalasi bo‘lgach yo‘lga chiqiladi.',
       emptyDispatch: 'Berish kutilayotgan buyurtma yo‘q',
       releaseAction: 'Berib yubordim',
       awaitingDriverConfirm: 'Haydovchi qabulini kutmoqda',
-      driverWaitingHint: 'Haydovchi buyurtmani sexdan kutmoqda — berib yuboring',
+      driverWaitingHint: 'Haydovchi buyurtmani tsexdan kutmoqda — berib yuboring',
       undoStaffDispatch: 'Berishni bekor qilish',
       undoStaffDispatchTitle: 'Berishni bekor qilasizmi?',
       undoStaffDispatchDesc:
         'Haydovchi yana kutadi. Adashib bosgan bo‘lsangiz bekor qiling.',
-      releaseConfirmTitle: 'Buyurtmani sexdan berasizmi?',
+      releaseConfirmTitle: 'Buyurtmani tsexdan berasizmi?',
       releaseConfirmDesc:
         'Siz berganingizdan keyin haydovchi qabulni tasdiqlaydi. Shundan so‘ng yo‘lga chiqish ochiladi.',
       customerCollectPaymentTitle: 'Mijozga berish va to‘lov',
@@ -10050,7 +10050,7 @@ export const uzLatn = {
       notRewash: 'Noto‘g‘ri o‘lcham, qadoq muammosi yoki shikast — qayta yuvish sababi emas: o‘lchamni buyurtmada tuzating, qadoqni qayta qadoqlang, shikastni rahbarga bildiring.',
     },
     dispatchPage: {
-      title: 'Sexdan berish',
+      title: 'Tsexdan berish',
       description:
         'Tayyor buyurtmani haydovchiga yoki mijozga berib yuboring. Mijoz o‘zi olib ketganda to‘lov shu yerda.',
       tab: {
@@ -10062,7 +10062,7 @@ export const uzLatn = {
       emptyCustomer: 'Mijoz olib ketishi kutilayotgan buyurtma yo‘q',
     },
     intake: {
-      title: 'Sexga qabul',
+      title: 'Tsexga qabul',
       description:
         'Haydovchi keltirgan yoki mijoz o‘zi olib kelgan buyumlarni qabul qiling.',
       searchPlaceholder: 'Buyurtma № yoki mijoz...',
@@ -10078,7 +10078,7 @@ export const uzLatn = {
       },
       tabHint: {
         cameBack: "Mijozga chiqib qaytgan gilamlar — taqdirini shu yerda hal qiling.",
-        all: 'Sexga birinchi marta kelayotgan buyurtmalar — kim olib kelgani kartada yozilgan.',
+        all: 'Tsexga birinchi marta kelayotgan buyurtmalar — kim olib kelgani kartada yozilgan.',
         customer:
           'Mijoz o‘zi olib kelishi belgilangan — kelganda avval buyumlarni yozing, keyin «Qabul qildim».',
         pickup: 'Haydovchi mijozdan yangi olib keldi — tekshirib «Qabul qildim» bosing.',
@@ -10095,7 +10095,7 @@ export const uzLatn = {
         'Buyumlar hali yozilmagan — avval «Buyumlarni kiritish» bosing.',
       customerEditItems: "Buyumlarni o'zgartirish",
       notArrived: 'Kelmadi',
-      notArrivedTitle: 'Buyum sexga yetib kelmadi',
+      notArrivedTitle: 'Buyum tsexga yetib kelmadi',
       notArrivedDescription: '{{shortId}} qabulga kelmadi deb belgilanadi. Buyum O‘CHIRILMAYDI — tarixda qoladi va haydovchiga darhol xabar ketadi (u mashinasini tekshirsin). Xato yozuv ekani yoki haqiqatan yo‘qolgani rahbar tomonidan hal qilinadi.',
       newItemBadge: 'Yangi',
       placeKindWhy: '{{code}} — {{names}} uchun belgilangan',
@@ -10110,14 +10110,14 @@ export const uzLatn = {
       extraArrivedNoteLabel: 'Izoh (ixtiyoriy)',
       extraArrivedNotePlaceholder: 'Masalan: haydovchi 2 ta dedi, 3 ta keldi',
       extraArrivedSubmit: 'Qo‘shish',
-      customerHandOff: 'Sexga topshirish',
+      customerHandOff: 'Tsexga topshirish',
       customerReadyHint:
         'Buyumlar yozilgan — kerak bo‘lsa tahrirlang, keyin joyiga qo‘yib «Qabul qildim» bosing.',
       lineLocationsHint: 'Buyumlar turli qabul joyiga qo‘yiladi — har biri qayerga qo‘yilganini yozing',
       placeMissing: '{{names}} uchun joy tanlang',
       placeMissingCount: '{{count}} ta buyumga joy tanlang',
       areaItemCount: '{{count}} ta buyum',
-      locationLabel: 'Sexdagi qabul joyi',
+      locationLabel: 'Qabul joyi',
       locationPlaceholder: "Masalan: 2-blok, 5-qator",
       locationHint: 'Buyumlarni qayerga qo\u2019yganingizni yozing \u2014 keyin topish oson bo\u2019ladi',
       broughtBy: 'Keltirdi: {{name}}',
@@ -10171,7 +10171,7 @@ export const uzLatn = {
         pending: "Omborga qo'yish",
         stored: 'Omborda',
       },
-      awaitingDispatch: "Yetkazish rejalashtirilgan — buyum sexdan berilguncha omborda turadi.",
+      awaitingDispatch: "Yetkazish rejalashtirilgan — buyum tsexdan berilguncha omborda turadi.",
       emptyPending: "Omborga qo'yish kutilayotgan buyurtma yo'q",
       emptyStored: "Omborda turgan buyurtma yo'q",
       filters: {
@@ -10207,7 +10207,7 @@ export const uzLatn = {
       confirmSubmit: 'Tasdiqlash',
       scheduleAction: 'Yetkazishni rejalashtirish',
       scheduleTitle: 'Ombordan yetkazishni rejalashtirish',
-      scheduleHint: 'Yetkazish vaqti va haydovchini belgilang. Buyum omborda qoladi — haydovchi kelganda sexdan beriladi.',
+      scheduleHint: 'Yetkazish vaqti va haydovchini belgilang. Buyum omborda qoladi — haydovchi kelganda tsexdan beriladi.',
       updateAction: 'Ombor ma\'lumotini yangilash',
       updateTitle: 'Ombor ma\'lumotini yangilash',
       updateHint: 'Joy, taxminiy sana yoki sababni o\'zgartiring.',
@@ -10218,11 +10218,11 @@ export const uzLatn = {
         pack: 'Qadoqlash',
       },
       description: {
-        wash: 'Quritish va sexdagi qabul joyida hozir nima turganini ko‘ring. Bu ish navbati emas — zaxira.',
+        wash: 'Quritish va qabul joyida hozir nima turganini ko‘ring. Bu ish navbati emas — zaxira.',
         pack: 'Qadoqlash javonida hozir nima turganini ko‘ring. Bu ish navbati emas — zaxira.',
       },
       departmentHint: {
-        wash: 'Jamoa holati, kunlik ishlar va sexdagi zaxira — quritish, qabul joyi.',
+        wash: 'Jamoa holati, kunlik ishlar va zaxira — quritish, qabul joyi.',
         pack: 'Jamoa holati, kunlik ishlar va javondagi zaxira.',
       },
       view: {
@@ -10232,7 +10232,7 @@ export const uzLatn = {
         board: 'Jamoa',
         /** Jismoniy zaxira — ombordagi «Omborda» jufti. */
         stock: {
-          wash: 'Sexda',
+          wash: 'Tsexda',
           pack: 'Javonda',
         },
       },
@@ -10240,12 +10240,12 @@ export const uzLatn = {
       section: {
         drying: 'Quritish',
         packaging_rack: 'Qadoqlash javoni',
-        intake: 'Sexdagi qabul joyi',
+        intake: 'Qabul joyi',
       },
       sectionHint: {
         drying: 'Yuvilgan buyumlar quriyotgan joylar',
         packaging_rack: 'Qadoqlangan buyumlar turgan javonlar',
-        intake: 'Sexda kutayotgan va yuvilayotganlar',
+        intake: 'Tsexda kutayotgan va yuvilayotganlar',
       },
       mapTitle: 'Joy xaritasi',
       mapHint: 'Joyni bosing — shu yerdagi buyumlar ochiladi',
@@ -10267,7 +10267,7 @@ export const uzLatn = {
       completedAt: 'Bajarilgan vaqti',
     },
     queue: {
-      title: 'Sex ishlari',
+      title: 'Tsex ishlari',
       titleWasher: 'Yuvish ishlari',
       titlePackager: 'Qadoqlash ishlari',
       description: 'Yuvish va qadoqlash uchun kutayotgan buyumlar',
@@ -10347,7 +10347,7 @@ export const uzLatn = {
       dimensions: 'O\'lcham / miqdor',
       pieceCount: '{{count}} dona',
       measurePending: 'O\'lchash kutilmoqda',
-      weighPending: 'Sexda tortiladi',
+      weighPending: 'Tsexda tortiladi',
       rewash: 'Qayta yuvish',
       rewashed: 'Qayta yuvilgan',
     },
@@ -10361,10 +10361,10 @@ export const uzLatn = {
       undoDriverDispatch: 'Qabulni bekor qilish',
       rejectStaffDispatch: 'Hali olinmadi',
       staffWaitingHint: 'Buyurtma berildi — qabulni tasdiqlang',
-      driverReadyHint: 'Sexga kelganingizni bildiring — «Qabul qilish»ni bosing',
-      awaitingStaffDispatch: 'Sexdan berilishi kutilmoqda',
+      driverReadyHint: 'Tsexga kelganingizni bildiring — «Qabul qilish»ni bosing',
+      awaitingStaffDispatch: 'Tsexdan berilishi kutilmoqda',
       markEnRouteDelivery: 'Yetkazish uchun yo\'lga chiqish',
-      completePickup: 'Sexga topshirish',
+      completePickup: 'Tsexga topshirish',
       loadPickupInVan: 'Mashinaga oldim',
       markArrived: 'Yetib keldim',
       savePickupItemsHint: 'Har qatorda xizmatni tanlang — keyin saqlanadi',
@@ -10411,23 +10411,23 @@ export const uzLatn = {
       claimWorkshopReleaseTitle: 'Qabul qildingizmi?',
       claimWorkshopReadyTitle: 'Qabul qilasizmi?',
       claimWorkshopReleaseDesc:
-        'Sex buyurtmani berib yuborgan. Qabulni tasdiqlang — keyin yo‘lga chiqasiz.',
+        'Tsex buyurtmani berib yuborgan. Qabulni tasdiqlang — keyin yo‘lga chiqasiz.',
       claimWorkshopReadyDesc:
-        'Sexga kelganingizni bildirasiz. Sex berib yuborgach yo‘lga chiqish ochiladi.',
+        'Tsexga kelganingizni bildirasiz. Tsex berib yuborgach yo‘lga chiqish ochiladi.',
       undoDriverDispatchTitle: 'Qabulni bekor qilasizmi?',
       undoDriverDispatchDesc:
-        'Sex yana kutadi. Adashib bosgan bo‘lsangiz bekor qiling.',
+        'Tsex yana kutadi. Adashib bosgan bo‘lsangiz bekor qiling.',
       rejectStaffDispatchTitle: 'Buyurtma hali olinmadimi?',
       rejectStaffDispatchDesc:
-        'Sex «berib yubordim» deb belgilagan, lekin siz olmagan bo‘lsangiz rad eting — sex qayta berishi mumkin.',
+        'Tsex «berib yubordim» deb belgilagan, lekin siz olmagan bo‘lsangiz rad eting — tsex qayta berishi mumkin.',
       startDeliveryTitle: 'Yetkazishni boshlaysizmi?',
       startDeliveryDesc: 'Bu buyurtmani yetkazishga yo\'lga chiqdingizmi?',
-      completePickupTitle: 'Sexga topshirildi deb belgilaysizmi?',
+      completePickupTitle: 'Tsexga topshirildi deb belgilaysizmi?',
       completePickupDesc:
-        'Buyumlar sexga topshirildi deb belgilanadi. Qabul qiluvchi tasdiqlaguncha olib kelish yakunlanmaydi.',
+        'Buyumlar tsexga topshirildi deb belgilanadi. Qabul qiluvchi tasdiqlaguncha olib kelish yakunlanmaydi.',
       loadPickupInVanTitle: 'Gilamlarni mashinaga oldingizmi?',
       loadPickupInVanDesc:
-        'Buyurtma «Mashinada»ga o‘tadi. Sexga topshirish keyin, qaytgach.',
+        'Buyurtma «Mashinada»ga o‘tadi. Tsexga topshirish keyin, qaytgach.',
       switchToExpressTitle: 'Tezkorga o‘tkazasizmi?',
       switchToExpressDesc:
         'Buyurtma tezkor bo‘ladi — muddat qisqaradi (buyum olingandan keyin hisoblanadi).',
@@ -10516,7 +10516,7 @@ export const uzLatn = {
       elapsedJustNow: 'Hozirgina',
       completedJustNow: 'Hozirgina bajarildi',
       pickupCompletedJustNow: 'Hozirgina olib kelindi',
-      pickupHandoverJustNow: 'Hozirgina sexga topshirildi',
+      pickupHandoverJustNow: 'Hozirgina tsexga topshirildi',
       pickupAcceptedJustNow: 'Hozirgina qabul qilindi',
       deliveryCompletedJustNow: 'Hozirgina yetkazildi',
       washCompletedJustNow: 'Hozirgina yuvildi',
@@ -10548,7 +10548,7 @@ export const uzLatn = {
       lateDelivery: 'Yetkazish {{time}} kechikdi',
       completedIn: '{{time}} da bajarildi',
       pickupCompleted: 'Olib kelindi · {{time}}dan beri',
-      pickupHandover: 'Sexga topshirildi · {{time}}dan beri',
+      pickupHandover: 'Tsexga topshirildi · {{time}}dan beri',
       pickupAccepted: 'Qabul qilindi · {{time}}dan beri',
       deliveryCompleted: 'Yetkazildi · {{time}}dan beri',
       washCompleted: 'Yuvildi · {{time}}dan beri',
@@ -11026,15 +11026,15 @@ export const uzLatn = {
     filters: { debt: 'Qarz', withDebt: 'Faqat qarzli', segment: 'Profil', source: 'Manba', status: 'Holat', statusActiveOnly: 'Holat: faol', openOrder: "Buyurtma", withOpenOrder: "Ochiq buyurtmasi bor", location: "Joy", withLocation: "Joyi kiritilgan", withoutLocation: "Joyi kiritilmagan", promoSms: "Aksiya SMS", promoSmsYes: "Rozi", promoSmsNo: "Rozi emas" },
     views: { list: "Ro'yxat", map: "Xaritada" },
     map: {
-      bands: "Sexdan: 3 km gacha — {{near}} ta · 3–10 km — {{mid}} ta · 10 km dan uzoq — {{far}} ta",
+      bands: "Tsexdan: 3 km gacha — {{near}} ta · 3–10 km — {{mid}} ta · 10 km dan uzoq — {{far}} ta",
       workshop: "Korxona",
       fitAll: "Hammasini ko'rsatish",
       expand: "Katta ko'rish",
       collapse: "Kichraytirish",
       showMissing: "Ro'yxatda ko'rish",
       noWorkshop: "Korxona joyi belgilanmagan — xaritada ko'rinmaydi.",
-      noWorkshopLink: "Sex joyini belgilash",
-      fromWorkshop: "Sexdan {{distance}}",
+      noWorkshopLink: "Tsex joyini belgilash",
+      fromWorkshop: "Tsexdan {{distance}}",
       newOrder: "Yangi buyurtma",
       route: { yandex: "Yandex Xaritada yo'l", google: "Google Xaritada yo'l" },
       summary: "Xaritada {{count}} ta mijoz",
@@ -11091,7 +11091,7 @@ export const uzLatn = {
       hideMap: 'Xaritani yopish',
       mapTapHint: 'Xaritada bosing yoki markerni torting',
       pinSet: 'Xaritada belgilangan',
-      outsideArea: 'Nuqta sexdan {{km}} km uzoqda — xizmat hududidan tashqarida. Manzil to‘g‘ri bo‘lsa davom eting',
+      outsideArea: 'Nuqta tsexdan {{km}} km uzoqda — xizmat hududidan tashqarida. Manzil to‘g‘ri bo‘lsa davom eting',
       here: {
         fromPhone: 'Joy telefondan olindi · ±{{m}} m',
         fromTracker: 'Joy mashina trackeridan olindi — eshik boshqa joyda bo‘lsa, nuqtani suring',
@@ -11326,7 +11326,7 @@ export const uzLatn = {
     titlePlain: 'Xulosa',
     ask: 'Savol berish',
     askPrompt: '«{{line}}» bo‘limida buyumlar nega uzoq kutyapti va nima qilsa tezlashadi?',
-    askPromptAll: 'Sexda buyumlar nega uzoq kutyapti va nima qilsa tezlashadi?',
+    askPromptAll: 'Tsexda buyumlar nega uzoq kutyapti va nima qilsa tezlashadi?',
     thin: 'Xulosa uchun ma’lumot hali kam. Xodimlar ishni ilovada boshlab, tugatib borgani sari qayerda ko‘p vaqt ketayotgani shu yerda chiqadi.',
     ok: 'Uzoq navbat yo‘q.',
     queue: {
@@ -11334,9 +11334,9 @@ export const uzLatn = {
       pack: '{{kind}} ko‘proq qadoqlash navbatida kutyapti.',
       work: '{{kind}} ko‘proq {{work}} navbatida kutyapti.',
     },
-    timeQueue: 'So‘nggi {{days}} kunda {{count}} ta {{item}} sexda o‘rtacha {{total}} turgan, shundan {{part}} shu navbatda o‘tgan.',
-    timeDrying: 'So‘nggi {{days}} kunda {{count}} ta {{item}} sexda o‘rtacha {{total}} turgan, shundan {{part}} qurishga ketgan.',
-    time: 'So‘nggi {{days}} kunda {{count}} ta {{item}} sexda o‘rtacha {{total}} turgan.',
+    timeQueue: 'So‘nggi {{days}} kunda {{count}} ta {{item}} tsexda o‘rtacha {{total}} turgan, shundan {{part}} shu navbatda o‘tgan.',
+    timeDrying: 'So‘nggi {{days}} kunda {{count}} ta {{item}} tsexda o‘rtacha {{total}} turgan, shundan {{part}} qurishga ketgan.',
+    time: 'So‘nggi {{days}} kunda {{count}} ta {{item}} tsexda o‘rtacha {{total}} turgan.',
     unclear: 'Shundan {{part}} yuvilgandan keyin o‘tgan. Bu turga quritish vaqti kiritilmagan, shuning uchun qanchasi qurish, qanchasi navbat ekani noma’lum.',
     setDrying: 'Quritish vaqti kiritilsa, navbat aniq ko‘rinadi.',
     noNight: 'Tun hisobga kirmagan.',
@@ -11424,7 +11424,7 @@ export const uzLatn = {
     setup: 'Bo‘lim sozlamasi',
     overviewHint: 'Buyumlar qayerda turibdi, kim nima qilyapti va nima kechikyapti',
     status: {
-      inWorkshop: 'Sexda',
+      inWorkshop: 'Tsexda',
       rewash: 'shundan qayta yuvishda',
       readyToday: 'Bugun tayyor bo‘ldi',
       pieces: '{{count}} ta',
@@ -11442,7 +11442,7 @@ export const uzLatn = {
       title: 'Buyumlar holati',
       kind: 'Buyum',
       rowTotal: 'Jami',
-      empty: 'Hozir bu bo‘limda sexda buyum yo‘q',
+      empty: 'Hozir bu bo‘limda tsexda buyum yo‘q',
       washQueue: 'Yuvish navbati',
       washing: 'Yuvilmoqda',
       extra: 'Qo‘shimcha ish',
@@ -11473,7 +11473,7 @@ export const uzLatn = {
     cols: { who: 'Xodim', doing: 'Ish', item: 'Buyum', place: 'Joyi', since: 'Vaqti' },
   },
   workshopOverview: {
-    title: 'Sex · Umumiy',
+    title: 'Tsex · Umumiy',
     hint: 'Buyurtmalar bo‘limlar bo‘yicha: nima tayyor, nima kutyapti',
     total: '{{count}} ta buyum',
     lines: 'Bo‘limlar',
@@ -11481,12 +11481,12 @@ export const uzLatn = {
     stateCol: 'Holati',
     noProblems: 'Muammo yo‘q',
     problems: '{{count}} ta masala',
-    orders: 'Sexdagi buyurtmalar',
+    orders: 'Tsexdagi buyurtmalar',
     order: 'Buyurtma',
     orderNumber: '№ {{number}}',
     items: 'Buyumlar',
     due: 'Tayyor bo‘lishi kerak',
-    empty: 'Hozir sexda buyurtma yo‘q',
+    empty: 'Hozir tsexda buyurtma yo‘q',
     emptyTab: 'Bunday buyurtma yo‘q',
     partialShort: 'Qismi tayyor',
     tabs: { all: 'Hammasi', partial: 'Bir qismi tayyor', split: 'Ikki bo‘limda', due: 'Muddati yaqin' },
@@ -11547,7 +11547,7 @@ export const uzLatn = {
     add: { intake: 'Qabul joyi qo‘shish', drying: 'Quritish joyi qo‘shish', rack: 'Javon qo‘shish' },
     stages: { intake: 'Qabul', drying: 'Quritish', rack: 'Qadoqlash javoni', warehouse: 'Ombor' },
     stageHint: {
-      intake: 'Sexga qabulda buyurtma qayerga qo‘yiladi. Yuvuvchilar shu yerdan oladi.',
+      intake: 'Tsexga qabulda buyurtma qayerga qo‘yiladi. Yuvuvchilar shu yerdan oladi.',
       drying: 'Yuvish tugagach buyum qayerda quriydi.',
       rack: 'Qadoqlangan buyum qaysi javonga qo‘yiladi.',
     },
@@ -11576,7 +11576,7 @@ export const uzLatn = {
     deleteText: '«{{name}}» o‘chirilsinmi? Uni tanlagan bo‘limlar va ichidagi buyumlar «{{fallback}}»ga o‘tadi.',
     newTitle: { intake: 'Yangi qabul joyi', drying: 'Yangi quritish joyi', rack: 'Yangi javon' },
     dialogHint: {
-      intake: 'Sexga qabulda buyurtma qo‘yiladigan joy.',
+      intake: 'Tsexga qabulda buyurtma qo‘yiladigan joy.',
       drying: 'Yuvishdan keyin buyum quriydigan joy.',
       rack: 'Qadoqlangan buyum qo‘yiladigan javon.',
     },
@@ -11611,7 +11611,7 @@ export const uzLatn = {
     slotNameTaken: 'Ikki joyga bir xil nom berib bo‘lmaydi.',
     slotRenameNote: 'Nomi o‘zgargan joydagi buyumlar ham yangi nomga o‘tadi.',
     outsideWarning: 'Ro‘yxatdan tashqarida qolgan joylarda buyum bor: {{slots}}. Ular yo‘qolmaydi.',
-    lineTitle: 'Sexdagi joylar',
+    lineTitle: 'Tsexdagi joylar',
     notAsked: 'Joy so‘ralmaydi',
     askPlace: 'Joy so‘ralsin',
     cardSlots: '{{count}} ta o‘rin',
@@ -11719,7 +11719,7 @@ export const uzLatn = {
     },
     itemKinds: { carpet: 'Gilam', quilt: 'Ko‘rpa', curtain: 'Parda', sofa: 'Yumshoq mebel', pillow: 'Yostiq', blanket: 'Adyol', mattress: 'Matras, to‘shak', car_seat: 'Avto chexol', toy: 'Yumshoq o‘yinchoq', other: 'Boshqa' },
     translations: { title: 'Boshqa tillarda', optional: 'ixtiyoriy', hint: 'Bo‘sh qolsa o‘zbekchasi chiqadi. Kirill va yangi alifbo o‘zi o‘giriladi.', langRu: 'Ruscha', langEn: 'Inglizcha' },
-    templates: { open: 'Shablondan qo‘shish', title: 'Tayyor xizmatlar', lead: 'Keraklisini belgilang. Keyingi qadamda nomini o‘zgartirasiz yoki o‘zingiznikini qo‘shasiz.', priceTitle: 'Turlar va narxlar', priceLead: 'Tur nomini o‘zgartiring, keraksizini olib tashlang yoki yangisini qo‘shing.', allAdded: 'Hamma tayyor xizmatlar allaqachon qo‘shilgan.', place: 'Qayerda yuvasiz?', places: { workshop: 'Sexda', on_site: 'Joyida', both: 'Ikkalasida' }, ratesHint: 'Bo‘sh qolsa, xodimga haq hisoblanmaydi', ratesSame: 'Hammasiga bir xil', ratesEach: 'Har biriga alohida', typeName: 'Tur nomi', priceRequired: 'Narxini kiriting', next: 'Davom etish · {{count}} ta', add: '{{count}} ta turni qo‘shish' },
+    templates: { open: 'Shablondan qo‘shish', title: 'Tayyor xizmatlar', lead: 'Keraklisini belgilang. Keyingi qadamda nomini o‘zgartirasiz yoki o‘zingiznikini qo‘shasiz.', priceTitle: 'Turlar va narxlar', priceLead: 'Tur nomini o‘zgartiring, keraksizini olib tashlang yoki yangisini qo‘shing.', allAdded: 'Hamma tayyor xizmatlar allaqachon qo‘shilgan.', place: 'Qayerda yuvasiz?', places: { workshop: 'Tsexda', on_site: 'Joyida', both: 'Ikkalasida' }, ratesHint: 'Bo‘sh qolsa, xodimga haq hisoblanmaydi', ratesSame: 'Hammasiga bir xil', ratesEach: 'Har biriga alohida', typeName: 'Tur nomi', priceRequired: 'Narxini kiriting', next: 'Davom etish · {{count}} ta', add: '{{count}} ta turni qo‘shish' },
     fields: {
       itemName: 'Buyum nomi', itemNameHint: 'Mijoz ko‘radi: Kabinet, chek, yorliq. Xizmat nomi — narx va hisobotda', itemNamePlaceholder: 'Masalan: Gilam', itemKind: 'Rasmi',
       variantName: 'Turi (ixtiyoriy)',
@@ -11727,9 +11727,9 @@ export const uzLatn = {
       variantNamePlaceholder: 'Masalan: 2 kishilik',
       name: 'Xizmat nomi',
       price: "Narx (so'm)",
-      workshopPrice: "Sexda narx (so'm)",
+      workshopPrice: "Olib ketib yuvish narxi (so'm)",
       onSitePrice: "Joyida narx (so'm)",
-      onSitePriceHint: "Bo'sh qoldirilsa — sex narxi bilan bir xil",
+      onSitePriceHint: "Bo'sh qoldirilsa — olib ketib yuvish narxi bilan bir xil",
       description: "Mijozga tavsif",
       descriptionHint: "Nima kiradi, qanday yuviladi, qancha quriydi. Mijoz botidagi AI xizmat haqida faqat shu matndan gapiradi — narxni bu yerga yozmang.",
       descriptionPlaceholder: "Masalan: chuqur yuvish, dog' ketkaziladi, quritish 1–2 kun.",
@@ -11737,24 +11737,24 @@ export const uzLatn = {
         "Joyida yuvishda yo'l va vaqt qo'shiladi, shuning uchun narx boshqacha bo'lishi mumkin. Mijoz buyurtmasida o'z turining narxi qo'yiladi.",
       onSitePriceShort: 'Joyida: {{price}}',
       expressPrice: "Tezkor narx (so'm)",
-      expressPriceHint: "Faqat sexda yuvishda. Tezkor buyurtmada shu narx qo'yiladi, kelishuvda o'zgartirish mumkin. Bo'sh qoldirilsa — standart narx",
+      expressPriceHint: "Faqat olib ketib yuvishda. Tezkor buyurtmada shu narx qo'yiladi, kelishuvda o'zgartirish mumkin. Bo'sh qoldirilsa — standart narx",
       expressPriceShort: 'Tezkor: {{price}}',
       unitType: 'Birlik turi',
       fulfillmentScope: 'Bajarish doirasi',
       fulfillmentScopeHint:
-        'Bu xizmat qaysi buyurtmalarda tanlanadi: faqat sex, faqat joyida yoki ikkalasi.',
+        'Bu xizmat qaysi buyurtmalarda tanlanadi: faqat olib ketib yuvish, faqat joyida yoki ikkalasi.',
       workerRates: 'Ishchi haqi',
       workerRatesHint:
         'Shu xizmatni bajargan xodimga har {{unit}} uchun to‘lanadigan haq. Bo‘sh qoldirilsa, xodimga bu xizmat uchun haq hisoblanmaydi.',
     },
     scopes: {
-      both: 'Sexda va joyida',
-      workshop: 'Faqat sexda',
+      both: 'Olib ketib va joyida',
+      workshop: 'Faqat olib ketib yuvishda',
       on_site: 'Faqat joyida',
     },
     scopeHints: {
-      both: 'Sex va joyida yuvish buyurtmalarida tanlanadi',
-      workshop: 'Faqat sexga olib kelinadigan buyurtmalarda',
+      both: 'Olib ketib va joyida yuvish buyurtmalarida tanlanadi',
+      workshop: 'Faqat olib ketib yuviladigan buyurtmalarda',
       on_site: 'Faqat mijoz manzilida yuviladigan buyurtmalarda',
     },
     detail: {
@@ -12515,7 +12515,7 @@ export const uzLatn = {
       retentionTitle: 'Jurnallar va tarix muddati',
       workRulesEyebrow: 'Ish tartibi',
       workRulesTitle: 'Jarayon qoidalari',
-      intakeRolesLabel: 'Sexga qabul huquqi',
+      intakeRolesLabel: 'Tsexga qabul huquqi',
       intakeRolesAdminOnly: 'faqat rahbar',
       fieldRulesLabel: 'Maydonlar rejimi',
       financeEyebrow: 'Moliya',
@@ -12529,7 +12529,7 @@ export const uzLatn = {
       orderHistoryUnlimited: 'Cheksiz saqlanadi',
       recordingRetention: 'Qo‘ng‘iroq yozuvlari',
       workRulesDescription:
-        'Sexdagi qabul, maydonlar va rollar bo‘yicha joriy tartib.',
+        'Tsexdagi qabul, maydonlar va rollar bo‘yicha joriy tartib.',
       defaultPackager: 'Standart: qadoqlovchi',
       graceDays: 'Imtiyozli muhlat',
       integrationsTitle: 'Ulangan xizmatlar',
@@ -12926,7 +12926,7 @@ export const uzLatn = {
         packagerRate: 'Qadoqlovchi tarifi',
         isActive: 'Faol',
         washLines: 'Yuvish bo‘limlari',
-        workshopWorker: 'Sex xodimi',
+        workshopWorker: 'Tsex xodimi',
         washLineId: 'Yuvish bo‘limi',
         archived: 'Arxivda',
         fullName: 'Ism',
@@ -12974,7 +12974,7 @@ export const uzLatn = {
         order_item_found: 'Yo‘qolgan buyum topildi',
         loss_case_resolved: 'Yo‘qotish ishi yopildi',
         loss_case_reopened: 'Yo‘qotish ishi qayta ochildi',
-        order_item_not_arrived: 'Buyum sexga yetib kelmadi',
+        order_item_not_arrived: 'Buyum tsexga yetib kelmadi',
         order_item_extra_arrived: 'Yozilganidan ko‘p buyum keldi',
         order_item_corrected: 'Buyum tuzatildi',
         item_status_changed: 'Holat o‘zgarishi',
@@ -13013,16 +13013,16 @@ export const uzLatn = {
         returned_for_rewash: 'Qayta yuvish',
         rewash_charged: 'Qayta yuvish uchun ushlandi',
         item_work: 'Qo‘shimcha ish',
-        intake_pending: 'Sexga keldi',
-        dispatch_staff_handed: 'Sex berdi',
-        dispatch_driver_received: 'Haydovchi sexdan kutmoqda',
-        dispatch_confirmed: 'Sexdan berildi',
+        intake_pending: 'Tsexga keldi',
+        dispatch_staff_handed: 'Tsex berdi',
+        dispatch_driver_received: 'Haydovchi tsexdan kutmoqda',
+        dispatch_confirmed: 'Tsexdan berildi',
         dispatch_undone: 'Berish/olish bekor',
         return_handover_undone: 'Qaytarish bekor qilindi',
         pickup_handover_undone: 'Topshirish bekor qilindi',
         contract_attached: 'Shartnoma rasmi biriktirildi',
         contract_skipped: 'Shartnoma imzolanmadi',
-        intake_confirmed: 'Sexga qabul',
+        intake_confirmed: 'Tsexga qabul',
         waiver_requested: 'Kechish so‘rovi',
         waiver_approved: 'Kechish tasdiqlandi',
         waiver_rejected: 'Kechish rad etildi',
@@ -14126,11 +14126,11 @@ export const uzLatn = {
       customerPhone: "Asosiy raqam",
       serviceArea: {
         title: 'Xizmat hududi',
-        description: 'Sex atrofida qancha masofagacha borasiz. Manzil qidiruvi shu hudud ichidan boshlanadi',
-        noWorkshop: 'Sex joyi xaritada belgilanmagan — hudud ishlamaydi.',
-        noWorkshopLink: 'Sex joyini belgilash',
+        description: 'Tsex atrofida qancha masofagacha borasiz. Manzil qidiruvi shu hudud ichidan boshlanadi',
+        noWorkshop: 'Tsex joyi xaritada belgilanmagan — hudud ishlamaydi.',
+        noWorkshopLink: 'Tsex joyini belgilash',
         radius: 'Radius',
-        radiusOn: 'Sex nuqtasidan to‘g‘ri chiziq bo‘yicha',
+        radiusOn: 'Tsex nuqtasidan to‘g‘ri chiziq bo‘yicha',
         radiusOff: 'Kiritilmagan — hudud tekshirilmaydi',
         outsideTitle: 'Mijoz botdan hududdan tashqaridagi joyni yuborsa',
         outside: { flag: 'So‘rov qabul qilinadi', reject: 'So‘rov qabul qilinmaydi' },
@@ -14168,7 +14168,7 @@ export const uzLatn = {
       },
       contactLinks: {
         mapTitle: "Xaritadagi joy",
-        mapHint: "Mijoz botidagi «Aloqa» va «Mijozlar» xaritasida ko'rinadi. Davomatdagi sex joyi bilan bitta.",
+        mapHint: "Mijoz botidagi «Aloqa» va «Mijozlar» xaritasida ko'rinadi. Davomatdagi tsex joyi bilan bitta.",
         mapEmpty: "Joy belgilanmagan — botda xarita ko'rsatilmaydi, mijozlar xaritasida korxona belgisi chiqmaydi.",
         example: "Masalan: {{value}}",
         title: "Mijozlar uchun aloqa",
@@ -14192,7 +14192,7 @@ export const uzLatn = {
       submit: 'Korxonani saqlash',
       workRulesSubmit: 'Qoidalarni saqlash',
       workRulesDescription:
-        'Sexdagi qabul, maydonlar va rollar bo\'yicha joriy tartib.',
+        'Tsexdagi qabul, maydonlar va rollar bo\'yicha joriy tartib.',
       logo: 'Korxona logosi',
       logoHint: 'PNG yoki JPG (Telegram profil uchun). WEBP/SVG faqat tizimda. Maksimal 2 MB.',
       logoUpload: 'Logo yuklash',
@@ -14202,10 +14202,10 @@ export const uzLatn = {
       waiver: {
         title: 'Qoldiqni kechish',
         description:
-          'Haydovchi, joyida yuvuvchi va sex stoli (yuvuvchi/qadoqlovchi) avtomatik kechish chegarasi. Undan ortiq summa butunlay tasdiq navbatiga tushadi.',
+          'Haydovchi, joyida yuvuvchi va tsex stoli (yuvuvchi/qadoqlovchi) avtomatik kechish chegarasi. Undan ortiq summa butunlay tasdiq navbatiga tushadi.',
         autoLimitLabel: 'Avtomatik kechish chegarasi',
         autoLimitHint:
-          'Shu summagacha maydon/sex xodimi kechishni darhol qo\'llay oladi. Undan ortiq — izoh va kassir/rahbar tasdiqi.',
+          'Shu summagacha maydon/tsex xodimi kechishni darhol qo\'llay oladi. Undan ortiq — izoh va kassir/rahbar tasdiqi.',
         maxLabel: 'Kechish uchun maksimal summa',
         maxHint:
           'Bitta buyurtma uchun jami kechish limiti (barcha kechishlar yig‘indisi). 0 = o‘chirilgan.',
@@ -14232,7 +14232,7 @@ export const uzLatn = {
           "Yoniq bo'lsa — har yakunlangan buyurtma uchun ertasi kuni mijozga sifat baholash qo'ng'irog'i avtomatik rejalashtiriladi.",
       },
       workCalendar: {
-        title: 'Sexning ish kunlari',
+        title: 'Tsexning ish kunlari',
         description: 'Tayyor bo‘lish muddati faqat shu kunlarni sanaydi: dam olish va bayram kunlari o‘tkazib yuboriladi. Davomatdagi ish kunlari bilan bir xil.',
         days: 'Ish kunlari',
         holidays: 'Bayram kunlari',
@@ -14240,7 +14240,7 @@ export const uzLatn = {
       timingRules: {
         groups: {
           promise: 'Tayyor bo‘lish muddati',
-          workshop: 'Sex',
+          workshop: 'Tsex',
           reminders: 'Eslatmalar',
           priority: 'Tezkor va shoshilinch',
           logistics: "Logistika",
@@ -14307,12 +14307,12 @@ export const uzLatn = {
           },
           logistics_in_van_minutes: {
             label: "Mashinada turib qolishi",
-            hint: "Gilam mashinada shuncha daqiqa tursa (sexga topshirilmagan yoki yetkazishga chiqilmagan) — Logistikada diqqat bandi.",
+            hint: "Gilam mashinada shuncha daqiqa tursa (tsexga topshirilmagan yoki yetkazishga chiqilmagan) — Logistikada diqqat bandi.",
             unit: "daqiqa",
           },
           logistics_handover_minutes: {
-            label: "Sex qabulini kutish",
-            hint: "Sexga topshirilgan yoki qaytarilgan gilam shuncha daqiqa qabul kutsa — diqqat bandi.",
+            label: "Tsex qabulini kutish",
+            hint: "Tsexga topshirilgan yoki qaytarilgan gilam shuncha daqiqa qabul kutsa — diqqat bandi.",
             unit: "daqiqa",
           },
           logistics_signal_minutes: {
@@ -14378,7 +14378,7 @@ export const uzLatn = {
       fieldRules: {
         title: 'Buyum qayerga qo\'yilganini yozib borish',
         description:
-          'Har bosqichda «qayerga qo\'yildi» degan savolni yoqing yoki o\'chiring. Kichik sexda hamma narsa ko\'z oldida — kerak emas; kattasida joysiz buyumni topib bo\'lmaydi.',
+          'Har bosqichda «qayerga qo\'yildi» degan savolni yoqing yoki o\'chiring. Kichik tsexda hamma narsa ko\'z oldida — kerak emas; kattasida joysiz buyumni topib bo\'lmaydi.',
         modes: {
           off: 'So\u2019ralmaydi',
           optional: 'Ixtiyoriy',
@@ -14386,8 +14386,8 @@ export const uzLatn = {
         },
         fields: {
           intake_location: {
-            label: 'Sexdagi qabul joyi',
-            hint: 'Qabulda: buyurtma sexning qaysi qismiga qo\'yildi',
+            label: 'Qabul joyi',
+            hint: 'Qabulda: buyurtma tsexning qaysi qismiga qo\'yildi',
           },
           drying_location: {
             label: 'Quritish joyi',
@@ -14404,15 +14404,15 @@ export const uzLatn = {
         },
       },
       intakeRoles: {
-        title: 'Sexga qabulni kim qiladi',
+        title: 'Tsexga qabulni kim qiladi',
         description:
           "Haydovchi keltirgan yoki mijoz o‘zi olib kelgan buyumlarni jismonan qabul qilib, tizimda tasdiqlaydigan xodimlar (qadoqlovchi/yuvuvchi). Korxona rahbari doim qila oladi.",
         alwaysOn: 'Doim ruxsatli',
       },
       dispatchRoles: {
-        title: 'Sexdan berish',
+        title: 'Tsexdan berish',
         description:
-          'Sexdan berishni kim tasdiqlaydi (qadoqlovchi/yuvuvchi). Haydovchi qabul qiladi — tartib ixtiyoriy, ikkalasi shart. Mijoz o‘zi olib ketganda to‘lov ham shu yerda.',
+          'Tsexdan berishni kim tasdiqlaydi (qadoqlovchi/yuvuvchi). Haydovchi qabul qiladi — tartib ixtiyoriy, ikkalasi shart. Mijoz o‘zi olib ketganda to‘lov ham shu yerda.',
       },
       warehouseDispatchRoles: {
         title: "Ombor va berib yuborish",
@@ -14444,7 +14444,7 @@ export const uzLatn = {
         lockLimit: "Necha marta xato",
         lockMinutes: "Necha daqiqa",
         title: "Buyum yorliqlari (QR)",
-        description: "Har buyumga QR yorliq chop etiladi. Sexga qabulda har buyum skanerlanmaguncha buyurtma qabul qilinmaydi. Yoqilgandan keyin ochilgan buyurtmalarga ishlaydi.",
+        description: "Har buyumga QR yorliq chop etiladi. Tsexga qabulda har buyum skanerlanmaguncha buyurtma qabul qilinmaydi. Yoqilgandan keyin ochilgan buyurtmalarga ishlaydi.",
       },
       itemLabelReissueRoles: {
         title: "Yorliqni huquq bilan qayta berish",
@@ -14453,7 +14453,7 @@ export const uzLatn = {
       lossResolveRoles: {
         title: 'Yo‘qotish ishini yuritish huquqi',
         description:
-          'Kim yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishni o‘ziga oladi va natija bilan yopadi. Bu — mijoz bilan tovon haqida gaplashish va zararni korxona hisobiga yozish qarori. Korxona rahbari har doim ruxsatli.',
+          'Kim yo‘qolgan va tsexga kelmagan buyumlar bo‘yicha ishni o‘ziga oladi va natija bilan yopadi. Bu — mijoz bilan tovon haqida gaplashish va zararni korxona hisobiga yozish qarori. Korxona rahbari har doim ruxsatli.',
       },
       itemRemoveRoles: {
         title: 'Buyum qatorini o‘chirish huquqi',
@@ -14499,7 +14499,7 @@ export const uzLatn = {
         groups: {
           orders: { title: 'Buyurtmalar bilan ishlash', hint: 'Buyurtma ochish va tahrirlash, haydovchi tayinlash, shoshilinchga olish' },
           order_cancel: { title: 'Buyurtmani bekor qilish', hint: 'Buyurtmani bekor qilish yoki o‘chirish, buyumni buyurtmadan chiqarish' },
-          workshop_handover: { title: 'Sexga qabul va ombor', hint: 'Sexga qabul, omborga qo‘yish, sexdan berish, yangi yorliq' },
+          workshop_handover: { title: 'Tsexga qabul va ombor', hint: 'Tsexga qabul, omborga qo‘yish, tsexdan berish, yangi yorliq' },
           customers: { title: 'Mijozlar va qo‘ng‘iroqlar', hint: 'Mijoz qo‘shish va tahrirlash, qo‘ng‘iroq natijasini yozish' },
           staff_pay: { title: 'Xodimlar maoshini ko‘rish', hint: 'Hisobotlardagi xodimlar ish haqi summalari' },
           attendance: { title: 'Davomatni tuzatish', hint: 'Vaqtni qo‘lda kiritish, joy bo‘yicha qaror, xodim jadvali' },
@@ -14513,7 +14513,7 @@ export const uzLatn = {
       workRulesSections: {
         who: { title: 'Kim nima qiladi', description: 'Lavozimlar va menejer qaysi amallarni bajara oladi' },
         orders: { title: 'Buyurtma va muddatlar', description: 'Qachon tayyor bo‘ladi, qachon eslatiladi, mijozga qachon qo‘ng‘iroq qilinadi' },
-        places: { title: 'Sexdagi joylar', description: 'Buyum har bosqichda qayerga qo‘yiladi' },
+        places: { title: 'Tsexdagi joylar', description: 'Buyum har bosqichda qayerga qo‘yiladi' },
         control: { title: 'Nazorat', description: 'Buyum yo‘qolishi va nizolarning oldini oladigan qoidalar' },
         logistics: { title: 'Logistika', description: 'Buyurtmalar haydovchilarga qanday beriladi va mashinalar nazorati' },
         vehicleRules: { title: 'Mashina qoidalari', description: 'Tezlik chegarasi, ish vaqtidan tashqari harakat, bazaga qaytish va mashina olish', open: 'Sozlash' },
@@ -14528,7 +14528,7 @@ export const uzLatn = {
         noStaff: 'Xodim yo‘q',
         labelsOff: 'QR yorliq yoqilganda ishlaydi',
         rows: {
-          intake: { title: 'Sexga qabul' },
+          intake: { title: 'Tsexga qabul' },
           warehouse: { title: 'Ombor va berib yuborish' },
           reissue: { title: 'Yorliqni qayta berish' },
           urgent: { title: 'Shoshilinch qilish' },
@@ -14572,14 +14572,14 @@ export const uzLatn = {
         },
         profile: { title: "Bot tavsifi", description: "Mijoz botni birinchi ochganda Telegram ko'rsatadigan matn. AI ham undan foydalanadi." },
         schedule: {
-          title: "Sex ish kunlari va hudud",
+          title: "Tsex ish kunlari va hudud",
           description: "Bot «bugun olib ketish mumkinmi» va «qayerdan qabul qilinadi» ni shundan biladi. O'zgartirish — «Ish qoidalari» da.",
-          workDays: "Sex ish kunlari",
+          workDays: "Tsex ish kunlari",
           workDaysNotSet: "Kiritilmagan — bot har kunni ish kuni deb biladi",
           workDaysHint: "Dam olish kuni va bayramda bot so'rovni qabul qiladi va mijozga eng erta kunni aytadi.",
           holidays: "bayram: {{count}} ta",
           area: "Xizmat hududi",
-          areaValue: "Sexdan {{km}} km atrofida",
+          areaValue: "Tsexdan {{km}} km atrofida",
           areaNotSet: "Belgilanmagan — hamma joydan qabul qilinadi",
           areaHint: "Hududdan tashqaridagi so'rov belgi bilan yoki rad etiladi.",
           open: "Ish qoidalari",
@@ -14873,15 +14873,15 @@ export const uzLatn = {
       problem: {
         title: 'Muammolar',
         examples:
-          'Buyum sexga kelmadi yoki yo‘qoldi, mijoz buyurtmani qabul qilmadi, qayta yuvishga qaytdi, tezkor buyurtma kutib qoldi, tayyor bo‘lish muddati o‘tdi, logistika diqqati (xarita nuqtasi yo‘q, mashinada tiqilib qoldi, signal yo‘q…).',
+          'Buyum tsexga kelmadi yoki yo‘qoldi, mijoz buyurtmani qabul qilmadi, qayta yuvishga qaytdi, tezkor buyurtma kutib qoldi, tayyor bo‘lish muddati o‘tdi, logistika diqqati (xarita nuqtasi yo‘q, mashinada tiqilib qoldi, signal yo‘q…).',
       },
       workshop: {
-        title: 'Sex oqimi',
-        examples: 'Sexga buyum keldi, buyum yuvildi, buyurtma qadoqlandi, omborga qo‘yildi.',
+        title: 'Olib ketib yuvish',
+        examples: 'Tsexga buyum keldi, buyum yuvildi, buyurtma qadoqlandi, omborga qo‘yildi.',
       },
       routine: {
         title: 'Oddiy jarayon',
-        examples: 'Haydovchi buyurtmani oldi, yetkazdi, sexdan berildi, to‘lov qabul qilindi, buyurtma yopildi, muddat eslatmalari.',
+        examples: 'Haydovchi buyurtmani oldi, yetkazdi, tsexdan berildi, to‘lov qabul qilindi, buyurtma yopildi, muddat eslatmalari.',
       },
     },
   },
@@ -16100,7 +16100,7 @@ export const uzLatn = {
       driver_transfer: 'Haydovchilar o‘rtasida berish',
       pickup: 'Olib kelish',
       on_site: 'Joyida yuvish',
-      intake: 'Sexga qabul qilish',
+      intake: 'Tsexga qabul qilish',
       wash_queue: 'Yuvish navbati',
       packaging: 'Qadoqlash',
       order_ready: 'Buyurtma tayyor',
@@ -16307,7 +16307,7 @@ export const uzLatn = {
       urgent_stuck_wash: {
         text: 'Shoshilinch buyurtma — yuvish kutmoqda',
         who: 'Yuvuvchilar va operator',
-        when: 'Shoshilinch buyurtma sexda ~25 daqiqadan beri siljimayotganda',
+        when: 'Shoshilinch buyurtma tsexda ~25 daqiqadan beri siljimayotganda',
       },
       urgent_stuck_pack: {
         text: 'Shoshilinch buyurtma — qadoqlash kutmoqda',
@@ -16347,7 +16347,7 @@ export const uzLatn = {
       logistics_stuck_handover: {
         text: 'Topshirish uzoq kutmoqda',
         who: 'Operator, menejer va rahbar',
-        when: 'Sex ↔ haydovchi topshirishi uzoq ochiq qolganda',
+        when: 'Tsex ↔ haydovchi topshirishi uzoq ochiq qolganda',
       },
       logistics_signal_lost: {
         text: 'Haydovchidan joy kelmayapti',
@@ -16392,7 +16392,7 @@ export const uzLatn = {
       express_stuck_wash: {
         text: 'Tezkor yuvish kutmoqda',
         who: 'Yuvuvchilar va operator',
-        when: 'Tezkor buyurtma sexda ~45 daqiqadan beri siljimayotganda',
+        when: 'Tezkor buyurtma tsexda ~45 daqiqadan beri siljimayotganda',
       },
       express_stuck_pack: {
         text: 'Tezkor qadoqlash kutmoqda',
@@ -16435,9 +16435,9 @@ export const uzLatn = {
         when: 'Yuvuvchi mijoz manzilida ishni yakunlaganda',
       },
       intake_pickup: {
-        text: 'Sexga buyurtma keldi — qabul qiling',
+        text: 'Tsexga buyurtma keldi — qabul qiling',
         who: 'Rahbar va qadoqlovchi',
-        when: 'Haydovchi mijozdan olib kelib sexga topshirganda',
+        when: 'Haydovchi mijozdan olib kelib tsexga topshirganda',
       },
       intake_customer_waiting: {
         text: 'Mijoz o‘zi olib keladi — kelganda qabul qiling',
@@ -16545,22 +16545,22 @@ export const uzLatn = {
         when: 'Mijoz ba\'zi buyumlarni qayta yuvishga qaytarganda',
       },
       dispatch_staff_handed: {
-        text: 'Buyurtma sexdan berildi — qabulni tasdiqlang',
+        text: 'Buyurtma tsexdan berildi — qabulni tasdiqlang',
         who: 'Tayinlangan haydovchi',
-        when: 'Sex buyurtmani berib yuborganda',
+        when: 'Tsex buyurtmani berib yuborganda',
       },
       dispatch_driver_received: {
-        text: 'Haydovchi buyurtmani sexdan kutmoqda — berib yuboring',
-        who: 'Sexdan berish huquqi bor xodimlar',
-        when: 'Haydovchi sexdan olishga tayyorligini bildirganda',
+        text: 'Haydovchi buyurtmani tsexdan kutmoqda — berib yuboring',
+        who: 'Tsexdan berish huquqi bor xodimlar',
+        when: 'Haydovchi tsexdan olishga tayyorligini bildirganda',
       },
       dispatch_confirmed: {
-        text: 'Sexdan berildi — yo‘lga chiqish mumkin',
+        text: 'Tsexdan berildi — yo‘lga chiqish mumkin',
         who: 'Operator, rahbar va haydovchi',
-        when: 'Sex berib, haydovchi qabul qilgach',
+        when: 'Tsex berib, haydovchi qabul qilgach',
       },
       dispatch_undone: {
-        text: 'Sexdan berish yoki olish bekor qilindi',
+        text: 'Tsexdan berish yoki olish bekor qilindi',
         who: 'Ikkinchi tomon',
         when: 'Bir tomon o‘z tasdig‘ini bekor qilganda yoki haydovchi olmaganini bildirganda',
       },
@@ -16891,7 +16891,7 @@ export const uzLatn = {
       },
       expense_cash_ack: {
         text: 'Chiqim kassadan berilishini kutmoqda — pul berilganini tasdiqlang',
-        who: 'Shu kassaning pulini ushlab turgan odam (kassir; kassirsiz sexda rahbar)',
+        who: 'Shu kassaning pulini ushlab turgan odam (kassir; kassirsiz tsexda rahbar)',
         when: 'Pulni o‘zi ushlab turmaydigan odam (operator; kassir ishlaydigan kassada rahbar) chiqim yozganda',
       },
       expense_pending: {
@@ -17050,8 +17050,8 @@ export const uzLatn = {
         when: 'Asosiy qadoqlovchi yoki rahbar uni buyum jamoasidan chiqarganda',
       },
       intake_handover_undone: {
-        text: 'Sexga topshirish bekor qilindi',
-        who: 'Sexga qabul qiluvchilar',
+        text: 'Tsexga topshirish bekor qilindi',
+        who: 'Tsexga qabul qiluvchilar',
         when: 'Haydovchi topshirishni bekor qilganda (gilam hali mashinada)',
       },
       customer_delivery_arrived: {
@@ -17075,7 +17075,7 @@ export const uzLatn = {
         when: 'Buyum oqimga qaytarilganda',
       },
       item_not_arrived: {
-        text: 'Buyum sexga yetib kelmadi',
+        text: 'Buyum tsexga yetib kelmadi',
         who: 'Haydovchi, rahbar, operator',
         when: 'Qabulda haydovchi yozgani bilan kelgani mos kelmasa',
       },
@@ -17249,7 +17249,7 @@ export const uzLatn = {
         labor_share: 'Ish haqi tushumga nisbatan oshdi',
         expense_growth: 'Chiqimlar tushumdan tez o‘syapti',
         net_result: 'Sof natija pasaydi',
-        stuck_stage: 'Sexda buyumlar bosqichda qotib qolgan',
+        stuck_stage: 'Tsexda buyumlar bosqichda qotib qolgan',
         overdue_open: 'Muddati o‘tgan buyurtmalar bor',
         late_completion: 'Buyurtmalar kechikib tayyorlanyapti',
         ready_idle: 'Tayyor buyurtmalar yetkazilmay turibdi',
@@ -17270,7 +17270,7 @@ export const uzLatn = {
         loss_reason: 'Bitta sabab bilan voz kechish ko‘paydi',
         anomaly_ordersCreated: 'Kecha yangi buyurtmalar odatdagidan ancha kam',
         anomaly_revenue: 'Kecha tushum odatdagidan ancha kam',
-        anomaly_itemsWashed: 'Kecha sexda odatdagidan ancha kam yuvildi',
+        anomaly_itemsWashed: 'Kecha tsexda odatdagidan ancha kam yuvildi',
         anomaly_ordersCancelled: 'Kecha bekor qilishlar odatdagidan ancha ko‘p',
         anomaly_rewashItems: 'Kecha qayta yuvish odatdagidan ancha ko‘p',
       },
@@ -17288,8 +17288,8 @@ export const uzLatn = {
     },
     item_lost: { title: 'Buyum yo\'qoldi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Belgiladi: {{actor}}' },
     item_found: { title: 'Yo\'qolgan buyum topildi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Topdi: {{actor}}' },
-    item_not_arrived: { title: 'Buyum sexga yetib kelmadi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Qabul qilmoqda: {{actor}} · Mashinangizni tekshiring.' },
-    item_not_arrived_watch: { title: 'Buyum sexga yetib kelmadi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Qabul qilmoqda: {{actor}} · Olib kelgan: {{driver}}' },
+    item_not_arrived: { title: 'Buyum tsexga yetib kelmadi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Qabul qilmoqda: {{actor}} · Mashinangizni tekshiring.' },
+    item_not_arrived_watch: { title: 'Buyum tsexga yetib kelmadi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Qabul qilmoqda: {{actor}} · Olib kelgan: {{driver}}' },
     item_extra_arrived: { title: 'Yozilganidan ko‘p buyum keldi — № {{n}}', body: 'Qo‘shildi: {{itemCount}} ta buyum · Mijoz: {{customer}} · Qabul qilmoqda: {{actor}} · Ro‘yxatingizni tekshiring.' },
     item_extra_arrived_watch: { title: 'Yozilganidan ko‘p buyum keldi — № {{n}}', body: 'Qo‘shildi: {{itemCount}} ta buyum · Mijoz: {{customer}} · Qabul qilmoqda: {{actor}} · Olib kelgan: {{driver}}' },
     item_cancelled: { title: '{{actor}} buyumni chiqardi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}}' },
@@ -17315,11 +17315,11 @@ export const uzLatn = {
     item_rewash_driver: { title: 'Buyum mijozdan qaytdi — № {{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}} · Qayta yuving.' },
     item_rewash_packager: { title: 'Buyum qadoqlashda tekshiruvdan o\'tmadi — № {{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}} · Qayta yuving.' },
     returned_for_rewash: { title: 'Buyum(lar) qayta yuvishga qaytdi — № {{n}}', body: 'Mijoz ba\'zi buyumlarni qayta yuvishga qaytardi.' },
-    intake_pending_pickup: { title: 'Sexga buyurtma keldi — qabul qiling — № {{n}}', body: 'Buyumlarni tekshirib «Qabul qildim» tugmasini bosing.' },
-    intake_handover_undone: { title: 'Sexga topshirish bekor qilindi — № {{n}}', body: 'Bekor qilgan: {{actor}} · Buyumlar hali mashinada — qabul qilish kerak emas.' },
-    customer_dropoff_waiting: { title: 'Mijoz o‘zi olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Sexga qabul»da qabul qiling.' },
-    customer_dropoff_waiting_express: { title: '⚡ Tezkor: mijoz olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Sexga qabul»da qabul qiling.' },
-    customer_dropoff_waiting_urgent: { title: 'Shoshilinch: mijoz olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Sexga qabul»da qabul qiling.' },
+    intake_pending_pickup: { title: 'Tsexga buyurtma keldi — qabul qiling — № {{n}}', body: 'Buyumlarni tekshirib «Qabul qildim» tugmasini bosing.' },
+    intake_handover_undone: { title: 'Tsexga topshirish bekor qilindi — № {{n}}', body: 'Bekor qilgan: {{actor}} · Buyumlar hali mashinada — qabul qilish kerak emas.' },
+    customer_dropoff_waiting: { title: 'Mijoz o‘zi olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Tsexga qabul»da qabul qiling.' },
+    customer_dropoff_waiting_express: { title: '⚡ Tezkor: mijoz olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Tsexga qabul»da qabul qiling.' },
+    customer_dropoff_waiting_urgent: { title: 'Shoshilinch: mijoz olib keladi — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Kelganda «Tsexga qabul»da qabul qiling.' },
     intake_pending_rework: { title: 'Qayta yuvishga buyum keldi — qabul qiling — № {{n}}', body: 'Buyumlarni tekshirib «Qabul qildim» tugmasini bosing.' },
     intake_pending_not_accepted: { title: 'Mijoz qabul qilmadi — qaytdi, qabul qiling — № {{n}}', body: 'Buyumlarni tekshirib «Qabul qildim» tugmasini bosing.' },
     order_packaged: { title: 'Buyurtma tayyor — № {{n}}', body: 'Barcha buyumlar qadoqlandi. Yetkazishni rejalashtiring.' },
@@ -17329,14 +17329,14 @@ export const uzLatn = {
     delivery_rescheduled: { title: 'Yetkazish vaqti o\'zgardi — № {{n}}', body: 'Yangi vaqt: {{when}}' },
     delivery_completed: { title: 'Buyurtma yetkazildi — № {{n}}' },
     returned_from_delivery: { title: 'Buyurtma yetkazishdan qaytdi — № {{n}}', body: 'Qayta rejalashtirish kerak.' },
-    dispatch_staff_handed: { title: 'Buyurtma sexdan berildi — № {{n}}', body: 'Bergan: {{actor}} · Qabulni tasdiqlang.' },
-    dispatch_staff_handed_watch: { title: 'Sex buyurtmani berdi — № {{n}}', body: 'Bergan: {{actor}} · Haydovchi qabulini kutmoqda.' },
-    dispatch_driver_received: { title: 'Haydovchi buyurtmani sexdan kutmoqda — № {{n}}', body: 'Kutayotgan: {{actor}} · Berib yuboring.' },
-    dispatch_driver_received_watch: { title: 'Haydovchi buyurtmani sexdan kutmoqda — № {{n}}', body: 'Kutayotgan: {{actor}} · Sex berishini kutmoqda.' },
-    dispatch_confirmed: { title: 'Sexdan berildi — № {{n}}', body: 'Yakunlagan: {{actor}} · Yo‘lga chiqish mumkin.' },
-    dispatch_confirmed_driver: { title: 'Sexdan berildi — № {{n}}', body: 'Yakunlagan: {{actor}} · Yo‘lga chiqishingiz mumkin.' },
-    dispatch_undone_staff: { title: 'Sex buyurtmani berishni bekor qildi — № {{n}}', body: 'Bekor qilgan: {{actor}} · Yana kutishingiz mumkin.' },
-    dispatch_undone_driver: { title: 'Haydovchi sexdan olishni bekor qildi — № {{n}}', body: 'Bekor qilgan: {{actor}} · Kerak bo‘lsa yana berib yuboring.' },
+    dispatch_staff_handed: { title: 'Buyurtma tsexdan berildi — № {{n}}', body: 'Bergan: {{actor}} · Qabulni tasdiqlang.' },
+    dispatch_staff_handed_watch: { title: 'Tsex buyurtmani berdi — № {{n}}', body: 'Bergan: {{actor}} · Haydovchi qabulini kutmoqda.' },
+    dispatch_driver_received: { title: 'Haydovchi buyurtmani tsexdan kutmoqda — № {{n}}', body: 'Kutayotgan: {{actor}} · Berib yuboring.' },
+    dispatch_driver_received_watch: { title: 'Haydovchi buyurtmani tsexdan kutmoqda — № {{n}}', body: 'Kutayotgan: {{actor}} · Tsex berishini kutmoqda.' },
+    dispatch_confirmed: { title: 'Tsexdan berildi — № {{n}}', body: 'Yakunlagan: {{actor}} · Yo‘lga chiqish mumkin.' },
+    dispatch_confirmed_driver: { title: 'Tsexdan berildi — № {{n}}', body: 'Yakunlagan: {{actor}} · Yo‘lga chiqishingiz mumkin.' },
+    dispatch_undone_staff: { title: 'Tsex buyurtmani berishni bekor qildi — № {{n}}', body: 'Bekor qilgan: {{actor}} · Yana kutishingiz mumkin.' },
+    dispatch_undone_driver: { title: 'Haydovchi tsexdan olishni bekor qildi — № {{n}}', body: 'Bekor qilgan: {{actor}} · Kerak bo‘lsa yana berib yuboring.' },
     dispatch_undone_rejected: { title: 'Haydovchi buyurtmani olmagan — № {{n}}', body: 'Rad etgan: {{actor}} · Qayta berib yuboring yoki aniqlang.' },
     payment_received: { title: '{{actor}} to\'lovni qabul qildi — № {{n}}', body: '{{amount}} so\'m · Usul: {{method}} · Mijoz: {{customer}}' },
     payment_handover_confirmed_cash: { title: 'Topshirgan naqd pulingiz qabul qilindi: {{amount}} so\'m — № {{n}}', body: 'Tasdiqlagan: {{actor}}' },
@@ -17361,8 +17361,8 @@ export const uzLatn = {
     delivery_reminder_open: { title: 'Yetkazishgacha {{remaining}} qoldi — № {{n}}', body: 'Ochiq yetkazish · Belgilangan vaqt: {{when}}' },
     storage_prior: { title: 'Ertaga topshirish — № {{n}}', body: 'Ombordagi buyurtmani mijozga topshirishga tayyorlang.' },
     storage_today: { title: 'Bugun topshirish kerak — № {{n}}', body: 'Ombordagi buyurtmani mijozga topshirishga tayyorlang.' },
-    promise_prior: { title: '№ {{n}} ertaga tayyor bo‘lishi kerak', body: 'Mijoz: {{customer}} · Muddat: {{when}} · Sexda ulgurishini tekshiring.' },
-    promise_today: { title: '№ {{n}} bugun tayyor bo‘lishi kerak', body: 'Mijoz: {{customer}} · Muddat: {{when}} · Sexda ulgurishini tekshiring.' },
+    promise_prior: { title: '№ {{n}} ertaga tayyor bo‘lishi kerak', body: 'Mijoz: {{customer}} · Muddat: {{when}} · Tsexda ulgurishini tekshiring.' },
+    promise_today: { title: '№ {{n}} bugun tayyor bo‘lishi kerak', body: 'Mijoz: {{customer}} · Muddat: {{when}} · Tsexda ulgurishini tekshiring.' },
     promise_overdue: { title: '№ {{n}} tayyor bo‘lish muddati o‘tdi', body: 'Mijoz: {{customer}} · Muddat: {{when}} · Nega kechikayotganini aniqlang.' },
     followup_reminder: { title: 'Qayta aloqa vaqti keldi', body: 'Mijoz: {{name}} · Tel: {{phone}}' },
     quality_call_reminder: { title: 'Sifat baholash qo\'ng\'irog\'i', body: 'Mijoz: {{name}} · Tel: {{phone}}' },
@@ -17907,7 +17907,7 @@ export const uzLatn = {
         actions: 'Amallar',
         watch: 'Kuzatuv',
         guide: 'Sahifa va rol',
-        floor: 'Sex va yetkazish',
+        floor: 'Tsex va yetkazish',
         money: 'Kassa va qarz',
         lookup: 'Aniq qidiruv',
         myWork: 'Mening navbatim',
@@ -17916,7 +17916,7 @@ export const uzLatn = {
       examples: {
         analysisWeak: {
           ask: 'Biznesimda qayerda kamchilik bor?',
-          hint: 'Sex, mijozlar, xodimlar va pul bo‘yicha muammolar — har biri sababi bilan.',
+          hint: 'Tsex, mijozlar, xodimlar va pul bo‘yicha muammolar — har biri sababi bilan.',
         },
         forecast: {
           ask: 'Keyingi hafta nechta buyurtma kutiladi?',
@@ -17951,7 +17951,7 @@ export const uzLatn = {
           hint: 'Qaysi tugmalar sizga tegishli ekani.',
         },
         todayFloor: {
-          ask: 'Hozir sexda va yetkazishda nechta buyurtma turibdi?',
+          ask: 'Hozir tsexda va yetkazishda nechta buyurtma turibdi?',
           hint: 'Bugungi ish holati — bitta savolda.',
         },
         lateDelivery: {
@@ -18185,16 +18185,16 @@ export const uzLatn = {
       reject: 'Rad etish',
       approvedToast: 'Belgilash tasdiqlandi',
       rejectedToast: 'Belgilash rad etildi',
-      distance: 'sexdan {{meters}} m',
+      distance: 'tsexdan {{meters}} m',
       reasons: {
         in: {
           no_location: 'kelganda joy berilmagan',
-          outside_zone: 'kelganda sexdan uzoqda',
+          outside_zone: 'kelganda tsexdan uzoqda',
           low_accuracy: 'kelganda joy juda noaniq',
         },
         out: {
           no_location: 'ketganda joy berilmagan',
-          outside_zone: 'ketganda sexdan uzoqda',
+          outside_zone: 'ketganda tsexdan uzoqda',
           low_accuracy: 'ketganda joy juda noaniq',
         },
       },
@@ -18274,14 +18274,14 @@ export const uzLatn = {
     distance: { m: '{{n}} m', km: '{{n}} km' },
     place: {
       title: 'Belgilash joyi',
-      inside: 'sex hududida',
+      inside: 'tsex hududida',
       recorded: 'joy yozilgan',
-      away: { m: 'sexdan {{n}} m uzoqda', km: 'sexdan {{n}} km uzoqda' },
+      away: { m: 'tsexdan {{n}} m uzoqda', km: 'tsexdan {{n}} km uzoqda' },
       view: 'Xaritada ko‘rish',
       short: 'Xarita',
       accuracy: 'aniqlik ±{{meters}} m',
       legendMark: 'Belgilangan nuqta',
-      legendWorkshop: 'Sex hududi',
+      legendWorkshop: 'Tsex hududi',
       markedFrom: 'Belgilangan joy: {{place}}',
     },
     gate: {
@@ -18332,14 +18332,14 @@ export const uzLatn = {
       geoRequiredUnavailable: 'Joylashuv aniqlanmadi. Telefonda joylashuvni (GPS) yoqing — joysiz davomat belgilanmaydi.',
       geoRequiredPending: 'Joy aniqlanmoqda — bir necha soniya kuting.',
       geoCoarseHint: 'Joy hali aniq emas. GPSni yoqing yoki ochiq joyga chiqing.',
-      geoOutsideHint: 'Siz sex hududida emassiz. Davomat faqat sexda belgilanadi.',
+      geoOutsideHint: 'Siz tsex hududida emassiz. Davomat faqat tsexda belgilanadi.',
       geo: {
         pending: 'Joy aniqlanmoqda',
         ok: 'Joy yozib olinadi',
         denied: 'Joyga ruxsat yo‘q',
         unavailable: 'Joy aniqlanmadi',
-        inside: 'Sex hududidasiz',
-        outside: 'Sexdan {{distance}} uzoqda',
+        inside: 'Tsex hududidasiz',
+        outside: 'Tsexdan {{distance}} uzoqda',
         coarse: 'Joy aniq emas · ±{{meters}} m',
       },
     },
@@ -18431,7 +18431,7 @@ export const uzLatn = {
       locationByRole: 'Lavozim bo‘yicha',
       locationNote: {
         role: 'Lavozim sozlamasiga qarab aniqlanadi.',
-        checked: 'Faqat sex hududida belgilay oladi.',
+        checked: 'Faqat tsex hududida belgilay oladi.',
         free: 'Istalgan joydan belgilaydi — joyi yozib olinadi.',
       },
       locationChecked: 'Tekshiriladi',
@@ -18461,11 +18461,11 @@ export const uzLatn = {
         kiosk: 'qurilma',
         hours: 'Ish vaqti',
         days: 'Kunlar',
-        location: 'Sex joyi',
+        location: 'Tsex joyi',
         radius: '{{meters}} m doira',
         notSet: 'belgilanmagan',
-        locationSet: 'sex joyi belgilangan',
-        noLocation: 'sex joyi belgilanmagan',
+        locationSet: 'tsex joyi belgilangan',
+        noLocation: 'tsex joyi belgilanmagan',
       },
       columns: {
         schedule: 'Jadval',
@@ -18502,7 +18502,7 @@ export const uzLatn = {
       reminderLeadUnit: 'daqiqa oldin chiqadi',
       reminderLeadHint: '«Ishga kelganingizni belgilang» kartasi shu paytdan ish tugaguncha ko‘rinadi. 0 — aynan ish boshlanishida.',
       workDays: 'Ish kunlari',
-      location: 'Sex joyi',
+      location: 'Tsex joyi',
       locationHint: 'Telefonda belgilaganda xodim shu doira ichida bo‘lishi kerak.',
       locationFree: 'Joyi tekshirilmaydigan lavozimlar',
       mismatch: 'Joy mos kelmasa',
@@ -18513,7 +18513,7 @@ export const uzLatn = {
       locationFreeHint: 'Belgilangan lavozim istalgan joydan belgilaydi. Alohida xodimga — pastdagi jadvaldan.',
       radius: 'Doira (metr)',
       map: {
-        hint: 'Sex joyini xaritada bosib belgilang',
+        hint: 'Tsex joyini xaritada bosib belgilang',
         searchPlaceholder: 'Manzil bo‘yicha qidirish',
         search: 'Qidirish',
         notFound: 'Manzil topilmadi. Xaritada qo‘lda belgilang.',
@@ -18527,7 +18527,7 @@ export const uzLatn = {
       locate: 'Hozirgi joyimni olish',
       locateFailed: 'Joyni aniqlab bo‘lmadi. Brauzerda joyga ruxsat bering.',
       clearLocation: 'Joyni olib tashlash',
-      noLocation: 'Sex joyi belgilanmagan — xodimning joyi yoziladi, lekin tekshirilmaydi.',
+      noLocation: 'Tsex joyi belgilanmagan — xodimning joyi yoziladi, lekin tekshirilmaydi.',
       staffTitle: 'Xodimlar jadvali',
       staffHint: 'Smenada ishlaydigan yoki boshqa vaqtda keladigan xodimga shaxsiy jadval bering.',
     },
@@ -18561,7 +18561,7 @@ export const uzLatn = {
       online: 'Ishlayapti',
       offline: 'Faol emas',
       steps: {
-        one: 'Planshet yoki kamerali noutbukni sex eshigi oldiga qo‘ying.',
+        one: 'Planshet yoki kamerali noutbukni tsex eshigi oldiga qo‘ying.',
         two: 'Bu yerda «Qurilma qo‘shish» ni bosing — ulash kodi chiqadi.',
         three: 'Planshetda davomat sahifasini oching va kodni kiriting (yoki QR’ni skaner qiling).',
       },
@@ -18574,7 +18574,7 @@ export const uzLatn = {
       connectConfirm: 'Ulash',
       connectWarning: 'Ulangach hisobingizdan chiqasiz va bu brauzerda davomat sahifasi ochiladi.',
       name: 'Qurilma nomi',
-      namePlaceholder: 'Masalan: Sex eshigi',
+      namePlaceholder: 'Masalan: Tsex eshigi',
       none: 'Hali qurilma ulanmagan',
       lastSeen: 'Oxirgi faollik: {{date}}',
       neverSeen: 'Hali ishlatilmagan',
@@ -18701,7 +18701,7 @@ export const uzLatn = {
       pickupAhead: 'Olib kelish — oldinda nechta',
       pickupAheadHint: 'Haydovchida hali olinmagan ko‘pi bilan {{count}} ta turadi; biri mashinaga olinishi bilan keyingisi qo‘shiladi.',
       deliveryPerTrip: 'Yetkazish — bir safarga ko‘pi bilan',
-      deliveryPerTripHint: 'Bu chegara, majburiyat emas: haydovchi sexdan {{count}} tadan kamini olsa, qolgani navbatga qaytib boshqaga beriladi.',
+      deliveryPerTripHint: 'Bu chegara, majburiyat emas: haydovchi tsexdan {{count}} tadan kamini olsa, qolgani navbatga qaytib boshqaga beriladi.',
       whenTitle: 'Haydovchi qachongacha ishlaydi',
       whenPiece: 'Faqat buyurtmadan haq oladi',
       whenPieceHint: 'Vaqtini o‘zi tanlaydi. Ishni istalgan payt boshlaydi, «Oxirgi buyurtmalar» ni bosgunicha tizim buyurtma beradi.',
@@ -18710,7 +18710,7 @@ export const uzLatn = {
       whenEvening: 'Vaqtdan tashqari buyurtma',
       whenEveningHint: 'Borish vaqtidan tashqariga kelishilgan buyurtmani (06:00 yoki 22:00) tizim hech kimga bermaydi: haydovchi navbatdan o‘zi oladi yoki dispetcher biriktiradi.',
       whoTitle: 'Tizim kimga beradi',
-      who: 'Faqat bugun «Ishni boshlash» ni bosgan (davomatda — «Ishga keldim») haydovchiga, u «Oxirgi buyurtmalar» ni bosguncha. Yo‘l deyarli teng bo‘lsa, bugun kam bajargani oldin oladi. Dispetcher biriktirgan buyurtmaga tegmaydi. Yangi haydovchi ishga kelsa, hali sexda turgan yetkazishlar unga o‘tishi mumkin — olib kelishlar esa o‘tkazilmaydi, faqat dispetcherga tavsiya chiqadi.',
+      who: 'Faqat bugun «Ishni boshlash» ni bosgan (davomatda — «Ishga keldim») haydovchiga, u «Oxirgi buyurtmalar» ni bosguncha. Yo‘l deyarli teng bo‘lsa, bugun kam bajargani oldin oladi. Dispetcher biriktirgan buyurtmaga tegmaydi. Yangi haydovchi ishga kelsa, hali tsexda turgan yetkazishlar unga o‘tishi mumkin — olib kelishlar esa o‘tkazilmaydi, faqat dispetcherga tavsiya chiqadi.',
       less: 'Kamaytirish',
       more: 'Ko‘paytirish',
       saved: 'Taqsimlash sozlamasi saqlandi',
@@ -18743,10 +18743,10 @@ export const uzLatn = {
       skipHint: 'Yuz yoki joy o‘tmadimi? Ish to‘xtamaydi: rahbar «Belgilamasdan ishlagan» deb ko‘radi.',
       skipStart: 'Belgilamasdan boshlash',
       offHoursWork: '№ {{n}} sizga biriktirilgan — kartadan yo‘lga chiqishingiz mumkin',
-      endVanText: 'Mashinangizda {{count}} ta buyurtma gilami qoldi: {{orders}}. Ular sexga topshirilmagan, shuning uchun gilam va mashina sizda qoladi. Ertalab birinchi ish — sexga topshirish.',
+      endVanText: 'Mashinangizda {{count}} ta buyurtma gilami qoldi: {{orders}}. Ular tsexga topshirilmagan, shuning uchun gilam va mashina sizda qoladi. Ertalab birinchi ish — tsexga topshirish.',
       endVanConfirm: 'Ertaga topshiraman',
-      vanLeft: 'Mashinangizda {{count}} ta buyurtma gilami qoldi: {{orders}}. Ertalab birinchi ish — sexga topshirish.',
-      vanOvernight: 'Kechadan mashinangizda {{count}} ta buyurtma gilami turibdi: {{orders}}. Avval sexga topshiring.',
+      vanLeft: 'Mashinangizda {{count}} ta buyurtma gilami qoldi: {{orders}}. Ertalab birinchi ish — tsexga topshirish.',
+      vanOvernight: 'Kechadan mashinangizda {{count}} ta buyurtma gilami turibdi: {{orders}}. Avval tsexga topshiring.',
       offersFrom: 'Tizim buyurtmani {{time}} dan beradi · Kerak bo‘lsa navbatdan o‘zingiz oling',
       lastOrders: 'Oxirgi buyurtmalar',
       lastOrdersUntil: 'Oxirgi buyurtmalar · {{time}} dan',
@@ -18788,7 +18788,7 @@ export const uzLatn = {
       pickup_full: 'Oldinda yetarli olib kelish bor',
       trip_full: 'Bu safarga yetarli yetkazish berilgan',
       van_full: 'Mashinasi to‘la',
-      returning: 'Ish kunini tugatib sexga qaytyapti',
+      returning: 'Ish kunini tugatib tsexga qaytyapti',
       not_ready: 'Ish haqi rejasi tasdiqlanmagan',
     },
     source: {
@@ -18803,7 +18803,7 @@ export const uzLatn = {
           'Bu haydovchida hali olinmagan olib kelishlar limiti to‘lgan (avto bermas edi). Baribir biriktirishingiz mumkin.',
         deliveryTitle: 'Bu safarga yetarli yetkazish berilgan',
         deliveryHint:
-          'Bu haydovchida sexda yuklanmagan / bir safarlik yetkazish limiti to‘lgan (avto bermas edi). Baribir biriktirishingiz mumkin — reys uzayishi mumkin.',
+          'Bu haydovchida tsexda yuklanmagan / bir safarlik yetkazish limiti to‘lgan (avto bermas edi). Baribir biriktirishingiz mumkin — reys uzayishi mumkin.',
       },
       submit: 'Biriktirish',
     },
@@ -18833,7 +18833,7 @@ export const uzLatn = {
       far: 'Uzoq',
       customer_time: 'Mijoz boshqa vaqt aytdi',
       other: 'Boshqa',
-      not_loaded: 'Sexda yuklanmadi',
+      not_loaded: 'Tsexda yuklanmadi',
     },
     return: {
       action: 'Qaytarish',

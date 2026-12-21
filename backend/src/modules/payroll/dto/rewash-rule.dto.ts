@@ -38,7 +38,7 @@ export class SaveRewashRuleDto {
   @Max(MAX_REWASH_WINDOW)
   windowSize: number;
 
-  @ApiProperty({ description: 'Sex ichida — yuvuvchi ulushi, %' })
+  @ApiProperty({ description: 'Tsex ichida — yuvuvchi ulushi, %' })
   @Type(() => Number)
   @IsNumber()
   @Min(0)

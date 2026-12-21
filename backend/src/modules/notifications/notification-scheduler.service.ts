@@ -1053,7 +1053,7 @@ export class NotificationSchedulerService {
     const action =
       stage === 'overdue'
         ? 'Nega kechikayotganini aniqlang.'
-        : 'Sexda ulgurishini tekshiring.';
+        : 'Tsexda ulgurishini tekshiring.';
     const type =
       stage === 'prior'
         ? 'promise_deadline_prior'

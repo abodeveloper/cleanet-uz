@@ -37,7 +37,7 @@ const UI_TERMS = [
   'Smenani topshirish',
   // Menyu
   'Mening vazifalarim',
-  'Sexga qabul',
+  'Tsexga qabul',
   'Ombor',
   'Kassaga topshirish',
   'Hisobim',
@@ -48,7 +48,7 @@ const UI_TERMS = [
   'Vazifani olish',
   "Yo'lga chiqishni tasdiqlash",
   'Mashinaga oldim',
-  'Sexga topshirish',
+  'Tsexga topshirish',
   'Topshirishni bekor qilish',
   'Mashinada',
   'Nuqson kiritish',
@@ -57,7 +57,7 @@ const UI_TERMS = [
   'Biriktirilmagan',
   'Egallashni bekor qilish',
   "To'lov bilan yakunlash",
-  'Sexga qaytarish',
+  'Tsexga qaytarish',
   'Qaytarishni bekor qilish',
   // Sex
   'Yuvishni boshlash',
@@ -216,7 +216,7 @@ describe('DEFAULT_RULEBOOK', () => {
       omborxona: 'ombor',
       buyurtmachi: 'mijoz',
       topshiriq: 'vazifa',
-      ustaxona: 'sex',
+      ustaxona: 'tsex',
       shtraf: 'jarima',
       skidka: 'chegirma',
     };

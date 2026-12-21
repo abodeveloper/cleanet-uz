@@ -3,7 +3,7 @@ import type { HomeContent } from './types';
 /** O'zbekcha (lotin) — asl matn. Kirill nusxa shundan hosil bo'ladi (`index.ts`). */
 export const uz: HomeContent = {
   meta: {
-    title: "Cleanet — gilam yuvish sexi uchun AI tizim: buyurtma, sex, logistika, kassa",
+    title: "Cleanet — gilam yuvish tsexi uchun AI tizim: buyurtma, tsex, logistika, kassa",
     description:
       "Gilam yuvish biznesini boshqarish tizimi. AI har kuni biznesingizni tekshirib kamchilikni aytadi, Telegram va Instagram'da mijozga javob beradi. Buyurtma, QR yorliq, haydovchilar, GPS, kassa, maosh va davomat — bitta tizimda.",
     keywords: ['gilam yuvish dasturi', 'gilam yuvish sexi uchun CRM', 'gilam yuvish tizimi', 'gilam yuvish AI', 'buyurtma kuzatish boti', 'haydovchi va GPS nazorati', 'kassa va maosh dasturi'],
@@ -13,7 +13,7 @@ export const uz: HomeContent = {
   hero: {
     badge: 'Gilam yuvish biznesi uchun AI tizim',
     title: 'Sexingizdagi muammoni Cleanet sizdan oldin topadi',
-    sub: "Buyurtma, sex, haydovchi, kassa va mijozlar — bitta tizimda. Ustida AI: har kuni biznesingizni tekshiradi, kamchilikni aytadi va mijozlarga o'zi javob beradi.",
+    sub: "Buyurtma, tsex, haydovchi, kassa va mijozlar — bitta tizimda. Ustida AI: har kuni biznesingizni tekshiradi, kamchilikni aytadi va mijozlarga o'zi javob beradi.",
     cta: "Demo ko'rish",
     cta2: "Telegram'da yozish",
     note: "20 daqiqalik onlayn demo. Sozlashni o'zimiz qilamiz.",
@@ -49,7 +49,7 @@ export const uz: HomeContent = {
     title: 'Hisobot emas — javob',
     text: "Ko'p dastur buyurtmani yozib qo'yadi va hisobot ko'rsatadi. Xulosani esa rahbar o'zi chiqarishi kerak — vaqti bo'lsa. Cleanet xulosani o'zi chiqaradi.",
     oldTitle: 'Oddiy gilam dasturi',
-    old: ['Buyurtmani yozadi', "Hisobot ko'rsatadi, xulosa sizda", 'Muammo oy oxirida bilinadi', 'Kechasi yozgan mijoz ertalabgacha kutadi', "Rahbar sexda bo'lmasa, nazorat ham yo'q"],
+    old: ['Buyurtmani yozadi', "Hisobot ko'rsatadi, xulosa sizda", 'Muammo oy oxirida bilinadi', 'Kechasi yozgan mijoz ertalabgacha kutadi', "Rahbar tsexda bo'lmasa, nazorat ham yo'q"],
     neu: ['Buyurtmani yozadi va har bosqichda kuzatadi', "Kamchilikni o'zi topib, sababi bilan aytadi", 'Muammo boshlangan kuni xabar keladi', 'AI darhol javob beradi va narxni aytadi', 'Har ertalab biznes holati telefoningizda'],
   },
   ai: {
@@ -186,7 +186,7 @@ export const uz: HomeContent = {
         text: "Qabuldan qadoqgacha har bosqich tizimda: kim o'lchadi, kim yuvdi, qaysi javonda turibdi. QR yorliq bilan gilam adashmaydi — skanersiz bosqich o'tmaydi.",
         points: [
           "Qabul, o'lchash, yuvish, quritish, qadoqlash — har biriga o'z navbati",
-          'QR yorliq: qabulda, har bosqichda va sexdan berishda skaner',
+          'QR yorliq: qabulda, har bosqichda va tsexdan berishda skaner',
           'Javon, quritish joyi va ombor sxemasi — gilam qaysi katakda',
           "Tayyor bo'lish muddati ish kunlari bilan o'zi hisoblanadi",
           "Yo'qolgan gilam — ish bo'lib yuritiladi: tovon va javobgar bilan",
@@ -328,7 +328,7 @@ export const uz: HomeContent = {
     route: {
       title: 'Bugungi reys: 8 ta mijoz',
       sub: 'Hammasini taxminan 18:40 da tugatasiz · 42 km',
-      first: { title: '№ 147 · Farrux Mirzayev', meta: 'Olib kelish · Bugun, 14:00–17:00', eta: '~14:20 yetib borasiz · sexdan 4,2 km', ok: 'Ulguradi', action: "Yo'ldaman" },
+      first: { title: '№ 147 · Farrux Mirzayev', meta: 'Olib kelish · Bugun, 14:00–17:00', eta: '~14:20 yetib borasiz · tsexdan 4,2 km', ok: 'Ulguradi', action: "Yo'ldaman" },
       rest: [
         { n: '2', title: '№ 149 · Nodira R.', meta: 'Yetkazish · ~15:05' },
         { n: '3', title: '№ 151 · Sardor N.', meta: 'Olib kelish · ~15:40' },
@@ -405,7 +405,7 @@ export const uz: HomeContent = {
   oneSystem: {
     tag: 'Bitta tizim',
     title: "Beshta dastur o'rniga — bitta, bir-biri bilan bog'langan",
-    text: "Odatda sex bir nechta narsani alohida yuritadi va ular bir-birini ko'rmaydi. Cleanet'da buyurtma, pul, haydovchi va mijoz bitta ma'lumot — shuning uchun AI butun biznesni birdaniga ko'ra oladi.",
+    text: "Odatda tsex bir nechta narsani alohida yuritadi va ular bir-birini ko'rmaydi. Cleanet'da buyurtma, pul, haydovchi va mijoz bitta ma'lumot — shuning uchun AI butun biznesni birdaniga ko'ra oladi.",
     before: 'Oldin',
     after: "Cleanet'da",
     rows: [
@@ -441,11 +441,11 @@ export const uz: HomeContent = {
       { q: 'Telefonda ishlaydimi?', a: "Ha. Cleanet brauzerda ishlaydi — kompyuter, planshet va telefonda. Hech narsa o'rnatish shart emas." },
       { q: "Ma'lumotlarim xavfsizmi?", a: "Har korxonaning ma'lumoti alohida, har xodim faqat o'z huquqidagi narsani ko'radi, har o'zgarish nazorat jurnalida. Xohlasangiz, kirish yuz orqali tasdiqlanadi." },
       { q: 'AI xato qilsa-chi?', a: "AI raqamni o'zi to'qimaydi: javob tizimdagi ma'lumotdan olinadi, narx faqat sizning katalogingizdan. Amal faqat sizning tasdig'ingizdan keyin bajariladi." },
-      { q: 'Kichik sex uchun ham mos keladimi?', a: "Ha. Kerak bo'lmagan qismlar o'chiriladi yoki ishlatilmaydi — masalan, haydovchisiz sex ham to'liq ishlaydi." },
+      { q: 'Kichik tsex uchun ham mos keladimi?', a: "Ha. Kerak bo'lmagan qismlar o'chiriladi yoki ishlatilmaydi — masalan, haydovchisiz tsex ham to'liq ishlaydi." },
     ],
   },
   final: {
-    title: "Cleanet'ni o'z sexingiz misolida ko'ring",
+    title: "Cleanet'ni o'z tsexingiz misolida ko'ring",
     text: "Raqamingizni qoldiring — bir ish kunida qo'ng'iroq qilib, qulay vaqtga demo belgilaymiz.",
     alt: "yoki Telegram'da yozing",
     name: 'Ism',
