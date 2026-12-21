@@ -6,12 +6,20 @@ import { roleColumns, roleTabs, rowProblems } from './role-view';
 describe('Xodimlar — rol bo\'limlari', () => {
   it('«Hammasi» doim birinchi, faqat bor rollar, tartib qat\'iy', () => {
     const tabs = roleTabs({ washer: 4, driver: 3, company_admin: 1 }, '');
-    expect(tabs.map((t) => t.role)).toEqual(['', 'driver', 'washer', 'company_admin']);
+    expect(tabs.map((t) => t.role)).toEqual(['', 'driver', 'workshop', 'company_admin']);
     expect(tabs[0].count).toBe(8);
   });
 
+  it('yuvuvchi va qadoqlovchi — bitta «Tsex xodimi» chipi', () => {
+    const tabs = roleTabs({ washer: 4, packager: 2 }, '');
+    expect(tabs).toEqual([
+      { role: '', count: 6 },
+      { role: 'workshop', count: 6 },
+    ]);
+  });
+
   it('tanlangan rol soni 0 bo\'lsa ham chip qoladi', () => {
-    const tabs = roleTabs({ washer: 2 }, 'driver');
+    const tabs = roleTabs({ packager: 2 }, 'driver');
     expect(tabs.map((t) => t.role)).toContain('driver');
   });
 

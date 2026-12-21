@@ -6921,6 +6921,7 @@ export const uzLatn = {
     other: 'Izohda yozing',
   },
   roles: {
+    workshop: 'Tsex xodimi',
     super_admin: 'Platforma boshqaruvchisi',
     company_admin: 'Korxona rahbari',
     manager: 'Menejer',
@@ -11852,6 +11853,14 @@ export const uzLatn = {
     },
   },
   users: {
+    mainJob: {
+      label: 'Asosiy ishi',
+      wash: 'Yuvish',
+      pack: 'Qadoqlash',
+      hint: 'Bo‘limlar va qo‘shimcha ishlar «Tsex sozlamalari»da beriladi.',
+      changeHint: 'Asosiy ish o‘zgarsa, bo‘limlardagi ishlari qaytadan belgilanadi.',
+      sub: 'Asosiy ishi: {{job}}',
+    },
     title: 'Xodimlar',
     description: 'Korxona xodimlari va rollari',
     searchPlaceholder: 'Ism yoki telefon...',

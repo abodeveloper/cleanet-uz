@@ -59,7 +59,7 @@ export function AttendanceMonthDialog({
             <PersonCell
               name={row.fullName}
               role={row.role}
-              roleLabel={labels.roles[row.role as keyof typeof labels.roles]}
+              roleLabel={labels.positions[row.role as keyof typeof labels.roles]}
             />
             <div className="text-right">
               <p className="text-sm font-semibold tabular-nums">

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional } from 'class-validator';
+import { IsIn, IsOptional } from 'class-validator';
 import { UserRole } from '../../../common/enums';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
@@ -8,10 +8,15 @@ export class UsersListQueryDto extends IntersectionType(
   SearchPaginationQueryDto,
   DateRangeQueryDto,
 ) {
-  @ApiPropertyOptional({ enum: UserRole })
+  /**
+   * `workshop` — «Tsex xodimi» chipi: yuvuvchi + qadoqlovchi birga (egasi
+   * 2026-12-21, ikki rol webda bitta lavozim). Mobil ilova hali haqiqiy
+   * rolni yuboradi — ikkalasi ham qabul qilinadi.
+   */
+  @ApiPropertyOptional({ enum: [...Object.values(UserRole), 'workshop'] })
   @IsOptional()
-  @IsEnum(UserRole)
-  role?: UserRole;
+  @IsIn([...Object.values(UserRole), 'workshop'])
+  role?: UserRole | 'workshop';
 
   /**
    * `no_face` — hisobi ochiq, lekin yuzi kiritilmagan: «Yuz orqali kirish»

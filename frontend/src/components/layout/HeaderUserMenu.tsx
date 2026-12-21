@@ -234,7 +234,8 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const { t } = useTranslation();
-  const { roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { positions: roles } = useLabels();
   const [open, setOpen] = useState(false);
   const isMobile = useMediaQuery('(max-width: 1023px)');
 

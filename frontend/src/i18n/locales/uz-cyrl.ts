@@ -6917,6 +6917,7 @@ export const uzCyrl: TranslationSchema = {
     other: 'Изоҳда ёзинг',
   },
   roles: {
+    workshop: 'Цех ходими',
     super_admin: 'Платформа бошқарувчиси',
     company_admin: 'Корхона раҳбари',
     manager: 'Менежер',
@@ -11818,6 +11819,14 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   users: {
+    mainJob: {
+      label: 'Асосий иши',
+      wash: 'Ювиш',
+      pack: 'Қадоқлаш',
+      hint: 'Бўлимлар ва қўшимча ишлар «Цех созламалари»да берилади.',
+      changeHint: 'Асосий иш ўзгарса, бўлимлардаги ишлари қайтадан белгиланади.',
+      sub: 'Асосий иши: {{job}}',
+    },
     title: 'Ходимлар',
     description: 'Корхона ходимлари ва роллари',
     searchPlaceholder: 'Исм ёки телефон...',

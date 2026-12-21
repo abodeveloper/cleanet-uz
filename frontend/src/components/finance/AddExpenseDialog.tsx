@@ -75,7 +75,8 @@ export function AddExpenseDialog({
   prefill,
 }: AddExpenseDialogProps) {
   const { t } = useTranslation();
-  const { expenseCategories, roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { expenseCategories, positions: roles } = useLabels();
   const role = useAuthStore((s) => s.user?.role);
   const isField = !!role && FIELD_ROLES.has(role);
   const createExpense = useCreateExpense();

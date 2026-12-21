@@ -1273,7 +1273,7 @@ bajarish doirasi (fulfillmentScope).
   narxi buyurtma qabulida buyumga yozib qo‘yiladi (muzlatiladi). m² va kg da
   o‘lchov keyin (yuvishda) aniqlanadi, lekin birlik narxi qabuldagicha qoladi.
   Yangi narx faqat shundan keyin ochilgan buyurtmalarga qo‘llanadi.
-Xodimlar (/users): jadvaldan xodim sahifasiga (/users/:id) o‘tiladi.
+Xodimlar (/users): jadvaldan xodim sahifasiga (/users/:id) o‘tiladi. Yuvuvchi va qadoqlovchi ro‘yxatda, profilda va formada bitta lavozim — «Tsex xodimi»; formada «Asosiy ishi» (Yuvish yoki Qadoqlash) tanlanadi: bo‘limlarda ishlari belgilanmagan xodim shu ishni hamma bo‘limda qiladi. Asosiy ish o‘zgarsa, bo‘limlardagi ishlari qaytadan belgilanadi. Bo‘limlar va qo‘shimcha ishlar «Tsex sozlamalari»da beriladi. Ish tarixida va hisobotda yuvish va qadoqlash alohida ko‘rinadi.
 - Yaratishda faqat ism, telefon, parol va rol — oylik/ichki raqam keyin
   xodim sahifasidan tayinlanadi.
 - Ichki raqam (telefoniya) faqat IP telefoniya yoqilganda ko‘rinadi.

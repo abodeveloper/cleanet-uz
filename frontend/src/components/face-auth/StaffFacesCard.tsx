@@ -175,7 +175,7 @@ export function StaffFacesCard() {
                             )}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">
-                            {labels.roles[u.role] ?? u.role}
+                            {labels.positions[u.role] ?? u.role}
                             {at && (
                               <span className="hidden sm:inline">
                                 {' · '}

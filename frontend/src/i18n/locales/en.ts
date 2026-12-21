@@ -6904,6 +6904,7 @@ export const en: TranslationSchema = {
     other: 'Describe in the note',
   },
   roles: {
+    workshop: 'Workshop worker',
     super_admin: 'Super Admin',
     company_admin: 'Company admin',
     manager: 'Manager',
@@ -11786,6 +11787,14 @@ export const en: TranslationSchema = {
     },
   },
   users: {
+    mainJob: {
+      label: 'Main job',
+      wash: 'Washing',
+      pack: 'Packing',
+      hint: 'Sections and extra work are set in «Workshop settings».',
+      changeHint: 'Changing the main job resets the person’s jobs in sections.',
+      sub: 'Main job: {{job}}',
+    },
     title: 'Employees',
     description: 'Company staff and roles',
     searchPlaceholder: 'Name or phone...',

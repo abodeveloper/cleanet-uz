@@ -251,8 +251,8 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
   opened later is theirs too. Deleting a worker's only line keeps the job and drops the limit. At least one job is required.
 - UI: toggles on the line page (`LineStaff`); the «Xodimlar» tab (`WorkshopJobsTable`) only shows them, a column name
   opens the line; no lines → one column «Bitta navbat», and its page carries the policy question (it writes the
-  company default — the only place it can be set then). A «works in no section» warning from the mockup waits for the
-  role merge: today NULL means «the role's job everywhere» and at least one job is required, so it cannot happen.
+  company default — the only place it can be set then). A «works in no section» warning from the mockup cannot
+  happen: NULL means «the main job everywhere» and at least one job is required.
 - Replaced ~~`wash_line_ids`~~ and ~~`workshop_extra_jobs`~~: two separate lists, every job applied to all lines of the worker
   («only washes in Rotor, does everything in Nozik» could not be set). `WorkshopJobs1798000000000` carries permissions over.
   A local database on `DB_SYNCHRONIZE` does not run it: run the migration before the new code starts, or permissions reset.
@@ -282,6 +282,27 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
   disagreed with the tables).
 - Rejected: replacing the washer/packager role tabs — they carry pay, comparison and per-role summaries that have no
   other home yet. Revisit after the «Tsex xodimi» role merge.
+
+## «Tsex xodimi» — one position on the web (owner, 2026-12-21)
+- Owner: «in a big workshop washer and packer are separate people, in a small one it is often one person — but the
+  big ones still need the statistics apart». So the web shows ONE position «Tsex xodimi» where a person's position is
+  shown (staff list chip and badge, profile, header menu, attendance, pay and account lists), and the person's
+  form asks «Asosiy ishi»: Yuvish / Qadoqlash. Statistics stay apart by the work log (report «Ish turi bo‘yicha»).
+- The stored role does not change: `washer` / `packager` is now read as the MAIN JOB — what a person with no jobs
+  set (`workshop_jobs` NULL) does in every section. Frontend `modules/users/position.ts` (`positionKey`,
+  `roleFromPosition`, `countsByPosition`), labels `useLabels().positions`, colour `positionToneClass`, form part
+  `RoleField`. Picking «Tsex xodimi» again keeps the current main job — a role change clears section jobs.
+- Staff list chip «Tsex xodimi» sends `role=workshop`; the server reads it as `role IN (washer, packager)`
+  (`UsersListQueryDto`, `users-workshop-filter.int.spec.ts`), so paging stays on the server. The real roles are
+  still accepted (mobile app).
+- `roles` (Yuvuvchi / Qadoqlovchi) stays where the text is about the JOB: work history, actor in logs, rewash
+  source, report role tabs and CSV.
+- Still per stored role, waiting for the owner (not merged yet): action grants «Qabulni tasdiqlash» /
+  «Ombordan berish», attendance rules per role, incentive plans (washed m² → washer, packed m² → packager), rulebook
+  sections, pay and penalty defaults, AI role limits, report «Lavozim bo‘yicha» tabs.
+- Rejected: a new `workshop_worker` role in the enum — the frozen mobile app and ~800 role checks would break, and
+  the job split for statistics would be lost; renaming both labels everywhere — work history would no longer tell
+  who washed and who packed.
 
 ## Rejected
 - A third order type (a mixed order would need two receipts and two deliveries).

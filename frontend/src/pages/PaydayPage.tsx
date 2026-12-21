@@ -361,7 +361,8 @@ function useReasonText() {
 
 function PaydayLine({ row: r, onPay }: { row: PaydayRow; onPay: () => void }) {
   const { t } = useTranslation();
-  const { roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { positions: roles } = useLabels();
   const { formatDateAbsolute } = useFormatDate();
   const { day } = useDay();
   const reasonText = useReasonText();
@@ -415,7 +416,8 @@ function PaydayLine({ row: r, onPay }: { row: PaydayRow; onPay: () => void }) {
 
 function PaidLine({ row: p }: { row: PaydayPaidRow }) {
   const { t } = useTranslation();
-  const { roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { positions: roles } = useLabels();
   const { formatDateTime } = useFormatDate();
   const typeLabel =
     p.type === 'advance'

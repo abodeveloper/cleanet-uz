@@ -11,7 +11,7 @@ import { useLabels, useTranslation } from '@/i18n';
 import { InfoCallout, LoadingState, SectionHeader } from '@/components/common';
 import { Card, CardContent } from '@/components/ui/card';
 import { useCompanyAiUsage } from '@/modules/company-ai';
-import { roleToneClass } from '@/lib/role-tone';
+import { positionToneClass } from '@/lib/role-tone';
 import { cn } from '@/lib/utils';
 
 /** Ulushga qarab chiziq rangi: 80% dan sariq, 100% da qizil. */
@@ -175,10 +175,10 @@ export function CompanyAiUsageCard() {
                           <span
                             className={cn(
                               'rounded-md px-1.5 py-0.5 text-xs font-medium',
-                              roleToneClass(p.role),
+                              positionToneClass(p.role),
                             )}
                           >
-                            {labels.roles[p.role] ?? p.role}
+                            {labels.positions[p.role] ?? p.role}
                           </span>
                         )}
                       </div>

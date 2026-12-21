@@ -18,6 +18,22 @@ export function useLabels() {
         washer: t('roles.washer'),
         packager: t('roles.packager'),
       } as Record<string, string>,
+      /**
+       * LAVOZIM nomi (ro'yxat, profil, menyu): yuvuvchi va qadoqlovchi —
+       * «Tsex xodimi» (`modules/users/position.ts`). Ish tarixida `roles`.
+       */
+      positions: {
+        super_admin: t('roles.super_admin'),
+        company_admin: t('roles.company_admin'),
+        manager: t('roles.manager'),
+        operator: t('roles.operator'),
+        cashier: t('roles.cashier'),
+        driver: t('roles.driver'),
+        on_site_washer: t('roles.on_site_washer'),
+        washer: t('roles.workshop'),
+        packager: t('roles.workshop'),
+        workshop: t('roles.workshop'),
+      } as Record<string, string>,
       orderStatus: {
         pending: t('orderStatus.pending'),
         in_transit: t('orderStatus.in_transit'),
