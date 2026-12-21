@@ -21,6 +21,12 @@ type JobGroup = {
   title: string;
   tone: JobTone;
   countLabel: string;
+  /**
+   * Qayta yuvish shu ishga yoziladimi: jarima yuvuvchi va qadoqlovchi
+   * o'rtasida bo'linadi (`distributeRewashEventAmount`), qo'shimcha ish
+   * («Dazmol») unga kirmaydi — u yerda «—», «0%» emas.
+   */
+  rewash: boolean;
   rows: WorkforceJobRow[];
 };
 
@@ -50,6 +56,7 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
         title: t("washLines.job.wash"),
         tone: "wash",
         countLabel: t("reports.workforce.workWasher"),
+        rewash: true,
         rows: pick("washer"),
       },
       {
@@ -57,6 +64,7 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
         title: t("washLines.job.pack"),
         tone: "pack",
         countLabel: t("reports.workforce.workPackager"),
+        rewash: true,
         rows: pick("packager"),
       },
     ];
@@ -74,6 +82,7 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
         title: list[0].workName ?? "—",
         tone: "work",
         countLabel: t("reports.workforce.itemsParticipated"),
+        rewash: false,
         rows: list,
       });
     }
@@ -82,6 +91,7 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
       title: t("fulfillmentMode.on_site"),
       tone: "wash",
       countLabel: t("reports.workforce.workWasher"),
+      rewash: true,
       rows: pick("on_site_washer"),
     });
     return out.filter((g) => g.rows.length > 0);
@@ -137,9 +147,15 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
                         </span>
                         {" · "}
                         {perDay(r.perDay)}
-                        {Number(r.measureSqm) > 0 ? ` · ${sqm(r.measureSqm)}\u00a0m²` : ""}
+                        {Number(r.measureSqm) > 0 ? (
+                          <>
+                            {" · "}
+                            {/* «1 234,5 m²» bir qatorda: ming ajratgich ham bo'linmasin. */}
+                            <span className="whitespace-nowrap">{sqm(r.measureSqm)} m²</span>
+                          </>
+                        ) : null}
                       </p>
-                      {r.itemsReturned > 0 ? (
+                      {g.rewash && r.itemsReturned > 0 ? (
                         <p className="text-sm text-amber-700 dark:text-amber-400">
                           {t("reports.workforce.rewash")}: {pct(r.rewashRate)}
                         </p>
@@ -185,12 +201,12 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
                       <TableCell
                         className={cn(
                           "text-right tabular-nums",
-                          r.itemsReturned > 0
+                          g.rewash && r.itemsReturned > 0
                             ? "font-medium text-amber-700 dark:text-amber-400"
                             : "text-muted-foreground",
                         )}
                       >
-                        {pct(r.rewashRate)}
+                        {g.rewash ? pct(r.rewashRate) : "—"}
                       </TableCell>
                       <TableCell className="text-right">
                         <ChevronRight className="ml-auto size-4 text-muted-foreground" />

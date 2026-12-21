@@ -3522,7 +3522,7 @@ export const uzLatn = {
         'Bajarilgan ish uchun tarif bo‘yicha haq: m², dona, kg yoki foiz (yuvish, qadoqlash, yetkazish, operator).',
       rolesActive: 'Shu davrda ish qilgan lavozimlar soni.',
       topEarner: 'Davrda eng ko‘p ish haqi hisoblangan xodim.',
-      workforceItems: 'Yuvuvchi/qadoqlovchi ishtirok etgan buyumlar (butun son).',
+      workforceItems: 'Tsexda bajarilgan ishlar: xodim qatnashgan har buyum — bitta ish (butun son).',
       workforceTrips: 'Haydovchilarning olib kelish + yetkazish jami.',
       workforceAccounts: 'Xodim hisoblari — qoldiq va to‘lovlar.',
       servicesItems: 'Barcha xizmatlar bo‘yicha buyumlar soni.',

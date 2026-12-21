@@ -273,9 +273,11 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
 - Grouped by the work log's own type (`w.role`, extra by `w.work_id`), never by the person's role: in a small
   workshop one person washes and packs and must show in both. Rows come from the logs (`workforceJobRows`), not the
   staff list, so a cashier who washed is listed too; a person with no work in the period is not listed.
-- No money here — pay stays in «Lavozim bo‘yicha» behind `staffPay`. Sums per person equal `itemsCounted` /
-  `itemsReturned` of the same report (`workforce-jobs.int.spec.ts`). Rewash % is shown for every job: a returned item
-  returns ALL its counted logs (`markWorkCompletionsReturned`), packing and extra work too.
+- No money here — pay stays in «Lavozim bo‘yicha» behind `staffPay`. Same period and counting rules as the rest of
+  the report, so a person's jobs add up to their `itemsCounted` / `itemsReturned` (`workforce-jobs.int.spec.ts` checks
+  the sums against the raw log count). Rewash % is shown for washing, packing and on-site washing — the penalty is
+  split between washer and packer (`distributeRewashEventAmount`); extra work shows «—»: its logs are returned too
+  (`markWorkCompletionsReturned`) but no blame goes there.
 - The «Bajarilgan ishlar» and «Qayta yuvish» cards count from these rows too (they used to filter by role and
   disagreed with the tables).
 - Rejected: replacing the washer/packager role tabs — they carry pay, comparison and per-role summaries that have no

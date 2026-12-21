@@ -3519,7 +3519,7 @@ export const en: TranslationSchema = {
         'Pay for completed work by rate: m², piece, kg, or % (wash, pack, delivery, operator) — separate from base salary.',
       rolesActive: 'Distinct roles with activity in the period.',
       topEarner: 'Worker with the highest accrued pay.',
-      workforceItems: 'Items washers/packagers participated in (whole count).',
+      workforceItems: 'Workshop work done: each item a person took part in counts as one.',
       workforceTrips: 'Driver pickups + deliveries total.',
       workforceAccounts: 'Staff accounts — balance and payments.',
       servicesItems: 'Total items across all services.',
