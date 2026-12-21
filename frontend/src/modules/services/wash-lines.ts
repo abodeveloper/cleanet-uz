@@ -31,6 +31,7 @@ export type WashLinesOverview = {
   workers: {
     id: string;
     fullName: string;
+    avatarUrl?: string | null;
     role: 'washer' | 'packager';
     /** Qaysi bo'limlarda yuvadi/qadoqlaydi; bo'sh — ruxsat yo'q. Bo'lim ochilmagan korxonada — `ALL_LINES`. */
     wash: string[];

@@ -100,7 +100,14 @@ export class WashLinesService {
           isActive: true,
           role: In([UserRole.WASHER, UserRole.PACKAGER]),
         },
-        select: ['id', 'fullName', 'role', 'workshopJobs', 'workshopWorks'],
+        select: [
+          'id',
+          'fullName',
+          'avatarUrl',
+          'role',
+          'workshopJobs',
+          'workshopWorks',
+        ],
         order: { fullName: 'ASC' },
       }),
     ]);
@@ -179,6 +186,7 @@ export class WashLinesService {
       workers: workers.map((w) => ({
         id: w.id,
         fullName: w.fullName,
+        avatarUrl: w.avatarUrl,
         role: w.role,
         wash: jobLines(w, 'wash', [...known]),
         pack: jobLines(w, 'pack', [...known]),

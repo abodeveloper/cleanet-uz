@@ -2165,7 +2165,7 @@ export class ReportsService {
             ];
     const staff = await this.userRepo.find({
       where: { companyId, isActive: true, role: In(staffRoles) },
-      select: ['id', 'fullName', 'role'],
+      select: ['id', 'fullName', 'avatarUrl', 'role'],
       order: { fullName: 'ASC' },
     });
 
@@ -2196,6 +2196,7 @@ export class ReportsService {
       return {
         workerId: u.id,
         workerName: u.fullName,
+        avatarUrl: u.avatarUrl,
         role: u.role,
         workCount: workCountFromLogs.toFixed(2),
         totalMeasure: mode
@@ -2307,6 +2308,7 @@ export class ReportsService {
       .leftJoin(Service, 's', 's.id = i.service_id')
       .select('w.worker_id', 'workerId')
       .addSelect('u.full_name', 'workerName')
+      .addSelect('u.avatar_url', 'avatarUrl')
       .addSelect('w.role', 'job')
       .addSelect('w.work_id', 'workId')
       .addSelect('MAX(w.work_name)', 'workName')
@@ -2333,11 +2335,13 @@ export class ReportsService {
     const raw = await qb
       .groupBy('w.worker_id')
       .addGroupBy('u.full_name')
+      .addGroupBy('u.avatar_url')
       .addGroupBy('w.role')
       .addGroupBy('w.work_id')
       .getRawMany<{
         workerId: string;
         workerName: string;
+        avatarUrl: string | null;
         job: WorkLogRole;
         workId: string | null;
         workName: string | null;
@@ -2354,6 +2358,7 @@ export class ReportsService {
         return {
           workerId: r.workerId,
           workerName: r.workerName,
+          avatarUrl: r.avatarUrl,
           job: r.job,
           workId: r.job === WorkLogRole.EXTRA ? r.workId : null,
           workName: r.job === WorkLogRole.EXTRA ? r.workName : null,
