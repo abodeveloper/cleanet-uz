@@ -538,6 +538,7 @@ export interface QueueItem {
 export interface WasherShare {
   workerId: string;
   workerName: string;
+  avatarUrl?: string | null;
   share: string;
   isLead?: boolean;
 }
@@ -546,6 +547,7 @@ export interface WasherShare {
 export interface ItemWorkLogEntry {
   role: 'washer' | 'packager';
   workerName: string;
+  avatarUrl?: string | null;
   status: 'counted' | 'returned';
   share: string;
   completedAt: string | null;

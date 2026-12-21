@@ -166,6 +166,7 @@ export interface Vehicle {
   driver: {
     id: string;
     fullName: string;
+    avatarUrl?: string | null;
     phone: string;
     since: string;
     /** Qanday olindi: o'zi / so'rov bilan / rahbar biriktirdi. */

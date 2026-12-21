@@ -370,7 +370,7 @@ function PaydayLine({ row: r, onPay }: { row: PaydayRow; onPay: () => void }) {
 
   return (
     <div className="flex flex-col gap-2 px-4 py-3 sm:grid sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_8.5rem_auto] sm:items-center sm:gap-4">
-      <Person name={r.workerName} role={roles[r.role] ?? r.role} id={r.workerId}>
+      <Person name={r.workerName} avatarUrl={r.avatarUrl} role={roles[r.role] ?? r.role} id={r.workerId}>
         {r.leftOn ? <LeftOnLine date={formatDateAbsolute(r.leftOn)} /> : null}
       </Person>
 
@@ -427,7 +427,7 @@ function PaidLine({ row: p }: { row: PaydayPaidRow }) {
         : null;
   return (
     <div className="flex items-center gap-3 px-4 py-3">
-      <Person name={p.workerName} role={p.role ? (roles[p.role] ?? p.role) : ''} id={p.workerId} />
+      <Person name={p.workerName} avatarUrl={p.avatarUrl} role={p.role ? (roles[p.role] ?? p.role) : ''} id={p.workerId} />
       <p className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
         {[
           formatDateTime(p.paidAt),
@@ -446,11 +446,13 @@ function PaidLine({ row: p }: { row: PaydayPaidRow }) {
 
 function Person({
   name,
+  avatarUrl,
   role,
   id,
   children,
 }: {
   name: string;
+  avatarUrl?: string | null;
   role: string;
   id: string;
   children?: ReactNode;
@@ -459,6 +461,7 @@ function Person({
     <div className="flex min-w-0 items-center gap-3">
       <UserAvatar
         fullName={name}
+        avatarUrl={avatarUrl}
         className="size-8 shrink-0"
         fallbackClassName="bg-muted text-xs font-semibold text-muted-foreground"
       />

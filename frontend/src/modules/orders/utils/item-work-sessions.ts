@@ -2,6 +2,7 @@ import type { ItemWorkLogEntry } from '../types/order.types';
 
 export type WorkSessionWorker = {
   workerName: string;
+  avatarUrl?: string | null;
   share: string;
 };
 
@@ -49,6 +50,7 @@ export function groupItemWorkSessions(
     if (existing) {
       existing.workers.push({
         workerName: row.workerName,
+        avatarUrl: row.avatarUrl,
         share: row.share,
       });
       continue;
@@ -64,7 +66,7 @@ export function groupItemWorkSessions(
       rewashReason: row.rewashReason,
       rewashCategory: row.rewashCategory,
       rewashExtraCategories: row.rewashExtraCategories ?? [],
-      workers: [{ workerName: row.workerName, share: row.share }],
+      workers: [{ workerName: row.workerName, avatarUrl: row.avatarUrl, share: row.share }],
     });
   }
 
