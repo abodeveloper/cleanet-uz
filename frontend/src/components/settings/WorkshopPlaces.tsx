@@ -182,17 +182,20 @@ function AreaCard({
     <Card>
       <CardContent className="space-y-3 py-4">
         <div className="flex flex-wrap items-center gap-3">
-          <span
-            className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-lg',
-              off ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary',
-            )}
-          >
-            <Icon className="size-4" />
-          </span>
-          <p className={cn('min-w-0 flex-1 truncate text-base font-semibold', off && 'text-muted-foreground')}>
-            {nameOf(stage, area)}
-          </p>
+          {/* Nom o‘z qatorini oladi: telefonda belgi va tugmalar uni «U…» qilib qo‘yardi. */}
+          <div className="flex min-w-0 grow basis-48 items-center gap-3">
+            <span
+              className={cn(
+                'flex size-9 shrink-0 items-center justify-center rounded-lg',
+                off ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary',
+              )}
+            >
+              <Icon className="size-4" />
+            </span>
+            <p className={cn('min-w-0 flex-1 truncate text-base font-semibold', off && 'text-muted-foreground')}>
+              {nameOf(stage, area)}
+            </p>
+          </div>
           <Badge variant={off ? 'muted' : area.mode === 'required' ? 'default' : 'muted'}>
             {off ? t('placeAreas.offBadge') : t(`settings.company.fieldRules.modes.${area.mode}`)}
           </Badge>

@@ -137,8 +137,9 @@ deliberately: express is about the SPEED of the work, while the warehouse is whe
 lies until the customer comes; speed no longer exists there.
 - So the suggestion has one source: `previous_warehouse_location`, when the item RETURNED from the
   warehouse. It is not forced either: the old place may be occupied.
-- All three linear racks are drawn by one component (`LinearSlotsCard`; in the warehouse
-  `withExpress={false}`).
+- The warehouse rack is drawn by `WarehousePlaces` (no express marks) with the shared
+  `slot-panels` parts; ~~`LinearSlotsCard`~~ was removed when places moved to «Tsex sozlamalari»
+  (2026-12-21). Intake and drying places are `WorkshopPlaces` area cards.
 - Occupancy of warehouse places (physical state) and trace rules:
   [warehouse-and-location.md](warehouse-and-location.md).
 
@@ -158,7 +159,7 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   Occupancy (`getDryingLocations` / `getPackagingRacks`, `?areaId=`), the workshop place list
   (`areaId`, `slotAreaName`) and the «where does the order's other item dry/stand» suggestion all stay inside one
   area. Queue cards carry `dryingArea` / `rackArea` (`null` = not asked; absent = old payload → company rule).
-  UI: «Sexdagi joylar» → `WorkshopPlaces`, exactly the approved mockup (`docs/mockups/2026-12-09-joy-hududlari.png`,
+  UI: «Tsex sozlamalari → Joylar» (was Settings → «Sexdagi joylar» until 2026-12-21) → `WorkshopPlaces`, exactly the approved mockup (`docs/mockups/2026-12-09-joy-hududlari.png`,
   screen 1): stage tabs Qabul / Quritish / Qadoqlash javoni / Ombor; each stage lists its places as cards,
   «Umumiy …» first, each with mode, spots and «Ishlatadi» (lines). The wash line dialog picks the place.
   Rejected (owner 2026-12-09, «hech nimani tushunmadim»): the first build kept the old mode rows and scheme

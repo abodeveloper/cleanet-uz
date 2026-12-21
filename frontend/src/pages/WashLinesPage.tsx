@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, MapPin, Plus, Split, TriangleAlert } from 'lucide-react';
+import { ChevronRight, Plus, Split, TriangleAlert } from 'lucide-react';
 import { EmptyState, LoadingState, PageHeader, UserAvatar } from '@/components/common';
 import { segmentTabsList, segmentTabsShell, segmentTabsTrigger } from '@/components/common/segment-tabs';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { JOB_CHIP, JOB_ICON } from '@/components/services/job-tone';
+import { WarehousePlaces } from '@/components/settings/WarehousePlaces';
+import { WorkshopPlaces } from '@/components/settings/WorkshopPlaces';
 import { WorkshopJobsTable } from '@/components/services/WorkshopJobsTable';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
 import { Button } from '@/components/ui/button';
@@ -129,7 +131,7 @@ export function WashLinesPage() {
   const { t } = useTranslation();
   const { data, isError, refetch } = useWashLines();
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useUrlTabs<'lines' | 'people'>('tab', ['lines', 'people'], 'lines');
+  const [tab, setTab] = useUrlTabs<'lines' | 'people' | 'places'>('tab', ['lines', 'people', 'places'], 'lines');
   const loose = data?.categories.some((c) => !c.lineId) ?? false;
   const add = (
     <Button onClick={() => setAdding(true)}>
@@ -140,16 +142,7 @@ export function WashLinesPage() {
 
   return (
     <div className="space-y-6">
-      {/*
-        «Joylar» hozircha Sozlamalarda qoladi: ombor u yerdagi umumiy forma
-        bilan saqlanadi, ko‘chirish — alohida qadam (maketdagi zaxira yo‘l).
-      */}
-      <PageHeader
-        title={t('washLines.title')}
-        description={t('washLines.description')}
-        icon={Split}
-        primary={{ label: t('washLines.placesLink'), icon: MapPin, to: '/settings?tab=rules-places', outline: true }}
-      />
+      <PageHeader title={t('washLines.title')} description={t('washLines.description')} icon={Split} />
       {isError && !data ? (
         <EmptyState title={t('washLines.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />
       ) : !data ? (
@@ -165,10 +158,21 @@ export function WashLinesPage() {
                 <TabsTrigger value="people" className={segmentTabsTrigger}>
                   {t('washLines.whoCan')}
                 </TabsTrigger>
+                <TabsTrigger value="places" className={segmentTabsTrigger}>
+                  {t('washLines.placesLink')}
+                </TabsTrigger>
               </TabsList>
             </div>
             {tab === 'lines' && data.lines.length ? add : null}
           </div>
+          {/*
+            Joylar Sozlamalardan ko‘chdi (egasi, 2026-12-21): tsexni sozlash
+            bitta sahifada. Bo‘lim sahifasiga emas — joy bir necha bo‘limga
+            umumiy, ombor esa hech qaysi bo‘limniki emas (2026-12-10 qarori).
+          */}
+          <TabsContent value="places" className="mt-0">
+            <WorkshopPlaces warehouse={<WarehousePlaces />} />
+          </TabsContent>
           <TabsContent value="people" className="mt-0 space-y-5">
             <WorkshopJobsTable data={data} />
           </TabsContent>

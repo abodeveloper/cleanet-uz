@@ -163,6 +163,8 @@ const SETTINGS_TAB_REDIRECTS: Record<string, string> = {
   'platform-rules': '/platform/billing?tab=rules',
   // SMS sozlamalari «SMS xizmati» ga ko'chdi (2026-12-07).
   'platform-sms': '/platform/sms?tab=settings',
+  // Tsexdagi joylar «Tsex sozlamalari → Joylar»ga ko'chdi (2026-12-21).
+  'rules-places': '/workshop/lines?tab=places',
 };
 
 function SettingsRoute() {

@@ -189,10 +189,29 @@ export const authApi = {
   updatePreferences: (data: { preferredLocale?: string; themeMode?: string }) =>
     api.patch<AuthUser>('/auth/preferences', data).then((r) => r.data),
 
+  /**
+   * Ombor: joy so'ralishi va joylar soni — faqat shu ikki maydon (`PATCH`
+   * qolganiga tegmaydi, backend `fieldRules`ni qo'shib saqlaydi).
+   */
+  saveWarehouse: (data: { mode: 'off' | 'optional' | 'required'; rows: number }) =>
+    api
+      .patch<CompanyProfile>('/companies/me', {
+        fieldRules: { warehouse_location: data.mode },
+        warehouseLocations: { rows: data.rows },
+      })
+      .then((r) => r.data),
+
   getMyCompany: () =>
     api.get<CompanyProfile>('/companies/me').then((r) => r.data),
 
-  updateMyCompany: (data: CompanySettingsFormData) => {
+  /**
+   * `fieldRules` va `warehouseLocations` ixtiyoriy: web ularni yubormaydi
+   * (ombor — `saveWarehouse`), muzlatilgan mobil ilova esa hali yuboradi.
+   */
+  updateMyCompany: (
+    data: Omit<CompanySettingsFormData, 'fieldRules' | 'warehouseLocations'> &
+      Partial<Pick<CompanySettingsFormData, 'fieldRules' | 'warehouseLocations'>>,
+  ) => {
     const body: Record<string, unknown> = {
       name: data.name,
       phone: data.phone || null,
@@ -240,15 +259,18 @@ export const authApi = {
         },
         data.managerPermissions,
       ),
-      // Qabul/quritish/javon joylari va rejimi «Sexdagi joylar»da o'z
-      // so'rovi bilan saqlanadi (`/place-areas`). Bu yerdan ham yuborilsa,
-      // formadagi eski nusxa yangisini jim qaytarib yozar edi — shuning uchun
-      // faqat ombor rejimi ketadi (backend `fieldRules`ni qo'shib saqlaydi).
-      fieldRules: { warehouse_location: data.fieldRules.warehouse_location },
-      // Omborda tezkor belgisi yo'q — faqat joylar soni yuboriladi.
-      warehouseLocations: data.warehouseLocations.enabled
-        ? { rows: Number(data.warehouseLocations.rows) || 0 }
-        : { rows: 0 },
+      // Qabul/quritish/javon — `/place-areas`. Ombor web'da `saveWarehouse`
+      // bilan; bu yerda faqat chaqiruvchi bergan bo'lsa (mobil) ketadi.
+      ...(data.fieldRules
+        ? { fieldRules: { warehouse_location: data.fieldRules.warehouse_location } }
+        : {}),
+      ...(data.warehouseLocations
+        ? {
+            warehouseLocations: data.warehouseLocations.enabled
+              ? { rows: Number(data.warehouseLocations.rows) || 0 }
+              : { rows: 0 },
+          }
+        : {}),
       // Ish vaqti o'chirilsa `null` — botda umuman aytilmaydi.
       customerBotSettings: {
         ordering: data.customerBot.ordering,
