@@ -824,7 +824,7 @@ function requestSummaryOf(r: CustomerOrderRequest): string | null {
       ? `xizmat: ${r.services.map((s) => s.name).join(', ')}`
       : null,
     r.fulfillmentMode
-      ? `turi: ${r.fulfillmentMode === 'on_site' ? 'joyida yuvish' : 'sexda yuvish'}`
+      ? `turi: ${r.fulfillmentMode === 'on_site' ? 'joyida yuvish' : 'olib ketib yuvish'}`
       : null,
     r.addressText ? `manzil: ${r.addressText}` : null,
     r.preferredWhen === 'today'

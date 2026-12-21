@@ -169,7 +169,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'express_stuck_wash',
         text: 'Tezkor yuvish kutmoqda',
         who: 'Yuvuvchilar va operator',
-        when: 'Tezkor buyurtma sexda ~45 daqiqadan beri siljimayotganda',
+        when: 'Tezkor buyurtma tsexda ~45 daqiqadan beri siljimayotganda',
       },
       {
         id: 'express_stuck_pack',
@@ -187,7 +187,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'urgent_stuck_wash',
         text: 'Shoshilinch buyurtma — yuvish kutmoqda',
         who: 'Yuvuvchilar va operator',
-        when: 'Shoshilinch buyurtma sexda ~25 daqiqadan beri siljimayotganda',
+        when: 'Shoshilinch buyurtma tsexda ~25 daqiqadan beri siljimayotganda',
       },
       {
         id: 'urgent_stuck_pack',
@@ -242,7 +242,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'logistics_stuck_handover',
         text: 'Topshirish uzoq kutmoqda',
         who: 'Operator, menejer va rahbar',
-        when: 'Sex ↔ haydovchi topshirishi uzoq ochiq qolganda',
+        when: 'Tsex ↔ haydovchi topshirishi uzoq ochiq qolganda',
       },
       {
         id: 'logistics_signal_lost',
@@ -381,15 +381,15 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     examples: [
       {
         id: 'intake_handover_undone',
-        text: 'Sexga topshirish bekor qilindi',
-        who: 'Sexga qabul qiluvchilar',
+        text: 'Tsexga topshirish bekor qilindi',
+        who: 'Tsexga qabul qiluvchilar',
         when: 'Haydovchi topshirishni bekor qilganda (gilam hali mashinada)',
       },
       {
         id: 'intake_pickup',
-        text: 'Sexga buyurtma keldi — qabul qiling',
+        text: 'Tsexga buyurtma keldi — qabul qiling',
         who: 'Rahbar va qadoqlovchi',
-        when: 'Haydovchi mijozdan olib kelib sexga topshirganda',
+        when: 'Haydovchi mijozdan olib kelib tsexga topshirganda',
       },
       {
         id: 'intake_customer_waiting',
@@ -577,25 +577,25 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'dispatch_staff_handed',
-        text: 'Buyurtma sexdan berildi — qabulni tasdiqlang',
+        text: 'Buyurtma tsexdan berildi — qabulni tasdiqlang',
         who: 'Tayinlangan haydovchi',
-        when: 'Sex buyurtmani berib yuborganda',
+        when: 'Tsex buyurtmani berib yuborganda',
       },
       {
         id: 'dispatch_driver_received',
-        text: 'Haydovchi buyurtmani sexdan kutmoqda — berib yuboring',
-        who: 'Sexdan berish huquqi bor xodimlar',
-        when: 'Haydovchi sexdan olishga tayyorligini bildirganda',
+        text: 'Haydovchi buyurtmani tsexdan kutmoqda — berib yuboring',
+        who: 'Tsexdan berish huquqi bor xodimlar',
+        when: 'Haydovchi tsexdan olishga tayyorligini bildirganda',
       },
       {
         id: 'dispatch_confirmed',
-        text: 'Sexdan berildi — yo‘lga chiqish mumkin',
+        text: 'Tsexdan berildi — yo‘lga chiqish mumkin',
         who: 'Operator, rahbar va haydovchi',
-        when: 'Sex berib, haydovchi qabul qilgach',
+        when: 'Tsex berib, haydovchi qabul qilgach',
       },
       {
         id: 'dispatch_undone',
-        text: 'Sexdan berish yoki olish bekor qilindi',
+        text: 'Tsexdan berish yoki olish bekor qilindi',
         who: 'Ikkinchi tomon',
         when: 'Bir tomon o‘z tasdig‘ini bekor qilganda yoki haydovchi olmaganini bildirganda',
       },
@@ -653,7 +653,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'payment_advance_edited',
         text: 'Avans tahrirlandi',
         who: 'Hisobchi va rahbar',
-        when: 'Haydovchi yoki sex stoli kutilayotgan avansni o‘zgartirganda',
+        when: 'Haydovchi yoki tsex stoli kutilayotgan avansni o‘zgartirganda',
       },
       {
         id: 'payment_advance_cancelled',
@@ -939,7 +939,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       {
         id: 'expense_cash_ack',
         text: 'Chiqim kassadan berilishini kutmoqda — pul berilganini tasdiqlang',
-        who: 'Shu kassaning pulini ushlab turgan odam (kassir; kassirsiz sexda rahbar)',
+        who: 'Shu kassaning pulini ushlab turgan odam (kassir; kassirsiz tsexda rahbar)',
         when: 'Pulni o‘zi ushlab turmaydigan odam (operator; kassir ishlaydigan kassada rahbar) chiqim yozganda',
       },
       {
@@ -1240,7 +1240,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'item_not_arrived',
-        text: 'Buyum sexga yetib kelmadi',
+        text: 'Buyum tsexga yetib kelmadi',
         who: 'Haydovchi, rahbar, operator',
         when: 'Qabulda haydovchi yozgani bilan kelgani mos kelmasa',
       },

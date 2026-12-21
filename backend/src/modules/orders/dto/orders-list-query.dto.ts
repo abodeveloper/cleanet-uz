@@ -116,7 +116,7 @@ export class OperatorReadyQueryDto extends SearchPaginationQueryDto {
   @ApiPropertyOptional({
     enum: ['unscheduled', 'scheduled', 'dispatch'],
     description:
-      'unscheduled = yetkazish vaqti kelishilmagan; scheduled = vaqt kelishilgan; dispatch = sexdan berish kutilmoqda',
+      'unscheduled = yetkazish vaqti kelishilmagan; scheduled = vaqt kelishilgan; dispatch = tsexdan berish kutilmoqda',
   })
   @IsOptional()
   @IsIn(['unscheduled', 'scheduled', 'dispatch'])

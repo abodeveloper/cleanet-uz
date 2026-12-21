@@ -113,7 +113,7 @@ export function judgeLeadResponse(
         : '',
     ].filter(Boolean),
     action:
-      'Javob kechiksa mijoz boshqa sexga buyurtma beradi: «Murojaatlar» dagi «Javob kutmoqda» ni kun davomida kuzating yoki «Ish qoidalari» da murojaatlarni tizim taqsimlashini yoqing.',
+      'Javob kechiksa mijoz boshqa tsexga buyurtma beradi: «Murojaatlar» dagi «Javob kutmoqda» ni kun davomida kuzating yoki «Ish qoidalari» da murojaatlarni tizim taqsimlashini yoqing.',
     href: '/order-requests',
   };
 }

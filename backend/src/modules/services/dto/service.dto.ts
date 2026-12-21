@@ -48,7 +48,7 @@ export class CreateServiceDto {
 
   @ApiPropertyOptional({
     description:
-      'Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — sex narxi bilan bir xil',
+      'Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — olib ketib yuvish narxi bilan bir xil',
     nullable: true,
   })
   @IsOptional()
@@ -58,7 +58,7 @@ export class CreateServiceDto {
 
   @ApiPropertyOptional({
     description:
-      'Tezkor yuvish narxi (faqat sexda). null — standart narx bilan bir xil',
+      'Tezkor yuvish narxi (faqat olib ketib yuvishda). null — standart narx bilan bir xil',
     nullable: true,
   })
   @IsOptional()
@@ -72,7 +72,7 @@ export class CreateServiceDto {
 
   @ApiPropertyOptional({
     enum: ServiceFulfillmentScope,
-    description: 'Sex / joyida / ikkalasi',
+    description: 'Olib ketib / joyida / ikkalasi',
   })
   @IsOptional()
   @IsEnum(ServiceFulfillmentScope)
@@ -177,7 +177,7 @@ export class UpdateServiceDto {
 
   @ApiPropertyOptional({
     description:
-      'Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — sex narxi bilan bir xil',
+      'Joyida yuvish narxi (faqat «ikkalasi» doirasida). null — olib ketib yuvish narxi bilan bir xil',
     nullable: true,
   })
   @IsOptional()
@@ -187,7 +187,7 @@ export class UpdateServiceDto {
 
   @ApiPropertyOptional({
     description:
-      'Tezkor yuvish narxi (faqat sexda). null — standart narx bilan bir xil',
+      'Tezkor yuvish narxi (faqat olib ketib yuvishda). null — standart narx bilan bir xil',
     nullable: true,
   })
   @IsOptional()

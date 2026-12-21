@@ -1298,7 +1298,7 @@ export class OrdersService {
     );
     if (!canDispatch) {
       throw new ForbiddenException(
-        'Sexdan berish huquqi yo‘q — buyumni «topilmadi» deb belgilay olmaysiz',
+        'Tsexdan berish huquqi yo‘q — buyumni «topilmadi» deb belgilay olmaysiz',
       );
     }
 
@@ -1341,7 +1341,7 @@ export class OrdersService {
 
     const fromStatus = item.itemStatus;
     const orderId = item.orderId;
-    const lostReason = `Sexdan berishda topilmadi: ${reason}`;
+    const lostReason = `Tsexdan berishda topilmadi: ${reason}`;
 
     await this.dataSource.transaction(async (manager) => {
       await manager.update(
@@ -1695,7 +1695,7 @@ export class OrdersService {
     if (dto.serviceAddons !== undefined) {
       if (isOnSite && dto.serviceAddons.length) {
         throw new BadRequestException(
-          'Qo‘shimcha xizmat faqat sexda yuviladigan buyurtmada',
+          'Qo‘shimcha xizmat faqat olib ketib yuviladigan buyurtmada',
         );
       }
       order.serviceAddons = await this.resolveAddons(

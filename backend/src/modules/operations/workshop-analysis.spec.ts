@@ -286,7 +286,7 @@ describe('bo‘lim tahlili', () => {
     const result = run(days(6, (d) => curtain(d, 300)));
     const text = formatLineAnalysis('Nozik', result, (s) => s.toUpperCase());
     expect(text).toContain('Bo‘lim: NOZIK');
-    expect(text).toContain('PARDA: 6 ta buyum, sexda o‘rtacha 9 soat');
+    expect(text).toContain('PARDA: 6 ta buyum, tsexda o‘rtacha 9 soat');
     expect(text).toContain('DAZMOL, o‘rtacha 5 soat kutadi');
     expect(text).toContain('faqat ZULFIYA ruxsatli');
     expect(formatLineAnalysis('Nozik', { status: 'thin' })).toContain(

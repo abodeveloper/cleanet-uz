@@ -44,7 +44,7 @@ export const DEFAULT_RULEBOOK: RuleTemplateSection[] = [
 
 ## Ish joyidagi tartib
 - Shaxsiy telefon ish jarayonini to'xtatmasin. Zarur qo'ng'iroqni tanaffusda qiling.
-- Sexda chekish, spirtli ichimlik va ularning ta'siri ostida ishga kelish **qat'iyan taqiqlanadi**.
+- Tsexda chekish, spirtli ichimlik va ularning ta'siri ostida ishga kelish **qat'iyan taqiqlanadi**.
 - Ish joyidan uzoq vaqtga ketsangiz, ishingizni kim davom ettirishini rahbar bilan kelishing.
 
 ## Hisob va parol
@@ -108,14 +108,14 @@ Yo'qolgan buyum uchun mijozdan haq olinmaydi. Xodimning aybi aniqlansa, **«Buyu
   {
     key: 'pickup',
     title: 'Buyumni olib kelish',
-    body: `Ish **«Mening vazifalarim» → «Olib kelish»** bo'limida boradi. Buyurtma bosqichma-bosqich siljiydi: Biriktirilmagan → Menga biriktirilgan → Yo'lda → Mashinada → Sexga qabul qilingan.
+    body: `Ish **«Mening vazifalarim» → «Olib kelish»** bo'limida boradi. Buyurtma bosqichma-bosqich siljiydi: Biriktirilmagan → Menga biriktirilgan → Yo'lda → Mashinada → Tsexga qabul qilingan.
 
 1. **«Vazifani olish»** — biriktirilmagan buyurtmani o'zingizga oling yoki sizga biriktirilganini boshlang. Mijozga qo'ng'iroq qilib borish vaqtini tasdiqlang.
 2. **«Yo'lga chiqishni tasdiqlash»** — manzilga jo'naganingizda bosing.
-3. Manzilda buyumlarni mijoz bilan **birga sanang** va o'sha yerda tizimga kiriting: xizmat turi, soni va kerak bo'lsa o'lchami. O'lchamni bo'sh qoldirsangiz, sexda o'lchanadi.
+3. Manzilda buyumlarni mijoz bilan **birga sanang** va o'sha yerda tizimga kiriting: xizmat turi, soni va kerak bo'lsa o'lchami. O'lchamni bo'sh qoldirsangiz, tsexda o'lchanadi.
 4. Nuqsonli buyumni mijozning o'zi ko'rib turganda **«Nuqson kiritish»** orqali rasmga oling.
 5. **«Mashinaga oldim»** — buyumlar yuklangach bosing. Shu paytdan buyum sizning javobgarligingizda.
-6. Sexga yetib borgach **«Sexga topshirish»**ni bosing.
+6. Tsexga yetib borgach **«Tsexga topshirish»**ni bosing.
 
 ## Topshirish ikki tomonlama
 Siz tugmani bosganingiz bilan mas'uliyat o'tmaydi: buyurtma **«Mashinada»** ro'yxatingizda «qabul tasdiqlashi kutilmoqda» belgisi bilan qoladi va **tasdiqlangunicha buyum sizda hisoblanadi**. Xato bosilgan bo'lsa **«Topshirishni bekor qilish»** bor.
@@ -129,14 +129,14 @@ Siz tugmani bosganingiz bilan mas'uliyat o'tmaydi: buyurtma **«Mashinada»** ro
   },
   {
     key: 'intake',
-    title: 'Sexga qabul qilish',
-    body: `Qabul — buyum uchun javobgarlik sexga o'tadigan nuqta. Siz tasdiqlamaguningizcha buyum olib kelgan odamning zimmasida turadi, tasdiqlaganingizdan keyin — sexning.
+    title: 'Tsexga qabul qilish',
+    body: `Qabul — buyum uchun javobgarlik tsexga o'tadigan nuqta. Siz tasdiqlamaguningizcha buyum olib kelgan odamning zimmasida turadi, tasdiqlaganingizdan keyin — tsexning.
 
-Ish **«Sexga qabul»** sahifasida boradi.
+Ish **«Tsexga qabul»** sahifasida boradi.
 
 1. Buyumlarni ro'yxat bo'yicha **bittalab sanab** qabul qiling.
 2. Har bir buyumning holatini ko'zdan kechiring; yangi nuqson ko'rsangiz rasm va izoh bilan qayd eting.
-3. Sozlamada so'ralsa, buyurtma sexning qaysi joyiga qo'yilganini kiriting.
+3. Sozlamada so'ralsa, buyurtma tsexning qaysi joyiga qo'yilganini kiriting.
 4. Hammasi to'g'ri bo'lsa qabulni tasdiqlang — buyumlar yuvish navbatiga tushadi.
 
 ## Ro'yxat mos kelmasa
@@ -192,7 +192,7 @@ Qadoqlangan buyurtma keyingi bosqichga — omborga qo'yish yoki yetkazishga tayy
   },
   {
     key: 'warehouse',
-    title: 'Ombor va sexdan berish',
+    title: 'Ombor va tsexdan berish',
     body: `Ombor — tayyor buyum mijozga ketguncha turadigan joy. Bu yerdagi tartibsizlik butun oqimni to'xtatadi.
 
 **«Ombor»** sahifasi ikki bo'limdan iborat va ular aralashmaydi:
@@ -205,10 +205,10 @@ Qadoqlangan buyurtma keyingi bosqichga — omborga qo'yish yoki yetkazishga tayy
 - Ombordan chiqib qaytgan buyurtma bo'lsa, tizim uning oldingi joyini taklif qiladi. Joy band bo'lsa boshqasini tanlang.
 
 ## Javondagi zaxira
-- **Yetkazish rejalashtirilgani buyumni javondan olib qo'ymaydi**: u sexdan berilgunicha o'z joyida turadi. Ya'ni «Yetkazish rejalashtirilgan» yozuvi sizdan hech qanday amal talab qilmaydi.
+- **Yetkazish rejalashtirilgani buyumni javondan olib qo'ymaydi**: u tsexdan berilgunicha o'z joyida turadi. Ya'ni «Yetkazish rejalashtirilgan» yozuvi sizdan hech qanday amal talab qilmaydi.
 - Uzoq turgan buyurtmalarni davriy ko'zdan kechiring va rahbarga eslating.
 
-## Sexdan berish
+## Tsexdan berish
 - Berishdan oldin buyumlar sonini ro'yxat bilan solishtiring.
 - Ro'yxatda bor buyum joyida bo'lmasa, uni **«Topilmadi»** deb belgilang va qolganlarini bering. Buyum tizimda darhol yo'qolgan bo'lib qayd etiladi va rahbar xabar oladi — keyin topilar deb indamay o'tkazib yubormang.
 - Topshirish **ikki tomonlama tasdiqlanadi**: siz berasiz, qabul qiluvchi oladi. Ikkala tasdiq bo'lmaguncha buyurtma yo'lga chiqmaydi — tasdiqsiz buyumni qo'ldan chiqarmang.
@@ -220,11 +220,11 @@ Qadoqlangan buyurtma keyingi bosqichga — omborga qo'yish yoki yetkazishga tayy
     title: 'Yetkazish',
     body: `Ish **«Mening vazifalarim» → «Yetkazib berish»** bo'limida boradi: Biriktirilmagan → Menga biriktirilgan → Mashinada → Yo'lda → Yetkazilgan.
 
-**«Menda»** va **«Mashinada»** farqini eslang: buyum sexdan hali olinmagan bo'lsa u birinchi ro'yxatda (javonga borish kerak), olingandan keyin ikkinchisiga o'tadi. **«Yetkazishni boshlash»** tugmasi faqat **«Mashinada»** bo'limida bo'ladi.
+**«Menda»** va **«Mashinada»** farqini eslang: buyum tsexdan hali olinmagan bo'lsa u birinchi ro'yxatda (javonga borish kerak), olingandan keyin ikkinchisiga o'tadi. **«Yetkazishni boshlash»** tugmasi faqat **«Mashinada»** bo'limida bo'ladi.
 
-1. **«Biriktirilmagan»** dan vazifani oling (ofis tayinlamagan bo'lsa ham). Xato olgan bo'lsangiz — sexdan olinmaguncha **«Egallashni bekor qilish»**.
+1. **«Biriktirilmagan»** dan vazifani oling (ofis tayinlamagan bo'lsa ham). Xato olgan bo'lsangiz — tsexdan olinmaguncha **«Egallashni bekor qilish»**.
 2. Vazifani olgach mijozga qo'ng'iroq qilib yetkazish vaqtini tasdiqlang.
-3. Buyumlarni sexdan olayotganda **sanab oling** va qabul qilganingizni tizimda tasdiqlang — topshirish ikki tomonlama.
+3. Buyumlarni tsexdan olayotganda **sanab oling** va qabul qilganingizni tizimda tasdiqlang — topshirish ikki tomonlama.
 4. Yo'lga chiqqaningizda **«Yetkazishni boshlash»**ni bosing.
 5. Mijozga topshirganda buyumlarni birga sanang va holatini ko'rsating.
 6. Yakunlashda to'lovni qayd eting: **«To'lov bilan yakunlash»** yoki to'lovsiz — qolgan summa mijoz qarzi bo'lib yoziladi.
@@ -234,9 +234,9 @@ Qadoqlangan buyurtma keyingi bosqichga — omborga qo'yish yoki yetkazishga tayy
 - Click yoki bank terminali orqali to'langan bo'lsa, chek rasmini biriktirish mumkin — tasdiqlashda yordam beradi.
 
 ## Mijoz qabul qilmasa
-- Sababini so'rang va **«Sexga qaytarish»** oynasida sababni tanlang: sexda shu bo'yicha ish qilinadi.
+- Sababini so'rang va **«Tsexga qaytarish»** oynasida sababni tanlang: tsexda shu bo'yicha ish qilinadi.
 - Buyumni **albatta qaytarib olib keling** — o'zingizcha qoldirib ketmang.
-- Qaytarish ham ikki tomonlama: siz qaytardingiz, sex tasdiqlashi kerak. Tasdiqlangunicha buyum sizda hisoblanadi va **«Qaytarishni bekor qilish»** mumkin.
+- Qaytarish ham ikki tomonlama: siz qaytardingiz, tsex tasdiqlashi kerak. Tasdiqlangunicha buyum sizda hisoblanadi va **«Qaytarishni bekor qilish»** mumkin.
 
 Yetkazish vaqti o'zgarsa, mijozni **oldindan** ogohlantiring. Kechikkan yetkazish alohida jarima turi.`,
     roles: [UserRole.DRIVER],
@@ -268,7 +268,7 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
 
 ## Pulni kim qabul qiladi
 - Korxonada pulni **faqat kassir qabul qiladi**: kassani u sanaydi va kamomad uchun u javob beradi.
-- Qolgan xodimlar — haydovchi, joyida yuvuvchi, sex stolida avans olgan xodim — pulni mijozdan **yig'adi** va kassirga topshiradi. Rahbar ham pulni o'zi qabul qilmaydi.
+- Qolgan xodimlar — haydovchi, joyida yuvuvchi, tsex stolida avans olgan xodim — pulni mijozdan **yig'adi** va kassirga topshiradi. Rahbar ham pulni o'zi qabul qilmaydi.
 - Yig'gan pulingiz kassir qabul qilmaguncha korxona kassasida emas, **sizning zimmangizda** turadi.
 
 ## To'lovni yozish
@@ -333,7 +333,7 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
   {
     key: 'loss_cases',
     title: "Yo'qotish bo'yicha qaror",
-    body: `Buyum yo'qolgan yoki sexga kelmagan deb belgilangan zahoti tizimda **ish** ochiladi va u **«Yo'qotishlar»** sahifasida turadi. Ish yopilmaguncha yo'qotish hal qilinmagan hisoblanadi: mijoz javob kutadi, hisobotdagi zarar esa noaniq qoladi.
+    body: `Buyum yo'qolgan yoki tsexga kelmagan deb belgilangan zahoti tizimda **ish** ochiladi va u **«Yo'qotishlar»** sahifasida turadi. Ish yopilmaguncha yo'qotish hal qilinmagan hisoblanadi: mijoz javob kutadi, hisobotdagi zarar esa noaniq qoladi.
 
 1. Qayerdan izlashni ishning o'zi aytadi: **oxirgi marta ko'rilgan bosqich** va o'sha bosqichga o'tkazilgan **vaqt** yozilgan, yonida esa buyum yo'qolgan deb belgilangan vaqt. Gilam shu ikki vaqt orasida yo'qolgan — kim bilan ishlagan, mashinada yoki javonda qolib ketmaganini shundan boshlab aniqlang.
 2. Ishda muddat ko'rsatilgan bo'lsa, unga qadar qaror chiqishi kutiladi; muddat o'tsa eslatma keladi.

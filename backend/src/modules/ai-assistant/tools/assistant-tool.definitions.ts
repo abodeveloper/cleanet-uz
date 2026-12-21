@@ -53,7 +53,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'tasks_summary',
     description:
-      'Vazifalar doskasi xulosasi: navbat, haydovchi/sex/joyida vazifalar soni (rolga qarab).',
+      'Vazifalar doskasi xulosasi: navbat, haydovchi/tsex/joyida vazifalar soni (rolga qarab).',
     allowedRoles: [
       UserRole.COMPANY_ADMIN,
       UserRole.MANAGER,
@@ -172,7 +172,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'business_health',
     description:
-      'Biznes salomatligi TEKSHIRUVI: sexdagi tiqilish, kechikkan va’dalar, qayta yuvish (xodim kesimida), ' +
+      'Biznes salomatligi TEKSHIRUVI: tsexdagi tiqilish, kechikkan va’dalar, qayta yuvish (xodim kesimida), ' +
       'past baho, bekor qilish, savdo/tushum trendi, kassa kamomadi, xodim qo‘lidagi pul, qarz, javobsiz ' +
       'so‘rovlar, yo‘qotishlar — oldingi 30 kun bilan solishtirilgan; rahbarga yana pul MAOSH RITMIDA ' +
       '(haftalik korxonada 4 hafta, oylikda oy): to‘lov kunida berilmagan maosh, ish haqining tushumdagi ' +
@@ -211,10 +211,10 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'workshop_analysis',
     description:
-      'SEX TAHLILI, har yuvish bo‘limi bo‘yicha oxirgi 30 kun: buyum turi sexda o‘rtacha qancha turadi, ' +
+      'TSEX TAHLILI, har yuvish bo‘limi bo‘yicha oxirgi 30 kun: buyum turi tsexda o‘rtacha qancha turadi, ' +
       'yuvish/dazmol/qadoqlash navbatida va ishning o‘zida qancha vaqt o‘tadi, eng ko‘p kutiladigan ish, ' +
       'xodim ishda bo‘lmagan kunlar ta’siri va kimga ruxsat berish yordam beradi. «Nega sekin», ' +
-      '«qaysi ishda kutib qolyapti», «bo‘lim nega tiqiladi», «sexni qanday tezlashtiraman» savollariga. ' +
+      '«qaysi ishda kutib qolyapti», «bo‘lim nega tiqiladi», «tsexni qanday tezlashtiraman» savollariga. ' +
       'HOZIRGI navbat soni kerak bo‘lsa — ops_counts.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
@@ -388,8 +388,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'ops_counts',
     description:
-      'Sex/ish doskasi: yuvish/qadoqlash navbati, ishlayotganlar, qayta yuvish/qotgan, ' +
-      'shoshilinch/ochiq/tezkor, qabul/ombor sonlari. «Sexda nechta», «qayer tiqilgan», ' +
+      'Tsex/ish doskasi: yuvish/qadoqlash navbati, ishlayotganlar, qayta yuvish/qotgan, ' +
+      'shoshilinch/ochiq/tezkor, qabul/ombor sonlari. «Tsexda nechta», «qayer tiqilgan», ' +
       '«yuvish navbati» savollariga. Admin uchun tasks_summary o‘rniga.',
     allowedRoles: [
       UserRole.COMPANY_ADMIN,
@@ -417,7 +417,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     name: 'packaging_racks',
     description:
       'Qadoqlash javoni bandligi: har joyda nechta buyum (A1, A2…). ' +
-      '«Javonda qayer to‘la», «A1 da nechta» savollariga. Ombor emas — sexdagi javon.',
+      '«Javonda qayer to‘la», «A1 da nechta» savollariga. Ombor emas — tsexdagi javon.',
     allowedRoles: [
       UserRole.COMPANY_ADMIN,
       UserRole.MANAGER,
@@ -538,9 +538,9 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'company_settings',
     description:
-      'KORXONANING O‘Z sozlamalari: kim qaysi amalni qila oladi (sexga qabul, ombor, shoshilinch, chiqim tasdiqlash …), ' +
+      'KORXONANING O‘Z sozlamalari: kim qaysi amalni qila oladi (tsexga qabul, ombor, shoshilinch, chiqim tasdiqlash …), ' +
       'tayyor bo‘lish muddatlari (standart/tezkor necha kun), quritish soati, joy maydonlari (majburiy/ixtiyoriy), ' +
-      'sexning ish kunlari va bayramlar, haydovchilarga taqsimlash usuli, yoqilgan modullar (davomat, QR yorliq, shartnoma). ' +
+      'tsexning ish kunlari va bayramlar, haydovchilarga taqsimlash usuli, yoqilgan modullar (davomat, QR yorliq, shartnoma). ' +
       '«Bizda …mi?», «kim qila oladi», «necha kunda tayyor bo‘ladi» savollariga — umumiy qo‘llanmadan ustun.',
     allowedRoles: [
       UserRole.COMPANY_ADMIN,

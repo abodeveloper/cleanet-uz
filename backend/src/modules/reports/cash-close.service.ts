@@ -113,7 +113,7 @@ export class CashCloseService {
       const place = await this.resolvePlace(manager, companyId, input.placeId, user);
       if (place.kind !== MoneyPlaceKind.CASH_DRAWER) {
         throw new BadRequestException(
-          'Rahbar kassasi kunlik yopilmaydi — yopish faqat sexdagi kassalar uchun',
+          'Rahbar kassasi kunlik yopilmaydi — yopish faqat tsexdagi kassalar uchun',
         );
       }
       // Kunni pulni ushlab turgan odam yopadi: sexdagi umumiy kassani —

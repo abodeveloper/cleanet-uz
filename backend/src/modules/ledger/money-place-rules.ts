@@ -117,4 +117,4 @@ export function isCashierHeld(place: PlaceRef, user: PlaceActor): boolean {
 }
 
 export const CASHIER_HELD_MESSAGE =
-  'Sexdagi kassani kassir ushlab turadi — pulni kassir topshiradi («Pul topshirish»), siz qabul qilasiz.';
+  'Tsexdagi kassani kassir ushlab turadi — pulni kassir topshiradi («Pul topshirish»), siz qabul qilasiz.';

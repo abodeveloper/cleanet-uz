@@ -273,7 +273,7 @@ export class OrderIntakeService {
     );
     if (mode === 'off') {
       throw new BadRequestException(
-        "Sexdagi qabul joyi sozlamada o'chirilgan — avval uni yoqing",
+        "Qabul joyi sozlamada o'chirilgan — avval uni yoqing",
       );
     }
 
@@ -281,7 +281,7 @@ export class OrderIntakeService {
     order.intakeLocation = await this.companyFieldRules.normalizeIntakeLocation(
       order.companyId,
       dto.intakeLocation,
-      "Buyum sexning qaysi joyiga qo'yilganini tanlang",
+      "Buyum tsexning qaysi joyiga qo'yilganini tanlang",
     );
     await this.orderRepo.save(order);
     // Buyurtma kartasidagi bitta joy — «hammasini shu yerga qo'ydim»:
@@ -349,8 +349,8 @@ export class OrderIntakeService {
         this.companyFieldRules.normalizeInArea(
           area,
           valueOf(item, DEFAULT_AREA_ID),
-          "Buyum sexning qaysi joyiga qo'yilganini tanlang",
-          'Sexdagi qabul joyi',
+          "Buyum tsexning qaysi joyiga qo'yilganini tanlang",
+          'Qabul joyi',
         ),
       );
       const one = places.every((p) => p === places[0]);
@@ -369,7 +369,7 @@ export class OrderIntakeService {
       const place = await this.companyFieldRules.normalizeIntakeLocation(
         order.companyId,
         dto.areaLocations?.[DEFAULT_AREA_ID] ?? dto.intakeLocation,
-        "Buyum sexning qaysi joyiga qo'yilganini tanlang",
+        "Buyum tsexning qaysi joyiga qo'yilganini tanlang",
       );
       if (place !== null) {
         order.intakeLocation = place;
@@ -393,8 +393,8 @@ export class OrderIntakeService {
         valueOf(item, area.id),
         name
           ? `«${name}» joyini tanlang`
-          : "Buyum sexning qaysi joyiga qo'yilganini tanlang",
-        'Sexdagi qabul joyi',
+          : "Buyum tsexning qaysi joyiga qo'yilganini tanlang",
+        'Qabul joyi',
       );
       item.intakeAreaId =
         item.intakeLocation && area.id !== DEFAULT_AREA_ID ? area.id : null;
@@ -438,7 +438,7 @@ export class OrderIntakeService {
       COMPANY_ACTIONS.INTAKE_CONFIRM,
     );
     if (!canConfirm) {
-      throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+      throw new ForbiddenException("Tsexga qabul qilishga ruxsat yo'q");
     }
 
     const item = await this.itemRepo.findOne({
@@ -453,7 +453,7 @@ export class OrderIntakeService {
     }
     if (item.intakeScannedAt) {
       throw new BadRequestException(
-        'Bu buyum skanerlangan — u sexda, «kelmadi» deb bo‘lmaydi',
+        'Bu buyum skanerlangan — u tsexda, «kelmadi» deb bo‘lmaydi',
       );
     }
 
@@ -484,8 +484,8 @@ export class OrderIntakeService {
           lostFromStatus: OrderLifecycleStatus.PENDING_INTAKE,
           // Sabab matni oqimdan ANIQ: qabulda aniqlangan nomuvofiqlik.
           lostReason: note
-            ? `Sexga yetib kelmadi (qabulda aniqlandi): ${note}`
-            : 'Sexga yetib kelmadi (qabulda aniqlandi)',
+            ? `Tsexga yetib kelmadi (qabulda aniqlandi): ${note}`
+            : 'Tsexga yetib kelmadi (qabulda aniqlandi)',
           lostAt: new Date(),
           lostById: user.userId,
         },
@@ -557,7 +557,7 @@ export class OrderIntakeService {
       COMPANY_ACTIONS.INTAKE_CONFIRM,
     );
     if (!canConfirm) {
-      throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+      throw new ForbiddenException("Tsexga qabul qilishga ruxsat yo'q");
     }
 
     const order = await this.orderRepo.findOne({
@@ -616,7 +616,7 @@ export class OrderIntakeService {
       COMPANY_ACTIONS.INTAKE_CONFIRM,
     );
     if (!canConfirm) {
-      throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+      throw new ForbiddenException("Tsexga qabul qilishga ruxsat yo'q");
     }
 
     const order = await this.support.loadOrderWithItems(orderId);
@@ -1736,7 +1736,7 @@ export class OrderIntakeService {
         COMPANY_ACTIONS.INTAKE_CONFIRM,
       );
       if (!canConfirm) {
-        throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+        throw new ForbiddenException("Tsexga qabul qilishga ruxsat yo'q");
       }
     } else if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
       await this.support.getOrderForOnSiteParticipantAction(item.orderId, user);
@@ -1927,7 +1927,7 @@ export class OrderIntakeService {
       order.status !== OrderLifecycleStatus.PENDING_INTAKE ||
       order.intakeReason !== OrderIntakeReason.PICKUP
     ) {
-      throw new BadRequestException('Buyurtma sexga topshirilmagan');
+      throw new BadRequestException('Buyurtma tsexga topshirilmagan');
     }
 
     // Qabul qiluvchi ish boshlagan bo'lsa (biror buyum qabul qilingan yoki
@@ -1938,7 +1938,7 @@ export class OrderIntakeService {
       live.every((i) => i.itemStatus === OrderLifecycleStatus.PENDING_INTAKE);
     if (!allPending || live.length !== (order.items ?? []).length) {
       throw new BadRequestException(
-        'Sex allaqachon qabul qila boshlagan — bekor qilib bo‘lmaydi',
+        'Tsex allaqachon qabul qila boshlagan — bekor qilib bo‘lmaydi',
       );
     }
 
@@ -2086,7 +2086,7 @@ export class OrderIntakeService {
       COMPANY_ACTIONS.INTAKE_CONFIRM,
     );
     if (!canConfirm) {
-      throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+      throw new ForbiddenException("Tsexga qabul qilishga ruxsat yo'q");
     }
 
     const order = await this.orderRepo.findOne({
@@ -2096,7 +2096,7 @@ export class OrderIntakeService {
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
 
     if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
-      throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+      throw new BadRequestException('Bu amal faqat olib ketib yuviladigan buyurtmalar uchun');
     }
     if (order.pickupMode !== OrderLogisticsMode.CUSTOMER) {
       throw new BadRequestException(
@@ -2110,7 +2110,7 @@ export class OrderIntakeService {
       order.intakeReason === OrderIntakeReason.PICKUP;
     if (!isPending && !isPendingIntake) {
       throw new BadRequestException(
-        'Buyumlarni faqat mijoz kutilayotganda yoki sexga qabuldan oldin yozish mumkin',
+        'Buyumlarni faqat mijoz kutilayotganda yoki tsexga qabuldan oldin yozish mumkin',
       );
     }
 

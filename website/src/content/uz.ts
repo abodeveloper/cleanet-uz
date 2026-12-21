@@ -4,7 +4,7 @@ const NO = '№ ';
 
 export const uz: Dict = {
   meta: {
-    title: 'Cleanet — gilam yuvish sexi uchun dastur: buyurtma, haydovchi, kassa',
+    title: 'Cleanet — gilam yuvish tsexi uchun dastur: buyurtma, haydovchi, kassa',
     description:
       "Cleanet — gilam yuvish korxonalari uchun boshqaruv tizimi. Buyurtmalar, haydovchilar va GPS, QR yorliq, ombor, kassa, ish haqi, davomat va AI sotuvchi bitta joyda.",
     keywords: [
@@ -34,7 +34,7 @@ export const uz: Dict = {
     titleBefore: 'Har bir gilam',
     titleAccent: 'qayerda',
     titleAfter: 'ekanini bilasiz',
-    sub: 'Cleanet — gilam yuvish sexlari uchun tizim. Murojaatdan topshirishgacha: buyurtma, haydovchi, sex, ombor, kassa va maosh bitta joyda.',
+    sub: 'Cleanet — gilam yuvish tsexlari uchun tizim. Murojaatdan topshirishgacha: buyurtma, haydovchi, tsex, ombor, kassa va maosh bitta joyda.',
     ctaPrimary: 'Bepul demo olish',
     ctaSecondary: 'Qanday ishlaydi',
     screenAlt: "Cleanet logistika taxtasi: haydovchilar hozir nima qilyapti va muammolar ro'yxati",
@@ -45,7 +45,7 @@ export const uz: Dict = {
     ],
     facts: [
       { value: '8 ta', label: 'lavozim uchun ekran' },
-      { value: 'Web + telefon', label: "sexda, yo'lda, uyda" },
+      { value: 'Web + telefon', label: "tsexda, yo'lda, uyda" },
       { value: '5 ta', label: 'til, yangi alifbo bilan' },
     ],
     board: {
@@ -157,10 +157,10 @@ export const uz: Dict = {
         points: ['Avtomatik yoki tavsiya bilan taqsimlash', 'GPS tracker va telefon joyi', '«Yetib keldim» — mijozga Telegram xabari'],
       },
       {
-        step: '03 · Sexga qabul',
+        step: '03 · Tsexga qabul',
         rail: 'Qabul',
         title: "QR yorliq — gilam adashmaydi",
-        text: "Haydovchi yorliqni mijoz uyida chiqaradi. Sexda skanerlanmagan gilam qabul qilinmaydi va keyingi bosqichga o'tmaydi.",
+        text: "Haydovchi yorliqni mijoz uyida chiqaradi. Tsexda skanerlanmagan gilam qabul qilinmaydi va keyingi bosqichga o'tmaydi.",
         points: ['58×60 termoprinter yorlig\'i', 'Telefon kamerasi yoki USB skaner', '«Kelmadi» va «ortiqcha» buyum alohida qayd etiladi'],
       },
       {
@@ -199,7 +199,7 @@ export const uz: Dict = {
     map: { title: 'Haydovchi · Bugungi reys', who: `${NO}152 · Dilnoza`, eta: '~14:20 yetib borasiz · 4,2 km', ok: 'Ulguradi' },
     scan: {
       title: 'Sexga qabul · skaner',
-      brand: 'CLEANET SEX',
+      brand: 'CLEANET TSEX',
       intake: 'Qabul',
       customer: 'Mijoz: Dilnoza',
       phone: 'Tel: 90 123 45 67',
@@ -226,12 +226,12 @@ export const uz: Dict = {
   },
   owner: {
     eyebrow: 'Rahbar uchun',
-    title: "Ertalab bitta qarash — sexda nima bo'layotganini bilasiz",
+    title: "Ertalab bitta qarash — tsexda nima bo'layotganini bilasiz",
     lead: "Tizim muammoni o'zi topadi va so'z bilan aytadi: qaysi buyurtma kechikmoqda, kassada nega farq bor, qaysi mijoz qaytmay qoldi.",
     verdict: "Bugun 2 ta narsa e'tibor talab qiladi",
     verdictHint: 'Tahlil bugun 08:00 da aniqladi',
     problems: [
-      { title: "3 ta buyurtma tayyor bo'lish muddatidan o'tdi", meta: "Eng uzog'i 2 kundan beri kutmoqda · Sex", action: 'Buyurtmalar', tone: 'crit' },
+      { title: "3 ta buyurtma tayyor bo'lish muddatidan o'tdi", meta: "Eng uzog'i 2 kundan beri kutmoqda · Tsex", action: 'Buyurtmalar', tone: 'crit' },
       { title: "Haydovchi Sardorda 640 000 so'm topshirilmagan", meta: "Kecha yig'ilgan · Pul", action: 'Kassalar', tone: 'warn' },
     ],
     metrics: [
@@ -263,17 +263,17 @@ export const uz: Dict = {
   },
   modules: {
     eyebrow: 'Imkoniyatlar',
-    title: "Sex uchun kerak bo'lgan hamma narsa",
+    title: "Tsex uchun kerak bo'lgan hamma narsa",
     more: 'Batafsil',
     items: [
-      { icon: 'orders', title: 'Buyurtmalar', text: "Sex va joyida yuvish, tezkor va shoshilinch, tayyor bo'lish muddati." , href: '/imkoniyatlar/buyurtmalar' },
+      { icon: 'orders', title: 'Buyurtmalar', text: "Olib ketib va joyida yuvish, tezkor va shoshilinch, tayyor bo'lish muddati." , href: '/imkoniyatlar/buyurtmalar' },
       { icon: 'requests', title: 'Murojaatlar va AI', text: "Telegram bot, Instagram Direct, javobsiz qo'ng'iroqlar — bitta navbatda." , href: '/imkoniyatlar/murojaatlar' },
       { icon: 'logistics', title: 'Logistika', text: "Taqsimlash, reys tartibi, «nechta haydovchi kerak», to'xtash va qaytish." , href: '/imkoniyatlar/logistika' },
       { icon: 'gps', title: 'GPS va mashinalar', text: "Tracker, yo'lni qayta ko'rish, hududlar, tezlik va dvigatelni bloklash." , href: '/imkoniyatlar/gps-mashinalar' },
       { icon: 'qr', title: 'QR yorliq', text: "Har bosqich skaner bilan, chek va buyurtma yorlig'i termoprinterda." , href: '/imkoniyatlar/qr-yorliq' },
       { icon: 'cash', title: 'Kassa va moliya', text: 'Kassalar, kunlik yopish, chiqim, Click, foyda va zarar.' , href: '/imkoniyatlar/kassa-moliya' },
       { icon: 'payroll', title: 'Ish haqi', text: "Tarif, oylik, mukofot va jarima, to'lov jadvali." , href: '/imkoniyatlar/ish-haqi' },
-      { icon: 'attendance', title: 'Davomat', text: '«Keldim / ketdim» yuz bilan, sex doirasi, eshik oldidagi planshet.' , href: '/imkoniyatlar/davomat' },
+      { icon: 'attendance', title: 'Davomat', text: '«Keldim / ketdim» yuz bilan, tsex doirasi, eshik oldidagi planshet.' , href: '/imkoniyatlar/davomat' },
       { icon: 'insights', title: 'Tahlil va prognoz', text: "Muammolarni o'zi topadi, mavsumni hisobga oladi, 7 kunlik prognoz." , href: '/imkoniyatlar/tahlil' },
       { icon: 'ai', title: 'AI yordamchi', text: 'Savolga sizning raqamlaringiz bilan javob, eslatma va kuzatuvlar.' , href: '/imkoniyatlar/ai-yordamchi' },
       { icon: 'customers', title: 'Mijozlar', text: 'Qarz, baho, reklama manbasi, qaytmay qolgan mijozlar.' , href: '/imkoniyatlar/mijozlar' },
@@ -305,7 +305,7 @@ export const uz: Dict = {
   },
   pricing: {
     eyebrow: 'Narxlar',
-    title: 'Narx sexingiz hajmiga qarab',
+    title: 'Narx tsexingiz hajmiga qarab',
     lead: "Xodimlar soni va kerakli modullarga qarab hisoblaymiz. Demo bepul — tizimni o'z ish tartibingizda ko'rasiz.",
     mainTitle: 'Cleanet',
     mainHint: 'Hamma modul, cheklanmagan buyurtma',
@@ -319,7 +319,7 @@ export const uz: Dict = {
     eyebrow: 'Savollar',
     title: "Ko'p so'raladigan savollar",
     items: [
-      { q: 'Kichik sex uchun ham mos keladimi?', a: "Ha. Haydovchisiz, mijoz o'zi olib keladigan sex ham to'liq ishlaydi — kerak bo'lmagan bo'limlar sozlamada o'chiriladi." },
+      { q: 'Kichik tsex uchun ham mos keladimi?', a: "Ha. Haydovchisiz, mijoz o'zi olib keladigan tsex ham to'liq ishlaydi — kerak bo'lmagan bo'limlar sozlamada o'chiriladi." },
       { q: 'Xodimlar telefondan ishlay oladimi?', a: "Ha. Haydovchi, yuvuvchi va qadoqlovchi o'z vazifasini telefonda ko'radi. Rahbar kompyuterda ham, telefonda ham." },
       { q: "Mijozlarim Telegram'dan buyurtma bera oladimi?", a: "Korxonangizning o'z boti ulanadi: mijoz buyurtma beradi, gilami qayerdaligini ko'radi, Click orqali to'laydi va baho qo'yadi." },
       { q: "Ma'lumotlarim xavfsizmi?", a: "Har korxona ma'lumoti alohida. Parol o'zgarsa boshqa qurilmalar chiqib ketadi, kerak bo'lsa kirish yuz orqali tasdiqlanadi. Har o'zgarish nazorat jurnaliga yoziladi." },
@@ -329,7 +329,7 @@ export const uz: Dict = {
   },
   final: {
     eyebrow: 'Demo',
-    title: "Sexingizni Cleanet'da ko'ring",
+    title: "Tsexingizni Cleanet'da ko'ring",
     text: "Raqamingizni qoldiring — 30 daqiqalik ko'rsatuvda tizimni sizning ish tartibingiz bo'yicha ochib beramiz.",
     name: 'Ismingiz',
     namePh: 'Masalan, Abbos',

@@ -40,6 +40,22 @@ push and AI answers. EXCEPTION: SMS keeps «#12434» (`smsOrderNo` in
 - Guard `order-no-sign.spec.ts` reads backend and frontend sources (excluded:
   `url(#id)`, `&#…;`).
 
+## «Tsex», not «sex»
+
+Owner, 2026-12-21: in Latin Uzbek «sex» reads as the English word, so the place is written
+«Tsex» (tsexga, tsexda, tsexdan) in uz-latn, the bot, server messages and cleanet.uz.
+Cyrillic is «цех» (the old «Сех» spelling was fixed); ru/en unchanged.
+- Where the place is obvious, it is not named at all: the ORDER TYPE is «Olib ketib yuvish»
+  (never «Tsexda yuvish»), to the customer «bizga / bizdan olib keling», «O‘zimizda yuvamiz»,
+  «Buyurtmangiz yuvilmoqda»; inside the workshop «Qabul joyi», not «Tsexdagi qabul joyi».
+- The word stays where two places must be told apart: «Tsexga topshirish» (the driver also hands
+  over to the customer), «Tsexdan berish» next to «Ombordan berish», «Buyum tsexga yetib kelmadi».
+- Kept on purpose: website addresses (`/imkoniyatlar/sex`) and SEO `keywords` (people search
+  «sex»); the AI assistant's search keywords keep «sex» next to «tsex».
+- Rejected: «Ustaxona», «Yuvishxona», «Yuvish markazi», «Ishlab chiqarish» (owner: «yoqmadi»),
+  dropping the word everywhere (unclear where two places meet), a per-company word (every text
+  becomes a template). Comparison page: artifact «Sex so‘zi o‘rniga».
+
 ## Alphabets and locales
 
 - **Fifth locale `uz-New` («Özbek»)**, agreed 2026-11-18 (law O'RQ–1184: o‘→ö,

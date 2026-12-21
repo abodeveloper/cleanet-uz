@@ -273,7 +273,7 @@ export class UpdateCompanyProfileDto {
    * joylari bilan bir xil model (chiziqli + «tezkor uchun»).
    */
   @ApiPropertyOptional({
-    description: "Sexdagi qabul joylari — chiziqli sxema va tezkor belgilari",
+    description: "Tsexdagi qabul joylari — chiziqli sxema va tezkor belgilari",
     example: { rows: 4, express: ['A'] },
   })
   @IsOptional()

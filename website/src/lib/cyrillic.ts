@@ -36,9 +36,11 @@ const caseLike = (src: string, out: string) => {
 /**
  * Lotinda bir xil yozilib, kirillda boshqacha yoziladigan o'zak so'zlar
  * (asosan rus tilidan kirganlar). So'z boshida topiladi, qolgan qismi
- * (qo'shimcha) odatdagidek o'giriladi: «sexingiz» → «цехингиз».
+ * (qo'shimcha) odatdagidek o'giriladi: «tsexingiz» → «цехингиз».
  */
 const STEMS: [RegExp, string][] = [
+  // «tsex» (egasi, 2026-12-21) — kirillda baribir «цех».
+  [/^tsex/i, 'цех'],
   [/^sex/i, 'цех'],
   [/^tracker/i, 'трекер'],
   [/^demo'?/i, 'демо'],

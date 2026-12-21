@@ -686,7 +686,7 @@ export class OrderLabelService {
       user.role,
       COMPANY_ACTIONS.INTAKE_CONFIRM,
     );
-    if (!can) throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+    if (!can) throw new ForbiddenException("Tsexga qabul qilishga ruxsat yo'q");
   }
 
   /**

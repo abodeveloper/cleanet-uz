@@ -458,7 +458,7 @@ export function formatLineAnalysis(
   }
   const job = (j: AnalysisJob) => clean(jobNameUz(j));
   const kind = (k: KindTime) =>
-    `- ${clean(k.kindName)}: ${k.count} ta buyum, sexda o‘rtacha ${hoursUz(k.totalMinutes)}. ` +
+    `- ${clean(k.kindName)}: ${k.count} ta buyum, tsexda o‘rtacha ${hoursUz(k.totalMinutes)}. ` +
     [
       ...k.steps.map(
         (s) =>

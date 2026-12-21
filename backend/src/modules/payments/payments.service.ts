@@ -763,11 +763,11 @@ export class PaymentsService {
       throw new ForbiddenException('Avans qabul qilishga ruxsat yo‘q');
     }
     if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
-      throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+      throw new BadRequestException('Bu amal faqat olib ketib yuviladigan buyurtmalar uchun');
     }
     if (order.pickupMode !== OrderLogisticsMode.CUSTOMER) {
       throw new BadRequestException(
-        'Avansni sexda faqat mijoz o‘zi olib kelganda qabul qilish mumkin',
+        'Avansni tsexda faqat mijoz o‘zi olib kelganda qabul qilish mumkin',
       );
     }
     const isPending = order.status === OrderLifecycleStatus.PENDING;
@@ -776,7 +776,7 @@ export class PaymentsService {
       order.intakeReason === OrderIntakeReason.PICKUP;
     if (!isPending && !isPendingIntake) {
       throw new BadRequestException(
-        'Avansni faqat mijoz kutilayotganda yoki sexga qabuldan oldin olish mumkin',
+        'Avansni faqat mijoz kutilayotganda yoki tsexga qabuldan oldin olish mumkin',
       );
     }
     return 'counter';
@@ -815,7 +815,7 @@ export class PaymentsService {
       }
 
       if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
-        throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+        throw new BadRequestException('Bu amal faqat olib ketib yuviladigan buyurtmalar uchun');
       }
       if (order.deliveryMode !== OrderLogisticsMode.CUSTOMER) {
         throw new BadRequestException(

@@ -97,7 +97,7 @@ export function workRateMissingMessage(
 
 export function noPricedServiceMessage(mode: OrderFulfillmentMode): string {
   const where =
-    mode === OrderFulfillmentMode.ON_SITE ? 'joyida yuvish' : 'sexda yuvish';
+    mode === OrderFulfillmentMode.ON_SITE ? 'joyida yuvish' : 'olib ketib yuvish';
   return `${where} uchun narxi belgilangan faol xizmat yo'q — avval «Xizmatlar» sahifasida xizmat va narx qo'shing.`;
 }
 

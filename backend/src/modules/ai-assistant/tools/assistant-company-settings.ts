@@ -16,9 +16,9 @@ import { ROLE_LABELS } from './role-labels';
 
 /** Amal nomi xodim tilida. Yangi amal qo'shilsa — guard qizil bo'ladi. */
 export const ACTION_LABELS_UZ: Record<CompanyActionCode, string> = {
-  [COMPANY_ACTIONS.INTAKE_CONFIRM]: 'Sexga qabul qilish',
+  [COMPANY_ACTIONS.INTAKE_CONFIRM]: 'Tsexga qabul qilish',
   [COMPANY_ACTIONS.WAREHOUSE_DISPATCH]:
-    'Omborga qo‘yish va sexdan berib yuborish',
+    'Omborga qo‘yish va tsexdan berib yuborish',
   [COMPANY_ACTIONS.ORDER_MARK_URGENT]: 'Buyurtmani shoshilinch qilish',
   [COMPANY_ACTIONS.ORDER_ITEM_REMOVE]:
     'Buyumni buyurtmadan chiqarish (bekor / yo‘qolgan)',
@@ -72,7 +72,7 @@ const TIMING_LINES: Array<[string, string, string]> = [
 ];
 
 const FIELD_LABELS: Record<string, string> = {
-  intake_location: 'Sexdagi qabul joyi',
+  intake_location: 'Qabul joyi',
   drying_location: 'Quritish joyi',
   packaging_rack: 'Qadoqlash javoni',
   warehouse_location: 'Ombor joyi',
@@ -144,7 +144,7 @@ export function formatCompanySettings(s: CompanySettingsInput): string {
         `- ${FIELD_LABELS[code] ?? code}: ${FIELD_MODE_UZ[mode] ?? mode}`,
     ),
     '',
-    `Sexning ish kunlari: ${
+    `Tsexning ish kunlari: ${
       s.workDays
         ? s.workDays.map((d) => WEEKDAYS_SHORT[d] ?? d).join(', ')
         : 'kiritilmagan (muddat har kun sanaladi)'

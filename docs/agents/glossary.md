@@ -29,21 +29,22 @@ one meaning across all docs.
 |---|---|---|
 | buyurtma | order | `orders` |
 | buyum | item | `order_items` |
-| sex | workshop | `OrderFulfillmentMode.WORKSHOP` |
+| tsex (the place) | workshop | — |
+| olib ketib yuvish | workshop (fulfillment) | `OrderFulfillmentMode.WORKSHOP` |
 | joyida yuvish | on-site (fulfillment) | `OrderFulfillmentMode.ON_SITE` |
 | standart / tezkor | standard / express (order type) | `OrderType` |
 | shoshilinch | urgent (dispatch flag) | `orders.is_urgent` |
 | tayyor bo'lish muddati | ready-by date | `orders.promised_at` |
 | kelishilgan vaqt | agreed time window | `*_scheduled_at`, `*_window_end`, `*_window_kind` |
 | olib kelish / yetkazish | pickup / delivery | — |
-| sexga qabul | intake | `INTAKE_CONFIRM` |
+| tsexga qabul | intake | `INTAKE_CONFIRM` |
 | yuvish / qayta yuvish | washing / rewash | — |
 | qadoqlash | packaging | — |
 | qadoqlash javoni | packaging rack | `packaging_rack` |
 | yuvish bo'limi | wash line | `companies.wash_lines`, `services.wash_line_id` |
 | quritish joyi | drying slot | `companies.drying_locations` |
 | ombor | warehouse (storage) | `orders.warehouse_location`, `stored_at` |
-| sexdan berish | workshop dispatch | `WAREHOUSE_DISPATCH` |
+| tsexdan berish | workshop dispatch | `WAREHOUSE_DISPATCH` |
 | chiqib ketgan buyum | terminal item (cancelled / lost) | `TERMINAL_ITEM_STATUSES` |
 | yo'qotish ishi | loss case | `order_item_loss_cases` |
 | yorliq / isbot | label / proof scan | `order_items.label_code`, `label_proofs` |

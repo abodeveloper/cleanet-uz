@@ -64,7 +64,7 @@ const PAGES: PageDef[] = [
   },
   {
     href: '/intake',
-    label: 'Sexga qabul',
+    label: 'Tsexga qabul',
     roles: [
       UserRole.COMPANY_ADMIN,
       UserRole.MANAGER,
@@ -89,7 +89,7 @@ const PAGES: PageDef[] = [
   },
   {
     href: '/dispatch',
-    label: 'Sexdan berish',
+    label: 'Tsexdan berish',
     roles: [
       UserRole.COMPANY_ADMIN,
       UserRole.MANAGER,

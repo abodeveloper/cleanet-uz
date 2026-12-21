@@ -121,7 +121,7 @@ export class VehicleZoneService {
     if (!row) throw new NotFoundException('Hudud topilmadi');
     if (row.kind === 'workshop') {
       throw new BadRequestException(
-        "«Sex» hududi sex nuqtasidan olinadi — uni o'chirib bo'lmaydi",
+        "«Tsex» hududi tsex nuqtasidan olinadi — uni o'chirib bo'lmaydi",
       );
     }
     await this.zoneRepo.delete({ id });
@@ -317,7 +317,7 @@ export class VehicleZoneService {
         .values({
           companyId,
           kind: 'workshop',
-          name: 'Sex',
+          name: 'Tsex',
           radiusM: WORKSHOP_ZONE_RADIUS_M,
           isBase: true,
         })

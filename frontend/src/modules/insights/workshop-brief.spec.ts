@@ -20,7 +20,7 @@ describe('bo‘lim xulosasi matni', () => {
   it('qayerda → qancha → nega → nima qilish kerak', () => {
     expect(text(queue)).toBe(
       'Parda ko‘proq dazmol navbatida kutyapti. ' +
-        'So‘nggi 30 kunda 24 ta parda sexda o‘rtacha 9 soat turgan, shundan 5 soat shu navbatda o‘tgan. ' +
+        'So‘nggi 30 kunda 24 ta parda tsexda o‘rtacha 9 soat turgan, shundan 5 soat shu navbatda o‘tgan. ' +
         'Tun hisobga kirmagan. ' +
         'Zulfiya ishda bo‘lmagan kunlari navbatda 6 soat kutilgan, boshqa kunlari 2 soat 30 daqiqa. ' +
         'Bu ishga faqat Zulfiya ruxsatli. Nodiraga ham ruxsat berish yordam berishi mumkin.',
@@ -29,7 +29,7 @@ describe('bo‘lim xulosasi matni', () => {
 
   it('navbat yo‘q: quritish ko‘p bo‘lsa shu aytiladi; tarix kam', () => {
     const ok: WorkshopAnalysis = { ...queue, status: 'ok', workHoursOnly: false, queue: null, absence: null, advice: null };
-    expect(text(ok)).toBe('Uzoq navbat yo‘q. So‘nggi 30 kunda 24 ta parda sexda o‘rtacha 9 soat turgan.');
+    expect(text(ok)).toBe('Uzoq navbat yo‘q. So‘nggi 30 kunda 24 ta parda tsexda o‘rtacha 9 soat turgan.');
     expect(text({ ...ok, main: { ...ok.main, dryingMinutes: 300 } })).toContain('shundan 5 soat qurishga ketgan');
     expect(text({ status: 'thin' })).toContain('ma’lumot hali kam');
   });
@@ -44,7 +44,7 @@ describe('bo‘lim xulosasi matni', () => {
       advice: { type: 'set_drying' },
     };
     expect(text(a)).toBe(
-      'So‘nggi 30 kunda 24 ta parda sexda o‘rtacha 9 soat turgan. Shundan 5 soat yuvilgandan keyin o‘tgan. ' +
+      'So‘nggi 30 kunda 24 ta parda tsexda o‘rtacha 9 soat turgan. Shundan 5 soat yuvilgandan keyin o‘tgan. ' +
         'Bu turga quritish vaqti kiritilmagan, shuning uchun qanchasi qurish, qanchasi navbat ekani noma’lum. ' +
         'Tun hisobga kirmagan. Quritish vaqti kiritilsa, navbat aniq ko‘rinadi.',
     );

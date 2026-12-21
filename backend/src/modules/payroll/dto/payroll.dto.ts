@@ -189,7 +189,7 @@ export class UpdatePayrollSettingsDto {
 
   @ApiPropertyOptional({
     description:
-      'Sexda topilgan qayta yuvishda yuvuvchi ulushi % (qadoqlovchi = 100 − bu)',
+      'Tsexda topilgan qayta yuvishda yuvuvchi ulushi % (qadoqlovchi = 100 − bu)',
   })
   @IsOptional()
   @Type(() => Number)

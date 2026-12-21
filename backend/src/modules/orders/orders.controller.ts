@@ -195,7 +195,7 @@ export class OrdersController {
   )
   @ApiOperation({
     summary:
-      'Tayyor navbat: reja (admin/menejer/operator) yoki sexdan berish (warehouse_dispatch)',
+      'Tayyor navbat: reja (admin/menejer/operator) yoki tsexdan berish (warehouse_dispatch)',
   })
   findOperatorReady(
     @Query() query: OperatorReadyQueryDto,
@@ -212,7 +212,7 @@ export class OrdersController {
     UserRole.PACKAGER,
     UserRole.WASHER,
   )
-  @ApiOperation({ summary: 'Tayyor / sexdan berish sonlari' })
+  @ApiOperation({ summary: 'Tayyor / tsexdan berish sonlari' })
   getOperatorReadyCounts(@CurrentUser() user: AuthUser) {
     return this.query.getOperatorReadyCounts(user);
   }
@@ -231,7 +231,7 @@ export class OrdersController {
   @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({
     summary:
-      'Sexga qabul qilish navbati — PENDING_INTAKE (sozlanadigan rollar)',
+      'Tsexga qabul qilish navbati — PENDING_INTAKE (sozlanadigan rollar)',
   })
   findIntake(@Query() query: IntakeQueryDto, @CurrentUser() user: AuthUser) {
     return this.query.findIntakeQueue(query, user);
@@ -309,7 +309,7 @@ export class OrdersController {
     UserRole.OPERATOR,
     UserRole.COMPANY_ADMIN,
   )
-  @ApiOperation({ summary: 'Sex navbati (yuvish yoki qadoqlash)' })
+  @ApiOperation({ summary: 'Tsex navbati (yuvish yoki qadoqlash)' })
   findWorkQueue(
     @CurrentUser() user: AuthUser,
     @Query() query: WorkQueueQueryDto,
@@ -356,7 +356,7 @@ export class OrdersController {
     UserRole.PACKAGER,
   )
   @ApiOperation({
-    summary: 'Sexdagi qabul joylari, tezkor belgilari va bandlik',
+    summary: 'Tsexdagi qabul joylari, tezkor belgilari va bandlik',
   })
   getIntakeLocations(@Query('areaId') areaId?: string) {
     return this.query.getIntakeLocations(areaId);
@@ -384,7 +384,7 @@ export class OrdersController {
     UserRole.PACKAGER,
   )
   @ApiOperation({
-    summary: 'Sex joylari bo‘lim sonlari (quritish / javon / sexdagi joy)',
+    summary: 'Tsex joylari bo‘lim sonlari (quritish / javon / tsexdagi joy)',
   })
   getWorkshopLocationCounts(@Query('washLine') washLine?: string) {
     return this.query.getWorkshopLocationCounts(washLine);
@@ -399,7 +399,7 @@ export class OrdersController {
     UserRole.PACKAGER,
   )
   @ApiOperation({
-    summary: 'Sex joylaridagi buyumlar (quritish / javon / sexdagi joy)',
+    summary: 'Tsex joylaridagi buyumlar (quritish / javon / tsexdagi joy)',
   })
   findWorkshopLocations(@Query() query: WorkshopLocationsQueryDto) {
     return this.query.findWorkshopLocations(query);
@@ -611,7 +611,7 @@ export class OrdersController {
 
   @Post('driver/route/van-full')
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: '«Mashina to‘ldi» — sexda qolganlari keyingi safarga' })
+  @ApiOperation({ summary: '«Mashina to‘ldi» — tsexda qolganlari keyingi safarga' })
   setDriverVanFull(@Body() dto: DriverVanFullDto, @CurrentUser() user: AuthUser) {
     return this.route.setVanFull(user, dto.full, dto.skip ?? false);
   }
@@ -641,7 +641,7 @@ export class OrdersController {
   // faqat to'xtash va sexga qaytishni aytadi.
   @Get('driver/trip')
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: 'Haydovchi safari holati: reja / yo‘lda / to‘xtash / sexga qaytish' })
+  @ApiOperation({ summary: 'Haydovchi safari holati: reja / yo‘lda / to‘xtash / tsexga qaytish' })
   driverTrip(@CurrentUser() user: AuthUser) {
     return this.trips.current(user);
   }
@@ -669,7 +669,7 @@ export class OrdersController {
 
   @Post('driver/trip/return')
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: '«Mashina to‘ldi — sexga qaytaman»' })
+  @ApiOperation({ summary: '«Mashina to‘ldi — tsexga qaytaman»' })
   async returnToWorkshop(@Body() dto: TripReturnDto, @CurrentUser() user: AuthUser) {
     const trip = await this.trips.startReturn(user, dto.reason ?? null);
     // «Mashina to‘ldi» — olinmagan tizim bergan olib kelishlar navbatga.
@@ -679,14 +679,14 @@ export class OrdersController {
 
   @Post('driver/trip/return/cancel')
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: 'Sexga qaytishni bekor qilish' })
+  @ApiOperation({ summary: 'Tsexga qaytishni bekor qilish' })
   cancelReturnToWorkshop(@CurrentUser() user: AuthUser) {
     return this.trips.cancelReturn(user);
   }
 
   @Post('driver/pickups/handover-all')
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: 'Mashinadagi barcha olib kelishlarni sexga topshirish' })
+  @ApiOperation({ summary: 'Mashinadagi barcha olib kelishlarni tsexga topshirish' })
   completePickupAll(@CurrentUser() user: AuthUser) {
     return this.intake.completePickupAll(user);
   }
@@ -774,7 +774,7 @@ export class OrdersController {
   @Post(':id/release-delivery-claim')
   @Roles(UserRole.DRIVER)
   @ApiOperation({
-    summary: 'Yetkazish egallashini bekor qilish (sexdan olinmaguncha)',
+    summary: 'Yetkazish egallashini bekor qilish (tsexdan olinmaguncha)',
   })
   releaseDeliveryClaim(
     @Param('id') id: string,
@@ -835,7 +835,7 @@ export class OrdersController {
   @Post(':id/confirm-in-van')
   @Roles(UserRole.DRIVER)
   @ApiOperation({
-    summary: 'Gilamlarni mashinaga olish (sexga hali topshirish emas)',
+    summary: 'Gilamlarni mashinaga olish (tsexga hali topshirish emas)',
   })
   confirmPickupInVan(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.intake.confirmPickupInVan(id, user);
@@ -887,7 +887,7 @@ export class OrdersController {
   )
   @ApiOperation({
     summary:
-      'Buyumga nuqson isbotini biriktirish (haydovchi / joyida / sex qabuli)',
+      'Buyumga nuqson isbotini biriktirish (haydovchi / joyida / tsex qabuli)',
   })
   setPickupItemEvidence(
     @Param('itemId') itemId: string,
@@ -908,7 +908,7 @@ export class OrdersController {
   @Roles(UserRole.DRIVER)
   @ApiOperation({
     summary:
-      'Sexga topshirishni bekor qilish — qabul hali tasdiqlanmagan (haydovchi)',
+      'Tsexga topshirishni bekor qilish — qabul hali tasdiqlanmagan (haydovchi)',
   })
   undoCompletePickup(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.intake.undoCompletePickup(id, user);
@@ -1154,7 +1154,7 @@ export class OrdersController {
     UserRole.WASHER,
   )
   @ApiOperation({
-    summary: 'Sexdan berib yuborish — huquqli xodim yoki tayinlangan haydovchi',
+    summary: 'Tsexdan berib yuborish — huquqli xodim yoki tayinlangan haydovchi',
   })
   releaseWorkshop(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.workshop.releaseWorkshop(id, user);
@@ -1173,7 +1173,7 @@ export class OrdersController {
   )
   @ApiOperation({
     summary:
-      'Sexdan berish dualining bir tomonini bekor qilish (to‘liq yopilmaguncha)',
+      'Tsexdan berish dualining bir tomonini bekor qilish (to‘liq yopilmaguncha)',
   })
   undoWorkshopDispatch(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.workshop.undoWorkshopDispatch(id, user);
@@ -1239,7 +1239,7 @@ export class OrdersController {
   @Roles(UserRole.DRIVER)
   @ApiOperation({
     summary:
-      'Sexga qaytarishni bekor qilish — sex hali tasdiqlamagan (haydovchi)',
+      'Tsexga qaytarishni bekor qilish — tsex hali tasdiqlamagan (haydovchi)',
   })
   undoReturnHandover(
     @Param('id') id: string,
@@ -1264,7 +1264,7 @@ export class OrdersController {
   @Post(':id/confirm-intake')
   @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({
-    summary: 'Sexga qabul qilishni tasdiqlash (rollar sozlamadan)',
+    summary: 'Tsexga qabul qilishni tasdiqlash (rollar sozlamadan)',
   })
   confirmIntake(
     @Param('id') id: string,
@@ -1277,7 +1277,7 @@ export class OrdersController {
   @Patch(':id/intake-location')
   @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({
-    summary: "Sexdagi joyni o'zgartirish (buyumlar boshqa joyga ko'chsa)",
+    summary: "Tsexdagi joyni o'zgartirish (buyumlar boshqa joyga ko'chsa)",
   })
   updateIntakeLocation(
     @Param('id') id: string,
@@ -1354,7 +1354,7 @@ export class OrdersController {
   @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({
     summary:
-      'Qabulda: buyum sexga yetib kelmadi (o‘chirilmaydi — haydovchiga xabar ketadi)',
+      'Qabulda: buyum tsexga yetib kelmadi (o‘chirilmaydi — haydovchiga xabar ketadi)',
   })
   reportItemNotArrived(
     @Param('itemId') itemId: string,
@@ -1413,7 +1413,7 @@ export class OrdersController {
   @RequiresAction(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
   @ApiOperation({
     summary:
-      'Sexdan berish/omborda buyum topilmadi — yo‘qolish ishi ochiladi',
+      'Tsexdan berish/omborda buyum topilmadi — yo‘qolish ishi ochiladi',
   })
   markItemMissingAtDispatch(
     @Param('itemId') itemId: string,
@@ -1447,7 +1447,7 @@ export class OrdersController {
   @Post(':id/labels/intake-scan')
 
   @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
-  @ApiOperation({ summary: 'Sexga qabulda gilamni skanerlash' })
+  @ApiOperation({ summary: 'Tsexga qabulda gilamni skanerlash' })
   intakeScanLabel(
     @Param('id') id: string,
     @Body() dto: LabelScanDto,
@@ -1459,7 +1459,7 @@ export class OrdersController {
   @Post(':id/labels/intake-check')
 
   @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
-  @ApiOperation({ summary: 'Sexga qabul: kod kimniki (yozmaydi)' })
+  @ApiOperation({ summary: 'Tsexga qabul: kod kimniki (yozmaydi)' })
   intakeCheckLabel(
     @Param('id') id: string,
     @Body() dto: LabelScanDto,
@@ -1471,7 +1471,7 @@ export class OrdersController {
   @Post(':id/labels/intake-mismatch')
 
   @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
-  @ApiOperation({ summary: 'Sexga qabul: yorliq qo‘ldagi gilamga mos emas' })
+  @ApiOperation({ summary: 'Tsexga qabul: yorliq qo‘ldagi gilamga mos emas' })
   intakeMismatchLabel(
     @Param('id') id: string,
     @Body() dto: LabelScanDto,
@@ -1495,7 +1495,7 @@ export class OrdersController {
   @Post(':id/labels/skip')
 
   @ManagerGate(COMPANY_ACTIONS.INTAKE_CONFIRM)
-  @ApiOperation({ summary: 'Haydovchi: printer ishlamadi, yorliq sexda chiqadi' })
+  @ApiOperation({ summary: 'Haydovchi: printer ishlamadi, yorliq tsexda chiqadi' })
   skipPickupLabels(
     @Param('id') id: string,
     @Body() dto: SkipLabelsDto,

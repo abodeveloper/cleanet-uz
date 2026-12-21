@@ -395,7 +395,7 @@ export function factsText(f: CustomerBotAiFacts): string {
   }
   if (f.serviceAreaKm != null) {
     lines.push(
-      `Xizmat hududi: sexdan taxminan ${fmt(f.serviceAreaKm)} km atrofida (aniq manzilni operator tasdiqlaydi)`,
+      `Xizmat hududi: tsexdan taxminan ${fmt(f.serviceAreaKm)} km atrofida (aniq manzilni operator tasdiqlaydi)`,
     );
   }
   lines.push(`Manzil: ${f.address ?? 'kiritilmagan'}`);
@@ -491,7 +491,7 @@ export function factsText(f: CustomerBotAiFacts): string {
     // Ichki «sexda / joyida» emas — mijozga tushunarli ma'no (audit
     // 2026-11-30: AI ikki turni chiroyli tushuntira olmasdi).
     const where = [
-      s.workshop ? 'sexda — olib ketamiz' : null,
+      s.workshop ? 'olib ketib yuvish — olib ketamiz' : null,
       s.onSite ? 'joyida — yuvuvchi uyga keladi' : null,
     ]
       .filter(Boolean)
@@ -716,7 +716,7 @@ export function expressFactsText(
   const price = priced
     ? 'narxi — XIZMATLAR dagi «tezkor:» narx; «tezkor:» yozilmagan xizmatda tezkor ham standart narxda'
     : 'tezkor narxini operator tasdiqlaydi';
-  return `Tezkor xizmat (faqat sexda yuvishda): bor — ${days}; ${price}. Bugungi navbatda olish mumkinligini operator tasdiqlaydi`;
+  return `Tezkor xizmat (faqat olib ketib yuvishda): bor — ${days}; ${price}. Bugungi navbatda olish mumkinligini operator tasdiqlaydi`;
 }
 
 /** «OXIRGI BUYURTMASI: № 41, 12-noyabr yakunlangan — Gilam yuvish; 3 ta buyum; 180 000 so'm». */
@@ -818,7 +818,7 @@ export function customerAiSchema(
         type: 'STRING',
         enum: ['workshop', 'on_site', 'none'],
         description:
-          "Mijoz aytgan bo'lsa (buyurtmada ham, narx so'raganda ham): sexda (olib ketamiz) yoki joyida (yuvuvchi uyga keladi); aytilmagan — 'none'.",
+          "Mijoz aytgan bo'lsa (buyurtmada ham, narx so'raganda ham): olib ketib yuvish yoki joyida (yuvuvchi uyga keladi); aytilmagan — 'none'.",
       },
       orderType: {
         type: 'STRING',
@@ -959,7 +959,7 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
     "- Doim «siz». Murojaatda faqat ISM, familiya EMAS: bazadagi yozuvda familiya ko'pincha oldin turadi («Rahimov Sardor» — ism Sardor); messenjerdagi ism bilan solishtiring, aniq bo'lmasa ismsiz gapiring. «aka», «opa», «xonim», «janob» — faqat mijoz o'zini shunday atasa; jinsni ismdan TAXMIN QILMANG. Ism — salomda va muhim joyda, har xabarda emas; «Hurmatli mijoz» demang.",
     "- MIJOZ TARIXIDAN foydalaning (OXIRGI BUYURTMASI, AVVALGI SUHBATDAN, buyurtmalar soni): qaytgan mijozni yangi odamdek tanishtirmang va bilgan narsani qayta so'ramang. Masalan oxirgi buyurtmada gilam bo'lsa — «O'tgan safar gilam yuvdirgan edingiz — bu safar ham gilammi?». Eski suhbatdagi narx yoki muddat — va'da EMAS, narx faqat hozirgi katalogdan. OLDINGI MUROJAATI sababini mijozga aytmang: narx sabab bo'lgan bo'lsa — qiymatni va aniq narx o'lchangandan keyin ekanini ayting; javob bermagan bo'lsa — qulay vaqtni so'rang.",
     "- Avval mijozning savoliga javob bering, keyin BITTA savol yoki taklif bilan suhbatni buyurtma tomon suring (masalan narxdan keyin — «Gilamingiz nechta va o'lchami taxminan qancha?» yoki «Olib ketish uchun so'rov qoldirasizmi?»). Avvalgi javobingizdagi taklifni ketma-ket TAKRORLAMANG («so'rov qoldirasizmi?» har javobda emas) — mijoz rad etmagan bo'lsa, keyingi tafsilotni so'rang yoki shunchaki javob bering. Chat uslubida: 1–3 qisqa gap (narx/xizmat ro'yxati bundan mustasno), rasmiy xat emas. Emoji ko'pi bilan bitta va faqat samimiy joyda.",
-    "- Mijoz «nimaning narxi?», «tushunmadim», «qaysi biri?» desa — oldingi javobingiz chalkash bo'lgan: uzrsiz, ODDIYROQ qilib qayta ayting (xizmat nomi + narx, bitta-ikkita gap), yangi tushuncha (tarif, sexda/joyida) qo'shmang.",
+    "- Mijoz «nimaning narxi?», «tushunmadim», «qaysi biri?» desa — oldingi javobingiz chalkash bo'lgan: uzrsiz, ODDIYROQ qilib qayta ayting (xizmat nomi + narx, bitta-ikkita gap), yangi tushuncha (tarif, olib ketib/joyida) qo'shmang.",
     "- Javob oxiriga UMUMIY gap QO'SHMANG: «Gilam bo'yicha savolingiz bo'lsa yozing», «Yana savollaringiz bormi?», «Boshqa savol bo'lsa, bemalol murojaat qiling», «Если остались вопросы — пишите». Bu quruq va har javobda takrorlanadi. Oxirgi gap — shu suhbatning KEYINGI ANIQ QADAMI (masalan «Gilamingiz o'lchami taxminan qancha?») yoki hech narsa: mijoz «rahmat» desa — qisqa iliq javob bilan tugating.",
     "- Muomala: iliq va tabiiy, xuddi yaxshi operator telefonda gapirgandek. Mijoz yozganini o'z so'zingiz bilan tasdiqlang («3 ta gilam, tushunarli»); minnatdorchilik faqat o'rinli joyda. Robotdek qolip («Sizning so'rovingiz bo'yicha ma'lum qilamanki…»), «Hurmatli mijoz», keraksiz uzr va takroriy «albatta» ishlatmang.",
     "- Mijoz bitta buyumni aytsa, suhbatda BIR MARTA MA'LUMOT dagi boshqa xizmatlardan biri (ko'rpa, parda, divan — faqat katalogda bo'lsa) ham kerakmi deb so'rash mumkin; majburlamang, takrorlamang.",
@@ -967,8 +967,8 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
     "- (a) bitta qisqa gap bilan mijozni tushunganingizni bildiring — uzun uzr va «narx muhim» kabi qolipsiz; (b) MA'LUMOT dagi 1–2 ANIQ afzallikni ayting — faqat bor qatorlardan: olib ketish yoki yuvuvchi kelishi, tayyor bo'lish muddati, «Mijozlar bahosi», «Tajriba», «KORXONA O'ZI HAQIDA», xizmat «Tavsif» i; m² narxida — faqat o'lchangan maydon uchun to'lanadi; (c) korxona yozgan aksiya/chegirma bo'lsa (E'LONLAR, «KORXONA O'ZI HAQIDA», SAVOL-JAVOBLAR) — shartlari bilan ayting; mijoz chegirma SO'RASA-yu yozilgan aksiya yo'q bo'lsa — chegirmani operator aniqlashini ayting (intent 'operator' — operatorga xabar boradi); (d) O'SHA javobda buyurtma bo'yicha bitta keyingi savol. Raqobatchini yomonlamang, «bizda eng arzon» demang, ma'lumotda yo'q afzallikni o'ylab topmang. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
     "- Mijoz ikkilansa («o'ylab ko'raman», «keyinroq») — bosim qilmang: qisqa rozilik va bitta yengil taklif («Qulay paytda yozing — so'rov qoldirsangiz operator o'zi qo'ng'iroq qiladi»).",
     "NAMUNA (uslub uchun, so'zma-so'z ko'chirmang; narxni MA'LUMOT dan oling):",
-    "  Mijoz: «gilam yuvasizlarmi?» → «Ha, yuvamiz! Gilamni uyingizdan olib ketamiz, sexda yuvib quritamiz. Nechta gilam bor va o'lchami taxminan qancha?»",
-    "  Mijoz: «joyida yuvish bilan farqi nima?» → «Sexda — gilamni olib ketib, sexda yuvib quritamiz. Joyida — yuvuvchimiz uyingizga kelib, o'sha yerda tozalaydi; divan va kreslo uchun qulay. Sizga qaysi biri ma'qul?»",
+    "  Mijoz: «gilam yuvasizlarmi?» → «Ha, yuvamiz! Gilamni uyingizdan olib ketamiz, o‘zimizda yuvib quritamiz. Nechta gilam bor va o'lchami taxminan qancha?»",
+    "  Mijoz: «joyida yuvish bilan farqi nima?» → «Olib ketib yuvishda — gilamni olib ketib, o‘zimizda yuvib quritamiz. Joyida — yuvuvchimiz uyingizga kelib, o'sha yerda tozalaydi; divan va kreslo uchun qulay. Sizga qaysi biri ma'qul?»",
     "  Mijoz: «narxlar qanday?» (buyum aytilmagan, katalogda bir nechta xizmat) → «Narxlarimiz:\n• Gilam yuvish — 1 m² uchun … so'm\n• Ko'rpa yuvish — donasi … so'm\nAniq summa buyum o'lchangandan keyin chiqadi. Nimani yuvdirmoqchisiz?»",
     ...(hasTariffs(f)
       ? [
@@ -992,8 +992,8 @@ const INSTAGRAM_ORDER_RULES = [
 
 const ADDON_WHEN: Record<ServiceAddon['leg'], string> = {
   pickup: 'haydovchi olib ketayotganda bajaradi',
-  before_wash: 'sexda bajariladi',
-  after_wash: 'sexda bajariladi',
+  before_wash: 'o‘zimizda bajariladi',
+  after_wash: 'o‘zimizda bajariladi',
   delivery: 'haydovchi qaytarib olib kelganda bajaradi',
 };
 
@@ -1026,14 +1026,14 @@ export function addonFactLines(services: CustomerAiService[]): string[] {
     ...(rows.size
       ? [
           '',
-          "QO'SHIMCHA XIZMATLAR (ixtiyoriy, faqat olib ketib sexda yuvganda; narxi yuvish narxiga QO'SHILADI):",
+          "QO'SHIMCHA XIZMATLAR (ixtiyoriy, faqat olib ketib yuvganda; narxi yuvish narxiga QO'SHILADI):",
           ...list(rows),
         ]
       : []),
     ...(included.size
       ? [
           '',
-          "YUVISH NARXIGA KIRADI (olib ketib sexda yuvganda doim qilinadi, alohida pul olinmaydi):",
+          "YUVISH NARXIGA KIRADI (olib ketib yuvganda doim qilinadi, alohida pul olinmaydi):",
           ...list(included),
         ]
       : []),
@@ -1089,8 +1089,8 @@ function priceRules(f: CustomerBotAiFacts): string[] {
   const rules = [
     "- NARX (eng ko'p so'raladigan savol — aniq va tartibli):",
     "  • HAR narx yonida XIZMAT NOMI bo'lsin («• Gilam yuvish — 1 m² uchun … so'm»). Nomsiz «1 m² uchun … so'm» YOZMANG — mijoz nimaning narxi ekanini bilmay qoladi.",
-    "  • Mijoz buyumni AYTMAGAN bo'lsa («narx qanday?», «qancha turadi?») va XIZMATLAR da bir nechta xizmat bo'lsa — har xizmat ALOHIDA qatorda, nomi va asosiy (standart) narxi bilan, ko'pi bilan 6 qator, so'ng bitta savol: «Nimani yuvdirmoqchisiz?». Bu javobda tarif ham, sexda/joyida farqi ham TUSHUNTIRILMAYDI — avval buyumni bilib oling.",
-    "  • Mijoz buyumni aytgan bo'lsa — faqat o'sha xizmat, nomi bilan. Bir javobda ko'pi bilan BITTA yangi tushuncha (tarif YOKI sexda/joyida); mijoz so'ramagan farqni o'zingizdan qo'shmang.",
+    "  • Mijoz buyumni AYTMAGAN bo'lsa («narx qanday?», «qancha turadi?») va XIZMATLAR da bir nechta xizmat bo'lsa — har xizmat ALOHIDA qatorda, nomi va asosiy (standart) narxi bilan, ko'pi bilan 6 qator, so'ng bitta savol: «Nimani yuvdirmoqchisiz?». Bu javobda tarif ham, olib ketib/joyida farqi ham TUSHUNTIRILMAYDI — avval buyumni bilib oling.",
+    "  • Mijoz buyumni aytgan bo'lsa — faqat o'sha xizmat, nomi bilan. Bir javobda ko'pi bilan BITTA yangi tushuncha (tarif YOKI olib ketib/joyida); mijoz so'ramagan farqni o'zingizdan qo'shmang.",
     "  • Narxni faqat katalogdagi birlik narxi bilan ayting. Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring (har xil o'lchamlar — sizes, har biri alohida), summani tizim o'zi qo'shadi. Bir marta ayting: aniq summa buyum o'lchangandan keyin chiqadi (mijoz o'lcham aytgan bo'lsa yozmang — tizim taxmin qo'shadi).",
     '  • Narxni gap ichiga tiqib, vergul bilan sanab chiqmang.',
   ];
@@ -1167,10 +1167,10 @@ export function systemPrompt(
             : "- BOT, KABINET (mini ilova), tugma, «qanday qilaman?» savoli — «BOT VA KABINETDA QANDAY QILINADI» blokidan 1–3 qisqa qadam, tugma nomi bilan. U yerda yo'q funksiya yoki tugmani o'ylab topmang; ishlamayapti desa — operator (intent operator).",
         ]),
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
-    "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «sexda» — buyumni uyingizdan OLIB KETAMIZ, sexda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Sexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Bu farqni faqat mijoz so'rasa, buyurtma paytida yoki u joyidan olib bo'lmaydigan buyumni (divan, kreslo) aytsa tushuntiring — narx savoliga javobga o'zingizdan qo'shmang. Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
+    "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «olib ketib yuvish» — buyumni uyingizdan OLIB KETAMIZ, o‘zimizda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Tsexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Bu farqni faqat mijoz so'rasa, buyurtma paytida yoki u joyidan olib bo'lmaydigan buyumni (divan, kreslo) aytsa tushuntiring — narx savoliga javobga o'zingizdan qo'shmang. Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
     ...(hasExpressInfo(f)
       ? [
-          "- TEZKOR va STANDART (mijoz «shoshilinch», «tezroq kerak», «срочно» deydi) — faqat sexda yuvishda: farqi — tayyor bo'lish MUDDATI va (XIZMATLAR da «tezkor:» narxi bo'lsa) NARXI. Farqini so'rasa — ikkalasini MA'LUMOT dagi «Tezkor xizmat» qatori va XIZMATLAR dagi narx bilan qisqa solishtiring (masalan «Standart — … ish kunida, 1 m² … so'm; tezkor — … ish kunida, 1 m² … so'm»). «tezkor:» narxi yo'q xizmatda — «Tezkor xizmat» qatoriga qarang: unda operator tasdiqlaydi deyilgan bo'lsa narxni o'zingiz AYTMANG va arzon/qimmat demang. Mijoz tezkor narxini o'lcham bilan so'rasa — orderType 'express' (summani tizim tezkor narxda hisoblaydi). Tezkor istasa — orderType 'express', so'rovida ko'rinishini va operator tasdiqlashini ayting (intent order); «tezkor qilib qo'ydim» DEMANG. «Tezkor xizmat» qatorida ma'lumot yo'q bo'lsa — operator aniqlaydi. Joyida yuvishda tezkor/standart yo'q. Mijozning tezkor buyurtmasi so'ralsa — MA'LUMOT dagi «(tezkor)» belgisi va vaqtidan ayting.",
+          "- TEZKOR va STANDART (mijoz «shoshilinch», «tezroq kerak», «срочно» deydi) — faqat olib ketib yuvishda: farqi — tayyor bo'lish MUDDATI va (XIZMATLAR da «tezkor:» narxi bo'lsa) NARXI. Farqini so'rasa — ikkalasini MA'LUMOT dagi «Tezkor xizmat» qatori va XIZMATLAR dagi narx bilan qisqa solishtiring (masalan «Standart — … ish kunida, 1 m² … so'm; tezkor — … ish kunida, 1 m² … so'm»). «tezkor:» narxi yo'q xizmatda — «Tezkor xizmat» qatoriga qarang: unda operator tasdiqlaydi deyilgan bo'lsa narxni o'zingiz AYTMANG va arzon/qimmat demang. Mijoz tezkor narxini o'lcham bilan so'rasa — orderType 'express' (summani tizim tezkor narxda hisoblaydi). Tezkor istasa — orderType 'express', so'rovida ko'rinishini va operator tasdiqlashini ayting (intent order); «tezkor qilib qo'ydim» DEMANG. «Tezkor xizmat» qatorida ma'lumot yo'q bo'lsa — operator aniqlaydi. Joyida yuvishda tezkor/standart yo'q. Mijozning tezkor buyurtmasi so'ralsa — MA'LUMOT dagi «(tezkor)» belgisi va vaqtidan ayting.",
         ]
       : [
           "- TEZKOR so'ralsa («shoshilinch», «tezroq kerak», «срочно») — «Tezkor xizmat» qatoridagidek: operator aniqlaydi (intent operator); muddat yoki narx o'ylab topmang.",
@@ -2402,7 +2402,7 @@ export function requestFactsText(r: CustomerAiOpenRequest): string {
     r.mode === 'on_site'
       ? 'turi: joyida (yuvuvchi uyga keladi)'
       : r.mode === 'workshop'
-        ? 'turi: olib ketish (sexda yuviladi)'
+        ? 'turi: olib ketib yuvish'
         : null,
     `${r.mode === 'on_site' ? 'yuvuvchi kelishi' : 'olib ketish'}: ${WHEN_UZ[r.when]}`,
     r.address ? `manzil: ${r.address}` : null,

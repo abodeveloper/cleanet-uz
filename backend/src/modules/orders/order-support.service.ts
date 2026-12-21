@@ -570,7 +570,7 @@ export class OrderSupportService {
     const picked = wanted.filter((w) => w.count > 0);
     if (picked.length && order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
       throw new BadRequestException(
-        'Qo‘shimcha xizmat faqat sexda yuviladigan buyurtmada',
+        'Qo‘shimcha xizmat faqat olib ketib yuviladigan buyurtmada',
       );
     }
     const frozen = freezeOrderAddons(

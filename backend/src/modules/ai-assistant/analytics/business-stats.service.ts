@@ -220,7 +220,7 @@ export class BusinessStatsService {
            SELECT day, COUNT(*) AS n, SUM(total_amount) AS amount,
                   COUNT(*) FILTER (WHERE fulfillment_mode <> 'on_site' AND promised_at IS NOT NULL) AS promised,
                   -- «Vaqtida» = TAYYOR bo'lish muddatida qadoqlandi (ready_at),
-                  -- topshirish emas: mijoz tanlagan kech sana sexning kechikishi
+                  -- topshirish emas: mijoz tanlagan kech sana tsexning kechikishi
                   -- emas. Eski yozuvda ready_at yo'q — yopilish (zaxira).
                   COUNT(*) FILTER (WHERE fulfillment_mode <> 'on_site' AND promised_at IS NOT NULL
                                      AND COALESCE(ready_at, completed_at) <= promised_at) AS on_time,

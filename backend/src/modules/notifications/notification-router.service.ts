@@ -234,7 +234,7 @@ export class NotificationRouterService {
             body: facts(
               customerLine,
               `Yaratgan: ${who}`,
-              'Kelganda «Sexga qabul»da qabul qiling.',
+              'Kelganda «Tsexga qabul»da qabul qiling.',
             ),
             data: data(`customer_dropoff_waiting${variant}`),
           });
@@ -1149,8 +1149,8 @@ export class NotificationRouterService {
           reason === 'not_accepted'
             ? `Mijoz qabul qilmadi — buyurtma qaytdi — № ${n}`
             : reason === 'rework'
-              ? `Sexga qayta yuvishga buyum keldi — № ${n}`
-              : `Sexga buyurtma keldi — № ${n}`;
+              ? `Tsexga qayta yuvishga buyum keldi — № ${n}`
+              : `Tsexga buyurtma keldi — № ${n}`;
         const count = this.metaCount(event) ?? order.items?.length ?? 0;
         this.addAll(result, receivers, {
           category: NotificationCategory.TASK,
@@ -1177,7 +1177,7 @@ export class NotificationRouterService {
         this.addAll(result, receivers, {
           category: NotificationCategory.TASK,
           type: 'intake_pending',
-          title: `Sexga topshirish bekor qilindi — № ${n}`,
+          title: `Tsexga topshirish bekor qilindi — № ${n}`,
           body: facts(`Bekor qilgan: ${who}`, 'Buyumlar hali mashinada — qabul qilish kerak emas.'),
           data: data('intake_handover_undone'),
         });
@@ -1340,7 +1340,7 @@ export class NotificationRouterService {
           this.add(result, driverId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Buyurtma sexdan berildi — № ${n}`,
+            title: `Buyurtma tsexdan berildi — № ${n}`,
             body: facts(
               `Bergan: ${who}`,
               count > 0 ? `Buyumlar soni: ${count} ta` : null,
@@ -1358,7 +1358,7 @@ export class NotificationRouterService {
         this.addWatchers(result, watchers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Sex buyurtmani berdi — № ${n}`,
+          title: `Tsex buyurtmani berdi — № ${n}`,
           body: facts(`Bergan: ${who}`, 'Haydovchi qabulini kutmoqda.'),
           data: data('dispatch_staff_handed_watch'),
         });
@@ -1374,7 +1374,7 @@ export class NotificationRouterService {
         this.addAll(result, doers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Haydovchi buyurtmani sexdan kutmoqda — № ${n}`,
+          title: `Haydovchi buyurtmani tsexdan kutmoqda — № ${n}`,
           body: facts(
             `Kutayotgan: ${who}`,
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
@@ -1392,8 +1392,8 @@ export class NotificationRouterService {
         this.addWatchers(result, watchers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Haydovchi buyurtmani sexdan kutmoqda — № ${n}`,
-          body: facts(`Kutayotgan: ${who}`, 'Sex berishini kutmoqda.'),
+          title: `Haydovchi buyurtmani tsexdan kutmoqda — № ${n}`,
+          body: facts(`Kutayotgan: ${who}`, 'Tsex berishini kutmoqda.'),
           data: data('dispatch_driver_received_watch'),
         });
         break;
@@ -1411,7 +1411,7 @@ export class NotificationRouterService {
         this.addWatchers(result, staff, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Sexdan berildi — № ${n}`,
+          title: `Tsexdan berildi — № ${n}`,
           body: facts(
             `Yakunlagan: ${who}`,
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
@@ -1431,7 +1431,7 @@ export class NotificationRouterService {
           this.add(result, driverId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Sexdan berildi — № ${n}`,
+            title: `Tsexdan berildi — № ${n}`,
             body: facts(`Yakunlagan: ${who}`, 'Yo‘lga chiqishingiz mumkin.'),
             data: data('dispatch_confirmed_driver'),
           });
@@ -1464,7 +1464,7 @@ export class NotificationRouterService {
               this.add(result, driverId, {
                 category: NotificationCategory.TASK,
                 type: event.activityType,
-                title: `Sex buyurtmani berishni bekor qildi — № ${n}`,
+                title: `Tsex buyurtmani berishni bekor qildi — № ${n}`,
                 body: facts(`Bekor qilgan: ${who}`, 'Yana kutishingiz mumkin.'),
                 data: data('dispatch_undone_staff'),
               });
@@ -1477,7 +1477,7 @@ export class NotificationRouterService {
           this.addAll(result, doers, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Haydovchi sexdan olishni bekor qildi — № ${n}`,
+            title: `Haydovchi tsexdan olishni bekor qildi — № ${n}`,
             body: facts(
               `Bekor qilgan: ${who}`,
               'Kerak bo‘lsa yana berib yuboring.',
@@ -2273,7 +2273,7 @@ export class NotificationRouterService {
           this.addAll(result, [driverId], {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: `Buyum sexga yetib kelmadi — № ${n}`,
+            title: `Buyum tsexga yetib kelmadi — № ${n}`,
             body: facts(
               event.shortId ? `Buyum: ${event.shortId}` : null,
               customerLine,
@@ -2289,7 +2289,7 @@ export class NotificationRouterService {
         this.addWatchers(result, supervisors, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Buyum sexga yetib kelmadi — № ${n}`,
+          title: `Buyum tsexga yetib kelmadi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,

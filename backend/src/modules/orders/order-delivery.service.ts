@@ -194,7 +194,7 @@ export class OrderDeliveryService {
       (order.workshopReleasedAt || order.workshopDispatchDriverAt)
     ) {
       throw new BadRequestException(
-        'Buyum allaqachon haydovchiga berilgan — almashtirishdan oldin sexdan berishni bekor qiling',
+        'Buyum allaqachon haydovchiga berilgan — almashtirishdan oldin tsexdan berishni bekor qiling',
       );
     }
 
@@ -521,14 +521,14 @@ export class OrderDeliveryService {
     const order = await this.support.loadOrderWithItems(id);
 
     if (!order.returnHandedAt) {
-      throw new BadRequestException('Bu buyurtma sexga qaytarilmagan');
+      throw new BadRequestException('Bu buyurtma tsexga qaytarilmagan');
     }
     if (order.deliveryDriverId && order.deliveryDriverId !== user.userId) {
       throw new ForbiddenException('Bu yetkazish vazifasi sizga tayinlanmagan');
     }
     if (order.status !== OrderLifecycleStatus.PENDING_INTAKE) {
       throw new BadRequestException(
-        'Sex allaqachon qabul qildi — bekor qilib bo‘lmaydi',
+        'Tsex allaqachon qabul qildi — bekor qilib bo‘lmaydi',
       );
     }
 
@@ -542,7 +542,7 @@ export class OrderDeliveryService {
       live.every((i) => i.itemStatus === OrderLifecycleStatus.PENDING_INTAKE);
     if (!allPending || live.length !== (order.items ?? []).length) {
       throw new BadRequestException(
-        'Sex allaqachon qabul qila boshlagan — bekor qilib bo‘lmaydi',
+        'Tsex allaqachon qabul qila boshlagan — bekor qilib bo‘lmaydi',
       );
     }
 
@@ -1132,9 +1132,9 @@ export class OrderDeliveryService {
       const waitingDriver = !order.workshopDispatchDriverAt;
       throw new BadRequestException(
         waitingStaff && waitingDriver
-          ? 'Avval sex berishi va haydovchi qabul qilishi kerak'
+          ? 'Avval tsex berishi va haydovchi qabul qilishi kerak'
           : waitingStaff
-            ? 'Sex hali buyurtmani bermagan'
+            ? 'Tsex hali buyurtmani bermagan'
             : 'Haydovchi hali qabulni tasdiqlamagan',
       );
     }

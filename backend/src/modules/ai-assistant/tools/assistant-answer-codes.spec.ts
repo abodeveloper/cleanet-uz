@@ -3,8 +3,8 @@ import { humanizeCodes } from './assistant-answer-codes';
 describe('javobdagi ichki kodlar o‘zbekcha nomga', () => {
   it('qavs ichidagi kod olib tashlanadi (nom oldida bor)', () => {
     expect(
-      humanizeCodes('#2 — sexga qabul qilinishi kutilmoqda (pending_intake).'),
-    ).toBe('№\u00a02 — sexga qabul qilinishi kutilmoqda.');
+      humanizeCodes('#2 — tsexga qabul qilinishi kutilmoqda (pending_intake).'),
+    ).toBe('№\u00a02 — tsexga qabul qilinishi kutilmoqda.');
     expect(
       humanizeCodes('Hozir yuvishda (washing) turgan buyurtmalar yo‘q.'),
     ).toBe('Hozir yuvishda turgan buyurtmalar yo‘q.');
@@ -13,7 +13,7 @@ describe('javobdagi ichki kodlar o‘zbekcha nomga', () => {
   it('jadval va matndagi kod — nom bilan', () => {
     expect(
       humanizeCodes('| #2 | 02.11.2026 | pending_intake | 360 000 so‘m |'),
-    ).toBe('| №\u00a02 | 02.11.2026 | sexga qabul kutmoqda | 360 000 so‘m |');
+    ).toBe('| №\u00a02 | 02.11.2026 | tsexga qabul kutmoqda | 360 000 so‘m |');
     expect(
       humanizeCodes('Bekor qilish huquqi: company_admin, manager, operator.'),
     ).toBe('Bekor qilish huquqi: korxona rahbari, menejer, operator.');
@@ -21,7 +21,7 @@ describe('javobdagi ichki kodlar o‘zbekcha nomga', () => {
       'asosiy sabab kiritish xatosi',
     );
     expect(humanizeCodes('Ruxsat: `intake_confirm`')).toBe(
-      'Ruxsat: «Sexga qabul qilish»',
+      'Ruxsat: «Tsexga qabul qilish»',
     );
   });
 

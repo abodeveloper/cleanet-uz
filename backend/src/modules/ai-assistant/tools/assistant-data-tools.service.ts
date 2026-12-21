@@ -1077,13 +1077,13 @@ export class AssistantDataToolsService {
       `- Bugun yopilgan: ${d.todayCompleted}`,
       `- Bugun yangi mijozlar: ${d.todayNewCustomers}`,
       money ? `- Bugungi kirim: ${formatSom(d.todayRevenue)}` : '',
-      `- Ochiq buyurtmalar (jami): ${d.pendingOrders} (sex: ${d.pendingWorkshop}, joyida: ${d.pendingOnSite})`,
+      `- Ochiq buyurtmalar (jami): ${d.pendingOrders} (tsex: ${d.pendingWorkshop}, joyida: ${d.pendingOnSite})`,
       `- Jami buyurtmalar: ${d.totalOrders}, yopilgan: ${d.completedOrders}`,
       `- Mijozlar: ${d.totalCustomers}`,
       money ? `- Jami daromad (to‘langan): ${formatSom(d.totalRevenue)}` : '',
       debt ? `- Jami qarz: ${formatSom(d.totalDebt)}` : '',
       money ? `- Jami kechilgan: ${formatSom(d.totalWaived)}` : '',
-      `- Sex KPI buyumlari (yuvilgan): ${d.washerKpiItems}`,
+      `- Tsex KPI buyumlari (yuvilgan): ${d.washerKpiItems}`,
       money
         ? ''
         : '- Pul ko‘rsatkichlari (tushum, daromad) bu lavozimga ko‘rsatilmaydi — so‘ralsa shuni ayting, raqam aytmang.',
@@ -1873,7 +1873,7 @@ export class AssistantDataToolsService {
   ): string {
     const s = workshop.summary;
     return [
-      'Sex / ish doskasi:',
+      'Tsex / ish doskasi:',
       `- Yuvish navbati: ${s.washQueued}, yuvilyapti: ${s.washing} (yuvuvchi: ${s.washersWorking}/${s.washersTotal})`,
       `- Qo‘shimcha ishda (masalan, dazmol): ${workshop.steps.before_work + workshop.steps.after_work}, quriyapti: ${workshop.steps.drying}`,
       `- Qadoqlash navbati: ${workshop.steps.pack_queue}, qadoqlanyapti: ${s.packaging} (qadoqlovchi: ${s.packagersWorking}/${s.packagersTotal})`,
@@ -1886,7 +1886,7 @@ export class AssistantDataToolsService {
         : null,
       'Buyurtmalar badge:',
       `- Shoshilinch: ${ops.urgent}, ochiq: ${ops.open}, tezkor: ${ops.express}, kechikkan: ${ops.overdue}`,
-      ops.intake != null ? `- Sexga qabul: ${ops.intake}` : null,
+      ops.intake != null ? `- Tsexga qabul: ${ops.intake}` : null,
       ops.ready != null
         ? `- Tayyor: ${ops.ready}${ops.readyOverdue != null ? ` (kechikkan ${ops.readyOverdue})` : ''}`
         : null,
@@ -2026,7 +2026,7 @@ export class AssistantDataToolsService {
       (c) => `- № ${c.orderNumber ?? '?'} · ${this.safeText(c.serviceName, 32)}`,
     );
     return [
-      `Ochiq qayta yuvish: ${byItem.size} ta buyum (sex doskasidan).`,
+      `Ochiq qayta yuvish: ${byItem.size} ta buyum (tsex doskasidan).`,
       ...(lines.length ? lines : ['- Hozir ochiq qayta yuvish yo‘q.']),
     ].join('\n');
   }

@@ -368,7 +368,7 @@ export class VehiclesController {
   /** Hududlar (geozona) — xaritada chiziladi; «Sex» sex nuqtasidan o'zi. */
   @Get('zones')
   @Roles(...VIEWER_ROLES)
-  @ApiOperation({ summary: 'Hududlar (geozona): sex, baza va boshqa joylar' })
+  @ApiOperation({ summary: 'Hududlar (geozona): tsex, baza va boshqa joylar' })
   listZones() {
     return this.zones.list();
   }
