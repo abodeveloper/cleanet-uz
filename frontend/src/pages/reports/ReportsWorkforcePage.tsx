@@ -56,6 +56,8 @@ import {
 import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
+import { positionKey, WORKSHOP_POSITION } from "@/modules/users/position";
+import { workshopSummary } from "@/modules/reports/workshop-summary";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
 import { ChannelScopeTabs } from "@/components/reports/ChannelScopeTabs";
 import { WorkforceJobSections } from "@/components/reports/WorkforceJobSections";
@@ -71,26 +73,30 @@ function PayMetricCard(props: ComponentProps<typeof MetricCard>) {
   return staffPay ? <MetricCard {...props} /> : null;
 }
 
-const ROLE_ORDER_ALL: WorkforceRow["role"][] = [
-  "washer",
+/**
+ * Tablar LAVOZIM bo'yicha: yuvuvchi va qadoqlovchi — bitta «Tsex xodimi»
+ * (`positionKey`, egasi 2026-12-21). Kim qaysi ishni qilgani — tepadagi
+ * «Ish turi bo'yicha» bo'limida; ikki tab bir odamni ish turiga qarab emas,
+ * saqlangan roliga qarab ajratardi (yuvib, qadoqlaydigan — faqat birida).
+ */
+const ROLE_ORDER_ALL: string[] = [
+  WORKSHOP_POSITION,
   "on_site_washer",
-  "packager",
   "driver",
   "operator",
   "cashier",
   "manager",
 ];
 
-const ROLE_ORDER_WORKSHOP: WorkforceRow["role"][] = [
-  "washer",
-  "packager",
+const ROLE_ORDER_WORKSHOP: string[] = [
+  WORKSHOP_POSITION,
   "driver",
   "operator",
 ];
 
-const ROLE_ORDER_ON_SITE: WorkforceRow["role"][] = ["on_site_washer"];
+const ROLE_ORDER_ON_SITE: string[] = ["on_site_washer"];
 
-function rolesForScope(scope: ChannelScope): WorkforceRow["role"][] {
+function rolesForScope(scope: ChannelScope): string[] {
   if (scope === "workshop") return ROLE_ORDER_WORKSHOP;
   if (scope === "on_site") return ROLE_ORDER_ON_SITE;
   return ROLE_ORDER_ALL;
@@ -117,7 +123,7 @@ function fmtDelta(n: number, asMoney = false) {
 
 export function ReportsWorkforcePage() {
   const { t } = useTranslation();
-  const { roles } = useLabels();
+  const { positions } = useLabels();
   const [range, setRange] = useState<DateRangeValue>({
     period: "thisMonth",
     dateFrom: "",
@@ -136,7 +142,7 @@ export function ReportsWorkforcePage() {
       (role) =>
         // Menejer tabi faqat maoshdan iborat — maosh yopiq bo'lsa kerak emas.
         (staffPay || role !== "manager") &&
-        data.rows.some((r) => r.role === role),
+        data.rows.some((r) => positionKey(r.role) === role),
     );
   }, [data, channelScope, staffPay]);
 
@@ -200,7 +206,7 @@ export function ReportsWorkforcePage() {
 
   const [activeRole, setActiveRole] = useState<string>("");
   const tabValue =
-    activeRole && rolesWithData.includes(activeRole as WorkforceRow["role"])
+    activeRole && rolesWithData.includes(activeRole)
       ? activeRole
       : (rolesWithData[0] ?? "");
 
@@ -229,7 +235,7 @@ export function ReportsWorkforcePage() {
               rows={
                 data?.rows.map((row) => ({
                   Xodim: row.workerName,
-                  Rol: roles[row.role] ?? row.role,
+                  Rol: positions[row.role] ?? row.role,
                   "Asosiy oylik": row.baseAmount,
                   "Ish bo‘yicha haq": row.variableAmount,
                   Jami: row.earned,
@@ -479,7 +485,7 @@ export function ReportsWorkforcePage() {
                   <TabsList className={segmentTabsList}>
                     {rolesWithData.map((role) => {
                       const count = data.rows.filter(
-                        (r) => r.role === role,
+                        (r) => positionKey(r.role) === role,
                       ).length;
                       return (
                         <TabsTrigger
@@ -487,7 +493,7 @@ export function ReportsWorkforcePage() {
                           value={role}
                           className={segmentTabsTrigger}
                         >
-                          {roles[role] ?? role}
+                          {positions[role] ?? role}
                           <span className={segmentTabsCountBadge}>{count}</span>
                         </TabsTrigger>
                       );
@@ -496,7 +502,7 @@ export function ReportsWorkforcePage() {
                 </div>
 
                 {rolesWithData.map((role) => {
-                  const rows = data.rows.filter((r) => r.role === role);
+                  const rows = data.rows.filter((r) => positionKey(r.role) === role);
                   return (
                     <TabsContent
                       key={role}
@@ -538,7 +544,8 @@ function RoleSection({
   role,
   rows,
   summary}: {
-  role: WorkforceRow["role"];
+  /** Lavozim kaliti (`positionKey`): tsexdagilar — `workshop`. */
+  role: string;
   rows: WorkforceRow[];
   summary: WorkforceRoleSummaries;
 }) {
@@ -546,7 +553,7 @@ function RoleSection({
   const navigate = useNavigate();
 
   const isProduction =
-    role === "washer" || role === "packager" || role === "on_site_washer";
+    role === WORKSHOP_POSITION || role === "on_site_washer";
   const isDriver = role === "driver";
   const isOperator = role === "operator";
   const isCashier = role === "cashier";
@@ -555,11 +562,13 @@ function RoleSection({
   const payOnly = !isProduction && !isDriver && !isOperator && !isCashier;
   const { staffPay } = useManagerAccess();
   const participateLabel =
-    role === "washer" || role === "on_site_washer"
+    role === "on_site_washer"
       ? t("reports.workforce.itemsParticipatedWasher")
-      : role === "packager"
-        ? t("reports.workforce.itemsParticipatedPackager")
-        : t("reports.workforce.itemsParticipated");
+      : t("reports.workforce.itemsParticipated");
+  const workshop = useMemo(
+    () => (role === WORKSHOP_POSITION ? workshopSummary(rows) : null),
+    [role, rows],
+  );
 
   const ranked = useMemo((): RankRow[] => {
     const mapped = rows.map((r) => {
@@ -703,51 +712,51 @@ function RoleSection({
 
   return (
     <div className="space-y-5">
-      {role === "washer" && (
+      {workshop && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <PayMetricCard
             label={t("reports.workforce.pay")}
-            value={formatMoney(summary.washer.totalPay)}
+            value={formatMoney(workshop.totalPay)}
             icon={Wallet}
             tone="green"
             hint={t("reports.workforce.hintPay")}
           />
           <MetricCard
-            label={t("reports.workforce.itemsParticipatedWasher")}
-            value={summary.washer.itemsParticipated}
+            label={t("reports.workforce.itemsParticipated")}
+            value={workshop.itemsParticipated}
             icon={PackageCheck}
             tone="blue"
             sub={t("reports.workforce.workShareSub", {
-              share: summary.washer.workShare})}
+              share: workshop.workShare})}
             hint={t("reports.workforce.hintItemsParticipated")}
           />
           <MetricCard
             label={t("reports.workforce.rewash")}
-            value={fmtPct(summary.washer.avgRewashRate)}
+            value={fmtPct(workshop.avgRewashRate)}
             icon={RotateCcw}
             tone="violet"
             hint={t("reports.workforce.hintRewash")}
           />
           <MetricCard
+            label={t("reports.workforce.ordersStored")}
+            value={workshop.ordersStored}
+            icon={Archive}
+            tone="amber"
+            hint={t("reports.workforce.hintStored")}
+          />
+          <MetricCard
             label={t("reports.workforce.measureSqm")}
-            value={Number(summary.washer.measureSqm).toLocaleString()}
+            value={Number(workshop.measureSqm).toLocaleString()}
             icon={Ruler}
             tone="teal"
             hint={t("reports.workforce.hintMeasureSqm")}
           />
           <MetricCard
             label={t("reports.workforce.measureKg")}
-            value={Number(summary.washer.measureKg).toLocaleString()}
+            value={Number(workshop.measureKg).toLocaleString()}
             icon={Scale}
             tone="teal"
             hint={t("reports.workforce.hintMeasureKg")}
-          />
-          <MetricCard
-            label={t("reports.workforce.workerCount")}
-            value={summary.washer.workerCount}
-            icon={UsersRound}
-            tone="blue"
-            hint={t("reports.hints.workerCount")}
           />
         </div>
       )}
@@ -797,55 +806,6 @@ function RoleSection({
             icon={UsersRound}
             tone="blue"
             hint={t("reports.hints.workerCount")}
-          />
-        </div>
-      )}
-
-      {role === "packager" && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <PayMetricCard
-            label={t("reports.workforce.pay")}
-            value={formatMoney(summary.packager.totalPay)}
-            icon={Wallet}
-            tone="green"
-            hint={t("reports.workforce.hintPay")}
-          />
-          <MetricCard
-            label={t("reports.workforce.itemsParticipatedPackager")}
-            value={summary.packager.itemsParticipated}
-            icon={Package}
-            tone="blue"
-            sub={t("reports.workforce.workShareSub", {
-              share: summary.packager.workShare})}
-            hint={t("reports.workforce.hintItemsParticipated")}
-          />
-          <MetricCard
-            label={t("reports.workforce.rewash")}
-            value={fmtPct(summary.packager.avgRewashRate)}
-            icon={RotateCcw}
-            tone="violet"
-            hint={t("reports.workforce.hintRewash")}
-          />
-          <MetricCard
-            label={t("reports.workforce.ordersStored")}
-            value={summary.packager.ordersStored}
-            icon={Archive}
-            tone="amber"
-            hint={t("reports.workforce.hintStored")}
-          />
-          <MetricCard
-            label={t("reports.workforce.measureSqm")}
-            value={Number(summary.packager.measureSqm).toLocaleString()}
-            icon={Ruler}
-            tone="teal"
-            hint={t("reports.workforce.hintMeasureSqm")}
-          />
-          <MetricCard
-            label={t("reports.workforce.measureKg")}
-            value={Number(summary.packager.measureKg).toLocaleString()}
-            icon={Scale}
-            tone="teal"
-            hint={t("reports.workforce.hintMeasureKg")}
           />
         </div>
       )}

@@ -54,7 +54,7 @@ import { CsvExportButton } from "@/components/common/CsvExportButton";
 
 export function ReportsFinancePage() {
   const { t } = useTranslation();
-  const { expenseCategories, paymentMethods, roles } = useLabels();
+  const { expenseCategories, paymentMethods, roles, positions } = useLabels();
   const [range, setRange] = useState<DateRangeValue>({
     period: "thisMonth",
     dateFrom: "",
@@ -99,15 +99,15 @@ export function ReportsFinancePage() {
           value: Number(structure.byRole.driver.amount),
           colorVar: "var(--c1)"},
         {
-          key: "washer",
-          label: roles.washer ?? t("reports.finance.roleWasher"),
-          value: Number(structure.byRole.washer.amount),
+          // Yuvuvchi + qadoqlovchi — bitta «Tsex xodimi» (egasi 2026-12-21):
+          // saqlangan rol — asosiy ishi, qadoqlagan yuvuvchining haqi
+          // «Yuvuvchi» bo'lagiga tushib, ish turini noto'g'ri ko'rsatardi.
+          key: "workshop",
+          label: positions.workshop,
+          value:
+            Number(structure.byRole.washer.amount) +
+            Number(structure.byRole.packager.amount),
           colorVar: "var(--c3)"},
-        {
-          key: "packager",
-          label: roles.packager ?? t("reports.finance.rolePackager"),
-          value: Number(structure.byRole.packager.amount),
-          colorVar: "var(--c4)"},
         {
           key: "operator",
           label: roles.operator ?? t("reports.finance.roleOperator"),

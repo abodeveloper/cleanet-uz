@@ -302,7 +302,11 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
   rulebook sections follow the job — rule «money, plan, rule and grant follow the JOB; attendance, AI
   and penalty types follow the PERSON». Step 2 (2026-12-21): attendance chips and AI role limits
   show one «Tsex xodimi» (`positionChoices`; storage keeps both keys); penalty types were already
-  the same for both. Still per stored role: pay defaults, report «Lavozim bo‘yicha» tabs.
+  the same for both. Step 3 (2026-12-21): report «Lavozim bo‘yicha» has one «Tsex xodimi» tab (`positionKey`;
+  cards from `workshopSummary`, the same sums as the server's `buildRoleSummaries`) and the finance «pay structure»
+  chart one «Tsex xodimi» slice — a washer who packs was filed under «Yuvuvchi» by stored role. Pay itself already
+  follows the job: each work log is paid by its own type (`logMeasureAndEarn(…, log.role, …)`). The server still
+  returns `roleSummaries.washer/packager` and `structure.byRole.washer/packager` (frozen mobile).
 - Rejected: a new `workshop_worker` role in the enum — the frozen mobile app and ~800 role checks would break, and
   the job split for statistics would be lost; renaming both labels everywhere — work history would no longer tell
   who washed and who packed.
