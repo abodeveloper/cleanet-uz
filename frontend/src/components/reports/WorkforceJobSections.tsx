@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
+import { UserAvatar } from "@/components/common";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -138,6 +139,7 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
                     onClick={() => open(r.workerId)}
                     className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40"
                   >
+                    <UserAvatar fullName={r.workerName} avatarUrl={r.avatarUrl} className="size-9 shrink-0" />
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="truncate font-medium">{r.workerName}</p>
                       <p className="text-sm text-muted-foreground">
@@ -188,7 +190,12 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
                       className="cursor-pointer"
                       onClick={() => open(r.workerId)}
                     >
-                      <TableCell className="pl-4 font-medium">{r.workerName}</TableCell>
+                      <TableCell className="pl-4 font-medium">
+                        <span className="flex items-center gap-3">
+                          <UserAvatar fullName={r.workerName} avatarUrl={r.avatarUrl} className="size-8 shrink-0" />
+                          {r.workerName}
+                        </span>
+                      </TableCell>
                       <TableCell className="text-right font-semibold tabular-nums">
                         {r.itemsCounted}
                       </TableCell>

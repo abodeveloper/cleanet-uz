@@ -84,7 +84,7 @@ function LineCard({ data, lineId, title }: { data: WashLinesOverview; lineId: st
         <span className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border/70 pt-4">
           <span className="flex pl-2">
             {workers.slice(0, AVATARS).map((w) => (
-              <UserAvatar key={w.id} fullName={w.fullName} className="-ml-2 size-8 ring-2 ring-card" />
+              <UserAvatar key={w.id} fullName={w.fullName} avatarUrl={w.avatarUrl} className="-ml-2 size-8 ring-2 ring-card" />
             ))}
             {workers.length > AVATARS ? (
               <span className="-ml-2 flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold ring-2 ring-card">

@@ -59,6 +59,7 @@ import { useLabels } from "@/i18n/useLabels";
 import { positionKey, WORKSHOP_POSITION } from "@/modules/users/position";
 import { workshopSummary } from "@/modules/reports/workshop-summary";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
+import { UserAvatar } from "@/components/common/UserAvatar";
 import { ChannelScopeTabs } from "@/components/reports/ChannelScopeTabs";
 import { WorkforceJobSections } from "@/components/reports/WorkforceJobSections";
 import {
@@ -529,6 +530,7 @@ export function ReportsWorkforcePage() {
 type RankRow = {
   workerId: string;
   workerName: string;
+  avatarUrl?: string | null;
   primary: number;
   primaryLabel: string;
   share: number | null;
@@ -618,6 +620,7 @@ function RoleSection({
       return {
         workerId: r.workerId,
         workerName: r.workerName,
+        avatarUrl: r.avatarUrl,
         primary,
         primaryLabel,
         share: null as number | null,
@@ -1044,8 +1047,15 @@ function RoleSection({
                           </span>
                         </TableCell>
                         <TableCell>
-                          <span className="font-medium transition-colors group-hover:text-primary">
-                            {r.workerName}
+                          <span className="flex items-center gap-3">
+                            <UserAvatar
+                              fullName={r.workerName}
+                              avatarUrl={r.avatarUrl}
+                              className="size-8 shrink-0"
+                            />
+                            <span className="whitespace-nowrap font-medium transition-colors group-hover:text-primary">
+                              {r.workerName}
+                            </span>
                           </span>
                         </TableCell>
                         {primaryCol && (

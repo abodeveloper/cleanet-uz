@@ -156,6 +156,7 @@ export type EmployeeRole =
 export interface WorkforceRow {
   workerId: string;
   workerName: string;
+  avatarUrl?: string | null;
   role: EmployeeRole;
   workCount: string;
   totalMeasure: string;
@@ -257,6 +258,7 @@ export type WorkforceJob = 'washer' | 'packager' | 'on_site_washer' | 'extra';
 export interface WorkforceJobRow {
   workerId: string;
   workerName: string;
+  avatarUrl?: string | null;
   job: WorkforceJob;
   /** Faqat `extra`: katalogdagi ish («Dazmol»). */
   workId: string | null;

@@ -70,7 +70,7 @@ export function WorkshopJobsTable({ data }: { data: WashLinesOverview }) {
               <TableRow key={w.id}>
                 <TableCell>
                   <span className="flex items-center gap-3">
-                    <UserAvatar fullName={w.fullName} className="size-9 shrink-0" />
+                    <UserAvatar fullName={w.fullName} avatarUrl={w.avatarUrl} className="size-9 shrink-0" />
                     <span className="font-semibold">{w.fullName}</span>
                   </span>
                 </TableCell>
@@ -89,7 +89,7 @@ export function WorkshopJobsTable({ data }: { data: WashLinesOverview }) {
           <li key={w.id}>
             <Card className="space-y-3 p-4">
               <span className="flex items-center gap-3">
-                <UserAvatar fullName={w.fullName} className="size-9 shrink-0" />
+                <UserAvatar fullName={w.fullName} avatarUrl={w.avatarUrl} className="size-9 shrink-0" />
                 <span className="min-w-0 flex-1 font-semibold">{w.fullName}</span>
               </span>
               {columns.map((c) => (

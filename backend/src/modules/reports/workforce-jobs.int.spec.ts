@@ -27,6 +27,7 @@ let washerId: string;
 type JobRow = {
   workerId: string;
   workerName: string;
+  avatarUrl: string | null;
   job: string;
   workId: string | null;
   workName: string | null;
@@ -80,8 +81,8 @@ beforeAll(async () => {
     .save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov' }));
 
   const [cashier] = await ds.query(
-    `INSERT INTO users (company_id, full_name, phone, password_hash, role)
-     VALUES ($1, 'Kassir Malika', '+998900000101', 'x', 'cashier') RETURNING id`,
+    `INSERT INTO users (company_id, full_name, phone, password_hash, role, avatar_url)
+     VALUES ($1, 'Kassir Malika', '+998900000101', 'x', 'cashier', 'avatars/malika.jpg') RETURNING id`,
     [COMPANY],
   );
   const [washer] = await ds.query(
@@ -214,6 +215,9 @@ it('qator — ish yozuvining turi bo‘yicha, lavozim emas; qo‘shimcha ish nom
   });
   // Yuvish/qadoqlashda ish nomi bo'lmaydi.
   expect(wash.workId).toBeNull();
+  // Jadvalda doirachada xodim rasmi chiqadi, faqat harf emas.
+  expect(mine.every((r) => r.avatarUrl === 'avatars/malika.jpg')).toBe(true);
+  expect(rows.find((r) => r.workerId === washerId)?.avatarUrl).toBeNull();
 });
 
 it('qaytgan ish alohida sanaladi, yig‘indi xodimning jami ishiga teng', async () => {
