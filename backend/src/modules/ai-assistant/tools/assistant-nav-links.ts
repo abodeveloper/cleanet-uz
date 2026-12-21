@@ -185,7 +185,7 @@ const PAGES: PageDef[] = [
   { href: '/workshop/overview', label: 'Umumiy', roles: ADMIN_OP },
   {
     href: '/workshop/lines',
-    label: 'Yuvish bo‘limlari',
+    label: 'Tsex sozlamalari',
     roles: [UserRole.COMPANY_ADMIN],
   },
   { href: '/users', label: 'Xodimlar', roles: [UserRole.COMPANY_ADMIN] },

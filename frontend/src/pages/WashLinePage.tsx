@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, MapPin, Pencil, Shirt, Split, Users } from 'lucide-react';
+import { ChevronRight, MapPin, Pencil, Plus, Shirt, Split, Users } from 'lucide-react';
 import {
   ConfirmDialog,
   DetailFacts,
@@ -10,28 +10,30 @@ import {
   EmptyState,
   InfoCallout,
   LoadingState,
-  UserAvatar,
 } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { ItemPathDialog } from '@/components/services/ItemPathDialog';
 import { ServiceCategoryDialog } from '@/components/services/ServiceCategoryDialog';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
 import { PolicyOption } from '@/components/services/WashLinePolicyPick';
-import { WashLineWorkerDialog } from '@/components/services/WashLineWorkerDialog';
+import { AddLineWorkerDialog, LineStaff } from '@/components/services/LineStaff';
+import { JOB_CHIP } from '@/components/services/job-tone';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
+import { cn } from '@/lib/utils';
 import {
+  ALL_LINES,
   AREA_NOT_ASKED,
   DEFAULT_AREA_ID,
   LOOSE_LINE,
   groupServiceCategories,
   kindPath,
-  lineTeam,
   lineWorkers,
   missingWashLineJobs,
   policyConflicts,
   useChangeWashLines,
+  useSetDefaultPolicy,
   useDeleteServiceCategory,
   usePlaceAreas,
   useServiceCatalog,
@@ -82,24 +84,25 @@ function PlaceValue({ areas, lineId, stage, t }: { areas: PlaceAreasOverview; li
   );
 }
 
-const STEP = 'rounded-md bg-muted px-2 py-1';
+const STEP = 'inline-block rounded-md px-2 py-1 font-medium';
+const DRY = 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300';
 
 /** Yo'ldagi bitta qadam; qo'shimcha ish — qachon qilinishi va kim qilishi bilan. */
 function Step({ row, categoryKey, t }: { row: LineTeamRow; categoryKey: string; t: Translate }) {
   if (row.kind === 'job') {
-    return <span className={STEP}>{t(`washLines.job.${row.job}`)}</span>;
+    return <span className={cn(STEP, JOB_CHIP[row.job])}>{t(`washLines.job.${row.job}`)}</span>;
   }
   const who = row.people.map((w) => w.fullName).join(', ');
   return (
-    <span className={STEP}>
+    <span className={cn(STEP, JOB_CHIP.work)}>
       {row.work.name}
       {row.work.optionalKeys.includes(categoryKey) ? (
-        <span className="text-muted-foreground">
+        <span className="font-normal opacity-80">
           {' '}
           {t(row.work.usualKeys?.includes(categoryKey) ? 'serviceAddons.usualShort' : 'washLines.optional')}
         </span>
       ) : null}
-      <span className="text-muted-foreground"> · {who || t(`washLines.workFallback.${row.work.leg}`)}</span>
+      <span className="font-normal opacity-80"> · {who || t(`washLines.workFallback.${row.work.leg}`)}</span>
     </span>
   );
 }
@@ -120,12 +123,14 @@ function Items({
   return (
     <ul className="-my-3 divide-y divide-border/70">
       {items.map((c) => (
-        <li key={c.key} data-kind={c.name} className="relative flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4">
-          <span className="flex min-h-9 min-w-0 items-center gap-2.5 max-sm:pr-24 sm:w-48 sm:shrink-0">
+        // Nom va «Yo‘l» tepada, yo‘l pastda: yonma-yon turganda bo‘lim
+        // sahifasining tor ustunida qadamlar har qatorga bittadan tushardi.
+        <li key={c.key} data-kind={c.name} className="relative space-y-2 py-3">
+          <span className="flex min-h-9 min-w-0 items-center gap-2.5 pr-24">
             <ServiceArt flat name={c.name} kind={c.kind} size={28} />
-            <span className="truncate text-sm font-medium">{c.name}</span>
+            <span className="truncate text-sm font-semibold">{c.name}</span>
           </span>
-          <ol className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs">
+          <ol className="flex min-w-0 flex-wrap items-center gap-1.5 pl-[38px] text-xs">
             {kindPath(data, lineId, c.key).map((row, i) => (
               <Fragment key={row.kind === 'job' ? row.job : row.work.key}>
                 {i ? (
@@ -141,9 +146,9 @@ function Items({
                     <li aria-hidden className="text-muted-foreground/60">
                       <ChevronRight className="size-3.5" />
                     </li>
-                    <li className={STEP}>
+                    <li className={cn(STEP, DRY)}>
                       {t('servicesPage.category.drying')}{' '}
-                      <span className="text-muted-foreground">{formatDurationMinutes(c.dryingMinutes, t)}</span>
+                      <span className="ml-1 font-normal opacity-80">{formatDurationMinutes(c.dryingMinutes, t)}</span>
                     </li>
                   </>
                 ) : null}
@@ -155,7 +160,7 @@ function Items({
             type="button"
             variant="outline"
             size="sm"
-            className="shrink-0 max-sm:absolute max-sm:right-0 max-sm:top-2"
+            className="absolute right-0 top-3"
             onClick={() => onEditPath(c.key)}
           >
             <Pencil className="size-3.5" />
@@ -168,80 +173,45 @@ function Items({
 }
 
 /**
- * Bo'limning ko'p vazifa siyosati — pasport «Xodimlar» ichida.
- * Xodim dialogidagi checkbox qatorlari (JobRow) bilan bir uslub.
+ * «Bitta xodim ham yuvib, ham qadoqlay oladimi?» — faqat bo‘limda, ikki
+ * variant (egasi, 2026-12-21). Korxona darajasidagi «Vazifalar taqsimoti» va
+ * «Korxona sozlamasi» varianti olib tashlandi: bir savol ikki joyda edi.
+ * Bo‘lim o‘zi tanlamagan bo‘lsa (`null`), serverdagidek korxona qiymati
+ * amalda — u belgilangan holda ko‘rinadi, bosilsa bo‘limga yoziladi.
+ * Bo‘lim ochilmagan korxonada («Bitta navbat», `line` yo‘q) — korxona
+ * qiymatiga yoziladi: aks holda u savolni hech qayerda o‘zgartirib bo‘lmasdi.
  */
-function LinePolicy({ data, line, t }: { data: WashLinesOverview; line: WashLine; t: Translate }) {
+function LinePolicy({ data, line, t }: { data: WashLinesOverview; line: WashLine | null; t: Translate }) {
   const change = useChangeWashLines();
-  const policy = line.multiJobPolicy ?? null;
-  const company = data.defaultWorkPolicy ?? 'anyone';
-  const categoryKeys = data.categories.filter((c) => c.lineId === line.id).map((c) => c.key);
-  const setPolicy = (next: MultiJobPolicy | null) =>
-    change.mutate({
-      kind: 'save',
-      id: line.id,
-      name: line.name,
-      categoryKeys,
-      multiJobPolicy: next,
-    });
-  const companyHint = company === 'separate' ? t('washLines.policySeparate') : t('washLines.policyAnyone');
-
+  const setDefault = useSetDefaultPolicy();
+  const policy = line?.multiJobPolicy ?? data.defaultWorkPolicy ?? 'anyone';
+  const categoryKeys = line ? data.categories.filter((c) => c.lineId === line.id).map((c) => c.key) : [];
+  const setPolicy = (next: MultiJobPolicy) =>
+    line
+      ? change.mutate({ kind: 'save', id: line.id, name: line.name, categoryKeys, multiJobPolicy: next })
+      : setDefault.mutate(next);
+  const pending = change.isPending || setDefault.isPending;
+  const question = t(line ? 'washLines.linePolicyHint' : 'washLines.companyPolicyHint');
   return (
-    <fieldset className="mb-5 space-y-1" role="radiogroup" aria-label={t('washLines.linePolicyHint')}>
-      <p className="mb-1.5 text-sm text-muted-foreground">{t('washLines.linePolicyHint')}</p>
-      <PolicyOption
-        label={t('washLines.policyDefault')}
-        hint={companyHint}
-        checked={policy === null}
-        disabled={change.isPending}
-        onChange={() => setPolicy(null)}
-      />
-      <PolicyOption
-        label={t('washLines.policySeparate')}
-        hint={t('washLines.policySeparateHint')}
-        checked={policy === 'separate'}
-        disabled={change.isPending}
-        onChange={() => setPolicy('separate')}
-      />
-      <PolicyOption
-        label={t('washLines.policyAnyone')}
-        hint={t('washLines.policyAnyoneHint')}
-        checked={policy === 'anyone'}
-        disabled={change.isPending}
-        onChange={() => setPolicy('anyone')}
-      />
+    <fieldset className="mb-5 space-y-2 rounded-xl bg-muted/40 p-3" role="radiogroup" aria-label={question}>
+      <p className="text-sm font-semibold">{question}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <PolicyOption
+          label={t('washLines.policySeparate')}
+          hint={t('washLines.policySeparateHint')}
+          checked={policy === 'separate'}
+          disabled={pending}
+          onChange={() => setPolicy('separate')}
+        />
+        <PolicyOption
+          label={t('washLines.policyAnyone')}
+          hint={t('washLines.policyAnyoneHint')}
+          checked={policy === 'anyone'}
+          disabled={pending}
+          onChange={() => setPolicy('anyone')}
+        />
+      </div>
     </fieldset>
-  );
-}
-
-function Staff({ data, lineId, onPick, t }: { data: WashLinesOverview; lineId: string | null; onPick: (id: string) => void; t: Translate }) {
-  const workers = lineWorkers(data, lineId);
-  if (!workers.length) return <p className="text-sm text-muted-foreground">{t('washLines.nobody')}</p>;
-  const rows = lineTeam(data, lineId);
-  return (
-    <ul className="-mx-2 -my-1">
-      {workers.map((w) => {
-        const team = rows.filter((r) => r.people.some((p) => p.id === w.id));
-        return (
-          <li key={w.id}>
-            <button
-              type="button"
-              onClick={() => onPick(w.id)}
-              className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              <UserAvatar fullName={w.fullName} className="size-8 shrink-0" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{w.fullName}</span>
-                <span className="block truncate text-sm text-muted-foreground">
-                  {team.map((r) => (r.kind === 'job' ? t(`washLines.job.${r.job}`) : r.work.name)).join(', ')}
-                </span>
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </button>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -265,7 +235,7 @@ export function WashLinePage() {
   const deleteCategory = useDeleteServiceCategory();
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [workerId, setWorkerId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [fullCategory, setFullCategory] = useState<ServiceCategory | null>(null);
   const [pathCategory, setPathCategory] = useState<ServiceCategory | null>(null);
   const [categoryToDelete, setCategoryToDelete] = useState<ServiceCategory | null>(null);
@@ -293,8 +263,7 @@ export function WashLinePage() {
   const id = line?.id ?? null;
   const items = data.categories.filter((c) => c.lineId === id).length;
   const people = lineWorkers(data, id).length;
-  const conflicts = id ? policyConflicts(data, id) : [];
-  const worker = data.workers.find((w) => w.id === workerId);
+  const conflicts = id ? policyConflicts(data, id) : data.lines.length ? [] : policyConflicts(data, ALL_LINES);
 
   return (
     <div className="space-y-6">
@@ -344,14 +313,25 @@ export function WashLinePage() {
             }}
           />
         </DetailSection>
-        <DetailSection icon={Users} title={t('washLines.staff')} description={t('washLines.staffHint')}>
-          {line ? <LinePolicy data={data} line={line} t={t} /> : null}
+        <DetailSection
+          icon={Users}
+          title={t('washLines.staff')}
+          description={t('washLines.staffHint')}
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
+              <Plus className="size-4" />
+              {t('washLines.addWorker')}
+            </Button>
+          }
+        >
+          {line || !data.lines.length ? <LinePolicy data={data} line={line ?? null} t={t} /> : null}
           {conflicts.length ? (
             <InfoCallout tone="warning" className="mb-4">
               {t('washLines.policyConflict', { names: conflicts.map((w) => w.fullName).join(', ') })}
             </InfoCallout>
           ) : null}
-          <Staff data={data} lineId={id} onPick={setWorkerId} t={t} />
+          <LineStaff data={data} lineId={id} />
+          {line && people ? <p className="mt-4 text-sm text-muted-foreground">{t('washLines.staffLeaves')}</p> : null}
         </DetailSection>
       </DetailLayout>
       {line && editing ? (
@@ -365,7 +345,7 @@ export function WashLinePage() {
           }}
         />
       ) : null}
-      {worker ? <WashLineWorkerDialog data={data} worker={worker} onClose={() => setWorkerId(null)} /> : null}
+      {adding ? <AddLineWorkerDialog data={data} lineId={id} onClose={() => setAdding(false)} /> : null}
       {pathCategory ? (
         <ItemPathDialog
           category={pathCategory}

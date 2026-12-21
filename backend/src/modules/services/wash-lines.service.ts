@@ -311,7 +311,7 @@ export class WashLinesService {
         .map((name) => `«${name}»`)
         .join(', ');
       throw new BadRequestException(
-        `${names ? `${names} bo‘limi ` : ''}«Ajratilgan»: bitta xodimga ham yuvish, ham qadoqlashni berib bo‘lmaydi`,
+        `${names ? `${names} bo‘limida` : 'Bu bo‘limda'} yuvish va qadoqlash alohida odamlarga beriladi: bitta xodimga ikkalasini berib bo‘lmaydi`,
       );
     }
     const label = (w: User) => ({

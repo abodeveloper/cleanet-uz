@@ -96,8 +96,9 @@ export function useChangeWashLines() {
 }
 
 /**
- * Korxona default siyosatini o'zgartirish — bo'limda aniq siyosat
- * belgilanmagan bo'lsa shu qiymat qo'llaniladi.
+ * Korxona siyosati — faqat bo'lim ochilmagan korxonada («Bitta navbat»
+ * sahifasi): u yerda yozadigan bo'lim yo'q, server esa shu qiymatni
+ * qo'llaydi (`ALL_LINES`).
  */
 export function useSetDefaultPolicy() {
   const queryClient = useQueryClient();
@@ -106,6 +107,7 @@ export function useSetDefaultPolicy() {
       api.put<WashLinesOverview>('/wash-lines/default-policy', { policy }).then((r) => r.data),
     onSuccess: (data) => {
       queryClient.setQueryData(key, data);
+      appToast.success('toast.washLines.saved');
     },
     onError: appToast.fromError,
   });

@@ -188,8 +188,13 @@ this says what is USUALLY wrong in this line, why, and what may help.
 
 ## Line passport (setup, owner 2026-12-16; IA 2026-12-17)
 One place to configure a line: `/workshop/lines/:lineId` (`WashLinePage`). The list
-(`/workshop/lines`) is only the entry — two tabs: **Bo‘limlar** (lines) and
-**Korxona jamoasi** (company-wide jobs matrix + default multi-job policy).
+(`/workshop/lines`, menu and title «Tsex sozlamalari», owner 2026-12-21) is the entry —
+two tabs: **Bo‘limlar** (line cards: item pictures, people, job counts, warnings on the
+card) and **Xodimlar** (company-wide jobs matrix, read-only; a column name opens the
+line). «Joylar» is still `rules-places` in Settings, linked from the header: the warehouse
+is saved with the big company form, moving it is a separate step. Mockup: artifact
+«Tsex sozlamalari — maket». Line names read as phrases: «Rotorda yuviladigan buyumlar»,
+«Nozik buyumlar» (placeholder and empty-state examples).
 
 Three blocks on the passport (fact lives in ONE place):
 1. **Items and path** — each category shows `kindPath` plus its drying time (wash → drying → extra works → pack).
@@ -200,9 +205,11 @@ Three blocks on the passport (fact lives in ONE place):
    Catalog still owns addons; the owner edits without leaving the line. Rejected
    (2026-12-17): sending the owner to Xizmatlar for path — broke the «one setup
    place» model. `/services?edit=` remains a deep-link fallback.
-2. **Team (Jamoa)** — who does which job; **multi-job policy** for THIS line lives
-   here (radio / `ChoiceRow`, not checkboxes). Company default stays on the list's
-   «Korxona jamoasi» tab.
+2. **Xodimlar** (`LineStaff`) — each person's jobs in this line are toggle buttons that
+   save at once (owner 2026-12-21; before, every change opened `WashLineWorkerDialog`
+   and the line could not be read at a glance). «Xodim qo‘shish» lists workshop staff
+   with no job here and opens their dialog. The **multi-job policy** for THIS line lives
+   here as two options (radio / `ChoiceRow`).
 3. **Places** — intake / drying / rack (aside; edited in `WashLineDialog`).
 
 `WashLineDialog` keeps name, category membership and places only. Rejected: putting
@@ -211,17 +218,24 @@ policy back in the dialog — it mixed «where items go» with «who may combine
 ## Multi-job policy (owner, 2026-12-16)
 «Can one worker do several jobs?» — two levels:
 - Company default: `companies.default_work_policy` (`'separate' | 'anyone'`, default `'anyone'`).
+  Set only on the «Bitta navbat» page of a company with no lines (owner 2026-12-21: the
+  question lived in two places). The server still
+  applies it to a line with `null`; the line page shows that value as chosen, and a click
+  writes it to the line. `PUT /wash-lines/default-policy` stays for old clients.
 - Per line: `wash_lines[].multiJobPolicy` — `null` = use company default.
+- Labels (owner 2026-12-21): `separate` — «Yo‘q, alohida odamlar» (for a large workshop),
+  `anyone` — «Ha, belgilanganiga qarab» (small workshop). Rejected: ~~«Ajratilgan» /
+  «Ruxsat bo‘yicha»~~ — they did not answer the question above them.
 - **Jobs belong to the PERSON, the policy is only a limit** (owner, 2026-12-20): in one line one person may do everything while
-  another only irons. So `anyone` is called «Ruxsat bo‘yicha», not ~~«Bir kishi»~~ (it read as «one person does it all»).
+  another only irons. So `anyone` does not say ~~«Bir kishi»~~ (it read as «one person does it all»).
   `separate` is about wash + pack only, never about extra works. An ironing-only person counts as staff of the line and may
   be advised for another job (`canTakeJob`).
 - **Strict:** `setWorker` refuses a NEW wash+pack pair on the same line when the effective policy is
   `separate` (`BadRequestException`, not a warning). A pair saved before the policy was switched on does not block a change
   in another line; the dialog and the passport show it (`isSeparateLine`, `policyConflicts`). Reason: large rotor line vs small-items
   line where 1–2 people must do everything.
-- Migration: `MultiJobPolicy1798100000000`. UI: company default on `/workshop/lines?tab=people`;
-  line override on the passport Staff block. `PUT /wash-lines/default-policy` (before `:id`).
+- Migration: `MultiJobPolicy1798100000000`. UI: only the passport Staff block.
+  `PUT /wash-lines/default-policy` (before `:id`) has no screen now.
   Pickers use `ChoiceRow` via `PolicyOption` (single-choice radio; owner 2026-12-17:
   checkboxes were wrong). Not `ChoiceCards` or a 3-button grid.
 
@@ -231,7 +245,10 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
   it: the role's own job in every line, so a new worker works at once. Extra work — `users.workshop_works`.
 - Read only through `workshopJobsOf`, `workshopSidesOf`, `visibleWashLines`. All lines ticked is saved as `'all'`, so a line
   opened later is theirs too. Deleting a worker's only line keeps the job and drops the limit. At least one job is required.
-- UI: «Kim nima qila oladi» tab on `/workshop/lines` (`WorkshopJobsTable`) and `WashLineWorkerDialog`; no lines → one column.
+- UI: toggles on the line page (`LineStaff`); the «Xodimlar» tab (`WorkshopJobsTable`) only shows them, a column name
+  opens the line; no lines → one column «Bitta navbat», and its page carries the policy question (it writes the
+  company default — the only place it can be set then). A «works in no section» warning from the mockup waits for the
+  role merge: today NULL means «the role's job everywhere» and at least one job is required, so it cannot happen.
 - Replaced ~~`wash_line_ids`~~ and ~~`workshop_extra_jobs`~~: two separate lists, every job applied to all lines of the worker
   («only washes in Rotor, does everything in Nozik» could not be set). `WorkshopJobs1798000000000` carries permissions over.
   A local database on `DB_SYNCHRONIZE` does not run it: run the migration before the new code starts, or permissions reset.
