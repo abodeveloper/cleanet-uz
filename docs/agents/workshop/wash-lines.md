@@ -300,8 +300,9 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
   source, report role tabs and CSV.
 - Step 1 (2026-12-21): action grants «Tsexga qabul» / «Ombor va berib yuborish», incentive plans and
   rulebook sections follow the job — rule «money, plan, rule and grant follow the JOB; attendance, AI
-  and penalty types follow the PERSON». Still per stored role: attendance rules, AI role limits,
-  penalty types, pay defaults (one «Tsex xodimi» next), report «Lavozim bo‘yicha» tabs.
+  and penalty types follow the PERSON». Step 2 (2026-12-21): attendance chips and AI role limits
+  show one «Tsex xodimi» (`positionChoices`; storage keeps both keys); penalty types were already
+  the same for both. Still per stored role: pay defaults, report «Lavozim bo‘yicha» tabs.
 - Rejected: a new `workshop_worker` role in the enum — the frozen mobile app and ~800 role checks would break, and
   the job split for statistics would be lost; renaming both labels everywhere — work history would no longer tell
   who washed and who packed.

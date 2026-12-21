@@ -59,3 +59,53 @@ export function countsByPosition(counts: Record<string, number> | undefined): Re
   }
   return out;
 }
+
+/**
+ * Lavozimga qarab sozlanadigan ro'yxatda (davomat chiplari, AI chegarasi)
+ * bitta tanlov. `roles` — u yozadigan saqlangan rollar; `mixedJob` — eski
+ * sozlama ikki rolga har xil saqlangani uchun alohida chiqqan yarmi.
+ */
+export type PositionChoice = {
+  key: string;
+  roles: string[];
+  mixedJob?: WorkshopMainJob;
+};
+
+/**
+ * Rollar ro'yxati → lavozim tanlovlari: yuvuvchi va qadoqlovchi bitta
+ * «Tsex xodimi» (egasi 2026-12-21: davomat, AI chegarasi odamga qarab).
+ * Saqlangan ma'lumot o'zgarmaydi — ikkala kalit qoladi, muzlatilgan mobil
+ * ilova ularni o'qiydi. Eski sozlamada ikkalasi har xil bo'lsa (`same`
+ * false), ikki qator «asosiy ishi» bilan chiqadi: birlashtirib ko'rsatish
+ * birining qiymatini yashirardi, jim birlashtirish esa rahbar bilmagan
+ * holda kimgadir ruxsat berardi yoki olib qo'yardi.
+ */
+export function positionChoices(
+  roles: readonly string[],
+  same: (washer: string, packager: string) => boolean,
+): PositionChoice[] {
+  const out: PositionChoice[] = [];
+  const both = roles.includes('washer') && roles.includes('packager');
+  for (const role of roles) {
+    if (!both || !isWorkshopRole(role)) {
+      out.push({ key: role, roles: [role] });
+      continue;
+    }
+    if (out.some((c) => c.key === WORKSHOP_POSITION || c.mixedJob)) continue;
+    if (same('washer', 'packager')) {
+      out.push({ key: WORKSHOP_POSITION, roles: ['washer', 'packager'] });
+    } else {
+      out.push({ key: 'washer', roles: ['washer'], mixedJob: 'washer' });
+      out.push({ key: 'packager', roles: ['packager'], mixedJob: 'packager' });
+    }
+  }
+  return out;
+}
+
+/** Chip bosildi: tanlovning hamma rollari birga yoqiladi yoki o'chadi. */
+export function togglePositionChoice(value: readonly string[], choice: PositionChoice): string[] {
+  const on = choice.roles.every((r) => value.includes(r));
+  return on
+    ? value.filter((r) => !choice.roles.includes(r))
+    : [...value, ...choice.roles.filter((r) => !value.includes(r))];
+}

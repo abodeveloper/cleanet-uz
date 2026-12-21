@@ -11796,6 +11796,8 @@ export const en: TranslationSchema = {
       hint: 'Sections and extra work are set in «Workshop settings».',
       changeHint: 'Changing the main job resets the person’s jobs in sections.',
       sub: 'Main job: {{job}}',
+      mixed: 'Workshop worker (main job: {{job}})',
+      mixedHint: 'Saved differently before for main job washing and packing. Make them the same to get one «Workshop worker».',
     },
     title: 'Employees',
     description: 'Company staff and roles',
