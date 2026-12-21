@@ -129,6 +129,8 @@ import {
 } from "@/components/ui/select";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
+import type { FieldMode } from "@/lib/field-rules";
+import { DEFAULT_FIELD_MODES } from "@/lib/field-rules";
 import {
   emptyActionForm,
   managerPermissionsForm,
@@ -205,6 +207,14 @@ function UploadField({
     </div>
   );
 }
+
+/** «Jismoniy joy» maydonlari — backend katalogining oynasi. */
+const LOCATION_FIELDS = [
+  "intake_location",
+  "drying_location",
+  "packaging_rack",
+  "warehouse_location",
+] as const;
 
 /** Sozlanadigan muddatlar — backenddagi `COMPANY_TIMING_DEFAULTS` bilan bir xil. */
 const TIMING_GROUPS = [
@@ -331,6 +341,30 @@ function readTimingRules(
     },
     {} as Record<(typeof TIMING_FIELDS)[number], string>,
   );
+}
+
+/**
+ * Saqlangan rejimlardan forma qiymatini oladi; yo'q bo'lsa — backend defaulti.
+ * Web formada ko'rinmaydi va yuborilmaydi (joylar «Tsex sozlamalari»da) —
+ * faqat umumiy forma turi to'liq bo'lsin deb (mobil ilova shu turdan foydalanadi).
+ */
+function readFieldRules(
+  stored?: Record<string, string>,
+): Record<(typeof LOCATION_FIELDS)[number], FieldMode> {
+  return {
+    intake_location:
+      (stored?.intake_location as FieldMode) ??
+      DEFAULT_FIELD_MODES.intake_location,
+    drying_location:
+      (stored?.drying_location as FieldMode) ??
+      DEFAULT_FIELD_MODES.drying_location,
+    packaging_rack:
+      (stored?.packaging_rack as FieldMode) ??
+      DEFAULT_FIELD_MODES.packaging_rack,
+    warehouse_location:
+      (stored?.warehouse_location as FieldMode) ??
+      DEFAULT_FIELD_MODES.warehouse_location,
+  };
 }
 
 /**
@@ -519,9 +553,11 @@ export function SettingsPage() {
         "promotions_manage",
       ),
       customerGiftPermissions: emptyActionForm(undefined, "customer_gift"),
+      fieldRules: readFieldRules(),
       packagingRacks: readPackagingRacks(),
       dryingLocations: readDryingLocations(),
       intakeLocations: readDryingLocations(),
+      warehouseLocations: readDryingLocations(),
       timingRules: readTimingRules(),
       customerBot: readCustomerBotForm(),
       auditRetentionDays: "365",
@@ -622,9 +658,11 @@ export function SettingsPage() {
           companyInfo.actionPermissions as StoredActionPermissions,
           "customer_gift",
         ),
+        fieldRules: readFieldRules(companyInfo.fieldRules),
         packagingRacks: readPackagingRacks(companyInfo.packagingRacks),
         dryingLocations: readDryingLocations(companyInfo.dryingLocations),
         intakeLocations: readDryingLocations(companyInfo.intakeLocations),
+        warehouseLocations: readDryingLocations(companyInfo.warehouseLocations),
         timingRules: readTimingRules(companyInfo.timingRules),
         customerBot: readCustomerBotForm(companyInfo.customerBotSettings),
         auditRetentionDays: String(companyInfo.auditRetentionDays ?? 365),
@@ -674,7 +712,10 @@ export function SettingsPage() {
       await saveDispatch.mutateAsync(dispatchRules);
     }
     if (!dispatchDirty || dirty.length > 1) {
-      await updateCompany.mutateAsync(company);
+      // Joy rejimi va ombor «Tsex sozlamalari → Joylar»da o'z so'rovi bilan
+      // saqlanadi; bu formadagi nusxa eskirgan bo'lishi mumkin — yuborilmaydi.
+      const { fieldRules: _fieldRules, warehouseLocations: _warehouse, ...rest } = company;
+      await updateCompany.mutateAsync(rest);
     }
   };
 

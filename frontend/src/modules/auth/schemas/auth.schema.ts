@@ -171,6 +171,13 @@ export const companySettingsSchema = z
       customer_gift: z.boolean(),
       promo_sms: z.boolean(),
     }),
+    /** «Jismoniy joy» maydonlarining rejimi. */
+    fieldRules: z.object({
+      intake_location: z.enum(['off', 'optional', 'required']),
+      drying_location: z.enum(['off', 'optional', 'required']),
+      packaging_rack: z.enum(['off', 'optional', 'required']),
+      warehouse_location: z.enum(['off', 'optional', 'required']),
+    }),
     /**
      * Mijoz boti: buyurtma so'rovi, baho va mijozlar uchun ish vaqti.
      * Vaqt `HH:MM` matni; yopilish ochilishdan keyin bo'lsin.
@@ -278,6 +285,8 @@ export const companySettingsSchema = z
      */
     dryingLocations: expressSlotsSchema,
     intakeLocations: expressSlotsSchema,
+    /** Ombor joylari — bir xil forma, lekin `express` ishlatilmaydi. */
+    warehouseLocations: expressSlotsSchema,
     /** Va'da muddati avtomatik hisoblansinmi. */
     autoPromiseEnabled: z.boolean(),
     /** Ichki tartib-qoidalar bo'limi ishlatilsinmi. */

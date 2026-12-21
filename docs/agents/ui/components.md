@@ -101,10 +101,11 @@ the `section` of its topic (`inSection`). Rejected: one «Menyu» label over 50+
   (`LEGACY_TAB_ALIASES`); link to the exact `rules-*` page instead.
 
 Put a new card into the section of ITS topic, not at the end of the list.
-- **«Ish qoidalari» has five PAGES** (`components/settings/WorkRulesSections.tsx`,
-  ids `who`, `orders`, `places`, `control`, `logistics`; tabs `rules-<id>`):
-  «Kim nima qiladi» · «Buyurtma va muddatlar» · «Sexdagi joylar» · «Nazorat» ·
-  «Logistika». All five share ONE form and one save bar. (Doc term: Work rules.)
+- **«Ish qoidalari» has four PAGES** (`components/settings/WorkRulesSections.tsx`,
+  ids `who`, `orders`, `control`, `logistics`; tabs `rules-<id>`):
+  «Kim nima qiladi» · «Buyurtma va muddatlar» · «Nazorat» · «Logistika». All four
+  share ONE form and one save bar. (Doc term: Work rules.) Places left on 2026-12-21
+  for «Tsex sozlamalari → Joylar»; `rules-places` redirects there (`SETTINGS_TAB_REDIRECTS`).
 - **«Mijoz boti» has four SECTIONS, one visible at a time**
   (`components/settings/customer-bot-sections.ts`, ids `connect`, `customer`,
   `orders`, `ai`; URL `?section=`; agreed 2026-11-17):

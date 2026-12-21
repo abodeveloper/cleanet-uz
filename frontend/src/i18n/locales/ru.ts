@@ -14454,7 +14454,6 @@ export const ru: TranslationSchema = {
       workRulesSections: {
         who: { title: 'Кто что делает', description: 'Какие действия доступны должностям и менеджеру' },
         orders: { title: 'Заказы и сроки', description: 'Когда заказ будет готов, когда напоминать, когда звонить клиенту' },
-        places: { title: 'Места в цеху', description: 'Куда кладётся вещь на каждом этапе' },
         control: { title: 'Контроль', description: 'Правила против потерь вещей и споров' },
         logistics: { title: 'Логистика', description: 'Как заказы распределяются водителям и контроль машин' },
         vehicleRules: { title: 'Правила машин', description: 'Лимит скорости, движение вне рабочего времени, возврат на базу и взятие машины', open: 'Настроить' },

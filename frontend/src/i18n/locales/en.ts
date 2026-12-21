@@ -14446,7 +14446,6 @@ export const en: TranslationSchema = {
       workRulesSections: {
         who: { title: 'Who does what', description: 'Which actions roles and the manager can perform' },
         orders: { title: 'Orders and deadlines', description: 'When orders are ready, when reminders go out, when customers are called' },
-        places: { title: 'Workshop places', description: 'Where an item is placed at each stage' },
         control: { title: 'Control', description: 'Rules that prevent lost items and disputes' },
         logistics: { title: 'Logistics', description: 'How orders are given to drivers, and vehicle control' },
         vehicleRules: { title: 'Vehicle rules', description: 'Speed limit, after-hours movement, return to base and taking a vehicle', open: 'Configure' },

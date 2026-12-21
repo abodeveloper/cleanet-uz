@@ -11536,7 +11536,7 @@ export const uzCyrl: TranslationSchema = {
       rack: '{{names}} қадоқлашда жавон сўрамайди.',
     },
     linesHintBefore: 'Бўлим қайси жойни ишлатиши —',
-    linesHintLink: 'бўлим саҳифасида,',
+    linesHintLink: 'бўлим саҳифасидаги',
     linesHintAfter: '«Таҳрирлаш» ойнасида танланади.',
     deleteTitle: 'Жойни ўчириш',
     deleteText: '«{{name}}» ўчирилсинми? Уни танлаган бўлимлар ва ичидаги буюмлар «{{fallback}}»га ўтади.',
@@ -14480,7 +14480,6 @@ export const uzCyrl: TranslationSchema = {
       workRulesSections: {
         who: { title: 'Ким нима қилади', description: 'Лавозимлар ва менежер қайси амалларни бажара олади' },
         orders: { title: 'Буюртма ва муддатлар', description: 'Қачон тайёр бўлади, қачон эслатилади, мижозга қачон қўнғироқ қилинади' },
-        places: { title: 'Цехдаги жойлар', description: 'Буюм ҳар босқичда қаерга қўйилади' },
         control: { title: 'Назорат', description: 'Буюм йўқолиши ва низоларнинг олдини оладиган қоидалар' },
         logistics: { title: 'Логистика', description: 'Буюртмалар ҳайдовчиларга қандай берилади ва машиналар назорати' },
         vehicleRules: { title: 'Машина қоидалари', description: 'Тезлик чегараси, иш вақтидан ташқари ҳаракат, базага қайтиш ва машина олиш', open: 'Созлаш' },

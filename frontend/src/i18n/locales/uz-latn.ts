@@ -11570,7 +11570,7 @@ export const uzLatn = {
       rack: '{{names}} qadoqlashda javon so‘ramaydi.',
     },
     linesHintBefore: 'Bo‘lim qaysi joyni ishlatishi —',
-    linesHintLink: 'bo‘lim sahifasida,',
+    linesHintLink: 'bo‘lim sahifasidagi',
     linesHintAfter: '«Tahrirlash» oynasida tanlanadi.',
     deleteTitle: 'Joyni o‘chirish',
     deleteText: '«{{name}}» o‘chirilsinmi? Uni tanlagan bo‘limlar va ichidagi buyumlar «{{fallback}}»ga o‘tadi.',
@@ -14516,7 +14516,6 @@ export const uzLatn = {
       workRulesSections: {
         who: { title: 'Kim nima qiladi', description: 'Lavozimlar va menejer qaysi amallarni bajara oladi' },
         orders: { title: 'Buyurtma va muddatlar', description: 'Qachon tayyor bo‘ladi, qachon eslatiladi, mijozga qachon qo‘ng‘iroq qilinadi' },
-        places: { title: 'Tsexdagi joylar', description: 'Buyum har bosqichda qayerga qo‘yiladi' },
         control: { title: 'Nazorat', description: 'Buyum yo‘qolishi va nizolarning oldini oladigan qoidalar' },
         logistics: { title: 'Logistika', description: 'Buyurtmalar haydovchilarga qanday beriladi va mashinalar nazorati' },
         vehicleRules: { title: 'Mashina qoidalari', description: 'Tezlik chegarasi, ish vaqtidan tashqari harakat, bazaga qaytish va mashina olish', open: 'Sozlash' },

@@ -204,7 +204,14 @@ export const authApi = {
   getMyCompany: () =>
     api.get<CompanyProfile>('/companies/me').then((r) => r.data),
 
-  updateMyCompany: (data: CompanySettingsFormData) => {
+  /**
+   * `fieldRules` va `warehouseLocations` ixtiyoriy: web ularni yubormaydi
+   * (ombor — `saveWarehouse`), muzlatilgan mobil ilova esa hali yuboradi.
+   */
+  updateMyCompany: (
+    data: Omit<CompanySettingsFormData, 'fieldRules' | 'warehouseLocations'> &
+      Partial<Pick<CompanySettingsFormData, 'fieldRules' | 'warehouseLocations'>>,
+  ) => {
     const body: Record<string, unknown> = {
       name: data.name,
       phone: data.phone || null,
@@ -252,10 +259,18 @@ export const authApi = {
         },
         data.managerPermissions,
       ),
-      // Joylar (qabul, quritish, javon — `/place-areas`; ombor —
-      // `saveWarehouse`) «Tsex sozlamalari → Joylar»da o'z so'rovi bilan
-      // saqlanadi. Bu yerdan yuborilsa, formadagi eski nusxa yangisini jim
-      // qaytarib yozar edi.
+      // Qabul/quritish/javon — `/place-areas`. Ombor web'da `saveWarehouse`
+      // bilan; bu yerda faqat chaqiruvchi bergan bo'lsa (mobil) ketadi.
+      ...(data.fieldRules
+        ? { fieldRules: { warehouse_location: data.fieldRules.warehouse_location } }
+        : {}),
+      ...(data.warehouseLocations
+        ? {
+            warehouseLocations: data.warehouseLocations.enabled
+              ? { rows: Number(data.warehouseLocations.rows) || 0 }
+              : { rows: 0 },
+          }
+        : {}),
       // Ish vaqti o'chirilsa `null` — botda umuman aytilmaydi.
       customerBotSettings: {
         ordering: data.customerBot.ordering,
