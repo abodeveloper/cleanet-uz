@@ -9425,7 +9425,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   tasks: {
-    path: { title: 'Буюм йўли', done: 'тугаган', wash: 'Ювиш', dry: 'Қуритиш', pack: 'Қадоқлаш' },
+    path: { title: 'Буюм йўли', done: 'тугаган', nowStep: '{{name}} — ҳозир', wash: 'Ювиш', dry: 'Қуритиш', pack: 'Қадоқлаш' },
     dryness: {
       wet: 'Ҳўл, қуритишга қўяман',
       wetHint: 'Одатда {{time}} қурийди, олдинроқ ҳам олса бўлади',

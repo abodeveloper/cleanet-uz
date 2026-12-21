@@ -9401,7 +9401,7 @@ export const ru: TranslationSchema = {
     },
   },
   tasks: {
-    path: { title: 'Путь изделия', done: 'готово', wash: 'Стирка', dry: 'Сушка', pack: 'Упаковка' },
+    path: { title: 'Путь изделия', done: 'готово', nowStep: '{{name}} — сейчас', wash: 'Стирка', dry: 'Сушка', pack: 'Упаковка' },
     dryness: {
       wet: 'Мокрая, ставлю на сушку',
       wetHint: 'Обычно сохнет {{time}}, можно взять и раньше',

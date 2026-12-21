@@ -9395,7 +9395,7 @@ export const en: TranslationSchema = {
     },
   },
   tasks: {
-    path: { title: 'Item path', done: 'done', wash: 'Washing', dry: 'Drying', pack: 'Packing' },
+    path: { title: 'Item path', done: 'done', nowStep: '{{name}} — now', wash: 'Washing', dry: 'Drying', pack: 'Packing' },
     dryness: {
       wet: 'Wet, I’ll put it to dry',
       wetHint: 'Usually dries in {{time}}, can be taken earlier',
