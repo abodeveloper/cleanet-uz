@@ -17,6 +17,10 @@ import {
   WorkLogStatus,
 } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import {
+  isWorkshopRole,
+  workshopActingRoles,
+} from '../../common/utils/workshop-labor.util';
 import { TenantService } from '../../common/services/tenant.service';
 import {
   businessDateKey,
@@ -788,9 +792,12 @@ export class IncentivesService {
       (r) => this.runsOn(r, today),
     );
     const supervisor = SUPERVISOR_ROLES.includes(user.role);
-    const visible = rules.filter(
-      (r) => r.roles.includes(user.role) || supervisor,
-    );
+    // Tsex xodimi — ishi bo'yicha: yuvadigan har kim yuvish rejasida
+    // (egasi 2026-12-21; ilgari yuvgan qadoqlovchi rejani ko'rmasdi).
+    const acting = await this.actingRolesOf(companyId, user);
+    const mine = (r: IncentiveRule) =>
+      r.roles.some((role) => acting.includes(role as UserRole));
+    const visible = rules.filter((r) => mine(r) || supervisor);
     if (!visible.length) return [];
     const versions = await this.versionRepo.find({
       where: {
@@ -905,7 +912,7 @@ export class IncentivesService {
         reached: reachedTier(measured, tiers),
         next,
         remaining: next ? round2(next.threshold - measured) : 0,
-        eligible: rule.roles.includes(user.role),
+        eligible: mine(rule),
         self,
         // Davr shu holatda yopilsa — xodim oladigan taxmin.
         selfEstimate: selfAward?.amount ?? 0,
@@ -1259,7 +1266,7 @@ export class IncentivesService {
           const step = result.steps.find((st) => st.threshold === tier.threshold);
           const rate = step?.rate ?? tier.reward;
           const minimum = result.minimum;
-          const recipients = await this.recipients.byRoles(
+          const recipients = await this.recipients.byActingRoles(
             rule.companyId,
             rule.roles as UserRole[],
           );
@@ -1487,12 +1494,28 @@ export class IncentivesService {
     }));
   }
 
+  private async actingRolesOf(
+    companyId: string,
+    user: AuthUser,
+  ): Promise<UserRole[]> {
+    if (!isWorkshopRole(user.role)) return [user.role];
+    const row = await this.userRepo.findOne({
+      where: { id: user.userId, companyId },
+      select: ['id', 'role', 'workshopJobs'],
+    });
+    return row ? workshopActingRoles(row) : [user.role];
+  }
+
   private sumByWorker(rows: ContributionRow[], roles: string[]) {
+    // Tsex rejasida — ishni qilgan har bir tsex xodimi (asosiy ishi
+    // boshqa bo'lsa ham): o'lchov allaqachon ish turi bo'yicha (`log.role`).
+    const workshopRule = roles.some((role) => isWorkshopRole(role));
     const byWorker = new Map<string, { measure: number; eligible: boolean }>();
     for (const r of rows) {
       const cur = byWorker.get(r.workerId) ?? {
         measure: 0,
-        eligible: roles.includes(r.role),
+        eligible:
+          roles.includes(r.role) || (workshopRule && isWorkshopRole(r.role)),
       };
       cur.measure += r.measure;
       byWorker.set(r.workerId, cur);
@@ -1724,7 +1747,10 @@ export class IncentivesService {
   ) {
     const companyId = rule.companyId;
     const ids = (
-      await this.recipients.byRoles(companyId, rule.roles as UserRole[])
+      await this.recipients.byActingRoles(
+        companyId,
+        rule.roles as UserRole[],
+      )
     ).filter((id) => id !== actor.userId);
     if (!ids.length) return;
     const { name: actorName, role: actorRole } =

@@ -5,7 +5,11 @@ import { UserRole } from '../../common/enums';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import type { CompanyActionCode } from '../../common/permissions/action-permissions';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
-import type { WorkshopLaborSide } from '../../common/utils/workshop-labor.util';
+import {
+  isWorkshopRole,
+  workshopActingRoles,
+  type WorkshopLaborSide,
+} from '../../common/utils/workshop-labor.util';
 import type { Order } from '../../entities/order.entity';
 import type { OrderItem } from '../../entities/order-item.entity';
 import { Service } from '../../entities/service.entity';
@@ -69,6 +73,24 @@ export class NotificationRecipientsService {
       select: ['id'],
     });
     return users.map((u) => u.id);
+  }
+
+  /**
+   * Ish bo'yicha: tsex rollari «yuvadiganlar» / «qadoqlaydiganlar» deb
+   * o'qiladi (`workshopActingRoles`) — rag'bat va boshqa ishga bog'liq
+   * xabarlar uchun. Tsexdan tashqari rollar — `byRoles` bilan bir xil.
+   */
+  async byActingRoles(companyId: string, roles: UserRole[]): Promise<string[]> {
+    const queryRoles = roles.some((r) => isWorkshopRole(r))
+      ? [...new Set([...roles, UserRole.WASHER, UserRole.PACKAGER])]
+      : roles;
+    const users = await this.userRepo.find({
+      where: { companyId, role: In(queryRoles), isActive: true },
+      select: ['id', 'role', 'workshopJobs'],
+    });
+    return users
+      .filter((u) => workshopActingRoles(u).some((r) => roles.includes(r)))
+      .map((u) => u.id);
   }
 
   /**
@@ -155,8 +177,13 @@ export class NotificationRecipientsService {
     action: CompanyActionCode,
   ): Promise<string[]> {
     const roles = await this.companyPermissions.rolesFor(companyId, action);
+    // Tsex grant'i ishga qaraydi: «qadoqlaydiganlar»ga asosiy ishi yuvish
+    // bo'lgan odam ham kiradi — ikkala tsex rolini olib, `can` saralaydi.
+    const queryRoles = roles.some((r) => isWorkshopRole(r))
+      ? [...new Set([...roles, UserRole.WASHER, UserRole.PACKAGER])]
+      : roles;
     const users = await this.userRepo.find({
-      where: { companyId, role: In(roles), isActive: true },
+      where: { companyId, role: In(queryRoles), isActive: true },
       select: ['id', 'role'],
     });
     const filtered: string[] = [];

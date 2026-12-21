@@ -156,9 +156,16 @@ function dedupe(roles: UserRole[]): UserRole[] {
 /** Rolga tegishli bo'limlar. Bo'sh `roles` = hammaga. */
 export function sectionsForRole(
   sections: ResolvedRuleSection[],
-  role: UserRole,
+  role: UserRole | readonly UserRole[],
 ): ResolvedRuleSection[] {
+  // Bir nechta rol — tsex xodimining ish rollari (`workshopActingRoles`):
+  // ham yuvib, ham qadoqlaydigan odam ikkala bo'limni ko'radi.
+  const roles: readonly UserRole[] = Array.isArray(role)
+    ? role
+    : [role as UserRole];
   return sections.filter(
-    (section) => section.roles.length === 0 || section.roles.includes(role),
+    (section) =>
+      section.roles.length === 0 ||
+      section.roles.some((r) => roles.includes(r)),
   );
 }

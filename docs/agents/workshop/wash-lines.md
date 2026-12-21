@@ -262,7 +262,8 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
   `OrderWorkshopService` starts with it, `updateItemStatus` too; the endpoints are open to both roles.
 - Pay follows the work log role: each job is paid at its own service rate (`washerRate`, `packagerRate`). The plan
   dialog shows both columns (`dualLabor` in the plan response).
-- Incentives still look at the ROLE: a washer who packs does not take part in the packaging plan.
+- Incentives, action grants and rulebook sections follow the JOB (`workshopActingRoles`, owner
+  2026-12-21): a washer who packs takes part in the packaging plan. See «Tsex xodimi» below.
 - Only the owner changes lines and jobs: an extra job is also extra pay.
 - Known risk, accepted: when one person washes and packs, nobody else checks the washing.
 
@@ -297,9 +298,10 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
   still accepted (mobile app).
 - `roles` (Yuvuvchi / Qadoqlovchi) stays where the text is about the JOB: work history, actor in logs, rewash
   source, report role tabs and CSV.
-- Still per stored role, waiting for the owner (not merged yet): action grants «Qabulni tasdiqlash» /
-  «Ombordan berish», attendance rules per role, incentive plans (washed m² → washer, packed m² → packager), rulebook
-  sections, pay and penalty defaults, AI role limits, report «Lavozim bo‘yicha» tabs.
+- Step 1 (2026-12-21): action grants «Tsexga qabul» / «Ombor va berib yuborish», incentive plans and
+  rulebook sections follow the job — rule «money, plan, rule and grant follow the JOB; attendance, AI
+  and penalty types follow the PERSON». Still per stored role: attendance rules, AI role limits,
+  penalty types, pay defaults (one «Tsex xodimi» next), report «Lavozim bo‘yicha» tabs.
 - Rejected: a new `workshop_worker` role in the enum — the frozen mobile app and ~800 role checks would break, and
   the job split for statistics would be lost; renaming both labels everywhere — work history would no longer tell
   who washed and who packed.

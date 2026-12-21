@@ -386,8 +386,21 @@ export function canUserDoAction(
   action: CompanyActionCode,
   stored?: CompanyActionPermissions | null,
 ): boolean {
-  if (!role) return false;
-  if (role === UserRole.COMPANY_ADMIN) return true;
+  return canUserDoActionAs(userId, role ? [role] : [], action, stored);
+}
+
+/**
+ * Bir nechta «ish roli» bilan: tsex xodimi bo'limlardagi ishlari bo'yicha
+ * (`workshopActingRoles`) — bittasining grant'i yetarli.
+ */
+export function canUserDoActionAs(
+  userId: string | undefined,
+  roles: readonly UserRole[],
+  action: CompanyActionCode,
+  stored?: CompanyActionPermissions | null,
+): boolean {
+  if (!roles.length) return false;
+  if (roles.includes(UserRole.COMPANY_ADMIN)) return true;
 
   const configured = stored?.[action];
   const grants =
@@ -397,10 +410,13 @@ export function canUserDoAction(
         ? []
         : normalizeActionGrant(action, configured);
 
-  const grant = grants.find((g) => g.role === role);
-  if (!grant) return false;
-  if (!grant.userIds || grant.userIds.length === 0) return true;
-  return Boolean(userId && grant.userIds.includes(userId));
+  return grants.some(
+    (grant) =>
+      roles.includes(grant.role) &&
+      (!grant.userIds ||
+        grant.userIds.length === 0 ||
+        Boolean(userId && grant.userIds.includes(userId))),
+  );
 }
 
 export function canRoleDoAction(
@@ -429,10 +445,13 @@ export function resolveAllowedActions(
   userId: string | undefined,
   role: UserRole | undefined,
   stored?: CompanyActionPermissions | null,
+  /** Tsex xodimining ish rollari (`workshopActingRoles`); yo'q — `role`. */
+  actingRoles?: readonly UserRole[],
 ): CompanyActionCode[] {
-  if (!role) return [];
+  const roles = actingRoles ?? (role ? [role] : []);
+  if (!roles.length) return [];
   return COMPANY_ACTION_CODES.filter((code) =>
-    canUserDoAction(userId, role, code, stored),
+    canUserDoActionAs(userId, roles, code, stored),
   );
 }
 

@@ -301,3 +301,51 @@ export function applyManagerPermissions(
   }
   return next;
 }
+
+/**
+ * «Tsex xodimi» kartasidagi «Kimlar» tanlovi (egasi 2026-12-21). Saqlash
+ * formati o'zgarmaydi — tanlov `washer` / `packager` grant'lariga yoziladi,
+ * server esa ularni ish bo'yicha o'qiydi (`workshopActingRoles`):
+ * `washer` — yuvadiganlar, `packager` — qadoqlaydiganlar.
+ *
+ * - `wash` / `pack` — faqat o'sha ish grant'i;
+ * - `all` — ikkalasi, hamma (faqat dazmol qiladigan ham asosiy ishi bilan kiradi);
+ * - `selected` — ikkalasi, bir xil odamlar ro'yxati bilan.
+ */
+export type WorkshopGrantMode = 'off' | 'wash' | 'pack' | 'all' | 'selected';
+
+export function workshopGrantMode(grants: ActionRoleFormGrant[]): WorkshopGrantMode {
+  const wash = grants.find((g) => g.role === 'washer');
+  const pack = grants.find((g) => g.role === 'packager');
+  const on = [wash, pack].filter((g): g is ActionRoleFormGrant => Boolean(g?.enabled));
+  if (on.length === 0) return 'off';
+  if (on.some((g) => g.scope === 'selected' && g.userIds.length > 0)) return 'selected';
+  if (wash?.enabled && pack?.enabled) return 'all';
+  return wash?.enabled ? 'wash' : 'pack';
+}
+
+/** Tanlangan odamlar — ikkala grant ro'yxatining birlashmasi. */
+export function workshopGrantUserIds(grants: ActionRoleFormGrant[]): string[] {
+  return [
+    ...new Set(
+      grants
+        .filter((g) => (g.role === 'washer' || g.role === 'packager') && g.enabled && g.scope === 'selected')
+        .flatMap((g) => g.userIds),
+    ),
+  ];
+}
+
+export function applyWorkshopGrantMode(
+  grants: ActionRoleFormGrant[],
+  mode: WorkshopGrantMode,
+  userIds: string[] = [],
+): ActionRoleFormGrant[] {
+  return grants.map((g) => {
+    if (g.role !== 'washer' && g.role !== 'packager') return g;
+    const enabled =
+      mode === 'all' || mode === 'selected' || (mode === 'wash' ? g.role === 'washer' : mode === 'pack' && g.role === 'packager');
+    return mode === 'selected'
+      ? { ...g, enabled, scope: 'selected', userIds }
+      : { ...g, enabled, scope: 'all', userIds: [] };
+  });
+}

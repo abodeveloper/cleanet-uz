@@ -93,6 +93,26 @@ export function workshopSidesOf(
   );
 }
 
+/**
+ * Ruxsat, ichki qoida va rag'bat uchun xodim qaysi «ish rollari»da turadi
+ * (egasi 2026-12-21: «Tsex xodimi» — sozlama ishga qaraydi, lavozimga emas).
+ * Saqlangan `washer` / `packager` grant'i endi «yuvadiganlar» /
+ * «qadoqlaydiganlar» degani: ham yuvib, ham qadoqlaydigan odam ikkalasini
+ * oladi, katta tsexda (bitta ish) hammasi avvalgidek.
+ *
+ * Yuvish ham, qadoqlash ham berilmagan tsex xodimi (faqat dazmol) — asosiy
+ * ishi (saqlangan rol) bilan qoladi, aks holda «Hamma tsex xodimlari»
+ * ruxsati unga yetmay qolardi. Tsexdan tashqari rol — o'zi.
+ *
+ * Rad etilgan: grant'ni har odamga alohida ko'chirish (migratsiya) —
+ * sozlama ma'nosi bir xil qoladi, faqat o'qilishi o'zgaradi.
+ */
+export function workshopActingRoles(worker: WorkshopWorker): UserRole[] {
+  if (!isWorkshopRole(worker.role)) return [worker.role as UserRole];
+  const sides = workshopSidesOf(worker);
+  return sides.length ? sides.map(roleForSide) : [worker.role as UserRole];
+}
+
 /** Tarif jadvalida ikkala ustun kerakmi: lavozimidan boshqa ishi ham bor. */
 export function hasSecondJob(worker: WorkshopWorker): boolean {
   return workshopSidesOf(worker).some((side) => side !== mainSide(worker.role));

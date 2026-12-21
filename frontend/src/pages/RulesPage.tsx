@@ -95,8 +95,10 @@ export function RulesPage() {
     );
   }, [sections, role]);
 
-  // Tahrirchi bo'lmagan odamda ro'yxat allaqachon serverda filtrlangan.
-  const visible = canEdit && view === 'all' ? sections : mine;
+  // Tahrirchi bo'lmagan odamda ro'yxat allaqachon serverda filtrlangan —
+  // tsex xodimiga ishlari bo'yicha (bir nechta rol), qayta rol bo'yicha
+  // saralanmaydi, aks holda ikkinchi ishining qoidasi yo'qolardi.
+  const visible = !canEdit ? sections : view === 'all' ? sections : mine;
 
   const handleSubmit = async (values: RuleSectionFormData) => {
     const payload = {
@@ -306,7 +308,9 @@ function SectionCard({
               ) : (
                 section.roles.map((role) => (
                   <Badge key={role} variant="outline">
-                    {t(`roles.${role}`)}
+                    {role === 'washer' || role === 'packager'
+                      ? t(`rules.audienceJob.${role}`)
+                      : t(`roles.${role}`)}
                   </Badge>
                 ))
               )}

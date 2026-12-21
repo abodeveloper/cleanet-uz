@@ -20,7 +20,7 @@ another rule):
 
 | Dimension | Values |
 |---|---|
-| `metric` (the role follows; `incentive-catalog.ts`) | `washed_area`, `packed_area`, `on_site_area` (m²), `driver_orders` (pieces) |
+| `metric` (the role follows; `incentive-catalog.ts`; workshop metrics count every workshop person who did that work — `sumByWorker`, owner 2026-12-21) | `washed_area`, `packed_area`, `on_site_area` (m²), `driver_orders` (pieces) |
 | `scope` | `team` — «Jamoa rejasi», a minimum + tiers; `individual` — «Shaxsiy reja», each on their own |
 | `period` | `day` / `week` (Mon–Sun) / `month` (calendar) |
 | `reward_kind` | `per_unit` — +so'm per unit; `fixed` — a fixed sum, ONLY the highest reached tier (not additive); in a team — a common pot, split among those past the minimum by contribution |

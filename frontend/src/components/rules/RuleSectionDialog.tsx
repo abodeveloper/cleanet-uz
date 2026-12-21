@@ -16,10 +16,15 @@ const AUDIENCE_ROLES: UserRole[] = [
   'operator',
   'cashier',
   'driver',
-  'washer',
-  'packager',
   'on_site_washer',
 ];
+
+/**
+ * Tsex xodimlari — ISH bo'yicha (egasi 2026-12-21): `washer` bo'limini
+ * yuvadigan har kim ko'radi, ham yuvib, ham qadoqlaydigan — ikkalasini
+ * (server: `workshopActingRoles`).
+ */
+const WORKSHOP_AUDIENCE: UserRole[] = ['washer', 'packager'];
 
 const schema = z.object({
   title: z.string().trim().min(1).max(200),
@@ -111,6 +116,18 @@ export function RuleSectionDialog({
               {t(`roles.${role}`)}
             </label>
           ))}
+        </div>
+        <div className="space-y-2 rounded-lg bg-muted/40 p-3">
+          <p className="text-xs font-semibold">{t('roles.workshop')}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {WORKSHOP_AUDIENCE.map((role) => (
+              <label key={role} className="flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox checked={roles.includes(role)} onCheckedChange={() => toggleRole(role)} />
+                {t(`rules.audienceJob.${role}`)}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{t('rules.audienceJobHint')}</p>
         </div>
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
