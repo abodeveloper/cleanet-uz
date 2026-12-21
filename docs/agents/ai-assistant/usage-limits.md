@@ -48,6 +48,9 @@ Agreed with the owner 2026-11-12; own-key behaviour agreed 2026-11-13.
    «Sozlamalar → AI yordamchi», `GET|PUT /company-ai/limits`). Defaults: manager 30,
    operator/cashier 15, washer, packager, on-site washer and driver 5 (source:
    `DEFAULT_AI_ROLE_LIMITS`). 0 = no AI for that role; never above the platform maximum.
+   The card shows washer + packager as one «Tsex xodimi» row writing both keys
+   (`roleLimitRows`, owner 2026-12-21); if they were saved differently, two rows stay and each
+   is saved with its own value.
    0 in the platform numbers = unlimited.
 - The «Xodimlar korxona bo'yicha kunlik jami» limit was REMOVED 2026-11-13 (migration
   `1793250000000`): money is held by monthly $, one person by the daily maximum.

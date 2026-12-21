@@ -11862,6 +11862,8 @@ export const uzLatn = {
       hint: 'Bo‘limlar va qo‘shimcha ishlar «Tsex sozlamalari»da beriladi.',
       changeHint: 'Asosiy ish o‘zgarsa, bo‘limlardagi ishlari qaytadan belgilanadi.',
       sub: 'Asosiy ishi: {{job}}',
+      mixed: 'Tsex xodimi (asosiy ishi: {{job}})',
+      mixedHint: 'Asosiy ishi yuvish va qadoqlash bo‘lganlarga avval har xil saqlangan. Bir xil qilsangiz, bitta «Tsex xodimi» bo‘ladi.',
     },
     title: 'Xodimlar',
     description: 'Korxona xodimlari va rollari',

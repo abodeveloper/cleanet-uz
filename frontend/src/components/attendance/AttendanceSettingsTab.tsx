@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
+import { positionChoices, positionKey, togglePositionChoice } from '@/modules/users/position';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
@@ -192,16 +193,20 @@ function RoleChips({
   onChange: (next: string[]) => void;
 }) {
   const labels = useLabels();
+  const { t } = useTranslation();
+  // Yuvuvchi + qadoqlovchi — bitta «Tsex xodimi» chipi (davomat odamga
+  // qarab, egasi 2026-12-21); eski sozlama har xil bo'lsa — ikki chip.
+  const choices = positionChoices(roles, (w, p) => value.includes(w) === value.includes(p));
   return (
     <div className="flex flex-wrap gap-1.5">
-      {roles.map((role) => {
-        const on = value.includes(role);
+      {choices.map((choice) => {
+        const on = choice.roles.every((r) => value.includes(r));
         return (
           <button
-            key={role}
+            key={choice.key}
             type="button"
             aria-pressed={on}
-            onClick={() => onChange(on ? value.filter((x) => x !== role) : [...value, role])}
+            onClick={() => onChange(togglePositionChoice(value, choice))}
             className={cn(
               'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition',
               on
@@ -210,7 +215,11 @@ function RoleChips({
             )}
           >
             {on && <Check className="size-3.5" strokeWidth={3} />}
-            {labels.roles[role as keyof typeof labels.roles]}
+            {choice.mixedJob
+              ? t('users.mainJob.mixed', {
+                  job: t(choice.mixedJob === 'washer' ? 'users.mainJob.wash' : 'users.mainJob.pack'),
+                })
+              : labels.positions[choice.key]}
           </button>
         );
       })}
@@ -404,11 +413,12 @@ export function AttendanceSettingsTab() {
   )
     .map((chip) => ({ ...chip, count: data.staff.filter(staffMatches[chip.key]).length }))
     .filter((chip) => chip.key === 'all' || chip.count > 0 || chip.key === staffFilter);
-  const staffRoles = [...new Set(data.staff.map((s) => s.role))];
+  // Filtr lavozim bo'yicha: yuvuvchi va qadoqlovchi — bitta «Tsex xodimi».
+  const staffRoles = [...new Set(data.staff.map((s) => positionKey(s.role)))];
   const staffNeedle = staffQuery.trim().toLocaleLowerCase();
   const staffRows = data.staff
     .filter(staffMatches[staffFilter])
-    .filter((s) => staffRole === 'all' || s.role === staffRole)
+    .filter((s) => staffRole === 'all' || positionKey(s.role) === staffRole)
     .filter((s) => !staffNeedle || s.fullName.toLocaleLowerCase().includes(staffNeedle))
     // Ish qolganlar tepada: yuzi yo'q, keyin qolganlar.
     .sort(
@@ -912,7 +922,7 @@ export function AttendanceSettingsTab() {
                     <SelectItem value="all">{t('attendance.settings.staffRoleAll')}</SelectItem>
                     {staffRoles.map((role) => (
                       <SelectItem key={role} value={role}>
-                        {labels.roles[role as keyof typeof labels.roles] ?? role}
+                        {labels.positions[role] ?? role}
                       </SelectItem>
                     ))}
                   </SelectContent>

@@ -48,7 +48,7 @@ an action in the system gives no day (`attendancePaysOfficeFrom`, 2026-11-09). A
    `created_at` is a timezone-less column: bounds and result are converted with `AT TIME ZONE current_setting('TimeZone')` so the app process's zone does not shift the result.
    Pay-readiness (`assertCanWork`) does NOT look at attendance — a guard checks it.
 3. **«Kelmasdan ish boshlab bo'lmaydi» — the company turns it on ITSELF** (`rules.requireCheckIn`, default off; `rules.checkInRoles`, default washer + packager; choice only from
-   `ATTENDANCE_GATE_ROLES` — people doing physical work). The verdict is ONE pure function `checkInGate`; in the service `AttendanceService.assertCanStartWork`.
+   `ATTENDANCE_GATE_ROLES` — people doing physical work). The verdict is ONE pure function `checkInGate`; in the service `AttendanceService.assertCanStartWork` (reads the STORED role from the database, never the job in hand). The web screens show washer + packager as ONE «Tsex xodimi» (`positionChoices`, owner 2026-12-21: these settings follow the PERSON); storage keeps both keys (the frozen mobile app reads them). An old company with the two saved differently sees two rows «Tsex xodimi (asosiy ishi: …)» and keeps both values until the owner makes them equal — rejected: silent merge (would grant or take away without the owner knowing).
    The scope is deliberately NARROW (agreed with the user: "think hard about where it hits"):
    - BLOCKED only for STARTING work yourself — NINE entry points: `measureAndWash`, `joinWash`, `startPackaging`, `joinPackaging`, `claimOnSite`, `startOnSiteWork`, `joinOnSite`,
      `claimPickup`, `claimDelivery` (guard `attendance-flow.spec.ts`: exactly these nine and nowhere else). Same point as `assertCanWork`.
@@ -79,7 +79,7 @@ an action in the system gives no day (`attendancePaysOfficeFrom`, 2026-11-09). A
 
 **Location is checked for EVERY position — an exception only from a SETTING** (`rules.locationFreeRoles`, default empty; `isLocationBound(role, freeRoles)`).
 - Do NOT bring a role exemption back into code (driver and on-site washer were once hard-coded: `LOCATION_FREE_ROLES`). On an exempt position the location is RECORDED but not judged.
-  The choice is «Joyi tekshirilmaydigan lavozimlar» under «Sex joyi» (`ATTENDANCE_LOCATION_ROLES`; no owner — attendance is not asked of them).
+  The choice is «Joyi tekshirilmaydigan lavozimlar» under «Sex joyi» (`ATTENDANCE_LOCATION_ROLES`; no owner — attendance is not asked of them). Washer + packager are one «Tsex xodimi» chip there too.
 - An exempt employee is NOT told «sizda joy tekshirilmaydi» (an internal setting), but that location is being recorded is not hidden: the mark says «Joy yozib olinadi».
 - **Per employee too** (`users.attendance_schedule.location`: `checked` | `free`, absent = by position) — a personal rule overrides the position setting, in both directions. One decision in ONE place:
   `isLocationBound(role, freeRoles, override)`; in the service `locationBound(ctx, user)`. The choice is in the employee schedule dialog («Joy tekshiruvi» — a THREE-ROW choice; not side-by-side
