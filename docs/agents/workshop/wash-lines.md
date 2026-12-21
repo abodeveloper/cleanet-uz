@@ -266,6 +266,21 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
 - Only the owner changes lines and jobs: an extra job is also extra pay.
 - Known risk, accepted: when one person washes and packs, nobody else checks the washing.
 
+## Report «Ish turi bo‘yicha» (owner, 2026-12-21)
+- Hisobotlar → «Xodimlar bo‘yicha» shows, above «Lavozim bo‘yicha», one table per type of work: Yuvish, Qadoqlash,
+  each extra job from the company catalog («Dazmol»), and Joyida yuvish in «Umumiy». Columns: items done, m² (the
+  person's share), per day (days the person did THAT job), rewash %. Frontend `WorkforceJobSections`.
+- Grouped by the work log's own type (`w.role`, extra by `w.work_id`), never by the person's role: in a small
+  workshop one person washes and packs and must show in both. Rows come from the logs (`workforceJobRows`), not the
+  staff list, so a cashier who washed is listed too; a person with no work in the period is not listed.
+- No money here — pay stays in «Lavozim bo‘yicha» behind `staffPay`. Sums per person equal `itemsCounted` /
+  `itemsReturned` of the same report (`workforce-jobs.int.spec.ts`). Rewash % is shown for every job: a returned item
+  returns ALL its counted logs (`markWorkCompletionsReturned`), packing and extra work too.
+- The «Bajarilgan ishlar» and «Qayta yuvish» cards count from these rows too (they used to filter by role and
+  disagreed with the tables).
+- Rejected: replacing the washer/packager role tabs — they carry pay, comparison and per-role summaries that have no
+  other home yet. Revisit after the «Tsex xodimi» role merge.
+
 ## Rejected
 - A third order type (a mixed order would need two receipts and two deliveries).
 - A «rotor washer» role (lines differ per company; one person may work in both).

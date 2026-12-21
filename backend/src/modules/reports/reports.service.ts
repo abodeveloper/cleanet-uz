@@ -21,6 +21,7 @@ import {
   OrderLifecycleStatus,
   PaymentStatus,
   UserRole,
+  WorkLogRole,
   WorkLogStatus,
   ServiceUnitType,
   LossCaseStatus,
@@ -2264,6 +2265,7 @@ export class ReportsService {
     );
 
     const scopedPay = rows.reduce((s, r) => s + Number(r.earned), 0);
+    const jobRows = await this.workforceJobRows(companyId, between, mode);
 
     return {
       from: range.from,
@@ -2273,7 +2275,104 @@ export class ReportsService {
       payCompanyWide: false,
       rows,
       roleSummaries,
+      jobRows,
     };
+  }
+
+  /**
+   * «Ish turi bo'yicha» (egasi 2026-12-21, maket «Tsex sozlamalari →
+   * Natijalar»): kim qaysi ISHNI qilgani — ish yozuvining o'z turi
+   * (`w.role`, qo'shimcha ishda `w.work_id`), xodimning lavozimi EMAS.
+   * Kichik tsexda bitta odam yuvadi ham, qadoqlaydi ham; lavozim bo'yicha
+   * guruhlash uni bitta ustunga yozib, ikkinchi ishini yashirardi. Shu
+   * sabab qatorlar `staff` ro'yxatidan emas, yozuvlardan quriladi — kassir
+   * yoki menejer yuvgan bo'lsa ham ko'rinadi.
+   *
+   * Pul yo'q: haq lavozim/hisob-kitob bo'yicha («Lavozim bo'yicha» bo'limida,
+   * `staffPay` bilan). Davr va sanash qoidalari `getWorkforce` bilan bir xil
+   * (`WORK_LOG_STATUS_PERIOD`, m² — ulush bilan), shuning uchun bir xodimning
+   * barcha ish turlari yig'indisi uning `itemsCounted` / `itemsReturned` iga
+   * teng (int spec tekshiradi).
+   */
+  private async workforceJobRows(
+    companyId: string,
+    between: { from: Date; to: Date },
+    mode: OrderFulfillmentMode | undefined,
+  ) {
+    const day = BUSINESS_DAY.replace('%COL%', 'w.completed_at');
+    const qb = this.workLogRepo
+      .createQueryBuilder('w')
+      .innerJoin(User, 'u', 'u.id = w.worker_id')
+      .innerJoin(OrderItem, 'i', 'i.id = w.order_item_id')
+      .leftJoin(Service, 's', 's.id = i.service_id')
+      .select('w.worker_id', 'workerId')
+      .addSelect('u.full_name', 'workerName')
+      .addSelect('w.role', 'job')
+      .addSelect('w.work_id', 'workId')
+      .addSelect('MAX(w.work_name)', 'workName')
+      .addSelect('COUNT(*) FILTER (WHERE w.status = :wlCounted)', 'counted')
+      .addSelect('COUNT(*) FILTER (WHERE w.status = :wlReturned)', 'returned')
+      .addSelect(
+        `COALESCE(SUM(COALESCE(i.area, 0) * COALESCE(w.share, 1))
+          FILTER (WHERE w.status = :wlCounted AND s.unit_type = 'sq_meter'), 0)`,
+        'sqm',
+      )
+      .addSelect(
+        `COUNT(DISTINCT ${day}) FILTER (WHERE w.status = :wlCounted)`,
+        'days',
+      )
+      .where('w.company_id = :companyId', { companyId })
+      .andWhere(WORK_LOG_STATUS_PERIOD, {
+        ...WORK_LOG_STATUS_PERIOD_PARAMS,
+        ...between,
+      });
+    if (mode) {
+      qb.innerJoin('i.order', 'o');
+      this.applyFulfillmentMode(qb, mode);
+    }
+    const raw = await qb
+      .groupBy('w.worker_id')
+      .addGroupBy('u.full_name')
+      .addGroupBy('w.role')
+      .addGroupBy('w.work_id')
+      .getRawMany<{
+        workerId: string;
+        workerName: string;
+        job: WorkLogRole;
+        workId: string | null;
+        workName: string | null;
+        counted: string;
+        returned: string;
+        sqm: string;
+        days: string;
+      }>();
+    return raw
+      .map((r) => {
+        const counted = Number(r.counted);
+        const returned = Number(r.returned);
+        const days = Number(r.days);
+        return {
+          workerId: r.workerId,
+          workerName: r.workerName,
+          job: r.job,
+          workId: r.job === WorkLogRole.EXTRA ? r.workId : null,
+          workName: r.job === WorkLogRole.EXTRA ? r.workName : null,
+          itemsCounted: counted,
+          itemsReturned: returned,
+          measureSqm: Number(r.sqm).toFixed(2),
+          activeDays: days,
+          perDay: days > 0 ? (counted / days).toFixed(1) : null,
+          rewashRate:
+            counted + returned > 0
+              ? ((returned / (counted + returned)) * 100).toFixed(1)
+              : null,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.itemsCounted - a.itemsCounted ||
+          a.workerName.localeCompare(b.workerName, 'uz'),
+      );
   }
 
   /** Rol bo'yicha jami KPI — biznes egasi uchun qisqa ko'rinish. */

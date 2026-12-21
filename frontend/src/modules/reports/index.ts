@@ -47,6 +47,8 @@ export type {
   CustomersReport,
   WorkforceReport,
   WorkforceRow,
+  WorkforceJobRow,
+  WorkforceJob,
   WorkforceRoleSummaries,
   WorkforceDetail,
   WorkerServiceRow,

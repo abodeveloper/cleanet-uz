@@ -948,6 +948,12 @@ Ish haqi roli/rejasiga bog‘liq (yagona katalog — role-pay):
   kompensatsiya rejasi (maosh/tarif) sozlanadi. KPI/sifat statistikasi
   alohida: Hisobotlar → Xodimlar bo‘yicha → xodim (/reports/workforce/:id);
   xodim o‘zinikini «Natijalarim → Statistika» da ko‘radi.
+  «Xodimlar bo‘yicha» sahifasida «Ish turi bo‘yicha» bo‘limi bor: Yuvish,
+  Qadoqlash, qo‘shimcha ishlar (masalan Dazmol) — har birida kim nechta
+  buyum qilgani, m², kuniga o‘rtacha va qayta yuvish foizi. Bu bo‘lim
+  lavozimga emas, qilingan ishga qaraydi: kichik tsexda bitta odam ham
+  Yuvishda, ham Qadoqlashda chiqadi. Pul bu yerda yo‘q — ish haqi pastdagi
+  «Lavozim bo‘yicha» bo‘limida.
 ASOSIY MAOSH — KUNLIK STAVKA, ikki rejim (hamma lavozimda tanlanadi):
 - Yuvuvchi / qadoqlovchi / joyida yuvuvchi / haydovchi — odatiy «Faqat
   ishlagan kuni»; «Har kuni» yoki «faqat ish» ham tanlanadi.
