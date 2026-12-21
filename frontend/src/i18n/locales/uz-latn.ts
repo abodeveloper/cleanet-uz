@@ -9454,7 +9454,7 @@ export const uzLatn = {
     },
   },
   tasks: {
-    path: { title: 'Buyum yo‘li', done: 'tugagan', wash: 'Yuvish', dry: 'Quritish', pack: 'Qadoqlash' },
+    path: { title: 'Buyum yo‘li', done: 'tugagan', nowStep: '{{name}} — hozir', wash: 'Yuvish', dry: 'Quritish', pack: 'Qadoqlash' },
     dryness: {
       wet: 'Ho‘l, quritishga qo‘yaman',
       wetHint: 'Odatda {{time}} quriydi, oldinroq ham olsa bo‘ladi',
