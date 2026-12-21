@@ -91,6 +91,24 @@ export function useChangePassword() {
   });
 }
 
+/**
+ * Ombor joylarini saqlash («Tsex sozlamalari → Joylar → Ombor»). Joy
+ * rejimi xodim ekranlariga brending keshidan boradi — u ham yangilanadi.
+ */
+export function useSaveWarehouse() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: authApi.saveWarehouse,
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.auth.company, data);
+      queryClient.invalidateQueries({ queryKey: ['company-branding'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.warehouseLocations });
+      appToast.success('toast.washLines.saved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useMyCompany(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.auth.company,

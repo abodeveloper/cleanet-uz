@@ -11,7 +11,7 @@ import {
   WORK_RULES_TABS,
 } from "@/components/settings/settings-nav";
 import { LabelPreviewButton } from "@/components/item-labels/LabelPreviewDialog";
-import { WorkshopPlaces } from "@/components/settings/WorkshopPlaces";
+import { SlotSettingsPanel } from "@/components/settings/slot-panels";
 import { DispatchSettingsCard } from "@/components/settings/DispatchSettingsCard";
 import { ServiceAreaCard } from "@/components/settings/ServiceAreaCard";
 import {
@@ -23,7 +23,7 @@ import { downscaleImage } from '@/lib/resize-image';
 import { useEffect, useRef } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm, type Control } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import {
   Bell,
   BellRing,
@@ -34,7 +34,6 @@ import {
   History,
   Navigation,
   Inbox,
-  Warehouse,
   Timer,
   ImagePlus,
   KeyRound,
@@ -55,15 +54,8 @@ import {
   type LucideIcon,
   UserCog,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
-import {
-  slotCodes,
-  type SlotLayoutMode,
-} from "@/modules/orders/utils/slot-layouts";
-import {
-  useWarehouseLocations,
-} from "@/modules/orders";
+import { type SlotLayoutMode } from "@/modules/orders/utils/slot-layouts";
 import {
   profileSchema,
   passwordChangeSchema,
@@ -91,7 +83,6 @@ import {
   CompanyLogo,
   SectionHeader,
   ChoiceRow,
-  InfoCallout,
   UnsavedChangesBar,
   UserAvatar,
 } from "@/components/common";
@@ -138,8 +129,6 @@ import {
 } from "@/components/ui/select";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
-import type { FieldMode } from "@/lib/field-rules";
-import { DEFAULT_FIELD_MODES } from "@/lib/field-rules";
 import {
   emptyActionForm,
   managerPermissionsForm,
@@ -216,14 +205,6 @@ function UploadField({
     </div>
   );
 }
-
-/** «Jismoniy joy» maydonlari — backend katalogining oynasi. */
-const LOCATION_FIELDS = [
-  "intake_location",
-  "drying_location",
-  "packaging_rack",
-  "warehouse_location",
-] as const;
 
 /** Sozlanadigan muddatlar — backenddagi `COMPANY_TIMING_DEFAULTS` bilan bir xil. */
 const TIMING_GROUPS = [
@@ -352,26 +333,6 @@ function readTimingRules(
   );
 }
 
-/** Saqlangan rejimlardan forma qiymatini oladi; yo'q bo'lsa — backend defaulti. */
-function readFieldRules(
-  stored?: Record<string, string>,
-): Record<(typeof LOCATION_FIELDS)[number], FieldMode> {
-  return {
-    intake_location:
-      (stored?.intake_location as FieldMode) ??
-      DEFAULT_FIELD_MODES.intake_location,
-    drying_location:
-      (stored?.drying_location as FieldMode) ??
-      DEFAULT_FIELD_MODES.drying_location,
-    packaging_rack:
-      (stored?.packaging_rack as FieldMode) ??
-      DEFAULT_FIELD_MODES.packaging_rack,
-    warehouse_location:
-      (stored?.warehouse_location as FieldMode) ??
-      DEFAULT_FIELD_MODES.warehouse_location,
-  };
-}
-
 /**
  * Javon sxemasi formasi. Saqlangan `rows: 0` — sxema o'chirilgan; bunda
  * o'lchamlar 3×4 bo'lib turadi, ya'ni yoqqan zahoti kutilgan namuna
@@ -418,259 +379,6 @@ function readDryingLocations(stored?: {
 }
 
 
-/**
- * Joy sxemasi sozlamalari — umumiy panel qobig‘i.
- * LinearSlotsCard va qadoqlash javoni bir xil uslubda chiziladi.
- */
-function SlotSettingsPanel({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-xl border border-border/60 bg-muted/20",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function SlotSettingsPanelHead({
-  title,
-  hint,
-  trailing,
-}: {
-  title: string;
-  hint?: string;
-  trailing?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-border/50 px-4 py-3.5 dark:border-white/10">
-      <div className="min-w-0 space-y-1">
-        <p className="text-sm font-medium leading-snug tracking-tight">{title}</p>
-        {hint ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
-        ) : null}
-      </div>
-      {trailing ? <div className="shrink-0 pt-0.5">{trailing}</div> : null}
-    </div>
-  );
-}
-
-function SlotCodeChip({
-  code,
-  active,
-  onClick,
-  interactive,
-}: {
-  code: string;
-  active?: boolean;
-  onClick?: () => void;
-  interactive?: boolean;
-}) {
-  const className = cn(
-    "inline-flex h-9 min-w-9 items-center justify-center rounded-md border px-2.5 text-xs font-semibold tabular-nums tracking-wide shadow-sm transition-colors",
-    active
-      ? "border-amber-500/50 bg-amber-500/20 text-amber-900 ring-1 ring-amber-500/25 dark:text-amber-200"
-      : "border-border bg-card text-foreground dark:border-white/18 dark:bg-background",
-    interactive &&
-      !active &&
-      "hover:border-primary/40 hover:bg-primary/5 hover:text-foreground",
-    interactive && active && "hover:bg-amber-500/30",
-  );
-
-  if (interactive && onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        aria-pressed={active}
-        className={className}
-      >
-        {code}
-      </button>
-    );
-  }
-
-  return <span className={className}>{code}</span>;
-}
-
-function SlotOutsideCallout({ message }: { message: string }) {
-  return <InfoCallout tone="warning">{message}</InfoCallout>;
-}
-
-/**
- * Chiziqli joylar kartasi — sexdagi joy, quritish va ombor.
- * Ko‘rinish tanlovi yo‘q (har doim chiziqli). `withExpress` — tezkor joylar.
- */
-function LinearSlotsCard({
-  control,
-  name,
-  icon,
-  group,
-  outside,
-  withExpress = true,
-  children,
-}: {
-  control: Control<CompanySettingsFormData>;
-  name: "intakeLocations" | "dryingLocations" | "warehouseLocations";
-  icon: LucideIcon;
-  group: string;
-  outside?: Array<{ code: string; itemCount: number }>;
-  withExpress?: boolean;
-  /** Sxemadan oldingi qator (ombor uchun — joy so'ralishi rejimi). */
-  children?: React.ReactNode;
-}) {
-  const { t } = useTranslation();
-  const key = (suffix: string) => `settings.company.${group}.${suffix}`;
-
-  return (
-    <Card>
-      <SectionHeader
-        icon={icon}
-        title={t(key("title"))}
-        description={t(key("description"))}
-      />
-      <CardContent className="space-y-4">
-        {children}
-        <Controller
-          control={control}
-          name={name}
-          render={({ field }) => {
-            const rows = Number(field.value.rows) || 0;
-            const codes = field.value.enabled
-              ? slotCodes({ mode: "linear", rows, columns: 1 })
-              : [];
-            const toggleExpress = (code: string) =>
-              field.onChange({
-                ...field.value,
-                express: field.value.express.includes(code)
-                  ? field.value.express.filter((c: string) => c !== code)
-                  : [...field.value.express, code].sort(),
-              });
-            return (
-              <div className="space-y-4">
-                <SlotSettingsPanel>
-                  <SlotSettingsPanelHead
-                    title={t(key("enabled"))}
-                    hint={t(key("enabledHint"))}
-                    trailing={
-                      <Switch
-                        checked={field.value.enabled}
-                        onCheckedChange={(enabled) =>
-                          field.onChange({ ...field.value, enabled })
-                        }
-                      />
-                    }
-                  />
-                </SlotSettingsPanel>
-
-                {field.value.enabled ? (
-                  <>
-                    <SlotSettingsPanel>
-                      <SlotSettingsPanelHead
-                        title={t(key("slots"))}
-                        hint={t(key("slotsHint"))}
-                      />
-                      <div className="space-y-3 px-4 py-4">
-                        <div className="flex flex-wrap items-end gap-3">
-                          <div className="space-y-1.5">
-                            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                              {t(key("slotsCountLabel"))}
-                            </p>
-                            <Input
-                              type="number"
-                              min={1}
-                              max={26}
-                              value={field.value.rows}
-                              onChange={(e) =>
-                                field.onChange({
-                                  ...field.value,
-                                  rows: e.target.value,
-                                })
-                              }
-                              className="h-11 w-28 text-base font-semibold tabular-nums"
-                            />
-                          </div>
-                          {codes.length > 0 ? (
-                            <div className="min-w-0 flex-1 space-y-1.5">
-                              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                                {t(key("previewLabel"), { count: codes.length })}
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {codes.map((code) => (
-                                  <SlotCodeChip key={code} code={code} />
-                                ))}
-                              </div>
-                            </div>
-                          ) : null}
-                        </div>
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          {t(key("multiHint"))}
-                        </p>
-                      </div>
-                    </SlotSettingsPanel>
-
-                    {withExpress && codes.length > 0 ? (
-                      <SlotSettingsPanel>
-                        <div className="border-b border-border/50 px-4 py-3.5 dark:border-white/10">
-                          <div className="flex items-start gap-2.5">
-                            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                              <Zap className="size-3.5" strokeWidth={2} />
-                            </span>
-                            <div className="min-w-0 space-y-1">
-                              <p className="text-sm font-medium leading-snug tracking-tight">
-                                {t(key("expressTitle"))}
-                              </p>
-                              <p className="text-xs leading-relaxed text-muted-foreground">
-                                {t(key("expressHint"))}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 px-4 py-4">
-                          {codes.map((code) => (
-                            <SlotCodeChip
-                              key={code}
-                              code={code}
-                              interactive
-                              active={field.value.express.includes(code)}
-                              onClick={() => toggleExpress(code)}
-                            />
-                          ))}
-                        </div>
-                      </SlotSettingsPanel>
-                    ) : null}
-
-                    {outside?.length ? (
-                      <SlotOutsideCallout
-                        message={t(
-                          "placeAreas.outsideWarning",
-                          {
-                            slots: outside
-                              .map((slot) => `${slot.code} (${slot.itemCount})`)
-                              .join(", "),
-                          },
-                        )}
-                      />
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
-            );
-          }}
-        />
-      </CardContent>
-    </Card>
-  );
-}
-
 export function SettingsPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
@@ -683,7 +391,6 @@ export function SettingsPage() {
     qolganini ko'rsatish uchun (qabul/quritish/javon uchun shu ogohlantirish
     `WorkshopPlaces` oynasida).
   */
-  const { data: warehouseMap } = useWarehouseLocations(isCompanyAdmin);
   const isSuperAdmin = user?.role === "super_admin";
   // Shaxsiy sozlama faqat KUZATUVCHI xabar oladigan rollarga ma'noli:
   // haydovchi/yuvuvchi faqat o'z vazifasini oladi, u o'chirilmaydi.
@@ -812,16 +519,9 @@ export function SettingsPage() {
         "promotions_manage",
       ),
       customerGiftPermissions: emptyActionForm(undefined, "customer_gift"),
-      fieldRules: {
-        intake_location: DEFAULT_FIELD_MODES.intake_location,
-        drying_location: DEFAULT_FIELD_MODES.drying_location,
-        packaging_rack: DEFAULT_FIELD_MODES.packaging_rack,
-        warehouse_location: DEFAULT_FIELD_MODES.warehouse_location,
-      },
       packagingRacks: readPackagingRacks(),
       dryingLocations: readDryingLocations(),
       intakeLocations: readDryingLocations(),
-      warehouseLocations: readDryingLocations(),
       timingRules: readTimingRules(),
       customerBot: readCustomerBotForm(),
       auditRetentionDays: "365",
@@ -922,13 +622,9 @@ export function SettingsPage() {
           companyInfo.actionPermissions as StoredActionPermissions,
           "customer_gift",
         ),
-        fieldRules: readFieldRules(companyInfo.fieldRules),
         packagingRacks: readPackagingRacks(companyInfo.packagingRacks),
         dryingLocations: readDryingLocations(companyInfo.dryingLocations),
         intakeLocations: readDryingLocations(companyInfo.intakeLocations),
-        warehouseLocations: readDryingLocations(
-          companyInfo.warehouseLocations,
-        ),
         timingRules: readTimingRules(companyInfo.timingRules),
         customerBot: readCustomerBotForm(companyInfo.customerBotSettings),
         auditRetentionDays: String(companyInfo.auditRetentionDays ?? 365),
@@ -1821,72 +1517,6 @@ export function SettingsPage() {
                         />
                       </CardContent>
                     </Card>
-                  </WorkRulesSection>
-                  )}
-
-                  {rulesTab === "rules-places" && (
-                  <WorkRulesSection id="places">
-                    {/*
-                      Qabul / quritish / javon — `WorkshopPlaces` (o'z API'si,
-                      darhol saqlanadi). Ombor — shu forma (pastdagi
-                      «Saqlash»). Oldingi tepadagi 4 rejim qatori va alohida
-                      sxema kartalari olib tashlandi: bir fakt ikki joyda edi.
-                    */}
-                    <WorkshopPlaces
-                      warehouse={
-                        <LinearSlotsCard
-                          control={companyForm.control}
-                          name="warehouseLocations"
-                          icon={Warehouse}
-                          group="warehouseLocations"
-                          outside={warehouseMap?.outside}
-                          withExpress={false}
-                        >
-                          <Controller
-                            control={companyForm.control}
-                            name="fieldRules"
-                            render={({ field }) => (
-                              <SlotSettingsPanel>
-                                <SlotSettingsPanelHead
-                                  title={t(
-                                    "settings.company.fieldRules.fields.warehouse_location.label",
-                                  )}
-                                  hint={t(
-                                    "settings.company.fieldRules.fields.warehouse_location.hint",
-                                  )}
-                                  trailing={
-                                    <Select
-                                      value={field.value.warehouse_location}
-                                      onValueChange={(mode) =>
-                                        field.onChange({
-                                          ...field.value,
-                                          warehouse_location: mode as FieldMode,
-                                        })
-                                      }
-                                    >
-                                      <SelectTrigger className="w-full sm:w-44">
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {(
-                                          ["off", "optional", "required"] as const
-                                        ).map((mode) => (
-                                          <SelectItem key={mode} value={mode}>
-                                            {t(
-                                              `settings.company.fieldRules.modes.${mode}`,
-                                            )}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                  }
-                                />
-                              </SlotSettingsPanel>
-                            )}
-                          />
-                        </LinearSlotsCard>
-                      }
-                    />
                   </WorkRulesSection>
                   )}
 

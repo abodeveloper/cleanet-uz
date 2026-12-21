@@ -189,6 +189,18 @@ export const authApi = {
   updatePreferences: (data: { preferredLocale?: string; themeMode?: string }) =>
     api.patch<AuthUser>('/auth/preferences', data).then((r) => r.data),
 
+  /**
+   * Ombor: joy so'ralishi va joylar soni — faqat shu ikki maydon (`PATCH`
+   * qolganiga tegmaydi, backend `fieldRules`ni qo'shib saqlaydi).
+   */
+  saveWarehouse: (data: { mode: 'off' | 'optional' | 'required'; rows: number }) =>
+    api
+      .patch<CompanyProfile>('/companies/me', {
+        fieldRules: { warehouse_location: data.mode },
+        warehouseLocations: { rows: data.rows },
+      })
+      .then((r) => r.data),
+
   getMyCompany: () =>
     api.get<CompanyProfile>('/companies/me').then((r) => r.data),
 
@@ -240,15 +252,10 @@ export const authApi = {
         },
         data.managerPermissions,
       ),
-      // Qabul/quritish/javon joylari va rejimi «Sexdagi joylar»da o'z
-      // so'rovi bilan saqlanadi (`/place-areas`). Bu yerdan ham yuborilsa,
-      // formadagi eski nusxa yangisini jim qaytarib yozar edi — shuning uchun
-      // faqat ombor rejimi ketadi (backend `fieldRules`ni qo'shib saqlaydi).
-      fieldRules: { warehouse_location: data.fieldRules.warehouse_location },
-      // Omborda tezkor belgisi yo'q — faqat joylar soni yuboriladi.
-      warehouseLocations: data.warehouseLocations.enabled
-        ? { rows: Number(data.warehouseLocations.rows) || 0 }
-        : { rows: 0 },
+      // Joylar (qabul, quritish, javon — `/place-areas`; ombor —
+      // `saveWarehouse`) «Tsex sozlamalari → Joylar»da o'z so'rovi bilan
+      // saqlanadi. Bu yerdan yuborilsa, formadagi eski nusxa yangisini jim
+      // qaytarib yozar edi.
       // Ish vaqti o'chirilsa `null` — botda umuman aytilmaydi.
       customerBotSettings: {
         ordering: data.customerBot.ordering,

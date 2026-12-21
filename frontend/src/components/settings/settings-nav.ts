@@ -68,7 +68,6 @@ export const PERSONAL_SETTINGS_TABS = PERSONAL_SETTINGS.map((i) => i.value);
 export const WORK_RULES_TABS = [
   "rules-who",
   "rules-orders",
-  "rules-places",
   "rules-control",
   "rules-logistics",
 ] as const;
@@ -118,12 +117,6 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
           `${C}.qualityCall.title`,
           `${C}.waiver.title`,
         ],
-      },
-      {
-        value: "rules-places",
-        labelKey: `${WR}.places.title`,
-        icon: MapPin,
-        keywordKeys: [`${C}.fieldRules.title`, `${C}.packagingRacks.title`],
       },
       {
         value: "rules-control",

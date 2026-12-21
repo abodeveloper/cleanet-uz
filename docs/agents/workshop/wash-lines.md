@@ -189,10 +189,14 @@ this says what is USUALLY wrong in this line, why, and what may help.
 ## Line passport (setup, owner 2026-12-16; IA 2026-12-17)
 One place to configure a line: `/workshop/lines/:lineId` (`WashLinePage`). The list
 (`/workshop/lines`, menu and title «Tsex sozlamalari», owner 2026-12-21) is the entry —
-two tabs: **Bo‘limlar** (line cards: item pictures, people, job counts, warnings on the
-card) and **Xodimlar** (company-wide jobs matrix, read-only; a column name opens the
-line). «Joylar» is still `rules-places` in Settings, linked from the header: the warehouse
-is saved with the big company form, moving it is a separate step. Mockup: artifact
+three tabs: **Bo‘limlar** (line cards: item pictures, people, job counts, warnings on the
+card), **Xodimlar** (company-wide jobs matrix, read-only; a column name opens the line) and
+**Joylar** (`?tab=places`: `WorkshopPlaces` + `WarehousePlaces`, moved out of Settings on
+2026-12-21; old `/settings?tab=rules-places` links redirect). Places stay off the line page
+(2026-12-10): a place is shared by lines and the warehouse belongs to none. The warehouse
+now saves with its own request (`saveWarehouse`, only `fieldRules.warehouse_location` and
+`warehouseLocations`); the big Settings form no longer sends either, or its stale copy
+would overwrite the new value. Mockup: artifact
 «Tsex sozlamalari — maket». Line names read as phrases: «Rotorda yuviladigan buyumlar»,
 «Nozik buyumlar» (placeholder and empty-state examples).
 
