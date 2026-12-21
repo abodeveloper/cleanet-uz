@@ -246,6 +246,28 @@ export interface WorkforceReport {
   payCompanyWide?: boolean;
   rows: WorkforceRow[];
   roleSummaries: WorkforceRoleSummaries;
+  /** «Ish turi bo'yicha» — ixtiyoriy: eski server javobida yo'q. */
+  jobRows?: WorkforceJobRow[];
+}
+
+/** Ish yozuvining turi — xodim lavozimi emas (kichik tsexda bittasi ko'p ish qiladi). */
+export type WorkforceJob = 'washer' | 'packager' | 'on_site_washer' | 'extra';
+
+/** Bir xodimning bitta ish turidagi natijasi (pulsiz). */
+export interface WorkforceJobRow {
+  workerId: string;
+  workerName: string;
+  job: WorkforceJob;
+  /** Faqat `extra`: katalogdagi ish («Dazmol»). */
+  workId: string | null;
+  workName: string | null;
+  itemsCounted: number;
+  itemsReturned: number;
+  measureSqm: string;
+  activeDays: number;
+  /** Ishlagan kunlari bo'yicha o'rtacha. */
+  perDay: string | null;
+  rewashRate: string | null;
 }
 
 export interface WorkerServiceRow {

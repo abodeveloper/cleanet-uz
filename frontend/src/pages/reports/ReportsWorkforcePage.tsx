@@ -58,6 +58,7 @@ import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
 import { ChannelScopeTabs } from "@/components/reports/ChannelScopeTabs";
+import { WorkforceJobSections } from "@/components/reports/WorkforceJobSections";
 import {
   channelScopeToFulfillmentMode,
   type ChannelScope,
@@ -150,12 +151,29 @@ export function ReportsWorkforcePage() {
     const top = [...rows].sort(
       (a, b) => Number(b.earned) - Number(a.earned),
     )[0];
-    const production = rows.filter(
-      (r) =>
-        r.role === "washer" ||
-        r.role === "packager" ||
-        r.role === "on_site_washer",
-    );
+    // Tsex ishi — ish yozuvlaridan (`jobRows`), lavozimdan emas: kassir yoki
+    // haydovchi yuvgan bo'lsa ham kiradi, «Ish turi bo'yicha» bilan bir xil son.
+    const perWorker = new Map<string, { counted: number; returned: number }>();
+    for (const j of data.jobRows ?? []) {
+      const agg = perWorker.get(j.workerId) ?? { counted: 0, returned: 0 };
+      agg.counted += j.itemsCounted;
+      agg.returned += j.itemsReturned;
+      perWorker.set(j.workerId, agg);
+    }
+    const production = data.jobRows
+      ? [...perWorker.values()].map((w) => ({
+          itemsCounted: w.counted,
+          rewashRate:
+            w.counted + w.returned > 0
+              ? String((w.returned / (w.counted + w.returned)) * 100)
+              : "0",
+        }))
+      : rows.filter(
+          (r) =>
+            r.role === "washer" ||
+            r.role === "packager" ||
+            r.role === "on_site_washer",
+        );
     const itemsParticipated = production.reduce(
       (s, r) => s + r.itemsCounted,
       0,
@@ -444,6 +462,8 @@ export function ReportsWorkforcePage() {
               />
             </div>
           </div>
+
+          <WorkforceJobSections rows={data.jobRows ?? []} />
 
           {rolesWithData.length === 0 ? (
             <Card>
