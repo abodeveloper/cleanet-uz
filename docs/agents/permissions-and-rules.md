@@ -28,6 +28,10 @@ each company (intake is done by a packager in one, a washer in another).
   and jobs from the DATABASE (callers may pass a role swapped by `actAsWorkshop`); the session list
   (`allowedActions`) and `byAction` recipients use the same. Storage did not change — no migration.
   UI: one «Tsex xodimi» card with «Kimlar» (`applyWorkshopGrantMode`: wash / pack / all / selected).
+  Old cards could save the two sides differently (washer = selected, packager = all): the card
+  shows «Har xil (avvalgi sozlama)» and changes nothing until another option is picked.
+  A person whose section jobs leave out their main job (main job packing, washes only) no longer
+  gets the `packager` grant — the jobs, not the stored role, decide.
   Rejected: copying grants per person — same meaning, only the reading changed.
 
 ### A new action needs ALL FOUR wirings (else the permission works by half)

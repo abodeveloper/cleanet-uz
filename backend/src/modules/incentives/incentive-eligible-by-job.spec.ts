@@ -1,4 +1,5 @@
 import { UserRole } from '../../common/enums';
+import { evaluateIncentive } from './incentive-math';
 import { IncentivesService } from './incentives.service';
 
 /**
@@ -42,4 +43,26 @@ it('haydovchi rejasi o‘zgarmagan — faqat haydovchi', () => {
     [UserRole.DRIVER],
   );
   expect(out.map((r) => r.eligible)).toEqual([true, false]);
+});
+
+it('jamoa umumiy summasi: yuvgan qadoqlovchi minimumdan o‘tsa ulush oladi', () => {
+  const rows = [
+    { workerId: 'yuvuvchi', role: UserRole.WASHER, measure: 60 },
+    { workerId: 'qadoqlovchi', role: UserRole.PACKAGER, measure: 40 },
+    { workerId: 'kam', role: UserRole.PACKAGER, measure: 3 },
+  ];
+  const result = evaluateIncentive({
+    scope: 'team',
+    rewardKind: 'fixed',
+    contributions: sum(rows, [UserRole.WASHER]),
+    tiers: [{ threshold: 100, reward: 100000 }],
+    minMeasure: 10,
+    rewardMode: 'flat',
+  });
+  const paid = Object.fromEntries(
+    result.awards.map((a) => [a.workerId, a.amount]),
+  );
+  // 100 000 × 60 ÷ 100 va 100 000 × 40 ÷ 100; minimumdan o'tmagan — 0.
+  expect(paid).toEqual({ yuvuvchi: 60000, qadoqlovchi: 40000, kam: 0 });
+  expect(result.pool).toBe(100000);
 });

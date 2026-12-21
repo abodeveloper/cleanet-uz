@@ -20,6 +20,12 @@ describe('«Tsex xodimi» — kimlar (ish bo‘yicha grant)', () => {
     expect(workshopGrantMode([g('washer', true), g('packager', false)])).toBe('wash');
     expect(workshopGrantMode([g('washer', true), g('packager', true)])).toBe('all');
     expect(workshopGrantMode([g('washer', true, ['a']), g('packager', false)])).toBe('selected');
+    expect(workshopGrantMode([g('washer', true, ['a']), g('packager', true, ['a'])])).toBe('selected');
+  });
+
+  it('eski kartalar har xil saqlagan bo‘lsa — «har xil», yashirilmaydi', () => {
+    expect(workshopGrantMode([g('washer', true, ['a']), g('packager', true)])).toBe('mixed');
+    expect(workshopGrantMode([g('washer', true, ['a']), g('packager', true, ['b'])])).toBe('mixed');
   });
 
   it('tanlov qaytib yoziladi, boshqa rollarga tegmaydi', () => {

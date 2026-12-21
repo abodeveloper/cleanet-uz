@@ -312,14 +312,26 @@ export function applyManagerPermissions(
  * - `all` — ikkalasi, hamma (faqat dazmol qiladigan ham asosiy ishi bilan kiradi);
  * - `selected` — ikkalasi, bir xil odamlar ro'yxati bilan.
  */
-export type WorkshopGrantMode = 'off' | 'wash' | 'pack' | 'all' | 'selected';
+export type WorkshopGrantMode = 'off' | 'wash' | 'pack' | 'all' | 'selected' | 'mixed';
 
 export function workshopGrantMode(grants: ActionRoleFormGrant[]): WorkshopGrantMode {
   const wash = grants.find((g) => g.role === 'washer');
   const pack = grants.find((g) => g.role === 'packager');
   const on = [wash, pack].filter((g): g is ActionRoleFormGrant => Boolean(g?.enabled));
   if (on.length === 0) return 'off';
-  if (on.some((g) => g.scope === 'selected' && g.userIds.length > 0)) return 'selected';
+  const picked = (g: ActionRoleFormGrant) => g.scope === 'selected' && g.userIds.length > 0;
+  // Eski ikki karta har xil saqlagan bo'lishi mumkin (yuvuvchilardan
+  // tanlanganlar, qadoqlovchilarning hammasi) — bitta tanlovga sig'maydi,
+  // ekranda shunday aytiladi; rahbar boshqasini tanlamaguncha o'zgarmaydi.
+  if (
+    on.length === 2 &&
+    (picked(on[0]) !== picked(on[1]) ||
+      (picked(on[0]) &&
+        [...on[0].userIds].sort().join() !== [...on[1].userIds].sort().join()))
+  ) {
+    return 'mixed';
+  }
+  if (on.some(picked)) return 'selected';
   if (wash?.enabled && pack?.enabled) return 'all';
   return wash?.enabled ? 'wash' : 'pack';
 }

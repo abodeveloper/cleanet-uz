@@ -14466,8 +14466,9 @@ export const en: TranslationSchema = {
       },
       actionMatrix: {
         workshop: {
-          who: 'Who in the workshop',
-          mode: { wash: 'Those who wash', pack: 'Those who pack', all: 'All workshop workers', selected: 'Selected people' },
+          who: 'Who',
+          mixedHint: 'Set differently for those who wash and those who pack. Pick another option to make it one.',
+          mode: { wash: 'Those who wash', pack: 'Those who pack', all: 'All workshop workers', selected: 'Selected people', mixed: 'Different (earlier setting)' },
           now: 'Now {{count}}: {{names}}',
           nowNone: 'Nobody yet',
         },

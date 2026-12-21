@@ -326,9 +326,11 @@ function WorkshopCard({
                 <p className="text-sm font-medium">{t(`${K}.rows.${action.key}.title`)}</p>
                 {mode !== 'off' ? (
                   <>
+                    <p className="text-xs text-muted-foreground">{t(`${W}.who`)}</p>
                     <Select
                       value={mode}
                       onValueChange={(v) =>
+                        v !== 'mixed' &&
                         onChange(
                           action.field,
                           applyWorkshopGrantMode(
@@ -343,14 +345,16 @@ function WorkshopCard({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {WORKSHOP_MODES.map((m) => (
+                        {(mode === 'mixed' ? [...WORKSHOP_MODES, 'mixed' as const] : WORKSHOP_MODES).map((m) => (
                           <SelectItem key={m} value={m}>
                             {t(`${W}.mode.${m}`)}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    {mode === 'selected' ? (
+                    {mode === 'mixed' ? (
+                      <p className="text-xs text-muted-foreground">{t(`${W}.mixedHint`)}</p>
+                    ) : mode === 'selected' ? (
                       <ScopePicker
                         grant={{ role: 'washer', enabled: true, scope: 'selected', userIds }}
                         staff={staff}

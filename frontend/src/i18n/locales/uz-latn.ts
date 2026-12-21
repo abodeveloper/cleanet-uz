@@ -14536,8 +14536,9 @@ export const uzLatn = {
       },
       actionMatrix: {
         workshop: {
-          who: 'Tsexda kim',
-          mode: { wash: 'Yuvadiganlar', pack: 'Qadoqlaydiganlar', all: 'Hamma tsex xodimlari', selected: 'Tanlangan xodimlar' },
+          who: 'Kimlar',
+          mixedHint: 'Yuvadiganlar va qadoqlaydiganlarga har xil berilgan. Boshqa tanlov tanlansa, bitta bo‘ladi.',
+          mode: { wash: 'Yuvadiganlar', pack: 'Qadoqlaydiganlar', all: 'Hamma tsex xodimlari', selected: 'Tanlangan xodimlar', mixed: 'Har xil (avvalgi sozlama)' },
           now: 'Hozir {{count}} kishi: {{names}}',
           nowNone: 'Hozir hech kim yo‘q',
         },
