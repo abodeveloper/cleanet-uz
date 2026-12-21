@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { LOOSE_LINE, jobColumns, type JobColumn, type WashLinesOverview } from '@/modules/services';
+import { ALL_LINES, LOOSE_LINE, jobColumns, type JobColumn, type WashLinesOverview } from '@/modules/services';
 import { JOB_CHIP, JOB_ICON, type JobTone } from './job-tone';
 
 type Worker = WashLinesOverview['workers'][number];
@@ -43,15 +43,16 @@ export function WorkshopJobsTable({ data }: { data: WashLinesOverview }) {
   const { t } = useTranslation();
   const columns = jobColumns(data);
   if (!data.workers.length) return <EmptyState title={t('operations.workshop.noWorkers')} />;
-  const title = (c: JobColumn) => c.name ?? t(data.lines.length ? 'washLines.loose' : 'washLines.jobsColumn');
-  const head = (c: JobColumn) =>
-    data.lines.length ? (
-      <Link to={`/workshop/lines/${c.lineId ?? LOOSE_LINE}`} className="text-primary-strong underline-offset-4 hover:underline">
-        {title(c)}
-      </Link>
-    ) : (
-      title(c)
-    );
+  // Bo‘lim ochilmagan korxonada yagona ustun — «Bitta navbat» sahifasi.
+  const title = (c: JobColumn) => c.name ?? t(data.lines.length ? 'washLines.loose' : 'washLines.single');
+  const head = (c: JobColumn) => (
+    <Link
+      to={`/workshop/lines/${c.lineId && c.lineId !== ALL_LINES ? c.lineId : LOOSE_LINE}`}
+      className="text-primary-strong underline-offset-4 hover:underline"
+    >
+      {title(c)}
+    </Link>
+  );
   return (
     <>
       <Card className="overflow-hidden max-md:hidden">
@@ -93,7 +94,7 @@ export function WorkshopJobsTable({ data }: { data: WashLinesOverview }) {
               </span>
               {columns.map((c) => (
                 <div key={c.lineId ?? 'none'} className="space-y-1.5">
-                  {data.lines.length ? <p className="text-sm text-muted-foreground">{head(c)}</p> : null}
+                  <p className="text-sm">{head(c)}</p>
                   <Jobs worker={w} column={c} />
                 </div>
               ))}

@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, MapPin, Plus, Split, TriangleAlert } from 'lucide-react';
-import { EmptyState, InfoCallout, LoadingState, PageHeader, UserAvatar } from '@/components/common';
+import { EmptyState, LoadingState, PageHeader, UserAvatar } from '@/components/common';
 import { segmentTabsList, segmentTabsShell, segmentTabsTrigger } from '@/components/common/segment-tabs';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { JOB_CHIP, JOB_ICON } from '@/components/services/job-tone';
 import { WorkshopJobsTable } from '@/components/services/WorkshopJobsTable';
 import { WashLineDialog } from '@/components/services/WashLineDialog';
-import { WashLineWorkerDialog } from '@/components/services/WashLineWorkerDialog';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
@@ -130,7 +129,6 @@ export function WashLinesPage() {
   const { t } = useTranslation();
   const { data, isError, refetch } = useWashLines();
   const [adding, setAdding] = useState(false);
-  const [workerId, setWorkerId] = useState<string | null>(null);
   const [tab, setTab] = useUrlTabs<'lines' | 'people'>('tab', ['lines', 'people'], 'lines');
   const loose = data?.categories.some((c) => !c.lineId) ?? false;
   const add = (
@@ -172,18 +170,6 @@ export function WashLinesPage() {
             {tab === 'lines' && data.lines.length ? add : null}
           </div>
           <TabsContent value="people" className="mt-0 space-y-5">
-            {data.workers
-              .filter((w) => !w.wash.length && !w.pack.length && !w.works.length)
-              .map((w) => (
-                <InfoCallout key={w.id} tone="warning">
-                  <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                    <span>{t('washLines.noLine', { name: w.fullName })}</span>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setWorkerId(w.id)}>
-                      {t('washLines.addToLine')}
-                    </Button>
-                  </span>
-                </InfoCallout>
-              ))}
             <WorkshopJobsTable data={data} />
           </TabsContent>
           <TabsContent value="lines" className="mt-0 space-y-5">
@@ -199,9 +185,6 @@ export function WashLinesPage() {
           </TabsContent>
         </Tabs>
       )}
-      {data && workerId ? (
-        <WashLineWorkerDialog data={data} worker={data.workers.find((w) => w.id === workerId)!} onClose={() => setWorkerId(null)} />
-      ) : null}
       {data && adding ? <WashLineDialog data={data} line={null} onClose={() => setAdding(false)} onDelete={() => setAdding(false)} /> : null}
     </div>
   );

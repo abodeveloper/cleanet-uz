@@ -23,6 +23,7 @@ import { useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { cn } from '@/lib/utils';
 import {
+  ALL_LINES,
   AREA_NOT_ASKED,
   DEFAULT_AREA_ID,
   LOOSE_LINE,
@@ -32,6 +33,7 @@ import {
   missingWashLineJobs,
   policyConflicts,
   useChangeWashLines,
+  useSetDefaultPolicy,
   useDeleteServiceCategory,
   usePlaceAreas,
   useServiceCatalog,
@@ -176,29 +178,36 @@ function Items({
  * «Korxona sozlamasi» varianti olib tashlandi: bir savol ikki joyda edi.
  * Bo‘lim o‘zi tanlamagan bo‘lsa (`null`), serverdagidek korxona qiymati
  * amalda — u belgilangan holda ko‘rinadi, bosilsa bo‘limga yoziladi.
+ * Bo‘lim ochilmagan korxonada («Bitta navbat», `line` yo‘q) — korxona
+ * qiymatiga yoziladi: aks holda u savolni hech qayerda o‘zgartirib bo‘lmasdi.
  */
-function LinePolicy({ data, line, t }: { data: WashLinesOverview; line: WashLine; t: Translate }) {
+function LinePolicy({ data, line, t }: { data: WashLinesOverview; line: WashLine | null; t: Translate }) {
   const change = useChangeWashLines();
-  const policy = line.multiJobPolicy ?? data.defaultWorkPolicy ?? 'anyone';
-  const categoryKeys = data.categories.filter((c) => c.lineId === line.id).map((c) => c.key);
+  const setDefault = useSetDefaultPolicy();
+  const policy = line?.multiJobPolicy ?? data.defaultWorkPolicy ?? 'anyone';
+  const categoryKeys = line ? data.categories.filter((c) => c.lineId === line.id).map((c) => c.key) : [];
   const setPolicy = (next: MultiJobPolicy) =>
-    change.mutate({ kind: 'save', id: line.id, name: line.name, categoryKeys, multiJobPolicy: next });
+    line
+      ? change.mutate({ kind: 'save', id: line.id, name: line.name, categoryKeys, multiJobPolicy: next })
+      : setDefault.mutate(next);
+  const pending = change.isPending || setDefault.isPending;
+  const question = t(line ? 'washLines.linePolicyHint' : 'washLines.companyPolicyHint');
   return (
-    <fieldset className="mb-5 space-y-2 rounded-xl bg-muted/40 p-3" role="radiogroup" aria-label={t('washLines.linePolicyHint')}>
-      <p className="text-sm font-semibold">{t('washLines.linePolicyHint')}</p>
+    <fieldset className="mb-5 space-y-2 rounded-xl bg-muted/40 p-3" role="radiogroup" aria-label={question}>
+      <p className="text-sm font-semibold">{question}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <PolicyOption
           label={t('washLines.policySeparate')}
           hint={t('washLines.policySeparateHint')}
           checked={policy === 'separate'}
-          disabled={change.isPending}
+          disabled={pending}
           onChange={() => setPolicy('separate')}
         />
         <PolicyOption
           label={t('washLines.policyAnyone')}
           hint={t('washLines.policyAnyoneHint')}
           checked={policy === 'anyone'}
-          disabled={change.isPending}
+          disabled={pending}
           onChange={() => setPolicy('anyone')}
         />
       </div>
@@ -254,7 +263,7 @@ export function WashLinePage() {
   const id = line?.id ?? null;
   const items = data.categories.filter((c) => c.lineId === id).length;
   const people = lineWorkers(data, id).length;
-  const conflicts = id ? policyConflicts(data, id) : [];
+  const conflicts = id ? policyConflicts(data, id) : data.lines.length ? [] : policyConflicts(data, ALL_LINES);
 
   return (
     <div className="space-y-6">
@@ -315,14 +324,14 @@ export function WashLinePage() {
             </Button>
           }
         >
-          {line ? <LinePolicy data={data} line={line} t={t} /> : null}
+          {line || !data.lines.length ? <LinePolicy data={data} line={line ?? null} t={t} /> : null}
           {conflicts.length ? (
             <InfoCallout tone="warning" className="mb-4">
               {t('washLines.policyConflict', { names: conflicts.map((w) => w.fullName).join(', ') })}
             </InfoCallout>
           ) : null}
           <LineStaff data={data} lineId={id} />
-          {people ? <p className="mt-4 text-sm text-muted-foreground">{t('washLines.staffLeaves')}</p> : null}
+          {line && people ? <p className="mt-4 text-sm text-muted-foreground">{t('washLines.staffLeaves')}</p> : null}
         </DetailSection>
       </DetailLayout>
       {line && editing ? (

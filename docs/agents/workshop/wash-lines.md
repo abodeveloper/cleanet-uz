@@ -218,7 +218,8 @@ policy back in the dialog — it mixed «where items go» with «who may combine
 ## Multi-job policy (owner, 2026-12-16)
 «Can one worker do several jobs?» — two levels:
 - Company default: `companies.default_work_policy` (`'separate' | 'anyone'`, default `'anyone'`).
-  No UI since 2026-12-21 (owner: the same question lived in two places). The server still
+  Set only on the «Bitta navbat» page of a company with no lines (owner 2026-12-21: the
+  question lived in two places). The server still
   applies it to a line with `null`; the line page shows that value as chosen, and a click
   writes it to the line. `PUT /wash-lines/default-policy` stays for old clients.
 - Per line: `wash_lines[].multiJobPolicy` — `null` = use company default.
@@ -244,8 +245,10 @@ Owner, 2026-12-15: «one person may wash, iron and pack, or a separate person ir
   it: the role's own job in every line, so a new worker works at once. Extra work — `users.workshop_works`.
 - Read only through `workshopJobsOf`, `workshopSidesOf`, `visibleWashLines`. All lines ticked is saved as `'all'`, so a line
   opened later is theirs too. Deleting a worker's only line keeps the job and drops the limit. At least one job is required.
-- UI: toggles on the line page (`LineStaff`); the «Xodimlar» tab (`WorkshopJobsTable`) only shows them and names staff
-  with no job at all («Bo‘limga qo‘shish» → `WashLineWorkerDialog`); no lines → one column.
+- UI: toggles on the line page (`LineStaff`); the «Xodimlar» tab (`WorkshopJobsTable`) only shows them, a column name
+  opens the line; no lines → one column «Bitta navbat», and its page carries the policy question (it writes the
+  company default — the only place it can be set then). A «works in no section» warning from the mockup waits for the
+  role merge: today NULL means «the role's job everywhere» and at least one job is required, so it cannot happen.
 - Replaced ~~`wash_line_ids`~~ and ~~`workshop_extra_jobs`~~: two separate lists, every job applied to all lines of the worker
   («only washes in Rotor, does everything in Nozik» could not be set). `WorkshopJobs1798000000000` carries permissions over.
   A local database on `DB_SYNCHRONIZE` does not run it: run the migration before the new code starts, or permissions reset.
