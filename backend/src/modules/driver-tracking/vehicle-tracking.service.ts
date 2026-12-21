@@ -854,6 +854,7 @@ export class VehicleTrackingService {
         ? {
             id: open.driver.id,
             fullName: open.driver.fullName,
+            avatarUrl: open.driver.avatarUrl,
             phone: open.driver.phone,
             since: open.startedAt.toISOString(),
             // Qanday olindi va (rahbar biriktirgan bo'lsa) nega.

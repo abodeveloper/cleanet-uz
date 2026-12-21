@@ -2373,6 +2373,7 @@ export class PayrollService {
         const s = split.get(r.workerId);
         return {
           ...r,
+          avatarUrl: userById.get(r.workerId)?.avatarUrl ?? null,
           // BUGUN beriladigan summa — qoldiqdan hali muddati kelmagan
           // qismlar ayirilgan (joriy oy okladi, joriy hafta ish haqi).
           payable: (s?.payable ?? Number(r.balance)).toFixed(2),
@@ -2410,6 +2411,7 @@ export class PayrollService {
       id: p.id,
       workerId: p.workerId,
       workerName: p.worker?.fullName ?? '',
+      avatarUrl: p.worker?.avatarUrl ?? null,
       role: p.worker?.role ?? null,
       amount: Number(p.amount).toFixed(2),
       type: p.type,

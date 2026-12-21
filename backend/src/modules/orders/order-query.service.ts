@@ -1272,6 +1272,7 @@ export class OrderQueryService {
       rows.map((r) => ({
         workerId: r.workerId,
         workerName: r.worker?.fullName ?? '',
+        avatarUrl: r.worker?.avatarUrl ?? null,
         share: r.share,
         isLead: r.isLead,
       }));
@@ -1363,6 +1364,7 @@ export class OrderQueryService {
       workLog: workLogRows.map((l) => ({
         role: l.role,
         workerName: l.worker?.fullName ?? '',
+        avatarUrl: l.worker?.avatarUrl ?? null,
         status: l.status,
         share: l.share,
         completedAt: l.completedAt,

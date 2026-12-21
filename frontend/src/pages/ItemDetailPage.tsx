@@ -117,6 +117,7 @@ function TeamMemberRow({
     <li className="flex items-center gap-2.5">
       <UserAvatar
         fullName={member.workerName}
+        avatarUrl={member.avatarUrl}
         className="size-9"
         fallbackClassName="bg-primary/15 text-xs font-semibold text-primary"
       />
@@ -318,6 +319,7 @@ function WorkSessionCard({
             <li key={`${w.workerName}-${i}`} className="flex items-center gap-2">
               <UserAvatar
                 fullName={w.workerName}
+                avatarUrl={w.avatarUrl}
                 className="size-7"
                 fallbackClassName="bg-muted text-[10px] font-semibold"
               />

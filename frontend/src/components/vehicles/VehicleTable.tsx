@@ -243,6 +243,7 @@ export function VehicleTable({
                     <span className="flex items-center gap-2.5">
                       <UserAvatar
                         fullName={v.driver.fullName}
+                        avatarUrl={v.driver.avatarUrl}
                         className="size-8"
                         fallbackClassName="bg-primary/10 text-xs font-semibold text-primary"
                       />

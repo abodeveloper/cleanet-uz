@@ -578,6 +578,7 @@ export interface WorkerActivityDaysResult {
  * emas. Qoldig'i musbat bo'lmagan xodim ro'yxatga kirmaydi.
  */
 export interface PaydayRow extends EmployeeAccountRow {
+  avatarUrl?: string | null;
   rhythm: PayoutRhythm;
   /** Oklad (oylik) xodimmi — avans faqat unda bor. */
   salaried?: boolean;
@@ -638,6 +639,7 @@ export interface PaydayPaidRow {
   id: string;
   workerId: string;
   workerName: string;
+  avatarUrl?: string | null;
   role: string | null;
   amount: string;
   type: PaymentType;
