@@ -95,22 +95,6 @@ export function useChangeWashLines() {
   });
 }
 
-/**
- * Korxona default siyosatini o'zgartirish — bo'limda aniq siyosat
- * belgilanmagan bo'lsa shu qiymat qo'llaniladi.
- */
-export function useSetDefaultPolicy() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (policy: MultiJobPolicy) =>
-      api.put<WashLinesOverview>('/wash-lines/default-policy', { policy }).then((r) => r.data),
-    onSuccess: (data) => {
-      queryClient.setQueryData(key, data);
-    },
-    onError: appToast.fromError,
-  });
-}
-
 /** «Bo'limsiz buyumlar» sahifasining manzili (`/workshop/lines/none`). */
 export const LOOSE_LINE = 'none';
 

@@ -30,7 +30,6 @@ export {
 export {
   useWashLines,
   useChangeWashLines,
-  useSetDefaultPolicy,
   missingWashLineJobs,
   isSeparateLine,
   policyConflicts,

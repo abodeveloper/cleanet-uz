@@ -3635,11 +3635,11 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     const row = await ds.getRepository(User).findOneByOrFail({ id: NODIRA });
     expect(row.workshopJobs).toEqual({ wash: 'all', pack: [soft] });
     await expect(save(WASHER_ID, [rotor, soft], [soft])).rejects.toThrow(
-      '«Nozik» bo‘limi «Ajratilgan»',
+      '«Nozik» bo‘limida yuvish va qadoqlash alohida',
     );
     // Bir marta tuzatilgach qaytib qo'yilmaydi.
     await save(NODIRA, [rotor, soft], []);
-    await expect(save(NODIRA, [soft], [soft])).rejects.toThrow('«Ajratilgan»');
+    await expect(save(NODIRA, [soft], [soft])).rejects.toThrow('alohida odamlarga');
     await companies.update(COMPANY, { washLines });
     await setWorker(NODIRA, [soft], true);
     await setWorker(WASHER_ID, [rotor], false);
