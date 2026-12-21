@@ -953,7 +953,10 @@ Ish haqi roli/rejasiga bog‘liq (yagona katalog — role-pay):
   buyum qilgani, m², kuniga o‘rtacha va qayta yuvish foizi. Bu bo‘lim
   lavozimga emas, qilingan ishga qaraydi: kichik tsexda bitta odam ham
   Yuvishda, ham Qadoqlashda chiqadi. Pul bu yerda yo‘q — ish haqi pastdagi
-  «Lavozim bo‘yicha» bo‘limida.
+  «Lavozim bo‘yicha» bo‘limida. U yerda yuvuvchi va qadoqlovchi bitta
+  «Tsex xodimi» tabida: har xodimning hamma ishi (yuvish ham, qadoqlash ham)
+  bitta qatorda. «Moliya» hisobotidagi ish haqi tarkibida ham bitta «Tsex
+  xodimi» bo‘lagi. Ish haqining o‘zi har ishning turiga qarab hisoblanadi.
 ASOSIY MAOSH — KUNLIK STAVKA, ikki rejim (hamma lavozimda tanlanadi):
 - Yuvuvchi / qadoqlovchi / joyida yuvuvchi / haydovchi — odatiy «Faqat
   ishlagan kuni»; «Har kuni» yoki «faqat ish» ham tanlanadi.
