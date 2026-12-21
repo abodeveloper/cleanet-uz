@@ -41,7 +41,9 @@ import {
   type UserItem,
 } from "@/modules/users";
 import { useAttendanceEnabled, useTelephonyEnabled } from "@/modules/companies";
-import { FormDialog, FormInput, FormSelect } from "@/components/forms";
+import { FormDialog, FormInput } from "@/components/forms";
+import { RoleField } from "@/components/users/RoleField";
+import { isWorkshopRole } from "@/modules/users";
 import {
   DetailHeader,
   DetailSection,
@@ -88,7 +90,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/stores/auth-store";
 import { getErrorMessage } from "@/lib/app-toast";
 import { formatPhoneOrDash } from "@/lib/phone";
-import { roleToneClass } from "@/lib/role-tone";
+import { positionToneClass } from "@/lib/role-tone";
 import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
@@ -172,7 +174,7 @@ function MetricValue({
 export function UserDetailPage() {
   const { t } = useTranslation();
   const { formatDateTime, formatDateAbsolute } = useFormatDate();
-  const { roles, creatableRoleOptions } = useLabels();
+  const { positions } = useLabels();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const currentUser = useAuthStore((s) => s.user);
@@ -311,7 +313,8 @@ export function UserDetailPage() {
   const workRatesOn =
     (resolved?.workRatesEnabled ?? plan?.workRatesEnabled) !== false;
   const baseOnly = Boolean(plan) && !workOnly && !workRatesOn;
-  const roleLabel = roles[user.role] ?? user.role;
+  // Lavozim: yuvuvchi/qadoqlovchi — «Tsex xodimi» (`modules/users/position.ts`).
+  const roleLabel = positions[user.role] ?? user.role;
   // Tizim yaratgan nol stavkali reja — rahbar hali saqlamagan, xodim
   // ishga qo'yilmaydi (backend `company-readiness.ts`; rahbardan talab yo'q).
   const planMissing =
@@ -518,7 +521,13 @@ export function UserDetailPage() {
           icon={Briefcase}
           label={t("common.fields.role")}
           value={<MetricValue>{roleLabel}</MetricValue>}
-          sub={t("users.detail.roleSub")}
+          sub={
+            isWorkshopRole(user.role)
+              ? t("users.mainJob.sub", {
+                  job: t(user.role === "washer" ? "users.mainJob.wash" : "users.mainJob.pack"),
+                })
+              : t("users.detail.roleSub")
+          }
           hint={t("users.detail.roleHint")}
           tone="violet"
           className="min-w-0 shadow-(--shadow-card)"
@@ -688,7 +697,7 @@ export function UserDetailPage() {
                   <span
                     className={cn(
                       "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
-                      roleToneClass(user.role),
+                      positionToneClass(user.role),
                     )}
                   >
                     {roleLabel}
@@ -823,11 +832,7 @@ export function UserDetailPage() {
               type="password"
               hint={t("users.edit.passwordHint")}
             />
-            <FormSelect<UpdateUserFormData>
-              name="role"
-              label={t("common.fields.role")}
-              options={creatableRoleOptions}
-            />
+            <RoleField<UpdateUserFormData> savedRole={user.role} />
           </>
         ) : null}
         {editScope === "telephony" ? (

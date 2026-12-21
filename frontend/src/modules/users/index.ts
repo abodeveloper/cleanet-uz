@@ -17,3 +17,12 @@ export {
 export * from './employment';
 export { formatPresenceLabel, hasNeverSignedIn } from './utils/presence';
 export { USER_ROLE_ORDER, roleTabs, roleColumns, rowProblems, type UserRoleColumn } from './role-view';
+export {
+  WORKSHOP_POSITION,
+  POSITION_ORDER,
+  isWorkshopRole,
+  positionKey,
+  roleFromPosition,
+  countsByPosition,
+  type WorkshopMainJob,
+} from './position';

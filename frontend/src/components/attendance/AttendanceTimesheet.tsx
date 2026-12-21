@@ -186,7 +186,7 @@ export function AttendanceTimesheet() {
                           <PersonCell
                             name={row.fullName}
                             role={row.role}
-                            roleLabel={labels.roles[row.role as keyof typeof labels.roles]}
+                            roleLabel={labels.positions[row.role as keyof typeof labels.roles]}
                           />
                         </div>
                         {/* Ustunlarda bor sonlar (kelmagan, kechikish, erta

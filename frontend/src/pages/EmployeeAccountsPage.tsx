@@ -25,7 +25,6 @@ import {
   periodColumns,
   sumColumns,
   useEmployeeAccounts,
-  type EmployeeAccountRow,
   type PeriodColumns,
   formatDayKeyRange,
 } from '@/modules/payroll';
@@ -34,14 +33,15 @@ import { formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { DEFAULT_PAGE_SIZE } from '@/modules/pagination';
 import { formatMoney } from '@/lib/utils';
-import { roleToneClass } from '@/lib/role-tone';
+import { positionToneClass } from '@/lib/role-tone';
 import { dictFor, useTranslation, useFormatDate } from '@/i18n';
 import { LeftOnLine } from '@/components/users/LeftOnLine';
 import { useLabels } from '@/i18n/useLabels';
+import { WORKSHOP_POSITION, positionKey } from '@/modules/users';
 
-const ROLE_ORDER: EmployeeAccountRow['role'][] = [
-  'washer',
-  'packager',
+/** Filtr tartibi — lavozim (`positionKey`): tsex xodimlari bitta guruh. */
+const ROLE_ORDER: string[] = [
+  WORKSHOP_POSITION,
   'on_site_washer',
   'manager',
   'driver',
@@ -54,7 +54,8 @@ type BalanceFilter = '' | 'company_owes' | 'worker_owes';
 
 export function EmployeeAccountsPage() {
   const { t } = useTranslation();
-  const { roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { positions: roles } = useLabels();
   const { locale, formatDateAbsolute } = useFormatDate();
   const navigate = useNavigate();
   // Davr URL'da (`?month=2026-08` | `all`), bo'sh = joriy oy.
@@ -111,9 +112,10 @@ export function EmployeeAccountsPage() {
 
   const roleOptions = useMemo(
     () =>
-      ROLE_ORDER.filter((r) => allRows.some((x) => x.role === r)).map((r) => ({
+      // Filtr — lavozim: yuvuvchi + qadoqlovchi bitta «Tsex xodimi».
+      ROLE_ORDER.filter((r) => allRows.some((x) => positionKey(x.role) === r)).map((r) => ({
         value: r,
-        label: `${roles[r] ?? r} (${allRows.filter((x) => x.role === r).length})`,
+        label: `${roles[r] ?? r} (${allRows.filter((x) => positionKey(x.role) === r).length})`,
       })),
     [allRows, roles],
   );
@@ -135,7 +137,7 @@ export function EmployeeAccountsPage() {
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allRows.filter((r) => {
-      if (roleFilter && r.role !== roleFilter) return false;
+      if (roleFilter && positionKey(r.role) !== roleFilter) return false;
       if (q && !r.workerName.toLowerCase().includes(q)) return false;
       const bal = Number(r.balance);
       if (balanceFilter === 'company_owes' && !(bal > 0.009)) return false;
@@ -293,7 +295,7 @@ export function EmployeeAccountsPage() {
                         <LeftOnLine date={formatDateAbsolute(r.leftOn)} />
                       ) : null}
                       <span
-                        className={`mt-0.5 inline-flex w-max rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(r.role)}`}
+                        className={`mt-0.5 inline-flex w-max rounded-full px-2 py-0.5 text-[11px] font-medium ${positionToneClass(r.role)}`}
                       >
                         {roles[r.role] ?? r.role}
                       </span>
@@ -353,7 +355,7 @@ export function EmployeeAccountsPage() {
                 </TableCell>
                 <TableCell>
                   <span
-                    className={`inline-flex w-max whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(r.role)}`}
+                    className={`inline-flex w-max whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${positionToneClass(r.role)}`}
                   >
                     {roles[r.role] ?? r.role}
                   </span>

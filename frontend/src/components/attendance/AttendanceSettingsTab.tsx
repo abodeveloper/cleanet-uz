@@ -949,7 +949,7 @@ export function AttendanceSettingsTab() {
                           <PersonCell
                             name={s.fullName}
                             role={s.role}
-                            roleLabel={labels.roles[s.role as keyof typeof labels.roles]}
+                            roleLabel={labels.positions[s.role as keyof typeof labels.roles]}
                           />
                         </div>
                       </TableCell>

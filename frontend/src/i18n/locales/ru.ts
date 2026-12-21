@@ -6907,6 +6907,7 @@ export const ru: TranslationSchema = {
     other: 'Опишите в комментарии',
   },
   roles: {
+    workshop: 'Работник цеха',
     super_admin: 'Super Admin',
     company_admin: 'Админ компании',
     manager: 'Менеджер',
@@ -11793,6 +11794,14 @@ export const ru: TranslationSchema = {
     },
   },
   users: {
+    mainJob: {
+      label: 'Основная работа',
+      wash: 'Мойка',
+      pack: 'Упаковка',
+      hint: 'Участки и дополнительные работы задаются в «Настройках цеха».',
+      changeHint: 'Если сменить основную работу, работы на участках нужно будет задать заново.',
+      sub: 'Основная работа: {{job}}',
+    },
     title: 'Сотрудники',
     description: 'Сотрудники компании и их роли',
     searchPlaceholder: 'Имя или телефон...',

@@ -21,7 +21,8 @@ import {
   type CreateUserFormData,
   type UserItem,
 } from '@/modules/users';
-import { FormDialog, FormInput, FormSelect } from '@/components/forms';
+import { FormDialog, FormInput } from '@/components/forms';
+import { RoleField } from '@/components/users/RoleField';
 import {
   PageHeader,
   PaginatedListView,
@@ -50,10 +51,16 @@ import {
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { formatPhoneOrDash } from '@/lib/phone';
-import { roleToneClass } from '@/lib/role-tone';
+import { positionToneClass } from '@/lib/role-tone';
 import { canManageUsers } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
-import { formatPresenceLabel, hasNeverSignedIn } from '@/modules/users';
+import {
+  WORKSHOP_POSITION,
+  formatPresenceLabel,
+  hasNeverSignedIn,
+  isWorkshopRole,
+  positionKey,
+} from '@/modules/users';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 import { PlateNumber } from '@/components/vehicles/PlateNumber';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -68,7 +75,7 @@ import { formatMinuteOfDay, weekdaysText } from '@/modules/attendance';
 export function UsersPage() {
   const { t } = useTranslation();
   const { formatDate, formatDateTime, formatDateAbsolute } = useFormatDate();
-  const { roles, creatableRoleOptions } = useLabels();
+  const { positions } = useLabels();
   const navigate = useNavigate();
   const currentUser = useAuthStore((s) => s.user);
   const isAdmin = canManageUsers(currentUser?.role);
@@ -102,7 +109,8 @@ export function UsersPage() {
   // Rol — sahifaning BO'LIMI (chip), filtrlar ichidagi dropdown emas: ustunlar
   // tarkibi shunga bog'liq. Chiplar doim ko'rinadi (xodim soniga qaramaydi).
   const roleCounts = useUserRoleCounts(params);
-  const tabs = roleTabs(roleCounts.data, filters.role);
+  // Eski havola (`?role=washer`) ham «Tsex xodimi» chipida turadi.
+  const tabs = roleTabs(roleCounts.data, positionKey(filters.role));
   const dayLabel = (d: number) => t(`attendance.weekdays.${d}`);
   // Rol — bo'lim, filtr EMAS: «Filtrlarni tozalash» uni sanamaydi va
   // tozalaganda tanlangan bo'lim saqlanadi.
@@ -180,11 +188,11 @@ export function UsersPage() {
       />
 
       <div className={segmentTabsShell}>
-        <Tabs value={filters.role || 'all'} onValueChange={(v) => setFilter('role', v === 'all' ? '' : v)}>
+        <Tabs value={positionKey(filters.role) || 'all'} onValueChange={(v) => setFilter('role', v === 'all' ? '' : v)}>
           <TabsList className={segmentTabsList}>
             {tabs.map((tab) => (
               <TabsTrigger key={tab.role || 'all'} value={tab.role || 'all'} className={segmentTabsTrigger}>
-                {tab.role ? (roles[tab.role as keyof typeof roles] ?? tab.role) : t('users.roleTabs.all')}
+                {tab.role ? (positions[tab.role] ?? tab.role) : t('users.roleTabs.all')}
                 {roleCounts.data ? <span className={segmentTabsCountBadge}>{tab.count}</span> : null}
               </TabsTrigger>
             ))}
@@ -306,10 +314,16 @@ export function UsersPage() {
                             <span
                               className={cn(
                                 'inline-flex w-max whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium',
-                                roleToneClass(u.role),
+                                positionToneClass(u.role),
                               )}
                             >
-                              {roles[u.role as keyof typeof roles] ?? u.role}
+                              {positions[u.role] ?? u.role}
+                            </span>
+                          ) : positionKey(filters.role) === WORKSHOP_POSITION && isWorkshopRole(u.role) ? (
+                            // «Tsex xodimi» chipida ikki asosiy ish aralash —
+                            // kim qaysi ishga asosiy ekanini ko'rsatamiz.
+                            <span className="inline-flex w-max whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              {t(u.role === 'washer' ? 'users.mainJob.wash' : 'users.mainJob.pack')}
                             </span>
                           ) : null}
                           {rowProblems(u, columns).map((p) => (
@@ -488,11 +502,7 @@ export function UsersPage() {
           type="password"
           hint={t('common.validation.passwordMinLength')}
         />
-        <FormSelect<CreateUserFormData>
-          name="role"
-          label={t('common.fields.role')}
-          options={creatableRoleOptions}
-        />
+        <RoleField<CreateUserFormData> />
         {/* Asosiy maosh SHU kundan hisoblanadi — tizimga kiritilgan kundan
             emas (xodim ko'pincha ishga kirgandan keyin kiritiladi). */}
         <FormInput<CreateUserFormData>

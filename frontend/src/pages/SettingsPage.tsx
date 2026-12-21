@@ -416,7 +416,8 @@ function readDryingLocations(stored?: {
 export function SettingsPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
-  const { roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { positions: roles } = useLabels();
   const [searchParams] = useSearchParams();
   const user = useAuthStore((s) => s.user);
   const isCompanyAdmin = user?.role === "company_admin";

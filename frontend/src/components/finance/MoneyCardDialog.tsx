@@ -53,7 +53,8 @@ export function MoneyCardDialog({
   const { t } = useTranslation();
   const save = useSaveCard();
   const { data: staff = [] } = useExpensePayers(open);
-  const { roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { positions: roles } = useLabels();
   const [name, setName] = useState('');
   const [owner, setOwner] = useState(NO_OWNER);
 

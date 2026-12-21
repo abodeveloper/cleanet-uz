@@ -219,7 +219,8 @@ export function CashClosePage() {
       : null;
   const shortage = openDiff != null && openDiff < -0.005 ? -openDiff : 0;
   const penalized = Number(data?.record?.penaltyTotal ?? 0);
-  const { expenseCategories, roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { expenseCategories, positions: roles } = useLabels();
   const categoryName = (v: string) => expenseCategories.find((c) => c.value === v)?.label ?? v;
   // Jarima faqat KASSIR yopgan kunda yoziladi («Kassa yetishmovchiligi»
   // turi kassirga tegishli); rahbar o'zi yopgan bo'lsa undiradigan odam yo'q.

@@ -123,7 +123,8 @@ function AccrualBody({
 }) {
   const { t } = useTranslation();
   const { formatDateAbsolute } = useFormatDate();
-  const { roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { positions: roles } = useLabels();
   const c = data.composition;
   const b = data.base;
   const showRewash = rewashApplicableForRole(data.role, data.rewashApplicable);

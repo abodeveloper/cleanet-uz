@@ -18,3 +18,11 @@ export function roleToneClass(role: string | null | undefined): string {
   if (!role) return 'bg-muted text-muted-foreground';
   return ROLE_TONE[role] ?? 'bg-muted text-muted-foreground';
 }
+
+/**
+ * Lavozim badge'i: yuvuvchi va qadoqlovchi bitta «Tsex xodimi» — rangi ham
+ * bitta (`modules/users/position.ts`). Ish tarixida `roleToneClass`.
+ */
+export function positionToneClass(role: string | null | undefined): string {
+  return roleToneClass(role === 'packager' ? 'washer' : role);
+}

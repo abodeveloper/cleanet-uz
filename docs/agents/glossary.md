@@ -21,6 +21,8 @@ one meaning across all docs.
 | yuvuvchi | washer | `WASHER` |
 | joyida yuvuvchi | on-site washer | `ON_SITE_WASHER` |
 | qadoqlovchi | packager | `PACKAGER` |
+| tsex xodimi | workshop worker (web position of washer + packager) | `positionKey`, `WORKSHOP_POSITION` |
+| asosiy ishi | main job (the stored washer/packager role) | `RoleField` |
 | super admin | super admin (platform) | `SUPER_ADMIN` |
 | sozlanadigan amal | configurable action | `COMPANY_ACTION_CATALOG` |
 

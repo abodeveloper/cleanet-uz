@@ -404,7 +404,8 @@ function PayrollDetailDialog({
 }) {
   const { t } = useTranslation();
   const { formatDateAbsolute, locale } = useFormatDate();
-  const { roles } = useLabels();
+  // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
+  const { positions: roles } = useLabels();
   const { data, isLoading } = usePayroll(id);
   const companyName = useAuthStore((s) => s.user?.companyName) ?? '—';
   const [detailWorker, setDetailWorker] = useState<{

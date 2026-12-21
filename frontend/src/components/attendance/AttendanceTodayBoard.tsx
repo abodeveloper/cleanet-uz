@@ -262,7 +262,7 @@ export function AttendanceTodayBoard() {
             <PersonCell
               name={r.fullName}
               role={r.role}
-              roleLabel={labels.roles[r.role as keyof typeof labels.roles]}
+              roleLabel={labels.positions[r.role as keyof typeof labels.roles]}
             />
           </button>
         </TableCell>

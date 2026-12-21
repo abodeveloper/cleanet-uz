@@ -192,7 +192,11 @@ export class UsersService {
         'user.attendanceSchedule',
       ]);
 
-    if (query.role) {
+    if (query.role === 'workshop') {
+      qb.andWhere('user.role IN (:...workshopRoles)', {
+        workshopRoles: [UserRole.WASHER, UserRole.PACKAGER],
+      });
+    } else if (query.role) {
       qb.andWhere('user.role = :role', { role: query.role });
     }
 

@@ -10,7 +10,9 @@
  * har korxonada bir xil bo'lsin); faqat korxonada yo'q rol chizilmaydi.
  */
 
-/** Chip tartibi — rol tanlovidagi bilan bir xil. */
+import { POSITION_ORDER, countsByPosition } from './position';
+
+/** Rollar tartibi (platforma sahifasi rolni o'zini ko'rsatadi). */
 export const USER_ROLE_ORDER = [
   'operator',
   'manager',
@@ -33,13 +35,14 @@ export interface RoleTab {
  * bo'lib qolsa ham turadi — undan chiqish yo'li yo'qolmasin.
  */
 export function roleTabs(counts: Record<string, number> | undefined, selected: string): RoleTab[] {
-  const c = counts ?? {};
+  // Chip — LAVOZIM: yuvuvchi + qadoqlovchi bitta «Tsex xodimi» (`position.ts`).
+  const c = countsByPosition(counts);
   const total = Object.values(c).reduce((a, b) => a + b, 0);
-  const known = new Set<string>(USER_ROLE_ORDER);
+  const known = new Set<string>(POSITION_ORDER);
   const extra = Object.keys(c).filter((r) => !known.has(r));
   return [
     { role: '', count: total },
-    ...[...USER_ROLE_ORDER, ...extra]
+    ...[...POSITION_ORDER, ...extra]
       .filter((role) => (c[role] ?? 0) > 0 || role === selected)
       .map((role) => ({ role, count: c[role] ?? 0 })),
   ];
@@ -64,6 +67,7 @@ export function roleColumns(
       return ['vehicle', 'payStructure', ...schedule, ...location];
     case 'on_site_washer':
       return ['payStructure', ...schedule, ...location];
+    case 'workshop':
     case 'washer':
     case 'packager':
       return ['payStructure', ...schedule];
