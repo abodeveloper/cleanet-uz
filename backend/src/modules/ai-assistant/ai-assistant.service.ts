@@ -284,6 +284,7 @@ export class AiAssistantService {
             user.role,
             dto.message,
             config.embed,
+            user.userId,
           ),
         ]);
     // Ma'lumot savolida («qancha», «kim», «nechta») raqam TOOL'dan keladi —

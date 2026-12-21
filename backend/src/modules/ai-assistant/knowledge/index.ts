@@ -333,7 +333,7 @@ amal: default faqat rahbar, sozlamada operatorga ham berish mumkin
 («Sozlamalar → Ish qoidalari»). Oxirgi tirik buyumni chiqarib bo‘lmaydi —
 u holda buyurtmaning o‘zi bekor qilinadi.
 Har buyum uchun ish jurnali (work log) yuritiladi — kim, qachon, qaysi bosqichni bajardi.
-Tsexga qabul (intake_confirm) — qadoqlovchi/yuvuvchi (korxona sozlamasi); operator ofisda. Ombor va berib yuborish BITTA huquq (warehouse_dispatch): javonga qo‘yish ham, haydovchi/mijozga topshirish ham — javon bilan ishlaydigan bir odamning ishi. Tsexdan berish — /dispatch (Tsexga qabul jufti). Haydovchi tomoni alohida.
+Tsexga qabul (intake_confirm) — tsex xodimi (korxona sozlamasi; «Kim nima qiladi»dagi «Tsex xodimi» kartasida «Kimlar»: Yuvadiganlar, Qadoqlaydiganlar, Hamma tsex xodimlari yoki Tanlangan xodimlar — bo‘limlardagi ishiga qarab; ham yuvib, ham qadoqlaydigan ikkala tomon ruxsatini oladi); operator ofisda. Ombor va berib yuborish BITTA huquq (warehouse_dispatch): javonga qo‘yish ham, haydovchi/mijozga topshirish ham — javon bilan ishlaydigan bir odamning ishi. Tsexdan berish — /dispatch (Tsexga qabul jufti). Haydovchi tomoni alohida.
 `.trim(),
   },
   {
@@ -1043,8 +1043,9 @@ ko‘radi (kelgusi o‘zgarish alohida banner bo‘lib turadi).
 RAG'BAT QOIDALARI («Rag'batlar» sahifasi — /incentives, Moliya bo'limi → «Ish haqi» guruhida; yaratish va o'zgartirish faqat rahbar, kassir ko'radi):
 tarifdan ALOHIDA mukofot. Qoida yaratishda to'rt narsa tanlanadi (keyin
 o'zgarmaydi — boshqasi kerak bo'lsa yangi qoida):
-- NIMA sanaladi (rol shundan): yuvuvchilar — tsexda yuvilgan m²;
-  qadoqlovchilar — qadoqlangan m²; joyida yuvuvchilar — mijoz manzilida
+- NIMA sanaladi (kimga — shundan): «Yuvish» — tsexda yuvilgan m², yuvgan har
+  bir tsex xodimiga (asosiy ishi qadoqlash bo‘lsa ham); «Qadoqlash» —
+  qadoqlangan m², qadoqlagan har bir tsex xodimiga; joyida yuvuvchilar — mijoz manzilida
   yuvilgan m²; haydovchilar — SAFARLAR soni (har olib kelish va har
   yetkazish bittadan; ekranda «safar» deyiladi, «buyurtma» emas).
 - KIMNIKI: «Jamoa rejasi» — hamma birga chegaraga yetsa, «har bir
@@ -1515,7 +1516,9 @@ sozlamalardan o‘chirgan bo‘lsa — ko‘rinmaydi).
   ko‘rsatilmaydi. Qoidalarni tahrirlash huquqi bor odamda (rahbar) ikki
   ko‘rinish bor: «Menga tegishli» va «Hammasi» (barcha rollar bo‘limlari —
   tahrir uchun).
-- Har bir bo‘lim kimga ko‘rinishi rol bo‘yicha belgilanadi. Tsexga qabul,
+- Har bir bo‘lim kimga ko‘rinishi rol bo‘yicha belgilanadi; tsex xodimi uchun —
+  ishi bo‘yicha («Yuvadiganlar», «Qadoqlaydiganlar»): ham yuvib, ham
+  qadoqlaydigan xodim ikkala bo‘limni ko‘radi. Tsexga qabul,
   ombor kabi sozlanadigan amallarga tegishli bo‘lim esa o‘sha amal
   ruxsat etilgan xodimga ko‘rinadi.
 - Matn standart shablondan keladi va korxona uni o‘zi uchun to‘liq

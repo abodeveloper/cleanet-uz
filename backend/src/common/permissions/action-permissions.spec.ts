@@ -5,6 +5,7 @@ import {
   COMPANY_ACTION_CODES,
   canRoleDoAction,
   canUserDoAction,
+  canUserDoActionAs,
   normalizeActionGrant,
   resolveActionRoles,
   resolveAllActionRoles,
@@ -18,23 +19,24 @@ const WAREHOUSE = COMPANY_ACTIONS.WAREHOUSE_DISPATCH;
 describe('korxona amal huquqlari', () => {
   it('sozlanmagan korxonada faqat rahbar — menejerga rahbar yoqadi', () => {
     expect(resolveActionRoles(INTAKE, null)).toEqual([UserRole.COMPANY_ADMIN]);
-    expect(resolveActionRoles(WAREHOUSE, null)).toEqual([UserRole.COMPANY_ADMIN]);
+    expect(resolveActionRoles(WAREHOUSE, null)).toEqual([
+      UserRole.COMPANY_ADMIN,
+    ]);
   });
 
   it('sozlangan rollar defaultni almashtiradi', () => {
-    expect(resolveActionRoles(INTAKE, { [INTAKE]: [UserRole.WASHER] })).toEqual([
-      UserRole.COMPANY_ADMIN,
-      UserRole.WASHER,
-    ]);
+    expect(resolveActionRoles(INTAKE, { [INTAKE]: [UserRole.WASHER] })).toEqual(
+      [UserRole.COMPANY_ADMIN, UserRole.WASHER],
+    );
   });
 
   it('rahbar har doim ichida — o‘zini qulflab qo‘ya olmaydi', () => {
     expect(resolveActionRoles(INTAKE, { [INTAKE]: [] })).toEqual([
       UserRole.COMPANY_ADMIN,
     ]);
-    expect(canRoleDoAction(UserRole.COMPANY_ADMIN, INTAKE, { [INTAKE]: [] })).toBe(
-      true,
-    );
+    expect(
+      canRoleDoAction(UserRole.COMPANY_ADMIN, INTAKE, { [INTAKE]: [] }),
+    ).toBe(true);
   });
 
   it('bo‘sh ro‘yxat va kalit yo‘qligi — faqat rahbar', () => {
@@ -67,7 +69,8 @@ describe('korxona amal huquqlari', () => {
       UserRole.WASHER,
     ]);
     expect(
-      COMPANY_ACTION_CATALOG[COMPANY_ACTIONS.WAREHOUSE_DISPATCH].assignableRoles,
+      COMPANY_ACTION_CATALOG[COMPANY_ACTIONS.WAREHOUSE_DISPATCH]
+        .assignableRoles,
     ).toEqual([UserRole.MANAGER, UserRole.PACKAGER, UserRole.WASHER]);
   });
 
@@ -109,7 +112,9 @@ describe('korxona amal huquqlari', () => {
       },
     };
     expect(canUserDoAction('u1', UserRole.PACKAGER, INTAKE, stored)).toBe(true);
-    expect(canUserDoAction('u2', UserRole.PACKAGER, INTAKE, stored)).toBe(false);
+    expect(canUserDoAction('u2', UserRole.PACKAGER, INTAKE, stored)).toBe(
+      false,
+    );
     expect(canUserDoAction('u2', UserRole.WASHER, INTAKE, stored)).toBe(false);
   });
 
@@ -202,5 +207,61 @@ describe('resolveAllActionRoles', () => {
     expect(Object.keys(all).sort()).toEqual([...COMPANY_ACTION_CODES].sort());
     expect(all[INTAKE]).toEqual([UserRole.COMPANY_ADMIN, UserRole.WASHER]);
     expect(all[WAREHOUSE]).toEqual([UserRole.COMPANY_ADMIN]);
+  });
+});
+
+describe("tsex grant'i — ishga qarab (egasi 2026-12-21)", () => {
+  const stored = {
+    [WAREHOUSE]: { grants: [{ role: UserRole.PACKAGER }] },
+    [INTAKE]: { grants: [{ role: UserRole.WASHER, userIds: ['u-yuv'] }] },
+  };
+
+  it("qadoqlaydigan har kim — asosiy ishi yuvish bo'lsa ham", () => {
+    expect(
+      canUserDoActionAs(
+        'u1',
+        [UserRole.WASHER, UserRole.PACKAGER],
+        WAREHOUSE,
+        stored,
+      ),
+    ).toBe(true);
+    expect(canUserDoActionAs('u1', [UserRole.WASHER], WAREHOUSE, stored)).toBe(
+      false,
+    );
+  });
+
+  it("tanlangan xodimlar ro'yxati ham ish rolida tekshiriladi", () => {
+    expect(
+      canUserDoActionAs(
+        'u-yuv',
+        [UserRole.PACKAGER, UserRole.WASHER],
+        INTAKE,
+        stored,
+      ),
+    ).toBe(true);
+    expect(
+      canUserDoActionAs(
+        'boshqa',
+        [UserRole.PACKAGER, UserRole.WASHER],
+        INTAKE,
+        stored,
+      ),
+    ).toBe(false);
+  });
+
+  it('bitta rol bilan — avvalgidek', () => {
+    expect(canUserDoAction('u1', UserRole.PACKAGER, WAREHOUSE, stored)).toBe(
+      true,
+    );
+    expect(canUserDoActionAs('u1', [], WAREHOUSE, stored)).toBe(false);
+  });
+
+  it("sessiya ro'yxati ish rollaridan", () => {
+    expect(
+      resolveAllowedActions('u1', UserRole.WASHER, stored, [UserRole.PACKAGER]),
+    ).toContain(WAREHOUSE);
+    expect(resolveAllowedActions('u1', UserRole.WASHER, stored)).not.toContain(
+      WAREHOUSE,
+    );
   });
 });

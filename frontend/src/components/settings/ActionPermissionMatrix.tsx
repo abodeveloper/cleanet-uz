@@ -27,13 +27,25 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
-import { roleToneClass } from '@/lib/role-tone';
+import { positionToneClass, roleToneClass } from '@/lib/role-tone';
+import { useWashLines } from '@/modules/services/wash-lines';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { CompanySettingsFormData } from '@/modules/auth';
-import type {
-  ActionPermissionFormValue,
-  ActionRoleFormGrant,
-  AssignableActionRole,
+import {
+  applyWorkshopGrantMode,
+  workshopGrantMode,
+  workshopGrantUserIds,
+  type ActionPermissionFormValue,
+  type ActionRoleFormGrant,
+  type AssignableActionRole,
+  type WorkshopGrantMode,
 } from '@/modules/companies/action-permissions';
 
 /**
@@ -80,6 +92,14 @@ const ROLES: Array<{ key: AssignableActionRole; icon: LucideIcon }> = [
   { key: 'packager', icon: Package },
   { key: 'driver', icon: Truck },
 ];
+
+/**
+ * Yuvuvchi va qadoqlovchi — bitta «Tsex xodimi» kartasi (egasi 2026-12-21):
+ * ruxsat ISHGA qarab beriladi («Yuvadiganlar» / «Qadoqlaydiganlar»), saqlash
+ * esa avvalgidek `washer` / `packager` grant'lari (`applyWorkshopGrantMode`).
+ */
+const WORKSHOP_ROLES: AssignableActionRole[] = ['washer', 'packager'];
+const WORKSHOP_MODES: Exclude<WorkshopGrantMode, 'off'>[] = ['wash', 'pack', 'all', 'selected'];
 
 const K = 'settings.company.actionMatrix';
 
@@ -141,6 +161,24 @@ export function ActionPermissionMatrix({
       <CardContent>
         <div className="grid gap-4 md:grid-cols-2">
           {ROLES.map((role) => {
+            if (role.key === 'packager') return null;
+            if (role.key === 'washer') {
+              const rows = ACTIONS.flatMap((action) => {
+                const value = values[FIELDS.indexOf(action.field)];
+                return value?.grants.some((g) => WORKSHOP_ROLES.includes(g.role))
+                  ? [{ action, grants: value.grants }]
+                  : [];
+              });
+              if (rows.length === 0) return null;
+              return (
+                <WorkshopCard
+                  key="workshop"
+                  rows={rows}
+                  staff={[...(staff?.washer ?? []), ...(staff?.packager ?? [])]}
+                  onChange={(field, grants) => setValue(field, { grants }, { shouldDirty: true })}
+                />
+              );
+            }
             const rows = ACTIONS.flatMap((action) => {
               const grant = values[FIELDS.indexOf(action.field)]?.grants.find(
                 (g) => g.role === role.key,
@@ -228,6 +266,126 @@ function RoleCard({
             />
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function WorkshopCard({
+  rows,
+  staff,
+  onChange,
+}: {
+  rows: Array<{ action: (typeof ACTIONS)[number]; grants: ActionRoleFormGrant[] }>;
+  staff: StaffOption[];
+  onChange: (field: PermissionField, grants: ActionRoleFormGrant[]) => void;
+}) {
+  const { t } = useTranslation();
+  const { positions } = useLabels();
+  const { data: lines } = useWashLines();
+  const tone = positionToneClass('washer');
+  const enabledCount = rows.filter((r) => workshopGrantMode(r.grants) !== 'off').length;
+  // Kim hozir shu ishni qiladi — bo'limlardagi ishlaridan (server ham shunday
+  // o'qiydi: `workshopActingRoles`); ikkalasi bo'sh — asosiy ishi.
+  const doers = (side: 'wash' | 'pack') =>
+    (lines?.workers ?? []).filter((w) =>
+      w.wash.length || w.pack.length
+        ? w[side].length > 0
+        : w.role === (side === 'wash' ? 'washer' : 'packager'),
+    );
+  const W = `${K}.workshop`;
+
+  return (
+    <div className="flex flex-col rounded-xl border border-border/70 bg-card">
+      <div className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
+        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', tone)}>
+          <WashingMachine className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{positions.workshop}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(`${K}.enabledCount`, { on: enabledCount, total: rows.length })}
+          </p>
+        </div>
+        <StaffStack staff={staff} tone={tone} />
+      </div>
+      <div className="divide-y divide-border/50">
+        {rows.map(({ action, grants }) => {
+          const mode = workshopGrantMode(grants);
+          const userIds = workshopGrantUserIds(grants);
+          const who =
+            mode === 'wash' || mode === 'pack'
+              ? doers(mode)
+              : mode === 'all'
+                ? (lines?.workers ?? [])
+                : null;
+          return (
+            <div key={action.key} className="flex items-start gap-3 px-4 py-2.5">
+              <action.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="text-sm font-medium">{t(`${K}.rows.${action.key}.title`)}</p>
+                {mode !== 'off' ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">{t(`${W}.who`)}</p>
+                    <Select
+                      value={mode}
+                      onValueChange={(v) =>
+                        v !== 'mixed' &&
+                        onChange(
+                          action.field,
+                          applyWorkshopGrantMode(
+                            grants,
+                            v as WorkshopGrantMode,
+                            v === 'selected' ? (userIds.length ? userIds : staff.map((u) => u.id)) : [],
+                          ),
+                        )
+                      }
+                    >
+                      <SelectTrigger aria-label={t(`${W}.who`)} className="h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(mode === 'mixed' ? [...WORKSHOP_MODES, 'mixed' as const] : WORKSHOP_MODES).map((m) => (
+                          <SelectItem key={m} value={m}>
+                            {t(`${W}.mode.${m}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {mode === 'mixed' ? (
+                      <p className="text-xs text-muted-foreground">{t(`${W}.mixedHint`)}</p>
+                    ) : mode === 'selected' ? (
+                      <ScopePicker
+                        grant={{ role: 'washer', enabled: true, scope: 'selected', userIds }}
+                        staff={staff}
+                        roleLabel={positions.workshop}
+                        onChange={(patch) =>
+                          onChange(
+                            action.field,
+                            patch.scope === 'all'
+                              ? applyWorkshopGrantMode(grants, 'all')
+                              : applyWorkshopGrantMode(grants, 'selected', patch.userIds ?? userIds),
+                          )
+                        }
+                      />
+                    ) : who ? (
+                      <p className="text-xs text-muted-foreground">
+                        {who.length
+                          ? t(`${W}.now`, { count: who.length, names: who.map((w) => w.fullName).join(', ') })
+                          : t(`${W}.nowNone`)}
+                      </p>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+              <Switch
+                aria-label={t(`${K}.rows.${action.key}.title`)}
+                checked={mode !== 'off'}
+                onCheckedChange={(on) => onChange(action.field, applyWorkshopGrantMode(grants, on ? 'all' : 'off'))}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

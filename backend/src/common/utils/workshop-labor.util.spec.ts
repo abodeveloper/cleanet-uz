@@ -8,6 +8,7 @@ import {
   isWashTeamEligibleRole,
   resolveWorkshopLaborSide,
   visibleWashLines,
+  workshopActingRoles,
   workshopSidesOf,
 } from './workshop-labor.util';
 
@@ -81,5 +82,43 @@ describe('xodim ishlari va yuvish bo‘limlari', () => {
     // Ruxsati yo'q ish — bo'lim egasiz bo'lsa ham ko'rinmaydi.
     expect(visibleWashLines(packer, 'wash', [packer], lines)).toEqual([]);
     expect(visibleWashLines(packer, 'wash', [packer], [])).toEqual([]);
+  });
+});
+
+describe('workshopActingRoles — ruxsat, qoida va rejada ish rollari', () => {
+  it('belgilanmagan xodim — asosiy ishi', () => {
+    expect(workshopActingRoles({ role: UserRole.PACKAGER })).toEqual([
+      UserRole.PACKAGER,
+    ]);
+  });
+
+  it('ham yuvadi, ham qadoqlaydi — ikkala rol, asosiysi birinchi', () => {
+    expect(
+      workshopActingRoles({
+        role: UserRole.WASHER,
+        workshopJobs: { wash: 'all', pack: ['l1'] },
+      }),
+    ).toEqual([UserRole.WASHER, UserRole.PACKAGER]);
+  });
+
+  it('asosiy ishi yuvish, lekin faqat qadoqlaydi — faqat qadoqlash', () => {
+    expect(
+      workshopActingRoles({
+        role: UserRole.WASHER,
+        workshopJobs: { pack: 'all' },
+      }),
+    ).toEqual([UserRole.PACKAGER]);
+  });
+
+  it('faqat dazmol — asosiy ishi bilan qoladi', () => {
+    expect(
+      workshopActingRoles({ role: UserRole.WASHER, workshopJobs: {} }),
+    ).toEqual([UserRole.WASHER]);
+  });
+
+  it("tsexdan tashqari rol — o'zi", () => {
+    expect(workshopActingRoles({ role: UserRole.DRIVER })).toEqual([
+      UserRole.DRIVER,
+    ]);
   });
 });

@@ -21,6 +21,18 @@ each company (intake is done by a packager in one, a washer in another).
 - Storage: `companies.action_permissions` (JSONB). Empty array = «only the owner»; a missing key =
   «default roles» («default rollar»).
 - UI: «Sozlamalar → Ish qoidalari»; every change goes to the domain audit.
+- **Workshop grants are read by JOB, not by role** (owner, 2026-12-21, «Tsex xodimi»): a stored
+  `washer` grant means «those who wash», `packager` — «those who pack». The check takes the person's
+  acting roles (`workshopActingRoles`, from `users.workshop_jobs`; nothing set = the main job) — a
+  person who washes and packs gets both. `CompanyPermissionsService.actingRolesFor` reads the role
+  and jobs from the DATABASE (callers may pass a role swapped by `actAsWorkshop`); the session list
+  (`allowedActions`) and `byAction` recipients use the same. Storage did not change — no migration.
+  UI: one «Tsex xodimi» card with «Kimlar» (`applyWorkshopGrantMode`: wash / pack / all / selected).
+  Old cards could save the two sides differently (washer = selected, packager = all): the card
+  shows «Har xil (avvalgi sozlama)» and changes nothing until another option is picked.
+  A person whose section jobs leave out their main job (main job packing, washes only) no longer
+  gets the `packager` grant — the jobs, not the stored role, decide.
+  Rejected: copying grants per person — same meaning, only the reading changed.
 
 ### A new action needs ALL FOUR wirings (else the permission works by half)
 
@@ -97,6 +109,9 @@ the AI assistant answers with exactly this company's rule
 - **An empty column means «take the template's» («shablonnikini ol»).** `title`/`body`/`roles` may be `null` in an override.
   So merely moving a section up does not freeze its text (`loadOrCreateRow` deliberately does not copy
   the text) and checks run on the REAL value, not the raw column.
+- A workshop person sees sections by JOB (`actingRolesFor` → `sectionsForRole` takes several
+  roles); the web page does not re-filter by role for a non-editor. The editor groups them under
+  «Tsex xodimi» as «Yuvadiganlar» / «Qadoqlaydiganlar» (owner, 2026-12-21).
 - **Visibility has two sources.** A template section is routed by `roles` (exact roles) or `action`
   (a configurable action): who must read the «Sexga qabul» rule depends on the company
   (`INTAKE_CONFIRM`), so no role is hard-coded. A company-provided `roles` REPLACES the template

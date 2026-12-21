@@ -42,6 +42,10 @@ import {
   UserRole,
 } from '../../common/enums';
 import {
+  isWorkshopRole,
+  workshopActingRoles,
+} from '../../common/utils/workshop-labor.util';
+import {
   buildPaginatedResult,
   resolvePagination,
 } from '../../common/dto/pagination.dto';
@@ -605,6 +609,18 @@ export class CompaniesService {
     );
   }
 
+  private async actingRolesOf(
+    companyId: string,
+    user: AuthUser,
+  ): Promise<UserRole[] | undefined> {
+    if (!isWorkshopRole(user.role)) return undefined;
+    const row = await this.userRepo.findOne({
+      where: { id: user.userId, companyId },
+      select: ['id', 'role', 'workshopJobs'],
+    });
+    return row ? workshopActingRoles(row) : undefined;
+  }
+
   async getBranding(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const company = await this.findOne(companyId);
@@ -622,10 +638,12 @@ export class CompaniesService {
       // Menyu va sahifa ruxsatlari uchun — hisoblangan holda (rahbar ichida).
       actionPermissions: resolveAllActionRoles(company.actionPermissions),
       // Joriy foydalanuvchi bajara oladigan amallar (userIds filtri bilan).
+      // Tsex xodimi — bo'limlardagi ishlari bo'yicha (`workshopActingRoles`).
       allowedActions: resolveAllowedActions(
         user.userId,
         user.role,
         company.actionPermissions,
+        await this.actingRolesOf(companyId, user),
       ),
       // Maydon rejimlari — dialoglarda maydonni ko'rsatish/majburlash uchun.
       fieldRules: resolveAllFieldModes(company.fieldRules),

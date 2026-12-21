@@ -84,9 +84,14 @@ export class RulesService {
     // deb ikkiga bo'linardi — haydovchiga kassir qoidasini ko'rsatish
     // shart emas, u o'z vazifasini izlaydi. To'liq ro'yxat faqat tahrir
     // ko'rinishida (`listForEditor`).
-    const role = user.role;
-    const sections = role
-      ? sectionsForRole(await this.resolve(companyId), role)
+    // Tsex xodimi — bo'limlardagi ishi bo'yicha (egasi 2026-12-21).
+    const roles = await this.permissions.actingRolesFor(
+      companyId,
+      user.userId,
+      user.role,
+    );
+    const sections = roles.length
+      ? sectionsForRole(await this.resolve(companyId), roles)
       : [];
     return {
       enabled: true,
@@ -108,6 +113,8 @@ export class RulesService {
   async forAssistant(
     companyId: string,
     role: UserRole,
+    /** Bo'lsa — tsex xodimining ishlari bo'yicha (`actingRolesFor`). */
+    userId?: string,
   ): Promise<{
     enabled: boolean;
     version: number;
@@ -128,7 +135,10 @@ export class RulesService {
     return {
       enabled: true,
       version: company.rulesVersion,
-      sections: sectionsForRole(all, role),
+      sections: sectionsForRole(
+        all,
+        await this.permissions.actingRolesFor(companyId, userId, role),
+      ),
     };
   }
 
@@ -333,7 +343,9 @@ export class RulesService {
         )
       : [...new Set(sections.flatMap((s) => s.roles))];
 
-    const recipientIds = await this.recipients.byRoles(companyId, roles);
+    // Ish bo'yicha: yuvish qoidasi asosiy ishi qadoqlash bo'lgan, lekin
+    // yuvadigan odamga ham boradi.
+    const recipientIds = await this.recipients.byActingRoles(companyId, roles);
     const targets = recipientIds.filter((id) => id !== actor.userId);
     if (targets.length) {
       const note = dto.note?.trim() || '';

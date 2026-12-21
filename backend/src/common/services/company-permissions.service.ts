@@ -2,15 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
+import { User } from '../../entities/user.entity';
 import { UserRole } from '../enums';
 import {
-  canUserDoAction,
+  canUserDoActionAs,
   resolveActionRoles,
   resolveAllActionRoles,
   resolveAllowedActions,
   type CompanyActionCode,
   type CompanyActionPermissions,
 } from '../permissions/action-permissions';
+import {
+  isWorkshopRole,
+  workshopActingRoles,
+} from '../utils/workshop-labor.util';
 
 /**
  * Korxonaning amal huquqlarini o'qiydi.
@@ -24,7 +29,28 @@ export class CompanyPermissionsService {
   constructor(
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
+    @InjectRepository(User)
+    private readonly userRepo?: Repository<User>,
   ) {}
+
+  /**
+   * Tsex xodimi — bo'limlardagi ishlari bo'yicha (`workshopActingRoles`).
+   * Rol va ishlar BAZADAN o'qiladi: chaqiruvchi `actAsWorkshop` bilan
+   * almashtirilgan rolni berishi mumkin, ruxsat esa odamning o'ziniki.
+   */
+  async actingRolesFor(
+    companyId: string,
+    userId: string | undefined,
+    role: UserRole | undefined,
+  ): Promise<UserRole[]> {
+    if (!role) return [];
+    if (!isWorkshopRole(role) || !userId || !this.userRepo) return [role];
+    const user = await this.userRepo.findOne({
+      where: { id: userId, companyId },
+      select: ['id', 'role', 'workshopJobs'],
+    });
+    return user ? workshopActingRoles(user) : [role];
+  }
 
   private async stored(
     companyId: string,
@@ -50,9 +76,9 @@ export class CompanyPermissionsService {
     role: UserRole | undefined,
     action: CompanyActionCode,
   ): Promise<boolean> {
-    return canUserDoAction(
+    return canUserDoActionAs(
       userId,
-      role,
+      await this.actingRolesFor(companyId, userId, role),
       action,
       await this.stored(companyId),
     );
@@ -75,6 +101,7 @@ export class CompanyPermissionsService {
       userId,
       role,
       await this.stored(companyId),
+      await this.actingRolesFor(companyId, userId, role),
     );
   }
 }

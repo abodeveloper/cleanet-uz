@@ -45,12 +45,14 @@ export class CompanyRulesRetrieverService {
     role: UserRole | undefined,
     message: string | null | undefined,
     engine: AiEngine | null,
+    /** Tsex xodimi — ishlari bo'yicha bo'limlar (`RulesService.forAssistant`). */
+    userId?: string,
   ): Promise<{ title: string; body: string }[]> {
     if (!companyId || !role) return [];
 
     let payload: Awaited<ReturnType<RulesService['forAssistant']>>;
     try {
-      payload = await this.rules.forAssistant(companyId, role);
+      payload = await this.rules.forAssistant(companyId, role, userId);
     } catch (error) {
       this.logger.warn(`Qoidalarni o'qib bo'lmadi: ${String(error)}`);
       return [];
