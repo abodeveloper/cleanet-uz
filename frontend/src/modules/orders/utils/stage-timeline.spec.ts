@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildOrderStageModel } from './stage-timeline-builder';
-import type { TimingOrder } from './stage-timeline-types';
+import { buildItemStageTimeline, buildOrderStageModel } from './stage-timeline-builder';
+import type { TimingItem, TimingOrder } from './stage-timeline-types';
 
 const T0 = '2026-01-01T08:00:00.000Z';
 const T1 = '2026-01-01T09:00:00.000Z';
@@ -24,7 +24,93 @@ function workshopCount(order: TimingOrder): number {
     .length;
 }
 
+describe('yuvilgandan qadoqlashgacha: quritish, dazmol, navbat', () => {
+  const row = (item: TimingItem, freezeAt?: string) =>
+    Object.fromEntries(
+      buildItemStageTimeline(item, { freezeAt }).map((x) => [x.key, x.ongoing ? 'now' : x.minutes]),
+    );
+  const washed: TimingItem = { itemStatus: 'washed', queuedAt: T0, washingStartedAt: T1, washedAt: T2 };
+  const packed = { itemStatus: 'packaged', packagingStartedAt: T6, packagedAt: T7 };
+
+  it('4 soat qurigan gilam navbatda 4 soat turgan emas', () => {
+    // 10:00 yuvildi, 13:00 qurigan, 14:00 qadoqlashga olindi.
+    expect(row({ ...washed, ...packed, dryReadyAt: T5 }, T7)).toMatchObject({ dry: 180, pack_queue: 60, pack: 60 });
+  });
+
+  it('erta olindi — quritish olingan paytgacha; quruq chiqqan — quritish yo‘q', () => {
+    expect(row({ ...washed, ...packed, dryReadyAt: T9 }, T7)).toMatchObject({ dry: 240, pack_queue: 0 });
+    const dry = row({ ...washed, ...packed, dryReadyAt: T2 }, T7);
+    expect(dry.dry).toBeUndefined();
+    expect(dry.pack_queue).toBe(240);
+  });
+
+  it('hali quriyapti — navbat qatori yo‘q; vaqti yo‘q, joyda tursa — olinguncha quriydi', () => {
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    expect(row({ ...washed, dryReadyAt: later })).toMatchObject({ dry: 'now' });
+    expect(row({ ...washed, dryReadyAt: later }).pack_queue).toBeUndefined();
+    expect(row({ ...washed, dryReadyAt: T2, dryingLocation: 'B' })).toMatchObject({ dry: 'now' });
+  });
+
+  it('dazmol kutayotgan parda qadoqlash navbatida emas; tugagach — navbat dazmoldan keyin', () => {
+    const waiting = row({ ...washed, dryReadyAt: T3, afterWorkCount: 1 });
+    expect(waiting).toMatchObject({ dry: 60, extra_work: 'now' });
+    expect(waiting.pack_queue).toBeUndefined();
+    expect(
+      row({ ...washed, ...packed, dryReadyAt: T3, afterWorkCount: 1, afterWork: { startAt: T4, endAt: T5 } }, T7),
+    ).toMatchObject({ dry: 60, extra_work: 120, pack_queue: 60 });
+  });
+
+  it('jurnaldan: har davr o‘z quritish vaqti bilan, bekor qilingan dazmol sanalmaydi', () => {
+    const status = (toStatus: string, createdAt: string, metadata = {}) => ({
+      activityType: 'item_status_changed', shortId: '1-1', toStatus, createdAt, metadata,
+    });
+    const work = (step: string, createdAt: string) => ({
+      activityType: 'item_work', shortId: '1-1', createdAt, metadata: { step, work: 'Dazmol', leg: 'after_wash' },
+    });
+    const model = buildOrderStageModel({
+      status: 'packaged',
+      createdAt: T0,
+      pickedUpAt: T0,
+      items: [{ shortId: '1-1', itemStatus: 'packaged', afterWorkCount: 1 }],
+      activityLogs: [
+        { activityType: 'intake_confirmed', createdAt: T0 },
+        status('queued', T0),
+        status('washing', T1),
+        status('washed', T2, { dryReadyAt: T3 }),
+        work('start', T3),
+        work('done', T4),
+        work('undo', T4),
+        work('start', T5),
+        work('done', T6),
+        status('packaging', T7),
+        status('packaged', T8),
+      ],
+    });
+    const rows = Object.fromEntries(model.segments.flatMap((x) => (x.kind === 'workshop' ? x.rows : [])).map((r) => [r.key, r.avgMinutes]));
+    expect(rows).toEqual({ wash_queue: 60, wash: 60, dry: 60, extra_work: 180, pack_queue: 60, pack: 60 });
+  });
+});
+
 describe('buildOrderStageModel', () => {
+  it('bir buyum qadoqlandi, boshqasi ishda — tsex hali davom etyapti', () => {
+    const model = buildOrderStageModel({
+      status: 'washed',
+      createdAt: T0,
+      pickedUpAt: T0,
+      items: [
+        { itemStatus: 'packaged', queuedAt: T0, washingStartedAt: T1, washedAt: T2, packagingStartedAt: T3, packagedAt: T4 },
+        { itemStatus: 'washed', queuedAt: T0, washingStartedAt: T1, washedAt: T2, dryReadyAt: T3 },
+      ],
+      activityLogs: [{ activityType: 'intake_confirmed', createdAt: T0 }],
+    });
+    const shop = model.segments.find((x) => x.kind === 'workshop');
+    expect(shop?.kind === 'workshop' && shop.range).toMatchObject({ ongoing: true, endAt: null });
+    expect(shop?.kind === 'workshop' && shop.rows.find((r) => r.key === 'pack_queue')).toMatchObject({
+      doneCount: 1,
+      ongoingCount: 1,
+    });
+  });
+
   it('mijoz o‘zi olib ketadi: tsexda ishlanayotganda «olib ketishi kutilmoqda» yo‘q', () => {
     const order = (status: string, packagedAt: string | null): TimingOrder => ({
       status,

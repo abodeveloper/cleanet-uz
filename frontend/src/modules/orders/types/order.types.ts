@@ -134,6 +134,9 @@ export interface OrderItem extends TerminalItemFields {
   }[];
   isRewash?: boolean;
   washedAt?: string | null;
+  /** «Qurigan bo'lishi mumkin» vaqti va yuvishdan keyingi ishlar soni — vaqtlar bo'limi uchun. */
+  dryReadyAt?: string | null;
+  afterWorkCount?: number;
   packagedAt?: string | null;
   queuedAt?: string | null;
   washingStartedAt?: string | null;
@@ -642,6 +645,8 @@ export interface ItemDetail {
   queuedAt?: string | null;
   washingStartedAt?: string | null;
   washedAt: string | null;
+  dryReadyAt?: string | null;
+  afterWorkCount?: number;
   packagingStartedAt?: string | null;
   packagedAt: string | null;
   createdAt: string;

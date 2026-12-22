@@ -141,6 +141,10 @@ One page showed «Yuvilmoqda 0» and «4»: the board, the queues, the menu and 
   line, and an update must not block workers.
 - After «Yuvishni boshlash» / «Qadoqlashni boshlash» the page opens the in-hand tab, as ironing already did: the card
   leaves the queue and looked lost. Every start / finish dialog names the item (service, short id).
+- «Bosqichlar bo‘yicha vaqt» (order and item page, `stage-timeline-types.ts` → `pickDry`, `pickExtraWork`,
+  `pickPackQueue`; 2026-12-22): the time after washing is split into «Quritish» → «Qo‘shimcha ish» → «Qadoqlash
+  navbati». Drying ends at `dryReadyAt` or when someone takes the item, as in `isDryingNow`; each rewash cycle reads its
+  own drying time from the activity log (`metadata.dryReadyAt`). The workshop block stays open while any item is in work.
 - Packing progress: drying items and items waiting for an extra work are counted apart (`drying`, `inWork` in
   `OrderItemStageProgress`), not as «qadoqlashga tayyor». «Qadoqlash kutmoqda» counts from `itemDelay().since`.
 - Mockup: `docs/mockups/2026-12-20-sex-buyum-yoli.html`.

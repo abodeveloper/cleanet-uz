@@ -38,6 +38,8 @@ import { useThemeColors } from '~/theme/ThemeProvider';
 const WORKSHOP_LABEL: Record<WorkshopKey, string> = {
   wash_queue: 'orderDetail.stageTiming.washQueue',
   wash: 'orderDetail.stageTiming.wash',
+  dry: 'orderDetail.stageTiming.dry',
+  extra_work: 'orderDetail.stageTiming.extraWork',
   pack_queue: 'orderDetail.stageTiming.packQueue',
   pack: 'orderDetail.stageTiming.pack',
 };
@@ -188,10 +190,12 @@ function spineIcon(key: SpineKey) {
 function workshopIcon(key: WorkshopKey) {
   switch (key) {
     case 'wash_queue':
+    case 'dry':
     case 'pack_queue':
       return Hourglass;
     case 'wash':
       return Droplets;
+    case 'extra_work':
     case 'pack':
       return Package;
   }
