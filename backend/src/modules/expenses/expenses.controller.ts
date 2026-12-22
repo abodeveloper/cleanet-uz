@@ -10,7 +10,10 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { SerialWritesInterceptor } from '../../common/concurrency/serial-writes.interceptor';
+import {
+  OnePerRequest,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -50,6 +53,7 @@ export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
   @Post()
+  @OnePerRequest()
   @Roles(...ALL_COMPANY_ROLES)
   @ApiOperation({ summary: "Chiqim qo'shish" })
   create(@Body() dto: CreateExpenseDto, @CurrentUser() user: AuthUser) {

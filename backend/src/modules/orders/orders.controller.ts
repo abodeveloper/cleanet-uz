@@ -25,6 +25,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  OnePerRequest,
   SerialId,
   SerialWritesInterceptor,
 } from '../../common/concurrency/serial-writes.interceptor';
@@ -497,6 +498,7 @@ export class OrdersController {
   }
 
   @Post()
+  @OnePerRequest()
 
   @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
@@ -1750,6 +1752,7 @@ export class OrdersController {
   }
 
   @Post(':id/items')
+  @OnePerRequest()
 
   @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)

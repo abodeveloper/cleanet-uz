@@ -11,6 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import {
+  OnePerRequest,
   SerialId,
   SerialWritesInterceptor,
 } from '../../common/concurrency/serial-writes.interceptor';
@@ -87,6 +88,7 @@ export class PaymentsController {
   }
 
   @Post()
+  @OnePerRequest()
   // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
   @Roles(UserRole.CASHIER)
   create(@Body() dto: CreatePaymentDto, @CurrentUser() user: AuthUser) {
@@ -270,6 +272,7 @@ export class PaymentsController {
   }
 
   @Post(':id/refund')
+  @OnePerRequest()
   // Pulni faqat kassir qabul qiladi (kassa-model.md, 0-qoida).
   @Roles(UserRole.CASHIER)
   @ApiOperation({

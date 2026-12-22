@@ -1,3 +1,9 @@
+import { Payment } from '../../entities/payment.entity';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  PaymentType,
+} from '../../common/enums';
 import { PayrollService } from '../payroll/payroll.service';
 import { WashLinesService } from '../services/wash-lines.service';
 import { PlaceAreasService } from '../services/place-areas.service';
@@ -1324,6 +1330,78 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     expect((await money(id)).total).toBe(40000);
     expect((await money(sub.id)).total).toBe(80000);
     expect((await readOrder(sub.id)).serviceAddons).toHaveLength(2);
+  });
+
+  /**
+   * Butun yo'l (`splitOrder`), faqat ichki qism emas: 2026-12-23 da chegirma,
+   * avans va manzil bo'linmasligi aynan shu yerda ko'rinmay kelgan.
+   */
+  it('bo‘lish: chegirma, avans va «boshqa manzil» ajratilgan buyurtmaga ham o‘tadi', async () => {
+    const id = await newOrder([{ area: 6 }, { area: 4 }], {
+      servicePriceOverrides: [{ serviceId: SQM_SERVICE, unitPrice: 10000 }],
+    });
+    const orders = ds.getRepository(Order);
+    await orders.update(
+      { id },
+      {
+        discountValue: '10000.00',
+        paidAmount: '70000.00',
+        serviceAddress: 'Chilonzor 5',
+        serviceLocationLat: '41.2800000',
+        serviceLocationLng: '69.2000000',
+        operatorPerOrder: '5000.00',
+        operatorCommissionPercent: '1.000',
+        operatorMinOrderAmount: '50000.00',
+        driverPickupPercent: '10.000',
+      },
+    );
+    await asUser(admin, () => support.recalculateOrderTotal(id));
+    await ds.getRepository(Payment).save({
+      companyId: COMPANY,
+      orderId: id,
+      amount: '70000.00',
+      paymentMethod: PaymentMethod.CASH,
+      status: PaymentStatus.PENDING,
+      type: PaymentType.ADVANCE,
+    });
+    const [big] = (await itemsOf(id)).filter((i) => Number(i.area) === 6);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: big.id }, { itemStatus: OrderLifecycleStatus.PACKAGED });
+
+    const delivery = Object.assign(
+      Object.create(OrderDeliveryService.prototype),
+      {
+        tenantService: { requireCompanyId: () => COMPANY },
+        orderNumberService: new OrderNumberService(ds),
+        dataSource: ds,
+        orderRepo: orders,
+        support,
+        activityLogService: { log: () => Promise.resolve(undefined) },
+      },
+    ) as OrderDeliveryService;
+    const { subOrder } = await asUser(admin, () =>
+      delivery.splitOrder(id, { readyItemIds: [big.id] }, admin),
+    );
+
+    const parent = await readOrder(id);
+    const child = await readOrder(subOrder.id);
+    expect(await itemsOf(id)).toHaveLength(1);
+    expect((await itemsOf(child.id)).map((i) => i.id)).toEqual([big.id]);
+    // 100 000 − 10 000: 60 % va 40 %.
+    expect(Number(child.totalAmount)).toBe(54000);
+    expect(Number(parent.totalAmount)).toBe(36000);
+    // Hozir topshiriladigan qism avval qoplanadi, jami o'sha 70 000.
+    expect(Number(child.paidAmount)).toBe(54000);
+    expect(Number(parent.paidAmount)).toBe(16000);
+    expect(child.serviceAddress).toBe('Chilonzor 5');
+    expect(Number(child.serviceLocationLat)).toBe(41.28);
+    expect(Number(child.driverPickupPercent)).toBe(10);
+    // «Har buyurtma uchun» haq bitta; eng kam summa bo'lishdan oldin bajarilgan.
+    expect(Number(child.operatorPerOrder)).toBe(0);
+    expect(Number(parent.operatorPerOrder)).toBe(5000);
+    expect(Number(child.operatorMinOrderAmount)).toBe(0);
+    expect(Number(parent.operatorMinOrderAmount)).toBe(0);
   });
 
   describe('«alohida qator» hisobi', () => {

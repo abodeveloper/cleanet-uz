@@ -8903,6 +8903,7 @@ export const uzCyrl: TranslationSchema = {
       customerRated: 'Мижоз ботда баҳо қўйди: {{rating}}/5',
       customerRatedComment: ', изоҳ: {{comment}}',
       orderSplit: 'Суб-буюртма яратилди: № {{number}} ({{count}} та буюм)',
+      orderSplitPaid: '. Олдиндан тўланган {{amount}} ҳам ўша буюртмага ўтди',
       rackNote: 'Жавон: {{rack}}',
       evidenceLink: 'Далил расмини кўриш',
       priceNote: 'Келишилган бирлик нархи: {{price}}',

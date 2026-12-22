@@ -8879,6 +8879,7 @@ export const ru: TranslationSchema = {
       customerRated: 'Клиент оценил в боте: {{rating}}/5',
       customerRatedComment: ', комментарий: {{comment}}',
       orderSplit: 'Создан подзаказ: №{{number}} ({{count}} предм.)',
+      orderSplitPaid: '. Предоплата {{amount}} тоже перенесена в этот заказ',
       rackNote: 'Стеллаж: {{rack}}',
       evidenceLink: 'Открыть фото доказательства',
       priceNote: 'Согласованная цена за единицу: {{price}}',

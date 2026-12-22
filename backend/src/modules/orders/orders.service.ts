@@ -267,7 +267,7 @@ export class OrdersService {
     // shart, aks holda pul "osilib" qoladi (kassa/defter nomuvofiq bo'ladi).
     if (Number(order.paidAmount) > 0.001) {
       throw new BadRequestException(
-        "Bu buyurtmada qabul qilingan to'lov bor. Avval to'lovni qaytaring (refund), so'ng bekor qiling",
+        "Bu buyurtma uchun pul olingan. Avval kassir pulni mijozga qaytarsin, so‘ng bekor qiling",
       );
     }
 

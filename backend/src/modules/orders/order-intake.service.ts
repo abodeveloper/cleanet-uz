@@ -1342,7 +1342,7 @@ export class OrderIntakeService {
       order.pickupInVanAt ||
       ![OrderLifecycleStatus.PENDING, OrderLifecycleStatus.IN_TRANSIT].includes(order.status)
     ) {
-      throw new BadRequestException('Gilam olingan — bajarilmadi deb bo‘lmaydi');
+      throw new BadRequestException('Buyumlar olingan — bajarilmadi deb bo‘lmaydi');
     }
     const source = effectiveAssignSource(order.driverId, order.pickupAssignSource);
     const previous = await this.support.findUserSummary(user.userId);
@@ -1405,7 +1405,7 @@ export class OrderIntakeService {
     // emas: operator kiritgan buyurtmada haydovchi xato bosib qotib qolardi.
     if (order.pickupInVanAt) {
       throw new BadRequestException(
-        'Gilam mashinaga olingan — avval «Mashinaga oldim» ni bekor qiling',
+        'Buyum mashinaga olingan — avval «Mashinaga oldim» ni bekor qiling',
       );
     }
     const companyId = this.tenantService.requireCompanyId();
@@ -1556,7 +1556,7 @@ export class OrderIntakeService {
     }
     if (order.pickupInVanAt) {
       throw new BadRequestException(
-        'Gilamlar mashinada — turini o‘zgartirib bo‘lmaydi',
+        'Buyumlar mashinada — turini o‘zgartirib bo‘lmaydi',
       );
     }
     if (order.orderType === dto.orderType) {
@@ -1647,7 +1647,7 @@ export class OrderIntakeService {
     }
     if (order.pickupInVanAt) {
       throw new BadRequestException(
-        'Gilamlar mashinada — tahrir uchun avval mashinadan qaytaring',
+        'Buyumlar mashinada — tahrir uchun avval mashinadan qaytaring',
       );
     }
     if (!dto.lines?.length) {
@@ -1757,7 +1757,7 @@ export class OrderIntakeService {
       }
       if (order.pickupInVanAt) {
         throw new BadRequestException(
-          'Gilamlar mashinada — nuqson uchun avval mashinadan qaytaring',
+          'Buyumlar mashinada — nuqson uchun avval mashinadan qaytaring',
         );
       }
     }

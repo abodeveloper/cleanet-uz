@@ -8876,6 +8876,7 @@ export const en: TranslationSchema = {
       customerRated: 'Customer rated in the bot: {{rating}}/5',
       customerRatedComment: ', comment: {{comment}}',
       orderSplit: 'Sub-order created: № {{number}} ({{count}} items)',
+      orderSplitPaid: '. The prepaid {{amount}} moved to that order too',
       rackNote: 'Rack: {{rack}}',
       evidenceLink: 'View evidence photo',
       priceNote: 'Agreed unit price: {{price}}',

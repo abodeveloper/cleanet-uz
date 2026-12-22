@@ -25,8 +25,9 @@ describe('KeyedQueue', () => {
         await tick(20);
         log.push('o1');
       }),
-      queue.run(['o2'], async () => {
+      queue.run(['o2'], () => {
         log.push('o2');
+        return Promise.resolve();
       }),
     ]);
     expect(log).toEqual(['o2', 'o1']);
@@ -43,8 +44,13 @@ describe('KeyedQueue', () => {
   it('osilib qolgan amal qolganlarni abadiy ushlamaydi', async () => {
     const queue = new KeyedQueue(10);
     let finish!: () => void;
-    const hung = queue.run(['o1'], () => new Promise<void>((r) => (finish = r)));
-    await expect(queue.run(['o1'], () => Promise.resolve('ok'))).resolves.toBe('ok');
+    const hung = queue.run(
+      ['o1'],
+      () => new Promise<void>((r) => (finish = r)),
+    );
+    await expect(queue.run(['o1'], () => Promise.resolve('ok'))).resolves.toBe(
+      'ok',
+    );
     finish();
     await hung;
   });

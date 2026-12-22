@@ -143,7 +143,7 @@ export class DispatchRequestsService {
     }
     if (!cand.free) {
       throw new BadRequestException(
-        'Gilam qo‘lingizda yoki mijozga yo‘l olgansiz — dispetcherga qo‘ng‘iroq qiling',
+        'Buyumlar qo‘lingizda yoki mijozga yo‘l olgansiz — dispetcherga qo‘ng‘iroq qiling',
       );
     }
     const { reason, note } = normalizeReturnInput(input);

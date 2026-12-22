@@ -8921,6 +8921,7 @@ export const uzLatn = {
       customerRated: 'Mijoz botda baho qo\'ydi: {{rating}}/5',
       customerRatedComment: ', izoh: {{comment}}',
       orderSplit: 'Sub-buyurtma yaratildi: № {{number}} ({{count}} ta buyum)',
+      orderSplitPaid: '. Oldindan to‘langan {{amount}} ham o‘sha buyurtmaga o‘tdi',
       rackNote: 'Javon: {{rack}}',
       evidenceLink: 'Dalil rasmini ko\'rish',
       priceNote: 'Kelishilgan birlik narxi: {{price}}',

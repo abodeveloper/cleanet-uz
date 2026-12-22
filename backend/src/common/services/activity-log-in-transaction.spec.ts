@@ -63,7 +63,10 @@ describe('jurnal yozuvi — amalning o‘z tranzaksiyasida', () => {
     }); } }`;
     expect(logsOutsideTransaction('a.ts', bad)).toEqual(['a.ts:2']);
     expect(
-      logsOutsideTransaction('a.ts', bad.replace('{ a: 1 }', '{ a: 1 }, manager')),
+      logsOutsideTransaction(
+        'a.ts',
+        bad.replace('{ a: 1 }', '{ a: 1 }, manager'),
+      ),
     ).toEqual([]);
   });
 });

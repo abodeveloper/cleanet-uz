@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CustomersListQueryDto } from './dto/customers-list-query.dto';
@@ -35,6 +36,10 @@ import {
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
+import {
+  OnePerRequest,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 
 @ApiTags('Mijozlar')
 @ApiBearerAuth()
@@ -155,6 +160,8 @@ export class CustomersController {
   }
 
   @Post()
+  @UseInterceptors(SerialWritesInterceptor)
+  @OnePerRequest()
 
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)

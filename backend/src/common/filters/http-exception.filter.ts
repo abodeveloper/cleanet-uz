@@ -56,6 +56,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
         // Son ustunga sig'madi — bu foydalanuvchi kiritgan qiymat xatosi.
         status = HttpStatus.BAD_REQUEST;
         message = MAX_MONEY_MESSAGE;
+      } else if (code === '23505') {
+        // Ikki odam (yoki ikki bosish) bir narsani birga qo'shdi — server
+        // buzilgani yo'q, ikkinchisi shunchaki ortiqcha.
+        status = HttpStatus.CONFLICT;
+        message =
+          'Bunday yozuv allaqachon bor. Sahifani yangilab, qaytadan qarang';
       }
     } else if (exception instanceof Error) {
       console.error(exception);

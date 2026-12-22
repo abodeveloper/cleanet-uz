@@ -12,6 +12,7 @@ import { DataSource } from 'typeorm';
 import type { Request } from 'express';
 import type { AuthUser } from '../interfaces/auth.interface';
 import { KeyedQueue } from './keyed-queue';
+import { RepeatMemory } from './repeat-memory';
 
 /** Yo'ldagi `:id` nimaning raqami — shundan buyurtma topiladi. */
 export type SerialIdKind = 'order' | 'payment' | 'other';
@@ -19,10 +20,20 @@ const SERIAL_ID_KIND = 'serial_id_kind';
 export const SerialId = (kind: SerialIdKind) =>
   SetMetadata(SERIAL_ID_KIND, kind);
 
+const ONE_PER_REQUEST = 'one_per_request';
+/**
+ * Yangi yozuv ochadigan amal (maosh to'lovi, chiqim, buyurtma). Bunda holat
+ * tekshiruvi yo'q: ikki marta bosilsa ikkita yozuv bo'lardi. Shu belgi bilan
+ * aynan bir xil so'rov (o'sha odam, o'sha ma'lumot) bir necha soniya ichida
+ * takrorlansa birinchi javob qaytadi.
+ */
+export const OnePerRequest = () => SetMetadata(ONE_PER_REQUEST, true);
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Hamma controller uchun BITTA navbat: to'lov va tsex amali ham bir-birini kutadi. */
 const queue = new KeyedQueue();
+const recent = new RepeatMemory();
 
 /**
  * Yozadigan so'rovlar bitta buyurtma va bitta xodim bo'yicha navbat bilan ketadi.
@@ -69,9 +80,25 @@ export class SerialWritesInterceptor implements NestInterceptor {
     );
     // Tartib muhim: avval buyurtma, keyin xodim — ikki so'rov bir-birini kutib qolmaydi.
     const keys = [target, request.user ? `user:${request.user.userId}` : null];
+    const once =
+      request.user &&
+      this.reflector.get<boolean | undefined>(
+        ONE_PER_REQUEST,
+        context.getHandler(),
+      )
+        ? `${request.user.userId} ${request.method} ${request.originalUrl} ${JSON.stringify(request.body ?? null)}`
+        : null;
     return queue.run(
       keys.filter((k): k is string => k !== null),
-      () => lastValueFrom(next.handle(), { defaultValue: undefined }),
+      async () => {
+        const repeat = once ? recent.recall(once) : null;
+        if (repeat) return repeat.value;
+        const value: unknown = await lastValueFrom(next.handle(), {
+          defaultValue: undefined,
+        });
+        if (once) recent.remember(once, value);
+        return value;
+      },
     );
   }
 
