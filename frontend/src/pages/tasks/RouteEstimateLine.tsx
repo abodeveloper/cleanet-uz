@@ -38,12 +38,12 @@ export function RouteEstimateLine({
         {next ? (
           <span className="font-semibold text-primary">{t("tasks.driver.routeNext")}</span>
         ) : null}
-        {next && (line || estimate) ? " · " : null}
+        {next && (line || estimate) ? ", " : null}
         {line ? <span className="tabular-nums">{line}</span> : null}
         {!line && estimate ? t("tasks.driver.routeNoPin") : null}
         {state && estimate?.state ? (
           <span className={cn(estimate.state === "late" && "font-medium text-destructive")}>
-            {" · "}
+            {" "}
             <span
               className={cn(
                 "mr-1 inline-block size-1.5 rounded-full align-middle",

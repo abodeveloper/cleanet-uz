@@ -154,7 +154,7 @@ export class SubscriptionsService {
     const periodStart =
       current && current.getTime() > now.getTime() ? current : now;
     const periodEnd = addPeriod(periodStart, 'month', months);
-    const note = `Click · ${months} oy`;
+    const note = `Click, ${months} oy`;
 
     const pending = await this.invoiceRepo.find({
       where: {
@@ -183,7 +183,7 @@ export class SubscriptionsService {
         row.status = SubscriptionInvoiceStatus.CANCELLED;
         row.note = [row.note, 'yangi urinish']
           .filter(Boolean)
-          .join(' · ')
+          .join(', ')
           .slice(0, 500);
         await this.invoiceRepo.save(row);
       }
@@ -207,7 +207,7 @@ export class SubscriptionsService {
         row.status = SubscriptionInvoiceStatus.CANCELLED;
         row.note = [row.note, 'yangi urinish']
           .filter(Boolean)
-          .join(' · ')
+          .join(', ')
           .slice(0, 500);
         await this.invoiceRepo.save(row);
       }
@@ -335,7 +335,7 @@ export class SubscriptionsService {
     }
     invoice.note = [invoice.note, SubscriptionsService.CLICK_UNRESOLVED_NOTE]
       .filter(Boolean)
-      .join(' · ')
+      .join(', ')
       .slice(0, 500);
     await this.invoiceRepo.save(invoice);
   }
@@ -448,7 +448,7 @@ export class SubscriptionsService {
       return;
     }
     invoice.status = SubscriptionInvoiceStatus.CANCELLED;
-    invoice.note = [invoice.note, reason].filter(Boolean).join(' · ').slice(0, 500);
+    invoice.note = [invoice.note, reason].filter(Boolean).join(', ').slice(0, 500);
     await this.invoiceRepo.save(invoice);
   }
 

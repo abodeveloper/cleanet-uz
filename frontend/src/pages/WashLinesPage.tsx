@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Plus, Split, TriangleAlert } from 'lucide-react';
@@ -61,9 +62,7 @@ function LineCard({ data, lineId, title }: { data: WashLinesOverview; lineId: st
           <span className="mt-0.5 block text-sm text-muted-foreground">
             {loose
               ? t('washLines.looseHint')
-              : [t('washLines.itemsCount', { count: kinds.length }), t('washLines.people', { count: workers.length }), policy]
-                  .filter(Boolean)
-                  .join(' · ')}
+              : joinLabels([t('washLines.itemsCount', { count: kinds.length }), t('washLines.people', { count: workers.length }), policy])}
           </span>
         </span>
         <ChevronRight className="mt-1 size-5 shrink-0 text-muted-foreground" aria-hidden />

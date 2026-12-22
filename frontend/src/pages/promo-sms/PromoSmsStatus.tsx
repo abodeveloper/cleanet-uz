@@ -81,13 +81,13 @@ export function PromoSmsStatusStrip({
                 <span className={cn(short && 'font-medium text-destructive')}>
                   {t('smsCampaigns.metrics.balanceSms', { count: formatNumber(left) })}
                 </span>
-                {o.partCost ? ` · ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}` : null}
+                {o.partCost ? `, ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}` : null}
               </>
             )}
             {/* Tarix «SMS → Hisob» da — u sahifa faqat rahbarniki. */}
             {owner ? (
               <>
-                {' · '}
+                {', '}
                 <Link to="/sms" className="underline underline-offset-2 hover:text-foreground">
                   {t('smsBalance.historyLink')}
                 </Link>

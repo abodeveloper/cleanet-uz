@@ -1,3 +1,4 @@
+import { joinSentences } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { Check, Loader2, Repeat, X } from 'lucide-react';
 import { InfoCallout } from '@/components/common';
@@ -96,16 +97,14 @@ export function ShiftHandoverCard({ placeId }: { placeId: string }) {
                 })}
               </p>
               <p className="text-xs text-muted-foreground">
-                {[
+                {joinSentences([
                   formatDateTime(pending.countedAt),
                   t('cashboxes.shift.expected', { amount: formatMoney(Number(pending.expected)) }),
                   t('cashboxes.shift.diff', {
                     diff: diffLabel(Number(pending.difference), t('cashboxes.shift.diffOk')),
                   }),
                   pending.note,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                ])}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
@@ -173,7 +172,7 @@ export function ShiftHandoverCard({ placeId }: { placeId: string }) {
                     <span className="block text-xs text-muted-foreground">
                       {[r.resolvedAt ? formatDateTime(r.resolvedAt) : null, r.note]
                         .filter(Boolean)
-                        .join(' · ')}
+                        .join(', ')}
                     </span>
                   </span>
                   <span className="flex items-center gap-2">

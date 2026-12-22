@@ -1062,14 +1062,14 @@ function RequestWorkspace({
               <SourceIcon source={request.source} className="size-3" />
               {requestSourceLabel(request, t)}
               {request.announcement
-                ? ` · ${t('orderRequests.fromAnnouncement', { title: request.announcement.title })}`
+                ? `. ${t('orderRequests.fromAnnouncement', { title: request.announcement.title })}`
                 : ''}
               {request.instagram?.username
-                ? ` · @${request.instagram.username}`
+                ? `, @${request.instagram.username}`
                 : ""}
               {request.customer.phoneNumber &&
               name !== formatPhoneOrDash(request.customer.phoneNumber)
-                ? ` · ${formatPhoneOrDash(request.customer.phoneNumber)}`
+                ? `, ${formatPhoneOrDash(request.customer.phoneNumber)}`
                 : ""}
             </p>
           </div>

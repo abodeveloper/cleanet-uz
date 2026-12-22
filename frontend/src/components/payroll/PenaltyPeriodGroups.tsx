@@ -115,9 +115,9 @@ function PeriodGroupBlock({
             <p className="mt-0.5 text-xs leading-snug break-words text-muted-foreground">
               {modeLabel}
               {group.ruleFixedAmount != null && Number(group.ruleFixedAmount) > 0
-                ? ` · ${formatMoney(group.ruleFixedAmount)}`
+                ? `: ${formatMoney(group.ruleFixedAmount)}`
                 : ''}
-              {` · ${t('payroll.penalties.lineCount', { count: group.lines.length })}`}
+              {`, ${t('payroll.penalties.lineCount', { count: group.lines.length })}`}
             </p>
           ) : null}
         </div>

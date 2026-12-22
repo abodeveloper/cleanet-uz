@@ -14,5 +14,5 @@ export function scheduleHeadlineParts(text: string): {
     .split('|')
     .map((p) => p.trim())
     .filter(Boolean);
-  return { head, rest: tail.join(' · ') };
+  return { head, rest: tail.join(', ') };
 }

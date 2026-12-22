@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
 import { SceneIllustration } from '@/components/illustrations';
 import { LeftOnLine } from '@/components/users/LeftOnLine';
@@ -322,7 +323,7 @@ function ListCard({
         <h2 className="text-sm font-semibold">{title}</h2>
         <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
         {hint ? (
-          <span className="hidden text-xs text-muted-foreground sm:inline">· {hint}</span>
+          <span className="hidden text-xs text-muted-foreground sm:inline">{hint}</span>
         ) : null}
         {total ? (
           <span className="ml-auto text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
@@ -354,7 +355,7 @@ function useReasonText() {
       ? t(`payday.reason.${r.what}Range`, { range: range(r.from, r.to) })
       : t(`payday.reason.${r.what}Until`, { date: day(r.to) });
     return capitalize(
-      r.weeks > 1 ? `${base} · ${t('payday.reason.weeks', { count: r.weeks })}` : base,
+      r.weeks > 1 ? `${base}, ${t('payday.reason.weeks', { count: r.weeks })}` : base,
     );
   };
 }
@@ -431,11 +432,11 @@ function PaidLine({ row: p }: { row: PaydayPaidRow }) {
       <p className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
         {[
           formatDateTime(p.paidAt),
-          p.recordedByName ? t('payday.paidBy', { name: p.recordedByName }) : null,
+          p.recordedByName ? lowerFirst(t('payday.paidBy', { name: p.recordedByName })) : null,
           typeLabel,
         ]
           .filter(Boolean)
-          .join(' · ')}
+          .join(', ')}
       </p>
       <p className="ml-auto shrink-0 text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
         {formatMoney(p.amount)}

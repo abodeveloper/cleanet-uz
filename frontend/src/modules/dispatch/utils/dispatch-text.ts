@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 import type { AssignSource, DispatchBlock, DispatchLeg, DriverSuggestion } from '../types';
 
@@ -39,7 +40,7 @@ export function suggestionLine(
   parts.push(
     s.open > 0 ? t('dispatch.suggest.open', { count: s.open }) : t('dispatch.suggest.free'),
   );
-  return parts.join(' · ');
+  return joinLabels(parts);
 }
 
 /** Kim bergani — kartadagi kichik belgi. Haydovchi o'zi olgani belgisiz (odatiy holat). */

@@ -37,10 +37,10 @@ describe('tavsiya qatori', () => {
 
   it('yo‘l, kechikish va ish yuki', () => {
     expect(suggestionLine(t, s({ open: 2 }), true)).toBe(
-      'dispatch.suggest.extraKm(3,4) · dispatch.suggest.onTime · dispatch.suggest.open(2)',
+      'dispatch.suggest.extraKm(3,4), dispatch.suggest.onTime, dispatch.suggest.open(2)',
     );
     expect(suggestionLine(t, s({ extraKm: 0.2, newLate: 1 }), true)).toContain(
-      'dispatch.suggest.onTheWay · dispatch.suggest.late(1)',
+      'dispatch.suggest.onTheWay, dispatch.suggest.late(1)',
     );
   });
 

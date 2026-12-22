@@ -178,7 +178,7 @@ export function TelephonyCallsTable({ calls, rowOffset }: Props) {
                       call.customer?.fullName ??
                       formatCallNumber(externalNumber)
                     }
-                    subtitle={`${formatDateTime(call.startedAt)} · ${formatDuration(
+                    subtitle={`${formatDateTime(call.startedAt)}, ${formatDuration(
                       call.durationSec,
                     )}`}
                   />

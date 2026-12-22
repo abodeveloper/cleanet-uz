@@ -119,7 +119,7 @@ export function MyRewashCard({
           <p className="text-sm leading-snug">
             {t(sentence.key, sentence.params)}
             {data.rule.enabled ? (
-              <span className="text-muted-foreground"> · {formatMoney(data.rule.amount)}</span>
+              <span className="ml-1.5 text-muted-foreground">{formatMoney(data.rule.amount)}</span>
             ) : null}
           </p>
         </div>
@@ -150,11 +150,11 @@ export function MyRewashCard({
                     <div className="min-w-0">
                       <p className="text-sm font-medium">
                         {e.orderNumber != null ? `№ ${e.orderNumber}` : ''}
-                        {e.shortId ? ` · ${e.shortId}` : ''}
-                        <span className="font-normal text-muted-foreground"> · {category}</span>
+                        {e.shortId ? `, ${e.shortId}` : ''}
+                        <span className="font-normal text-muted-foreground">, {category}</span>
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        {[formatDate(e.returnedAt), note ? t(note) : null].filter(Boolean).join(' · ')}
+                        {[formatDate(e.returnedAt), note ? t(note) : null].filter(Boolean).join(', ')}
                       </p>
                     </div>
                     <span className="whitespace-nowrap text-sm font-semibold tabular-nums">

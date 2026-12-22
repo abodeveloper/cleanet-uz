@@ -187,7 +187,7 @@ export function KioskPairingDialog({
               {kiosk && (
                 <p className="text-sm text-muted-foreground">
                   <span className="font-semibold text-foreground">{pairing.name}</span>
-                  {renewed && ` · ${t('attendance.kiosk.pair.renewed')}`}
+                  {renewed && `. ${t('attendance.kiosk.pair.renewed')}`}
                 </p>
               )}
               <ol className="space-y-3 text-sm">

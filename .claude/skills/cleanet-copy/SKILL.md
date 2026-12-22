@@ -84,7 +84,8 @@ Qarz holati — «💳 Hisobim» bo'limida.
   to the person on the way directly. Elsewhere only the name.
 
 ## 4. To staff (in-app notification, Telegram, push)
-- Body — facts separated by `·`: amount · method · «Mijoz: …» · next step. The
+- Body — facts separated by `·` in the template only (the reader sees one fact per line; everywhere else
+  «A · B» is banned, see `docs/agents/ui/text.md`): amount · method · «Mijoz: …» · next step. The
   frontend drops empty parts itself — do not add a key per combination.
 - **Send raw values, not finished text:** `amount` (number), `method: 'cash'`
   (code). Names and formatting happen in the frontend, in the reader's language.

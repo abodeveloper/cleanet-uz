@@ -1,3 +1,4 @@
+import { withRole } from '@/modules/text/join-text';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -20,12 +21,7 @@ export function RewashReturnSourceCell({
   const { t } = useTranslation();
   const { roles } = useLabels();
 
-  const whoParts: string[] = [];
-  if (returnedByName) whoParts.push(returnedByName);
-  if (returnedByRole) {
-    whoParts.push(roles[returnedByRole] ?? returnedByRole);
-  }
-  const who = whoParts.join(' · ');
+  const who = withRole(returnedByName, returnedByRole ? (roles[returnedByRole] ?? returnedByRole) : null);
 
   if (variant === 'on_site') {
     const roleLabel = returnedByRole

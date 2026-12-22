@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   CalendarDays,
@@ -80,7 +81,7 @@ function daySummary(
   if (day.kinds.includes('calendar') && parts.length === 0) {
     parts.push(t('workerActivity.calendarDay'));
   }
-  return parts.join(' · ');
+  return joinLabels(parts);
 }
 
 function todayKey() {

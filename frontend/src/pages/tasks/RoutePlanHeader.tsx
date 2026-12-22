@@ -266,9 +266,9 @@ export function RoutePlanHeader({
                       <span className="truncate font-medium">{item.customer ?? '—'}</span>
                     </p>
                     <p className="mt-0.5 text-xs">
-                      {item.agreed} · {item.eta}
+                      {item.agreed}, {item.eta}
                       {item.lateBy ? (
-                        <span className="font-semibold text-destructive"> · {item.lateBy}</span>
+                        <span className="font-semibold text-destructive">, {item.lateBy}</span>
                       ) : null}
                     </p>
                   </div>

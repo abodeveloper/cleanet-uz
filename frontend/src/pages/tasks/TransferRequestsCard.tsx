@@ -26,7 +26,7 @@ export function TransferRequestsCard() {
   const meta = (r: OrderTransfer) =>
     [r.customerName, r.address, t("dispatch.transfer.left", { minutes: transferMinutesLeft(r.expiresAt) })]
       .filter(Boolean)
-      .join(" · ");
+      .join(", ");
 
   return (
     <Card className="divide-y divide-border overflow-hidden dark:divide-white/10">

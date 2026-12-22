@@ -1,3 +1,4 @@
+import { joinLabels } from "@/modules/text/join-text";
 import { dispatchBlockKey, useCallDrivers, useDispatchSettings } from "@/modules/dispatch";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
@@ -370,7 +371,7 @@ function AttentionCard({
         icon={Car}
         tone="warn"
         title={vehicleTitle(v)}
-        detail={[st.text, v.driver?.fullName].filter(Boolean).join(" · ")}
+        detail={[st.text, v.driver?.fullName].filter(Boolean).join(", ")}
       >
         {v.driver?.phone ? (
           <Button asChild size="sm" variant="outline">
@@ -635,12 +636,10 @@ function DriversCard({
       <SectionHeader
         icon={Users}
         title={t(`${D}.drivers.title`)}
-        subtitle={[
+        subtitle={joinLabels([
           t(`${D}.drivers.working`, { count: working }),
           notWorking ? t(`${D}.drivers.off`, { count: notWorking }) : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        ])}
         aside={
           p.planned > 0 ? (
             <div className="hidden w-44 space-y-1.5 sm:block">
@@ -697,7 +696,7 @@ function DriversCard({
                       </div>
                       {load.delivery || load.pickup ? (
                         <p className="text-xs text-muted-foreground">
-                          {[
+                          {joinLabels([
                             load.delivery
                               ? t(`${D}.drivers.loadDelivery`, {
                                   count: load.delivery,
@@ -708,9 +707,7 @@ function DriversCard({
                                   count: load.pickup,
                                 })
                               : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
+                          ])}
                         </p>
                       ) : null}
                     </div>
@@ -758,7 +755,7 @@ function DriversCard({
                           {/* Qo'lidagi ish — ism ostida: alohida ustun «Hozir» ni toraytirib,
                             jumlani to'rt qatorga bo'lib yuborardi. */}
                           <p className="truncate text-xs text-muted-foreground">
-                            {[
+                            {joinLabels([
                               load.delivery
                                 ? t(`${D}.drivers.loadDelivery`, {
                                     count: load.delivery,
@@ -774,9 +771,7 @@ function DriversCard({
                                     count: d.doneToday,
                                   })
                                 : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            ])}
                           </p>
                           {/* Ishda emaslarda sabab «Hozir» da allaqachon yozilgan — takrorlanmaydi. */}
                           {d.presence === "working" && subline(d) ? (
@@ -925,7 +920,7 @@ function QueueCard({
                           to={`/orders/${o.id}`}
                           className="block truncate text-sm font-semibold hover:underline"
                         >
-                          № {o.orderNumber} · {o.customerName}
+                          № {o.orderNumber}, {o.customerName}
                         </Link>
                         <div className="mt-1">
                           <PhaseBadge phase={o.phase} />
@@ -968,7 +963,7 @@ function QueueCard({
                       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                         <Undo2 className="mt-px size-3.5 shrink-0" />
                         <span>
-                          {[
+                          {joinLabels([
                             // Sexdan yuklashda olinmay qolgan — haydovchi
                             // qaytarmagan, tizim navbatga qaytargan.
                             o.returned.reason === "not_loaded"
@@ -980,9 +975,7 @@ function QueueCard({
                               ? t(`dispatch.returnReason.${o.returned.reason}`)
                               : null,
                             o.returned.note ? `«${o.returned.note}»` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
+                          ])}
                         </span>
                       </p>
                     ) : null}

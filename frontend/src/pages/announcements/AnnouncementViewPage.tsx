@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -116,12 +117,12 @@ function AnnouncementView({ a }: { a: Announcement }) {
             <DetailFact icon={CalendarDays}>
               {period}
               {left.key === 'daysLeft' || left.key === 'endsToday'
-                ? ` · ${t(`announcements.view.${left.key}`, { count: left.count ?? 0 })}`
+                ? `, ${lowerFirst(t(`announcements.view.${left.key}`, { count: left.count ?? 0 }))}`
                 : ''}
             </DetailFact>
             <DetailFact icon={Users}>
               {t(`announcements.audience.${a.audience}`)}
-              {audience.data ? ` · ${t('announcements.view.people', { count: audience.data.total })}` : ''}
+              {audience.data ? `, ${lowerFirst(t('announcements.view.people', { count: audience.data.total }))}` : ''}
             </DetailFact>
             {a.pinned ? <DetailFact icon={Pin}>{t('announcements.pinned')}</DetailFact> : null}
           </>

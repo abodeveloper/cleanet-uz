@@ -46,7 +46,7 @@ type RequestServiceLine = OrderRequest['services'][number];
  */
 export function requestItemText(s: RequestServiceLine): string {
   const item = s.itemName?.trim() || s.name;
-  return s.detail ? `${item} · ${s.detail}` : item;
+  return s.detail ? `${item}: ${s.detail}` : item;
 }
 
 /** Xizmat nomi faqat buyumdan FARQ qilsa (aks holda bir so'z ikki marta). */

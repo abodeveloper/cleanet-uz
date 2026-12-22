@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -115,7 +116,7 @@ export function AssignDriverDialog({
                   {bulk.orders.map((o) => (
                     <li key={o.id} className="flex items-center gap-2 text-sm">
                       <span className="truncate">
-                        № {o.orderNumber} · {o.customerName}
+                        № {o.orderNumber}, {o.customerName}
                       </span>
                       <PhaseBadge phase={o.phase} />
                     </li>
@@ -134,7 +135,7 @@ export function AssignDriverDialog({
             <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5">
               <p className="flex items-center gap-2 text-sm font-medium">
                 <span className="truncate">
-                  № {target.orderNumber} · {target.customerName}
+                  № {target.orderNumber}, {target.customerName}
                 </span>
                 <PhaseBadge phase={target.phase} />
               </p>
@@ -189,15 +190,15 @@ export function AssignDriverDialog({
                         <span className="block truncate text-xs text-muted-foreground">
                           {[
                             n.current
-                              ? `${stepLabel(t, n.current)}${n.minutes != null ? ` · ${duration(n.minutes)}` : ""}`
+                              ? `${stepLabel(t, n.current)}${n.minutes != null ? `, ${duration(n.minutes)}` : ""}`
                               : d.presence === "working"
                                 ? t(`${L}.presence.idle`)
                                 : presenceText(d),
-                            d.totalActive > 0 ? t(`${L}.driver.total`, { count: d.totalActive }) : null,
+                            d.totalActive > 0 ? lowerFirst(t(`${L}.driver.total`, { count: d.totalActive })) : null,
                             d.vehicle?.name ?? null,
                           ]
                             .filter(Boolean)
-                            .join(" · ")}
+                            .join(", ")}
                         </span>
                       </span>
                       {current ? (
@@ -337,7 +338,7 @@ function SuggestionList({
               !o.skip && o.newLate > 0 && "text-amber-700 dark:text-amber-400",
             )}
           >
-            {[suggestionLine(t, o, hasLocation && !laterDay, overdue), d?.vehicle?.name ?? null].filter(Boolean).join(" · ")}
+            {[suggestionLine(t, o, hasLocation && !laterDay, overdue), d?.vehicle?.name ?? null].filter(Boolean).join(", ")}
           </span>
         </span>
         {selected ? <Check className="size-4 shrink-0 text-primary" /> : null}

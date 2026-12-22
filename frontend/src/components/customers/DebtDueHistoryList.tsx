@@ -61,7 +61,7 @@ export function DebtDueHistoryList({
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
-            {[row.actorName || '—', sourceLabel(row.source)].join(' · ')}
+            {`${row.actorName || '—'} (${sourceLabel(row.source)})`}
           </p>
         </li>
       ))}

@@ -44,7 +44,7 @@ export function DriverVanSection() {
     rows.length ? (
       <section className="space-y-2">
         <p className="text-sm font-semibold">
-          {title} · {rows.length}
+          {title} ({rows.length})
         </p>
         {rows.map(({ task, stage }) => (
           <DriverTaskCard

@@ -191,7 +191,7 @@ export function CompanyAiUsageCard() {
                             )}
                           >
                             {limit == null
-                              ? `${p.todayQuestions} · ${t('settings.companyAi.usage.unlimited')}`
+                              ? `${p.todayQuestions}, ${t('settings.companyAi.usage.unlimited')}`
                               : t('settings.companyAi.usage.todayOf', {
                                   today: String(p.todayQuestions),
                                   limit: String(limit),

@@ -265,7 +265,7 @@ function PlanCard({
                   : t(`${K}.limits.cardValue.${key}`, { value: formatNumber(v) })}
                 {!own && (
                   <span className="ml-1.5 text-xs text-muted-foreground">
-                    · {t(`${K}.plans.sameForAll`)}
+                    {t(`${K}.plans.sameForAll`)}
                   </span>
                 )}
               </dd>
@@ -643,7 +643,7 @@ function PlanSheet({
               <p className="text-sm font-semibold">
                 {t(`${K}.plans.featuresTitle`)}
                 <span className="font-normal text-muted-foreground">
-                  {' · '}
+                  {': '}
                   {t(`${K}.plans.featuresCount`, {
                     total: ALL_FEATURES.length,
                     count: features.length,

@@ -130,7 +130,7 @@ function RewardLine({ promotion: p }: { promotion: Promotion }) {
     parts.push(t('promotions.row.referral', { amount: formatMoney(Number(p.referrerRewardAmount) || 0) }));
   }
   if (p.kind === 'code' && p.newCustomersOnly) parts.push(t('promotions.page.newOnly'));
-  return <>{parts.join(' · ')}</>;
+  return <>{parts.join(', ')}</>;
 }
 
 function SectionCard({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
@@ -412,7 +412,7 @@ function OrderRow({ row: r }: { row: PromotionOrderRow }) {
   const customer = (
     <span className="min-w-0 truncate text-sm">
       <span className="font-medium">{r.customerName ?? t('customers.unknownName')}</span>
-      {r.newCustomer ? <span className="ml-1.5 text-xs font-medium text-sky-700 dark:text-sky-400">· {t(`${k}.newTag`)}</span> : null}
+      {r.newCustomer ? <span className="ml-1.5 text-xs font-medium text-sky-700 dark:text-sky-400">{t(`${k}.newTag`)}</span> : null}
     </span>
   );
   const discount = (
@@ -420,7 +420,7 @@ function OrderRow({ row: r }: { row: PromotionOrderRow }) {
       {r.discount ? `−${formatMoney(r.discount)}` : t(`${k}.notMeasured`)}
     </span>
   );
-  const when = `${formatDate(r.createdAt)} · ${source}`;
+  const when = `${formatDate(r.createdAt)}, ${source}`;
   const status = <OrderStatusBadge status={r.status} fulfillmentMode={r.fulfillmentMode} />;
   return (
     <li>
@@ -434,7 +434,7 @@ function OrderRow({ row: r }: { row: PromotionOrderRow }) {
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="min-w-0 truncate text-xs text-muted-foreground">
-              {r.newCustomer ? <span className="font-medium text-sky-700 dark:text-sky-400">{t(`${k}.newTag`)} · </span> : null}
+              {r.newCustomer ? <span className="font-medium text-sky-700 dark:text-sky-400">{t(`${k}.newTag`)}, </span> : null}
               {when}
             </span>
             <span className="shrink-0">{status}</span>

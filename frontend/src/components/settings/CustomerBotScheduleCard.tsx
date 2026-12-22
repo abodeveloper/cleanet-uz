@@ -52,7 +52,7 @@ export function CustomerBotScheduleCard({
           label={t(`${K}.workDays`)}
           value={
             configured && days
-              ? `${days}${holidays.length ? ` · ${t(`${K}.holidays`, { count: holidays.length })}` : ''}`
+              ? `${days}${holidays.length ? `, ${t(`${K}.holidays`, { count: holidays.length })}` : ''}`
               : t(`${K}.workDaysNotSet`)
           }
           hint={t(`${K}.workDaysHint`)}

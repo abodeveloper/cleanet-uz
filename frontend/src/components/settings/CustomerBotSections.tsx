@@ -74,7 +74,7 @@ export function CustomerBotStatusLine({
       <p className="min-w-0 flex-1 text-sm">
         <span className="font-medium">{t(`${K}.status.${status}`)}</span>
         {username ? (
-          <span className="text-muted-foreground"> · @{username.replace(/^@/, '')}</span>
+          <span className="text-muted-foreground">, @{username.replace(/^@/, '')}</span>
         ) : null}
       </p>
       {status === 'ok' && deepLink ? (

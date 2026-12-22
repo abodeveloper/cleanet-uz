@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import type {
   LogisticsAttentionItem,
   LogisticsDriver,
@@ -347,5 +348,5 @@ export function deskStateLabel(
       : t('operations.logistics.desk.state.notYet');
   }
   const label = t(`operations.logistics.desk.state.${state.key}`);
-  return state.lastOrders ? `${label} · ${t('dispatch.duty.lastOrders')}` : label;
+  return state.lastOrders ? `${label}, ${lowerFirst(t('dispatch.duty.lastOrders'))}` : label;
 }

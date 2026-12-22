@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -239,7 +240,7 @@ export function RequestWhoFacts({ request }: { request: OrderRequest }) {
             </Link>
             <span className="block text-xs text-muted-foreground">
               {orderStatus[p.lastOrder.status as keyof typeof orderStatus] ?? p.lastOrder.status}
-              {' · '}
+              {', '}
               {formatDate(p.lastOrder.createdAt)}
             </span>
           </FactRow>
@@ -362,7 +363,7 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
 export function RequestTypeMark({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
   return request.orderType === 'express' ? (
-    <span className="font-semibold text-amber-700 dark:text-amber-400"> · {t('orderType.express')}</span>
+    <span className="font-semibold text-amber-700 dark:text-amber-400">, {lowerFirst(t('orderType.express'))}</span>
   ) : null;
 }
 

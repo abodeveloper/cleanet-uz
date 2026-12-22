@@ -1,3 +1,4 @@
+import { joinSentences, lowerFirst } from "@/modules/text/join-text";
 import { useEffect, useMemo, useState } from "react";
 import {
   cardTimeWindow,
@@ -294,14 +295,14 @@ export function DriversMap() {
       id: order.id,
       ...to,
       label: stopNo.has(order.id)
-        ? `${stopNo.get(order.id)} · № ${order.orderNumber}`
+        ? `${stopNo.get(order.id)}. № ${order.orderNumber}`
         : `№ ${order.orderNumber}`,
       kind: "assigned" as const,
       urgent: false,
       tip: mapTipHtml({
         glyph: "#",
         color: "#0284c7",
-        title: `№ ${order.orderNumber} · ${t(`driverTracking.phase.${order.phase}`)}`,
+        title: `№ ${order.orderNumber}, ${lowerFirst(t(`driverTracking.phase.${order.phase}`))}`,
         lines: [
           order.customerName,
           driver.fullName,
@@ -326,7 +327,7 @@ export function DriversMap() {
               tip: mapTipHtml({
                 glyph: "#",
                 color: o.isUrgent ? "#dc2626" : "#f59e0b",
-                title: `№ ${o.orderNumber} · ${t(`driverTracking.phase.${o.phase}`)}`,
+                title: `№ ${o.orderNumber}, ${lowerFirst(t(`driverTracking.phase.${o.phase}`))}`,
                 lines: [
                   o.customerName,
                   o.scheduledAt
@@ -470,7 +471,7 @@ export function DriversMap() {
   const focusName =
     selection?.kind === "order"
       ? selOrder
-        ? `№ ${selOrder.orderNumber} · ${selOrder.customerName}`
+        ? `№ ${selOrder.orderNumber}, ${selOrder.customerName}`
         : null
       : selection?.kind === "vehicle"
         ? (focusDriver?.fullName ?? vehicles.find((v) => v.id === selection.id)?.name ?? null)
@@ -780,7 +781,7 @@ function MoverCard({
       : "off";
   const status = vs
     ? vs.state === "moving" && vehicle?.last
-      ? `${vs.short} · ${vehicleSpeedKmh(vehicle.last)} ${t("vehicles.kmh")}`
+      ? `${vs.short}, ${vehicleSpeedKmh(vehicle.last)} ${t("vehicles.kmh")}`
       : vs.short
     : driver
       ? driverStatus(t, driver, now)
@@ -883,7 +884,7 @@ function MoverCard({
                 <MapPin className="size-3 shrink-0" />
                 <span className="truncate">
                   {placeParts.primary}
-                  {placeParts.secondary ? ` · ${placeParts.secondary}` : ""}
+                  {placeParts.secondary ? `, ${placeParts.secondary}` : ""}
                 </span>
               </p>
             ) : null}
@@ -1001,7 +1002,7 @@ function OrderLine({
       </span>
       <span className="min-w-0 truncate text-foreground/80">
         {t(`driverTracking.phase.${phase}`)}
-        {customer ? ` · ${customer}` : ""}
+        {customer ? `: ${customer}` : ""}
       </span>
       {eta ? (
         <span
@@ -1035,7 +1036,7 @@ function nearestMeta(t: T, n: NearestFreeDrivers["drivers"][number]): string {
       }),
     );
   }
-  return parts.join(" · ");
+  return joinSentences(parts);
 }
 
 function PoolCard({

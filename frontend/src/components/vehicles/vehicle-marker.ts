@@ -60,7 +60,7 @@ export function vehicleIcon(
         withLabel
           ? `<span class="mt-1 whitespace-nowrap rounded-[4px] border border-neutral-800 bg-white px-1 py-px font-mono text-[10.5px] font-bold leading-tight tracking-wide text-neutral-900 shadow">${label}${
               note
-                ? `<span class="ml-1 font-sans font-medium tracking-normal text-amber-600">· ${escapeHtml(note)}</span>`
+                ? `<span class="ml-1 font-sans font-medium tracking-normal text-amber-600">${escapeHtml(note)}</span>`
                 : ""
             }</span>`
           : ""

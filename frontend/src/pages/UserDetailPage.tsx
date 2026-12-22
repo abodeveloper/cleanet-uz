@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -340,10 +341,8 @@ export function UserDetailPage() {
     payTone = "amber";
   } else if (resolved?.wageType === "daily" || resolved?.wageType === "daily_fixed") {
     if (resolved.dailyRate > 0) {
-      payAmountSub = `${formatMoney(resolved.dailyRate)} · ${t(
-        resolved.wageType === "daily_fixed"
-          ? "users.detail.payDailyFixedSub"
-          : "users.detail.payDailySub",
+      payAmountSub = `${formatMoney(resolved.dailyRate)}, ${lowerFirst(
+        t(resolved.wageType === "daily_fixed" ? "users.detail.payDailyFixedSub" : "users.detail.payDailySub"),
       )}`;
       payTone = baseOnly ? "blue" : "teal";
     } else {
@@ -351,7 +350,7 @@ export function UserDetailPage() {
       payTone = baseOnly ? "blue" : "teal";
     }
   } else if (resolved && resolved.baseMonthly > 0) {
-    payAmountSub = `${formatMoney(resolved.baseMonthly)} · ${t("users.detail.payMonthlySub")}`;
+    payAmountSub = `${formatMoney(resolved.baseMonthly)}, ${lowerFirst(t("users.detail.payMonthlySub"))}`;
     payTone = baseOnly ? "blue" : "teal";
   } else if (baseOnly) {
     payAmountSub = t("users.detail.payAmountUnset");

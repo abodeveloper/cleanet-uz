@@ -468,7 +468,7 @@ function SpendDialog({
                     <p className="font-medium tabular-nums">{formatMoney(s.amount)}</p>
                     <p className="text-xs text-muted-foreground">
                       {formatDateAbsolute(s.spentOn)}
-                      {s.note ? ` · ${s.note}` : ''}
+                      {s.note ? `, ${s.note}` : ''}
                     </p>
                   </div>
                   {canEdit ? (
@@ -521,7 +521,7 @@ function UnlinkedAdsCard({
           <li key={ad.adId} className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs">ID {ad.adId}</span>
             <span className="text-muted-foreground">
-              · {t('marketing.unlinkedAds.requests', { count: ad.requests })} ·{' '}
+              {t('marketing.unlinkedAds.requests', { count: ad.requests })},{' '}
               {formatDate(ad.lastAt)}
             </span>
             {canLink && active.length ? (

@@ -98,7 +98,7 @@ export function InboxBoardView({
                     count(k) ? (
                       <span key={k} className="inline-flex items-center gap-1">
                         <span className={cn('size-1.5 rounded-full', STAGE_DOT[k])} />
-                        {t(`${K}.col.${k}`)} · {count(k)}
+                        {t(`${K}.col.${k}`)}: {count(k)}
                       </span>
                     ) : null,
                   )}

@@ -1,3 +1,4 @@
+import { joinLabels, lowerFirst } from '@/modules/text/join-text';
 import { todayIso } from '@/modules/payroll/open-period';
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import {
@@ -451,10 +452,10 @@ export function AccountStatementView({
               x.order ? `№ ${x.order.number}` : null,
               x.item?.code,
               x.item?.service,
-              rw.category ? t(`rewashCategories.${rw.category}`) : null,
+              rw.category ? lowerFirst(t(`rewashCategories.${rw.category}`)) : null,
             ]
               .filter(Boolean)
-              .join(' · '),
+              .join(', '),
             noteSummary: false,
             details: [],
           };
@@ -690,8 +691,8 @@ export function AccountStatementView({
                                 : t('payroll.statement.hero.anyDay')}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {' · '}
-                              {partLabel(p)}
+                              {', '}
+                              {lowerFirst(partLabel(p))}
                             </span>
                           </p>
                         ))}
@@ -1642,7 +1643,7 @@ function HeroFact({
 /** «Har hafta | yakshanba» → «Har hafta · yakshanba» (bitta so'nik qator). */
 function scheduleLine(text: string): string {
   const { head, rest } = scheduleHeadlineParts(text);
-  return rest ? `${head} · ${rest}` : head;
+  return joinLabels([head, rest]);
 }
 
 

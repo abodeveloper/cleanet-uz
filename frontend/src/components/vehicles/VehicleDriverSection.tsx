@@ -1,3 +1,4 @@
+import { joinLabels } from "@/modules/text/join-text";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -98,12 +99,10 @@ export function VehicleDriverRow({
           </span>
           <span className="block text-xs text-muted-foreground">
             {driver
-              ? [
+              ? joinLabels([
                   t("vehicles.driverSince", { time: hm(driver.since) }),
                   sourceText,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
+                ])
               : t("vehicles.driverNoneHint")}
           </span>
         </span>

@@ -1,3 +1,4 @@
+import { joinSentences } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { BriefcaseBusiness, Loader2, LogOut, Pencil, RotateCcw, UserPlus } from 'lucide-react';
 import { DateField } from '@/components/ui/date-field';
@@ -182,7 +183,7 @@ export function EmploymentCard({
                       </div>
                       {meta.length ? (
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          {meta.join(' · ')}
+                          {joinSentences(meta)}
                         </p>
                       ) : null}
                     </div>

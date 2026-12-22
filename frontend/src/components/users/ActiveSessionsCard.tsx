@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { LogOut, Monitor, MonitorSmartphone, Smartphone } from 'lucide-react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -163,7 +164,7 @@ function SessionRow({
       ? t('sessions.activeNow')
       : t('sessions.lastSeen', { date: formatDateTime(session.lastSeenAt) }),
     session.ipAddress ? `IP ${session.ipAddress}` : null,
-  ].filter(Boolean);
+  ];
 
   return (
     <li className="flex items-center gap-3 px-3 py-2.5">
@@ -184,7 +185,7 @@ function SessionRow({
             <Badge variant="success">{t('sessions.thisDevice')}</Badge>
           ) : null}
         </div>
-        <p className="text-xs text-muted-foreground">{facts.join(' · ')}</p>
+        <p className="text-xs text-muted-foreground">{joinLabels(facts)}</p>
         <p className="text-xs text-muted-foreground">
           {t('sessions.signedIn', { date: formatDateTime(session.createdAt) })}
         </p>

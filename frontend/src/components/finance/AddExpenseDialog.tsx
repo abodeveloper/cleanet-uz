@@ -337,7 +337,7 @@ export function AddExpenseDialog({
                     <SelectItem key={p.id} value={p.id}>
                       {p.fullName}
                       {p.role
-                        ? ` · ${roles[p.role as keyof typeof roles] ?? p.role}`
+                        ? ` (${roles[p.role as keyof typeof roles] ?? p.role})`
                         : ''}
                     </SelectItem>
                   ))}

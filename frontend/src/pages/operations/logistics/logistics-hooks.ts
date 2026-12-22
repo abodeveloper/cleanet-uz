@@ -184,7 +184,7 @@ export function useSideIssue(report: Pick<LogisticsReport, "attention">) {
         r.more ? t(`${D}.drivers.moreIssues`, { count: r.more }) : null,
       ]
         .filter(Boolean)
-        .join(" · "),
+        .join(", "),
       tone: i.severity,
     };
   };

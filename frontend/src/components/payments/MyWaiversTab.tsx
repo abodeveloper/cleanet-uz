@@ -85,7 +85,7 @@ function WaiverCard({ row }: { row: WaiverRequestRow }) {
           <span>{formatDateTime(row.createdAt)}</span>
           {row.reviewedAt ? (
             <span>
-              {t('waiverRequests.reviewedBy')}: {row.reviewedByName ?? '—'} ·{' '}
+              {t('waiverRequests.reviewedBy')}: {row.reviewedByName ?? '—'},{' '}
               {formatDateTime(row.reviewedAt)}
             </span>
           ) : (

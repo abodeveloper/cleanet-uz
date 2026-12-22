@@ -53,7 +53,7 @@ export function VehicleEngineSection({
       <div className="flex items-center gap-3 text-sm">
         <Power className="size-4 shrink-0 text-muted-foreground" />
         <span className="flex-1 text-muted-foreground">
-          {t("vehicles.engine.title")} ·{" "}
+          {t("vehicles.engine.title")}:{" "}
           {t("vehicles.engine.state.normal").toLowerCase()}
         </span>
         <DropdownMenu>

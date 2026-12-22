@@ -257,7 +257,7 @@ export function DriverRouteView({ view }: { view: 'current' | 'next' | 'plan' | 
         </span>
         {t('tasks.driver.routeNow.title')}
         <span className="font-normal text-muted-foreground">
-          · {t(stops.length > 0 ? 'tasks.driver.routeNow.hint' : 'tasks.driver.routeNow.last')}
+          {t(stops.length > 0 ? 'tasks.driver.routeNow.hint' : 'tasks.driver.routeNow.last')}
         </span>
       </p>
       <DriverTaskCard task={current.task} phase={current.phase} stage="en_route" showPhase />

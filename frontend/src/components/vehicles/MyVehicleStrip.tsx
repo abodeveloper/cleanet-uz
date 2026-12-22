@@ -294,7 +294,7 @@ export function IncomingRequest({
           </span>
           {reason || r.note ? (
             <span className="block text-xs text-muted-foreground">
-              {[reason, r.note].filter(Boolean).join(" · ")}
+              {[reason, r.note].filter(Boolean).join(", ")}
             </span>
           ) : null}
         </span>

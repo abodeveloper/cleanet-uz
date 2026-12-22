@@ -175,7 +175,7 @@ export function AudiencePeopleSheet({
                 onClick={() => onExcludeChange([])}
                 className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
               >
-                {t('smsCampaigns.people.excluded', { count: formatNumber(excluded.size) })} ·{' '}
+                {t('smsCampaigns.people.excluded', { count: formatNumber(excluded.size) })},{' '}
                 {t('smsCampaigns.people.restore')}
               </button>
             ) : null}

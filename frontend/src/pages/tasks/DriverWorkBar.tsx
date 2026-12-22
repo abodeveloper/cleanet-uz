@@ -96,7 +96,7 @@ export function DriverWorkBar() {
             <span className="truncate">{road}</span>
             {car ? (
               <span className="inline-flex items-center gap-1.5">
-                · {car.name}
+                {car.name}
                 <PlateNumber value={car.plateNumber} />
               </span>
             ) : null}

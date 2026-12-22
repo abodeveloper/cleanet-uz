@@ -343,7 +343,7 @@ export class WashLinesService {
             return `${work} (${kind})`;
           }),
         ].join(', '),
-      ].join(' · '),
+      ].join(': '),
     });
     const before = label(worker);
     const services = await this.serviceRepo.find({

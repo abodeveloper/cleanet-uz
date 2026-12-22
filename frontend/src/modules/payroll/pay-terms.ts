@@ -50,7 +50,7 @@ export function payTermsLines(
       });
       if (shown.length) {
         lines.push(
-          t('payroll.statement.terms.serviceRates', { list: shown.join(' · ') }) +
+          t('payroll.statement.terms.serviceRates', { list: shown.join('; ') }) +
             (rates.length > 3
               ? ` ${t('payroll.statement.terms.more', { count: rates.length - 3 })}`
               : ''),
@@ -107,7 +107,7 @@ export function payoutLine(
             : '';
         return `${label}: ${rhythm}${next}`;
       })
-      .join(' · ');
+      .join('; ');
   }
   const rhythm = t(`compensationPlan.rhythm.${payout.rhythm}`);
   return [

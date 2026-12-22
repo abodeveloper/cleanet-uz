@@ -198,7 +198,7 @@ export function SubscriptionSettingsPanel() {
                   : null,
               ]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(", ")}
             </p>
           </CardContent>
         </Card>

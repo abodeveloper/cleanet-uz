@@ -266,7 +266,7 @@ function PromotionForm({
             <>
               {t('promotions.form.fromTemplate')}{' '}
               <span className="font-medium text-foreground">{t(`promotions.templates.${templateId ?? 'custom'}.title`)}</span>
-              {' · '}
+              {', '}
               <Link to="/promotions/new" className="text-primary underline-offset-2 hover:underline">
                 {t('promotions.form.otherTemplate')}
               </Link>
@@ -704,7 +704,7 @@ function CreatedCard({ promotion }: { promotion: Promotion }) {
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold">{t('promotions.created.title', { code: promotion.code ?? '' })}</h2>
             <p className="text-sm text-muted-foreground">
-              {reward} · {until}. {t('promotions.created.question')}
+              {reward}, {until}. {t('promotions.created.question')}
             </p>
           </div>
           <Button asChild variant="outline" className="shrink-0">

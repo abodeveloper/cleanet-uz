@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -617,10 +618,10 @@ function CompanyMessages({ company }: { company: PlatformSmsCompany }) {
                       })}
                       {p.status === 'cancelled'
                         ? null
-                        : ` · ${
+                        : `, ${
                             p.cost != null
                               ? formatMoney(p.cost)
-                              : t(`${P}.sent.held`, { amount: formatMoney(p.held) })
+                              : lowerFirst(t(`${P}.sent.held`, { amount: formatMoney(p.held) }))
                           }`}
                     </p>
                   </li>
@@ -657,7 +658,7 @@ function CompanyMessages({ company }: { company: PlatformSmsCompany }) {
                             <div>{t(`settings.platform.smsKind.${s.kind}`)}</div>
                             <div className="text-xs text-muted-foreground tabular-nums">
                               ••{s.phoneTail}
-                              {s.parts > 1 ? ` · ${t(`${P}.sent.parts`, { count: s.parts })}` : ''}
+                              {s.parts > 1 ? `, ${t(`${P}.sent.parts`, { count: s.parts })}` : ''}
                             </div>
                           </TableCell>
                           <TableCell className="max-w-[14rem]">

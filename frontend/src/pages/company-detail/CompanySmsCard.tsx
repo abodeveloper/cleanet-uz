@@ -1,3 +1,4 @@
+import { lowerFirst } from "@/modules/text/join-text";
 import { useState } from "react";
 import { ChevronRight, MessageSquareText, Pencil, Settings2, Type, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -135,7 +136,7 @@ function BalanceLine({ id }: { id: string }) {
           {count !== null ? (
             <span className="font-normal text-muted-foreground">
               {" "}
-              · {t("customerMessages.balance.enough", { count: formatNumber(count) })}
+              ({lowerFirst(t("customerMessages.balance.enough", { count: formatNumber(count) }))})
             </span>
           ) : null}
         </span>
@@ -230,7 +231,7 @@ function TermsTile({ id, data }: { id: string; data: CompanySmsOverview }) {
           <span className="font-medium">
             {t("customerMessages.approx", { sum: formatMoney(balance?.serviceSmsPrice ?? 0) })}
           </span>{" "}
-          <span className="text-muted-foreground">· {markupText}</span>
+          <span className="text-muted-foreground">({markupText})</span>
         </dd>
         <dt className="text-muted-foreground">{t(`${S}.terms.perPromo`)}</dt>
         <dd className="font-medium">

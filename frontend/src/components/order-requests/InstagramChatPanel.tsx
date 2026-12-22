@@ -224,7 +224,7 @@ export function InstagramChatPanel({
                         name: entry.by ?? "—",
                       })}
                       <span className="opacity-70">
-                        · {formatTimeOfDay(entry.at, locale)}
+                        {formatTimeOfDay(entry.at, locale)}
                       </span>
                     </p>
                   </Fragment>
@@ -245,7 +245,7 @@ export function InstagramChatPanel({
                           name: n.author?.fullName ?? "—",
                         })}
                         <span className="font-normal opacity-70">
-                          · {formatTimeOfDay(n.createdAt, locale)}
+                          {formatTimeOfDay(n.createdAt, locale)}
                         </span>
                       </p>
                       <p className="whitespace-pre-wrap break-words">{n.text}</p>
@@ -309,7 +309,7 @@ export function InstagramChatPanel({
                       {m.byAi ? (
                         <>
                           <Sparkles className="size-3" />
-                          {t("orderRequests.instagram.aiLabel")} ·
+                          {t("orderRequests.instagram.aiLabel")},{" "}
                         </>
                       ) : null}
                       {formatTimeOfDay(m.sentAt, locale)}

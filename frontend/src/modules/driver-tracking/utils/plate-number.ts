@@ -37,5 +37,5 @@ export function formatPlate(raw: string | null | undefined): PlateParts | null {
 /** «Damas · 85 A 141 AA» — matn ichida (sarlavha, ro'yxat, xabar). */
 export function vehicleTitle(v: { name: string; plateNumber: string | null }): string {
   const plate = formatPlate(v.plateNumber);
-  return plate ? `${v.name} · ${plate.text}` : v.name;
+  return plate ? `${v.name}, ${plate.text}` : v.name;
 }

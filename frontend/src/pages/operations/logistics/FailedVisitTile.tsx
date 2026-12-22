@@ -1,3 +1,4 @@
+import { joinSentences } from "@/modules/text/join-text";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { PhoneCall, UserX } from "lucide-react";
@@ -47,12 +48,12 @@ export function FailedVisitTile({
       icon={UserX}
       tone="bad"
       title={t(`${F}.tileTitle`, { n: r.order.orderNumber, customer: r.order.customerName })}
-      detail={[
-        t(`dispatch.returnReason.${r.reason}`) + (r.note ? ` · ${r.note}` : ""),
+      detail={joinSentences([
+        t(`dispatch.returnReason.${r.reason}`) + (r.note ? `: ${r.note}` : ""),
         r.driverName
           ? t(`${F}.who`, { driver: r.driverName, time: formatTimeOf(r.failedAt) })
           : formatTimeOf(r.failedAt),
-      ].join(" · ")}
+      ])}
     >
       {r.order.customerPhone ? (
         <Button asChild size="sm" variant="outline">

@@ -1,3 +1,4 @@
+import { joinLabels, lowerFirst, withRole } from '@/modules/text/join-text';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -477,7 +478,7 @@ function SplitLine({ penalty, payBack }: { penalty: number; payBack: number }) {
   ].filter(Boolean);
   return parts.length ? (
     <p className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
-      {parts.join(' · ')}
+      {joinLabels(parts)}
     </p>
   ) : null;
 }
@@ -505,7 +506,7 @@ function WorkerItem({
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="text-sm font-medium">{w.name}</p>
         <p className="text-xs text-muted-foreground">
-          {labels.roles[w.role] ?? w.role} · {t('rewashPage.workers.returns')}: {w.returns}
+          {labels.roles[w.role] ?? w.role}, {lowerFirst(t('rewashPage.workers.returns'))}: {w.returns}
           {w.handled != null ? ` / ${w.handled}` : ''}
           {w.rate != null ? ` (${w.rate}%)` : ''}
         </p>
@@ -742,9 +743,7 @@ function SourceCell({ event: e }: { event: RewashEvent }) {
   const labels = useLabels();
   const client = e.source === 'client';
   const Icon = client ? UserRound : Factory;
-  const who = [e.returnedByName, e.returnedByRole ? labels.roles[e.returnedByRole] : null]
-    .filter(Boolean)
-    .join(' · ');
+  const who = withRole(e.returnedByName, e.returnedByRole ? labels.roles[e.returnedByRole] : null);
   return (
     <div className="flex items-start gap-2">
       <span
@@ -789,13 +788,11 @@ function Charges({ event: e, highlight }: { event: RewashEvent; highlight: strin
                 </span>
               </div>
               <p className="text-[11px] leading-snug text-muted-foreground">
-                {[
+                {joinLabels([
                   c.penalty > 0 ? t('rewashPage.split.penalty', { amount: formatMoney(c.penalty) }) : null,
                   noteKey ? t(noteKey) : null,
                   c.payBack > 0 ? t('rewashPage.split.payBack', { amount: formatMoney(c.payBack) }) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                ])}
               </p>
             </div>
           </div>

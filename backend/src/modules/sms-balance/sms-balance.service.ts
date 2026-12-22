@@ -293,7 +293,7 @@ export class SmsBalanceService {
       .update(SmsTopup)
       .set({
         status: 'cancelled',
-        note: () => `COALESCE(note || ' · ', '') || 'yangi urinish'`,
+        note: () => `COALESCE(note || ', ', '') || 'yangi urinish'`,
       })
       .where('company_id = :companyId', { companyId })
       .andWhere(`status = 'pending'`)

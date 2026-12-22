@@ -67,7 +67,7 @@ export function OwnerMovementsList() {
                     <p className="text-xs text-muted-foreground">
                       {[t(place.key, place.params), formatDateTime(m.occurredAt), m.note]
                         .filter(Boolean)
-                        .join(' · ')}
+                        .join(', ')}
                     </p>
                     {cancelled ? (
                       <p className="text-xs text-muted-foreground">

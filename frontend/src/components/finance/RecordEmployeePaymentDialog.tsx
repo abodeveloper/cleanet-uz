@@ -458,7 +458,7 @@ export function RecordEmployeePaymentDialog({
                   {salaryFill
                     ? t('payroll.accounts.payDialog.dueFill')
                     : t('payroll.accounts.payDialog.fillAll')}{' '}
-                  · {formatMoney(fillTarget)}
+                  {formatMoney(fillTarget)}
                 </button>
               ) : null}
             </div>

@@ -1,3 +1,4 @@
+import { withRole } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { Check, HandCoins, Loader2, Wallet } from 'lucide-react';
 import {
@@ -198,7 +199,7 @@ export function RecordAdjustmentDialog({
     onOpenChange(false);
   };
 
-  const who = [workerRoleLabel, workerName].filter(Boolean).join(' · ');
+  const who = withRole(workerName, workerRoleLabel);
   const description =
     kind === 'bonus'
       ? t('payroll.adjustment.descriptionBonus')
@@ -251,7 +252,7 @@ export function RecordAdjustmentDialog({
                     return (
                       <SelectItem key={staff.id} value={staff.id}>
                         {staff.fullName}
-                        {staff.role ? ` · ${label}` : ''}
+                        {staff.role ? ` (${label})` : ''}
                       </SelectItem>
                     );
                   })}

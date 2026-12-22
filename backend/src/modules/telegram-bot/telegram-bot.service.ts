@@ -705,7 +705,7 @@ export class TelegramBotService {
         const hasLoc = Boolean(c.locationLat && c.locationLng);
         const header = [
           {
-            text: `${hasLoc ? '📍' : '👤'} ${c.fullName} · ${c.phoneNumber}`.slice(
+            text: `${hasLoc ? '📍' : '👤'} ${c.fullName}, ${c.phoneNumber}`.slice(
               0,
               64,
             ),
@@ -735,7 +735,7 @@ export class TelegramBotService {
 
     const rows = customers.map((c) => [
       {
-        text: `${c.fullName} · ${c.phoneNumber}`,
+        text: `${c.fullName}, ${c.phoneNumber}`,
         callback_data: `pick_cust:${c.id}`,
       },
     ]);

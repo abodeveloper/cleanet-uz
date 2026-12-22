@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { Frown, Smile, Timer, MessageSquareWarning } from 'lucide-react';
 import { DateRangeFilter, type DateRangeValue } from '@/components/common/DateRangeFilter';
@@ -151,9 +152,8 @@ export function QualityResultsPanel() {
           {data?.resolutions.length ? (
             <p className="text-xs text-muted-foreground">
               {t(`${K}.resolutionsLine`)}{' '}
-              {data.resolutions
-                .map((r) => `${t(`qualityComplaints.resolution.${r.resolution}`)}: ${r.count}`)
-                .join(' · ')}
+              {joinLabels(data.resolutions
+                .map((r) => `${t(`qualityComplaints.resolution.${r.resolution}`)}: ${r.count}`))}
             </p>
           ) : null}
         </Block>

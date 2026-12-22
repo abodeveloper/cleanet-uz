@@ -1159,7 +1159,7 @@ export class BusinessHealthService {
         const plate = e.plate ? String(e.plate) : '';
         row = {
           title: plate
-            ? `${String(e.name)} · ${plateText(plate)}`
+            ? `${String(e.name)} (${plateText(plate)})`
             : String(e.name),
           overspeed: 0,
           maxSpeedKmh: null,

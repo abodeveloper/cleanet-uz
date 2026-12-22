@@ -97,7 +97,7 @@ export function DebtorsPage() {
         <SummaryCard
           icon={AlertTriangle}
           label={t('debtors.summary.overdue')}
-          value={`${summary?.overdueCount ?? 0} · ${formatMoney(summary?.overdueAmount ?? 0)}`}
+          value={`${formatMoney(summary?.overdueAmount ?? 0)}${summary?.overdueCount ? ` (${summary.overdueCount})` : ""}`}
           tone="red"
         />
       </div>

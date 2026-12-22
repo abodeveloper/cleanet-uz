@@ -1686,7 +1686,7 @@ export function DriverTaskCard({
                 label={t("tasks.driver.advanceCollectedLabel")}
                 value={
                   task.advanceCollectedAt
-                    ? `${formatMoney(task.advanceTotal ?? "0")} · ${formatDateTime(task.advanceCollectedAt)}`
+                    ? `${formatMoney(task.advanceTotal ?? "0")} (${formatDateTime(task.advanceCollectedAt)})`
                     : formatMoney(task.advanceTotal ?? "0")
                 }
               />
@@ -1786,7 +1786,7 @@ export function DriverTaskCard({
                 icon={Banknote}
                 iconTone="green"
                 label={t("tasks.driver.paymentCollectedAt")}
-                value={`${formatMoney(task.collectedPayment.amount)} · ${formatDateTime(task.collectedPayment.collectedAt)}`}
+                value={`${formatMoney(task.collectedPayment.amount)} (${formatDateTime(task.collectedPayment.collectedAt)})`}
               />
             )}
           {/* Olib ketish paytida olingan, hali kassaga topshirilmagan avans */}
@@ -1806,7 +1806,7 @@ export function DriverTaskCard({
               label={t("tasks.driver.advanceCollectedLabel")}
               value={
                 task.advanceCollectedAt
-                  ? `${formatMoney(task.advanceTotal ?? "0")} · ${formatDateTime(task.advanceCollectedAt)}`
+                  ? `${formatMoney(task.advanceTotal ?? "0")} (${formatDateTime(task.advanceCollectedAt)})`
                   : formatMoney(task.advanceTotal ?? "0")
               }
             />
@@ -2134,7 +2134,7 @@ export function DriverTaskCard({
                                       <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                                         {formatShortId(item.shortId)}
                                       </span>
-                                      {" · "}
+                                      {", "}
                                       {item.serviceName}
                                     </span>
                                     {itemSelected ? (

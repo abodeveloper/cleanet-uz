@@ -125,7 +125,7 @@ function toActivityLog(row: OrderActivityAuditRow): OrderActivityLog {
 function deviceLabel(ua: string | null | undefined): string | null {
   const device = parseDevice(ua ?? null);
   const parts = [device.browser, device.os].filter(Boolean);
-  return parts.length ? parts.join(' · ') : null;
+  return parts.length ? parts.join(', ') : null;
 }
 
 function activityTypeLabel(type: string, t: (key: string) => string): string {

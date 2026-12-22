@@ -204,7 +204,7 @@ function ComplaintRow({
           <span className="flex items-baseline justify-between gap-2">
             <span className="truncate font-medium">
               {c.customer?.fullName ?? t('customers.unknownName')}
-              {c.order.orderNumber ? ` · № ${c.order.orderNumber}` : ''}
+              {c.order.orderNumber ? `, № ${c.order.orderNumber}` : ''}
             </span>
             <span className={cn('shrink-0 text-xs', old ? 'text-red-600' : 'text-muted-foreground')}>
               {c.status === 'open'
@@ -214,7 +214,7 @@ function ComplaintRow({
           </span>
           <span className="mt-0.5 block truncate text-sm text-muted-foreground">
             {c.reason ? t(`ratingReasons.${c.reason}`) : t(`${K}.noReason`)}
-            {c.botComment ? ` · «${c.botComment}»` : ''}
+            {c.botComment ? `: «${c.botComment}»` : ''}
           </span>
           <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
             {c.botRating ? (
@@ -293,7 +293,7 @@ function ComplaintDetail({ id }: { id: string }) {
             </Link>
             {c.customer ? (
               <>
-                {' · '}
+                {', '}
                 <Link to={`/customers/${c.customer.id}`} className="hover:text-primary hover:underline">
                   {formatPhoneOrDash(c.customer.phoneNumber)}
                 </Link>
@@ -344,7 +344,7 @@ function ComplaintDetail({ id }: { id: string }) {
           <p className="mb-2 text-xs font-medium text-muted-foreground">
             {t(`${K}.itemsTitle`)}
             {items.length
-              ? ` · ${
+              ? `: ${
                   problemCount
                     ? t(`${K}.itemsProblem`, { count: problemCount, total: items.length })
                     : t(`${K}.itemsWhole`, { total: items.length })
@@ -553,7 +553,7 @@ function ComplaintItemCard({
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate text-sm font-medium">
-          {itemNameFromService(item.name) ?? t(`${K}.itemFallback`)} · № {item.shortId}
+          {itemNameFromService(item.name) ?? t(`${K}.itemFallback`)}, № {item.shortId}
         </span>
         {highlight ? (
           <span className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold text-red-700 dark:bg-red-500/20 dark:text-red-300">

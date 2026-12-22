@@ -194,9 +194,9 @@ export function OpenState({ request }: { request: OrderRequest }) {
             count: request.attempts,
             max: request.maxAttempts,
           })}
-          {' · '}
+          {', '}
           {formatDateTime(last.at)}
-          {last.byName ? ` · ${last.byName}` : ''}
+          {last.byName ? ` (${last.byName})` : ''}
           {' — '}
           {/* Qayta qo'ng'iroq vaqti o'ngdagi chipda — bu yerda takrorlanmaydi. */}
           {last.result === 'no_answer'
@@ -220,7 +220,7 @@ export function ClosedOutcome({ request }: { request: OrderRequest }) {
     request.handledAt ? formatDateTime(request.handledAt) : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   const head = (() => {
     switch (request.status) {
@@ -636,7 +636,7 @@ export function CallDialog({
           </DialogTitle>
           <DialogDescription>
             {request.customer.fullName || t('orderRequests.call.unknownName')}
-            {' · '}
+            {', '}
             {tel ? (
               <a href={tel} className="font-medium text-primary tabular-nums hover:underline">
                 {formatPhoneOrDash(request.customer.phoneNumber)}

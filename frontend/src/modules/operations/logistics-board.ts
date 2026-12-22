@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import type {
   LogisticsAttentionItem,
   LogisticsDemand,
@@ -157,13 +158,13 @@ export function demandText(
   duration: Duration,
 ): { title: string; detail: string; tone: 'warn' | 'ok' | 'muted' } {
   const K = `${L}.demand`;
-  const proof = [
+  const proof = joinLabels([
     t(`${K}.stops`, { count: d.stops }),
     t(d.fromData ? `${K}.perStop` : `${K}.perStopGuess`, { minutes: d.minutesPerStop }),
     t(`${K}.left`, { time: d.dayEnd, duration: duration(d.minutesLeft) }),
     t(`${K}.onDuty`, { count: d.onDuty }),
     ...(d.finishing ? [t(`${K}.finishing`, { count: d.finishing })] : []),
-  ].join(' · ');
+  ]);
   switch (d.status) {
     case 'short':
       return { title: t(`${K}.short`, { count: d.missing, needed: d.needed ?? 0 }), detail: proof, tone: 'warn' };
@@ -242,7 +243,7 @@ export function attentionText(
           t(`${A}.since`, { duration: duration(Math.max(1, item.minutes ?? 0)) }),
         ]
           .filter(Boolean)
-          .join(' · '),
+          .join(', '),
       };
     case 'stuck_in_van':
       return {

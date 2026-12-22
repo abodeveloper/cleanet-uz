@@ -15,7 +15,7 @@ function Jobs({ worker, column }: { worker: Worker; column: JobColumn }) {
     ...(column.lineId && worker.wash.includes(column.lineId) ? [{ key: 'wash', tone: 'wash' as const, label: t('washLines.job.wash') }] : []),
     ...column.works
       .filter((w) => worker.works.includes(w.grant))
-      .map((w) => ({ key: w.grant, tone: 'work' as const, label: `${w.name} · ${w.kind.toLowerCase()}` })),
+      .map((w) => ({ key: w.grant, tone: 'work' as const, label: `${w.name} (${w.kind.toLowerCase()})` })),
     ...(column.lineId && worker.pack.includes(column.lineId) ? [{ key: 'pack', tone: 'pack' as const, label: t('washLines.job.pack') }] : []),
   ];
   if (!jobs.length) return <span className="text-sm text-muted-foreground">—</span>;

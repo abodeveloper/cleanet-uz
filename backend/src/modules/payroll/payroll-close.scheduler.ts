@@ -267,7 +267,7 @@ export class PayrollCloseScheduler {
 
   /**
    * Muhrlash AKTYORI — korxona rahbari, `null` emas: nazorat jurnali
-   * «kim?» ga javob berishi kerak. Xarajat izohida «· avtomatik» qoladi.
+   * «kim?» ga javob berishi kerak. Xarajat izohida «, avtomatik» qoladi.
    */
   private async systemActor(companyId: string): Promise<AuthUser | null> {
     const admin = await this.userRepo.findOne({

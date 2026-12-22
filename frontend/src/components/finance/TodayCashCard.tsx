@@ -62,7 +62,7 @@ export function TodayCashCard({
     return (
       <MoneyHero
         icon={CalendarCheck}
-        label={`${t('cashboxes.today.title')} · ${placeName}`}
+        label={`${t('cashboxes.today.title')}: ${placeName}`}
         amount={formatMoney(amount)}
         subtitle={status}
         meta={
@@ -104,7 +104,7 @@ export function TodayCashCard({
             {closed ? <CheckCircle2 className="size-5" /> : <CalendarCheck className="size-5" />}
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold">{`${t('cashboxes.today.title')} · ${placeName}`}</p>
+            <p className="text-sm font-semibold">{`${t('cashboxes.today.title')}: ${placeName}`}</p>
             <p className="truncate text-sm text-muted-foreground">{status}</p>
           </div>
         </div>

@@ -314,7 +314,7 @@ function PromotionRow({ promotion: p, month }: { promotion: Promotion; month: Pr
             {t(`promotions.status.${p.status}`)}
           </span>
         </div>
-        <p className="mt-0.5 text-sm text-muted-foreground sm:truncate">{parts.join(' · ')}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground sm:truncate">{parts.join(', ')}</p>
         {/* Telefonda natija matn ostida — o'ng ustun nomni siqib qo'yardi. */}
         <div className="mt-1 sm:hidden">
           <RowResult promotion={p} month={month} inline />

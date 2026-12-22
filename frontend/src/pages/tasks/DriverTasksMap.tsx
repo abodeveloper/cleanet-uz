@@ -290,7 +290,7 @@ function StopRow({
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {t(driverMapStageTabKey(stop.phase, stop.stage))}
-          {stop.customerName ? ` · ${stop.customerName}` : ''}
+          {stop.customerName ? `: ${stop.customerName}` : ''}
         </p>
         {stop.address ? (
           <p className="mt-1 line-clamp-2 text-xs leading-snug text-foreground/80">

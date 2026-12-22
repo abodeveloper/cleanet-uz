@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useEffect, useMemo, useState } from 'react';
 import { Archive, Banknote, LayoutGrid, Pencil, Plus, Tags } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
@@ -286,7 +287,7 @@ function CategoryCard({
                 <div key={a.id} className="flex gap-2">
                   <dt>{a.name}</dt>
                   <dd className="whitespace-nowrap tabular-nums text-muted-foreground">
-                    {a.always ? t('serviceAddons.always') : `+${formatNumber(a.price)}${a.per ? `/${serviceUnits[a.per]}` : ''}${a.usual ? ` · ${t('serviceAddons.usualShort')}` : ''}`}
+                    {a.always ? t('serviceAddons.always') : `+${formatNumber(a.price)}${a.per ? `/${serviceUnits[a.per]}` : ''}${a.usual ? `, ${t('serviceAddons.usualShort')}` : ''}`}
                   </dd>
                 </div>
               ))}
@@ -341,7 +342,7 @@ function TypeRow({
     .map(([label, rate]) => `${t(label)} ${formatNumber(rate)}`);
   const rates = canEdit ? (
     <>
-      {pay.length ? <p className="text-muted-foreground">{pay.join(' · ')}</p> : null}
+      {pay.length ? <p className="text-muted-foreground">{joinLabels(pay)}</p> : null}
       {s.isActive && missingWorkerRate(s) ? (
         <p className="text-amber-700 dark:text-amber-400">{t('servicesPage.type.noRate')}</p>
       ) : null}
@@ -360,7 +361,7 @@ function TypeRow({
         <p className="truncate text-sm font-medium">{name}</p>
         {/* O'z ustuni sig'magan ekranda narx va haq nom ostida. */}
         <p className="text-sm sm:hidden">{price}</p>
-        {details.length ? <p className="text-xs text-muted-foreground">{details.join(' · ')}</p> : null}
+        {details.length ? <p className="text-xs text-muted-foreground">{joinLabels(details)}</p> : null}
         <div className="text-xs lg:hidden">{rates}</div>
       </div>
       <div className="min-w-0 text-sm max-lg:hidden">{rates}</div>

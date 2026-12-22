@@ -54,5 +54,5 @@ export function workshopStopLine(
     from: (estimate?.from ?? null) as RouteEstimate['from'],
   });
   const parts = [index === 0 ? t('tasks.driver.routeNext') : null, eta, km].filter(Boolean);
-  return parts.length ? parts.join(' · ') : null;
+  return parts.length ? parts.join(', ') : null;
 }

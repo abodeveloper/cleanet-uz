@@ -1,3 +1,4 @@
+import { joinSentences } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { ArrowLeftRight, CalendarClock, Tags, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -206,12 +207,10 @@ export function UpcomingPlanChange({
 
               {byName || note ? (
                 <p className="mt-3 text-xs text-muted-foreground">
-                  {[
+                  {joinSentences([
                     byName ? t('compensationPlan.upcomingChange.by', { name: byName }) : null,
                     note ? t('compensationPlan.upcomingChange.note', { note }) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  ])}
                 </p>
               ) : null}
             </div>

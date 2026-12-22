@@ -1381,7 +1381,7 @@ export class IncentivesService {
         companyId: input.companyId,
         amount: input.amount.toFixed(2),
         category: ExpenseCategory.SALARY,
-        note: `Rag‘bat: ${worker?.fullName ?? ''} — ${input.note} · avtomatik`,
+        note: `Rag‘bat: ${worker?.fullName ?? ''} — ${input.note}, avtomatik`,
         spentAt: input.recordedAt,
         status: ExpenseStatus.APPROVED,
         createdById: null,

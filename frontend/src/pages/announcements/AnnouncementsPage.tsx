@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -189,14 +190,14 @@ function AnnouncementRow({ a }: { a: Announcement }) {
           {period}
           {left.key === 'daysLeft' || left.key === 'endsToday' ? (
             <>
-              {' · '}
+              {', '}
               <span className="font-semibold text-foreground">
                 {t(`announcements.view.${left.key}`, { count: left.count ?? 0 })}
               </span>
             </>
           ) : null}
-          {' · '}
-          {t(`announcements.audience.${a.audience}`)}
+          {', '}
+          {lowerFirst(t(`announcements.audience.${a.audience}`))}
         </p>
         <p className={cn('flex items-center gap-2 text-xs', showBar ? 'text-sky-700 dark:text-sky-300' : 'text-muted-foreground')}>
           {showBar ? (

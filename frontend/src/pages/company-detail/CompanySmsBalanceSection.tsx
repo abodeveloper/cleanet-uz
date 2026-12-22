@@ -51,8 +51,8 @@ export function CompanySmsBalanceSection({ id }: { id: string }) {
             <ul className="mt-2 space-y-1">
               {data.unconfirmed.map((u) => (
                 <li key={u.id} className="tabular-nums">
-                  {formatDateTime(u.at)} · {formatMoney(u.amount)}
-                  {u.clickTransId ? ` · ${t('smsBalance.clickId')}: ${u.clickTransId}` : ''}
+                  {formatDateTime(u.at)}, {formatMoney(u.amount)}
+                  {u.clickTransId ? `, ${t('smsBalance.clickId')}: ${u.clickTransId}` : ''}
                 </li>
               ))}
             </ul>
