@@ -5,7 +5,7 @@ import { elapsedMinutesSince } from './stage-timing.util';
 import {
   DRYING_FORGOTTEN,
   paceWork,
-  stuckLimit,
+  isTooLong,
   workMinutesBetween,
   type PaceJob,
   type PaceStage,
@@ -222,6 +222,6 @@ export function itemDelay(
     since,
     minutes: elapsedMinutesSince(since, now) ?? 0,
     usual,
-    late: worked >= stuckLimit(stage, usual),
+    late: isTooLong(worked, stage, usual),
   };
 }

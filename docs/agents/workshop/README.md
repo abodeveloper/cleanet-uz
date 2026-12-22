@@ -19,6 +19,7 @@ the reasons («why», rejected variants) are in [ADR 0006](../../decisions/0006-
 | [wash-lines.md](wash-lines.md) | wash lines («Rotor», «Nozik buyumlar»), who sees which queue, a worker who both washes and packs, the item's current step (`itemStepOf`) and «Uzoq turib qoldi» |
 | [start-order.md](start-order.md) | the order of a worker's queue (latest start, four groups), the worker's home page (`WorkshopWorkerDashboard`), the two «what to start» messages |
 | [manager-day.md](manager-day.md) | the manager's page «Tsex → Umumiy»: today / tomorrow, will the order make it, «Yechim tanlash» |
+| [week-and-forecast.md](week-and-forecast.md) | «Umumiy» → tab «Tahlil» (arrived / finished, on time, why late) and the block «Keyingi kunlar» |
 | [items-and-places.md](items-and-places.md) | «Tsex → Buyumlar» and «Joylar»: every item, its place and holder, «Joyini yozish», the workers' item page |
 | [extra-works.md](extra-works.md) | extra work per category («Dazmol», «Chang qoqish», «Ilish»): its queue, gates, who does it, worker and driver pay |
 | [timings-and-readiness.md](timings-and-readiness.md) | `timing-rules.ts`, drying queue, reminders, `company-readiness.ts`, `assertCanWork`, the owner checklist |

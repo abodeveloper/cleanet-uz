@@ -23,6 +23,10 @@ const ITEM_READERS = [
   UserRole.PACKAGER,
 ] as const;
 
+/** Buzilgan havola xato emas: oxirgi hafta ochiladi. */
+const isDateKey = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
 @ApiTags('Operatsiya')
 @ApiBearerAuth()
 @Controller('operations')
@@ -55,6 +59,21 @@ export class OperationsController {
   })
   getWorkshopOverview() {
     return this.operationsService.getWorkshopOverview();
+  }
+
+  /**
+   * Xodimning davomati va ruxsat tavsiyasi ham shu javobda, shuning uchun
+   * operatorga berilmaydi.
+   */
+  @Get('workshop/week')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+  @ApiOperation({
+    summary: 'Tsex tahlili: hafta yakuni, kechikish sabablari, bo‘limlar',
+  })
+  getWorkshopWeek(@Query('week') week?: string) {
+    return this.operationsService.getWorkshopWeek(
+      week && isDateKey(week) ? week : undefined,
+    );
   }
 
   @Get('workshop/items')

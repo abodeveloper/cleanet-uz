@@ -1,6 +1,7 @@
 import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
 import type { ItemPathStep } from '@/modules/orders/types/order.types';
 import type { SlotLayout } from '@/modules/orders/utils/slot-layouts';
+import type { WorkshopAnalysis } from '@/modules/insights/types';
 import { api } from '@/api';
 import type { BoardVisit } from '@/modules/driver-tracking/utils/order-visit';
 
@@ -414,9 +415,80 @@ export type WorkshopOrderRow = {
   } | null;
 };
 
+/** «Keyingi kunlar» (`workshop-forecast.ts`): bo'limning kunlik hajmi. */
+export type ForecastLine = {
+  id: string;
+  name: string | null;
+  /** Odatda kuniga nechta tayyor bo'ladi; tarix kam bo'lsa `null`. */
+  usual: number | null;
+  daysKnown: number;
+  /** `forecast.days` bilan bir tartibda. */
+  counts: number[];
+  warning: {
+    day: number;
+    count: number;
+    excess: number;
+    kindName: string | null;
+    advice: 'today' | 'earlier' | 'full' | 'start';
+  } | null;
+};
+export type WorkshopForecast = {
+  /** `YYYY-MM-DD`; birinchisi — bugun. */
+  days: string[];
+  /** Ikkinchi ustun ertangi kunmi (juma kuni keyingisi — dushanba). */
+  tomorrow: boolean;
+  minDays: number;
+  lines: ForecastLine[];
+};
+
+export type LateJob = 'wash' | 'pack' | 'work' | 'dry';
+export type LateReasonRow = {
+  type: 'arrived_late' | 'rewash' | 'wait' | 'slow' | 'short' | 'unknown';
+  job: LateJob | null;
+  workName: string | null;
+  kindName: string | null;
+  minutes: number | null;
+  usual: number | null;
+  orders: {
+    orderId: string;
+    orderNumber: string;
+    customerName: string;
+    lateMinutes: number;
+    /** Hali tayyor emas. */
+    open: boolean;
+    kindName: string | null;
+    shortId: string | null;
+    minutes: number | null;
+  }[];
+};
+/** «Tahlil» tabi (`workshop-flow.ts`): bir hafta yakuni. */
+export type WorkshopWeek = {
+  week: string;
+  /** Oxirgi ish kuni: sarlavha uchun. */
+  to: string;
+  current: boolean;
+  last: boolean;
+  prev: string | null;
+  next: string | null;
+  flow: {
+    days: { date: string; arrived: number; finished: number }[];
+    before: number;
+    after: number;
+    arrived: number;
+    finished: number;
+    removed: number;
+  };
+  /** Eskisidan yangisiga; oxirgisi — tanlangan hafta. */
+  onTime: { week: string; to: string; total: number; onTime: number }[];
+  reasons: { ready: false; since: string | null; from: string | null } | { ready: true; rows: LateReasonRow[] };
+  lines: { id: string; name: string | null; analysis: WorkshopAnalysis }[];
+  refreshedAt: string;
+};
+
 export type WorkshopOverview = {
   lines: { id: string; name: string | null; steps: Record<ItemStep, number>; hasWork: boolean; signals: number }[];
   orders: WorkshopOrderRow[];
+  forecast: WorkshopForecast;
   refreshedAt: string;
 };
 
@@ -612,6 +684,8 @@ export const operationsApi = {
   workshopPlaces: () => api.get<WorkshopPlaceMap>('/operations/workshop/places').then((r) => r.data),
   myWorkshop: () => api.get<MyWorkshop>('/operations/workshop/mine').then((r) => r.data),
   workshopOverview: () => api.get<WorkshopOverview>('/operations/workshop/overview').then((r) => r.data),
+  workshopWeek: (week?: string | null) =>
+    api.get<WorkshopWeek>('/operations/workshop/week', { params: week ? { week } : undefined }).then((r) => r.data),
   logistics: () => api.get<LogisticsReport>('/operations/logistics').then((r) => r.data),
   workshop: (washLine?: string | null) =>
     api

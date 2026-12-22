@@ -9,6 +9,10 @@ export type {
   WorkshopKindRow,
   WorkshopOrderRow,
   WorkshopOverview,
+  WorkshopForecast,
+  WorkshopWeek,
+  ForecastLine,
+  LateReasonRow,
   MyWorkshop,
   MyWorkshopItem,
   MyWorkshopLine,
@@ -62,6 +66,7 @@ export {
   useWorkshopOps,
   useWorkshopOverview,
   useWorkshopPlaces,
+  useWorkshopWeek,
 } from './hooks/useOperations';
 export {
   deskAttention,
@@ -109,3 +114,11 @@ export {
   type ItemTab,
 } from './workshop-items';
 export { buildPlaceStage, itemsInSlot, placedCount, usesPlaces, type PlaceAreaView } from './workshop-places';
+export {
+  forecastProgress,
+  forecastWarningText,
+  lateOrderText,
+  lateReasonText,
+  onTimePercent,
+  weekVerdict,
+} from './workshop-week';

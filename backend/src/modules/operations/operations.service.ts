@@ -116,6 +116,8 @@ import {
   loadWorkshopTeam,
 } from './workshop-team';
 import { loadWorkshopAnalysis } from './workshop-analysis.query';
+import { loadWorkshopWeek } from './workshop-flow.query';
+import { loadWorkshopForecast } from './workshop-forecast.query';
 
 type Urgency = DeadlineUrgency;
 
@@ -1043,6 +1045,14 @@ export class OperationsService {
         waiting: workshopStartsOf({ ...data, staff: data.allStaff }).waiting,
         staffOf: (job, entry) => data.team.staffOf(job, entry),
       })),
+      forecast: await loadWorkshopForecast(this.itemRepo.manager, {
+        ...data,
+        lines,
+        lineIdOf: (id) =>
+          !data.lines.length
+            ? 'all'
+            : (data.lines.find((l) => l.id === id)?.id ?? 'none'),
+      }),
       refreshedAt: data.now.toISOString(),
     };
   }
@@ -1114,6 +1124,16 @@ export class OperationsService {
     return myWorkshop(this.itemRepo.manager, user.userId, data, (lineId) =>
       this.workshopView(data, lineId === 'all' ? undefined : lineId),
     );
+  }
+
+  /** «Umumiy → Tahlil»: bir hafta yakuni va bo'limlarning 30 kunlik odati. */
+  async getWorkshopWeek(week?: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const [data, lines] = await Promise.all([
+      loadWorkshopWeek(this.itemRepo.manager, companyId, week),
+      this.getWorkshopAnalysis(),
+    ]);
+    return { ...data, lines };
   }
 
   /** Bo'limlar tahlili: qayerda va nega kutilyapti (`loadWorkshopAnalysis`). */

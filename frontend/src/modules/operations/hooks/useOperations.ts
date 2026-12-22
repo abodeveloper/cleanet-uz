@@ -40,6 +40,16 @@ export function useWorkshopOverview(enabled = true) {
   });
 }
 
+/** «Umumiy → Tahlil». Tugagan hafta o'zgarmaydi — takror so'ralmaydi. */
+export function useWorkshopWeek(week: string | null) {
+  return useQuery({
+    queryKey: [KEY, 'workshop-week', week],
+    queryFn: () => operationsApi.workshopWeek(week),
+    placeholderData: (prev) => prev,
+    staleTime: 5 * 60_000,
+  });
+}
+
 /** Xodimning bosh sahifasi; kaliti doskaniki ostida — jonli signal bilan yangilanadi. */
 export function useMyWorkshop() {
   return useQuery({
