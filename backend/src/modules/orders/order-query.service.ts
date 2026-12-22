@@ -152,6 +152,7 @@ import {
   intakePlaceOf,
   intakePlaceSql,
 } from '../../common/utils/intake-place.util';
+import { RACK_PLACED_STATUSES } from '../../common/utils/item-place.util';
 import {
   DEFAULT_AREA_ID,
   placeAreaNames,
@@ -186,20 +187,6 @@ import {
  * «bu metod yozadimi yoki yo'qmi» degan savol har safar faylni o'qishni
  * talab qilardi; endi javob fayl nomidan ko'rinadi.
  */
-/**
- * Buyum QADOQLASH JAVONIDA jismonan turgan holatlar.
- *
- * `packaging` ataylab yo'q: javon oldindan belgilangan bo'lsa ham buyum
- * hali qadoqlovchining qo'lida. `ready_for_delivery` esa BOR — yetkazish
- * rejalashtirilgani buyumni javondan olmaydi (u sexdan berilganda olinadi).
- * Ombor va sexdan berilgan holatlar buyurtma darajasida filtrlanadi.
- */
-const RACK_PLACED_STATUSES = [
-  OrderLifecycleStatus.PACKAGED,
-  OrderLifecycleStatus.PENDING_STORAGE,
-  OrderLifecycleStatus.READY_FOR_DELIVERY,
-];
-
 /**
  * Buyurtmaning javonlari: qaysi joyda nechta buyumi bor va keyingi
  * buyumga qaysi joy taklif qilinadi.
@@ -518,6 +505,7 @@ export class OrderQueryService {
       // javonida emas (ombor javoni alohida joy).
       .andWhere('order.workshopReleasedAt IS NULL')
       .andWhere('order.warehouseLocation IS NULL')
+      .andWhere('order.storedAt IS NULL')
       .groupBy('item.rackNumber')
       .getRawMany<{ rack: string; count: string }>();
 
@@ -960,7 +948,8 @@ export class OrderQueryService {
           ],
         })
         .andWhere('order.workshopReleasedAt IS NULL')
-        .andWhere('order.warehouseLocation IS NULL');
+        .andWhere('order.warehouseLocation IS NULL')
+        .andWhere('order.storedAt IS NULL');
       return;
     }
     if (section === 'drying') {

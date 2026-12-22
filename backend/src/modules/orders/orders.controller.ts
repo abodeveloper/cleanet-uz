@@ -56,6 +56,7 @@ import {
   PackageItemDto,
   CompleteWashDto,
   SetDryingPlaceDto,
+  SetItemPlaceDto,
   SetDryingTimeDto,
   PickupItemEvidenceDto,
   RecordPickupItemsDto,
@@ -1874,6 +1875,17 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.workshop.setDryingPlace(itemId, dto, user);
+  }
+
+  @Patch('items/:itemId/place')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Buyum joyini yozish: qabul, quritish yoki javon' })
+  setItemPlace(
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Body() dto: SetItemPlaceDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.workshop.setItemPlace(itemId, dto, user);
   }
 
   @Post('items/:itemId/undo-wash-start')

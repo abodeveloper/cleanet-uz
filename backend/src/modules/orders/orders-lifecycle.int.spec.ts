@@ -3141,6 +3141,131 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     forgetWorkshopPace();
   });
 
+  it('«Buyumlar» va «Joyini yozish»: xodimga narx va telefon yo‘q, joy bosqichiga yoziladi', async () => {
+    const ops = new OperationsService(
+      ds.getRepository(Order),
+      ds.getRepository(OrderItem),
+      ds.getRepository(User),
+      new TenantService(),
+    );
+    const items = ds.getRepository(OrderItem);
+    const orders = ds.getRepository(Order);
+    const before = await items.findBy({ id: In([carpet.id, chair.id]) });
+    const { storedAt, warehouseLocation, workshopReleasedAt } =
+      await orders.findOneByOrFail({ id: carpet.orderId });
+    const listFor = async (user: AuthUser) =>
+      (await asUser(user, () => ops.getWorkshopItems(user))).items;
+    const rowOf = async (id: string, user = washer) =>
+      (await listFor(user)).find((i) => i.itemId === id)!;
+
+    await orders.update(carpet.orderId, {
+      storedAt: null,
+      warehouseLocation: null,
+      workshopReleasedAt: null,
+    });
+    await items.update(carpet.id, {
+      itemStatus: S.WASHED,
+      washedAt: new Date(),
+      dryReadyAt: new Date(Date.now() + 3_600_000),
+      dryingLocation: null,
+      dryingAreaId: null,
+      workerId: WASHER_ID,
+    });
+    await items.update(chair.id, {
+      itemStatus: S.WASHING,
+      washingStartedAt: new Date(Date.now() - 600_000),
+      workerId: nodira.userId,
+    });
+
+    const wet = await rowOf(carpet.id);
+    expect(wet).toMatchObject({
+      group: 'drying',
+      placeStage: 'drying',
+      place: null,
+      who: { kind: 'washed' },
+    });
+    expect(wet.askPlace?.length).toBeGreaterThan(0);
+
+    // Hamkasb bitta buyumni qancha ushlab turgani xodimga aytilmaydi.
+    expect((await rowOf(chair.id)).who?.since).toBeNull();
+    expect((await rowOf(chair.id, admin)).who?.since).not.toBeNull();
+
+    const card = await asUser(washer, () =>
+      ops.getWorkshopItem(carpet.id, washer),
+    );
+    for (const body of [await listFor(washer), card]) {
+      const text = JSON.stringify(body);
+      expect(text).not.toMatch(/price|total|phone|debt/i);
+      expect(text).not.toContain('+998');
+    }
+    expect(card.path.find((s) => s.state === 'now')?.kind).toBe('dry');
+
+    const put = (stage: string, location: string, areaId?: string) =>
+      asUser(washer, () =>
+        workshop.setItemPlace(
+          carpet.id,
+          { stage, location, areaId } as never,
+          washer,
+        ),
+      );
+    // Sahifa eskirgan: odam javonni yozmoqchi, gilam esa hali quriyapti.
+    await expect(put('rack', 'A1')).rejects.toThrow('qadoqlangan');
+    await put('drying', 'B', wet.askPlace![0].id);
+    expect(await rowOf(carpet.id)).toMatchObject({
+      askPlace: null,
+      place: { stage: 'drying', areaId: wet.askPlace![0].id },
+    });
+
+    // Omborga qo'yilgach javon joyi hozirgi joy emas va yozilmaydi.
+    await items.update(carpet.id, {
+      itemStatus: S.PACKAGED,
+      packagedAt: new Date(),
+      rackNumber: null,
+    });
+    expect(await rowOf(carpet.id)).toMatchObject({
+      group: 'ready',
+      placeStage: 'rack',
+    });
+    await orders.update(carpet.orderId, { storedAt: new Date() });
+    expect(await rowOf(carpet.id)).toMatchObject({
+      placeStage: 'warehouse',
+      askPlace: null,
+    });
+    await expect(put('rack', 'A1')).rejects.toThrow('olib ketilmagan');
+    await orders.update(carpet.orderId, { workshopReleasedAt: new Date() });
+    expect(await rowOf(carpet.id)).toBeUndefined();
+    await expect(
+      asUser(washer, () => ops.getWorkshopItem(carpet.id, washer)),
+    ).rejects.toThrow('tsexda emas');
+
+    const map = await asUser(washer, () => ops.getWorkshopPlaces());
+    expect(map.stages.map((s) => s.stage)).toEqual([
+      'intake',
+      'drying',
+      'rack',
+      'warehouse',
+    ]);
+
+    await orders.update(carpet.orderId, {
+      storedAt,
+      warehouseLocation,
+      workshopReleasedAt,
+    });
+    for (const old of before) {
+      await items.update(old.id, {
+        itemStatus: old.itemStatus,
+        washedAt: old.washedAt,
+        dryReadyAt: old.dryReadyAt,
+        dryingLocation: old.dryingLocation,
+        dryingAreaId: old.dryingAreaId,
+        packagedAt: old.packagedAt,
+        rackNumber: old.rackNumber,
+        washingStartedAt: old.washingStartedAt,
+        workerId: old.workerId,
+      });
+    }
+  });
+
   it('bo‘lim tahlili: navbat, odam ishda bo‘lmagan kunlar, bugun va boshqa bo‘lim kirmaydi', async () => {
     const ops = new OperationsService(
       ds.getRepository(Order),

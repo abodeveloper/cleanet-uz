@@ -15,8 +15,6 @@ import {
   deadlineUrgencyOf,
   effectiveDeadline,
 } from '../../common/utils/deadline-urgency.util';
-import { itemPathOf } from '../../common/utils/item-path.util';
-import { startOfItem } from '../../common/utils/item-start.query';
 import type { ItemStep } from '../../common/utils/item-step.util';
 import { isWorkshopLeg } from '../../common/utils/service-addons.util';
 import type { LiveItem } from '../../common/utils/workshop-items.query';
@@ -31,13 +29,13 @@ import type { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Service } from '../../entities/service.entity';
+import { itemFactOf } from './workshop-item-facts';
 import {
   compareOrderDay,
   orderDueOf,
   orderStateOf,
 } from './workshop-order-state';
 import {
-  earliestReady,
   halfHourUp,
   isReadyInWorkshop,
   isSplittable,
@@ -170,57 +168,9 @@ export async function loadWorkshopOrders(
   const rows = [...orders.values()].map((order) => {
     const own = items.filter((i) => i.orderId === order.id);
     const deadline = effectiveDeadline(order);
-    // «Shoshilinch» — alohida belgi; holat esa muddatdan, aks holda haftaga
-    // va'da qilingani ham «bugun boshlansin» bo'lib qolardi.
-    const byDate = { ...order, isUrgent: false } as Order;
-    const facts = own.map((item) => {
-      const entry = live.get(item.id);
-      const kindKey = item.service ? serviceGroupKey(item.service) : '';
-      const start = entry
-        ? startOfItem({
-            item: entry.item,
-            order: byDate,
-            service: entry.item.service,
-            required: entry.required,
-            works: entry.works,
-            pace,
-            now,
-          })
-        : null;
-      const overrun = Boolean(
-        entry?.delay?.stage === 'active' && entry.delay.late,
-      );
-      return {
-        item,
-        entry,
-        kindKey,
-        kindName: item.service ? serviceBaseItemName(item.service) : '—',
-        status: item.itemStatus,
-        step: entry?.step ?? null,
-        workName: entry?.work?.name ?? null,
-        packagedAt: item.packagedAt,
-        waiting: waiting.has(item.id),
-        known: Boolean(start?.exact) && !overrun,
-        start,
-        readyBy: entry
-          ? earliestReady({
-              path: itemPathOf(
-                entry.item,
-                entry.required,
-                entry.works,
-                entry.item.service?.dryingMinutes,
-                now.getTime(),
-              ),
-              kind: kindKey,
-              pace,
-              delay: entry.delay,
-              dryReadyAt: entry.item.dryReadyAt,
-              dryingMinutes: entry.item.service?.dryingMinutes,
-              now,
-            })
-          : null,
-      };
-    });
+    const facts = own.map((item) =>
+      itemFactOf(item, live.get(item.id), { order, pace, now, waiting }),
+    );
     type Fact = (typeof facts)[number];
 
     const stateOf = (group: Fact[]): OrderPartState => {
