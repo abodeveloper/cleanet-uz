@@ -7422,7 +7422,7 @@ export const ru: TranslationSchema = {
       found: 'AI нашёл',
       sample: 'Пример',
       fine: 'В порядке',
-      problemFound: 'Есть проблема',
+      problemFound: 'Проблема',
       problem: 'В цехе 3 заказа не готовы в срок',
       orders: {
         first: { order: '№ 128, 3 ковра', place: 'Сушка', since: 'уже 2 дня' },
