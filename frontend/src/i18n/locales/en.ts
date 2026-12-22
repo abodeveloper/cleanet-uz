@@ -7414,29 +7414,22 @@ export const en: TranslationSchema = {
   login: {
     about: 'About Cleanet',
     showcase: {
-      title: 'Cleanet spots workshop problems before you do',
-      today: "Today's analysis",
-      count: '3 problems',
-      overdue: {
-        title: '4 orders are past their ready-by date',
-        text: 'The oldest has been waiting for 2 days',
+      title: 'Cleanet spots problems in your company before you do',
+      sample: 'Example',
+      ai: 'Cleanet AI',
+      chat: { title: 'Malika', text: 'Is my carpet ready?' },
+      driver: { title: 'Bekzod is on the way', text: '3 stops left' },
+      staff: { title: 'Dilnoza is at work', text: 'Arrived at 8:02' },
+      cash: { title: '+268 000 UZS', text: 'Payment for № 126' },
+      rating: { title: '“Carpet looks like new”', text: 'Sardor’s review' },
+      workshop: { title: '№ 128, 3 carpets', text: 'In the wash queue' },
+      result: {
+        title: '№ 128 may be late',
+        text: 'It is due tomorrow. To make it, start washing by 14:00 today.',
+        action: 'Mark as urgent',
       },
-      cash: {
-        title: 'The cash desk was 50 000 UZS short yesterday',
-        text: 'Found when the day was closed',
-      },
-      rewash: {
-        title: 'Rewashing went up',
-        text: 'It was 1.2% last month, now it is 2.6%',
-      },
-      question: 'What was the income yesterday?',
-      answer: '4 820 000 UZS came in yesterday. That is 12% more than the same day last week.',
-      areas: {
-        orders: 'Orders and workshop',
-        logistics: 'Drivers and vehicles',
-        money: 'Cash and payroll',
-        customers: 'Customers and leads',
-      },
+      rewash: { title: 'More items washed again', text: '8 yesterday, usually 3' },
+      packing: { title: 'Packing is running behind', text: '4 items have waited too long' },
     },
     form: {
       title: 'Sign in to your account',

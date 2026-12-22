@@ -8,10 +8,21 @@ Face challenge and device sessions: [auth.md](../auth.md).
 
 ## Layout and behaviour (owner, 2026-12-22)
 - **Form on the left, one example on the right.** `LoginForm` / `PasswordResetFlow` sit on the plain card surface;
-  `LoginShowcase` (from `lg`) shows a sample «Bugungi tahlil» card, an AI answer and four areas. Below `lg` only the form.
-  The owner picked this from three drawings. Rejected: a full-width centred card and a dark brand scene; also the old
-  feature list, which named things the product does not have (branches) and never mentioned the AI.
-- The cards are a DRAWING: fixed sample numbers in the locale files, no request, hidden from screen readers.
+  `LoginShowcase` is shown from `lg`. Below `lg` only the form. Rejected: a full-width centred card, a dark brand
+  scene, and the old feature list, which named things the product does not have (branches) and never mentioned the AI.
+- **The panel is a picture: the AI in the centre takes signals from the whole company and names problems**
+  (owner, 2026-12-22, after several rejected rounds; «AI kuchli va aqlli» is the feeling wanted). Signals: customer chat,
+  driver, attendance by face, cash, rating, and the workshop one in amber. Below: the main finding (an order that may be
+  late, with its button) and two short findings («bir nechta tahlil»). Drawings are in `showcase-art.tsx`.
+- Rejected for the panel: a dark background; a problem about customers; a panel of staff roles; the carpet's journey; a
+  phone with an AI chat; tiles «Joyida» with a list of late orders; a big revenue chart with signal rows (the AI was not
+  felt). A new idea is agreed in words first, then drawn once, then built.
+- The panel promises only what the product does: latest start time ([start-order.md](../workshop/start-order.md)),
+  unusual rewash count and stuck stage are real checks, the button is named like the AI action card («shoshilinch qilish», `assistant.actions.markUrgent.title`).
+  No arrival time in minutes: the product does not calculate one. It is a DRAWING: fixed names and numbers in the
+  locale files, no request, hidden from screen readers, labelled «Namuna» so staff do not take the numbers for their own.
+- Six signals need room; on a small laptop four stay (`FULL` in `LoginShowcase.tsx`). Text is never scaled down. The dots
+  move along the lines only when the system allows motion.
 - **An error is shown once, inside the form.** `useLogin` has no toast: on a phone the toast covered the language switch.
 - The language is chosen BEFORE signing in, so validation texts come from `t()` (`login-schemas.ts`), not from the
   Uzbek-only `loginSchema`.

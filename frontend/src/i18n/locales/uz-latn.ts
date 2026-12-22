@@ -7432,29 +7432,22 @@ export const uzLatn = {
   login: {
     about: 'Cleanet haqida',
     showcase: {
-      title: 'Tsexdagi muammoni Cleanet sizdan oldin topadi',
-      today: 'Bugungi tahlil',
-      count: '3 ta muammo',
-      overdue: {
-        title: '4 ta buyurtmaning muddati o‘tdi',
-        text: 'Eng uzog‘i 2 kundan beri kutmoqda',
+      title: 'Korxonadagi muammoni Cleanet sizdan oldin topadi',
+      sample: 'Namuna',
+      ai: 'Cleanet AI',
+      chat: { title: 'Malika', text: 'Gilamim tayyor bo‘ldimi?' },
+      driver: { title: 'Bekzod yo‘lda', text: '3 ta manzil qoldi' },
+      staff: { title: 'Dilnoza ishda', text: 'Soat 8:02 da keldi' },
+      cash: { title: '+268 000 so‘m', text: '№ 126 to‘lovi' },
+      rating: { title: '«Gilam yangidek»', text: 'Sardorning bahosi' },
+      workshop: { title: '№ 128, 3 ta gilam', text: 'Yuvish navbatida' },
+      result: {
+        title: '№ 128 kechikishi mumkin',
+        text: 'Ertaga topshirish kerak. Ulgurish uchun yuvishni bugun 14:00 gacha boshlang.',
+        action: 'Shoshilinch qilish',
       },
-      cash: {
-        title: 'Kecha kassada 50 000 so‘m kam chiqdi',
-        text: 'Kun yopilganda aniqlangan',
-      },
-      rewash: {
-        title: 'Qayta yuvish ko‘paydi',
-        text: 'O‘tgan oyda 1,2% edi, hozir 2,6%',
-      },
-      question: 'Kecha tushum qancha bo‘ldi?',
-      answer: 'Kecha 4 820 000 so‘m tushdi. Bu o‘tgan haftadagi shu kundan 12% ko‘p.',
-      areas: {
-        orders: 'Buyurtmalar va tsex',
-        logistics: 'Haydovchi va mashinalar',
-        money: 'Kassa va ish haqi',
-        customers: 'Mijozlar va murojaatlar',
-      },
+      rewash: { title: 'Qayta yuvish ko‘paydi', text: 'Kecha 8 ta, odatda 3 ta' },
+      packing: { title: 'Qadoqlash kechikmoqda', text: '4 ta buyum uzoq turibdi' },
     },
     form: {
       title: 'Hisobingizga kiring',
