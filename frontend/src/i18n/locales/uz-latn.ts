@@ -7432,28 +7432,27 @@ export const uzLatn = {
   login: {
     about: 'Cleanet haqida',
     showcase: {
-      title: 'Tsexdagi muammoni Cleanet sizdan oldin topadi',
-      today: 'Bugungi tahlil',
-      count: '3 ta muammo',
-      overdue: {
-        title: '4 ta buyurtmaning muddati o‘tdi',
-        text: 'Eng uzog‘i 2 kundan beri kutmoqda',
+      title: 'Korxonadagi muammoni Cleanet sizdan oldin topadi',
+      text: 'AI tsex, kassa va mijozlarni har kuni tekshiradi. Qaysi buyurtma qayerda to‘xtaganini va nima qilish kerakligini aytadi.',
+      found: 'AI topdi',
+      sample: 'Namuna',
+      fine: 'Joyida',
+      problemFound: 'Muammo bor',
+      problem: 'Tsexda 3 ta buyurtma muddatidan kechikmoqda',
+      orders: {
+        first: { order: '№ 128, 3 ta gilam', place: 'Quritishda', since: '2 kundan beri' },
+        second: { order: '№ 131, 1 ta gilam', place: 'Yuvish navbatida', since: '1 kundan beri' },
+        third: { order: '№ 134, 2 ta ko‘rpa', place: 'Qadoqlashda', since: '6 soatdan beri' },
       },
-      cash: {
-        title: 'Kecha kassada 50 000 so‘m kam chiqdi',
-        text: 'Kun yopilganda aniqlangan',
-      },
-      rewash: {
-        title: 'Qayta yuvish ko‘paydi',
-        text: 'O‘tgan oyda 1,2% edi, hozir 2,6%',
-      },
-      question: 'Kecha tushum qancha bo‘ldi?',
-      answer: 'Kecha 4 820 000 so‘m tushdi. Bu o‘tgan haftadagi shu kundan 12% ko‘p.',
+      advice: 'Avval № 128 ni tugating.',
+      action: 'Tasdiqlasangiz, AI uni shoshilinch qilib belgilaydi.',
       areas: {
-        orders: 'Buyurtmalar va tsex',
-        logistics: 'Haydovchi va mashinalar',
-        money: 'Kassa va ish haqi',
-        customers: 'Mijozlar va murojaatlar',
+        cash: 'Kassa',
+        customers: 'Mijozlar',
+        staff: 'Xodimlar',
+        workshop: 'Tsex',
+        quality: 'Sifat',
+        vehicles: 'Mashinalar',
       },
     },
     form: {

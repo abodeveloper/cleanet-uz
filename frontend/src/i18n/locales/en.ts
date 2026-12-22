@@ -7414,28 +7414,27 @@ export const en: TranslationSchema = {
   login: {
     about: 'About Cleanet',
     showcase: {
-      title: 'Cleanet spots workshop problems before you do',
-      today: "Today's analysis",
-      count: '3 problems',
-      overdue: {
-        title: '4 orders are past their ready-by date',
-        text: 'The oldest has been waiting for 2 days',
+      title: 'Cleanet spots problems in your company before you do',
+      text: 'AI checks the workshop, cash and customers every day. It tells you which order is stuck, where, and what to do.',
+      found: 'AI found',
+      sample: 'Example',
+      fine: 'All good',
+      problemFound: 'Problem',
+      problem: '3 orders in the workshop are running late',
+      orders: {
+        first: { order: '№ 128, 3 carpets', place: 'Drying', since: 'for 2 days' },
+        second: { order: '№ 131, 1 carpet', place: 'Waiting to be washed', since: 'for 1 day' },
+        third: { order: '№ 134, 2 quilts', place: 'Packing', since: 'for 6 hours' },
       },
-      cash: {
-        title: 'The cash desk was 50 000 UZS short yesterday',
-        text: 'Found when the day was closed',
-      },
-      rewash: {
-        title: 'Rewashing went up',
-        text: 'It was 1.2% last month, now it is 2.6%',
-      },
-      question: 'What was the income yesterday?',
-      answer: '4 820 000 UZS came in yesterday. That is 12% more than the same day last week.',
+      advice: 'Finish № 128 first.',
+      action: 'Confirm, and AI will mark it as urgent.',
       areas: {
-        orders: 'Orders and workshop',
-        logistics: 'Drivers and vehicles',
-        money: 'Cash and payroll',
-        customers: 'Customers and leads',
+        cash: 'Cash',
+        customers: 'Customers',
+        staff: 'Staff',
+        workshop: 'Workshop',
+        quality: 'Quality',
+        vehicles: 'Vehicles',
       },
     },
     form: {
