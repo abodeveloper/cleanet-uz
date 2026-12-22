@@ -178,7 +178,7 @@ export function StaffFacesCard() {
                             {labels.positions[u.role] ?? u.role}
                             {at && (
                               <span className="hidden sm:inline">
-                                {' · '}
+                                {', '}
                                 {t('faceLogin.staff.enrolled', {
                                   date: formatDate(at),
                                 })}

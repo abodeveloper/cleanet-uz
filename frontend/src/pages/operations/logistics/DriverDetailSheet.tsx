@@ -235,11 +235,11 @@ function OrderRow({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <Link to={`/orders/${o.id}`} className="block truncate text-sm font-semibold hover:underline">
-                № {o.orderNumber} · {o.customerName}
+                № {o.orderNumber}, {o.customerName}
               </Link>
               <p className="text-xs text-muted-foreground">
                 {stepLabel(t, o)}
-                {o.step !== "assigned" && since != null ? ` · ${duration(since)}` : ""}
+                {o.step !== "assigned" && since != null ? `, ${duration(since)}` : ""}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">

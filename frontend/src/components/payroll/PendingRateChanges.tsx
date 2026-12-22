@@ -102,7 +102,7 @@ export function PendingRateChanges({
                       date: formatDateAbsolute(row.effectiveAt),
                     })}
                     {row.createdByName ? (
-                      <span className="font-normal"> · {row.createdByName}</span>
+                      <span className="font-normal"> ({row.createdByName})</span>
                     ) : null}
                   </p>
                   {diffs.map((diff) => {
@@ -111,7 +111,7 @@ export function PendingRateChanges({
                       <p key={diff.key} className="text-sm leading-snug">
                         <span className="font-medium">{parts.label}</span>
                         {parts.sub ? (
-                          <span className="text-muted-foreground"> · {parts.sub}</span>
+                          <span className="text-muted-foreground">, {parts.sub}</span>
                         ) : null}
                         {parts.to != null ? (
                           <span className="tabular-nums text-muted-foreground">

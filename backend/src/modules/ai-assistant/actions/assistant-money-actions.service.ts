@@ -340,7 +340,7 @@ export class AssistantMoneyActionsService {
             .slice(0, 5)
             .map(
               (c) =>
-                `${customerLabel(c)} · qarzi ${fmt(Number(c.debtBalance))}`,
+                `${customerLabel(c)}, qarzi ${fmt(Number(c.debtBalance))}`,
             ),
         );
   }

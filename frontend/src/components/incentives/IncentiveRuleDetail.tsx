@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useState } from 'react';
 import {
   Activity,
@@ -488,12 +489,12 @@ export function ruleStateLabel(
 
 /** «Yuvuvchilar — yuvilgan m² · Jamoa rejasi · Kunlik · Har m² uchun» */
 export function ruleMeta(t: Tfn, rule: IncentiveRule): string {
-  return [
+  return joinLabels([
     t(`incentives.metric.${rule.metric}`),
     t(`incentives.scope.${rule.scope}`),
     t(`incentives.period.${rule.period}`),
     t(rewardKindKey(rule.scope, rule.rewardKind)),
-  ].join(' · ');
+  ]);
 }
 
 function SummaryRow({

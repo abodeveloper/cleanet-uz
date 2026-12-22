@@ -110,7 +110,7 @@ export class TelegramOnSiteTasksService {
       name,
     ];
     if (when) parts.push(when);
-    return parts.join(' · ');
+    return parts.join(', ');
   }
 
   private formatTaskCard(task: OnSiteTaskRow): string {

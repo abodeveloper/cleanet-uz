@@ -80,7 +80,7 @@ function PlaceValue({ areas, lineId, stage, t }: { areas: PlaceAreasOverview; li
       {shown.map((a) => nameOf(a.id)).join(', ')}
       {off.length ? (
         <span className="text-muted-foreground">
-          {' · '}
+          {', '}
           {off.map((a) => `${nameOf(a.id)} (${t('placeAreas.offShort')})`).join(', ')}
         </span>
       ) : null}
@@ -106,7 +106,7 @@ function Step({ row, categoryKey, t }: { row: LineTeamRow; categoryKey: string; 
           {t(row.work.usualKeys?.includes(categoryKey) ? 'serviceAddons.usualShort' : 'washLines.optional')}
         </span>
       ) : null}
-      <span className="font-normal opacity-80"> · {who || t(`washLines.workFallback.${row.work.leg}`)}</span>
+      <span className="font-normal opacity-80">: {who || t(`washLines.workFallback.${row.work.leg}`)}</span>
     </span>
   );
 }

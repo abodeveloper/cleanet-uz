@@ -111,7 +111,7 @@ export function MoneyCardDialog({
                   .filter((u) => HOLDER_ROLES.has(u.role) || u.id === card?.userId)
                   .map((u) => (
                     <SelectItem key={u.id} value={u.id}>
-                      {roles[u.role] ? `${u.fullName} · ${roles[u.role]}` : u.fullName}
+                      {roles[u.role] ? `${u.fullName} (${roles[u.role]})` : u.fullName}
                     </SelectItem>
                   ))}
               </SelectContent>

@@ -510,13 +510,13 @@ export function ExpensesPage() {
           <FinanceSummaryCard
             icon={Clock}
             label={t('expenses.summary.pending')}
-            value={`${summary?.pendingCount ?? 0} · ${formatMoney(summary?.pendingAmount ?? 0)}`}
+            value={`${formatMoney(summary?.pendingAmount ?? 0)}${summary?.pendingCount ? ` (${summary.pendingCount})` : ""}`}
             tone="amber"
           />
           <FinanceSummaryCard
             icon={Wallet}
             label={t('expenses.summary.unreimbursed')}
-            value={`${summary?.unreimbursedCount ?? 0} · ${formatMoney(summary?.unreimbursedAmount ?? 0)}`}
+            value={`${formatMoney(summary?.unreimbursedAmount ?? 0)}${summary?.unreimbursedCount ? ` (${summary.unreimbursedCount})` : ""}`}
             tone="violet"
           />
         </div>

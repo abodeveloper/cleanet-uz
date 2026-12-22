@@ -520,7 +520,7 @@ function SuggestionItem({
         <details className="group text-xs [&_summary::-webkit-details-marker]:hidden">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 text-muted-foreground">
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
-            {t(`${K}.learnFrom`)} · {t(`${K}.learnHits`, { count: item.hits })}
+            {t(`${K}.learnFrom`)} ({t(`${K}.learnHits`, { count: item.hits })})
           </summary>
           <ul className="mt-2 space-y-2">
             {item.examples.map((ex, i) => (

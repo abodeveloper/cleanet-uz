@@ -200,7 +200,7 @@ export function AttendancePlaceDialog({
                   {t(text.key, text.params)}
                 </span>
                 {place.accuracy != null &&
-                  ` · ${t('attendance.place.accuracy', { meters: Math.round(place.accuracy) })}`}
+                  `, ${t('attendance.place.accuracy', { meters: Math.round(place.accuracy) })}`}
               </p>
             </div>
           </div>

@@ -81,8 +81,8 @@ export function PromoSmsReportPage() {
       ? // Rejada: vaqt va kimga kartalarda — sarlavhada kim va qachon yaratgani.
         [c.createdByName ? t('smsCampaigns.report.createdBy', { name: c.createdByName }) : null, formatDateTime(c.createdAt)]
           .filter(Boolean)
-          .join(' · ')
-      : [when, audienceLabel(c.audience), c.createdByName].filter(Boolean).join(' · ');
+          .join(', ')
+      : [when, audienceLabel(c.audience), c.createdByName].filter(Boolean).join(', ');
 
   return (
     <div className="space-y-4 pb-10">

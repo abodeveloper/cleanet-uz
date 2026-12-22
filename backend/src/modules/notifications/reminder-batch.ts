@@ -5,7 +5,7 @@ import type { RoutedNotification } from './notification.types';
  * (2026-11-23, rahbar: «bir paytda bo'lsa ham 2 ta bo'lib kelyapti»).
  * Soat 18:00 da beshta buyurtmaning muddati o'tsa — besh xabar emas, bitta:
  * «5 ta buyurtmaning tayyor bo'lish muddati o'tdi» va ostida ro'yxat
- * (`data.people`: «№ 10 · Abbos Ibragimov»).
+ * (`data.people`: «№ 10, Abbos Ibragimov»).
  *
  * Guruh = qabul qiluvchi × xabar TURI (`kind` — `_watch`/`_open` siz msg) ×
  * kuzatuvchi belgisi. Bittasi bo'lsa xabar o'zgarmaydi. Xabar turi
@@ -86,12 +86,12 @@ export function reminderBatchKind(msg: unknown): ReminderBatchKind | null {
     : null;
 }
 
-/** Ro'yxat qatori: «№ 10 · Abbos Ibragimov» (bor ma'lumot bilan). */
+/** Ro'yxat qatori: «№ 10, Abbos Ibragimov» (bor ma'lumot bilan). */
 function lineOf(n: RoutedNotification): string {
   const d = n.data ?? {};
   const num = d.orderNumber != null ? `№ ${String(d.orderNumber)}` : null;
   const who = typeof d.customerName === 'string' && d.customerName ? d.customerName : null;
-  return [num, who].filter(Boolean).join(' · ') || n.title;
+  return [num, who].filter(Boolean).join(', ') || n.title;
 }
 
 export function batchStaffNotifications(items: RoutedNotification[]): RoutedNotification[] {

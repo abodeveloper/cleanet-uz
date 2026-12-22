@@ -32,9 +32,9 @@ export function AssistantRunMeta({
         )}
       >
         {t('assistant.run.readyIn', { n: seconds })}
+        {steps > 0 && ', '}
         {steps > 0 && (
           <>
-            <span aria-hidden>·</span>
             {t('assistant.run.steps', { count: steps })}
             <ChevronDown
               className={cn('size-3.5 transition-transform', open && 'rotate-180')}

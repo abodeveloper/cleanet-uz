@@ -111,7 +111,7 @@ function ChangeRow({ change }: { change: BaseRateChange }) {
   // osilgan «·» qolardi.
   const meta = [change.byName, change.note]
     .filter((v): v is string => !!v && v.trim().length > 0)
-    .join(' · ');
+    .join(': ');
   // Farq faqat bir xil TURDA ma'noli (oylik → oylik); tur almashsa
   // «kunlik 100 000 → oylik 2 000 000» ni solishtirib bo'lmaydi.
   const sameKind = change.from && change.from.wageType === change.to.wageType;

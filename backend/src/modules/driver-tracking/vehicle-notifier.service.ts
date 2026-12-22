@@ -26,8 +26,8 @@ export function plateText(raw: string): string {
   return p;
 }
 
-/** «Damas · 01 A 123 BC» — rahbar mashinani raqamidan ham taniydi. */
-const vehicleLabel = (v: VehicleRef) => (v.plateNumber ? `${v.name} · ${plateText(v.plateNumber)}` : v.name);
+/** «Damas, 01 A 123 BC» — rahbar mashinani raqamidan ham taniydi. */
+const vehicleLabel = (v: VehicleRef) => (v.plateNumber ? `${v.name}, ${plateText(v.plateNumber)}` : v.name);
 
 /** Toshkent vaqti «HH:MM» (Telegram/push va ilova matni uchun bir xil). */
 function clockUz(at: Date): string {
@@ -225,7 +225,7 @@ export class VehicleNotifier {
       m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
     const line = (a: (typeof away)[number]) => {
       const stale = now.getTime() - a.lastFixAt.getTime() > 30 * 60_000;
-      return `${vehicleLabel(a.vehicle)} — ${km(a.awayM)}${stale ? ` · signal ${clockUz(a.lastFixAt)}` : ''}`;
+      return `${vehicleLabel(a.vehicle)} — ${km(a.awayM)}${stale ? `, signal ${clockUz(a.lastFixAt)}` : ''}`;
     };
     await this.send(companyId, await this.managers(companyId), {
       type: 'vehicle_not_returned',

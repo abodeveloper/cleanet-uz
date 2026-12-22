@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { Link } from 'react-router-dom';
 import { IncentiveDashboardSummary } from '@/components/incentives/IncentiveDashboardSummary';
 import { ReadinessCard } from '@/components/readiness/ReadinessCard';
@@ -99,7 +100,7 @@ export function AdminDashboard() {
             tone="blue"
             sub={
               stats?.pendingWorkshop != null || stats?.pendingOnSite != null
-                ? `${t('fulfillmentMode.workshop')}: ${stats?.pendingWorkshop ?? 0} · ${t('fulfillmentMode.on_site')}: ${stats?.pendingOnSite ?? 0}`
+                ? `${t('fulfillmentMode.workshop')}: ${stats?.pendingWorkshop ?? 0}, ${lowerFirst(t('fulfillmentMode.on_site'))}: ${stats?.pendingOnSite ?? 0}`
                 : t('dashboard.metric.todaySub', { count: stats?.todayOrders ?? 0 })
             }
             to="/orders"

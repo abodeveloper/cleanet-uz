@@ -1,3 +1,4 @@
+import { joinSentences } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -341,13 +342,11 @@ function DayRow({
               {headline}
             </span>
             <span className="text-sm text-muted-foreground">
-              {[date, place].filter(Boolean).join(' · ')}
+              {[date, place].filter(Boolean).join(', ')}
             </span>
           </span>
           <span className="block text-sm text-muted-foreground">
-            {[detail, r.closedByName && t('finance.cashClose.history.row.closedBy', { name: r.closedByName })]
-              .filter(Boolean)
-              .join(' · ')}
+            {joinSentences([detail, r.closedByName && t('finance.cashClose.history.row.closedBy', { name: r.closedByName })])}
           </span>
           {r.note && v.kind !== 'ok' ? (
             <span className="block text-sm text-muted-foreground">

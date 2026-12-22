@@ -165,7 +165,7 @@ export function PromoSmsRulesTab() {
               <p className="font-semibold">{t('smsCampaigns.legal.acceptedTitle')}</p>
               <p className="text-sm text-muted-foreground">
                 {o.rulesAcceptedByName ?? '—'}
-                {o.rulesAcceptedAt ? ` · ${formatDateTime(o.rulesAcceptedAt)}` : ''}
+                {o.rulesAcceptedAt ? `, ${formatDateTime(o.rulesAcceptedAt)}` : ''}
               </p>
             </div>
           </div>

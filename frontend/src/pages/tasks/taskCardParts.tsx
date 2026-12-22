@@ -1,3 +1,4 @@
+import { joinLabels, lowerFirst } from "@/modules/text/join-text";
 import { discountBaseOf, type AddonPricing } from "@/modules/services/utils/addon-pricing";
 import { assignSourceKey } from "@/modules/dispatch";
 import {
@@ -854,7 +855,7 @@ export function ReadyOrderItemsSummary({
           (entry) =>
             `${t(physicalLocationLabelKey(entry.code))}: ${entry.value}`,
         )
-        .join(" · "),
+        .join(", "),
       // Chiqib ketgan buyum qatordan YO'QOLMAYDI — aks holda uni
       // chiqargan odam «hech narsa bo'lmadi» deb o'ylardi va bu
       // amal o'chirishdan farq qilmasdi (qabul jadvalida shu
@@ -1123,12 +1124,10 @@ export function TaskCardPricingFooter({
   const showPaidTotal = paid > 0.009;
   // To'lov turi «To'langan» ostida IZOH: o'z qatorida «−100 000» ikki marta
   // ayirilgandek o'qilardi.
-  const paidBy = [
+  const paidBy = joinLabels([
     paidCash > 0.009 ? `${t("tasks.driver.paidCashLabel")}: ${formatMoney(paidCash)}` : null,
     paidClick > 0.009 ? `${t("tasks.driver.paidClickLabel")}: ${formatMoney(paidClick)}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ]);
   const showDue =
     remaining != null && (showPaidTotal || waived > 0.009 || remaining > 0.009);
 
@@ -1420,7 +1419,7 @@ export function DriverAssignmentHint({
         {/* Kim bergani — «Qaytarish» shundan farq qiladi (dispetcher
             biriktirganini faqat so'rov bilan). */}
         {kind === "mine" && assignSourceKey(task.assignSource) ? (
-          <span className="font-normal opacity-80"> · {t(assignSourceKey(task.assignSource)!)}</span>
+          <span className="font-normal opacity-80"> ({lowerFirst(t(assignSourceKey(task.assignSource)!))})</span>
         ) : null}
       </p>
     </div>

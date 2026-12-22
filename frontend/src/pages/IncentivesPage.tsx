@@ -277,7 +277,7 @@ function RuleCard({
                   <span className="font-medium text-foreground">
                     {t(`incentives.today.titles.${rule.period}`)}
                   </span>
-                  {rule.period === 'week' ? ` · ${periodName(p.periodFrom, 'week', false)}` : null}
+                  {rule.period === 'week' ? `, ${periodName(p.periodFrom, 'week', false)}` : null}
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums">
                   {team

@@ -94,7 +94,7 @@ function SummaryRow({ progress: p }: { progress: IncentiveProgress }) {
         <p className="truncate text-sm font-semibold">{p.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           {t(`incentives.today.titles.${p.period}`)}
-          {p.period === 'day' ? null : ` · ${periodName(p.periodFrom, p.period, false)}`}
+          {p.period === 'day' ? null : `, ${periodName(p.periodFrom, p.period, false)}`}
         </p>
       </div>
       <div className="col-span-3 col-start-1 row-start-2 min-w-0 space-y-1 sm:col-span-1 sm:col-start-3 sm:row-start-1">

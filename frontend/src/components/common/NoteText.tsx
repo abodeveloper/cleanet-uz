@@ -1,3 +1,4 @@
+import { savedNote } from '@/modules/text/join-text';
 import { cn } from '@/lib/utils';
 import { quoteNote } from '@/modules/payroll/note-text';
 
@@ -13,5 +14,5 @@ import { quoteNote } from '@/modules/payroll/note-text';
  * Faqat YORLIQSIZ turgan izohga — «Izoh:» yorlig'i bor joyda ortiqcha.
  */
 export function NoteText({ children, className }: { children: string; className?: string }) {
-  return <span className={cn('text-muted-foreground', className)}>{quoteNote(children)}</span>;
+  return <span className={cn('text-muted-foreground', className)}>{quoteNote(savedNote(children))}</span>;
 }

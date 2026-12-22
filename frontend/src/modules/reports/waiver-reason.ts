@@ -112,7 +112,7 @@ export function formatWaiverReason(
   const extra = stripKnownPrefix(reason, prefixes);
   if (extra === '') return hint;
   if (extra == null) {
-    return reason ? `${hint} · ${reason}` : hint;
+    return reason ? `${hint}: ${reason}` : hint;
   }
-  return extra ? `${hint} · ${extra}` : hint;
+  return extra ? `${hint}: ${extra}` : hint;
 }

@@ -166,7 +166,7 @@ export function buildAuditSummary(
           ? `${line.label}: ${line.value}`
           : line.value,
     )
-    .join(' · ') || t('finance.audit.summaryEmpty');
+    .join('; ') || t('finance.audit.summaryEmpty');
 }
 
 export type AuditSummaryLine =

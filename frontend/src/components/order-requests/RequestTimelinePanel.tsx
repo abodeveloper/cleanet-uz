@@ -179,7 +179,7 @@ export function RequestTimelinePanel({
                   <p className="mb-0.5 flex items-center gap-1 font-medium">
                     <Lock className="size-3" />
                     {t(`${K}.noteBy`, { name: e.by ?? '—' })}
-                    <span className="font-normal opacity-70">· {time}</span>
+                    <span className="font-normal opacity-70">{time}</span>
                   </p>
                   <p className="whitespace-pre-wrap break-words">{e.text}</p>
                 </div>
@@ -212,7 +212,7 @@ export function RequestTimelinePanel({
                       : e.kind === 'aiFailed'
                         ? t(`${K}.timeline.aiFailed`)
                         : t(`${K}.timeline.attempt.${e.result}`, { name: e.by ?? '—' })}
-                  <span className="opacity-70">· {time}</span>
+                  <span className="ml-1.5 opacity-70">{time}</span>
                 </p>
               )}
             </Fragment>
@@ -286,7 +286,7 @@ function Bubble({
         {side === 'ai' ? (
           <>
             <Sparkles className="size-3" />
-            {t('orderRequests.instagram.aiLabel')} ·
+            {t('orderRequests.instagram.aiLabel')},{' '}
           </>
         ) : null}
         {time}

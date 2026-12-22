@@ -65,7 +65,7 @@ export function describeSession(session: ActiveSession): SessionDevice {
     return { kind, app, title: session.platform === 'ios' ? 'iPhone' : 'Android' };
   }
   const parts = [parsed.browser, parsed.os].filter(Boolean);
-  return { kind, app, title: parts.length ? parts.join(' · ') : null };
+  return { kind, app, title: parts.length ? parts.join(', ') : null };
 }
 
 /** Joriy qurilma birinchi, qolganlari oxirgi faollik bo'yicha. */

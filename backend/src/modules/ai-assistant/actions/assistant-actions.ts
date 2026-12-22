@@ -798,7 +798,7 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     if (a.params.clear) {
       return `№ ${a.params.orderNumber} buyurtmadan shoshilinchlikni olib tashlash`;
     }
-    return `№ ${a.params.orderNumber} buyurtmani shoshilinch qilish · sabab: ${a.params.reason}`;
+    return `№ ${a.params.orderNumber} buyurtmani shoshilinch qilish, sabab: ${a.params.reason}`;
   }
   if (a.type === 'schedule_call') {
     return `${a.params.customers.length} ta mijozga qo‘ng‘iroq rejalashtirish (${a.params.customers
@@ -840,11 +840,11 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   }
   if (a.type === 'record_expense') {
     const p = a.params;
-    return `Chiqim yozish: ${som(p.amount)} · turi «${EXPENSE_CATEGORY_UZ[p.category as ExpenseCategory] ?? p.category}» · «${p.note}»${p.pocket ? ' · xodimning o‘z cho‘ntagidan' : ''} — ${p.holds ? 'kassadan darhol chiqadi' : 'kassir «Pul berildi» ni bosgach kassadan ayiriladi'} (summani AYNAN shunday ayting)`;
+    return `Chiqim yozish: ${som(p.amount)}, turi «${EXPENSE_CATEGORY_UZ[p.category as ExpenseCategory] ?? p.category}», izoh «${p.note}»${p.pocket ? ', xodimning o‘z cho‘ntagidan' : ''} — ${p.holds ? 'kassadan darhol chiqadi' : 'kassir «Pul berildi» ni bosgach kassadan ayiriladi'} (summani AYNAN shunday ayting)`;
   }
   if (a.type === 'receive_debt') {
     const p = a.params;
-    return `${p.customerName} qarzidan ${som(p.amount)} (${p.method === 'click' ? 'Click' : 'naqd'}) qabul qilish · qarz ${som(p.debt)} → ${som(p.debt - p.amount)}`;
+    return `${p.customerName} qarzidan ${som(p.amount)} (${p.method === 'click' ? 'Click' : 'naqd'}) qabul qilish, qarz ${som(p.debt)} → ${som(p.debt - p.amount)}`;
   }
   if (a.type === 'send_pay_link') {
     const p = a.params;
@@ -883,11 +883,11 @@ export function describeProposalUz(a: AssistantActionProposal): string {
       p.blacklisted && 'DIQQAT: mijoz qora ro‘yxatda',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
   }
   if (a.type === 'cancel_order') {
     const p = a.params;
-    return `№ ${p.orderNumber} buyurtmani bekor qilish · sabab: «${p.reason}»`;
+    return `№ ${p.orderNumber} buyurtmani bekor qilish, sabab: «${p.reason}»`;
   }
   const p = a.params;
   const base =

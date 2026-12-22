@@ -30,5 +30,5 @@ export function formatWorkerMeasureBreakdown(
   if (piece > 0) parts.push(`${fmt(piece)} ${units.piece}`);
   if (kg > 0) parts.push(`${fmt(kg)} ${units.kg}`);
 
-  return parts.length > 0 ? parts.join(' · ') : '0';
+  return parts.length > 0 ? parts.join(', ') : '0';
 }

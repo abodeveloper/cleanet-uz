@@ -41,7 +41,7 @@ describe('formatWaiverReason', () => {
   it('foydalanuvchi izohini tavsifdan keyin qo‘shadi', () => {
     expect(
       formatWaiverReason('quality', 'Sifat / shikoyat: gilam dog‘i', t),
-    ).toBe('Sifat muammosi yoki shikoyat sababli · gilam dog‘i');
+    ).toBe('Sifat muammosi yoki shikoyat sababli: gilam dog‘i');
   });
 
   it('boshqa turi uchun yozilgan izohni o‘zini qaytaradi', () => {

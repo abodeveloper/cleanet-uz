@@ -477,7 +477,7 @@ export function FleetMap({
         plate: formatPlate(v.plateNumber)?.text ?? null,
         status:
           st.state === "moving" && v.last
-            ? `${st.short} · ${vehicleSpeedKmh(v.last)} ${t("vehicles.kmh")}`
+            ? `${st.short}, ${vehicleSpeedKmh(v.last)} ${t("vehicles.kmh")}`
             : st.short,
         tone: st.attention
           ? "warn"
@@ -841,7 +841,7 @@ export function FleetMap({
           glyph: "P",
           color: st.engineOn ? "#f59e0b" : "#64748b",
           outline: true,
-          title: `${t("vehicles.tl.stop")} · ${vehicleDurationText(t, st.minutes)}`,
+          title: `${t("vehicles.tl.stop")}: ${vehicleDurationText(t, st.minutes)}`,
           lines: [`${hm(st.from)}–${hm(st.to)}`, placeOf(st)],
           badge: st.engineOn
             ? { text: t("vehicles.tl.engineOn"), color: "#d97706" }

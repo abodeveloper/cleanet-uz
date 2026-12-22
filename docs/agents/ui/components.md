@@ -327,22 +327,4 @@ app on phones with slow internet. Now a page downloads only its own code and one
 - Wrap every other `import()` of UI code in `loadChunk` too. Guards: `lazy-page.spec.ts`, `load-chunk.spec.ts`.
 
 Phone screens and page help: [phone.md](phone.md). Login page: [login.md](login.md).
-
-## Text, separators and tight rows (owner, 2026-12-22)
-- **No «A · B» in titles, names and descriptions.** A page title is one thing («Dazmol»); its section goes into the
-  description sentence (`pageIntro` in `WorkshopLinePage.tsx`). A place with its area reads «Nozik qabuli, C»
-  (`placeWithArea`). Two facts on one line are two spans apart, not one string. Workshop and order pages are
-  clean; on other screens replace the dots when you touch them.
-- **Two dots are DATA, not text; keep them.** A stored address splits on « · » (`splitFullAddress`): show it through
-  `addressText` (commas, no repeated part). Notification templates (`notif.*`) use « · » to drop empty facts.
-- **Name + role is «Umid Qodirov (Yuvuvchi)»; reasons are commas, the free note comes after a colon**
-  (`formatRewashDisplay`).
-- **A start → end range is `formatRangeCompact`** («16-dek, 04:30 → 08:30»); two full dates took three lines on a phone.
-- **A description says what happens on this page**, in a full sentence. «Faqat parda» was rejected as unclear.
-- **Green text is `text-primary` = `--text-color-primary`** (`#0a7a2e` on light, 5:1). The brand green `#14d34b` is
-  2:1 on white: only for fills, borders and the logo (`text-[var(--color-primary)]` on a dark surface).
-- **A card row with an edit action** uses `RowEditButton`: a pencil on the phone, a named button from `sm`. A named button
-  at 360 px squeezed the value into three lines.
-- **Four tabs on the phone** are equal columns with the count below (`phoneFourTabs`): side by side, the last tab left
-  the screen.
-- **Phone table cards**: `phoneHideEmpty` on `Table` drops «—» fields and lifts a lone «⋯» menu beside the card title.
+Text, separators, green text and tight rows: [text.md](text.md).

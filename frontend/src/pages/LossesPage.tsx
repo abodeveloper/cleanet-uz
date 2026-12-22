@@ -115,7 +115,7 @@ function ClosedResultCell({
             {t('losses.meta.closed')}:{' '}
           </span>
           {formatDateTime(row.closedAt)}
-          {row.closedByName ? ` · ${row.closedByName}` : null}
+          {row.closedByName ? ` (${row.closedByName})` : null}
         </p>
       ) : null}
       {row.conclusion ? (

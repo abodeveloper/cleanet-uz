@@ -40,7 +40,7 @@ function columnJobs(data: WashLinesOverview, lineId: string | null, t: (k: strin
     ...column.works.map((x): Job => ({
       key: x.grant,
       tone: 'work',
-      label: same(x.name) ? `${x.name} · ${x.kind.toLowerCase()}` : x.name,
+      label: same(x.name) ? `${x.name} (${x.kind.toLowerCase()})` : x.name,
       has: (w) => w.works.includes(x.grant),
       flip: (w) => ({ ...w, works: toggle(w.works, x.grant) }),
     })),

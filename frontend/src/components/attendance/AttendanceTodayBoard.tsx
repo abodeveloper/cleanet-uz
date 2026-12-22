@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -378,7 +379,7 @@ export function AttendanceTodayBoard() {
               <p className="text-amber-700 dark:text-amber-400">
                 {rec.reviewReasons.map((x) => t(reviewReasonKey(x))).join(', ')}
                 {rec.checkInDistance != null &&
-                  ` · ${t('attendance.review.distance', { meters: rec.checkInDistance })}`}
+                  `, ${t('attendance.review.distance', { meters: rec.checkInDistance })}`}
               </p>
             )}
             {(
@@ -489,7 +490,7 @@ export function AttendanceTodayBoard() {
             {t('attendance.board.withoutFace', { count: s.withoutFace })}
             {isOwner && (
               <>
-                {' · '}
+                {', '}
                 <Link
                   to="/settings?tab=faces"
                   className="font-medium text-primary underline underline-offset-2"
@@ -526,12 +527,10 @@ export function AttendanceTodayBoard() {
               }
               sub={
                 metric.kind === 'arrived'
-                  ? [
+                  ? joinLabels([
                       t('attendance.board.metric.of', { count: s.expected }),
                       s.excused > 0 && t('attendance.board.excused', { count: s.excused }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
+                    ])
                   : undefined
               }
             />

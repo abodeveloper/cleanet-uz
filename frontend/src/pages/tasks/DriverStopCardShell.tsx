@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { Clock, MapPin, Navigation, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HintTooltip } from "@/components/common/HintTooltip";
@@ -154,7 +155,7 @@ export function DriverStopCollapsedSummary({
                       {t("tasks.driver.routeNext")}
                     </span>
                   ) : null}
-                  {first && (eta || routeEstimate) ? " · " : null}
+                  {first && (eta || routeEstimate) ? ", " : null}
                   {eta ??
                     (routeEstimate ? t("tasks.driver.routeNoPin") : null)}
                   {state && routeEstimate?.state ? (
@@ -164,8 +165,8 @@ export function DriverStopCollapsedSummary({
                         STATE_TEXT[routeEstimate.state],
                       )}
                     >
-                      {" · "}
-                      {state}
+                      {", "}
+                      {lowerFirst(state)}
                     </span>
                   ) : null}
                 </>

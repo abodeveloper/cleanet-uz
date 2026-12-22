@@ -20,7 +20,7 @@ Every message answers: who did it, how much money, which customer. Skill §1 has
 - **Title or body?** Another employee's finished work → actor in the TITLE
   («{{actor}} to'lovni qabul qildi»). The reader's own task → the title is a command, the
   actor goes to the BODY («{{actor}} tayinladi»).
-- **Body = facts separated by `·`** (amount · method · customer · next step). The frontend
+- **Body = facts separated by `·`** (amount · method · customer · next step). The dot is a FORMAT, nobody sees it. The frontend
   splits on `·` and DROPS a part it lacks data for (`render-notification.ts` →
   `fillSegments`): no key per optional part, and old records never show cut text. The title
   is not split: if it cannot be filled, the stored title is shown.

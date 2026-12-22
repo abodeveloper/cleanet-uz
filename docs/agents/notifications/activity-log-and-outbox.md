@@ -131,7 +131,7 @@ Practical rules:
   2 ta bo'lib kelyapti"). `scan()` collects staff messages (`deliverStaff`) and merges them
   at the end with `batchStaffNotifications` (`reminder-batch.ts`): one stays unchanged,
   several become `msg: 'reminder_batch'` with `batchKind`, a count and a list
-  (`data.people`: «№ 10 · Mijoz»); `type` and `watch` are kept. Customer messages do not
+  (`data.people`: «№ 10, Mijoz»); `type` and `watch` are kept. Customer messages do not
   wait. The quality call has its own collector (`followUpReminderNotification`). For a new
   timed reminder call `deliverStaff` and add its kind to `REMINDER_BATCH_KINDS` plus
   `notif.fmt.batch.<kind>` in all four locales.

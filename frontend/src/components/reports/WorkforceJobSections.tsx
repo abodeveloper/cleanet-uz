@@ -147,11 +147,11 @@ export function WorkforceJobSections({ rows }: { rows: WorkforceJobRow[] }) {
                         <span className="font-semibold text-foreground tabular-nums">
                           {r.itemsCounted}
                         </span>
-                        {" · "}
+                        {", "}
                         {perDay(r.perDay)}
                         {Number(r.measureSqm) > 0 ? (
                           <>
-                            {" · "}
+                            {", "}
                             {/* «1 234,5 m²» bir qatorda: ming ajratgich ham bo'linmasin. */}
                             <span className="whitespace-nowrap">{sqm(r.measureSqm)} m²</span>
                           </>

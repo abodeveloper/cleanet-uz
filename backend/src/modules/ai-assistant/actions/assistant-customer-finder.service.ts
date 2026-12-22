@@ -22,9 +22,9 @@ export type FoundCustomer = Pick<
 export const phoneTail = (phone: string | null | undefined): string =>
   (phone ?? '').replace(/\D/g, '').slice(-4);
 
-/** «Sardor To‘rayev · …5666» — bir ismli odamlarni ajratish uchun. */
+/** «Sardor To‘rayev (…5666)» — bir ismli odamlarni ajratish uchun. */
 export const customerLabel = (c: FoundCustomer): string =>
-  `${c.fullName} · …${phoneTail(c.phoneNumber)}`;
+  `${c.fullName} (…${phoneTail(c.phoneNumber)})`;
 
 /**
  * Xodim aytgan mijozni BAZADAN topadi — telefon yoki ism bo'yicha. Ilgari

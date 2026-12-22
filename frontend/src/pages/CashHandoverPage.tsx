@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
 import { useMemo, useState } from "react";
 import {
@@ -132,8 +133,8 @@ function OrderHandoverBlock({
                     {/* Kartaga o'tkazma — kassir AYNAN shu kartani tekshiradi. */}
                     {payment.place?.name ? (
                       <span className="font-normal text-muted-foreground">
-                        {" · "}
-                        {t("cashHandover.toCard", { name: payment.place.name })}
+                        {", "}
+                        {lowerFirst(t("cashHandover.toCard", { name: payment.place.name }))}
                       </span>
                     ) : null}
                   </p>

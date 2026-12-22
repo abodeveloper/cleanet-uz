@@ -457,7 +457,7 @@ function Row({
               {placeParts?.primary}
               {placeParts?.secondary ? (
                 <span className="text-muted-foreground/70">
-                  {" · "}
+                  {", "}
                   {placeParts.secondary}
                 </span>
               ) : null}

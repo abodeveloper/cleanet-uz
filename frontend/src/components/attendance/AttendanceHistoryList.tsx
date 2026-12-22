@@ -107,7 +107,7 @@ export function AttendanceHistoryList({
                   <p className="text-xs text-muted-foreground tabular-nums line-through">
                     {changes
                       .map((c) => `${t(`attendance.history.field.${c.field}`)} ${c.from ?? ''}`)
-                      .join(' · ')}
+                      .join(', ')}
                   </p>
                 ) : (
                   changes.map((c) => (

@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, Check, Clock, Crown, Send, ShoppingBag, UserMinus, UserPlus, Users, Wallet } from 'lucide-react';
@@ -371,14 +372,12 @@ export function PromoSmsNewPage() {
                 </p>
               ) : (
                 <p className="hidden text-sm text-muted-foreground sm:block">
-                  {[
+                  {joinLabels([
                     perPerson > 0 ? t('smsCampaigns.newForm.perPerson', { price: formatMoney(Math.round(perPerson)) }) : null,
                     keep > 0
                       ? t('smsCampaigns.steps.balanceLineKeep', { balance: formatMoney(balance), spendable: formatMoney(spendable) })
                       : t('smsCampaigns.steps.balanceLine', { balance: formatMoney(balance) }),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  ])}
                 </p>
               )}
             </div>
@@ -422,7 +421,7 @@ export function PromoSmsNewPage() {
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">{t('smsCampaigns.newForm.confirmWho')}</dt>
                 <dd className="text-right font-medium">
-                  {t(`smsCampaigns.audience.${audience.kind}`)} ·{' '}
+                  {t(`smsCampaigns.audience.${audience.kind}`)},{' '}
                   {t('smsCampaigns.newForm.count', { count: formatNumber(recipients) })}
                 </dd>
               </div>

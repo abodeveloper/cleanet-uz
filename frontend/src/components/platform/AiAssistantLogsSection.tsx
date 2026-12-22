@@ -124,7 +124,7 @@ function AiAssistantLogAnswerDialog({
                 {roleLabel ? (
                   <span className="font-normal text-muted-foreground">
                     {' '}
-                    · {roleLabel}
+                    ({roleLabel})
                   </span>
                 ) : null}
               </p>

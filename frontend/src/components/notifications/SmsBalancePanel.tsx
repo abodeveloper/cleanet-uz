@@ -94,7 +94,7 @@ export function SmsBalanceLedger({
                         />
                         <span className="min-w-0">
                           <span className="font-medium">{t(`smsBalance.kinds.${h.kind}`)}</span>
-                          {h.note ? <span className="text-muted-foreground"> · {h.note}</span> : null}
+                          {h.note ? <span className="text-muted-foreground">, {h.note}</span> : null}
                           {/* «Sovg'a» so'zi Bonus dasturida mijoz sovg'asi ham — bu Cleanet'niki ekanini aytadi. */}
                           {!h.note && h.kind === 'gift' ? (
                             <span className="block text-xs text-muted-foreground">{t('smsBalance.kindHints.gift')}</span>

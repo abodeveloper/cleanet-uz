@@ -1,3 +1,4 @@
+import { joinSentences, lowerFirst } from '@/modules/text/join-text';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -157,16 +158,16 @@ function incidentFacts(
   formatDateTime: (v: string) => string,
 ) {
   const device = parseDevice(i.userAgent);
-  const deviceLabel = [device.browser, device.os].filter(Boolean).join(' · ');
+  const deviceLabel = [device.browser, device.os].filter(Boolean).join(', ');
   return [
     formatDateTime(i.lastAt),
-    i.attemptCount > 1 ? t('faceLogin.incidents.attempts', { count: i.attemptCount }) : null,
-    t(reasonKey(i.reason)),
+    i.attemptCount > 1 ? lowerFirst(t('faceLogin.incidents.attempts', { count: i.attemptCount })) : null,
+    lowerFirst(t(reasonKey(i.reason))),
     i.ipAddress ? `IP ${i.ipAddress}` : null,
     deviceLabel || null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 }
 
 const KNOWN_RISKS = new Set(['face_unlike', 'photo_of_employee', 'many_accounts', 'unknown_device']);
@@ -185,7 +186,7 @@ function RiskReasons({ incident }: { incident: FaceIncident }) {
           : 'text-muted-foreground',
       )}
     >
-      {reasons.map((r) => t(`faceLogin.incidents.risk.reasons.${r}`)).join(' · ')}
+      {joinSentences(reasons.map((r) => t(`faceLogin.incidents.risk.reasons.${r}`)))}
     </p>
   );
 }
@@ -334,7 +335,7 @@ function IncidentDialog({
                       n: (index ?? lastWithPhotos) + 1,
                       total: attempts.length,
                     })}
-                    {current ? ` · ${formatDateTime(current.createdAt)}` : ''}
+                    {current ? `, ${formatDateTime(current.createdAt)}` : ''}
                   </span>
                   <Button
                     type="button"

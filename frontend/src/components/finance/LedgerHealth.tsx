@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { ConfirmDialog, InfoCallout } from '@/components/common';
@@ -57,7 +58,7 @@ export function LedgerHealth() {
           <ul className="mt-1 space-y-0.5">
             {drift.map((c) => (
               <li key={c.label} className="tabular-nums">
-                {`${c.label} — ${t('cashboxes.health.colLedger')}: ${formatMoney(Number(c.ledger))} · ${t('cashboxes.health.colSource')}: ${formatMoney(Number(c.legacy))}`}
+                {`${c.label} — ${t('cashboxes.health.colLedger')}: ${formatMoney(Number(c.ledger))}, ${lowerFirst(t('cashboxes.health.colSource'))}: ${formatMoney(Number(c.legacy))}`}
               </li>
             ))}
           </ul>

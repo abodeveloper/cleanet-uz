@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { Clock, MapPin, Navigation, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -170,7 +171,7 @@ export function DriverStopCompact({
                           {t("tasks.driver.routeNext")}
                         </span>
                       ) : null}
-                      {first && (eta || routeEstimate) ? " · " : null}
+                      {first && (eta || routeEstimate) ? ", " : null}
                       {eta ??
                         (routeEstimate ? t("tasks.driver.routeNoPin") : null)}
                       {state && routeEstimate?.state ? (
@@ -180,8 +181,8 @@ export function DriverStopCompact({
                             STATE_TEXT[routeEstimate.state],
                           )}
                         >
-                          {" · "}
-                          {state}
+                          {", "}
+                          {lowerFirst(state)}
                         </span>
                       ) : null}
                     </>
@@ -199,7 +200,7 @@ export function DriverStopCompact({
                       <span className="font-medium text-amber-700 dark:text-amber-400">
                         {t("customers.location.pinApproxShort")}
                       </span>
-                      {km ? ` · ${km}` : null}
+                      {km ? `, ${km}` : null}
                     </>
                   ) : (
                     (km ?? undefined)

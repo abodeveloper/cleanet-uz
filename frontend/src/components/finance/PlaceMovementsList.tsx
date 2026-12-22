@@ -1,3 +1,4 @@
+import { joinSentences } from '@/modules/text/join-text';
 import { Link } from 'react-router-dom';
 import {
   ArrowDownLeft,
@@ -84,10 +85,10 @@ export function PlaceMovementsList({ rows, empty }: { rows: PlaceMovement[]; emp
                       )}
                     </p>
                     {d.lines.length ? (
-                      <p className="text-sm text-muted-foreground">{d.lines.join(' · ')}</p>
+                      <p className="text-sm text-muted-foreground">{joinSentences(d.lines)}</p>
                     ) : null}
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {[time, m.actorName].filter(Boolean).join(' · ')}
+                      {[time, m.actorName].filter(Boolean).join(', ')}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">

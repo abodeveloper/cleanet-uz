@@ -1,3 +1,4 @@
+import { joinSentences } from '@/modules/text/join-text';
 import { useState, type ReactNode } from 'react';
 import {
   Check,
@@ -1036,7 +1037,7 @@ export function CompensationPlanDialog({
                                             {t('compensationPlan.sideWash')}
                                             {row.companyRate != null &&
                                             row.companyRate > 0
-                                              ? ` · ${t(
+                                              ? `. ${t(
                                                   'compensationPlan.companyRateHint',
                                                   {
                                                     rate: formatNumber(
@@ -1083,7 +1084,7 @@ export function CompensationPlanDialog({
                                             {t('compensationPlan.sidePack')}
                                             {row.companyPackRate != null &&
                                             row.companyPackRate > 0
-                                              ? ` · ${t(
+                                              ? `. ${t(
                                                   'compensationPlan.companyRateHint',
                                                   {
                                                     rate: formatNumber(
@@ -1188,14 +1189,12 @@ export function CompensationPlanDialog({
                             />
                             <FieldRow
                               label={t('compensationPlan.minOrderAmount')}
-                              hint={[
+                              hint={joinSentences([
                                 companyMoneyHint(
                                   companySettings?.operatorMinOrderAmount,
                                 ),
                                 t('compensationPlan.minOrderAmountHint'),
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
+                              ])}
                               suffix="so'm"
                               value={form.operatorMinOrderAmount}
                               onChange={(v) =>

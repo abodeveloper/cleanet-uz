@@ -151,7 +151,7 @@ export class RewashPenaltyService {
       item?.shortId ?? null,
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
     const reason = logs[0].rewashReason?.trim() || null;
 
     // Xodim bo'yicha xulosa — bildirishnoma («4-qaytish, limit tugagan»).

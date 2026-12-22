@@ -1,3 +1,4 @@
+import { lowerFirst } from "@/modules/text/join-text";
 import { useState } from "react";
 import {
   ChevronRight,
@@ -134,7 +135,7 @@ export function VehicleZonesDialog({ onBack }: { onBack: () => void }) {
                           <span className="block text-xs text-muted-foreground">
                             {t("vehicles.zones.meters", { meters: z.radiusM })}
                             {z.kind === "workshop"
-                              ? ` · ${t("vehicles.zones.workshopBadge")}`
+                              ? `, ${lowerFirst(t("vehicles.zones.workshopBadge"))}`
                               : ""}
                           </span>
                         </span>

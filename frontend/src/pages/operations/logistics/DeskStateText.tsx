@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { AlertTriangle } from "lucide-react";
 import { deskStateLabel, type DriverDeskState } from "@/modules/operations";
 import { cn } from "@/lib/utils";
@@ -31,11 +32,11 @@ export function DeskStateText({
         </span>
         {o && state.key !== "waiting" ? (
           <span className="text-muted-foreground">
-            {" · "}#{o.orderNumber} {o.customerName}
+            {", "}№ {o.orderNumber} {o.customerName}
           </span>
         ) : null}
       </p>
-      {sub.length ? <p className="mt-0.5 text-xs text-muted-foreground">{sub.join(" · ")}</p> : null}
+      {sub.length ? <p className="mt-0.5 text-xs text-muted-foreground">{joinLabels(sub)}</p> : null}
       {issue ? (
         <p
           className={cn(

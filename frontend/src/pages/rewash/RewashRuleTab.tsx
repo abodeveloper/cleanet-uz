@@ -395,7 +395,7 @@ function HistoryCard({
                 ) : (
                   <p className="mt-1 text-sm leading-relaxed text-foreground/85">
                     {t(sentence.key, sentence.params)}
-                    {r.enabled ? <span className="text-muted-foreground"> · {formatMoney(r.amount)}</span> : null}
+                    {r.enabled ? <span className="ml-1.5 text-muted-foreground">{formatMoney(r.amount)}</span> : null}
                   </p>
                 )}
                 {r.createdByName ? (

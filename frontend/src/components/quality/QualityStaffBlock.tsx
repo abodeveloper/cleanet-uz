@@ -124,7 +124,7 @@ export function QualityStaffBlock({ data }: { data: ComplaintStats | undefined }
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">
                         {p.topReason
-                          ? `${t(`ratingReasons.${p.topReason}`)} · ${p.topReasonCount}`
+                          ? `${t(`ratingReasons.${p.topReason}`)} (${p.topReasonCount})`
                           : '—'}
                       </TableCell>
                       {showHidden ? (

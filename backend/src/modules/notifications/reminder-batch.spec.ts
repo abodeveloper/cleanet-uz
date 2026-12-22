@@ -33,7 +33,7 @@ describe("vaqtli eslatmalar — bir tekshiruvda bir odamga bitta xabar", () => {
       msg: 'reminder_batch',
       batchKind: 'promise_overdue',
       count: 2,
-      people: [{ name: '№ 10 · Mijoz 10' }, { name: '№ 11 · Mijoz 11' }],
+      people: [{ name: '№ 10, Mijoz 10' }, { name: '№ 11, Mijoz 11' }],
     });
     expect(merged.title).toContain('2 ta');
   });

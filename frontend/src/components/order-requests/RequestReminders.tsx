@@ -68,7 +68,7 @@ export function RequestReminders({ requestId, canWork }: { requestId: string; ca
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-medium">{r.text}</span>
                 <span className="text-muted-foreground">
-                  {formatDateTime(r.dueAt)} · {r.author.fullName}
+                  {formatDateTime(r.dueAt)}, {r.author.fullName}
                 </span>
               </span>
               {canWork && (r.author.id === me?.id || me?.role === 'company_admin') ? (

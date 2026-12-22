@@ -313,7 +313,7 @@ export function WinbackPanel() {
                       </Link>
                       <p className="text-xs text-muted-foreground">
                         {formatPhoneOrDash(i.phone)}
-                        {i.address ? ` · ${i.address}` : ''}
+                        {i.address ? `, ${i.address}` : ''}
                       </p>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
@@ -341,7 +341,7 @@ export function WinbackPanel() {
                           {t(`${K}.state.${i.state}`)}
                           {i.request?.ownerName && i.state !== 'none' ? (
                             <span className="text-muted-foreground">
-                              {' · '}
+                              {', '}
                               {i.request.ownerName}
                             </span>
                           ) : null}

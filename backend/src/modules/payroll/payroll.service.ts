@@ -4917,7 +4917,7 @@ export class PayrollService {
       item.shortId ?? null,
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
     const now = new Date();
 
     for (const log of logs) {
@@ -8377,7 +8377,7 @@ export class PayrollService {
     // davr boshi UTC da OLDINGI kun (31-avgust 19:00Z = 1-sentabr 00:00).
     // Xom `toISOString()` izohda sanani bir kun orqaga surib yuborardi.
     const periodLabel = uzDayRange(this.businessDayKey(from), this.businessDayKey(to));
-    const autoSuffix = automatic ? ' · avtomatik' : '';
+    const autoSuffix = automatic ? ', avtomatik' : '';
     const expenseNote =
       scope === PayrollScope.WORKER && worker
         ? `Yakka ish haqi: ${worker.fullName} (${periodLabel})${autoSuffix}`
@@ -8420,7 +8420,7 @@ export class PayrollService {
             companyId,
             amount: firstMonthPart.amount.toFixed(2),
             category: ExpenseCategory.SALARY,
-            note: `${expenseNote} · ${UZ_MONTHS[Number(fromKey.slice(5, 7)) - 1]} qismi`,
+            note: `${expenseNote}, ${UZ_MONTHS[Number(fromKey.slice(5, 7)) - 1]} qismi`,
             spentAt: firstMonthPart.spentAt,
             status: ExpenseStatus.APPROVED,
             createdById: user.userId,
@@ -8444,7 +8444,7 @@ export class PayrollService {
           ).toFixed(2),
           category: ExpenseCategory.SALARY,
           note: firstMonthPart
-            ? `${expenseNote} · ${UZ_MONTHS[Number(toKey.slice(5, 7)) - 1]} qismi`
+            ? `${expenseNote}, ${UZ_MONTHS[Number(toKey.slice(5, 7)) - 1]} qismi`
             : expenseNote,
           spentAt: to,
           status: ExpenseStatus.APPROVED,

@@ -81,7 +81,7 @@ function formatSettingsObject(
         }
         return label;
       })
-      .join(' · ');
+      .join('; ');
   }
 
   if (key === 'fieldRules') {
@@ -99,10 +99,10 @@ function formatSettingsObject(
         );
         return `${label}: ${modeLabel}`;
       })
-      .join(' · ');
+      .join('; ');
   }
 
-  return entries.map(([k, v]) => `${k}: ${String(v)}`).join(' · ');
+  return entries.map(([k, v]) => `${k}: ${String(v)}`).join(', ');
 }
 
 function translateOrKey(
@@ -148,7 +148,7 @@ export function formatOverviewAuditValue(
   if (key === 'printLocale' && typeof value === 'string' && PRINT_LOCALE_KEYS[value]) {
     const keys = PRINT_LOCALE_KEYS[value];
     const name = t(`locale.names.${keys.name}`);
-    return keys.script ? `${name} · ${t(`locale.scripts.${keys.script}`)}` : name;
+    return keys.script ? `${name} (${t(`locale.scripts.${keys.script}`)})` : name;
   }
   if (key === 'aiLlmProvider' && typeof value === 'string') {
     return AI_PROVIDER_NAMES[value] ?? value;

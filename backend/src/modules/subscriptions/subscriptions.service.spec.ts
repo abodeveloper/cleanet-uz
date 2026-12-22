@@ -607,7 +607,7 @@ describe('SubscriptionsService', () => {
         status: 'pending',
         method: 'click',
         amount: '500000.00',
-        note: 'Click · 1 oy',
+        note: 'Click, 1 oy',
         createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
       };
       invoices.push(old);
@@ -630,7 +630,7 @@ describe('SubscriptionsService', () => {
         status: 'pending',
         method: 'click',
         amount: '500000.00',
-        note: 'Click · 1 oy',
+        note: 'Click, 1 oy',
         externalPrepareId: '210000000',
         createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
       };
@@ -666,7 +666,7 @@ describe('SubscriptionsService', () => {
         periodEnd: new Date(start.getTime() + 30 * DAY_MS),
         externalPrepareId: '210000000',
         createdById: 'u1',
-        note: 'Click · 1 oy',
+        note: 'Click, 1 oy',
       };
       ctx.invoices.push(invoice);
       return { ...ctx, invoice, expiresAt };

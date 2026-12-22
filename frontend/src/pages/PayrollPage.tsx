@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -376,7 +377,7 @@ function CurrentPeriodCard() {
           {formatDayKeyRange(view.from, view.to, months, monthFirst)}
         </span>
         <span className="block text-xs text-muted-foreground">
-          {t('payroll.history.current.running')} ·{' '}
+          {t('payroll.history.current.running')},{' '}
           {t('payroll.history.current.sealsOn', {
             date: formatDayKeyRange(sealDay, sealDay, months, monthFirst),
           })}
@@ -482,15 +483,13 @@ function PayrollDetailDialog({
   // «Davr» yozilmaydi — yangi varaqa doim davr (turi faqat eski yakka
   // hujjatda aytiladi).
   const periodDesc = data
-    ? [
+    ? joinLabels([
         (data.scope ?? 'period') === 'worker'
           ? t('payroll.history.scopeWorker')
           : null,
         t('payroll.history.sheet.workersCount', { count: data.entries.length }),
         data.status === 'voided' ? t('payroll.history.voided') : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
+      ])
     : undefined;
 
   const sums = data
@@ -530,7 +529,7 @@ function PayrollDetailDialog({
                     {t('payroll.void.reason', {
                       reason: data.voidReason ?? t('payroll.void.reasonMissing'),
                     })}
-                    {data.voidedByName ? ` · ${data.voidedByName}` : ''}
+                    {data.voidedByName ? ` (${data.voidedByName})` : ''}
                   </InfoCallout>
                 ) : null}
 
@@ -597,7 +596,7 @@ function PayrollDetailDialog({
                                 </span>
                                 <span className="block truncate text-xs text-muted-foreground">
                                   {roles[e.role] ?? e.role}
-                                  {extras.length ? ` · ${extras.join(' · ')}` : ''}
+                                  {extras.length ? `: ${joinLabels(extras)}` : ''}
                                 </span>
                               </span>
                             </span>

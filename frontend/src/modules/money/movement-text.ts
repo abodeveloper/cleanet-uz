@@ -1,3 +1,4 @@
+import { savedNote } from '@/modules/text/join-text';
 import { moneyPlaceLabel } from './place-label';
 import type { PlaceMovement } from './types';
 
@@ -25,6 +26,7 @@ export function describeMovement(
   opts: { categoryLabel: (code: string) => string; formatDate: (iso: string) => string },
 ): { title: string; lines: string[] } {
   const d = m.detail;
+  const note = d.note ? savedNote(d.note) : d.note;
   const place = (p: NonNullable<PlaceMovement['detail']['from']>) => {
     const l = moneyPlaceLabel(p);
     return t(l.key, l.params);
@@ -63,16 +65,16 @@ export function describeMovement(
       break;
     case 'expense':
       if (d.category) title = `${title} — ${opts.categoryLabel(d.category)}`;
-      lines.push(d.note);
+      lines.push(note);
       break;
     case 'salary':
       lines.push(d.workerName && t('cashboxes.detail.worker', { name: d.workerName }));
       break;
     case 'transfer_in':
-      lines.push(d.from && t('cashboxes.detail.placeFrom', { place: place(d.from) }), d.note);
+      lines.push(d.from && t('cashboxes.detail.placeFrom', { place: place(d.from) }), note);
       break;
     case 'transfer_out':
-      lines.push(d.to && t('cashboxes.detail.placeTo', { place: place(d.to) }), d.note);
+      lines.push(d.to && t('cashboxes.detail.placeTo', { place: place(d.to) }), note);
       break;
     case 'cash_difference':
       title = t(
@@ -83,7 +85,7 @@ export function describeMovement(
       lines.push(
         d.shift ? t('cashboxes.detail.shiftDiff') : null,
         d.businessDate && t('cashboxes.detail.closeDate', { date: opts.formatDate(d.businessDate) }),
-        d.shift ? d.note : null,
+        d.shift ? note : null,
       );
       break;
     case 'opening':
@@ -93,10 +95,10 @@ export function describeMovement(
       break;
     case 'other':
       if (d.encashment) title = t('cashboxes.detail.type.encashment');
-      lines.push(d.note);
+      lines.push(note);
       break;
     default:
-      lines.push(d.note);
+      lines.push(note);
   }
   return { title, lines: lines.filter((x): x is string => !!x) };
 }

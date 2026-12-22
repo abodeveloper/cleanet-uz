@@ -206,7 +206,7 @@ function CampaignRow({ c }: { c: PromoSmsCampaign }) {
           <div className="space-y-1.5">
             <p className="whitespace-nowrap text-sm">
               <span className="font-medium">{t('smsCampaigns.list.delivered', { count: c.delivered })}</span>
-              <span className="text-muted-foreground"> · {pct}%</span>
+              <span className="text-muted-foreground"> ({pct}%)</span>
             </p>
             <div className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
               <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />

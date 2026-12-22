@@ -77,7 +77,7 @@ export function AttentionCard({
                   {count}
                 </span>
                 {amount ? (
-                  <span className="ml-1.5 tabular-nums">· {amount}</span>
+                  <span className="ml-1.5 tabular-nums">{amount}</span>
                 ) : null}
               </p>
             )}

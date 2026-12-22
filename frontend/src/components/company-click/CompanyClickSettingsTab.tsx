@@ -289,12 +289,12 @@ export function CompanyClickSettingsTab() {
                     >
                       № {row.orderNumber ?? '—'}
                     </Link>
-                    {row.customerName ? ` · ${row.customerName}` : null}
+                    {row.customerName ? `, ${row.customerName}` : null}
                   </p>
                   <p className="text-sm tabular-nums text-muted-foreground">
                     {formatMoney(row.amount)}
                     {row.clickTransId
-                      ? ` · Click #${row.clickTransId}`
+                      ? `, Click #${row.clickTransId}`
                       : null}
                   </p>
                 </div>

@@ -1,3 +1,4 @@
+import { lowerFirst } from "@/modules/text/join-text";
 import { createContext, useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -442,7 +443,7 @@ function FunnelSection({ data }: { data: LeadResultsReport }) {
               <span className="text-right tabular-nums">
                 <b>{formatNumber(st.count)}</b>
                 {st.key !== "came" ? (
-                  <span className="text-muted-foreground"> · {share}%</span>
+                  <span className="text-muted-foreground"> ({share}%)</span>
                 ) : null}
               </span>
             </div>
@@ -505,7 +506,7 @@ function ChannelsSection({ data }: { data: LeadResultsReport }) {
                 share={rate}
                 value={
                   <>
-                    {r.total} · <b>{rate}%</b>
+                    {r.total} (<b>{rate}%</b>)
                   </>
                 }
               />
@@ -728,7 +729,7 @@ function SpeedSection({ data }: { data: LeadResultsReport }) {
                   <>
                     <b>{rate}%</b>
                     <span className="text-muted-foreground">
-                      {" · "}
+                      {", "}
                       {t(`${K}.speed.count`, { count: r.total })}
                     </span>
                   </>
@@ -793,7 +794,7 @@ function OperatorsSection({ data }: { data: LeadResultsReport }) {
                     ) : null}
                   </span>
                   <span className="shrink-0 text-muted-foreground tabular-nums">
-                    {minutesText(o.medianFirstContactMin, t)} ·{" "}
+                    {minutesText(o.medianFirstContactMin, t)},{" "}
                     <b className="text-foreground">{rate == null ? "—" : `${rate}%`}</b>
                   </span>
                 </Link>
@@ -1218,7 +1219,7 @@ function RatingsSection({ data }: { data: LeadResultsReport }) {
               rating: last.rating,
               number: last.orderNumber,
             })}
-            {last.reason ? ` · ${t(`ratingReasons.${last.reason}`)}` : ""}
+            {last.reason ? `, ${lowerFirst(t(`ratingReasons.${last.reason}`))}` : ""}
           </span>
           <span className="mt-0.5 block text-sm">
             {last.comment ? `«${last.comment}»` : t(`${K}.ratings.noComment`)}

@@ -1,3 +1,4 @@
+import { joinSentences } from '@/modules/text/join-text';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -93,7 +94,7 @@ export function CustomerGiftsCard({
                 </span>
               </>
             ) : null}
-            {hasBonus && pending.length ? ' · ' : null}
+            {hasBonus && pending.length ? ', ' : null}
             {pending.length ? t(`${K}.waitingCount`, { count: pending.length }) : null}
             {!hasBonus && !pending.length ? t(`${K}.none`) : null}
           </p>
@@ -124,13 +125,11 @@ export function CustomerGiftsCard({
                     <ReasonTag reason={g.reason} />
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {[
+                    {joinSentences([
                       g.forOrderNumber ? t(`${K}.forOrder`, { number: g.forOrderNumber }) : null,
                       [g.givenByName, formatDate(g.createdAt)].filter(Boolean).join(', '),
                       t(`${K}.until`, { date: formatDate(g.expiresAt) }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    ])}
                   </p>
                   {g.status === 'in_order' && g.usedOrderNumber ? (
                     <p className="text-xs text-emerald-700 dark:text-emerald-300">
@@ -272,14 +271,12 @@ function historyRows(d: CustomerBonus, t: TFn, formatDate: (v: string) => string
         tone: 'green' as const,
         title: giftTitle(t, g),
         reason: g.reason,
-        sub: [
+        sub: joinSentences([
           [g.givenByName, formatDate(g.createdAt)].filter(Boolean).join(', '),
           g.status === 'bonus'
             ? null
             : t(`${K}.status.${g.status}`, { number: g.usedOrderNumber ?? '' }),
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        ]),
         notified: g.notified,
         amount: g.kind === 'bonus' ? `+${formatMoney(g.rewardValue)}` : '',
         plus: g.kind === 'bonus',
@@ -476,7 +473,7 @@ function GiveGiftDialog({
                   <option value="">{t(`${K}.dialog.noOrder`)}</option>
                   {(orders.data ?? []).map((o) => (
                     <option key={o.id} value={o.id}>
-                      № {o.orderNumber} · {formatDate(o.createdAt)} · {formatMoney(Number(o.totalAmount))} {t('bonus.som')}
+                      № {o.orderNumber}, {formatDate(o.createdAt)}, {formatMoney(Number(o.totalAmount))} {t('bonus.som')}
                     </option>
                   ))}
                 </select>

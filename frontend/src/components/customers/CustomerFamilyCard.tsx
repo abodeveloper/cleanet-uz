@@ -1,3 +1,4 @@
+import { joinLabels } from '@/modules/text/join-text';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Users, X } from 'lucide-react';
@@ -100,16 +101,15 @@ export function CustomerFamilyCard({
                   <p className="truncate text-sm font-medium">
                     {r.member?.name ?? formatPhoneOrDash(r.phone)}
                     {r.note ? (
-                      <span className="font-normal text-muted-foreground"> · {r.note}</span>
+                      <span className="font-normal text-muted-foreground">, {r.note}</span>
                     ) : null}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {r.member?.name ? `${formatPhoneOrDash(r.phone)} · ` : ''}
-                    {r.member?.joined
-                      ? t('customers.family.joined')
-                      : t('customers.family.pending')}
-                    {' · '}
-                    {t('customers.family.addedAt', { date: formatDate(r.addedAt) })}
+                    {joinLabels([
+                      r.member?.name ? formatPhoneOrDash(r.phone) : null,
+                      t(r.member?.joined ? 'customers.family.joined' : 'customers.family.pending'),
+                      t('customers.family.addedAt', { date: formatDate(r.addedAt) }),
+                    ])}
                   </p>
                 </div>
                 {canEdit ? (

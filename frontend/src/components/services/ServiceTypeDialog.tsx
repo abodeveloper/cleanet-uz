@@ -276,12 +276,12 @@ export function ServiceTypeDialog({
               {(['Ru', 'En'] as const).map((L) => (
                 <div key={L} className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <FormInput<Form> name={`sizeName${L}`} label={`${t('servicesPage.type.size')} · ${t(`servicesPage.translations.lang${L}`)}`} />
-                    <FormInput<Form> name={`typeName${L}`} label={`${t('servicesPage.type.label')} · ${t(`servicesPage.translations.lang${L}`)}`} />
+                    <FormInput<Form> name={`sizeName${L}`} label={`${t('servicesPage.type.size')} (${t(`servicesPage.translations.lang${L}`)})`} />
+                    <FormInput<Form> name={`typeName${L}`} label={`${t('servicesPage.type.label')} (${t(`servicesPage.translations.lang${L}`)})`} />
                   </div>
                   <FormTextarea<Form>
                     name={`description${L}`}
-                    label={`${t('servicesPage.fields.description')} · ${t(`servicesPage.translations.lang${L}`)}`}
+                    label={`${t('servicesPage.fields.description')} (${t(`servicesPage.translations.lang${L}`)})`}
                   />
                 </div>
               ))}

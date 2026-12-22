@@ -189,8 +189,8 @@ const SAMPLE: Record<string, string> = {
   // Ertalabki biznes tahlili: jiddiy va e'tibor talab qiladigan muammolar soni.
   critical: '2',
   warning: '3',
-  // Mashinalar: nom · raqam, tezlik va chegara (km/soat).
-  vehicle: 'Damas · 01 A 123 BC',
+  // Mashinalar: nom, raqam, tezlik va chegara (km/soat).
+  vehicle: 'Damas, 01 A 123 BC',
   // `distance` yuqorida (tashrif / mashina so‘rovi umumiy namuna).
   speed: '96',
   limit: '80',

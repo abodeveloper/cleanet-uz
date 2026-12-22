@@ -181,7 +181,7 @@ function DayDetail({
           {(meta || place) && (
             <p className="text-xs text-muted-foreground">
               {meta}
-              {meta && place && ' · '}
+              {meta && place && ', '}
               {/* QAYERDAN belgilagani: joyi tekshirilmaydigan lavozimda ham. */}
               {place && (
                 <span
@@ -200,7 +200,7 @@ function DayDetail({
                 {t('attendance.month.reason')}
               </span>{' '}
               {edit.note}
-              {edit.byName && ` · ${edit.byName}`}
+              {edit.byName && ` (${edit.byName})`}
             </p>
           )}
           {/* Oxirida: tizim hukmi (kechikdi / erta ketdi). */}

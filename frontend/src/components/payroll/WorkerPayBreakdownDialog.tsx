@@ -298,7 +298,7 @@ export function WorkerPayBreakdownDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {periodLabel
-              ? `${t('payBreakdown.accrualTitle')} · ${periodLabel}`
+              ? `${t('payBreakdown.accrualTitle')}: ${periodLabel}`
               : t('payBreakdown.accrualTitle')}
           </DialogDescription>
         </DialogHeader>

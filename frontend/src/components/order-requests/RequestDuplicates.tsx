@@ -55,7 +55,7 @@ export function RequestDuplicates({
           <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 flex-1">
               <span className="font-medium">{t(`orderRequests.sources.${d.source}`)}</span>
-              <span className="text-muted-foreground"> · {formatDateTime(d.createdAt)}</span>
+              <span className="text-muted-foreground">, {formatDateTime(d.createdAt)}</span>
             </span>
             <span className="flex gap-1">
               <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => onOpen(d.id)}>

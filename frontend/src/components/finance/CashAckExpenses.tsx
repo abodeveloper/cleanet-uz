@@ -71,11 +71,11 @@ function CashAckRow({ expense: e, onReject }: { expense: CashAckExpense; onRejec
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0 space-y-0.5">
         <p className="text-base font-semibold tabular-nums">{formatMoney(Number(e.amount))}</p>
-        <p className="text-sm">{[category, e.note].filter(Boolean).join(' · ')}</p>
+        <p className="text-sm">{[category, e.note].filter(Boolean).join(', ')}</p>
         <p className="text-xs text-muted-foreground">
           {[e.createdByName && t('cashAck.by', { name: e.createdByName }), formatDateTime(e.spentAt)]
             .filter(Boolean)
-            .join(' · ')}
+            .join(', ')}
         </p>
       </div>
       <div className="flex gap-2">

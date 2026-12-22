@@ -511,7 +511,7 @@ describe('AI yordamchi amallari', () => {
     const say = dialog();
     expect((await say('Sardorga buyurtma och')).ask).toEqual({
       id: 'create_many',
-      options: ['Sardor Rahimov · …5666', 'Сардор Алиев · …2222'],
+      options: ['Sardor Rahimov (…5666)', 'Сардор Алиев (…2222)'],
     });
     // Oxirgi 4 raqam bilan davom.
     expect((await say('2222')).ask?.id).toBe('create_details');

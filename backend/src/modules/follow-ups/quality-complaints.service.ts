@@ -728,7 +728,7 @@ export class QualityComplaintsService {
         );
         const names = list.map(
           (c) =>
-            `№ ${c.order?.orderNumber ?? '?'} · ${c.customer?.fullName ?? 'Mijoz'}`,
+            `№ ${c.order?.orderNumber ?? '?'}, ${c.customer?.fullName ?? 'Mijoz'}`,
         );
         await this.notifySupervisors(companyId, (recipientId) => ({
           recipientId,

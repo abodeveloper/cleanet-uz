@@ -262,7 +262,7 @@ export const COPY = {
       ...(shown.length
         ? [title('✨', 'Tezkor amallar'), ...shown, '']
         : []),
-      muted('/yordam — to‘liq yo‘riqnoma · /start — shu kartani yangilash'),
+      muted('/yordam — to‘liq yo‘riqnoma, /start — shu kartani yangilash'),
     ].join('\n');
   },
 
@@ -270,7 +270,7 @@ export const COPY = {
     const caps = staffBotCaps(role);
     const company = companyName?.trim();
     const sections: string[] = [
-      ...brandHeader(company ? `${company} · xodim yo‘riqnomasi` : 'Xodim yo‘riqnomasi'),
+      ...brandHeader(company ? `${company}: xodim yo‘riqnomasi` : 'Xodim yo‘riqnomasi'),
       '',
       title('📖', `${ROLE_LABEL_UZ[role]} — yo‘riqnoma`),
       '',

@@ -1,3 +1,4 @@
+import { joinSentences } from "@/modules/text/join-text";
 import { CashAckExpenses } from "@/components/finance/CashAckExpenses";
 import { CompactEmpty } from "@/components/finance/CompactEmpty";
 import { MoneyGuideButton } from "@/components/finance/MoneyGuideButton";
@@ -641,7 +642,7 @@ function IncomingRow({
         <p className="text-xs text-muted-foreground">
           {[tr.createdByName, formatDateTime(tr.createdAt), tr.note]
             .filter(Boolean)
-            .join(" · ")}
+            .join(", ")}
         </p>
       </div>
       <div className="flex gap-2">
@@ -717,19 +718,17 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
                 <p className="text-xs text-muted-foreground">
                   {[tr.createdByName, formatDateTime(tr.createdAt), tr.note]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(", ")}
                 </p>
                 {tr.resolvedByName && tr.status !== "pending" ? (
                   <p className="text-xs text-muted-foreground">
-                    {[
+                    {joinSentences([
                       t(`cashboxes.resolvedBy.${tr.status}`, {
                         name: tr.resolvedByName,
                       }),
                       tr.resolvedAt ? formatDateTime(tr.resolvedAt) : null,
                       tr.resolveNote,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    ])}
                   </p>
                 ) : null}
                 {tr.status === "pending" && tr.canCancel ? (
@@ -784,7 +783,7 @@ function TransfersTable({ rows }: { rows: MoneyTransfer[] }) {
                       {t(`cashboxes.resolvedBy.${tr.status}`, {
                         name: tr.resolvedByName,
                       })}
-                      {tr.resolvedAt ? ` · ${formatDateTime(tr.resolvedAt)}` : ""}
+                      {tr.resolvedAt ? `, ${formatDateTime(tr.resolvedAt)}` : ""}
                     </p>
                   ) : null}
                 </TableCell>

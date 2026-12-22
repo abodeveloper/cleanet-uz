@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowRight, PhoneCall, UserPlus } from 'lucide-react';
@@ -161,10 +162,10 @@ function LookupResult({
           </p>
           <p className="text-xs tabular-nums text-muted-foreground">
             {formatPhoneOrDash(lookup.phone)}
-            {' · '}
+            {', '}
             {c.ordersCount
-              ? t(`${K}.orders`, { count: c.ordersCount, n: c.lastOrderNumber ?? '—' })
-              : t(`${K}.noOrders`)}
+              ? lowerFirst(t(`${K}.orders`, { count: c.ordersCount, n: c.lastOrderNumber ?? '—' }))
+              : lowerFirst(t(`${K}.noOrders`))}
           </p>
           <p className="flex items-center gap-1.5 pt-0.5 text-sm">
             <span
@@ -174,7 +175,7 @@ function LookupResult({
             {lookup.openRequest
               ? `${t(`${K}.openReq`, {
                   source: t(`orderRequests.sources.${lookup.openRequest.source}`),
-                })} · ${formatDate(lookup.openRequest.createdAt)}`
+                })}, ${formatDate(lookup.openRequest.createdAt)}`
               : t(`${K}.noOpen`)}
           </p>
         </div>

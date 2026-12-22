@@ -14,7 +14,7 @@ describe('formatPlate', () => {
   });
 
   it('nom bilan', () => {
-    expect(vehicleTitle({ name: 'Damas', plateNumber: '85A141AA' })).toBe('Damas · 85 A 141 AA');
+    expect(vehicleTitle({ name: 'Damas', plateNumber: '85A141AA' })).toBe('Damas, 85 A 141 AA');
     expect(vehicleTitle({ name: 'Damas', plateNumber: null })).toBe('Damas');
   });
 });

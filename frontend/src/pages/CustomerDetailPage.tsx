@@ -729,7 +729,7 @@ export function CustomerDetailPage() {
                             </div>
                             <p className="text-xs text-muted-foreground">
                               {t(`customers.locationSource.${row.source}`)}
-                              {' · '}
+                              {', '}
                               {formatDateTime(row.createdAt)}
                             </p>
                           </div>
@@ -1080,7 +1080,7 @@ function PaymentRow({
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {formatDateTime(p.createdAt)}
-          {p.collectedByName ? ` · ${p.collectedByName}` : ''}
+          {p.collectedByName ? ` (${p.collectedByName})` : ''}
         </p>
       </div>
       <span className="shrink-0 font-semibold tabular-nums text-emerald-600">
@@ -1187,7 +1187,7 @@ function DuplicateCards({ customerId, canMerge }: { customerId: string; canMerge
             </Link>
             <span className="tabular-nums text-muted-foreground">{formatPhoneOrDash(d.phoneNumber)}</span>
             <span className="text-muted-foreground">
-              · {t(`customers.duplicates.reason.${d.reason}`)} ·{' '}
+              {t(`customers.duplicates.reason.${d.reason}`)},{' '}
               {t('customers.duplicates.orders', { count: d.ordersCount })}
             </span>
             {canMerge ? (

@@ -1,3 +1,4 @@
+import { joinLabels } from "@/modules/text/join-text";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Clock, Fuel, Route } from "lucide-react";
 import {
@@ -76,15 +77,14 @@ export function VehicleReportView({
           <p className="text-sm text-muted-foreground">
             {verdict.issues.length === 0
               ? t("vehicles.report.noIssues")
-              : verdict.issues
+              : joinLabels(verdict.issues
                   .map((i) =>
                     i.key === "unassigned"
                       ? t("vehicles.report.issue.unassigned", {
                           km: km(i.count),
                         })
                       : t(`vehicles.report.issue.${i.key}`, { count: i.count }),
-                  )
-                  .join(" · ")}
+                  ))}
           </p>
         ) : null}
         <DataFromNote report={data} />

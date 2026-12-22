@@ -40,7 +40,7 @@ export function PenaltyReasonCell({
           {ruleText}
           {locked ? (
             <span className="ml-1 text-[10px] font-medium uppercase tracking-wide">
-              · {t('payroll.penalties.locked')}
+              ({t('payroll.penalties.locked')})
             </span>
           ) : null}
         </p>

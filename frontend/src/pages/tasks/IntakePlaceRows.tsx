@@ -1,3 +1,4 @@
+import { lowerFirst } from '@/modules/text/join-text';
 import { useEffect } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
@@ -165,8 +166,8 @@ function GroupBlock({
         <p className="text-sm font-medium">
           {title}
           <span className="font-normal text-muted-foreground">
-            {' · '}
-            {t('tasks.intake.areaItemCount', { count: group.items.length })}
+            {', '}
+            {lowerFirst(t('tasks.intake.areaItemCount', { count: group.items.length }))}
           </span>
           {group.required ? <span className="text-destructive"> *</span> : null}
         </p>

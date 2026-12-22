@@ -109,7 +109,7 @@ export function WorkerServiceBreakdown({
                           variant="warning"
                           className="rounded-md px-2 py-0.5 font-normal tabular-nums"
                         >
-                          {s.rewashCount} · {s.rewashRate}%
+                          {s.rewashCount} ({s.rewashRate}%)
                         </Badge>
                       ) : (
                         <span className="text-muted-foreground">—</span>

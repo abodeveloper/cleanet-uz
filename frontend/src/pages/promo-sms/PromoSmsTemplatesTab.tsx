@@ -191,7 +191,7 @@ function TemplateRow({
         </p>
         <p className="mt-1.5 pl-1 text-xs text-muted-foreground">
           {t('smsCampaigns.templates.size', { chars: (tpl.full ?? tpl.text).length, parts: tpl.parts })}
-          {tpl.used > 0 ? ` · ${t('smsCampaigns.templates.used', { count: tpl.used })}` : ''}
+          {tpl.used > 0 ? `, ${t('smsCampaigns.templates.used', { count: tpl.used })}` : ''}
         </p>
       </TableCell>
       <TableCell>

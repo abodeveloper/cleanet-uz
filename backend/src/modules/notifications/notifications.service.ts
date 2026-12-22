@@ -19,7 +19,7 @@ import {
   topicForType,
 } from './notification-topics';
 import { RoutedNotification, RoutedOutbound } from './notification.types';
-import { COPY } from '../telegram-bot/telegram-copy';
+import { COPY, NOTIFY_SEP } from '../telegram-bot/telegram-copy';
 import { notificationEmoji } from './notification-emoji';
 
 interface ListParams {
@@ -439,7 +439,8 @@ export class NotificationsService {
 
     await this.push.sendToUser(routed.recipientId, {
       title: routed.title,
-      body: routed.body,
+      // Push matnida « · » — ichki ajratgich; har fakt o‘z qatorida.
+      body: routed.body?.split(NOTIFY_SEP).join('\n') ?? null,
       data: routed.data,
     });
   }

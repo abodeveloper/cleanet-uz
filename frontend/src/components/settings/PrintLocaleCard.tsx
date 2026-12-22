@@ -41,7 +41,7 @@ export function PrintLocaleCard({
               <ChoiceRow
                 key={locale}
                 checked={value === locale}
-                title={keys.script ? `${name} · ${t(`locale.scripts.${keys.script}`)}` : name}
+                title={keys.script ? `${name} (${t(`locale.scripts.${keys.script}`)})` : name}
                 hint={t(`settings.company.printLocale.hints.${keys.name}`)}
                 onSelect={() => onChange(locale)}
               />

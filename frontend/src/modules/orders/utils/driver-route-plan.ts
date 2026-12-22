@@ -5,6 +5,7 @@
  * bir xil `simulateRoute`), bu yerda faqat matn. Web va mobil ulashadi —
  * UI import qilinmaydi.
  */
+import { joinLabels } from '@/modules/text/join-text';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 import type { DriverTask } from '../types/order.types';
 import { businessClock, describeTimeWindow, orderTimeWindow } from './time-window';
@@ -89,7 +90,7 @@ export function routeStopLine(
 ): string | null {
   const eta = routeStopEta(t, e);
   if (!eta) return null;
-  return [eta, routeStopKm(t, e, ctx)].filter(Boolean).join(' · ');
+  return [eta, routeStopKm(t, e, ctx)].filter(Boolean).join(', ');
 }
 
 /** «~19:35 yetib borasiz» — ixcham kartada kelishilgan vaqt ostida. */
@@ -167,7 +168,7 @@ export function routeHeadline(
       }),
     );
   }
-  return { title, finish: parts.length ? parts.join(' · ') : null };
+  return { title, finish: parts.length ? joinLabels(parts) : null };
 }
 
 /**

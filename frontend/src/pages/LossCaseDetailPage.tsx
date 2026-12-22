@@ -1,3 +1,4 @@
+import { withRole } from '@/modules/text/join-text';
 import { useState, Children, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -215,12 +216,11 @@ function CaseHistoryList({
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {[
-                    roleLabel(entry.actorRole),
-                    entry.actorName,
+                    withRole(entry.actorName, roleLabel(entry.actorRole)),
                     formatDateTime(entry.at),
                   ]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                 </p>
                 {reopened && entry.reason ? (
                   <p
@@ -534,7 +534,7 @@ export function LossCaseDetailPage() {
           row.serviceName,
         ]
           .filter(Boolean)
-          .join(' · ')}
+          .join(', ')}
         actions={
           !closed ? (
             <div className="flex flex-wrap gap-2">
@@ -597,7 +597,7 @@ export function LossCaseDetailPage() {
                         : null,
                     ]
                       .filter(Boolean)
-                      .join(' · ')
+                      .join(', ')
                   : null
               }
             />
@@ -669,14 +669,11 @@ export function LossCaseDetailPage() {
                   {row.lastSeenAt ? (
                     <p className="mt-1 text-xs text-muted-foreground">
                       {[
-                        row.lastSeenByRole
-                          ? (roles[row.lastSeenByRole] ?? row.lastSeenByRole)
-                          : null,
-                        row.lastSeenByName,
+                        withRole(row.lastSeenByName, row.lastSeenByRole ? (roles[row.lastSeenByRole] ?? row.lastSeenByRole) : null),
                         formatDateTime(row.lastSeenAt),
                       ]
                         .filter(Boolean)
-                        .join(' · ')}
+                        .join(', ')}
                     </p>
                   ) : (
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -707,14 +704,11 @@ export function LossCaseDetailPage() {
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {[
-                      row.openedByRole
-                        ? (roles[row.openedByRole] ?? row.openedByRole)
-                        : null,
-                      row.openedByName,
+                      withRole(row.openedByName, row.openedByRole ? (roles[row.openedByRole] ?? row.openedByRole) : null),
                       formatDateTime(row.openedAt),
                     ]
                       .filter(Boolean)
-                      .join(' · ')}
+                      .join(', ')}
                   </p>
                 </div>
               </li>
@@ -753,7 +747,7 @@ export function LossCaseDetailPage() {
                   <p className="mt-0.5 font-medium">
                     {[row.closedByName, formatDateTime(row.closedAt)]
                       .filter(Boolean)
-                      .join(' · ')}
+                      .join(', ')}
                   </p>
                   {row.conclusion ? (
                     <p className="mt-1.5 text-muted-foreground">
@@ -814,7 +808,7 @@ export function LossCaseDetailPage() {
                     formatDate(entry.spentAt),
                   ]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                   actions={
                     entry.canModify ? (
                       <>
@@ -872,7 +866,7 @@ export function LossCaseDetailPage() {
                     formatDate(entry.recordedAt),
                   ]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                   actions={
                     entry.canModify ? (
                       <IconActionButton

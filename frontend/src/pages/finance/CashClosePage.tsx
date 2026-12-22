@@ -1,3 +1,4 @@
+import { joinSentences, savedNote } from "@/modules/text/join-text";
 import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -363,7 +364,7 @@ export function CashClosePage() {
               bo'lib tarqoq turardi. */}
           <MoneyHero
             icon={CalendarCheck}
-            label={`${formatDate(date)} · ${placeName(data.place)}`}
+            label={`${formatDate(date)}, ${placeName(data.place)}`}
             // Yopilgan kunda eng muhim gap — NATIJA («50 000 so'm kam chiqdi»),
             // sanalgan summa emas: ilgari katta raqam 930 000 edi, kamomad esa
             // kichkina kulrang belgida turardi va pastda yana 980 000 chiqardi.
@@ -397,7 +398,7 @@ export function CashClosePage() {
             }
             subtitle={
               isClosed && data.record
-                ? [
+                ? joinSentences([
                     t("finance.cashClose.history.row.compare", {
                       expected: formatMoney(expected),
                       counted: formatMoney(data.record.countedCash ?? 0),
@@ -406,7 +407,7 @@ export function CashClosePage() {
                       name: data.record.closedByName ?? "—",
                       time: data.record.closedAt ? formatDateTime(data.record.closedAt) : "—",
                     }),
-                  ].join(" · ")
+                  ])
                 : t("finance.cashClose.netCash")
             }
             meta={
@@ -643,8 +644,8 @@ export function CashClosePage() {
                               {p.name ?? t("finance.cashClose.byPerson.unknown")}
                               {p.role && roles[p.role as keyof typeof roles] ? (
                                 <span className="text-muted-foreground">
-                                  {" · "}
-                                  {roles[p.role as keyof typeof roles]}
+                                  {" "}
+                                  ({roles[p.role as keyof typeof roles]})
                                 </span>
                               ) : null}
                             </dt>
@@ -718,8 +719,8 @@ export function CashClosePage() {
                             <li key={`${c.kind}:${c.id}`} className="flex justify-between gap-3">
                               <span className="min-w-0 truncate text-muted-foreground">
                                 {t(`finance.cashClose.correction.item.${c.kind}`)}
-                                {c.kind === "salary" ? ` · ${c.label ?? ""}` : c.label ? ` · ${categoryName(c.label)}` : ""}
-                                {c.note ? ` · ${c.note}` : ""}
+                                {c.kind === "salary" ? `: ${c.label ?? ""}` : c.label ? `: ${categoryName(c.label)}` : ""}
+                                {c.note ? `, ${savedNote(c.note)}` : ""}
                               </span>
                               <span className="shrink-0 tabular-nums">
                                 {c.kind === "void" ? "−" : "+"}

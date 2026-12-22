@@ -113,7 +113,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
           >
             {legalDoc(other, lang).title}
           </Link>
-          <p className="mt-3 text-muted-foreground">© Cleanet · app.cleanet.uz</p>
+          <p className="mt-3 text-muted-foreground">© Cleanet, app.cleanet.uz</p>
         </footer>
       </main>
     </div>
