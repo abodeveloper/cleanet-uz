@@ -44,7 +44,7 @@ export function RewashHistoryList({
         const who = e.returnedByName
           ? `${e.returnedByName}${
               e.returnedByRole
-                ? ` · ${roles[e.returnedByRole] ?? e.returnedByRole}`
+                ? ` (${roles[e.returnedByRole] ?? e.returnedByRole})`
                 : ''
             }`
           : e.returnedByRole

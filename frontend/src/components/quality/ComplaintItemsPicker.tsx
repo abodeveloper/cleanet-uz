@@ -37,7 +37,7 @@ export function ComplaintItemsPicker({
           <Row
             key={it.id}
             on={value.includes(it.id)}
-            label={`${it.name ?? t('qualityComplaints.itemFallback')} · № ${it.shortId}`}
+            label={`${it.name ?? t('qualityComplaints.itemFallback')}, № ${it.shortId}`}
             onClick={() => toggle(it.id)}
           />
         ))}

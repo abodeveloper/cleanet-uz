@@ -55,6 +55,21 @@ export function splitFullAddress(full: string | null | undefined): { address: st
   return { address: parts[0], details: parts.slice(1).join(' · ') };
 }
 
+/**
+ * Ekranga chiqadigan manzil. « · » — SAQLASH belgisi (`splitFullAddress` shunga
+ * tayanadi), odamga vergul ko'rsatiladi.
+ */
+export function addressText(parts: (string | null | undefined)[]): string {
+  // Kabinet manzili podyezdni ichida ham olib yuradi, tafsilot maydoni ham —
+  // haydovchi «6-podyezd» ni ikki marta o'qimasin.
+  const seen = new Set<string>();
+  return parts
+    .flatMap((p) => (p ?? '').split(/\s*[·,]\s*/))
+    .map((p) => p.trim())
+    .filter((p) => p && !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase()))
+    .join(', ');
+}
+
 /** «Uzar ko'chasi, 62, Yangi Choshtepa, Toshkent» → sarlavha + ikkinchi qator. */
 export function addressHeadline(address: string): { title: string; sub: string } {
   const parts = address.split(',').map((x) => x.trim()).filter(Boolean);

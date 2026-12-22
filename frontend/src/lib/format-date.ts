@@ -205,6 +205,28 @@ export function formatDateTimeShort(
 }
 
 /**
+ * Oraliq, zich: «16-dek, 04:30 → 08:30», boshqa kunda «16-dek, 08:30 →
+ * 17-dek, 16:30». Ikkita to'liq sana telefonda uch qatorga bo'linardi.
+ */
+export function formatDateTimeRangeShort(
+  start: string | number | Date,
+  end: string | number | Date,
+  locale: Locale,
+  now: Date = new Date(),
+): string {
+  const a = parseDate(start);
+  const b = parseDate(end);
+  const from = formatDateTimeShort(start, locale, now);
+  if (!a || !b) return from;
+  const [bdA, bdB] = [toBusinessDate(a), toBusinessDate(b)];
+  const to =
+    businessDayUtcMs(bdA) === businessDayUtcMs(bdB)
+      ? formatTimePart(bdB, locale)
+      : formatDateTimeShort(end, locale, now);
+  return `${from} → ${to}`;
+}
+
+/**
  * `datetime-local` input uchun — UTC ISO qiymatni biznes mintaqasidagi
  * "YYYY-MM-DDTHH:mm" ga aylantiradi (brauzer mintaqasidan mustaqil).
  */

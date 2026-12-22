@@ -65,13 +65,13 @@ export function resolveWorkshopDispatchWait(input: {
   };
 }
 
-/** «Matn · 2 daqiqadan beri» — tugma/hint uchun. */
-export function withElapsedDot(
+/** «Matn, 2 daqiqadan beri» — tugma/hint uchun. */
+export function withElapsed(
   label: string,
   elapsedText: string | null | undefined,
 ): string {
   if (!elapsedText) return label;
-  return `${label} · ${elapsedText}`;
+  return `${label}, ${elapsedText}`;
 }
 
 function formatDurationMinutes(totalMins: number, t: TranslateFn): string {
@@ -110,7 +110,7 @@ export function formatDispatchDoneElapsed(
   });
 }
 
-/** Kutayotgan tomon: «Kutyapti · 2 daqiqa». */
+/** Kutayotgan tomon: «2 daqiqadan beri kutyapti». */
 export function formatDispatchWaitingElapsed(
   minutes: number,
   t: TranslateFn,
@@ -120,7 +120,7 @@ export function formatDispatchWaitingElapsed(
   });
 }
 
-/** Kutish tugmasi: «… kutilmoqda · 2 daqiqadan beri». */
+/** Kutish tugmasi: «… kutilmoqda, 2 daqiqadan beri». */
 export function formatDispatchAwaitingLabel(
   baseLabel: string,
   waitingSinceAt: string | null | undefined,
@@ -129,5 +129,5 @@ export function formatDispatchAwaitingLabel(
 ): string {
   const minutes = minutesSince(waitingSinceAt, nowMs);
   if (minutes == null) return baseLabel;
-  return withElapsedDot(baseLabel, formatDispatchDoneElapsed(minutes, t));
+  return withElapsed(baseLabel, formatDispatchDoneElapsed(minutes, t));
 }

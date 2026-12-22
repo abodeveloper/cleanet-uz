@@ -166,7 +166,7 @@ export function SlotPicker({
           express ? t("rackPicker.expressSlot") : "",
         ]
           .filter(Boolean)
-          .join(" · ")}
+          .join(", ")}
         className={cn(
           "relative flex h-14 shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-lg border text-xs transition-colors",
           cellWidth,
@@ -378,8 +378,7 @@ function AreaSlotGroup({
       <p className="text-sm font-medium">
         {area.name}
         {free !== undefined && data && isSlotLayoutConfigured(data) ? (
-          <span className="font-normal text-muted-foreground">
-            {" · "}
+          <span className="ml-2 font-normal text-muted-foreground">
             {t("rackPicker.freeCount", { count: free })}
           </span>
         ) : null}

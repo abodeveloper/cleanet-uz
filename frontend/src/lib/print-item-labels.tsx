@@ -235,7 +235,7 @@ function summaryLinesHtml(lines: SummaryLine[], works: OrderSummaryLabel['works'
     ? []
     : works.length > 3
       ? [sum(t('itemLabels.summary.works'), works.reduce((a, w) => a + w.total, 0))]
-      : works.map((w) => sum(`${w.name} · ${measureText(w.unitType, w.measure, t)} × ${num(w.price)}`, w.total, 'work'));
+      : works.map((w) => sum(`${w.name}: ${measureText(w.unitType, w.measure, t)} × ${num(w.price)}`, w.total, 'work'));
   const limit = SUMMARY_LINE_BUDGET - extra.length;
   const collapsed = new Set<SummaryLine>();
   const cost = (l: SummaryLine) => 1 + (collapsed.has(l) ? 1 : l.rows.length);
@@ -258,7 +258,7 @@ function summaryLinesHtml(lines: SummaryLine[], works: OrderSummaryLabel['works'
     const piece = l.unitType === 'piece';
     const title = piece
       ? name
-      : `${name} · ${t('itemLabels.summary.count', { n: l.count })}`;
+      : `${name}, ${t('itemLabels.summary.count', { n: l.count })}`;
     if (collapsed.has(l)) {
       return `<div class="line"><b>${escapeHtml(title)}</b>${sum(
         measureText(l.unitType, l.rows.reduce((a, r) => a + r.measure, 0), t),
@@ -268,7 +268,7 @@ function summaryLinesHtml(lines: SummaryLine[], works: OrderSummaryLabel['works'
     const many = l.rows.length > 1;
     const rows = l.rows
       .map((r) => {
-        const prefix = many && !piece ? `${t('itemLabels.summary.count', { n: r.count })} · ` : '';
+        const prefix = many && !piece ? `${t('itemLabels.summary.count', { n: r.count })}, ` : '';
         return sum(`${prefix}${measureText(l.unitType, r.measure, t)} × ${num(r.unitPrice)}`, r.total);
       })
       .join('');

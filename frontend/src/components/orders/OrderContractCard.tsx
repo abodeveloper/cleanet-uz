@@ -96,7 +96,7 @@ export function OrderContractCard({
             {hasPhotos
               ? t('orderContract.attached', { n: data.photos.length })
               : data.skipped
-                ? t('orderContract.skipped', { reason: data.skipped.reason ?? '' })
+                ? t('orderContract.skipped', { reason: data.skipped.reason || '—' })
                 : t('orderContract.needed')}
           </p>
         </div>
@@ -203,7 +203,7 @@ export function OrderContractCard({
                   viewing.createdByName,
                 ]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(', ')}
               </p>
             ) : null}
           </DialogHeader>

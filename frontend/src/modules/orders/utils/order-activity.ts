@@ -181,7 +181,7 @@ export function describeOrderActivity(
           }),
         );
       }
-      return parts.join(' · ') || t('orderDetail.activity.logisticsModeChanged');
+      return parts.join(', ') || t('orderDetail.activity.logisticsModeChanged');
     }
     case 'item_status_changed':
       if (meta.isRewash) {

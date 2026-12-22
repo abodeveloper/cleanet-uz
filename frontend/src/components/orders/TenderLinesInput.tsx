@@ -218,7 +218,7 @@ export function TenderLinesInput({
                 {cards.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
-                    {c.userName ? ` · ${c.userName}` : ''}
+                    {c.userName ? ` (${c.userName})` : ''}
                   </option>
                 ))}
               </select>
@@ -259,9 +259,9 @@ export function TenderLinesInput({
             </Button>
           ) : null}
           {(sum > 0.01 || (!unbounded && left > 0) || unbounded) && (
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="flex flex-wrap gap-x-4 text-sm leading-relaxed text-muted-foreground">
               {sum > 0.01 ? (
-                <>
+                <span>
                   {t('payment.tender.entered')}:{' '}
                   <span
                     className={cn(
@@ -271,13 +271,12 @@ export function TenderLinesInput({
                   >
                     {formatMoney(String(sum))}
                   </span>
-                </>
+                </span>
               ) : null}
               {!unbounded && !allowPartial && left > 0 && Number.isFinite(left) ? (
-                <>
-                  {sum > 0.01 ? ' · ' : ''}
+                <span>
                   {t('payment.tender.left')}: {formatMoney(String(left))}
-                </>
+                </span>
               ) : null}
               {unbounded && sum <= 0.01 ? (
                 <span>{t('payment.tender.unboundedHint')}</span>

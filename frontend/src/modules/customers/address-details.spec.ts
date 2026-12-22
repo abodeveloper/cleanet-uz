@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addressHeadline, composeAddressDetails, parseAddressDetails, splitFullAddress } from './address-details';
+import { addressHeadline, addressText, composeAddressDetails, parseAddressDetails, splitFullAddress } from './address-details';
 
 describe('manzil tafsiloti ↔ maydonlar', () => {
   it('Kabinet matni ajraladi va qayta yig‘iladi', () => {
@@ -23,5 +23,11 @@ describe('manzil tafsiloti ↔ maydonlar', () => {
       title: 'Uzar ko‘chasi, 62',
       sub: 'Yangi Chashtepa, Sergeli',
     });
+  });
+
+  it('ekranga nuqtasiz chiqadi, saqlashda belgi qoladi', () => {
+    expect(addressText(['Uzar ko‘chasi, 62 · 6-podyezd · Mo‘ljal: Qulay market', null, '6-podyezd'])).toBe(
+      'Uzar ko‘chasi, 62, 6-podyezd, Mo‘ljal: Qulay market',
+    );
   });
 });

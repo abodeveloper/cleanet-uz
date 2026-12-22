@@ -54,7 +54,7 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
               {current.code ? (
                 <span className="ml-1.5 font-mono text-xs text-muted-foreground">{current.code}</span>
               ) : null}
-              <span className="text-muted-foreground"> · {promotionRewardText(current, t, formatMoney)}</span>
+              <span className="ml-1.5 text-muted-foreground">{promotionRewardText(current, t, formatMoney)}</span>
             </span>
           </span>
           <Button

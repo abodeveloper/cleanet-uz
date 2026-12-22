@@ -222,10 +222,9 @@ export function HandoverConfirmDialog({
             </DialogTitle>
             <DialogDescription className="truncate text-xs text-muted-foreground">
               <span className="font-medium text-foreground">№ {orderNumber}</span>
-              {customerName ? ` · ${customerName}` : ''}
-              {' · '}
-              {methodLabel} · {formatMoney(String(full))}
-              {cardName ? ` · ${t('cashHandover.toCard', { name: cardName })}` : ''}
+              {customerName ? `, ${customerName}` : ''}, {methodLabel}{' '}
+              {formatMoney(String(full))}
+              {cardName ? `, ${t('cashHandover.toCard', { name: cardName })}` : ''}
             </DialogDescription>
           </DialogHeader>
         </div>

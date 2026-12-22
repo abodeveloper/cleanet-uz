@@ -50,7 +50,7 @@ export function OrderPromoLine({
         p.gift.givenByName,
       ]
         .filter(Boolean)
-        .join(' · ')
+        .join(', ')
     : p.referral
     ? p.referral.role === 'friend'
       ? t('orderDetail.promo.referralFriend', { name: p.referral.personName ?? '—' })

@@ -9,5 +9,5 @@ export function splitPlaceName(name: string | null | undefined): { primary: stri
     .map((p) => p.trim())
     .filter(Boolean);
   if (parts.length === 0) return null;
-  return { primary: parts[0], secondary: parts.length > 1 ? parts.slice(1).join(' · ') : null };
+  return { primary: parts[0], secondary: parts.length > 1 ? parts.slice(1).join(', ') : null };
 }

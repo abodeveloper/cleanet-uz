@@ -407,6 +407,23 @@ body {
   .table-cards tbody td[data-cell='field']:last-child:has(button, a)::before {
     display: none;
   }
+  /* Bitta «⋯» — nom yonida, o'ng yuqorida: pastda yolg'iz qator bo'lib qolardi. */
+  .table-cards-tidy tbody td[data-empty] {
+    display: none;
+  }
+  .table-cards-tidy tbody td:last-child:has(> button[aria-haspopup='menu']) {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+  .table-cards-tidy tbody tr:has(> td:last-child > button[aria-haspopup='menu']) {
+    & > td[data-cell='mark'] {
+      right: 3.25rem;
+    }
+    & > td[data-cell='title'] {
+      padding-right: 5rem;
+    }
+  }
   .table-cards tbody td[data-cell='field']:last-child:has(button, a) > .flex {
     flex-wrap: wrap;
     justify-content: flex-end;

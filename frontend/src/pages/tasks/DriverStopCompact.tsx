@@ -30,6 +30,7 @@ import {
   type InfoIconTone,
 } from "./taskCardParts";
 import { isDutyActive, useMyDuty } from "@/modules/dispatch";
+import { addressText } from "@/modules/customers/address-details";
 import { PhaseBadge } from "@/pages/operations/logistics/logistics-ui";
 import { ExpandToggle } from "./RouteStopControls";
 import { DriverStopCompactPrimary } from "./DriverStopCompactPrimary";
@@ -83,9 +84,10 @@ export function DriverStopCompact({
     from: routeEstimate?.from ?? null,
   });
   const state = routeStateLabel(t, routeEstimate, (m) => formatRemaining(m, t));
-  const address = [task.customer?.address, task.customer?.addressDetails]
-    .filter(Boolean)
-    .join(", ");
+  const address = addressText([
+    task.customer?.address,
+    task.customer?.addressDetails,
+  ]);
 
   return (
     <Card

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { formatDateTimeShort, formatDateValue, formatMonthYear } from '@/lib/format-date';
+import { formatDateTimeRangeShort, formatDateTimeShort, formatDateValue, formatMonthYear } from '@/lib/format-date';
 import { useLocaleStore } from '@/stores/locale-store';
 
 export function useFormatDate() {
@@ -32,6 +32,13 @@ export function useFormatDate() {
     [locale],
   );
 
+  /** Boshlanish → tugash, bitta qatorga sig'adigan. */
+  const formatRangeCompact = useCallback(
+    (start: string | number | Date, end: string | number | Date) =>
+      formatDateTimeRangeShort(start, end, locale),
+    [locale],
+  );
+
   const formatMonth = useCallback(
     (year: number, monthIndex: number) =>
       formatMonthYear(year, monthIndex, locale),
@@ -43,6 +50,7 @@ export function useFormatDate() {
     formatDateAbsolute,
     formatDateTime,
     formatDateTimeCompact,
+    formatRangeCompact,
     formatMonth,
     locale,
   };

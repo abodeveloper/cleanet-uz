@@ -191,10 +191,9 @@ export function OnSiteRewashDialog({
                         }`}
                       >
                         <span>
-                          <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+                          <span className="mr-2 whitespace-nowrap font-mono text-xs text-muted-foreground">
                             {formatShortId(item.shortId)}
                           </span>
-                          {' · '}
                           {item.service?.name ?? '—'}
                         </span>
                         {selected && (

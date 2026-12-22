@@ -127,8 +127,7 @@ export function ItemFoundDialog({
                   {name || measure ? (
                     <p className="mt-1.5 truncate text-sm text-muted-foreground">
                       <span className="font-medium text-foreground">{name}</span>
-                      {name && measure ? ' · ' : null}
-                      {measure}
+                      {measure ? <span className={name ? 'ml-2' : undefined}>{measure}</span> : null}
                     </p>
                   ) : null}
                 </div>

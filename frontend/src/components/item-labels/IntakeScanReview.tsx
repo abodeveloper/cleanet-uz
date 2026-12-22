@@ -299,7 +299,7 @@ export function IntakeRemainingList({ items }: { items: LabelChecklistItem[] }) 
               <span className="min-w-0 truncate text-white/70">
                 {[itemNameFromService(item.serviceName, item.itemName), itemMeasure(item, t)]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(', ')}
               </span>
             </li>
           ))}
@@ -314,7 +314,7 @@ function itemTitle(
   t: (key: string, params?: Record<string, string | number>) => string,
 ) {
   return (
-    [itemNameFromService(item.serviceName, item.itemName), itemMeasure(item, t)].filter(Boolean).join(' · ') ||
+    [itemNameFromService(item.serviceName, item.itemName), itemMeasure(item, t)].filter(Boolean).join(', ') ||
     `№ ${item.shortId}`
   );
 }
@@ -331,8 +331,7 @@ export function ItemFacts({ item }: { item: IntakeCheckItem }) {
       {name || measure ? (
         <p className="text-base font-semibold">
           {name}
-          {name && measure ? <span className="text-muted-foreground"> · </span> : null}
-          {measure}
+          {measure ? <span className={cn(name && 'ml-2', 'text-muted-foreground')}>{measure}</span> : null}
         </p>
       ) : null}
       {item.customerName ? (
@@ -387,7 +386,7 @@ export function AcceptedRow({
   const { t } = useTranslation();
   const facts = [itemNameFromService(item.serviceName, item.itemName), itemMeasure(item, t)]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
   return (
     <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5" aria-live="polite">
       <CheckCircle2

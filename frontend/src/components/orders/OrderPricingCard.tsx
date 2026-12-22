@@ -439,7 +439,7 @@ export function OrderPricingCard({
                           <span className="truncate">
                             {serviceName ?? rule.serviceName ?? rule.serviceId}
                             {threshold > 0
-                              ? ` · ${t('orderDetail.discount.ruleFrom', {
+                              ? `, ${t('orderDetail.discount.ruleFrom', {
                                   min: formatNumber(threshold),
                                   unit,
                                 })}`

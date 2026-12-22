@@ -169,7 +169,7 @@ function OrderSheet({
   const { formatDateTimeCompact } = useFormatDate();
   const urgentReason = order.isUrgent ? order.urgentReason?.trim() : '';
   const phone = order.customer?.phoneNumber;
-  const title = `№ ${order.orderNumber} · ${order.customer?.fullName ?? '—'}`;
+  const title = `№ ${order.orderNumber}, ${order.customer?.fullName ?? '—'}`;
   const actionClass = 'h-12 w-full justify-start gap-3 px-4 text-[15px] font-normal';
 
   return (
