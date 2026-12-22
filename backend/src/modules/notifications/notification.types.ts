@@ -14,6 +14,8 @@ export interface RoutedNotification {
    * bajaruvchining o'z vazifasi haqidagi xabar hech qachon o'chmaydi.
    */
   watch?: boolean;
+  /** Telegram tugmasi matni — `data.url` sahifasini ochadi (`staffLinkButton`). */
+  button?: string;
 }
 
 // Router ishlab chiqaradigan tashqi xabar (mijozga SMS/Telegram).

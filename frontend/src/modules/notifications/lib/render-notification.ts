@@ -4,7 +4,7 @@ import { tierLines } from '@/modules/incentives/tier-text';
 import { useFormatDate } from '@/i18n/useFormatDate';
 import { formatNumber } from '@/lib/number-format';
 import { moneyPlaceLabel } from '../../money/place-label';
-import { formatRemaining, whenLabel } from './notification-format';
+import { formatHours, formatRemaining, whenLabel } from './notification-format';
 import {
   cardTimeWindow,
   describeTimeWindow,
@@ -290,6 +290,10 @@ export function useRenderNotification() {
     if (typeof data.orderNumber === 'number') params.n = data.orderNumber;
     if (typeof data.minutes === 'number') {
       params.remaining = formatRemaining(data.minutes, t);
+    }
+    // Quritish soatda aytiladi («24 soat»), «1 kun» emas.
+    if (typeof data.dryingMinutes === 'number') {
+      params.drying = formatHours(data.dryingMinutes, t);
     }
     // Past baho sababi — kod, nomi foydalanuvchi tilida.
     if (typeof data.ratingReason === 'string' && data.ratingReason) {

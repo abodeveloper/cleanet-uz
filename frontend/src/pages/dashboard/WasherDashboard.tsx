@@ -1,6 +1,4 @@
 import {
-  ClipboardList,
-  ListChecks,
   Droplets,
   CheckCircle2,
   Sparkles,
@@ -12,6 +10,7 @@ import {
   DashboardHero,
   MetricCard,
   MyTodayCard,
+  WorkTodayCard,
   MyStatsHeading,
   MyEarningsCards,
 } from './_components';
@@ -30,28 +29,12 @@ export function WasherDashboard() {
         title={t('dashboard.welcome.title', { name })}
         subtitle={t('dashboard.washer.heroSubtitle')}
         icon={Droplets}
-        cta={{ to: '/workshop/wash', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
       />
+      <WorkTodayCard />
       {/* Rag'bat va qayta yuvish — bir qatorli xulosa; batafsil «Natijalarim» da. */}
       <MyTodayCard />
 
-      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard
-          label={t('dashboard.metric.queue')}
-          value={tasks?.queuedItems ?? 0}
-          hint={t('dashboard.metricHints.queue')}
-          icon={ListChecks}
-          tone="blue"
-          to="/workshop/wash"
-        />
-        <MetricCard
-          label={t('dashboard.metric.inProgress')}
-          value={tasks?.washingItems ?? 0}
-          hint={t('dashboard.metricHints.inProgress')}
-          icon={Droplets}
-          tone="teal"
-          to="/workshop/wash"
-        />
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4">
         <MetricCard
           label={t('dashboard.metric.washedToday')}
           value={tasks?.doneToday ?? 0}

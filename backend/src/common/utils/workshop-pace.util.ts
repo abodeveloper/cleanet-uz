@@ -110,6 +110,30 @@ export function addWorkMinutes(
   return new Date(at + left);
 }
 
+/**
+ * Shuncha ish daqiqasi OLDIN — `addWorkMinutes` ning teskarisi. 0 daqiqada ham
+ * payt ish vaqtiga tushiriladi: tungi 03:00 gacha boshlash — kechagi smena oxiri.
+ */
+export function subtractWorkMinutes(
+  clock: WorkClock,
+  to: Date,
+  minutes: number,
+): Date {
+  let left = Math.max(0, minutes) * MINUTE;
+  if (!clock.hours && !clock.calendar) return new Date(to.getTime() - left);
+  let at = to.getTime();
+  let date = workDateOf(to);
+  for (let i = 0; i < MAX_DAYS; i++, date = addDays(date, -1)) {
+    const shift = shiftOf(clock, date);
+    if (!shift || shift[0] >= at) continue;
+    at = Math.min(at, shift[1]);
+    if (at - left >= shift[0]) return new Date(at - left);
+    left -= at - shift[0];
+    at = shift[0];
+  }
+  return new Date(at - left);
+}
+
 /** Qaysi ish: yuvish, quritish, qadoqlash yoki qo'shimcha ish (nomi bo'yicha — `id` har turda boshqa). */
 export type PaceJob = 'wash' | 'pack' | 'dry' | `work:${string}`;
 export const paceWork = (name: string): PaceJob => `work:${workKey(name)}`;

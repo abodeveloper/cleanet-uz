@@ -17,6 +17,7 @@ the reasons («why», rejected variants) are in [ADR 0006](../../decisions/0006-
 | [physical-slots.md](physical-slots.md) | `field_rules`, `packaging_racks`, drying/workshop/warehouse place layouts, slot pickers and suggestions |
 | [warehouse-and-location.md](warehouse-and-location.md) | warehouse page and counts, `stored_at`, retrieval date, item trace, `resolveOrderPhysicalState` |
 | [wash-lines.md](wash-lines.md) | wash lines («Rotor», «Nozik buyumlar»), who sees which queue, a worker who both washes and packs, the item's current step (`itemStepOf`) and «Uzoq turib qoldi» |
+| [start-order.md](start-order.md) | the order of a worker's queue (latest start, four groups), the home block `WorkTodayCard`, the two «what to start» messages |
 | [extra-works.md](extra-works.md) | extra work per category («Dazmol», «Chang qoqish», «Ilish»): its queue, gates, who does it, worker and driver pay |
 | [timings-and-readiness.md](timings-and-readiness.md) | `timing-rules.ts`, drying queue, reminders, `company-readiness.ts`, `assertCanWork`, the owner checklist |
 

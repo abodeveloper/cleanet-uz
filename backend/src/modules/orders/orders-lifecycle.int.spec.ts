@@ -6,6 +6,11 @@ import { workshopRecipients } from '../../common/utils/workshop-worker';
 import { OrderQueryService } from './order-query.service';
 import { ItemWorksService } from './item-works.service';
 import { WorkshopLinesService } from './workshop-lines.service';
+import { WorkshopTodayService } from './workshop-today.service';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
+import { NotificationSchedulerService } from '../notifications/notification-scheduler.service';
+import type { RoutedNotification } from '../notifications/notification.types';
+import { businessDateKey } from '../../common/utils/business-time.util';
 import { OrderItemWork } from '../../entities/order-item-work.entity';
 import { PromotionsService } from '../promotions/promotions.service';
 import { ReferralRewardsService } from '../promotions/referral-rewards.service';
@@ -4409,6 +4414,137 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       expect(await mine(nodira)).toEqual(['Dazmol']);
       expect(await queue(nodira, 'pack', 'queue')).not.toContain(chair.id);
       await repo.update(PIECE_SERVICE, { addons });
+    });
+
+    it('navbat «qachongacha boshlash kerak» tartibida; bosh sahifa soni navbat bilan bir xil', async () => {
+      const orders = ds.getRepository(Order);
+      const items = ds.getRepository(OrderItem);
+      const day = (n: number) => new Date(Date.now() + n * 86_400_000);
+      const make = async (order: object, count = 1) => {
+        const id = await newOrder(
+          Array.from({ length: count }, () => ({ area: 2 })),
+        );
+        await orders.update(id, order);
+        await items.update({ orderId: id }, { itemStatus: S.QUEUED });
+        return (await itemsOf(id)).map((i) => i.id);
+      };
+      // Eng eskisi — muddati yo'q; keyin kelganlari undan oldinga o'tadi.
+      const [none] = await make({ promisedAt: null });
+      const far = await make({ promisedAt: day(9) }, 2);
+      const [near] = await make({ promisedAt: day(5) });
+      const [late] = await make({ promisedAt: day(-2) });
+      const [urgent] = await make({ promisedAt: day(9), isUrgent: true });
+      const page = (user: AuthUser, extra: object) =>
+        asUser(user, () =>
+          query.findWorkQueue(user, {
+            department: 'wash',
+            stage: 'queued',
+            limit: 100,
+            ...extra,
+          } as never),
+        );
+      const whole = (await page(washer, {})) as unknown as {
+        data: { id: string; start: { group: string; startBy: string | null } }[];
+        meta: { total: number };
+        groups: Record<string, number>;
+      };
+      const ids = whole.data.map((i) => i.id);
+      const own = ids.filter((i) =>
+        [none, near, late, urgent, ...far].includes(i),
+      );
+      expect(own.slice(0, 3)).toEqual([urgent, late, near]);
+      expect(own.slice(3, 5).sort()).toEqual([...far].sort());
+      expect(own[5]).toBe(none);
+      expect(ids.indexOf(far[1]) - ids.indexOf(far[0])).toBe(1);
+      const card = (id: string) => whole.data.find((i) => i.id === id)!.start;
+      expect(card(late).group).toBe('overdue');
+      // Ish vaqti saqlanmagan — soat aytilmaydi.
+      expect(card(near)).toMatchObject({ group: 'later', startBy: null });
+      // Guruh sonlari butun navbatniki; sahifalar tartibni buzmaydi.
+      expect(Object.values(whole.groups).reduce((a, b) => a + b, 0)).toBe(
+        whole.meta.total,
+      );
+      const second = await page(washer, { limit: 2, page: 2 });
+      expect((second.data as { id: string }[]).map((i) => i.id)).toEqual(
+        ids.slice(2, 4),
+      );
+      expect((second as unknown as typeof whole).groups).toEqual(whole.groups);
+
+      const works = new ItemWorksService(
+        ds,
+        new TenantService(),
+        activityLog,
+        {} as never,
+        {} as never,
+      );
+      const floor = new WorkshopLinesService(
+        ds,
+        new TenantService(),
+        query,
+        works,
+      );
+      const today = new WorkshopTodayService(ds, new TenantService());
+      for (const user of [washer, nodira, vali]) {
+        const [home, menu] = await Promise.all([
+          asUser(user, () => today.mine(user)),
+          asUser(user, () => floor.mine(user)),
+        ]);
+        const total = home.groups.reduce((sum, g) => sum + g.count, 0);
+        expect(total).toBe(
+          menu.flatMap((l) => l.steps).reduce((sum, x) => sum + x.waiting, 0),
+        );
+        expect(home.hand.count).toBe(menu.reduce((n, l) => n + l.hand, 0));
+        for (const place of home.groups.flatMap((g) => g.places)) {
+          expect(
+            menu
+              .find((l) => l.id === place.lineId)
+              ?.steps.map((x) => x.key),
+          ).toContain(place.stepKey);
+        }
+      }
+      expect(
+        (await asUser(washer, () => today.mine(washer))).first?.itemId,
+      ).toBe(ids[0]);
+
+      // Eslatma: soni bosh sahifa bilan bir xil, kuniga bir marta.
+      const sent: RoutedNotification[] = [];
+      const reminders = Object.assign(
+        Object.create(NotificationSchedulerService.prototype),
+        {
+          itemRepo: items,
+          reminderRepo: ds.getRepository(NotificationReminder),
+          notifications: {
+            deliver: (_: string, list: RoutedNotification[]) =>
+              Promise.resolve(void sent.push(...list)),
+          },
+        },
+      ) as {
+        workshopStartFor(id: string, at: object): Promise<void>;
+      };
+      const now = new Date();
+      const tick = (morning: boolean, late: boolean) =>
+        reminders.workshopStartFor(COMPANY, {
+          now,
+          today: businessDateKey(now),
+          morning,
+          late,
+        });
+      const home = await asUser(washer, () => today.mine(washer));
+      await tick(true, false);
+      const mine = sent.filter((n) => n.recipientId === washer.userId);
+      expect(mine).toHaveLength(1);
+      expect(mine[0].data).toMatchObject({
+        count: home.due,
+        url: expect.stringContaining('/workshop/line/') as string,
+      });
+      // Bugungi ishi yo'q odamga xabar ham, kalit ham yo'q.
+      const idle = await asUser(vali, () => today.mine(vali));
+      expect(sent.some((n) => n.recipientId === vali.userId)).toBe(
+        idle.due > 0,
+      );
+      const before = sent.length;
+      await tick(true, false);
+      expect(sent).toHaveLength(before);
     });
   });
 });

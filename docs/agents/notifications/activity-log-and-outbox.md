@@ -123,6 +123,8 @@ Practical rules:
 - A retry never duplicates a message: a partial unique index on
   `notifications.source_activity_id` enforces it in the database. A new internal message
   path must pass that key.
+- Workshop «what to start» messages (`workshop_start_today`, `workshop_start_late`): rules in
+  [../workshop/start-order.md](../workshop/start-order.md). Staff Telegram gets a button to the page (`staffLinkButton`).
 - Timed reminders (scheduler) do NOT go through the outbox: they come from time, not an
   event, and dedupe with their own `claim()` key.
 - **One message per person per kind per scan** (2026-11-23, owner: "bir paytda bo'lsa ham

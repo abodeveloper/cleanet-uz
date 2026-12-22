@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/utils/item-step.util.ts`, `frontend/src/modules/services/wash-lines.ts`, `frontend/src/pages/WashLinePage.tsx`, `frontend/src/pages/ServicesPage.tsx` (`?edit=`), `backend/src/common/utils/workshop-worker.ts`, `backend/src/common/utils/workshop-labor.util.ts`, `backend/src/modules/services/wash-lines.service.ts`, `backend/src/migrations/1798100000000-MultiJobPolicy.ts`, `frontend/src/pages/WashLinesPage.tsx`, `frontend/src/pages/WorkshopLinePage.tsx`, `backend/src/modules/operations/operations.service.ts`
 Guard specs: `backend/src/common/utils/item-step.util.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Yuvish bo'limlari va xodim ishlari»), `backend/src/common/utils/workshop-labor.util.spec.ts`
-Last verified: 2026-12-20
+Last verified: 2026-12-22
 
 Why (owner, 2026-12-08): carpets go to the rotor, curtains, pillows and toys go elsewhere, yet
 everything was one queue. In the second place ONE person often washes, irons and packs.
@@ -173,7 +173,8 @@ Every item had one flat limit (1.5 h in work, 3 h waiting) and the AI check had 
   dialog, `?split=1`), overdue, or may miss the deadline. The forecast (`earliestReady`) is a LOWER bound — remaining
   norms + drying, no queueing, unknown work = 0 — so it warns only when the order really cannot make it. The menu badge =
   the rows of «E’tibor kerak» on that page; a line's «N ta masala» = the rows on its «Asosiy».
-- No push notifications for these signals: the approved plan has only the screens.
+- No push notifications for these signals: they are the manager's screens. The WORKER gets two
+  messages: [start-order.md](start-order.md).
 
 ## Why items wait — «AI xulosasi» (owner, 2026-12-20)
 The last block of «Asosiy» (`LineBriefCard`, `GET /ai/insights/workshop?washLine=`). «E’tibor kerak» says what is wrong NOW;

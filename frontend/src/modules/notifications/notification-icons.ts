@@ -1,4 +1,6 @@
 import {
+  Hourglass,
+  ListChecks,
   DoorOpen,
   Navigation,
   KeyRound,
@@ -181,6 +183,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   promise_deadline_prior: CalendarClock,
   promise_deadline_today: CalendarClock,
   promise_deadline_overdue: AlertTriangle,
+  workshop_start_today: ListChecks,
+  workshop_start_late: Hourglass,
   // Qayta qo'ng'iroq
   followup_reminder: PhoneCall,
   // Sifat nazorati
@@ -384,6 +388,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   promise_deadline_prior: 'warning',
   promise_deadline_today: 'warning',
   promise_deadline_overdue: 'danger',
+  workshop_start_late: 'warning',
   subscription_expiring: 'warning',
   sms_balance_low: 'warning',
   sms_balance_empty: 'danger',

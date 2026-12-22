@@ -813,6 +813,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Operator va rahbar',
         when: 'Muddat o‘tib, buyurtma hali tayyor bo‘lmaganda (har kuni)',
       },
+      {
+        id: 'workshop_start_today',
+        text: 'Bugun nimani boshlash kerak',
+        who: 'Tsex xodimlari, har kimga o‘z ishi bo‘yicha',
+        when: 'Har kuni ertalab, boshlanishi kerak bo‘lgan buyum bo‘lsa',
+      },
+      {
+        id: 'workshop_start_late',
+        text: 'Buyum hali boshlanmagan',
+        who: 'Shu ishni qiladigan tsex xodimlari',
+        when: 'Muddatga ulgurish uchun boshlash vaqtiga 2 soat qolganda, kuniga bir marta',
+      },
     ],
   },
   {
@@ -1791,6 +1803,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   promise_deadline_prior: 'promise',
   promise_deadline_today: 'promise',
   promise_deadline_overdue: 'promise',
+  workshop_start_today: 'promise',
+  workshop_start_late: 'promise',
 
   followup_reminder: 'followup',
   bot_order_request: 'followup',

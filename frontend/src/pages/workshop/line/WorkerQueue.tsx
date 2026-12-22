@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import type { WorkshopLineStep } from '@/modules/item-works';
 import type { QueueItem } from '@/modules/orders';
 import { QueueItemCard } from '@/pages/tasks/TaskCards';
+import { StageHeading, StartGroups } from './StartGroups';
 import {
   phoneFourTabs,
   taskMainTabsCountBadge,
@@ -180,13 +181,10 @@ function StagePanel({
   const { period, dateFrom, dateTo } = filters.filters;
   const active = stage === WORK_STAGES[side].active;
   const params = { ...filters.params, stage, department: side, ...lineParam(lineId) };
-  const cards = (items: QueueItem[]) => (
-    <div className="space-y-4">
-      {items.map((item) => (
-        <QueueItemCard key={item.id} item={item} laborRole={side === 'wash' ? 'washer' : 'packager'} handPath={handPath} onStarted={onStarted} />
-      ))}
-    </div>
+  const card = (item: QueueItem) => (
+    <QueueItemCard key={item.id} item={item} laborRole={side === 'wash' ? 'washer' : 'packager'} handPath={handPath} onStarted={onStarted} />
   );
+  const cards = (items: QueueItem[]) => <div className="space-y-4">{items.map(card)}</div>;
   return (
     <div className="space-y-4">
       <PaginatedListView<QueueItem>
@@ -218,8 +216,14 @@ function StagePanel({
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearAll}
       >
-        {(items) => {
-          if (!active) return cards(items);
+        {(items, list) => {
+          if (!active) {
+            return (
+              <StartGroups items={items} startOf={(i) => i.start} list={list}>
+                {card}
+              </StartGroups>
+            );
+          }
           const isMine = (i: QueueItem) => Boolean(side === 'wash' ? i.isMyWash : i.isMyPackaging);
           const mine = items.filter(isMine);
           const joinable = items.filter((i) => !isMine(i));
@@ -243,14 +247,5 @@ function StagePanel({
         }}
       </PaginatedListView>
     </div>
-  );
-}
-
-function StageHeading({ title, count }: { title: string; count: number }) {
-  return (
-    <h2 className="text-sm font-semibold text-foreground">
-      {title}
-      <span className="ml-2 text-muted-foreground tabular-nums">({count})</span>
-    </h2>
   );
 }

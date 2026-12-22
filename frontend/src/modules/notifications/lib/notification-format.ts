@@ -33,6 +33,16 @@ export function formatRemaining(minutes: number, t: TFn): string {
     : t('notif.fmt.daysHours', { d: days, h: hours });
 }
 
+/** Soat va daqiqa, kunga aylantirmasdan: «24 soat», «1 soat 30 daqiqa». */
+export function formatHours(minutes: number, t: TFn): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return t('notif.fmt.minutes', { n: m });
+  return m
+    ? t('notif.fmt.hoursMinutes', { h, m })
+    : t('notif.fmt.hours', { n: h });
+}
+
 // Belgilangan vaqt: "Bugun 21:00" / "Ertaga 09:00" / to'liq sana+vaqt.
 export function whenLabel(
   iso: string,
