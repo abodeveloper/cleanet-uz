@@ -44,6 +44,8 @@ import { SalesFollowUpConversionHandler } from './sales-follow-up-conversion.han
   exports: [
     FollowUpsService,
     CustomerCallLogsService,
+    // AI yordamchi «ochiq shikoyatlar» ni shundan o'qiydi.
+    QualityComplaintsService,
     // Navbat moduli shu handler'larni yig'adi.
     QualityFollowUpHandler,
     SalesFollowUpConversionHandler,

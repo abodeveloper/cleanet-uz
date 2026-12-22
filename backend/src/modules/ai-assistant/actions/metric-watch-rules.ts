@@ -1,3 +1,4 @@
+import { toLatin } from '../../driver-tracking/geo-place-rules';
 import type { BusinessDay } from '../analytics/business-stats-rules';
 
 /**
@@ -161,7 +162,12 @@ export type MetricWatchRequest = {
  * yo'nalish yo'q, yoki «xabar ber» niyati yo'q).
  */
 export function parseMetricWatch(message: string): MetricWatchRequest | null {
-  const text = message.toLowerCase();
+  const lower = message.toLowerCase();
+  // «бугунги тушум 1 млн дан ошса айт» — lotin nusxasida.
+  return readMetricWatch(lower) ?? readMetricWatch(toLatin(lower));
+}
+
+function readMetricWatch(text: string): MetricWatchRequest | null {
   if (!NOTIFY.test(text)) return null;
   const metric = detectMetric(text);
   if (!metric) return null;

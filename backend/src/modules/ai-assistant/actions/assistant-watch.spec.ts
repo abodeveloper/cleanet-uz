@@ -2,7 +2,7 @@ import { NOTIFICATION_MESSAGE_KEYS } from '../../notifications/notification-mess
 import { topicForType } from '../../notifications/notification-topics';
 import { watchLevelForType } from '../../notifications/notification-levels';
 import { notificationEmoji } from '../../notifications/notification-emoji';
-import { parseWatchRequest, ACTION_QUESTION } from './assistant-actions';
+import { parseWatchRequest, isActionRequest } from './assistant-actions';
 import { AssistantWatchService } from './assistant-watch.service';
 
 /**
@@ -45,11 +45,9 @@ describe('AI yordamchi — buyurtma kuzatuvi', () => {
 
   it('kuzatuv so‘rovi amal deb tanilad', () => {
     expect(
-      ACTION_QUESTION.test(
-        'shu 151 buyurtma yana 1 daqiqa tursa menga xabar ber',
-      ),
+      isActionRequest('shu 151 buyurtma yana 1 daqiqa tursa menga xabar ber'),
     ).toBe(true);
-    expect(ACTION_QUESTION.test('#151 holati o‘zgarsa ogohlantir')).toBe(true);
+    expect(isActionRequest('#151 holati o‘zgarsa ogohlantir')).toBe(true);
   });
 
   it('bildirishnoma tizimiga ulangan; shaxsiy daraja bilan FILTRLANMAYDI (o‘z iltimosi)', () => {

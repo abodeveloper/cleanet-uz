@@ -61,6 +61,9 @@ const TOOL_AREA: Record<string, DataArea> = {
   follow_ups_queue: 'customers',
   order_requests_queue: 'customers',
   quality_stats: 'customers',
+  complaints_open: 'customers',
+  promotions_report: 'customers',
+  sms_account: 'customers',
 
   finance_summary: 'money',
   finance_income_period: 'money',

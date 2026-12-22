@@ -96,16 +96,14 @@ describe('AssistantDataToolsService', () => {
       ]),
   };
   const alertOrderWatches = {
-    listOpen: jest
-      .fn()
-      .mockResolvedValue([
-        {
-          id: 'w1',
-          orderNumber: 15,
-          kind: 'changes',
-          dueAt: '2026-11-20T10:00:00Z',
-        },
-      ]),
+    listOpen: jest.fn().mockResolvedValue([
+      {
+        id: 'w1',
+        orderNumber: 15,
+        kind: 'changes',
+        dueAt: '2026-11-20T10:00:00Z',
+      },
+    ]),
   };
   const alertMetricWatches = { listOpen: jest.fn().mockResolvedValue([]) };
 
@@ -137,6 +135,7 @@ describe('AssistantDataToolsService', () => {
     businessStats as never,
     businessForecast as never,
     explore,
+    { run: jest.fn() } as never,
     alertReminders as never,
     alertOrderWatches as never,
     alertMetricWatches as never,
@@ -365,7 +364,7 @@ describe('AssistantDataToolsService', () => {
     ]);
     expect(results[0].ok).toBe(true);
     expect(results[0].summary).toContain('Karimov Ali');
-    expect(results[0].summary).toContain('***4567');
+    expect(results[0].summary).toContain('…4567');
     expect(results[0].summary).not.toContain('901234567');
     expect(results[0].links?.some((l) => l.href === '/customers/cust-9')).toBe(
       true,
@@ -712,7 +711,7 @@ describe('AssistantDataToolsService', () => {
       expect(orderQuery.findAll.mock.calls.at(-1)?.[0]).toMatchObject({
         customerId: 'c1',
       });
-      expect(r.summary).toContain('***3333');
+      expect(r.summary).toContain('…3333');
       expect(r.summary).not.toContain('901113333');
       expect(r.summary).toContain('Qarzi: 40 000');
       expect(r.summary).toContain('o‘rtacha 4.5');

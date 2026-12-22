@@ -50,11 +50,11 @@ export class AiAssistantLog {
   @Column({ name: 'answer', type: 'text', nullable: true })
   answer: string | null;
 
-  /** Qidiruv rejimi: semantic | lexical. */
+  /** Qidiruv rejimi va belgilar: `semantic+tools+pfail+ui:…`. */
   @Column({
     name: 'retrieval_mode',
     type: 'varchar',
-    length: 20,
+    length: 80,
     nullable: true,
   })
   retrievalMode: string | null;

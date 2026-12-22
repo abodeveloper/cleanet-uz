@@ -4,6 +4,7 @@ import {
   ExpenseCategory,
   UserRole,
 } from '../../../common/enums';
+import { foldText } from './action-text.util';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import {
   METRIC_LABEL_UZ,
@@ -166,25 +167,48 @@ export const ACTION_TOKEN_TTL_SEC = 15 * 60;
 /** Shoshilinch qilish so‘rovi — buyurtma raqami bilan birga bo‘lsa model shart emas. */
 /** «#9 ni shoshilinchdan olib tashla», «shoshilinchlikni bekor qil». */
 export const URGENT_CLEAR_INTENT =
-  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|kerak emas|o[‘'`’]?chir)|шошилинч\S*.{0,25}(олиб ташла|чиқар|бекор)|(снять|убрать|отменить) срочн|срочност\S* (снять|убрать|отменить)|(unmark|remove) urgent/;
+  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|kerak emas|o[‘'`’]?chir)|(снять|убрать|отменить|сними|убери|отмени) срочн|срочност\S* (снять|убрать|отменить)|(unmark|remove) urgent/;
 
+/**
+ * Faqat BUYRUQ («shoshilinch qil»), xabar emas: «qilgan», «qilingan» — savol.
+ * Yalang'och «срочн» rad etilgan: «сколько срочных заказов?» savoliga ham
+ * «buyurtma raqami aytilmagan» deb javob berilardi (2026-12-22).
+ */
 export const URGENT_INTENT =
-  /shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|шошилинч|срочн|mark (it )?urgent/;
+  /shoshilinch(ga|ka)?\s+(qil(?!gan|ingan|in|di)|ol(?!gan|ingan|di)|o[‘'`’]?tkaz(?!il|gan)|utkaz(?!il|gan)|qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan)|aylantir(?!il|gan))|(сделай|сделать|отметь|пометь|поставь|переведи).{0,40}срочн|mark (it )?urgent|make .{0,20}urgent/;
 
 /** «… bo'lsa xabar ber» — kuzatuv so'rovi (raqam bilan birga bo'lsa model shart emas). */
 export const WATCH_INTENT =
-  /xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me/;
+  /xabar ber|xabar qil|ogohlantir(?!ish)|kuzat(?!uv|ish)|сообщи|уведоми|дай знать|notify me|let me know|alert me/;
 
 /** Haydovchi biriktirish — raqam + niyat aniq bo‘lsa model shart emas. */
 export const ASSIGN_DRIVER_INTENT =
-  /biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач.*водител/i;
+  /biriktir(?!il|gan)|tayinla(?!n|gan)|haydovchi\S*\s+(\S+\s+){0,3}(qo[‘'`’]?y|ber|yubor)(ing|gin|ib ber)?(?![\p{L}‘'`’])|assign(ing)? (a )?driver|назнач\S*.{0,30}водител/iu;
 
 /**
  * Amal so‘ralgan savol. Faqat shunda taklif bosqichi ishlaydi: oddiy savolga
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
+ * Tekshirish — `isActionRequest` (kirillcha ham).
  */
-export const ACTION_QUESTION =
-  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|o[‘'`’]?chir)|снять срочн|убрать срочн|unmark urgent|izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
+const ACTION_QUESTION =
+  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat(?!ma)|yodimga sol|xabar yubor(?!il|gan)|xabar yoz(?!il|gan)|yozib qo[‘'`’]?y|(ga|ka|qa) ayt(ib qo[‘'`’]?y)?(?![a-z])|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|qo[‘'`’]?ng[‘'`’]?iroq(ni|lar)? (qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan))|eslatma qo[‘'`’]?y(?!il|gan)|rejalashtir(?!il|gan)|запланируй|запланировать|schedule (a )?call|remind me/;
+
+/** «Qarzdorlarni menga ayt» — ma'lumot so'rovi, xodimga xabar emas. */
+const TELL_ME = /(menga|bizga)\s+ayt(ib)?\S*(\s+ber\S*)?/g;
+
+/** Xodim biror ISHNI bajarishni so'rayaptimi (kirill, lotin, ruscha, inglizcha). */
+export function isActionRequest(message: string): boolean {
+  const folded = foldText(message).replace(TELL_ME, ' ');
+  const lower = message.toLowerCase().replace(TELL_ME, ' ');
+  return [
+    ACTION_QUESTION,
+    URGENT_INTENT,
+    URGENT_CLEAR_INTENT,
+    WATCH_INTENT,
+    ASSIGN_DRIVER_INTENT,
+    ALERT_STOP_INTENT,
+  ].some((re) => re.test(folded) || re.test(lower));
+}
 
 export type MarkUrgentParams = {
   orderId: string;
@@ -523,8 +547,28 @@ export function describeResultUz(r: AssistantActionResult): string {
       return `№ ${r.orderNumber} buyurtma ochildi — ${r.customerName}`;
     case 'cancel_order':
       return `№ ${r.orderNumber} buyurtma bekor qilindi`;
-    default:
-      return 'Bajarildi';
+    case 'mark_urgent':
+      return r.cleared
+        ? `№ ${r.orderNumber} endi shoshilinch emas`
+        : `№ ${r.orderNumber} shoshilinchga olindi`;
+    case 'schedule_call':
+      return r.scheduled
+        ? `${r.scheduled} ta qo‘ng‘iroq rejalashtirildi`
+        : 'Qo‘ng‘iroq rejalashtirilmadi — mijozda ochiq murojaat bor';
+    case 'watch_order':
+      return `№ ${r.orderNumber} kuzatuvga olindi`;
+    case 'assign_driver':
+      return `№ ${r.orderNumber} ga ${r.driverName} biriktirildi`;
+    case 'add_order_note':
+      return `№ ${r.orderNumber} izohiga yozildi`;
+    case 'remind_me':
+      return `Eslatma qo‘yildi — ${tashkentWhen(r.dueAt)}`;
+    case 'message_staff':
+      return `${r.staffName} ga xabar yuborildi`;
+    case 'watch_metric':
+      return 'Kuzatuv qo‘yildi';
+    case 'stop_metric_watch':
+      return `${r.stopped} ta eslatma yoki kuzatuv o‘chirildi`;
   }
 }
 
@@ -556,7 +600,7 @@ export function parseWatchRequest(message: string): {
   minutes: number;
   requested?: number;
 } {
-  const text = message.toLowerCase();
+  const text = `${message.toLowerCase()} ${foldText(message)}`;
   const kind = /o[‘'`’]?zgar|uzgar|keyingi bosqich|измени|перейд|change/.test(
     text,
   )
@@ -604,11 +648,21 @@ export function actionsForRole(role: UserRole): AssistantActionType[] {
  * sana yo‘q, noto‘g‘ri yoki o‘tmishda bo‘lsa — ertaga 10:00.
  * Bir yildan uzoq sana qabul qilinmaydi (modelning xato yili).
  */
-export function resolveCallTime(raw: unknown, now = new Date()): Date {
-  const tomorrow = tashkentAt(addDays(tashkentDate(now), 1), 10);
+export function resolveCallTime(
+  raw: unknown,
+  now = new Date(),
+  /** Xodim aytgan soat `HH:MM` — ilgari tashlanib, doim 10:00 qo'yilardi. */
+  time?: string,
+): Date {
+  const hhmm = time && /^\d{2}:\d{2}$/.test(time) ? time : '10:00';
+  const today = tashkentDate(now);
+  // Kun aytilmay soat aytilsa — shu soat hali kelmagan bo'lsa bugun.
+  const sameDay = tashkentAt(today, hhmm);
+  if (time && raw == null && sameDay > now) return sameDay;
+  const tomorrow = tashkentAt(addDays(today, 1), hhmm);
   if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw))
     return tomorrow;
-  const at = tashkentAt(raw, 10);
+  const at = tashkentAt(raw, hhmm);
   if (Number.isNaN(at.getTime())) return tomorrow;
   if (at.getTime() <= now.getTime()) return tomorrow;
   if (at.getTime() - now.getTime() > 366 * 24 * 3600_000) return tomorrow;
@@ -626,8 +680,8 @@ function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function tashkentAt(day: string, hour: number): Date {
-  return new Date(`${day}T${String(hour).padStart(2, '0')}:00:00+05:00`);
+function tashkentAt(day: string, hhmm: string): Date {
+  return new Date(`${day}T${hhmm}:00+05:00`);
 }
 
 /**
@@ -725,7 +779,7 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'schedule_call') {
     return `${a.params.customers.length} ta mijozga qo‘ng‘iroq rejalashtirish (${a.params.customers
       .map((c) => c.name)
-      .join(', ')})`;
+      .join(', ')}) — ${tashkentWhen(a.params.scheduledAt)}`;
   }
   if (a.type === 'assign_driver') {
     return `№ ${a.params.orderNumber} buyurtmaga haydovchi biriktirish: ${a.params.driverName}`;
@@ -792,96 +846,4 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   return p.requestedMinutes
     ? `${base} — so‘ralgan ${p.requestedMinutes} daqiqa chegaradan tashqarida (${WATCH_MIN_MINUTES} daqiqa … ${WATCH_MAX_MINUTES / 1440} kun), shuni ayting`
     : base;
-}
-
-/**
- * Aniq so'rovdan MODELSIZ qoralama — model yiqilsa (kvota 429) ham karta
- * chiqsin. Ilgari faqat shoshilinch va kuzatuvda bor edi: eslatmada model
- * yiqilganda AI «eslatma o'rnata olmayman» deb noto'g'ri javob berdi.
- * Tushunarsiz bo'lsa `null` — model qaroriga qoladi.
- */
-const APOS = "[‘'`’]?";
-
-/** «30 daqiqadan keyin», «2 soatdan so'ng», «soat 15:00 da», «15:30 da». */
-export function parseReminderRequest(message: string): {
-  minutes?: number;
-  time?: string;
-  /** Soat aytilganda: 0 — bugun, 1 — ertaga, 2 — indinga. */
-  dayOffset?: number;
-  note: string;
-} | null {
-  const text = message.trim();
-  const lower = text.toLowerCase();
-  if (!/eslat|yodimga sol|напомни|remind/.test(lower)) return null;
-  let minutes: number | undefined;
-  let time: string | undefined;
-  const rel = new RegExp(
-    `(\\d+)\\s*(daqiqa|minut|min|soat|час|мин|hour|minute)\\S*\\s*(dan|tan)?\\s*(keyin|so${APOS}ng|через|later|in)?`,
-  ).exec(lower);
-  const at =
-    /(?:soat\s*)?\b(\d{1,2}):(\d{2})\b/.exec(lower) ??
-    /soat\s*(\d{1,2})\b/.exec(lower);
-  if (rel && /(keyin|so.?ng|через|later)/.test(rel[0])) {
-    const n = Number(rel[1]);
-    minutes = /soat|час|hour/.test(rel[2]) ? n * 60 : n;
-  } else if (/yarim soat(dan)? keyin|через полчаса/.test(lower)) {
-    minutes = 30;
-  } else if (at) {
-    const h = Number(at[1]);
-    const m = at[2] ? Number(at[2]) : 0;
-    if (h > 23 || m > 59) return null;
-    time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  } else {
-    return null;
-  }
-  // Eslatma matni — vaqt va «menga … eslat» so'zlarisiz.
-  const note = text
-    .replace(
-      /(\d+)\s*(daqiqa|minut|min|soat|час|мин|hour|minute)\S*\s*(dan|tan)?\s*(keyin|so[‘'`’]?ng|через|later)?/i,
-      ' ',
-    )
-    .replace(/yarim soat(dan)? keyin|через полчаса/i, ' ')
-    .replace(/(soat\s*)?\b\d{1,2}(:\d{2})?\s*(da|ga)?\b/i, ' ')
-    .replace(/\b(menga|mening|bugun|ertaga|indinga)\b/gi, ' ')
-    .replace(
-      /(ni|ni ham)?\s*(eslat\S*|yodimga sol\S*|напомни\S*|remind me( to)?)/gi,
-      ' ',
-    )
-    .replace(/[,.:;!?]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const dayOffset = !time
-    ? undefined
-    : /indinga|послезавтра|day after tomorrow/.test(lower)
-      ? 2
-      : /ertaga|завтра|tomorrow/.test(lower)
-        ? 1
-        : undefined;
-  return note.length >= 3 ? { minutes, time, dayOffset, note } : null;
-}
-
-/** «#12 izohiga yoz: …», «#12 ga izoh qo'sh: …». */
-export function parseNoteRequest(
-  message: string,
-): { orderRef: string; note: string } | null {
-  const m = new RegExp(
-    `#\\s*(\\d+)\\S*\\s*(?:buyurtma\\S*\\s*)?(?:izohiga|ga izoh|izoh)\\s*(?:qo${APOS}sh\\S*|yoz\\S*)?\\s*[:,—-]?\\s*(.+)$`,
-    'is',
-  ).exec(message.trim());
-  if (!m) return null;
-  const note = m[2].replace(/^(qo[‘'`’]?sh|yoz)\S*\s*[:,—-]?\s*/i, '').trim();
-  return note.length >= 2 ? { orderRef: m[1], note } : null;
-}
-
-/** «Umid Qodirovga xabar yubor: …», «Umidga ayt: …». Ism — ro'yxatdan topiladi. */
-export function parseStaffMessage(
-  message: string,
-): { name: string; text: string } | null {
-  const m =
-    /^(.{2,60}?)\s*(?:ga|ka|qa)\s+(?:xabar\s+(?:yubor|yoz)\S*|ayt\S*|yoz\S*)\s*[:,—-]\s*(.+)$/is.exec(
-      message.trim(),
-    );
-  if (!m) return null;
-  const text = m[2].trim();
-  return text.length >= 2 ? { name: m[1].trim(), text } : null;
 }

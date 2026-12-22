@@ -66,6 +66,10 @@ export function humanizeCodes(text: string): string {
     /`([a-z]+(?:_[a-z]+)*)`/g,
     (whole, code: string) => CODES[code] ?? whole,
   );
+  // «cancelled» — qo'shtirnoq ichidagi yolg'iz kod.
+  out = out.replace(/«([a-z]+(?:_[a-z]+)*)»/g, (whole, code: string) =>
+    CODES[code] ? `«${CODES[code].replace(/[«»]/g, '')}»` : whole,
+  );
   // «holati: **pending**», «holat: queued» — bitta so'zli kod ham, faqat
   // qalin yoki «holat» so'zidan keyin (oddiy matndagi «operator» tegilmaydi).
   out = out.replace(/\*\*([a-z]+(?:_[a-z]+)*)\*\*/g, (whole, code: string) =>

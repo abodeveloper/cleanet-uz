@@ -17,6 +17,7 @@ import {
   ASSISTANT_TOOL_DEFINITIONS,
   toolsForRole,
 } from './assistant-tool.definitions';
+import { matchesAny } from '../actions/action-text.util';
 import {
   extractOrderRef,
   extractPhoneQuery,
@@ -43,11 +44,11 @@ export const DRILL_QUESTION =
 
 /** Biznes tahlili savoli — `business_health` majburan qo‘shiladi. */
 export const ANALYSIS_QUESTION =
-  /kamchilik|muammolar|muammo bor|muammo qayerda|qanday muammo|tahlil|nima yomon|yaxshila|biznes qanday|qanday ketyap|qanday ishlayap|zaif joy|недостат|проблем|анализ|kamchilig|муаммолар|камчилик|таҳлил|analy[sz]|weak spot|what.?s wrong/;
+  /kamchilik|muammolar|как (идут|обстоят) дела|дела в бизнесе|business (is )?doing|muammo bor|muammo qayerda|qanday muammo|tahlil|nima yomon|yaxshila|biznes qanday|qanday ketyap|qanday ishlayap|zaif joy|недостат|проблем|анализ|kamchilig|муаммолар|камчилик|таҳлил|analy[sz]|weak spot|what.?s wrong/;
 
 /** Buyurtma TARIXI savoli: kim, qachon, kim qabul qildi / o'zgartirdi. */
 export const ORDER_HISTORY_QUESTION =
-  /\bkim\b|qachon|tarix|jurnal|kim tomonidan|кто|когда|истори|who|when|history/;
+  /\bkim\b|qachon|tarix|jurnal|kim tomonidan|кто|когда|истори|\bwho\b|\bwhen\b|history/;
 
 /**
  * GRAFIK so'raldi («grafikda ko'rsat», «dinamikasi»). Grafik model matnidan
@@ -67,20 +68,20 @@ export function chartToolFor(
   | 'kpi_trend'
   | 'orders_report'
   | 'pnl_report' {
-  const text = message.toLowerCase();
+  const has = (re: RegExp) => matchesAny(re, message);
   // Buyurtmalar HOLATI — holat bo'yicha sonlar (ilgari kunlik trend olinib,
   // doiraviy diagramma uchun ma'lumot umuman yo'q edi).
-  if (/holat|bosqich|status|статус|этап/.test(text)) return 'orders_report';
-  if (/chiqim|xarajat|расход|затрат|expense/.test(text)) return 'pnl_report';
-  if (/xizmat|услуг|service/.test(text)) return 'services_report';
-  if (/xodim|ishchi|yuvuvchi|kpi|сотрудник|staff|employee/.test(text))
+  if (has(/holat|bosqich|status|статус|этап/)) return 'orders_report';
+  if (has(/chiqim|xarajat|расход|затрат|expense/)) return 'pnl_report';
+  if (has(/xizmat|услуг|service/)) return 'services_report';
+  if (has(/xodim|ishchi|yuvuvchi|kpi|сотрудник|staff|employee/))
     return 'staff_performance';
   return 'kpi_trend';
 }
 
 /** Mashina/GPS jonli joy — sahifa yo‘riqnomasi emas, tool. */
 export const VEHICLE_LIVE_QUESTION =
-  /mashina|gps|tracker|avtomobil|\blabo\b|\bdamas\b|davlat raqam|raqamli.*mashina|mashina.*raqam/i;
+  /mashina|машин|gps|tracker|avtomobil|\blabo\b|\bdamas\b|davlat raqam|raqamli.*mashina|mashina.*raqam/i;
 
 /** Haydovchilar jonli xarita. */
 export const DRIVERS_LIVE_QUESTION =
@@ -299,7 +300,6 @@ ${message.trim()}
    * savol haqiqatan qo‘llanma savoli bo‘ladi («qarzni qanday yopaman?»).
    */
   private fallbackPlan(message: string, role: UserRole): AssistantToolPlan {
-    const text = message.toLowerCase();
     const allowed = new Set(toolsForRole(role).map((t) => t.name));
 
     const rules: Array<[RegExp, AssistantDataToolName[]]> = [
@@ -360,7 +360,7 @@ ${message.trim()}
 
     const tools: AssistantToolCall[] = [];
     for (const [pattern, names] of rules) {
-      if (!pattern.test(text)) continue;
+      if (!matchesAny(pattern, message)) continue;
       for (const name of names) {
         if (allowed.has(name) && !tools.some((t) => t.name === name)) {
           tools.push({ name });
@@ -539,7 +539,9 @@ ${message.trim()}
       params.orderStage = stage;
     }
     const orderStatus = this.asText(row.orderStatus).toLowerCase();
-    if ((Object.values(OrderLifecycleStatus) as string[]).includes(orderStatus)) {
+    if (
+      (Object.values(OrderLifecycleStatus) as string[]).includes(orderStatus)
+    ) {
       params.orderStatus = orderStatus as OrderLifecycleStatus;
     }
     const orderType = this.asText(row.orderType).toLowerCase();
@@ -554,7 +556,15 @@ ${message.trim()}
 
     const area = this.asText(row.auditArea);
     if (
-      ['all', 'settings', 'services', 'payroll', 'customers', 'rules', 'company'].includes(area)
+      [
+        'all',
+        'settings',
+        'services',
+        'payroll',
+        'customers',
+        'rules',
+        'company',
+      ].includes(area)
     ) {
       params.auditArea = area as AssistantToolParams['auditArea'];
     }
@@ -593,12 +603,12 @@ ${message.trim()}
     // «#12 ni kim qabul qilgan / qachon / tarixi» — holat emas, JURNAL kerak.
     // Raqam bo'lsa holat (`order_lookup`) oldindan olinadi va model shu
     // bilan qanoatlanib qolardi (2026-11-15 eval).
-    if (ORDER_HISTORY_QUESTION.test(message.toLowerCase())) {
+    if (matchesAny(ORDER_HISTORY_QUESTION, message)) {
       next = this.mergeToolHint(next, role, 'order_timeline', {
         orderRef: extractOrderRef(message) ?? undefined,
       });
     }
-    if (NEAREST_DRIVER_QUESTION.test(message)) {
+    if (matchesAny(NEAREST_DRIVER_QUESTION, message)) {
       next = this.mergeToolHint(next, role, 'nearest_free_drivers', {
         orderRef: extractOrderRef(message) ?? undefined,
       });
@@ -615,7 +625,7 @@ ${message.trim()}
     message: string,
     role: UserRole,
   ): AssistantToolPlan {
-    if (!CHART_QUESTION.test(message.toLowerCase())) return plan;
+    if (!matchesAny(CHART_QUESTION, message)) return plan;
     const name = chartToolFor(message);
     if (plan.tools.some((t) => t.name === name)) return plan;
     if (!toolsForRole(role).some((t) => t.name === name)) return plan;
@@ -639,12 +649,14 @@ ${message.trim()}
     const hasDrivers = plan.tools.some((t) => t.name === 'drivers_live');
     if (hasVehicle || hasDrivers) return plan;
 
-    const wantsLivePlace =
-      /qayerda|holat|yuryap|turib|signal|jonli|hozir/i.test(message);
+    const wantsLivePlace = matchesAny(
+      /qayerda|holat|yuryap|turib|signal|jonli|hozir|где|сейчас|where/,
+      message,
+    );
 
     if (
       wantsLivePlace &&
-      VEHICLE_LIVE_QUESTION.test(message) &&
+      matchesAny(VEHICLE_LIVE_QUESTION, message) &&
       toolsForRole(role).some((t) => t.name === 'vehicle_lookup')
     ) {
       const plate = extractPlateSearch(message);
@@ -659,7 +671,7 @@ ${message.trim()}
     }
 
     if (
-      DRIVERS_LIVE_QUESTION.test(message) &&
+      matchesAny(DRIVERS_LIVE_QUESTION, message) &&
       toolsForRole(role).some((t) => t.name === 'drivers_live')
     ) {
       const call: AssistantToolCall = { name: 'drivers_live' };
@@ -683,7 +695,7 @@ ${message.trim()}
     message: string,
     role: UserRole,
   ): AssistantToolPlan {
-    if (!ANALYSIS_QUESTION.test(message.toLowerCase())) return plan;
+    if (!matchesAny(ANALYSIS_QUESTION, message)) return plan;
     if (!toolsForRole(role).some((t) => t.name === 'business_health'))
       return plan;
     if (plan.tools.some((t) => t.name === 'business_health')) return plan;
@@ -702,7 +714,7 @@ ${message.trim()}
   ): AssistantToolPlan {
     const name = 'workshop_analysis' as const;
     if (
-      !WORKSHOP_ANALYSIS_QUESTION.test(message.toLowerCase()) ||
+      !matchesAny(WORKSHOP_ANALYSIS_QUESTION, message) ||
       // Bitta buyurtma haqida so'rasa — javob o'sha buyurtmada, o'rtachada emas.
       extractOrderRef(message) ||
       plan.tools.some((t) => t.name === name) ||

@@ -37,9 +37,6 @@ import {
   URGENT_INTENT,
   WATCH_INTENT,
   clampWatchMinutes,
-  parseNoteRequest,
-  parseReminderRequest,
-  parseStaffMessage,
   parseWatchRequest,
   SCHEDULE_CALL_MAX,
   type AddOrderNoteParams,
@@ -73,6 +70,25 @@ import {
 import { AssistantMoneyActionsService } from './assistant-money-actions.service';
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
 import { directCommandOf } from './direct-command';
+import {
+  isSingleRequest,
+  parseCallRequest,
+  parseNoteRequest,
+  parseReminderRequest,
+  parseStaffMessage,
+  type ReminderRequest,
+} from './explicit-actions';
+import {
+  extractUzPhone,
+  foldText,
+  isQuestionLike,
+  matchesAny,
+} from './action-text.util';
+import {
+  AssistantCustomerFinderService,
+  customerLabel,
+} from './assistant-customer-finder.service';
+import { nameTokens } from './order-action-rules';
 import { AssistantReminderService } from './assistant-reminder.service';
 import {
   AssistantAlertsService,
@@ -163,6 +179,9 @@ const ASSISTANT_MANAGER_GATE: Partial<
   cancel_order: [COMPANY_ACTIONS.MANAGER_ORDER_CANCEL],
 };
 
+/** Qo'ng'iroq so'rovidagi buyruq so'zlari — ism emas. */
+const CALL_WORDS = /^(qongiroq|rejalashtir|belgila|qil|запланируй|звон)/;
+
 @Injectable()
 export class AssistantActionService {
   private readonly logger = new Logger(AssistantActionService.name);
@@ -185,6 +204,7 @@ export class AssistantActionService {
     private readonly orderActions: AssistantOrderActionsService,
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
+    private readonly customerFinder: AssistantCustomerFinderService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
   }
@@ -228,33 +248,10 @@ export class AssistantActionService {
         ? this.orderActions.proposeCreate(direct, user, sign)
         : this.orderActions.proposeCancel(direct, user, sign);
     }
-    const urgentAsked = URGENT_INTENT.test(message.toLowerCase());
-    if (urgentAsked && !allowed.includes('mark_urgent')) {
-      return none(
-        'Sizda buyurtmani shoshilinchga olish huquqi yo‘q (rahbar «Sozlamalar → Ish qoidalari» da beradi)',
-      );
-    }
+    const urgentAsked = this.urgentAsked(message);
+    const ruled = await this.ruleBased(message, allowed, user);
+    if (ruled) return ruled;
     if (allowed.length === 0) return none();
-
-    // Ko'rsatkich kuzatuvi — MODELSIZ: ko'rsatkich, chegara va vaqt xodimning
-    // O'Z so'zidan («1 mln» ni model 1 deb o'qishi eng ehtimolli jim xato).
-    const lower = message.toLowerCase();
-    const orderRef = extractOrderRef(message);
-    if (
-      (ALERT_STOP_INTENT.test(lower) || METRIC_STOP_INTENT.test(lower)) &&
-      // «soat 10 da eslat: #12 ni bekor qilish» — YANGI eslatma, o'chirish emas.
-      !parseReminderRequest(message) &&
-      allowed.includes('stop_metric_watch')
-    ) {
-      return this.proposeStop(lower, orderRef, user);
-    }
-    const metricReq = orderRef ? null : parseMetricWatch(message);
-    if (metricReq) {
-      if (!allowed.includes('watch_metric')) {
-        return none('Ko‘rsatkich kuzatuvi faqat rahbar va menejerga');
-      }
-      return this.proposeMetric(metricReq, user);
-    }
     // Model bu turlarni tanlamaydi — ular faqat yuqoridagi aniq yo'ldan.
     allowed = allowed.filter(
       (t) =>
@@ -272,6 +269,18 @@ export class AssistantActionService {
       user.companyId,
       allowed.includes('message_staff') ? user.userId : null,
     );
+    // «Kamolaga ertaga qo'ng'iroq qo'y» — mijoz suhbatda ko'rsatilgan bo'lishi
+    // shart emas, bazadan topiladi.
+    const call = allowed.includes('schedule_call')
+      ? parseCallRequest(message)
+      : null;
+    if (call && candidates.customers.length === 0) {
+      const found = await this.customersNamed(message, call.rest, user);
+      if (found.length > 1) return none(this.manyCustomers(found));
+      candidates.customers.push(
+        ...found.map((c) => ({ id: c.id, name: c.fullName })),
+      );
+    }
     let drafts: RawActionDraft[] = [];
     let modelFailed = false;
     try {
@@ -337,7 +346,7 @@ ${message.trim()}
     // «№ 9 ni shoshilinchdan olib tashla» — ekrandagi o'sha tugma (setUrgent
     // false). Ilgari bu amal yo'q edi va AI «huquq mos kelmadi» deb yolg'on
     // sabab aytardi.
-    if (URGENT_CLEAR_INTENT.test(message.toLowerCase())) {
+    if (matchesAny(URGENT_CLEAR_INTENT, message)) {
       const clearRef = extractOrderRef(message);
       if (!allowed.includes('mark_urgent')) {
         return none('Sizda shoshilinchlikni o‘zgartirish huquqi yo‘q');
@@ -372,8 +381,7 @@ ${message.trim()}
     // Tur va muddat har doim xodimning O'Z so'zidan (model «yarim soat» ni
     // noto'g'ri o'qishi mumkin, regex esa tekshirilgan).
     const watchAsked =
-      WATCH_INTENT.test(message.toLowerCase()) &&
-      allowed.includes('watch_order');
+      matchesAny(WATCH_INTENT, message) && allowed.includes('watch_order');
     if (watchAsked && ref && /^\d+$/.test(ref)) {
       const w = parseWatchRequest(message);
       drafts = [
@@ -398,7 +406,8 @@ ${message.trim()}
 
     // «№ 452 ga eng yaqinini biriktir» — haydovchi nearest_free natijasidan.
     const assignAsked =
-      ASSIGN_DRIVER_INTENT.test(message) && allowed.includes('assign_driver');
+      matchesAny(ASSIGN_DRIVER_INTENT, message) &&
+      allowed.includes('assign_driver');
     if (
       assignAsked &&
       ref &&
@@ -437,26 +446,13 @@ ${message.trim()}
         // 18:00 da» ni `minutes: 0` qilib yozgan va eslatma rad etilgan
         // (2026-11-15). Matnni model yaxshiroq ifodalagan bo'lsa — o'shani.
         const fromModel = drafts.find((d) => d.type === 'remind_me');
-        const parsed: RawActionDraft = {
-          type: 'remind_me',
-          note:
-            (typeof fromModel?.note === 'string' && fromModel.note) || r.note,
-          ...(r.minutes != null
-            ? { minutes: r.minutes }
-            : {
-                time: r.time,
-                ...(r.dayOffset
-                  ? {
-                      date: shiftDate(businessDateKey(new Date()), r.dayOffset),
-                    }
-                  : {}),
-              }),
-          ...(fromModel?.orderRef
-            ? { orderRef: fromModel.orderRef }
-            : ref && /^\d+$/.test(ref)
-              ? { orderRef: ref }
-              : {}),
-        };
+        const parsed = this.reminderDraft(
+          r,
+          (typeof fromModel?.note === 'string' && fromModel.note) ||
+            r.note ||
+            'Eslatma',
+          fromModel?.orderRef ?? ref,
+        );
         drafts = [...drafts.filter((d) => d.type !== 'remind_me'), parsed];
       }
     }
@@ -473,7 +469,9 @@ ${message.trim()}
       const m = parseStaffMessage(message);
       if (m) {
         const staffId = this.pickStaffId(m.name, candidates.staff);
-        if (staffId) {
+        if (!staffId && m.loose) {
+          // «Mijozga ayt …» — xodim ismi emas; model qaroriga qoladi.
+        } else if (staffId) {
           drafts.push({ type: 'message_staff', staffId, note: m.text });
         } else {
           extra.push(`«${m.name}» ismli faol xodim topilmadi`);
@@ -498,6 +496,231 @@ ${message.trim()}
       );
     }
     return out;
+  }
+
+  /**
+   * ANIQ so'rov («№ 9 ni shoshilinch qil», «ertaga soat 9 da … eslat») —
+   * modelsiz karta. Ilgari bunga uchta model chaqiruvi ketardi (reja, amal,
+   * javob): 8–15 soniya, pul va kvota tugaganda xato. `null` — so'rov aniq
+   * emas yoki bir nechta ish: odatdagi yo'l.
+   */
+  async proposeExplicit(
+    message: string,
+    user: AuthUser,
+  ): Promise<ProposeOutcome | null> {
+    if (!user.companyId || !isSingleRequest(message)) return null;
+    const allowed = await this.allowedActions(user);
+    const ruled = await this.ruleBased(message, allowed, user);
+    if (ruled) return ruled;
+
+    const ref = this.orderNumberOf(message);
+    const none = (reason: string): ProposeOutcome => ({
+      proposals: [],
+      rejected: [reason],
+    });
+    const candidates = await this.candidates(
+      ref ? `№ ${ref}` : message,
+      [],
+      user.companyId,
+      allowed.includes('message_staff') ? user.userId : null,
+    );
+    const one = async (d: RawActionDraft): Promise<ProposeOutcome | null> => {
+      const r = await this.validate(d, allowed, candidates, message, user);
+      if (r === null) return null;
+      return typeof r === 'string' ? none(r) : { proposals: [r], rejected: [] };
+    };
+
+    // Tartib muhim: eslatma, izoh va xabar MATNIDA boshqa amal so'zi bo'lishi
+    // mumkin («Umidga ayt: № 9 ni shoshilinch qilsin»).
+    const reminder = parseReminderRequest(message);
+    if (reminder) {
+      // Nimani eslatish aytilmagan («yarim soatdan keyin eslat») — suhbatdan
+      // bilinadi, matnni model yozadi.
+      return reminder.note
+        ? one(this.reminderDraft(reminder, reminder.note, ref))
+        : null;
+    }
+    const note = parseNoteRequest(message);
+    if (note) return one({ type: 'add_order_note', ...note });
+    const letter = parseStaffMessage(message);
+    if (letter) {
+      const staffId = this.pickStaffId(letter.name, candidates.staff);
+      if (staffId) {
+        return one({ type: 'message_staff', staffId, note: letter.text });
+      }
+      return letter.loose || !allowed.includes('message_staff')
+        ? null
+        : none(`«${letter.name}» ismli faol xodim topilmadi`);
+    }
+    if (isQuestionLike(message)) return null;
+
+    if (ref && matchesAny(URGENT_CLEAR_INTENT, message)) {
+      return one({ type: 'mark_urgent', orderRef: ref, clear: true });
+    }
+    if (ref && this.urgentAsked(message)) {
+      return one({ type: 'mark_urgent', orderRef: ref });
+    }
+    if (ref && matchesAny(WATCH_INTENT, message)) {
+      const w = parseWatchRequest(message);
+      return one({
+        type: 'watch_order',
+        orderRef: ref,
+        watchKind: w.kind,
+        minutes: w.requested ?? w.minutes,
+      });
+    }
+    if (ref && matchesAny(ASSIGN_DRIVER_INTENT, message)) {
+      const driver = await this.namedDriver(message, user.companyId);
+      if (!driver) return null;
+      candidates.drivers.push(driver);
+      return one({ type: 'assign_driver', orderRef: ref, driverId: driver.id });
+    }
+    const call = parseCallRequest(message);
+    if (call && allowed.includes('schedule_call')) {
+      const found = await this.customersNamed(message, call.rest, user);
+      if (found.length === 0) return null;
+      if (found.length > 1) return none(this.manyCustomers(found));
+      candidates.customers.push({ id: found[0].id, name: found[0].fullName });
+      return one({ type: 'schedule_call', customerIds: [found[0].id] });
+    }
+    return null;
+  }
+
+  /** «№ 9 ni kim shoshilinch qilgan?» — savol, buyruq emas. */
+  private urgentAsked(message: string): boolean {
+    return matchesAny(URGENT_INTENT, message);
+  }
+
+  /** «9 ni shoshilinch qil» — amal so'zi bilan yalang'och raqam ham buyurtma. */
+  private orderNumberOf(message: string): string | null {
+    const ref = extractOrderRef(message);
+    if (ref) return /^\d+$/.test(ref) ? ref : null;
+    const bare =
+      /^(\d{1,8})\s?-?(?:ni|ga|chi|raqam\S*)\s+(?!daqiqa|minut|soat|kun|ta\b)/.exec(
+        foldText(message),
+      );
+    return bare ? bare[1] : null;
+  }
+
+  /**
+   * Qoida bilan hal bo'ladigan so'rovlar: huquqsiz shoshilinch, eslatma va
+   * kuzatuvni o'chirish, ko'rsatkich kuzatuvi. Ko'rsatkich, chegara va vaqt
+   * xodimning O'Z so'zidan («1 mln» ni model 1 deb o'qishi eng ehtimolli
+   * jim xato).
+   */
+  private async ruleBased(
+    message: string,
+    allowed: AssistantActionType[],
+    user: AuthUser,
+  ): Promise<ProposeOutcome | null> {
+    const none = (reason: string): ProposeOutcome => ({
+      proposals: [],
+      rejected: [reason],
+    });
+    // Eslatma yoki xabar ICHIDAGI «shoshilinch qil» — matn, buyruq emas.
+    const inner =
+      parseReminderRequest(message) ??
+      parseNoteRequest(message) ??
+      parseStaffMessage(message);
+    if (
+      !inner &&
+      this.urgentAsked(message) &&
+      !allowed.includes('mark_urgent')
+    ) {
+      return none(
+        'Sizda buyurtmani shoshilinchga olish huquqi yo‘q (rahbar «Sozlamalar → Ish qoidalari» da beradi)',
+      );
+    }
+    const orderRef = this.orderNumberOf(message);
+    if (
+      (matchesAny(ALERT_STOP_INTENT, message) ||
+        matchesAny(METRIC_STOP_INTENT, message)) &&
+      // «soat 10 da eslat: #12 ni bekor qilish» — YANGI eslatma, o'chirish emas.
+      !inner &&
+      allowed.includes('stop_metric_watch')
+    ) {
+      return this.proposeStop(
+        `${message.toLowerCase()} ${foldText(message)}`,
+        orderRef,
+        user,
+      );
+    }
+    const metricReq = orderRef || inner ? null : parseMetricWatch(message);
+    if (!metricReq) return null;
+    if (!allowed.includes('watch_metric')) {
+      return none('Ko‘rsatkich kuzatuvi faqat rahbar va menejerga');
+    }
+    return this.proposeMetric(metricReq, user);
+  }
+
+  private reminderDraft(
+    r: ReminderRequest,
+    note: string,
+    ref: unknown,
+  ): RawActionDraft {
+    return {
+      type: 'remind_me',
+      note,
+      ...(r.minutes != null
+        ? { minutes: r.minutes }
+        : {
+            time: r.time,
+            ...(r.dayOffset
+              ? { date: shiftDate(businessDateKey(new Date()), r.dayOffset) }
+              : {}),
+          }),
+      ...(typeof ref === 'string' && /^[#№]?\s*\d+$/.test(ref)
+        ? { orderRef: ref }
+        : {}),
+    };
+  }
+
+  /** Qo'ng'iroq vaqti: xodim aytgani modelnikidan ustun. */
+  private callTime(message: string, modelDate: unknown): Date {
+    const said = parseCallRequest(message);
+    const date = said?.dayOffset
+      ? shiftDate(businessDateKey(new Date()), said.dayOffset)
+      : modelDate;
+    return resolveCallTime(date, new Date(), said?.time);
+  }
+
+  private customersNamed(message: string, rest: string, user: AuthUser) {
+    const phone = extractUzPhone(message);
+    return phone
+      ? this.customerFinder.byPhone(phone, user.companyId!)
+      : this.customerFinder.byName(
+          nameTokens(rest).filter((t) => !CALL_WORDS.test(t.variants[0])),
+          user.companyId!,
+        );
+  }
+
+  private manyCustomers(
+    found: Awaited<ReturnType<AssistantCustomerFinderService['byName']>>,
+  ): string {
+    return `Bir nechta mijoz mos keldi (${found
+      .slice(0, 4)
+      .map(customerLabel)
+      .join(', ')}) — telefon raqami bilan yozing`;
+  }
+
+  /** «№ 9 ga Bekzodni biriktir» — faol haydovchi, ismi aniq bitta bo'lsa. */
+  private async namedDriver(
+    message: string,
+    companyId: string,
+  ): Promise<{ id: string; name: string } | null> {
+    const tokens = nameTokens(message);
+    if (tokens.length === 0) return null;
+    const drivers = await this.userRepo.find({
+      where: { companyId, role: UserRole.DRIVER, isActive: true },
+      select: ['id', 'fullName'],
+    });
+    const hits = drivers.filter((d) => {
+      const words = foldText(d.fullName).split(/[\s-]+/);
+      return tokens.some((t) => t.variants.some((v) => words.includes(v)));
+    });
+    return hits.length === 1
+      ? { id: hits[0].id, name: hits[0].fullName }
+      : null;
   }
 
   private async proposeMetric(
@@ -638,14 +861,12 @@ ${message.trim()}
     name: string,
     staff: Array<{ id: string; name: string }>,
   ): string | null {
-    const words = name
-      .toLowerCase()
-      .replace(/[‘'`’]/g, '')
+    const words = foldText(name)
       .split(/\s+/)
       .filter((w) => w.length >= 3);
     if (words.length === 0) return null;
     const hits = staff.filter((s) => {
-      const full = s.name.toLowerCase().replace(/[‘'`’]/g, '');
+      const full = foldText(s.name);
       return words.every((w) => full.includes(w));
     });
     return hits.length === 1 ? hits[0].id : null;
@@ -753,15 +974,17 @@ ${message.trim()}
     drivers: Array<{ id: string; name: string }>,
   ): string | null {
     if (drivers.length === 0) return null;
-    const lower = message.toLowerCase();
-    const named = drivers.find((d) => {
-      const parts = d.name
-        .toLowerCase()
+    const lower = foldText(message);
+    const named = drivers.find((d) =>
+      foldText(d.name)
         .split(/\s+/)
-        .filter((p) => p.length >= 3);
-      return parts.some((p) => lower.includes(p));
-    });
-    return (named ?? drivers[0]).id;
+        .filter((p) => p.length >= 3)
+        .some((p) => lower.includes(p)),
+    );
+    if (named) return named.id;
+    // Boshqa ism aytilgan bo'lsa eng yaqini jimgina qo'yilmaydi.
+    const other = nameTokens(message).some((t) => t.capital && t.index > 0);
+    return other ? null : drivers[0].id;
   }
 
   private schema(
@@ -1008,7 +1231,7 @@ ${message.trim()}
     }
     return this.sign(user, 'schedule_call', {
       customers,
-      scheduledAt: resolveCallTime(d.date).toISOString(),
+      scheduledAt: this.callTime(message, d.date).toISOString(),
       note:
         cleanText(d.note, 300) ||
         'AI yordamchi tavsiyasi bilan rejalashtirildi',

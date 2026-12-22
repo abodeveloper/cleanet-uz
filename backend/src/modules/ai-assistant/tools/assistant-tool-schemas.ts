@@ -165,6 +165,8 @@ const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   customer_history: ['customerSearch'],
   order_timeline: ['orderRef'],
   staff_detail: ['staffSearch', 'period', 'dateFrom', 'dateTo'],
+  complaints_open: ['period', 'dateFrom', 'dateTo'],
+  promotions_report: ['period'],
   audit_search: ['auditArea', 'staffSearch', 'period', 'dateFrom', 'dateTo'],
 };
 

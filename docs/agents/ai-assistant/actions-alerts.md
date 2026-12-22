@@ -10,7 +10,7 @@ Which permission gates an action: [permissions-and-rules.md](../permissions-and-
 
 ## Actions are PROPOSALS; execution only after CONFIRMATION (`actions/`)
 
-On an action question (`ACTION_QUESTION`) the model proposes; the server validates (role, company
+On an action question (`isActionRequest`) the model proposes; the server validates (role, company
 permission, order state) and returns a confirmation card with a SIGNED token. «Bajarish» →
 `POST /ai/assistant/actions/confirm` → an ORDINARY service method (`OrdersService.setUrgent`,
 `FollowUpsService.scheduleSalesCall`) — the same permission and journal as the screen.
@@ -64,7 +64,7 @@ they differ.
   said. The model never drafts these types (filtered out of its list). Rejected: a model amount
   shown on the card — people press «Bajarish» without reading the number.
 - **Only commands enter the action flow** (`isMoneyCommand`: an amount, or an order number for a
-  link, and not a question). Money words in `ACTION_QUESTION` sent «bu oy qancha xarajat bo'ldi?»
+  link, and not a question). Money words in the action pattern sent «bu oy qancha xarajat bo'ldi?»
   past the tool loop and spoiled analytics answers.
 - **The answer is a template, no model and no knowledge search** (`directAnswerText`): «check the
   card — nothing is written until you press». In a live test the writer model copied the card into a
@@ -142,6 +142,25 @@ exchanges are kept in the session for follow-up answers.
 - If the model fails and there is neither card nor reason: «Amalni hozir tayyorlab bo'lmadi» (the
   answer model must not fill the gap with a lie). If the writer model fails the card is not lost
   (`actionFallbackText` — template answer).
+
+### One clear request skips the model completely (2026-12-22)
+
+`proposeExplicit` runs before anything else: one request, no «?», no «va», no line break
+(`isSingleRequest`). Card or reason comes from rules and the answer is the same template as for
+money (`directAnswerText`); three model calls (plan, action, text) used to take seconds and die
+with the quota. Anything unclear returns `null` and goes the usual way. Parsers live in
+`actions/explicit-actions.ts`, spoken time in `actions/action-when.ts`:
+
+- A date that was said is never dropped: «25-dekabr soat 10 da» used to become the nearest 10:00.
+  An impossible or past date gives no card at all; a day without an hour means 09:00.
+- «№ 9 izohiga yoz: …» is a note (only `#` was read, so it became a message to staff called
+  «№ 9 izohi»).
+- Cyrillic requests are parsed in Latin, but the note or message keeps the writer's script
+  (`parseAnyScript` → `restoreScript`).
+- A call: the customer is found in the database by name or phone (before — only among links of the
+  same answer), the hour from the message (before — always 10:00).
+- A named driver who is not found never turns into «the nearest driver».
+- «Qarzdorlarni menga ayt» is a data question, not an action (`TELL_ME`).
 
 ## `watch_order` — order watch
 

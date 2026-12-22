@@ -42,6 +42,11 @@ import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
 import { AssistantDataToolsService } from './tools/assistant-data-tools.service';
 import { AssistantExploreToolsService } from './tools/assistant-explore-tools.service';
+import { AssistantMarketingToolsService } from './tools/assistant-marketing-tools.service';
+import { SmsModule } from '../sms/sms.module';
+import { SmsBalanceModule } from '../sms-balance/sms-balance.module';
+import { PromotionsModule } from '../promotions/promotions.module';
+import { BonusModule } from '../bonus/bonus.module';
 import { AssistantToolPlannerService } from './tools/assistant-tool-planner.service';
 import { BusinessHealthService } from './health/business-health.service';
 import { BusinessInsightsService } from './health/business-insights.service';
@@ -101,6 +106,10 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     SubscriptionsModule,
     ServicesModule,
     IncentivesModule,
+    SmsModule,
+    SmsBalanceModule,
+    PromotionsModule,
+    BonusModule,
     // AI pul amallari: Click havolasi va mijoz botiga yuborish.
     CompanyClickModule,
     // TelegramBotModule ↔ AiAssistantModule sikli: ikkala tomon forwardRef
@@ -156,6 +165,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     CompanyRulesRetrieverService,
     AssistantDataToolsService,
     AssistantExploreToolsService,
+    AssistantMarketingToolsService,
     AssistantToolPlannerService,
     BusinessHealthService,
     BusinessInsightsService,

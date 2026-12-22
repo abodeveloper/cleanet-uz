@@ -13,6 +13,7 @@ import { User } from '../../entities/user.entity';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
+import { ASK_CANCELLED_TEXT } from './tools/assistant-tool-loop';
 import { redactPii } from './tools/assistant-message.util';
 
 export type LogAskInput = {
@@ -32,6 +33,9 @@ export type LogAskInput = {
   outputTokens?: number | null;
   costUsd?: number | null;
 };
+
+const FAILED_SQL =
+  '(l.success = false AND l.error_message IS DISTINCT FROM :cancelled)';
 
 /** 👎 qo'yilgan jurnal yozuvlari kamida shuncha kun saqlanadi. */
 export const DISLIKED_KEEP_DAYS = 60;
@@ -65,7 +69,7 @@ export class AiAssistantLogService {
         latencyMs: input.latencyMs ?? null,
         sources: input.sources?.length ? input.sources : null,
         answer: redactPii(input.answer?.trim() ?? '').slice(0, 4000) || null,
-        retrievalMode: input.retrievalMode?.slice(0, 20) || null,
+        retrievalMode: input.retrievalMode?.slice(0, 80) || null,
         errorMessage: input.errorMessage?.slice(0, 500) || null,
         provider: input.provider ?? null,
         inputTokens: input.inputTokens ?? null,
@@ -171,7 +175,9 @@ export class AiAssistantLogService {
       }
       if (query.rating === 'down') qb.andWhere('l.feedback = -1');
       if (query.rating === 'up') qb.andWhere('l.feedback = 1');
-      if (query.rating === 'failed') qb.andWhere('l.success = false');
+      if (query.rating === 'failed') {
+        qb.andWhere(FAILED_SQL, { cancelled: ASK_CANCELLED_TEXT });
+      }
       if (dateRange) {
         qb.andWhere('l.created_at BETWEEN :dateFrom AND :dateTo', {
           dateFrom: dateRange.from,
@@ -279,7 +285,12 @@ export class AiAssistantLogService {
 
   async stats() {
     const total = await this.repo.count();
-    const failed = await this.repo.count({ where: { success: false } });
+    // Xodim o'zi to'xtatgan savol — tizim xatosi emas: «Xatolar» foizini
+    // bekorga oshirardi (ro'yxatdagi «Xato» filtrida ham shu qoida).
+    const failed = await this.repo
+      .createQueryBuilder('l')
+      .where(FAILED_SQL, { cancelled: ASK_CANCELLED_TEXT })
+      .getCount();
     const disliked = await this.repo.count({ where: { feedback: -1 } });
 
     const topRaw = await this.repo

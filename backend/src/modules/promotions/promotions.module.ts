@@ -36,6 +36,6 @@ import { PromotionsService } from './promotions.service';
     PromotionsAdminService,
     ReferralRewardsService,
   ],
-  exports: [PromotionsService],
+  exports: [PromotionsService, PromotionsAdminService],
 })
 export class PromotionsModule {}

@@ -70,7 +70,10 @@ export type AssistantDataToolName =
   | 'staff_detail'
   | 'audit_search'
   | 'vehicle_day'
-  | 'my_alerts';
+  | 'my_alerts'
+  | 'sms_account'
+  | 'promotions_report'
+  | 'complaints_open';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;
