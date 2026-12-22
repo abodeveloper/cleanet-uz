@@ -36,7 +36,7 @@ import {
 import { AssistantLimitNotice } from "./AssistantLimitNotice";
 import { HintTooltip } from "@/components/common";
 import { AssistantAnswer, type LiveAnswer } from "./AssistantAnswer";
-import { loadRichUi } from "./rich-ui/load-rich-ui";
+import { prefetchRichUi } from "./rich-ui/load-rich-ui";
 import { useStickToBottom } from "./use-stick-to-bottom";
 import { AssistantErrorNotice } from "./AssistantErrorNotice";
 import {
@@ -401,7 +401,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         onStage: (stage) => {
           update({ stages: pushStage(current.stages, stage) });
           // Ma'lumot olinyapti — javobda grafik yoki jadval bo'ladi.
-          if (stage.stage === "data") void loadRichUi();
+          if (stage.stage === "data") void prefetchRichUi();
         },
         // Model ba'zan bo'sh qatordan boshlaydi — yakuniy matnda u yo'q.
         onText: (delta) =>

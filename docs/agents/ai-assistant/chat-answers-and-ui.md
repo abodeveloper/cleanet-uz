@@ -1,7 +1,7 @@
 # Chat answers, OpenUI blocks, streaming and chat UI
 
 Applies to: `backend/src/modules/ai-assistant/tools/assistant-charts.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui-catalog.generated.ts`, `backend/src/modules/ai-assistant/threads/**`, `backend/src/modules/ai-assistant/assistant-progress.ts`, `frontend/src/components/ai/**`, `frontend/src/pages/AssistantPage.tsx`, `frontend/src/stores/assistant-ui-store.ts`, `frontend/src/modules/ai-assistant/**`, `frontend/scripts/gen-rich-ui-catalog.ts`
-Guard specs: `backend/src/modules/ai-assistant/tools/assistant-charts.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui.spec.ts`, `backend/src/modules/ai-assistant/threads/assistant-threads.spec.ts`, `frontend/src/components/ai/rich-ui/rich-ui-sync.spec.ts`, `frontend/src/modules/ai-assistant/answer-table.spec.ts`, `frontend/src/modules/ai-assistant/smooth-text.spec.ts`, `frontend/src/modules/ai-assistant/rich-ui-outline.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-answer-visual.spec.ts`, `frontend/src/modules/ai-assistant/ask-stages.spec.ts`, `frontend/src/modules/ai-assistant/ask-error.spec.ts`
+Guard specs: `backend/src/modules/ai-assistant/tools/assistant-charts.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui.spec.ts`, `backend/src/modules/ai-assistant/threads/assistant-threads.spec.ts`, `frontend/src/components/ai/rich-ui/rich-ui-sync.spec.ts`, `frontend/src/modules/ai-assistant/answer-table.spec.ts`, `frontend/src/modules/ai-assistant/smooth-text.spec.ts`, `frontend/src/modules/ai-assistant/rich-ui-outline.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-answer-visual.spec.ts`, `backend/src/modules/ai-assistant/ai-assistant-stream.spec.ts`, `frontend/src/modules/ai-assistant/ask-stages.spec.ts`, `frontend/src/modules/ai-assistant/ask-error.spec.ts`
 Last verified: 2026-12-23
 
 Why OpenUI's own components and why the chat UI is shaped this way:
@@ -85,7 +85,8 @@ stopped; no new work).
 chunks, 75 s total); DeepInfra `stream: true` + `include_usage`; shared reader `llm/sse-data.ts`.
 Usage, journal and cache come from the final result as before. Text opens SMOOTHLY even when chunks
 are uneven (`smooth-text.ts` → `revealStep`; a half `**`, list marker or link is hidden), a cursor at
-the end; the final answer continues from where it was shown (`continueFrom`).
+the end. The server slightly edits the final text (`percentComma`, `humanizeCodes`), so the reveal
+position is kept (`settledAt`); a real rewrite comes as `reset` and restarts (`continueFrom`).
 
 ## One answer, one component, top to bottom (owner, 2026-12-23)
 
@@ -105,6 +106,8 @@ dropped into the middle and pushed the rest 260–650 px down. Rules:
 - **Waiting looks like the content.** `RichUiSkeleton` draws bars, table rows or cards from the
   component NAMES in the block (`richUiOutline`), at the real sizes; the library load uses the same
   shape. Rejected: a grey rectangle (it looked like nothing and vanished before the chart came).
+- While the answer is not stored yet, the library loads with a plain import (`prefetchRichUi`):
+  `loadChunk` may reload a stale tab and the answer would be lost.
 - A block that fails to load or draw shows a notice in its own place (`RichUiSlot`), not a blank app.
 - **Scroll** (`use-stick-to-bottom.ts`) follows the content SIZE while the user is at the bottom, and
   stops at once when they scroll up. Rejected: scrolling on every state change — even 👍 jumped.

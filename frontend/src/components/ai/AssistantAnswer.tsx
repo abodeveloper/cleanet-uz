@@ -4,6 +4,7 @@ import {
   continueFrom,
   liveRichUi,
   revealLimit,
+  settledAt,
   revealStep,
   richUiBreak,
   visibleAnswer,
@@ -88,9 +89,17 @@ export const AssistantAnswer = memo(function AssistantAnswer({
   const [prevText, setPrevText] = useState(text);
   if (prevText !== text) {
     setPrevText(text);
-    // Oqim → yakuniy matn, yoki model qaytadan yozyapti: umumiy boshidan.
     if (!text.startsWith(prevText.slice(0, shown))) {
-      setShown(continueFrom(text, prevText, shown));
+      setShown(
+        live
+          ? // Model qaytadan yozyapti (`reset`) — umumiy boshidan.
+            continueFrom(text, prevText, shown)
+          : // Yakuniy matn: server uni biroz tuzatadi — o'rnida qoladi.
+            Math.max(
+              settledAt(text.length, prevText.length, shown),
+              blockReady ? (blockAt ?? 0) : 0,
+            ),
+      );
     }
   }
   // Qaytadan yozilayotgan javobning bloki ham yangidan kutiladi.
@@ -111,6 +120,7 @@ export const AssistantAnswer = memo(function AssistantAnswer({
   const done = !live && !waitBlock && effective >= text.length;
   const blockVisible = hasBlock && effective >= blockAt;
   const pendingSource = liveBlock?.source;
+  const isLive = !!live;
 
   const block = useMemo(
     () =>
@@ -118,13 +128,14 @@ export const AssistantAnswer = memo(function AssistantAnswer({
         <RichUiSlot
           ui={ui}
           pendingSource={pendingSource}
+          live={isLive}
           fresh={fresh}
           onAsk={onAsk}
           onNavigate={onNavigate}
           onReady={fresh ? onBlockReady : undefined}
         />
       ) : null,
-    [blockVisible, ui, pendingSource, fresh, onAsk, onNavigate, onBlockReady],
+    [blockVisible, ui, pendingSource, isLive, fresh, onAsk, onNavigate, onBlockReady],
   );
 
   const tailClassName = fresh ? 'assistant-reveal' : undefined;

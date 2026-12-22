@@ -5,6 +5,7 @@ import {
   liveRichUi,
   revealLimit,
   revealStep,
+  settledAt,
   visibleAnswer,
 } from './smooth-text';
 
@@ -53,6 +54,15 @@ describe('oqimdan yakuniy javobga o‘tish', () => {
   it('model qaytadan yozgan bo‘lsa — boshidan', () => {
     expect(continueFrom('Boshqa javob', 'Salom', 5)).toBe(0);
     expect(continueFrom('Salom', '', 0)).toBe(0);
+  });
+});
+
+describe('yakuniy matn oqimdagidan biroz farq qilsa', () => {
+  it('to‘liq ochilgani to‘liq qoladi, ochilmagan qismi saqlanadi', () => {
+    expect(settledAt(90, 100, 100)).toBe(90);
+    expect(settledAt(90, 100, 70)).toBe(60);
+    expect(settledAt(120, 100, 100)).toBe(120);
+    expect(settledAt(10, 100, 40)).toBe(0);
   });
 });
 

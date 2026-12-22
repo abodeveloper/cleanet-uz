@@ -88,20 +88,25 @@ export function visibleAnswer(raw: string): string {
 }
 
 /**
- * Oqimda ko'rsatilgan qism yakuniy javobning boshimi — shunday bo'lsa
- * yakuniy javob o'sha joydan davom etadi, aks holda (model qaytadan yozgan)
- * boshidan ochiladi.
+ * Model qaytadan yozyapti: ekrandagi qism yangi matnning boshimi — shunday
+ * bo'lsa o'sha joydan davom etadi, aks holda boshidan ochiladi.
  */
-export function continueFrom(final: string, streamed: string, shown: number): number {
+export function continueFrom(next: string, streamed: string, shown: number): number {
   const visible = streamed.slice(0, shown);
-  if (!visible) return 0;
-  if (final.startsWith(visible)) return visible.length;
-  // Server yakuniy matnni biroz tuzatgan (ichki kod o'zbekcha nomga) —
-  // umumiy boshidan davom etiladi, javob boshidan qayta yozilmaydi.
   let i = 0;
-  while (i < visible.length && i < final.length && visible[i] === final[i]) i += 1;
-  // Model butunlay qaytadan yozgan bo'lsa (umumiy qism kichik) — boshidan.
+  while (i < visible.length && i < next.length && visible[i] === next[i]) i += 1;
   return i >= visible.length * 0.5 ? i : 0;
+}
+
+/**
+ * Oqimdan YAKUNIY matnga o'tishda ochilgan joy. Server matnni tuzatib beradi
+ * («12.5%» → «12,5%», ichki kod → nom), qaytadan yozilgani esa `reset` bilan
+ * keladi — shuning uchun bu o'sha javob: qolgani qancha bo'lsa, shuncha
+ * qoladi. Umumiy boshidan davom etilsa, bitta vergul uchun butun javob qayta
+ * yozilar va chizilgan grafik yo'qolib, yana chiqardi.
+ */
+export function settledAt(finalLength: number, streamedLength: number, shown: number): number {
+  return Math.max(0, Math.min(finalLength, finalLength - (streamedLength - shown)));
 }
 
 /**
