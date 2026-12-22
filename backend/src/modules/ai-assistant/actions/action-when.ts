@@ -1,3 +1,5 @@
+import type { TimeWindowKind } from '../../../common/utils/time-window.util';
+
 /**
  * Xodim aytgan VAQT: «ertaga ertalab», «25-dekabr soat 10 da», «dushanba
  * kuni», «yarim soatdan keyin», «через 30 минут». Bitta joyda — eslatma ham,
@@ -78,11 +80,14 @@ const DATE_WORD = u(
   `${L}(\\d{1,2})\\s*[-–]?\\s*(${MONTHS}|${MONTHS_RU})\\p{L}*`,
 );
 const DATE_DOT = u(
-  `(?<![\\d.:])(\\d{1,2})\\.(\\d{1,2})(?:\\.(\\d{4}|\\d{2}))?(?![\\d.]|\\s*(?:mln|ming|млн|тыс))(?:\\s*(?:da|kuni)${R})?`,
+  `(?<![\\d.:])(\\d{1,2})\\.(0?[1-9]|1[0-2])(?:\\.(\\d{4}|\\d{2}))?(?![\\d.]|\\s*(?:mln|ming|млн|тыс))(?:\\s*(?:da|kuni)${R})?`,
 );
 
 const DAY_WORDS: Array<[RegExp, number]> = [
-  [u(`${L}(?:indinga|indin|послезавтра|day after tomorrow)${R}`), 2],
+  [
+    u(`${L}(?:indinga|indin|ertadan keyin|послезавтра|day after tomorrow)${R}`),
+    2,
+  ],
   [u(`${L}(?:ertaga|ertangi|завтра|tomorrow)${R}`), 1],
   [u(`${L}(?:bugun|bugungi|сегодня|today)${R}`), 0],
 ];
@@ -131,35 +136,14 @@ const numberOf = (raw: string | undefined): number => {
     : (NUM_WORDS[raw.replace(/[‘'`’]/g, '')] ?? 0);
 };
 
-/**
- * Vaqt va vaqt so'zlarisiz matn. Vaqt umuman aytilmagan bo'lsa `when` — null.
- * Kun aytilib, soat aytilmasa soat 09:00 (kartada ko'rinadi).
- */
-export function parseWhen(
-  message: string,
-  now = new Date(),
-): { when: SpokenWhen | null; rest: string } {
-  let rest = message;
-  const take = (re: RegExp): RegExpExecArray | null => {
-    re.lastIndex = 0;
-    const m = re.exec(rest);
-    if (m) {
-      rest = `${rest.slice(0, m.index)} ${rest.slice(m.index + m[0].length)}`;
-    }
-    return m;
-  };
+type Take = (re: RegExp) => RegExpExecArray | null;
 
-  if (take(HALF_HOUR)) return { when: { minutes: 30 }, rest };
-  const rel = take(REL_UZ) ?? take(REL_PRE);
-  if (rel) {
-    const n = numberOf(rel[1]?.toLowerCase());
-    return {
-      when: n > 0 ? { minutes: n * unitMinutes(rel[2].toLowerCase()) } : null,
-      rest,
-    };
-  }
-
-  let dayOffset: number | undefined;
+/** Aytilgan KUN. `invalid` — «31-fevral» yoki o'tgan sana: taxmin qilinmaydi. */
+function takeDay(
+  take: Take,
+  now: Date,
+): { offset?: number; invalid?: boolean; said: boolean } {
+  let offset: number | undefined;
   const word = take(DATE_WORD);
   if (word) {
     const m = word[2].toLowerCase();
@@ -183,26 +167,71 @@ export function parseWhen(
           ].findIndex((x) => (x === 'ма' ? /^ма[йя]$/.test(m) : m === x));
     const off = offsetOf(Number(word[1]), month, null, now);
     // «31-fevral» — jimgina boshqa kunga qo'yilmaydi, vaqt so'raladi.
-    if (off === null) return { when: null, rest };
-    dayOffset = off;
+    if (off === null) return { invalid: true, said: true };
+    offset = off;
   }
-  if (dayOffset === undefined) {
+  if (offset === undefined) {
     const dot = take(DATE_DOT);
     if (dot) {
       const y = dot[3]
         ? Number(dot[3].length === 2 ? `20${dot[3]}` : dot[3])
         : null;
       const off = offsetOf(Number(dot[1]), Number(dot[2]) - 1, y, now);
-      if (off === null || off < 0) return { when: null, rest };
-      dayOffset = off;
+      if (off === null || off < 0) return { invalid: true, said: true };
+      offset = off;
     }
   }
-  for (const [re, n] of DAY_WORDS) if (take(re)) dayOffset ??= n;
+  for (const [re, n] of DAY_WORDS) if (take(re)) offset ??= n;
   for (const [re, wd] of WEEKDAYS) {
     if (!take(re)) continue;
     // Shu kunning o'zi aytilsa — keyingi haftadagisi: bugungisi «bugun» deyiladi.
-    dayOffset ??= (wd - today(now).getUTCDay() + 7) % 7 || 7;
+    offset ??= (wd - today(now).getUTCDay() + 7) % 7 || 7;
   }
+
+  if (word || offset !== undefined) take(NOISE);
+  return { offset, said: !!word || offset !== undefined };
+}
+
+/** Matndan topilganni kesib oladigan o'quvchi — har qoida bir marta ishlaydi. */
+function reader(text: string): { take: Take; rest: () => string } {
+  let rest = text;
+  return {
+    rest: () => rest,
+    take: (re) => {
+      re.lastIndex = 0;
+      const m = re.exec(rest);
+      if (m) {
+        rest = `${rest.slice(0, m.index)} ${rest.slice(m.index + m[0].length)}`;
+      }
+      return m;
+    },
+  };
+}
+
+/**
+ * Vaqt va vaqt so'zlarisiz matn. Vaqt umuman aytilmagan bo'lsa `when` — null.
+ * Kun aytilib, soat aytilmasa soat 09:00 (kartada ko'rinadi).
+ */
+export function parseWhen(
+  message: string,
+  now = new Date(),
+): { when: SpokenWhen | null; rest: string } {
+  const r = reader(message);
+  const { take } = r;
+
+  if (take(HALF_HOUR)) return { when: { minutes: 30 }, rest: r.rest() };
+  const rel = take(REL_UZ) ?? take(REL_PRE);
+  if (rel) {
+    const n = numberOf(rel[1]?.toLowerCase());
+    return {
+      when: n > 0 ? { minutes: n * unitMinutes(rel[2].toLowerCase()) } : null,
+      rest: r.rest(),
+    };
+  }
+
+  const day = takeDay(take, now);
+  if (day.invalid) return { when: null, rest: r.rest() };
+  const dayOffset = day.offset;
 
   let part: string | undefined;
   for (const [re, t] of PARTS) if (take(re)) part ??= t;
@@ -211,14 +240,14 @@ export function parseWhen(
   const clock = take(CLOCK);
   if (clock) {
     if (Number(clock[1]) > 23 || Number(clock[2]) > 59) {
-      return { when: null, rest };
+      return { when: null, rest: r.rest() };
     }
     time = `${pad(Number(clock[1]))}:${clock[2]}`;
   } else {
     const hour = take(HOUR);
     if (hour) {
       let h = Number(hour[1] ?? hour[2]);
-      if (h > 23) return { when: null, rest };
+      if (h > 23) return { when: null, rest: r.rest() };
       // «Soat 3 da» — ish kunidagi 15:00; «kechqurun 8» — 20:00.
       if (h >= 1 && h <= 6 && part !== '09:00') h += 12;
       else if (h < 12 && part === '18:00') h += 12;
@@ -226,9 +255,219 @@ export function parseWhen(
     }
   }
   time ??= part ?? (dayOffset ? '09:00' : undefined);
-  if (word || dayOffset !== undefined) take(NOISE);
   return {
     when: time ? { time, ...(dayOffset ? { dayOffset } : {}) } : null,
-    rest,
+    rest: r.rest(),
   };
+}
+
+// ─── Kelishilgan ORALIQ (olib ketish, tashrif) ─────────────────────────────
+
+/** Mijoz aytgan vaqt — `time-window.util.ts` dagi to'rt tur bilan bir xil. */
+export type SpokenWindow = { kind: TimeWindowKind; at: Date; end: Date | null };
+
+const HM = '(\\d{1,2})(?:[:.](\\d{2}))?';
+const BETWEEN = [
+  // «14:00-17:00», «soat 14-17»
+  u(
+    `${L}(?:soat\\s*)?(\\d{1,2}):(\\d{2})\\s*[-–—]\\s*${HM}(?:\\s*(?:gacha|da))?${R}`,
+  ),
+  u(
+    `${L}soat(?:lar)?\\s*${HM}\\s*[-–—]\\s*${HM}(?:\\s*(?:gacha|da|larda))?${R}`,
+  ),
+  // «14 dan 17 gacha», «2 bilan 5 orasida»
+  u(
+    `${L}(?:soat\\s*)?${HM}\\s*(?:dan|bilan|lar\\s*bilan|[-–—])\\s*(?:soat\\s*)?${HM}\\s*(?:gacha|lar\\s*oras\\p{L}*|ning\\s*oras\\p{L}*|oras\\p{L}*|oralig\\p{L}*)`,
+  ),
+  u(`${L}(?:с|между|between|from)\\s*${HM}\\s*(?:до|и|and|to)\\s*${HM}${R}`),
+];
+const UNTIL = u(
+  `${L}(?:soat\\s*)?${HM}\\s*(?:largacha|gacha)${R}|${L}(?:до|by|before)\\s*${HM}${R}`,
+);
+const AFTER = u(
+  `${L}(?:soat\\s*)?${HM}\\s*(?:lardan|dan)\\s*(?:keyin|so[‘'\`’]?ng)${R}|${L}после\\s*${HM}${R}`,
+);
+/** Oraliqlar formadagi tez tanlov bilan bir xil (`RANGE_PRESETS`). */
+const DAY_PARTS: Array<[RegExp, string, string]> = [
+  [
+    u(
+      `${L}(?:tushgacha|tushdan oldin|ertalab|ertalabdan|tongda|утром|до обеда|in the morning)${R}`,
+    ),
+    '09:00',
+    '13:00',
+  ],
+  [
+    u(
+      `${L}(?:tushdan (?:keyin|so[‘'\`’]?ng)|tushda|tushlikda|peshinda|peshindan keyin|после обеда|дн[её]м|in the afternoon)${R}`,
+    ),
+    '13:00',
+    '18:00',
+  ],
+  [
+    u(`${L}(?:kechqurun|kechki(?:ga|da)?|kechga|вечером|in the evening)${R}`),
+    '18:00',
+    '21:00',
+  ],
+];
+const ALL_DAY = u(
+  `${L}(?:kun(?:i)? davomida|kun bo[‘'\`’]?yi|istalgan vaqt\\p{L}*|в течение дня|any ?time)${R}`,
+);
+const DAY_THEN_HOUR = u(
+  `${L}((?:bugun|ertaga|indinga|\\p{L}*shanba|juma|\\d{1,2}\\s*[-–]?\\s*(?:${MONTHS}))(?:\\s+kuni)?)\\s+(\\d{1,2}\\s*(?:da|larda))${R}`,
+);
+const NOW_WORD = u(`${L}(?:hoziroq|hozir|сейчас|right now)${R}`);
+
+/** «Soat 3» — 15:00; «ertalab» aytilgan bo'lsa 6 dan boshlab o'zi. */
+const clockOf = (
+  h: string | undefined,
+  m: string | undefined,
+  evening = false,
+): string | null => {
+  let hour = Number(h);
+  const min = Number(m ?? 0);
+  if (h === undefined || hour > 23 || min > 59) return null;
+  if (hour >= 1 && hour <= 6) hour += 12;
+  else if (evening && hour < 12) hour += 12;
+  return `${pad(hour)}:${pad(min)}`;
+};
+
+/**
+ * Olib ketish vaqti ORALIQ bo'lib: «ertaga» — kun davomida, «ertalab» —
+ * 09:00–13:00, «14 gacha», «2 bilan 5 orasida», «soat 10 da» — aniq. Kun
+ * aytilmay soat aytilsa — eng yaqin kelasi (kartada ko'rinadi). `past` —
+ * aytilgan vaqt o'tib ketgan yoki yo'q sana: qayta so'raladi. `allowNow` —
+ * «hozir» faqat vaqt so'ralgan joyda vaqt («hozir buyurtma och» — yo'q).
+ */
+export function parseWindow(
+  message: string,
+  now = new Date(),
+  allowNow = false,
+): { window: SpokenWindow | null; past: boolean; rest: string } {
+  const r = reader(
+    message
+      // «Soat 14.30» — nuqta bilan yozilgan soat.
+      .replace(/(soat\s*\d{1,2})\.(\d{2})/gi, '$1:$2')
+      // «Ertaga 10 da» — «soat» so'zisiz. Faqat kun so'zidan keyin: «Chilonzor
+      // 10 da turadi» manzil bo'lib qolsin.
+      .replace(DAY_THEN_HOUR, '$1 soat $2')
+      .replace(
+        allowNow ? /^\s*(\d{1,2}\s*(?:da|larda))\s*$/i : /$^/,
+        'soat $1',
+      ),
+  );
+  const { take } = r;
+  const none = (past = false) => ({ window: null, past, rest: r.rest() });
+  const instant = (offset: number, time: string): Date => {
+    const [h, m] = time.split(':').map(Number);
+    return new Date(
+      today(now).getTime() + offset * DAY_MS + (h * 60 + m - 300) * 60_000,
+    );
+  };
+  const wholeDay = (offset: number) =>
+    done({
+      kind: 'day',
+      at: instant(offset, '00:00'),
+      end: new Date(instant(offset + 1, '00:00').getTime() - 1),
+    });
+  const done = (window: SpokenWindow) => {
+    const limit = window.end ?? new Date(window.at.getTime() + 15 * 60_000);
+    return limit <= now ? none(true) : { window, past: false, rest: r.rest() };
+  };
+
+  if (take(HALF_HOUR)) {
+    return done({
+      kind: 'exact',
+      at: new Date(now.getTime() + 30 * 60_000),
+      end: null,
+    });
+  }
+  const rel = take(REL_UZ) ?? take(REL_PRE);
+  if (rel) {
+    const n = numberOf(rel[1]?.toLowerCase());
+    const min = n * unitMinutes(rel[2].toLowerCase());
+    if (min <= 0) return none();
+    // «2 kundan keyin» — kun aytilgan, soat emas.
+    if (min >= 1440) return wholeDay(Math.round(min / 1440));
+    return done({
+      kind: 'exact',
+      at: new Date(now.getTime() + min * 60_000),
+      end: null,
+    });
+  }
+
+  const day = takeDay(take, now);
+  // «12-dekabr» o'tib ketgan bo'lsa keyingi yilga tushadi — olib ketish emas.
+  if (day.invalid || (day.offset ?? 0) > 180) return none(true);
+  // Kun aytilmasa: bugun o'tib ketgan bo'lsa — ertaga.
+  const at = (build: (offset: number) => SpokenWindow) => {
+    const first = build(day.offset ?? 0);
+    const limit = first.end ?? new Date(first.at.getTime() + 15 * 60_000);
+    return done(day.offset === undefined && limit <= now ? build(1) : first);
+  };
+
+  for (const re of BETWEEN) {
+    const m = take(re);
+    if (!m) continue;
+    const from = clockOf(m[1], m[2]);
+    const to = clockOf(m[3], m[4]);
+    if (!from || !to || to <= from) return none(true);
+    return at((o) => ({
+      kind: 'range',
+      at: instant(o, from),
+      end: instant(o, to),
+    }));
+  }
+  const until = take(UNTIL);
+  if (until) {
+    const to = clockOf(until[1] ?? until[3], until[2] ?? until[4]);
+    if (!to) return none(true);
+    return at((o) => ({
+      kind: 'until',
+      at: instant(o, '00:00'),
+      end: instant(o, to),
+    }));
+  }
+  const after = take(AFTER);
+  if (after) {
+    const from = clockOf(after[1] ?? after[3], after[2] ?? after[4]);
+    if (!from) return none(true);
+    return at((o) => ({
+      kind: 'range',
+      at: instant(o, from),
+      end: instant(o, from < '21:00' ? '21:00' : '23:59'),
+    }));
+  }
+
+  let part: [string, string] | null = null;
+  for (const [re, from, to] of DAY_PARTS) {
+    if (take(re)) part ??= [from, to];
+  }
+  const clock = take(CLOCK);
+  const hour = clock ? null : take(HOUR);
+  if (clock || hour) {
+    const h = clock ? clock[1] : (hour![1] ?? hour![2]);
+    const morning = part?.[0] === '09:00';
+    const time =
+      morning && Number(h) < 12
+        ? `${pad(Number(h))}:${clock?.[2] ?? '00'}`
+        : clock
+          ? Number(clock[1]) > 23 || Number(clock[2]) > 59
+            ? null
+            : `${pad(Number(clock[1]))}:${clock[2]}`
+          : clockOf(h, undefined, part?.[0] === '18:00');
+    if (!time) return none(true);
+    return at((o) => ({ kind: 'exact', at: instant(o, time), end: null }));
+  }
+  if (part) {
+    const [from, to] = part;
+    return at((o) => ({
+      kind: 'range',
+      at: instant(o, from),
+      end: instant(o, to),
+    }));
+  }
+  const allDay = take(ALL_DAY);
+  if (day.said || allDay || (allowNow && take(NOW_WORD)))
+    return wholeDay(day.offset ?? 0);
+  return none();
 }

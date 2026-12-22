@@ -8,6 +8,7 @@ import {
   sanitizeAiRoleLimits,
   personDailyScope,
   platformKeyFailureText,
+  worksWithoutModel,
 } from './ai-usage-rules';
 import {
   type LlmPriceSettings,
@@ -385,5 +386,14 @@ describe('platformKeyFailureText', () => {
     expect(platformKeyFailureText('anthropic', 'm', 'auth').title).toContain(
       'Claude',
     );
+  });
+});
+
+describe('worksWithoutModel', () => {
+  it('chegara tugasa buyruq davom etadi, lavozimga AI berilmagan bo‘lsa — yo‘q', () => {
+    expect(worksWithoutModel('user_daily')).toBe(true);
+    expect(worksWithoutModel('company_monthly')).toBe(true);
+    expect(worksWithoutModel('role_off')).toBe(false);
+    expect(worksWithoutModel(undefined)).toBe(false);
   });
 });

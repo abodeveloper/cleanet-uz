@@ -113,8 +113,8 @@ phrases were not recognised, and the writer model answered «men buyurtma yaratm
 
 - **Create goes through `handleOperatorCall`, without items**, exactly like the screen: sizes are
   unknown at that point. `OrdersService.create` with a service and quantity ALWAYS failed for m²
-  services («o'lcham kiritilishi shart») and left the open lead unclosed. The stated service, count
-  and time go into the order note.
+  services («o'lcham kiritilishi shart») and left the open lead unclosed. The stated items go into
+  the order note; address and time go into their own fields (see the dialog below).
 - Customer: phone or name through `AssistantCustomerFinderService` — whole words only, an unmatched
   surname means another person; several → asks with the last 4 digits. Not in the database → the name
   is asked and a new customer is created together with the order (source `unknown`; promo SMS consent
@@ -124,12 +124,44 @@ phrases were not recognised, and the writer model answered «men buyurtma yaratm
 - Cancel: without a reason the assistant asks for it (the command text itself used to be saved as the
   reason); `cancelCategoryOf` infers the category, shown on the card.
 
+### Create-order dialog (owner 2026-12-22: «ai o'zi kerakli ma'lumotni so'rab yaratsin»)
+
+Staff retell the customer's words («901112233 gilamlarini yuvdirmoqchi ekan»), often without a
+command verb and without all the facts. `createOrderAt` recognises such phrases; `ASK_IDS` lists the
+questions; the chain is rebuilt from chat history on every message (`directCommandOf`), nothing is
+stored on the server.
+
+- **Order of questions:** who (phone or name; a mistyped phone is quoted back) → the name, only if it
+  is not on file → ONE question with everything still missing (items, address, pickup or visit time)
+  → card. Rejected: one question per field — five turns for what staff say in one sentence.
+- **Unknown never blocks.** «bilmayman» opens the order anyway and the card lists what was not given.
+  «manzilini aytmadi» skips only the address (`unknownFields`). No name → the customer is saved under
+  the phone with `nameUnknown`, like a missed call. Carpet sizes are never asked: they are measured at
+  intake.
+- **Who decides what.** The model only SPLITS the employee's words into name, items, address, time and
+  note (`extract`); phone numbers are cut out first. Every piece must consist of the employee's own
+  words (`grounded`), otherwise it is dropped; time is read by rules (`parseWindow`), the customer
+  comes from the database. If the model fails or the limit is spent, `ruleDetails` does the split.
+  Rejected: letting the model fill the order — an invented address sends a driver to the wrong house.
+- Address: new customer → the customer card; existing customer with another address → this order only
+  (`handleOperatorCall` rules). On-site visits take only an exact time; a day or a range goes into the
+  note, no hour is made up. A past or non-existing date is asked again.
+- **After the card** a plain sentence corrects it («vaqti ertaga 15:00») and a new card appears.
+  Two cards must not open two orders: `openedWithin` refuses the older card, and a correction written
+  after the press names the opened order. The comparison runs on the database clock because
+  `created_at` has no time zone.
+- The card warns when the customer already has an order waiting for pickup and when the stated name
+  differs from the one on file.
+- «bekor qil», «keyin ochamiz» as an answer stop the dialog (`stopped`) without calling the model. A
+  question in the middle («necha pul bo'ladi?») does not lose the order: the next concrete detail
+  continues it.
+
 ## Telegram staff bot (2026-12-22)
 
 `TelegramAiChatService`: every call runs in `TenantContext` and only with a full subscription (the
 HTTP interceptor and guard do not cover the bot — almost every action failed with «Korxona konteksti
 topilmadi»). The full action text is in the message (a button cut at 40 characters could hide the
-amount), buttons carry a nonce so an old message cannot run the new action, and the last three
+amount), buttons carry a nonce so an old message cannot run the new action, and the last six
 exchanges are kept in the session for follow-up answers.
 
 ## Explicit requests run WITHOUT the model

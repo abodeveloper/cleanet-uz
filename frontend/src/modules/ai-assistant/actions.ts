@@ -1,3 +1,7 @@
+import {
+  describeTimeWindow,
+  type TimeWindowKind,
+} from '@/modules/orders/utils/time-window';
 import { formatNumber } from '@/lib/number-format';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 
@@ -174,6 +178,16 @@ export type AssistantActionProposal =
         express?: boolean;
         note?: string;
         blacklisted?: boolean;
+        phone2?: string;
+        /** Aytilgan manzil; `savedAddress` — mijoz kartasidagi (aytilmaganda). */
+        address?: string;
+        savedAddress?: string;
+        window?: { at: string; end: string | null; kind: TimeWindowKind };
+        openOrder?: { orderNumber: number };
+        /** Xodim aytgan ism bazadagidan boshqa. */
+        saidName?: string;
+        nameUnknown?: boolean;
+        unknown?: Array<'name' | 'address' | 'time'>;
         /** 2026-12-22 dan oldingi kartalar — saqlangan suhbatlarda qolgan. */
         serviceName?: string;
         quantity?: number;
@@ -458,8 +472,14 @@ export function actionCardText(
       lines: [
         // Ogohlantirish birinchi qatorda — bosishdan oldin ko'rinsin.
         p.blacklisted ? t(`${k}.blacklisted`) : null,
+        p.openOrder ? t(`${k}.openOrder`, { n: p.openOrder.orderNumber }) : null,
+        p.saidName
+          ? t(`${k}.saidName`, { said: p.saidName, name: p.customerName })
+          : null,
         p.newCustomer
-          ? t(`${k}.newCustomer`, { phone: p.phone ?? '' })
+          ? t(`${k}.newCustomer`, {
+              phone: [p.phone, p.phone2].filter(Boolean).join(', '),
+            })
           : p.phoneTail
             ? t(`${k}.phone`, { tail: p.phoneTail })
             : null,
@@ -468,9 +488,22 @@ export function actionCardText(
           : p.mode
             ? t(`${k}.${p.pickup === 'customer' ? 'byCustomer' : 'byDriver'}`)
             : null,
+        p.window
+          ? t(`${k}.when`, { when: describeTimeWindow(t, p.window) ?? '' })
+          : null,
+        p.address
+          ? t(`${k}.address`, { address: p.address })
+          : p.savedAddress
+            ? t(`${k}.savedAddress`, { address: p.savedAddress })
+            : null,
         p.express ? t(`${k}.express`) : null,
         p.note ? t(`${k}.note`, { note: p.note }) : null,
         p.serviceName ? `${p.serviceName} ×${p.quantity ?? 1}` : null,
+        p.unknown?.length
+          ? t(`${k}.unknown`, {
+              fields: p.unknown.map((x) => t(`${k}.field_${x}`)).join(', '),
+            })
+          : null,
         t(`${k}.draft`),
       ].filter((x): x is string => Boolean(x)),
     };
