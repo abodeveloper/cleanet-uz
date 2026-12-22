@@ -18,7 +18,7 @@ Face challenge and device sessions: [auth.md](../auth.md).
   phone with an AI chat; tiles «Joyida» with a list of late orders; a big revenue chart with signal rows (the AI was not
   felt). A new idea is agreed in words first, then drawn once, then built.
 - The panel promises only what the product does: latest start time ([start-order.md](../workshop/start-order.md)),
-  unusual rewash count and stuck stage are real checks, the button uses the real action name («Shoshilinchga olish»).
+  unusual rewash count and stuck stage are real checks, the button is named like the AI action card («shoshilinch qilish», `assistant.actions.markUrgent.title`).
   No arrival time in minutes: the product does not calculate one. It is a DRAWING: fixed names and numbers in the
   locale files, no request, hidden from screen readers, labelled «Namuna» so staff do not take the numbers for their own.
 - Six signals need room; on a small laptop four stay (`FULL` in `LoginShowcase.tsx`). Text is never scaled down. The dots

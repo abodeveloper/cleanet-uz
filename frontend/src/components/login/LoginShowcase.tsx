@@ -186,7 +186,7 @@ function Words({
 type Scene = { x: number; y: number; core: number; flows: Flow[] };
 
 function sceneOf({ width, height }: Size, tile: number, full: boolean): Scene {
-  const core = Math.min(176, width - 2 * tile - 52);
+  const core = Math.min(176, width - 2 * tile - 36);
   const x = width / 2;
   // Tagida «Cleanet AI» yozuvi bor, shar shunga yuqoriroq turadi.
   const y = height / 2 - 14;

@@ -7417,7 +7417,7 @@ export const en: TranslationSchema = {
       title: 'Cleanet spots problems in your company before you do',
       sample: 'Example',
       ai: 'Cleanet AI',
-      chat: { title: 'Malika', text: 'Can you pick up my carpet tomorrow?' },
+      chat: { title: 'Malika', text: 'Is my carpet ready?' },
       driver: { title: 'Bekzod is on the way', text: '3 stops left' },
       staff: { title: 'Dilnoza is at work', text: 'Arrived at 8:02' },
       cash: { title: '+268 000 UZS', text: 'Payment for № 126' },
@@ -7426,10 +7426,10 @@ export const en: TranslationSchema = {
       result: {
         title: '№ 128 may be late',
         text: 'It is due tomorrow. To make it, start washing by 14:00 today.',
-        action: 'Mark urgent',
+        action: 'Mark as urgent',
       },
       rewash: { title: 'More items washed again', text: '8 yesterday, usually 3' },
-      packing: { title: 'Packing is backed up', text: 'Items have waited 5 hours' },
+      packing: { title: 'Packing is running behind', text: '4 items have waited too long' },
     },
     form: {
       title: 'Sign in to your account',
