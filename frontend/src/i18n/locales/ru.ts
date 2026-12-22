@@ -7543,6 +7543,7 @@ export const ru: TranslationSchema = {
     latePromiseHint: 'Заказ упакован позже срока готовности',
     lateDeliveryHint: 'Доставка завершена позже запланированного времени',
     promisedAt: 'Срок готовности',
+    originalPromisedAt: 'Первоначальный срок',
     promisedAtHint: 'К этому времени изделие должно быть упаковано и готово',
     promisedAtPlaceholder: 'Например: сегодня вечером или завтра',
     listPromise: 'Готовность',

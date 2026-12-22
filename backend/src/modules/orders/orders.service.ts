@@ -63,7 +63,10 @@ import { TenantContext } from '../../common/context/tenant.context';
 import { applyReferralToOrder } from '../promotions/referral-rule';
 import { applyGiftToOrder } from '../bonus/order-gift';
 import { diffFields, hasChanges } from '../../common/utils/field-diff.util';
-import { onSiteVisitPromise } from '../../common/utils/promise-deadline.util';
+import {
+  onSiteVisitPromise,
+  originalPromiseAfterEdit,
+} from '../../common/utils/promise-deadline.util';
 import { Company } from '../../entities/company.entity';
 import { freezeAddonPricing } from '../../common/utils/addon-pricing.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
@@ -1662,7 +1665,13 @@ export class OrdersService {
     }
     if (dto.promisedAt !== undefined) {
       // Qiymat berilsa — qo'lda kiritilgan; null — avtomatikka qaytadi.
-      order.promisedAt = dto.promisedAt ? new Date(dto.promisedAt) : null;
+      const next = dto.promisedAt ? new Date(dto.promisedAt) : null;
+      order.originalPromisedAt = originalPromiseAfterEdit(
+        order,
+        next,
+        before.orderType !== order.orderType,
+      );
+      order.promisedAt = next;
       order.promiseManual = Boolean(dto.promisedAt);
       touched = true;
     }

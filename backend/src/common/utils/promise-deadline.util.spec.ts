@@ -1,7 +1,11 @@
 import { OrderFulfillmentMode, OrderType } from '../enums';
 import { resolveAllTimings } from '../settings/timing-rules';
 import { businessDateKey, businessHour } from './business-time.util';
-import { computePromisedAt, leadDaysFor } from './promise-deadline.util';
+import {
+  computePromisedAt,
+  leadDaysFor,
+  originalPromiseAfterEdit,
+} from './promise-deadline.util';
 
 /**
  * Va'da muddati mijozga aytiladigan sana — shuning uchun u qayerdan
@@ -153,5 +157,39 @@ describe('tayyor bo‘lish muddati', () => {
       sameDay,
     );
     expect(businessDateKey(promised!)).toBe('2026-03-02');
+  });
+});
+
+describe('ko‘chirilgan muddatning birinchisi', () => {
+  const day = (d: number) => new Date(`2026-03-0${d}T13:00:00.000Z`);
+
+  it('keyinga surilsa saqlanadi va ikkinchi surishda ham birinchisi qoladi', () => {
+    expect(originalPromiseAfterEdit({ promisedAt: day(2) }, day(4))).toEqual(
+      day(2),
+    );
+    expect(
+      originalPromiseAfterEdit(
+        { promisedAt: day(4), originalPromisedAt: day(2) },
+        day(6),
+      ),
+    ).toEqual(day(2));
+  });
+
+  it('oldinga surilsa, birinchisiga qaytarilsa, tur almashsa — ko‘chirilmagan', () => {
+    expect(originalPromiseAfterEdit({ promisedAt: day(4) }, day(2))).toBeNull();
+    expect(
+      originalPromiseAfterEdit(
+        { promisedAt: day(4), originalPromisedAt: day(2) },
+        day(2),
+      ),
+    ).toBeNull();
+    expect(
+      originalPromiseAfterEdit({ promisedAt: day(2) }, day(4), true),
+    ).toBeNull();
+  });
+
+  it('birinchi marta qo‘yilishi va avtomatikka qaytarish — ko‘chirish emas', () => {
+    expect(originalPromiseAfterEdit({ promisedAt: null }, day(4))).toBeNull();
+    expect(originalPromiseAfterEdit({ promisedAt: day(2) }, null)).toBeNull();
   });
 });

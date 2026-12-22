@@ -1880,6 +1880,51 @@ describe('Atomarlik', () => {
   });
 });
 
+describe('Muddatni ko‘chirish', () => {
+  it('birinchi muddat saqlanadi, bo‘lingan buyurtmaga ham o‘tadi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const first = new Date('2026-12-22T13:00:00.000Z');
+    const later = new Date('2026-12-24T13:00:00.000Z');
+    await ds.getRepository(Order).update({ id }, { promisedAt: first });
+    const move = (at: Date | null, extra = {}) =>
+      asUser(admin, () =>
+        service.updateOrderByAdmin(
+          id,
+          { promisedAt: at?.toISOString() ?? null, ...extra } as never,
+          admin,
+        ),
+      );
+
+    await move(later);
+    let order = await readOrder(id);
+    expect(order.promisedAt).toEqual(later);
+    expect(order.originalPromisedAt).toEqual(first);
+
+    const whole = await ds.getRepository(Order).findOneOrFail({
+      where: { id },
+      relations: ['items', 'items.service'],
+    });
+    const delivery = Object.assign(
+      Object.create(OrderDeliveryService.prototype),
+      {
+        tenantService: { requireCompanyId: () => COMPANY },
+        orderNumberService: new OrderNumberService(ds),
+        dataSource: ds,
+      },
+    ) as OrderDeliveryService;
+    const sub = await asUser(admin, () =>
+      delivery.splitItemsIntoSubOrder(whole, [whole.items[0]]),
+    );
+    expect((await readOrder(sub.id)).originalPromisedAt).toEqual(first);
+
+    // Birinchi muddatga qaytarildi — ko'chirilmagan hisoblanadi.
+    await move(first);
+    order = await readOrder(id);
+    expect(order.promisedAt).toEqual(first);
+    expect(order.originalPromisedAt).toBeNull();
+  });
+});
+
 // ===========================================================================
 // BUYUMNI CHIQARISH OQIMLARI — bekor qilish, yo'qotish, topish
 // ===========================================================================

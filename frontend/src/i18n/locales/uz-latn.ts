@@ -7561,6 +7561,7 @@ export const uzLatn = {
     latePromiseHint: 'Buyurtma tayyor bo‘lish muddatidan keyin qadoqlandi',
     lateDeliveryHint: 'Yetkazish rejalashtirilgan vaqtdan kech yakunlandi',
     promisedAt: 'Tayyor bo‘lish muddati',
+    originalPromisedAt: 'Birinchi muddat',
     promisedAtHint: 'Gilam shu vaqtgacha qadoqlanib tayyor bo‘lishi kerak',
     promisedAtPlaceholder: 'Masalan: bugun kechqurun yoki ertaga',
     listPromise: 'Tayyor bo‘lishi',

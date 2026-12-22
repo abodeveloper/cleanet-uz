@@ -4,7 +4,14 @@ import { businessDateKey } from '../../../common/utils/business-time.util';
 import { businessDayEdge } from '../../../common/utils/date-range.util';
 import { BusinessDayStat } from '../../../entities/business-day-stat.entity';
 import { Company } from '../../../entities/company.entity';
-import { ExpenseCategory, ExpenseStatus } from '../../../common/enums/index';
+import {
+  ExpenseCategory,
+  ExpenseStatus,
+  OrderFulfillmentMode,
+  OrderLifecycleStatus,
+} from '../../../common/enums/index';
+import { Customer } from '../../../entities/customer.entity';
+import { Order } from '../../../entities/order.entity';
 import { Expense } from '../../../entities/expense.entity';
 import { shiftDay } from './business-stats-rules';
 import { BusinessStatsService, RECOMPUTE_DAYS } from './business-stats.service';
@@ -114,4 +121,31 @@ it('money written later with a past date is counted at once, a removed one too',
   await service.nightly();
   await expenses.delete(salary.id);
   expect(await spent()).toBe(0);
+});
+
+it('moving the ready-by date later does not turn a late order into an on-time one', async () => {
+  const today = businessDateKey(new Date());
+  const customer = await ds
+    .getRepository(Customer)
+    .save({ companyId: COMPANY, fullName: 'Mijoz', phoneNumber: '+998900000001' });
+  const now = Date.now();
+  const at = (hours: number) => new Date(now + hours * 3_600_000);
+  const order = (orderNumber: number, extra: Partial<Order>) =>
+    ds.getRepository(Order).save({
+      companyId: COMPANY,
+      customerId: customer.id,
+      orderNumber,
+      fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+      status: OrderLifecycleStatus.COMPLETED,
+      readyAt: at(-1),
+      completedAt: new Date(now - 1000),
+      ...extra,
+    } as Order);
+  // Muddat kecha edi, ertaga deb ko'chirildi, bugun tayyor bo'ldi — kechikkan.
+  await order(1, { promisedAt: at(24), originalPromisedAt: at(-24) });
+  await order(2, { promisedAt: at(24) });
+
+  const day = (await service.range(COMPANY, today, today)).at(-1)!;
+  expect(day.promisedCompleted).toBe(2);
+  expect(day.onTimeCompleted).toBe(1);
 });

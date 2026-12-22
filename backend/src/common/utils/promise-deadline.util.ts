@@ -156,3 +156,22 @@ function atBusinessHour(date: string, hour: number): Date {
   const base = new Date(`${date}T12:00:00+05:00`);
   return businessDayAtHour(base, 0, hour);
 }
+
+/**
+ * Muddat qo'lda o'zgartirilganda BIRINCHI muddatni saqlash (egasi, 2026-12-22:
+ * «eski muddat hisobotda qoladi»). Faqat keyinga surilgan bo'lsa saqlanadi;
+ * birinchisiga yoki undan oldinga qaytarilsa — ko'chirilmagan hisoblanadi.
+ *
+ * Tur o'zgarganda (tezkor ↔ standart) saqlanmaydi: bu boshqa kelishuv, muddat
+ * turning o'zi bilan almashadi. Buyum olinganda muddatning birinchi marta
+ * qo'yilishi ham ko'chirish emas.
+ */
+export function originalPromiseAfterEdit(
+  before: { promisedAt: Date | null; originalPromisedAt?: Date | null },
+  next: Date | null,
+  typeChanged = false,
+): Date | null {
+  const first = before.originalPromisedAt ?? before.promisedAt;
+  if (typeChanged || !first || !next) return null;
+  return next > first ? first : null;
+}

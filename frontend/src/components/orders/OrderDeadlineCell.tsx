@@ -106,6 +106,7 @@ export function OrderDeadlineCell({
         deliveryWindowEnd={order.deliveryWindowEnd}
         deliveryWindowKind={order.deliveryWindowKind}
         promisedAt={order.promisedAt}
+        originalPromisedAt={order.originalPromisedAt}
         readyAt={order.readyAt}
         status={order.status}
         deliveredAt={order.deliveredAt}

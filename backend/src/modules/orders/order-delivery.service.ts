@@ -1718,6 +1718,7 @@ export class OrderDeliveryService {
         urgentMarkedAt: order.urgentMarkedAt,
         urgentMarkedById: order.urgentMarkedById,
         promisedAt: order.promisedAt,
+        originalPromisedAt: order.originalPromisedAt,
         promiseManual: order.promiseManual,
         parentOrderId: order.id,
         // Status buyum holatlaridan syncOrderStatus orqali aniqlanadi.

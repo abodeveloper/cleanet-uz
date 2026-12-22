@@ -231,7 +231,11 @@ Cleanet — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
   kuni ishlash ham to‘silmaydi. Hisoblangan muddat buyum
   olingan paytdan oldin qolsa (masalan «o‘sha kuni 18:00», gilam 19:00 da
   olindi) keyingi kunning o‘sha soatiga suriladi. Operator qo‘lda boshqa sana
-  kiritsa, avtomatik hisoblash uni BOSMAYDI. Joyida yuvishda muddat — tashrif
+  kiritsa, avtomatik hisoblash uni BOSMAYDI. Muddat KEYINGA
+  ko‘chirilsa, birinchi muddat saqlanadi (buyurtma sahifasida «Birinchi
+  muddat»): navbat va «Kechikkan» yangi muddat bilan ishlaydi, «vaqtida
+  tayyorlandi» esa birinchisi bilan o‘lchanadi — muddatni surish kechikishni
+  hisobotdan o‘chirmaydi. Mijozga bu haqda xabar o‘zi ketmaydi. Joyida yuvishda muddat — tashrif
   vaqti. Yetkazish rejasidan oldin «Bugun / Kechikkan» shu maydondan chiqadi.
   UI da ⚠️ Shoshilinch, ⚡ Tezkor va Bugun/Kechikkan alohida badge.
 - Shoshilinchgа o‘tkazilganda butun jamoa (tsex, haydovchi) kartada sababni ko‘radi.

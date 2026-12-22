@@ -7555,6 +7555,7 @@ export const uzCyrl: TranslationSchema = {
     latePromiseHint: 'Буюртма тайёр бўлиш муддатидан кейин қадоқланди',
     lateDeliveryHint: 'Етказиш режалаштирилган вақтдан кеч якунланди',
     promisedAt: 'Тайёр бўлиш муддати',
+    originalPromisedAt: 'Биринчи муддат',
     promisedAtHint: 'Гилам шу вақтгача қадоқланиб тайёр бўлиши керак',
     promisedAtPlaceholder: 'Масалан: бугун кечқурун ёки эртага',
     listPromise: 'Тайёр бўлиши',

@@ -7540,6 +7540,7 @@ export const en: TranslationSchema = {
     latePromiseHint: 'The order was packed after its ready-by date',
     lateDeliveryHint: 'Delivery finished after the scheduled time',
     promisedAt: 'Ready-by date',
+    originalPromisedAt: 'Original ready-by date',
     promisedAtHint: 'The items should be packed and ready by this time',
     promisedAtPlaceholder: 'e.g. today evening or tomorrow',
     listPromise: 'Ready by',

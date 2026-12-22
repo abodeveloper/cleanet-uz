@@ -30,6 +30,7 @@ export type DeadlineDisplayOrder = {
   fulfillmentMode?: string | null;
   status?: string | null;
   promisedAt?: string | null;
+  originalPromisedAt?: string | null;
   readyAt?: string | null;
   deliveryScheduledAt?: string | null;
   deliveredAt?: string | null;

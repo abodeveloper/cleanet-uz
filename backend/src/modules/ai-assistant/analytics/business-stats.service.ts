@@ -243,7 +243,9 @@ export class BusinessStatsService {
       >(
         `WITH c AS (
              SELECT ${DAY('o.completed_at')} AS day, o.total_amount,
-                    o.promised_at, o.ready_at, o.completed_at,
+                    -- Ko'chirilgan muddatda BIRINCHISI: surish kechikishni o'chirmaydi.
+                    COALESCE(o.original_promised_at, o.promised_at) AS promised_at,
+                    o.ready_at, o.completed_at,
                     CASE WHEN o.fulfillment_mode <> 'on_site' AND o.picked_up_at IS NOT NULL
                          THEN EXTRACT(EPOCH FROM (o.completed_at - o.picked_up_at)) / 3600 END AS lead_h,
                     o.fulfillment_mode

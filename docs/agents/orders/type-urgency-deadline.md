@@ -129,6 +129,13 @@ historical. The debt-return «va'da sanasi» is a real customer promise and does
   is not the workshop's delay (`business_day_stats.on_time`, the `late_completion` check, the
   closed-order mark «Vaqtida tayyorlandi»). An old record without `ready_at` uses closing
   (fallback). Business-stats code: `business-stats.service.ts`.
+- **A date moved LATER keeps the first one** (`orders.original_promised_at`, owner 2026-12-22: «eski muddat hisobotda
+  qoladi»). Queue, «Kechikkan» and reminders use the new date; «vaqtida» uses `COALESCE(original_promised_at, promised_at)`
+  everywhere (business stats, `lateCompletion`, `resolveOrderDeadline` for a closed order) — otherwise moving the date
+  erased the delay from the report. One write point, `originalPromiseAfterEdit` in `updateOrderByAdmin`, so every screen
+  and the AI action follow it; a split order copies it. Not a move: the first date set at pickup, a type change, a return
+  to the first date or earlier. A customer who only wants the carpet LATER needs a delivery time, not a new ready-by
+  date. Old orders are not backfilled. Rejected: asking the operator for the reason of the move (nobody would fill it in).
 - **A deadline is never born already past:** if the calculation falls before the pickup moment («the
   same day 18:00», carpet at 19:00) — the same hour of the NEXT day.
 - Source wording of the example: «o'sha kuni 18:00» (the promise lands on that same day at 18:00, the carpet is taken at 19:00 → the same hour of the next day).

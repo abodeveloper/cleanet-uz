@@ -26,6 +26,7 @@ export function DeadlineBadge({
   deliveryWindowEnd,
   deliveryWindowKind,
   promisedAt,
+  originalPromisedAt,
   readyAt,
   status,
   deliveredAt,
@@ -42,6 +43,8 @@ export function DeadlineBadge({
   deliveryWindowEnd?: string | null;
   deliveryWindowKind?: TimeWindowKind | null;
   promisedAt?: string | null;
+  /** Keyinga ko'chirilgan muddatning birinchisi — yopilgan buyurtmaning natijasi uchun. */
+  originalPromisedAt?: string | null;
   /**
    * Buyurtma tayyor bo'lgan payt. Tayyor buyurtmada tayyor bo'lish muddati
    * BAJARILGAN — «muddati o'tgan» chiqmaydi. Uzatilmasa `status` dan.
@@ -65,6 +68,7 @@ export function DeadlineBadge({
     deliveryWindowEnd,
     deliveryWindowKind,
     promisedAt,
+    originalPromisedAt,
     readyAt,
     status,
     deliveredAt,
