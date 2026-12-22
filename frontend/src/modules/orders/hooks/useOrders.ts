@@ -1071,15 +1071,38 @@ export function useSetWashers() {
 export function useCompleteWash() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { itemId: string; dry?: boolean; dryingLocation?: string; dryingAreaId?: string }) =>
+    mutationFn: (input: {
+      itemId: string;
+      dry?: boolean;
+      dryingLocation?: string;
+      dryingAreaId?: string;
+      /** Faqat xabar uchun: buyum endi qayerda («Rotor quritish · C»). */
+      driesAt?: string | true;
+    }) =>
       ordersApi.completeWash(input.itemId, {
         dry: input.dry,
         dryingLocation: input.dryingLocation,
         dryingAreaId: input.dryingAreaId,
       }),
+    onSuccess: (_, { driesAt }) => {
+      invalidateWorkflowQueries(queryClient);
+      // Karta ro'yxatdan chiqib ketadi — qayerga ketgani shu yerda aytiladi.
+      if (typeof driesAt === 'string') appToast.success('toast.orders.washCompletedAt', { place: driesAt });
+      else appToast.success(driesAt ? 'toast.orders.washCompletedDrying' : 'toast.orders.washCompleted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** Quriyotgan buyumning joyini yozish yoki ko'chirish. */
+export function useSetDryingPlace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, ...data }: { itemId: string; dryingLocation: string; dryingAreaId: string }) =>
+      ordersApi.setDryingPlace(itemId, data),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
-      appToast.success('toast.orders.washCompleted');
+      appToast.success('toast.orders.dryingPlaceSaved');
     },
     onError: appToast.fromError,
   });

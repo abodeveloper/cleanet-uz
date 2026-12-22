@@ -1370,6 +1370,24 @@ export class CompleteWashDto {
   dryingAreaId?: string;
 }
 
+export class SetDryingPlaceDto {
+  @ApiPropertyOptional({
+    description: 'Quritish joyi — bo‘sh qoldirish faqat joy ixtiyoriy bo‘lsa',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  dryingLocation?: string;
+
+  @ApiPropertyOptional({
+    description: "Qaysi quritish joyida (hudud id'si, `default` — «Umumiy»)",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  dryingAreaId?: string;
+}
+
 export class StartPackagingDto {
   @ApiPropertyOptional()
   @IsOptional()

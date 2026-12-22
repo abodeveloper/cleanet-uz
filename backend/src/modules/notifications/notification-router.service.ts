@@ -515,7 +515,8 @@ export class NotificationRouterService {
           title: `Yangi buyumlar navbatda — № ${n}`,
           body: facts(
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
-            `Keltirgan: ${who}`,
+            // Aktyor — «Qabul qildim»ni bosgan odam, keltirgan emas.
+            `Qabul qilgan: ${who}`,
           ),
           data: data(
             'pickup_items_recorded',
@@ -533,7 +534,10 @@ export class NotificationRouterService {
 
       // Mavjud buyurtmaga yangi buyumlar qo'shildi -> yuvuvchilar (faqat sex).
       case OrderActivityType.ORDER_ITEMS_ADDED: {
-        if (isOnSite) break;
+        // Buyum hali navbatda emas (qabul tugmasi bosilmagan, mijoz buyumlari
+        // birma-bir yozilyapti) — «Yuvish navbatiga tushdi» yolg'on bo'lardi va
+        // har buyumda qayta ketardi. Qabuldan keyin `PICKUP_ITEMS_RECORDED` bor.
+        if (isOnSite || event.metadata?.inQueue === false) break;
         const washers = await this.recipients.forWorkshop(
           companyId,
           'wash',
@@ -724,15 +728,22 @@ export class NotificationRouterService {
         // ya'ni «4 ta» deb yozish operatorni chalg'itardi.
         const itemCount = this.liveItems(order).length;
 
+        // O'zi olib ketadigan mijozda rejalashtiriladigan yetkazish yo'q.
+        const collect = order.deliveryMode === OrderLogisticsMode.CUSTOMER;
         this.addWatchers(result, staff, {
           category: NotificationCategory.ORDER,
           type: 'order_packaged',
           title: `Buyurtma tayyor — № ${n}`,
           body: facts(
             itemCount > 0 ? `Buyumlar soni: ${itemCount} ta` : null,
-            'Yetkazishni rejalashtiring.',
+            collect
+              ? 'Mijoz o‘zi olib ketadi.'
+              : 'Yetkazishni rejalashtiring.',
           ),
-          data: data('order_packaged', itemCount > 0 ? { itemCount } : {}),
+          data: data(
+            collect ? 'order_packaged_collect' : 'order_packaged',
+            itemCount > 0 ? { itemCount } : {},
+          ),
         });
 
         // Mijozga — ilgari bu xabar umuman YO'Q edi: mijoz faqat yetkazish

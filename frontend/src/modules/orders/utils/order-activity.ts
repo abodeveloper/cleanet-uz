@@ -488,6 +488,10 @@ export function describeOrderActivity(
         shortId: formatShortId(log.shortId ?? '—'),
       });
     case 'order_updated':
+      if (log.shortId && meta.changes && 'dryingLocation' in (meta.changes as object)) {
+        // Qayerdan qayerga — ostidagi o'zgarish qatorida (`buildChangeLines`).
+        return t('orderDetail.activity.dryingPlace', { shortId: formatShortId(log.shortId) });
+      }
       return t('orderDetail.activity.orderUpdated');
     case 'order_marked_urgent': {
       const reason =
@@ -677,6 +681,11 @@ export function describeOrderActivity(
         ? (meta.workers as { penalty?: number; payBack?: number }[])
         : [];
       const total = rows.reduce((s, r) => s + (Number(r.penalty) || 0) + (Number(r.payBack) || 0), 0);
+      const penalty = rows.reduce((s, r) => s + (Number(r.penalty) || 0), 0);
+      // Jarimasiz: faqat shu ish uchun yozilgan haq qaytadi — «ushlandi» jarimaga o'xshardi.
+      if (total > 0 && penalty === 0) {
+        return t('orderDetail.activity.rewashPayReturned', { amount: moneyLabel(total), count: rows.length });
+      }
       return total > 0
         ? t('orderDetail.activity.rewashCharged', { amount: moneyLabel(total), count: rows.length })
         : t('orderDetail.activity.rewashChargedNone');

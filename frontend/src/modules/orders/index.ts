@@ -123,6 +123,7 @@ export {
   useRejectWasher,
   useSetWashers,
   useCompleteWash,
+  useSetDryingPlace,
   useUndoWashStart,
   useUndoWashComplete,
   useCancelWashJoin,

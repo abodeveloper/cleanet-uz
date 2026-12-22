@@ -2224,6 +2224,8 @@ export class OrderIntakeService {
               itemCount,
               replaced: existing.length > 0,
               source: 'customer_intake',
+              // Hali «Qabul qildim» bosilmagan — yuvuvchiga xabar qabuldan keyin.
+              inQueue: false,
             },
           },
           manager,

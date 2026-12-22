@@ -3290,11 +3290,66 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
 
     // Kursi (Nozik): korxonada majburiy bo'lsa ham bu bo'limda so'ralmaydi.
     await wash(nodira, chair);
+    // Turi quriydi — «Umumiy» joyi taklif qilinadi, lekin majburiy emas.
+    const nozikCard = async (stage: string) =>
+      (
+        await asUser(nodira, () =>
+          query.findWorkQueue(nodira, {
+            department: 'wash',
+            stage,
+            limit: 100,
+          } as never),
+        )
+      ).data.find((i) => i.id === chair.id);
+    await ds
+      .getRepository(Service)
+      .update({ id: chair.serviceId }, { dryingMinutes: 180 });
+    expect((await nozikCard('washing'))?.dryingAreas).toEqual([
+      expect.objectContaining({ id: 'default', mode: 'optional' }),
+    ]);
     await asUser(nodira, () => workshop.completeWash(chair.id, {}, nodira));
     expect(
       (await ds.getRepository(OrderItem).findOneByOrFail({ id: chair.id }))
         .dryingLocation,
     ).toBeNull();
+
+    // Quriyotgan buyum «qadoqlashga tayyor» emas.
+    const progress = (
+      await asUser(nodira, () =>
+        query.findWorkQueue(nodira, {
+          department: 'pack',
+          stage: 'drying',
+          limit: 100,
+        } as never),
+      )
+    ).data.find((i) => i.id === chair.id)?.orderItemProgress;
+    expect(progress?.drying).toBeGreaterThan(0);
+
+    // Joyni keyin ham yozsa bo'ladi; qadoqlashga olingach — yo'q.
+    await asUser(nodira, () =>
+      workshop.setDryingPlace(chair.id, { dryingLocation: 'c' }, nodira),
+    );
+    expect(
+      (await ds.getRepository(OrderItem).findOneByOrFail({ id: chair.id }))
+        .dryingLocation?.toLowerCase(),
+    ).toBe('c');
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: chair.id }, { itemStatus: S.PACKAGING });
+    await expect(
+      asUser(nodira, () =>
+        workshop.setDryingPlace(chair.id, { dryingLocation: 'B' }, nodira),
+      ),
+    ).rejects.toThrow('qadoqlashga olinmagan');
+    await ds
+      .getRepository(OrderItem)
+      .update(
+        { id: chair.id },
+        { itemStatus: S.WASHED, dryingLocation: null, dryingAreaId: null },
+      );
+    await ds
+      .getRepository(Service)
+      .update({ id: chair.serviceId }, { dryingMinutes: null });
 
     // Bandlik hudud bo'yicha: «B» faqat Rotor quritishda sanaladi.
     const rotorMap = await asUser(admin, () =>

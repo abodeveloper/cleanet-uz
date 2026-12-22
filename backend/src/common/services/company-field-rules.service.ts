@@ -7,6 +7,7 @@ import {
   DEFAULT_AREA_ID,
   areaForLine,
   areasForLine,
+  dryingAreasFor,
   stageAreas,
   type PlaceArea,
   type PlaceStage,
@@ -245,7 +246,19 @@ export class CompanyFieldRulesService {
       lineId: string | null | undefined,
     ): PlaceArea<S>[] | null =>
       areasForLine(stage, source, lines.find((l) => l.id === lineId) ?? null);
-    return { company: source, areaOfLine, areasOfLine };
+    /** Quritish hududlari — turi quriydigan buyumda bo'limning «so'ralmaydi»si ham joy taklif qiladi. */
+    const dryingAreasOf = (
+      service:
+        | { washLineId?: string | null; dryingMinutes?: number | null }
+        | null
+        | undefined,
+    ) =>
+      dryingAreasFor(
+        source,
+        lines.find((l) => l.id === service?.washLineId) ?? null,
+        (service?.dryingMinutes ?? 0) > 0,
+      );
+    return { company: source, areaOfLine, areasOfLine, dryingAreasOf };
   }
 
   /** Bosqich hududi id bo'yicha; noma'lum — «Umumiy». */
@@ -267,9 +280,12 @@ export class CompanyFieldRulesService {
   ): Promise<PlaceArea<S>[] | null> {
     const service = await this.companyRepo.manager.findOne(Service, {
       where: { id: serviceId },
-      select: ['id', 'washLineId'],
+      select: ['id', 'washLineId', 'dryingMinutes'],
     });
-    const { areasOfLine } = await this.placeSource(companyId);
+    const { areasOfLine, dryingAreasOf } = await this.placeSource(companyId);
+    if (stage === 'drying') {
+      return dryingAreasOf(service) as PlaceArea<S>[] | null;
+    }
     return areasOfLine(stage, service?.washLineId);
   }
 

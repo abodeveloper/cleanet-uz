@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useQueries } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { queryKeys } from '@/api';
 import { EmptyState, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -57,7 +58,28 @@ export function HandStep({ line, known }: { line: WorkshopLineView; known: strin
     ),
   ].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 
-  if (!cards.length) return <EmptyState title={t('linePage.handEmpty')} description={t('linePage.handEmptyHint')} />;
+  if (!cards.length) {
+    // Ish kutayotgan birinchi bosqich — bo'sh sahifadan keyingi qadam bitta bosishda.
+    const waiting = line.steps.find((s) => s.waiting > 0);
+    return (
+      <EmptyState
+        title={t('linePage.handEmpty')}
+        description={t('linePage.handEmptyHint')}
+        action={
+          waiting ? (
+            <Button asChild>
+              <Link to={workshopLinePath(line.id, waiting.key)}>
+                {t('linePage.toQueue', {
+                  name: waiting.kind === 'work' ? (waiting.name ?? '') : t(`washLines.job.${waiting.kind}`),
+                  count: waiting.waiting,
+                })}
+              </Link>
+            </Button>
+          ) : null
+        }
+      />
+    );
+  }
   return (
     <div className="space-y-4">
       {cards.map((c) => (

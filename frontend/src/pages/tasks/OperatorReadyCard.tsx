@@ -409,11 +409,14 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
 
         <div className="space-y-2">
           <TaskCardPhoneRow phone={order.customer?.phoneNumber} />
-          <CustomerLocationLinks
-            address={order.customer?.address}
-            locationLat={order.customer?.locationLat}
-            locationLng={order.customer?.locationLng}
-          />
+          {/* Mijoz o'zi keladi — manzil va «koordinatasiz» ogohlantirishi bekor. */}
+          {isCustomerDelivery ? null : (
+            <CustomerLocationLinks
+              address={order.customer?.address}
+              locationLat={order.customer?.locationLat}
+              locationLng={order.customer?.locationLng}
+            />
+          )}
         </div>
 
         {(order.notes ||

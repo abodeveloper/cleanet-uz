@@ -1,3 +1,5 @@
+import { DryingPlaceButton } from '@/pages/tasks/DryingPlace';
+import { useAuthStore } from '@/stores/auth-store';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { queryKeys } from '@/api';
@@ -35,8 +37,8 @@ const SIGNAL_ORDER: Record<DryingSignal, number> = {
  * Qadoqlash «Qurimoqda» — jadval + ixcham signal chiplari (karta emas — rad,
  * egasi 2026-12-17). Nol ham ko‘rinadi. Vaqt — buyum turi bo‘yicha.
  */
-export function DryingPanel({ lineId }: { lineId: string }) {
-  return <DryingBoard lineId={lineId} />;
+export function DryingPanel({ lineId, onStarted }: { lineId: string; onStarted?: () => void }) {
+  return <DryingBoard lineId={lineId} onStarted={onStarted} />;
 }
 
 /** Ofis: bir xil jadval + «Xodim tayinlash». */
@@ -44,7 +46,7 @@ export function DryingOfficeBoard({ lineId, onAssign, onManage }: { lineId: stri
   return <DryingBoard lineId={lineId} office={{ onAssign, onManage }} />;
 }
 
-function DryingBoard({ lineId, office }: { lineId: string; office?: OfficeActions }) {
+function DryingBoard({ lineId, office, onStarted }: { lineId: string; office?: OfficeActions; onStarted?: () => void }) {
   const { t } = useTranslation();
   const [packItem, setPackItem] = useState<QueueItem | null>(null);
   const labelGate = useLabelGate();
@@ -109,14 +111,21 @@ function DryingBoard({ lineId, office }: { lineId: string; office?: OfficeAction
                 passed: formatDurationMinutes(stillDrying.passed, t),
                 usual: formatDurationMinutes(stillDrying.usual, t),
               })
-            : t('tasks.confirm.startPackagingDesc')
+            : packItem
+              ? `${packItem.serviceName}, ${formatShortId(packItem.shortId)}`
+              : ''
         }
         dismissLabel={stillDrying ? t('tasks.drying.wait') : undefined}
         onConfirm={() => {
           if (!packItem) return;
           startPackaging.mutate(
             { itemId: packItem.id },
-            { onSuccess: () => setPackItem(null) },
+            {
+              onSuccess: () => {
+                setPackItem(null);
+                onStarted?.();
+              },
+            },
           );
         }}
         isLoading={startPackaging.isPending}
@@ -311,6 +320,7 @@ function RowAction({
   packPending?: boolean;
 }) {
   const { t } = useTranslation();
+  const role = useAuthStore((s) => s.user?.role);
   // Tayyor / yaqin — asosiy; erta ham mumkin (vaqt faqat eslatma).
   const packBtn = onStartPack ? (
     <Button
@@ -323,9 +333,18 @@ function RowAction({
       {t('tasks.actions.startPackaging')}
     </Button>
   ) : null;
-  if (!office) return packBtn;
+  // Joyni yuvuvchi, qadoqlovchi va rahbar yozadi (server ham shunday).
+  if (!office) {
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <DryingPlaceButton item={item} />
+        {packBtn}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
+      {role === 'company_admin' ? <DryingPlaceButton item={item} /> : null}
       {packBtn}
       <Button type="button" variant="outline" size="sm" onClick={() => office.onAssign(toChip(item))}>
         {t('linePage.assign')}
@@ -335,16 +354,21 @@ function RowAction({
 }
 
 function PlaceCell({ item }: { item: QueueItem }) {
+  const { t } = useTranslation();
   const place =
-    placeWithArea(item.dryingLocation, item.dryingAreaName) ||
-    item.dryingLocation?.trim() ||
-    '—';
+    placeWithArea(item.dryingLocation, item.dryingAreaName) || item.dryingLocation?.trim();
   return (
     <span className="inline-flex max-w-[12rem] items-center gap-1.5 font-semibold tabular-nums">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-        {(item.dryingLocation || '—').trim().slice(0, 3)}
-      </span>
-      <span className="truncate text-sm font-medium">{place}</span>
+      {place ? (
+        <>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
+            {(item.dryingLocation ?? '').trim().slice(0, 3)}
+          </span>
+          <span className="truncate text-sm font-medium">{place}</span>
+        </>
+      ) : (
+        <span className="text-sm font-medium text-amber-700 dark:text-amber-300">{t('tasks.drying.noPlace')}</span>
+      )}
     </span>
   );
 }

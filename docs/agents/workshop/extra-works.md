@@ -69,6 +69,8 @@ packed. Different items need different work, and each piece of work may have its
   discount («10 m² dan») stuck to the item after the volume dropped; and agreed prices without work — every reader of
   `service_price_overrides` (backend, frontend, frozen mobile) would have changed.
 - The workshop queue SQL (`pendingWorkSql`, used only through `ITEM_STEP_SQL`) reads the item's own list too; `[]` is not hidden by the agreement.
+- Works done at the customer's home (`pickup` / `delivery` legs) are not offered at intake when the customer brings /
+  collects the order himself, unless already agreed (`withoutHomeWorks`, 2026-12-22): nobody goes there, yet the price grew.
 - A kept item whose edit line omits `addons` keeps its own list (`planPickupItems`): omitted = unchanged.
 
 ## In the workshop
@@ -91,7 +93,7 @@ packed. Different items need different work, and each piece of work may have its
   finishes and starts it in one dialog (`useNextJob`, see [wash-lines.md](wash-lines.md)). The office page is
   `WorkStep`. It is NOT in the office menu (owner, 2026-12-15: «bu faqat pardaga tegishli»): next to «Yuvish» and
   «Qadoqlash» it read as a step of every item. It opens from «Asosiy», with the item kinds written under its name (`kinds`). A washed item with no drying place keeps showing its intake place, labelled
-  (`locationKind`). The page lists only items that need the work, so it does not
+  «Yuvishdan oldingi joyi» (`locationKind`). The page lists only items that need the work, so it does not
   read as a step of every item.
 - On a line's page (`/workshop/lines/:lineId`) a work shows in the row of each item kind that carries it, with its
   doer and «odatda» / «mijoz tanlasa» when it is not `always` (`kindPath`; `WashLinesService.overview` →
