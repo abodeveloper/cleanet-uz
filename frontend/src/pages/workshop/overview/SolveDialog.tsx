@@ -130,7 +130,7 @@ function Menu({
             onClick={() => navigate(`/orders/${order.orderId}?split=1`)}
           />
         ) : null}
-        {options.time ? <Option icon={CalendarPlus} title={t(`${S}.time`)} hint={t(`${S}.timeHint`)} onClick={onTime} /> : null}
+        {options.time ? <Option icon={CalendarPlus} title={t(`${S}.time`)} hint={order.deadlineAt ? t(`${S}.timeHint`) : undefined} onClick={onTime} /> : null}
         {options.assign ? (
           <Option
             icon={UserPlus}
@@ -159,7 +159,7 @@ function Menu({
   );
 }
 
-function Option({ icon: Icon, title, hint, onClick }: { icon: LucideIcon; title: string; hint: string; onClick: () => void }) {
+function Option({ icon: Icon, title, hint, onClick }: { icon: LucideIcon; title: string; hint?: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -169,7 +169,7 @@ function Option({ icon: Icon, title, hint, onClick }: { icon: LucideIcon; title:
       <Icon className="size-5.5 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{title}</span>
-        <span className="mt-0.5 block text-sm text-muted-foreground">{hint}</span>
+        {hint ? <span className="mt-0.5 block text-sm text-muted-foreground">{hint}</span> : null}
       </span>
       <ChevronRight className="size-4.5 shrink-0 text-muted-foreground" aria-hidden />
     </button>
@@ -235,7 +235,10 @@ function NewTime({ order, onBack, onDone }: { order: WorkshopOrderRow; onBack: (
   const { data: detail } = useOrder(order.orderId);
   const { data: form } = useOrderFormData();
   const update = useUpdateOrderAdmin(order.orderId);
-  const earliest = order.signal?.readyAt ?? null;
+  // Pastki chegara kunni tanlash va ogohlantirish uchun; soat sifatida faqat
+  // hisob aniq bo'lganda (`signal.readyAt`) aytiladi.
+  const earliest = order.solve?.notBefore ?? null;
+  const readyAt = order.signal?.readyAt ?? null;
   const [now] = useState(() => Date.now());
   const today = businessTodayYmd(new Date(now));
   const [first, second] = [addDaysYmd(today, 1), addDaysYmd(today, 2)];
@@ -324,7 +327,7 @@ function NewTime({ order, onBack, onDone }: { order: WorkshopOrderRow; onBack: (
           <InfoCallout tone="warning">{t('createOrder.fields.promisedAtDayOff')}</InfoCallout>
         ) : null}
         <InfoCallout>
-          {earliest && !tooEarly ? <p>{t(`${S}.earliest`, { time: lower(formatDateTimeCompact(earliest)) })}</p> : null}
+          {readyAt && !tooEarly ? <p>{t(`${S}.earliest`, { time: lower(formatDateTimeCompact(readyAt)) })}</p> : null}
           <p>{t(`${S}.noMessage`)}</p>
         </InfoCallout>
       </DialogBody>

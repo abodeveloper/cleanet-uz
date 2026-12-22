@@ -403,7 +403,13 @@ export type WorkshopOrderRow = {
   parts: OrderPart[];
   signal: OrderSignal | null;
   /** Faqat signali bor buyurtmada. */
-  solve: { canSplit: boolean; byDelivery: boolean; toStart: ItemToStart[] } | null;
+  solve: {
+    canSplit: boolean;
+    byDelivery: boolean;
+    /** Bundan oldin tayyor bo‘lolmaydi (pastki chegara). */
+    notBefore: string | null;
+    toStart: ItemToStart[];
+  } | null;
 };
 
 export type WorkshopOverview = {

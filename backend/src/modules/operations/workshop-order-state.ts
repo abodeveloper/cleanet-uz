@@ -56,6 +56,8 @@ export type OrderStateItem = {
   readyBy: Date | null;
   /** Shoshilinch belgisisiz hisoblangan boshlash vaqti. */
   start: ItemStart | null;
+  /** Qolgan ishlarining vaqti ma'lum; odatdagidan cho'zilib ketgani — ma'lum emas. */
+  known: boolean;
   /** Navbatda va boshlanmagan: faqat unga «gacha boshlansin» deyiladi. */
   waiting: boolean;
 };
@@ -82,7 +84,7 @@ export function orderStateOf(
   if (today.length) return plain('start_today');
 
   if (left.some((i) => !i.step)) return plain('not_accepted');
-  const known = left.every((i) => i.start?.exact);
+  const known = left.every((i) => i.known);
   if (!known) return plain(starts.length ? 'queued' : 'in_work');
   const tomorrow = tomorrowKey(now);
   return plain(

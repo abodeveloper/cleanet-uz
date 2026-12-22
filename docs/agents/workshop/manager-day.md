@@ -19,9 +19,11 @@ Question answered: «Bugun nima ulgurmaydi va nima qilaman?». Top to bottom: th
   [start-order.md](start-order.md): the hour only when it is exact, otherwise «bugun». An item already in work or drying
   is never told to start. «Shoshilinch» is a separate badge and does not change the state — otherwise an urgent order due
   next week would read «start today».
-- **«Hozircha ulguradi»** is a promise, so it needs a known norm for every remaining job; otherwise «Ish ketyapti» or
+- **«Hozircha ulguradi»** is a promise, so it needs a known norm for every remaining job and no job running longer than
+  usual (a job past its norm counts as 0 minutes left); otherwise «Ish ketyapti» or
   «Navbatda turibdi». `earliestReady` is a LOWER bound (remaining norms + drying, no queueing, unknown work = 0): it may
-  say «will not make it», never «will make it».
+  say «will not make it», never «will make it». Its hour («Eng ertasi bilan …») is shown only when every norm is known:
+  in a new company it read «ertaga 03:11 da tayyor bo‘ladi».
 - «Ertangi N ta buyurtmani ham bugun boshlash kerak» counts later days too: a blanket that dries for two days starts today.
 
 ## «Yechim tanlash»

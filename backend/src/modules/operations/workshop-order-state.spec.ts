@@ -23,6 +23,7 @@ const item = (over: Partial<OrderStateItem> = {}): OrderStateItem => ({
   step: 'wash_queue',
   readyBy: at(18, '15:00'),
   start: start(),
+  known: true,
   waiting: true,
   ...over,
 });
@@ -86,9 +87,13 @@ describe('buyurtmaning holati', () => {
     const drying = item({ step: 'drying', waiting: false });
     expect(state([drying], today).type).toBe('on_time');
     // «Ulguradi» — faqat qolgan hamma ishning me'yori ma'lum bo'lsa.
-    expect(
-      state([{ ...drying, start: start({ exact: false }) }], today).type,
-    ).toBe('in_work');
+    expect(state([{ ...drying, known: false }], today).type).toBe('in_work');
+  });
+
+  it('cho‘zilib ketgan ishda «ulguradi» deyilmaydi: me’yori tugagan, qolgani noma’lum', () => {
+    const packing = item({ step: 'packaging', waiting: false });
+    expect(state([packing], today).type).toBe('on_time');
+    expect(state([{ ...packing, known: false }], today).type).toBe('in_work');
   });
 
   it('keyingi kunlar', () => {
@@ -100,7 +105,9 @@ describe('buyurtmaning holati', () => {
     expect(state([later({ startBy: at(21, '11:00') })], tomorrow).type).toBe(
       'on_time',
     );
-    expect(state([later({ exact: false })], tomorrow).type).toBe('queued');
+    expect(
+      state([{ ...later({ exact: false }), known: false }], tomorrow).type,
+    ).toBe('queued');
     // Ertangi, lekin bugun boshlanishi kerak.
     expect(state([item(), later()], tomorrow).type).toBe('start_by');
     // Qabul qilinmagan buyumning vaqti noma'lum — «ulguradi» deyilmaydi.

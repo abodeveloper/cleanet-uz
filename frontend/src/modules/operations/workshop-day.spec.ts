@@ -39,6 +39,10 @@ describe('bugungi yakun', () => {
     expect(dayVerdict([row('today', 'on_time')], t).text).toBe(
       'Muddati o‘tgani yo‘q, hozircha kechikish xavfi ham ko‘rinmayapti.',
     );
+    // Vaqti noma'lum yoki kechikayotgan ish bor — «xavf yo'q» deb va'da berilmaydi.
+    for (const type of ['in_work', 'queued', 'start_now', 'start_today'] as const) {
+      expect(dayVerdict([row('today', 'on_time'), row('today', type)], t).text).toBe('');
+    }
     expect(dayVerdict([row('overdue', 'overdue')], t)).toEqual({
       title: 'Bugun tayyor bo‘lishi kerak bo‘lgan buyurtma yo‘q',
       text: '1 ta buyurtmaning muddati o‘tgan.',
@@ -76,7 +80,7 @@ it('buyum hozir qayerda', () => {
 
 describe('«Yechim tanlash»: kim nima qila oladi', () => {
   const order = (solve: WorkshopOrderRow['solve']) => ({ ...row('today', 'risk'), solve });
-  const all = { canSplit: true, byDelivery: false, toStart: [{} as never] };
+  const all = { canSplit: true, byDelivery: false, notBefore: null, toStart: [{} as never] };
   const owner = { office: true, owner: true };
 
   it('tayinlash faqat rahbarda, ruxsatsiz menejerda oyna yo‘q', () => {
@@ -88,6 +92,6 @@ describe('«Yechim tanlash»: kim nima qila oladi', () => {
 
   it('muddat yetkazish vaqtidan bo‘lsa kunni surish taklif qilinmaydi', () => {
     expect(solveOptions(order({ ...all, byDelivery: true }), owner)?.time).toBe(false);
-    expect(solveOptions(order({ canSplit: false, byDelivery: true, toStart: [] }), owner)).toBeNull();
+    expect(solveOptions(order({ canSplit: false, byDelivery: true, notBefore: null, toStart: [] }), owner)).toBeNull();
   });
 });

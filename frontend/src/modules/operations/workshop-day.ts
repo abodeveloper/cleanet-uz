@@ -20,6 +20,9 @@ export const inDayTab = (order: WorkshopOrderRow, tab: DayTab): boolean =>
 
 const START_TODAY: OrderState['type'][] = ['start_now', 'start_by', 'start_today'];
 
+/** Vaqti ma'lum va yetadi. Qolganida «xavf yo'q» deyilmaydi — bilinmaydi. */
+const SAFE: OrderState['type'][] = ['on_time', 'start_by'];
+
 /** Yakun: bugun nechta, nechtasi xavfda, keyingilaridan qaysini bugun boshlash kerak. */
 export function dayVerdict(orders: WorkshopOrderRow[], t: T): { title: string; text: string } {
   const V = `${O}.verdict`;
@@ -35,7 +38,7 @@ export function dayVerdict(orders: WorkshopOrderRow[], t: T): { title: string; t
     risk && !overdue ? t(`${V}.risk`, { count: risk }) : null,
     overdue && !risk ? t(`${V}.overdue`, { count: overdue }) : null,
     laterRisk ? t(`${V}.laterRisk`, { count: laterRisk }) : null,
-    today.length && !risk && !overdue && !laterRisk ? t(`${V}.calm`) : null,
+    today.length && !overdue && !laterRisk && today.every((o) => SAFE.includes(o.state.type)) ? t(`${V}.calm`) : null,
     start.length
       ? t(`${V}.${start.every((o) => o.due === 'tomorrow') ? 'startTomorrow' : 'startLater'}`, { count: start.length })
       : null,

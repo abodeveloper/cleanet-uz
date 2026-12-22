@@ -38,6 +38,7 @@ import {
 } from './workshop-order-state';
 import {
   earliestReady,
+  halfHourUp,
   isReadyInWorkshop,
   isSplittable,
   orderSignal,
@@ -175,6 +176,20 @@ export async function loadWorkshopOrders(
     const facts = own.map((item) => {
       const entry = live.get(item.id);
       const kindKey = item.service ? serviceGroupKey(item.service) : '';
+      const start = entry
+        ? startOfItem({
+            item: entry.item,
+            order: byDate,
+            service: entry.item.service,
+            required: entry.required,
+            works: entry.works,
+            pace,
+            now,
+          })
+        : null;
+      const overrun = Boolean(
+        entry?.delay?.stage === 'active' && entry.delay.late,
+      );
       return {
         item,
         entry,
@@ -185,17 +200,8 @@ export async function loadWorkshopOrders(
         workName: entry?.work?.name ?? null,
         packagedAt: item.packagedAt,
         waiting: waiting.has(item.id),
-        start: entry
-          ? startOfItem({
-              item: entry.item,
-              order: byDate,
-              service: entry.item.service,
-              required: entry.required,
-              works: entry.works,
-              pace,
-              now,
-            })
-          : null,
+        known: Boolean(start?.exact) && !overrun,
+        start,
         readyBy: entry
           ? earliestReady({
               path: itemPathOf(
@@ -287,9 +293,20 @@ export async function loadWorkshopOrders(
   function solutionsOf(
     order: Order,
     deadline: Date | null,
-    facts: { item: OrderItem; status: string; kindName: string }[],
+    facts: {
+      item: OrderItem;
+      status: string;
+      kindName: string;
+      readyBy: Date | null;
+    }[],
   ) {
+    const notBefore = Math.max(...facts.map((f) => +(f.readyBy ?? 0)));
     return {
+      /** Bundan oldin tayyor bo'lolmaydi: yangi vaqt oynasidagi ogohlantirish. */
+      notBefore:
+        notBefore > now.getTime()
+          ? halfHourUp(new Date(notBefore)).toISOString()
+          : null,
       // Buyurtma sahifasidagi bo'lish oynasi bilan bir shart.
       canSplit: facts.some((f) => isSplittable(f.status)),
       // Muddat yetkazish vaqtidan bo'lsa, tayyor bo'lish kunini surish foydasiz.

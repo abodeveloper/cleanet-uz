@@ -110,6 +110,7 @@ describe('buyurtma signallari', () => {
     workName: null,
     packagedAt: at(17, '15:00'),
     readyBy: null,
+    known: true,
     ...over,
   });
   const curtain = part({
@@ -145,6 +146,14 @@ describe('buyurtma signallari', () => {
       readyAt: at(18, '13:00'),
     });
     expect(orderSignal([curtain], at(18, '11:00'), now)?.type).toBe('overdue');
+    // Soat yarim soatga tepaga; me'yori noma'lum bo'lsa aytilmaydi.
+    const odd = { ...curtain, readyBy: at(18, '13:11') };
+    expect(orderSignal([odd], at(18, '12:30'), now)).toMatchObject({
+      readyAt: at(18, '13:30'),
+    });
+    expect(
+      orderSignal([{ ...odd, known: false }], at(18, '12:30'), now),
+    ).toMatchObject({ type: 'risk', readyAt: null });
   });
 });
 
