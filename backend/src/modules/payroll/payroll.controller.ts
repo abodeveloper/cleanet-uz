@@ -10,7 +10,9 @@ import {
   Put,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { SerialWritesInterceptor } from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -42,6 +44,7 @@ import {
 @ApiBearerAuth()
 @Controller('payroll')
 @UseGuards(RolesGuard)
+@UseInterceptors(SerialWritesInterceptor)
 export class PayrollController {
   constructor(
     private readonly payrollService: PayrollService,

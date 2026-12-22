@@ -194,7 +194,7 @@ export class OrderWorkshopService {
 
   async releaseWorkshop(orderId: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    await this.labels.assertReleaseProof(orderId, user);
+    const proof = await this.labels.assertReleaseProof(orderId, user);
     /*
      * Dual topshirish — ikki odam deyarli bir vaqtda bosadi. Qulfsiz ikkalasi
      * ham ikkinchi tomonni bo'sh ko'rib `fullyReleased = false` hisoblardi:
@@ -207,6 +207,7 @@ export class OrderWorkshopService {
         [orderId, companyId],
       );
       await this.releaseWorkshopLocked(manager, orderId, user);
+      await this.labels.consume(manager, proof);
     });
     return this.support.findOne(orderId);
   }
@@ -546,7 +547,7 @@ export class OrderWorkshopService {
       item.serviceId,
     );
     await assertWorksDone(this.dataSource.manager, item, item.order);
-    await this.labels.assertItemProof(item, 'wash_start');
+    const proof = await this.labels.assertItemProof(item, 'wash_start', user);
 
     const service = item.service;
     if (service?.unitType === ServiceUnitType.SQ_METER) {
@@ -662,6 +663,7 @@ export class OrderWorkshopService {
     applyItemStageTimestamps(item, OrderLifecycleStatus.WASHING);
     item.itemStatus = OrderLifecycleStatus.WASHING;
     await this.dataSource.transaction(async (manager) => {
+      await this.support.lockItemAt(manager, item, fromStatus);
       await manager.save(item);
       // Asosiy yuvuvchi (lead)
       await manager.save(
@@ -738,6 +740,7 @@ export class OrderWorkshopService {
       }
 
       await this.support.syncOrderStatus(item.orderId, user, manager);
+      await this.labels.consume(manager, proof);
     });
 
     return item;
@@ -1153,9 +1156,14 @@ export class OrderWorkshopService {
     // o'shaniki); bo'limda quritish so'ralmasa joy yozilmaydi.
     const washed = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
-      select: ['id', 'serviceId'],
+      select: ['id', 'serviceId', 'shortId', 'itemStatus'],
     });
     if (!washed) throw new NotFoundException('Buyum topilmadi');
+    if (washed.itemStatus !== OrderLifecycleStatus.WASHING) {
+      throw new BadRequestException(
+        `${washed.shortId} hozir yuvilmayapti — sahifani yangilang`,
+      );
+    }
     // Quruq chiqqan buyum quritishga qo'yilmaydi — majburiy joy ham so'ralmaydi.
     const { code: dryingLocation, areaId: dryingAreaId } = dto?.dry
       ? { code: null, areaId: null }
@@ -1377,7 +1385,7 @@ export class OrderWorkshopService {
       item.serviceId,
     );
     await assertWorksDone(this.dataSource.manager, item, item.order);
-    await this.labels.assertItemProof(item, 'pack_start');
+    const proof = await this.labels.assertItemProof(item, 'pack_start', user);
 
     let leadId = user.userId;
     if (dto.leadPackagerId) {
@@ -1428,6 +1436,7 @@ export class OrderWorkshopService {
     applyItemStageTimestamps(item, OrderLifecycleStatus.PACKAGING);
     item.itemStatus = OrderLifecycleStatus.PACKAGING;
     await this.dataSource.transaction(async (manager) => {
+      await this.support.lockItemAt(manager, item, fromStatus);
       await manager.save(item);
       await manager.save(
         manager.create(OrderItemPackager, {
@@ -1492,6 +1501,7 @@ export class OrderWorkshopService {
       }
 
       await this.support.syncOrderStatus(item.orderId, user, manager);
+      await this.labels.consume(manager, proof);
     });
 
     return item;
@@ -1509,9 +1519,22 @@ export class OrderWorkshopService {
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
-      select: ['id', 'rackNumber', 'rackAreaId', 'serviceId'],
+      select: [
+        'id',
+        'rackNumber',
+        'rackAreaId',
+        'serviceId',
+        'shortId',
+        'itemStatus',
+      ],
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
+    // Javon pastda holatdan OLDIN yoziladi — qadoqlangan buyumniki siljib ketmasin.
+    if (item.itemStatus !== OrderLifecycleStatus.PACKAGING) {
+      throw new BadRequestException(
+        `${item.shortId} hozir qadoqlanmayapti — sahifani yangilang`,
+      );
+    }
 
     // Yangi javon kelmasa va buyum allaqachon javonda turgan bo'lsa (qadoqlash
     // boshida yozilgan) — o'sha joy qoladi, qayta tekshirilmaydi: hudud
@@ -2209,6 +2232,13 @@ export class OrderWorkshopService {
     if (!item) {
       throw new NotFoundException('Buyum topilmadi');
     }
+    // Shu bosqichning o'ziga o'tish — ikkinchi bosish. `assertTransition` buni
+    // jim o'tkazadi va «yuvildi» har safar yana ish haqi yozardi (2026-12-23).
+    if (item.itemStatus === dto.status) {
+      throw new BadRequestException(
+        `${item.shortId} allaqachon shu bosqichda — sahifani yangilang`,
+      );
+    }
 
     const isRewash =
       (item.itemStatus === OrderLifecycleStatus.PACKAGED ||
@@ -2243,7 +2273,9 @@ export class OrderWorkshopService {
     this.assertDriverAssignment(item.order, item.itemStatus, dto.status, user);
     // Skanersiz «yuvildi» yo'q: tugma ham, to'g'ridan-to'g'ri so'rov ham shu yerdan.
     const proofStep = isRewash ? null : proofStepForStatus(dto.status);
-    if (proofStep) await this.labels.assertItemProof(item, proofStep);
+    const proof = proofStep
+      ? await this.labels.assertItemProof(item, proofStep, user)
+      : null;
 
     // Qayta yuvishda: avval o'sha buyumni yuvgan/qadoqlaganlarni bildirishnoma
     // uchun o'chirilishdan oldin saqlab qolamiz.
@@ -2412,6 +2444,7 @@ export class OrderWorkshopService {
       dto.status === OrderLifecycleStatus.PACKAGING &&
       user.role === UserRole.PACKAGER;
     await this.dataSource.transaction(async (manager) => {
+      await this.support.lockItemAt(manager, item, fromStatus);
       await manager.save(item);
       if (isRewash) {
         // Qayta yuvishga qaytdi — bajarilgan ish yozuvlarini RETURNED ga o'tkazamiz
@@ -2516,6 +2549,7 @@ export class OrderWorkshopService {
       );
 
       await this.support.syncOrderStatus(item.orderId, user, manager);
+      await this.labels.consume(manager, proof);
     });
 
     return item;

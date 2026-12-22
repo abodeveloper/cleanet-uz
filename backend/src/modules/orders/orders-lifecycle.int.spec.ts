@@ -330,6 +330,7 @@ beforeAll(async () => {
       assertItemProof: () => Promise.resolve(),
       assertReleaseProof: () => Promise.resolve(),
       assertOrderProof: () => Promise.resolve(),
+      consume: () => Promise.resolve(),
     } as never,
   );
 
@@ -2392,9 +2393,16 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
     return { id, a: items[0], b: items[1], codeA: code(items[0].id), codeB: code(items[1].id) };
   }
 
-  const proof = (orderId: string, code: string, step: any, itemId?: string) =>
-    asUser(washer, () =>
-      labels.proof(orderId, { code, method: 'scan', step, itemId }, washer),
+  // Isbot skanerlaganning o'ziniki, `move` esa rahbar nomidan — shuning uchun admin.
+  const proof = (
+    orderId: string,
+    code: string,
+    step: any,
+    itemId?: string,
+    by = admin,
+  ) =>
+    asUser(by, () =>
+      labels.proof(orderId, { code, method: 'scan', step, itemId }, by),
     );
   const proofsOf = async (itemId: string) =>
     (await ds.getRepository(OrderItem).findOneByOrFail({ id: itemId })).labelProofs ?? {};
@@ -2447,7 +2455,7 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
     // O'lchami o'zgargan buyum yorlig'i ESKIRDI, o'zgarmaganiniki — yo'q.
     const list = async () =>
       new Map(
-        (await asUser(admin, () => labels.checklist(id))).items.map((i) => [i.id, i]),
+        (await asUser(admin, () => labels.checklist(id, admin))).items.map((i) => [i.id, i]),
       );
     expect((await list()).get(a.id)).toMatchObject({ printed: false, stale: true });
     expect((await list()).get(c.id)).toMatchObject({ printed: true, stale: false });
@@ -2549,19 +2557,65 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
     await toQueued(a.id);
     const item = await ds.getRepository(OrderItem).findOneByOrFail({ id: a.id });
     await proof(id, codeA, 'wash_start', a.id);
-    // Birinchi bosish o'tdi (amal keyin bekor qilinsa ham isbot ishlatildi).
-    await labels.assertItemProof(
-      await ds.getRepository(OrderItem).findOneByOrFail({ id: a.id }),
-      'wash_start',
-    );
-    await expect(
+    const check = () =>
       asUser(admin, async () =>
         labels.assertItemProof(
           await ds.getRepository(OrderItem).findOneByOrFail({ id: item.id }),
           'wash_start',
+          admin,
         ),
-      ),
-    ).rejects.toThrow(/skanerlang/);
+      );
+    // Tekshiruvning o'zi isbotni yemaydi: forma xato bersa qayta skaner kerak emas.
+    await check();
+    const used = await check();
+    // Amal bajarildi (keyin bekor qilinsa ham isbot ishlatilgan).
+    await labels.consume(ds.manager, used);
+    await expect(check()).rejects.toThrow(/skanerlang/);
+  });
+
+  it('birov skanerlagan buyumni boshqasi boshlay olmaydi', async () => {
+    const { id, a, codeA } = await labeledOrder();
+    await toQueued(a.id);
+    await proof(id, codeA, 'wash_start', a.id, washer);
+    await expect(move(a.id, OrderLifecycleStatus.WASHING)).rejects.toThrow(/skanerlang/);
+    await proof(id, codeA, 'wash_start', a.id);
+    await move(a.id, OrderLifecycleStatus.WASHING);
+  });
+
+  it('bir vaqtda ikki bosish: ish haqi ham, asosiy yuvuvchi ham bitta', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [a] = await itemsOf(id);
+    await toQueued(a.id);
+    const start = () =>
+      asUser(washer, () => labeledWorkshop.measureAndWash(a.id, { area: 5 }, washer));
+    const started = await Promise.allSettled([start(), start(), start()]);
+    expect(started.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      await ds.getRepository(OrderItemWasher).countBy({ orderItemId: a.id, isLead: true }),
+    ).toBe(1);
+
+    const finish = () =>
+      asUser(washer, () => labeledWorkshop.completeWash(a.id, { dry: true }, washer));
+    const finished = await Promise.allSettled([finish(), finish(), finish()]);
+    expect(finished.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      await ds.getRepository(OrderItemWorkLog).countBy({ orderItemId: a.id }),
+    ).toBe(1);
+
+    // Keyinroq kelgan ikkinchi bosish ham (internet sekin) haq qo'shmaydi.
+    await expect(finish()).rejects.toThrow('hozir yuvilmayapti');
+    await expect(move(a.id, OrderLifecycleStatus.WASHED)).rejects.toThrow(
+      'allaqachon shu bosqichda',
+    );
+    expect(
+      await ds.getRepository(OrderItemWorkLog).countBy({ orderItemId: a.id }),
+    ).toBe(1);
+  });
+
+  it('tsex «berdim» va haydovchi «oldim» ni bir paytda skanerlasa ikkalasi ham qoladi', async () => {
+    const { id, a, codeA } = await labeledOrder();
+    await Promise.all([proof(id, codeA, 'dispatch'), proof(id, codeA, 'load')]);
+    expect(Object.keys(await proofsOf(a.id)).sort()).toEqual(['dispatch', 'load']);
   });
 
   it('bitta buyum skaneri boshqasini ochmaydi (9-1 ≠ 9-2)', async () => {
@@ -2590,14 +2644,14 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
     expect((await check(first.codeA, first.a.id)).status).toBe('ok');
     expect((await proofsOf(first.a.id)).wash_start).toBeUndefined();
 
-    await proof(first.id, first.codeA, 'wash_start', first.a.id);
+    await proof(first.id, first.codeA, 'wash_start', first.a.id, washer);
     expect((await check(first.codeA, first.a.id)).status).toBe('already');
   });
 
   it('«Xato edi» isbotni olib tashlaydi', async () => {
     const { id, a, codeA } = await labeledOrder();
     await toQueued(a.id);
-    await proof(id, codeA, 'wash_start', a.id);
+    await proof(id, codeA, 'wash_start', a.id, washer);
     await asUser(washer, () => labels.proofUndo(id, { itemId: a.id, step: 'wash_start' }, washer));
     expect((await proofsOf(a.id)).wash_start).toBeUndefined();
     await expect(move(a.id, OrderLifecycleStatus.WASHING)).rejects.toThrow(/skanerlang/);
@@ -2606,17 +2660,18 @@ describe('Buyum yorlig‘i — skaner har bosqichda', () => {
   it('buyurtma amallari (ombor, sexdan berish, yuklash, topshirish): hammasi skanerlanmaguncha yo‘q, keyin isbot o‘chadi', async () => {
     const { id, a, b, codeA, codeB } = await labeledOrder();
     for (const step of ['storage', 'dispatch', 'load', 'delivery'] as const) {
-      const assert = () => asUser(admin, () => labels.assertOrderProof(id, step));
+      const assert = () => asUser(admin, () => labels.assertOrderProof(id, step, admin));
       await expect(assert()).rejects.toThrow('2 ta buyum skanerlanmagan');
       await proof(id, codeA, step);
       await expect(assert()).rejects.toThrow('1 ta buyum skanerlanmagan');
       await proof(id, codeB, step);
-      await asUser(admin, () => labels.assertOrderProof(id, step));
+      const used = await asUser(admin, () => labels.assertOrderProof(id, step, admin));
+      await labels.consume(ds.manager, used);
       expect((await proofsOf(a.id))[step]).toBeUndefined();
       expect((await proofsOf(b.id))[step]).toBeUndefined();
       // Qayta bosish — yana skaner.
       await expect(
-        asUser(admin, () => labels.assertOrderProof(id, step)),
+        asUser(admin, () => labels.assertOrderProof(id, step, admin)),
       ).rejects.toThrow('2 ta buyum skanerlanmagan');
     }
   });

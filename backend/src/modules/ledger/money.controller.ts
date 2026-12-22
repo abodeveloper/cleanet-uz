@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import { SerialWritesInterceptor } from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -31,6 +32,7 @@ import { OwnerMoneyService } from './owner-money.service';
 @ApiBearerAuth()
 @Controller('money')
 @UseGuards(RolesGuard)
+@UseInterceptors(SerialWritesInterceptor)
 @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
 export class MoneyController {
   constructor(

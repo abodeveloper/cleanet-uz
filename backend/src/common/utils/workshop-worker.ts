@@ -160,7 +160,9 @@ export async function assertWashLine(
     (l) => l.id === service.washLineId,
   )?.name;
   throw new ForbiddenException(
-    name ? `Bu buyum «${name}» bo‘limida yuviladi` : 'Bu buyum boshqa bo‘limda',
+    name
+      ? `Bu buyum «${name}» bo‘limida ${side === 'wash' ? 'yuviladi' : 'qadoqlanadi'}`
+      : 'Bu buyum boshqa bo‘limda',
   );
 }
 

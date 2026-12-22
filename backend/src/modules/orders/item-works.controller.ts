@@ -6,7 +6,9 @@ import {
   ParseUUIDPipe,
   Post,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { SerialWritesInterceptor } from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -21,6 +23,7 @@ import { WorkshopTodayService } from './workshop-today.service';
 @ApiBearerAuth()
 @Controller('item-works')
 @UseGuards(RolesGuard)
+@UseInterceptors(SerialWritesInterceptor)
 @Roles(
   UserRole.WASHER,
   UserRole.PACKAGER,

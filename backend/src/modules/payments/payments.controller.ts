@@ -8,7 +8,12 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import {
+  SerialId,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -44,6 +49,8 @@ import { ActionPermissionGuard } from '../../common/guards/action-permission.gua
 @ApiBearerAuth()
 @Controller('payments')
 @UseGuards(RolesGuard, ActionPermissionGuard)
+@UseInterceptors(SerialWritesInterceptor)
+@SerialId('payment')
 export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,

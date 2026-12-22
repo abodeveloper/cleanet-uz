@@ -1974,6 +1974,11 @@ export class OrderOnSiteService {
 
     await this.dataSource.transaction(async (manager) => {
       for (const item of toComplete) {
+        await this.support.lockItemAt(
+          manager,
+          item,
+          OrderLifecycleStatus.WASHING,
+        );
         const activeCount = await manager.count(OrderItemWasher, {
           where: { orderItemId: item.id, companyId, approved: true },
         });

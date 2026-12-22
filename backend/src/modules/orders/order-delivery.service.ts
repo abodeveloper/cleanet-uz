@@ -789,7 +789,7 @@ export class OrderDeliveryService {
         "Faqat omborga qo'yish kutilayotgan buyurtmani tasdiqlash mumkin",
       );
     }
-    await this.labels.assertOrderProof(id, 'storage');
+    const proof = await this.labels.assertOrderProof(id, 'storage', user);
 
     // Joy yozildi — kelib chiqish xotirasi ishlatilib bo'ldi.
     order.previousWarehouseLocation = null;
@@ -813,6 +813,7 @@ export class OrderDeliveryService {
       user,
     );
     await this.orderRepo.save(order);
+    await this.labels.consume(this.orderRepo.manager, proof);
 
     await this.activityLogService.log({
       orderId: order.id,
@@ -1281,7 +1282,11 @@ export class OrderDeliveryService {
       throw new BadRequestException('Avval yetkazishni boshlang');
     }
     await this.support.assertCustomerMapPin(order);
-    await this.labels.assertOrderProof(orderId, 'delivery');
+    const proof = await this.labels.assertOrderProof(
+      orderId,
+      'delivery',
+      user,
+    );
 
     const deliveredAt = new Date();
     // Faqat xotiradagi `order` ni to'ldiradi (bazaga yozmaydi).
@@ -1319,6 +1324,7 @@ export class OrderDeliveryService {
       );
       // Statusni delivered_at yozilgach sync qilamiz (sync delivered_at ni o‘chirib yubormasligi uchun).
       await this.support.syncOrderStatus(orderId, user, manager);
+      await this.labels.consume(manager, proof);
 
       await this.activityLogService.log(
         {
@@ -1385,7 +1391,11 @@ export class OrderDeliveryService {
     if (!canDispatch) {
       throw new ForbiddenException('Mijozga berib yuborishga ruxsat yo‘q');
     }
-    await this.labels.assertOrderProof(orderId, 'dispatch');
+    const proof = await this.labels.assertOrderProof(
+      orderId,
+      'dispatch',
+      user,
+    );
 
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
@@ -1463,6 +1473,7 @@ export class OrderDeliveryService {
         { deliveredAt, completedAt: deliveredAt },
       );
       await this.support.syncOrderStatus(orderId, user, manager);
+      await this.labels.consume(manager, proof);
 
       await this.activityLogService.log(
         {

@@ -1795,7 +1795,7 @@ export class OrderIntakeService {
     }
     if (!order.pickupInVanAt) {
       throw new BadRequestException(
-        'Avval gilamlarni mashinaga oling («Mashinaga oldim»)',
+        'Avval buyumlarni mashinaga oling («Mashinaga oldim»)',
       );
     }
 

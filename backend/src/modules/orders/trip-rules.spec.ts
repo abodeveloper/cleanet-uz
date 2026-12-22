@@ -83,7 +83,7 @@ describe('haydovchi safari — qoidalar', () => {
     const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
     const route = read('driver-route.service.ts');
     expect(route).toContain('const held = full ? [] : waiting;');
-    expect(route).toContain("throw new BadRequestException(\"Mashinada hali gilam yo'q\")");
+    expect(route).toContain("throw new BadRequestException(\"Mashinada hali buyum yo'q\")");
     expect(route).toContain('releaseAutoHeldDeliveries');
     expect(read('order-intake.service.ts')).toContain('releaseAutoPickupsAhead');
     expect(read('driver-trip.service.ts')).toContain("driver_route - 'vanFull'");

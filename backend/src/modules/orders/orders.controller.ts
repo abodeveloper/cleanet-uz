@@ -24,6 +24,10 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import {
+  SerialId,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   OrdersListQueryDto,
@@ -119,6 +123,8 @@ import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 @ApiBearerAuth()
 @Controller('orders')
 @UseGuards(RolesGuard, ActionPermissionGuard)
+@UseInterceptors(SerialWritesInterceptor)
+@SerialId('order')
 export class OrdersController {
   constructor(
     private readonly ordersService: OrdersService,
@@ -1435,8 +1441,8 @@ export class OrdersController {
    */
   @Get(':id/labels')
   @ApiOperation({ summary: 'Yorliq holati (qabul kartasi uchun, kodsiz)' })
-  labelChecklist(@Param('id') id: string) {
-    return this.labels.checklist(id);
+  labelChecklist(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.labels.checklist(id, user);
   }
 
   @Post(':id/labels/print')

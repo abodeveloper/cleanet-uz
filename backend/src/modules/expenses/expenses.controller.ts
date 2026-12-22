@@ -8,7 +8,9 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { SerialWritesInterceptor } from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -43,6 +45,7 @@ const ALL_COMPANY_ROLES = [
 @ApiBearerAuth()
 @Controller('expenses')
 @UseGuards(RolesGuard, ActionPermissionGuard)
+@UseInterceptors(SerialWritesInterceptor)
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 

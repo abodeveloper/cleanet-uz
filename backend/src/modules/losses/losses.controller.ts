@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import { SerialWritesInterceptor } from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequiresAction } from '../../common/decorators/requires-action.decorator';
@@ -19,6 +20,7 @@ import { LossesService } from './losses.service';
 @ApiBearerAuth()
 @Controller('losses')
 @UseGuards(RolesGuard, ActionPermissionGuard)
+@UseInterceptors(SerialWritesInterceptor)
 export class LossesController {
   constructor(private readonly lossesService: LossesService) {}
 
