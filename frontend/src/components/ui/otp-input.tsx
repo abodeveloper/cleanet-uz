@@ -122,13 +122,12 @@ export function OtpInput({
           onPaste={handlePaste}
           onFocus={(e) => e.target.select()}
           className={cn(
-            "h-12 w-12 rounded-lg border border-transparent bg-muted/70 text-center text-xl font-semibold tabular-nums",
+            "h-12 w-12 rounded-lg border border-input bg-card text-center text-xl font-semibold tabular-nums",
             "text-card-foreground shadow-none transition-all",
             "placeholder:text-muted-foreground",
-            "focus-visible:border-primary/40 focus-visible:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+            "focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
             "disabled:cursor-not-allowed disabled:opacity-50",
             "sm:h-14 sm:w-14 sm:text-2xl",
-            digit && "border-border/80 bg-background",
           )}
         />
       ))}
