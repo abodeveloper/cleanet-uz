@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { PackageOpen, Repeat, Star, Wallet, type LucideIcon } from 'lucide-react';
+import { PackageOpen, Repeat, Star, TrendingDown, Wallet, type LucideIcon } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { AiCore, CarpetArt, ChatArt, FaceArt, MapArt } from './showcase-art';
@@ -7,10 +7,11 @@ import { AiCore, CarpetArt, ChatArt, FaceArt, MapArt } from './showcase-art';
 /** Sahnadan xulosa kartasigacha bo'lgan masofa: AI chizig'i shu yerdan tushadi. */
 const GAP = 34;
 /** To'liq (olti signal) ko'rinish uchun eng kichik joy; kichigida to'rttasi qoladi. */
-const FULL = { width: 620, height: 396 };
+const FULL = { width: 560, height: 330 };
 
 /** Asosiy xulosa tagidagi qisqa tahlillar (rahbar, 2026-12-22: «bir nechta tahlil chiqsin»). */
 const FINDINGS: { name: string; icon: LucideIcon }[] = [
+  { name: 'sales', icon: TrendingDown },
   { name: 'rewash', icon: Repeat },
   { name: 'packing', icon: PackageOpen },
 ];
@@ -21,50 +22,47 @@ type Flow = { path: string; alert?: boolean; dots: number[] };
 /**
  * Kirish formasi yonidagi panel, faqat keng ekranda: korxonaning har joyidan
  * signal AI ga oqadi, AI tsexda topgan muammolarini aytadi. Bu CHIZMA — ism va
- * raqamlar namuna («Namuna» deb yozilgan), so'rov yo'q, ekran o'qigichdan
+ * raqamlar namuna, so'rov yo'q, ekran o'qigichdan
  * yashirin. Mazmun va rad etilgan variantlar: `docs/agents/ui/login.md`.
  */
 export function LoginShowcase() {
   const { t } = useTranslation();
+  const brand = t('common.brand.name');
+  const [before, after] = t('login.showcase.title').split(brand);
 
   return (
     <section className="login-showcase m-3 ml-0 hidden flex-col justify-center overflow-hidden rounded-xl px-6 py-5 lg:flex">
       <div className="mx-auto flex max-h-[760px] w-full max-w-[740px] flex-1 flex-col">
-        <div className="flex items-start justify-between gap-4">
-          <h2 className="max-w-[17em] text-[27px] leading-[1.18] font-semibold tracking-tight text-balance xl:text-[34px]">
-            {t('login.showcase.title')}
-          </h2>
-          <span className="pt-2 text-[13px] text-muted-foreground">
-            {t('login.showcase.sample')}
-          </span>
-        </div>
+        <h2 className="max-w-[17em] text-[27px] leading-[1.18] font-semibold tracking-tight text-balance xl:text-[34px]">
+          {before}
+          <span className="text-primary">{brand}</span>
+          {after}
+        </h2>
         <div aria-hidden className="mt-5 flex min-h-0 flex-1 flex-col">
           <Stage />
           <div
-            className="login-result relative mx-auto w-full max-w-[620px] rounded-2xl bg-card shadow-[var(--shadow-float)]"
+            className="login-result relative mx-auto w-full max-w-[540px] rounded-2xl bg-card shadow-[var(--shadow-float)]"
             style={{ marginTop: GAP }}
           >
-            <div className="flex items-center gap-5 px-5 py-3.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-lg leading-snug font-semibold tracking-tight xl:text-xl">
-                  {t('login.showcase.result.title')}
-                </p>
-                <p className="mt-0.5 text-sm leading-snug text-pretty text-muted-foreground">
-                  {t('login.showcase.result.text')}
-                </p>
-              </div>
-              <span className="shrink-0 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">
-                {t('login.showcase.result.action')}
-              </span>
+            <div className="px-5 py-3">
+              <p className="text-lg leading-snug font-semibold tracking-tight">
+                {t('login.showcase.result.title')}
+              </p>
+              <p className="mt-0.5 text-sm leading-snug text-pretty text-muted-foreground">
+                {t('login.showcase.result.text')}
+              </p>
             </div>
-            <div className="grid grid-cols-2 gap-5 border-t px-5 py-3">
+            <ul className="divide-y border-t px-5">
               {FINDINGS.map(({ name, icon: Icon }) => (
-                <div key={name} className="flex items-start gap-2.5">
-                  <Icon className="mt-0.5 size-4.5 shrink-0 text-amber-600 dark:text-amber-300" />
-                  <Words name={name} />
-                </div>
+                <li key={name} className="flex items-center gap-2.5 py-1.75 text-[13px] leading-snug">
+                  <Icon className="size-4 shrink-0 text-amber-600 dark:text-amber-300" />
+                  <span className="font-semibold">{t(`login.showcase.${name}.title`)}</span>
+                  <span className="ml-auto text-right text-muted-foreground">
+                    {t(`login.showcase.${name}.text`)}
+                  </span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         </div>
       </div>
@@ -91,52 +89,53 @@ function Stage() {
   }, []);
 
   const full = !!size && size.width >= FULL.width && size.height >= FULL.height;
-  const tile = !size || size.width < 580 ? 174 : size.width < 690 ? 190 : 204;
+  const tile = !size || size.width < 580 ? 164 : 180;
   const scene = size && sceneOf(size, tile, full);
 
   return (
-    <div ref={ref} className="relative min-h-[276px] flex-1">
+    <div ref={ref} className="relative min-h-[244px] flex-1">
       {scene && (
         <>
           <Lines {...size} {...scene} />
           <div className="absolute inset-y-0 left-0 flex flex-col justify-between" style={{ width: tile }}>
-            <Tile className="flex gap-2.5 px-3 py-3">
-              <ChatArt className="size-9 shrink-0" />
+            <Tile className="flex gap-2 px-2.5 py-2.5">
+              <ChatArt className="size-8 shrink-0" />
               <Words name="chat" />
             </Tile>
             <Tile>
               <MapArt />
-              <Words name="driver" className="px-3 pt-2 pb-2.5" />
+              <Words name="driver" className="px-2.5 pt-1.5 pb-2" />
             </Tile>
             {full && (
-              <Tile className="flex items-center gap-2.5 px-3 py-2.5">
-                <FaceArt className="size-12 shrink-0" />
+              <Tile className="flex items-center gap-2 px-2.5 py-2">
+                <FaceArt className="size-9 shrink-0" />
                 <Words name="staff" />
               </Tile>
             )}
           </div>
           <div className="absolute inset-y-0 right-0 flex flex-col justify-between" style={{ width: tile }}>
-            <Tile className="flex items-center gap-2 px-3 py-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary">
-                <Wallet className="size-5" />
+            <Tile className="flex gap-2 px-2.5 py-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                <Wallet className="size-4.5" />
               </span>
               <Words name="cash" />
             </Tile>
             {full && (
-              <Tile className="px-3.5 py-3">
-                <div className="mb-1 flex gap-0.5 text-amber-400">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <Star key={n} className="size-4.5 fill-current" />
-                  ))}
-                </div>
-                <Words name="rating" />
+              <Tile className="px-2.5 py-2">
+                <Words name="rating">
+                  <span className="my-0.5 flex gap-0.5 text-amber-400">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star key={n} className="size-4 fill-current" />
+                    ))}
+                  </span>
+                </Words>
               </Tile>
             )}
             <Tile className="ring-2 ring-amber-400 dark:ring-amber-400/80">
               <CarpetArt />
               <Words
                 name="workshop"
-                className="px-3 pt-2 pb-2.5"
+                className="px-2.5 pt-1.5 pb-2"
                 textClassName="text-amber-800 dark:text-amber-300"
               />
             </Tile>
@@ -167,16 +166,20 @@ function Words({
   name,
   className,
   textClassName = 'text-muted-foreground',
+  children,
 }: {
   name: string;
+  /** Sarlavha bilan matn orasida (yulduzchalar). */
+  children?: ReactNode;
   className?: string;
   textClassName?: string;
 }) {
   const { t } = useTranslation();
   return (
     <div className={cn('min-w-0', className)}>
-      <p className="text-sm leading-snug font-semibold">{t(`login.showcase.${name}.title`)}</p>
-      <p className={cn('text-[13px] leading-snug', textClassName)}>
+      <p className="text-[13px] leading-snug font-semibold">{t(`login.showcase.${name}.title`)}</p>
+      {children}
+      <p className={cn('text-xs leading-snug', textClassName)}>
         {t(`login.showcase.${name}.text`)}
       </p>
     </div>
@@ -186,7 +189,7 @@ function Words({
 type Scene = { x: number; y: number; core: number; flows: Flow[] };
 
 function sceneOf({ width, height }: Size, tile: number, full: boolean): Scene {
-  const core = Math.min(176, width - 2 * tile - 36);
+  const core = Math.min(164, width - 2 * tile - 36);
   const x = width / 2;
   // Tagida «Cleanet AI» yozuvi bor, shar shunga yuqoriroq turadi.
   const y = height / 2 - 14;
@@ -205,13 +208,13 @@ function sceneOf({ width, height }: Size, tile: number, full: boolean): Scene {
     };
   };
   const flows = [
-    from(-1, 38, -54, [10, 60]),
-    from(-1, full ? height / 2 : height - 80, full ? 0 : 38, [35]),
-    from(1, 34, -54, [30, 80]),
-    from(1, height - 78, 42, [20, 70], true),
+    from(-1, 32, -54, [10, 60]),
+    from(-1, full ? height / 2 : height - 72, full ? 0 : 38, [35]),
+    from(1, 32, -54, [30, 80]),
+    from(1, height - 72, 42, [20, 70], true),
   ];
   if (full) {
-    flows.push(from(-1, height - 36, 54, [0, 50]), from(1, height * 0.42, -8, [65]));
+    flows.push(from(-1, height - 30, 54, [0, 50]), from(1, height * 0.42, -8, [65]));
   }
   flows.push({
     path: `M${x} ${y + core / 2 + 40}V${height + GAP}`,
