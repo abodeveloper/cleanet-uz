@@ -69,7 +69,7 @@ const PRIVACY: Record<LegalLang, LegalDoc> = {
       {
         heading: '1. Kim ma’lumot uchun javobgar',
         paragraphs: [
-          'Cleanet’dan korxonalar (gilam yuvish sexlari) foydalanadi. Korxona o‘z mijozlari va xodimlari ma’lumotlarining egasi hisoblanadi. Cleanet bu ma’lumotlarni korxona nomidan va faqat uning ishi uchun qayta ishlaydi.',
+          'Cleanet’dan korxonalar (gilam yuvish tsexlari) foydalanadi. Korxona o‘z mijozlari va xodimlari ma’lumotlarining egasi hisoblanadi. Cleanet bu ma’lumotlarni korxona nomidan va faqat uning ishi uchun qayta ishlaydi.',
           'Har bir korxonaning ma’lumotlari boshqa korxonalardan ajratilgan: bir korxona boshqasining mijozlari, buyurtmalari yoki xabarlarini ko‘ra olmaydi.',
         ],
       },

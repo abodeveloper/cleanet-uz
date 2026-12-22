@@ -1752,7 +1752,6 @@ export class OrdersController {
   }
 
   @Post(':id/items')
-  @OnePerRequest()
 
   @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)

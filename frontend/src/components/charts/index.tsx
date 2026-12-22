@@ -515,23 +515,31 @@ export interface BarItem {
   colorVar?: string;
 }
 
-function truncateTick(max = 16) {
+/** Uzun nom ikki qatorga bo'linadi — «Adyol yuvish (1 k…» qaysi biri ekanini aytmaydi. */
+function tickLines(text: string, max: number): string[] {
+  if (text.length <= max) return [text];
+  const cut = text.lastIndexOf(" ", max);
+  const at = cut > 0 ? cut : max;
+  const rest = text.slice(at).trim();
+  return [
+    text.slice(0, at),
+    rest.length > max ? `${rest.slice(0, max - 1)}…` : rest,
+  ];
+}
+
+function wrapTick(max = 16) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return function Tick(props: any) {
     const x = Number(props?.x ?? 0);
     const y = Number(props?.y ?? 0);
-    const text: string = String(props?.payload?.value ?? "");
-    const short = text.length > max ? `${text.slice(0, max - 1)}…` : text;
+    const lines = tickLines(String(props?.payload?.value ?? ""), max);
     return (
-      <text
-        x={x}
-        y={y}
-        dy={4}
-        textAnchor="end"
-        fill="var(--chart-axis)"
-        fontSize={12}
-      >
-        {short}
+      <text textAnchor="end" fill="var(--chart-axis)" fontSize={12}>
+        {lines.map((line, i) => (
+          <tspan key={i} x={x} y={y + 4 + (i - (lines.length - 1) / 2) * 14}>
+            {line}
+          </tspan>
+        ))}
       </text>
     );
   };
@@ -575,23 +583,28 @@ export function HBarChart({
   }
 
   const height = Math.max(rows.length * 40, 80);
+  // Eng uzun summa ham sig'sin: qat'iy 64px da «1 349 842,44 so'm» kesilardi.
+  const labelRoom = Math.max(
+    64,
+    ...rows.map((r) => formatValue(r.value).length * 6.6 + 12),
+  );
   return (
     <div className="h-full w-full min-w-0 max-w-full">
       <ResponsiveContainer width="100%" height={height}>
         <BarChart
           data={rows}
           layout="vertical"
-          margin={{ top: 0, right: 64, left: 4, bottom: 0 }}
+          margin={{ top: 0, right: labelRoom, left: 4, bottom: 0 }}
           barCategoryGap={10}
         >
           <XAxis type="number" hide />
           <YAxis
             type="category"
             dataKey="label"
-            width={120}
+            width={140}
             tickLine={false}
             axisLine={false}
-            tick={truncateTick(18)}
+            tick={wrapTick(22)}
           />
           <Tooltip
             cursor={{ fill: "var(--chart-grid)", opacity: 0.4 }}
@@ -748,12 +761,13 @@ export function DonutChart({
             {centerValue && (
               <span
                 className={cn(
-                  "w-full max-w-[85%] truncate font-semibold tabular-nums leading-tight",
+                  "line-clamp-2 w-full max-w-[75%] text-balance font-semibold tabular-nums leading-tight",
                   large ? "text-base" : "text-xs sm:text-sm",
                 )}
                 title={centerValue}
               >
-                {centerValue}
+                {/* «so'm» oldidagi bo'linmas bo'shliq — oddiyga: birlik pastki qatorga tushadi. */}
+                {centerValue.replace(/[\u00a0\u202f](?=\D+$)/, " ")}
               </span>
             )}
             {centerLabel && (
@@ -802,6 +816,8 @@ export function DonutChart({
         className={cn(
           "grid w-full min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center sm:grid-cols-[auto_minmax(0,1fr)_2.75rem_minmax(5.5rem,auto)] gap-x-2.5 overflow-hidden",
           compact ? "gap-y-1.5" : "gap-y-2",
+          // Karta tor bo'lsa ro'yxat doira yonida siqilmaydi — ostiga tushadi.
+          !legendBelow && "sm:basis-72",
         )}
       >
         {legendSlices.map((s, i) => {

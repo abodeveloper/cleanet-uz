@@ -34,6 +34,9 @@ child gets.
   Rejected: `reverseByRef` + a new posting — it shows a fake refund and a fake income today, or changes the
   turnover of a closed day.
 - An unopened Click link is not money and is not moved.
+- A Click or card advance is cut the same way: both rows keep the same receipt, the cashier confirms each. The
+  receipt shows the FULL sum; the order history («orderSplitPaid») explains the difference. Rejected: never cutting
+  such rows — the driver would ask the customer again for money already sent.
 
 ## Two presses, two people
 
@@ -51,6 +54,7 @@ wash was written twice, two washers became the lead of one carpet.
   returns the first answer when the same person sends exactly the same request within 10 seconds
   (`RepeatMemory`). Rejected: a request id from the screen everywhere — each form would have to remember it
   (money transfers have one already).
+  NOT on `POST orders/:id/items`: two equal carpets in a row are normal, and a swallowed item is invisible.
 - Rejected: a lock in every method — 60+ actions, one forgotten is open again.
 - Unique violation (`23505`) is a 409 with a clear text, not «Ichki server xatosi».
 
