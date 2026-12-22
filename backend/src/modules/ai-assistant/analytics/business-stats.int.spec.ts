@@ -1,8 +1,11 @@
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { businessDateKey } from '../../../common/utils/business-time.util';
+import { businessDayEdge } from '../../../common/utils/date-range.util';
 import { BusinessDayStat } from '../../../entities/business-day-stat.entity';
 import { Company } from '../../../entities/company.entity';
+import { ExpenseCategory, ExpenseStatus } from '../../../common/enums/index';
+import { Expense } from '../../../entities/expense.entity';
 import { shiftDay } from './business-stats-rules';
 import { BusinessStatsService, RECOMPUTE_DAYS } from './business-stats.service';
 
@@ -77,4 +80,38 @@ it('nightly recompute fixes a stale day inside the window, not beyond it', async
 
   await service.weekly();
   expect(await after(outside)).toBe(0);
+});
+
+it('money written later with a past date is counted at once, a removed one too', async () => {
+  const today = businessDateKey(new Date());
+  const day = shiftDay(today, -2);
+  const stats = ds.getRepository(BusinessDayStat);
+  const expenses = ds.getRepository(Expense);
+  const spent = async () =>
+    (await service.range(COMPANY, shiftDay(today, -5), today)).find(
+      (d) => d.day === day,
+    )?.expenses;
+
+  await service.nightly();
+  expect(await spent()).toBe(0);
+
+  // Ish haqi varaqasi: bugun yoziladi, sanasi — o'tgan kunning oxirgi lahzasi.
+  const salary = await expenses.save(
+    expenses.create({
+      companyId: COMPANY,
+      amount: '2877280.00',
+      category: ExpenseCategory.SALARY,
+      status: ExpenseStatus.APPROVED,
+      spentAt: businessDayEdge(day, 'end') as Date,
+    }),
+  );
+  expect(await spent()).toBe(2877280);
+  // Saqlangan nusxa hali eski — javob unga tayanmaydi.
+  expect(
+    Number((await stats.findOneByOrFail({ companyId: COMPANY, day })).expenses),
+  ).toBe(0);
+
+  await service.nightly();
+  await expenses.delete(salary.id);
+  expect(await spent()).toBe(0);
 });

@@ -24,6 +24,11 @@ customers.
   (not stored). Why (2026-12-07): a past day changes later — an expense counts on `spent_at` but only
   once approved, a cancellation counts on the order's day, a payment can be refunded. With 2 days the
   Insights page drifted from «Hisobotlar». Rejected: all 400 days every night — needless load.
+- **Income and expense are read live for every day** (`moneyByDay`, 2026-12-22); the stored copy is
+  not used in answers. The weekly pay sheet is written on Monday with Sunday's date, so until the next
+  night `kpi_trend` said 1 985 000 and `pnl_report` 4 862 280 for the same month. Rejected:
+  recomputing the day from every place that writes an expense or a payment — one forgotten place
+  brings the difference back. Order counts still settle at night.
 - A ratio comes from the period SUM; on a small sample it is `null`.
 - Adding a branch adds `branch_id` to the unique key.
 - The `kpi` response has `days` and `previous.days`; the manager gets income and expense as
