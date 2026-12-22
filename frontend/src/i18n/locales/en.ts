@@ -18211,6 +18211,7 @@ export const en: TranslationSchema = {
     deleteTitle: 'Delete this chat?',
     deleteBody: 'The chat «{{title}}» will be removed from the list. Right after deleting, you can bring it back with «Undo» at the bottom.',
     richUiSelectDate: 'Select a date',
+    richUiFailed: 'The table or chart could not be shown. Refresh the page.',
     quota: {
       short: '{{n}} left',
       left: '{{n}} questions left today',

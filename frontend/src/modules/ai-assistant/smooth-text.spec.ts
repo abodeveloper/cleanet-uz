@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   closeOpenMarkdown,
   continueFrom,
+  liveRichUi,
+  revealLimit,
   revealStep,
   visibleAnswer,
 } from './smooth-text';
@@ -63,5 +65,30 @@ describe('taklif savollar belgisi oqimda ko‘rinmaydi', () => {
   it('oxirida yarim kelgan «[» ham chiqmaydi, oddiy matn tegilmaydi', () => {
     expect(visibleAnswer('Javob.\n[')).toBe('Javob.\n');
     expect(visibleAnswer('Narx [taxminan] 10 000')).toBe('Narx [taxminan] 10 000');
+  });
+});
+
+describe('vizual blok oqimda', () => {
+  const RAW = 'Tushum yaxshi.\n\n```openui\nroot = Stack([c])\n```\n\nSabab: dam olish kuni.';
+
+  it('joyi ko‘rinadigan matndagi o‘rni bilan bir xil', () => {
+    const at = 'Tushum yaxshi.'.length;
+    for (let n = RAW.indexOf('```openui') + 9; n <= RAW.length; n += 1) {
+      const part = RAW.slice(0, n);
+      expect(liveRichUi(part)?.at).toBe(at);
+      expect(visibleAnswer(part).slice(0, at)).toBe('Tushum yaxshi.');
+    }
+    expect(liveRichUi(RAW)?.source.trim()).toBe('root = Stack([c])');
+    expect(liveRichUi('Tushum yaxshi.')).toBeNull();
+  });
+
+  it('chizilmagan blokdan keyingi matn kutadi, chizilgach ochiladi', () => {
+    expect(revealLimit(5, 100, 14)).toBe(14);
+    expect(revealLimit(14, 100, 14)).toBe(14);
+    expect(revealLimit(14, 100, null)).toBe(100);
+  });
+
+  it('blok oxirida kelsa ochilgan matn ortga qaytmaydi', () => {
+    expect(revealLimit(100, 100, 60)).toBe(100);
   });
 });

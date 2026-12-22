@@ -91,7 +91,15 @@ type AssistantUiState = {
   closeChat: () => void;
   consumeDraft: () => string | null;
   hydrateForUser: (userId: string, companyId: string | null | undefined) => void;
-  appendMessage: (message: Omit<AssistantChatMessage, 'id'> & { id?: string }) => void;
+  /**
+   * Xabar qo'shish. `threadId` — javob SAVOL berilgan suhbatga tushadi: xodim
+   * javobni kutmay boshqasini ochsa, javob o'shanga yozilib qolardi. O'chirilgan
+   * suhbatning javobi tashlanadi.
+   */
+  appendMessage: (
+    message: Omit<AssistantChatMessage, 'id'> & { id?: string },
+    threadId?: string,
+  ) => void;
   startNewThread: () => void;
   openThread: (id: string) => void;
   removeThread: (id: string) => void;
@@ -244,13 +252,14 @@ export const useAssistantUiStore = create<AssistantUiState>()(
         }
         set({ ownerKey: key, threads, activeId });
       },
-      appendMessage: (message) =>
+      appendMessage: (message, threadId) =>
         set((s) => {
           const ownerKey = s.ownerKey || '';
           let threads = [...(s.threads ?? [])];
           let activeId = s.activeId;
-          let active = threads.find((t) => t.id === activeId);
+          let active = threads.find((t) => t.id === (threadId ?? activeId));
           if (!active) {
+            if (threadId) return {};
             active = makeThread(ownerKey);
             activeId = active.id;
             threads = [active, ...threads];

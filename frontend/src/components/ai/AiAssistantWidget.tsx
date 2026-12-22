@@ -11,11 +11,9 @@ import {
   ArrowDown,
   ArrowUpRight,
   Gauge,
-  Check,
   CircleHelp,
   Ellipsis,
   History,
-  Loader2,
   Maximize2,
   Mic,
   Minimize2,
@@ -29,21 +27,18 @@ import { useTranslation } from "@/i18n";
 import { getAssistantPages } from "@/modules/ai-assistant";
 import {
   pushStage,
-  type AssistantStageKey,
 } from "@/modules/ai-assistant/ask-stages";
 import { askAssistantStream } from "@/modules/ai-assistant/ask-stream";
 import {
-  continueFrom,
+  liveRichUi,
   visibleAnswer,
-  richUiPending,
 } from "@/modules/ai-assistant/smooth-text";
-import { AssistantMessageFooter } from "./AssistantMessageFooter";
-import { AssistantChartView } from "./AssistantChartView";
 import { AssistantLimitNotice } from "./AssistantLimitNotice";
 import { HintTooltip } from "@/components/common";
-import { AssistantStreamingText } from "./AssistantStreamingText";
+import { AssistantAnswer, type LiveAnswer } from "./AssistantAnswer";
+import { loadRichUi } from "./rich-ui/load-rich-ui";
+import { useStickToBottom } from "./use-stick-to-bottom";
 import { AssistantErrorNotice } from "./AssistantErrorNotice";
-import { AssistantRunMeta } from "./AssistantRunMeta";
 import {
   classifyAskError,
   quotaHint,
@@ -72,8 +67,6 @@ import {
   PROMPT_FILL_TOKEN,
 } from "@/lib/assistant-examples";
 import { AiAssistantHelpPanel } from "@/components/ai/AiAssistantHelpPanel";
-import { AssistantMessageBody } from "@/components/ai/AssistantMessageBody";
-import { AssistantActionCard } from "@/components/ai/AssistantActionCard";
 import { AssistantDictationComposer } from "@/components/ai/AssistantDictationComposer";
 import { MobileBottomSheet } from "@/components/common/MobileBottomSheet";
 import { Button } from "@/components/ui/button";
@@ -157,35 +150,16 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const [threadReady, setThreadReady] = useState(() =>
     useAssistantUiStore.persist.hasHydrated(),
   );
-  const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const pendingDraftRef = useRef<string | null>(null);
   const [asking, setAsking] = useState(false);
-  /** Server haqiqatan o'tgan bosqichlar — oxirgisi hozirgisi. */
-  const [stages, setStages] = useState<AssistantStageKey[]>([]);
-  /** Javob matni — model yozayotgan payt, bo'lak-bo'lak. */
-  const [liveText, setLiveText] = useState("");
-  const liveTextRef = useRef("");
-  /** Shu javobning bosqichlari va boshlangan payti («N soniyada tayyorlandi»). */
-  const stagesRef = useRef<AssistantStageKey[]>([]);
-  const startedRef = useRef(0);
-  /** Ekranda shu paytgacha ochilgan harflar (oqimdan javobga o'tish uchun). */
-  const shownRef = useRef(0);
   /**
-   * Hozirgina kelgan javob: oqimda ko'rsatilgan joydan davom etib ochiladi.
-   * Keshdan kelgani (oqimsiz) — boshidan yumshoq paydo bo'ladi. Tarixdagilar
-   * — darhol.
+   * Tayyorlanayotgan javob. `id` savol yuborilganda beriladi va javob shu id
+   * bilan suhbatda qoladi — ekranda bitta element, almashish yo'q.
    */
-  const [reveal, setReveal] = useState<{ id: string; from: number } | null>(
-    null,
-  );
-  /**
-   * Matni ochilib bo'lgan javob: grafik, amal, havolalar va taklif savollar
-   * birdan «tushmasin» — yumshoq paydo bo'ladi.
-   */
-  const [tailId, setTailId] = useState<string | null>(null);
-  /** Javob tugaganda odam pastda edimi — dumi chiqqach pastga suriladi. */
-  const pinBottomRef = useRef(false);
+  const [live, setLive] = useState<
+    (LiveAnswer & { id: string; threadId: string | null }) | null
+  >(null);
   const user = useAuthStore((s) => s.user);
   const userRole = user?.role;
   const perms = useCompanyPermissions();
@@ -286,56 +260,15 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     hydrateForUser(user.id, user.companyId);
   }, [threadReady, user?.id, user?.companyId, hydrateForUser]);
 
-  useEffect(() => {
-    if (!open) return;
-    const el = listRef.current;
-    // Bo'sh suhbat BOSHIDAN ochiladi: telefonda pastga surilib, salomlashuv
-    // sarlavha ostida kesilib qolardi (2026-12-19).
-    if (el) el.scrollTop = messages.length && !historyOpen ? el.scrollHeight : 0;
-  }, [messages, open, asking, stages, historyOpen]);
-
-  /**
-   * Javob o'sib borganda ro'yxat pastga suriladi — faqat odam pastda
-   * turgan bo'lsa (yuqoriga o'qishga chiqqanini tortib tushirmaymiz).
-   */
-  const [awayFromBottom, setAwayFromBottom] = useState(false);
-  const onListScroll = useCallback(() => {
-    const el = listRef.current;
-    if (!el) return;
-    setAwayFromBottom(el.scrollHeight - el.scrollTop - el.clientHeight > 240);
-  }, []);
-  const scrollToBottom = () => {
-    const el = listRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  };
-
-  const stickToBottom = useCallback(() => {
-    const el = listRef.current;
-    if (!el) return;
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, []);
-
-  /**
-   * Matn tugagach grafik, havolalar va taklif savollar qo'shiladi — ular
-   * ko'rinmaydigan joyda qolardi (ekranda ko'rilgan). Odam pastda turgan
-   * bo'lsa, dumi chiqqach pastga suriladi.
-   */
-  const finishReveal = useCallback((id: string) => {
-    const el = listRef.current;
-    pinBottomRef.current =
-      !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-    setTailId(id);
-    setReveal(null);
-  }, []);
-
+  const chatShown = open && messages.length > 0 && !historyOpen;
+  const { listRef, contentRef, onScroll, away, jump, pin, toTop } =
+    useStickToBottom(chatShown);
+  // Suhbat ochilganda — oxiridan; bo'sh suhbat va ro'yxat — BOSHIDAN: telefonda
+  // pastga surilib, salomlashuv sarlavha ostida kesilib qolardi (2026-12-19).
   useLayoutEffect(() => {
-    if (reveal || !pinBottomRef.current) return;
-    pinBottomRef.current = false;
-    const el = listRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [reveal]);
+    if (chatShown) jump();
+    else toTop();
+  }, [chatShown, activeId, jump, toTop]);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
@@ -413,20 +346,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   }, [helpOpen, fillDraft]);
 
   const stopRef = useRef<AbortController | null>(null);
-  /** Kutish soniyalari — bosqich yonida ko'rsatiladi. */
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!asking) return;
-    const timer = window.setInterval(
-      () => setElapsed(Math.floor((nowMs() - startedRef.current) / 1000)),
-      1000,
-    );
-    return () => {
-      window.clearInterval(timer);
-      setElapsed(0);
-    };
-  }, [asking]);
-
   const send = async (text: string) => {
     const message = text.trim();
     if (!message || asking) return;
@@ -449,14 +368,18 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
 
     appendMessage({ role: "user", text: message });
     setInput("");
-    setStages([]);
-    stagesRef.current = [];
-    startedRef.current = nowMs();
+    pin();
+    const id = crypto.randomUUID();
+    const threadId = useAssistantUiStore.getState().activeId;
+    const startedAt = nowMs();
     const stop = new AbortController();
     stopRef.current = stop;
-    setLiveText("");
-    liveTextRef.current = "";
-    shownRef.current = 0;
+    let current: LiveAnswer = { raw: "", stages: [], startedAt };
+    const update = (patch: Partial<LiveAnswer>) => {
+      current = { ...current, ...patch };
+      setLive({ ...current, id, threadId });
+    };
+    update({});
     setAsking(true);
 
     try {
@@ -476,27 +399,16 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         }),
       }, {
         onStage: (stage) => {
-          stagesRef.current = pushStage(stagesRef.current, stage);
-          setStages(stagesRef.current);
+          update({ stages: pushStage(current.stages, stage) });
+          // Ma'lumot olinyapti — javobda grafik yoki jadval bo'ladi.
+          if (stage.stage === "data") void loadRichUi();
         },
-        onText: (delta) => {
-          liveTextRef.current += delta;
-          setLiveText(liveTextRef.current);
-        },
-        onReset: () => {
-          liveTextRef.current = "";
-          setLiveText("");
-        },
+        // Model ba'zan bo'sh qatordan boshlaydi — yakuniy matnda u yo'q.
+        onText: (delta) =>
+          update({ raw: (current.raw + delta).trimStart() }),
+        onUi: (ui) => update({ ui }),
+        onReset: () => update({ raw: "", ui: undefined }),
       }, stop.signal);
-      const id = crypto.randomUUID();
-      setReveal({
-        id,
-        from: continueFrom(
-          res.answer,
-          visibleAnswer(liveTextRef.current),
-          shownRef.current,
-        ),
-      });
       appendMessage({
         id,
         role: "assistant",
@@ -508,11 +420,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         ui: res.ui || undefined,
         uiAt: res.ui ? res.uiAt : undefined,
         logId: res.logId ?? undefined,
-        meta: {
-          stages: stagesRef.current,
-          ms: nowMs() - startedRef.current,
-        },
-      });
+        meta: { stages: current.stages, ms: nowMs() - startedAt },
+      }, threadId ?? undefined);
     } catch (err: unknown) {
       const anyErr = err as {
         response?: {
@@ -532,24 +441,32 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       if (view === "stopped") {
         // Ko'rsatilgan qism saqlanadi (ChatGPT kabi); hech narsa kelmagan
         // bo'lsa — savolning o'zi qoladi.
-        const partial = visibleAnswer(liveTextRef.current).trim();
-        appendMessage({ role: "assistant", text: partial, stopped: true });
+        const partial = visibleAnswer(current.raw).trim();
+        appendMessage({
+          id,
+          role: "assistant",
+          text: partial,
+          stopped: true,
+          // Ekranda chizilgan blok (tekshirilgan) ham qoladi.
+          ...(current.ui
+            ? { ui: current.ui, uiAt: liveRichUi(current.raw)?.at }
+            : {}),
+        }, threadId ?? undefined);
       } else {
         appendMessage({
+          id,
           role: "assistant",
           text: errorText || t("assistant.errorGeneric"),
           isError: true,
           error: view,
           retryText: message,
-        });
+        }, threadId ?? undefined);
       }
     } finally {
       refreshQuota();
       stopRef.current = null;
       setAsking(false);
-      setStages([]);
-      setLiveText("");
-      liveTextRef.current = "";
+      setLive(null);
     }
   };
 
@@ -574,6 +491,28 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     truncateFrom(question.id);
     void send(text);
   };
+
+  // Javoblar `memo` — oqimning har bo'lagida eski javob va grafiklar qayta
+  // chizilmasin, shuning uchun ularga beriladigan amallar o'zgarmas.
+  const answerActions = useRef({ askFromBlock, regenerate });
+  useLayoutEffect(() => {
+    answerActions.current = { askFromBlock, regenerate };
+  });
+  const onAnswerAsk = useCallback(
+    (text: string) => answerActions.current.askFromBlock(text),
+    [],
+  );
+  const onAnswerRegenerate = useCallback(
+    (answer: AssistantChatMessage) => answerActions.current.regenerate(answer),
+    [],
+  );
+  const onAnswerNavigate = isMobile ? closeChat : undefined;
+
+  /** Suhbat qatorlari — oxirida tayyorlanayotgan javob (o'z suhbatida). */
+  const rows: AssistantChatMessage[] =
+    live && live.threadId === activeId && !messages.some((m) => m.id === live.id)
+      ? [...messages, { id: live.id, role: "assistant", text: "" }]
+      : messages;
 
   /** Xato javob va uning savoli olib tashlanib, savol qayta yuboriladi. */
   const retry = (error: AssistantChatMessage) => {
@@ -685,11 +624,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const chatBody = (
     <div
       ref={listRef}
-      onScroll={onListScroll}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+      onScroll={onScroll}
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-gutter:stable]"
     >
       {/* Sahifada matn keng ekranga yoyilmaydi — o'qiladigan eni (ChatGPT kabi). */}
       <div
+        ref={contentRef}
         className={cn(
           isPage && "mx-auto w-full max-w-3xl",
           messages.length === 0 && !historyOpen && "h-full",
@@ -777,12 +717,11 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
             savolga tegishli ekani shundan bilinadi.
           */}
           <div className="flex flex-col">
-          {messages.map((m, index) => (
+          {rows.map((m, index) => (
             <div
               key={m.id}
               className={cn(
                 "min-w-0",
-                m.id === reveal?.id && reveal.from === 0 && "assistant-reveal",
                 m.role === "user"
                   ? "mt-4 flex justify-end first:mt-0"
                   : m.isError
@@ -810,80 +749,21 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                   }
                 />
               ) : m.role === "assistant" ? (
-                <>
-                  {m.meta && <AssistantRunMeta meta={m.meta} />}
-                  {m.stopped && !m.text.trim() ? null : m.id === reveal?.id ? (
-                    // Matn ochilayotganda — faqat matn; grafik, amal va
-                    // havolalar u tugagach (tartib: matn → grafik → amal →
-                    // havolalar).
-                    <AssistantStreamingText
-                      text={m.text}
-                      ui={m.ui}
-                      uiAt={m.uiAt}
-                      onAsk={askFromBlock}
-                      from={reveal.from}
-                      onNavigate={isMobile ? closeChat : undefined}
-                      onGrow={stickToBottom}
-                      onDone={() => finishReveal(m.id)}
-                    />
-                  ) : (
-                    <AssistantMessageBody
-                      text={m.text}
-                      ui={m.ui}
-                      uiAt={m.uiAt}
-                      onAsk={askFromBlock}
-                      links={m.links}
-                      onNavigate={isMobile ? closeChat : undefined}
-                      tailClassName={
-                        m.id === tailId ? "assistant-reveal" : undefined
-                      }
-                    >
-                      {m.charts?.length || m.actions?.length ? (
-                        <>
-                          {m.charts?.map((c, ci) => (
-                            <AssistantChartView key={ci} chart={c} />
-                          ))}
-                          {m.actions?.map((a) => (
-                            <AssistantActionCard
-                              key={a.token}
-                              messageId={m.id}
-                              action={a}
-                            />
-                          ))}
-                        </>
-                      ) : null}
-                    </AssistantMessageBody>
-                  )}
-                  {m.stopped && (
-                    <p
-                      className={cn(
-                        "text-[12px] text-muted-foreground",
-                        m.text.trim() && "mt-2",
-                      )}
-                    >
-                      {t("assistant.stopped")}
-                    </p>
-                  )}
-                  {!m.isError && m.id !== reveal?.id && (
-                    <div
-                      className={cn(m.id === tailId && "assistant-reveal")}
-                    >
-                      <AssistantMessageFooter
-                        message={m}
-                        isLast={index === messages.length - 1}
-                        // Chegara tugagan — savol yuboradigan tugmalar ham o'chiq.
-                        busy={asking || !!blockInfo}
-                        onAsk={(q) => void send(q)}
-                        onRegenerate={
-                          index === messages.length - 1 &&
-                          messages[index - 1]?.role === "user"
-                            ? () => regenerate(m)
-                            : undefined
-                        }
-                      />
-                    </div>
-                  )}
-                </>
+                <AssistantAnswer
+                  message={m}
+                  live={live && m.id === live.id && m !== messages[index] ? live : undefined}
+                  isLast={index === rows.length - 1}
+                  // Chegara tugagan — savol yuboradigan tugmalar ham o'chiq.
+                  busy={asking || !!blockInfo}
+                  onAsk={onAnswerAsk}
+                  onNavigate={onAnswerNavigate}
+                  onRegenerate={
+                    index === rows.length - 1 &&
+                    rows[index - 1]?.role === "user"
+                      ? onAnswerRegenerate
+                      : undefined
+                  }
+                />
               ) : (
                 <AssistantUserMessage
                   text={m.text}
@@ -894,64 +774,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
             </div>
           ))}
 
-          {asking && liveText && (
-            <div className="mt-3 w-full min-w-0">
-              <AssistantStreamingText
-                text={visibleAnswer(liveText)}
-                live
-                uiPending={richUiPending(liveText)}
-                shownRef={shownRef}
-                onNavigate={isMobile ? closeChat : undefined}
-                onGrow={stickToBottom}
-              />
-            </div>
-          )}
-
-          {asking && !liveText && (
-            <div className="mt-3 w-full text-[13px]" aria-live="polite">
-              {stages.length === 0 ? (
-                <p className="flex items-center gap-2 text-muted-foreground">
-                  <Loader2 className="size-3.5 animate-spin text-primary" />
-                  <span className="assistant-shimmer">{t("assistant.thinking")}</span>
-                  {elapsed >= 8 && (
-                    <span className="ml-auto shrink-0 tabular-nums text-[12px]">
-                      {t("assistant.elapsed", { n: elapsed })}
-                    </span>
-                  )}
-                </p>
-              ) : (
-                <ol className="space-y-1.5">
-                  {stages.map((key, i) => {
-                    const current = i === stages.length - 1;
-                    return (
-                      <li
-                        key={`${key}-${i}`}
-                        className={cn(
-                          "assistant-step flex items-center gap-2",
-                          current ? "text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {current ? (
-                          <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-                        ) : (
-                          <Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                        )}
-                        <span className={cn(current && "assistant-shimmer")}>
-                          {t(`assistant.stages.${key}` as "assistant.stages.writing")}
-                        </span>
-                        {/* Uzoq cho'zilsa — necha soniya ketgani (qotmagani bilinsin). */}
-                        {current && elapsed >= 8 && (
-                          <span className="ml-auto shrink-0 tabular-nums text-[12px] text-muted-foreground">
-                            {t("assistant.elapsed", { n: elapsed })}
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </div>
-          )}
           </div>
         </>
       )}
@@ -966,10 +788,10 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const chatArea = (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {chatBody}
-      {awayFromBottom && !historyOpen && (
+      {away && !historyOpen && (
         <button
           type="button"
-          onClick={scrollToBottom}
+          onClick={pin}
           aria-label={t("assistant.scrollDown")}
           className="absolute bottom-3 left-1/2 flex size-8 -translate-x-1/2 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted"
         >

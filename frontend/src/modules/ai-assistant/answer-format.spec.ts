@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hidePartialTable, keepNumbersTogether } from './answer-format';
+import { hidePartialMarkup, hidePartialTable, keepNumbersTogether } from './answer-format';
 
 const N = ' ';
 
@@ -21,5 +21,20 @@ describe('AI javobi matni', () => {
     const full = 'Natija:\n| A | B |\n|---|---|\n| x | 1 |';
     expect(hidePartialTable(full)).toBe(full);
     expect(hidePartialTable('Oddiy matn')).toBe('Oddiy matn');
+  });
+});
+
+describe('yozib bo‘linmagan belgi', () => {
+  it('yolg‘iz ro‘yxat, sarlavha belgisi va yarim havola yashiriladi', () => {
+    expect(hidePartialMarkup('Sabab:\n-')).toBe('Sabab:\n');
+    expect(hidePartialMarkup('Sabab:\n- bir\n2.')).toBe('Sabab:\n- bir\n');
+    expect(hidePartialMarkup('Bor.\n##')).toBe('Bor.\n');
+    expect(hidePartialMarkup('Oching: [Moliya](/rep')).toBe('Oching: Moliya');
+  });
+
+  it('tugagan matnga tegilmaydi', () => {
+    for (const t of ['Sabab:\n- bir', 'Jami 12.', 'Narx [taxminan] 5', '[Moliya](/reports)']) {
+      expect(hidePartialMarkup(t)).toBe(t);
+    }
   });
 });

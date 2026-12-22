@@ -25,6 +25,11 @@ export type AssistantProgress = (stage: AssistantStage) => void;
 export type AssistantAnswerStream = {
   onText: (delta: string) => void;
   onReset: () => void;
+  /**
+   * Vizual blok yozib bo'lindi va TEKSHIRILDI (`null` — ko'rsatadigan narsa
+   * qolmadi). Ekran uni o'z joyiga chizib, keyin matnni davom ettiradi.
+   */
+  onUi?: (ui: string | null) => void;
 };
 
 /** Oqim yo'q (oddiy `POST /ask`) — bosqichlar hech qayerga ketmaydi. */

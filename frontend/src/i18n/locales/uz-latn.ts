@@ -18282,6 +18282,7 @@ export const uzLatn = {
     deleteTitle: 'Suhbatni o‘chirasizmi?',
     deleteBody: '«{{title}}» suhbati ro‘yxatdan o‘chiriladi. O‘chirgandan keyin pastda chiqadigan «Qaytarish» bilan tiklash mumkin.',
     richUiSelectDate: 'Sanani tanlang',
+    richUiFailed: 'Jadval yoki grafik chizilmadi. Sahifani yangilab ko‘ring.',
     quota: {
       short: '{{n}} ta qoldi',
       left: 'Bugun yana {{n}} ta savol qoldi',

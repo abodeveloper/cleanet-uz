@@ -1,7 +1,7 @@
 import './silence-devtools';
 import '@openuidev/react-ui/styles/index.css';
 import './typography.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { localizeOpenUiText } from './localize-text';
 import { useNavigate } from 'react-router-dom';
@@ -50,15 +50,20 @@ function formSummary(state: Record<string, unknown> | undefined): string {
  * chizadi (`@openuidev/react-ui`). Alohida fayl — `lazy` bilan yuklanadi.
  * Tugma amallari: `@ToAssistant` — chatga savol (forma bo'lsa qiymatlari
  * bilan), `@OpenUrl` — tizim ichidagi sahifa.
+ *
+ * `memo`: ostidagi matn har kadrda o'sadi — grafik u bilan qayta chizilmasin.
  */
-export default function RichUiView({
+export default memo(function RichUiView({
   ui,
   onAsk,
   onNavigate,
+  onReady,
 }: {
   ui: string;
   onAsk?: (text: string) => void;
   onNavigate?: () => void;
+  /** Blok o'z o'lchamini olib bo'ldi. */
+  onReady?: () => void;
 }) {
   const dark = useDarkMode();
   const navigate = useNavigate();
@@ -82,6 +87,14 @@ export default function RichUiView({
     obs.observe(box, { subtree: true, childList: true, characterData: true });
     return () => obs.disconnect();
   }, [t, locale]);
+  // Grafiklar enini o'lchab, ikkinchi kadrda chiziladi — shundan keyin tayyor.
+  useEffect(() => {
+    if (!onReady) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => onReady());
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [onReady]);
   const onAction = useCallback(
     (e: ActionEvent) => {
       const url = e.params?.url;
@@ -117,4 +130,4 @@ export default function RichUiView({
       </ThemeProvider>
     </div>
   );
-}
+});

@@ -1,8 +1,8 @@
 # Chat answers, OpenUI blocks, streaming and chat UI
 
 Applies to: `backend/src/modules/ai-assistant/tools/assistant-charts.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui-catalog.generated.ts`, `backend/src/modules/ai-assistant/threads/**`, `backend/src/modules/ai-assistant/assistant-progress.ts`, `frontend/src/components/ai/**`, `frontend/src/pages/AssistantPage.tsx`, `frontend/src/stores/assistant-ui-store.ts`, `frontend/src/modules/ai-assistant/**`, `frontend/scripts/gen-rich-ui-catalog.ts`
-Guard specs: `backend/src/modules/ai-assistant/tools/assistant-charts.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui.spec.ts`, `backend/src/modules/ai-assistant/threads/assistant-threads.spec.ts`, `frontend/src/components/ai/rich-ui/rich-ui-sync.spec.ts`, `frontend/src/modules/ai-assistant/answer-table.spec.ts`, `frontend/src/modules/ai-assistant/smooth-text.spec.ts`, `frontend/src/modules/ai-assistant/ask-stages.spec.ts`, `frontend/src/modules/ai-assistant/ask-error.spec.ts`
-Last verified: 2026-12-18
+Guard specs: `backend/src/modules/ai-assistant/tools/assistant-charts.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-rich-ui.spec.ts`, `backend/src/modules/ai-assistant/threads/assistant-threads.spec.ts`, `frontend/src/components/ai/rich-ui/rich-ui-sync.spec.ts`, `frontend/src/modules/ai-assistant/answer-table.spec.ts`, `frontend/src/modules/ai-assistant/smooth-text.spec.ts`, `frontend/src/modules/ai-assistant/rich-ui-outline.spec.ts`, `backend/src/modules/ai-assistant/tools/assistant-answer-visual.spec.ts`, `frontend/src/modules/ai-assistant/ask-stages.spec.ts`, `frontend/src/modules/ai-assistant/ask-error.spec.ts`
+Last verified: 2026-12-23
 
 Why OpenUI's own components and why the chat UI is shaped this way:
 [ADR 0005](../../decisions/0005-ai-assistant.md#openui-uses-the-librarys-own-components-never-our-copies) and
@@ -62,8 +62,8 @@ copy components of our own.**
 - **Screen:** Cleanet theme light/dark (`rich-ui/theme.ts`, `ThemeProvider` follows `html.dark`);
   text tokens are fixed to «Inter 16px» — `rich-ui/typography.css` matches the app font and chat
   size. `@ToAssistant` sends a question to chat (with form values), `@OpenUrl` opens an internal
-  page. The block is not visible in the stream (`withoutRichUiBlock`); its place only at a line
-  boundary (`richUiBreak`). Devtools off (`silence-devtools.ts`), install telemetry off
+  page. The raw block is never drawn from the stream (`withoutRichUiBlock`): an unchecked number
+  must not flash. Its place is only at a line boundary (`richUiBreak`). Devtools off (`silence-devtools.ts`), install telemetry off
   (OPENUI_TELEMETRY_DISABLED in the Dockerfile).
 - Excel export and the «№ 12» link in a table are NOT present in the OpenUI table yet.
 
@@ -71,7 +71,7 @@ copy components of our own.**
 
 `POST /ai/assistant/ask/stream` (`text/event-stream`). At every REAL step the service calls
 `progress()` (`assistant-progress.ts`: understanding → data (tool names) → drill-down → action →
-writing the answer), ending with `result` or `error`. There is NO timer-driven fake stage. Web
+writing the answer), then `ui` (see below), ending with `result` or `error`. There is NO timer-driven fake stage. Web
 (`ask-stream.ts`, web only — not in the barrel) picks the caption by tool area (`ask-stages.ts`,
 `assistant.stages.*` in four locales); finished ones get ✓, the current one a shimmer, the new
 answer appears softly (`assistant-reveal`). Plain `POST /ask` remains — mobile uses it (mobile is
@@ -83,10 +83,32 @@ stopped; no new work).
 (the server fallback keeps the partial text and continues — no reset); Gemini
 `streamGenerateContent?alt=sse` (a mid-way failure calls `onReset`; time limit 25 s BETWEEN
 chunks, 75 s total); DeepInfra `stream: true` + `include_usage`; shared reader `llm/sse-data.ts`.
-Usage, journal and cache come from the final result as before. On screen `AssistantStreamingText`:
-text opens SMOOTHLY even when chunks are uneven (`smooth-text.ts` → `revealStep`; a half `**` is
-closed temporarily), a cursor at the end; the final answer continues from where it was shown
-(`continueFrom`) and links appear after that.
+Usage, journal and cache come from the final result as before. Text opens SMOOTHLY even when chunks
+are uneven (`smooth-text.ts` → `revealStep`; a half `**`, list marker or link is hidden), a cursor at
+the end; the final answer continues from where it was shown (`continueFrom`).
+
+## One answer, one component, top to bottom (owner, 2026-12-23)
+
+Complaint: «birdaniga o'zgaryapti, bir tartibga kelmayapti» — the text looked finished, then a chart
+dropped into the middle and pushed the rest 260–650 px down. Rules:
+
+- **`AssistantAnswer` is one element from send to history.** The answer id is created with the
+  question; the in-flight answer and the stored one share the key. Never swap components between
+  streaming, revealing and history: a swap rebuilds the chart and moves the text.
+- **Order:** status line (`AssistantRunLine`, one fixed-height row that turns into «N soniyada
+  tayyorlandi») → text → block → rest of the text → actions, links, buttons. Nothing below is shown
+  until what is above has settled: `revealLimit` holds the text at the block until it is drawn.
+- **`ui` event.** As soon as the block closes, the server checks it and sends it
+  (`streamWithVisual`), so the chart does not wait for the end of the answer. The early and final
+  blocks come from ONE function (`answerVisual`). `null` — nothing survived the check. The client
+  also works without the event (it waits for `result`); `reset` clears the block.
+- **Waiting looks like the content.** `RichUiSkeleton` draws bars, table rows or cards from the
+  component NAMES in the block (`richUiOutline`), at the real sizes; the library load uses the same
+  shape. Rejected: a grey rectangle (it looked like nothing and vanished before the chart came).
+- A block that fails to load or draw shows a notice in its own place (`RichUiSlot`), not a blank app.
+- **Scroll** (`use-stick-to-bottom.ts`) follows the content SIZE while the user is at the bottom, and
+  stops at once when they scroll up. Rejected: scrolling on every state change — even 👍 jumped.
+- The answer goes to the thread where the question was asked, even if another one is open by then.
 
 ## Threads: server-side, 30 days
 
@@ -112,7 +134,7 @@ closed temporarily), a cursor at the end; the final answer continues from where 
 company key, timeout, connection, busy, server — each has its own title and next step; the last
 error has «Qayta urinish» (not for limit / AI off). «To'xtatish» keeps the written part; after 8 s
 the wait seconds appear; above the answer «N soniyada tayyorlandi · N ta qadam»
-(`AssistantRunMeta`).
+(`AssistantRunLine`).
 
 ## `/assistant` page and the panel
 

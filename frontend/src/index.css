@@ -627,9 +627,14 @@ body {
   animation: assistant-reveal 320ms ease-out both;
 }
 
-/* Bosqich qatori ro'yxatga qo'shilganda. */
-.assistant-step {
-  animation: assistant-reveal 220ms ease-out both;
+/* Vizual blok o'z shakli (skelet) o'rniga — siljimasdan, faqat ko'rinadi. */
+@keyframes assistant-fade {
+  from {
+    opacity: 0;
+  }
+}
+.assistant-fade {
+  animation: assistant-fade 260ms ease-out both;
 }
 
 /* Hozirgi bosqich yozuvi ustidan yorug'lik o'tadi — «ishlayapti» belgisi. */
@@ -651,7 +656,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .assistant-reveal,
-  .assistant-step {
+  .assistant-fade {
     animation: none;
   }
   .assistant-shimmer {

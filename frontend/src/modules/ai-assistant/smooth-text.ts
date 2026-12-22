@@ -49,12 +49,29 @@ export function withoutRichUiBlock(text: string): string {
   return after ? `${before}\n\n${after}` : before;
 }
 
-/** Oqimda blok yozilmoqda — ekranda joy egallovchi ko'rsatiladi. */
-export function richUiPending(text: string): boolean {
-  const start = text.search(/```\s*openui/i);
-  if (start < 0) return false;
-  const nl = text.indexOf('\n', start);
-  return nl < 0 || text.indexOf('```', nl + 1) < 0;
+/**
+ * Oqimdagi vizual blok: matndagi JOYI (yakuniy `uiAt` bilan bir xil) va shu
+ * paytgacha yozilgan qismi. Qismi faqat kutish shakliga (grafikmi, jadvalmi —
+ * `rich-ui-outline.ts`) ishlatiladi: raqamlari tekshirilmagan.
+ */
+export function liveRichUi(raw: string): { at: number; source: string } | null {
+  const start = raw.search(/```\s*openui/i);
+  if (start < 0) return null;
+  const at = raw.slice(0, start).trimEnd().length;
+  const nl = raw.indexOf('\n', start);
+  if (nl < 0) return { at, source: '' };
+  const close = raw.indexOf('```', nl + 1);
+  return { at, source: raw.slice(nl + 1, close < 0 ? undefined : close) };
+}
+
+/**
+ * Matn qayergacha ochilishi mumkin. `hold` — chizib bo'linmagan blokning joyi:
+ * undan keyingi matn KUTADI. Aks holda javob tugagandek ko'rinib, keyin
+ * o'rtasiga grafik kirar va pastini surib yuborardi (egasi, 2026-12-23).
+ * O'tib ketgan matn (blok oxirida kelgan) ortga qaytarilmaydi.
+ */
+export function revealLimit(shown: number, length: number, hold: number | null): number {
+  return hold === null || shown > hold ? length : Math.min(hold, length);
 }
 
 /**
