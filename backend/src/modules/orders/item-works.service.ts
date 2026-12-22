@@ -260,6 +260,8 @@ export class ItemWorksService {
           dryingLocation: item.dryingLocation ?? null,
           dryingAreaId: item.dryingAreaId ?? DEFAULT_AREA_ID,
           dryingAreas: dryingAreas(item.service),
+          // Turning odatdagi vaqti — belgilangan vaqt undan farq qilsa «odatda» deyilmaydi.
+          dryingMinutes: item.service.dryingMinutes ?? null,
           path,
           nextJob:
             access && nextJobView(next, item.service, access, user.userId),
@@ -340,8 +342,8 @@ export class ItemWorksService {
       unitType: service.unitType,
       quantity: item.quantity,
       area: item.area,
-      // Tayyor matn: «Nozik quritish · C», umumiy joyda — faqat kod.
-      location: place && area ? `${area} · ${place}` : place,
+      // Tayyor matn: «Nozik quritish, C», umumiy joyda — faqat kod.
+      location: place && area ? `${area}, ${place}` : place,
       locationKind: item.dryingLocation ? 'drying' : 'intake',
     };
   }

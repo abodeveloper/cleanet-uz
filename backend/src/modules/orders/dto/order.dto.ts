@@ -1343,6 +1343,9 @@ export class PackageItemDto {
   rackAreaId?: string;
 }
 
+/** Buyum turidagi quritish vaqti chegarasi bilan bir xil (`service.dto.ts`) — 72 soat. */
+const ITEM_DRYING_MINUTES_MAX = 72 * 60;
+
 export class CompleteWashDto {
   @ApiPropertyOptional({
     description:
@@ -1368,6 +1371,24 @@ export class CompleteWashDto {
   @IsString()
   @MaxLength(64)
   dryingAreaId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Shu buyum necha daqiqa quriydi; yo‘q — buyum turining odatdagi vaqti',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(ITEM_DRYING_MINUTES_MAX)
+  dryingMinutes?: number;
+}
+
+export class SetDryingTimeDto {
+  @ApiProperty({ description: 'Hozirdan boshlab yana necha daqiqa quriydi' })
+  @IsInt()
+  @Min(1)
+  @Max(ITEM_DRYING_MINUTES_MAX)
+  minutes: number;
 }
 
 export class SetDryingPlaceDto {

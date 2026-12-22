@@ -17,13 +17,13 @@ import { formatDurationMinutes, formatElapsedSince } from '@/lib/stage-duration'
 import { cn, formatNumber } from '@/lib/utils';
 import { useChangeItemWork, useItemWorks, type DoneItemWork, type ItemWork } from '@/modules/item-works';
 import { formatShortId } from '@/modules/orders';
-import { dryingState } from '@/pages/tasks/drying-state';
+import { dryingState, dryingTimeKey } from '@/pages/tasks/drying-state';
 import { DryingPlaceRow } from '@/pages/tasks/DryingPlace';
 import { DryingStatus } from '@/pages/tasks/DryingStatus';
 import { ItemPathRow } from '@/pages/tasks/ItemPathRow';
 import { TaskCardFooter } from '@/pages/tasks/TaskCardFooter';
 import { InfoPanel, InfoRow, OrderBadges, TaskCardOrderRef, TaskCardSubject } from '@/pages/tasks/taskCardParts';
-import { taskMainTabsCountBadge, taskMainTabsList, taskMainTabsShell, taskMainTabsTrigger } from '@/pages/tasks/TaskTabStyles';
+import { phoneFourTabs, taskMainTabsCountBadge, taskMainTabsList, taskMainTabsShell, taskMainTabsTrigger } from '@/pages/tasks/TaskTabStyles';
 import { useNextJob } from '@/pages/tasks/useNextJob';
 import { useAuthStore } from '@/stores/auth-store';
 import { inLine, minutesSince } from './work-facts';
@@ -68,15 +68,16 @@ export function WorkQueueStep({
       : []),
     { value: 'queue', icon: ListOrdered, label: t('itemWorks.need', { name }), short: t('tasks.queue.tabQueueShort'), items: waiting.filter((i) => !i.drying) },
     // Avval o'ziniki: boshqaning qo'lidagisi faqat ko'rinadi.
-    { value: 'active', icon: Loader2, label: t('itemWorks.active'), short: t('itemWorks.active'), items: [...active.filter((i) => i.workerId === me), ...active.filter((i) => i.workerId !== me)] },
+    { value: 'active', icon: Loader2, label: t('itemWorks.active'), short: t('linePage.inWorkShort'), items: [...active.filter((i) => i.workerId === me), ...active.filter((i) => i.workerId !== me)] },
     { value: 'done', icon: CheckCircle2, label: t('itemWorks.done'), short: t('tasks.queue.tabDoneShort'), items: data.done.filter(here) },
   ];
+  const queued = waiting.filter((i) => !i.drying).length;
   return (
     <Tabs value={tab} onValueChange={setTab}>
       <div className={taskMainTabsShell}>
-        <TabsList className={taskMainTabsList}>
+        <TabsList className={cn(taskMainTabsList, tabs.length > 3 && phoneFourTabs.list)}>
           {tabs.map(({ value, icon: Icon, label, short, items: list }) => (
-            <TabsTrigger key={value} value={value} className={cn(taskMainTabsTrigger, 'max-sm:gap-1.5 max-sm:px-2')}>
+            <TabsTrigger key={value} value={value} className={cn(taskMainTabsTrigger, tabs.length > 3 ? phoneFourTabs.trigger : 'max-sm:gap-1.5 max-sm:px-2')}>
               <Icon className="size-4 max-sm:hidden" />
               <span className="sm:hidden">{short}</span>
               <span className="max-sm:hidden">{label}</span>
@@ -90,7 +91,15 @@ export function WorkQueueStep({
           {list.length ? (
             list.map((i) => <WorkCard key={`${i.itemId}:${i.workId}`} item={i} mine={i.workerId === me} handPath={handPath} onStarted={() => setTab('active')} />)
           ) : (
-            <EmptyState title={t(value === 'drying' ? 'tasks.queue.emptyDrying' : 'itemWorks.empty')} description={value === 'queue' ? t('itemWorks.emptyHint') : undefined} />
+            <EmptyState
+              title={t(`itemWorks.emptyTabs.${value}.title`, { name: name.toLowerCase() })}
+              description={t(`itemWorks.emptyTabs.${value}.${value === 'queue' && !dries ? 'hintBefore' : 'hint'}`, { name: name.toLowerCase() })}
+              action={
+                value === 'active' && queued ? (
+                  <Button onClick={() => setTab('queue')}>{t('linePage.toQueue', { name, count: queued })}</Button>
+                ) : null
+              }
+            />
           )}
         </TabsContent>
       ))}
@@ -165,7 +174,9 @@ export function WorkCard({
         <ItemPathRow path={open?.path} />
       </CardHeader>
       <CardContent className="space-y-3">
-        {open && !open.startedAt && open.leg === 'after_wash' ? <DryingStatus washedAt={open.washedAt} dryReadyAt={open.dryReadyAt} /> : null}
+        {open && !open.startedAt && afterWash ? (
+          <DryingStatus item={{ ...open, id: open.itemId }} usualMinutes={open.dryingMinutes} />
+        ) : null}
         <InfoPanel>
           {since ? (
             <InfoRow
@@ -233,7 +244,7 @@ export function WorkCard({
           open
           onOpenChange={setEarly}
           title={t('tasks.drying.confirmTitle')}
-          description={t('tasks.drying.confirmDesc', { passed: formatDurationMinutes(dry.passed, t), usual: formatDurationMinutes(dry.usual, t) })}
+          description={t(dryingTimeKey(dry.usual, open?.dryingMinutes) === 'usual' ? 'tasks.drying.confirmDesc' : 'tasks.drying.confirmDescSet', { passed: formatDurationMinutes(dry.passed, t), usual: formatDurationMinutes(dry.usual, t) })}
           dismissLabel={t('tasks.drying.wait')}
           onConfirm={() => void act('start')}
           isLoading={change.isPending}

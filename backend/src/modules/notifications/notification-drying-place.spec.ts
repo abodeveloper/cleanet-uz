@@ -34,7 +34,7 @@ const recipients = {
   actorById: () => Promise.resolve({ name: 'Ali', role: UserRole.WASHER }),
 };
 const cases: [string | null, string][] = [
-  ['soft', 'Nozik quritish · C'],
+  ['soft', 'Nozik quritish, C'],
   [null, 'C'],
 ];
 

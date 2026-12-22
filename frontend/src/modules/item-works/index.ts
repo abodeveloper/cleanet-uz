@@ -53,6 +53,8 @@ export type ItemWork = WorkCard & {
   dryingLocation?: string | null;
   dryingAreaId?: string;
   dryingAreas?: PlaceAreaRef[];
+  /** Buyum turining odatdagi quritish vaqti (daqiqa). */
+  dryingMinutes?: number | null;
 };
 export type DoneItemWork = WorkCard & { completedAt: string };
 

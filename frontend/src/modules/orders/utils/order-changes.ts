@@ -1,3 +1,4 @@
+import { formatDurationMinutes } from '../../../lib/stage-duration';
 import { formatMoney } from '@/lib/utils';
 
 type TranslateFn = (
@@ -24,6 +25,7 @@ const DATE_FIELDS = new Set([
   // Va'da muddati ham sana — aks holda tarixda xom ISO satri chiqadi
   // («— → 2026-09-09T13:00:00.000Z»).
   'promisedAt',
+  'dryReadyAt',
 ]);
 
 /** Qiymati kod bo'lgan (tarjima qilinadigan) maydonlar. */
@@ -61,6 +63,7 @@ function formatValue(
     const parsed = new Date(raw);
     return Number.isNaN(parsed.getTime()) ? raw : formatDateTime(raw);
   }
+  if (field === 'dryingMinutes') return formatDurationMinutes(Number(raw), t);
   if (CODE_FIELDS[field]) return translateCode(t, CODE_FIELDS[field], raw);
   // Avtomatik qo'shilganlar belgi bilan keladi (`gift`, `bonus:bot`,
   // `referral:reward`) — kod (BAHOR20) esa o'zicha qoladi. «:» i18next'da

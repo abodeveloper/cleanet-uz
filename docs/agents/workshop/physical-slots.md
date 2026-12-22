@@ -197,7 +197,7 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   lines that use this intake area (`intakeAreaItemNames`); «Umumiy» also gets items without a line and lines whose
   area is switched off. An area no line uses yet offers every workshop item. Rejected: the whole catalog — «Gilam» in
   «Nozik qabuli» could be marked but never took effect, because the carpet goes to another area.
-- **A place is always shown with its area name** (owner, 2026-12-15): «Nozik qabuli · C», because two areas may both
+- **A place is always shown with its area name** (owner, 2026-12-15): «Nozik qabuli, C», because two areas may both
   have «C» and the order page collapsed them into one. Every response that carries an item's place also carries
   `intakeAreaName` / `dryingAreaName` / `rackAreaName` (`placeAreaNames`, `loadPlaceAreaNames`; null = «Umumiy», the
   code alone); screens join them through `placeWithArea`. Notifications

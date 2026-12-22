@@ -12,6 +12,7 @@ import type { WorkshopLineStep } from '@/modules/item-works';
 import type { QueueItem } from '@/modules/orders';
 import { QueueItemCard } from '@/pages/tasks/TaskCards';
 import {
+  phoneFourTabs,
   taskMainTabsCountBadge,
   taskMainTabsList,
   taskMainTabsShell,
@@ -102,7 +103,7 @@ export function WorkerQueue({ lineId, side, step, handPath }: { lineId: string; 
           value: 'packaging',
           icon: Loader2,
           label: t('tasks.queue.tabPackaging'),
-          short: t('tasks.queue.tabPackaging'),
+          short: t('linePage.inWorkShort'),
           empty: t('tasks.queue.emptyPackaging'),
           count: step.active,
         },
@@ -119,9 +120,9 @@ export function WorkerQueue({ lineId, side, step, handPath }: { lineId: string; 
   return (
     <Tabs value={tab} onValueChange={setTab}>
       <div className={taskMainTabsShell}>
-        <TabsList className={taskMainTabsList}>
+        <TabsList className={cn(taskMainTabsList, stages.length > 3 && phoneFourTabs.list)}>
           {stages.map(({ value, icon: Icon, label, short, count }) => (
-            <TabsTrigger key={value} value={value} className={cn(taskMainTabsTrigger, 'max-sm:gap-1.5 max-sm:px-2')}>
+            <TabsTrigger key={value} value={value} className={cn(taskMainTabsTrigger, stages.length > 3 ? phoneFourTabs.trigger : 'max-sm:gap-1.5 max-sm:px-2')}>
               {/* Telefonda qisqa nom, ikonkasiz: to'liq nomlar bilan uchinchi
                   tab ekrandan chiqib, ko'rinmay qolardi (foydalanuvchi ko'rsatgan). */}
               <Icon className="size-4 max-sm:hidden" />
@@ -212,6 +213,7 @@ function StagePanel({
         url="/orders/items/queue"
         params={params}
         emptyTitle={empty}
+        emptyDescription={t(`tasks.queue.emptyHints.${stage}`)}
         emptyIllustration={illustration}
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearAll}

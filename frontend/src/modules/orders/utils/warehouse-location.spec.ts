@@ -164,8 +164,8 @@ describe('ombordagi buyum — joyi to‘g‘ri ko‘rsatiladi', () => {
 });
 
 describe('joy nomi kod yonida', () => {
-  it('alohida joy — «Nozik qabuli · C», umumiy joy — faqat kod', () => {
-    expect(placeWithArea('C', 'Nozik qabuli')).toBe('Nozik qabuli · C');
+  it('alohida joy — «Nozik qabuli, C», umumiy joy — faqat kod', () => {
+    expect(placeWithArea('C', 'Nozik qabuli')).toBe('Nozik qabuli, C');
     expect(placeWithArea('C', null)).toBe('C');
     expect(placeWithArea(null, 'Nozik qabuli')).toBe('');
     expect(
@@ -173,6 +173,6 @@ describe('joy nomi kod yonida', () => {
         { intakeLocation: 'C', intakeAreaName: 'Nozik qabuli' },
         { itemStatus: 'queued' },
       ).map((e) => e.value),
-    ).toEqual(['Nozik qabuli · C']);
+    ).toEqual(['Nozik qabuli, C']);
   });
 });

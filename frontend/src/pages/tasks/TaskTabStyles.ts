@@ -7,6 +7,15 @@ export {
   segmentTabsCountBadge as taskMainTabsCountBadge,
 } from '@/components/common/segment-tabs';
 
+/**
+ * To'rtta yorliq telefonda teng ustunlarda, soni ostida: yonma-yon turganda
+ * oxirgisi ekrandan chiqib, borligi ham bilinmasdi (egasi, 2026-12-22).
+ */
+export const phoneFourTabs = {
+  list: 'max-sm:grid max-sm:grid-cols-4 max-sm:gap-0.5',
+  trigger: 'max-sm:h-auto max-sm:min-w-0 max-sm:flex-col max-sm:gap-1 max-sm:px-0.5 max-sm:py-1.5 max-sm:text-xs',
+};
+
 /** Ichki tablar — pastki chiziq (inset shadow: tab va umumiy chiziq bir qatorda) */
 export const taskSubTabsList =
   'flex h-10 w-full [overflow-anchor:none] items-stretch justify-start gap-0 overflow-x-auto rounded-none border-0 bg-transparent p-0 shadow-[inset_0_-1px_0_0_var(--color-border)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';

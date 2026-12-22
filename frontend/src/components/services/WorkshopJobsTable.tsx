@@ -48,7 +48,7 @@ export function WorkshopJobsTable({ data }: { data: WashLinesOverview }) {
   const head = (c: JobColumn) => (
     <Link
       to={`/workshop/lines/${c.lineId && c.lineId !== ALL_LINES ? c.lineId : LOOSE_LINE}`}
-      className="text-primary-strong underline-offset-4 hover:underline"
+      className="text-primary underline-offset-4 hover:underline"
     >
       {title(c)}
     </Link>

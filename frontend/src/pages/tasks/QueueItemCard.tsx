@@ -140,7 +140,8 @@ import { ServiceArt } from "@/components/illustrations/ServiceArt";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 import { DryingPlaceRow } from "./DryingPlace";
 import { DryingStatus } from "./DryingStatus";
-import { dryingState } from "./drying-state";
+import { WetTimeFooter } from "./DryingTime";
+import { dryingState, dryingTimeKey } from "./drying-state";
 import { ItemPathRow } from "./ItemPathRow";
 import { useNextJob } from "./useNextJob";
 
@@ -218,6 +219,8 @@ export function QueueItemCard({
   const [dryingAreaSel, setDryingAreaSel] = useState<string | null>(null);
   /** «Quruq chiqdi» — quritish o'tkaziladi. Odatda ho'l (egasi, 2026-12-20). */
   const [cameDry, setCameDry] = useState(false);
+  /** Shu buyum uchun aytilgan qurish vaqti; `null` — turning odatdagisi. */
+  const [dryMinutes, setDryMinutes] = useState<number | null>(null);
   const packRules = useCompanyFieldRules();
   const effectiveRack = rack ?? item.rackNumber ?? item.orderRackNumber ?? "";
   /*
@@ -287,6 +290,8 @@ export function QueueItemCard({
   const asksDryness = dryingVisible || Boolean(item.dryingMinutes);
   const needsDryingPlace =
     dryingRequired && !cameDry && !effectiveDrying.trim();
+  // «Boshqa» ochilgan, lekin vaqt yozilmagan.
+  const needsDryingTime = !cameDry && dryMinutes === 0;
   // Ho'l buyumning keyingi ishi qurigandan keyin: hozir boshlanmaydi.
   const nextJob =
     item.nextJob?.mine && (cameDry || !asksDryness) ? item.nextJob : null;
@@ -308,6 +313,7 @@ export function QueueItemCard({
         dry: cameDry || undefined,
         dryingLocation: place || undefined,
         dryingAreaId: place ? effectiveDryArea : undefined,
+        dryingMinutes: cameDry ? undefined : (dryMinutes ?? undefined),
         driesAt:
           cameDry || !asksDryness
             ? undefined
@@ -344,10 +350,10 @@ export function QueueItemCard({
     setRackState(code);
     if (areaId) setRackAreaSel(areaId);
   };
-  // «Umumiy»dan boshqa hududda nomi ham — «Quritish joyi · Rotor quritish».
+  // «Umumiy»dan boshqa hududda nomi ham — «Quritishdagi joy, Rotor quritish».
   // Bir nechta joyda nomlar guruh sarlavhasida — yorliqda takrorlanmaydi.
   const areaSuffix = (areas: Array<{ id: string; name: string }>) =>
-    areas.length === 1 && areas[0].id !== "default" ? ` · ${areas[0].name}` : "";
+    areas.length === 1 && areas[0].id !== "default" ? `, ${areas[0].name}` : "";
   const [confirmCompleteWash, setConfirmCompleteWash] = useState(false);
   const [confirmRewash, setConfirmRewash] = useState(false);
   // Qayta yuvishga yuborishda sabab + rasm (yuvuvchi/qadoqlovchi).
@@ -1197,8 +1203,8 @@ export function QueueItemCard({
           />
         )}
         {/* Quritish — eslatma, taqiq emas: qancha vaqt o'tgani ko'rinadi. */}
-        {actingAsPackager && item.itemStatus === "washed" && (
-          <DryingStatus washedAt={item.washedAt} dryReadyAt={item.dryReadyAt} />
+        {actingAsPackager && onDryer && (
+          <DryingStatus item={item} usualMinutes={item.dryingMinutes} />
         )}
 
         {actingAsPackager &&
@@ -1289,8 +1295,14 @@ export function QueueItemCard({
             : undefined
         }
         isLoading={completeWash.isPending || next.busy}
-        confirmDisabled={needsDryingPlace}
-        confirmHint={needsDryingPlace ? t("tasks.queue.pickPlace") : null}
+        confirmDisabled={needsDryingPlace || needsDryingTime}
+        confirmHint={
+          needsDryingTime
+            ? t("tasks.drying.writeTime")
+            : needsDryingPlace
+              ? t("tasks.queue.pickPlace")
+              : null
+        }
         confirmLabel={t(
           nextJob
             ? "tasks.actions.completeWashOnly"
@@ -1313,6 +1325,15 @@ export function QueueItemCard({
                       time: formatDurationMinutes(item.dryingMinutes, t),
                     })
                   : t("tasks.dryness.wetNoTime")
+              }
+              footer={
+                cameDry ? undefined : (
+                  <WetTimeFooter
+                    minutes={dryMinutes}
+                    usual={item.dryingMinutes}
+                    onChange={setDryMinutes}
+                  />
+                )
               }
               onSelect={() => setCameDry(false)}
             />
@@ -1434,7 +1455,7 @@ export function QueueItemCard({
         }
         description={
           stillDrying
-            ? t("tasks.drying.confirmDesc", {
+            ? t(dryingTimeKey(stillDrying.usual, item.dryingMinutes) === "usual" ? "tasks.drying.confirmDesc" : "tasks.drying.confirmDescSet", {
                 passed: formatDurationMinutes(stillDrying.passed, t),
                 usual: formatDurationMinutes(stillDrying.usual, t),
               })

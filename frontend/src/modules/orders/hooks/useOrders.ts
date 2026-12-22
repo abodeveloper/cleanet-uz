@@ -1076,6 +1076,8 @@ export function useCompleteWash() {
       dry?: boolean;
       dryingLocation?: string;
       dryingAreaId?: string;
+      /** Shu buyum uchun aytilgan vaqt; yo'q — turning odatdagisi. */
+      dryingMinutes?: number;
       /** Faqat xabar uchun: buyum endi qayerda («Rotor quritish · C»). */
       driesAt?: string | true;
     }) =>
@@ -1083,12 +1085,26 @@ export function useCompleteWash() {
         dry: input.dry,
         dryingLocation: input.dryingLocation,
         dryingAreaId: input.dryingAreaId,
+        dryingMinutes: input.dryingMinutes,
       }),
     onSuccess: (_, { driesAt }) => {
       invalidateWorkflowQueries(queryClient);
       // Karta ro'yxatdan chiqib ketadi — qayerga ketgani shu yerda aytiladi.
       if (typeof driesAt === 'string') appToast.success('toast.orders.washCompletedAt', { place: driesAt });
       else appToast.success(driesAt ? 'toast.orders.washCompletedDrying' : 'toast.orders.washCompleted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** Shu buyum yana qancha quriydi (tur sozlamasi o'zgarmaydi). */
+export function useSetDryingTime() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, minutes }: { itemId: string; minutes: number }) => ordersApi.setDryingTime(itemId, minutes),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.dryingTimeSaved');
     },
     onError: appToast.fromError,
   });

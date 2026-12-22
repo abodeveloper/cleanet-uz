@@ -182,7 +182,7 @@ function NowTable({ rows }: { rows: NowRow[] }) {
               {since(r)}
             </div>
             <p>
-              {r.doing} · {r.item}
+              {r.doing}: {r.item}
             </p>
             <p className="text-[13px] text-muted-foreground">{order(r)}</p>
             {r.place ? (
