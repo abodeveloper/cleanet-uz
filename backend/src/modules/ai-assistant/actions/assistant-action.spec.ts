@@ -92,7 +92,9 @@ describe('AI yordamchi amallari', () => {
     select: () => qb,
     where: () => qb,
     andWhere: () => qb,
+    orderBy: () => qb,
     getMany: jest.fn(),
+    getOne: jest.fn(),
   };
   const orderRepo = { createQueryBuilder: () => qb, findOne: jest.fn() };
   const config = { get: () => 'test-secret-which-is-long-enough-123' };
@@ -135,12 +137,15 @@ describe('AI yordamchi amallari', () => {
     update: jest.fn().mockResolvedValue(undefined),
     delete: jest.fn().mockResolvedValue(undefined),
   };
+  const customers = { markNameUnknown: jest.fn().mockResolvedValue(undefined) };
   const orderActions = new AssistantOrderActionsService(
     orderRepo as never,
     new AssistantCustomerFinderService(customerRepo as never),
     followUps as never,
     orders as never,
     new AssistantActionUseService(actionUses as never),
+    llm as never,
+    customers as never,
   );
   const service = new AssistantActionService(
     config as never,
@@ -215,6 +220,7 @@ describe('AI yordamchi amallari', () => {
     });
 
   beforeEach(() => {
+    qb.getOne.mockReset();
     jest.clearAllMocks();
     permissions.can.mockResolvedValue(true);
     qb.getMany.mockResolvedValue([{ id: ORDER_ID, orderNumber: 452 }]);
@@ -281,11 +287,34 @@ describe('AI yordamchi amallari', () => {
     code: '23505',
   });
 
-  it('buyurtma ochish: modelsiz, mijoz bazadan, xizmat va son izohda', async () => {
-    const [p] = await propose(
-      'Sardorga buyurtma och: gilam yuvish, 2 dona',
-      [],
-    );
+  /** Suhbat: har javobdan keyin tarix ilovadagidek to'ldiriladi. */
+  const dialog = () => {
+    const h: GeminiTurn[] = [];
+    return async (text: string) => {
+      const r = await outcome(text, [], admin, h);
+      const said =
+        r.ask ?? (r.proposals.length ? { id: 'create_ready' } : null);
+      h.push(
+        { role: 'user', text },
+        {
+          role: 'assistant',
+          text: said ? askText(said as never, 'uz-latn') : r.rejected.join(' '),
+        },
+      );
+      return r;
+    };
+  };
+  const extracted = (d: Record<string, string>) =>
+    llm.generateJson.mockResolvedValue({ data: d, model: 'm', tried: ['m'] });
+
+  it('buyurtma ochish: yetishmaganini BIR marta so‘raydi, «bilmayman» to‘xtatmaydi', async () => {
+    llm.generateJson.mockRejectedValue(new Error('model yo‘q'));
+    const say = dialog();
+    expect((await say('Sardorga buyurtma och: 2 ta gilam')).ask).toEqual({
+      id: 'create_details',
+      missing: ['address', 'pickup'],
+    });
+    const [p] = (await say('bilmayman')).proposals;
     expect(p).toMatchObject({
       type: 'create_order_draft',
       params: {
@@ -294,10 +323,10 @@ describe('AI yordamchi amallari', () => {
         phoneTail: '5666',
         newCustomer: false,
         mode: 'workshop',
-        note: 'gilam yuvish, 2 dona',
+        note: '2 ta gilam',
+        unknown: ['address', 'time'],
       },
     });
-    expect(llm.generateJson).not.toHaveBeenCalled();
 
     followUps.handleOperatorCall.mockResolvedValue({
       order: { id: 'new-order', orderNumber: 453 },
@@ -314,7 +343,7 @@ describe('AI yordamchi amallari', () => {
     expect(dto).toMatchObject({
       customerId: CUSTOMER_ID,
       outcome: 'order',
-      notes: 'gilam yuvish, 2 dona',
+      notes: '2 ta gilam',
     });
     expect(dto).not.toHaveProperty('items');
 
@@ -324,37 +353,151 @@ describe('AI yordamchi amallari', () => {
     );
   });
 
-  it('buyurtma ochish: suhbat davom etadi — telefon, keyin ism, yangi mijoz', async () => {
-    const h: GeminiTurn[] = [];
-    const say = async (text: string) => {
-      const r = await outcome(text, [], admin, h);
-      h.push(
-        { role: 'user', text },
-        { role: 'assistant', text: r.ask ? askText(r.ask, 'uz-latn') : '' },
-      );
-      return r;
-    };
+  it('buyurtma ochish: yangi mijoz — manzil, vaqt va ikkinchi raqam o‘z maydoniga', async () => {
+    const say = dialog();
     expect((await say('yangi buyurtma yarat')).ask?.id).toBe('create_customer');
-    expect((await say('90 123 56 66')).ask?.id).toBe('create_name');
-    const [p] = (await say('Aziz Karimov')).proposals;
+    expect((await say('90 123 56 66, 901235667')).ask?.id).toBe('create_name');
+    extracted({
+      name: 'Aziz Karimov',
+      items: '3 ta gilam',
+      address: 'Chilonzor 5, 12-uy',
+      when: 'ertaga 14 dan 17 gacha',
+      note: '',
+    });
+    const [p] = (
+      await say(
+        'Aziz Karimov, Chilonzor 5, 12-uy, ertaga 14 dan 17 gacha, 3 ta gilam',
+      )
+    ).proposals;
     expect(p.params).toMatchObject({
       customerId: null,
       customerName: 'Aziz Karimov',
       newCustomer: true,
       phone: '+998901235666',
+      phone2: '+998901235667',
+      address: 'Chilonzor 5, 12-uy',
+      note: '3 ta gilam',
+      window: { kind: 'range' },
     });
+    expect(p.params).not.toHaveProperty('unknown');
+    // Modelga telefon raqami ketmaydi.
+    expect(JSON.stringify(llm.generateJson.mock.calls)).not.toMatch(/123566/);
+
     followUps.handleOperatorCall.mockResolvedValue({
       order: { id: 'o2', orderNumber: 454 },
     });
     await service.confirm(p.token, admin);
-    expect(followUps.handleOperatorCall.mock.calls[0][0].newCustomer).toEqual({
-      fullName: 'Aziz Karimov',
-      phoneNumber: '+998901235666',
-      source: 'unknown',
+    const [dto] = followUps.handleOperatorCall.mock.calls[0];
+    expect(dto).toMatchObject({
+      newCustomer: {
+        fullName: 'Aziz Karimov',
+        phoneNumber: '+998901235666',
+        phoneNumber2: '+998901235667',
+        address: 'Chilonzor 5, 12-uy',
+        source: 'unknown',
+      },
+      pickupWindowKind: 'range',
+    });
+    expect(customers.markNameUnknown).not.toHaveBeenCalled();
+  });
+
+  it('buyurtma ochish: model uydirgan manzil va ism kartaga tushmaydi', async () => {
+    extracted({
+      name: 'Sardor',
+      items: '2 ta gilam',
+      address: 'Yunusobod 7-kvartal 15-uy',
+      when: 'ertaga soat 10 da',
+      note: '',
+    });
+    const r = await outcome('Sardorga buyurtma och, 2 ta gilam', []);
+    expect(r.ask).toEqual({
+      id: 'create_details',
+      missing: ['address', 'pickup'],
     });
   });
 
+  it('buyurtma ochish: ismini ham bilmasa — raqam bilan, «ismi noma’lum»', async () => {
+    llm.generateJson.mockRejectedValue(new Error('model yo‘q'));
+    const say = dialog();
+    expect((await say('901235666 ga buyurtma och')).ask?.id).toBe(
+      'create_name',
+    );
+    expect((await say('ismini bilmayman')).ask?.id).toBe('create_details');
+    const [p] = (await say('bilmayman')).proposals;
+    expect(p.params).toMatchObject({
+      customerName: '+998901235666',
+      nameUnknown: true,
+      unknown: ['name', 'address', 'time'],
+    });
+    followUps.handleOperatorCall.mockResolvedValue({
+      order: { id: 'o3', orderNumber: 455 },
+    });
+    await service.confirm(p.token, admin);
+    expect(customers.markNameUnknown).toHaveBeenCalledWith('+998901235666');
+  });
+
+  it('buyurtma ochish: karta chiqqach tuzatish; ochilgan bo‘lsa — ikkinchisi yo‘q', async () => {
+    llm.generateJson.mockRejectedValue(new Error('model yo‘q'));
+    const say = dialog();
+    await say('Sardorga buyurtma och, 2 ta gilam, manzili Chilonzor 5');
+    const first = (await say('ertaga')).proposals[0];
+    expect(first.params).toMatchObject({ window: { kind: 'day' } });
+    const second = (await say('vaqti ertaga 15:00 bo‘lsin')).proposals[0];
+    expect(second.params).toMatchObject({
+      address: 'Chilonzor 5',
+      window: { kind: 'exact' },
+    });
+    // Birinchi karta bosildi — ikkinchi karta ham, yangi tuzatish ham rad.
+    qb.getOne.mockResolvedValue({ orderNumber: 460, operatorId: 'u1' });
+    await expect(service.confirm(second.token, admin)).rejects.toThrow(
+      '№ 460 hozirgina ochildi',
+    );
+    expect(followUps.handleOperatorCall).not.toHaveBeenCalled();
+    expect((await say('vaqti 16:00')).rejected[0]).toContain(
+      '№ 460 allaqachon ochilgan',
+    );
+  });
+
+  it('buyurtma ochish: to‘liq bo‘lmagan raqam va o‘tgan vaqt qayta so‘raladi', async () => {
+    llm.generateJson.mockRejectedValue(new Error('model yo‘q'));
+    expect((await outcome('90 111 22 6 ga buyurtma och', [])).ask).toEqual({
+      id: 'create_phone',
+      options: ['90 111 22 6'],
+    });
+    expect(
+      (
+        await outcome(
+          'Sardorga buyurtma och, manzili Chilonzor 5, 01.01.2020 kuni',
+          [],
+        )
+      ).ask?.id,
+    ).toBe('create_time');
+  });
+
+  it('buyurtma ochish: olib kelinmagan buyurtmasi bor va ism boshqa — ogohlantiradi', async () => {
+    llm.generateJson.mockRejectedValue(new Error('model yo‘q'));
+    byPhone = [customerRow(CUSTOMER_ID, 'Sardor Rahimov', '+998901235666')];
+    orderRepo.findOne.mockResolvedValue({ id: 'old', orderNumber: 440 });
+    const [p] = (
+      await outcome('901235666 ga buyurtma och, ismi Botir, bilmayman', [])
+    ).proposals;
+    expect(p.params).toMatchObject({
+      customerId: CUSTOMER_ID,
+      openOrder: { orderNumber: 440 },
+      saidName: 'Botir',
+    });
+  });
+
+  it('buyurtma ochish: «bekor qil» suhbatni to‘xtatadi', async () => {
+    const say = dialog();
+    await say('yangi buyurtma och');
+    const r = await say('bekor qil');
+    expect(r).toMatchObject({ ask: { id: 'stopped' }, proposals: [] });
+    expect((await say('901235666')).ask).toBeUndefined();
+  });
+
   it('buyurtma ochish: topilmasa, bir nechta bo‘lsa yoki familiya boshqa bo‘lsa — so‘raydi', async () => {
+    llm.generateJson.mockRejectedValue(new Error('model yo‘q'));
     expect((await outcome('Kamolaga buyurtma och', [])).ask?.id).toBe(
       'create_not_found',
     );
@@ -365,23 +508,19 @@ describe('AI yordamchi amallari', () => {
       customerRow(CUSTOMER_ID, 'Sardor Rahimov', '+998901115666'),
       customerRow(CUSTOMER_ID_2, 'Сардор Алиев', '+998901112222'),
     ]);
-    const many = await outcome('Sardorga buyurtma och', []);
-    expect(many.ask).toEqual({
+    const say = dialog();
+    expect((await say('Sardorga buyurtma och')).ask).toEqual({
       id: 'create_many',
       options: ['Sardor Rahimov · …5666', 'Сардор Алиев · …2222'],
     });
     // Oxirgi 4 raqam bilan davom.
-    const [p] = (
-      await outcome('2222', [], admin, [
-        { role: 'user', text: 'Sardorga buyurtma och' },
-        { role: 'assistant', text: askText(many.ask!, 'uz-latn') },
-      ])
-    ).proposals;
+    expect((await say('2222')).ask?.id).toBe('create_details');
+    const [p] = (await say('bilmayman')).proposals;
     expect(p.params).toMatchObject({ customerId: CUSTOMER_ID_2 });
   });
 
   it('buyurtma ochish: saqlangach xato bo‘lsa ikkinchi buyurtma ochilmaydi', async () => {
-    const [p] = await propose('Sardorga buyurtma och', []);
+    const [p] = await propose('Sardorga buyurtma och, bilmayman', []);
     orderRepo.findOne
       .mockResolvedValueOnce({ id: 'old', orderNumber: 1 })
       .mockResolvedValueOnce({ id: 'saved', orderNumber: 2 });

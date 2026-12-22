@@ -5,6 +5,7 @@ import {
   foldText,
   isQuestionLike,
   matchesAny,
+  stripPhones,
 } from './action-text.util';
 import {
   ALERT_STOP_INTENT,
@@ -15,6 +16,13 @@ import {
 import { isMoneyCommand, parseMoneyAmounts } from './money-action-rules';
 import { parseMetricWatch } from './metric-watch-rules';
 import {
+  isOrderCorrection,
+  isSkipAnswer,
+  isYes,
+  unknownFields,
+} from './order-intake-rules';
+import {
+  createOrderAt,
   isCancelOrderCommand,
   isCreateOrderCommand,
   nameAnswerOf,
@@ -35,6 +43,11 @@ export const ASK_IDS = [
   'create_not_found',
   'create_many',
   'create_name',
+  'create_phone',
+  'create_details',
+  'create_time',
+  'create_ready',
+  'stopped',
   'cancel_order',
   'cancel_reason',
   'money_amount',
@@ -45,6 +58,12 @@ export type AskId = (typeof ASK_IDS)[number];
 export type AskLang = 'uz' | 'cyrl' | 'ru' | 'en';
 
 const ASK_TEXT: Record<AskId, Record<AskLang, string>> = {
+  stopped: {
+    uz: 'Xo‘p, to‘xtatdim. Tasdiqlanmagan karta hech narsa yozmaydi.',
+    cyrl: 'Хўп, тўхтатдим. Тасдиқланмаган карта ҳеч нарса ёзмайди.',
+    ru: 'Хорошо, остановился. Неподтверждённая карточка ничего не записывает.',
+    en: 'OK, stopped. A card you did not confirm records nothing.',
+  },
   create_customer: {
     uz: 'Kimga buyurtma ochamiz? Mijozning telefon raqamini yoki ism-familiyasini yozing.',
     cyrl: 'Кимга буюртма очамиз? Мижознинг телефон рақамини ёки исм-фамилиясини ёзинг.',
@@ -64,10 +83,34 @@ const ASK_TEXT: Record<AskId, Record<AskLang, string>> = {
     en: 'Several customers match. Type the phone number of the right one, or its last 4 digits:',
   },
   create_name: {
-    uz: 'Mijozning ismi bazada yo‘q. Ismini yozing — buyurtma shu nomga ochiladi.',
-    cyrl: 'Мижознинг исми базада йўқ. Исмини ёзинг — буюртма шу номга очилади.',
-    ru: 'Имени клиента нет в базе. Напишите имя — заказ откроется на него.',
-    en: 'The customer’s name is not on file. Type the name — the order will be opened for it.',
+    uz: 'Mijozning ismi bazada yo‘q. Ismini yozing, bilmasangiz «bilmayman» deng.',
+    cyrl: 'Мижознинг исми базада йўқ. Исмини ёзинг, билмасангиз «билмайман» денг.',
+    ru: 'Имени клиента нет в базе. Напишите имя, а если не знаете — ответьте «не знаю».',
+    en: 'The customer’s name is not on file. Type the name, or say “I don’t know”.',
+  },
+  create_phone: {
+    uz: 'Telefon raqami to‘liq emasga o‘xshaydi. To‘g‘ri raqamni yozing — 9 ta raqam, masalan 90 123 45 67:',
+    cyrl: 'Телефон рақами тўлиқ эмасга ўхшайди. Тўғри рақамни ёзинг — 9 та рақам, масалан 90 123 45 67:',
+    ru: 'Похоже, номер телефона неполный. Напишите верный номер — 9 цифр, например 90 123 45 67:',
+    en: 'The phone number looks incomplete. Type the right one — 9 digits, for example 90 123 45 67:',
+  },
+  create_details: {
+    uz: 'Yana shularni bilsangiz, bitta xabarda yozing. Bilmasangiz «bilmayman» deng — buyurtma baribir ochiladi.',
+    cyrl: 'Яна шуларни билсангиз, битта хабарда ёзинг. Билмасангиз «билмайман» денг — буюртма барибир очилади.',
+    ru: 'Если знаете, напишите одним сообщением. Если нет — ответьте «не знаю», заказ всё равно откроется.',
+    en: 'If you know these, type them in one message. If not, say “I don’t know” — the order will be opened anyway.',
+  },
+  create_time: {
+    uz: 'Aytilgan vaqt o‘tib ketgan yoki bunday sana yo‘q. Qachonga yozamiz? Masalan: «ertaga 10 dan 13 gacha». Bilmasangiz «bilmayman» deng.',
+    cyrl: 'Айтилган вақт ўтиб кетган ёки бундай сана йўқ. Қачонга ёзамиз? Масалан: «эртага 10 дан 13 гача». Билмасангиз «билмайман» денг.',
+    ru: 'Это время уже прошло или такой даты нет. На когда записать? Например: «завтра с 10 до 13». Если не знаете — ответьте «не знаю».',
+    en: 'That time has passed or the date does not exist. When should it be? For example: “tomorrow between 10 and 13”. If unsure, say “I don’t know”.',
+  },
+  create_ready: {
+    uz: 'Buyurtma kartasi tayyor — tekshirib, «Bajarish» ni bosing. Bosilmaguncha hech narsa yozilmaydi. Biror joyi boshqacha bo‘lsa, shunchaki yozing: «vaqti ertaga 15:00» yoki «manzili Chilonzor 5».',
+    cyrl: 'Буюртма картаси тайёр — текшириб, «Бажариш» ни босинг. Босилмагунча ҳеч нарса ёзилмайди. Бирор жойи бошқача бўлса, шунчаки ёзинг: «вақти эртага 15:00» ёки «манзили Чилонзор 5».',
+    ru: 'Карточка заказа готова — проверьте и нажмите «Выполнить». Пока не нажмёте, ничего не записывается. Если что-то не так, просто напишите: «время завтра 15:00» или «адрес Чиланзар 5».',
+    en: 'The order card is ready — check it and press “Do it”. Nothing is recorded until you press it. If something is different, just type it: “time tomorrow 15:00” or “address Chilonzor 5”.',
   },
   cancel_order: {
     uz: 'Qaysi buyurtmani bekor qilamiz? Raqamini yozing (masalan № 12).',
@@ -107,14 +150,92 @@ export function askLang(locale: string): AskLang {
   return locale.startsWith('en') ? 'en' : 'uz';
 }
 
-export function askText(
-  ask: { id: AskId; options?: string[] },
-  locale: string,
-): string {
-  const head = ASK_TEXT[ask.id][askLang(locale)];
-  return ask.options?.length
-    ? `${head}\n${ask.options.map((o) => `- ${o}`).join('\n')}`
+/** Bitta savolda so'raladigan tafsilotlar — faqat YETISHMAYOTGANI chiqadi. */
+export const DETAIL_KEYS = ['items', 'address', 'pickup', 'visit'] as const;
+export type DetailKey = (typeof DETAIL_KEYS)[number];
+
+const DETAIL_TEXT: Record<DetailKey, Record<AskLang, string>> = {
+  items: {
+    uz: 'Nima yuviladi? Masalan, 3 ta gilam. O‘lchami shart emas — qabulda o‘lchanadi.',
+    cyrl: 'Нима ювилади? Масалан, 3 та гилам. Ўлчами шарт эмас — қабулда ўлчанади.',
+    ru: 'Что стираем? Например, 3 ковра. Размер не нужен — измерим при приёме.',
+    en: 'What is being washed? For example, 3 carpets. No sizes needed — they are measured at intake.',
+  },
+  address: {
+    uz: 'Manzil qayerda? Tuman, ko‘cha yoki mo‘ljal.',
+    cyrl: 'Манзил қаерда? Туман, кўча ёки мўлжал.',
+    ru: 'Какой адрес? Район, улица или ориентир.',
+    en: 'What is the address? District, street or a landmark.',
+  },
+  pickup: {
+    uz: 'Qachon olib ketamiz? Masalan, ertaga 14 gacha.',
+    cyrl: 'Қачон олиб кетамиз? Масалан, эртага 14 гача.',
+    ru: 'Когда забрать? Например, завтра до 14.',
+    en: 'When should we pick it up? For example, tomorrow by 14:00.',
+  },
+  visit: {
+    uz: 'Qachon boramiz? Kun va soatini yozing, masalan ertaga soat 10 da.',
+    cyrl: 'Қачон борамиз? Кун ва соатини ёзинг, масалан эртага соат 10 да.',
+    ru: 'Когда приехать? Напишите день и час, например завтра в 10.',
+    en: 'When should we come? Day and hour, for example tomorrow at 10:00.',
+  },
+};
+
+/** Bosiladigan tayyor javoblar — terish shart bo'lmasin. */
+const CHIP: Record<'skip' | 'today' | 'tomorrow', Record<AskLang, string>> = {
+  skip: {
+    uz: 'Bilmayman, shundayligicha och',
+    cyrl: 'Билмайман, шундайлигича оч',
+    ru: 'Не знаю, открой так',
+    en: 'I don’t know, open it as is',
+  },
+  today: {
+    uz: 'Bugun kun davomida',
+    cyrl: 'Бугун кун давомида',
+    ru: 'Сегодня в течение дня',
+    en: 'Today, any time',
+  },
+  tomorrow: {
+    uz: 'Ertaga kun davomida',
+    cyrl: 'Эртага кун давомида',
+    ru: 'Завтра в течение дня',
+    en: 'Tomorrow, any time',
+  },
+};
+
+export type Ask = {
+  id: AskId;
+  options?: string[];
+  /** `create_details` — nima yetishmayapti. */
+  missing?: DetailKey[];
+};
+
+export function askText(ask: Ask, locale: string): string {
+  const lang = askLang(locale);
+  const head = ASK_TEXT[ask.id][lang];
+  const list = ask.missing?.length
+    ? ask.missing.map((k) => DETAIL_TEXT[k][lang])
+    : ask.options;
+  return list?.length
+    ? `${head}\n${list.map((o) => `- ${o}`).join('\n')}`
     : head;
+}
+
+export function askSuggestions(ask: Ask, locale: string): string[] {
+  const lang = askLang(locale);
+  if (ask.id === 'create_many' || ask.id === 'money_debtor') {
+    return ask.options ?? [];
+  }
+  if (ask.id !== 'create_details' && ask.id !== 'create_time') return [];
+  // Kun tugmasi faqat VAQT so'ralganda: manzil ham kerak bo'lsa, tugma
+  // uni o'tkazib yuborardi.
+  const onlyTime =
+    ask.id === 'create_time' ||
+    (ask.missing?.length === 1 && ask.missing[0] === 'pickup');
+  return [
+    ...(onlyTime ? [CHIP.today[lang], CHIP.tomorrow[lang]] : []),
+    CHIP.skip[lang],
+  ];
 }
 
 /** Oldingi javob shu savollardan birimi (til suhbat ichida almashgan bo'lishi mumkin). */
@@ -132,6 +253,8 @@ export type DirectCommand = {
   command: string;
   /** Savolga berilgan javoblar, tartib bilan. */
   answers: Array<{ ask: AskId; text: string }>;
+  /** Savol ustida «bekor», «keyin ochamiz» — xodim voz kechdi. */
+  stopped?: boolean;
   /** «Unga», «shu mijoz» — oldingi suhbatdan olingan kim/qaysi. */
   context?: {
     phone: string | null;
@@ -177,6 +300,15 @@ const OTHER_ACTION =
 
 function baseKind(message: string): DirectCommandKind | null {
   const lower = message.toLowerCase();
+  // «… buyurtma och, izohiga yoz: it bor» — izoh shu YANGI buyurtmaniki.
+  const other = OTHER_ACTION.exec(foldText(stripPhones(message)));
+  if (
+    other &&
+    isCreateOrderCommand(message) &&
+    createOrderAt(message) < other.index
+  ) {
+    return 'create_order';
+  }
   if (
     OTHER_ACTION.test(foldText(message)) ||
     /напомни|напиши|коммент|remind|add (a )?note|send (a )?message/.test(
@@ -195,18 +327,53 @@ function baseKind(message: string): DirectCommandKind | null {
   return isMoneyCommand(message) ? 'money' : null;
 }
 
+/** Javob o'rniga boshqa ish so'ralgan: «№ 9 ni shoshilinch qil», «eslat». */
+const isOtherWork = (text: string): boolean =>
+  extractOrderRef(stripPhones(text)) !== null ||
+  /eslat|yodimga sol|biriktir|tayinla|(ga|ka|qa)\s+ayt(?![a-z])/.test(
+    foldText(text),
+  ) ||
+  /напомни|remind/.test(text.toLowerCase());
+
+/** «Bugungi tushum qancha» — tafsilot emas; «qayerdaligini bilmayman» esa javob. */
+const asksReport = (text: string): boolean =>
+  // «Nechta gilam ekanini bilmayman» — hisobot so'rovi emas, javob.
+  unknownFields(text).size === 0 &&
+  isQuestionLike(text) &&
+  matchesAny(
+    /qancha|nechta|kors\S*|royxat|hisobot|сколько|покажи|how (many|much)|show/,
+    text,
+  );
+
+/**
+ * Savolga «bekor qil», «kerak emas», «keyin ochamiz». Modelga borsa «qaysi
+ * buyurtmani bekor qilamiz?» deb so'rardi. Bekor qilish SABABI bundan mustasno
+ * («kerak emas dedi» — sababning o'zi).
+ */
+const STOP =
+  /^(?:(?:yoq|mayli|xop|нет|no)[\s,]+)?(?:bekor(?:\s+qil\S*)?|kerak\s*emas|kerakmas|toxta\S*|shart\s+emas|qoy(?:aver)?|(?:keyin(?:roq)?|hozir\s+emas)(?:\s+(?:och|yarat|qil)\S*)?|отмен\S*|не\s+(?:надо|нужно)|стоп|потом|cancel|stop|never\s*mind)[\s.!]*$/;
+
 /** Savolga javobga o'xshaydimi — aks holda xodim mavzuni almashtirgan. */
 function answers(ask: AskId, text: string): boolean {
   if (
     /^(yoq|kerak emas|kerakmas|bekor|toxta|нет|отмена|no|cancel)(?![a-zа-я])/.test(
       foldText(text),
     ) &&
-    ask !== 'cancel_reason'
+    ask !== 'cancel_reason' &&
+    // «Yo'q, bilmayman» tafsilotga javob; «bekor», «kerak emas» — voz kechish.
+    // Tayyor kartada «yo'q, vaqti 15:00» — tuzatish.
+    !(
+      (ask === 'create_details' ||
+        ask === 'create_time' ||
+        ask === 'create_ready') &&
+      /^(yoq|нет|no)(?![a-zа-я])(?!\s*,?\s*(kerak|bekor))/.test(foldText(text))
+    )
   )
     return false;
   switch (ask) {
     case 'create_customer':
     case 'create_not_found':
+    case 'create_phone':
     case 'create_many':
       return (
         extractUzPhone(text) !== null ||
@@ -216,7 +383,28 @@ function answers(ask: AskId, text: string): boolean {
           text.split(/\s+/).length <= 6)
       );
     case 'create_name':
-      return !isQuestionLike(text) && nameAnswerOf(text) !== null;
+      // «Ismi Nodira, Chilonzor 5, ertaga ertalab» — ism bilan qolgani ham.
+      return (
+        isSkipAnswer(text) ||
+        (!isQuestionLike(text) && nameAnswerOf(text) !== null) ||
+        (text.split(/\s+/).length <= 40 &&
+          !isQuestionLike(text) &&
+          nameTokens(text).length > 0)
+      );
+    case 'create_details':
+    case 'create_time':
+      return (
+        isSkipAnswer(text) ||
+        (!text.trim().endsWith('?') && !isOtherWork(text) && !asksReport(text))
+      );
+    case 'create_ready':
+      return (
+        isYes(text) ||
+        isSkipAnswer(text) ||
+        (!isQuestionLike(text) && !isOtherWork(text) && isOrderCorrection(text))
+      );
+    case 'stopped':
+      return false;
     case 'cancel_reason':
       return !text.trim().endsWith('?');
     case 'money_amount':
@@ -252,10 +440,43 @@ export function directCommandOf(
     };
   }
 
+  const lastTurn = history[history.length - 1];
+  const open =
+    lastTurn && lastTurn.role !== 'user' ? askIdOf(lastTurn.text) : null;
+  if (
+    open &&
+    open !== 'cancel_reason' &&
+    open !== 'stopped' &&
+    STOP.test(foldText(message))
+  ) {
+    return {
+      kind: 'create_order',
+      command: message,
+      answers: [],
+      stopped: true,
+    };
+  }
+
   const chain: DirectCommand['answers'] = [];
   let text = message;
   for (let i = history.length - 1; i >= 1; i -= 2) {
-    const ask = history[i].role === 'user' ? null : askIdOf(history[i].text);
+    let ask = history[i].role === 'user' ? null : askIdOf(history[i].text);
+    // Orada savol berib oldi («necha pul bo'ladi?») — keyingi aniq tafsilot
+    // («manzili Mirobod 5») baribir shu buyurtmaniki.
+    if (!ask && i >= 3 && history[i].role !== 'user') {
+      const asked = history[i - 1].text;
+      const before =
+        history[i - 2].role === 'user' ? null : askIdOf(history[i - 2].text);
+      if (
+        before?.startsWith('create_') &&
+        isQuestionLike(asked) &&
+        !isQuestionLike(text) &&
+        isOrderCorrection(text)
+      ) {
+        ask = before;
+        i -= 2;
+      }
+    }
     if (!ask || !answers(ask, text) || history[i - 1].role !== 'user')
       return null;
     chain.unshift({ ask, text });

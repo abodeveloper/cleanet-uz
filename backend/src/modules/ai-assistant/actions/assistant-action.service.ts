@@ -217,6 +217,8 @@ export class AssistantActionService {
     llm: LlmConfig;
     history: GeminiTurn[];
     toolResults: AssistantToolResult[];
+    /** Savol chegarasi tugagan: buyurtma suhbati faqat qoidalar bilan. */
+    noModel?: boolean;
   }): Promise<ProposeOutcome> {
     const { user, message } = input;
     const none = (reason?: string): ProposeOutcome => ({
@@ -228,6 +230,9 @@ export class AssistantActionService {
     // Pul, buyurtma ochish va bekor qilish — MODELSIZ (`direct-command.ts`):
     // summa, mijoz, sabab xodimning O'Z so'zidan; yetishmasa bitta savol.
     const direct = directCommandOf(message, input.history);
+    if (direct?.stopped) {
+      return { ...none(), ask: { id: 'stopped' } };
+    }
     if (direct?.kind === 'money') {
       return this.money.propose(direct, user, (type, params) =>
         this.sign(user, type, params),
@@ -245,7 +250,12 @@ export class AssistantActionService {
         params: CreateOrderDraftParams | CancelOrderParams,
       ) => this.sign(user, type, params);
       return create
-        ? this.orderActions.proposeCreate(direct, user, sign)
+        ? this.orderActions.proposeCreate(
+            direct,
+            user,
+            sign,
+            input.noModel ? null : input.llm,
+          )
         : this.orderActions.proposeCancel(direct, user, sign);
     }
     const urgentAsked = this.urgentAsked(message);

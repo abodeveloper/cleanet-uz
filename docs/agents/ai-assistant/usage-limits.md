@@ -52,6 +52,11 @@ Agreed with the owner 2026-11-12; own-key behaviour agreed 2026-11-13.
    (`roleLimitRows`, owner 2026-12-21); if they were saved differently, two rows stay and each
    is saved with its own value.
    0 in the platform numbers = unlimited.
+- **Commands outlive the limit (2026-12-22):** when the daily questions or the monthly $ are spent,
+  money and order commands still work, by rules only (`worksWithoutModel`); an operator used to be
+  stopped halfway through opening an order. A role limit of 0 still blocks everything. Template
+  answers (cards, clarifying questions) are not counted as questions — one order dialog used to eat
+  4–5 of the 15; the tokens they spend still go to the monthly $ (`recordSide`).
 - The «Xodimlar korxona bo'yicha kunlik jami» limit was REMOVED 2026-11-13 (migration
   `1793250000000`): money is held by monthly $, one person by the daily maximum.
 - The owner sees usage (`GET /ai/assistant/usage/company`, share and question counts, not $)

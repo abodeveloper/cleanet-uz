@@ -436,7 +436,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       state.threads?.find((t) => t.id === state.activeId)?.messages ?? [];
     const history = prior
       .filter((m) => !m.isError && m.text.trim())
-      .slice(-6)
+      // Buyurtma suhbati (kim → ism → tafsilot → tuzatish) shuncha xabar bo'ladi.
+      .slice(-12)
       .map((m) => ({
         role: m.role,
         text: m.text,

@@ -239,6 +239,44 @@ describe('AI pul amallari kartasi', () => {
     ).toBe('Sardor Rahimov uchun №\u00a0453 buyurtma ochildi.');
   });
 
+  it('buyurtma ochish: ogohlantirish birinchi, manzil va vaqt o‘z qatorida', () => {
+    const card = (params: Record<string, unknown>) =>
+      actionCardText(
+        {
+          token: 'x',
+          type: 'create_order_draft',
+          params: {
+            jti: 'j',
+            customerId: 'c',
+            customerName: 'Sardor',
+            phoneTail: '5666',
+            newCustomer: false,
+            mode: 'workshop',
+            pickup: 'driver',
+            express: false,
+            note: '',
+            ...params,
+          },
+          expiresAt: '2099-01-01T00:00:00Z',
+        },
+        t,
+        fmt,
+      ).lines;
+    const full = card({
+      openOrder: { orderNumber: 440 },
+      saidName: 'Botir',
+      address: 'Chilonzor 5',
+      window: { at: '2099-01-02T09:00:00.000Z', end: '2099-01-02T12:00:00.000Z', kind: 'range' },
+    });
+    expect(full[0]).toBe('Diqqat: bu mijozda hali olib kelinmagan №\u00a0440 buyurtma bor');
+    expect(full[1]).toContain('«Botir»');
+    expect(full.join('\n')).toContain('Manzil: Chilonzor 5');
+    expect(full.join('\n')).toMatch(/Vaqti: .*14:00–17:00/);
+    const bare = card({ savedAddress: 'Olmazor', unknown: ['name', 'time'] });
+    expect(bare).toContain('Manzil (mijoz kartasidan): Olmazor');
+    expect(bare).toContain('Aytilmagan: ism, vaqt. Keyin buyurtmada to‘ldiriladi.');
+  });
+
   it('buyurtma bekor qilish: raqam va sabab kartada', () => {
     const c = actionCardText(
       {

@@ -28,8 +28,8 @@ export function extractUzPhone(text: string): string | null {
   return m ? `+998${m[0].replace(/\D/g, '').slice(-9)}` : null;
 }
 
-export function stripPhones(text: string): string {
-  return text.replace(new RegExp(PHONE_SRC, 'g'), ' ');
+export function stripPhones(text: string, mark = ' '): string {
+  return text.replace(new RegExp(PHONE_SRC, 'g'), mark);
 }
 
 /**

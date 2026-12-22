@@ -22,7 +22,7 @@ import { TelegramSessionService } from './telegram-session.service';
 export const AI_CHAT_SESSION = 'ai_action_pending';
 const EXPIRED = 'Taklif eskirgan — savolni qayta yuboring.';
 /** Oxirgi 3 savol-javob — «Kimga?» → «901234567» davomi shundan tushuniladi. */
-const HISTORY_TURNS = 6;
+const HISTORY_TURNS = 12;
 
 type PendingAction = { token: string } | null;
 type ChatPayload = {

@@ -1,4 +1,8 @@
-import type { AskId } from './direct-command';
+import {
+  timeWindowLabel,
+  type TimeWindowKind,
+} from '../../../common/utils/time-window.util';
+import type { Ask } from './direct-command';
 import {
   CancelReasonCategory,
   ExpenseCategory,
@@ -337,6 +341,8 @@ export type SendPayLinkParams = {
  * so'rovidan; `OrdersService.create` O'zi tekshiradi (mijoz faolmi, xizmat
  * mavjudmi, narx bormi). Bir martalik: `jti` (`assistant_action_uses`).
  */
+const UNKNOWN_UZ = { name: 'ism', address: 'manzil', time: 'vaqt' };
+
 export type CreateOrderDraftParams = {
   jti: string;
   /** `null` — yangi mijoz: buyurtma bilan birga ochiladi (`phone`). */
@@ -348,12 +354,30 @@ export type CreateOrderDraftParams = {
   phone?: string;
   /** Karta bor, ismi yo'q edi (javobsiz qo'ng'iroq) — ism ham yoziladi. */
   setName?: boolean;
+  /** Xodim ismni bilmaydi — mijoz raqam bilan, «ismi noma'lum» ochiladi. */
+  nameUnknown?: boolean;
   mode: 'workshop' | 'on_site';
   pickup: 'driver' | 'customer';
   express: boolean;
   /** Xodimning so'zi (xizmat, son, vaqt) — buyurtma izohiga. */
   note: string;
   blacklisted?: boolean;
+  /** Qo'shimcha raqam (yangi mijoz) — xodim ikkita raqam aytgan. */
+  phone2?: string;
+  /** Aytilgan manzil — yangi mijozga yoki shu buyurtmaga yoziladi. */
+  address?: string;
+  /** Manzil aytilmagan, lekin mijoz kartasida bor — kartada ko'rsatiladi. */
+  savedAddress?: string;
+  /** Olib ketish yoki tashrif vaqti (ISO) — `time-window.util.ts` turlari. */
+  window?: { at: string; end: string | null; kind: TimeWindowKind };
+  /** Mijozda hali olib kelinmagan buyurtma bor — ikki marta ochilmasin. */
+  openOrder?: { orderNumber: number };
+  /** Xodim aytgan ism bazadagidan boshqa — odam adashmasin. */
+  saidName?: string;
+  /** Hali noma'lum — kartada «keyin to'ldiriladi» deb aytiladi. */
+  unknown?: Array<'name' | 'address' | 'time'>;
+  /** Karta berilgan vaqt (ms): shundan KEYIN ochilgan buyurtma — dublikat. */
+  issuedAt?: number;
 };
 
 /**
@@ -634,7 +658,7 @@ export type ProposeOutcome = {
   proposals: AssistantActionProposal[];
   rejected: string[];
   /** Buyruq to'liq emas — karta o'rniga bitta savol (`direct-command.ts`). */
-  ask?: { id: AskId; options?: string[] };
+  ask?: Ask;
 };
 
 export function actionsForRole(role: UserRole): AssistantActionType[] {
@@ -832,7 +856,34 @@ export function describeProposalUz(a: AssistantActionProposal): string {
       p.mode === 'on_site'
         ? 'joyida yuvish'
         : `olib ketib yuvish, ${p.pickup === 'customer' ? 'mijoz o‘zi olib keladi' : 'haydovchi olib keladi'}${p.express ? ', tezkor' : ''}`;
-    return `Yangi buyurtma: ${p.customerName} (…${p.phoneTail})${p.newCustomer ? ' — yangi mijoz' : ''} · ${how}${p.note ? ` · izoh: «${p.note}»` : ''}${p.blacklisted ? ' · DIQQAT: mijoz qora ro‘yxatda' : ''}`;
+    const when = p.window
+      ? timeWindowLabel(
+          {
+            at: new Date(p.window.at),
+            end: p.window.end ? new Date(p.window.end) : null,
+            kind: p.window.kind,
+          },
+          'uz',
+        )
+      : null;
+    const unknown = p.unknown?.map((k) => UNKNOWN_UZ[k]);
+    return [
+      `Yangi buyurtma: ${p.customerName} (…${p.phoneTail})${p.newCustomer ? ' — yangi mijoz' : ''}`,
+      how,
+      when,
+      p.address
+        ? `manzil: ${p.address}`
+        : p.savedAddress && `manzil (kartadagi): ${p.savedAddress}`,
+      p.note && `izoh: «${p.note}»`,
+      unknown?.length && `aytilmagan: ${unknown.join(', ')}`,
+      p.saidName &&
+        `DIQQAT: siz «${p.saidName}» dedingiz, bazada bu raqam ${p.customerName} nomida`,
+      p.openOrder &&
+        `DIQQAT: bu mijozda olib kelinmagan № ${p.openOrder.orderNumber} buyurtma bor`,
+      p.blacklisted && 'DIQQAT: mijoz qora ro‘yxatda',
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
   if (a.type === 'cancel_order') {
     const p = a.params;

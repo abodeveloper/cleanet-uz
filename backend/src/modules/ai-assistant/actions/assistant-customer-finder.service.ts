@@ -16,6 +16,7 @@ export type FoundCustomer = Pick<
   | 'isBlacklisted'
   | 'nameUnknown'
   | 'debtBalance'
+  | 'address'
 >;
 
 export const phoneTail = (phone: string | null | undefined): string =>
@@ -92,6 +93,7 @@ export class AssistantCustomerFinderService {
         'isBlacklisted',
         'nameUnknown',
         'debtBalance',
+        'address',
       ],
       order: { createdAt: 'DESC' },
     });
