@@ -131,7 +131,8 @@ function AreaTile({ name, icon: Icon, problem }: { name: string; icon: LucideIco
       <Status
         className={cn(
           'size-4 shrink-0',
-          problem ? 'text-amber-700 dark:text-amber-300' : 'text-primary',
+          // Tor panelda belgi matnni ikki qatorga surardi; katakni rangi ham ajratadi.
+          problem ? 'text-amber-700 max-xl:hidden dark:text-amber-300' : 'text-primary',
         )}
         strokeWidth={2.4}
       />
