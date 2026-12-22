@@ -237,6 +237,7 @@ export type OrderSignal =
       waiting: (Part & { step: ItemStep | null; workName: string | null })[];
       /** Tayyor bo'lish muddati o'tib ketgan. */
       overdue: boolean;
+      readyAt: Date | null;
     }
   | {
       type: 'overdue' | 'risk';
@@ -283,6 +284,10 @@ export function orderSignal(
     (min, i) => (!min || i.packagedAt! < min ? i.packagedAt : min),
     null,
   );
+  const last = waiting.reduce((a, b) =>
+    (b.readyBy?.getTime() ?? 0) > (a.readyBy?.getTime() ?? 0) ? b : a,
+  );
+  const readyAt = last.readyBy && last.readyBy > now ? last.readyBy : null;
   if (since && businessDateKey(since) < businessDateKey(now)) {
     return {
       type: 'partial',
@@ -301,12 +306,10 @@ export function orderSignal(
         workName: i.workName,
       })),
       overdue,
+      readyAt,
     };
   }
   if (!deadline) return null;
-  const last = waiting.reduce((a, b) =>
-    (b.readyBy?.getTime() ?? 0) > (a.readyBy?.getTime() ?? 0) ? b : a,
-  );
   if (!overdue && !(last.readyBy && last.readyBy > deadline)) return null;
   return {
     type: overdue ? 'overdue' : 'risk',
@@ -314,6 +317,6 @@ export function orderSignal(
     kindName: last.kindName,
     step: last.step,
     workName: last.workName,
-    readyAt: last.readyBy && last.readyBy > now ? last.readyBy : null,
+    readyAt,
   };
 }

@@ -87,6 +87,8 @@ export function workshopStartsOf(data: {
 }): {
   staff: Staff[];
   pace: WorkshopPace;
+  /** Hamma kutayotgan buyum — kim ko'rishidan qat'i nazar. */
+  waiting: WaitingItem[];
   forWorker(userId: string): WorkerStarts;
 } {
   const { items, pace, lines, staff, now } = data;
@@ -150,6 +152,7 @@ export function workshopStartsOf(data: {
   return {
     staff,
     pace,
+    waiting,
     forWorker(userId) {
       const worker = staff.find((w) => w.id === userId);
       const own = sortByStart(

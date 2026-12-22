@@ -174,6 +174,10 @@ export function useAssignItemWork() {
       api.post(`/item-works/${itemId}/${workId}/assign`, { workerId }),
     onSuccess: () => appToast.success('toast.itemWorks.assign'),
     onError: appToast.fromError,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      // «Tsex umumiy» ham shu oynani ochadi.
+      void queryClient.invalidateQueries({ queryKey: ['operations'] });
+    },
   });
 }

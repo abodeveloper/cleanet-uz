@@ -120,7 +120,13 @@ export function WorkStep({ lineId, workKey, known }: { lineId: string; workKey: 
 }
 
 /** Avval shu ishga ruxsati borlar; qolganlari ham — dazmolchi kelmagan kun uchun. */
-function AssignWorkDialog({ item, onClose }: { item: ItemWork; onClose: () => void }) {
+export function AssignWorkDialog({
+  item,
+  onClose,
+}: {
+  item: Pick<ItemWork, 'itemId' | 'workId' | 'workName' | 'serviceName' | 'shortId'>;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const { data } = useWorkPeople(item.itemId, item.workId);
   const assign = useAssignItemWork();

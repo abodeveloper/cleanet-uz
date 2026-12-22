@@ -3069,21 +3069,64 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(softRow.steps).toEqual(late.steps);
     const order = view.orders.find((o) => o.orderId === carpet.orderId)!;
     expect([order.partial, order.lineCount]).toEqual([true, 2]);
-    const cell = (line: string) =>
-      order.cells.find((c) => c.lineId === line);
-    expect(cell(rotor)).toMatchObject({
-      ready: 1,
-      total: 1,
+    const part = (line: string) =>
+      order.parts.find((c) => c.lineId === line);
+    expect(part(rotor)).toMatchObject({
+      count: 1,
       state: { type: 'ready', place: 'A2' },
     });
-    expect(cell(soft)).toMatchObject({
-      ready: 0,
+    expect(part(soft)).toMatchObject({
+      count: 1,
       state: { type: 'step', step: 'washing', late: true },
     });
     expect(order.signal).toMatchObject({
       type: 'partial',
       waiting: [{ count: 1, step: 'washing' }],
     });
+    // Kursi yuvilyapti: bo'lib yetkazsa bo'ladi, tayinlaydigan ish yo'q.
+    expect(order.solve).toMatchObject({ canSplit: true, toStart: [] });
+
+    // Muddat: kun, holat va signal bir-biriga zid bo'lmasin.
+    const orders = ds.getRepository(Order);
+    const { promisedAt } = await orders.findOneByOrFail({ id: order.orderId });
+    const seen = async (at: Date | null) => {
+      await orders.update(order.orderId, { promisedAt: at });
+      const { orders: rows } = await asUser(admin, () =>
+        ops.getWorkshopOverview(),
+      );
+      for (const o of rows) {
+        const late = o.state.type === 'overdue' || o.state.type === 'risk';
+        if (late) expect(o.signal).not.toBeNull();
+        expect(o.due === 'overdue').toBe(o.state.type === 'overdue');
+        expect(Boolean(o.solve)).toBe(Boolean(o.signal));
+      }
+      return rows.find((o) => o.orderId === order.orderId)!;
+    };
+    expect(await seen(ago(1))).toMatchObject({
+      due: 'overdue',
+      state: { type: 'overdue' },
+      signal: { type: 'partial', overdue: true },
+    });
+    expect(await seen(null)).toMatchObject({
+      due: null,
+      state: { type: 'no_deadline' },
+    });
+    expect((await seen(ago(-24 * 5))).due).toBe('later');
+    await items.update(chair.id, {
+      itemStatus: S.QUEUED,
+      washingStartedAt: null,
+      workerId: null,
+    });
+    const queued = await seen(ago(1));
+    expect(queued.solve!.toStart).toEqual([
+      expect.objectContaining({
+        itemId: chair.id,
+        job: 'wash',
+        workId: null,
+        lineId: soft,
+      }),
+    ]);
+    await orders.update(order.orderId, { promisedAt });
 
     await logs.remove(history);
     for (const old of before) {

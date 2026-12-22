@@ -14,7 +14,7 @@ export function AssignWorkerDialog({
   lineId,
   onClose,
 }: {
-  item: WorkshopItemCard;
+  item: Pick<WorkshopItemCard, 'itemId' | 'serviceName' | 'shortId'>;
   side: Side;
   lineId: string;
   onClose: () => void;

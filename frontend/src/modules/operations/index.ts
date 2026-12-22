@@ -15,7 +15,8 @@ export type {
   MyWorkshopOrder,
   LineSignal,
   OrderSignal,
-  OrderCellState,
+  ItemToStart,
+  OrderPart,
   OpsUrgency,
   LogisticsStep,
   LogisticsDriverSteps,
@@ -64,10 +65,19 @@ export {
   type QueueRow,
 } from './logistics-desk';
 export {
-  cellBadge,
   lineSignalRow,
   orderSignalRow,
   stepText,
   type AttentionIcon,
   type AttentionRow,
 } from './workshop-attention';
+export {
+  DAY_TABS,
+  dayVerdict,
+  inDayTab,
+  orderPartText,
+  orderStateBadge,
+  solveOptions,
+  type DayTab,
+  type SolveOptions,
+} from './workshop-day';
