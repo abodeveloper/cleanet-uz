@@ -23,7 +23,7 @@ asked for READ and ACCEPT to be separate at intake.
 - Intake: reading writes nothing, then a card with «Ha, shu buyum» / «Mos emas». Later steps have no
   «Ha» (12 items = 12 extra taps); a match proves at once with a 5-second undo.
 - Wash/pack START, storage, dispatch, `load`, delivery are proved; dispatch is two-sided; proof is
-  consumed (`consumeProofs`).
+  consumed (`consume`, in the action's own transaction).
 - The item scanner button is «Buyumni tekshirish».
 **Rejected alternatives.**
 - «Kodsiz davom etish»: an unwashed carpet would turn «yuvildi».

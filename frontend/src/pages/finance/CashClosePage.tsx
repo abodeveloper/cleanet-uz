@@ -717,7 +717,7 @@ export function CashClosePage() {
                         <ul className="space-y-1">
                           {corrections.items.map((c) => (
                             <li key={`${c.kind}:${c.id}`} className="flex justify-between gap-3">
-                              <span className="min-w-0 truncate text-muted-foreground">
+                              <span className="min-w-0 break-words text-muted-foreground">
                                 {t(`finance.cashClose.correction.item.${c.kind}`)}
                                 {c.kind === "salary" ? `: ${c.label ?? ""}` : c.label ? `: ${categoryName(c.label)}` : ""}
                                 {c.note ? `, ${savedNote(c.note)}` : ""}

@@ -273,7 +273,7 @@ function RuleCard({
           {running ? (
             <div className="space-y-2 rounded-lg bg-muted/40 px-3 py-2.5 dark:bg-white/4">
               <div className="flex items-baseline justify-between gap-3 text-xs">
-                <span className="min-w-0 truncate text-muted-foreground">
+                <span className="min-w-0 break-words text-muted-foreground">
                   <span className="font-medium text-foreground">
                     {t(`incentives.today.titles.${rule.period}`)}
                   </span>

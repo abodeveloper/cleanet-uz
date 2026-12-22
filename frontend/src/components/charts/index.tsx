@@ -207,26 +207,32 @@ export function RankedList({
                 {i + 1}.
               </span>
               <span
-                className="min-w-0 flex-1 truncate font-medium"
+                className="min-w-0 flex-1 break-words font-medium"
                 title={r.label}
               >
                 {r.label}
               </span>
-              <span className="shrink-0 tabular-nums text-muted-foreground">
+              {/* Telefonda foiz chiziq yonida — nomga joy qolsin. */}
+              <span className="hidden shrink-0 tabular-nums text-muted-foreground sm:inline">
                 {pct.toFixed(0)}%
               </span>
               <span className="shrink-0 text-right font-semibold tabular-nums">
                 {formatValue(r.value)}
               </span>
             </div>
-            <div className="ml-[1.875rem] h-1.5 overflow-hidden rounded-full bg-muted/60">
-              <div
-                className="h-full rounded-full transition-[width]"
-                style={{
-                  width: `${widthPct}%`,
-                  backgroundColor: color,
-                }}
-              />
+            <div className="ml-[1.875rem] flex items-center gap-2">
+              <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted/60">
+                <div
+                  className="h-full rounded-full transition-[width]"
+                  style={{
+                    width: `${widthPct}%`,
+                    backgroundColor: color,
+                  }}
+                />
+              </div>
+              <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:hidden">
+                {pct.toFixed(0)}%
+              </span>
             </div>
           </li>
         );
@@ -794,7 +800,7 @@ export function DonutChart({
       </div>
       <div
         className={cn(
-          "grid w-full min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_2.75rem_minmax(5.5rem,auto)] items-center gap-x-2.5 overflow-hidden",
+          "grid w-full min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center sm:grid-cols-[auto_minmax(0,1fr)_2.75rem_minmax(5.5rem,auto)] gap-x-2.5 overflow-hidden",
           compact ? "gap-y-1.5" : "gap-y-2",
         )}
       >
@@ -818,14 +824,14 @@ export function DonutChart({
                 }}
               />
               <span
-                className={cn("truncate text-muted-foreground", rowClass)}
+                className={cn("line-clamp-3 min-w-0 break-words leading-snug text-muted-foreground sm:line-clamp-2", rowClass)}
                 title={s.label}
               >
                 {s.label}
               </span>
               <span
                 className={cn(
-                  "text-right tabular-nums text-muted-foreground",
+                  "hidden text-right tabular-nums text-muted-foreground sm:block",
                   rowClass,
                 )}
               >
@@ -838,6 +844,10 @@ export function DonutChart({
                 )}
               >
                 {formatValue(s.value)}
+                {/* Telefonda foiz summa ostida — nomga joy qolsin. */}
+                <span className="block text-xs font-normal text-muted-foreground sm:hidden">
+                  {pct.toFixed(0)}%
+                </span>
               </span>
             </div>
           );

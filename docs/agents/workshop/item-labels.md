@@ -85,7 +85,7 @@ curtains get labels too. Why behind most rules below: [ADR 0006 §1 and
   labels: fixing a wrongly entered service comes before the scan.
 
 ## Proof steps
-- `order_items.label_proofs` (JSONB): step → time, 15 minutes (`LABEL_PROOF_MINUTES`),
+- `order_items.label_proofs` (JSONB): step → `{at, by}` (`LabelProof`), 15 minutes (`LABEL_PROOF_MINUTES`),
   `POST /orders/:id/labels/proof`.
 - Steps (`item-label-rules.ts`): `wash_start` and `pack_start` (per item), `storage`, `dispatch`,
   `load`, `delivery` (per order). There is NO scan at wash/pack FINISH: the item is still in that
@@ -95,7 +95,15 @@ curtains get labels too. Why behind most rules below: [ADR 0006 §1 and
 - Workshop dispatch is TWO-sided: the workshop scans `dispatch`, the driver `load`, each for
   themselves (`assertReleaseProof`). A one-sided scanner was rejected: «berdim» could be faked, and
   for a lost carpet two records show who has it.
-- Proof is ONE-TIME: `assertItemProof` / `assertOrderProof` → `consumeProofs`. The screen asks again
+- `wash_start` / `pack_start` are PERSONAL (2026-12-23): only the person who scanned may start. Before, a
+  neighbour's scan let someone else start without touching the item.
+- Paying at hand-over asks for the SAME scan (2026-12-23): `collectOnDelivery` and `collectAtCounter` in
+  `OrderDeliveryService`. The app always sends the payment with the hand-over, and that path used to skip
+  the scan, the map pin and the assigned-driver check. `collectFromCustomer` alone no longer closes an
+  order that is on the way.
+- Proof is ONE-TIME: `assertItemProof` / `assertOrderProof` return it, `consume` erases it in the action's
+  OWN transaction, last. A refused form (wrong size, sum too big) keeps the proof: before 2026-12-23 it was
+  erased first and the person had to scan again for a typo. The screen asks again
   before every action (the earlier attempt's `proofSteps` do not count). The 15-minute TTL stays but
   a proof is consumed on use. Why: earlier a proof was reusable for 15 minutes, so a cancelled and
   restarted wash passed without a scan.
@@ -156,7 +164,7 @@ printer. Rejected variants: [ADR 0006 §2](../../decisions/0006-workshop-orders.
   `5/6`, price and total. The code is RENEWED, later steps scan the one on the pack, the old label
   stays inside.
 - Layout, three tiers: top the brand («5/6» at the right); middle QR + big № + customer (phone at
-  intake) + «Qabul sanasi» (`picked_up_at`; empty when printed at the customer's home); below the
+  intake) + «Qabul sanasi» (`picked_up_at`; today when printed at the customer's home); below the
   line the ITEM name and size, on the final label the price CALCULATION («6 m² × 15 000 so'm») and
   «Summa» in a frame.
 - Item name comes from the service name (`itemNameFromService`: «Gilam yuvish» → «Gilam»). Intake

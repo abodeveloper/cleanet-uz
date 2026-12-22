@@ -487,7 +487,7 @@ function PlaceTile({
               </Badge>
             ) : null}
           </p>
-          <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
+          <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
         {clickable ? (
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />

@@ -111,7 +111,7 @@ export function IncentiveRowPanel({
                     {x.itemCode}
                   </span>
                 ) : null}
-                <span className="min-w-0 flex-1 truncate text-muted-foreground">{x.service}</span>
+                <span className="min-w-0 flex-1 break-words text-muted-foreground">{x.service}</span>
                 <span className="shrink-0 text-right tabular-nums">
                   <span className="font-medium">{fmt(x.measure)} m²</span>
                   {x.share < 1 ? (
