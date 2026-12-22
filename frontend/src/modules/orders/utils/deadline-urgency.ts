@@ -141,6 +141,8 @@ export type DeadlineOrderInput = {
   deliveryWindowEnd?: string | Date | null;
   deliveryWindowKind?: TimeWindowKind | null;
   promisedAt?: string | Date | null;
+  /** Muddat keyinga ko'chirilgan bo'lsa — birinchisi: «vaqtida» shu bilan o'lchanadi. */
+  originalPromisedAt?: string | Date | null;
   /** Buyurtma tayyor bo'lgan payt — tayyor bo'lish muddati shu bilan o'lchanadi. */
   readyAt?: string | Date | null;
   status?: string | null;
@@ -209,7 +211,7 @@ export function resolveOrderDeadline(
     // Yopilgan buyurtma: tayyor bo'lish muddati bo'lsa — TAYYOR bo'lgan
     // payt bilan (topshirish emas: mijoz tanlagan kech sana sexning
     // kechikishi emas). Eski javobda `readyAt` yo'q — yopilish vaqti.
-    const promised = toDate(order.promisedAt);
+    const promised = toDate(order.originalPromisedAt) ?? toDate(order.promisedAt);
     const closedAt = toDate(order.deliveredAt) ?? toDate(order.completedAt);
     if (promised) {
       const readyAt =

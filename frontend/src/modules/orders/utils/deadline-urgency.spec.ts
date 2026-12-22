@@ -77,6 +77,14 @@ describe('resolveOrderDeadline closed outcome', () => {
     expect(result.source).toBe('promise');
   });
 
+  it('muddat keyinga ko‘chirilgan — natija birinchisi bilan, ochiq buyurtmada yangisi bilan', () => {
+    const moved = { promisedAt: '2026-09-07T13:00:00.000Z', originalPromisedAt: promisedAt };
+    const closed = resolveOrderDeadline({ ...moved, status: 'completed', readyAt: '2026-09-06T09:00:00.000Z' });
+    expect(closed.closedOutcome).toBe('late');
+    const open = resolveOrderDeadline({ ...moved, status: 'washing', readyAt: null }, new Date('2026-09-06T09:00:00.000Z'));
+    expect(open.urgency).toBe('upcoming');
+  });
+
   it('completed late vs promise', () => {
     const result = resolveOrderDeadline({
       promisedAt,

@@ -1124,6 +1124,7 @@ export function OrderDetailPage() {
                       deliveryWindowEnd={order.deliveryWindowEnd}
                       deliveryWindowKind={order.deliveryWindowKind}
                       promisedAt={order.promisedAt}
+                      originalPromisedAt={order.originalPromisedAt}
                       readyAt={order.readyAt}
                       status={order.status}
                       deliveredAt={order.deliveredAt}
@@ -1903,6 +1904,15 @@ export function OrderDetailPage() {
                 value={order.promisedAt ? formatDateTime(order.promisedAt) : ""}
               />
             )}
+            {/* Muddat keyinga ko'chirilgan: «vaqtida» birinchisi bilan o'lchanadi. */}
+            {!isOnSite && order.originalPromisedAt ? (
+              <InfoRow
+                icon={Timer}
+                tone="slate"
+                label={t("orderDeadline.originalPromisedAt")}
+                value={formatDateTime(order.originalPromisedAt)}
+              />
+            ) : null}
             {/* Tayyor bo'lgan payt — muddat shu bilan o'lchanadi. */}
             {!isOnSite && order.readyAt ? (
               <InfoRow

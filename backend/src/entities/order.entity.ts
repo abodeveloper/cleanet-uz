@@ -247,6 +247,15 @@ export class Order extends BaseTenantEntity {
   promisedAt: Date | null;
 
   /**
+   * Muddat KEYINGA ko'chirilgan bo'lsa — birinchi muddat; ko'chirilmagan bo'lsa
+   * `null`. Navbat va «kechikkan» yangi muddat bilan ishlaydi, «vaqtida» ulushi
+   * esa shu bilan o'lchanadi: aks holda muddatni surish kechikishni hisobotdan
+   * o'chirib yuborardi. Qoida — `originalPromiseAfterEdit`.
+   */
+  @Column({ name: 'original_promised_at', type: 'timestamptz', nullable: true })
+  originalPromisedAt: Date | null;
+
+  /**
    * Buyurtma TAYYOR bo'lgan payt — hamma tirik buyum qadoqlangan yoki undan
    * keyingi bosqichda. Qayta yuvishga qaytsa tozalanadi. Qoida —
    * `common/utils/order-ready.util.ts` (`nextReadyAt`), yozuvchi —

@@ -26,6 +26,8 @@ export interface Order {
    * `fulfillmentMode` bo'yicha ajratadi).
    */
   promisedAt?: string | null;
+  /** Muddat keyinga ko'chirilgan bo'lsa — birinchisi. */
+  originalPromisedAt?: string | null;
   /** Buyurtma tayyor (qadoqlangan) bo'lgan payt — tayyor bo'lish muddati shu bilan o'lchanadi. */
   readyAt?: string | null;
   /** Rejalashtirilgan yetkazish — tayyor buyurtmada muddat shundan. */
@@ -1230,6 +1232,8 @@ export interface OrderDetail {
   promiseManual?: boolean;
   /** Mijozga va’da qilingan muddat. */
   promisedAt?: string | null;
+  /** Muddat keyinga ko'chirilgan bo'lsa — birinchisi. */
+  originalPromisedAt?: string | null;
   /** Buyurtma tayyor (qadoqlangan) bo'lgan payt. */
   readyAt?: string | null;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
