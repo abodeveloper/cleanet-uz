@@ -22,6 +22,8 @@ Question answered: «Hozir nima qilaman?». Mockup: `docs/mockups/2026-12-22-tse
 - Home block `WorkTodayCard` replaced only the queue and in-progress cards; results and earnings stay. A person with two
   jobs gets one total, the row says «Yuvish 4 ta, Dazmol 1 ta» and opens the most needed place at that group (`?group=`).
 - The queue stays SHARED and nothing is locked: the order is advice, the worker may take any card.
+- The list is not polled and does not refetch on focus; it refetches when workshop work changes (`OPS_QUERY_KEYS`). An
+  item's place depends on a fixed start time, so cards move only when an item is taken, added or changes group.
 - **Two messages at most a day, per person** (`workshop-start-reminder.ts`, scheduler `workshopStartReminders`): in the
   morning at `day_reminder_hour` with the count and the first item; later only for `today` items nobody started, 2 hours before the
   latest start, or at 15:00 when the hour is unknown. Not to people who are away, not on a day off, not when there is

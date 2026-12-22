@@ -4,6 +4,7 @@ import {
   PackageOpen,
   Archive,
   Inbox,
+  Wind,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -95,6 +96,17 @@ export function PackagerDashboard() {
       hint={t('dashboard.metricHints.packagedToday')}
       icon={CheckCircle2}
       tone="green"
+    />,
+    // Quriyotganini hali boshlab bo'lmaydi, shuning uchun ish blokida yo'q;
+    // soni shu yerda qoladi.
+    <MetricCard
+      key="drying"
+      label={t('dashboard.metric.drying')}
+      value={tasks?.dryingItems ?? 0}
+      hint={t('dashboard.metricHints.drying')}
+      icon={Wind}
+      tone="blue"
+      to="/workshop/pack?tab=drying"
     />,
     canDispatch ? (
       <MetricCard

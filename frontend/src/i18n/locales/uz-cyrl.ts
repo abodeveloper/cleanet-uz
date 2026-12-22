@@ -7788,6 +7788,7 @@ export const uzCyrl: TranslationSchema = {
       totalDone: 'Barcha vaqt davomida siz hisobga olingan yuvish ishlari.',
       packagingQueue: 'Qadoqlash navbatidagi buyumlar.',
       packagedToday: 'Bugun siz qadoqlab tugatgan buyumlar.',
+      drying: 'Ювилган, ҳали қуримаган буюмлар. Қуриганда қадоқлаш навбатига ўтади.',
       readyOrders: 'Yetkazish vaqti belgilangan tayyor buyurtmalar.',
       warehousePending: 'Omborga joylashtirishni kutayotgan buyurtmalar.',
       pickup:
@@ -7884,6 +7885,7 @@ export const uzCyrl: TranslationSchema = {
       totalDone: 'Жами бажарилган',
       packagingQueue: 'Қадоқлаш навбати',
       packagedToday: 'Бугун қадоқланган',
+      drying: 'Қуриётган буюмлар',
       readyOrders: 'Тайёр буюртмалар',
       warehousePending: 'Омборга жойлаш',
     },

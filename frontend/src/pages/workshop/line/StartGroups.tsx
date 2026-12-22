@@ -54,15 +54,15 @@ function useGroupLink(count: (group: StartGroup) => number, list?: PaginatedList
     const group = START_GROUPS.find((g) => g === wanted);
     if (!group) return;
     const target = document.getElementById(startAnchor(group));
-    if (!target) {
+    if (!target && list && count(group)) {
       // Guruh keyingi sahifada: o'sha sahifa kelguncha kutamiz.
-      if (!list || asked.current || !count(group)) return;
+      if (asked.current) return;
       asked.current = true;
       const before = START_GROUPS.slice(0, START_GROUPS.indexOf(group)).reduce((sum, g) => sum + count(g), 0);
       list.goToPage(Math.floor(before / list.limit) + 1);
       return;
     }
-    target.scrollIntoView({ block: 'start' });
+    target?.scrollIntoView({ block: 'start' });
     // Bir marta: orqaga qaytganda yoki ro'yxat yangilanganda sahifa sakramasin.
     setParams(
       (prev) => {

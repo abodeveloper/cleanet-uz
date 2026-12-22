@@ -7778,6 +7778,7 @@ export const ru: TranslationSchema = {
         'Все стирки, учтённые за вас за всё время.',
       packagingQueue: 'Изделия в очереди на упаковку.',
       packagedToday: 'Изделия, упакованные вами сегодня.',
+      drying: 'Вымытые вещи, которые ещё не высохли. Когда высохнут, перейдут в очередь упаковки.',
       readyOrders: 'Готовые заказы с назначенным временем доставки.',
       warehousePending: 'Заказы, ожидающие размещения на складе.',
       pickup:
@@ -7861,6 +7862,7 @@ export const ru: TranslationSchema = {
       totalDone: 'Всего выполнено',
       packagingQueue: 'Очередь упаковки',
       packagedToday: 'Упаковано сегодня',
+      drying: 'Сохнут',
       readyOrders: 'Готовые заказы',
       warehousePending: 'Разместить на складе',
     },

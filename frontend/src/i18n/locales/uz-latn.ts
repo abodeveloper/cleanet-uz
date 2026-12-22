@@ -7796,6 +7796,7 @@ export const uzLatn = {
         'Barcha vaqt davomida siz hisobga olingan yuvish ishlari.',
       packagingQueue: 'Qadoqlash navbatidagi buyumlar.',
       packagedToday: 'Bugun siz qadoqlab tugatgan buyumlar.',
+      drying: 'Yuvilgan, hali qurimagan buyumlar. Quriganda qadoqlash navbatiga o‘tadi.',
       readyOrders: 'Yetkazish vaqti belgilangan tayyor buyurtmalar.',
       warehousePending: 'Omborga joylashtirishni kutayotgan buyurtmalar.',
       pickup:
@@ -7892,6 +7893,7 @@ export const uzLatn = {
       totalDone: 'Jami bajarilgan',
       packagingQueue: 'Qadoqlash navbati',
       packagedToday: 'Bugun qadoqlangan',
+      drying: 'Quriyotgan buyumlar',
       readyOrders: 'Tayyor buyurtmalar',
       warehousePending: 'Omborga joylash',
     },

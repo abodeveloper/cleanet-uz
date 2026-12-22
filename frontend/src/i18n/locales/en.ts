@@ -7775,6 +7775,7 @@ export const en: TranslationSchema = {
         'All wash jobs credited to you over time.',
       packagingQueue: 'Items in the packaging queue.',
       packagedToday: 'Items you packaged today.',
+      drying: 'Washed items that are not dry yet. They join the packing queue when dry.',
       readyOrders: 'Ready orders with a scheduled delivery time.',
       warehousePending: 'Orders waiting to be placed in the warehouse.',
       pickup:
@@ -7858,6 +7859,7 @@ export const en: TranslationSchema = {
       totalDone: 'Total done',
       packagingQueue: 'Packaging queue',
       packagedToday: 'Packaged today',
+      drying: 'Drying',
       readyOrders: 'Ready orders',
       warehousePending: 'To place in warehouse',
     },

@@ -3,7 +3,7 @@ import type {
   WorkerStarts,
 } from '../../common/utils/workshop-starts.query';
 import type { ItemStart } from '../../common/utils/item-start.util';
-import { staffLinkButton } from './notifications.service';
+import { NotificationsService, staffLinkButton } from './notifications.service';
 import {
   lateItems,
   lateReminder,
@@ -110,6 +110,41 @@ describe('kunduzgi eslatma', () => {
     const n = lateReminder('u1', [quilt, vague], at(22, '15:00'))!;
     expect(n.title).toBe('2 ta buyum hali boshlanmagan');
     expect(n.body).toContain('Qolganlari: gilam 422-1');
+  });
+});
+
+describe('Telegram', () => {
+  it('ulangan xodimga matni va tugmasi bilan boradi', async () => {
+    const before = process.env.FRONTEND_URL;
+    process.env.FRONTEND_URL = 'https://app.example.uz';
+    const dispatch = jest.fn().mockResolvedValue(undefined);
+    const isEnabled = jest.fn().mockResolvedValue(true);
+    const service = Object.assign(
+      Object.create(NotificationsService.prototype),
+      {
+        settings: { isEnabled },
+        userRepo: {
+          findOne: () => Promise.resolve({ id: 'u1', telegramChatId: '77' }),
+        },
+        companyRepo: {
+          findOne: () => Promise.resolve({ id: 'c1', name: 'Toza' }),
+        },
+        dispatcher: { dispatch },
+      },
+    ) as {
+      maybeSendStaffTelegram(company: string, n: unknown): Promise<void>;
+    };
+    await service.maybeSendStaffTelegram(
+      'c1',
+      morningReminder('u1', starts({}), places),
+    );
+    process.env.FRONTEND_URL = before;
+    const [[sent]] = dispatch.mock.calls;
+    expect(isEnabled).toHaveBeenCalledWith('c1', 'promise', sent.channel);
+    expect(sent.to).toBe('77');
+    expect(sent.text).toContain('Rotorda bugun 5 ta buyumni boshlash kerak');
+    expect(sent.text).toContain('Birinchisi: gilam 431-1');
+    expect(JSON.stringify(sent.meta)).toContain('/workshop/line/l1/wash');
   });
 });
 
