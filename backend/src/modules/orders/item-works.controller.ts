@@ -15,6 +15,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { ItemWorksService } from './item-works.service';
 import { WorkshopLinesService } from './workshop-lines.service';
+import { WorkshopTodayService } from './workshop-today.service';
 
 @ApiTags('Tsexdagi qo‘shimcha ishlar')
 @ApiBearerAuth()
@@ -31,6 +32,7 @@ export class ItemWorksController {
   constructor(
     private readonly works: ItemWorksService,
     private readonly lines: WorkshopLinesService,
+    private readonly today: WorkshopTodayService,
   ) {}
 
   @Get()
@@ -52,6 +54,13 @@ export class ItemWorksController {
   })
   myLines(@CurrentUser() user: AuthUser) {
     return this.lines.mine(user);
+  }
+
+  @Get('today')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER)
+  @ApiOperation({ summary: 'Xodim bugun nimani boshlashi kerak' })
+  myToday(@CurrentUser() user: AuthUser) {
+    return this.today.mine(user);
   }
 
   @Post(':itemId/:workId/start')

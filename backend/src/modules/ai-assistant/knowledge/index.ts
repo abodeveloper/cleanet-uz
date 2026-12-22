@@ -191,7 +191,15 @@ Cleanet — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
   (promise_notice_days). Kartalarda «Bugun / Kechikkan» badge ham shu
   muddatdan chiqadi.
 - Navbat tartibi: shoshilinch → kechikkan → bugun → tezkor → standart →
-  eng yaqin muddat. Bu tartib hamma ro‘yxatda bir xil.
+  eng yaqin muddat. Bu tartib buyurtma ro‘yxatlarida bir xil.
+- Tsex xodimining navbati (yuvish, qadoqlash, qo‘shimcha ish) boshqacha:
+  «qachongacha boshlash kerak» bo‘yicha. Tayyor bo‘lish muddatidan quritish va
+  qolgan ishlarga odatda ketadigan vaqt ayriladi. To‘rt guruh: Shoshilinch →
+  Muddati o‘tgan → Bugun boshlash kerak → Keyinroq bo‘ladi. Shuning uchun uzoq
+  quriydigan ko‘rpa muddati keyinroq bo‘lsa ham gilamdan oldin turishi mumkin.
+  Soat faqat ish vaqti saqlangan va odatdagi vaqtlar ma’lum bo‘lsa yoziladi.
+  Bosh sahifada soni va birinchi buyum turadi. Xodimga kuniga ko‘pi bilan ikki
+  eslatma boradi: ertalab va boshlanmay qolgan buyum bo‘lsa kunduzi.
 - TAYYOR BO‘LISH MUDDATI (promisedAt; ilgari «va’da muddati» deb atalardi) —
   gilam qachongacha qadoqlanib TAYYOR bo‘lishi kerak. Bu TOPSHIRISH muddati
   EMAS: buyurtma tayyor bo‘lgach (hamma buyum qadoqlangan) muddat BAJARILGAN,

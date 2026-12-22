@@ -168,6 +168,13 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'promise_prior',
   'promise_today',
   'promise_overdue',
+  // Tsex xodimiga: bugun nimani boshlash kerak va hali boshlanmagani
+  'workshop_start_today',
+  'workshop_start_today_line',
+  'workshop_start_late',
+  'workshop_start_late_day',
+  'workshop_start_late_many',
+  'workshop_start_late_many_day',
   'followup_reminder',
   'quality_call_reminder',
   'quality_complaint',

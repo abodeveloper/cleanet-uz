@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/utils/order-queue-rank.util.ts`, `backend/src/common/utils/promise-deadline.util.ts`, `backend/src/common/utils/order-ready.util.ts`, `backend/src/common/utils/deadline-urgency.util.ts`, `backend/src/common/services/order-promise.service.ts`, `backend/src/common/settings/work-calendar.ts`, `backend/src/modules/orders/order-support.service.ts`, `frontend/src/modules/orders/utils/queue-rank.ts`, `frontend/src/modules/orders/utils/deadline-urgency.ts`, `frontend/src/modules/orders/utils/promise-preview.ts`, `frontend/src/modules/orders/utils/stage-timeline-builder.ts`
 Guard specs: `backend/src/common/utils/order-queue-rank.spec.ts`, `backend/src/modules/notifications/notification-activity-coverage.spec.ts`, `backend/src/common/utils/order-ready.util.spec.ts`, `backend/src/common/settings/work-calendar.spec.ts`, `frontend/src/modules/orders/utils/stage-timeline.spec.ts`, `frontend/src/modules/orders/utils/deadline-urgency.spec.ts`, `frontend/src/modules/orders/utils/promise-work-calendar.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-22
 
 On-site orders have NO type and NO urgent flag: [intake-and-list.md](intake-and-list.md).
 Why behind these rules: [ADR 0006 §9 and §10](../../decisions/0006-workshop-orders.md).
@@ -42,6 +42,8 @@ uses it (no type). Every call site that has an order passes the order, not only
 - The full work order is `applyQueueDeadlineOrder` in `order-query.service.ts`: **urgent → late →
   today → express → standard → nearest deadline** (it calls `queueRankSql` for the first and adds a
   deadline rank). Urgent stands ahead of the deadline: «drop everything and do this» («hamma ishni qo'yib turib shuni qiling»).
+- **Exception: items WAITING for a workshop job** (washing, packing, extra work) are ordered by «when must it be started»,
+  not by the nearest deadline (owner, 2026-12-22): [../workshop/start-order.md](../workshop/start-order.md).
 - A new list must call these, never its own CASE (the order was once three different orders in three
   places).
 - `order-queue-rank.spec.ts` reads the whole folder.

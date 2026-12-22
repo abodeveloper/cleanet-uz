@@ -1,6 +1,4 @@
 import {
-  ClipboardList,
-  ListChecks,
   Package,
   CheckCircle2,
   PackageOpen,
@@ -22,6 +20,7 @@ import {
   AttentionCard,
   SectionHeading,
   MyTodayCard,
+  WorkTodayCard,
   MyStatsHeading,
   MyEarningsCards,
 } from './_components';
@@ -41,7 +40,6 @@ export function PackagerDashboard() {
   const intakeCount = useIntakeCount(canIntake).data?.count ?? 0;
 
   const pendingStorageCount = warehousePending?.total ?? 0;
-  const packagingQueue = (tasks?.queueItems ?? 0) + (tasks?.dryingItems ?? 0);
 
   const attentionCards = [
     canIntake ? (
@@ -87,28 +85,9 @@ export function PackagerDashboard() {
         emptyLabel={t('dashboard.attention.noDispatch')}
       />
     ) : null,
-    <AttentionCard
-      key="packaging"
-      icon={ListChecks}
-      label={t('dashboard.attention.packagingQueue')}
-      count={packagingQueue}
-      hint={t('dashboard.attentionHints.packagingQueue')}
-      to="/workshop/pack"
-      tone="blue"
-      emptyLabel={t('dashboard.attention.noPackagingQueue')}
-    />,
   ].filter(Boolean);
 
   const metricCards = [
-    <MetricCard
-      key="queue"
-      label={t('dashboard.metric.packagingQueue')}
-      value={packagingQueue}
-      hint={t('dashboard.metricHints.packagingQueue')}
-      icon={ListChecks}
-      tone="blue"
-      to="/workshop/pack"
-    />,
     <MetricCard
       key="today"
       label={t('dashboard.metric.packagedToday')}
@@ -148,8 +127,8 @@ export function PackagerDashboard() {
         title={t('dashboard.welcome.title', { name })}
         subtitle={t('dashboard.packager.heroSubtitle')}
         icon={Package}
-        cta={{ to: '/workshop/pack', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
       />
+      <WorkTodayCard />
       {/* Rag'bat va qayta yuvish — bir qatorli xulosa; batafsil «Natijalarim» da. */}
       <MyTodayCard />
 
@@ -157,12 +136,14 @@ export function PackagerDashboard() {
         {metricCards}
       </div>
 
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {attentionCards}
+      {attentionCards.length ? (
+        <div className="space-y-3">
+          <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {attentionCards}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Joriy to'lov davridagi ulush, hajm, sifat va taxminiy haq. */}
       <div className="space-y-3">

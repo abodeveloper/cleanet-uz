@@ -395,7 +395,23 @@ export type NextJob = {
   mine: boolean;
 };
 
+/** Qachongacha boshlash kerak (server `startView`). */
+export type StartGroup = 'urgent' | 'overdue' | 'today' | 'later';
+export type ItemStart = {
+  group: StartGroup;
+  deadlineAt: string | null;
+  /** Faqat ishonchli bo'lsa: aks holda «bugun» deyiladi, soat emas. */
+  startBy: string | null;
+  /** Shu vaqt o'tib ketgan. */
+  passed: boolean;
+  /** Tayyor bo'lish muddatining o'zi o'tgan (shoshilinchda ham). */
+  late: boolean;
+  dryingMinutes: number | null;
+};
+
 export interface QueueItem {
+  /** Faqat kutayotgan buyumda (yuvish va qadoqlash navbati). */
+  start?: ItemStart;
   id: string;
   /** O'z qo'shimcha ishi bor buyumda kelishilgan narxga tuzatish (server `itemAddonShift`). */
   addonShift?: number | null;

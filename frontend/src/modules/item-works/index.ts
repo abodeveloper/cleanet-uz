@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import type { ItemPathStep, NextJob, PlaceAreaRef } from '@/modules/orders/types/order.types';
+import type { ItemPathStep, ItemStart, NextJob, PlaceAreaRef, StartGroup } from '@/modules/orders/types/order.types';
 
 type WorkCard = {
   itemId: string;
@@ -38,6 +38,7 @@ export type ItemWork = WorkCard & {
   usualMinutes?: number | null;
   leg: 'before_wash' | 'after_wash';
   path?: ItemPathStep[];
+  start?: ItemStart;
   /** `null` — yuvishdan oldingi oxirgi ish: yuvish o'z oynasi bilan boshlanadi. */
   nextJob?: NextJob | null;
   /** Kim yuvgan, yetakchi birinchi. */
@@ -103,6 +104,39 @@ export function useMyWorkshopLines(enabled = true) {
     queryFn: () => api.get<WorkshopLineView[]>('/item-works/lines').then((r) => r.data),
     enabled,
     // Jonli oqim uzilsa ham sonlar eskirib qolmasin.
+    refetchInterval: 120_000,
+  });
+}
+
+type TodayItem = {
+  itemId: string;
+  shortId: string;
+  kindName: string;
+  itemKind: string | null;
+  job: 'wash' | 'pack' | 'work';
+  workName: string | null;
+  lineId: string;
+  stepKey: string;
+};
+/** «Hozir nima qilaman?» — xodimning bosh sahifasi (server `WorkshopTodayService`). */
+export type WorkshopToday = {
+  due: number;
+  /** Bitta bo'limda ishlasa — nomi. */
+  lineName: string | null;
+  first: (TodayItem & { customerName: string | null; start: ItemStart }) | null;
+  groups: {
+    group: StartGroup;
+    count: number;
+    /** Guruh qaysi navbatlarda turibdi, eng zaruri birinchi. */
+    places: (Pick<TodayItem, 'job' | 'workName' | 'lineId' | 'stepKey'> & { count: number })[];
+  }[];
+  hand: { count: number; first: (TodayItem & { since: string | null }) | null };
+};
+
+export function useWorkshopToday() {
+  return useQuery({
+    queryKey: [...queryKeys.orders.tasksSummary, 'today'],
+    queryFn: () => api.get<WorkshopToday>('/item-works/today').then((r) => r.data),
     refetchInterval: 120_000,
   });
 }

@@ -18,5 +18,6 @@ leave, losses. The physical workshop flow (labels, handovers, places, timings) i
 | [bonus.md](bonus.md) | «Bonus»: customer so'm balance, cashback, Kabinet and birthday gifts, `settleOrderBonus` (bonus lowers the order total, never touches cash) |
 
 Rule of thumb: any condition over an order's items goes through `liveOrderItems`;
-any new queue or list calls `queueRankSql` / `applyQueueDeadlineOrder`; any new
+any new queue or list calls `queueRankSql` / `applyQueueDeadlineOrder` (items waiting
+for a workshop job — `rankQueue`); any new
 «customer-facing service name» uses `localizedService(...).itemName`.

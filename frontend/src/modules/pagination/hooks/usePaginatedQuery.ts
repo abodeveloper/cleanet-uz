@@ -66,6 +66,7 @@ export function usePaginatedQuery<T>(
   return {
     data: query.data?.data ?? [],
     meta: query.data?.meta,
+    groups: query.data?.groups,
     page,
     limit,
     isLoading: query.isLoading,

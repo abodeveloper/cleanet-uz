@@ -134,6 +134,8 @@ import {
   resolveItemProcessDuration,
   resolveDriverStageDurationKind,
 } from '../../common/utils/stage-timing.util';
+import { rankQueue } from '../../common/utils/item-start.query';
+import { startView } from '../../common/utils/item-start.util';
 import {
   applyQueueRankOrder,
   queueRankSql,
@@ -2485,14 +2487,31 @@ export class OrderQueryService {
       );
     }
 
-    // Faol navbat: shoshilinch, tezkor, qayta yuvish, vaqt (eng eski birinchi).
-    applyQueueRankOrder(qb)
-      .addOrderBy('item.isRewash', 'DESC')
-      .addOrderBy('item.createdAt', 'ASC');
-
-    qb.skip(skip).take(limit);
-
-    const [data, total] = await qb.getManyAndCount();
+    // Kutayotgan ish — «qachongacha boshlash kerak» tartibida (`item-start.util`).
+    // Qurimoqda va ish ustidagilar — avvalgidek: shoshilinch, tezkor, eng eski.
+    const pace = await loadWorkshopPace(this.dataSource.manager, companyId);
+    const waiting =
+      query.stage === undefined ||
+      query.stage === 'queued' ||
+      query.stage === 'queue';
+    const ranked = waiting
+      ? await rankQueue(this.dataSource.manager, companyId, qb, pace)
+      : null;
+    let data: OrderItem[];
+    let total: number;
+    if (ranked) {
+      const ids = ranked.ids.slice(skip, skip + limit);
+      total = ranked.ids.length;
+      data = ids.length
+        ? await qb.andWhere('item.id IN (:...rankedIds)', { rankedIds: ids }).getMany()
+        : [];
+      data.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    } else {
+      applyQueueRankOrder(qb)
+        .addOrderBy('item.isRewash', 'DESC')
+        .addOrderBy('item.createdAt', 'ASC');
+      [data, total] = await qb.skip(skip).take(limit).getManyAndCount();
+    }
 
     const workStage =
       side === 'wash' ? (query.stage ?? 'queued') : (query.stage ?? 'queue');
@@ -2703,7 +2722,6 @@ export class OrderQueryService {
     // Buyum bo'limining joy hududlari: taklif shu hudud ichida, karta
     // tanlagichi shu hudud sxemasi va rejimi bilan ishlaydi.
     const places = await this.companyFieldRules.placeSource(companyId);
-    const pace = await loadWorkshopPace(this.dataSource.manager, companyId);
     // «Tugatib, dazmolni boshlash» faqat yuvish ketayotganda kerak.
     const access =
       query.stage === 'washing' && data.length
@@ -2719,7 +2737,7 @@ export class OrderQueryService {
     const askAreas = (areas: PlaceArea[] | null) =>
       (areas ?? []).filter((a) => a.mode !== 'off');
 
-    return buildPaginatedResult(
+    const result = buildPaginatedResult(
       data.map((item) => {
         const dryAreas = askAreas(places.dryingAreasOf(item.service));
         const rackAreas = askAreas(
@@ -2869,12 +2887,15 @@ export class OrderQueryService {
             progressByOrder.get(item.orderId) ??
             buildOrderItemStageProgress([item]),
           ...timing,
+          ...(ranked ? { start: startView(ranked.starts.get(item.id)!) } : {}),
         };
       }),
       total,
       page,
       limit,
     );
+    // Guruh sarlavhalaridagi son — butun navbatniki, ochilgan sahifaniki emas.
+    return ranked ? { ...result, groups: ranked.counts } : result;
   }
 
   /**
