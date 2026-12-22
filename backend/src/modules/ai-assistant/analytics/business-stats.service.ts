@@ -55,6 +55,11 @@ export class BusinessStatsService {
   /**
    * `from` … `to` kunlari. O'tgan kunlar jadvaldan (yetishmagani shu yerda
    * hisoblanib yoziladi), bugun — jonli, saqlanmaydi.
+   *
+   * PUL (tushum, chiqim) esa har kunga JONLI: o'tgan kunning puli keyin
+   * yoziladi. Haftalik ish haqi varaqasi dushanba ertalab yoziladi-yu, sanasi
+   * yakshanba — jadval tundagi nusxani berar va AI bir savolda 1 985 000,
+   * boshqasida (`pnl_report`) 4 862 280 so'm chiqim derdi (2026-12-22).
    */
   async range(
     companyId: string,
@@ -72,9 +77,16 @@ export class BusinessStatsService {
       start <= pastEnd
         ? await this.ensureStored(companyId, start, pastEnd)
         : [];
-    const live =
-      end === today ? await this.compute(companyId, today, today) : [];
-    return [...stored, ...live];
+    const [live, money] = await Promise.all([
+      end === today ? this.compute(companyId, today, today) : [],
+      this.moneyByDay(companyId, start, end),
+    ]);
+    return [...stored, ...live].map((d) => ({
+      ...d,
+      // Yozuv o'chirilgan yoki bekor qilingan kun jonli ro'yxatda yo'q — nol.
+      revenue: money.revenue.get(d.day) ?? 0,
+      expenses: money.expenses.get(d.day) ?? 0,
+    }));
   }
 
   /** Har kecha 01:00 (Toshkent): oxirgi `RECOMPUTE_DAYS` kun qayta. */
@@ -145,6 +157,43 @@ export class BusinessStatsService {
     );
   }
 
+  /** Tushum va chiqim kun bo'yicha, xom jadvallardan (`getPnl` qoidasi). */
+  private async moneyByDay(
+    companyId: string,
+    from: string,
+    to: string,
+  ): Promise<{ revenue: Map<string, number>; expenses: Map<string, number> }> {
+    const p = [
+      companyId,
+      businessDayEdge(from, 'start') as Date,
+      businessDayEdge(shiftDay(to, 1), 'start') as Date,
+    ];
+    type Row = { day: string; v: string };
+    const [revenue, expenses] = await Promise.all([
+      this.repo.query<Row[]>(
+        `SELECT ${DAY('COALESCE(p.confirmed_at, p.created_at)')} AS day,
+                SUM(p.amount) AS v
+           FROM payments p
+          WHERE p.company_id = $1 AND p.status = 'completed'
+            AND COALESCE(p.confirmed_at, p.created_at) >= $2
+            AND COALESCE(p.confirmed_at, p.created_at) < $3
+          GROUP BY 1`,
+        p,
+      ),
+      this.repo.query<Row[]>(
+        `SELECT ${DAY('e.spent_at')} AS day, SUM(e.amount) AS v
+           FROM expenses e
+          WHERE e.company_id = $1 AND e.status = 'approved'
+            AND e.spent_at >= $2 AND e.spent_at < $3
+          GROUP BY 1`,
+        p,
+      ),
+    ]);
+    const byDay = (rows: Row[]) =>
+      new Map(rows.map((r) => [r.day, Number(r.v) || 0]));
+    return { revenue: byDay(revenue), expenses: byDay(expenses) };
+  }
+
   /** Xom jadvallardan kun bo'yicha hisob (saqlamaydi). */
   async compute(
     companyId: string,
@@ -156,33 +205,17 @@ export class BusinessStatsService {
     const p = [companyId, fromAt, toAt];
     const q = <T>(sql: string) => this.repo.query<T>(sql, p);
 
-    const [revenue, expenses, created, completed, washed, customers] =
-      await Promise.all([
-        q<Array<{ day: string; v: string }>>(
-          `SELECT ${DAY('COALESCE(p.confirmed_at, p.created_at)')} AS day,
-                  SUM(p.amount) AS v
-             FROM payments p
-            WHERE p.company_id = $1 AND p.status = 'completed'
-              AND COALESCE(p.confirmed_at, p.created_at) >= $2
-              AND COALESCE(p.confirmed_at, p.created_at) < $3
-            GROUP BY 1`,
-        ),
-        q<Array<{ day: string; v: string }>>(
-          `SELECT ${DAY('e.spent_at')} AS day, SUM(e.amount) AS v
-             FROM expenses e
-            WHERE e.company_id = $1 AND e.status = 'approved'
-              AND e.spent_at >= $2 AND e.spent_at < $3
-            GROUP BY 1`,
-        ),
-        q<
-          Array<{
-            day: string;
-            n: string;
-            cancelled: string;
-            returning: string;
-          }>
-        >(
-          `SELECT ${DAY('o.created_at')} AS day,
+    const [money, created, completed, washed, customers] = await Promise.all([
+      this.moneyByDay(companyId, from, to),
+      q<
+        Array<{
+          day: string;
+          n: string;
+          cancelled: string;
+          returning: string;
+        }>
+      >(
+        `SELECT ${DAY('o.created_at')} AS day,
                   COUNT(*) AS n,
                   COUNT(*) FILTER (WHERE o.status = 'cancelled') AS cancelled,
                   COUNT(*) FILTER (WHERE o.status <> 'cancelled' AND EXISTS (
@@ -195,20 +228,20 @@ export class BusinessStatsService {
              FROM orders o
             WHERE o.company_id = $1 AND o.created_at >= $2 AND o.created_at < $3
             GROUP BY 1`,
-        ),
-        q<
-          Array<{
-            day: string;
-            n: string;
-            amount: string;
-            promised: string;
-            on_time: string;
-            lead_sum: string | null;
-            lead_n: string;
-            lead_median: string | null;
-          }>
-        >(
-          `WITH c AS (
+      ),
+      q<
+        Array<{
+          day: string;
+          n: string;
+          amount: string;
+          promised: string;
+          on_time: string;
+          lead_sum: string | null;
+          lead_n: string;
+          lead_median: string | null;
+        }>
+      >(
+        `WITH c AS (
              SELECT ${DAY('o.completed_at')} AS day, o.total_amount,
                     o.promised_at, o.ready_at, o.completed_at,
                     CASE WHEN o.fulfillment_mode <> 'on_site' AND o.picked_up_at IS NOT NULL
@@ -228,11 +261,9 @@ export class BusinessStatsService {
                   COUNT(lead_h) AS lead_n,
                   percentile_cont(0.5) WITHIN GROUP (ORDER BY lead_h) AS lead_median
              FROM c GROUP BY day`,
-        ),
-        q<
-          Array<{ day: string; n: string; rewash: string; area: string | null }>
-        >(
-          `SELECT ${DAY('i.washed_at')} AS day,
+      ),
+      q<Array<{ day: string; n: string; rewash: string; area: string | null }>>(
+        `SELECT ${DAY('i.washed_at')} AS day,
                   COUNT(*) AS n,
                   COUNT(*) FILTER (WHERE i.is_rewash) AS rewash,
                   SUM(CASE WHEN s.unit_type = 'sq_meter' THEN COALESCE(i.area, 0) ELSE 0 END) AS area
@@ -240,21 +271,21 @@ export class BusinessStatsService {
              JOIN services s ON s.id = i.service_id
             WHERE i.company_id = $1 AND i.washed_at >= $2 AND i.washed_at < $3
             GROUP BY 1`,
-        ),
-        q<Array<{ day: string; n: string }>>(
-          // Yangi mijoz = BIRINCHI buyurtmasi shu kunda (bazaga yozilgan kun
-          // emas — qiziqqan odam ham bazada saqlanadi, `customer-stage.util`).
-          `SELECT ${DAY('f.first_at')} AS day, COUNT(*) AS n
+      ),
+      q<Array<{ day: string; n: string }>>(
+        // Yangi mijoz = BIRINCHI buyurtmasi shu kunda (bazaga yozilgan kun
+        // emas — qiziqqan odam ham bazada saqlanadi, `customer-stage.util`).
+        `SELECT ${DAY('f.first_at')} AS day, COUNT(*) AS n
              FROM (${FIRST_ORDER_SQL}) f
             WHERE f.first_at >= $2 AND f.first_at < $3
             GROUP BY 1`,
-        ),
-      ]);
+      ),
+    ]);
 
     const n = (v: string | number | null | undefined) => Number(v ?? 0) || 0;
     const parts: Part[] = [
-      revenue.map((r) => ({ day: r.day, revenue: n(r.v) })),
-      expenses.map((r) => ({ day: r.day, expenses: n(r.v) })),
+      [...money.revenue].map(([day, revenue]) => ({ day, revenue })),
+      [...money.expenses].map(([day, expenses]) => ({ day, expenses })),
       created.map((r) => ({
         day: r.day,
         ordersCreated: n(r.n),
