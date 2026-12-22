@@ -8,8 +8,10 @@ import { Customer } from '../../../entities/customer.entity';
 import { Order } from '../../../entities/order.entity';
 import { WaiverRequestsService } from '../../payments/waiver-requests.service';
 import type { RecordExpenseParams } from './assistant-actions';
+import { AssistantActionUseService } from './assistant-action-use.service';
+import { AssistantCustomerFinderService } from './assistant-customer-finder.service';
+import { askText, directCommandOf } from './direct-command';
 import { AssistantMoneyActionsService } from './assistant-money-actions.service';
-import { parseMoneyRequest } from './money-action-rules';
 
 /**
  * AI pul amallari haqiqiy bazada (owner 2026-12-07): rahbar o'chirgichi,
@@ -81,7 +83,6 @@ beforeAll(async () => {
     [COMPANY, CUSTOMER],
   );
   service = new AssistantMoneyActionsService(
-    ds.getRepository(AssistantActionUse),
     ds.getRepository(Company),
     ds.getRepository(Order),
     ds.getRepository(Customer),
@@ -116,6 +117,8 @@ beforeAll(async () => {
     Object.create(WaiverRequestsService.prototype) as never,
     { isCheckoutReady: () => Promise.resolve(false) } as never,
     {} as never,
+    new AssistantCustomerFinderService(ds.getRepository(Customer)),
+    new AssistantActionUseService(ds.getRepository(AssistantActionUse)),
   );
 });
 
@@ -136,8 +139,7 @@ describe('AI pul amallari', () => {
   it('o‘chirgich o‘chiq — karta chiqmaydi, sababi aytiladi', async () => {
     await setSwitch(false);
     const out = await service.propose(
-      parseMoneyRequest('85 000 benzinga ketdi')!,
-      null,
+      directCommandOf('85 000 benzinga ketdi')!,
       owner,
       sign,
     );
@@ -148,8 +150,7 @@ describe('AI pul amallari', () => {
   it('chiqim: summa so‘zdan; bitta karta ikki marta bosilsa — bir marta yoziladi', async () => {
     await setSwitch(true);
     const out = await service.propose(
-      parseMoneyRequest('85 000 benzinga ketdi')!,
-      null,
+      directCommandOf('85 000 benzinga ketdi')!,
       owner,
       sign,
     );
@@ -180,8 +181,7 @@ describe('AI pul amallari', () => {
 
   it('bajarilmagan karta (xato) qayta bosilishi mumkin', async () => {
     const out = await service.propose(
-      parseMoneyRequest('40 000 tushlikka ketdi')!,
-      null,
+      directCommandOf('40 000 tushlikka ketdi')!,
       owner,
       sign,
     );
@@ -200,18 +200,15 @@ describe('AI pul amallari', () => {
   });
 
   it('qarz: faqat kassir, qarzdan oshmaydi, buyurtma raqami bilan', async () => {
-    const req = parseMoneyRequest('№ 12 qarzidan 200 000 naqd oldim')!;
-    expect(
-      (await service.propose(req, '12', owner, sign)).rejected[0],
-    ).toContain('faqat kassir');
-    const big = parseMoneyRequest('№ 12 qarzidan 500 000 oldim')!;
-    expect(
-      (await service.propose(big, '12', cashier, sign)).rejected[0],
-    ).toContain('qarzdan katta');
-    expect(
-      (await service.propose(req, null, cashier, sign)).rejected[0],
-    ).toContain('buyurtma raqami');
-    const ok = await service.propose(req, '12', cashier, sign);
+    const req = directCommandOf('№ 12 qarzidan 200 000 naqd oldim')!;
+    expect((await service.propose(req, owner, sign)).rejected[0]).toContain(
+      'faqat kassir',
+    );
+    const big = directCommandOf('№ 12 qarzidan 500 000 oldim')!;
+    expect((await service.propose(big, cashier, sign)).rejected[0]).toContain(
+      'qarzdan katta',
+    );
+    const ok = await service.propose(req, cashier, sign);
     const params = (
       ok.proposals[0] as unknown as { params: { amount: number; debt: number } }
     ).params;
@@ -228,12 +225,96 @@ describe('AI pul amallari', () => {
     ).rejects.toThrow('faqat kassir');
   });
 
+  it('qarz: ism yoki telefon bilan ham topiladi; ikki qarzdor bo‘lsa — so‘raydi', async () => {
+    const say = (m: string, history = [] as never[]) =>
+      service.propose(directCommandOf(m, history)!, cashier, sign);
+    const paramsOf = async (m: string) =>
+      (
+        (await say(m)).proposals[0] as unknown as {
+          params: { customerId: string };
+        }
+      ).params;
+    expect(await paramsOf('Sardor qarzidan 100 ming berdi')).toMatchObject({
+      customerId: CUSTOMER,
+      amount: 100_000,
+    });
+    expect(
+      await paramsOf('90 111 00 00 qarzidan 100 ming oldim'),
+    ).toMatchObject({ customerId: CUSTOMER });
+    expect((await say('Kamola qarzidan 100 ming berdi')).rejected[0]).toContain(
+      'topilmadi',
+    );
+    expect((await say('Sardor qarzini to‘ladi')).ask?.id).toBe('money_amount');
+
+    // Qarzi yo'q adash e'tiborga olinmaydi, qarzi borida esa so'raladi.
+    const repo = ds.getRepository(Customer);
+    const twin = await repo.save({
+      companyId: COMPANY,
+      fullName: 'Сардор Алиев',
+      phoneNumber: '+998901112222',
+      debtBalance: '0',
+    } as never as Customer);
+    expect(await paramsOf('Sardor qarzidan 100 ming berdi')).toMatchObject({
+      customerId: CUSTOMER,
+    });
+    await repo.update({ id: twin.id }, { debtBalance: '50000.00' });
+    const asked = await say('Sardor qarzidan 40 ming berdi');
+    expect(asked.ask?.options).toHaveLength(2);
+    const next = await say('2222', [
+      { role: 'user', text: 'Sardor qarzidan 40 ming berdi' },
+      { role: 'assistant', text: askText(asked.ask!, 'uz-latn') },
+    ] as never[]);
+    expect(
+      (next.proposals[0] as unknown as { params: unknown }).params,
+    ).toMatchObject({ customerId: twin.id, amount: 40_000 });
+    await repo.delete({ id: twin.id });
+  });
+
+  it('mijoz to‘lovi chiqim bo‘lib yozilmaydi', async () => {
+    const out = await service.propose(
+      directCommandOf('№ 12 uchun 200 000 to‘landi')!,
+      owner,
+      sign,
+    );
+    expect(out.proposals).toHaveLength(0);
+    expect(out.rejected[0]).toContain('№\u00a012 buyurtma sahifasida');
+  });
+
+  it('pul yozilgach izi yozilmasa ham belgi qoladi — ikkinchi bosish pulni ikkilamaydi', async () => {
+    const uses = ds.getRepository(AssistantActionUse);
+    const once = new AssistantActionUseService(uses);
+    const spy = jest
+      .spyOn(uses, 'update')
+      .mockRejectedValueOnce(new Error('uzilish'));
+    let paid = 0;
+    const work = () => {
+      paid++;
+      return Promise.resolve({ result: 'ok', refId: 'r' });
+    };
+    const jti = '77777777-7777-7777-7777-777777777777';
+    await expect(once.once(jti, 'receive_debt', cashier, work)).resolves.toBe(
+      'ok',
+    );
+    await expect(once.once(jti, 'receive_debt', cashier, work)).rejects.toThrow(
+      'allaqachon bajarilgan',
+    );
+    expect(paid).toBe(1);
+    spy.mockRestore();
+    // Baza uzilishi «allaqachon bajarilgan» demaydi.
+    const ins = jest
+      .spyOn(uses, 'insert')
+      .mockRejectedValueOnce(new Error('ulanish yo‘q'));
+    await expect(once.once(jti, 'receive_debt', cashier, work)).rejects.toThrow(
+      'ulanish yo‘q',
+    );
+    ins.mockRestore();
+  });
+
   it('maosh va ikki xil summa — karta yo‘q', async () => {
     expect(
       (
         await service.propose(
-          parseMoneyRequest('Umidga oylik 2 mln berildi xarajat')!,
-          null,
+          directCommandOf('Umidga oylik 2 mln berildi xarajat')!,
           owner,
           sign,
         )
@@ -242,8 +323,7 @@ describe('AI pul amallari', () => {
     expect(
       (
         await service.propose(
-          parseMoneyRequest('benzinga 85 000, taksiga 20 000 ketdi')!,
-          null,
+          directCommandOf('benzinga 85 000, taksiga 20 000 ketdi')!,
           owner,
           sign,
         )
@@ -253,8 +333,7 @@ describe('AI pul amallari', () => {
 
   it('servis rad etsa (rahbarning o‘z puli) — javob yiqilmaydi, sababi aytiladi', async () => {
     const out = await service.propose(
-      parseMoneyRequest('o‘z pulimdan 40 000 tushlikka ketdi')!,
-      null,
+      directCommandOf('o‘z pulimdan 40 000 tushlikka ketdi')!,
       owner,
       sign,
     );

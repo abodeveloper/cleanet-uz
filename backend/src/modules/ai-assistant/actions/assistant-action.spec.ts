@@ -1,13 +1,18 @@
-import { parseMoneyRequest } from './money-action-rules';
 import { JwtService } from '@nestjs/jwt';
 import {
   OrderFulfillmentMode,
   OrderLifecycleStatus,
   UserRole,
 } from '../../../common/enums';
+import { COMPANY_ACTIONS } from '../../../common/permissions/action-permissions';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import type { GeminiTurn } from '../gemini.client';
 import type { AssistantToolResult } from '../tools/assistant-tool.types';
+import { askText } from './direct-command';
+import { AssistantActionUseService } from './assistant-action-use.service';
 import { AssistantActionService } from './assistant-action.service';
+import { AssistantCustomerFinderService } from './assistant-customer-finder.service';
+import { AssistantOrderActionsService } from './assistant-order-actions.service';
 import {
   ACTION_QUESTION,
   actionsForRole,
@@ -28,11 +33,13 @@ describe('AI yordamchi amallari', () => {
   const orders = {
     setUrgent: jest.fn(),
     updateOrderByAdmin: jest.fn(),
-    create: jest.fn(),
     cancelOrder: jest.fn(),
   };
   const intake = { assignDriver: jest.fn() };
-  const followUps = { scheduleSalesCall: jest.fn() };
+  const followUps = {
+    scheduleSalesCall: jest.fn(),
+    handleOperatorCall: jest.fn(),
+  };
   const watches = {
     create: jest.fn().mockResolvedValue({ id: 'w-new', dueAt: new Date() }),
     listOpen: jest.fn().mockResolvedValue([]),
@@ -91,36 +98,48 @@ describe('AI yordamchi amallari', () => {
     countOpen: jest.fn().mockResolvedValue(0),
     assertCanAdd: jest.fn(),
   };
-  // Pul amallari — o'z spec'ida; bu yerda haqiqiy tahlil va soxta taklif.
+  // Pul amallari — o'z spec'ida.
   const money = {
-    parse: (m: string) => parseMoneyRequest(m),
     propose: jest
       .fn()
       .mockResolvedValue({ proposals: [], rejected: ['money'] }),
     confirm: jest.fn(),
   };
-  // Buyurtma ochish taklifi uchun — mijozlar va xizmatlar ro'yxati.
+  const customerRow = (id: string, fullName: string, phoneNumber: string) => ({
+    id,
+    fullName,
+    phoneNumber,
+    isActive: true,
+    isBlacklisted: false,
+    nameUnknown: false,
+    debtBalance: '0',
+  });
   const CUSTOMER_ID_2 = '55555555-5555-5555-5555-555555555555';
-  const SERVICE_ID = '66666666-6666-6666-6666-666666666666';
-  const customers = {
-    findAll: jest.fn().mockResolvedValue({
-      data: [
-        { id: CUSTOMER_ID, fullName: 'Sardor Rahimov' },
-        { id: CUSTOMER_ID_2, fullName: 'Ali Driver' },
-      ],
-      meta: { total: 2 },
-    }),
+  let byPhone: unknown[] = [];
+  const customerQb = {
+    leftJoinAndSelect: () => customerQb,
+    where: () => customerQb,
+    andWhere: () => customerQb,
+    orderBy: () => customerQb,
+    take: () => customerQb,
+    getMany: () => Promise.resolve(byPhone),
   };
-  const services = {
-    catalog: jest.fn().mockResolvedValue([
-      { id: SERVICE_ID, name: 'Gilam yuvish', isActive: true },
-    ]),
+  const customerRepo = {
+    find: jest.fn(),
+    createQueryBuilder: () => customerQb,
   };
   const actionUses = {
     insert: jest.fn().mockResolvedValue(undefined),
     update: jest.fn().mockResolvedValue(undefined),
     delete: jest.fn().mockResolvedValue(undefined),
   };
+  const orderActions = new AssistantOrderActionsService(
+    orderRepo as never,
+    new AssistantCustomerFinderService(customerRepo as never),
+    followUps as never,
+    orders as never,
+    new AssistantActionUseService(actionUses as never),
+  );
   const service = new AssistantActionService(
     config as never,
     new JwtService({}),
@@ -135,11 +154,9 @@ describe('AI yordamchi amallari', () => {
     alerts as never,
     notifications as never,
     money as never,
-    customers as never,
-    services as never,
+    orderActions as never,
     orderRepo as never,
     userRepo as never,
-    actionUses as never,
   );
 
   const admin: AuthUser = {
@@ -165,6 +182,7 @@ describe('AI yordamchi amallari', () => {
     message: string,
     toolResults: AssistantToolResult[] = [lapsedResult],
     user = admin,
+    history: GeminiTurn[] = [],
   ) =>
     service.propose({
       message,
@@ -178,7 +196,7 @@ describe('AI yordamchi amallari', () => {
         tts: null,
         keySource: 'platform',
       },
-      history: [],
+      history,
       toolResults,
     });
   const propose = async (
@@ -198,6 +216,11 @@ describe('AI yordamchi amallari', () => {
     permissions.can.mockResolvedValue(true);
     qb.getMany.mockResolvedValue([{ id: ORDER_ID, orderNumber: 452 }]);
     orderRepo.findOne.mockResolvedValue(order);
+    byPhone = [];
+    customerRepo.find.mockResolvedValue([
+      customerRow(CUSTOMER_ID, 'Sardor Rahimov', '+998901115666'),
+      customerRow(CUSTOMER_ID_2, 'Ali Driver', '+998901112222'),
+    ]);
   });
 
   it('amal so‘ralgan savolni taniydi, oddiy savolni emas', () => {
@@ -219,17 +242,10 @@ describe('AI yordamchi amallari', () => {
     expect(ACTION_QUESTION.test('Umidga xabar yubor: gilamni tez yuvsin')).toBe(
       true,
     );
-    // Bekor qilish — buyurtma raqami bilan (how-to savol raqamsiz, mos emas).
-    expect(ACTION_QUESTION.test('#452 ni bekor qil')).toBe(true);
-    expect(ACTION_QUESTION.test('452-buyurtmani bekor qil')).toBe(true);
-    expect(ACTION_QUESTION.test('Buyurtmani qanday bekor qilaman?')).toBe(
+    // Pul, buyurtma ochish va bekor qilish — `direct-command.ts` da.
+    expect(ACTION_QUESTION.test('bu oy 12 ta bekor qilingan buyurtma')).toBe(
       false,
     );
-    // Buyurtma OCHISH — «buyurtma» va «yarat» orasida so‘z bo‘lsa ham tanilsin
-    // (servis message.lowerCase() deb yuboradi, shuning uchun kichik harflar).
-    expect(ACTION_QUESTION.test('buyurtma kartasini yarat')).toBe(true);
-    expect(ACTION_QUESTION.test('yangi buyurtma och')).toBe(true);
-    expect(ACTION_QUESTION.test('buyurtma yaratishni bilib ol')).toBe(false);
   });
 
   it('buyurtma izohi: eski izoh qoladi, yangi qator oxirida, tahrir yo‘li orqali', async () => {
@@ -264,170 +280,189 @@ describe('AI yordamchi amallari', () => {
     );
   });
 
-  it('buyurtma ochish: mijoz va xizmat ro‘yxatdan, dona soni bilan karta', async () => {
-    respond([
-      {
-        type: 'create_order_draft',
-        customerId: CUSTOMER_ID,
-        serviceId: SERVICE_ID,
-        quantity: 2,
-      },
-    ]);
-    const [p] = await propose('Sardorga buyurtma och: gilam yuvish, 2 dona', []);
+  const duplicate = Object.assign(new Error('duplicate key'), {
+    code: '23505',
+  });
+
+  it('buyurtma ochish: modelsiz, mijoz bazadan, xizmat va son izohda', async () => {
+    const [p] = await propose(
+      'Sardorga buyurtma och: gilam yuvish, 2 dona',
+      [],
+    );
     expect(p).toMatchObject({
       type: 'create_order_draft',
       params: {
         customerId: CUSTOMER_ID,
         customerName: 'Sardor Rahimov',
-        serviceId: SERVICE_ID,
-        serviceName: 'Gilam yuvish',
-        quantity: 2,
+        phoneTail: '5666',
+        newCustomer: false,
+        mode: 'workshop',
+        note: 'gilam yuvish, 2 dona',
       },
     });
-    // Bir martalik belgi — jti token bilan keladi.
-    expect(typeof p.params.jti).toBe('string');
-    expect(p.params.jti.length).toBeGreaterThan(10);
-  });
+    expect(llm.generateJson).not.toHaveBeenCalled();
 
-  it('buyurtma ochish: tasdiqda OrdersService.create chaqiriladi, ikkinchi urinish rad etiladi', async () => {
-    orders.create.mockResolvedValue({ id: 'new-order', orderNumber: 453 });
-    respond([
-      {
-        type: 'create_order_draft',
-        customerId: CUSTOMER_ID,
-        serviceId: SERVICE_ID,
-      },
-    ]);
-    const [p] = await propose('Sardorga buyurtma och', []);
-    const r = await service.confirm(p.token, admin);
-    expect(r).toEqual({
+    followUps.handleOperatorCall.mockResolvedValue({
+      order: { id: 'new-order', orderNumber: 453 },
+    });
+    expect(await service.confirm(p.token, admin)).toEqual({
       ok: true,
       type: 'create_order_draft',
+      orderId: 'new-order',
       orderNumber: 453,
       customerName: 'Sardor Rahimov',
     });
-    expect(orders.create).toHaveBeenCalledWith(
-      {
-        customerId: CUSTOMER_ID,
-        items: [{ serviceId: SERVICE_ID, quantity: 1 }],
-      },
-      admin,
-    );
-    // Ikkinchi bosish — PK ga uriladi (bir martalik).
-    actionUses.insert.mockRejectedValueOnce(new Error('duplicate key'));
+    // Ekrandagi «Yangi buyurtma» yo'li, BUYUMSIZ — m² xizmat o'lchamsiz rad etilardi.
+    const [dto] = followUps.handleOperatorCall.mock.calls[0];
+    expect(dto).toMatchObject({
+      customerId: CUSTOMER_ID,
+      outcome: 'order',
+      notes: 'gilam yuvish, 2 dona',
+    });
+    expect(dto).not.toHaveProperty('items');
+
+    actionUses.insert.mockRejectedValueOnce(duplicate);
     await expect(service.confirm(p.token, admin)).rejects.toThrow(
       'Bu karta allaqachon bajarilgan',
     );
   });
 
-  it('buyurtma ochish: mijoz ro‘yxatda yo‘q bo‘lsa sababi aytiladi', async () => {
-    respond([
-      {
-        type: 'create_order_draft',
-        customerId: '99999999-9999-9999-9999-999999999999',
-        serviceId: SERVICE_ID,
-      },
-    ]);
-    const r = await outcome('Kimdirga buyurtma och', []);
-    expect(r.proposals).toHaveLength(0);
-    expect(r.rejected[0]).toContain('Kimga buyurtma ochilishini');
+  it('buyurtma ochish: suhbat davom etadi — telefon, keyin ism, yangi mijoz', async () => {
+    const h: GeminiTurn[] = [];
+    const say = async (text: string) => {
+      const r = await outcome(text, [], admin, h);
+      h.push(
+        { role: 'user', text },
+        { role: 'assistant', text: r.ask ? askText(r.ask, 'uz-latn') : '' },
+      );
+      return r;
+    };
+    expect((await say('yangi buyurtma yarat')).ask?.id).toBe('create_customer');
+    expect((await say('90 123 56 66')).ask?.id).toBe('create_name');
+    const [p] = (await say('Aziz Karimov')).proposals;
+    expect(p.params).toMatchObject({
+      customerId: null,
+      customerName: 'Aziz Karimov',
+      newCustomer: true,
+      phone: '+998901235666',
+    });
+    followUps.handleOperatorCall.mockResolvedValue({
+      order: { id: 'o2', orderNumber: 454 },
+    });
+    await service.confirm(p.token, admin);
+    expect(followUps.handleOperatorCall.mock.calls[0][0].newCustomer).toEqual({
+      fullName: 'Aziz Karimov',
+      phoneNumber: '+998901235666',
+      source: 'unknown',
+    });
   });
 
-  it('buyurtma ochish: dona soni chegaralanadi (0→1, 150→99, noto‘g‘ri→1)', async () => {
-    // 0 yoki manfiy — 1 ga ko'tariladi (kamida 1 dona).
-    respond([
-      { type: 'create_order_draft', customerId: CUSTOMER_ID, serviceId: SERVICE_ID, quantity: 0 },
+  it('buyurtma ochish: topilmasa, bir nechta bo‘lsa yoki familiya boshqa bo‘lsa — so‘raydi', async () => {
+    expect((await outcome('Kamolaga buyurtma och', [])).ask?.id).toBe(
+      'create_not_found',
+    );
+    expect((await outcome('Sardor Karimovga buyurtma och', [])).ask?.id).toBe(
+      'create_not_found',
+    );
+    customerRepo.find.mockResolvedValue([
+      customerRow(CUSTOMER_ID, 'Sardor Rahimov', '+998901115666'),
+      customerRow(CUSTOMER_ID_2, 'Сардор Алиев', '+998901112222'),
     ]);
-    let [p] = await propose('Sardorga buyurtma och', []);
-    expect(p.params.quantity).toBe(1);
-
-    // 99 dan katta — 99 ga cheklanadi.
-    respond([
-      { type: 'create_order_draft', customerId: CUSTOMER_ID, serviceId: SERVICE_ID, quantity: 150 },
-    ]);
-    [p] = await propose('Sardorga buyurtma och', []);
-    expect(p.params.quantity).toBe(99);
-
-    // Noto'g'ri qiymat (matn) — 1 ga tushadi.
-    respond([
-      { type: 'create_order_draft', customerId: CUSTOMER_ID, serviceId: SERVICE_ID, quantity: 'abc' },
-    ]);
-    [p] = await propose('Sardorga buyurtma och', []);
-    expect(p.params.quantity).toBe(1);
+    const many = await outcome('Sardorga buyurtma och', []);
+    expect(many.ask).toEqual({
+      id: 'create_many',
+      options: ['Sardor Rahimov · …5666', 'Сардор Алиев · …2222'],
+    });
+    // Oxirgi 4 raqam bilan davom.
+    const [p] = (
+      await outcome('2222', [], admin, [
+        { role: 'user', text: 'Sardorga buyurtma och' },
+        { role: 'assistant', text: askText(many.ask!, 'uz-latn') },
+      ])
+    ).proposals;
+    expect(p.params).toMatchObject({ customerId: CUSTOMER_ID_2 });
   });
 
-  it('buyurtma ochish: xizmat ro‘yxatda yo‘q bo‘lsa sababi aytiladi', async () => {
-    respond([
-      {
-        type: 'create_order_draft',
-        customerId: CUSTOMER_ID,
-        serviceId: '77777777-7777-7777-7777-777777777777',
-      },
-    ]);
-    const r = await outcome('Sardorga buyurtma och', []);
-    expect(r.proposals).toHaveLength(0);
-    expect(r.rejected[0]).toContain('Qaysi xizmat ekanini');
+  it('buyurtma ochish: saqlangach xato bo‘lsa ikkinchi buyurtma ochilmaydi', async () => {
+    const [p] = await propose('Sardorga buyurtma och', []);
+    orderRepo.findOne
+      .mockResolvedValueOnce({ id: 'old', orderNumber: 1 })
+      .mockResolvedValueOnce({ id: 'saved', orderNumber: 2 });
+    followUps.handleOperatorCall.mockRejectedValueOnce(new Error('jurnal'));
+    expect(await service.confirm(p.token, admin)).toMatchObject({
+      orderId: 'saved',
+    });
+    expect(actionUses.delete).not.toHaveBeenCalled();
+    // Buyurtma ochilmagan bo'lsa — xato chiqadi, karta qayta bosiladi.
+    orderRepo.findOne.mockResolvedValue({ id: 'old', orderNumber: 1 });
+    followUps.handleOperatorCall.mockRejectedValueOnce(new Error('tarmoq'));
+    await expect(service.confirm(p.token, admin)).rejects.toThrow('tarmoq');
+    expect(actionUses.delete).toHaveBeenCalled();
   });
 
-  it('buyurtma bekor qilish: orderRef + sabab + category bilan karta', async () => {
-    respond([
-      {
-        type: 'cancel_order',
-        orderRef: '452',
-        reason: 'Mijoz rad javob berdi',
-        category: 'customer_refused',
-      },
-    ]);
-    const [p] = await propose('#452 buyurtmani bekor qil, mijoz rad javob berdi', []);
+  it('buyurtma ochish: menejerda ikkala huquq ham kerak', async () => {
+    const manager = { ...admin, role: UserRole.MANAGER };
+    permissions.can.mockImplementation(
+      (_c: string, _u: string, _r: string, action: string) =>
+        Promise.resolve(action !== COMPANY_ACTIONS.MANAGER_CUSTOMERS),
+    );
+    const r = await outcome('Sardorga buyurtma och', [], manager);
+    expect(r.rejected[0]).toContain('huquqi yo‘q');
+  });
+
+  it('bekor qilish: sabab xodimning so‘zidan, turi aniqlanadi, bir martalik', async () => {
+    orders.cancelOrder.mockResolvedValue({ id: ORDER_ID, orderNumber: 452 });
+    const [p] = await propose('#452 ni bekor qil, narxi qimmat dedi', []);
     expect(p).toMatchObject({
       type: 'cancel_order',
       params: {
         orderId: ORDER_ID,
         orderNumber: 452,
-        category: 'customer_refused',
-        reason: 'Mijoz rad javob berdi',
+        category: 'price',
+        reason: 'narxi qimmat dedi',
       },
     });
-    expect(typeof p.params.jti).toBe('string');
-  });
-
-  it('buyurtma bekor qilish: tasdiqda cancelOrder chaqiriladi, ikkinchi urinish rad', async () => {
-    orders.cancelOrder.mockResolvedValue({ id: ORDER_ID, orderNumber: 452 });
-    respond([
-      {
-        type: 'cancel_order',
-        orderRef: '452',
-        reason: 'Narx kelishmovchiligi',
-        category: 'price',
-      },
-    ]);
-    const [p] = await propose('#452 ni bekor qil', []);
-    const r = await service.confirm(p.token, admin);
-    expect(r).toEqual({ ok: true, type: 'cancel_order', orderNumber: 452 });
+    expect(llm.generateJson).not.toHaveBeenCalled();
+    expect(await service.confirm(p.token, admin)).toMatchObject({
+      ok: true,
+      type: 'cancel_order',
+      orderNumber: 452,
+    });
     expect(orders.cancelOrder).toHaveBeenCalledWith(
       ORDER_ID,
-      { category: 'price', reason: 'Narx kelishmovchiligi' },
+      { category: 'price', reason: 'narxi qimmat dedi' },
       admin,
     );
-    // Ikkinchi bosish — PK ga uriladi (bir martalik).
-    actionUses.insert.mockRejectedValueOnce(new Error('duplicate key'));
+    actionUses.insert.mockRejectedValueOnce(duplicate);
     await expect(service.confirm(p.token, admin)).rejects.toThrow(
       'Bu karta allaqachon bajarilgan',
     );
   });
 
-  it('buyurtma bekor qilish: yakunlangan buyurtma rad etiladi', async () => {
+  it('bekor qilish: sababsiz — so‘raydi; to‘langan yoki yakunlangan — karta yo‘q', async () => {
+    const asked = await outcome('12 ni bekor qil', []);
+    expect(asked.ask?.id).toBe('cancel_reason');
+    const [p] = (
+      await outcome('mijoz fikridan qaytdi', [], admin, [
+        { role: 'user', text: '12 ni bekor qil' },
+        { role: 'assistant', text: askText(asked.ask!, 'ru') },
+      ])
+    ).proposals;
+    expect(p.params).toMatchObject({
+      reason: 'mijoz fikridan qaytdi',
+      category: 'customer_refused',
+    });
+    orderRepo.findOne.mockResolvedValueOnce({ ...order, paidAmount: '50000' });
+    expect(
+      (await outcome('#452 ni bekor qil, xato', [])).rejected[0],
+    ).toContain('pulni qaytaring');
     orderRepo.findOne.mockResolvedValueOnce({
-      id: ORDER_ID,
-      orderNumber: 452,
+      ...order,
       status: OrderLifecycleStatus.COMPLETED,
     });
-    respond([
-      { type: 'cancel_order', orderRef: '452', reason: 'X' },
-    ]);
-    const r = await outcome('#452 ni bekor qil', []);
-    expect(r.proposals).toHaveLength(0);
-    expect(r.rejected[0]).toContain('yopilgan yoki bekor qilingan');
+    expect(
+      (await outcome('#452 ni bekor qil, xato', [])).rejected[0],
+    ).toContain('yakunlangan');
   });
 
   it('eslatma: vaqt aytilmasa karta yo‘q va sababi aytiladi; tasdiqda yoziladi', async () => {

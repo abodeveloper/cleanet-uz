@@ -1,4 +1,4 @@
-import { isMoneyCommand } from './actions/money-action-rules';
+import { askLang, askText, directCommandOf } from './actions/direct-command';
 import {
   NO_PROGRESS,
   type AssistantAnswerStream,
@@ -233,7 +233,7 @@ export class AiAssistantService {
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.
     const wantsAction =
       ACTION_QUESTION.test(dto.message.toLowerCase()) ||
-      isMoneyCommand(dto.message);
+      directCommandOf(dto.message, history) !== null;
     const cached =
       history.length === 0 && !wantsAction
         ? this.answerCache.get(cacheKey)
@@ -268,11 +268,11 @@ export class AiAssistantService {
     await this.usage.assertWithinLimits(user);
     progress({ stage: 'understanding' });
 
-    // Pul buyrug'ida bilim va qoidalar kerak emas — javob shablon
-    // (`moneyAnswerText`); qidiruv vektori esa soniyalar oladi.
-    const moneyCommand = wantsAction && isMoneyCommand(dto.message);
+    // Pul va buyurtma buyrug'ida bilim va qoidalar kerak emas — javob shablon
+    // (`directAnswerText`); qidiruv vektori esa soniyalar oladi.
+    const directCommand = directCommandOf(dto.message, history) !== null;
     // Bilim qidiruvi va korxona qoidalari bir-biriga bog‘liq emas — parallel.
-    const [retrieval, companyRules] = moneyCommand
+    const [retrieval, companyRules] = directCommand
       ? [{ sections: [], mode: 'lexical' as const }, []]
       : await Promise.all([
           this.retriever.select(dto.pagePath, dto.message, config.embed),
@@ -611,11 +611,11 @@ export class AiAssistantService {
     wantsAction: boolean,
   ): Promise<AnswerOutcome> {
     const { dto, user, config, progress } = ctx;
-    // Pul buyrug'i (owner 2026-12-07): javob MODELSIZ. Karta o'zi summa,
+    // Pul (owner 2026-12-07) va buyurtma (2026-12-22) buyrug'i: javob MODELSIZ. Karta o'zi summa,
     // tur va kassani ko'rsatadi; model esa jonli sinovda kartani jadvalga
     // ko'chirib «chiqim yozilmoqda» dedi va keraksiz ma'lumot qo'shdi — pulda
     // bu chalkashlik xavfli. Ma'lumot yig'ish ham kerak emas (10 s va pul).
-    if (wantsAction && isMoneyCommand(dto.message)) {
+    if (wantsAction && directCommandOf(dto.message, ctx.history)) {
       progress({ stage: 'action' });
       const proposed = await this.actionService.propose({
         message: dto.message,
@@ -625,7 +625,7 @@ export class AiAssistantService {
         toolResults: [],
       });
       return {
-        text: moneyAnswerText(proposed, ctx.locale),
+        text: directAnswerText(proposed, ctx.locale),
         model: 'template',
         provider: config.provider,
         tried: [],
@@ -831,7 +831,10 @@ ${
     savollar — shu javobni davom ettiradigan. Salomlashuv yoki tushunilmagan savolda yozmang.
     Amal taklif qilsangiz — FAQAT siz qila oladigan amallar: shoshilinch qilish yoki olib tashlash,
     qo‘ng‘iroq rejalash, buyurtma izohi, eslatma qo‘yish, xodimga xabar, buyurtma yoki ko‘rsatkich
-    kuzatuvi, eslatma/kuzatuvni o‘chirish. Eslatmani SURISH, buyurtmani yopish, pul amallari — YO‘Q.
+    kuzatuvi, eslatma/kuzatuvni o‘chirish, yangi buyurtma ochish («yangi buyurtma och»), buyurtmani
+    bekor qilish («№ 12 ni bekor qil»). Eslatmani SURISH, buyurtmani yopish — YO‘Q.
+    Pul amalini (chiqim, qarz to‘lovi, to‘lov havolasi) o‘zingiz taklif qilmang, lekin «qila olmayman»
+    ham demang: xodim o‘zi yozsa («85 000 benzinga ketdi») tasdiq kartasi chiqadi (rahbar yoqqan bo‘lsa).
     Eslatma va kuzatuvlar hech qaysi sahifada ko‘rinmaydi — faqat chatda («eslatmalarim» savoli).
     Shakli AYNAN shunday (savollar qavssiz, belgi bitta):
     ${SUGGESTIONS_MARKER}
@@ -1257,21 +1260,17 @@ export function actionFallbackText(proposed: ProposeOutcome): string | null {
 }
 
 /**
- * Pul buyrug'iga javob — shablon (`answerWithPlan`): karta bor bo'lsa
+ * Pul va buyurtma buyrug'iga javob — shablon (`answerWithPlan`): karta bor bo'lsa
  * «tekshirib bosing, bosilmaguncha hech narsa yozilmaydi», bo'lmasa sababi
  * (sabab matni servisdan, o'zbekcha).
  */
-export function moneyAnswerText(
+export function directAnswerText(
   proposed: ProposeOutcome,
   locale: string,
 ): string {
-  const lang = locale.includes('cyrl')
-    ? 'cyrl'
-    : locale.startsWith('ru')
-      ? 'ru'
-      : locale.startsWith('en')
-        ? 'en'
-        : 'uz';
+  // Savol — aynan shu matn: keyingi xabar uni tanib davom etadi (`askIdOf`).
+  if (proposed.ask) return askText(proposed.ask, locale);
+  const lang = askLang(locale);
   if (proposed.proposals.length > 0) {
     return {
       uz: 'Kartani tekshiring — to‘g‘ri bo‘lsa «Bajarish» ni bosing. Bosilmaguncha hech narsa yozilmaydi.',

@@ -1,4 +1,4 @@
-import { moneyAnswerText } from '../ai-assistant.service';
+import { directAnswerText } from '../ai-assistant.service';
 import { ExpenseCategory } from '../../../common/enums';
 import {
   expenseCategoryOf,
@@ -104,15 +104,15 @@ describe('isMoneyCommand — buyruq, tahlil savoli emas', () => {
   });
 });
 
-describe('moneyAnswerText — pul buyrug‘iga modelsiz javob', () => {
+describe('directAnswerText — pul buyrug‘iga modelsiz javob', () => {
   it('karta bor — «bosilmaguncha yozilmaydi»; yo‘q — sabab', () => {
     const card = { proposals: [{} as never], rejected: [] };
-    expect(moneyAnswerText(card, 'uz')).toContain(
+    expect(directAnswerText(card, 'uz')).toContain(
       'Bosilmaguncha hech narsa yozilmaydi',
     );
-    expect(moneyAnswerText(card, 'ru')).toContain('«Выполнить»');
+    expect(directAnswerText(card, 'ru')).toContain('«Выполнить»');
     expect(
-      moneyAnswerText({ proposals: [], rejected: ['Summa aytilmagan'] }, 'uz'),
+      directAnswerText({ proposals: [], rejected: ['Summa aytilmagan'] }, 'uz'),
     ).toBe('Karta tayyorlanmadi: Summa aytilmagan.');
   });
 });

@@ -50,8 +50,8 @@ they differ.
 | `record_expense` | owner, manager, operator, cashier | money (below); `ExpensesService.create` |
 | `receive_debt` | cashier only (rule 0) | money (below); `PaymentsService.repayDebt` |
 | `send_pay_link` | owner, manager, operator, cashier | money (below); manager: `MANAGER_ORDERS`; Click checkout + bot |
-| `create_order_draft` | owner, manager, operator | manager: `MANAGER_ORDERS`; `OrdersService.create` (same as the screen's «Yangi buyurtma»); customer + service from the candidate lists, quantity default 1; ONE card, one execution (`jti`) |
-| `cancel_order` | owner, manager, operator | manager: `MANAGER_ORDER_CANCEL`; `OrdersService.cancelOrder` (same as the screen's `POST :id/cancel`); `reason` from the employee's words, `category` inferred (default `other`); paid orders are refused by the service (refund first); ONE card, one execution (`jti`) |
+| `create_order_draft` | owner, manager, operator | manager: `MANAGER_ORDERS` AND `MANAGER_CUSTOMERS`; the intake path `FollowUpsService.handleOperatorCall`, order WITHOUT items; see «Order actions» |
+| `cancel_order` | owner, manager, operator | manager: `MANAGER_ORDER_CANCEL`; `OrdersService.cancelOrder` (same as the screen's `POST :id/cancel`); reason required, paid or closed orders refused before the card; see «Order actions» |
 
 ## Money actions (owner 2026-12-07: «Ha, qur»)
 
@@ -66,20 +66,71 @@ they differ.
 - **Only commands enter the action flow** (`isMoneyCommand`: an amount, or an order number for a
   link, and not a question). Money words in `ACTION_QUESTION` sent «bu oy qancha xarajat bo'ldi?»
   past the tool loop and spoiled analytics answers.
-- **The answer is a template, no model and no knowledge search** (`moneyAnswerText`): «check the
+- **The answer is a template, no model and no knowledge search** (`directAnswerText`): «check the
   card — nothing is written until you press». In a live test the writer model copied the card into a
   table, said «chiqim yozilmoqda» and added unrelated expense figures — on money that confusion is
   dangerous. It also took 10–17 s; now ~1 s and free. A refusal from the screen's service (e.g. the
   owner's own money must go through «Pul kiritish») becomes the reason, not a failed answer.
 - **One card, one execution**: the token carries a `jti`; `assistant_action_uses` (PK = `jti`) is
-  written BEFORE the service call; a second press hits the key («allaqachon bajarilgan»). A failed
-  call deletes the mark so the card can be retried. `ref_id` keeps what was created.
+  written BEFORE the service call; a second press hits the key («allaqachon bajarilgan» — only on a
+  duplicate key, not on any insert error). A failed call deletes the mark so the card can be
+  retried; a failure AFTER the service succeeded keeps it (2026-12-22: it used to delete it, so a
+  second press could take the money twice). One place: `AssistantActionUseService`. `ref_id` keeps
+  what was created.
+- **Customer payment is not an expense** (2026-12-22): «№ 12 uchun 200 000 to'landi» is recognised
+  as `order_payment` and refused with a pointer to the order page. It used to produce an EXPENSE
+  card. Rejected for now: receiving an open order's payment through AI — a new money action needs
+  the owner's decision.
+- **Debt by number, phone or name** (2026-12-22): cashiers say «Kamola qarzidan 200 ming berdi». If
+  several customers share the name, the only one who owes is taken; otherwise the assistant asks.
+- Amounts understand Cyrillic Uzbek and spoken numbers («ellik ming», `spokenAmountsToDigits`);
+  phone numbers, order numbers and counts («3 ta», «5 kg») are not amounts.
 - **The screen's service does the work**, so cash rules hold unchanged: `ExpensesService.create`
   (rule 2 — a non-cashier's expense waits for «Pul berildi»), `PaymentsService.repayDebt`
   (cashier, not above the debt, oldest orders first), Click checkout + `CustomerPayLinkService.send`.
   Salary is refused (`ExpenseCategory.SALARY`); card/transfer debt payments go to the cashier screen.
 - **Never through AI:** salary payout, refunds, day close, drawer transfers, waiver approval,
   voiding entries, pay settings.
+
+## Direct commands: money and orders (2026-12-22)
+
+`directCommandOf` (`direct-command.ts`) is the ONLY place that decides whether a message is a money,
+create-order or cancel-order command; the chat (`directAnswerText`) and `propose` both use it.
+Reminders, notes, staff messages, watches and urgency win over it («№ 12 izohiga yoz: 200 000
+to'landi» is a note). Text is compared through `foldText` (Cyrillic, apostrophes).
+
+- **Something missing → one question, not a refusal.** `ProposeOutcome.ask` (`ASK_IDS`, 4 languages);
+  the next message continues the command because the previous answer is recognised by its exact text
+  (`askIdOf`) — no server state, so it works in the web chat and in Telegram. Changing an ask text
+  breaks only the dialogs open at that moment.
+- «unga», «shu mijoz» — phone, name or order number from the last two exchanges only.
+
+## Order actions (2026-12-22)
+
+`AssistantOrderActionsService`, rules in `order-action-rules.ts`. Rejected: the model picks the
+customer and service from lists (the 2026-12-15 version) — it saw only the 20 newest customers, real
+phrases were not recognised, and the writer model answered «men buyurtma yaratmayman».
+
+- **Create goes through `handleOperatorCall`, without items**, exactly like the screen: sizes are
+  unknown at that point. `OrdersService.create` with a service and quantity ALWAYS failed for m²
+  services («o'lcham kiritilishi shart») and left the open lead unclosed. The stated service, count
+  and time go into the order note.
+- Customer: phone or name through `AssistantCustomerFinderService` — whole words only, an unmatched
+  surname means another person; several → asks with the last 4 digits. Not in the database → the name
+  is asked and a new customer is created together with the order (source `unknown`; promo SMS consent
+  is NOT recorded — nobody asked).
+- If the service fails after the order was saved, the saved order is returned — a retry must not
+  open a second one.
+- Cancel: without a reason the assistant asks for it (the command text itself used to be saved as the
+  reason); `cancelCategoryOf` infers the category, shown on the card.
+
+## Telegram staff bot (2026-12-22)
+
+`TelegramAiChatService`: every call runs in `TenantContext` and only with a full subscription (the
+HTTP interceptor and guard do not cover the bot — almost every action failed with «Korxona konteksti
+topilmadi»). The full action text is in the message (a button cut at 40 characters could hide the
+amount), buttons carry a nonce so an old message cannot run the new action, and the last three
+exchanges are kept in the session for follow-up answers.
 
 ## Explicit requests run WITHOUT the model
 

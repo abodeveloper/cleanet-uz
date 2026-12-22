@@ -35,6 +35,7 @@ import { CustomerPayLinkController } from './customer-pay-link.controller';
 import { Payment } from '../../entities/payment.entity';
 import { TelegramLinkController } from './telegram-link.controller';
 import { TelegramLinkService } from './telegram-link.service';
+import { TelegramAiChatService } from './telegram-ai-chat.service';
 import { TelegramOnSiteTasksService } from './telegram-onsite-tasks.service';
 import { TelegramSessionService } from './telegram-session.service';
 import { TelegramWebhookController } from './telegram-webhook.controller';
@@ -99,6 +100,7 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
     TelegramSessionService,
     TelegramLinkService,
     TelegramOnSiteTasksService,
+    TelegramAiChatService,
     CustomerBotRequestService,
     CustomerRatingService,
     TelegramCustomerFlowService,
