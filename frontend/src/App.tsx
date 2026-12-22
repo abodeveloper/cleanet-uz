@@ -30,6 +30,9 @@ const DispatchPage = lazyPage(() => import('@/pages/DispatchPage').then((m) => m
 const IntakePage = lazyPage(() => import('@/pages/IntakePage').then((m) => m.IntakePage));
 const WarehousePage = lazyPage(() => import('@/pages/WarehousePage').then((m) => m.WarehousePage));
 const WorkshopLinePage = lazyPage(() => import('@/pages/WorkshopLinePage').then((m) => m.WorkshopLinePage));
+const WorkshopItemsPage = lazyPage(() => import('@/pages/WorkshopItemsPage').then((m) => m.WorkshopItemsPage));
+const WorkshopItemPage = lazyPage(() => import('@/pages/WorkshopItemPage').then((m) => m.WorkshopItemPage));
+const WorkshopPlacesPage = lazyPage(() => import('@/pages/WorkshopPlacesPage').then((m) => m.WorkshopPlacesPage));
 const WorkshopOverviewPage = lazyPage(() => import('@/pages/WorkshopOverviewPage').then((m) => m.WorkshopOverviewPage));
 const WorkshopLineRedirect = lazyPage(() => import('@/pages/WorkshopLinePage').then((m) => m.WorkshopLineRedirect));
 const WashLinePage = lazyPage(() => import('@/pages/WashLinePage').then((m) => m.WashLinePage));
@@ -280,6 +283,18 @@ const ROUTES = createRoutesFromElements(
           element={<GuardedPage path="/workshop/overview" element={<WorkshopOverviewPage />} />}
         />
         <Route
+          path="workshop/items"
+          element={<GuardedPage path="/workshop/items" element={<WorkshopItemsPage />} />}
+        />
+        <Route
+          path="workshop/items/:itemId"
+          element={<GuardedPage path="/workshop/items" element={<WorkshopItemPage />} />}
+        />
+        <Route
+          path="workshop/places"
+          element={<GuardedPage path="/workshop/places" element={<WorkshopPlacesPage />} />}
+        />
+        <Route
           path="workshop/line/:lineId/:step?"
           element={<GuardedPage path="/workshop/line/" element={<WorkshopLinePage />} />}
         />
@@ -297,7 +312,7 @@ const ROUTES = createRoutesFromElements(
         />
         <Route
           path="workshop-locations"
-          element={<Navigate to="/workshop/wash" replace />}
+          element={<Navigate to="/workshop/places" replace />}
         />
         <Route
           path="tasks"

@@ -339,12 +339,12 @@ export class CompanyFieldRulesService {
   }
 
   /**
-   * Quritish joyi / javon — buyum bo'limining HUDUDI bo'yicha: rejim va sxema
+   * Qabul, quritish joyi, javon — buyum bo'limining HUDUDI bo'yicha: rejim va sxema
    * o'shaniki. Bo'limda bu bosqich so'ralmasa joy yozilmaydi.
    */
   async normalizeAreaPlace(
     companyId: string,
-    stage: 'drying' | 'rack',
+    stage: PlaceStage,
     serviceId: string,
     value: string | null | undefined,
     emptyMessage: string,
@@ -406,7 +406,8 @@ export interface AreaPlace {
   code: string | null;
 }
 
-const AREA_LABEL: Record<'drying' | 'rack', string> = {
+const AREA_LABEL: Record<PlaceStage, string> = {
+  intake: 'Qabul joyi',
   drying: 'Quritish joyi',
   rack: 'Javon joyi',
 };

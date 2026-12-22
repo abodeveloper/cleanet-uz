@@ -439,6 +439,8 @@ export const ordersApi = {
   setDryingTime: (itemId: string, minutes: number) =>
     api.patch(`/orders/items/${itemId}/drying-time`, { minutes }).then((r) => r.data),
 
+  setItemPlace: (itemId: string, data: { stage: 'intake' | 'drying' | 'rack'; location: string; areaId: string }) =>
+    api.patch(`/orders/items/${itemId}/place`, data).then((r) => r.data),
   setDryingPlace: (itemId: string, data: { dryingLocation: string; dryingAreaId: string }) =>
     api.patch(`/orders/items/${itemId}/drying-place`, data).then((r) => r.data),
 

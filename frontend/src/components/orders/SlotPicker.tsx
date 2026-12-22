@@ -321,7 +321,7 @@ export function AreaSlotPicker({
   suggestionHint,
   orderSlots,
 }: {
-  kind: "drying" | "rack";
+  kind: "intake" | "drying" | "rack";
   areas: Array<{ id: string; name: string }>;
   value: AreaSlotValue;
   onChange: (next: AreaSlotValue) => void;
@@ -333,7 +333,12 @@ export function AreaSlotPicker({
     (orderSlots ?? []).filter((s) => (s.areaId ?? "default") === areaId);
   if (areas.length <= 1) {
     const areaId = areas[0]?.id ?? "default";
-    const Picker = kind === "rack" ? RackPicker : DryingLocationPicker;
+    const Picker =
+      kind === "rack"
+        ? RackPicker
+        : kind === "intake"
+          ? IntakeLocationPicker
+          : DryingLocationPicker;
     return (
       <Picker
         areaId={areaId}
@@ -367,11 +372,13 @@ function AreaSlotGroup({
   kind,
   area,
   ...props
-}: WrapperProps & { kind: "drying" | "rack"; area: { id: string; name: string } }) {
+}: WrapperProps & { kind: "intake" | "drying" | "rack"; area: { id: string; name: string } }) {
   const { t } = useTranslation();
   const racks = usePackagingRacks(kind === "rack", area.id);
   const drying = useDryingLocations(kind === "drying", area.id);
-  const { data, isLoading } = kind === "rack" ? racks : drying;
+  const intake = useIntakeLocations(kind === "intake", area.id);
+  const { data, isLoading } =
+    kind === "rack" ? racks : kind === "intake" ? intake : drying;
   const free = data?.slots.filter((slot) => slot.itemCount === 0).length;
   return (
     <div className="space-y-2">

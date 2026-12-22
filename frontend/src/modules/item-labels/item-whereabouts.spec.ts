@@ -83,6 +83,8 @@ describe('resolveItemWhereabouts — buyum hozir qayerda', () => {
   it('sarlavhadagi skaner buyurtmaga otmaydi — avval natija oynasi', () => {
     const src = readFileSync(resolve(__dirname, '../../components/item-labels/ItemScanButton.tsx'), 'utf8');
     expect(src).toContain('ItemFoundDialog');
-    expect(src).not.toContain('navigate(');
+    // Yagona istisno — to'liq ma'lumot yopiq rollar: ularga buyumning tsex sahifasi, buyurtma emas.
+    expect(src.match(/navigate\([^)]*/g)).toEqual(['navigate(`/workshop/items/${found.itemId}`']);
+    expect(src).toContain('if (toWorkshopPage) navigate(');
   });
 });

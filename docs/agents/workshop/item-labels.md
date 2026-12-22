@@ -131,7 +131,9 @@ curtains get labels too. Why behind most rules below: [ADR 0006 §1 and
   tekshirish», never «topish» (find): the item is in the scanner's hand. If «Tizim bo'yicha» differs
   from the physical place a misplaced item shows; then «Buyum sahifasi» / «Buyurtmani ochish». The
   decision is the pure `resolveItemWhereabouts`: physical marks (in van, on rack, in warehouse, left
-  the workshop), not status. Guard `item-whereabouts.spec.ts`.
+  the workshop), not status. Guard `item-whereabouts.spec.ts`. Since 2026-12-23 a scan by a washer,
+  packager or operator opens `/workshop/items/:id` ([items-and-places.md](items-and-places.md)), never the order.
+  Rejected: the dialog for them too — it reads the full item, which they may not see, and ended as «topilmadi».
 - Phone: camera button beside the code field (`CameraScanDialog`, `jsqr`): fullscreen scanner
   (frame, moving line, result, `n / m`, torch, «Qo'lda kiritish»), stays open; the camera opens only
   over HTTPS.

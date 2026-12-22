@@ -45,6 +45,9 @@ each company (intake is done by a packager in one, a washer in another).
 4. AI knowledge base — the «who can do it» text in `knowledge/index.ts`
    ([`ai-assistant/README.md`](ai-assistant/README.md)).
 
+NOT configurable (2026-12-23): «Joyini yozish» for an item without a place (`setItemPlace`) — owner, washer, packager,
+the people who stand next to it ([workshop/items-and-places.md](workshop/items-and-places.md)).
+
 This also applies to `COMPANY_ACTIONS.RULES_EDIT` («Ichki tartib-qoidalar» editing; default owner
 only, the setting can give it to the manager). READING the rulebook is open to every role.
 

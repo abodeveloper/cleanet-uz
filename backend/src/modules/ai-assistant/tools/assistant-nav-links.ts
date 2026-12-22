@@ -184,6 +184,16 @@ const PAGES: PageDef[] = [
   { href: '/services', label: 'Xizmatlar', roles: [UserRole.COMPANY_ADMIN] },
   { href: '/workshop/overview', label: 'Umumiy', roles: ADMIN_OP },
   {
+    href: '/workshop/items',
+    label: 'Buyumlar',
+    roles: [...ADMIN_OP, UserRole.WASHER, UserRole.PACKAGER],
+  },
+  {
+    href: '/workshop/places',
+    label: 'Joylar',
+    roles: [...ADMIN_OP, UserRole.WASHER, UserRole.PACKAGER],
+  },
+  {
     href: '/workshop/lines',
     label: 'Tsex sozlamalari',
     roles: [UserRole.COMPANY_ADMIN],

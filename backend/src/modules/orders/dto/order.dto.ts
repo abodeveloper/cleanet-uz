@@ -6,6 +6,8 @@ import {
   TRIP_RETURN_REASONS,
   DRIVER_ROUTE_MODES,
 } from '../trip-rules';
+import { PLACE_STAGES } from '../../../common/settings/place-areas';
+import type { PlaceStage } from '../../../common/settings/place-areas';
 import { DRIVER_RETURN_REASONS } from '../../../common/settings/dispatch-rules';
 import { Type } from 'class-transformer';
 import {
@@ -1407,6 +1409,30 @@ export class SetDryingPlaceDto {
   @IsString()
   @MaxLength(64)
   dryingAreaId?: string;
+}
+
+export class SetItemPlaceDto {
+  @ApiProperty({
+    enum: PLACE_STAGES,
+    description:
+      'Odam qaysi joyni yozyapti. Buyum shu orada keyingi bosqichga o‘tgan bo‘lsa — rad',
+  })
+  @IsIn([...PLACE_STAGES])
+  stage: PlaceStage;
+
+  @ApiProperty({ description: 'Joy kodi (A, A1 …) yoki nomi' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
+  location: string;
+
+  @ApiPropertyOptional({
+    description: "Qaysi joyda (hudud id'si, `default` — «Umumiy»)",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  areaId?: string;
 }
 
 export class StartPackagingDto {

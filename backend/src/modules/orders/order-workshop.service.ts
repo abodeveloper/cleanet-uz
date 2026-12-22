@@ -1,6 +1,10 @@
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
-import { dryingPlaceLabel } from '../../common/utils/place-area-names.util';
-import { DEFAULT_AREA_ID } from '../../common/settings/place-areas';
+import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
+import { itemPlaceOf, placeStageOf } from '../../common/utils/item-place.util';
+import {
+  DEFAULT_AREA_ID,
+  type PlaceStage,
+} from '../../common/settings/place-areas';
 import { OrderLabelService } from './order-label.service';
 import { proofStepForStatus } from './item-label-rules';
 import { unconditionalOverrides } from '../../common/utils/price-rules.util';
@@ -64,6 +68,7 @@ import {
   PackageItemDto,
   CompleteWashDto,
   SetDryingPlaceDto,
+  SetItemPlaceDto,
   SetDryingTimeDto,
   StartPackagingDto,
   RewashItemDto,
@@ -79,6 +84,17 @@ const LABOR_SIDE_BY_STATUS: Partial<
   [OrderLifecycleStatus.WASHED]: 'wash',
   [OrderLifecycleStatus.PACKAGING]: 'pack',
   [OrderLifecycleStatus.PACKAGED]: 'pack',
+};
+
+const PLACE_EMPTY: Record<PlaceStage, string> = {
+  intake: "Buyum tsexning qaysi joyiga qo'yilganini tanlang",
+  drying: 'Quritish joyini tanlang',
+  rack: 'Javonni tanlang',
+};
+const PLACE_MOVED: Record<PlaceStage, string> = {
+  intake: 'Qabul joyi faqat yuvish navbatidagi buyumda yoziladi',
+  drying: 'Joy faqat yuvilgan, hali qadoqlashga olinmagan buyumda o‘zgaradi',
+  rack: 'Javon faqat qadoqlangan, hali olib ketilmagan buyumda yoziladi',
 };
 
 /**
@@ -1231,41 +1247,89 @@ export class OrderWorkshopService {
     dto: SetDryingPlaceDto,
     user: AuthUser,
   ) {
+    const place = await this.writePlace(
+      itemId,
+      {
+        stage: 'drying',
+        location: dto.dryingLocation,
+        areaId: dto.dryingAreaId,
+      },
+      user,
+    );
+    return { dryingLocation: place.code, dryingAreaId: place.areaId };
+  }
+
+  /**
+   * «Joyini yozish» (egasi, 2026-12-23): joyi yozilmay qolgan buyum. Bosqichni
+   * odam aytadi, server esa tekshiradi — sahifa ochiq turganda gilam javonga
+   * o'tgan bo'lsa, quritish kodi javonga yozilib qolmasin.
+   */
+  setItemPlace(itemId: string, dto: SetItemPlaceDto, user: AuthUser) {
+    return this.writePlace(itemId, dto, user);
+  }
+
+  private async writePlace(
+    itemId: string,
+    dto: { stage: PlaceStage; location?: string; areaId?: string },
+    user: AuthUser,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
       where: { id: itemId, companyId },
+      relations: ['order'],
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
-    if (item.itemStatus !== OrderLifecycleStatus.WASHED) {
-      throw new BadRequestException(
-        'Joy faqat yuvilgan, hali qadoqlashga olinmagan buyumda o‘zgaradi',
-      );
+    const moved = new BadRequestException(PLACE_MOVED[dto.stage]);
+    if (
+      item.itemStatus === OrderLifecycleStatus.WASHING ||
+      placeStageOf(item, item.order) !== dto.stage
+    ) {
+      throw moved;
     }
     const place = await this.companyFieldRules.normalizeAreaPlace(
       companyId,
-      'drying',
+      dto.stage,
       item.serviceId,
-      dto.dryingLocation,
-      'Quritish joyini tanlang',
-      dto.dryingAreaId,
+      dto.location,
+      PLACE_EMPTY[dto.stage],
+      dto.areaId,
     );
-    const label = (areaId: string | null | undefined, code: string | null) =>
-      dryingPlaceLabel(
-        () => this.dataSource.manager,
-        companyId,
-        { dryingAreaId: areaId },
-        code,
-      );
+    // Sozlamada o'chirilgan joy jim tashlanmasin: odam yozdim deb o'ylaydi.
+    if (dto.location?.trim() && !place.code) {
+      throw new BadRequestException('Bu bosqichda joy so‘ralmaydi');
+    }
+    const fields = {
+      intake: { code: 'intakeLocation', area: 'intakeAreaId' },
+      drying: { code: 'dryingLocation', area: 'dryingAreaId' },
+      rack: { code: 'rackNumber', area: 'rackAreaId' },
+    } as const;
+    const { code, area } = fields[dto.stage];
+    const old = itemPlaceOf(item, item.order);
+    const areaNames = await loadPlaceAreaNames(
+      this.dataSource.manager,
+      companyId,
+    );
+    const label = (
+      areaId: string | null | undefined,
+      value: string | null | undefined,
+    ) => {
+      const name = areaNames({ [area]: areaId })[
+        `${dto.stage}AreaName` as const
+      ];
+      return value ? (name ? `${name}, ${value}` : value) : null;
+    };
     const change = {
-      from: await label(item.dryingAreaId, item.dryingLocation ?? null),
-      to: await label(place.areaId, place.code),
+      from: label(old?.areaId, old?.code),
+      to: label(place.areaId, place.code),
     };
     await this.dataSource.transaction(async (manager) => {
-      await manager.update(
+      const saved = await manager.update(
         OrderItem,
-        { id: item.id, companyId },
-        { dryingLocation: place.code, dryingAreaId: place.areaId },
+        // O'qilgandan beri keyingi ishga olingan bo'lsa yozilmaydi.
+        { id: item.id, companyId, itemStatus: item.itemStatus },
+        { [code]: place.code, [area]: place.areaId },
       );
+      if (!saved.affected) throw moved;
       await this.activityLogService.log(
         {
           orderId: item.orderId,
@@ -1274,14 +1338,12 @@ export class OrderWorkshopService {
           shortId: item.shortId,
           performedById: user.userId,
           performedByRole: user.role,
-          metadata: {
-            changes: { dryingLocation: change },
-          },
+          metadata: { changes: { [code]: change } },
         },
         manager,
       );
     });
-    return { dryingLocation: place.code, dryingAreaId: place.areaId };
+    return place;
   }
 
   /**

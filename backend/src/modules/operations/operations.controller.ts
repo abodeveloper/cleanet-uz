@@ -1,4 +1,11 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -6,6 +13,15 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { OperationsService } from './operations.service';
+
+/** «Buyumlar» va «Joylar»: ofis va tsex xodimi bitta ro'yxatni ko'radi. */
+const ITEM_READERS = [
+  UserRole.COMPANY_ADMIN,
+  UserRole.MANAGER,
+  UserRole.OPERATOR,
+  UserRole.WASHER,
+  UserRole.PACKAGER,
+] as const;
 
 @ApiTags('Operatsiya')
 @ApiBearerAuth()
@@ -39,6 +55,36 @@ export class OperationsController {
   })
   getWorkshopOverview() {
     return this.operationsService.getWorkshopOverview();
+  }
+
+  @Get('workshop/items')
+  @Roles(...ITEM_READERS)
+  @ApiOperation({
+    summary: 'Tsexdagi har buyum: qayerda, kimda, ulguradimi (narxsiz)',
+  })
+  getWorkshopItems(@CurrentUser() user: AuthUser) {
+    return this.operationsService.getWorkshopItems(user);
+  }
+
+  @Get('workshop/items/:itemId')
+  @Roles(...ITEM_READERS)
+  @ApiOperation({
+    summary: 'Bitta buyum: joyi, yo‘li, kim ishlagani (narx va telefonsiz)',
+  })
+  getWorkshopItem(
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.operationsService.getWorkshopItem(itemId, user);
+  }
+
+  @Get('workshop/places')
+  @Roles(...ITEM_READERS)
+  @ApiOperation({
+    summary: 'Tsex joylari sxemasi: qabul, quritish, javon va ombor',
+  })
+  getWorkshopPlaces() {
+    return this.operationsService.getWorkshopPlaces();
   }
 
   @Get('workshop/mine')

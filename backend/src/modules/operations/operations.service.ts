@@ -18,7 +18,7 @@ import {
 } from '../../common/utils/workshop-worker';
 import { workshopStartsOf } from '../../common/utils/workshop-starts.query';
 import { dutyDateOf } from '../driver-tracking/driver-duty';
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   effectiveAssignSource,
   resolveDispatchRules,
@@ -102,6 +102,12 @@ import {
   workshopCatalog,
   workshopDoneToday,
 } from './workshop-overview.query';
+import {
+  loadItemCard,
+  loadItemList,
+  type ItemListData,
+} from './workshop-item-list';
+import { loadPlaceMap } from './workshop-places';
 import { myWorkshop } from './workshop-mine';
 import { lineSignals, type SignalItem } from './workshop-signals';
 import {
@@ -1042,6 +1048,67 @@ export class OperationsService {
   }
 
   /** Xodimning bosh sahifasi: o'zi ishlaydigan bo'limlar (`myWorkshop`). */
+  /** «Buyumlar» va «Joylar»: doska ma'lumotining kerakli qismi (jamoa, tarixsiz). */
+  private async itemListData(user: AuthUser): Promise<ItemListData> {
+    const companyId = this.tenantService.requireCompanyId();
+    const manager = this.itemRepo.manager;
+    const now = new Date();
+    const [lines, { items, pace }] = await Promise.all([
+      companyWashLines(manager, companyId),
+      loadWorkshopItems(manager, companyId, now.getTime()),
+    ]);
+    const { waiting } = workshopStartsOf({
+      items,
+      pace,
+      lines,
+      staff: [],
+      now,
+    });
+    return {
+      companyId,
+      now,
+      lines,
+      items,
+      pace,
+      waiting: new Set(waiting.map((w) => w.item.id)),
+      viewer: {
+        id: user.userId,
+        worker: ![
+          UserRole.COMPANY_ADMIN,
+          UserRole.MANAGER,
+          UserRole.OPERATOR,
+        ].includes(user.role),
+      },
+    };
+  }
+
+  async getWorkshopItems(user: AuthUser) {
+    const data = await this.itemListData(user);
+    const { rows } = await loadItemList(this.itemRepo.manager, data);
+    return {
+      items: rows,
+      lines: data.lines.map(({ id, name }) => ({ id, name })),
+      refreshedAt: data.now.toISOString(),
+    };
+  }
+
+  async getWorkshopItem(itemId: string, user: AuthUser) {
+    const card = await loadItemCard(
+      this.itemRepo.manager,
+      await this.itemListData(user),
+      itemId,
+    );
+    if (!card) throw new NotFoundException('Buyum hozir tsexda emas');
+    return card;
+  }
+
+  getWorkshopPlaces() {
+    return loadPlaceMap(
+      this.itemRepo.manager,
+      this.tenantService.requireCompanyId(),
+    );
+  }
+
   async getMyWorkshop(user: AuthUser) {
     const data = await this.workshopData();
     return myWorkshop(this.itemRepo.manager, user.userId, data, (lineId) =>

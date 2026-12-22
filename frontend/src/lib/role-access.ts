@@ -17,6 +17,7 @@ import {
   LockKeyhole,
   MessagesSquare,
   Send,
+  MapPinned,
   Package,
   ReceiptText,
   Tags,
@@ -428,6 +429,11 @@ export function canAccessWorkshopDepartment(
 }
 
 /** @deprecated use canAccessWorkshopDepartment */
+/** «Buyumlar» va «Joylar» — ofis va tsex xodimi, butun tsex (egasi, 2026-12-23). */
+export function canAccessWorkshopItems(role: UserRole | undefined): boolean {
+  return isWorkshopWorker(role) || canAccessOperationsBoards(role);
+}
+
 export function canAccessWorkshopLocations(
   role: UserRole | undefined,
 ): boolean {
@@ -769,6 +775,12 @@ function workshopNavGroup(
   if (flags?.workshopLines && canAccessOperationsBoards(role)) {
     children.push({ to: '/workshop/overview', labelKey: 'nav.workshopAll', icon: Gauge, badgeKey: 'workshopSignals' });
   }
+  if (flags?.workshopLines && canAccessWorkshopItems(role)) {
+    children.push(
+      { to: '/workshop/items', labelKey: 'nav.workshopItems', icon: Package },
+      { to: '/workshop/places', labelKey: 'nav.workshopPlaces', icon: MapPinned },
+    );
+  }
   if (canAccessIntake(role, perms, allowedActions)) {
     children.push({ to: '/intake', labelKey: 'nav.intake', icon: Inbox, badgeKey: 'intake' });
     if (flags?.logisticsPages === true) {
@@ -810,7 +822,9 @@ function workshopNavGroup(
     });
   }
   if (children.length === 0) return [];
-  return [{ labelKey: 'nav.operations', icon: Factory, children }];
+  // Bo'limsiz korxonada xodimning o'z ishlari ham «Tsex» deb turadi (`workerLineItems`).
+  const own = !canAccessOperationsBoards(role) && flags?.workshopLines?.some((l) => l.id === 'all' && l.steps.length > 1);
+  return [{ labelKey: own ? 'nav.workshopWhole' : 'nav.operations', icon: Factory, children }];
 }
 
 /**
@@ -1472,6 +1486,9 @@ export function canAccessRoute(
     return isWorkshopWorker(role) || canAccessOperationsBoards(role);
   }
   if (pathname.startsWith('/workshop/overview')) return canAccessOperationsBoards(role);
+  if (pathname.startsWith('/workshop/items') || pathname.startsWith('/workshop/places')) {
+    return canAccessWorkshopItems(role);
+  }
   if (pathname.startsWith('/workshop/lines')) return role === 'company_admin';
   if (pathname.startsWith('/workshop/works')) return canAccessItemWorks(role);
   if (pathname.startsWith('/workshop/pack')) {

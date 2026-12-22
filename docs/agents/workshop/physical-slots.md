@@ -206,11 +206,9 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
   field label next to a place name — it read like a different kind of thing. While a required place is missing, the
   reason stands beside the disabled button (`ConfirmDialog` `confirmHint`).
 - **Workshop map per area** (2026-12-10): Sex → Yuvish / Qadoqlash → Joylar showed only the «Umumiy» map —
-  items in other areas were missing from it, and a slot filter mixed «A» of two areas. Now the panel
-  (`WorkshopLocationsPanel`) shows standard segment tabs of the stage's areas when there is more than one,
-  with item counts from `getWorkshopLocationCounts` (`areas`, same filter as the list, so a tab's count matches
-  the opened list). A switched-off area is a tab only while items are still in it. The selected area goes to
-  the map and to the list (`areaId`). One area — no tabs and no list filter.
+  items in other areas were missing from it, and a slot filter mixed «A» of two areas. Since 2026-12-23 the map
+  is the page «Tsex → Joylar» with one card per area ([items-and-places.md](items-and-places.md)); a switched-off
+  area has a card only while items are still in it. `getWorkshopLocationCounts` stays for the frozen mobile app.
 - **Deleting a place moves its items to «Umumiy»** (2026-12-10; `PlaceAreasService.removeArea` clears the
   item's area column, same rule as lines). Before, the items pointed at a missing area and no map showed them;
   `1797600000000-ItemAreaOrphans` cleared those left over. Rejected: refusing to delete a place with items —
