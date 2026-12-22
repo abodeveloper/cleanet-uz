@@ -10,6 +10,8 @@ export interface PaginationMeta {
 export interface PaginatedResponse<T> {
   data: T[];
   meta: PaginationMeta;
+  /** Guruhlangan ro'yxatda har guruhning JAMI soni (sahifaniki emas). */
+  groups?: Record<string, number>;
 }
 
 export const DEFAULT_PAGE_SIZE = 10;

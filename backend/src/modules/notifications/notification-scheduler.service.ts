@@ -46,6 +46,16 @@ import { Customer } from '../../entities/customer.entity';
 import { DomainAuditLog } from '../../entities/domain-audit-log.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { batchStaffNotifications } from './reminder-batch';
+import {
+  lateItems,
+  lateReminder,
+  morningReminder,
+  MORNING_WINDOW_HOURS,
+} from './workshop-start-reminder';
+import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
+import { loadWorkshopStarts } from '../../common/utils/workshop-starts.query';
+import { isWorkingDate } from '../../common/settings/work-calendar';
+import { loadAway } from '../operations/workshop-team';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { NotificationsService } from './notifications.service';
@@ -187,6 +197,7 @@ export class NotificationSchedulerService {
     await this.runSafely('delivery', () => this.deliveryReminders());
     await this.runSafely('storage', () => this.storageRetrievalReminders());
     await this.runSafely('promise', () => this.promiseDeadlineReminders());
+    await this.runSafely('workshopStart', () => this.workshopStartReminders());
     await this.runSafely('followUp', () => this.followUpReminders());
     await this.runSafely('express', () => this.expressReminders());
     await this.runSafely('drying', () => this.dryingReadyReminders());
@@ -1091,6 +1102,99 @@ export class NotificationSchedulerService {
     }));
 
     await this.deliverStaff(order.companyId, inApp);
+  }
+
+  // ===== Tsex xodimi: bugun nimani boshlash kerak =====
+
+  /**
+   * Ertalab — bugungi ro'yxat, kunduzi — hali boshlanmagan buyum (matn va
+   * shartlar `workshop-start-reminder.ts`). Kalit faqat xabar HAQIQATAN
+   * ketganda egallanadi: hali kelmagan yoki bugungi ishi yo'q odam keyingi
+   * tikda yana tekshiriladi.
+   */
+  private async workshopStartReminders(): Promise<void> {
+    const now = new Date();
+    const hour = businessHour(now);
+    const today = businessDateKey(now);
+    // Faqat ishi kutayotgan korxonalar — qolganlarining tsexi o'qilmaydi.
+    const waiting = await this.itemRepo
+      .createQueryBuilder('item')
+      .select('DISTINCT item.company_id', 'companyId')
+      .where('item.itemStatus IN (:...statuses)', {
+        statuses: [OrderLifecycleStatus.QUEUED, OrderLifecycleStatus.WASHED],
+      })
+      .getRawMany<{ companyId: string }>();
+    if (!waiting.length) return;
+    const companyIds = waiting.map((w) => w.companyId);
+    const timings = await this.timings.forCompanies(companyIds);
+    for (const companyId of companyIds) {
+      const from =
+        timings.get(companyId)?.[COMPANY_TIMINGS.DAY_REMINDER_HOUR] ?? 9;
+      if (hour < from) continue;
+      await this.runSafely(`workshopStart:${companyId}`, () =>
+        this.workshopStartFor(companyId, {
+          now,
+          today,
+          morning: hour < from + MORNING_WINDOW_HOURS,
+          // Ertalabki xabar ketidan darrov ikkinchisi kelmasin.
+          late: hour > from,
+        }),
+      );
+    }
+  }
+
+  private async workshopStartFor(
+    companyId: string,
+    at: { now: Date; today: string; morning: boolean; late: boolean },
+  ): Promise<void> {
+    const { manager } = this.itemRepo;
+    const starts = await loadWorkshopStarts(manager, companyId, at.now);
+    if (!isWorkingDate(starts.pace.clock.calendar, at.today)) return;
+    const keyOf = (kind: 'Today' | 'Late', userId: string) =>
+      `workshop${kind}:${userId}:${at.today}`;
+    const sent = new Set(
+      starts.staff.length
+        ? (
+            await this.reminderRepo.find({
+              where: {
+                companyId,
+                reminderKey: In(
+                  starts.staff.flatMap((w) => [
+                    keyOf('Today', w.id),
+                    keyOf('Late', w.id),
+                  ]),
+                ),
+              },
+            })
+          ).map((r) => r.reminderKey)
+        : [],
+    );
+    const away = await loadAway(manager, companyId, starts.staff, at.now);
+    const places = await loadPlaceAreaNames(manager, companyId);
+    const inApp: RoutedNotification[] = [];
+    for (const { id } of starts.staff) {
+      if (away.has(id)) continue;
+      const own = starts.forWorker(id);
+      const morning =
+        at.morning && !sent.has(keyOf('Today', id))
+          ? morningReminder(id, own, places)
+          : null;
+      if (morning) {
+        if (await this.claim(companyId, keyOf('Today', id))) {
+          inApp.push(morning);
+        }
+        // Bir tikda ikkalasi emas: ro'yxat hozirgina aytildi.
+        continue;
+      }
+      const late =
+        at.late && !sent.has(keyOf('Late', id))
+          ? lateReminder(id, lateItems(own.waiting, at.now), at.now)
+          : null;
+      if (late && (await this.claim(companyId, keyOf('Late', id)))) {
+        inApp.push(late);
+      }
+    }
+    if (inApp.length) await this.deliverStaff(companyId, inApp);
   }
 
   // ===== Qayta qo'ng'iroq vaqti keldi =====

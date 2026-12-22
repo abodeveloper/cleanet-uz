@@ -14,6 +14,9 @@ import { getErrorMessage } from '@/lib/app-toast';
 
 export interface PaginatedListRenderContext {
   rowOffset: number;
+  groups?: Record<string, number>;
+  limit: number;
+  goToPage: (page: number) => void;
 }
 
 interface PaginatedListViewProps<T> {
@@ -87,9 +90,10 @@ function ListBody<T>({
   query,
 }: PaginatedListViewProps<T> & { query: ReturnType<typeof usePaginatedQuery<T>> }) {
   const { t } = useTranslation();
-  const { data, meta, page, limit, isLoading, isFetching, error, goToPage, setLimit } = query;
+  const { data, meta, groups, page, limit, isLoading, isFetching, error, goToPage, setLimit } = query;
 
   const rowOffset = (page - 1) * limit;
+  const context: PaginatedListRenderContext = { rowOffset, groups, limit, goToPage };
   const isPhone = useMediaQuery('(max-width: 639px)');
 
   // Toolbar barcha holatlarda daraxtning BIR XIL joyida — fokus saqlansin.
@@ -173,16 +177,16 @@ function ListBody<T>({
     ) : null;
 
   if (toolbar) {
-    return inToolbarCard(children(data, { rowOffset }), footer, true);
+    return inToolbarCard(children(data, context), footer, true);
   }
 
   return (
     <div className="space-y-4">
       {bare ? (
-        children(data, { rowOffset })
+        children(data, context)
       ) : (
         <Card className="overflow-hidden shadow-[var(--shadow-card)]">
-          <CardContent className="p-0">{children(data, { rowOffset })}</CardContent>
+          <CardContent className="p-0">{children(data, context)}</CardContent>
         </Card>
       )}
       {footer}

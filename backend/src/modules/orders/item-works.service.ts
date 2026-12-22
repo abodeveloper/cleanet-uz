@@ -41,6 +41,12 @@ import {
   stepReadyAt,
   workSpan,
 } from '../../common/utils/item-step.util';
+import { startOfItem } from '../../common/utils/item-start.query';
+import {
+  sortByStart,
+  startView,
+  type ItemStart,
+} from '../../common/utils/item-start.util';
 import { applyQueueRankOrder } from '../../common/utils/order-queue-rank.util';
 import { loadWorkshopPace } from '../../common/utils/workshop-pace.query';
 import {
@@ -94,6 +100,8 @@ type Pending = {
   drying: boolean;
   /** Shu ish qachondan beri kutyapti: qurigan yoki oldingi ish tugagan payt. */
   since: Date | null;
+  /** Qachongacha boshlash kerak — tartib va kartadagi sabab. */
+  start: ItemStart;
 };
 
 const sideOf = (leg: string) => (leg === 'before_wash' ? 'wash' : 'pack');
@@ -129,6 +137,8 @@ export class ItemWorksService {
       .andWhere(
         `(${ITEM_STEP_SQL.before_work} OR ${ITEM_STEP_SQL.after_work} OR ${DRYING_FOR_SQL.work})`,
       );
+    // Faqat chegaradan oshganda qaysilari qolishini hal qiladi; ko'rinadigan
+    // tartib — pastda, `sortByStart`.
     applyQueueRankOrder(qb).addOrderBy('item.createdAt', 'ASC');
     const items = await qb.take(QUEUE_LIMIT).getMany();
     if (!items.length) return [];
@@ -140,7 +150,7 @@ export class ItemWorksService {
       ? await workAccess(manager, companyId)
       : null;
     const pace = await loadWorkshopPace(manager, companyId);
-    return items.flatMap((item) => {
+    const found = items.flatMap((item) => {
       const own = rows.filter((r) => r.orderItemId === item.id);
       const required = requiredWorks(
         item.serviceId,
@@ -177,10 +187,37 @@ export class ItemWorksService {
       const since = stepReadyAt(item, sideOf(work.leg), own);
       const path = itemPathOf(item, required, own, item.service.dryingMinutes);
       const next = nextJobOf(work.leg as WorkshopLeg, required, own, work.id);
-      return mine
-        ? [{ item, work, row, last, stuck, usual, drying, since, path, next }]
-        : [];
+      if (!mine) return [];
+      const start = startOfItem({
+        item,
+        order: item.order,
+        service: item.service,
+        required,
+        works: own,
+        pace,
+      });
+      return [
+        {
+          item,
+          work,
+          row,
+          last,
+          stuck,
+          usual,
+          drying,
+          since,
+          path,
+          next,
+          start,
+        },
+      ];
     });
+    return sortByStart(found, ({ item, start }) => ({
+      start,
+      order: item.order,
+      isRewash: item.isRewash,
+      shortId: item.shortId,
+    }));
   }
 
   /** Menyu: sahifa kerakmi va belgidagi son. */
@@ -254,6 +291,7 @@ export class ItemWorksService {
           since,
           path,
           next,
+          start,
         }) => ({
           ...this.card(item, areaNames(item)),
           // «Joyini yozish» — quriyotgan buyumning o'rni kartaning o'zida.
@@ -273,6 +311,7 @@ export class ItemWorksService {
           last,
           since,
           drying,
+          start: startView(start),
           washedAt: item.washedAt ?? null,
           dryReadyAt: dryReadyAtOf(item, 0),
           startedAt: row?.startedAt ?? null,

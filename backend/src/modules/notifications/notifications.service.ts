@@ -28,6 +28,26 @@ interface ListParams {
   unreadOnly?: boolean;
 }
 
+/**
+ * Xodimga havola tugmasi. Telegram faqat https manzilni qabul qiladi — aks
+ * holda butun xabar rad etilardi, shuning uchun lokalda tugmasiz ketadi.
+ */
+export function staffLinkButton(
+  routed: Pick<RoutedNotification, 'button' | 'data'>,
+): { replyMarkup?: unknown } {
+  const base = process.env.FRONTEND_URL?.trim().replace(/\/+$/, '');
+  const url = routed.data?.url;
+  if (!routed.button || typeof url !== 'string' || !url.startsWith('/')) {
+    return {};
+  }
+  if (!base?.startsWith('https://')) return {};
+  return {
+    replyMarkup: {
+      inline_keyboard: [[{ text: routed.button, url: base + url }]],
+    },
+  };
+}
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -302,6 +322,7 @@ export class NotificationsService {
         recipientId: routed.recipientId,
         type: routed.type,
         topic,
+        ...staffLinkButton(routed),
       },
     });
   }

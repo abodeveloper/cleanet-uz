@@ -39,6 +39,7 @@ import { OrdersService } from './orders.service';
 import { ItemWorksController } from './item-works.controller';
 import { ItemWorksService } from './item-works.service';
 import { WorkshopLinesService } from './workshop-lines.service';
+import { WorkshopTodayService } from './workshop-today.service';
 import { RoutingService } from '../driver-tracking/routing.service';
 
 @Module({
@@ -77,6 +78,7 @@ import { RoutingService } from '../driver-tracking/routing.service';
     OrderLabelService,
     ItemWorksService,
     WorkshopLinesService,
+    WorkshopTodayService,
     OrdersService,
     DriverTripService,
     DriverRouteService,

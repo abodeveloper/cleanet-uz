@@ -78,10 +78,10 @@ export const loadWorkshopStaff = (
  * yuritilmasa bo'sh — tizim bilmagan narsasini aytmaydi. Ish boshlanishidan oldin
  * hech kim «yo'q» emas (`not_yet`).
  */
-async function loadAway(
+export async function loadAway(
   manager: EntityManager,
   companyId: string,
-  staff: WorkshopStaff[],
+  staff: Pick<WorkshopStaff, 'id' | 'role' | 'attendanceSchedule'>[],
   now: Date,
 ): Promise<Set<string>> {
   const company = await manager.findOne(Company, {

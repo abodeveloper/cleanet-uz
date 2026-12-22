@@ -143,6 +143,7 @@ import { DryingStatus } from "./DryingStatus";
 import { WetTimeFooter } from "./DryingTime";
 import { dryingState, dryingTimeKey } from "./drying-state";
 import { ItemPathRow } from "./ItemPathRow";
+import { StartReason } from "./StartReason";
 import { useNextJob } from "./useNextJob";
 
 export function QueueItemCard({
@@ -908,6 +909,7 @@ export function QueueItemCard({
             />
           </div>
         </div>
+        <StartReason start={item.start} />
         <ItemPathRow path={item.path} />
         {orderProgressView ? (
           <OrderItemProgress view={orderProgressView} />

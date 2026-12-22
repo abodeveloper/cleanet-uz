@@ -21,11 +21,13 @@ import { dryingState, dryingTimeKey } from '@/pages/tasks/drying-state';
 import { DryingPlaceRow } from '@/pages/tasks/DryingPlace';
 import { DryingStatus } from '@/pages/tasks/DryingStatus';
 import { ItemPathRow } from '@/pages/tasks/ItemPathRow';
+import { StartReason } from '@/pages/tasks/StartReason';
 import { TaskCardFooter } from '@/pages/tasks/TaskCardFooter';
 import { InfoPanel, InfoRow, OrderBadges, TaskCardOrderRef, TaskCardSubject } from '@/pages/tasks/taskCardParts';
 import { phoneFourTabs, taskMainTabsCountBadge, taskMainTabsList, taskMainTabsShell, taskMainTabsTrigger } from '@/pages/tasks/TaskTabStyles';
 import { useNextJob } from '@/pages/tasks/useNextJob';
 import { useAuthStore } from '@/stores/auth-store';
+import { StartGroups } from './StartGroups';
 import { inLine, minutesSince } from './work-facts';
 
 /**
@@ -89,7 +91,9 @@ export function WorkQueueStep({
       {tabs.map(({ value, items: list }) => (
         <TabsContent key={value} value={value} className="mt-5 space-y-4">
           {list.length ? (
-            list.map((i) => <WorkCard key={`${i.itemId}:${i.workId}`} item={i} mine={i.workerId === me} handPath={handPath} onStarted={() => setTab('active')} />)
+            <StartGroups<ItemWork | DoneItemWork> items={list} startOf={(i) => (value === 'queue' && 'start' in i ? i.start : undefined)}>
+              {(i) => <WorkCard key={`${i.itemId}:${i.workId}`} item={i} mine={i.workerId === me} handPath={handPath} onStarted={() => setTab('active')} />}
+            </StartGroups>
           ) : (
             <EmptyState
               title={t(`itemWorks.emptyTabs.${value}.title`, { name: name.toLowerCase() })}
@@ -171,6 +175,7 @@ export function WorkCard({
             <TaskCardOrderRef orderNumber={item.orderNumber} customerName={item.customerName ?? '—'} orderHref={`/orders/${item.orderId}`} />
           </div>
         </div>
+        {open && !open.startedAt && !drying ? <StartReason start={open.start} /> : null}
         <ItemPathRow path={open?.path} />
       </CardHeader>
       <CardContent className="space-y-3">
