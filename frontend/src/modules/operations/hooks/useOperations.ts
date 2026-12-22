@@ -48,3 +48,29 @@ export function useMyWorkshop() {
     refetchInterval: REFETCH_MS,
   });
 }
+
+/** «Buyumlar» va «Joylar» bitta ro'yxatdan sanaydi: ikki sahifadagi son farq qilmasin. */
+export function useWorkshopItems() {
+  return useQuery({
+    queryKey: [KEY, 'workshop', 'items'],
+    queryFn: () => operationsApi.workshopItems(),
+    placeholderData: (prev) => prev,
+    refetchInterval: REFETCH_MS,
+  });
+}
+
+export function useWorkshopItem(id: string) {
+  return useQuery({
+    queryKey: [KEY, 'workshop', 'items', id],
+    queryFn: () => operationsApi.workshopItem(id),
+    enabled: !!id,
+    refetchInterval: REFETCH_MS,
+  });
+}
+
+export function useWorkshopPlaces() {
+  return useQuery({
+    queryKey: [KEY, 'workshop', 'places'],
+    queryFn: () => operationsApi.workshopPlaces(),
+  });
+}

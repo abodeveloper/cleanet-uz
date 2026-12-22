@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { ScanLine } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { HintTooltip } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
+import { canAccessRoute } from '@/lib/role-access';
 import { useCompanyBranding } from '@/modules/companies';
 import { useLabelLookup } from '@/modules/item-labels';
+import { useAuthStore } from '@/stores/auth-store';
 import { CameraScanDialog } from './CameraScanDialog';
 import { ItemFoundDialog } from './ItemFoundDialog';
 
@@ -16,6 +19,9 @@ export function ItemScanButton() {
   const { t } = useTranslation();
   const { data: branding } = useCompanyBranding();
   const lookup = useLabelLookup();
+  const navigate = useNavigate();
+  const role = useAuthStore((s) => s.user?.role);
+  const toWorkshopPage = canAccessRoute(role, '/workshop/items') && !canAccessRoute(role, '/orders/:orderId/items/:itemId');
   const [open, setOpen] = useState(false);
   const [foundId, setFoundId] = useState<string | null>(null);
   if (branding?.itemLabelsEnabled !== true) return null;
@@ -39,7 +45,9 @@ export function ItemScanButton() {
         onSubmit={async (code, method) => {
           const found = await lookup.mutateAsync({ code, method });
           setOpen(false);
-          setFoundId(found.itemId);
+          // Tsex xodimi va operatorga to'liq ma'lumot yopiq: oyna «topilmadi» deb qolardi.
+          if (toWorkshopPage) navigate(`/workshop/items/${found.itemId}`);
+          else setFoundId(found.itemId);
           return found;
         }}
       />

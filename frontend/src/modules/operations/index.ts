@@ -23,6 +23,13 @@ export type {
   DriverPresence,
   LogisticsAttentionItem,
   LogisticsDemand,
+  ItemPlaceStage,
+  PlaceMapArea,
+  PlaceStage,
+  WorkshopItemPage,
+  WorkshopItemRow,
+  WorkshopItems,
+  WorkshopPlaceMap,
 } from './api/operations.api';
 export type { LogisticsFailedVisit } from './api/operations.api';
 export {
@@ -47,7 +54,15 @@ export {
   type DriverNow,
   type SignalState,
 } from './logistics-board';
-export { useLogisticsOps, useMyWorkshop, useWorkshopOps, useWorkshopOverview } from './hooks/useOperations';
+export {
+  useLogisticsOps,
+  useMyWorkshop,
+  useWorkshopItem,
+  useWorkshopItems,
+  useWorkshopOps,
+  useWorkshopOverview,
+  useWorkshopPlaces,
+} from './hooks/useOperations';
 export {
   deskAttention,
   deskRows,
@@ -81,3 +96,16 @@ export {
   type DayTab,
   type SolveOptions,
 } from './workshop-day';
+export {
+  ITEM_TABS,
+  inItemTab,
+  itemDueText,
+  itemPlaceText,
+  itemStateText,
+  itemWhoText,
+  matchesItem,
+  placeAreaLabel,
+  type ItemFormat,
+  type ItemTab,
+} from './workshop-items';
+export { buildPlaceStage, itemsInSlot, placedCount, type PlaceAreaView } from './workshop-places';

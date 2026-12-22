@@ -20,9 +20,7 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
       .replace(/^\s*\/\/.*$/gm, '');
 
   const webPage = codeOf(join(__dirname, 'WorkshopLinePage.tsx'));
-  const webLoc = codeOf(
-    join(__dirname, 'workshop/WorkshopLocationsPanel.tsx'),
-  );
+  const webPlaces = codeOf(join(__dirname, 'WorkshopPlacesPage.tsx'));
   const mobile = codeOf(
     join(
       __dirname,
@@ -32,8 +30,9 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
   const roleAccess = codeOf(join(__dirname, '../lib/role-access.ts'));
 
   it('web: joylar sarlavha tugmasi, ish asosiy', () => {
-    expect(webPage).toContain('view.stock.');
-    expect(webPage).toContain('WorkshopLocationsPanel');
+    expect(webPage).toContain('/workshop/places');
+    // Eski havola (`?view=locations`) yangi sahifaga olib boradi.
+    expect(webPage).toContain("=== 'locations'");
   });
 
   it('web: ofis bo‘lim sahifasida kuzatadi, tayinlash faqat rahbarda', () => {
@@ -52,12 +51,8 @@ describe('sex bo‘limlari — yuvish / qadoqlash', () => {
     expect(line('ItemChip.tsx')).toContain('durationMinutes');
   });
 
-  it('web joylar: yuvishda drying+intake, qadoqlashda javon', () => {
-    expect(webLoc).toContain('WASH_SECTIONS');
-    expect(webLoc).toContain('PACK_SECTIONS');
-    expect(webLoc).toContain('drying');
-    expect(webLoc).toContain('packaging_rack');
-    expect(webLoc).toContain('intake');
+  it('web joylar: bitta sahifada qabul, quritish, javon va ombor (2026-12-23)', () => {
+    expect(webPlaces).toContain("['intake', 'drying', 'rack', 'warehouse']");
   });
 
   it('mobil: zaxira sarlavha tugmasi', () => {
@@ -126,6 +121,25 @@ describe('bo‘lim menyusi — Asosiy, Yuvish, Qadoqlash alohida (egasi, 2026-12
     expect(canAccessRoute('driver', '/workshop/overview')).toBe(false);
   });
 
+  it('«Buyumlar» va «Joylar» — ofis va tsex xodimiga, faqat webda', () => {
+    const both = ['/workshop/items', '/workshop/places'];
+    expect(office([rotor]).slice(1, 3).map((i) => i.to)).toEqual(both);
+    for (const role of ['company_admin', 'manager', 'operator', 'washer', 'packager'] as const)
+      for (const to of [...both, '/workshop/items/42']) expect(canAccessRoute(role, to)).toBe(true);
+    for (const role of ['driver', 'cashier', 'on_site_washer'] as const)
+      expect(canAccessRoute(role, '/workshop/items')).toBe(false);
+    // To'liq sahifa (narx, telefon) xodimga ochilmaydi.
+    expect(canAccessRoute('washer', '/orders/1/items/2')).toBe(false);
+    const group = (lines?: (typeof rotor)[]) =>
+      (nav('washer', lines) as unknown as { labelKey?: string; children?: Item[] }[]).find((i) =>
+        i.children?.some((c) => c.to === '/workshop/items'),
+      );
+    expect(group([rotor])?.labelKey).toBe('nav.operations');
+    // Bo'limsiz korxonada xodimning o'z ishlari ham «Tsex» — ikkitasi bir xil bo'lmasin.
+    expect(group([{ ...rotor, id: 'all' }])?.labelKey).toBe('nav.workshopWhole');
+    expect(group()).toBeUndefined();
+  });
+
   it('«Asosiy» ichki sahifada yonib turmaydi', () => {
     const [main] = office([rotor]).find((i) => i.children)!.children as unknown as [{ to: string; excludeActivePaths: string[] }];
     expect(isNavItemActive(main.to, '/workshop/line/rotor', main.excludeActivePaths)).toBe(true);
@@ -140,10 +154,10 @@ describe('bo‘lim menyusi — Asosiy, Yuvish, Qadoqlash alohida (egasi, 2026-12
   it('xodim: bitta ishi — o‘zi turadi; ishi ko‘p bo‘lsa guruh, telefonda bitta band, birinchisi «Qo‘limda»; «Asosiy» yo‘q', () => {
     const washOnly = { ...rotor, steps: [step('wash', 'wash')] };
     expect(nav('washer', [washOnly]).map((i) => i.to)).toContain('/workshop/line/rotor/wash');
-    expect(nav('washer', [washOnly]).some((i) => i.children)).toBe(false);
+    expect(nav('washer', [washOnly]).some((i) => i.mobileItem)).toBe(false);
     const groups = (lines: (typeof rotor)[]) =>
       nav('washer', lines)
-        .filter((i) => i.children)
+        .filter((i) => i.mobileItem)
         .map((g) => [g.label, g.mobileItem?.to, g.children!.map((c) => c.to.split('/').pop())]);
     expect(groups([rotor])).toEqual([['Rotor', '/workshop/line/rotor', ['hand', 'wash', 'pack']]]);
     expect(groups([rotor, nozik])).toEqual([

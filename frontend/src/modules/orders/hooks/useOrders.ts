@@ -1124,6 +1124,20 @@ export function useSetDryingPlace() {
   });
 }
 
+/** Joyi yozilmagan buyum: qabul, quritish yoki javon. */
+export function useSetItemPlace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, ...data }: { itemId: string; stage: 'intake' | 'drying' | 'rack'; location: string; areaId: string }) =>
+      ordersApi.setItemPlace(itemId, data),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.itemPlaceSaved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useUndoWashStart() {
   const queryClient = useQueryClient();
   return useMutation({

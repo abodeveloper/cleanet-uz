@@ -1,4 +1,6 @@
 import type { TimeWindowKind } from '@/modules/orders/utils/time-window';
+import type { ItemPathStep } from '@/modules/orders/types/order.types';
+import type { SlotLayout } from '@/modules/orders/utils/slot-layouts';
 import { api } from '@/api';
 import type { BoardVisit } from '@/modules/driver-tracking/utils/order-visit';
 
@@ -525,7 +527,89 @@ export type MyWorkshop = {
   }[];
 };
 
+/** Buyum turadigan joy: bosqichi (`place-areas.ts`) yoki ombor. */
+export type PlaceStage = 'intake' | 'drying' | 'rack';
+export type ItemPlaceStage = PlaceStage | 'warehouse';
+
+/** «Buyumlar» qatori. Narx va mijoz telefoni serverdan kelmaydi: tsex xodimi ham o'qiydi. */
+export type WorkshopItemRow = {
+  itemId: string;
+  shortId: string;
+  orderId: string;
+  orderNumber: number;
+  customerName: string | null;
+  kindName: string;
+  itemKind: string | null;
+  lineId: string;
+  group: 'waiting' | 'active' | 'drying' | 'ready';
+  step: ItemStep | null;
+  workName: string | null;
+  started: boolean;
+  dryUntil: string | null;
+  status: string;
+  placeStage: ItemPlaceStage | null;
+  place: { stage: ItemPlaceStage; areaId: string; areaName: string | null; code: string } | null;
+  /** Joyi yozilmagan: qaysi joylardan tanlasa bo'ladi. */
+  askPlace: { id: string; name: string; mode: 'off' | 'optional' | 'required' }[] | null;
+  who: {
+    kind: 'active' | 'washed' | 'packed';
+    people: { name: string; avatarUrl: string | null }[];
+    /** `null` — hamkasb qancha ushlab turgani xodimga aytilmaydi. */
+    since: string | null;
+  } | null;
+  waitingSince: string | null;
+  isUrgent: boolean;
+  deadlineAt: string | null;
+  due: WorkshopOrderRow['due'];
+  state: OrderState;
+};
+
+export type WorkshopItems = {
+  items: WorkshopItemRow[];
+  lines: { id: string; name: string }[];
+  refreshedAt: string;
+};
+
+export type WorkshopItemPage = WorkshopItemRow & {
+  path: ItemPathStep[];
+  measure: {
+    unitType: 'sq_meter' | 'piece' | 'kg' | null;
+    quantity: number | null;
+    area: string | null;
+    width: string | null;
+    length: string | null;
+  };
+  isRewash: boolean;
+  washers: string[];
+  washedAt: string | null;
+  packagers: string[];
+  packagedAt: string | null;
+  trace: {
+    intakeLocation: string | null;
+    dryingLocation: string | null;
+    rackNumber: string | null;
+    intakeAreaName: string | null;
+    dryingAreaName: string | null;
+    rackAreaName: string | null;
+  };
+  siblings: { kindName: string; count: number }[];
+};
+
+export type PlaceMapArea = {
+  id: string;
+  /** `null` — «Umumiy»: nomi ekranda tarjima qilinadi. */
+  name: string | null;
+  mode: 'off' | 'optional' | 'required';
+  active: boolean;
+  layout: SlotLayout & { names: string[]; express: string[] };
+  lines: string[];
+};
+export type WorkshopPlaceMap = { stages: { stage: ItemPlaceStage; areas: PlaceMapArea[] }[] };
+
 export const operationsApi = {
+  workshopItems: () => api.get<WorkshopItems>('/operations/workshop/items').then((r) => r.data),
+  workshopItem: (id: string) => api.get<WorkshopItemPage>(`/operations/workshop/items/${id}`).then((r) => r.data),
+  workshopPlaces: () => api.get<WorkshopPlaceMap>('/operations/workshop/places').then((r) => r.data),
   myWorkshop: () => api.get<MyWorkshop>('/operations/workshop/mine').then((r) => r.data),
   workshopOverview: () => api.get<WorkshopOverview>('/operations/workshop/overview').then((r) => r.data),
   logistics: () => api.get<LogisticsReport>('/operations/logistics').then((r) => r.data),

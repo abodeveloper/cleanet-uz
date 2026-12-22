@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, Droplets, Hand, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
+import { Droplets, Hand, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { queryKeys } from '@/api';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
@@ -19,7 +19,6 @@ import { OfficeBoard } from './workshop/line/OfficeBoard';
 import { WorkerQueue } from './workshop/line/WorkerQueue';
 import { WorkQueueStep } from './workshop/line/WorkQueueStep';
 import { WorkStep } from './workshop/line/WorkStep';
-import { WorkshopLocationsPanel } from './workshop/WorkshopLocationsPanel';
 
 const ICON = { wash: Droplets, pack: Package, work: Shirt } as const;
 
@@ -184,10 +183,12 @@ function StepPage({
   office: boolean;
 }) {
   const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
-  const places = params.get('view') === 'locations';
+  const [params] = useSearchParams();
+  const placesPath = `/workshop/places${step.kind === 'pack' ? '?stage=rack' : ''}`;
   const handPath = !office && hasHand(line) ? workshopLinePath(line.id, HAND_STEP) : undefined;
   const name = lineName(line, t);
+  // Eski havola: joylar 2026-12-23 da «Joylar» sahifasiga ko'chdi.
+  if (params.get('view') === 'locations') return <Navigate to={placesPath} replace />;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -198,9 +199,9 @@ function StepPage({
           step.kind === 'work'
             ? null
             : {
-                label: t(places ? 'tasks.workshopLocations.view.work' : `tasks.workshopLocations.view.stock.${step.kind}`),
-                icon: places ? ClipboardList : MapPinned,
-                onClick: () => setParams(places ? {} : { view: 'locations' }),
+                label: t('nav.workshopPlaces'),
+                icon: MapPinned,
+                to: placesPath,
                 outline: true,
               }
         }
@@ -229,9 +230,7 @@ function StepPage({
       ) : (
         <>
           <IncentiveStrip metrics={[step.kind === 'wash' ? 'washed_area' : 'packed_area']} />
-          {places ? (
-            <WorkshopLocationsPanel department={step.kind} />
-          ) : office ? (
+          {office ? (
             <OfficeBoard lineId={line.id} side={step.kind} step={step} />
           ) : (
             <WorkerQueue lineId={line.id} side={step.kind} step={step} handPath={handPath} />

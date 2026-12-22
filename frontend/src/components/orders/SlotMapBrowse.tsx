@@ -21,10 +21,11 @@ interface SlotMapBrowseProps {
 }
 
 /**
- * JOY XARITASI — faqat KO‘RISH / FILTRLASH.
+ * JOY XARITASI — faqat KO‘RISH / FILTRLASH (maket `2026-12-22-buyumlar-joylar`).
  *
- * Ranglar bitta oilada (primary): bo‘sh — chiziqli, band — yumshoq
- * to‘ldirish + son, tanlangan — primary. Tezkor joy — faqat sariq nuqta.
+ * Katakda kod va son so‘z bilan: «A», «3 ta». Tanlangani qora, bo‘shi chiziqli,
+ * tezkor joyda sariq nuqta. Avvalgi yashil to‘ldirish va burchakdagi son rad
+ * etildi (egasi, 2026-12-23): har katak yashil bo‘lib, tanlangani ko‘rinmasdi.
  */
 export function SlotMapBrowse({
   map,
@@ -62,47 +63,25 @@ export function SlotMapBrowse({
             : t("rackPicker.free")
         }
         className={cn(
-          "relative flex h-16 shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-2xl border text-xs transition-all duration-200",
+          "relative flex h-16 shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-lg border transition-colors",
           // Tashqaridagisi erkin matn bo'lishi mumkin (50 belgi) — kesiladi.
           outsideSlot ? "min-w-16 max-w-40 px-2.5" : cellWidth,
-          "disabled:opacity-50 motion-safe:active:scale-95",
+          "disabled:opacity-50",
           isSelected
-            ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 ring-2 ring-primary/25 ring-offset-2 ring-offset-background"
-            : outsideSlot
-              ? "border-border bg-muted/60 text-foreground hover:bg-muted"
-              : filled
-                ? "border-primary/25 bg-primary/10 text-foreground hover:bg-primary/15 dark:border-primary/35 dark:bg-primary/15"
-                : "border-dashed border-border/70 bg-muted/20 text-muted-foreground hover:border-border hover:bg-muted/40",
+            ? "border-foreground bg-foreground text-background dark:border-white/20 dark:bg-white/15 dark:text-foreground"
+            : filled
+              ? "border-border bg-muted/50 text-foreground hover:bg-muted"
+              : "border-dashed border-border bg-transparent text-muted-foreground hover:bg-muted/40",
         )}
       >
         {express ? (
-          <span
-            aria-hidden
-            className="absolute left-1.5 top-1.5 size-2 rounded-full bg-amber-500 shadow-sm shadow-amber-500/40"
-          />
+          <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-amber-500" />
         ) : null}
-        {filled && !isSelected ? (
-          <span
-            aria-hidden
-            className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold tabular-nums text-primary-foreground shadow-sm"
-          >
-            {slot.itemCount}
-          </span>
-        ) : null}
-        <span className={cn("max-w-full truncate font-bold tracking-tight", slot.code.length > 4 ? "text-sm" : "text-base")}>
+        <span className={cn("max-w-full truncate font-semibold", slot.code.length > 4 ? "text-sm" : "text-base")}>
           {slot.code}
         </span>
-        <span
-          className={cn(
-            "mt-0.5 text-[10px] font-medium leading-none",
-            isSelected ? "text-primary-foreground/85" : "opacity-70",
-          )}
-        >
-          {filled
-            ? isSelected
-              ? t("rackPicker.itemCountShort", { count: slot.itemCount })
-              : t("tasks.workshopLocations.slotOccupied")
-            : t("rackPicker.free")}
+        <span className={cn("text-xs leading-none", isSelected ? "opacity-85" : "text-muted-foreground")}>
+          {filled ? t("workshopPlaces.slot", { count: slot.itemCount }) : t("workshopPlaces.free")}
         </span>
       </button>
     );
@@ -111,17 +90,15 @@ export function SlotMapBrowse({
   if (!configured) {
     if (outside.length === 0) {
       return (
-        <p className="rounded-2xl border border-dashed border-border/70 bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
-          {t("tasks.workshopLocations.mapUnconfigured")}
-        </p>
+        <p className="text-sm text-muted-foreground">{t("workshopPlaces.freeText")}</p>
       );
     }
     return (
       <div className="space-y-3">
-        <p className="text-xs text-muted-foreground">
-          {t("tasks.workshopLocations.mapFreeText")}
+        <p className="text-sm text-muted-foreground">
+          {t("workshopPlaces.freeText")}
         </p>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2">
           {outside.map((slot) => renderSlot(slot, true))}
         </div>
       </div>
@@ -131,15 +108,15 @@ export function SlotMapBrowse({
   return (
     <div className="space-y-3">
       {linear ? (
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2">
           {slotList(map).map((slot) => renderSlot(slot))}
         </div>
       ) : (
         <div className="overflow-x-auto pb-1">
-          <div className="inline-flex min-w-full flex-col gap-2.5">
+          <div className="inline-flex min-w-full flex-col gap-2">
             {slotRows(map).map((slots, rowIndex) => (
-              <div key={rowIndex} className="flex items-center gap-2.5">
-                <span className="flex w-7 shrink-0 items-center justify-center text-xs font-bold text-muted-foreground/80">
+              <div key={rowIndex} className="flex items-center gap-2">
+                <span className="flex w-7 shrink-0 items-center justify-center text-sm font-semibold text-muted-foreground">
                   {slotRowLabel(rowIndex)}
                 </span>
                 {slots.map((slot) => renderSlot(slot))}
@@ -150,21 +127,21 @@ export function SlotMapBrowse({
       )}
 
       {hasExpress ? (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <span
             aria-hidden
-            className="inline-block size-2 rounded-full bg-amber-500 shadow-sm shadow-amber-500/40"
+            className="size-2 shrink-0 rounded-full bg-amber-500"
           />
           {t("rackPicker.expressLegend")}
         </p>
       ) : null}
 
       {outside.length > 0 ? (
-        <div className="space-y-2 border-t border-border/50 pt-3">
+        <div className="space-y-2 border-t border-divider pt-3">
           <p className="text-xs font-medium text-muted-foreground">
-            {t("tasks.workshopLocations.outsideTitle")}
+            {t("workshopPlaces.outside")}
           </p>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {outside.map((slot) => renderSlot(slot, true))}
           </div>
         </div>
