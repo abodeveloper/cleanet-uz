@@ -9,6 +9,10 @@ export type {
   WorkshopKindRow,
   WorkshopOrderRow,
   WorkshopOverview,
+  MyWorkshop,
+  MyWorkshopItem,
+  MyWorkshopLine,
+  MyWorkshopOrder,
   LineSignal,
   OrderSignal,
   OrderCellState,
@@ -42,7 +46,7 @@ export {
   type DriverNow,
   type SignalState,
 } from './logistics-board';
-export { useLogisticsOps, useWorkshopOps, useWorkshopOverview } from './hooks/useOperations';
+export { useLogisticsOps, useMyWorkshop, useWorkshopOps, useWorkshopOverview } from './hooks/useOperations';
 export {
   deskAttention,
   deskRows,
@@ -63,6 +67,7 @@ export {
   cellBadge,
   lineSignalRow,
   orderSignalRow,
+  stepText,
   type AttentionIcon,
   type AttentionRow,
 } from './workshop-attention';

@@ -422,7 +422,67 @@ export type WorkshopReport = {
   refreshedAt: string;
 };
 
+/** Xodim bosh sahifasi: o'z bo'limlari. Narx, telefon va hamkasb vaqti serverdan kelmaydi. */
+export type MyWorkshopLine = {
+  id: string;
+  name: string | null;
+  /** Shu xodimga berilgan bosqichlar. */
+  mine: ItemStep[];
+  steps: Record<ItemStep, number>;
+  oldest: Partial<Record<ItemStep, number>>;
+  late: Partial<Record<ItemStep, number>>;
+  drying: { soon: number; nextMinutes: number | null };
+  doneToday: { wash: number; pack: number };
+  hasWork: boolean;
+  works: { name: string; stepKey: string }[];
+  waiting: { job: SignalJob['job']; workName: string | null; kindName: string; count: number }[];
+};
+
+export type MyWorkshopItem = {
+  itemId: string;
+  kindName: string;
+  itemKind: string | null;
+  ready: boolean;
+  status: string;
+  step: ItemStep | null;
+  workName: string | null;
+  started: boolean;
+  /** `todo` — shu xodimni kutyapti, `hand` — uning qo'lida. */
+  mine: 'todo' | 'hand' | null;
+};
+
+export type MyWorkshopOrder = {
+  orderId: string;
+  orderNumber: number;
+  customerName: string | null;
+  isUrgent: boolean;
+  deadlineAt: string | null;
+  urgency: OpsUrgency;
+  ready: number;
+  items: MyWorkshopItem[];
+};
+
+export type MyWorkshop = {
+  lines: MyWorkshopLine[];
+  orders: MyWorkshopOrder[];
+  team: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    /** `null` — hozir bo'sh. */
+    doing: {
+      job: 'wash' | 'pack' | 'work';
+      workName: string | null;
+      kindName: string;
+      shortId: string;
+      lineName: string | null;
+      count: number;
+    } | null;
+  }[];
+};
+
 export const operationsApi = {
+  myWorkshop: () => api.get<MyWorkshop>('/operations/workshop/mine').then((r) => r.data),
   workshopOverview: () => api.get<WorkshopOverview>('/operations/workshop/overview').then((r) => r.data),
   logistics: () => api.get<LogisticsReport>('/operations/logistics').then((r) => r.data),
   workshop: (washLine?: string | null) =>

@@ -83,8 +83,8 @@ packed. Different items need different work, and each piece of work may have its
   sheets can go to different people. Set on `/workshop/lines?tab=people` (see «Permissions» in [wash-lines.md](wash-lines.md)).
   The kind already belongs to a line, so no line is stored with it. Nobody allowed → washers (before) or packagers
   (after) of that line (`workDoers`): no item may be invisible. Renaming a category or a work moves the key (`renameWorks`).
-- A person may have ONLY an extra work (`workshopSidesOf` is empty): no wash or pack queue, no such rates, own home page
-  (`WorksDashboard`). The role stays washer/packager in the database — known: the role label still says «Qadoqlovchi».
+- A person may have ONLY an extra work (`workshopSidesOf` is empty): no wash or pack queue, no such rates, the same home page
+  as others (`WorkshopWorkerDashboard`). The role stays washer/packager in the database — known: the role label still says «Qadoqlovchi».
 - The owner assigns a waiting work (`ItemWorksService.assign`), also to a person WITHOUT the permission: the ironer may be
   absent that day. It is for one item; the permission does not change.
 - A rewash deletes the progress: all workshop work is done again. Drying is counted from washing and comes before

@@ -27,17 +27,17 @@ export class WorkshopTodayService {
       companyId,
       now,
     );
-    const { waiting, counts, due, hand, lines } = starts.forWorker(user.userId);
+    const { waiting, counts, due, hand } = starts.forWorker(user.userId);
     const [first] = waiting;
     const [held] = hand;
     const workName = held?.job === 'work' ? (held.work?.name ?? null) : null;
     return {
       due,
-      /** Bitta bo'limda ishlasa — nomi; bir nechta bo'lsa matn bo'limsiz. */
-      lineName: lines.length === 1 ? lines[0].name : null,
       first: first
         ? {
             ...itemView(first),
+            /** m²; o'lchanmagan yoki donali buyumda yo'q. */
+            area: Number(first.item.area) || null,
             customerName: first.item.order.customer?.fullName ?? null,
             job: first.job,
             workName: first.job === 'work' ? (first.work?.name ?? null) : null,

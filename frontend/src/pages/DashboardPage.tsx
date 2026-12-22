@@ -1,5 +1,4 @@
 import { workshopJobsOf } from '@/lib/role-access';
-import { WorksDashboard } from './dashboard/WorksDashboard';
 import { useAuthStore } from '@/stores/auth-store';
 import { SuperAdminDashboard } from './dashboard/SuperAdminDashboard';
 import { AdminDashboard } from './dashboard/AdminDashboard';
@@ -7,8 +6,7 @@ import { OperatorDashboard } from './dashboard/OperatorDashboard';
 import { CashierDashboard } from './dashboard/CashierDashboard';
 import { DriverDashboard } from './dashboard/DriverDashboard';
 import { OnSiteWasherDashboard } from './dashboard/OnSiteWasherDashboard';
-import { WasherDashboard } from './dashboard/WasherDashboard';
-import { PackagerDashboard } from './dashboard/PackagerDashboard';
+import { WorkshopWorkerDashboard } from './dashboard/WorkshopWorkerDashboard';
 
 /** Rolga qarab mos maqsadli dashboardni ko'rsatadi. */
 export function DashboardPage() {
@@ -41,6 +39,5 @@ export function DashboardPage() {
 function WorkshopDashboard() {
   const user = useAuthStore((s) => s.user);
   const [job] = workshopJobsOf(user?.role, user?.workshopJobs);
-  if (job === 'wash') return <WasherDashboard />;
-  return job === 'pack' ? <PackagerDashboard /> : <WorksDashboard />;
+  return <WorkshopWorkerDashboard job={job ?? 'work'} />;
 }

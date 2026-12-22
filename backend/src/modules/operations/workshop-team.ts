@@ -28,6 +28,7 @@ export type WorkshopStaff = Pick<
   | 'id'
   | 'fullName'
   | 'phone'
+  | 'avatarUrl'
   | 'role'
   | 'workshopJobs'
   | 'workshopWorks'
@@ -66,6 +67,7 @@ export const loadWorkshopStaff = (
       'id',
       'fullName',
       'phone',
+      'avatarUrl',
       'role',
       'workshopJobs',
       'workshopWorks',
@@ -172,6 +174,7 @@ export async function loadWorkshopTeam(
 
   return {
     covers,
+    isAway,
     staffOf(job: PaceJob, entry: LiveItem): JobStaff {
       const lineId = washLineOf(entry.item.service, lines)?.id ?? null;
       const doers =

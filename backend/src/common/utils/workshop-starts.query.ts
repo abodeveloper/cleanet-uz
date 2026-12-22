@@ -55,12 +55,8 @@ export async function loadWorkshopStarts(
   manager: EntityManager,
   companyId: string,
   now = new Date(),
-): Promise<{
-  staff: Staff[];
-  pace: WorkshopPace;
-  forWorker(userId: string): WorkerStarts;
-}> {
-  const [{ items, pace }, lines, people] = await Promise.all([
+) {
+  const [{ items, pace }, lines, staff] = await Promise.all([
     loadWorkshopItems(manager, companyId, now.getTime()),
     companyWashLines(manager, companyId),
     manager.find(User, {
@@ -78,7 +74,22 @@ export async function loadWorkshopStarts(
       ],
     }),
   ]);
-  const staff: Staff[] = people;
+  return workshopStartsOf({ items, pace, lines, staff, now });
+}
+
+/** Buyumlar allaqachon o'qilgan bo'lsa (bo'lim ko'rsatkichlari) — so'rovsiz. */
+export function workshopStartsOf(data: {
+  items: LiveItem[];
+  pace: WorkshopPace;
+  lines: { id: string; name: string }[];
+  staff: Staff[];
+  now: Date;
+}): {
+  staff: Staff[];
+  pace: WorkshopPace;
+  forWorker(userId: string): WorkerStarts;
+} {
+  const { items, pace, lines, staff, now } = data;
   const lineIds = lines.map((l) => l.id);
   const lineOf = (item: LiveItem['item']): string => {
     const id = item.service?.washLineId;
@@ -169,6 +180,7 @@ function inHand(entry: LiveItem, userId: string, lineId: string): HandItem[] {
   const side =
     step === 'washing' ? 'wash' : step === 'packaging' ? 'pack' : null;
   if (side) {
+    // Menyu va «Qo'limda» sahifasi bilan bitta shart (`IN_HAND_SQL`): jamoa yozuvi.
     const team = side === 'wash' ? item.washers : item.packagers;
     return team?.some((m) => m.workerId === userId && m.approved)
       ? [

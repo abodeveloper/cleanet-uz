@@ -123,6 +123,24 @@ const STEP_ORDER: ItemStep[] = [
   'packaging',
 ];
 
+/** Buyurtmalarning chiqib ketmagan hamma buyumi — tayyori va qabul kutayotgani ham. */
+export const openItemsOf = async (
+  manager: EntityManager,
+  companyId: string,
+  orderIds: string[],
+) =>
+  orderIds.length
+    ? manager.find(OrderItem, {
+        where: {
+          companyId,
+          orderId: In(orderIds),
+          itemStatus: Not(In(TERMINAL_ITEM_STATUSES)),
+        },
+        relations: ['service'],
+        order: { createdAt: 'ASC' },
+      })
+    : [];
+
 /** Sexdagi buyurtmalar: har bo'limda nechtasi tayyor, qolgani qayerda. */
 export async function loadWorkshopOrders(
   manager: EntityManager,
@@ -138,17 +156,7 @@ export async function loadWorkshopOrders(
   const live = new Map(data.items.map((l) => [l.item.id, l]));
   const orders = new Map(data.items.map((l) => [l.item.orderId, l.item.order]));
   // Javondagi va hali qabul qilinmagan buyumlar doska so'rovida yo'q.
-  const items = orders.size
-    ? await manager.find(OrderItem, {
-        where: {
-          companyId,
-          orderId: In([...orders.keys()]),
-          itemStatus: Not(In(TERMINAL_ITEM_STATUSES)),
-        },
-        relations: ['service'],
-        order: { createdAt: 'ASC' },
-      })
-    : [];
+  const items = await openItemsOf(manager, companyId, [...orders.keys()]);
 
   const rows = [...orders.values()].map((order) => {
     const own = items.filter((i) => i.orderId === order.id);

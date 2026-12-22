@@ -2900,6 +2900,71 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(name(chair.id)).toBe('Nozik');
   });
 
+  it('xodim bosh sahifasi: faqat o‘z bo‘limi, sonlar rahbar doskasidagi bilan bir xil, narx va telefon yo‘q', async () => {
+    const ops = new OperationsService(
+      ds.getRepository(Order),
+      ds.getRepository(OrderItem),
+      ds.getRepository(User),
+      new TenantService(),
+    );
+    const items = ds.getRepository(OrderItem);
+    const mine = () => asUser(nodira, () => ops.getMyWorkshop(nodira));
+    const board = await asUser(admin, () => ops.getWorkshop(soft));
+    const home = await mine();
+
+    // Nodira Rotorda ishlamaydi — uning ko'rsatkichlari ham kelmaydi.
+    expect(home.lines.map((l) => l.id)).not.toContain(rotor);
+    const line = home.lines.find((l) => l.id === soft)!;
+    expect(line.steps).toEqual(board.steps);
+    expect(line.doneToday).toEqual(board.doneToday);
+    expect(line.oldest.wash_queue).toBe(board.oldest.wash_queue);
+    expect(line.mine).toEqual(['wash_queue', 'pack_queue']);
+
+    // Buyurtma butun ko'rinadi, lekin faqat o'z buyumi uni kutyapti.
+    const order = home.orders.find((o) => o.orderId === chair.orderId)!;
+    const part = (id: string) => order.items.find((i) => i.itemId === id);
+    expect(order.items).toHaveLength(2);
+    expect(part(chair.id)).toMatchObject({ mine: 'todo', ready: false });
+    expect(part(carpet.id)).toMatchObject({ mine: null, step: 'wash_queue' });
+
+    expect(home.team.map((m) => m.id)).not.toContain(NODIRA);
+    expect(home.team.find((m) => m.id === WASHER_ID)?.doing).toBeNull();
+
+    await items.update(chair.id, {
+      itemStatus: S.WASHING,
+      washingStartedAt: new Date(),
+      workerId: WASHER_ID,
+    });
+    await items.update(carpet.id, { itemStatus: S.IN_STORAGE });
+    const later = await mine();
+    expect(later.team.find((m) => m.id === WASHER_ID)?.doing).toEqual({
+      job: 'wash',
+      workName: null,
+      kindName: expect.any(String) as string,
+      shortId: chair.shortId,
+      lineName: 'Nozik',
+      count: 1,
+    });
+    const moved = later.orders.find((o) => o.orderId === chair.orderId)!;
+    expect(moved.ready).toBe(1);
+    expect(moved.items.map((i) => i.mine)).toEqual([null, null]);
+
+    // Serverdan yuborilmaydi — ekranda yashirish himoya emas.
+    const raw = JSON.stringify(later);
+    expect(raw).not.toMatch(/phone|price|amount|total|usual/i);
+    expect(raw).not.toContain('+998');
+    expect(later.lines.map((l) => l.oldest.washing)).not.toContain(
+      expect.any(Number),
+    );
+
+    await items.update(chair.id, {
+      itemStatus: S.QUEUED,
+      washingStartedAt: null,
+      workerId: null,
+    });
+    await items.update(carpet.id, { itemStatus: S.QUEUED });
+  });
+
   it('«Umumiy» va signallar: tayyor gilamni kursi ushlab turibdi, yuvish odatdagidan uzoq', async () => {
     const ops = new OperationsService(
       ds.getRepository(Order),
@@ -4484,6 +4549,12 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         works,
       );
       const today = new WorkshopTodayService(ds, new TenantService());
+      const ops = new OperationsService(
+        orders,
+        items,
+        ds.getRepository(User),
+        new TenantService(),
+      );
       for (const user of [washer, nodira, vali]) {
         const [home, menu] = await Promise.all([
           asUser(user, () => today.mine(user)),
@@ -4494,6 +4565,17 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
           menu.flatMap((l) => l.steps).reduce((sum, x) => sum + x.waiting, 0),
         );
         expect(home.hand.count).toBe(menu.reduce((n, l) => n + l.hand, 0));
+        // Bo'lim kartasi, bosh sahifa va menyu bir xil bo'limlarni aytadi.
+        const board = await asUser(user, () => ops.getMyWorkshop(user));
+        const seen = (list: { id: string }[]) => list.map((l) => l.id).sort();
+        expect(seen(board.lines)).toEqual(
+          seen(menu.filter((l) => l.id !== 'none' || l.count)),
+        );
+        const marks = board.orders.flatMap((o) => o.items);
+        expect(marks.filter((i) => i.mine === 'todo')).toHaveLength(total);
+        expect(marks.filter((i) => i.mine === 'hand')).toHaveLength(
+          home.hand.count,
+        );
         for (const place of home.groups.flatMap((g) => g.places)) {
           expect(
             menu

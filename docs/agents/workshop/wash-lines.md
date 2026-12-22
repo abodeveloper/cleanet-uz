@@ -42,7 +42,7 @@ a wash LINE («bo'lim» in the UI) is the place.
     items while the pack page lists only its own. By-kind table: a dash = this kind has no such step at all, 0 = it has
     one but nothing is there. Removed the same day, facts moved: the job cards with three numbers (→ path cards), the
     «uzoq turganlar» / «qayta yuvish» number cards (→ signals, summary line), the busiest-worker cards (→ who does what).
-    A worker has no such page.
+    A worker has no such page: the line's numbers are on their home page ([start-order.md](start-order.md)).
   - Office job page (`OfficeBoard`): the team board — a card per worker with the items in hand (`ItemChip`: intake place,
     duration, share), then «Navbatda», «Bajarilgan». On **pack** also «Qurimoqda» (`DryingOfficeBoard` /
     `stage=drying` → `ItemChip`; pack `stage=queue` excludes drying). Not a department — visibility for the
