@@ -135,9 +135,17 @@ export function WorkerQueue({ lineId, side, step, handPath }: { lineId: string; 
       {stages.map(({ value, empty, illustration }) => (
         <TabsContent key={value} value={value} className="mt-5 space-y-4">
           {value === 'drying' ? (
-            <DryingPanel lineId={lineId} />
+            <DryingPanel lineId={lineId} onStarted={() => setTab(WORK_STAGES.pack.active)} />
           ) : (
-            <StagePanel lineId={lineId} side={side} stage={value} empty={empty} illustration={illustration} handPath={handPath} />
+            <StagePanel
+              lineId={lineId}
+              side={side}
+              stage={value}
+              empty={empty}
+              illustration={illustration}
+              handPath={handPath}
+              onStarted={() => setTab(WORK_STAGES[side].active)}
+            />
           )}
         </TabsContent>
       ))}
@@ -152,8 +160,10 @@ function StagePanel({
   empty,
   illustration,
   handPath,
+  onStarted,
 }: {
   handPath?: string;
+  onStarted: () => void;
   lineId: string;
   side: Side;
   stage: string;
@@ -172,7 +182,7 @@ function StagePanel({
   const cards = (items: QueueItem[]) => (
     <div className="space-y-4">
       {items.map((item) => (
-        <QueueItemCard key={item.id} item={item} laborRole={side === 'wash' ? 'washer' : 'packager'} handPath={handPath} />
+        <QueueItemCard key={item.id} item={item} laborRole={side === 'wash' ? 'washer' : 'packager'} handPath={handPath} onStarted={onStarted} />
       ))}
     </div>
   );

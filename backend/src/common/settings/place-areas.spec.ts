@@ -4,6 +4,7 @@ import {
   PLACE_AREAS_MAX,
   areaForLine,
   areasForLine,
+  dryingAreasFor,
   sanitizeLinePlaces,
   sanitizePlaceAreas,
   stageAreas,
@@ -28,6 +29,27 @@ const company: PlaceAreaSource = {
 };
 
 describe('place areas', () => {
+  it('quriydigan buyum: bo‘limda so‘ralmasa ham «Umumiy» quritish ixtiyoriy', () => {
+    const line = { places: { drying: [AREA_NOT_ASKED] } } as never;
+    const required = {
+      ...company,
+      fieldRules: { drying_location: 'required' },
+    } as PlaceAreaSource;
+    expect(dryingAreasFor(required, line, false)).toBeNull();
+    expect(dryingAreasFor(required, line, true)).toMatchObject([
+      { id: DEFAULT_AREA_ID, mode: 'optional' },
+    ]);
+    // Korxonada umuman o'chirilgan — taklif ham yo'q; bo'limning o'z joyi — o'sha.
+    const off = {
+      ...company,
+      fieldRules: { drying_location: 'off' },
+    } as PlaceAreaSource;
+    expect(dryingAreasFor(off, line, true)).toBeNull();
+    expect(
+      dryingAreasFor(required, { places: { drying: ['rotor-dry'] } }, true),
+    ).toMatchObject([{ id: 'rotor-dry', mode: 'required' }]);
+  });
+
   it('«Umumiy» hudud — korxonaning hozirgi sozlamasi, birinchi turadi', () => {
     const drying = stageAreas('drying', company);
     expect(drying.map((a) => a.id)).toEqual([DEFAULT_AREA_ID, 'rotor-dry']);

@@ -104,7 +104,14 @@ export function PageHeader({
           {back ? (
             <TitleRow icon={Icon} title={title} badges={titleAdornment} />
           ) : (
-            <div className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1", help && "max-sm:gap-x-1")}>
+            // «?» sarlavha yonida qolsin: uzun nomda u yolg'iz pastki qatorga tushardi.
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-x-2.5 gap-y-1",
+                help && "max-sm:gap-x-1",
+                help && !titleAdornment && "max-sm:flex-nowrap",
+              )}
+            >
               <h1 className="flex min-w-0 items-start gap-2 text-lg font-semibold tracking-tight sm:gap-2.5 sm:text-xl">
                 {Icon ? (
                   // `h-[1lh]` — sarlavha ikki qatorga tushsa ham birinchi qatorda tursin.

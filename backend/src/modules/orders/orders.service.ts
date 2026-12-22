@@ -875,7 +875,11 @@ export class OrdersService {
           activityType: OrderActivityType.ORDER_ITEMS_ADDED,
           performedById: user.userId,
           performedByRole: user.role,
-          metadata: { itemCount: newItems.length, lines: dto.lines },
+          metadata: {
+            itemCount: newItems.length,
+            lines: dto.lines,
+            inQueue: itemStatus === OrderLifecycleStatus.QUEUED,
+          },
         },
         manager,
       );

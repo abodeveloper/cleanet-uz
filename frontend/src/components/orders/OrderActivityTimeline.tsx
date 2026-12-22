@@ -48,7 +48,7 @@ export function OrderActivityTimeline({
 }: OrderActivityTimelineProps) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { orderStatus, roles } = useLabels();
+  const { orderStatus, roles, serviceUnits } = useLabels();
   const [expanded, setExpanded] = useState(false);
 
   const ordered = useMemo(() => {
@@ -210,7 +210,9 @@ export function OrderActivityTimeline({
                           const area = formatMeasureValue(
                             log.metadata?.area as string | number | undefined,
                           );
-                          return area ? `${area} m²` : '—';
+                          // kg buyumda vazn ham `area` da turadi — «2 m²» bo'lib chiqardi.
+                          const unit = log.metadata?.unitType === 'kg' ? serviceUnits.kg : 'm²';
+                          return area ? `${area} ${unit}` : '—';
                         })(),
                       })}
                     </p>

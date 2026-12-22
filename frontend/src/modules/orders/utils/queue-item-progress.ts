@@ -8,6 +8,9 @@ export type OrderItemStageProgress = {
   washed: number;
   packaging: number;
   packaged: number;
+  /** Yuvilgan, lekin quriyapti / qo'shimcha ishda. Yo'q — eski javob. */
+  drying?: number;
+  inWork?: number;
 };
 
 export type QueueLaborSide = 'wash' | 'pack';
@@ -35,6 +38,10 @@ export type QueueOrderProgressView = {
    * Yuvishda 0.
    */
   upstream: number;
+  /** Qadoqlash: yuvilgan, quriyapti — hali tayyor emas. Yuvishda 0. */
+  drying: number;
+  /** Qadoqlash: qo'shimcha ish («Dazmol») kutyapti yoki ishda. Yuvishda 0. */
+  inWork: number;
   /** 0..1 — tayyor qismi. */
   doneRatio: number;
   /** 0..1 — tayyor + jarayondagi. */
@@ -86,6 +93,8 @@ export function resolveQueueOrderProgressView(
       waiting,
       ready: 0,
       upstream: 0,
+      drying: 0,
+      inWork: 0,
       doneRatio: done / total,
       progressedRatio: Math.min(1, (done + active) / total),
     };
@@ -94,9 +103,12 @@ export function resolveQueueOrderProgressView(
   // Qadoqlash: washed (kumulativ) − packaging − packaged = aniq `washed`.
   const done = packaged;
   const active = packaging;
-  const ready = Math.max(0, washed - packaging - packaged);
+  // Undan quriyotgan va dazmol kutayotgani ayriladi: ular tayyor emas.
+  const drying = progress.drying ?? 0;
+  const inWork = progress.inWork ?? 0;
+  const ready = Math.max(0, washed - packaging - packaged - drying - inWork);
   const upstream = Math.max(0, total - washed);
-  const waiting = ready + upstream;
+  const waiting = ready + upstream + drying + inWork;
 
   return {
     side,
@@ -106,6 +118,8 @@ export function resolveQueueOrderProgressView(
     waiting,
     ready,
     upstream,
+    drying,
+    inWork,
     doneRatio: done / total,
     progressedRatio: Math.min(1, (done + active) / total),
   };

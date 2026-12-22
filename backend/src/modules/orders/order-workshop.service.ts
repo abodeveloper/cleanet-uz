@@ -1,3 +1,4 @@
+import { dryingPlaceLabel } from '../../common/utils/place-area-names.util';
 import { DEFAULT_AREA_ID } from '../../common/settings/place-areas';
 import { OrderLabelService } from './order-label.service';
 import { proofStepForStatus } from './item-label-rules';
@@ -61,6 +62,7 @@ import {
   MeasureAndWashDto,
   PackageItemDto,
   CompleteWashDto,
+  SetDryingPlaceDto,
   StartPackagingDto,
   RewashItemDto,
   UpdateItemStatusDto,
@@ -688,6 +690,8 @@ export class OrderWorkshopService {
             width: item.width,
             length: item.length,
             area: item.area,
+            // Tarixda birlik to'g'ri chiqsin: kg buyumning vazni ham `area` da.
+            unitType: service?.unitType ?? null,
             unitPrice: item.unitPrice,
           },
         },
@@ -1158,6 +1162,69 @@ export class OrderWorkshopService {
       user,
       { dry: dto?.dry === true },
     );
+  }
+
+  /**
+   * Quriyotgan buyumning joyi keyin yoziladi yoki ko'chiriladi. Yuvuvchi joyni
+   * yozmay qoldirsa (ixtiyoriy) yoki gilam boshqa ilgakka olinsa, qadoqlovchi
+   * uni butun tsexdan qidirardi. Holat va vaqtlar o'zgarmaydi.
+   */
+  async setDryingPlace(
+    itemId: string,
+    dto: SetDryingPlaceDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    if (item.itemStatus !== OrderLifecycleStatus.WASHED) {
+      throw new BadRequestException(
+        'Joy faqat yuvilgan, hali qadoqlashga olinmagan buyumda o‘zgaradi',
+      );
+    }
+    const place = await this.companyFieldRules.normalizeAreaPlace(
+      companyId,
+      'drying',
+      item.serviceId,
+      dto.dryingLocation,
+      'Quritish joyini tanlang',
+      dto.dryingAreaId,
+    );
+    const label = (areaId: string | null | undefined, code: string | null) =>
+      dryingPlaceLabel(
+        () => this.dataSource.manager,
+        companyId,
+        { dryingAreaId: areaId },
+        code,
+      );
+    const change = {
+      from: await label(item.dryingAreaId, item.dryingLocation ?? null),
+      to: await label(place.areaId, place.code),
+    };
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        OrderItem,
+        { id: item.id, companyId },
+        { dryingLocation: place.code, dryingAreaId: place.areaId },
+      );
+      await this.activityLogService.log(
+        {
+          orderId: item.orderId,
+          activityType: OrderActivityType.ORDER_UPDATED,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            changes: { dryingLocation: change },
+          },
+        },
+        manager,
+      );
+    });
+    return { dryingLocation: place.code, dryingAreaId: place.areaId };
   }
 
   /**

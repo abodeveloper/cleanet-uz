@@ -32,10 +32,9 @@ export function DryingDialog({ items, open, onClose }: { items: WorkshopItemCard
             <ul className="divide-y divide-divider">
               {dryingSorted.map((i) => {
                 const dry = dryingState(i.washedAt, i.dryReadyAt, now);
-                const place =
-                  placeWithArea(i.dryingLocation, i.dryingAreaName) ||
-                  placeWithArea(i.intakeLocation, i.intakeAreaName) ||
-                  null;
+                // Qabul joyi bu yerda yozilmaydi: buyum endi u yerda emas, ro'yxat
+                // esa «quritishda qayerda» degan savolga javob.
+                const place = placeWithArea(i.dryingLocation, i.dryingAreaName) || null;
                 return (
                   <li key={i.itemId} className="py-3 text-sm first:pt-0 last:pb-0">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
@@ -74,7 +73,7 @@ export function DryingDialog({ items, open, onClose }: { items: WorkshopItemCard
                         {place}
                       </p>
                     ) : (
-                      <p className="mt-1.5 text-[13px] text-muted-foreground">{t('linePage.status.dryingNoPlace')}</p>
+                      <p className="mt-1.5 text-[13px] text-amber-700 dark:text-amber-300">{t('linePage.status.dryingNoPlace')}</p>
                     )}
                   </li>
                 );

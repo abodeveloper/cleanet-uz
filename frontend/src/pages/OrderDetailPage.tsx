@@ -232,11 +232,9 @@ import { useCompanyBranding, useWaiverSettings } from "@/modules/companies";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { computeItemLineTotal, isPricePending, itemAddonShift, itemPaidWorks } from "@/lib/order-pricing";
 import {
-  ORDER_STATUS_FLOW,
   ON_SITE_ORDER_STATUS_FLOW,
+  workshopStatusFlow,
   resolveOnSiteStepperStatus,
-  type OrderStatusCode,
-  type OnSiteOrderStatusCode,
 } from "@/lib/order-status-flow";
 import { useManagerAccess } from '@/lib/use-manager-access';
 
@@ -314,26 +312,33 @@ function StatusStepper({
   intakeDisposition,
   labels,
   fulfillmentMode,
+  pickupMode,
+  deliveryMode,
 }: {
   status: string;
   intakeReason?: string | null;
   intakeDisposition?: string | null;
   labels: Record<string, string>;
   fulfillmentMode?: string | null;
+  pickupMode?: string | null;
+  deliveryMode?: string | null;
 }) {
   const { t } = useTranslation();
   const onSite = isOnSiteFulfillment(fulfillmentMode);
-  const flow: readonly string[] = onSite
-    ? ON_SITE_ORDER_STATUS_FLOW
-    : ORDER_STATUS_FLOW;
   const effectiveStatus = onSite
     ? resolveOnSiteStepperStatus(status)
     : resolveHoldStep(status, intakeReason, intakeDisposition);
-  const idx = onSite
-    ? ON_SITE_ORDER_STATUS_FLOW.indexOf(
-        effectiveStatus as OnSiteOrderStatusCode,
-      )
-    : ORDER_STATUS_FLOW.indexOf(effectiveStatus as OrderStatusCode);
+  const flow: readonly string[] = onSite
+    ? ON_SITE_ORDER_STATUS_FLOW
+    : workshopStatusFlow({ pickupMode, deliveryMode, current: effectiveStatus });
+  const idx = flow.indexOf(effectiveStatus);
+  // O'zi olib ketadigan mijozga hech kim «yetkazmaydi».
+  const labelOf = (step: string) =>
+    !onSite && deliveryMode === "customer" && step === "ready_for_delivery"
+      ? t("orderDetail.stepper.readyCollect")
+      : !onSite && deliveryMode === "customer" && step === "completed"
+        ? t("orderDetail.stepper.collected")
+        : labels[step];
   // Hold holat — jarayon "eshikda" to'xtagan: faol qadam sariq/pauza + banner.
   const isHold = !onSite && HOLD_STATUSES.includes(status);
   // Sexga qabul (pending_intake) uchun banner sababga qarab aniq matn beradi.
@@ -451,7 +456,7 @@ function StatusStepper({
                   labelClass(done, holdActive, active),
                 )}
               >
-                {labels[step] ?? step}
+                {labelOf(step) ?? step}
               </p>
             </div>
           </div>
@@ -473,7 +478,7 @@ function StatusStepper({
                   labelClass(done, holdActive, active),
                 )}
               >
-                {labels[step] ?? step}
+                {labelOf(step) ?? step}
               </span>
             </div>
             {!isLast && (
@@ -1297,6 +1302,8 @@ export function OrderDetailPage() {
               intakeDisposition={order.intakeDisposition}
               labels={statusLabels}
               fulfillmentMode={order.fulfillmentMode}
+              pickupMode={order.pickupMode}
+              deliveryMode={order.deliveryMode}
             />
           )}
         </CardContent>

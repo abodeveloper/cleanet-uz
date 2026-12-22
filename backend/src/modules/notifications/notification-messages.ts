@@ -75,6 +75,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'item_rewash_driver_packaged_mine',
   'item_rewash_packager_packaged_mine',
   'order_packaged',
+  'order_packaged_collect',
   // Yetkazish
   'delivery_assigned',
   'delivery_assigned_express',

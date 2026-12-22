@@ -565,7 +565,12 @@ function buildPostPackLogistics(
     if (fallbackMode === 'customer') {
       if (deliveredAt) {
         pushInterval(spine, 'delivery_wait', packStart, deliveredAt, false, ctx.now, poolMode);
-      } else if (ctx.allowOngoing) {
+      } else if (
+        // Tsexdagi buyurtmada mijoz hali hech narsa kutmayapti: ilgari yuvish
+        // paytidayoq «Mijoz olib ketishi kutilmoqda» deb vaqt sanalardi.
+        ctx.allowOngoing &&
+        ['packaged', 'pending_storage', 'in_storage', 'ready_for_delivery'].includes(ctx.status)
+      ) {
         pushInterval(spine, 'delivery_wait', packStart, null, true, ctx.now, poolMode);
       }
     } else if (scheduledAt && scheduledAt > packStart) {

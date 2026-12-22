@@ -1,5 +1,9 @@
 import type { PlaceAreaNames } from '../../common/settings/place-areas';
-import { loadPlaceAreaNames } from '../../common/utils/place-area-names.util';
+import { DEFAULT_AREA_ID } from '../../common/settings/place-areas';
+import {
+  loadDryingAreas,
+  loadPlaceAreaNames,
+} from '../../common/utils/place-area-names.util';
 import { intakePlaceOf } from '../../common/utils/intake-place.util';
 import {
   BadRequestException,
@@ -233,6 +237,10 @@ export class ItemWorksService {
       this.dataSource.manager,
       this.tenantService.requireCompanyId(),
     );
+    const dryingAreas = await loadDryingAreas(
+      this.dataSource.manager,
+      companyId,
+    );
     return {
       items: pending.map(
         ({
@@ -248,6 +256,10 @@ export class ItemWorksService {
           next,
         }) => ({
           ...this.card(item, areaNames(item)),
+          // «Joyini yozish» — quriyotgan buyumning o'rni kartaning o'zida.
+          dryingLocation: item.dryingLocation ?? null,
+          dryingAreaId: item.dryingAreaId ?? DEFAULT_AREA_ID,
+          dryingAreas: dryingAreas(item.service),
           path,
           nextJob:
             access && nextJobView(next, item.service, access, user.userId),

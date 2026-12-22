@@ -1,6 +1,11 @@
 import type { EntityManager } from 'typeorm';
 import { Company } from '../../entities/company.entity';
-import { placeAreaNames, type PlaceAreaNames } from '../settings/place-areas';
+import {
+  dryingAreasFor,
+  placeAreaNames,
+  type PlaceAreaNames,
+} from '../settings/place-areas';
+import type { FieldMode } from '../settings/field-rules';
 
 type AreaItem = Parameters<typeof placeAreaNames>[1];
 
@@ -18,6 +23,34 @@ export async function loadPlaceAreaNames(
     select: ['id', 'placeAreas'],
   });
   return (item) => placeAreaNames(company ?? {}, item);
+}
+
+export type PlaceAreaView = { id: string; name: string; mode: FieldMode };
+
+/** Karta tanlagichi uchun: shu xizmat buyumi qaysi quritish joylariga qo'yiladi. */
+export async function loadDryingAreas(
+  manager: EntityManager,
+  companyId: string,
+): Promise<
+  (service: {
+    washLineId?: string | null;
+    dryingMinutes?: number | null;
+  }) => PlaceAreaView[]
+> {
+  const company = await manager.findOne(Company, {
+    where: { id: companyId },
+    select: ['id', 'fieldRules', 'dryingLocations', 'placeAreas', 'washLines'],
+  });
+  return (service) =>
+    (
+      dryingAreasFor(
+        company ?? {},
+        company?.washLines?.find((l) => l.id === service.washLineId) ?? null,
+        (service.dryingMinutes ?? 0) > 0,
+      ) ?? []
+    )
+      .filter((a) => a.mode !== 'off')
+      .map(({ id, name, mode }) => ({ id, name, mode }));
 }
 
 /**

@@ -98,7 +98,8 @@ import {
   toNumberValue,
 } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { resolveCatalogUnitPrice, isUnitPriceAboveAgreed, resolveAgreedUnitPrice, needsPhysicalMeasure } from "@/lib/order-pricing";
+import { resolveCatalogUnitPrice, isUnitPriceAboveAgreed, priceBreakdownText, resolveAgreedUnitPrice, needsPhysicalMeasure } from "@/lib/order-pricing";
+import { placeWithArea } from "@/modules/orders/utils/physical-locations";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { usePrintLocale } from "@/components/item-labels/use-print-locale";
 import { useCompanyFieldRules } from "@/modules/companies";
@@ -137,6 +138,7 @@ import { offerFinalLabel, printFinalLabel } from "@/components/item-labels/print
 import { useLabelGate } from "@/components/item-labels/useLabelGate";
 import { ServiceArt } from "@/components/illustrations/ServiceArt";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
+import { DryingPlaceRow } from "./DryingPlace";
 import { DryingStatus } from "./DryingStatus";
 import { dryingState } from "./drying-state";
 import { ItemPathRow } from "./ItemPathRow";
@@ -146,12 +148,18 @@ export function QueueItemCard({
   item,
   laborRole,
   handPath,
+  onStarted,
 }: {
   item: QueueItem;
   /** «Qo'limda» — «Tugatib, dazmolni boshlash» dan keyin shu yerga o'tiladi. */
   handPath?: string;
   /** Menejer sahifada yuvish/qadoqlash sifatida ishlaydi. */
   laborRole?: "washer" | "packager";
+  /**
+   * Ish boshlandi: karta navbatdan chiqib ketadi, sahifa «Yuvilmoqda» /
+   * «Qadoqlanmoqda» yorlig'ini ochadi (dazmoldagi bilan bir xil).
+   */
+  onStarted?: () => void;
 }) {
   const { t } = useTranslation();
   const printLocale = usePrintLocale();
@@ -282,6 +290,16 @@ export function QueueItemCard({
   // Ho'l buyumning keyingi ishi qurigandan keyin: hozir boshlanmaydi.
   const nextJob =
     item.nextJob?.mine && (cameDry || !asksDryness) ? item.nextJob : null;
+  /** Promise bilan: boshlangan karta ro'yxatdan chiqadi, `mutate` ning qaytarma chaqiruvi ishlamay qolardi. */
+  const started = async (action: Promise<unknown>, close: () => void) => {
+    try {
+      await action;
+    } catch {
+      return; // Sababi xabarda chiqdi; oyna ochiq qoladi.
+    }
+    close();
+    onStarted?.();
+  };
   const finishWash = async () => {
     const place = cameDry ? "" : effectiveDrying.trim();
     try {
@@ -290,6 +308,17 @@ export function QueueItemCard({
         dry: cameDry || undefined,
         dryingLocation: place || undefined,
         dryingAreaId: place ? effectiveDryArea : undefined,
+        driesAt:
+          cameDry || !asksDryness
+            ? undefined
+            : place
+              ? placeWithArea(
+                  place,
+                  effectiveDryArea === "default"
+                    ? null
+                    : dryAreas.find((a) => a.id === effectiveDryArea)?.name,
+                )
+              : true,
       });
     } catch {
       return false; // Sababi xabarda chiqdi; oyna ochiq qoladi.
@@ -297,6 +326,20 @@ export function QueueItemCard({
     setConfirmCompleteWash(false);
     return true;
   };
+  // Oynalarda QAYSI buyum ekani yozilsin: ro'yxatda bir xil gilam ko'p, noto'g'ri
+  // kartadagi tugma bosilganini odam faqat shu yerdan biladi (2026-12-22).
+  const itemRef = `${item.serviceName}, ${formatShortId(item.shortId)}`;
+  // Yuvib bo'lingan buyum qabul joyida emas. Joriy joyi ma'lum bo'lsa faqat o'sha
+  // yoziladi; aks holda oxirgi ma'lum joylar qoladi (egasi, 2026-12-15).
+  const places = collectItemPhysicalLocations(item, {
+    itemStatus: item.itemStatus,
+  });
+  const currentPlaces = places.filter((p) => p.current);
+  const shownPlaces = currentPlaces.length ? currentPlaces : places;
+  const onDryer =
+    item.itemStatus === "washed" &&
+    !item.workLogStatus &&
+    Boolean(item.dryReadyAt || item.dryingLocation);
   const setRack = (code: string, areaId?: string) => {
     setRackState(code);
     if (areaId) setRackAreaSel(areaId);
@@ -351,6 +394,8 @@ export function QueueItemCard({
       (o) => o.serviceId === item.serviceId && o.unitPrice,
     ),
   );
+  /** Birlik narxiga qo'shilgan ishlar (donasiga olinadigani bu yerda emas). */
+  const unitWorks = (item.works ?? []).filter((w) => w.per !== "piece");
   const isWasher =
     laborRole === "washer" ||
     (laborRole == null && user?.role === "washer");
@@ -931,17 +976,27 @@ export function QueueItemCard({
               />
             )
           )}
-          {collectItemPhysicalLocations(item, {
-            itemStatus: item.itemStatus,
-          }).map((entry) => (
-            <InfoRow
-              key={entry.code}
-              icon={physicalLocationIcon(entry.code)}
-              iconTone={physicalLocationTone(entry.code)}
-              label={t(physicalLocationLabelKey(entry.code))}
-              value={entry.value}
+          {onDryer ? (
+            <DryingPlaceRow
+              item={item}
+              place={placeWithArea(item.dryingLocation, item.dryingAreaName)}
             />
-          ))}
+          ) : null}
+          {shownPlaces
+            .filter((entry) => !(onDryer && entry.code === "drying_location"))
+            .map((entry) => (
+              <InfoRow
+                key={entry.code}
+                icon={physicalLocationIcon(entry.code)}
+                iconTone={physicalLocationTone(entry.code)}
+                label={t(
+                  entry.code === "intake_location" && !entry.current
+                    ? "tasks.fields.placeBefore"
+                    : physicalLocationLabelKey(entry.code),
+                )}
+                value={entry.value}
+              />
+            ))}
           {displayPackagers.length ? (
             <>
               <InfoRow
@@ -1218,11 +1273,7 @@ export function QueueItemCard({
         open={confirmCompleteWash}
         onOpenChange={setConfirmCompleteWash}
         title={t("tasks.confirm.completeWashTitle")}
-        description={
-          asksDryness
-            ? `${item.serviceName}, ${formatShortId(item.shortId)}`
-            : t("tasks.confirm.completeWashDesc")
-        }
+        description={itemRef}
         onConfirm={() => void finishWash()}
         andNext={
           nextJob
@@ -1279,7 +1330,7 @@ export function QueueItemCard({
         ) : null}
         {dryingVisible && !cameDry ? (
           <TaskCardFormField
-            label={`${t(physicalLocationLabelKey("drying_location"))}${areaSuffix(dryAreas)}${dryingRequired ? " *" : ""}`}
+            label={`${t(physicalLocationLabelKey("drying_location"))}${areaSuffix(dryAreas)}${dryingRequired ? " *" : ` ${t("tasks.fields.optionalMark")}`}`}
           >
             <AreaSlotPicker
               kind="drying"
@@ -1387,12 +1438,12 @@ export function QueueItemCard({
                 passed: formatDurationMinutes(stillDrying.passed, t),
                 usual: formatDurationMinutes(stillDrying.usual, t),
               })
-            : t("tasks.confirm.startPackagingDesc")
+            : itemRef
         }
         dismissLabel={stillDrying ? t("tasks.drying.wait") : undefined}
         onConfirm={() => {
           if (!packStartSharesOk) return;
-          startPackaging.mutate({
+          void started(startPackaging.mutateAsync({
             itemId: item.id,
             additionalPackagerIds: startPackHelpers.length
               ? startPackHelpers
@@ -1401,7 +1452,7 @@ export function QueueItemCard({
               startPackHelpers.length > 0
                 ? toSharePayload(packStartTeamIds, startPackPercents)
                 : undefined,
-          }, { onSuccess: () => setConfirmStartPackaging(false) });
+          }), () => setConfirmStartPackaging(false));
         }}
         isLoading={startPackaging.isPending}
         confirmLabel={
@@ -1444,7 +1495,7 @@ export function QueueItemCard({
         open={confirmCompletePackaging}
         onOpenChange={setConfirmCompletePackaging}
         title={t("tasks.confirm.completePackagingTitle")}
-        description={t("tasks.confirm.completePackagingDesc")}
+        description={itemRef}
         onConfirm={() => {
           completePackaging.mutate(
             {
@@ -1509,10 +1560,12 @@ export function QueueItemCard({
         open={confirmStartWash}
         onOpenChange={setConfirmStartWash}
         title={t("tasks.confirm.startWashTitle")}
-        description={t(item.isRewash ? "tasks.queue.rewashHint" : "tasks.queue.washHintDesc")}
+        description={
+          item.isRewash ? `${itemRef}. ${t("tasks.queue.rewashHint")}` : itemRef
+        }
         onConfirm={() => {
           if (!washStartSharesOk || unitPriceAboveAgreed || !washMeasureOk) return;
-          measureAndWash.mutate({
+          void started(measureAndWash.mutateAsync({
             itemId: item.id,
             width: width ? Number(width) : undefined,
             length: length ? Number(length) : undefined,
@@ -1523,7 +1576,7 @@ export function QueueItemCard({
               startHelpers.length > 0
                 ? toSharePayload(washStartTeamIds, startWashPercents)
                 : undefined,
-          }, { onSuccess: () => setConfirmStartWash(false) });
+          }), () => setConfirmStartWash(false));
         }}
         isLoading={measureAndWash.isPending}
         confirmLabel={t("tasks.actions.startWash")}
@@ -1565,7 +1618,13 @@ export function QueueItemCard({
               {unitPriceAboveAgreedMessage}
             </p>
           ) : null}
-          {customUnitPrice && catalogUnitPrice != null && !unitPriceAboveAgreed ? (
+          {/* Narxda dazmol kabi ish bor — «Tizimdagi narx: 15 000» deyilsa yuvuvchi
+              18 000 ni xato deb tuzatib qo'yardi. */}
+          {unitWorks.length && Number(unitPrice) > 0 && !unitPriceAboveAgreed ? (
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {priceBreakdownText(Number(unitPrice), unitWorks, hasAgreedOverride, t)}
+            </p>
+          ) : customUnitPrice && catalogUnitPrice != null && !unitPriceAboveAgreed ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {hasAgreedOverride ? (
                 <Badge variant="outline" className="text-[10px]">
@@ -1606,7 +1665,11 @@ export function QueueItemCard({
         )}
         {!washMeasureOk ? (
           <InfoCallout tone="warning">
-            {t("tasks.queue.startNeedsMeasure")}
+            {t(
+              item.unitType === "kg"
+                ? "tasks.queue.startNeedsWeight"
+                : "tasks.queue.startNeedsSize",
+            )}
           </InfoCallout>
         ) : null}
       </ConfirmDialog>
@@ -1695,6 +1758,8 @@ export function QueueItemCard({
                     : t("tasks.actions.cancelPackagingJoin")
         }
         confirmVariant="destructive"
+        // «Bekor qilish» amalning o'z nomi bo'lib qolgan — ikki tugma bir xil edi.
+        dismissLabel={t("tasks.confirm.keepAsIs")}
       />
 
       {/* Yuvuvchi/qadoqlovchilarni tahrirlash dialogi (asosiy/admin) */}

@@ -25,6 +25,19 @@ function workshopCount(order: TimingOrder): number {
 }
 
 describe('buildOrderStageModel', () => {
+  it('mijoz o‘zi olib ketadi: tsexda ishlanayotganda «olib ketishi kutilmoqda» yo‘q', () => {
+    const order = (status: string, packagedAt: string | null): TimingOrder => ({
+      status,
+      deliveryMode: 'customer',
+      createdAt: T0,
+      pickedUpAt: T1,
+      items: [{ itemStatus: status, queuedAt: T1, washingStartedAt: T2, washedAt: T3, packagedAt }],
+      activityLogs: [{ activityType: 'intake_confirmed', createdAt: T1 }],
+    });
+    expect(spineKeys(order('washed', null))).not.toContain('delivery_wait');
+    expect(spineKeys(order('packaged', T4))).toContain('delivery_wait');
+  });
+
   it('single cycle: pickup → workshop → delivery wait → scheduled → delivered', () => {
     const order: TimingOrder = {
       status: 'completed',

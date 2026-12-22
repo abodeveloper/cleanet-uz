@@ -174,6 +174,8 @@ Decided with the owner before code; build in phases, one PR each, mockup first f
     list, order = suggestion order). `areasForLine` drops switched-off places and falls back to «Umumiy» when
     none is left. The worker picks the place (`dryingAreaId` / `rackAreaId` in the DTOs, `AreaSlotPicker`);
     without it (old client, mobile) the first place is used. Required if ANY listed place is required.
+  - «Not asked» on the drying stage means «not required» for kinds that dry (2026-12-22, `dryingAreasFor`; why:
+    [wash-lines.md](wash-lines.md)).
   - **Intake stays ONE place per line** — rejected: several intake places per line, the intake dialog groups
     items by place and the group would become ambiguous.
   - A packer finishing without a new rack keeps the rack written at start even if that place was switched off
