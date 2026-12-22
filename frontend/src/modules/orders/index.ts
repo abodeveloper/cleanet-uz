@@ -124,6 +124,7 @@ export {
   useSetWashers,
   useCompleteWash,
   useSetDryingPlace,
+  useSetDryingTime,
   useUndoWashStart,
   useUndoWashComplete,
   useCancelWashJoin,

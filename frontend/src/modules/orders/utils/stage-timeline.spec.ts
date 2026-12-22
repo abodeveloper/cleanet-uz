@@ -91,6 +91,33 @@ describe('yuvilgandan qadoqlashgacha: quritish, dazmol, navbat', () => {
   });
 });
 
+describe('qurish vaqti o‘zgartirilgan buyum', () => {
+  it('vaqtlar bo‘limi oxirgi aytilgan vaqtni oladi', () => {
+    const status = (toStatus: string, createdAt: string, metadata = {}) => ({
+      activityType: 'item_status_changed', shortId: '1-1', toStatus, createdAt, metadata,
+    });
+    const model = buildOrderStageModel({
+      status: 'packaged',
+      createdAt: T0,
+      items: [{ shortId: '1-1', itemStatus: 'packaged' }],
+      activityLogs: [
+        { activityType: 'intake_confirmed', createdAt: T0 },
+        status('queued', T0),
+        status('washing', T1),
+        status('washed', T2, { dryReadyAt: T3 }),
+        {
+          activityType: 'order_updated', shortId: '1-1', createdAt: T4,
+          metadata: { changes: { dryReadyAt: { from: T3, to: T5 } } },
+        },
+        status('packaging', T6),
+        status('packaged', T7),
+      ],
+    });
+    const rows = Object.fromEntries(model.segments.flatMap((x) => (x.kind === 'workshop' ? x.rows : [])).map((r) => [r.key, r.avgMinutes]));
+    expect(rows).toMatchObject({ dry: 180, pack_queue: 60 });
+  });
+});
+
 describe('buildOrderStageModel', () => {
   it('bir buyum qadoqlandi, boshqasi ishda — tsex hali davom etyapti', () => {
     const model = buildOrderStageModel({

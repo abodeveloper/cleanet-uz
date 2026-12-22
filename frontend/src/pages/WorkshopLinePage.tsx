@@ -93,6 +93,23 @@ function lineName(line: WorkshopLineView, t: (key: string) => string): string | 
 const stepLabel = (s: WorkshopLineStep, t: (key: string) => string): string =>
   s.kind === 'work' ? (s.name ?? '') : t(`washLines.job.${s.kind}`);
 
+/**
+ * Sarlavha — ish nomi, bo'lim esa tavsif gapida. «Nozik buyumlar · Dazmol» va
+ * «Faqat parda» rad etildi (egasi, 2026-12-22): nuqta bilan ulash chiroyli emas,
+ * tavsif esa bu sahifada nima qilinishini aytmasdi.
+ */
+type T = (key: string, params?: Record<string, string | number>) => string;
+const pageIntro = (line: string | null, text: string, t: T) =>
+  line ? `${t('linePage.intro.line', { name: line })} ${text}` : text;
+
+function stepIntro(step: WorkshopLineStep, office: boolean, t: T): string {
+  if (office) return t(`linePage.intro.office.${step.kind}`);
+  if (step.kind !== 'work') return t(`linePage.intro.${step.kind}`);
+  return t(step.leg === 'before_wash' ? 'linePage.intro.beforeWash' : 'linePage.intro.afterWash', {
+    kinds: step.kinds.join(', ').toLowerCase(),
+  });
+}
+
 /** Bitta ish qiladigan xodimda «Qo'limda» yo'q: uning sahifasidagi «Yuvilmoqda» shuning o'zi. */
 const hasHand = (line: WorkshopLineView) => line.steps.length > 1;
 
@@ -132,7 +149,7 @@ function HandPage({ line, known }: { line: WorkshopLineView; known: string[] }) 
   const name = lineName(line, t);
   return (
     <div className="space-y-6">
-      <PageHeader title={name ? `${name} · ${t('linePage.hand')}` : t('linePage.hand')} icon={Hand} />
+      <PageHeader title={t('linePage.hand')} description={pageIntro(name, t('linePage.intro.hand'), t)} icon={Hand} />
       <JobRow line={line} current={HAND_STEP} />
       <HandStep line={line} known={known} />
     </div>
@@ -174,8 +191,8 @@ function StepPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={name ? `${name} · ${stepLabel(step, t)}` : stepLabel(step, t)}
-        description={step.kinds.length ? t('washLines.onlyKind', { name: step.kinds.join(', ').toLowerCase() }) : undefined}
+        title={stepLabel(step, t)}
+        description={pageIntro(name, stepIntro(step, office, t), t)}
         icon={ICON[step.kind]}
         primary={
           step.kind === 'work'

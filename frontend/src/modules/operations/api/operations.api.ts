@@ -277,6 +277,8 @@ export type WorkshopItemCard = {
   /** Hozirgi yoki quriganidan keyingi qo'shimcha ish («Dazmol»). */
   nextWork?: string | null;
   dryReadyAt?: string | null;
+  /** Buyum turining odatdagi quritish vaqti (daqiqa). */
+  dryingMinutes?: number | null;
   isLead?: boolean;
   share?: string | null;
   /** O'lchov — `formatItemMeasure` uchun. */

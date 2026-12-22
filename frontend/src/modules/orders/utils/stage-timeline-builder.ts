@@ -259,6 +259,11 @@ export function collectItemStageLog(order: TimingOrder): ItemStageLog {
       if (STAGE_STATUSES.has(status)) {
         row = { at, status, dryReadyAt: toIso(text(meta.dryReadyAt)), dryingLocation: text(meta.dryingLocation) };
       }
+    } else if (entry.activityType === 'order_updated') {
+      // Xodim shu buyumning qurish vaqtini o'zgartirgan (`setDryingTime`).
+      const change = (meta.changes as { dryReadyAt?: { to?: unknown } } | undefined)?.dryReadyAt;
+      const to = toIso(text(change?.to));
+      if (to) row = { at, status: 'dry_time', dryReadyAt: to };
     } else if (entry.activityType === 'item_work' && meta.leg === 'after_wash') {
       row = { at, status: `work_${text(meta.step) ?? ''}`, work: text(meta.work) ?? '' };
     }
@@ -326,10 +331,12 @@ function stagesFromLog(
   };
   const last = (status: string) => lastRow(status)?.at ?? null;
   const washed = lastRow('washed');
+  const changed = lastRow('dry_time');
+  const changedReady = changed && washed && changed.at >= washed.at ? changed.dryReadyAt : null;
   // Eski jurnalda quritish vaqti yo'q — ustundagisi faqat OXIRGI yuvishniki.
   const own = nearEqualIso(washed?.at ?? null, toIso(item.washedAt), 10_000);
   return {
-    dryReadyAt: washed?.dryReadyAt ?? (own ? item.dryReadyAt : null),
+    dryReadyAt: changedReady ?? washed?.dryReadyAt ?? (own ? item.dryReadyAt : null),
     dryingLocation: own ? item.dryingLocation : washed?.dryingLocation,
     afterWork: afterWorkFromLog(transitions, washed?.at ?? null, windowEnd, item.afterWorkCount ?? 0),
     queuedAt: last('queued'),

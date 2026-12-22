@@ -56,6 +56,7 @@ import {
   PackageItemDto,
   CompleteWashDto,
   SetDryingPlaceDto,
+  SetDryingTimeDto,
   PickupItemEvidenceDto,
   RecordPickupItemsDto,
   RewashItemDto,
@@ -1851,6 +1852,17 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.workshop.completeWash(itemId, dto, user);
+  }
+
+  @Patch('items/:itemId/drying-time')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Shu buyum hozirdan yana qancha quriydi' })
+  setDryingTime(
+    @Param('itemId') itemId: string,
+    @Body() dto: SetDryingTimeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.workshop.setDryingTime(itemId, dto, user);
   }
 
   @Patch('items/:itemId/drying-place')

@@ -54,7 +54,7 @@ export async function loadDryingAreas(
 }
 
 /**
- * Xabar uchun quritish joyi: «Nozik quritish · C», umumiy joyda — faqat kod.
+ * Xabar uchun quritish joyi: «Nozik quritish, C», umumiy joyda — faqat kod.
  * Ekranda nom alohida maydonda, xabarda esa tayyor matn (Telegram ham o'qiydi).
  * Alohida joyda turmagan buyum uchun korxona umuman o'qilmaydi.
  */
@@ -69,5 +69,5 @@ export async function dryingPlaceLabel(
   const { dryingAreaName } = (await loadPlaceAreaNames(manager(), companyId))(
     item,
   );
-  return dryingAreaName ? `${dryingAreaName} · ${code}` : code;
+  return dryingAreaName ? `${dryingAreaName}, ${code}` : code;
 }

@@ -46,7 +46,7 @@ export function laborFacts(item: QueueItem, t: T): LineItemFacts {
           {drying ? (
             <p className={drying.ready ? 'text-success' : 'text-muted-foreground'}>
               {t(drying.ready ? 'tasks.drying.ready' : 'tasks.drying.drying')}
-              {' · '}
+              {', '}
               {t('tasks.drying.passed', { time: formatDurationMinutes(drying.passed, t) })}
             </p>
           ) : null}

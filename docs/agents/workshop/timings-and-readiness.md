@@ -30,10 +30,16 @@ comes, how long an express order waits all differ per company.
   Fallback constant `DEFAULT_SERVICE_DRYING_MINUTES` (240) remains for unknown kinds.
 - It is FROZEN on the item at wash end (`order_items.dry_ready_at`; no drying time → `washedAt` itself, so the
   old company fallback never applies to a new wash). Every reader goes through `dryReadyAtOf`.
+- **Drying time of ONE item** (owner, 2026-12-22: weather and season differ). The kind's time stays the default; the
+  finish-wash dialog hides the choice behind «Vaqtni o‘zgartirish» (`WetTimeFooter`, `CompleteWashDto.dryingMinutes`), and
+  a washed item can be given more time later, counted from NOW (`DryingTimeButton`, `setDryingTime`): an item whose time
+  is up but which is still wet goes back to «Qurimoqda». Only `dry_ready_at` of that item changes; the reminder claim key
+  holds the ready time, so it comes again. Once the next job has started the time cannot change. A changed time reads
+  «belgilangan», never «odatda» (`dryingTimeKey`). Rejected: chips always open — most items keep the usual time.
 - **Drying is a REMINDER, not a gate** (owner, 2026-12-09; pack UI split 2026-12-17). A washed item with a
   drying place or kind time sits in «Qurimoqda» of its next job — the extra work after washing, else packing
   (`stage=drying`) — and moves to that queue when the time is up; pack `stage=queue` is the rest.
-  The card shows «Quriyapti · N o'tdi · odatda M» (`DryingStatus`), green «Qurigan bo'lishi mumkin» when the
+  The card shows state, ready hour, time passed and the usual time in one block (`DryingStatus`), green «Qurigan bo'lishi mumkin» when the
   time is up. Starting the next job from drying (including early) only asks «qurigani aniqmi?» in the confirm
   dialog. When the time is up the scheduler sends `item_dry_ready` («Buyum qurigan bo'lishi mumkin») to
   packers (`dryingReadyReminders`), or to whoever does the next extra work (text `item_work_dry_ready`). Rejected: the old gate (`applyDryingFilter` hid the item,

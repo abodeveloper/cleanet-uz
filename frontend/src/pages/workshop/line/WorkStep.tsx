@@ -86,7 +86,7 @@ export function WorkStep({ lineId, workKey, known }: { lineId: string; workKey: 
                   note: (
                     <>
                       {i.orderNotes}
-                      <DryingStatus washedAt={i.washedAt} dryReadyAt={i.dryReadyAt} />
+                      <DryingStatus item={{ ...i, id: i.itemId }} usualMinutes={i.dryingMinutes} />
                     </>
                   ),
                 }}
@@ -129,7 +129,7 @@ function AssignWorkDialog({ item, onClose }: { item: ItemWork; onClose: () => vo
   return (
     <AssignPeopleDialog
       title={t('itemWorks.assignTitle', { name: item.workName })}
-      description={`${formatShortId(item.shortId)} · ${item.serviceName} · №\u00a0${item.orderNumber}`}
+      description={`${item.serviceName}, ${formatShortId(item.shortId)}`}
       groups={
         data && [
           { key: 'allowed', people: group(true) },

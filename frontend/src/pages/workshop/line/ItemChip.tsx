@@ -128,7 +128,7 @@ export function ItemChip({
           ) : null}
         </div>
         {item.itemStatus === 'washed' ? (
-          <DryingStatus washedAt={item.washedAt} dryReadyAt={item.dryReadyAt} />
+          <DryingStatus item={{ ...item, id: item.itemId }} usualMinutes={item.dryingMinutes} />
         ) : null}
       </div>
 

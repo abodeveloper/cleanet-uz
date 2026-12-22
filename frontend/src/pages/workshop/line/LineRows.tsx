@@ -40,7 +40,7 @@ function Facts({ item, big }: { item: LineItemFacts; big?: boolean }) {
               №{' '}
               {item.orderNumber}
             </Link>
-            {item.customer ? ` · ${item.customer}` : ''}
+            {item.customer ? <span className="ml-3">{item.customer}</span> : null}
           </p>
           {item.note ? <div className="mt-1 text-[13px]">{item.note}</div> : null}
         </div>

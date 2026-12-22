@@ -309,7 +309,7 @@ export function AiAssistantHelpPanel({
                   <Bot className="size-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-primary">
+                  <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-[var(--color-primary)]">
                     <Sparkles className="size-3" />
                     {t('assistant.help.eyebrow')}
                   </p>

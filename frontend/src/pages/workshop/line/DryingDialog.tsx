@@ -9,7 +9,7 @@ import { formatDurationMinutes } from '@/lib/stage-duration';
 import type { WorkshopItemCard } from '@/modules/operations';
 import { formatShortId } from '@/modules/orders';
 import { placeWithArea } from '@/modules/orders/utils/physical-locations';
-import { dryingState } from '@/pages/tasks/drying-state';
+import { dryingState, dryingTimeKey } from '@/pages/tasks/drying-state';
 
 /**
  * «Qurimoqda» kartochkasi bosilganda: HAMMA quriyotgan buyum — gilam qadoqlashga,
@@ -58,8 +58,8 @@ export function DryingDialog({ items, open, onClose }: { items: WorkshopItemCard
                             </p>
                             <p className="text-xs text-muted-foreground">
                               {t('tasks.drying.passed', { time: formatDurationMinutes(dry.passed, t) })}
-                              {' · '}
-                              {t('tasks.drying.usual', { time: formatDurationMinutes(dry.usual, t) })}
+                              {', '}
+                              {t(`tasks.drying.${dryingTimeKey(dry.usual, i.dryingMinutes)}`, { time: formatDurationMinutes(dry.usual, t) })}
                             </p>
                           </>
                         ) : (

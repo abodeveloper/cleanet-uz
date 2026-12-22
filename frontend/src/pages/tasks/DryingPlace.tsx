@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { MapPinPen, Sun } from 'lucide-react';
+import { Sun } from 'lucide-react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { AreaSlotPicker, type AreaSlotValue } from '@/components/orders/SlotPicker';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { formatShortId, useSetDryingPlace } from '@/modules/orders';
 import type { PlaceAreaRef } from '@/modules/orders/types/order.types';
+import { RowEditButton } from './RowEditButton';
 import { InfoRow } from './taskCardParts';
 
 export type DryingPlaceItem = {
@@ -37,10 +37,7 @@ export function DryingPlaceButton({ item }: { item: DryingPlaceItem }) {
   const label = t(item.dryingLocation ? 'tasks.drying.move' : 'tasks.drying.setPlace');
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setPicked(current)}>
-        <MapPinPen className="size-3.5" />
-        {label}
-      </Button>
+      <RowEditButton label={label} onClick={() => setPicked(current)} />
       <ConfirmDialog
         wide
         open={!!picked}

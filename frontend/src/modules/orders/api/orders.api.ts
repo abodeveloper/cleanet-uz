@@ -431,9 +431,13 @@ export const ordersApi = {
 
   completeWash: (
     itemId: string,
-    data?: { dry?: boolean; dryingLocation?: string; dryingAreaId?: string },
+    data?: { dry?: boolean; dryingLocation?: string; dryingAreaId?: string; dryingMinutes?: number },
   ) =>
     api.patch(`/orders/items/${itemId}/complete-wash`, data).then((r) => r.data),
+
+  /** Hozirdan yana `minutes` daqiqa quriydi — faqat shu buyum. */
+  setDryingTime: (itemId: string, minutes: number) =>
+    api.patch(`/orders/items/${itemId}/drying-time`, { minutes }).then((r) => r.data),
 
   setDryingPlace: (itemId: string, data: { dryingLocation: string; dryingAreaId: string }) =>
     api.patch(`/orders/items/${itemId}/drying-place`, data).then((r) => r.data),

@@ -1121,6 +1121,8 @@ export class OperationsService {
       washedAt: string | null;
       /** `null` yoki = washedAt — quritish kutilmaydi (buyum turida vaqt yo‘q). */
       dryReadyAt: string | null;
+      /** Buyum turining odatdagi quritish vaqti. */
+      dryingMinutes: number | null;
       isLead?: boolean;
       share?: string | null;
       area?: string | null;
@@ -1181,6 +1183,7 @@ export class OperationsService {
         ...areaNames(item),
         washedAt: item.washedAt ? item.washedAt.toISOString() : null,
         dryReadyAt: item.dryReadyAt ? item.dryReadyAt.toISOString() : null,
+        dryingMinutes: item.service?.dryingMinutes ?? null,
         area: item.area ?? null,
         quantity: item.quantity ?? null,
         unitType: item.service?.unitType ?? null,
