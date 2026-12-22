@@ -988,6 +988,18 @@ export class CustomersService {
     return this.findOneForCard(targetId);
   }
 
+  /**
+   * Mijoz ismsiz (faqat raqam bilan) ochildi: ekranlar «Ismi noma'lum» deydi,
+   * keyingi suhbatda ism so'raladi. Tanish ismli mijozga tegmaydi.
+   */
+  async markNameUnknown(phoneNumber: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.customerRepo.update(
+      { companyId, phoneNumber, fullName: phoneNumber },
+      { nameUnknown: true },
+    );
+  }
+
   /** «Qayerdan bildi» haqiqatan so'raldi — hisobot bu manbaga ishonadi. */
   async markSourceAsked(id: string) {
     const companyId = this.tenantService.requireCompanyId();

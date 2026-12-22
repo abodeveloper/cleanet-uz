@@ -299,9 +299,9 @@ export class AiUsageService {
     model: string,
     usage: LlmUsage | null,
     keySource: AiKeySource,
-  ): Promise<void> {
-    if (!usage || !user.companyId) return;
-    await this.write(
+  ): Promise<number | null> {
+    if (!usage || !user.companyId) return null;
+    return this.write(
       user.companyId,
       this.userId(user),
       0,

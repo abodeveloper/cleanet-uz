@@ -4,6 +4,8 @@ import { ASK_IDS, askIdOf, askText, directCommandOf } from './direct-command';
 import { parseMoneyRequest } from './money-action-rules';
 import {
   cancelCategoryOf,
+  nameAnswerOf,
+  nameBesidePhone,
   newCustomerNameOf,
   parseCancelRequest,
   parseCreateOrder,
@@ -25,6 +27,15 @@ describe('buyruqni tanish (modelsiz)', () => {
     'буюртма оч Сардорга',
     'открой новый заказ для Камолы',
     'create a new order for Kamola',
+    // Buyruq fe'lisiz: xodim mijozning gapini aytib beradi (2026-12-22).
+    'mana shu raqamga 901112233, gilamlarini yuvdirmoqchi ekan',
+    'Bir mijoz qo‘ng‘iroq qildi, gilamlarini yuvdirmoqchi ekan',
+    '901112244 Aziz, 3 ta gilam bor ekan, ertaga olib ketsin',
+    '901113381 Umid, haydovchi borib olib kelsin, bugun',
+    'Zilola Umarova degan mijozga buyurtma kerak',
+    'Jasur Aliyev yana gilam bermoqchi ekan',
+    'клиент хочет постирать ковры',
+    'Sardorga buyurtma och, izohiga yoz: it bor',
   ])('buyurtma ochish: %s', (m) => expect(kind(m)).toBe('create_order'));
 
   it.each([
@@ -61,6 +72,10 @@ describe('buyruqni tanish (modelsiz)', () => {
     'bugun xarajat 500 mingdan oshdimi',
     'xarajat 1 mln dan oshsa ayt',
     'gilam narxi 20 ming',
+    '901112233 gilami tayyormi',
+    '901112233 gilamini yetkazib ber',
+    'gilamni qayta yuvish kerak',
+    'buyurtma kerak emas',
   ])('buyruq emas: %s', (m) => expect(kind(m)).toBeNull());
 
   it('savolga javob — buyruqning davomi; mavzu almashsa — oddiy savol', () => {
@@ -74,9 +89,49 @@ describe('buyruqni tanish (modelsiz)', () => {
       answers: [{ ask: 'create_customer', text: '90 123 56 66' }],
     });
     expect(kind('Bugun qancha tushum bo‘ldi?', h)).toBeNull();
-    expect(kind('kerak emas', h)).toBeNull();
+    // Voz kechish modelga bormaydi — u «qaysi buyurtmani bekor qilamiz?» derdi.
+    for (const stop of ['kerak emas', 'bekor qil', 'keyin ochamiz']) {
+      expect(directCommandOf(stop, h)?.stopped).toBe(true);
+    }
     // Yangi buyruq eskisini bekor qiladi.
     expect(kind('85 000 benzinga ketdi', h)).toBe('money');
+  });
+
+  it('buyurtma suhbati: bilmayman, tuzatish, orada savol', () => {
+    const ask = (id: 'create_details' | 'create_ready' | 'create_name') => ({
+      role: 'assistant' as const,
+      text: askText({ id, missing: ['address', 'pickup'] }, 'uz-latn'),
+    });
+    const start: GeminiTurn[] = [
+      { role: 'user', text: '901112233 ga buyurtma och' },
+    ];
+    const at = (id: Parameters<typeof ask>[0]) => [...start, ask(id)];
+    for (const m of [
+      'bilmayman',
+      'nechta gilam ekanini bilmayman, manzili Olmazor 8',
+      'Chilonzor 9, ertaga',
+    ]) {
+      expect(kind(m, at('create_details'))).toBe('create_order');
+    }
+    expect(kind('ismini bilmayman', at('create_name'))).toBe('create_order');
+    expect(kind('vaqti ertaga 15:00 bo‘lsin', at('create_ready'))).toBe(
+      'create_order',
+    );
+    expect(kind('ha', at('create_ready'))).toBe('create_order');
+    // Boshqa gap — buyurtmaniki emas.
+    for (const m of ['bugungi tushum qancha?', '№ 9 ni shoshilinch qil']) {
+      expect(kind(m, at('create_details'))).toBeNull();
+      expect(kind(m, at('create_ready'))).toBeNull();
+    }
+    const detour: GeminiTurn[] = [
+      ...at('create_details'),
+      { role: 'user', text: 'necha pul bo‘ladi?' },
+      { role: 'assistant', text: '15 000 so‘m/m².' },
+    ];
+    expect(kind('manzili Mirobod 5, dushanba kuni', detour)).toBe(
+      'create_order',
+    );
+    expect(kind('rahmat', detour)).toBeNull();
   });
 
   it('«unga» — oldingi gapdagi raqam', () => {
@@ -97,26 +152,30 @@ describe('buyruqni tanish (modelsiz)', () => {
 });
 
 describe('buyurtma so‘zlari', () => {
-  it('ochish: telefon, tur, izoh', () => {
-    expect(
-      parseCreateOrder(
-        'Yangi mijoz Aziz Karimov 901234567 ga tezkor buyurtma och, 3 ta ko‘rpa',
-      ),
-    ).toEqual({
-      phone: '+998901234567',
+  it('ochish: tur va olib kelish — keyingi gap oldingisini tuzatadi', () => {
+    expect(parseCreateOrder(['901234567 ga tezkor buyurtma och'])).toEqual({
       mode: 'workshop',
       pickup: 'driver',
       express: true,
-      note: '3 ta ko‘rpa',
     });
-    expect(parseCreateOrder('Kamolaga joyida yuvishga buyurtma och').mode).toBe(
-      'on_site',
-    );
-    // Vaqt buyruq ichida aytilgan — yo'qolmasin.
     expect(
-      parseCreateOrder('Sardorga ertaga soat 10 ga buyurtma och, 2 ta gilam')
-        .note,
-    ).toContain('ertaga soat 10');
+      parseCreateOrder(['Kamolaga buyurtma och', 'joyida yuviladi']).mode,
+    ).toBe('on_site');
+    expect(
+      parseCreateOrder(['o‘zi olib keladi', 'yo‘q, haydovchi olib kelsin'])
+        .pickup,
+    ).toBe('driver');
+  });
+
+  it('ism o‘rniga «bilmayman» yoki manzil yozilsa — ism emas', () => {
+    for (const m of ['ismini bilmayman', 'bilmayman', 'keyin aytaman']) {
+      expect(nameAnswerOf(m)).toBeNull();
+    }
+    expect(nameAnswerOf('ismi Nodira opa')).toBe('Nodira opa');
+    expect(newCustomerNameOf('ismini bilmayman')).toBeNull();
+    expect(nameBesidePhone('901113392 Davron. 6 ta gilam')).toBe('Davron');
+    expect(nameBesidePhone('901113333 Lola opa, Chilonzor')).toBe('Lola opa');
+    expect(nameBesidePhone('901113333 ga buyurtma och')).toBeNull();
   });
 
   it('yangi mijoz ismi — faqat aniq bo‘lsa', () => {

@@ -167,6 +167,15 @@ export function aiLimitBlock(
   return null;
 }
 
+/**
+ * Chegara tugaganda MODELSIZ buyruq (buyurtma ochish, chiqim) davom etadimi.
+ * Kunlik savol va oylik hisob — PUL uchun, modelsiz buyruq esa pul sarflamaydi:
+ * operator 15 savolidan keyin boshlagan buyurtmasini yarmida qoldirmasin.
+ * `role_off` boshqa: rahbar bu lavozimga AI ni umuman bermagan.
+ */
+export const worksWithoutModel = (reason: unknown): boolean =>
+  reason === 'user_daily' || reason === 'company_monthly';
+
 /** Oylik hisobning ishlatilgan ulushi (0..∞); hisob yo'q bo'lsa `null`. */
 export function aiBudgetShare(
   monthUsd: number,

@@ -35,12 +35,60 @@ const CREATE_RU_EN =
 const CREATE_NOT =
   /hisobot|jadval|grafik|diagramma|excel|eksel|aksiya|promokod|elon|izoh|eslat|xabar|havola|qoida|kartasi/;
 
-export function isCreateOrderCommand(message: string): boolean {
+/**
+ * «Buyurtma» so'zisiz aytilgani ham yangi buyurtma: «901234567 gilam
+ * yuvdirmoqchi ekan», «kelib gilamini olib ketish kerak». Xodim mijozning
+ * gapini aytib beradi — buyruq fe'li bo'lmasligi mumkin.
+ */
+const WANTS_WASH =
+  /(?:gilam|palos|korpa|parda|adyol|kreslo|divan)\S*\s+(?:\S+\s+){0,2}(?:ber|topshir|yubor|tozalat)moqchi\S*|yuvdir(?:moqchi|ish|sin|ar\s+ekan|adigan|ishi)\S*|yuv(?:ish|ib\s+berish)\S*\s+kerak|yuvib\s+ber(?:sin|ish)\S*/;
+const PICKUP_WANTED =
+  /(?:gilam|palos|korpa|parda|adyol)\S*\s+(?:\S+\s+){0,3}olib\s+ket(?:ish\s+kerak|sin|ing)/;
+const ORDER_CAME = new RegExp(
+  `${ORDER}\\s+(?:kerak(?!\\s+emas)|yozib\\s+(?:qoy|ber)\\S*|qilib\\s+ber\\S*)(?![a-z])|yangi\\s+${ORDER}\\s+(?:bor|keldi|tushdi)(?![a-z])|${ORDER}\\s+(?:bermoqchi|qilmoqchi|bermoqda|berar\\s+ekan)`,
+);
+const WANTS_WASH_RU =
+  /(?:хочет|хотят|просит|нужно|надо)\s+(?:\S+\s+){0,3}(?:почистить|постирать|помыть|забрать)\s+(?:\S+\s+){0,2}(?:ков[её]?р|палас|одеял|штор)/;
+/** Bular yangi buyurtma emas: qayta yuvish, shikoyat, tugagan ish. */
+const WASH_NOT = /qayta\s+yuv|qaytadan|shikoyat|norozi|переч|повторн/;
+
+const PHONE_GOODS =
+  /(?<![a-z])(?:gilam|palos|korpa|adyol|parda|matras|divan|kreslo|pled)|olib\s+ket(?:ish|sin|ing)|(?:borib|kelib)\s+olib\s+(?:kel|ket)(?:sin|ing|ish)|(?:kovr|kovyor|palas)/;
+const NOT_NEW =
+  /tayyor|qarz|tola(?:di|gan|mag)|tolov|yetkaz|yuvil(?:di|gan)|qaytar|topshir|berib\s+yubor|qayer|holat|narx|gotov/;
+
+/** Gapning qaysi bo'lagida buyurtma ochish so'ralgan; yo'q bo'lsa `-1`. */
+export function createOrderAt(message: string): number {
   const t = foldText(stripPhones(message));
-  if (!CREATE_UZ.test(t) && !CREATE_RU_EN.test(message.toLowerCase())) {
-    return false;
+  const raw = message.toLowerCase();
+  const m = CREATE_UZ.exec(t) ?? ORDER_CAME.exec(t);
+  if (m) return m.index;
+  const ru = CREATE_RU_EN.exec(raw);
+  if (ru) return ru.index;
+  if (WASH_NOT.test(t) || WASH_NOT.test(raw)) return -1;
+  const wash = WANTS_WASH.exec(t) ?? PICKUP_WANTED.exec(t);
+  // Telefon va buyum birga: «90… Aziz, 3 ta gilam bor ekan» — fe'lsiz ham
+  // yangi buyurtma. Tayyor, qarz, yetkazish haqidagi gap — yo'q.
+  if (!wash && extractUzPhone(message) && !NOT_NEW.test(t)) {
+    const goods = PHONE_GOODS.exec(t);
+    if (goods) return goods.index;
   }
-  if (isQuestionLike(message) || CREATE_NOT.test(t)) return false;
+  if (wash) return wash.index;
+  return WANTS_WASH_RU.exec(raw)?.index ?? -1;
+}
+
+export function isCreateOrderCommand(message: string): boolean {
+  const at = createOrderAt(message);
+  if (at < 0) return false;
+  // Savolmi — faqat buyruq turgan GAP bo'yicha: «… och. Manzili qayerda
+  // bilmayman» ham buyruq. Bitta gap bo'lsa — butun xabar.
+  const parts = message.split(/[.!;\n]+(?=\s|$)/).filter((p) => p.trim());
+  const own = parts.find((p) => createOrderAt(p) >= 0) ?? message;
+  if (isQuestionLike(own)) return false;
+  // «Izohiga yoz: it bor» buyruqdan KEYIN kelsa — shu buyurtmaning izohi.
+  const before = foldText(stripPhones(message)).slice(0, at);
+  const clause = foldText(stripPhones(own.split(/[,:]/)[0]));
+  if (CREATE_NOT.test(before) || CREATE_NOT.test(clause)) return false;
   // «№ 12 buyurtmani och» — mavjud buyurtmani KO'RSATISH, yangisi emas.
   return extractOrderRef(stripPhones(message)) === null;
 }
@@ -166,13 +214,10 @@ export function parseCancelRequest(message: string): CancelRequest {
 // ─── Buyurtma ochish ───────────────────────────────────────────────────────
 
 export type CreateOrderRequest = {
-  phone: string | null;
   mode: 'workshop' | 'on_site';
   /** Olib kelish: haydovchi yoki mijozning o'zi. */
   pickup: 'driver' | 'customer';
   express: boolean;
-  /** Xodimning so'zi (buyruq va telefonsiz) — buyurtma izohiga. */
-  note: string;
 };
 
 /**
@@ -181,7 +226,7 @@ export type CreateOrderRequest = {
  * ismini ajratishga kerak.
  */
 const NOT_NAME =
-  /^(\d.*|.{1,2}|buyurtma\S*|buyrutma\S*|zakaz\S*|yangi|yngi|och|oching|ochib|ochish|ochsang|ochaylik|yarat\S*|rasmiylashtir\S*|qosh|kirit\S*|yoz|yozib|kerak|shuni|shunga|unga|uning|ber|bering|bergin|berib|berolasanmi|qoy|qoying|yubor\S*|raqam\S*|telefon\S*|tel|nomer\S*|mijoz\S*|odam\S*|klient\S*|uchun|togri|tugri|mayli|iltimos|menga|biz|bizga|sen|siz|hozir|bugun\S*|ertaga\S*|indinga\S*|soat\S*|kuni|gilam\S*|palos\S*|korpa\S*|adyol\S*|parda\S*|yostiq\S*|matras\S*|divan\S*|kreslo\S*|mebel\S*|toshak\S*|chexol\S*|yuv\S*|dona|joyida|tezkor\S*|ekspress|express|shoshilinch\S*|ozi|olib|keldi|keladi|kelgan|keltir\S*|haydovchi\S*|tsex\S*|manzil\S*|qarz|qarzi\S*|toladi|toladim|toladik|tolandi|tolov\S*|naqd\S*|click|klik|karta\S*|kartasi\S*|ming|mingga|million|mln|som|somga|berdi|berdim|berdik|uzdi|yopdi|oldim|oldik|qabul|qildim|qil|bor|ismi|ism|familiyasi|izoh\S*|открой\S*|создай\S*|заказ\S*|клиент\S*|новый|для|otkroy\S*|sozday\S*|klient\S*|noviy|dlya|create|open|order|new|for|customer)$/;
+  /^(\d.*|.{1,2}|buyurtma\S*|buyrutma\S*|zakaz\S*|yangi|yngi|och|oching|ochib|ochish|ochsang|ochaylik|yarat\S*|rasmiylashtir\S*|qosh|kirit\S*|yoz|yozib|ekan|edi|emas|mana|shu|bitta|bir|ikki|uch|tort|besh|olti|yetti|sakkiz|toqqiz|katta|kichik|qilib|qiling|kelib|kelsin|ketsin|ketish\S*|kelish\S*|ertalab\S*|kechqurun\S*|tushdan|keyin|davomida|bilmayman|bilmadim|malum|noma\S*|kocha\S*|mavze\S*|mahalla\S*|kvartal\S*|tuman\S*|xonadon\S*|uy|uyi\S*|uyda|turadi|yashaydi|qongiroq\S*|aytdi\S*|dedi|hajmi\S*|olchami\S*|kerak|shuni|shunga|unga|uning|ber|bering|bergin|berib|berolasanmi|qoy|qoying|yubor\S*|raqam\S*|telefon\S*|tel|nomer\S*|mijoz\S*|odam\S*|klient\S*|uchun|togri|tugri|mayli|iltimos|menga|biz|bizga|sen|siz|hozir|bugun\S*|ertaga\S*|indinga\S*|soat\S*|kuni|gilam\S*|palos\S*|korpa\S*|adyol\S*|parda\S*|yostiq\S*|matras\S*|divan\S*|kreslo\S*|mebel\S*|toshak\S*|chexol\S*|yuv\S*|dona|joyida|tezkor\S*|ekspress|express|shoshilinch\S*|ozi|olib|keldi|keladi|kelgan|keltir\S*|haydovchi\S*|tsex\S*|manzil\S*|qarz|qarzi\S*|toladi|toladim|toladik|tolandi|tolov\S*|naqd\S*|click|klik|karta\S*|kartasi\S*|ming|mingga|million|mln|som|somga|berdi|berdim|berdik|uzdi|yopdi|oldim|oldik|qabul|qildim|qil|bor|ismi|ism|ismini|ismni|aytmadi|aytmagan|bilmadi|ochamiz|keyinroq|familiyasi|izoh\S*|открой\S*|создай\S*|заказ\S*|клиент\S*|новый|для|otkroy\S*|sozday\S*|klient\S*|noviy|dlya|create|open|order|new|for|customer)$/;
 
 export type NameToken = {
   /** Asl yozilishi (qo'shimchasiz). */
@@ -195,6 +240,7 @@ export type NameToken = {
   index: number;
 };
 
+const TITLE = /^(opa|aka|xola|amaki|toga|buvi|bobo|kelin|hoji|domla)$/;
 const SUFFIX = /(ning|dan|ga|ka|qa|ni)$/;
 
 export function nameTokens(message: string): NameToken[] {
@@ -227,7 +273,7 @@ export function nameTokens(message: string): NameToken[] {
 /** «Ismi …» yoki bitta bosh harfli ketma-ketlik; ikkilanilsa `null` (so'raladi). */
 export function newCustomerNameOf(message: string): string | null {
   const said =
-    /(?<!\p{L})(?:ismi|исми|имя|name)(?:\s+is)?\s*[:—–-]?\s*([\p{L}‘'`’ʻ-]+(?:\s+[\p{L}‘'`’ʻ-]+){0,2})/iu.exec(
+    /(?<!\p{L})(?:ismi|исми|имя|name)(?!\p{L})(?:\s+is)?\s*[:—–-]?\s*([\p{L}‘'`’ʻ-]+(?:\s+[\p{L}‘'`’ʻ-]+){0,2})/iu.exec(
       message,
     );
   const tokens = said
@@ -238,6 +284,25 @@ export function newCustomerNameOf(message: string): string | null {
     if (tokens[i].index !== tokens[i - 1].index + 1) return null;
   }
   return tokens.length <= 3 ? tokens.map((t) => t.text).join(' ') : null;
+}
+
+/** «901112233 Davron. 6 ta gilam» — raqamdan keyingi bosh harfli 1–3 so'z. */
+export function nameBesidePhone(message: string): string | null {
+  const phone = stripPhones(message, '\u0001');
+  const m =
+    /\u0001\s*[,;:—–-]?\s*(\p{Lu}[\p{L}‘'`’ʻ-]+(?:\s+[\p{L}‘'`’ʻ-]+){0,2})/u.exec(
+      phone,
+    );
+  if (!m) return null;
+  const tokens = nameTokens(m[1]);
+  const own: NameToken[] = [];
+  for (const t of tokens) {
+    // Ism bosh harf bilan; «opa», «aka» kichik bo'lishi mumkin.
+    if (t.index !== own.length) break;
+    if (!t.capital && !TITLE.test(t.variants[t.variants.length - 1])) break;
+    own.push(t);
+  }
+  return own.length ? own.map((t) => t.text).join(' ') : null;
 }
 
 /** «Ismini yozing» savoliga javob — butun gap ism bo'lishi kerak. */
@@ -252,52 +317,56 @@ export function nameAnswerOf(message: string): string | null {
     .trim();
   const words = text.split(' ').filter(Boolean);
   if (words.length === 0 || words.length > 4 || text.length < 2) return null;
-  if (
-    /^(yoq|kerak|kerakmas|bekor|toxta|ha|xop|mayli|bilmayman)/.test(
-      foldText(text),
-    )
-  )
+  const folded = foldText(text);
+  if (/^(yoq|kerak|kerakmas|bekor|toxta|ha|xop|mayli)(?![a-z])/.test(folded)) {
     return null;
+  }
+  // «Ismini bilmayman», «keyin ochamiz» — ism emas (mijoz shu nom bilan
+  // ochilib qolardi).
+  if (
+    /(?<![a-z])(bilma\S*|bilmi\S*|aytma(?:di|gan)|ayt\S*|ismini|keyin\S*|noma\S*|malum|och(?:amiz|ing|ib|gin|)|yarat\S*)(?![a-z])|не знаю|потом/.test(
+      folded,
+    )
+  ) {
+    return null;
+  }
   return text.slice(0, 100);
 }
 
-export function parseCreateOrder(message: string): CreateOrderRequest {
-  const t = foldText(message);
-  return {
-    phone: extractUzPhone(message),
-    mode: /joyida|uyida yuv|на дому|на месте|on.?site/.test(t)
-      ? 'on_site'
-      : 'workshop',
-    pickup: /ozi (olib kel|tashlab|keltir)|сам привез/.test(t)
-      ? 'customer'
-      : 'driver',
-    express: /tezkor|ekspress|express|экспресс/.test(t),
-    note: createNoteOf(message),
+/** Hamma aytilgan gap tartib bilan: keyingisi oldingisini tuzatadi. */
+export function parseCreateOrder(said: string[]): CreateOrderRequest {
+  const out: CreateOrderRequest = {
+    mode: 'workshop',
+    pickup: 'driver',
+    express: false,
   };
-}
-
-const DETAIL =
-  /gilam|palos|korpa|adyol|parda|yostiq|matras|divan|kreslo|toshak|chexol|oyinchoq|ertaga|indinga|bugun|soat|manzil/;
-
-/** Buyruq qismidan keyingi gap: «… och: 2 ta gilam, ertaga 10 da» → izoh. */
-export function createNoteOf(message: string): string {
-  const clean = stripPhones(message).replace(/\s+/g, ' ').trim();
-  // Buyruq bo'lagi (ikki nuqta, vergul yoki yangi gapgacha) tashlanadi — lekin
-  // unda buyum yoki vaqt aytilgan bo'lsa («Sardorga ertaga soat 10 ga buyurtma
-  // och, 2 ta gilam») butun gap qoladi: vaqt yo'qolmasin.
-  const parts = clean
-    .split(/\s*[:;\n]\s*|[,.]\s+|\s[—–]\s/)
-    .map((p) => p.trim());
-  const command = parts.filter(isCreateOrderCommand);
-  if (command.some((p) => DETAIL.test(foldText(p)))) return clean.slice(0, 500);
-  return parts
-    .filter(
-      (p) =>
-        p &&
-        !command.includes(p) &&
-        !/^(raqami|telefoni?|tel|ismi)(?!\p{L})/iu.test(p) &&
-        /\d|\p{L}{3}/u.test(p),
-    )
-    .join(', ')
-    .slice(0, 500);
+  for (const message of said) {
+    if (
+      matchesAny(
+        /joyida(?!n)|uyi(?:da|ga borib|ga kelib) yuv|на дому|на месте|on.?site/,
+        message,
+      )
+    ) {
+      out.mode = 'on_site';
+    } else if (matchesAny(/olib ketib yuv|tsexda yuv|в цех/, message)) {
+      out.mode = 'workshop';
+    }
+    if (
+      matchesAny(
+        /ozi\s+(?:\S+\s+)?(?:olib\s+(?:kel|bor)|tashlab|keltir)|сам(?:а|и)?\s+(?:привез|принес)/,
+        message,
+      )
+    ) {
+      out.pickup = 'customer';
+    } else if (matchesAny(/haydovchi\S*\s+(?:\S+\s+)?(?:olib|bor)/, message)) {
+      out.pickup = 'driver';
+    }
+    if (matchesAny(/tezkor|ekspress|express|экспресс/, message)) {
+      out.express = !matchesAny(
+        /(?:tezkor|ekspress|экспресс)\s+(?:emas|kerak emas|не)/,
+        message,
+      );
+    }
+  }
+  return out;
 }

@@ -1,5 +1,10 @@
 import { matchesAny } from './actions/action-text.util';
-import { askLang, askText, directCommandOf } from './actions/direct-command';
+import {
+  askLang,
+  askSuggestions,
+  askText,
+  directCommandOf,
+} from './actions/direct-command';
 import {
   NO_PROGRESS,
   type AssistantAnswerStream,
@@ -33,6 +38,7 @@ import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
 import { languageHint } from './llm/language-hint';
 import { AiUsageService } from './llm/ai-usage.service';
+import { worksWithoutModel } from './llm/ai-usage-rules';
 import {
   currentEmbedUsage,
   currentLlmUsage,
@@ -125,6 +131,8 @@ type AnswerContext = {
   config: LlmConfig;
   locale: string;
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  /** Uzunroq suhbat — faqat savol-javobli buyruq uchun (modelga bormaydi). */
+  dialog: Array<{ role: 'user' | 'assistant'; text: string }>;
   knowledge: string;
   companyRules: Awaited<ReturnType<CompanyRulesRetrieverService['select']>>;
   availablePages: ReturnType<typeof resolveAvailablePages>;
@@ -135,6 +143,8 @@ type AnswerContext = {
   signal?: AbortSignal;
   /** Modelsiz tayyor bo'lgan amal kartasi (yoki uning rad sababi). */
   explicit: ProposeOutcome | null;
+  /** Savol chegarasi tugagan — buyruq modelsiz davom etadi. */
+  noModel: boolean;
 };
 
 type AnswerOutcome = {
@@ -145,10 +155,19 @@ type AnswerOutcome = {
   toolResults: AssistantToolResult[];
   actions: ProposeOutcome['proposals'];
   planFailed: boolean;
+  /** Savolga bosiladigan tayyor javoblar (`askSuggestions`). */
+  suggestions?: string[];
   /** Jurnal belgisi: `tools` — model tool'ni o'zi chaqirdi. */
   mode: 'tools' | null;
 };
 const DRILL_BUDGET_MS = 25_000;
+/** `AI_LIMIT` xatosining sababi (`AiUsageService.assertWithinLimits`). */
+const limitReason = (err: unknown): unknown =>
+  err instanceof HttpException
+    ? (err.getResponse() as { reason?: unknown }).reason
+    : undefined;
+/** Savol-javobli buyruq uchun eslab qolinadigan xabarlar. */
+const DIALOG_TURNS = 12;
 
 /** Ma'lumot savolida bilim bazasidan nechta bo'lim (qo'llanma savolida — hammasi). */
 const DATA_QUESTION_SECTIONS = 4;
@@ -202,9 +221,11 @@ export class AiAssistantService {
     }
 
     const locale = (dto.locale || 'uz-latn').toLowerCase();
-    const history = (dto.history ?? [])
+    // Buyurtma suhbati (kim → ism → tafsilot → tuzatish) to'rt-besh savol
+    // bo'ladi: zanjir boshidagi buyruq kesilib qolmasin (`directCommandOf`).
+    const dialog = (dto.history ?? [])
       .filter((t) => t.text?.trim())
-      .slice(-6)
+      .slice(-DIALOG_TURNS)
       // Har xabar promptni shishirmasin — kontekst uchun shu yetadi.
       // Javobda tilga olinganlar (havola nomlari) matn kesilsa ham qoladi:
       // «ularga qo'ng'iroq rejala» kabi davom savoli shundan tushuniladi.
@@ -222,6 +243,8 @@ export class AiAssistantService {
               : body,
         };
       });
+    // Modelga — faqat oxirgi 6 tasi: har xabar promptni qimmatlashtiradi.
+    const history = dialog.slice(-6);
 
     // Kesh faqat mustaqil (suhbat davomi bo‘lmagan) savolga tegishli.
     const cacheKey = this.answerCache.buildKey({
@@ -236,7 +259,7 @@ export class AiAssistantService {
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.
     const wantsAction =
       isActionRequest(dto.message) ||
-      directCommandOf(dto.message, history) !== null;
+      directCommandOf(dto.message, dialog) !== null;
     const cached =
       history.length === 0 && !wantsAction
         ? this.answerCache.get(cacheKey)
@@ -267,18 +290,28 @@ export class AiAssistantService {
       };
     }
 
-    // Chegara faqat modelga boradigan savolga — keshdan javob bepul.
-    await this.usage.assertWithinLimits(user);
-    progress({ stage: 'understanding' });
-
     // Pul va buyurtma buyrug'ida bilim va qoidalar kerak emas — javob shablon
     // (`directAnswerText`); qidiruv vektori esa soniyalar oladi.
-    const directCommand = directCommandOf(dto.message, history) !== null;
+    const directCommand = directCommandOf(dto.message, dialog) !== null;
+    // Buyruq modelsiz ham bajariladi — savol chegarasi tugasa to'xtamaydi.
+    const limit: unknown = await this.usage
+      .assertWithinLimits(user)
+      .then(() => null)
+      .catch((err: unknown) => err);
+    if (
+      limit &&
+      !((directCommand || wantsAction) && worksWithoutModel(limitReason(limit)))
+    ) {
+      throw limit as Error;
+    }
+    progress({ stage: 'understanding' });
+
     // Aniq amal («№ 9 ni shoshilinch qil», «soat 18 da … eslat») ham shunday.
     const explicit =
       wantsAction && !directCommand
         ? await this.actionService.proposeExplicit(dto.message, user)
         : null;
+    if (limit && !directCommand && !explicit) throw limit as Error;
     // Bilim qidiruvi va korxona qoidalari bir-biriga bog‘liq emas — parallel.
     const [retrieval, companyRules] =
       directCommand || explicit
@@ -309,6 +342,7 @@ export class AiAssistantService {
       config,
       locale,
       history,
+      dialog,
       knowledge: formatKnowledgeContext(sections, user.role),
       companyRules,
       // Prompt lug‘ati — foydalanuvchi menyusi (mijozdan), serverda filtrlangan.
@@ -318,6 +352,7 @@ export class AiAssistantService {
       askStarted,
       signal,
       explicit,
+      noModel: limit !== null,
     };
 
     const started = Date.now();
@@ -406,7 +441,10 @@ export class AiAssistantService {
       // Blok model yozmagan bo'lsa (faqat server grafigi) — matn OXIRIDA.
       const answer = placed.text;
       const uiAt = uiCheck?.ui ? placed.uiAt : answer.length;
-      const suggestions = split.suggestions.map(humanizeCodes);
+      // Savolning tayyor javoblari («Bilmayman», «Ertaga kun davomida»).
+      const suggestions = outcome.suggestions?.length
+        ? outcome.suggestions
+        : split.suggestions.map(humanizeCodes);
 
       const dataToolNames = outcome.toolResults
         .filter((r) => r.ok)
@@ -418,12 +456,24 @@ export class AiAssistantService {
       });
 
       const spent = currentLlmUsage();
-      const costUsd = await this.usage.record(
-        user,
-        outcome.model,
-        spent,
-        config.keySource,
-      );
+      // Shablon javob (karta, aniqlashtiruvchi savol) SAVOL emas: bitta
+      // buyurtma suhbati kunlik chegaradan 4–5 tasini yeb qo'yardi. Bo'laklarga
+      // ajratgan model sarfi esa oylik hisobga yoziladi.
+      const costUsd =
+        outcome.model === 'template'
+          ? await this.usage.recordSide(
+              user,
+              'chat',
+              config.model,
+              spent,
+              config.keySource,
+            )
+          : await this.usage.record(
+              user,
+              outcome.model,
+              spent,
+              config.keySource,
+            );
       await this.recordEmbeddings(user, config.keySource);
 
       const logId = await this.logs.logAsk({
@@ -619,13 +669,13 @@ export class AiAssistantService {
     wantsAction: boolean,
   ): Promise<AnswerOutcome> {
     const { dto, user, config, progress } = ctx;
-    // Pul (owner 2026-12-07) va buyurtma (2026-12-22) buyrug'i: javob MODELSIZ. Karta o'zi summa,
+    // Pul (owner 2026-12-07) va buyurtma (2026-12-22) buyrug'i: javob SHABLON. Karta o'zi summa,
     // tur va kassani ko'rsatadi; model esa jonli sinovda kartani jadvalga
     // ko'chirib «chiqim yozilmoqda» dedi va keraksiz ma'lumot qo'shdi — pulda
     // bu chalkashlik xavfli. Ma'lumot yig'ish ham kerak emas (10 s va pul).
     if (
       ctx.explicit ||
-      (wantsAction && directCommandOf(dto.message, ctx.history))
+      (wantsAction && directCommandOf(dto.message, ctx.dialog))
     ) {
       progress({ stage: 'action' });
       const proposed =
@@ -634,11 +684,15 @@ export class AiAssistantService {
           message: dto.message,
           user,
           llm: config,
-          history: ctx.history,
+          history: ctx.dialog,
           toolResults: [],
+          noModel: ctx.noModel,
         }));
       return {
         text: directAnswerText(proposed, ctx.locale),
+        suggestions: proposed.ask
+          ? askSuggestions(proposed.ask, ctx.locale)
+          : [],
         model: 'template',
         provider: config.provider,
         tried: [],
@@ -1283,6 +1337,10 @@ export function directAnswerText(
   // Savol — aynan shu matn: keyingi xabar uni tanib davom etadi (`askIdOf`).
   if (proposed.ask) return askText(proposed.ask, locale);
   const lang = askLang(locale);
+  // Karta chiqqach ham suhbat davom etadi — tuzatish shu matndan taniladi.
+  if (proposed.proposals[0]?.type === 'create_order_draft') {
+    return askText({ id: 'create_ready' }, locale);
+  }
   if (proposed.proposals.length > 0) {
     return {
       uz: 'Kartani tekshiring — to‘g‘ri bo‘lsa «Bajarish» ni bosing. Bosilmaguncha hech narsa yozilmaydi.',
