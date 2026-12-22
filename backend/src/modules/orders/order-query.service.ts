@@ -346,6 +346,15 @@ function withAlwaysWorks(order: Order): OrderServiceAddon[] | null {
   return out.length ? out : order.serviceAddons;
 }
 
+/** Yuvishdan keyin nechta qo'shimcha ish («Dazmol») bajarilishi kerak. */
+const afterWorkCountOf = (item: OrderItem, order: Order): number =>
+  requiredWorks(
+    item.serviceId,
+    item.service?.addons,
+    order,
+    item.addons,
+  ).filter((w) => w.leg === 'after_wash').length;
+
 @Injectable()
 export class OrderQueryService {
   constructor(
@@ -1303,6 +1312,9 @@ export class OrderQueryService {
       addonShift: itemAddonShift(item, item.order?.serviceAddons),
       works: itemPaidWorks(item, item.order?.serviceAddons),
       rackNumber: item.rackNumber,
+      // Vaqtlar bo'limi quritish va dazmolni qadoqlash navbatidan ajratadi.
+      dryReadyAt: item.dryReadyAt,
+      afterWorkCount: item.order ? afterWorkCountOf(item, item.order) : 0,
       dryingLocation: item.dryingLocation,
       // Hozirgi jismoniy joy: qadoqlangan bo'lsa javon, keyin quritish, aks holda sexdagi joy.
       intakeLocation: intakePlaceOf(item, item.order),
@@ -3612,7 +3624,12 @@ export class OrderQueryService {
       this.dataSource.manager,
       order.companyId,
     );
-    for (const item of order.items ?? []) Object.assign(item, areaNames(item));
+    for (const item of order.items ?? []) {
+      Object.assign(item, areaNames(item), {
+        // «Bosqichlar bo'yicha vaqt»: dazmol kutish qadoqlash navbati emas.
+        afterWorkCount: afterWorkCountOf(item, order),
+      });
+    }
     return Object.assign(order, {
       fromOrderRequest: fromRequest
         ? {

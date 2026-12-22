@@ -27,6 +27,7 @@ export {
 
 export {
   buildOrderStageModel,
+  itemAfterWork,
   lastPreWorkshopSpineIndex,
   lastPickupSpineIndex,
 } from './stage-timeline-builder';

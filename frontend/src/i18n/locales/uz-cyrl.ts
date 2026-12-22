@@ -8630,6 +8630,8 @@ export const uzCyrl: TranslationSchema = {
       workshopCycle: 'Цех ({{n}}-tsikli) · {{count}} та буюм',
       washQueue: 'Ювиш навбати',
       wash: 'Ювиш',
+      dry: 'Қуритиш',
+      extraWork: 'Қўшимча иш',
       packQueue: 'Қадоқлаш навбати',
       pack: 'Қадоқлаш',
       storagePending: 'Омборга joylash kutilmoqda',
