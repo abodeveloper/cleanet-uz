@@ -25,3 +25,38 @@ describe('sahifalar va tillar alohida bo‘lak', () => {
     expect(hits).toEqual([]);
   });
 });
+
+/**
+ * Guard: ochilish ekrani (logo) sakramasin va menyudan tashqarida kutish ham
+ * shu ekran bo'lsin (rahbar, 2026-12-22).
+ */
+describe('ochilish ekrani', () => {
+  const flat = (s: string) => s.replace(/\s+/g, ' ');
+  const html = flat(readFileSync(join(SRC, '../index.html'), 'utf8'));
+  const css = flat(readFileSync(join(SRC, 'index.css'), 'utf8'));
+
+  it('aylantirish chizig‘i index.html va index.css da bir xil', () => {
+    for (const rule of [
+      '@media (hover: hover) and (pointer: fine) { html { overflow-y: scroll; }',
+      '::-webkit-scrollbar { width: 6px; height: 6px; }',
+    ]) {
+      expect(html).toContain(rule);
+      expect(css).toContain(rule);
+    }
+  });
+
+  it('menyudan tashqaridagi har sahifa `fullScreen`', () => {
+    // Yuqori darajadagi yo'llar — 6 bo'shliq; ichkaridagilari chuqurroq turadi.
+    const routes = app.slice(app.indexOf('createRoutesFromElements('));
+    const top = routes.split(/^ {6}(?=<Route)/m).slice(1).map((r) => r.split(/^ {8}<Route/m)[0]);
+    const pages = [...app.matchAll(/^const (\w+) = lazyPage\((.*)\);$/gm)];
+    const outside = pages.filter(([, name]) => top.some((r) => r.includes(`<${name} `)));
+    expect(outside.map(([, name]) => name)).toEqual(
+      expect.arrayContaining(['LoginPage', 'DashboardLayout', 'KioskPage']),
+    );
+    expect(outside.filter(([, , args]) => !args.includes('fullScreen: true')).map(([, n]) => n)).toEqual([]);
+    // Menyu ichida esa aksincha: logo menyuni yopib qo'yardi.
+    const full = pages.filter(([, , args]) => args.includes('fullScreen: true'));
+    expect(full.length).toBe(outside.length);
+  });
+});
