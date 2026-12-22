@@ -20,6 +20,10 @@ import {
 } from './assistant-charts';
 import { shortStamp } from './assistant-explore-tools.service';
 import {
+  AssistantMarketingToolsService,
+  isMarketingTool,
+} from './assistant-marketing-tools.service';
+import {
   AssistantExploreToolsService,
   isExploreTool,
 } from './assistant-explore-tools.service';
@@ -131,7 +135,8 @@ type VehicleView = Awaited<ReturnType<VehicleTrackingService['list']>>[number];
  * ko'chirardi («summa 0.00 so‘m»).
  */
 /** Holat kodi → o'zbekcha nom (grafik yorlig'i). */
-const statusLabelUz = (status: string) => ORDER_STAGE_LABEL_UZ[status] ?? status;
+const statusLabelUz = (status: string) =>
+  ORDER_STAGE_LABEL_UZ[status] ?? status;
 
 export function tidyMoney(text: string): string {
   return text.replace(
@@ -176,6 +181,7 @@ export class AssistantDataToolsService {
     private readonly businessStats: BusinessStatsService,
     private readonly businessForecast: BusinessForecastService,
     private readonly explore: AssistantExploreToolsService,
+    private readonly marketing: AssistantMarketingToolsService,
     private readonly reminders: AssistantReminderService,
     private readonly orderWatches: AssistantWatchService,
     private readonly metricWatches: AssistantMetricWatchService,
@@ -391,6 +397,7 @@ export class AssistantDataToolsService {
     chart?: AssistantChart;
   }> {
     if (isExploreTool(call.name)) return this.explore.run(user, call);
+    if (isMarketingTool(call.name)) return this.marketing.run(user, call);
     switch (call.name) {
       case 'dashboard_summary':
         return {
@@ -1910,7 +1917,10 @@ export class AssistantDataToolsService {
       const when = r.callbackAt
         ? `qayta: ${this.fmtDate(r.callbackAt)}`
         : `kelgan: ${this.fmtDate(r.createdAt)}`;
-      return `- ${name} · ${when}`;
+      const missed = r.missedCalls
+        ? ` · ${r.missedCalls} ta javobsiz qo‘ng‘iroq`
+        : '';
+      return `- ${name} · ${when}${missed}`;
     });
     return [
       `Murojaatlar: ochiq ${counts.open} (hozir qilinadigan ${counts.due}), yopilgan ${counts.closed}.`,
@@ -2023,7 +2033,8 @@ export class AssistantDataToolsService {
     }
     const rows = [...byItem.values()].slice(0, 10);
     const lines = rows.map(
-      (c) => `- № ${c.orderNumber ?? '?'} · ${this.safeText(c.serviceName, 32)}`,
+      (c) =>
+        `- № ${c.orderNumber ?? '?'} · ${this.safeText(c.serviceName, 32)}`,
     );
     return [
       `Ochiq qayta yuvish: ${byItem.size} ta buyum (tsex doskasidan).`,

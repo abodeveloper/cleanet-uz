@@ -55,6 +55,13 @@ Mechanics the rule file does not carry:
   exact missing code or route (`npm run test:knowledge`).
 - A new configurable action also needs its «who can do it» text there — see
   [permissions-and-rules.md](../permissions-and-rules.md).
+- **Only the relevant part of a section goes into the prompt** (`knowledge/focus.ts`, 2026-12-22):
+  `menus-pages` alone is longer than the whole budget (`MAX_CHARS`), so page texts either pushed
+  everything else out or never arrived, and the model invented «how to open a promotion».
+  `focusContent` keeps the sentences that match the question (rare words weigh more) or the open
+  page, up to `SECTION_FOCUS_CHARS`. Rejected: a bigger budget — several times the tokens on every
+  question. A section with its own howto (`marketing-sms`) still beats a long page line: the
+  semantic vector of a very long section says little.
 - **Which guard runs where.** `npm run test:ai-sync` (the backend `prebuild`) matches only
   `*-sync.spec.ts` inside `backend/src/modules/ai-assistant/`: `knowledge-sync.spec.ts` and
   `assistant-pages-sync.spec.ts`. `frontend/src/components/ai/rich-ui/rich-ui-sync.spec.ts`

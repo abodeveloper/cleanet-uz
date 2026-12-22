@@ -1,3 +1,4 @@
+import { matchesAny } from './actions/action-text.util';
 import { askLang, askText, directCommandOf } from './actions/direct-command';
 import {
   NO_PROGRESS,
@@ -82,7 +83,7 @@ import {
 import type { AssistantToolResult } from './tools/assistant-tool.types';
 import { AssistantActionService } from './actions/assistant-action.service';
 import {
-  ACTION_QUESTION,
+  isActionRequest,
   describeProposalUz,
   type ProposeOutcome,
 } from './actions/assistant-actions';
@@ -132,6 +133,8 @@ type AnswerContext = {
   askStarted: number;
   /** Foydalanuvchi «To'xtatish» ni bosdi yoki sahifani yopdi. */
   signal?: AbortSignal;
+  /** Modelsiz tayyor bo'lgan amal kartasi (yoki uning rad sababi). */
+  explicit: ProposeOutcome | null;
 };
 
 type AnswerOutcome = {
@@ -232,7 +235,7 @@ export class AiAssistantService {
     // Amal so‘ralgan savol keshlanmaydi: tasdiq kartasi har safar yangi
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.
     const wantsAction =
-      ACTION_QUESTION.test(dto.message.toLowerCase()) ||
+      isActionRequest(dto.message) ||
       directCommandOf(dto.message, history) !== null;
     const cached =
       history.length === 0 && !wantsAction
@@ -271,22 +274,28 @@ export class AiAssistantService {
     // Pul va buyurtma buyrug'ida bilim va qoidalar kerak emas — javob shablon
     // (`directAnswerText`); qidiruv vektori esa soniyalar oladi.
     const directCommand = directCommandOf(dto.message, history) !== null;
+    // Aniq amal («№ 9 ni shoshilinch qil», «soat 18 da … eslat») ham shunday.
+    const explicit =
+      wantsAction && !directCommand
+        ? await this.actionService.proposeExplicit(dto.message, user)
+        : null;
     // Bilim qidiruvi va korxona qoidalari bir-biriga bog‘liq emas — parallel.
-    const [retrieval, companyRules] = directCommand
-      ? [{ sections: [], mode: 'lexical' as const }, []]
-      : await Promise.all([
-          this.retriever.select(dto.pagePath, dto.message, config.embed),
-          // Korxonaning O'Z tartib-qoidalari — bilim bazasining uchinchi
-          // qatlami. Rol bo'yicha filtrlangan: xodim boshqa bo'limning
-          // qoidasidan javob olmasin.
-          this.companyRules.select(
-            user.companyId,
-            user.role,
-            dto.message,
-            config.embed,
-            user.userId,
-          ),
-        ]);
+    const [retrieval, companyRules] =
+      directCommand || explicit
+        ? [{ sections: [], mode: 'lexical' as const }, []]
+        : await Promise.all([
+            this.retriever.select(dto.pagePath, dto.message, config.embed),
+            // Korxonaning O'Z tartib-qoidalari — bilim bazasining uchinchi
+            // qatlami. Rol bo'yicha filtrlangan: xodim boshqa bo'limning
+            // qoidasidan javob olmasin.
+            this.companyRules.select(
+              user.companyId,
+              user.role,
+              dto.message,
+              config.embed,
+              user.userId,
+            ),
+          ]);
     // Ma'lumot savolida («qancha», «kim», «nechta») raqam TOOL'dan keladi —
     // qo'llanmadan faqat eng mos bo'limlar. Prompt har model qadamida qayta
     // yuboriladi: 8 bo'lim savolni ~10 ming token qimmatlashtirardi.
@@ -308,6 +317,7 @@ export class AiAssistantService {
       answerStream,
       askStarted,
       signal,
+      explicit,
     };
 
     const started = Date.now();
@@ -380,7 +390,7 @@ export class AiAssistantService {
             // yozmaganda qo'shiladi: «nega qayta yuvish ko'paydi?» javobiga
             // kunlik buyurtmalar grafigi yopishib, chalg'itardi.
             modelHasWanted ||
-              (uiCheck?.ui && !CHART_QUESTION.test(dto.message.toLowerCase()))
+              (uiCheck?.ui && !matchesAny(CHART_QUESTION, dto.message))
               ? []
               : serverCharts,
           )
@@ -525,8 +535,6 @@ export class AiAssistantService {
    */
   private async answerWithTools(ctx: AnswerContext): Promise<AnswerOutcome> {
     const { dto, user, config, progress } = ctx;
-    const text = dto.message.toLowerCase();
-
     const seeds = this.toolPlanner.seedCalls(dto.message, user.role);
     let seeded: AssistantToolResult[] = [];
     if (seeds.length) {
@@ -536,9 +544,9 @@ export class AiAssistantService {
 
     const isAnalysis =
       seeded.some((r) => r.ok && r.name === 'business_health') ||
-      ANALYSIS_QUESTION.test(text);
+      matchesAny(ANALYSIS_QUESTION, dto.message);
     if (seeds.length) progress({ stage: 'writing', analysis: isAnalysis });
-    const deepen = isAnalysis || DRILL_QUESTION.test(text);
+    const deepen = isAnalysis || matchesAny(DRILL_QUESTION, dto.message);
     // Qo'llanma savoli — tool berilmaydi, javob bilim bazasidan.
     const guideOnly = seeds.length === 0 && isGuideOnlyQuestion(dto.message);
     const { systemInstruction, userText } = this.buildPrompt(ctx, {
@@ -615,15 +623,20 @@ export class AiAssistantService {
     // tur va kassani ko'rsatadi; model esa jonli sinovda kartani jadvalga
     // ko'chirib «chiqim yozilmoqda» dedi va keraksiz ma'lumot qo'shdi — pulda
     // bu chalkashlik xavfli. Ma'lumot yig'ish ham kerak emas (10 s va pul).
-    if (wantsAction && directCommandOf(dto.message, ctx.history)) {
+    if (
+      ctx.explicit ||
+      (wantsAction && directCommandOf(dto.message, ctx.history))
+    ) {
       progress({ stage: 'action' });
-      const proposed = await this.actionService.propose({
-        message: dto.message,
-        user,
-        llm: config,
-        history: ctx.history,
-        toolResults: [],
-      });
+      const proposed =
+        ctx.explicit ??
+        (await this.actionService.propose({
+          message: dto.message,
+          user,
+          llm: config,
+          history: ctx.history,
+          toolResults: [],
+        }));
       return {
         text: directAnswerText(proposed, ctx.locale),
         model: 'template',
@@ -751,7 +764,7 @@ QOIDALAR:
 2) Savolda yozilish xatosi bo‘lishi mumkin (masalan «nimaydi» = «nima edi»). Mazmunni tushunib javob bering.
 3) Bilimda tegishli tushuntirish BO‘LSA — «Aniqlay olmadim» demang, undan javob yozing.
 4) Haqiqatan bilimda umuman yo‘q mavzu bo‘lsagina: "Bu bo‘yicha ichki qo‘llanmada yo‘q — admin/operator bilan aniqlang".
-5) Xodim telefon yoki buyurtma raqamini o‘zi yozsa — jonli qidiruvdan foydalaning. Javobda telefonni TO‘LIQ yozmang (faqat ***4567). Telefon so‘ramang. O‘zingiz amal BAJARMAYSIZ.
+5) Xodim telefon yoki buyurtma raqamini o‘zi yozsa — jonli qidiruvdan foydalaning. Javobda telefonni TO‘LIQ yozmang (faqat …4567). Telefon so‘ramang. O‘zingiz amal BAJARMAYSIZ.
    «Taklif qilingan amallar» bloki berilsa — ular javob ostida TASDIQ KARTASI bo‘lib chiqadi: nima taklif
    qilinganini bir jumlada ayting va «Bajarish» tugmasini bosishni so‘rang. «Bajarildi/qildim» DEMANG.
    Amal so‘ralgan-u blok yo‘q bo‘lsa — amalni taklif qila olmaganingizni ayting (huquq yo‘q, buyurtma
@@ -910,11 +923,10 @@ ${dto.message.trim()}
     askStarted: number,
     progress: AssistantProgress,
   ): Promise<AssistantToolResult[]> {
-    const text = message.toLowerCase();
     const deepen =
       results.some((r) => r.ok && r.name === 'business_health') ||
-      ANALYSIS_QUESTION.test(text) ||
-      DRILL_QUESTION.test(text);
+      matchesAny(ANALYSIS_QUESTION, message) ||
+      matchesAny(DRILL_QUESTION, message);
     if (!deepen || !results.some((r) => r.ok)) return results;
 
     let all = results;

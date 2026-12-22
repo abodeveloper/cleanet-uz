@@ -105,7 +105,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'customer_lookup',
     description:
-      'Mijoz kartasi: ism yoki telefon bo‘yicha. Javobda telefon maskalanadi (***4567). params: customerSearch. ' +
+      'Mijoz kartasi: ism yoki telefon bo‘yicha. Javobda telefon maskalanadi (…4567). params: customerSearch. ' +
       'Savolda mijoz ismi/telefoni bo‘lsa ishlating; faqat qarzi kerak bo‘lsa — customer_debt_search.',
     // Menejer «Mijozlar» sahifasini ko'radi (`canViewCustomers`).
     allowedRoles: [
@@ -401,8 +401,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'order_requests_queue',
     description:
-      'Telegram botdan kelgan buyurtma so‘rovlari: ochiq/hozir qilinadigan soni va navbat. ' +
-      '«Murojaatlar», «javobsiz so‘rov», «telegram buyurtma» savollariga.',
+      'Murojaatlar navbati — hamma kanal: Telegram bot, Instagram, JAVOBSIZ QO‘NG‘IROQ, operator yozgan. Ochiq va hozir ' +
+      'qilinadigan soni, eng eskilari. «Murojaatlar», «javobsiz so‘rov», «javobsiz qo‘ng‘iroqlar», «telegram buyurtma» savollariga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
@@ -573,6 +573,30 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'eng yuqori tezlik, 20 daqiqadan uzoq to‘xtashlar va buzilishlar (tezlik, ish vaqtidan tashqari, tracker uzilishi). ' +
       'params.plateSearch — raqam yoki nomi (majburiy), workDate YYYY-MM-DD (bo‘sh — bugun). ' +
       '«Labo kecha qancha yurdi», «Damas qayerda uzoq turdi», «kim haydadi» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
+    name: 'sms_account',
+    description:
+      'SMS HISOBI: SMS balansi (so‘m), tarifdagi tekin SMS’dan qancha qolgani, shu oy ketmagan SMS’lar va bitta SMS narxi, ' +
+      'reklama SMS’iga rozi mijozlar soni. «SMS balansim qancha», «nechta SMS qoldi», «nega SMS ketmayapti» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    name: 'promotions_report',
+    description:
+      'AKSIYALAR va BONUS natijasi: har aksiya (promokod, kanal bonusi, do‘st tavsiyasi) nechta buyurtma va yangi mijoz ' +
+      'olib keldi, qancha chegirma berildi; bonus dasturi va mijozlarda turgan bonus. params.period (odatiy — shu oy). ' +
+      '«Aksiya foyda beryaptimi», «promokodni necha kishi ishlatdi», «qancha bonus berdik» savollariga.',
+    // Sozlanadigan huquq (`promotions_manage`) executor'da tekshiriladi.
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
+    name: 'complaints_open',
+    description:
+      'SHIKOYATLAR: hal qilinmaganlari (buyurtma, mijoz, sabab, mas’ul, qachondan beri) va davr sabablari. ' +
+      'params: period yoki dateFrom/dateTo (odatiy 30 kun). «Ochiq shikoyatlar», «kim norozi», ' +
+      '«nimadan shikoyat qilishyapti» savollariga. Baholar ulushi — quality_stats.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {

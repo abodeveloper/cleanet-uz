@@ -57,9 +57,12 @@ export type ToolLoopResult = {
   model: string;
 };
 
+/** Xodim o'zi to'xtatgan savol — jurnalda shu matn bilan yotadi. */
+export const ASK_CANCELLED_TEXT = 'So‘rov bekor qilindi';
+
 export class ToolLoopAbortedError extends Error {
   constructor() {
-    super('So‘rov bekor qilindi');
+    super(ASK_CANCELLED_TEXT);
   }
 }
 

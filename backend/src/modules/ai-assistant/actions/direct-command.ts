@@ -1,6 +1,11 @@
 import { extractOrderRef } from '../tools/assistant-message.util';
 import type { GeminiTurn } from '../gemini.client';
-import { extractUzPhone, foldText, isQuestionLike } from './action-text.util';
+import {
+  extractUzPhone,
+  foldText,
+  isQuestionLike,
+  matchesAny,
+} from './action-text.util';
 import {
   ALERT_STOP_INTENT,
   URGENT_CLEAR_INTENT,
@@ -177,15 +182,15 @@ function baseKind(message: string): DirectCommandKind | null {
     /напомни|напиши|коммент|remind|add (a )?note|send (a )?message/.test(
       lower,
     ) ||
-    URGENT_INTENT.test(lower) ||
-    URGENT_CLEAR_INTENT.test(lower) ||
-    ALERT_STOP_INTENT.test(lower)
+    matchesAny(URGENT_INTENT, message) ||
+    matchesAny(URGENT_CLEAR_INTENT, message) ||
+    matchesAny(ALERT_STOP_INTENT, message)
   ) {
     return null;
   }
   if (isCancelOrderCommand(message)) return 'cancel_order';
   if (isCreateOrderCommand(message)) return 'create_order';
-  if (WATCH_INTENT.test(lower)) return null;
+  if (matchesAny(WATCH_INTENT, message)) return null;
   if (!extractOrderRef(message) && parseMetricWatch(message)) return null;
   return isMoneyCommand(message) ? 'money' : null;
 }

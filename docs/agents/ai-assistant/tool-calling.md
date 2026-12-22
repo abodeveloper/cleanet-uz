@@ -21,7 +21,7 @@ copy here. Business checks: [`health-checks.md`](health-checks.md).
   executed in advance with `seedCalls`; model values pass `sanitizeCall`; role permission is
   checked in the executor (`executeEach`).
 - Guard `tools/assistant-tool-planner.spec.ts` carries the case «biznes tahlili savoli» (a business-analysis question must force the tool).
-- An action question (`ACTION_QUESTION`) and a failed tool mode (other than a key/quota error)
+- An action question (`isActionRequest`) and a failed tool mode (other than a key/quota error)
   use the old plan path (`answerWithPlan`). The journal's `retrieval_mode` contains `tools`.
 - The question vector waits 4 s (`QUERY_EMBED_BUDGET_MS`) — a dead search used to hold an answer
   for 15 s.
@@ -44,6 +44,13 @@ copy here. Business checks: [`health-checks.md`](health-checks.md).
 - Suggested questions: a `[[…]]` line without a marker is still split (`splitBracketLines`); old
   saved answers are not redrawn by the screen. When the server fixes the text, the switch from
   stream to final continues from the common start (`continueFrom`) — the answer is not rewritten.
+
+- **All question and intent patterns run through `matchesAny`** (2026-12-22): once on the Latin,
+  apostrophe-free fold (`foldText`) and once on the original lower case. Before, a Cyrillic
+  question («Бугун нечта буюртма?») was neither a data nor a guide question and got no seed tool,
+  and `\b` around a Cyrillic word never matches in JS («кто») — use the lookaround helper in
+  `assistant-guide-question.ts`. Rejected: a second set of Cyrillic patterns — the two drift apart.
+  Guard: `assistant-question-kind.spec.ts` (it also runs every eval question).
 
 ## A guide question gets NO tool
 
@@ -101,6 +108,20 @@ Separate service `tools/assistant-explore-tools.service.ts` (data-tools routes w
 - `finance_income_period` takes TOTAL income from `ReportsService.getIncomeTotals` (same filter
   as the list, `incomeQb`), by method and awaiting-confirmation separately, with a
   `paymentMethod` filter. Before, it summed only the first 8 rows.
+
+### Customer-work tools (2026-12-22)
+
+`tools/assistant-marketing-tools.service.ts` (`isMarketingTool`), same rule — numbers from the
+screen services:
+
+- `sms_account` — SMS balance, free quota left, unsent, price; owner only (as `/sms`).
+- `promotions_report` — promotions and the bonus programme. The role list is who MAY be granted
+  `promotions_manage`; the grant itself is checked in the executor, and revenue goes only to the
+  owner and manager, as on the page.
+- `complaints_open` — open complaints with owner and age, reasons for a period.
+
+Missed calls have no tool of their own: they are requests, so `order_requests_queue` says how many
+each open request has. Rejected: a separate count — it would differ from the «Murojaatlar» page.
 
 ## Drill-down: from finding to CAUSE
 

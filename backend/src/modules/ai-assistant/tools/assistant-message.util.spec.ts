@@ -72,11 +72,11 @@ describe('extractPhoneQuery / redactPii', () => {
   });
 
   it('mask oxirgi 4 raqamni qoldiradi', () => {
-    expect(maskPhone('+998901234567')).toBe('***4567');
+    expect(maskPhone('+998901234567')).toBe('…4567');
   });
 
   it('log matnida telefonni yashiradi', () => {
-    expect(redactPii('Mijoz +998901234567 qarzi')).toBe('Mijoz ***4567 qarzi');
+    expect(redactPii('Mijoz +998901234567 qarzi')).toBe('Mijoz …4567 qarzi');
   });
 });
 

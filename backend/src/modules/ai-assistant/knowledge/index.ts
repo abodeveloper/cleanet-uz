@@ -1,3 +1,11 @@
+import { foldText } from '../actions/action-text.util';
+import {
+  focusContent,
+  foldForMatch,
+  queryTerms,
+  scoreText,
+  termWeights,
+} from './focus';
 /**
  * Cleanet — AI bilim bazasi (o‘zbekcha, lotin).
  * Maqsad: Gemini faqat shu matnga tayanib tushuntirsin (umumiy ChatGPT emas).
@@ -120,13 +128,11 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
       'erp',
       'cleanet',
       'tizim',
-      'nima',
       'saas',
       'platforma',
       'dastur',
       'servis',
       'umumiy',
-      'qanaqa',
     ],
     content: `
 Cleanet — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
@@ -315,8 +321,6 @@ Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
       'pipeline',
       'bosqich',
       'ketma-ket',
-      'qanday',
-      'qanaqa',
     ],
     content: `
 Odatdagi tsex (workshop) oqimi bosqichma-bosqich:
@@ -621,9 +625,6 @@ Operatsiya guruh (buyurtma statuslarini amal bilan siljitish uchun):
       'expense',
       'debtor',
       'qarzdor',
-      'nima',
-      'nimaydi',
-      'bu',
     ],
     content: `
 Bosh sahifa (admin/kassir) uchta blok:
@@ -822,6 +823,45 @@ Mijoz manzili xaritada; joylashuv tarixi mavjud.
 `.trim(),
   },
   {
+    id: 'marketing-sms',
+    title: 'Aksiya, bonus, sovg‘a, SMS va e’lonlar',
+    pathPrefixes: ['/promotions', '/sms', '/promo-sms', '/announcements'],
+    keywords: [
+      'aksiya',
+      'promokod',
+      'chegirma kodi',
+      'kanal bonusi',
+      'bonus',
+      'keshbek',
+      'cashback',
+      'sovg‘a',
+      'do‘st tavsiyasi',
+      'tavsiya dasturi',
+      'tavsiya',
+      'referal',
+      'sms',
+      'sms balans',
+      'xabarnoma',
+      'reklama sms',
+      'e’lon',
+      'акци',
+      'бонус',
+      'промокод',
+      'смс',
+      'promotion',
+    ],
+    content: `
+- Aksiya ochish: «Mijozlar bilan ishlash → Aksiyalar» (/promotions) → yangi aksiya. Uch turi: «Kod kiritilganda» (promokod, masalan BAHOR20), «Bot yoki ilova orqali» (shu kanaldagi birinchi buyurtmaga o'zi beriladi) va «Do'st tavsiyasi» (havola orqali kelgan do'stga chegirma, do'stning buyurtmasi yakunlangach taklif qilganga ham). Chegirma — foiz yoki summa; muddat, jami limit va eng kam buyurtma summasi qo'yiladi. Natijasi (nechta buyurtma, yangi mijoz, berilgan chegirma) shu sahifada.
+- Promokodni buyurtmaga qo'shish: buyurtma ochishda «Promokod» maydoni yoki buyurtma sahifasida «Hisob → Chegirma». Bitta buyurtmaga bitta chegirma — kattasi qo'llanadi.
+- Bonus dasturi (/promotions/bonus): mijozning so'mdagi balansi. Kabinetga birinchi kirgani, tug'ilgan kuni va keshbek uchun tushadi, keyingi buyurtmada o'zi ishlatiladi. Standart o'chiq — rahbar yoqadi va foizlarini shu yerda belgilaydi.
+- Sovg'a (norozi yoki doimiy mijozga): mijoz sahifasidagi «Sovg'alar» kartasi → «Sovg'a berish» — keyingi buyurtmaga bir martalik chegirma yoki bonus.
+- SMS puli: «SMS → Hisob» (/sms) — balans, tarifdagi tekin SMS qoldig'i, bitta SMS narxi va harakatlar tarixi. Balansni to'ldirish: shu sahifadagi balans kartasida «To'ldirish» (Click), faqat rahbar.
+- Buyurtma SMS'lari avval tarifdagi oylik tekin SMS'dan, u tugasa balansdan ketadi. Balans ham tugasa SMS to'xtaydi, Telegram xabarlari ketaveradi. Qaysi xabar qayerga ketishi — «SMS → Avtomatik xabarlar» (/sms/auto).
+- Reklama SMS'i: «SMS → Xabarnomalar» (/promo-sms) — faqat rozi bo'lgan mijozlarga, Eskiz tasdiqlagan matn bilan, 09:00–18:00 da, bir mijozga 30 kunda ko'pi bilan 2 ta.
+- E'lon (/announcements): mijoz Kabinetining bosh sahifasida chiqadi, xohlansa Telegram botga ham yuboriladi. SMS emas.
+`.trim(),
+  },
+  {
     id: 'payments-finance',
     title: 'To‘lov, qarz va moliya',
     pathPrefixes: ['/cash-handover', '/finance', '/debtors', '/payroll'],
@@ -853,7 +893,8 @@ To‘lov turlari: naqd, click.
 - Click qo‘lda: chek ixtiyoriy, kassa tasdig‘i. Click onlayn (Sozlamalar → Click to‘lov): QR/havola + webhook — kassa tekshiruvi yo‘q.
 - Aralash to‘lov: naqd + Click birga mumkin; onlaynda Click alohida havola, naqd tenderda.
 Moliya menyusi (admin/kassir): to'lov qabul qilish, kechishlar (/finance/waivers — tasdiqlar, kechish jarimalari, kechilganlar, ko'rib chiqilganlar), kun yopish, kirim, chiqim, qarzdorlar, ish haqi.
-- Kechish (write-off): haydovchi, joyida yuvuvchi va tsex stoli (yuvuvchi/qadoqlovchi) avtomatik chegara ichida darhol; undan ortiq — butun summa kassir/rahbar tasdig'iga (/finance/waivers, «Tasdiqlar» tabi). So'rov kelganda kassir va rahbarga bildirishnoma boradi. Tasdiqlansa so‘rovchi xodimga «tasdiqlandi» xabari; rad etilsa «jarima yozildi» xabari ketadi. Tasdiqlanmaguncha mijoz qarziga yozilmaydi. Rad etilsa — xodim hisobidan summa darhol ayriladi (qo‘lda jarima bilan bir xil); «Kechishlar → Kechish jarimalari»da va xodimning «Hisobim» hisob tarixida («Jarima» filtri) ko‘rinadi. Oylik yopilganda maosh + mukofot − jarimalar farqi to‘lanadi. Xodim o‘z so‘rovlari holatini «Kassaga topshirish → Kechishlar» (/my-cash?tab=waivers) da ko‘radi; barcha jarimalar (kechish, qayta yuvish, qo‘lda) — «Hisobim» hisob tarixida, «Jarima» filtri bilan (/my-account?filter=penalty).
+- Kechish — mijozdan olinmay KECHIB yuborilgan pul: buyurtma narxining to‘lanmagan qismidan (masalan 85 000 o‘rniga 80 000 olinganda 5 000 so‘m) korxona voz kechadi. Bu kassadagi kamomad ham, qarz ham EMAS: kechilgan summa mijoz qarziga yozilmaydi.
+- Kim kecha oladi: haydovchi, joyida yuvuvchi va tsex stoli (yuvuvchi/qadoqlovchi) avtomatik chegara ichida darhol; undan ortiq — butun summa kassir/rahbar tasdig'iga (/finance/waivers, «Tasdiqlar» tabi). So'rov kelganda kassir va rahbarga bildirishnoma boradi. Tasdiqlansa so‘rovchi xodimga «tasdiqlandi» xabari; rad etilsa «jarima yozildi» xabari ketadi. Tasdiqlanmaguncha mijoz qarziga yozilmaydi. Rad etilsa — xodim hisobidan summa darhol ayriladi (qo‘lda jarima bilan bir xil); «Kechishlar → Kechish jarimalari»da va xodimning «Hisobim» hisob tarixida («Jarima» filtri) ko‘rinadi. Oylik yopilganda maosh + mukofot − jarimalar farqi to‘lanadi. Xodim o‘z so‘rovlari holatini «Kassaga topshirish → Kechishlar» (/my-cash?tab=waivers) da ko‘radi; barcha jarimalar (kechish, qayta yuvish, qo‘lda) — «Hisobim» hisob tarixida, «Jarima» filtri bilan (/my-account?filter=penalty).
 - Kassir/admin chegara dan ortiq kechishni darhol qo'llay oladi (izoh majburiy).
 - Kassadan naqddan ko‘p pul chiqarib bo‘lmaydi (qoldiq nazorati bor).
 - Kun yopish (/finance/cash-close) KASSA bo'yicha: kassani uni ushlab turgan KASSIR yopadi («Asosiy kassa»ni — har qaysi kassir, qo'shimcha kassani — uning mas'uli). Rahbar kunni yopmaydi: u faqat ko'radi va yopilgan kunni qayta ochadi; «Rahbar kassasi» esa kunlik yopilmaydi. Formula: kun boshidagi pul + naqd kirim + kelgan o'tkazma − chiqimlar − xodimlarga berilgan − topshirilgan o'tkazma = kassada bo'lishi kerak. Kassadagi naqd sanaladi va tizim hisobi bilan solishtiriladi. Farq (kamomad yoki ortiqcha) daftarga «Kassa farqi» bo‘lib yoziladi — ertangi kun boshidagi pul sanalgan summadan boshlanadi, ya'ni kechagi kamomad har kuni qaytadan chiqmaydi. Kunni qayta ochish (faqat rahbar) bu yozuvni bekor qiladi, qayta yopilganda yangi farq yoziladi. «Kassadan berilishi kutilmoqda» chiqim hisobdan ayirilmaydi (pul hali berilmagan) va hal qilinmaguncha kun yopilmaydi. Yopilgan kunning naqdi — sanoq natijasi, unga keyin tegilmaydi: o'sha kuni berilib yozilmay qolgan chiqim yoki xodimga berilgan pul «Kunlik yopish»da shu kunni ochib «Yopilgan kunni tuzatish» bilan yoziladi — kassadagi pul o'zgarmaydi, kamomad izohlanadi («Izohlanmagan farq» ko'rinadi). Yopilgan kundagi xato chiqimni rahbar «Ko'rib chiqish»da «Xato yozuv» qilsa, o'sha kunning ortiqchasi izohlanadi. Oddiy tahrir bilan yopilgan kunga tegib bo'lmaydi. Yopilgandan keyingi harakat ertangi kun boshidagi pulga o'tadi. Kamomad uchun xodim javobgar bo‘lsa, unga jarima ALOHIDA yoziladi — tizim kamomadni hech kimga avtomatik yuklamaydi.
@@ -1483,12 +1524,20 @@ Kim nima so‘rashi mumkin (misol):
 - Admin: «Mijozlar statistikasi», «Yangi mijozlar», «Sifat nazorati»
 - Haydovchi/yuvuvchi/qadoqlovchi: «Mening vazifalarim», «Bugun nechta ish qildim?»
 - Buyurtma kechikishi: «№ 452 nima uchun kechikmoqda?» — holat + tahlil izohi
+- Rahbar: «SMS balansim qancha?», «Aksiya nechta buyurtma olib keldi?»; rahbar, menejer, operator: «Ochiq shikoyatlar bormi?», «Javobsiz qo‘ng‘iroqlar»
+
+Nima BUYURISH mumkin (tasdiq kartasi chiqadi, huquqqa qarab):
+- Eslatma: «25-dekabr soat 10 da soliq to‘lashni eslat», «ertaga ertalab …», «30 daqiqadan keyin …» (30 kungacha)
+- Buyurtma: «Kamolaga buyurtma och», «№ 9 ni shoshilinch qil», «№ 9 izohiga yoz: …», «№ 9 ga Bekzodni biriktir», «№ 9 ni bekor qil»
+- Xodimga xabar: «Umidga ayt: ertaga erta kelsin»; mijozga qo‘ng‘iroq rejasi: «Kamolaga ertaga soat 11 ga qo‘ng‘iroq qo‘y»
+- Kuzatuv: «№ 9 30 daqiqa tursa xabar ber», «bugungi tushum 1 mln dan oshsa ayt»
+- Pul (rahbar yoqqan bo‘lsa): «85 000 benzinga ketdi», «Kamola qarzidan 50 ming berdi»
 
 Cheklovlar:
-- AI buyurtma/mijozni o‘zgartirmaydi — faqat o‘qiydi va tushuntiradi.
+- AI hech narsani O‘ZI bajarmaydi: amalni tasdiq kartasi qilib taklif qiladi, xodim «Bajarish» ni bosgandagina bajariladi (xodimning huquqi yetsa).
 - Super admin korxona kontekstisiz faqat qo‘llanma beradi.
 - Raqamlar ERP hisobot API dan keladi; AI o‘zi raqam uydirmaydi.
-- Telefon bo‘yicha qidiruv: faqat admin/kassir/operator; javobda to‘liq raqam chiqmaydi (***4567).
+- Telefon bo‘yicha qidiruv: faqat admin/kassir/operator; javobda to‘liq raqam chiqmaydi (…4567).
 `.trim(),
   },
   {
@@ -1803,6 +1852,8 @@ sxemasi, huquqlar) hech narsani to‘smaydi.
 
 const MAX_SECTIONS = 8;
 const MAX_CHARS = 16_000;
+/** Bitta bo'limdan promptga ko'pi bilan (`focusContent` savolga mosini oladi). */
+const SECTION_FOCUS_CHARS = 3_200;
 
 export function getRoleCapability(role?: string | null): string {
   if (!role) return ROLE_CAPABILITIES.company_admin;
@@ -1812,16 +1863,15 @@ export function getRoleCapability(role?: string | null): string {
   );
 }
 
+/** Kirillcha savol ham shu bilimga mos keladi (`foldText` lotinga o'giradi). */
 export function normalizeText(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/[‘’ʻ`´]/g, "'")
-    .replace(/g['ʻʽ]/g, 'g')
-    .replace(/o['ʻʽ']/g, 'o')
-    .replace(/[ʼ'"]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return foldText(raw).replace(/"/g, '');
 }
+
+const SECTION_FOLDED = KNOWLEDGE_SECTIONS.map((s) => ({
+  title: foldForMatch(s.title),
+  content: foldForMatch(s.content),
+}));
 
 /**
  * Har bo‘limga leksik ball beradi (path + kalit so‘z + so‘z ustma-ustligi).
@@ -1835,13 +1885,18 @@ export function scoreSections(
   const text = normalizeText(message || '');
   const isDashboard = path === '/' || path === '' || path === '/dashboard';
 
-  return KNOWLEDGE_SECTIONS.map((section) => {
+  const terms = queryTerms(message);
+  const weights = termWeights(
+    terms,
+    SECTION_FOLDED.map((x) => x.content),
+  );
+
+  return KNOWLEDGE_SECTIONS.map((section, i) => {
     let score = 0;
-    const titleN = normalizeText(section.title);
-    const contentN = normalizeText(section.content);
 
     for (const prefix of section.pathPrefixes) {
-      if (!prefix) continue;
+      // Bosh sahifada turib berilgan savol — bosh sahifa HAQIDA degani emas.
+      if (!prefix || (prefix === '/' && terms.length)) continue;
       if (path === prefix || path.startsWith(`${prefix}/`)) score += 14;
       else if (prefix !== '/' && path.startsWith(prefix)) score += 10;
     }
@@ -1850,24 +1905,21 @@ export function scoreSections(
       isDashboard &&
       (section.id === 'dashboard' || section.id === 'overview')
     ) {
-      score += 16;
+      score += terms.length ? 2 : 16;
     }
-    if (isDashboard && section.id === 'expenses-detail') score += 6;
 
     for (const kw of section.keywords) {
       const k = normalizeText(kw);
       if (k && text.includes(k)) score += 8;
     }
 
-    // Sarlavha yoki kontentdagi aniq iboralar (masalan «tasdiq kutayotgan chiqim»)
-    if (text.length >= 4) {
-      const words = text.split(' ').filter((w) => w.length >= 4);
-      let hit = 0;
-      for (const w of words) {
-        if (titleN.includes(w) || contentN.includes(w)) hit += 1;
-      }
-      score += Math.min(hit * 3, 18);
-    }
+    // Savolning ma'noli so'zlari, noyobligiga qarab. Ilgari «nima», «qanday»
+    // ham sanalardi va har savolda `overview` + `dashboard` yutardi.
+    score += Math.min(
+      24,
+      3 * scoreText(SECTION_FOLDED[i].content, terms, weights) +
+        3 * scoreText(SECTION_FOLDED[i].title, terms, weights),
+    );
 
     if (section.id === 'overview') score += 2;
     if (section.id === 'permissions-rules') score += 1;
@@ -1901,11 +1953,25 @@ export function assembleSections(
   pagePath?: string | null,
   message?: string | null,
 ): KnowledgeSection[] {
+  const terms = queryTerms(message);
+  const focus = (section: KnowledgeSection): KnowledgeSection => ({
+    ...section,
+    content: focusContent(
+      section.content,
+      terms,
+      pagePath,
+      SECTION_FOCUS_CHARS,
+    ),
+  });
   const picked: KnowledgeSection[] = [];
   let chars = 0;
-  for (const section of ordered) {
+  for (const full of ordered) {
     if (picked.length >= MAX_SECTIONS) break;
-    if (chars + section.content.length > MAX_CHARS && picked.length > 0) break;
+    const section = focus(full);
+    // Sig'magani tashlanadi, undan keyingi kichigi esa qo'shilaveradi.
+    if (chars + section.content.length > MAX_CHARS && picked.length > 0) {
+      continue;
+    }
     picked.push(section);
     chars += section.content.length;
   }
@@ -1915,13 +1981,13 @@ export function assembleSections(
       ['overview', 'dashboard', 'menus-pages', 'permissions-rules'].includes(
         s.id,
       ),
-    );
+    ).map(focus);
   }
 
   for (const id of ensureSectionIds(pagePath, message)) {
     if (!picked.some((p) => p.id === id)) {
       const extra = KNOWLEDGE_SECTIONS.find((s) => s.id === id);
-      if (extra) picked.push(extra);
+      if (extra) picked.push(focus(extra));
     }
   }
 

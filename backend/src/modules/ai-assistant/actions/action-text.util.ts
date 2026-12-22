@@ -137,3 +137,46 @@ function readSpoken(
   if (end < 0 || !words) return null;
   return { value: Math.round(total), next: end + 1 };
 }
+
+const CYRILLIC = /[\u0400-\u04FF]/;
+
+/**
+ * Buyruqni o'zbek lotinida ham tahlil qiladi: `parse` avval asl matnda (lotin,
+ * ruscha, inglizcha), bo'lmasa kirill → lotin nusxasida ishlaydi. Topilgan
+ * MATN (izoh, xabar) xodimning o'z yozuviga qaytariladi — kirillcha yozgan
+ * odamning izohi lotinga aylanib qolmasin.
+ */
+export function parseAnyScript<T>(
+  message: string,
+  parse: (text: string) => T | null,
+  restore: (value: T, back: (latin: string) => string) => T,
+): T | null {
+  const direct = parse(message);
+  if (direct || !CYRILLIC.test(message)) return direct;
+  const latin = parse(toLatin(message));
+  return latin && restore(latin, (t) => restoreScript(t, message));
+}
+
+/** Lotincha parchani asl (kirill) so'zlarga qaytaradi; mos kelmasa — o'zi. */
+export function restoreScript(latin: string, original: string): string {
+  const source = original.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  let from = 0;
+  for (const word of latin.split(/\s+/).filter(Boolean)) {
+    let found: string | null = null;
+    for (let i = from; i < source.length && found === null; i++) {
+      // «yopish» — «ёпишни» ning boshi: kerakli uzunlikdagi bo'lagi olinadi.
+      const chars = [...source[i]];
+      for (let n = chars.length; n > 0; n--) {
+        if (toLatin(chars.slice(0, n).join('')) === word) {
+          found = chars.slice(0, n).join('');
+          from = i + 1;
+          break;
+        }
+      }
+    }
+    if (found === null) return latin;
+    out.push(found);
+  }
+  return out.join(' ');
+}

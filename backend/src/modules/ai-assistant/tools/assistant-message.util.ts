@@ -1,6 +1,9 @@
+import { toLatin } from '../../driver-tracking/geo-place-rules';
+
 /** Savoldan buyurtma raqamini ajratib oladi (#452, «452-buyurtma» va h.k.). */
 export function extractOrderRef(message: string): string | null {
-  const text = message.trim();
+  // Kirillcha «9-буюртма» ham — quyidagi naqshlar lotincha.
+  const text = toLatin(message.trim());
   if (!text) return null;
 
   const uuidMatch = text.match(
@@ -14,7 +17,7 @@ export function extractOrderRef(message: string): string | null {
 
   // «buyurtma 7» — lekin «buyurtma 5 ta» sanoq, raqam emas.
   const orderWordMatch = text.match(
-    /(?:buyurtma|order)\s*[#№]?\s*(\d{1,8})\b(?!\s*ta\b)/i,
+    /(?:buyurtma|order|zakaz[a-z]*)\s*[#№]?\s*(\d{1,8})\b(?!\s*(?:ta|sht|sum|som|so.m)\b)/i,
   );
   if (orderWordMatch) return orderWordMatch[1];
 
@@ -24,6 +27,10 @@ export function extractOrderRef(message: string): string | null {
     /\b(\d{1,8})\s*-?\s*(?:chi|inchi|nchi|raqamli)\s+buyurtma/i,
   );
   if (ordinalMatch) return ordinalMatch[1];
+
+  // «9-buyurtma» — chiziqcha tartib raqami; «5 buyurtma» esa sanoq.
+  const hyphenMatch = text.match(/(?<![\d-])(\d{1,8})-\s?buyurtma/i);
+  if (hyphenMatch) return hyphenMatch[1];
 
   const numberedOrderMatch = text.match(
     /\b(\d{2,8})\s*[- ]?(?:raqamli|nom)?\s*buyurtma/i,
@@ -93,8 +100,9 @@ export function sanitizePromptText(value: unknown, max = 60): string {
 
 export function maskPhone(raw: string): string {
   const digits = raw.replace(/\D/g, '');
-  if (digits.length < 4) return '****';
-  return `***${digits.slice(-4)}`;
+  if (digits.length < 4) return '…';
+  // «***4567» qalin matn ichida markdown'ni buzardi (`**Kamola ***4567**`).
+  return `…${digits.slice(-4)}`;
 }
 
 /** Log va AI javobida to‘liq telefonni yashirish. */

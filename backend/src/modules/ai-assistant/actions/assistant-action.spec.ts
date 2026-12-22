@@ -9,16 +9,18 @@ import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import type { GeminiTurn } from '../gemini.client';
 import type { AssistantToolResult } from '../tools/assistant-tool.types';
 import { askText } from './direct-command';
+import {
+  parseNoteRequest,
+  parseReminderRequest,
+  parseStaffMessage,
+} from './explicit-actions';
 import { AssistantActionUseService } from './assistant-action-use.service';
 import { AssistantActionService } from './assistant-action.service';
 import { AssistantCustomerFinderService } from './assistant-customer-finder.service';
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
 import {
-  ACTION_QUESTION,
+  isActionRequest,
   actionsForRole,
-  parseNoteRequest,
-  parseReminderRequest,
-  parseStaffMessage,
   resolveCallTime,
   resolveReminderTime,
 } from './assistant-actions';
@@ -157,6 +159,7 @@ describe('AI yordamchi amallari', () => {
     orderActions as never,
     orderRepo as never,
     userRepo as never,
+    new AssistantCustomerFinderService(customerRepo as never),
   );
 
   const admin: AuthUser = {
@@ -224,28 +227,22 @@ describe('AI yordamchi amallari', () => {
   });
 
   it('amal so‘ralgan savolni taniydi, oddiy savolni emas', () => {
-    expect(ACTION_QUESTION.test('#452 ni shoshilinch qil')).toBe(true);
+    expect(isActionRequest('#452 ni shoshilinch qil')).toBe(true);
     // Foydalanuvchining haqiqiy iborasi — ilgari tanilmas edi.
-    expect(ACTION_QUESTION.test('buyurtmani shoshilinchga utkaz')).toBe(true);
-    expect(ACTION_QUESTION.test('#3 ni shoshilinchga o‘tkaz')).toBe(true);
-    expect(ACTION_QUESTION.test('shoshilinch qilib qo‘y')).toBe(true);
-    expect(ACTION_QUESTION.test('ularga qo‘ng‘iroq rejalashtir')).toBe(true);
-    expect(ACTION_QUESTION.test('#452 ga haydovchini biriktir')).toBe(true);
-    expect(ACTION_QUESTION.test('shoshilinch buyurtma nima degani?')).toBe(
-      false,
-    );
-    expect(ACTION_QUESTION.test('qancha qarz bor')).toBe(false);
-    expect(ACTION_QUESTION.test('#452 izohiga yoz: 18:00 dan keyin')).toBe(
-      true,
-    );
-    expect(ACTION_QUESTION.test('menga soat 15:00 da eslat')).toBe(true);
-    expect(ACTION_QUESTION.test('Umidga xabar yubor: gilamni tez yuvsin')).toBe(
+    expect(isActionRequest('buyurtmani shoshilinchga utkaz')).toBe(true);
+    expect(isActionRequest('#3 ni shoshilinchga o‘tkaz')).toBe(true);
+    expect(isActionRequest('shoshilinch qilib qo‘y')).toBe(true);
+    expect(isActionRequest('ularga qo‘ng‘iroq rejalashtir')).toBe(true);
+    expect(isActionRequest('#452 ga haydovchini biriktir')).toBe(true);
+    expect(isActionRequest('shoshilinch buyurtma nima degani?')).toBe(false);
+    expect(isActionRequest('qancha qarz bor')).toBe(false);
+    expect(isActionRequest('#452 izohiga yoz: 18:00 dan keyin')).toBe(true);
+    expect(isActionRequest('menga soat 15:00 da eslat')).toBe(true);
+    expect(isActionRequest('Umidga xabar yubor: gilamni tez yuvsin')).toBe(
       true,
     );
     // Pul, buyurtma ochish va bekor qilish — `direct-command.ts` da.
-    expect(ACTION_QUESTION.test('bu oy 12 ta bekor qilingan buyurtma')).toBe(
-      false,
-    );
+    expect(isActionRequest('bu oy 12 ta bekor qilingan buyurtma')).toBe(false);
   });
 
   it('buyurtma izohi: eski izoh qoladi, yangi qator oxirida, tahrir yo‘li orqali', async () => {
@@ -978,6 +975,57 @@ describe('AI yordamchi amallari', () => {
       { driverId: DRIVER_ID },
       admin,
     );
+  });
+
+  describe('aniq so‘rov — modelsiz (`proposeExplicit`)', () => {
+    const explicit = (message: string, user = admin) =>
+      service.proposeExplicit(message, user);
+    beforeEach(() => {
+      llm.generateJson.mockReset();
+      permissions.can.mockResolvedValue(true);
+      qb.getMany.mockResolvedValue([order]);
+      byPhone = [];
+      customerRepo.find.mockResolvedValue([]);
+    });
+    afterEach(() => expect(llm.generateJson).not.toHaveBeenCalled());
+
+    it.each([
+      ['№ 452 ni shoshilinch qil', 'mark_urgent'],
+      ['452 ni shoshilinch qil', 'mark_urgent'],
+      ['№ 452 ни шошилинч қил', 'mark_urgent'],
+      ['№ 452 izohiga yoz: eshik kodi 45', 'add_order_note'],
+      ['ertaga soat 9 da hisobotni eslat', 'remind_me'],
+      ['Umidga ayt: ertaga erta kelsin', 'message_staff'],
+      ['№ 452 30 daqiqa tursa xabar ber', 'watch_order'],
+    ])('%s → %s', async (q, type) => {
+      const r = await explicit(q);
+      expect(r?.proposals.map((p) => p.type)).toEqual([type]);
+    });
+
+    it('eslatma matnidagi «shoshilinch qil» alohida amal emas', async () => {
+      const r = await explicit('Umidga ayt: № 452 ni shoshilinch qilsin');
+      expect(r?.proposals.map((p) => p.type)).toEqual(['message_staff']);
+    });
+
+    it('huquq yo‘q bo‘lsa sababi aytiladi', async () => {
+      permissions.can.mockResolvedValue(false);
+      const r = await explicit('№ 452 ni shoshilinch qil', {
+        ...admin,
+        role: UserRole.OPERATOR,
+      });
+      expect(r?.proposals).toEqual([]);
+      expect(r?.rejected[0]).toContain('huquqi yo‘q');
+    });
+
+    it.each([
+      '№ 452 ni shoshilinch qil va Umidga ayt',
+      '№ 452 shoshilinchmi?',
+      'Mijozga ayt kutib tursin',
+      // Nimani — suhbatdan bilinadi: matnni model yozadi.
+      '30 daqiqadan keyin eslat',
+    ])('noaniq yoki bir nechta ish modelga qoladi: %s', async (q) => {
+      expect(await explicit(q)).toBeNull();
+    });
   });
 });
 
