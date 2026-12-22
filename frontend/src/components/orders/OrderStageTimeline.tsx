@@ -5,9 +5,11 @@ import {
   Hourglass,
   Inbox,
   Package,
+  Shirt,
   Truck,
   Undo2,
   Warehouse,
+  Wind,
 } from 'lucide-react';
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { cn } from '@/lib/utils';
@@ -16,6 +18,7 @@ import { useTranslation, useFormatDate } from '@/i18n';
 import {
   buildItemStageTimeline,
   buildOrderStageModel,
+  itemAfterWork,
   spineTimingLabelKey,
   type ItemStage,
   type ItemStageKey,
@@ -49,6 +52,8 @@ const SPINE_ICON: Record<SpineKey, LucideIcon> = {
 const WORKSHOP_LABEL: Record<WorkshopKey, string> = {
   wash_queue: 'orderDetail.stageTiming.washQueue',
   wash: 'orderDetail.stageTiming.wash',
+  dry: 'orderDetail.stageTiming.dry',
+  extra_work: 'orderDetail.stageTiming.extraWork',
   pack_queue: 'orderDetail.stageTiming.packQueue',
   pack: 'orderDetail.stageTiming.pack',
 };
@@ -56,6 +61,8 @@ const WORKSHOP_LABEL: Record<WorkshopKey, string> = {
 const WORKSHOP_ICON: Record<WorkshopKey, LucideIcon> = {
   wash_queue: Hourglass,
   wash: Droplets,
+  dry: Wind,
+  extra_work: Shirt,
   pack_queue: Hourglass,
   pack: Package,
 };
@@ -239,23 +246,25 @@ function WorkshopAggCard({ row }: { row: WorkshopAgg }) {
       <div className="flex items-center gap-1.5 text-muted-foreground">
         {ongoing ? <LivePulse /> : null}
         <Icon className="size-3 shrink-0" />
-        <span className="truncate text-[11px] font-medium">
+        <span className="min-w-0 text-xs font-medium sm:truncate sm:text-[11px]">
           {t(WORKSHOP_LABEL[row.key])}
         </span>
       </div>
-      <p
-        className={cn(
-          'mt-1 text-sm font-semibold tabular-nums',
-          ongoing && 'text-amber-800 dark:text-amber-300',
-        )}
-      >
-        {avg ?? max ?? '—'}
-      </p>
-      {avg && max && avg !== max ? (
-        <p className="mt-0.5 text-[10px] text-muted-foreground">
-          max {max}
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-2 sm:block">
+        <p
+          className={cn(
+            'text-sm font-semibold tabular-nums',
+            ongoing && 'text-amber-800 dark:text-amber-300',
+          )}
+        >
+          {avg ?? max ?? '—'}
         </p>
-      ) : null}
+        {avg && max && avg !== max ? (
+          <p className="text-[11px] text-muted-foreground sm:mt-0.5 sm:text-[10px]">
+            max {max}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -295,7 +304,7 @@ function WorkshopBlock({
       />
       <div className={cn('min-w-0 flex-1 pt-1', isLast ? 'pb-0' : 'pb-5')}>
         <div className="overflow-hidden rounded-xl border border-border/70 bg-muted/40">
-          <div className="flex items-start justify-between gap-3 px-3 py-2.5">
+          <div className="flex items-start justify-between gap-3 px-3 py-2.5 max-sm:flex-col max-sm:gap-1.5">
             <div className="min-w-0">
               <p className="text-sm font-semibold">
                 {t(titleKey, {
@@ -318,7 +327,8 @@ function WorkshopBlock({
           </div>
 
           {rows.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2 border-t border-border/50 px-3 py-2.5">
+            // Telefonda bitta ustun: ikkitada «Qo‘shimcha ish» va vaqti sig'may bo'linardi.
+            <div className="grid gap-1.5 border-t border-border/50 px-3 py-2.5 sm:grid-cols-3 sm:gap-2">
               {rows.map((row) => (
                 <WorkshopAggCard key={row.key} row={row} />
               ))}
@@ -474,7 +484,7 @@ function ItemStageRow({
   );
 }
 
-/** Buyum: 4 bosqich, har biri range bilan. */
+/** Buyum bosqichlari (yuvish navbatidan qadoqlashgacha), har biri range bilan. */
 export function ItemStageTimeline({
   item,
   className,
@@ -497,9 +507,12 @@ export function ItemStageTimeline({
     item.itemStatus === 'packaged' ||
     item.itemStatus === 'completed' ||
     Boolean(item.packagedAt);
-  const stages = buildItemStageTimeline(item, {
-    freezeAt: terminal ? (item.packagedAt ?? new Date().toISOString()) : null,
-  });
+  const stages = buildItemStageTimeline(
+    'activityLogs' in item ? { ...item, afterWork: itemAfterWork(item) } : item,
+    {
+      freezeAt: terminal ? (item.packagedAt ?? new Date().toISOString()) : null,
+    },
+  );
   if (!stages.length) return null;
 
   const body = (

@@ -30,6 +30,8 @@ import {
   aggregateWorkshop,
   pickWashQueue,
   pickWash,
+  pickDry,
+  pickExtraWork,
   pickPackQueue,
   pickPack,
   PRE_PICKUP,
@@ -138,6 +140,9 @@ function poolLogisticsMode(deliveryMode: LogisticsMode): LogisticsMode | undefin
   return deliveryMode === 'customer' ? 'customer' : 'driver';
 }
 
+/** Buyum tsexda ishda yoki navbatda. */
+const IN_WORKSHOP = new Set(['queued', 'washing', 'washed', 'packaging']);
+
 function mkWorkshopSegment(
   items: TimingItem[],
   windowStart: string,
@@ -157,6 +162,8 @@ function mkWorkshopSegment(
   }[] = [
     { key: 'wash_queue', pick: pickWashQueue },
     { key: 'wash', pick: pickWash },
+    { key: 'dry', pick: pickDry },
+    { key: 'extra_work', pick: pickExtraWork },
     { key: 'pack_queue', pick: pickPackQueue },
     { key: 'pack', pick: pickPack },
   ];
@@ -177,12 +184,12 @@ function mkWorkshopSegment(
     allowOngoing &&
     !windowEnd &&
     filtered.some((i) =>
-      ['queued', 'washing', 'washed', 'packaging'].includes(i.itemStatus ?? ''),
+      IN_WORKSHOP.has(i.itemStatus ?? ''),
     );
 
   if (!rows.length && !workshopStart) return null;
 
-  const rangeEnd = workshopEnd ?? (ongoing ? null : windowEnd);
+  const rangeEnd = ongoing ? null : (workshopEnd ?? windowEnd);
   return {
     kind: 'workshop',
     cycleIndex,
@@ -219,7 +226,15 @@ function mkWorkshopSegment(
  * vaqtlari SHU JURNALDAN olinadi; xom ustunlar faqat zaxira (jurnali
  * yo'q eski buyurtmalar uchun).
  */
-type StageTransition = { at: string; status: string };
+type StageTransition = {
+  at: string;
+  status: string;
+  /** `washed` da — quritish shu yuvishniki (qayta yuvilganda ustunlar almashadi). */
+  dryReadyAt?: string | null;
+  dryingLocation?: string | null;
+  /** `work_*` da — qaysi ish. */
+  work?: string;
+};
 export type ItemStageLog = Map<string, StageTransition[]>;
 
 const STAGE_STATUSES = new Set([
@@ -233,16 +248,59 @@ const STAGE_STATUSES = new Set([
 export function collectItemStageLog(order: TimingOrder): ItemStageLog {
   const log: ItemStageLog = new Map();
   for (const entry of sortedLogs(order)) {
-    if (entry.activityType !== 'item_status_changed') continue;
     const shortId = entry.shortId?.trim();
-    const status = entry.toStatus ?? '';
     const at = toIso(entry.createdAt);
-    if (!shortId || !at || !STAGE_STATUSES.has(status)) continue;
-    const list = log.get(shortId) ?? [];
-    list.push({ at, status });
-    log.set(shortId, list);
+    if (!shortId || !at) continue;
+    const meta = entry.metadata ?? {};
+    const text = (v: unknown) => (typeof v === 'string' ? v : null);
+    let row: StageTransition | null = null;
+    if (entry.activityType === 'item_status_changed') {
+      const status = entry.toStatus ?? '';
+      if (STAGE_STATUSES.has(status)) {
+        row = { at, status, dryReadyAt: toIso(text(meta.dryReadyAt)), dryingLocation: text(meta.dryingLocation) };
+      }
+    } else if (entry.activityType === 'item_work' && meta.leg === 'after_wash') {
+      row = { at, status: `work_${text(meta.step) ?? ''}`, work: text(meta.work) ?? '' };
+    }
+    if (!row) continue;
+    log.set(shortId, [...(log.get(shortId) ?? []), row]);
   }
   return log;
+}
+
+/** Yuvishdan keyingi qo'shimcha ishlar shu yuvishdan so'ng qachon boshlanib, qachon hammasi tugagan. */
+export function afterWorkFromLog(
+  transitions: StageTransition[],
+  washedAt: string | null,
+  until: string,
+  count: number,
+): TimingItem['afterWork'] {
+  if (!washedAt) return null;
+  let startAt: string | null = null;
+  let packed = false;
+  const done = new Map<string, string>();
+  for (const tr of transitions) {
+    if (tr.at < washedAt || tr.at > until) continue;
+    if (tr.status === 'packaging') packed = true;
+    if (tr.status === 'work_start') startAt ??= tr.at;
+    if (tr.status === 'work_done') done.set(tr.work ?? '', tr.at);
+    if (tr.status === 'work_undo' && !done.delete(tr.work ?? '') && !done.size) startAt = null;
+  }
+  if (!startAt && !done.size) return null;
+  const all = done.size > 0 && (packed || done.size >= count);
+  return { startAt, endAt: all ? maxIso([...done.values()]) : null };
+}
+
+/** Buyum sahifasi: o'z jurnalidan qo'shimcha ishlar vaqti (oxirgi yuvishdan keyin). */
+export function itemAfterWork(
+  item: TimingItem & { activityLogs?: TimingActivityLog[] | null },
+): TimingItem['afterWork'] {
+  const shortId = item.shortId?.trim();
+  const transitions = shortId ? collectItemStageLog({ activityLogs: item.activityLogs }).get(shortId) : null;
+  const washed = transitions?.filter((tr) => tr.status === 'washed').at(-1);
+  return transitions && washed
+    ? afterWorkFromLog(transitions, washed.at, new Date().toISOString(), item.afterWorkCount ?? 0)
+    : null;
 }
 
 /**
@@ -252,20 +310,28 @@ export function collectItemStageLog(order: TimingOrder): ItemStageLog {
  * ko'rsatiladi.
  */
 function stagesFromLog(
+  item: TimingItem,
   transitions: StageTransition[],
   windowStart: string,
   windowEnd: string,
 ): Partial<TimingItem> {
-  const last = (status: string) => {
-    let found: string | null = null;
+  const lastRow = (status: string) => {
+    let found: StageTransition | null = null;
     for (const tr of transitions) {
       if (tr.status !== status) continue;
       if (tr.at < windowStart || tr.at > windowEnd) continue;
-      found = tr.at;
+      found = tr;
     }
-    return found;
+    return found as StageTransition | null;
   };
+  const last = (status: string) => lastRow(status)?.at ?? null;
+  const washed = lastRow('washed');
+  // Eski jurnalda quritish vaqti yo'q — ustundagisi faqat OXIRGI yuvishniki.
+  const own = nearEqualIso(washed?.at ?? null, toIso(item.washedAt), 10_000);
   return {
+    dryReadyAt: washed?.dryReadyAt ?? (own ? item.dryReadyAt : null),
+    dryingLocation: own ? item.dryingLocation : washed?.dryingLocation,
+    afterWork: afterWorkFromLog(transitions, washed?.at ?? null, windowEnd, item.afterWorkCount ?? 0),
     queuedAt: last('queued'),
     washingStartedAt: last('washing'),
     washedAt: last('washed'),
@@ -328,7 +394,7 @@ function filterItemToWindow(
   if (transitions?.length) {
     return {
       ...item,
-      ...stagesFromLog(transitions, windowStart, windowEnd),
+      ...stagesFromLog(item, transitions, windowStart, windowEnd),
     };
   }
   return filterRawItemToWindow(item, windowStart, windowEnd);
@@ -947,7 +1013,12 @@ export function buildOrderStageModel(order: TimingOrder): OrderStageModel {
     const ws = mkWorkshopSegment(
       items,
       workshopStart,
-      firstPackAt && status !== 'queued' && status !== 'washing'
+      // Bitta buyum qadoqlangani tsexni yopmaydi: qolganlari hali ishda bo'lsa
+      // ularning quritishi va navbati ko'rinmay qolardi (2026-12-22).
+      firstPackAt &&
+        status !== 'queued' &&
+        status !== 'washing' &&
+        !(allowOngoing && items.some((i) => IN_WORKSHOP.has(i.itemStatus ?? '')))
         ? firstPackAt
         : null,
       allowOngoing && !PRE_PICKUP.has(status) && status !== 'pending_intake',

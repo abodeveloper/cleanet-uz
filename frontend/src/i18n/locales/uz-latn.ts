@@ -8641,6 +8641,8 @@ export const uzLatn = {
       workshopCycle: 'Tsex ({{n}}-tsikli) · {{count}} ta buyum',
       washQueue: 'Yuvish navbati',
       wash: 'Yuvish',
+      dry: 'Quritish',
+      extraWork: 'Qo‘shimcha ish',
       packQueue: 'Qadoqlash navbati',
       pack: 'Qadoqlash',
       storagePending: 'Omborga joylash kutilmoqda',

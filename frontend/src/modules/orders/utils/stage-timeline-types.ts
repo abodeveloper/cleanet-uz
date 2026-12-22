@@ -21,6 +21,8 @@ export type SpineKey =
 export type WorkshopKey =
   | 'wash_queue'
   | 'wash'
+  | 'dry'
+  | 'extra_work'
   | 'pack_queue'
   | 'pack';
 
@@ -99,6 +101,13 @@ export type TimingItem = {
   washedAt?: string | Date | null;
   packagingStartedAt?: string | Date | null;
   packagedAt?: string | Date | null;
+  /** «Qurigan bo'lishi mumkin» vaqti; `washedAt` ga teng — quritish vaqti yo'q. */
+  dryReadyAt?: string | Date | null;
+  dryingLocation?: string | null;
+  /** Yuvishdan keyingi qo'shimcha ishlar («Dazmol») soni — bajarilishi kerak bo'lgani. */
+  afterWorkCount?: number;
+  /** Shu ishlar jurnaldan (`afterWorkFromLog`); `endAt` — hammasi tugagan payt. */
+  afterWork?: { startAt: string | null; endAt: string | null } | null;
 };
 
 export type TimingActivityLog = {
@@ -275,12 +284,61 @@ export function pickWash(
   return null;
 }
 
+/**
+ * Yuvilgandan qadoqlashgacha uch xil vaqt: quriydi → qo'shimcha ish → navbat.
+ * Ilgari hammasi «Qadoqlash navbati» edi: gilam 4 soat qurisa, qadoqlovchi uni
+ * 4 soat kutdirgandek ko'rinardi (egasi, 2026-12-22). Quritish qoidasi —
+ * serverdagi `isDryingNow`: vaqti to'lguncha yoki kimdir olguncha.
+ */
+function afterWash(item: TimingItem, now: string, allowOngoing: boolean) {
+  const none = { dry: null, work: null, packFrom: null as string | null };
+  const washed = toIso(item.washedAt);
+  if (!washed) return none;
+  const open = allowOngoing && item.itemStatus === 'washed';
+  // Oldingi yuvishdan qolgan vaqt (qayta yuvilgan buyum) bu yuvishga tegishli emas.
+  const after = (at: string | null) => (at && at >= washed ? at : null);
+  const packed = after(toIso(item.packagingStartedAt)) ?? after(toIso(item.packagedAt));
+  const workStart = after(item.afterWork?.startAt ?? null);
+  const taken = minIso([workStart, packed]);
+  const interval = (start: string, end: string, ongoing: boolean): IntervalPick => {
+    const minutes = durationMinutesBetween(start, end);
+    return minutes == null ? null : { start, end, minutes, ongoing };
+  };
+
+  const ready = toIso(item.dryReadyAt);
+  // Vaqti yo'q, lekin joyga qo'yilgan — qachon qurishi noma'lum: olinguncha.
+  const untilTaken = !(ready && ready > washed) && Boolean(item.dryingLocation?.trim());
+  let dryEnd: string | null = untilTaken ? null : ready && ready > washed ? ready : washed;
+  if (taken && (!dryEnd || taken < dryEnd)) dryEnd = taken;
+  if (!dryEnd || dryEnd > now) {
+    return open ? { ...none, dry: interval(washed, now, true) } : { ...none, packFrom: washed };
+  }
+  const dry = dryEnd > washed ? interval(washed, dryEnd, false) : null;
+
+  const workEnd = item.afterWork?.endAt ?? null;
+  if (workEnd && workEnd >= dryEnd) {
+    return { dry, work: interval(dryEnd, workEnd, false), packFrom: workEnd };
+  }
+  if (!packed && (workStart || (item.afterWorkCount ?? 0) > 0)) {
+    return { dry, work: open ? interval(dryEnd, now, true) : null, packFrom: null };
+  }
+  return { dry, work: null, packFrom: dryEnd };
+}
+
+export function pickDry(item: TimingItem, now: string, allowOngoing: boolean): IntervalPick {
+  return afterWash(item, now, allowOngoing).dry;
+}
+
+export function pickExtraWork(item: TimingItem, now: string, allowOngoing: boolean): IntervalPick {
+  return afterWash(item, now, allowOngoing).work;
+}
+
 export function pickPackQueue(
   item: TimingItem,
   now: string,
   allowOngoing: boolean,
 ): IntervalPick {
-  const start = toIso(item.washedAt);
+  const start = afterWash(item, now, allowOngoing).packFrom;
   if (!start) return null;
   const endDone = toIso(item.packagingStartedAt) ?? toIso(item.packagedAt);
   if (endDone) {
@@ -369,6 +427,8 @@ export function buildItemStageTimeline(
   const picks: { key: ItemStageKey; row: IntervalPick }[] = [
     { key: 'wash_queue', row: pickWashQueue(item, clock, allowOngoing) },
     { key: 'wash', row: pickWash(item, clock, allowOngoing) },
+    { key: 'dry', row: pickDry(item, clock, allowOngoing) },
+    { key: 'extra_work', row: pickExtraWork(item, clock, allowOngoing) },
     { key: 'pack_queue', row: pickPackQueue(item, clock, allowOngoing) },
     { key: 'pack', row: pickPack(item, clock, allowOngoing) },
   ];

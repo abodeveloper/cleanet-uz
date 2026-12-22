@@ -8607,6 +8607,8 @@ export const ru: TranslationSchema = {
       workshopCycle: 'Цех (цикл {{n}}) · {{count}} изд.',
       washQueue: 'Очередь на стирку',
       wash: 'Стирка',
+      dry: 'Сушка',
+      extraWork: 'Доп. работа',
       packQueue: 'Очередь на упаковку',
       pack: 'Упаковка',
       storagePending: 'Ожидание размещения на складе',

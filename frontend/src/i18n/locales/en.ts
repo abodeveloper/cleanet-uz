@@ -8604,6 +8604,8 @@ export const en: TranslationSchema = {
       workshopCycle: 'Workshop (cycle {{n}}) · {{count}} items',
       washQueue: 'Wash queue',
       wash: 'Wash',
+      dry: 'Drying',
+      extraWork: 'Extra work',
       packQueue: 'Pack queue',
       pack: 'Pack',
       storagePending: 'Awaiting warehouse placement',

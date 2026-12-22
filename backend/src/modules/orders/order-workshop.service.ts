@@ -2376,6 +2376,8 @@ export class OrderWorkshopService {
             // shu ikkisidan «qachon qadoqlashga tayyor bo'ladi»ni chiqaradi.
             dryingLocation: item.dryingLocation ?? null,
             washedAt: item.washedAt ? item.washedAt.toISOString() : null,
+            // Qayta yuvilganda ustun o'zgaradi — eski davr vaqti jurnaldan olinadi.
+            dryReadyAt: item.dryReadyAt ? item.dryReadyAt.toISOString() : null,
             // Tur odatda quriydi, lekin quruq chiqdi — xodim aytgani tarixda.
             ...(opts.dry ? { dry: true } : {}),
           },
