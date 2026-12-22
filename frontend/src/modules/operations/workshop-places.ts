@@ -44,6 +44,13 @@ export function buildPlaceStage(places: WorkshopPlaceMap, items: WorkshopItemRow
     .filter((area) => area.itemCount > 0 || (area.active && area.mode !== 'off'));
 }
 
+/**
+ * Korxona joylardan foydalanadimi (ombor hisobga kirmaydi). Foydalanmasa «Hamma
+ * buyumning joyi yozilgan» deyish yolg'on bo'lardi — hech kim yozmagan.
+ */
+export const usesPlaces = (places: WorkshopPlaceMap) =>
+  places.stages.some((s) => s.stage !== 'warehouse' && s.areas.some((a) => a.active && a.mode !== 'off'));
+
 export function itemsInSlot(
   places: WorkshopPlaceMap,
   items: WorkshopItemRow[],

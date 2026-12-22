@@ -29,6 +29,7 @@ import {
   itemWhoText,
   placeAreaLabel,
   placedCount,
+  usesPlaces,
   useWorkshopItems,
   useWorkshopPlaces,
   type ItemPlaceStage,
@@ -84,7 +85,6 @@ export function WorkshopPlacesPage() {
     );
   }
   const rows = items.data.items;
-  const asked = places.data.stages.some((s) => s.stage !== 'warehouse' && s.areas.some((a) => a.active && a.mode !== 'off'));
   const areas = buildPlaceStage(places.data, rows, stage);
   const area = areas.find((a) => a.id === params.get('area'));
   const code = area ? (params.get('slot') ?? '') : '';
@@ -110,8 +110,7 @@ export function WorkshopPlacesPage() {
   return (
     <div className="space-y-6">
       {header}
-      {/* Joy ishlatmaydigan korxonaga «hammasining joyi yozilgan» deyish yolg'on bo'lardi. */}
-      {asked ? <Unplaced rows={rows.filter((i) => i.askPlace)} canSet={WRITERS.includes(role ?? '')} /> : null}
+      {usesPlaces(places.data) ? <Unplaced rows={rows.filter((i) => i.askPlace)} canSet={WRITERS.includes(role ?? '')} /> : null}
       <section className="space-y-3">
         <h2 className="text-base font-semibold">{t('workshopPlaces.map')}</h2>
         <Tabs

@@ -108,4 +108,4 @@ export {
   type ItemFormat,
   type ItemTab,
 } from './workshop-items';
-export { buildPlaceStage, itemsInSlot, placedCount, type PlaceAreaView } from './workshop-places';
+export { buildPlaceStage, itemsInSlot, placedCount, usesPlaces, type PlaceAreaView } from './workshop-places';

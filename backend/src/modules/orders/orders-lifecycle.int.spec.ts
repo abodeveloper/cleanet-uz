@@ -3193,11 +3193,43 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     const card = await asUser(washer, () =>
       ops.getWorkshopItem(carpet.id, washer),
     );
+    const phones = (
+      (await ds.query('select phone_number from customers')) as {
+        phone_number: string;
+      }[]
+    ).map((c) => c.phone_number.replace(/\D/g, '').slice(-9));
+    expect(phones.length).toBeGreaterThan(0);
     for (const body of [await listFor(washer), card]) {
       const text = JSON.stringify(body);
       expect(text).not.toMatch(/price|total|phone|debt/i);
-      expect(text).not.toContain('+998');
+      // «+» siz yozilgani ham: raqamning o'zi izlanadi.
+      for (const phone of phones) expect(text).not.toContain(phone);
     }
+    // Boshqa korxona xodimi id ni bilsa ham buyumni ko'rmaydi va yozolmaydi.
+    // `asUser` har doim shu korxonani qo'yadi, shuning uchun kontekst alohida.
+    const asStranger = <T>(fn: () => Promise<T>) =>
+      TenantContext.run(
+        {
+          companyId: '00000000-0000-4000-8000-0000000000ff',
+          userId: washer.userId,
+          role: washer.role,
+          ipAddress: '127.0.0.1',
+          userAgent: 'jest',
+        },
+        fn,
+      );
+    await expect(
+      asStranger(() => ops.getWorkshopItem(carpet.id, washer)),
+    ).rejects.toThrow('tsexda emas');
+    await expect(
+      asStranger(() =>
+        workshop.setItemPlace(
+          carpet.id,
+          { stage: 'drying', location: 'B' } as never,
+          washer,
+        ),
+      ),
+    ).rejects.toThrow('topilmadi');
     expect(card.path.find((s) => s.state === 'now')?.kind).toBe('dry');
 
     const put = (stage: string, location: string, areaId?: string) =>

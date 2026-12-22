@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkshopItemRow, WorkshopPlaceMap } from './api/operations.api';
 import { itemDueText, itemPlaceText, itemStateText, itemWhoText, matchesItem, type ItemFormat } from './workshop-items';
-import { buildPlaceStage, itemsInSlot, placedCount } from './workshop-places';
+import { buildPlaceStage, itemsInSlot, placedCount, usesPlaces } from './workshop-places';
 
 const t = (key: string, p?: Record<string, string | number>) =>
   `${key.split('.').pop()}${p ? `(${Object.values(p).join('|')})` : ''}`;
@@ -117,5 +117,15 @@ describe('«Joylar»: son ro‘yxatga teng', () => {
       ['x', 3],
     ]);
     expect(buildPlaceStage(places, [], 'drying').map((a) => a.id)).toEqual(['x']);
+  });
+
+  it('joylardan foydalanmaydigan korxonada «joyi yozilgan» deyilmaydi (ombor hisobga kirmaydi)', () => {
+    const only = (stage: string, mode: string, active = true) =>
+      ({ stages: [{ stage, areas: [{ ...places.stages[0].areas[0], mode, active }] }] }) as WorkshopPlaceMap;
+    expect(usesPlaces(only('drying', 'required'))).toBe(true);
+    expect(usesPlaces(only('rack', 'optional'))).toBe(true);
+    expect(usesPlaces(only('intake', 'off'))).toBe(false);
+    expect(usesPlaces(only('intake', 'required', false))).toBe(false);
+    expect(usesPlaces(only('warehouse', 'required'))).toBe(false);
   });
 });
