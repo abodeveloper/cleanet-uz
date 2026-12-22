@@ -12,15 +12,18 @@ Face challenge and device sessions: [auth.md](../auth.md).
   scene, and the old feature list, which named things the product does not have (branches) and never mentioned the AI.
 - **The panel is a picture: the AI in the centre takes signals from the whole company and names problems**
   (owner, 2026-12-22, after several rejected rounds; «AI kuchli va aqlli» is the feeling wanted). Signals: customer chat,
-  driver, attendance by face, cash, rating, and the workshop one in amber. Below: the main finding (an order that may be
-  late, with its button) and two short findings («bir nechta tahlil»). Drawings are in `showcase-art.tsx`.
+  driver, attendance by face, cash, customer rating, and the workshop one in amber. Below: the main finding (an order that
+  may be late) and a list of short findings (`FINDINGS`: order count, rewash, packing). Drawings are in `showcase-art.tsx`.
+- **Every card says WHAT it is in full words** (owner, 2026-12-22): «Mijoz bahosi», «To‘lov qabul qilindi», «№ 128
+  buyurtma», never a bare number or name. No button on the finding: nothing can be pressed before sign-in.
 - Rejected for the panel: a dark background; a problem about customers; a panel of staff roles; the carpet's journey; a
   phone with an AI chat; tiles «Joyida» with a list of late orders; a big revenue chart with signal rows (the AI was not
   felt). A new idea is agreed in words first, then drawn once, then built.
 - The panel promises only what the product does: latest start time ([start-order.md](../workshop/start-order.md)),
-  unusual rewash count and stuck stage are real checks, the button is named like the AI action card («shoshilinch qilish», `assistant.actions.markUrgent.title`).
+  order count against the previous 30 days, unusual rewash count and stuck stage are real checks.
   No arrival time in minutes: the product does not calculate one. It is a DRAWING: fixed names and numbers in the
-  locale files, no request, hidden from screen readers, labelled «Namuna» so staff do not take the numbers for their own.
+  locale files, no request, hidden from screen readers. The «Namuna» label was removed as unnecessary (owner,
+  2026-12-22). The brand name in the title wears the primary colour.
 - Six signals need room; on a small laptop four stay (`FULL` in `LoginShowcase.tsx`). Text is never scaled down. The dots
   move along the lines only when the system allows motion.
 - **An error is shown once, inside the form.** `useLogin` has no toast: on a phone the toast covered the language switch.
