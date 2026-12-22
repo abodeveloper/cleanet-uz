@@ -189,6 +189,35 @@ export function formatDayMonth(value: string | number | Date, locale: Locale): s
   return date ? dayMonthOf(toBusinessDate(date), locale) : '—';
 }
 
+const longDayMonth = (day: number | string, month: string, locale: Locale) =>
+  locale === 'en' ? `${month} ${day}` : locale === 'ru' ? `${day} ${month}` : `${day}-${month}`;
+
+/** «24-dekabr» — kun sarlavhasi: joy bor, qisqartirish shart emas. */
+export function formatDayMonthLong(value: string | number | Date, locale: Locale): string {
+  const date = parseDate(value);
+  if (!date) return '—';
+  const bd = toBusinessDate(date);
+  return longDayMonth(bd.getUTCDate(), dictFor(locale).date.months[bd.getUTCMonth()]!, locale);
+}
+
+/** «14–19-dekabr»; ikki oyga tushsa «30-noy – 5-dek». */
+export function formatDayRange(
+  start: string | number | Date,
+  end: string | number | Date,
+  locale: Locale,
+): string {
+  const [a, b] = [parseDate(start), parseDate(end)];
+  if (!a || !b) return '—';
+  const [from, to] = [toBusinessDate(a), toBusinessDate(b)];
+  if (from.getUTCMonth() !== to.getUTCMonth()) return `${dayMonthOf(from, locale)} – ${dayMonthOf(to, locale)}`;
+  if (from.getUTCDate() === to.getUTCDate()) return formatDayMonthLong(start, locale);
+  return longDayMonth(
+    `${from.getUTCDate()}–${to.getUTCDate()}`,
+    dictFor(locale).date.months[from.getUTCMonth()]!,
+    locale,
+  );
+}
+
 /**
  * Zich jadval uchun: «Bugun 18:00», «15-dek, 18:00»; boshqa yil bo'lsa yili
  * bilan. To'liq sana («15 dekabr 2026, 18:00») ustunlarni ekrandan chiqarib

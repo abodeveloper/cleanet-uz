@@ -2,11 +2,12 @@
 
 Applies to: `backend/src/modules/operations/workshop-order-state.ts`, `backend/src/modules/operations/workshop-overview.query.ts`, `backend/src/modules/operations/workshop-signals.ts`, `frontend/src/pages/WorkshopOverviewPage.tsx`, `frontend/src/pages/workshop/overview/**`, `frontend/src/modules/operations/workshop-day.ts`
 Guard specs: `backend/src/modules/operations/workshop-order-state.spec.ts`, `backend/src/modules/operations/workshop-signals.spec.ts`, `frontend/src/modules/operations/workshop-day.spec.ts`, `frontend/src/modules/operations/workshop-attention.spec.ts`, `frontend/src/pages/workshop/overview/new-time.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Umumiy» va signallar)
-Last verified: 2026-12-22
+Last verified: 2026-12-23
 
 Owner, 2026-12-22: phase 2 of the workshop plan. Mockup: `docs/mockups/2026-12-22-rahbar-kuni.html`.
-Question answered: «Bugun nima ulgurmaydi va nima qilaman?». Top to bottom: the verdict, «Qaror kerak», orders by day,
-«Bo‘limlar».
+Question answered: «Bugun nima ulgurmaydi va nima qilaman?». Top to bottom: the verdict, «Qaror kerak», «Keyingi kunlar»,
+orders by day, «Bo‘limlar». This is the tab «Bugungi ish»; the tab «Tahlil» and «Keyingi kunlar» are in
+[week-and-forecast.md](week-and-forecast.md).
 
 ## State of an order
 - **One state per order**, decided on the server (`orderStateOf`): the verdict, the tabs and the badge all count the same

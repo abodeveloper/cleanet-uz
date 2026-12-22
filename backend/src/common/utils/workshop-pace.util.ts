@@ -213,3 +213,13 @@ export function stuckLimit(stage: PaceStage, usual: number | null): number {
   const [min, max] = stage === 'active' ? [30, 360] : [60, 180];
   return Math.min(max, Math.max(min, usual * 2));
 }
+
+/**
+ * «Odatdagidan uzoq» — sexdagi yagona shart: jonli belgi (`itemDelay`) ham,
+ * o'tgan hafta kechikish sababi (`lateReasonOf`) ham. `worked` — ISH daqiqalari.
+ */
+export const isTooLong = (
+  worked: number,
+  stage: PaceStage,
+  usual: number | null,
+): boolean => worked >= stuckLimit(stage, usual);
