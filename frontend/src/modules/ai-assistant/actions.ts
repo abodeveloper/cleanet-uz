@@ -35,7 +35,8 @@ export type AssistantActionProposal =
         amount: number;
         method: 'cash' | 'click';
         debt: number;
-        orderNumber: number;
+        /** Mijoz buyurtma raqami bilan topilgan bo'lsagina. */
+        orderNumber?: number;
       };
       expiresAt: string;
     }
@@ -163,11 +164,19 @@ export type AssistantActionProposal =
       type: 'create_order_draft';
       params: {
         jti: string;
-        customerId: string;
+        customerId: string | null;
         customerName: string;
-        serviceId: string;
-        serviceName: string;
-        quantity: number;
+        phoneTail?: string;
+        newCustomer?: boolean;
+        phone?: string;
+        mode?: 'workshop' | 'on_site';
+        pickup?: 'driver' | 'customer';
+        express?: boolean;
+        note?: string;
+        blacklisted?: boolean;
+        /** 2026-12-22 dan oldingi kartalar — saqlangan suhbatlarda qolgan. */
+        serviceName?: string;
+        quantity?: number;
       };
       expiresAt: string;
     }
@@ -237,10 +246,11 @@ export type AssistantActionResult =
   | {
       ok: true;
       type: 'create_order_draft';
+      orderId: string;
       orderNumber: number;
       customerName: string;
     }
-  | { ok: true; type: 'cancel_order'; orderNumber: number };
+  | { ok: true; type: 'cancel_order'; orderId: string; orderNumber: number };
 
 export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' | 'failed';
 
@@ -251,6 +261,8 @@ export type AssistantActionCard = AssistantActionProposal & {
   note?: string;
   /** Qo'yilgan eslatma/kuzatuv — kartadan darhol bekor qilish uchun. */
   undo?: { kind: 'reminder' | 'order_watch' | 'metric_watch'; id: string };
+  /** Ochilgan buyurtma — kartadan shu sahifaga o'tiladi. */
+  orderId?: string;
 };
 
 /** Natijadan — kartada «Bekor qilish» kerakmi (eslatma va kuzatuvlar). */
@@ -303,8 +315,10 @@ export function actionCardText(
           before: som(p.debt),
           after: som(Math.max(0, p.debt - p.amount)),
         }),
-        t('assistant.actions.receiveDebt.byOrder', { n: p.orderNumber }),
-      ],
+        p.orderNumber
+          ? t('assistant.actions.receiveDebt.byOrder', { n: p.orderNumber })
+          : null,
+      ].filter((x): x is string => Boolean(x)),
     };
   }
   if (a.type === 'send_pay_link') {
@@ -438,20 +452,40 @@ export function actionCardText(
   }
   if (a.type === 'create_order_draft') {
     const p = a.params;
+    const k = 'assistant.actions.createOrderDraft';
     return {
-      title: t('assistant.actions.createOrderDraft.title', {
-        name: p.customerName,
-        service: p.serviceName,
-        quantity: p.quantity,
-      }),
-      lines: [t('assistant.actions.createOrderDraft.draft')],
+      title: t(`${k}.title`, { name: p.customerName }),
+      lines: [
+        // Ogohlantirish birinchi qatorda — bosishdan oldin ko'rinsin.
+        p.blacklisted ? t(`${k}.blacklisted`) : null,
+        p.newCustomer
+          ? t(`${k}.newCustomer`, { phone: p.phone ?? '' })
+          : p.phoneTail
+            ? t(`${k}.phone`, { tail: p.phoneTail })
+            : null,
+        p.mode === 'on_site'
+          ? t(`${k}.onSite`)
+          : p.mode
+            ? t(`${k}.${p.pickup === 'customer' ? 'byCustomer' : 'byDriver'}`)
+            : null,
+        p.express ? t(`${k}.express`) : null,
+        p.note ? t(`${k}.note`, { note: p.note }) : null,
+        p.serviceName ? `${p.serviceName} ×${p.quantity ?? 1}` : null,
+        t(`${k}.draft`),
+      ].filter((x): x is string => Boolean(x)),
     };
   }
   if (a.type === 'cancel_order') {
     const p = a.params;
     return {
       title: t('assistant.actions.cancelOrder.title', { n: p.orderNumber }),
-      lines: [t('assistant.actions.cancelOrder.reason', { reason: p.reason })],
+      lines: [
+        t('assistant.actions.cancelOrder.reason', { reason: p.reason }),
+        t('assistant.actions.cancelOrder.kind', {
+          kind: t(`cancelReasonCategories.${p.category}`),
+        }),
+        t('assistant.actions.cancelOrder.final'),
+      ],
     };
   }
   const names = a.params.customers.map((c) => c.name);

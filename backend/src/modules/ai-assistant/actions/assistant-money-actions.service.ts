@@ -14,7 +14,6 @@ import {
   PaymentMethod,
 } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
-import { AssistantActionUse } from '../../../entities/assistant-action-use.entity';
 import { Company } from '../../../entities/company.entity';
 import { Customer } from '../../../entities/customer.entity';
 import { Order } from '../../../entities/order.entity';
@@ -38,7 +37,17 @@ import {
   type RecordExpenseParams,
   type SendPayLinkParams,
 } from './assistant-actions';
-import { parseMoneyRequest, type MoneyRequest } from './money-action-rules';
+import { extractOrderRef } from '../tools/assistant-message.util';
+import { extractUzPhone, stripPhones } from './action-text.util';
+import { AssistantActionUseService } from './assistant-action-use.service';
+import {
+  AssistantCustomerFinderService,
+  customerLabel,
+  type FoundCustomer,
+} from './assistant-customer-finder.service';
+import type { AskId, DirectCommand } from './direct-command';
+import { parseMoneyAmounts, parseMoneyRequest } from './money-action-rules';
+import { nameTokens } from './order-action-rules';
 
 type Signer = (
   type: MoneyActionType,
@@ -61,8 +70,6 @@ const fmt = (n: number) =>
 @Injectable()
 export class AssistantMoneyActionsService {
   constructor(
-    @InjectRepository(AssistantActionUse)
-    private readonly uses: Repository<AssistantActionUse>,
     @InjectRepository(Company)
     private readonly companies: Repository<Company>,
     @InjectRepository(Order)
@@ -74,16 +81,12 @@ export class AssistantMoneyActionsService {
     private readonly waivers: WaiverRequestsService,
     private readonly click: CompanyClickService,
     private readonly payLinks: CustomerPayLinkService,
+    private readonly finder: AssistantCustomerFinderService,
+    private readonly uses: AssistantActionUseService,
   ) {}
 
-  /** Xabar pul so'rovimi — `null` bo'lsa boshqa amallar yo'liga. */
-  parse(message: string): MoneyRequest | null {
-    return parseMoneyRequest(message);
-  }
-
   async propose(
-    req: MoneyRequest,
-    orderRef: string | null,
+    cmd: DirectCommand,
     user: AuthUser,
     sign: Signer,
   ): Promise<ProposeOutcome> {
@@ -91,6 +94,30 @@ export class AssistantMoneyActionsService {
       proposals: [],
       rejected: [reason],
     });
+    const ask = (id: AskId, options?: string[]): ProposeOutcome => ({
+      proposals: [],
+      rejected: [],
+      ask: { id, options },
+    });
+    const req = parseMoneyRequest(cmd.command);
+    if (!req)
+      return none('So‘rov tushunarsiz — summa va nima uchunligini yozing');
+    const answer = (id: AskId) =>
+      cmd.answers.filter((a) => a.ask === id).pop()?.text;
+    const amountAnswer = answer('money_amount');
+    if (amountAnswer) req.amounts = parseMoneyAmounts(amountAnswer);
+    const orderRef =
+      /\d{1,8}/.exec(answer('money_link_order') ?? '')?.[0] ??
+      this.orderRefOf(cmd.command, req.kind === 'pay_link') ??
+      cmd.context?.orderRef ??
+      null;
+    if (req.kind === 'order_payment') {
+      // Kirim CHIQIM bo'lib yozilmasin (2026-12-22) — yangi pul amali esa
+      // rahbar qarorisiz qo'shilmaydi.
+      return none(
+        `Buyurtma to‘lovini AI qabul qilmaydi — ${orderRef ? `№ ${orderRef} ` : ''}buyurtma sahifasida yozing. Agar bu korxona chiqimi bo‘lsa, «xarajat» so‘zi bilan qayta yozing`,
+      );
+    }
     const type: MoneyActionType =
       req.kind === 'expense'
         ? 'record_expense'
@@ -117,6 +144,7 @@ export class AssistantMoneyActionsService {
           'Maosh AI orqali yozilmaydi — «Maosh berish» sahifasidan bering',
         );
       }
+      if (req.amounts.length === 0) return ask('money_amount');
       const amount = this.single(req.amounts);
       if (typeof amount === 'string') return none(amount);
       // Kassa qoidasi (2-qoida) — ekrandagi `create` bilan BIR hisob:
@@ -146,48 +174,48 @@ export class AssistantMoneyActionsService {
       return { proposals: [await sign(type, params)], rejected: [] };
     }
 
-    if (!orderRef || !/^\d+$/.test(orderRef)) {
-      return none(
-        type === 'receive_debt'
-          ? 'Qaysi mijoz ekanini buyurtma raqami bilan ayting (masalan «№ 12 qarzidan 200 000 naqd oldim»)'
-          : 'Buyurtma raqamini ayting (masalan «№ 12 ga to‘lov havolasini yubor»)',
-      );
-    }
-    const order = await this.orders.findOne({
-      where: { companyId: user.companyId!, orderNumber: Number(orderRef) },
-      relations: ['customer'],
-    });
-    if (!order) return none(`№ ${orderRef} buyurtma topilmadi`);
-    const customerName = order.customer?.fullName?.trim() || 'Mijoz';
-
     if (type === 'receive_debt') {
       if (req.method === 'other') {
         return none(
           'Karta yoki o‘tkazma orqali to‘lov — kassada «Qarzni to‘lash» oynasida qabul qiling (u yerda chek tekshiriladi)',
         );
       }
-      const amount = this.single(req.amounts);
-      if (typeof amount === 'string') return none(amount);
-      const debt = Number(order.customer?.debtBalance ?? 0);
+      const who = await this.debtor(cmd, orderRef, user.companyId!);
+      if ('outcome' in who) return who.outcome;
+      const { customer } = who;
+      const debt = Number(customer.debtBalance ?? 0);
       if (!(debt > 0)) {
         return none(
-          `${customerName} da yopilgan buyurtmalar qarzi yo‘q — ochiq buyurtma to‘lovini buyurtma sahifasida qabul qiling`,
+          `${customer.fullName} da yopilgan buyurtmalar qarzi yo‘q — ochiq buyurtma to‘lovini buyurtma sahifasida qabul qiling`,
         );
       }
+      if (req.amounts.length === 0) return ask('money_amount');
+      const amount = this.single(req.amounts);
+      if (typeof amount === 'string') return none(amount);
       if (amount > debt + 0.01) {
-        return none(`Summa qarzdan katta: ${customerName} qarzi ${fmt(debt)}`);
+        return none(
+          `Summa qarzdan katta: ${customer.fullName} qarzi ${fmt(debt)}`,
+        );
       }
       const params: ReceiveDebtParams = {
         jti,
-        customerId: order.customerId,
-        customerName,
+        customerId: customer.id,
+        customerName: customer.fullName,
         amount,
         method: req.method,
         debt,
-        orderNumber: order.orderNumber,
+        ...(who.orderNumber ? { orderNumber: who.orderNumber } : {}),
       };
       return { proposals: [await sign(type, params)], rejected: [] };
     }
+
+    if (!orderRef) return ask('money_link_order');
+    const order = await this.orders.findOne({
+      where: { companyId: user.companyId!, orderNumber: Number(orderRef) },
+      relations: ['customer'],
+    });
+    if (!order) return none(`№ ${orderRef} buyurtma topilmadi`);
+    const customerName = order.customer?.fullName?.trim() || 'Mijoz';
 
     // send_pay_link
     const refusal = await this.payLinkRefusal(order, user.companyId!);
@@ -199,7 +227,7 @@ export class AssistantMoneyActionsService {
     const amount = req.amounts[0] ?? remaining;
     if (amount > remaining + 0.01) {
       return none(
-        `Summa qoldiqdan katta: № ${order.orderNumber} qoldig‘i ${fmt(remaining)}`,
+        `Summa qoldiqdan katta: № ${order.orderNumber} qoldig‘i ${fmt(remaining)}`,
       );
     }
     const params: SendPayLinkParams = {
@@ -226,17 +254,95 @@ export class AssistantMoneyActionsService {
     if (type === 'receive_debt' && !isCashReceiver(user)) {
       throw new ForbiddenException(CASH_RECEIVER_MESSAGE);
     }
-    await this.claim(params.jti, companyId, user, type);
-    try {
-      const { result, refId } = await this.run(type, params, user);
-      await this.uses.update({ id: params.jti }, { refId });
-      return result;
-    } catch (err) {
-      // Amal bajarilmadi — karta qayta urinib ko'rilishi mumkin (masalan
-      // tarmoq). Bajarilgan amalda belgi QOLADI.
-      await this.uses.delete({ id: params.jti }).catch(() => undefined);
-      throw err;
+    return this.uses.once(params.jti, type, user, () =>
+      this.run(type, params, user),
+    );
+  }
+
+  /** Buyurtma raqami; havolada «12 ga havola yubor» — yagona son ham raqam. */
+  private orderRefOf(message: string, loose: boolean): string | null {
+    const clean = stripPhones(message);
+    const ref = extractOrderRef(clean);
+    if (ref) return /^\d+$/.test(ref) ? ref : null;
+    return loose
+      ? (/(?<![\d ])\s*(\d{1,8})\s*-?(?:ga|chi|нчи|га)(?![a-zа-я])/i.exec(
+          clean,
+        )?.[1] ?? null)
+      : null;
+  }
+
+  /**
+   * Kimning qarzi: buyurtma raqami, telefon yoki ism bilan (2026-12-22;
+   * ilgari faqat raqam — kassada odam «Kamola qarzidan 200 ming berdi» deydi).
+   * Bir ismli bir nechta mijozdan faqat BITTASI qarzdor bo'lsa — o'sha.
+   */
+  private async debtor(
+    cmd: DirectCommand,
+    orderRef: string | null,
+    companyId: string,
+  ): Promise<
+    | { customer: FoundCustomer; orderNumber?: number }
+    | { outcome: ProposeOutcome }
+  > {
+    const reject = (r: string) => ({
+      outcome: { proposals: [], rejected: [r] } as ProposeOutcome,
+    });
+    const asked = (options?: string[]) => ({
+      outcome: {
+        proposals: [],
+        rejected: [],
+        ask: { id: 'money_debtor' as const, options },
+      } as ProposeOutcome,
+    });
+    const answer = cmd.answers.filter((a) => a.ask === 'money_debtor').pop();
+    const text = answer?.text ?? cmd.command;
+    const phone = extractUzPhone(text) ?? cmd.context?.phone ?? null;
+    const tail = answer ? /^\D*(\d{4})\D*$/.exec(answer.text)?.[1] : undefined;
+    let found: FoundCustomer[] = [];
+    if (phone) {
+      found = await this.finder.byPhone(phone, companyId);
+      if (found.length === 0) return reject('Bu raqamli mijoz topilmadi');
+    } else {
+      const ref = answer
+        ? (this.orderRefOf(answer.text, false) ??
+          (tail ? null : (/^\D*(\d{1,8})\D*$/.exec(answer.text)?.[1] ?? null)))
+        : orderRef;
+      if (ref) {
+        const order = await this.orders.findOne({
+          where: { companyId, orderNumber: Number(ref) },
+          relations: ['customer'],
+        });
+        if (!order?.customer) return reject(`№ ${ref} buyurtma topilmadi`);
+        return { customer: order.customer, orderNumber: order.orderNumber };
+      }
+      if (tail) found = await this.finder.byTail(tail, companyId);
+      else {
+        const tokens = nameTokens(text);
+        const named =
+          tokens.length || !cmd.context?.name
+            ? tokens
+            : nameTokens(cmd.context.name);
+        if (named.length === 0) return asked();
+        found = await this.finder.byName(named, companyId);
+      }
+      if (found.length === 0) {
+        return reject(
+          'Bunday mijoz topilmadi — telefonini yoki buyurtma raqamini yozing (masalan «№ 12 qarzidan 200 000 naqd oldim»)',
+        );
+      }
     }
+    const owing = found.filter((c) => Number(c.debtBalance) > 0);
+    const pick = owing.length ? owing : found;
+    return pick.length === 1
+      ? { customer: pick[0] }
+      : asked(
+          pick
+            .slice(0, 5)
+            .map(
+              (c) =>
+                `${customerLabel(c)} · qarzi ${fmt(Number(c.debtBalance))}`,
+            ),
+        );
   }
 
   private async run(
@@ -278,17 +384,22 @@ export class AssistantMoneyActionsService {
         },
         user,
       );
-      const after = await this.customers.findOne({
-        where: { id: p.customerId, companyId: user.companyId! },
-        select: ['id', 'debtBalance'],
-      });
+      // Pul QABUL QILINDI — qoldiqni o'qish yiqilsa ham amal xato emas.
+      const after = await this.customers
+        .findOne({
+          where: { id: p.customerId, companyId: user.companyId! },
+          select: ['id', 'debtBalance'],
+        })
+        .catch(() => null);
       return {
         result: {
           ok: true,
           type: 'receive_debt',
           amount: p.amount,
           customerName: p.customerName,
-          debtAfter: Number(after?.debtBalance ?? 0),
+          debtAfter: after
+            ? Number(after.debtBalance)
+            : Math.max(0, p.debt - p.amount),
         },
         refId: p.customerId,
       };
@@ -344,7 +455,7 @@ export class AssistantMoneyActionsService {
     companyId: string,
   ): Promise<string | null> {
     if (order.status === OrderLifecycleStatus.CANCELLED) {
-      return `№ ${order.orderNumber} bekor qilingan`;
+      return `№ ${order.orderNumber} bekor qilingan`;
     }
     if (!(await this.click.isCheckoutReady(companyId))) {
       return 'Click onlayn to‘lov yoqilmagan yoki sozlanmagan';
@@ -360,29 +471,8 @@ export class AssistantMoneyActionsService {
       return 'Mijoz korxona botiga ulanmagan — havolani buyurtma sahifasidan SMS yoki nusxa orqali yuboring';
     }
     if (!(this.waivers.orderRemainingBalance(order) > 0)) {
-      return `№ ${order.orderNumber} to‘liq to‘langan`;
+      return `№ ${order.orderNumber} to‘liq to‘langan`;
     }
     return null;
-  }
-
-  /** Bir martalik belgi: ikkinchi urinish PK ga uriladi. */
-  private async claim(
-    jti: string,
-    companyId: string,
-    user: AuthUser,
-    type: MoneyActionType,
-  ): Promise<void> {
-    if (!jti) throw new BadRequestException('Taklif eskirgan — qayta so‘rang');
-    try {
-      await this.uses.insert({
-        id: jti,
-        companyId,
-        userId: user.userId,
-        type,
-        refId: null,
-      });
-    } catch {
-      throw new BadRequestException('Bu karta allaqachon bajarilgan');
-    }
   }
 }

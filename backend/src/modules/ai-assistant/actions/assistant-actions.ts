@@ -1,10 +1,15 @@
+import type { AskId } from './direct-command';
 import {
   CancelReasonCategory,
   ExpenseCategory,
   UserRole,
 } from '../../../common/enums';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
-import type { MetricDirection, MetricKey } from './metric-watch-rules';
+import {
+  METRIC_LABEL_UZ,
+  type MetricDirection,
+  type MetricKey,
+} from './metric-watch-rules';
 
 /**
  * AI yordamchi TAKLIF qiladigan amallar — u hech qachon o‘zi bajarmaydi.
@@ -179,7 +184,7 @@ export const ASSIGN_DRIVER_INTENT =
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
  */
 export const ACTION_QUESTION =
-  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|o[‘'`’]?chir)|снять срочн|убрать срочн|unmark urgent|izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|buyurtma\b.{0,20}(och\b|yarat\b|oching|yarating)|(och\b|yarat\b|oching|yarating).{0,20}buyurtma\b|(открой|создай)\s+(новый\s+)?заказ|буюртма\s+(очиш|оч|ярат)|\d+.{0,15}bekor|\d+.{0,15}бекор|назнач/;
+  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|o[‘'`’]?chir)|снять срочн|убрать срочн|unmark urgent|izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat|yodimga sol|xabar yubor|xabar yoz|yozib qo[‘'`’]?y|ga ayt(ib qo[‘'`’]?y)?\b|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|xabar ber|xabar qil|ogohlantir|kuzatib tur|kuzat|сообщи|уведоми|дай знать|notify me|let me know|alert me|shoshilinch(ga|ka)?\s+(qil|ol|o[‘'`’]?tkaz|utkaz|qo[‘'`’]?y|belgila|aylantir)|qo[‘'`’]ng[‘'`’]iroq(ni|lar)? (rejalashtir|qo[‘'`’]y|belgila)|eslatma qo[‘'`’]y|rejalashtir|шошилинч|режалаштир|срочн|запланир|напомин|mark (it )?urgent|schedule (a )?call|remind|biriktir|tayinla|haydovchi.*(qo[‘'`’]?y|ber|yubor)|assign(ing)? (a )?driver|назнач/;
 
 export type MarkUrgentParams = {
   orderId: string;
@@ -289,7 +294,8 @@ export type ReceiveDebtParams = {
   method: 'cash' | 'click';
   /** Taklif paytidagi qarz (kartada «qoladi» hisobi uchun). */
   debt: number;
-  orderNumber: number;
+  /** Mijoz raqam bilan aytilgan bo'lsa; ism yoki telefon bilan — yo'q. */
+  orderNumber?: number;
 };
 
 export type SendPayLinkParams = {
@@ -309,11 +315,21 @@ export type SendPayLinkParams = {
  */
 export type CreateOrderDraftParams = {
   jti: string;
-  customerId: string;
+  /** `null` — yangi mijoz: buyurtma bilan birga ochiladi (`phone`). */
+  customerId: string | null;
   customerName: string;
-  serviceId: string;
-  serviceName: string;
-  quantity: number;
+  /** Telefonning oxirgi 4 raqami — bir ismli odamlar adashmasin. */
+  phoneTail: string;
+  newCustomer: boolean;
+  phone?: string;
+  /** Karta bor, ismi yo'q edi (javobsiz qo'ng'iroq) — ism ham yoziladi. */
+  setName?: boolean;
+  mode: 'workshop' | 'on_site';
+  pickup: 'driver' | 'customer';
+  express: boolean;
+  /** Xodimning so'zi (xizmat, son, vaqt) — buyurtma izohiga. */
+  note: string;
+  blacklisted?: boolean;
 };
 
 /**
@@ -468,12 +484,50 @@ export type AssistantActionResult =
   | {
       ok: true;
       type: 'create_order_draft';
+      orderId: string;
       orderNumber: number;
       customerName: string;
     }
-  | { ok: true; type: 'cancel_order'; orderNumber: number };
+  | {
+      ok: true;
+      type: 'cancel_order';
+      orderId: string;
+      orderNumber: number;
+    };
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
+/** `describeProposalUz` — modelga aytilgan ko'rsatmalarsiz (odam o'qiydi). */
+export function proposalTextUz(a: AssistantActionProposal): string {
+  let text = describeProposalUz(a)
+    .replace(/ \(summani AYNAN shunday ayting\)/, '')
+    .replace(/, AYNAN shunday ayting/, '')
+    .replace(/, shuni ayting$/, '');
+  if (a.type === 'watch_metric') {
+    text = text.replace(a.params.metric, METRIC_LABEL_UZ[a.params.metric]);
+  }
+  return text;
+}
+
+/** Bajarilgan amal — bitta gap (Telegram; ilovada matn frontendda). */
+export function describeResultUz(r: AssistantActionResult): string {
+  switch (r.type) {
+    case 'record_expense':
+      return r.status === 'approved'
+        ? `Chiqim yozildi: ${som(r.amount)}`
+        : `Chiqim yozildi: ${som(r.amount)} — kassir pulni bergach kassadan ayiriladi`;
+    case 'receive_debt':
+      return `${r.customerName} qarzidan ${som(r.amount)} qabul qilindi. Qolgan qarz: ${som(r.debtAfter)}`;
+    case 'send_pay_link':
+      return `№ ${r.orderNumber} uchun ${som(r.amount)} lik to‘lov havolasi yuborildi`;
+    case 'create_order_draft':
+      return `№ ${r.orderNumber} buyurtma ochildi — ${r.customerName}`;
+    case 'cancel_order':
+      return `№ ${r.orderNumber} buyurtma bekor qilindi`;
+    default:
+      return 'Bajarildi';
+  }
+}
+
 export type RawActionDraft = {
   type?: unknown;
   /** Faqat server qo'yadi: shoshilinchlikni olib tashlash. */
@@ -490,12 +544,6 @@ export type RawActionDraft = {
   time?: unknown;
   /** Xabar oluvchi xodim (ro'yxatdan). */
   staffId?: unknown;
-  /** Buyurtma ochish: mijoz va xizmat (ro'yxatdan), dona soni. */
-  customerId?: unknown;
-  serviceId?: unknown;
-  quantity?: unknown;
-  /** Bekor qilish turi (`CancelReasonCategory`); aniq bo'lmasa `other`. */
-  category?: unknown;
 };
 
 /**
@@ -541,6 +589,8 @@ export function clampWatchMinutes(raw: number | null): {
 export type ProposeOutcome = {
   proposals: AssistantActionProposal[];
   rejected: string[];
+  /** Buyruq to'liq emas — karta o'rniga bitta savol (`direct-command.ts`). */
+  ask?: { id: AskId; options?: string[] };
 };
 
 export function actionsForRole(role: UserRole): AssistantActionType[] {
@@ -720,15 +770,19 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   }
   if (a.type === 'send_pay_link') {
     const p = a.params;
-    return `№ ${p.orderNumber} (${p.customerName}) ga ${som(p.amount)} lik Click to‘lov havolasini korxona botida yuborish`;
+    return `№ ${p.orderNumber} (${p.customerName}) ga ${som(p.amount)} lik Click to‘lov havolasini korxona botida yuborish`;
   }
   if (a.type === 'create_order_draft') {
     const p = a.params;
-    return `${p.customerName} ga yangi buyurtma ochish: ${p.serviceName} ×${p.quantity} ta (dona)`;
+    const how =
+      p.mode === 'on_site'
+        ? 'joyida yuvish'
+        : `olib ketib yuvish, ${p.pickup === 'customer' ? 'mijoz o‘zi olib keladi' : 'haydovchi olib keladi'}${p.express ? ', tezkor' : ''}`;
+    return `Yangi buyurtma: ${p.customerName} (…${p.phoneTail})${p.newCustomer ? ' — yangi mijoz' : ''} · ${how}${p.note ? ` · izoh: «${p.note}»` : ''}${p.blacklisted ? ' · DIQQAT: mijoz qora ro‘yxatda' : ''}`;
   }
   if (a.type === 'cancel_order') {
     const p = a.params;
-    return `№ ${p.orderNumber} buyurtmani bekor qilish · sabab: «${p.reason}» (tur: ${p.category})`;
+    return `№ ${p.orderNumber} buyurtmani bekor qilish · sabab: «${p.reason}»`;
   }
   const p = a.params;
   const base =

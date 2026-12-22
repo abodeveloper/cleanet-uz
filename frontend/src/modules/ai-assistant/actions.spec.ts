@@ -211,23 +211,32 @@ describe('AI pul amallari kartasi', () => {
           jti: 'j',
           customerId: 'c',
           customerName: 'Sardor Rahimov',
-          serviceId: 's',
-          serviceName: 'Gilam yuvish',
-          quantity: 2,
+          phoneTail: '5666',
+          newCustomer: false,
+          mode: 'workshop',
+          pickup: 'driver',
+          express: true,
+          note: 'gilam yuvish, 2 dona',
         },
         expiresAt: '2099-01-01T00:00:00Z',
       },
       t,
       fmt,
     );
-    expect(c.title).toBe('Sardor Rahimov uchun buyurtma ochish: Gilam yuvish ×2 ta');
-    expect(c.lines[0]).toContain('«Bajarish» bosilsa buyurtma ochiladi');
+    expect(c.title).toBe('Sardor Rahimov uchun yangi buyurtma');
+    expect(c.lines).toEqual([
+      'Telefon oxiri: …5666',
+      'Olib ketib yuvish — haydovchi olib keladi',
+      'Tezkor buyurtma',
+      'Izoh: gilam yuvish, 2 dona',
+      'Buyumlar va o‘lchamlar qabulda kiritiladi.',
+    ]);
     expect(
       actionResultText(
-        { ok: true, type: 'create_order_draft', orderNumber: 453, customerName: 'Sardor Rahimov' },
+        { ok: true, type: 'create_order_draft', orderId: 'o', orderNumber: 453, customerName: 'Sardor Rahimov' },
         t,
       ),
-    ).toBe('Sardor Rahimov uchun № 453 buyurtma ochildi.');
+    ).toBe('Sardor Rahimov uchun №\u00a0453 buyurtma ochildi.');
   });
 
   it('buyurtma bekor qilish: raqam va sabab kartada', () => {
@@ -249,8 +258,44 @@ describe('AI pul amallari kartasi', () => {
     );
     expect(c.title).toBe('№\u00a0452 buyurtmani bekor qilish');
     expect(c.lines[0]).toBe('Sabab: Mijoz rad javob berdi');
+    expect(c.lines[1]).toBe('Turi: Mijoz voz kechdi');
     expect(
-      actionResultText({ ok: true, type: 'cancel_order', orderNumber: 452 }, t),
+      actionResultText({ ok: true, type: 'cancel_order', orderId: 'o', orderNumber: 452 }, t),
     ).toBe('№\u00a0452 buyurtma bekor qilindi.');
+  });
+
+  it('yangi mijoz va eski (saqlangan) buyurtma kartasi ham o‘qiladi', () => {
+    const base = { token: 'x', type: 'create_order_draft' as const, expiresAt: '2099-01-01T00:00:00Z' };
+    const fresh = actionCardText(
+      {
+        ...base,
+        params: {
+          jti: 'j',
+          customerId: null,
+          customerName: 'Aziz',
+          newCustomer: true,
+          phone: '+998901235666',
+          mode: 'on_site',
+          pickup: 'driver',
+          express: false,
+          note: '',
+        },
+      },
+      t,
+      fmt,
+    );
+    expect(fresh.lines.slice(0, 2)).toEqual([
+      'Yangi mijoz qo‘shiladi: +998901235666',
+      'Joyida yuvish',
+    ]);
+    const old = actionCardText(
+      {
+        ...base,
+        params: { jti: 'j', customerId: 'c', customerName: 'Ali', serviceName: 'Gilam', quantity: 2 },
+      },
+      t,
+      fmt,
+    );
+    expect(old.lines[0]).toBe('Gilam ×2');
   });
 });

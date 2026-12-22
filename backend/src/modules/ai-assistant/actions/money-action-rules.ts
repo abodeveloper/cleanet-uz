@@ -1,4 +1,11 @@
 import { ExpenseCategory } from '../../../common/enums';
+import { extractOrderRef } from '../tools/assistant-message.util';
+import {
+  foldText,
+  isQuestionLike,
+  spokenAmountsToDigits,
+  stripPhones,
+} from './action-text.util';
 
 /**
  * AI orqali PUL amallari — sof qoidalar (owner 2026-12-07: «Ha, qur»).
@@ -12,7 +19,12 @@ import { ExpenseCategory } from '../../../common/enums';
  * tasdiqlashda raqamga qaramay «Yozish» ni bosadi (karta ko'p, raqam bitta).
  */
 
-export type MoneyActionKind = 'expense' | 'debt' | 'pay_link';
+/**
+ * `order_payment` — mijozning OCHIQ buyurtma to'lovi («№ 12 uchun 200 000
+ * to'landi»). AI uni qabul qilmaydi, lekin alohida taniydi: ilgari «to'landi»
+ * so'zi bilan CHIQIM kartasi chiqardi — kirim xarajat bo'lib yozilardi.
+ */
+export type MoneyActionKind = 'expense' | 'debt' | 'pay_link' | 'order_payment';
 
 export type MoneyRequest = {
   kind: MoneyActionKind;
@@ -40,19 +52,53 @@ export const MONEY_PAY_LINK_INTENT = new RegExp(
 );
 
 export const MONEY_EXPENSE_INTENT = new RegExp(
-  `xarajat|chiqim|sarf|ketdi|to${A}ladim|to${A}landi|sotib (oldim|olindi|oldik)|harajat|расход|потрат|заплатил|оплатил|купил|spent|expense`,
+  `xarajat|chiqim|sarf|ketdi|to${A}la(dim|dik)|to${A}landi|ishlat(dim|dik|ildi)|xarjla|sotib (oldim|olindi|oldik)|harajat|расход|потрат|заплатил|оплатил|купил|spent|expense`,
   'i',
 );
+
+/** Chiqim ekani ANIQ aytilgan — mijoz to'loviga o'xshasa ham chiqim. */
+const EXPENSE_WORD =
+  /xarajat|harajat|chiqim|sarf|xarj|расход|потрат|expense|spent/;
+const CUSTOMER_PAID =
+  /tola(di|ndi)|berdi(?![mk])|avans|zaklad|click qildi|оплатил|заплатил|внес|paid/;
+/** Summa bor-u, gap chiqim haqida emas (narx, reja, chegara). */
+const NOT_SPENDING =
+  /narx|tushum|foyda|limit|chegara|reja|oshsa|bolsa|gilam|buyurtma|mijoz|цен|выручк|клиент/;
+
+/** Kirill va apostrof farqisiz tekshiruv (`foldText`) + ruscha asl matn. */
+function has(re: RegExp, text: string): boolean {
+  return re.test(foldText(text)) || re.test(text.toLowerCase());
+}
 
 /**
  * Pul so'rovi turi — qarz va havola xarajatdan OLDIN: «qarzini to'ladi»
  * ham «to'la» so'zini o'z ichiga oladi.
  */
 export function moneyKindOf(text: string): MoneyActionKind | null {
-  const t = text.toLowerCase();
-  if (MONEY_PAY_LINK_INTENT.test(t)) return 'pay_link';
-  if (MONEY_DEBT_INTENT.test(t)) return 'debt';
-  if (MONEY_EXPENSE_INTENT.test(t)) return 'expense';
+  if (has(MONEY_PAY_LINK_INTENT, text)) return 'pay_link';
+  if (has(MONEY_DEBT_INTENT, text)) return 'debt';
+  const category = expenseCategoryOf(text);
+  if (
+    has(CUSTOMER_PAID, text) &&
+    !has(EXPENSE_WORD, text) &&
+    (category === ExpenseCategory.OTHER ||
+      (has(/avans|аванс/, text) && !has(/maosh|oylik/, text))) &&
+    (extractOrderRef(stripPhones(text)) !== null ||
+      has(/mijoz|клиент|customer/, text))
+  ) {
+    return 'order_payment';
+  }
+  if (has(MONEY_EXPENSE_INTENT, text)) return 'expense';
+  // «benzin 85 ming», «svetga 300 ming berdim» — fe'lsiz yoki «berdim» bilan:
+  // turi ANIQ bo'lsa chiqim. Oylik «berdim» siz tushum haqida ham bo'lishi
+  // mumkin («oylik tushum 5 mln») — shuning uchun u alohida.
+  const paid = has(/berdi(m|k)(?![a-z])|oldi(m|k)(?![a-z])|olindi/, text);
+  const known =
+    category !== ExpenseCategory.OTHER &&
+    (category !== ExpenseCategory.SALARY || paid);
+  if (known && !has(NOT_SPENDING, text) && parseMoneyAmounts(text).length > 0) {
+    return 'expense';
+  }
   return null;
 }
 
@@ -63,15 +109,28 @@ export function moneyKindOf(text: string): MoneyActionKind | null {
  * (1000 dan kam, birliksiz) — summa emas: «2 ta gilam».
  */
 export function parseMoneyAmounts(text: string): number[] {
-  let t = ` ${text.toLowerCase().replace(/[  ]/g, ' ')} `;
+  // Kirill → lotin («минг» → «ming»); ruscha «тыс» → «tis», «млн» → «mln».
+  let t = ` ${foldText(stripPhones(text))} `;
   t = t
-    .replace(/\+?998[\s-]?\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/g, ' ')
     .replace(/(№|#)\s*\d+/g, ' ')
-    .replace(/\d+(?:[.,]\d+)?\s*[x×х*]\s*\d+(?:[.,]\d+)?/g, ' ')
+    .replace(
+      /(?<!\d)\d{1,8}\s*-?\s*(chi|inchi|nchi|raqamli)?\s*-?\s*(buyurtma|zakaz)/g,
+      ' ',
+    )
+    .replace(
+      /(buyurtma|zakaz|order)\s+\d{1,8}(?![\d ]*\d)(?!\s*(ming|mln|mil|k(?![a-z])|so))/g,
+      ' ',
+    )
+    .replace(/\d+(?:[.,]\d+)?\s*[x×*]\s*\d+(?:[.,]\d+)?/g, ' ')
+    .replace(
+      /(?<!\d)\d{1,4}(?:[.,]\d+)?\s*(ta|dona|kg|kilo|litr|m2|m²|kv|metr|km|kishi|kun)(?![a-z])/g,
+      ' ',
+    )
     .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
     .replace(/\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/g, ' ');
+  t = ` ${spokenAmountsToDigits(t.trim().replace(/\s+/g, ' '))} `;
   const re =
-    /(\d{1,3}(?:[ .,]\d{3})+(?![\d.,]\d)|\d+(?:[.,]\d+)?)\s*(mln|million|миллион\S*|млн|ming|минг|тыс\S*|k(?![a-zа-я])|к(?![a-zа-я]))?/g;
+    /(\d{1,3}(?:[ .,]\d{3})+(?![\d.,]\d)|\d+(?:[.,]\d+)?)\s*(mln|million|milyon|ming|tis\S*|k(?![a-z]))?/g;
   const tokens: Array<{
     value: number;
     unit: 'mln' | 'k' | null;
@@ -87,18 +146,14 @@ export function parseMoneyAmounts(text: string): number[] {
       ? Number(raw.replace(/[ .,]/g, ''))
       : Number(raw.replace(',', '.'));
     if (!Number.isFinite(n)) continue;
-    const u = m[2]
-      ? /^(mln|million|миллион|млн)/.test(m[2])
-        ? 'mln'
-        : 'k'
-      : null;
+    const u = m[2] ? (/^(mln|mil)/.test(m[2]) ? 'mln' : 'k') : null;
     const after = t.slice(m.index + m[0].length, m.index + m[0].length + 6);
     tokens.push({
       value: n,
       unit: u,
       start: m.index,
       end: m.index + m[0].length,
-      som: /^\s*(so|сум|sum|uzs)/.test(after),
+      som: /^\s*(so|sum|uzs)/.test(after),
     });
   }
   const out: number[] = [];
@@ -131,12 +186,12 @@ export function parseMoneyAmounts(text: string): number[] {
 
 /** Qarz to'lovi usuli: Click aniq aytilsa — Click; karta/o'tkazma — bu yerda emas. */
 export function moneyMethodOf(text: string): MoneyRequest['method'] {
-  const t = text.toLowerCase();
-  if (/click|клик/.test(t)) return 'click';
+  if (has(/click|klik/, text)) return 'click';
   if (
-    new RegExp(
-      `karta|карт|terminal|терминал|o${A}tkaz|перевод|plastik|uzcard|humo|payme`,
-    ).test(t)
+    has(
+      /kart(a|oy|ochk)|terminal|otkaz|perevod|plastik|uzcard|humo|payme/,
+      text,
+    )
   ) {
     return 'other';
   }
@@ -145,7 +200,7 @@ export function moneyMethodOf(text: string): MoneyRequest['method'] {
 
 /** Kalit so'z → xarajat turi; topilmasa «boshqa» (kartada ko'rinadi, xodim tuzatadi). */
 const CATEGORY_WORDS: Array<[RegExp, ExpenseCategory]> = [
-  [/maosh|oylik|ish haqi|зарплат|salary/, ExpenseCategory.SALARY],
+  [/maosh|oylik|ish haqi|avans|зарплат|аванс|salary/, ExpenseCategory.SALARY],
   [
     /benzin|yoqil|propan|metan|бензин|топлив|fuel|solyarka|dizel/,
     ExpenseCategory.FUEL,
@@ -153,9 +208,9 @@ const CATEGORY_WORDS: Array<[RegExp, ExpenseCategory]> = [
   [/svet|elektr|электр|свет/, ExpenseCategory.ELECTRICITY],
   [/\bsuv\b|suvga|suvni|вода|воду/, ExpenseCategory.WATER],
   [/\bgaz\b|gazga|газ\b/, ExpenseCategory.GAS],
-  [/ijara|аренд|rent/, ExpenseCategory.RENT],
+  [/ijara|аренд|\brent\b/, ExpenseCategory.RENT],
   [
-    /kimyo|poroshok|shampun|vosita|химия|порош|шампун|моющ/,
+    /kimyo|poroshok|shampun|vosita(?!s)|химия|порош|шампун|моющ/,
     ExpenseCategory.CHEMICALS,
   ],
   [/ovqat|tushlik|nonushta|kechki ovqat|обед|еда|food/, ExpenseCategory.FOOD],
@@ -163,7 +218,7 @@ const CATEGORY_WORDS: Array<[RegExp, ExpenseCategory]> = [
     /taksi|transport|yo[‘'`’]?l kira|такси|транспорт/,
     ExpenseCategory.TRANSPORT,
   ],
-  [/soliq|налог|tax/, ExpenseCategory.TAX],
+  [/soliq|налог|\btax\b/, ExpenseCategory.TAX],
   [
     /jihoz|uskuna|ta[‘'`’]?mir|zapchast|оборудован|ремонт/,
     ExpenseCategory.EQUIPMENT,
@@ -195,40 +250,49 @@ export const EXPENSE_CATEGORY_UZ: Record<ExpenseCategory, string> = {
 };
 
 export function expenseCategoryOf(text: string): ExpenseCategory {
-  const t = text.toLowerCase();
-  for (const [re, cat] of CATEGORY_WORDS) if (re.test(t)) return cat;
+  for (const [re, cat] of CATEGORY_WORDS) if (has(re, text)) return cat;
   return ExpenseCategory.OTHER;
 }
 
 export function parseMoneyRequest(message: string): MoneyRequest | null {
   const kind = moneyKindOf(message);
   if (!kind) return null;
-  const lower = message.toLowerCase();
   return {
     kind,
     amounts: parseMoneyAmounts(message),
     method: moneyMethodOf(message),
-    pocket: new RegExp(
-      `o${A}z (pulim|cho${A}ntag)|cho${A}ntagim|своих|своего кармана|own pocket`,
-    ).test(lower),
+    pocket: has(
+      /oz (pulim|chontag)|chontagim|своих|своего кармана|own pocket/,
+      message,
+    ),
     category: expenseCategoryOf(message),
     note: moneyNote(message),
   };
 }
 
+/** Summasiz, lekin aniq buyruq: «xarajat yoz», «№ 12 qarzini to'ladi». */
+const MONEY_ORDERED =
+  /(xarajat|harajat|chiqim)\S*\s+(yoz|qosh|kirit|qil)(?![a-z]{2})|qarz\S*\s+(\S+\s+)?(toladi|berdi|uzdi|yopdi|oldim|qabul qil(?![a-z]))|запиши (расход|трат)/;
+
 /**
  * Pul BUYRUG'Imi (savol emas): «85 000 benzinga ketdi», «№ 12 ga havola
  * yubor». «Bu oy qancha xarajat bo'ldi?» — tahlil savoli, amal oqimiga
  * TUSHMAYDI: amal oqimi asosiy tool yo'lini chetlab o'tadi va tahlil
- * javobi yomonlashardi. Shuning uchun summa (havolada — buyurtma raqami)
- * bo'lishi va savol shakli bo'lmasligi shart.
+ * javobi yomonlashardi. Shuning uchun summa (havolada — «yubor») bo'lishi va
+ * savol shakli bo'lmasligi shart. Summasiz aniq buyruqda summa so'raladi.
  */
 export function isMoneyCommand(message: string): boolean {
+  if (/\?\s*$/.test(message) || isQuestionLike(message)) return false;
   const req = parseMoneyRequest(message);
   if (!req) return false;
-  if (/\?\s*$|qancha|nechta|сколько|how much/i.test(message)) return false;
-  if (req.kind === 'pay_link') return /(№|#)\s*\d+/.test(message);
-  return req.amounts.length > 0;
+  if (req.kind === 'pay_link') {
+    return (
+      extractOrderRef(stripPhones(message)) !== null ||
+      /(?<!\d)\d{1,8}(?!\d)/.test(stripPhones(message)) ||
+      has(/yubor|jonat|tashla|отправ|send/, message)
+    );
+  }
+  return req.amounts.length > 0 || has(MONEY_ORDERED, message);
 }
 
 /** Izoh: xodimning gapi, ortiqcha bo'shliqsiz, 200 belgigacha. */

@@ -130,7 +130,7 @@ type AssistantUiState = {
   updateAction: (
     messageId: string,
     token: string,
-    patch: Pick<AssistantActionCard, 'state' | 'note' | 'undo'>,
+    patch: Pick<AssistantActionCard, 'state' | 'note' | 'undo' | 'orderId'>,
   ) => void;
   clearAll: () => void;
 };

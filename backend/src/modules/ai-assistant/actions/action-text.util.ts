@@ -1,0 +1,139 @@
+import { toLatin } from '../../driver-tracking/geo-place-rules';
+
+/**
+ * Amal buyruqlarini tanish uchun bitta matn ko'rinishi: kichik harf, kirill →
+ * lotin, apostroflarsiz («to‘ladi», «to'ladi», «тўлади» → «toladi»). Ilgari
+ * har regex o'zicha yozilgan va kirillcha yozgan xodimning «85 минг бензинга
+ * кетди» gapi umuman tanilmasdi.
+ */
+export function foldText(text: string): string {
+  return toLatin(text.toLowerCase())
+    .replace(/[‘'`’ʻʼ´]/g, '')
+    .replace(/[\s\u00a0\u202f]+/g, ' ')
+    .trim();
+}
+
+/** Ruscha buyruqlar asl yozuvda, o'zbekchasi `foldText` da — ikkalasi tekshiriladi. */
+export function matchesAny(re: RegExp, text: string): boolean {
+  return re.test(foldText(text)) || re.test(text.toLowerCase());
+}
+
+/** Operator kodlari — «150000000» (summa) telefon deb o'qilmasin. */
+const PHONE_SRC =
+  '(?<!\\d)(?:\\+?998[\\s-]?)?\\(?(?:20|33|50|55|6\\d|7\\d|88|9\\d)\\)?[\\s-]?\\d{3}[\\s-]?\\d{2}[\\s-]?\\d{2}(?!\\d)';
+
+/** Matndagi birinchi telefon — `+998XXXXXXXXX`; bo'lmasa `null`. */
+export function extractUzPhone(text: string): string | null {
+  const m = new RegExp(PHONE_SRC).exec(text);
+  return m ? `+998${m[0].replace(/\D/g, '').slice(-9)}` : null;
+}
+
+export function stripPhones(text: string): string {
+  return text.replace(new RegExp(PHONE_SRC, 'g'), ' ');
+}
+
+/**
+ * Savol yoki hisobot so'rovi — BUYRUQ emas. «-mi» faqat fe'l oxirida:
+ * «oshdimi», «bormi»; ism («Karimi») tegilmaydi.
+ */
+const QUESTION =
+  /(?<![a-zа-я])(qanday|qanaqa|qayer\S*|qayoq\S*|nega|nimaga|nima|kim|kimga|kimni|kimda|kimlar|kimning|qaysi\S*|qancha\S*|nechta\S*|necha|qachon|korsat\S*|royxat\S*|hisobot\S*|tahlil\S*|solishtir\S*|как|где|почему|зачем|кто|кому|сколько|какие|какой|когда|покажи|список|отч[её]т|how|why|where|who|when|which|what|show|list|report)(?![a-zа-я])|(dimi|ganmi|yaptimi|adimi|ydimi|bormi|yoqmi|mumkinmi)(?![a-z])/;
+
+export function isQuestionLike(text: string): boolean {
+  return matchesAny(QUESTION, text);
+}
+
+const DIGIT_WORDS: Record<string, number> = {
+  bir: 1,
+  ikki: 2,
+  uch: 3,
+  tort: 4,
+  besh: 5,
+  olti: 6,
+  yetti: 7,
+  sakkiz: 8,
+  toqqiz: 9,
+  on: 10,
+  yigirma: 20,
+  ottiz: 30,
+  qirq: 40,
+  ellik: 50,
+  oltmish: 60,
+  yetmish: 70,
+  sakson: 80,
+  toqson: 90,
+};
+const MLN = new Set(['million', 'mln', 'milyon']);
+
+/**
+ * So'z bilan aytilgan summa → raqam («ellik ming», «bir yarim million»,
+ * «ikki yuz ming», «5 yuz ming»): ovozli xabarda shunday keladi. Faqat
+ * «ming» yoki «million» bilan tugagan ketma-ketlik — «bir gilam», «uch kun»
+ * tegilmaydi. Kirish — `foldText` natijasi.
+ */
+export function spokenAmountsToDigits(folded: string): string {
+  const parts = folded.split(' ');
+  const out: string[] = [];
+  let i = 0;
+  while (i < parts.length) {
+    const r = readSpoken(parts, i);
+    if (r) {
+      out.push(String(r.value));
+      i = r.next;
+    } else {
+      out.push(parts[i]);
+      i++;
+    }
+  }
+  return out.join(' ');
+}
+
+function readSpoken(
+  parts: string[],
+  from: number,
+): { value: number; next: number } | null {
+  let total = 0;
+  let current = 0;
+  let words = false;
+  /** Son raqam bilan boshlangan — undan keyin faqat «yuz», «yarim», «ming». */
+  let digits = false;
+  let end = -1;
+  let i = from;
+  for (; i < parts.length; i++) {
+    // «mingga», «millionni» — qo'shimcha faqat oxirgi so'zda.
+    const raw = parts[i].replace(/[,.;:!?]+$/, '');
+    const w = raw.replace(/^(ming|million|mln)(ga|ni|dan|lik)$/, '$1');
+    if (w in DIGIT_WORDS && !digits) {
+      current += DIGIT_WORDS[w];
+      words = true;
+    } else if (w === 'yarim') {
+      current += 0.5;
+      words = true;
+    } else if (w === 'yuz') {
+      current = (current || 1) * 100;
+      words = true;
+    } else if (w === 'ming') {
+      total += (current || 1) * 1_000;
+      current = 0;
+      digits = false;
+      end = i;
+    } else if (MLN.has(w)) {
+      total += (current || 1) * 1_000_000;
+      current = 0;
+      digits = false;
+      end = i;
+    } else if (/^\d{1,3}$/.test(w) && current === 0) {
+      current = Number(w);
+      digits = true;
+    } else {
+      break;
+    }
+    if (raw !== parts[i] || w !== raw) {
+      i++;
+      break;
+    }
+  }
+  // «85 ming» (so'zsiz son) — odatdagi yo'l (`parseMoneyAmounts`) o'qiydi.
+  if (end < 0 || !words) return null;
+  return { value: Math.round(total), next: end + 1 };
+}

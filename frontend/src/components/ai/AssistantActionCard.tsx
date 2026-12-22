@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlarmClock,
@@ -9,6 +10,7 @@ import {
   Loader2,
   MessageSquare,
   NotebookPen,
+  RotateCcw,
   Truck,
   TrendingUp,
   X,
@@ -61,6 +63,21 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   cancel_order: Ban,
 };
 
+/** Pul va mijoz o'zgartiradigan amallar — chiqim, qarz va hisobot ekranlari ham yangilansin. */
+const REFRESHES_MONEY: ReadonlySet<Card['type']> = new Set([
+  'record_expense',
+  'receive_debt',
+  'send_pay_link',
+  'create_order_draft',
+  'cancel_order',
+]);
+const MONEY_KEYS = [
+  queryKeys.customers.all,
+  queryKeys.expenses.all,
+  ['payments'],
+  ['reports'],
+];
+
 export function AssistantActionCard({
   messageId,
   action,
@@ -77,6 +94,8 @@ export function AssistantActionCard({
   const { title, lines } = actionCardText(action, t, formatDateTime);
   const state = action.state ?? 'pending';
   const expired = state === 'pending' && isActionExpired(action);
+  // Xatodan keyin qayta bosish mumkin: server bajarilmagan kartani yopmaydi.
+  const canRetry = state === 'failed' && !isActionExpired(action);
   const Icon = ACTION_ICON[action.type];
 
   const confirm = async () => {
@@ -87,11 +106,17 @@ export function AssistantActionCard({
         state: 'done',
         note: actionResultText(result, t, formatDateTime),
         undo: actionUndoOf(result),
+        orderId: result.type === 'create_order_draft' ? result.orderId : undefined,
       });
       void queryClient.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
       // Ro'yxatlar yangi holatni ko'rsatsin (shoshilinch belgisi, qo'ng'iroqlar navbati).
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      if (REFRESHES_MONEY.has(action.type)) {
+        for (const key of MONEY_KEYS) {
+          void queryClient.invalidateQueries({ queryKey: key });
+        }
+      }
     } catch (err: unknown) {
       const raw = (err as { response?: { data?: { message?: string | string[] } } })
         ?.response?.data?.message;
@@ -197,7 +222,28 @@ export function AssistantActionCard({
               {t('assistant.alerts.undo')}
             </button>
           )}
+          {state === 'done' && action.orderId && (
+            <Link
+              to={`/orders/${action.orderId}`}
+              className="ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-success underline-offset-2 hover:underline"
+            >
+              {t('assistant.actions.openOrder')}
+            </Link>
+          )}
         </div>
+      )}
+
+      {canRetry && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          disabled={running}
+          onClick={() => void confirm()}
+        >
+          {running ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
+          {t('assistant.actions.retry')}
+        </Button>
       )}
     </div>
   );
