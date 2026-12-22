@@ -331,8 +331,8 @@ export type LineSignal =
   | { type: 'unheld'; job: 'wash' | 'pack'; shortIds: string[] }
   | { type: 'inactive'; job: 'wash' | 'pack'; worker: string; reason: 'blocked' | 'no_access'; count: number };
 
-export type OrderCellState =
-  | { type: 'step'; step: ItemStep; workName: string | null; started: boolean; late: boolean }
+export type OrderPartState =
+  | { type: 'step'; step: ItemStep; workName: string | null; started: boolean; late: boolean; dryUntil: string | null }
   | { type: 'ready'; place: string | null }
   | { type: 'status'; status: string };
 
@@ -343,6 +343,7 @@ export type OrderSignal =
       readySince: string;
       waiting: { kindName: string; count: number; step: ItemStep | null; workName: string | null }[];
       overdue: boolean;
+      readyAt: string | null;
     }
   | {
       type: 'overdue' | 'risk';
@@ -353,6 +354,40 @@ export type OrderSignal =
       readyAt: string | null;
     };
 
+/** Buyurtma holati — server qoidasi (`workshop-order-state.ts`). */
+export type OrderState = {
+  type:
+    | 'overdue'
+    | 'risk'
+    | 'start_now'
+    | 'start_by'
+    | 'start_today'
+    | 'start_tomorrow'
+    | 'on_time'
+    | 'in_work'
+    | 'queued'
+    | 'not_accepted'
+    | 'no_deadline';
+  startBy: string | null;
+};
+
+/** Bir joyda turgan bir xil buyumlar. */
+export type OrderPart = { lineId: string; kindName: string; itemKind: string | null; count: number; state: OrderPartState };
+
+/** Ish boshlanishini kutayotgan buyum — unga xodim tayinlasa bo'ladi. */
+export type ItemToStart = {
+  itemId: string;
+  shortId: string;
+  kindName: string;
+  itemKind: string | null;
+  serviceName: string;
+  job: 'wash' | 'pack' | 'work';
+  workId: string | null;
+  workName: string | null;
+  lineId: string;
+  free: string[];
+};
+
 export type WorkshopOrderRow = {
   orderId: string;
   orderNumber: number;
@@ -360,12 +395,21 @@ export type WorkshopOrderRow = {
   orderType: string;
   isUrgent: boolean;
   deadlineAt: string | null;
-  urgency: OpsUrgency;
+  due: 'overdue' | 'today' | 'tomorrow' | 'later' | null;
+  state: OrderState;
   /** Bir qismi tayyor, qolgani hali sexda. */
   partial: boolean;
   lineCount: number;
-  cells: { lineId: string; kindName: string; itemKind: string | null; ready: number; total: number; state: OrderCellState }[];
+  parts: OrderPart[];
   signal: OrderSignal | null;
+  /** Faqat signali bor buyurtmada. */
+  solve: {
+    canSplit: boolean;
+    byDelivery: boolean;
+    /** Bundan oldin tayyor bo‘lolmaydi (pastki chegara). */
+    notBefore: string | null;
+    toStart: ItemToStart[];
+  } | null;
 };
 
 export type WorkshopOverview = {

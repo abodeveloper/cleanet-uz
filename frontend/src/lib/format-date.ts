@@ -173,6 +173,22 @@ function shortMonth(months: readonly string[], index: number): string {
   return name;
 }
 
+function dayMonthOf(bd: Date, locale: Locale): string {
+  const month = shortMonth(dictFor(locale).date.months, bd.getUTCMonth());
+  const day = bd.getUTCDate();
+  return locale === 'en'
+    ? `${month} ${day}`
+    : locale === 'ru'
+      ? `${day} ${month}`
+      : `${day}-${month}`;
+}
+
+/** «23-dek» — kun tugmasida: «Ertaga» yonida aniq sanasi. */
+export function formatDayMonth(value: string | number | Date, locale: Locale): string {
+  const date = parseDate(value);
+  return date ? dayMonthOf(toBusinessDate(date), locale) : '—';
+}
+
 /**
  * Zich jadval uchun: «Bugun 18:00», «15-dek, 18:00»; boshqa yil bo'lsa yili
  * bilan. To'liq sana («15 dekabr 2026, 18:00») ustunlarni ekrandan chiqarib
@@ -190,15 +206,8 @@ export function formatDateTimeShort(
   const relative = relativeDayLabel(bd, locale, now);
   if (relative) return `${relative} ${time}`;
 
-  const month = shortMonth(dictFor(locale).date.months, bd.getUTCMonth());
-  const day = bd.getUTCDate();
   const year = bd.getUTCFullYear();
-  const dayMonth =
-    locale === 'en'
-      ? `${month} ${day}`
-      : locale === 'ru'
-        ? `${day} ${month}`
-        : `${day}-${month}`;
+  const dayMonth = dayMonthOf(bd, locale);
   const withYear =
     year === toBusinessDate(now).getUTCFullYear() ? dayMonth : `${dayMonth} ${year}`;
   return `${withYear}, ${time}`;

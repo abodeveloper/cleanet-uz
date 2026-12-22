@@ -225,6 +225,8 @@ export type OrderSignalItem = {
   packagedAt: Date | null;
   /** Tayyor bo'lmagan buyumda — `earliestReady`. */
   readyBy: Date | null;
+  /** Qolgan hamma ishining me'yori bor: faqat shunda soat aytiladi. */
+  known: boolean;
 };
 
 type Part = { kindName: string; count: number };
@@ -237,6 +239,7 @@ export type OrderSignal =
       waiting: (Part & { step: ItemStep | null; workName: string | null })[];
       /** Tayyor bo'lish muddati o'tib ketgan. */
       overdue: boolean;
+      readyAt: Date | null;
     }
   | {
       type: 'overdue' | 'risk';
@@ -251,6 +254,11 @@ export type OrderSignal =
        */
       readyAt: Date | null;
     };
+
+/** Tayyor bo'lish vaqti TEPAGA yaxlitlanadi (boshlash vaqti — pastga). */
+export const halfHourUp = (date: Date) =>
+  new Date(Math.ceil(date.getTime() / HALF_HOUR) * HALF_HOUR);
+const HALF_HOUR = 30 * 60_000;
 
 function group<T extends { kindName: string }>(
   items: T[],
@@ -283,6 +291,14 @@ export function orderSignal(
     (min, i) => (!min || i.packagedAt! < min ? i.packagedAt : min),
     null,
   );
+  const last = waiting.reduce((a, b) =>
+    (b.readyBy?.getTime() ?? 0) > (a.readyBy?.getTime() ?? 0) ? b : a,
+  );
+  // Me'yori yo'q ish 0 sanaladi: «ertaga 03:11 da tayyor bo'ladi» chiqardi.
+  const readyAt =
+    last.readyBy && last.readyBy > now && waiting.every((i) => i.known)
+      ? halfHourUp(last.readyBy)
+      : null;
   if (since && businessDateKey(since) < businessDateKey(now)) {
     return {
       type: 'partial',
@@ -301,12 +317,10 @@ export function orderSignal(
         workName: i.workName,
       })),
       overdue,
+      readyAt,
     };
   }
   if (!deadline) return null;
-  const last = waiting.reduce((a, b) =>
-    (b.readyBy?.getTime() ?? 0) > (a.readyBy?.getTime() ?? 0) ? b : a,
-  );
   if (!overdue && !(last.readyBy && last.readyBy > deadline)) return null;
   return {
     type: overdue ? 'overdue' : 'risk',
@@ -314,6 +328,6 @@ export function orderSignal(
     kindName: last.kindName,
     step: last.step,
     workName: last.workName,
-    readyAt: last.readyBy && last.readyBy > now ? last.readyBy : null,
+    readyAt,
   };
 }

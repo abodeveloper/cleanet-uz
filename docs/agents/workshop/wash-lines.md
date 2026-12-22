@@ -168,11 +168,8 @@ Every item had one flat limit (1.5 h in work, 3 h waiting) and the AI check had 
   (`workshop-attention.ts`). Waiting items are GROUPED by kind and job; items in work are listed one by one. People who
   could do the job are named with what they do now (`loadWorkshopTeam`); «ishda yo‘q» only when attendance is on and the
   person is not working on an item.
-- **«Sex → Umumiy»** (`/workshop/overview`, `WorkshopOverviewPage`, `getWorkshopOverview`): the cut is the ORDER. One
-  signal per order: part of it ready since yesterday or earlier while another item holds it (opens the existing split
-  dialog, `?split=1`), overdue, or may miss the deadline. The forecast (`earliestReady`) is a LOWER bound — remaining
-  norms + drying, no queueing, unknown work = 0 — so it warns only when the order really cannot make it. The menu badge =
-  the rows of «E’tibor kerak» on that page; a line's «N ta masala» = the rows on its «Asosiy».
+- **«Tsex → Umumiy»** (`/workshop/overview`): the cut is the ORDER, not the item — day tabs, order state, «Yechim tanlash»:
+  [manager-day.md](manager-day.md). A line's «N ta masala» there = the rows on its «Asosiy».
 - No push notifications for these signals: they are the manager's screens. The WORKER gets two
   messages: [start-order.md](start-order.md).
 

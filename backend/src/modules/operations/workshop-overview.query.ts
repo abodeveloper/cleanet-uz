@@ -16,16 +16,29 @@ import {
   effectiveDeadline,
 } from '../../common/utils/deadline-urgency.util';
 import { itemPathOf } from '../../common/utils/item-path.util';
+import { startOfItem } from '../../common/utils/item-start.query';
 import type { ItemStep } from '../../common/utils/item-step.util';
 import { isWorkshopLeg } from '../../common/utils/service-addons.util';
 import type { LiveItem } from '../../common/utils/workshop-items.query';
-import type { WorkshopPace } from '../../common/utils/workshop-pace.util';
+import {
+  paceWork,
+  type PaceJob,
+  type WorkshopPace,
+} from '../../common/utils/workshop-pace.util';
+import type { WaitingItem } from '../../common/utils/workshop-starts.query';
 import { washLineOf } from '../../common/utils/workshop-worker';
+import type { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Service } from '../../entities/service.entity';
 import {
+  compareOrderDay,
+  orderDueOf,
+  orderStateOf,
+} from './workshop-order-state';
+import {
   earliestReady,
+  halfHourUp,
   isReadyInWorkshop,
   isSplittable,
   orderSignal,
@@ -100,8 +113,8 @@ export async function workshopDoneToday(
   });
 }
 
-/** Katakdagi belgi: shu turni hozir nima ushlab turibdi. */
-export type OrderCellState =
+/** Qatordagi bir bo'lak: shu buyumlar hozir qayerda. */
+export type OrderPartState =
   | {
       type: 'step';
       step: ItemStep;
@@ -109,19 +122,11 @@ export type OrderCellState =
       /** Qo'shimcha ish boshlanganmi: «dazmol kutyapti» emas, «dazmolda». */
       started: boolean;
       late: boolean;
+      /** Quriyotganida — oxirgisi qachon quriydi; vaqti noma'lum bo'lsa `null`. */
+      dryUntil: string | null;
     }
   | { type: 'ready'; place: string | null }
   | { type: 'status'; status: OrderLifecycleStatus };
-
-const STEP_ORDER: ItemStep[] = [
-  'before_work',
-  'wash_queue',
-  'washing',
-  'drying',
-  'after_work',
-  'pack_queue',
-  'packaging',
-];
 
 /** Buyurtmalarning chiqib ketmagan hamma buyumi — tayyori va qabul kutayotgani ham. */
 export const openItemsOf = async (
@@ -141,7 +146,7 @@ export const openItemsOf = async (
       })
     : [];
 
-/** Sexdagi buyurtmalar: har bo'limda nechtasi tayyor, qolgani qayerda. */
+/** Tsexdagi buyurtmalar: buyumlari hozir qayerda, ulguradimi, nima qilsa bo'ladi. */
 export async function loadWorkshopOrders(
   manager: EntityManager,
   data: {
@@ -150,10 +155,14 @@ export async function loadWorkshopOrders(
     items: LiveItem[];
     lines: { id: string; name: string }[];
     pace: WorkshopPace;
+    /** Boshlanishini kutayotganlar (`workshopStartsOf`). */
+    waiting: WaitingItem[];
+    staffOf: (job: PaceJob, entry: LiveItem) => { free: string[] };
   },
 ) {
   const { companyId, now, lines, pace } = data;
   const live = new Map(data.items.map((l) => [l.item.id, l]));
+  const waiting = new Map(data.waiting.map((w) => [w.item.id, w]));
   const orders = new Map(data.items.map((l) => [l.item.orderId, l.item.order]));
   // Javondagi va hali qabul qilinmagan buyumlar doska so'rovida yo'q.
   const items = await openItemsOf(manager, companyId, [...orders.keys()]);
@@ -161,9 +170,26 @@ export async function loadWorkshopOrders(
   const rows = [...orders.values()].map((order) => {
     const own = items.filter((i) => i.orderId === order.id);
     const deadline = effectiveDeadline(order);
+    // «Shoshilinch» — alohida belgi; holat esa muddatdan, aks holda haftaga
+    // va'da qilingani ham «bugun boshlansin» bo'lib qolardi.
+    const byDate = { ...order, isUrgent: false } as Order;
     const facts = own.map((item) => {
       const entry = live.get(item.id);
       const kindKey = item.service ? serviceGroupKey(item.service) : '';
+      const start = entry
+        ? startOfItem({
+            item: entry.item,
+            order: byDate,
+            service: entry.item.service,
+            required: entry.required,
+            works: entry.works,
+            pace,
+            now,
+          })
+        : null;
+      const overrun = Boolean(
+        entry?.delay?.stage === 'active' && entry.delay.late,
+      );
       return {
         item,
         entry,
@@ -173,6 +199,9 @@ export async function loadWorkshopOrders(
         step: entry?.step ?? null,
         workName: entry?.work?.name ?? null,
         packagedAt: item.packagedAt,
+        waiting: waiting.has(item.id),
+        known: Boolean(start?.exact) && !overrun,
+        start,
         readyBy: entry
           ? earliestReady({
               path: itemPathOf(
@@ -194,45 +223,48 @@ export async function loadWorkshopOrders(
     });
     type Fact = (typeof facts)[number];
 
-    const stateOf = (group: Fact[]): OrderCellState => {
-      const working = group.filter((f) => f.entry?.step);
-      if (working.length) {
-        // Uzoq turib qolgani birinchi, keyin eng orqadagisi.
-        const last = working.reduce((a, b) => {
-          const late =
-            Number(b.entry!.delay?.late ?? false) -
-            Number(a.entry!.delay?.late ?? false);
-          const behind =
-            STEP_ORDER.indexOf(a.step!) - STEP_ORDER.indexOf(b.step!);
-          return late > 0 || (late === 0 && behind > 0) ? b : a;
-        });
+    const stateOf = (group: Fact[]): OrderPartState => {
+      const { entry, status } = group[0];
+      if (entry?.step) {
+        const dry = group.map((f) => f.entry!.item.dryReadyAt?.getTime() ?? 0);
         return {
           type: 'step',
-          step: last.step!,
-          workName: last.workName,
-          started: last.entry!.works.some((w) => !w.doneAt),
-          late: last.entry!.delay?.late ?? false,
+          step: entry.step,
+          workName: group[0].workName,
+          started: isStarted(group[0]),
+          late: group.some((f) => f.entry!.delay?.late),
+          dryUntil:
+            entry.step === 'drying' && Math.min(...dry) > 0
+              ? new Date(Math.max(...dry)).toISOString()
+              : null,
         };
       }
-      const other = group.find((f) => !isSplittable(f.status));
-      if (other) return { type: 'status', status: other.status };
+      if (!isSplittable(status)) return { type: 'status', status };
       const racks = [
         ...new Set(group.map((f) => f.item.rackNumber).filter(Boolean)),
       ];
       return { type: 'ready', place: racks.length ? racks.join(', ') : null };
     };
+    const isStarted = (f: Fact) =>
+      Boolean(f.entry?.works.some((w) => !w.doneAt));
+    // Turli joydagi buyumlar alohida qator: «2 ta tayyor», «1 ta qadoqlanmoqda».
+    const where = (f: Fact) =>
+      f.entry?.step
+        ? `${f.entry.step}|${f.workName}|${isStarted(f)}`
+        : isSplittable(f.status)
+          ? 'ready'
+          : f.status;
 
-    const cells = new Map<string, Fact[]>();
+    const parts = new Map<string, Fact[]>();
     for (const f of facts) {
       const line = lines.length
         ? (washLineOf(f.item.service, lines)?.id ?? 'none')
         : 'all';
-      const key = `${line}|${f.kindKey}`;
-      cells.set(key, [...(cells.get(key) ?? []), f]);
+      const key = `${line}|${f.kindKey}|${where(f)}`;
+      parts.set(key, [...(parts.get(key) ?? []), f]);
     }
     const ready = facts.filter((f) => isReadyInWorkshop(f.status)).length;
-    const lineCount = new Set([...cells.keys()].map((k) => k.split('|')[0]))
-      .size;
+    const signal = orderSignal(facts, deadline, now);
     return {
       orderId: order.id,
       orderNumber: order.orderNumber,
@@ -241,19 +273,73 @@ export async function loadWorkshopOrders(
       isUrgent: Boolean(order.isUrgent),
       deadlineAt: deadline ? deadline.toISOString() : null,
       urgency: deadlineUrgencyOf(deadline, now),
+      due: orderDueOf(deadline, now),
+      state: orderStateOf(facts, deadline, now),
       partial: ready > 0 && ready < facts.length,
-      lineCount,
-      cells: [...cells].map(([key, group]) => ({
+      lineCount: new Set([...parts.keys()].map((k) => k.split('|')[0])).size,
+      parts: [...parts].map(([key, group]) => ({
         lineId: key.split('|')[0],
         kindName: group[0].kindName,
         itemKind: group[0].item.service?.itemKind ?? null,
-        ready: group.filter((f) => isReadyInWorkshop(f.status)).length,
-        total: group.length,
+        count: group.length,
         state: stateOf(group),
       })),
-      signal: orderSignal(facts, deadline, now),
+      signal,
+      solve: signal ? solutionsOf(order, deadline, facts) : null,
     };
   });
-  rows.sort(compareByQueueOrder);
+
+  /** «Yechim tanlash»: shu buyurtmada nima qilsa BO'LADI. */
+  function solutionsOf(
+    order: Order,
+    deadline: Date | null,
+    facts: {
+      item: OrderItem;
+      status: string;
+      kindName: string;
+      readyBy: Date | null;
+    }[],
+  ) {
+    const notBefore = Math.max(...facts.map((f) => +(f.readyBy ?? 0)));
+    return {
+      /** Bundan oldin tayyor bo'lolmaydi: yangi vaqt oynasidagi ogohlantirish. */
+      notBefore:
+        notBefore > now.getTime()
+          ? halfHourUp(new Date(notBefore)).toISOString()
+          : null,
+      // Buyurtma sahifasidagi bo'lish oynasi bilan bir shart.
+      canSplit: facts.some((f) => isSplittable(f.status)),
+      // Muddat yetkazish vaqtidan bo'lsa, tayyor bo'lish kunini surish foydasiz.
+      byDelivery: Boolean(
+        deadline && deadline.getTime() !== order.promisedAt?.getTime(),
+      ),
+      toStart: facts
+        .flatMap(({ item, kindName }) => {
+          const w = waiting.get(item.id);
+          if (!w) return [];
+          const job: PaceJob =
+            w.job === 'work' ? paceWork(w.work!.name) : w.job;
+          return [
+            {
+              itemId: item.id,
+              shortId: item.shortId,
+              kindName,
+              itemKind: item.service?.itemKind ?? null,
+              serviceName: item.service?.name ?? kindName,
+              job: w.job,
+              workId: w.job === 'work' ? w.work!.id : null,
+              workName: w.job === 'work' ? w.work!.name : null,
+              lineId: w.lineId,
+              free: data.staffOf(job, w).free,
+            },
+          ];
+        })
+        .sort((a, b) =>
+          a.shortId.localeCompare(b.shortId, undefined, { numeric: true }),
+        ),
+    };
+  }
+
+  rows.sort((a, b) => compareOrderDay(a, b) || compareByQueueOrder(a, b));
   return { orders: rows };
 }

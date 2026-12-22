@@ -1,7 +1,7 @@
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { formatShortId } from '@/modules/orders/utils/short-id';
 import { workshopLinePath } from '@/modules/item-works';
-import type { ItemStep, LineSignal, OrderCellState, SignalStaff, WorkshopOrderRow } from './api/operations.api';
+import type { ItemStep, LineSignal, SignalStaff, WorkshopOrderRow } from './api/operations.api';
 
 /**
  * Sex signallarining matni. Qaror serverda (`workshop-signals.ts`); bu yerda
@@ -10,14 +10,15 @@ import type { ItemStep, LineSignal, OrderCellState, SignalStaff, WorkshopOrderRo
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
-export type AttentionIcon = 'alert' | 'clock' | 'person' | 'split' | 'deadline';
+export type AttentionIcon = 'alert' | 'clock' | 'person' | 'split';
 export type AttentionRow = {
   key: string;
   icon: AttentionIcon;
   tone: 'danger' | 'warning';
   title: string;
   detail: string;
-  action: { label: string; to: string };
+  /** `solve` — sahifa «Yechim tanlash» oynasini shu buyurtma uchun ochadi. */
+  action: { label: string; to: string } | { label: string; solve: string };
 };
 
 const S = 'linePage.signals';
@@ -129,28 +130,13 @@ export function stepText(step: ItemStep, workName: string | null, started: boole
     : t(`workshopOverview.state.${STEP_KEY[step]}`);
 }
 
-export type CellTone = 'success' | 'warning' | 'blue' | 'muted';
-
-export function cellBadge(state: OrderCellState, statusLabel: (status: string) => string, t: T): { text: string; tone: CellTone } {
-  if (state.type === 'ready') {
-    return {
-      text: state.place ? t('workshopOverview.state.readyAt', { place: state.place }) : t('workshopOverview.state.ready'),
-      tone: 'success',
-    };
-  }
-  if (state.type === 'status') return { text: statusLabel(state.status), tone: 'muted' };
-  const active = state.started || state.step === 'washing' || state.step === 'packaging';
-  return {
-    text: stepText(state.step, state.workName, state.started, t),
-    tone: state.late ? 'warning' : active ? 'blue' : 'muted',
-  };
-}
-
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+const LATE_ICON = { overdue: 'alert', risk: 'clock' } as const;
 
 export function orderSignalRow(
   order: WorkshopOrderRow,
-  opts: { canSplit: boolean; date: (iso: string) => string; now?: number },
+  opts: { canSolve: boolean; date: (iso: string) => string; now?: number },
   t: T,
 ): AttentionRow | null {
   const { signal } = order;
@@ -158,7 +144,16 @@ export function orderSignalRow(
   const O = 'workshopOverview.signals';
   const number = order.orderNumber;
   const time = (minutes: number) => formatDurationMinutes(minutes, t);
-  const openOrder = { label: t(`${O}.openOrder`), to: `/orders/${order.orderId}` };
+  const action = opts.canSolve
+    ? { label: t('workshopOverview.solve.open'), solve: order.orderId }
+    : { label: t(`${O}.openOrder`), to: `/orders/${order.orderId}` };
+  // Sarlavha HOLATDAN: qismi tayyor buyurtma ham kechikkan bo'lishi mumkin, yakun
+  // uni «muddati o'tgan» deb sanaydi.
+  const late = order.state.type === 'overdue' || order.state.type === 'risk' ? order.state.type : null;
+  const deadline = order.deadlineAt ? lower(opts.date(order.deadlineAt)) : '';
+  const lateTitle = late ? t(`${O}.${late}`, { number, deadline }) : null;
+  const was = late === 'overdue' ? t(`${O}.was`, { deadline }) : null;
+  const readyAt = late && signal.readyAt ? t(`${O}.readyAt`, { time: lower(opts.date(signal.readyAt)) }) : null;
   if (signal.type === 'partial') {
     const kinds = (list: { kindName: string }[]) => [...new Set(list.map((i) => i.kindName.toLowerCase()))];
     const ready = kinds(signal.ready);
@@ -168,13 +163,15 @@ export function orderSignalRow(
     const since = Math.round(((opts.now ?? Date.now()) - new Date(signal.readySince).getTime()) / 60_000);
     return {
       key: order.orderId,
-      icon: 'split',
-      tone: signal.overdue ? 'danger' : 'warning',
-      title: mixed
-        ? t(`${O}.partialMixed`, { number })
-        : t(`${O}.partial`, { number, ready: ready.join(', '), waiting: waiting.join(', ') }),
+      icon: late ? LATE_ICON[late] : 'split',
+      tone: late === 'overdue' ? 'danger' : 'warning',
+      title:
+        lateTitle ??
+        (mixed
+          ? t(`${O}.partialMixed`, { number })
+          : t(`${O}.partial`, { number, ready: ready.join(', '), waiting: waiting.join(', ') })),
       detail: sentences([
-        signal.overdue ? t(`${O}.late`) : null,
+        was,
         t(`${O}.readySince`, {
           items: signal.ready.map((i) => t(`${O}.count`, { count: i.count, kind: i.kindName.toLowerCase() })).join(', '),
           time: time(since),
@@ -188,24 +185,18 @@ export function orderSignalRow(
             }),
           )
           .join(', '),
+        readyAt,
       ]),
-      action: opts.canSplit
-        ? { label: t('orderDetail.partialReady.action'), to: `/orders/${order.orderId}?split=1` }
-        : openOrder,
+      action,
     };
   }
-  const deadline = lower(opts.date(signal.deadline));
   const state = signal.step ? lower(stepText(signal.step, signal.workName, false, t)) : t(`${O}.notInWork`);
   return {
     key: order.orderId,
-    icon: 'deadline',
-    tone: 'danger',
+    icon: LATE_ICON[signal.type],
+    tone: signal.type === 'overdue' ? 'danger' : 'warning',
     title: t(`${O}.${signal.type}`, { number, deadline }),
-    detail: sentences([
-      signal.type === 'overdue' ? t(`${O}.was`, { deadline }) : null,
-      t(`${O}.item`, { kind: signal.kindName, state }),
-      signal.readyAt ? t(`${O}.readyAt`, { time: lower(opts.date(signal.readyAt)) }) : null,
-    ]),
-    action: openOrder,
+    detail: sentences([was, t(`${O}.item`, { kind: signal.kindName, state }), readyAt]),
+    action,
   };
 }

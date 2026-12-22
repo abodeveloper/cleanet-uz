@@ -16,6 +16,7 @@ import {
   companyWashLines,
   washLineOf,
 } from '../../common/utils/workshop-worker';
+import { workshopStartsOf } from '../../common/utils/workshop-starts.query';
 import { dutyDateOf } from '../driver-tracking/driver-duty';
 import { Injectable } from '@nestjs/common';
 import {
@@ -1031,7 +1032,11 @@ export class OperationsService {
           signals: view.signals.length,
         };
       }),
-      ...(await loadWorkshopOrders(this.itemRepo.manager, data)),
+      ...(await loadWorkshopOrders(this.itemRepo.manager, {
+        ...data,
+        waiting: workshopStartsOf({ ...data, staff: data.allStaff }).waiting,
+        staffOf: (job, entry) => data.team.staffOf(job, entry),
+      })),
       refreshedAt: data.now.toISOString(),
     };
   }

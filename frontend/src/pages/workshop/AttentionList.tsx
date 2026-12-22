@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarClock, CircleAlert, CircleCheck, ClockAlert, Split, UserRoundX, type LucideIcon } from 'lucide-react';
+import { CircleAlert, CircleCheck, ClockAlert, Split, UserRoundX, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
@@ -11,7 +11,6 @@ const ICON: Record<AttentionIcon, LucideIcon> = {
   clock: ClockAlert,
   person: UserRoundX,
   split: Split,
-  deadline: CalendarClock,
 };
 const TONE = {
   danger: 'bg-red-500/10 text-red-600 dark:text-red-400',
@@ -22,13 +21,24 @@ const TONE = {
 const SHOWN = 5;
 
 /** «E'tibor kerak»: nima bo'ldi, nega va bitta tugma. Sex «Asosiy» va «Umumiy» sahifalarida. */
-export function AttentionList({ rows }: { rows: AttentionRow[] }) {
+export function AttentionList({
+  rows,
+  title,
+  none,
+  onSolve,
+}: {
+  rows: AttentionRow[];
+  title?: string;
+  /** Ro'yxat bo'sh bo'lganda. */
+  none?: string;
+  onSolve?: (orderId: string) => void;
+}) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, SHOWN);
   return (
     <section className="space-y-3">
-      <h2 className="text-base font-semibold">{t('linePage.attention')}</h2>
+      <h2 className="text-base font-semibold">{title ?? t('linePage.attention')}</h2>
       <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)]">
         {rows.length ? (
           <ul className="divide-y divide-divider">
@@ -45,9 +55,13 @@ export function AttentionList({ rows }: { rows: AttentionRow[] }) {
                       <p className="mt-0.5 text-sm text-muted-foreground">{row.detail}</p>
                     </div>
                   </div>
-                  <Button asChild variant="outline" className="max-sm:w-full">
-                    <Link to={row.action.to}>{row.action.label}</Link>
-                  </Button>
+                  {'to' in row.action ? (
+                    <Button asChild variant="outline" className="max-sm:w-full">
+                      <Link to={row.action.to}>{row.action.label}</Link>
+                    </Button>
+                  ) : (
+                    <SolveButton action={row.action} onSolve={onSolve} />
+                  )}
                 </li>
               );
             })}
@@ -55,7 +69,7 @@ export function AttentionList({ rows }: { rows: AttentionRow[] }) {
         ) : (
           <p className="flex items-center gap-2.5 p-4 text-sm text-muted-foreground sm:px-5">
             <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
-            {t('linePage.attentionNone')}
+            {none ?? t('linePage.attentionNone')}
           </p>
         )}
         {rows.length > SHOWN ? (
@@ -69,5 +83,13 @@ export function AttentionList({ rows }: { rows: AttentionRow[] }) {
         ) : null}
       </div>
     </section>
+  );
+}
+
+function SolveButton({ action, onSolve }: { action: { label: string; solve: string }; onSolve?: (orderId: string) => void }) {
+  return (
+    <Button type="button" variant="outline" className="max-sm:w-full" onClick={() => onSolve?.(action.solve)}>
+      {action.label}
+    </Button>
   );
 }
