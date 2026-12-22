@@ -44,6 +44,7 @@ import { CompanyFieldRulesService } from '../../common/services/company-field-ru
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { OrderItem } from '../../entities/order-item.entity';
 import { Order } from '../../entities/order.entity';
+import type { CollectPaymentDto } from '../payments/dto/payment.dto';
 import { PaymentsService } from '../payments/payments.service';
 import { WaiverRequestsService } from '../payments/waiver-requests.service';
 import { PayrollService } from '../payroll/payroll.service';
@@ -1270,6 +1271,47 @@ export class OrderDeliveryService {
       order.id,
     );
     return this.waiverRequests.orderRemainingBalance(order, pending);
+  }
+
+  /**
+   * To'lov bilan topshirish — ilova doim shu yo'ldan keladi. Tekshiruvlar
+   * to'lovsiz yo'l (`completeDelivery`) bilan BIR XIL: ilgari to'lov bilan
+   * kelgan so'rov skanerni ham, xarita nuqtasini ham, buyurtma kimga
+   * tayinlanganini ham chetlab o'tardi (2026-12-23).
+   */
+  async collectOnDelivery(
+    orderId: string,
+    payment: CollectPaymentDto,
+    user: AuthUser,
+  ) {
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'delivery',
+    );
+    if (order.status !== OrderLifecycleStatus.OUT_FOR_DELIVERY) {
+      throw new BadRequestException('Avval yetkazishni boshlang');
+    }
+    await this.support.assertCustomerMapPin(order);
+    const proof = await this.labels.assertOrderProof(orderId, 'delivery', user);
+    return this.paymentsService.collectFromCustomer(orderId, payment, user, {
+      onHandedOver: (manager) => this.labels.consume(manager, proof),
+    });
+  }
+
+  /** Mijoz o'zi olib ketadi, to'lov bilan — skaner `confirmCustomerCollect` dagidek. */
+  async collectAtCounter(
+    orderId: string,
+    payment: CollectPaymentDto,
+    user: AuthUser,
+  ) {
+    const proof = await this.labels.assertOrderProof(orderId, 'dispatch', user);
+    return this.paymentsService.collectAtCounter(
+      orderId,
+      payment,
+      user,
+      (manager) => this.labels.consume(manager, proof),
+    );
   }
 
   async completeDelivery(orderId: string, user: AuthUser) {

@@ -952,7 +952,7 @@ export class OrdersController {
   ) {
     if (dto.payment) {
       // Payment collection and delivery completion run in a single transaction
-      return this.paymentsService.collectFromCustomer(id, dto.payment, user);
+      return this.delivery.collectOnDelivery(id, dto.payment, user);
     }
     return this.delivery.completeDelivery(id, user);
   }
@@ -1085,11 +1085,7 @@ export class OrdersController {
     @Body() dto: CompleteDeliveryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    const order = await this.onSite.completeOnSite(id, user);
-    if (dto.payment) {
-      return this.paymentsService.collectFromCustomer(id, dto.payment, user);
-    }
-    return order;
+    return this.onSite.completeOnSite(id, user, dto.payment);
   }
 
   @Post(':id/on-site/request-rewash')
@@ -1200,7 +1196,7 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     if (dto?.payment) {
-      return this.paymentsService.collectAtCounter(id, dto.payment, user);
+      return this.delivery.collectAtCounter(id, dto.payment, user);
     }
     return this.delivery.confirmCustomerCollect(id, user);
   }
