@@ -120,7 +120,7 @@ export function formatGeocodeHit(displayName: string): GeocodeLabel {
   const rest = parts.slice(1, 4);
   return {
     primary,
-    secondary: rest.join(' · '),
+    secondary: rest.join(', '),
     shortAddress: parts.slice(0, 3).join(', ') || primary,
   };
 }

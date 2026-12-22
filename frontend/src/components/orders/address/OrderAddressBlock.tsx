@@ -11,6 +11,7 @@ import { customersApi, type CustomerSavedAddress } from '@/modules/customers/api
 import { isApproxPin } from '@/modules/customers/pin-source';
 import {
   addressHeadline,
+  addressText,
   composeAddressDetails,
   parseAddressDetails,
   osmTileOf,
@@ -103,7 +104,7 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
 
   const head = addressHeadline(address);
   const tile = hasPin ? osmTileOf(lat!, lng!) : null;
-  const preview = [address.trim(), details.trim()].filter(Boolean).join(' · ');
+  const preview = addressText([address, details]);
 
   return (
     <div className="space-y-4">

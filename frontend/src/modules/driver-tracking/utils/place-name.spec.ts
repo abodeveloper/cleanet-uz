@@ -5,7 +5,7 @@ describe('splitPlaceName', () => {
   it('ko‘cha birinchi qatorda, qolgani ostida', () => {
     expect(splitPlaceName("Gul bog' ko'chasi, Xoncharbog' mahallasi, Navoiy shahri")).toEqual({
       primary: "Gul bog' ko'chasi",
-      secondary: "Xoncharbog' mahallasi · Navoiy shahri",
+      secondary: "Xoncharbog' mahallasi, Navoiy shahri",
     });
   });
   it('bitta qism va bo‘sh', () => {

@@ -4,7 +4,7 @@ import {
   formatDispatchDoneElapsed,
   formatDispatchWaitingElapsed,
   resolveWorkshopDispatchWait,
-  withElapsedDot,
+  withElapsed,
 } from './workshop-dispatch-wait';
 
 const T0 = Date.parse('2026-09-11T10:00:00.000Z');
@@ -12,7 +12,7 @@ const T0 = Date.parse('2026-09-11T10:00:00.000Z');
 const t = (key: string, params?: Record<string, string>) => {
   if (key === 'tasks.timing.elapsedJustNow') return 'Hozirgina';
   if (key === 'tasks.timing.elapsed') return `${params?.time}dan beri`;
-  if (key === 'tasks.dispatch.waitingElapsed') return `Kutyapti · ${params?.time}`;
+  if (key === 'tasks.dispatch.waitingElapsed') return `${params?.time}dan beri kutyapti`;
   if (key === 'followUps.timeUntil.underMinute') return '1 daqiqadan kam';
   if (key === 'followUps.timeUntil.mins') return `${params?.n} daqiqa`;
   if (key === 'followUps.timeUntil.hours') return `${params?.n} soat`;
@@ -72,15 +72,15 @@ describe('resolveWorkshopDispatchWait', () => {
   });
 });
 
-describe('withElapsedDot', () => {
+describe('withElapsed', () => {
   it('vaqt bo‘lmasa matnni o‘zgartirmaydi', () => {
-    expect(withElapsedDot('Kutmoqda', null)).toBe('Kutmoqda');
-    expect(withElapsedDot('Kutmoqda', undefined)).toBe('Kutmoqda');
+    expect(withElapsed('Kutmoqda', null)).toBe('Kutmoqda');
+    expect(withElapsed('Kutmoqda', undefined)).toBe('Kutmoqda');
   });
 
-  it('vaqtni · bilan qo‘shadi', () => {
-    expect(withElapsedDot('Kutmoqda', '3 daqiqadan beri')).toBe(
-      'Kutmoqda · 3 daqiqadan beri',
+  it('vaqtni vergul bilan qo‘shadi', () => {
+    expect(withElapsed('Kutmoqda', '3 daqiqadan beri')).toBe(
+      'Kutmoqda, 3 daqiqadan beri',
     );
   });
 });
@@ -91,15 +91,15 @@ describe('formatDispatch*Elapsed', () => {
     expect(formatDispatchDoneElapsed(3, t)).toBe('3 daqiqadan beri');
   });
 
-  it('kutayotgan tomon — Kutyapti · …', () => {
-    expect(formatDispatchWaitingElapsed(3, t)).toBe('Kutyapti · 3 daqiqa');
+  it('kutayotgan tomon — …dan beri kutyapti', () => {
+    expect(formatDispatchWaitingElapsed(3, t)).toBe('3 daqiqadan beri kutyapti');
   });
 
   it('kutish tugmasi — asosiy matn + vaqt', () => {
     const since = new Date(T0 - 2 * 60_000).toISOString();
     expect(
       formatDispatchAwaitingLabel('Sexdan berilishi kutilmoqda', since, t, T0),
-    ).toBe('Sexdan berilishi kutilmoqda · 2 daqiqadan beri');
+    ).toBe('Sexdan berilishi kutilmoqda, 2 daqiqadan beri');
     expect(
       formatDispatchAwaitingLabel('Sexdan berilishi kutilmoqda', null, t, T0),
     ).toBe('Sexdan berilishi kutilmoqda');

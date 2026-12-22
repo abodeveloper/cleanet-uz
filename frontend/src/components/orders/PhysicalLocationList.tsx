@@ -120,7 +120,7 @@ export function ItemPhysicalLocationInline({
           key={entry.code}
           className={cn(!entry.current && 'text-muted-foreground/70')}
         >
-          {index > 0 ? ' · ' : null}
+          {index > 0 ? ', ' : null}
           <span className={cn(entry.current && 'font-medium')}>
             {t(physicalLocationLabelKey(entry.code))}:
           </span>{' '}

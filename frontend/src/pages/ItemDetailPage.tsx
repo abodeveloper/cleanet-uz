@@ -341,12 +341,11 @@ function WorkSessionCard({
         <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
           {rewashText}
           {session.returnedByName ? (
-            <span>
-              {rewashText ? ' · ' : ''}
+            <span className="block">
               {t('tasks.queue.rewashHistoryBy', {
                 who: `${session.returnedByName}${
                   session.returnedByRole
-                    ? ` · ${roleLabel(session.returnedByRole)}`
+                    ? ` (${roleLabel(session.returnedByRole)})`
                     : ''
                 }`,
               })}
@@ -553,7 +552,6 @@ export function ItemDetailPage() {
           <>
             <span className="font-medium text-foreground">
               {item.serviceName}
-              {item.unitType ? ` · ${serviceUnits[item.unitType] ?? ''}` : ''}
             </span>
             {item.customerFullName ? (
               <DetailFact icon={Users}>{item.customerFullName}</DetailFact>
@@ -578,7 +576,13 @@ export function ItemDetailPage() {
         <FactChip
           icon={Wallet}
           label={t('orderDetail.fields.unitPrice')}
-          value={item.unitPrice ? formatMoney(item.unitPrice) : null}
+          value={
+            item.unitPrice
+              ? [formatMoney(item.unitPrice), item.unitType && serviceUnits[item.unitType]]
+                  .filter(Boolean)
+                  .join(' / ')
+              : null
+          }
         />
         {locationEntries.map((entry) => (
           <FactChip
@@ -651,15 +655,11 @@ export function ItemDetailPage() {
               {item.rewashRequestedByName || item.rewashRequestedByRole ? (
                 <p className="px-1 text-xs text-muted-foreground">
                   {t('itemDetail.rewashRequestedBy', {
-                    who: [
-                      item.rewashRequestedByName,
-                      item.rewashRequestedByRole
-                        ? roles[item.rewashRequestedByRole] ??
-                          item.rewashRequestedByRole
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · '),
+                    who:
+                      item.rewashRequestedByName && item.rewashRequestedByRole
+                        ? `${item.rewashRequestedByName} (${roleLabel(item.rewashRequestedByRole)})`
+                        : (item.rewashRequestedByName ??
+                          roleLabel(item.rewashRequestedByRole ?? '')),
                   })}
                 </p>
               ) : null}

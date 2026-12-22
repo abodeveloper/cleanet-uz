@@ -54,7 +54,7 @@ export function OrderAddonsPicker({
                     <span className="tabular-nums text-muted-foreground">
                       +{formatMoney(o.price)}/{serviceUnits[o.per ?? g.unitType]}
                     </span>
-                    <span className="block text-xs text-muted-foreground">{t(`serviceAddons.legs.${o.leg}`)}{o.usual ? ` · ${t('serviceAddons.usualShort')}` : ''}</span>
+                    <span className="block text-xs text-muted-foreground">{t(`serviceAddons.legs.${o.leg}`)}{o.usual ? `, ${t('serviceAddons.usualShort')}` : ''}</span>
                   </span>
                 </button>
               );

@@ -7,6 +7,7 @@ export function Table({
   className,
   inset,
   phone = "scroll",
+  phoneHideEmpty,
   ...props
 }: React.HTMLAttributes<HTMLTableElement> & {
   /** Kartaning ichida: tashqi chiziq o‘rniga yumshoq fon. */
@@ -17,6 +18,8 @@ export function Table({
    * bilan; ustunlari solishtiriladigan hisobot jadvali `scroll` da qoladi.
    */
   phone?: "scroll" | "cards";
+  /** Kartada «—» maydonlar chiqmaydi: yarmi bo'sh ro'yxat keraksiz uzayadi. */
+  phoneHideEmpty?: boolean;
 }) {
   const ref = useRef<HTMLTableElement>(null);
   useCardCells(ref, phone === "cards");
@@ -25,6 +28,7 @@ export function Table({
       className={cn(
         "table-scroll relative w-full overflow-auto",
         phone === "cards" && "table-cards",
+        phoneHideEmpty && "table-cards-tidy",
         /*
           `overflow-hidden` QO'YILMAYDI: `cn` (tailwind-merge) qarama-qarshi
           utilitalardan OXIRGISINI qoldiradi, ya'ni u yuqoridagi

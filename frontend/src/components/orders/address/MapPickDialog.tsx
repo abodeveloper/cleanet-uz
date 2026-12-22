@@ -105,11 +105,11 @@ export function MapPickDialog({
         if (r) {
           const f = formatGeocodeHit(r.displayName);
           // «9/1» — yolg'iz uy raqami sarlavha emas: ko'cha bilan birga.
-          const rest = f.secondary.split(' · ').filter(Boolean);
+          const rest = f.secondary.split(', ').filter(Boolean);
           const isHouse = /^\d+[\w/-]*$/.test(f.primary) && rest.length > 0;
           setLabel({
             primary: isHouse ? `${rest[0]}, ${f.primary}` : f.primary,
-            secondary: isHouse ? rest.slice(1).join(' · ') : f.secondary,
+            secondary: isHouse ? rest.slice(1).join(', ') : f.secondary,
             short: f.shortAddress,
           });
         } else setLabel(null);

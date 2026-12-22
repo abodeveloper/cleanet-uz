@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import {
   Check,
   Clock,
@@ -74,6 +75,7 @@ function formatRange(
   startAt: string | null,
   endAt: string | null,
   formatDateTime: (iso: string) => string,
+  formatBoth: (start: string, end: string) => string,
   ongoingLabel: string,
 ): string | null {
   if (!startAt && !endAt) return null;
@@ -81,12 +83,22 @@ function formatRange(
     return formatDateTime(startAt);
   }
   if (startAt && endAt) {
-    return `${formatDateTime(startAt)} → ${formatDateTime(endAt)}`;
+    return formatBoth(startAt, endAt);
   }
   if (startAt && !endAt) {
     return `${formatDateTime(startAt)} → ${ongoingLabel}`;
   }
   return endAt ? formatDateTime(endAt) : null;
+}
+
+/** Qator faqat «→» dan bo'linadi: «17-» va «dek» ikki qatorga ajralardi. */
+function RangeText({ value }: { value: string }) {
+  return value.split(' → ').map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 ? ' → ' : null}
+      <span className="whitespace-nowrap">{part}</span>
+    </Fragment>
+  ));
 }
 
 function LivePulse({ className }: { className?: string }) {
@@ -184,7 +196,7 @@ function SpineRow({
   deliveryMode?: string | null;
 }) {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDateTimeCompact, formatRangeCompact } = useFormatDate();
   const Icon = SPINE_ICON[stage.key];
   const isPoint =
     stage.key === 'received' ||
@@ -197,7 +209,8 @@ function SpineRow({
   const range = formatRange(
     stage.startAt,
     stage.endAt,
-    formatDateTime,
+    formatDateTimeCompact,
+    formatRangeCompact,
     t('orderDetail.stageTiming.now'),
   );
 
@@ -212,7 +225,7 @@ function SpineRow({
             </p>
             {range ? (
               <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                {range}
+                <RangeText value={range} />
               </p>
             ) : null}
           </div>
@@ -277,7 +290,7 @@ function WorkshopBlock({
   isLast: boolean;
 }) {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDateTimeCompact, formatRangeCompact } = useFormatDate();
   const { rows, range, itemCount, cycleIndex } = segment;
   if (!rows.length && !range) return null;
 
@@ -285,7 +298,8 @@ function WorkshopBlock({
     ? formatRange(
         range.startAt,
         range.endAt,
-        formatDateTime,
+        formatDateTimeCompact,
+        formatRangeCompact,
         t('orderDetail.stageTiming.now'),
       )
     : null;
@@ -314,7 +328,7 @@ function WorkshopBlock({
               </p>
               {rangeText ? (
                 <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                  {rangeText}
+                  <RangeText value={rangeText} />
                 </p>
               ) : null}
             </div>
@@ -453,12 +467,13 @@ function ItemStageRow({
   isLast: boolean;
 }) {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDateTimeCompact, formatRangeCompact } = useFormatDate();
   const Icon = ITEM_ICON[stage.key];
   const range = formatRange(
     stage.startAt,
     stage.endAt,
-    formatDateTime,
+    formatDateTimeCompact,
+    formatRangeCompact,
     t('orderDetail.stageTiming.now'),
   );
 
@@ -473,7 +488,7 @@ function ItemStageRow({
             </p>
             {range ? (
               <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                {range}
+                <RangeText value={range} />
               </p>
             ) : null}
           </div>

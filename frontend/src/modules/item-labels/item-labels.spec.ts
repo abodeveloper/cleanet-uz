@@ -99,7 +99,7 @@ describe('chek — qo‘shimcha ishlar alohida qatorda', () => {
   });
   it('har ish o‘z summasi bilan, chegirma «yuvishdan»; ko‘pi bitta qatorga yig‘iladi', () => {
     const two = orderSummaryDocument(summary(2), 'uz-Latn');
-    expect(two).toContain('Ish 0 · 12 m² × 1 000');
+    expect(two).toContain('Ish 0: 12 m² × 1 000');
     expect(two).toContain('(yuvishdan)');
     const many = orderSummaryDocument(summary(5), 'uz-Latn');
     expect(many).not.toContain('Ish 0');

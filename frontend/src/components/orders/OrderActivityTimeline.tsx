@@ -111,7 +111,7 @@ export function OrderActivityTimeline({
                   </p>
                   {dwell != null && dwell > 0 ? (
                     <p className="text-[11px] text-muted-foreground/80">
-                      · {t('orderDetail.stageTiming.dwell', {
+                      {t('orderDetail.stageTiming.dwell', {
                         time: formatDurationMinutes(dwell, t),
                       })}
                     </p>

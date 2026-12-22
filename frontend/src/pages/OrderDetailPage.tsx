@@ -236,6 +236,7 @@ import {
   workshopStatusFlow,
   resolveOnSiteStepperStatus,
 } from "@/lib/order-status-flow";
+import { addressText } from "@/modules/customers/address-details";
 import { useManagerAccess } from '@/lib/use-manager-access';
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
@@ -418,7 +419,7 @@ function StatusStepper({
                 <p className="font-semibold text-amber-800 dark:text-amber-300">
                   {t("orders.attention.intakeTitle")}
                   {intakeIntent
-                    ? ` · ${t(`tasks.intake.intent.${intakeIntent}`)}`
+                    ? `: ${t(`tasks.intake.intent.${intakeIntent}`)}`
                     : ""}
                 </p>
               </>
@@ -1111,7 +1112,7 @@ export function OrderDetailPage() {
                     {headerIntakeIntent && canSeeIntakeAttention ? (
                       <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-400/12 dark:text-amber-200">
                         {t("orders.attention.intakeTitle")}
-                        {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
+                        {`: ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
                       </span>
                     ) : null}
                     <OrderFlagBadges
@@ -1502,7 +1503,7 @@ export function OrderDetailPage() {
                   <div className="space-y-2">
                     {order.customer?.address && (
                       <p className="text-muted-foreground">
-                        {order.customer.address}
+                        {addressText([order.customer.address])}
                       </p>
                     )}
                     {/* Only pass coords — address text shown above, no double MapPin */}
@@ -2066,7 +2067,7 @@ export function OrderDetailPage() {
             </div>
           ) : null}
           <div className="overflow-x-auto">
-            <Table phone="cards">
+            <Table phone="cards" phoneHideEmpty>
               <TableHeader>
                 <TableRow className="bg-muted/30">
                   <TableIndexHead />

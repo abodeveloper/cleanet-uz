@@ -12,11 +12,11 @@ describe('boardVisitLabel', () => {
   it('mijoz oldida — necha daqiqadan beri', () => {
     expect(boardVisitLabel(t, { atCustomerSince: '2026-10-24T10:05:00Z', mismatchM: null }, now)).toEqual({
       tone: 'ok',
-      text: 'Mijoz oldida · 7 daqiqa',
+      text: 'Mijoz oldida, 7 daqiqa',
     });
   });
   it('joy mos emas — masofa bilan', () => {
-    expect(boardVisitLabel(t, { atCustomerSince: null, mismatchM: 2340 }, now)?.text).toBe('Joy mos emas · 2,3 km');
+    expect(boardVisitLabel(t, { atCustomerSince: null, mismatchM: 2340 }, now)?.text).toBe('Joy mos emas: 2,3 km uzoqda');
     expect(visitDistanceText(850)).toBe('850 m');
   });
   it('tashrif yo‘q — belgi yo‘q', () => {

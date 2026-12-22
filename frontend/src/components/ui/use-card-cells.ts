@@ -27,6 +27,10 @@ export function cardCells(
   });
 }
 
+/** Faqat «—» turgan katak: `Table phoneHideEmpty` da kartaga chiqmaydi. */
+const isEmptyCell = (td: Element) =>
+  (td.textContent ?? '').trim() === '—' && !td.querySelector('button, a, img, input');
+
 /**
  * Telefonda qator KARTA bo'lganda (`Table phone="cards"`) har katak o'z ustuni
  * nomini ko'tarib yuradi — nom sarlavhadan o'qiladi. Har `TableCell` ga qo'lda
@@ -47,6 +51,7 @@ function labelCells(table: HTMLTableElement) {
         if (!k) return;
         cells[i].dataset.cell = k.kind;
         cells[i].dataset.label = k.label;
+        cells[i].toggleAttribute('data-empty', isEmptyCell(cells[i]));
       });
     }
   }
@@ -60,7 +65,7 @@ export function useCardCells(ref: RefObject<HTMLTableElement | null>, enabled: b
     // Faqat qator/katak qo'shilishi kuzatiladi; yuqoridagi yozuv atribut,
     // shuning uchun u o'zini qayta chaqirmaydi.
     const observer = new MutationObserver(() => labelCells(table));
-    observer.observe(table, { childList: true, subtree: true });
+    observer.observe(table, { childList: true, characterData: true, subtree: true });
     return () => observer.disconnect();
   }, [ref, enabled]);
 }

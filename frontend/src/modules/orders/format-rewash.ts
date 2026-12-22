@@ -15,12 +15,14 @@ export function formatRewashDisplay(
   }
   for (const extra of opts.extraCategories ?? []) {
     if (extra && extra !== opts.category) {
-      parts.push(labels[extra] ?? extra);
+      const label = labels[extra] ?? extra;
+      parts.push(parts.length ? label.charAt(0).toLowerCase() + label.slice(1) : label);
     }
   }
   const note = opts.note?.trim();
-  if (note) parts.push(note);
-  return parts.length ? parts.join(' · ') : null;
+  // Sabablar vergul bilan, izoh — ikki nuqtadan keyin: xodim yozgan erkin
+  // matn sabablar ro'yxatiga qo'shilib ketmasin.
+  return [parts.join(', '), note].filter(Boolean).join(': ') || null;
 }
 
 export function isRewashCategory(v: string): v is RewashCategory {

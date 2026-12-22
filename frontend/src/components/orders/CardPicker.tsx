@@ -40,7 +40,7 @@ export function CardPicker({
         {cards.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
-            {c.userName ? ` · ${c.userName}` : ''}
+            {c.userName ? ` (${c.userName})` : ''}
           </option>
         ))}
       </select>
