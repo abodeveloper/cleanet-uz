@@ -132,6 +132,17 @@ One page showed «Yuvilmoqda 0» and «4»: the board, the queues, the menu and 
   the kind has a drying time or drying places are used. Dry → `dryReadyAt = washedAt`, no drying place, the next job at
   once. The flag missing (mobile, scanner) means wet. Rejected: a setting per kind — the same curtain comes out dry or
   wet depending on the machine.
+- **A wet item always has a drying place, or says it has none** (owner, 2026-12-22: «quritishga qo‘yyapman deydi,
+  lekin joyga joylashtirmayapti»). When the line's drying stage is «not asked» but the kind has a drying time,
+  `dryingAreasFor` still offers the «Umumiy» places as OPTIONAL (company mode `off` stays off). The card shows
+  «Joyi yozilmagan» instead of passing the intake place off as the current one; the place can be written or changed
+  while the item is `washed` (`DryingPlaceButton`, `setDryingPlace`). The intake place then reads
+  «Yuvishdan oldingi joyi». Rejected: making it required there — the owner had switched the question off for the
+  line, and an update must not block workers.
+- After «Yuvishni boshlash» / «Qadoqlashni boshlash» the page opens the in-hand tab, as ironing already did: the card
+  leaves the queue and looked lost. Every start / finish dialog names the item (service, short id).
+- Packing progress: drying items and items waiting for an extra work are counted apart (`drying`, `inWork` in
+  `OrderItemStageProgress`), not as «qadoqlashga tayyor». «Qadoqlash kutmoqda» counts from `itemDelay().since`.
 - Mockup: `docs/mockups/2026-12-20-sex-buyum-yoli.html`.
 
 ## What is late — norms and signals (owner, 2026-12-20)

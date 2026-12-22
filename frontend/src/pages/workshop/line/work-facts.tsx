@@ -30,7 +30,12 @@ export function useWorkFacts() {
       customer: item.customerName,
       place: item.location
         ? item.locationKind
-          ? `${t(`orderDetail.physicalLocationLabels.${item.locationKind}_location`)}: ${item.location}`
+          ? `${t(
+              // Yuvilgan buyum qabul joyida emas — bu faqat oxirgi ma'lum joyi.
+              item.locationKind === 'intake' && 'washedAt' in item && item.washedAt
+                ? 'tasks.fields.placeBefore'
+                : `orderDetail.physicalLocationLabels.${item.locationKind}_location`,
+            )}: ${item.location}`
           : item.location
         : null,
       badges: <OrderBadges orderType={item.orderType} isUrgent={item.isUrgent} />,

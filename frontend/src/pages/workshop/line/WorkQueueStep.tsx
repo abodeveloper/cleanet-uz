@@ -18,6 +18,7 @@ import { cn, formatNumber } from '@/lib/utils';
 import { useChangeItemWork, useItemWorks, type DoneItemWork, type ItemWork } from '@/modules/item-works';
 import { formatShortId } from '@/modules/orders';
 import { dryingState } from '@/pages/tasks/drying-state';
+import { DryingPlaceRow } from '@/pages/tasks/DryingPlace';
 import { DryingStatus } from '@/pages/tasks/DryingStatus';
 import { ItemPathRow } from '@/pages/tasks/ItemPathRow';
 import { TaskCardFooter } from '@/pages/tasks/TaskCardFooter';
@@ -117,6 +118,8 @@ export function WorkCard({
   const open = 'completedAt' in item ? null : item;
   const name = item.workName;
   const size = item.unitType === 'piece' ? item.quantity : Number(item.area);
+  // Quruq chiqqan buyumda (`dryReadyAt` yo'q, joyi ham yo'q) quritish joyi so'ralmaydi.
+  const afterWash = open?.leg === 'after_wash' && Boolean(open.dryReadyAt || open.dryingLocation);
   const act = async (step: 'start' | 'undo') => {
     if (!item.workId) return;
     try {
@@ -176,12 +179,33 @@ export function WorkCard({
           {done ? <InfoRow icon={CheckCircle2} iconTone="green" label={t('linePage.doneToday')} value={formatTimeOfDay(done.completedAt, locale)} /> : null}
           <InfoRow icon={Scale} label={t('itemWorks.amount')} value={size > 0 ? `${formatNumber(size)}\u00a0${serviceUnits[item.unitType]}` : null} />
           <InfoRow icon={Droplets} iconTone="blue" label={t('itemWorks.washedBy')} value={open?.washerNames?.join(', ') || null} />
-          <InfoRow
-            icon={MapPin}
-            iconTone="green"
-            label={t(`orderDetail.physicalLocationLabels.${item.locationKind ?? 'intake'}_location`)}
-            value={item.location}
-          />
+          {/* Yuvilgan parda qabul joyida emas: quritishdagi joyi — o'zgartirsa ham
+              bo'ladi; yozilmagan bo'lsa oxirgi ma'lum joyi alohida nom bilan. */}
+          {afterWash ? (
+            <DryingPlaceRow
+              item={{
+                id: item.itemId,
+                shortId: item.shortId,
+                serviceName: item.serviceName,
+                dryingLocation: open?.dryingLocation,
+                dryingAreaId: open?.dryingAreaId,
+                dryingAreas: open?.dryingAreas,
+              }}
+              place={item.locationKind === 'drying' ? item.location : null}
+            />
+          ) : null}
+          {afterWash && item.locationKind === 'drying' ? null : (
+            <InfoRow
+              icon={MapPin}
+              iconTone="green"
+              label={t(
+                afterWash
+                  ? 'tasks.fields.placeBefore'
+                  : `orderDetail.physicalLocationLabels.${item.locationKind ?? 'intake'}_location`,
+              )}
+              value={item.location}
+            />
+          )}
           <InfoRow icon={StickyNote} iconTone="blue" label={t('itemWorks.note')} value={item.orderNotes} />
         </InfoPanel>
       </CardContent>

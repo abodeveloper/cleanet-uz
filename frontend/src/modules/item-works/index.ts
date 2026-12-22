@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import type { ItemPathStep, NextJob } from '@/modules/orders/types/order.types';
+import type { ItemPathStep, NextJob, PlaceAreaRef } from '@/modules/orders/types/order.types';
 
 type WorkCard = {
   itemId: string;
@@ -49,6 +49,10 @@ export type ItemWork = WorkCard & {
   washedAt: string | null;
   /** `null` — quritish vaqti belgilanmagan. */
   dryReadyAt: string | null;
+  /** Quritish joyi alohida — kartadan yozish yoki ko'chirish uchun. */
+  dryingLocation?: string | null;
+  dryingAreaId?: string;
+  dryingAreas?: PlaceAreaRef[];
 };
 export type DoneItemWork = WorkCard & { completedAt: string };
 

@@ -96,7 +96,7 @@ import {
 import { IntakeItemsPanel } from "./IntakeItemsPanel";
 import { IntakePlaceRows, intakeItemName, type IntakePlaceGroup } from "./IntakePlaceRows";
 import { ServiceEntryDialog } from "./ServiceEntryDialog";
-import { agreementOf } from "./service-entry";
+import { agreementOf, withoutHomeWorks } from "./service-entry";
 import {
   buildPickupPayloadKeepingItems,
   type PickupLine,
@@ -862,7 +862,9 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
 
         <div className="space-y-2">
           <TaskCardPhoneRow phone={order.customer?.phoneNumber} />
-          <CustomerLocationLinks address={order.customer?.address} addressOnly />
+          {order.pickupMode === "customer" ? null : (
+            <CustomerLocationLinks address={order.customer?.address} addressOnly />
+          )}
         </div>
 
         <InfoPanel>
@@ -1051,7 +1053,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           setExtraOpen(open);
           if (!open) setExtraNote("");
         }}
-        services={catalogServices}
+        services={withoutHomeWorks(catalogServices, order)}
         agreement={agreementOf(order)}
         servicePriceOverrides={order.servicePriceOverrides}
         heading={t("tasks.intake.extraItem")}

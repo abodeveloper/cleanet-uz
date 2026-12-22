@@ -10,8 +10,10 @@ import {
   linesFromUnits,
   pickPrice,
   unitsFromLine,
+  withoutHomeWorks,
 } from './service-entry';
 import { groupServiceTiles } from './service-tiles';
+import { workshopStatusFlow } from '@/lib/order-status-flow';
 
 const gilam: OrderFormService = {
   id: 'g',
@@ -211,5 +213,28 @@ describe('pickPrice (2026-12-12)', () => {
       (s) => ({ ...s, itemName: 'Gilam', variantName: s.id === 'i' ? 'Ipak' : 'Oddiy', typeName: s.id === 'i' ? 'Ipak' : 'Oddiy', sizeName: null }),
     ));
     expect(pickPrice(g!, { size: '', type: '' }, 'type', 'Ipak', null)).toBe(40000);
+  });
+});
+
+describe('mijoz o‘zi olib keladi / olib ketadi', () => {
+  const ids = (order: Parameters<typeof withoutHomeWorks>[1]) =>
+    withoutHomeWorks([gilam], order)[0]!.addons!.map((a) => a.id);
+
+  it('uydagi ish taklif qilinmaydi, kelishilgani qoladi', () => {
+    expect(ids({ pickupMode: 'driver', deliveryMode: 'driver' })).toEqual(['yigib', 'solib', 'dazmol']);
+    expect(ids({ pickupMode: 'customer', deliveryMode: 'driver' })).toEqual(['solib', 'dazmol']);
+    expect(ids({ pickupMode: 'customer', deliveryMode: 'customer' })).toEqual(['dazmol']);
+    expect(ids({ pickupMode: 'customer', deliveryMode: 'customer', serviceAddons: agreed })).toEqual([
+      'solib',
+      'dazmol',
+    ]);
+  });
+
+  it('buyurtma qadamlarida bo‘lmaydigan yo‘l chizilmaydi, joriy holat qoladi', () => {
+    const flow = (current: string) =>
+      workshopStatusFlow({ pickupMode: 'customer', deliveryMode: 'customer', current });
+    expect(flow('washing')).toEqual(['pending', 'queued', 'washing', 'washed', 'packaging', 'packaged', 'completed']);
+    expect(flow('out_for_delivery')).toContain('out_for_delivery');
+    expect(workshopStatusFlow({ current: 'washing' })).toHaveLength(10);
   });
 });

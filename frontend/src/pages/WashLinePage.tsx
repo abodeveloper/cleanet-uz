@@ -68,6 +68,10 @@ function PlaceValue({ areas, lineId, stage, t }: { areas: PlaceAreasOverview; li
   const used = picked.filter((a) => a.active);
   const off = picked.filter((a) => !a.active);
   const shown = used.length ? used : all.filter((a) => a.id === DEFAULT_AREA_ID);
+  // Bo'limda o'chirilgan bo'lsa ham quriydigan buyumda «Umumiy» joyi ixtiyoriy so'raladi (`dryingAreasFor`).
+  if (stage === 'drying' && ids.includes(AREA_NOT_ASKED) && all.some((a) => a.isDefault && a.mode !== 'off')) {
+    return <span className="text-muted-foreground">{t('placeAreas.optionalDrying')}</span>;
+  }
   if (ids.includes(AREA_NOT_ASKED) || (shown.length > 0 && shown.every((a) => a.mode === 'off'))) {
     return <span className="text-muted-foreground">{t('placeAreas.notAsked')}</span>;
   }

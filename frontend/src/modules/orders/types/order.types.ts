@@ -780,6 +780,7 @@ export interface IntakeOrder {
   readyAt?: string | null;
   /** Mijoz kutilayotganda 'customer'; haydovchi keltirganda odatda 'driver'. */
   pickupMode?: 'driver' | 'customer' | null;
+  deliveryMode?: 'driver' | 'customer' | null;
   intakeReason: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition: 'storage' | 'rewash' | 'reschedule' | null;
   /**

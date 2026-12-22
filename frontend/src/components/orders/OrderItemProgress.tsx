@@ -5,13 +5,15 @@ import {
   LoaderCircle,
   PackageCheck,
   PackageOpen,
+  Shirt,
+  Wind,
   type LucideIcon,
 } from 'lucide-react';
 import type { QueueOrderProgressView } from '@/modules/orders';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-type ProgressTone = 'done' | 'active' | 'ready' | 'upstream' | 'waiting';
+type ProgressTone = 'done' | 'active' | 'ready' | 'drying' | 'inWork' | 'upstream' | 'waiting';
 
 type ProgressStatItem = {
   icon: LucideIcon;
@@ -51,13 +53,16 @@ export function OrderItemProgress({
     !isWash || view.done > 0 ? CheckCircle2 : Droplets;
   const ActiveIcon = isWash ? LoaderCircle : PackageOpen;
 
-  const stats: ProgressStatItem[] = [
-    {
-      icon: DoneIcon,
-      label: t(doneKey, { count: String(view.done) }),
-      tone: 'done',
-    },
-  ];
+  // Nol bo'lsa qator ochilmaydi: «0/4» tepada yozilgan.
+  const stats: ProgressStatItem[] = view.done
+    ? [
+        {
+          icon: DoneIcon,
+          label: t(doneKey, { count: String(view.done) }),
+          tone: 'done',
+        },
+      ]
+    : [];
   if (view.active > 0) {
     stats.push({
       icon: ActiveIcon,
@@ -87,6 +92,20 @@ export function OrderItemProgress({
         tone: 'ready',
       });
     }
+    if (view.drying > 0) {
+      stats.push({
+        icon: Wind,
+        label: t('tasks.queue.orderProgressDrying', { count: String(view.drying) }),
+        tone: 'drying',
+      });
+    }
+    if (view.inWork > 0) {
+      stats.push({
+        icon: Shirt,
+        label: t('tasks.queue.orderProgressInWork', { count: String(view.inWork) }),
+        tone: 'inWork',
+      });
+    }
     if (view.upstream > 0) {
       stats.push({
         icon: Droplets,
@@ -97,8 +116,6 @@ export function OrderItemProgress({
       });
     }
   }
-
-  const count = stats.length;
 
   return (
     <div
@@ -144,16 +161,9 @@ export function OrderItemProgress({
         </div>
       </div>
 
-      <div
-        className={cn(
-          'mt-2.5 grid gap-2',
-          count === 1 && 'grid-cols-1',
-          count === 2 && 'grid-cols-1 min-[380px]:grid-cols-2',
-          count === 3 && 'grid-cols-1 min-[480px]:grid-cols-3',
-          count >= 4 &&
-            'grid-cols-1 min-[380px]:grid-cols-2 min-[720px]:grid-cols-4',
-        )}
-      >
+      {/* Mazmuniga qarab enlik: telefonda har son bitta to'liq qatorni egallab,
+          ish ma'lumotini ekrandan pastga surardi (2026-12-22). */}
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
         {stats.map((stat) => (
           <ProgressStat key={stat.tone} {...stat} />
         ))}
@@ -171,13 +181,15 @@ function ProgressStat({
   return (
     <span
       className={cn(
-        'inline-flex min-w-0 w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium tabular-nums sm:justify-start sm:py-1',
+        'inline-flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium tabular-nums',
         tone === 'done' &&
           'border-emerald-300/80 bg-emerald-50 text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-400/12 dark:text-emerald-300',
         tone === 'active' &&
           'border-primary/35 bg-primary/15 text-primary dark:border-primary/40 dark:bg-primary/20',
         tone === 'ready' &&
           'border-sky-300/80 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-400/12 dark:text-sky-300',
+        (tone === 'drying' || tone === 'inWork') &&
+          'border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-800/50 dark:bg-amber-400/12 dark:text-amber-300',
         (tone === 'waiting' || tone === 'upstream') &&
           'border-border bg-background text-muted-foreground',
       )}

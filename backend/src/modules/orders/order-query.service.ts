@@ -2647,12 +2647,31 @@ export class OrderQueryService {
     const progressByOrder = new Map<string, OrderItemStageProgress>();
     if (data.length > 0) {
       const orderIds = [...new Set(data.map((item) => item.orderId))];
-      const siblings = await this.itemRepo
-        .createQueryBuilder('item')
-        .select(['item.id', 'item.orderId', 'item.itemStatus'])
-        .where('item.companyId = :companyId', { companyId })
-        .andWhere('item.orderId IN (:...orderIds)', { orderIds })
-        .getMany();
+      const [siblings, steps] = await Promise.all([
+        this.itemRepo
+          .createQueryBuilder('item')
+          .select(['item.id', 'item.orderId', 'item.itemStatus'])
+          .where('item.companyId = :companyId', { companyId })
+          .andWhere('item.orderId IN (:...orderIds)', { orderIds })
+          .getMany(),
+        // Yuvilgan ≠ qadoqlashga tayyor: quriyotgan va dazmol kutayotgani alohida.
+        this.itemRepo
+          .createQueryBuilder('item')
+          .select('item.order_id', 'orderId')
+          .addSelect(`COUNT(*) FILTER (WHERE ${ITEM_STEP_SQL.drying})`, 'drying')
+          .addSelect(
+            `COUNT(*) FILTER (WHERE ${ITEM_STEP_SQL.after_work})`,
+            'inWork',
+          )
+          .where('item.companyId = :companyId', { companyId })
+          .andWhere('item.orderId IN (:...orderIds)', { orderIds })
+          .andWhere('item.itemStatus = :washedStep', {
+            washedStep: OrderLifecycleStatus.WASHED,
+          })
+          .groupBy('item.order_id')
+          .getRawMany<{ orderId: string; drying: string; inWork: string }>(),
+      ]);
+      const stepsByOrder = new Map(steps.map((s) => [s.orderId, s]));
       const byOrder = new Map<string, typeof siblings>();
       for (const sibling of siblings) {
         const list = byOrder.get(sibling.orderId) ?? [];
@@ -2660,7 +2679,12 @@ export class OrderQueryService {
         byOrder.set(sibling.orderId, list);
       }
       for (const [orderId, orderItems] of byOrder) {
-        progressByOrder.set(orderId, buildOrderItemStageProgress(orderItems));
+        const step = stepsByOrder.get(orderId);
+        progressByOrder.set(orderId, {
+          ...buildOrderItemStageProgress(orderItems),
+          drying: Number(step?.drying ?? 0),
+          inWork: Number(step?.inWork ?? 0),
+        });
       }
     }
 
@@ -2685,9 +2709,7 @@ export class OrderQueryService {
 
     return buildPaginatedResult(
       data.map((item) => {
-        const dryAreas = askAreas(
-          places.areasOfLine('drying', item.service?.washLineId),
-        );
+        const dryAreas = askAreas(places.dryingAreasOf(item.service));
         const rackAreas = askAreas(
           places.areasOfLine('rack', item.service?.washLineId),
         );
@@ -2697,10 +2719,6 @@ export class OrderQueryService {
         const packagers = activePackByItem.get(item.id) ?? [];
         const pendingPackagers = pendingPackByItem.get(item.id) ?? [];
         const packLead = packagers.find((w) => w.isLead);
-        const timing = {
-          ...buildStageTiming(resolveWorkItemStageStart(item, workStage)),
-          stageDurationKind: null as null,
-        };
         const required = requiredWorks(
           item.serviceId,
           item.service?.addons,
@@ -2708,6 +2726,22 @@ export class OrderQueryService {
           item.addons,
         );
         const rows = worksByItem.get(item.id) ?? [];
+        const delay = itemDelay(item, {
+          pace,
+          kind: item.service ? serviceGroupKey(item.service) : '',
+          work: nextWork(item.itemStatus, required, rows),
+          works: rows,
+        });
+        const timing = {
+          // «Qadoqlash kutmoqda» quriganidan (yoki dazmol tugaganidan) sanaladi,
+          // yuvilganidan emas: quritish vaqti kutish bo'lib ko'rinardi.
+          ...buildStageTiming(
+            item.itemStatus === OrderLifecycleStatus.WASHED && delay
+              ? delay.since
+              : resolveWorkItemStageStart(item, workStage),
+          ),
+          stageDurationKind: null as null,
+        };
         return {
           id: item.id,
           shortId: item.shortId,
@@ -2735,13 +2769,7 @@ export class OrderQueryService {
                 )
               : null,
           // Quriyotgan buyum kutib turishi kerak — «uzoq» emas.
-          isStuck:
-            itemDelay(item, {
-              pace,
-              kind: item.service ? serviceGroupKey(item.service) : '',
-              work: nextWork(item.itemStatus, required, rows),
-              works: rows,
-            })?.late ?? false,
+          isStuck: delay?.late ?? false,
           itemName: item.service ? serviceItemName(item.service) : '',
           itemKind: item.service ? serviceItemKind(item.service) : null,
           washLineName: washLineOf(item.service, lines)?.name ?? null,
@@ -4462,6 +4490,8 @@ export class OrderQueryService {
       promisedAt: order.promisedAt,
       readyAt: order.readyAt,
       pickupMode: order.pickupMode,
+      // O'zi olib ketadigan mijozga uydagi ish («Ilish») taklif qilinmaydi.
+      deliveryMode: order.deliveryMode,
       intakeReason: order.intakeReason,
       intakeDisposition: order.intakeDisposition,
       // Buyum qayerdan chiqqan edi — qabulda «qayerga qaytaramiz?» shu

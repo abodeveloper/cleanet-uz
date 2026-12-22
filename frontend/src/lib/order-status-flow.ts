@@ -15,6 +15,24 @@ export const ORDER_STATUS_FLOW = [
 export type OrderStatusCode = (typeof ORDER_STATUS_FLOW)[number];
 
 /**
+ * Buyurtma sahifasidagi qadamlar. Mijoz o'zi olib kelsa «Yo'lda», o'zi olib
+ * ketsa «Yetkazishga tayyor / Yetkazilmoqda» hech qachon bo'lmaydi — chizilsa
+ * odam bo'lmaydigan qadamni kutardi. Joriy holat har doim qoladi (masalan usul
+ * yo'lda o'zgargan yoki buyurtma yetkazishdan qaytgan).
+ */
+export function workshopStatusFlow(order: {
+  pickupMode?: string | null;
+  deliveryMode?: string | null;
+  current: string;
+}): OrderStatusCode[] {
+  const skipped = new Set<string>([
+    ...(order.pickupMode === 'customer' ? ['in_transit'] : []),
+    ...(order.deliveryMode === 'customer' ? ['ready_for_delivery', 'out_for_delivery'] : []),
+  ]);
+  return ORDER_STATUS_FLOW.filter((s) => s === order.current || !skipped.has(s));
+}
+
+/**
  * Joyida yuvish buyurtmasi oqimi — sex zanjirisiz.
  * pending → in_transit → washing → completed
  */

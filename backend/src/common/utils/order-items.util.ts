@@ -39,6 +39,12 @@ export type OrderItemStageProgress = {
   packaging: number;
   /** Qadoqlashdan o'tgan (packaged va undan keyin). */
   packaged: number;
+  /**
+   * Yuvilgan, lekin hali qadoqlab bo'lmaydiganlar: quriyapti yoki qo'shimcha
+   * ish («Dazmol») kutyapti. Ilgari ular «qadoqlashga tayyor» deb sanalardi.
+   */
+  drying?: number;
+  inWork?: number;
 };
 
 /**

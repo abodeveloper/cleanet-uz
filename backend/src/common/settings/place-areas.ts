@@ -260,6 +260,24 @@ export function areasForLine<S extends PlaceStage>(
   return picked.length ? picked : [areas[0]];
 }
 
+/**
+ * Quritish joyi buyum TURIGA ham qaraydi: bo'lim «joy so'ralmasin» desa ham,
+ * turi quriydigan ho'l buyum qayerdadir osilib turadi. Ilgari xodim «quritishga
+ * qo'yaman» der, qayerga — so'ralmasdi va karta eski qabul joyini ko'rsatardi
+ * (egasi, 2026-12-22). Shunda «Umumiy» joyi IXTIYORIY so'raladi: taqiq emas,
+ * chunki bo'limda savolni egasi o'zi o'chirgan.
+ */
+export function dryingAreasFor(
+  company: PlaceAreaSource,
+  line: { places?: LinePlaces | null } | null | undefined,
+  dries: boolean,
+): PlaceArea<'drying'>[] | null {
+  const areas = areasForLine('drying', company, line);
+  if (areas || !dries) return areas;
+  const common = stageAreas('drying', company)[0];
+  return common.mode === 'off' ? null : [{ ...common, mode: 'optional' }];
+}
+
 /** Birinchi (asosiy) hudud — qabul va bitta hudud kerak bo'lgan joylar uchun. */
 export function areaForLine<S extends PlaceStage>(
   stage: S,

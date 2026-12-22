@@ -15,6 +15,34 @@ export type LineAddon = { addonId: string; count: number };
 export const optionalAddons = (service?: OrderFormService | null): ServiceAddon[] =>
   (service?.addons ?? []).filter((a) => !a.always);
 
+/**
+ * Mijoz o'zi olib kelsa uyida «Yig'ib olish», o'zi olib ketsa «Ilish / Solib
+ * berish» bo'lmaydi: hech kim bormaydi, narxga esa qo'shilib qolardi. Oldin
+ * kelishilgan yoki buyumga yozilgan ish qoladi — olib tashlashni odam hal qiladi.
+ */
+export function withoutHomeWorks(
+  services: OrderFormService[],
+  order: {
+    pickupMode?: string | null;
+    deliveryMode?: string | null;
+    serviceAddons?: OrderServiceAddon[] | null;
+    items?: Array<{ addons?: OrderServiceAddon[] | null }> | null;
+  },
+): OrderFormService[] {
+  const skipped = [
+    ...(order.pickupMode === 'customer' ? ['pickup'] : []),
+    ...(order.deliveryMode === 'customer' ? ['delivery'] : []),
+  ];
+  if (!skipped.length) return services;
+  const agreed = new Set(
+    [...(order.serviceAddons ?? []), ...(order.items ?? []).flatMap((i) => i.addons ?? [])].map((a) => a.addonId),
+  );
+  return services.map((s) => ({
+    ...s,
+    addons: s.addons?.filter((a) => a.always || !skipped.includes(a.leg) || agreed.has(a.id)),
+  }));
+}
+
 export const alwaysAddons = (service?: OrderFormService | null): ServiceAddon[] =>
   (service?.addons ?? []).filter((a) => a.always);
 

@@ -335,12 +335,15 @@ export function InfoRow({
   hint,
   icon: Icon,
   iconTone = "neutral",
+  action,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: React.ReactNode;
   icon?: LucideIcon;
   iconTone?: InfoIconTone;
+  /** Shu qatorning o'zini o'zgartiradigan kichik tugma, o'ngda. */
+  action?: React.ReactNode;
 }) {
   if (!value || value === "—") return null;
   return (
@@ -364,6 +367,7 @@ export function InfoRow({
           </div>
         ) : null}
       </div>
+      {action}
     </div>
   );
 }

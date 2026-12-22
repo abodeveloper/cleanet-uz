@@ -435,6 +435,9 @@ export const ordersApi = {
   ) =>
     api.patch(`/orders/items/${itemId}/complete-wash`, data).then((r) => r.data),
 
+  setDryingPlace: (itemId: string, data: { dryingLocation: string; dryingAreaId: string }) =>
+    api.patch(`/orders/items/${itemId}/drying-place`, data).then((r) => r.data),
+
   undoWashStart: (itemId: string) =>
     api.post(`/orders/items/${itemId}/undo-wash-start`).then((r) => r.data),
 

@@ -121,13 +121,14 @@ function Count({ children }: { children: number }) {
 function StageCard({ to, value, label, sub, late }: { to: Stage['to']; value: number; label: string; sub: string | null; late: boolean }) {
   const { t } = useTranslation();
   const className = cn(
-    'flex h-full min-w-0 flex-1 flex-col rounded-xl border bg-card px-3 py-2.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-4',
+    'flex h-full min-w-0 flex-1 flex-col rounded-xl border bg-card px-3 py-2.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-4 xl:px-3 2xl:px-4',
     late ? 'border-amber-500' : 'border-transparent',
   );
   const body = (
     <>
       <span className="text-2xl font-semibold leading-tight tabular-nums">{value}</span>
-      <span className="mt-0.5 text-sm font-medium break-words">{label}</span>
+      {/* Olti karta bir qatorda: «Qadoqlanmoqda» 14px da bo'linib «…moqd/a» bo'lardi. */}
+      <span className="mt-0.5 text-sm font-medium break-words xl:text-[13px] xl:tracking-tight 2xl:text-sm 2xl:tracking-normal">{label}</span>
       {sub ? (
         <span className={cn('text-xs', late ? 'text-amber-800 dark:text-amber-300' : 'text-muted-foreground')}>{sub}</span>
       ) : null}

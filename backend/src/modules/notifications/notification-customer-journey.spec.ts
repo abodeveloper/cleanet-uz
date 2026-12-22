@@ -113,6 +113,30 @@ describe('Mijozga «buyurtma tayyor»', () => {
     expect(r.inApp.filter((n) => n.type === 'order_packaged')).toHaveLength(1);
   });
 
+  it('mijoz o‘zi olib ketsa operatorga «yetkazishni rejalashtiring» demaydi', async () => {
+    const r = await router.resolve(
+      ready,
+      order({ deliveryMode: OrderLogisticsMode.CUSTOMER }),
+    );
+    const [n] = r.inApp.filter((x) => x.type === 'order_packaged');
+    expect(n.data?.msg).toBe('order_packaged_collect');
+    expect(n.body).not.toContain('rejalashtiring');
+  });
+
+  it('qabul tugmasi bosilguncha yuvuvchiga «navbatga tushdi» ketmaydi', async () => {
+    const added = (inQueue: boolean) =>
+      router.resolve(
+        event(OrderActivityType.ORDER_ITEMS_ADDED, {
+          metadata: { itemCount: 1, inQueue },
+        }),
+        order(),
+      );
+    const sent = async (inQueue: boolean) =>
+      (await added(inQueue)).inApp.filter((x) => x.type === 'order_items_added');
+    expect(await sent(false)).toHaveLength(0);
+    expect(await sent(true)).toHaveLength(1);
+  });
+
   it('buyum hodisasi «tayyor» xabarini YUBORMAYDI (takror bo‘lmasin)', async () => {
     const r = await router.resolve(
       event(OrderActivityType.ITEM_STATUS_CHANGED, {
