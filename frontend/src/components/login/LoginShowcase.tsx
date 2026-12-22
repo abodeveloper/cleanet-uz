@@ -51,7 +51,7 @@ export function LoginShowcase() {
             <div className="flex items-center justify-between gap-3 border-b px-4.5 py-3.5">
               <span className="font-semibold">{t('login.showcase.today')}</span>
               <span className="shrink-0 text-[13px] text-muted-foreground">
-                {t('login.showcase.count', { count: FINDINGS.length })}
+                {t('login.showcase.count')}
               </span>
             </div>
             <ul className="divide-y">

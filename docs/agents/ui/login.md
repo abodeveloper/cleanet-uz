@@ -17,3 +17,5 @@ Face challenge and device sessions: [auth.md](../auth.md).
   Uzbek-only `loginSchema`.
 - `HeaderPreferences`: the language button shows the full name (three Uzbek scripts look the same as «UZ»). A
   pick-one menu uses `DropdownMenuRadioItem`: check on the right, selected row filled.
+- `login.form.forgot*` and `login.form.description` are used only by the frozen mobile app (same locale files): do not
+  delete them because web has no user. The web reset flow uses `login.reset.*`.

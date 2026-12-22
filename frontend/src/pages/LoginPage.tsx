@@ -67,7 +67,20 @@ export function LoginPage() {
         </header>
 
         <main className="mx-auto w-full max-w-96 flex-1 pt-11 pb-10 sm:flex sm:flex-col sm:justify-center sm:pt-10">
-          {resetting ? (
+          {/* Sinov butun ekranni yopadi — forma ortida Tab bilan bosilib turmasin. */}
+          {challenge ? (
+            <FaceChallengePanel
+              key={challenge.id}
+              challenge={challenge}
+              onBack={(message) => {
+                setChallenge(null);
+                setNotice({ error: message });
+                // Sinov bir martalik — parol qaytadan kiritiladi.
+                form.setValue('password', '');
+                login.reset();
+              }}
+            />
+          ) : resetting ? (
             <PasswordResetFlow
               initialPhone={form.getValues('phone')}
               onExit={() => setResetting(false)}
@@ -109,20 +122,6 @@ export function LoginPage() {
       </div>
 
       <LoginShowcase />
-
-      {challenge && (
-        <FaceChallengePanel
-          key={challenge.id}
-          challenge={challenge}
-          onBack={(message) => {
-            setChallenge(null);
-            setNotice({ error: message });
-            // Sinov bir martalik — parol qaytadan kiritiladi.
-            form.setValue('password', '');
-            login.reset();
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -33,9 +33,9 @@ const OTP_LENGTH = 4;
 const STEPS = ['phone', 'code', 'password'] as const;
 type Step = (typeof STEPS)[number];
 
-/** Yuborilgan kod: qayerga ketgani va muddatlari (`Date.now()` bo'yicha). */
+/** Yuborilgan kod: kanali (serverning matni faqat o'zbekcha) va muddatlari (`Date.now()`). */
 interface SentCode {
-  message: string;
+  channel: 'telegram' | 'sms' | 'unknown';
   expiresAt: number;
   resendAt: number;
 }
@@ -84,7 +84,7 @@ export function PasswordResetFlow({
     const now = Date.now();
     setPhone(value);
     setSent({
-      message: res.message,
+      channel: res.channel === 'telegram' || res.channel === 'sms' ? res.channel : 'unknown',
       expiresAt: now + (res.expiresInSeconds ?? 300) * 1000,
       resendAt: now + (res.resendInSeconds ?? 60) * 1000,
     });
@@ -252,7 +252,7 @@ function CodeStep({
 
   return (
     <>
-      <LoginHeading title={t('login.reset.codeTitle')} description={sent.message} />
+      <LoginHeading title={t('login.reset.codeTitle')} description={t(`login.reset.sent.${sent.channel}`)} />
       <div className="mb-5 flex items-center justify-between gap-3">
         <span className="text-sm font-medium tabular-nums">{formatPhoneDisplay(phone)}</span>
         <Button type="button" variant="link" className="px-0" onClick={onChangePhone}>
