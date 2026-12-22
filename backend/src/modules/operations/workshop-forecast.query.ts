@@ -6,15 +6,13 @@ import {
 } from '../../common/utils/business-time.util';
 import { effectiveDeadline } from '../../common/utils/deadline-urgency.util';
 import type { LiveItem } from '../../common/utils/workshop-items.query';
-import {
-  workMinutesBetween,
-  type WorkshopPace,
-} from '../../common/utils/workshop-pace.util';
+import type { WorkshopPace } from '../../common/utils/workshop-pace.util';
 import {
   FORECAST_MIN_DAYS,
   forecastDayOf,
   forecastDays,
   forecastLine,
+  roomTodayOf,
   usualPerDay,
   type ForecastItem,
 } from './workshop-forecast';
@@ -22,15 +20,44 @@ import { itemFactOf } from './workshop-item-facts';
 
 const HISTORY_DAYS = 60;
 
+type FinishedDay = { wash_line_id: string | null; day: string; n: number };
+
+/**
+ * Sahifa ham, menyu belgisi ham har bir necha soniyada so'raydi, ikki oylik tarix
+ * esa shu orada o'zgarmaydi (`loadWorkshopPace` naqshi).
+ */
+const CACHE_MS = 5 * 60_000;
+const cache = new Map<
+  string,
+  { at: number; day: number; rows: Promise<FinishedDay[]> }
+>();
+/** Faqat testlar uchun. */
+export const forgetFinishedDays = () => cache.clear();
+
 /** Bugungacha har kuni nechta buyum qadoqlangan, bo'lim bo'yicha. */
-async function finishedByDay(
+function finishedByDay(
   manager: EntityManager,
   companyId: string,
   now: Date,
-): Promise<{ wash_line_id: string | null; day: string; n: number }[]> {
+): Promise<FinishedDay[]> {
   const until = businessDayStartUtc(now);
-  // Jurnal ham: qayta yuvishga qaytgan buyumning `packaged_at` i tozalanadi.
-  return manager.query(
+  const known = cache.get(companyId);
+  if (known?.day === +until && Date.now() - known.at < CACHE_MS) {
+    return known.rows;
+  }
+  const rows = readFinishedDays(manager, companyId, until);
+  cache.set(companyId, { at: Date.now(), day: +until, rows });
+  rows.catch(() => cache.delete(companyId));
+  return rows;
+}
+
+// Jurnal ham: qayta yuvishga qaytgan buyumning `packaged_at` i tozalanadi.
+const readFinishedDays = (
+  manager: EntityManager,
+  companyId: string,
+  until: Date,
+) =>
+  manager.query<FinishedDay[]>(
     `SELECT s.wash_line_id, to_char(d.at + interval '5 hours', 'YYYY-MM-DD') AS day,
             COUNT(DISTINCT d.id)::int AS n
        FROM (SELECT id, packaged_at AS at FROM order_items
@@ -44,7 +71,6 @@ async function finishedByDay(
       GROUP BY 1, 2`,
     [companyId, addDaysAt(until, -HISTORY_DAYS), until],
   );
-}
 const addDaysAt = (at: Date, n: number) =>
   new Date(at.getTime() + n * 24 * 60 * 60_000);
 
@@ -72,11 +98,7 @@ export async function loadWorkshopForecast(
   const days = forecastDays(clock.calendar, today);
   const history = await finishedByDay(manager, companyId, now);
 
-  // Kunning qolgan qismi: kechki soat 17:00 da «bugun yana 6 ta» deyilmasin.
   const dayEnd = businessDayEndUtc(now);
-  const shift = workMinutesBetween(clock, businessDayStartUtc(now), dayEnd);
-  const left = shift ? workMinutesBetween(clock, now, dayEnd) / shift : 0;
-
   const lines = data.lines.map(({ id, name }) => {
     const perDay = new Map<string, number>();
     for (const h of history) {
@@ -107,8 +129,7 @@ export async function loadWorkshopForecast(
         },
       ];
     });
-    const room =
-      usual === null ? 0 : Math.floor(Math.min(usual - done, usual * left));
+    const room = usual === null ? 0 : roomTodayOf(clock, now, usual, done);
     return {
       id,
       name,

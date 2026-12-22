@@ -11676,6 +11676,7 @@ export const en: TranslationSchema = {
         today: 'There is less work today. If {{excess}} of tomorrow’s are finished today, everything makes it at the usual pace.',
         todayLater: 'There is less work today. If {{excess}} of that day’s are finished today, everything makes it at the usual pace.',
         earlier: 'There is less work before that day. If {{excess}} are finished earlier, everything makes it at the usual pace.',
+        start: 'Start the extra {{excess}} today or agree a new date with the customer.',
         full: 'There is not enough free time for the extra {{excess}}. Add a person or agree a new date with the customer.',
       },
       calm: 'The next days hold no more work than usual',

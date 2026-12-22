@@ -429,7 +429,7 @@ export type ForecastLine = {
     count: number;
     excess: number;
     kindName: string | null;
-    advice: 'today' | 'earlier' | 'full';
+    advice: 'today' | 'earlier' | 'full' | 'start';
   } | null;
 };
 export type WorkshopForecast = {

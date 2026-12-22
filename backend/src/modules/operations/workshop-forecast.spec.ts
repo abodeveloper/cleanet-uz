@@ -2,6 +2,7 @@ import {
   forecastDayOf,
   forecastDays,
   forecastLine,
+  roomTodayOf,
   usualPerDay,
   type ForecastItem,
 } from './workshop-forecast';
@@ -58,6 +59,32 @@ describe('forecastDays va forecastDayOf', () => {
   });
 });
 
+describe('roomTodayOf: bugun yana nechta sig‘adi', () => {
+  const clock = { hours: { start: 540, end: 1080 }, calendar };
+  // 23-dekabr — chorshanba, 27-dekabr — yakshanba.
+  const room = (
+    now: Date,
+    done = 0,
+    c = clock as Parameters<typeof roomTodayOf>[0],
+  ) => roomTodayOf(c, now, 6, done);
+
+  it('kunning qolgan qismiga: ertalab 6, tushda 3, ishdan keyin 0', () => {
+    expect(room(at(23, '08:00'))).toBe(6);
+    expect(room(at(23, '13:30'))).toBe(3);
+    expect(room(at(23, '19:00'))).toBe(0);
+  });
+  it('bugun chiqqani ayriladi, dam olish kuni 0', () => {
+    expect(room(at(23, '08:00'), 5)).toBe(1);
+    expect(room(at(23, '08:00'), 9)).toBe(0);
+    expect(room(at(27, '10:00'))).toBe(0);
+  });
+  it('ish vaqti kiritilmagan — noma’lum', () => {
+    expect(
+      room(at(23, '19:00'), 0, { hours: null, calendar: null }),
+    ).toBeNull();
+  });
+});
+
 describe('forecastLine', () => {
   it('ortiqchasi bugungi bo‘sh vaqtga sig‘adi', () => {
     const { counts, warning } = forecastLine(
@@ -97,6 +124,14 @@ describe('forecastLine', () => {
     expect(
       forecastLine([...many(1, 6), ...many(2, 8)], 6, 0).warning?.advice,
     ).toBe('full');
+  });
+
+  it('bugun qancha vaqt qolgani noma’lum — «ulguradi» deyilmaydi', () => {
+    expect(forecastLine(many(1, 8), 6, null).warning?.advice).toBe('start');
+    // Bugungi vaqt noma'lum, ertangi bo'sh joy esa ma'lum.
+    expect(
+      forecastLine([...many(1, 4), ...many(2, 8)], 6, null).warning?.advice,
+    ).toBe('earlier');
   });
 
   it('turlar aralash — nomi aytilmaydi', () => {

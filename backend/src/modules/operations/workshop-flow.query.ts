@@ -50,6 +50,7 @@ const TOTAL_DAYS = 60;
 /** Sabab aytish uchun ish vaqtlari shuncha kun yozilgan bo'lishi kerak. */
 const REASON_DAYS = 14;
 
+/** Buyurtmaning boshqa buyumi kelgan, bunisi esa hali yo'lda yoki qabulda. */
 const NOT_ARRIVED = [
   OrderLifecycleStatus.PENDING,
   OrderLifecycleStatus.IN_TRANSIT,
@@ -171,7 +172,7 @@ async function loadSpans(
               COALESCE(i.packaged_at, CASE WHEN i.item_status::text = ANY($4)
                 THEN COALESCE(o.ready_at, o.completed_at, i.updated_at) END) AS done_at,
               CASE WHEN i.item_status::text = ANY($5)
-                THEN COALESCE(i.lost_at, o.cancelled_at, i.updated_at) END AS removed_at,
+                THEN COALESCE(i.cancelled_at, i.lost_at, o.cancelled_at, i.updated_at) END AS removed_at,
               COALESCE(o.picked_up_at, i.created_at) AS came_at
          FROM order_items i
          JOIN orders o ON o.id = i.order_id
@@ -228,6 +229,7 @@ async function loadSpans(
  * Muddati shu oraliqda KELGAN buyurtmalar. Tayyor bo'lgan kuni bo'yicha emas:
  * hali tugamagan kechikkan buyurtma hech qaysi haftaga tushmay, foiz yaxshi
  * ko'rinardi. Muddat — birinchi va'da (biznes hisoboti bilan bir xil).
+ * Hech bir buyumi tsexga yetib kelmagani kirmaydi: u olib kelishning ishi.
  */
 async function loadDueOrders(
   manager: EntityManager,
@@ -252,7 +254,8 @@ async function loadDueOrders(
         AND COALESCE(o.original_promised_at, o.promised_at) >= $2
         AND COALESCE(o.original_promised_at, o.promised_at) < $3
         AND EXISTS (SELECT 1 FROM order_items i
-                     WHERE i.order_id = o.id AND i.item_status::text <> ALL($6))`,
+                     WHERE i.order_id = o.id AND i.item_status::text <> ALL($6)
+                       AND i.item_status::text NOT IN ('pending', 'in_transit'))`,
     [
       companyId,
       from,

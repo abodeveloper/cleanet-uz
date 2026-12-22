@@ -3,7 +3,15 @@ import {
   firstWorkingDateFrom,
   type WorkCalendar,
 } from '../../common/settings/work-calendar';
-import { businessDateKey } from '../../common/utils/business-time.util';
+import {
+  businessDateKey,
+  businessDayEndUtc,
+  businessDayStartUtc,
+} from '../../common/utils/business-time.util';
+import {
+  workMinutesBetween,
+  type WorkClock,
+} from '../../common/utils/workshop-pace.util';
 
 /**
  * «KEYINGI KUNLAR» (egasi, 2026-12-23): qaysi kuni ish odatdagidan ko'p va buni
@@ -71,23 +79,42 @@ export type ForecastWarning = {
   kindName: string | null;
   /**
    * `today` — ortiqchasi bugungi bo'sh vaqtga sig'adi; `earlier` — oldingi
-   * kunlarga; `full` — sig'maydi, odam yoki muddat kerak.
+   * kunlarga; `full` — sig'maydi, odam yoki muddat kerak; `start` — bugun qancha
+   * vaqt qolgani noma'lum, «ulguradi» deb va'da berilmaydi.
    */
-  advice: 'today' | 'earlier' | 'full';
+  advice: 'today' | 'earlier' | 'full' | 'start';
 };
 
-/** `roomToday` — bugun yana nechta buyum chiqarsa bo'ladi (kun qolgan qismiga). */
+/**
+ * Bugun yana nechta buyum chiqarsa bo'ladi: odatdagi kunning QOLGAN qismi, kechki
+ * 17:00 da «bugun yana olti ta» deyilmasin. Ish vaqti kiritilmagan korxonada
+ * `null`: kun qachon tugashi noma'lum. Dam olish kuni — 0.
+ */
+export function roomTodayOf(
+  clock: WorkClock,
+  now: Date,
+  usual: number,
+  done: number,
+): number | null {
+  if (!clock.hours) return null;
+  const end = businessDayEndUtc(now);
+  const shift = workMinutesBetween(clock, businessDayStartUtc(now), end);
+  const left = shift ? workMinutesBetween(clock, now, end) / shift : 0;
+  return Math.max(0, Math.floor(Math.min(usual - done, usual * left)));
+}
+
+/** `roomToday` — `roomTodayOf`. */
 export function forecastLine(
   items: ForecastItem[],
   usual: number | null,
-  roomToday: number,
+  roomToday: number | null,
 ): { counts: number[]; warning: ForecastWarning | null } {
   const counts = Array.from(
     { length: FORECAST_DAYS },
     (_, day) => items.filter((i) => i.day === day).length,
   );
   if (usual === null) return { counts, warning: null };
-  let room = Math.max(0, roomToday - counts[0]);
+  let room = Math.max(0, (roomToday ?? 0) - counts[0]);
   for (let day = 1; day < FORECAST_DAYS; day++) {
     const excess = counts[day] - usual;
     if (excess > 0) {
@@ -103,7 +130,14 @@ export function forecastLine(
           count: counts[day],
           excess,
           kindName: kinds.size === 1 ? [...kinds][0] : null,
-          advice: !fits ? 'full' : day === 1 ? 'today' : 'earlier',
+          advice:
+            day === 1 && roomToday === null
+              ? 'start'
+              : !fits
+                ? 'full'
+                : day === 1
+                  ? 'today'
+                  : 'earlier',
         },
       };
     }

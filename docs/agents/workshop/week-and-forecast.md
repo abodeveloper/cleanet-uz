@@ -29,6 +29,9 @@ the orders list). The program finds the reasons itself; a worker writes nothing.
 - Deadline = the first promise, `COALESCE(original_promised_at, promised_at)`; the rule «ready moment ≤ deadline» is the
   one of [../orders/type-urgency-deadline.md](../orders/type-urgency-deadline.md). The business report counts by CLOSING
   day, so its percent for the same week may differ.
+- An order none of whose items reached the workshop is left out: that is the pickup's delay.
+- A past week can still change: a delivered order that returns for a rewash gets `ready_at` cleared and becomes late with
+  the reason «Qayta yuvishga qaytgan». The business report does the same.
 - One late order never rounds up to 100% (`onTimePercent`).
 
 ## Why late (`lateReasonOf`)
@@ -52,7 +55,7 @@ the orders list). The program finds the reasons itself; a worker writes nothing.
   working day before it. Items not yet in the workshop are not counted, the note says so.
 - Warning: the first later day of a line above its usual. «Bugun tugatilsa … ulguradi» only when the excess fits into what
   is left of today (usual × the share of the shift left, minus today's own items) AND that many of those items can be dry
-  today; otherwise more people or a new date. Today's own excess gets no warning: «Qaror kerak» already names the orders.
+  today; otherwise more people or a new date. No saved work hours → `roomTodayOf` is `null` and nothing is promised. Today's own excess gets no warning: «Qaror kerak» already names the orders.
 
 ## «Bo‘limlarda oxirgi 30 kunda»
 - The same analysis and words as the line page (`workshopBriefText`), without a model call: opening the tab must not cost one

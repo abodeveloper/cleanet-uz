@@ -11740,6 +11740,7 @@ export const uzLatn = {
         today: 'Bugun ish kamroq. Ertangi {{item}}lardan {{excess}} tasi bugun tugatilsa, odatdagi tezlikda hammasi ulguradi.',
         todayLater: 'Bugun ish kamroq. Shu kungi {{item}}lardan {{excess}} tasi bugun tugatilsa, odatdagi tezlikda hammasi ulguradi.',
         earlier: 'Undan oldingi kunlarda ish kamroq. {{excess}} tasi oldinroq tugatilsa, odatdagi tezlikda hammasi ulguradi.',
+        start: 'Ortiqcha {{excess}} tasini bugundan boshlab qo‘ying yoki mijoz bilan muddatni kelishing.',
         full: 'Ortiqcha {{excess}} tasiga bo‘sh vaqt yetmaydi. Qo‘shimcha odam qo‘ying yoki mijoz bilan muddatni kelishing.',
       },
       calm: 'Keyingi kunlarda ish odatdagidan oshmaydi',

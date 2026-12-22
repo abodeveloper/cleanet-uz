@@ -49,7 +49,7 @@ describe('keyingi kunlar', () => {
   });
 
   it('hamma maslahat matni bor; ogohlantirish yo‘q bo‘lsa — null', () => {
-    for (const advice of ['earlier', 'full'] as const) {
+    for (const advice of ['earlier', 'full', 'start'] as const) {
       expect(forecastWarningText(line({ warning: { ...line().warning!, advice } }), opts, t)?.detail).toContain('2 tasi');
     }
     expect(forecastWarningText(line({ warning: null }), opts, t)).toBeNull();

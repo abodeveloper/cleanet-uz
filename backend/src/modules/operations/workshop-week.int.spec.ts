@@ -10,7 +10,10 @@ import { loadWorkshopItems } from '../../common/utils/workshop-items.query';
 import { Company } from '../../entities/company.entity';
 import { weekStartOf } from './workshop-flow';
 import { loadWorkshopWeek } from './workshop-flow.query';
-import { loadWorkshopForecast } from './workshop-forecast.query';
+import {
+  forgetFinishedDays,
+  loadWorkshopForecast,
+} from './workshop-forecast.query';
 
 /**
  * «Tahlil» va «Keyingi kunlar» haqiqiy bazada: jurnal va buyum ustunlaridan
@@ -187,13 +190,15 @@ beforeAll(async () => {
   // Bekor qilingani.
   const gone = await c.order(at(5, 18), null);
   const goneItem = await c.item(gone, 'cancelled', at(2, 10), null);
-  await ds.query(`UPDATE order_items SET lost_at = $2 WHERE id = $1`, [
+  await ds.query(`UPDATE order_items SET cancelled_at = $2 WHERE id = $1`, [
     goneItem,
     at(4, 10),
   ]);
   await ds.query(`UPDATE orders SET status = 'cancelled' WHERE id = $1`, [
     gone,
   ]);
+  // Hali olib kelinmagan: tsexning kechikishi emas.
+  await c.item(await c.order(at(3, 18), null), 'pending', at(3, 10), null);
   // Ertaga (payshanba) uchta: odatda 2 ta.
   for (let n = 0; n < 3; n++) {
     await c.item(await c.order(at(10, 18), null), 'queued', at(9, 9), null);
@@ -205,7 +210,10 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(() => ds.destroy());
-beforeEach(() => forgetWorkshopPace());
+beforeEach(() => {
+  forgetWorkshopPace();
+  forgetFinishedDays();
+});
 
 const load = (week?: string, id = COMPANY) =>
   loadWorkshopWeek(ds.manager, id, week, now);
