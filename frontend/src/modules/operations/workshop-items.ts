@@ -1,4 +1,4 @@
-import { formatDurationMinutes } from '@/lib/stage-duration';
+import { formatDurationMinutes } from '../../lib/stage-duration';
 import type { ItemPlaceStage, WorkshopItemRow } from './api/operations.api';
 import { stepText } from './workshop-attention';
 
