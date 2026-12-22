@@ -15,8 +15,8 @@ import { hideSplash } from '@/lib/splash';
 import { RoleRoute } from '@/components/layout/RoleRoute';
 
 // Har sahifa alohida bo'lak — kod faqat ochilganda yuklanadi (`lib/lazy-page.tsx`).
-const DashboardLayout = lazyPage(() => import('@/components/layout/DashboardLayout').then((m) => m.DashboardLayout));
-const LoginPage = lazyPage(() => import('@/pages/LoginPage').then((m) => m.LoginPage));
+const DashboardLayout = lazyPage(() => import('@/components/layout/DashboardLayout').then((m) => m.DashboardLayout), { fullScreen: true });
+const LoginPage = lazyPage(() => import('@/pages/LoginPage').then((m) => m.LoginPage), { fullScreen: true });
 const DashboardPage = lazyPage(() => import('@/pages/DashboardPage').then((m) => m.DashboardPage));
 const OrdersPage = lazyPage(() => import('@/pages/OrdersPage').then((m) => m.OrdersPage));
 const CreateOrderPage = lazyPage(() => import('@/pages/CreateOrderPage').then((m) => m.CreateOrderPage));
@@ -103,10 +103,10 @@ const InsightsPage = lazyPage(() => import('@/pages/InsightsPage').then((m) => m
 const AssistantPage = lazyPage(() => import('@/pages/AssistantPage').then((m) => m.AssistantPage));
 const OrderRequestsPage = lazyPage(() => import('@/pages/OrderRequestsPage').then((m) => m.OrderRequestsPage));
 const AttendancePage = lazyPage(() => import('@/pages/AttendancePage').then((m) => m.AttendancePage));
-const KioskPage = lazyPage(() => import('@/pages/KioskPage').then((m) => m.KioskPage));
-const LegalPage = lazyPage(() => import('@/pages/legal/LegalPage').then((m) => m.LegalPage));
-const CustomerAppPage = lazyPage(() => import('@/pages/customer-app/CustomerAppPage').then((m) => m.CustomerAppPage));
-const CustomerAppShortLink = lazyPage(() => import('@/pages/customer-app/CustomerAppPage').then((m) => m.CustomerAppShortLink));
+const KioskPage = lazyPage(() => import('@/pages/KioskPage').then((m) => m.KioskPage), { fullScreen: true });
+const LegalPage = lazyPage(() => import('@/pages/legal/LegalPage').then((m) => m.LegalPage), { fullScreen: true });
+const CustomerAppPage = lazyPage(() => import('@/pages/customer-app/CustomerAppPage').then((m) => m.CustomerAppPage), { fullScreen: true });
+const CustomerAppShortLink = lazyPage(() => import('@/pages/customer-app/CustomerAppPage').then((m) => m.CustomerAppShortLink), { fullScreen: true });
 const IncentivesPage = lazyPage(() => import('@/pages/IncentivesPage').then((m) => m.IncentivesPage));
 const IncentiveDetailPage = lazyPage(() => import('@/pages/IncentiveDetailPage').then((m) => m.IncentiveDetailPage));
 const LossCaseDetailPage = lazyPage(() => import('@/pages/LossCaseDetailPage').then((m) => m.LossCaseDetailPage));

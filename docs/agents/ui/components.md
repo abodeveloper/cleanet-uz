@@ -295,6 +295,14 @@ React: the page used to stay blank until the code arrived.
   time on purpose: it would cost everyone time on every refresh.
 - `cssAfterSplash` (`frontend/vite.config.ts`) moves the stylesheet link below the splash,
   otherwise the browser paints nothing until the CSS is loaded.
+- The scrollbar rules (`overflow-y: scroll`, 6px) are repeated in `index.html`: with them only in
+  the late stylesheet the bar appeared mid-load and the logo jumped 3px (owner, 2026-12-22).
+  Rejected: `100vw` on the splash — browsers differ on whether it includes the bar.
+- A page outside the menu shell (login, `DashboardLayout`, kiosk, Kabinet) is
+  `lazyPage(…, { fullScreen: true })`: while its chunk loads, `openSplash` brings the SAME splash
+  back — after sign-out the owner saw a spinner on a blank page (2026-12-22). Inside the shell it
+  stays `LoadingState`. Guard for both: `lazy-page.spec.ts`. Rejected: a React copy of the logo
+  (two drawings, two positions).
 - If the script or the language file fails to load, the splash shows the reason and a retry button.
 - The Kabinet (`/tg`, `/c`) shows only the drop, no name: the customer knows the company.
 
@@ -302,7 +310,7 @@ React: the page used to stay blank until the code arrived.
 One main file held every page and all four languages (9 MB, 2.35 MB gzip); staff open the
 app on phones with slow internet. Now a page downloads only its own code and one language.
 - **A page** is `lazyPage(() => import(…))` in `App.tsx` (`frontend/src/lib/lazy-page.tsx`), never a
-  static import. Each page has its OWN `Suspense` with `LoadingState`. Rejected: one boundary
+  static import. Each page has its OWN `Suspense` with `LoadingState` (the splash outside the shell). Rejected: one boundary
   around `<Outlet />` — the router navigates in a transition, so the old page froze and a tap
   looked broken on a slow network.
 - `preloadFirstPage` downloads the shell, the page and the language together before the first

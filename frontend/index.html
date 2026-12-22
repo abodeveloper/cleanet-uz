@@ -32,6 +32,17 @@
       Yopilishi — `src/lib/splash.ts`.
     -->
     <style>
+      /* `src/index.css` dagi bilan BIR XIL: uslublar fayli ekrandan keyin keladi va
+         aylantirish chizig'i o'shanda paydo bo'lib, logo 3px chapga sakrardi. */
+      @media (hover: hover) and (pointer: fine) {
+        html {
+          overflow-y: scroll;
+        }
+      }
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
       #splash {
         position: fixed;
         inset: 0;

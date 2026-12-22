@@ -12,13 +12,19 @@ import { EmptyState, LoadingState } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n/useTranslation';
 import { ChunkLoadError, loadChunk } from './load-chunk';
-import { holdSplash } from './splash';
+import { holdSplash, openSplash } from './splash';
 
 export type LazyPage<P> = ComponentType<P> & { preload: () => Promise<unknown> };
 
 function PageFallback() {
   useLayoutEffect(holdSplash, []);
   return <LoadingState />;
+}
+
+/** Atrofida menyu yo'q sahifa: bo'sh ekranda aylana emas, ochilish ekrani (logo). */
+function FullScreenFallback() {
+  useLayoutEffect(openSplash, []);
+  return null;
 }
 
 function ChunkErrorState() {
@@ -60,8 +66,13 @@ class ChunkErrorBoundary extends Component<{ children: ReactNode }, { error: unk
  * `Suspense` HAR sahifaning o'zida, `<Outlet />` atrofida bitta umumiy emas:
  * router o'tishni `startTransition` da qiladi va umumiy chegara eski sahifani
  * muzlatib turardi — sekin internetda bosilgan havola «ishlamagandek» ko'rinadi.
+ *
+ * `fullScreen` — menyudan tashqaridagi sahifa: kutishda logo ko'rinadi.
  */
-export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>): LazyPage<P> {
+export function lazyPage<P extends object>(
+  load: () => Promise<ComponentType<P>>,
+  { fullScreen = false }: { fullScreen?: boolean } = {},
+): LazyPage<P> {
   let ready: ComponentType<P> | null = null;
   let job: Promise<ComponentType<P>> | null = null;
   const preload = () => {
@@ -85,7 +96,7 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
     const [Content] = useState<ComponentType<P>>(() => ready ?? pending());
     return (
       <ChunkErrorBoundary>
-        <Suspense fallback={<PageFallback />}>
+        <Suspense fallback={fullScreen ? <FullScreenFallback /> : <PageFallback />}>
           <Content {...props} />
         </Suspense>
       </ChunkErrorBoundary>
