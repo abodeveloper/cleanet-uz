@@ -27,7 +27,7 @@ import { useAuthStore } from '@/stores/auth-store';
  * yoki kelgusi oydan yangi qoida bor. Aytadigan gap bo'lmasa karta umuman
  * chizilmaydi.
  */
-export function MyTodayCard() {
+export function MyTodayCard({ bare }: { /** Boshqa karta ichida: o'z ramkasi va sarlavhasisiz. */ bare?: boolean } = {}) {
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
   const { data: incentives } = useIncentiveProgress();
@@ -37,16 +37,20 @@ export function MyTodayCard() {
   const rewashLine = rewash && needsAttention(rewash) ? rewash : null;
   if (!goal && !rewashLine) return null;
 
+  const lines = (
+    <div className="divide-y divide-divider">
+      {goal ? <IncentiveLine progress={goal} /> : null}
+      {rewashLine ? <RewashLine data={rewashLine} /> : null}
+    </div>
+  );
+  if (bare) return <div className="border-t border-divider">{lines}</div>;
   return (
     <Card>
       <CardContent className="p-0">
         <p className="px-4 pb-1 pt-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {t('myToday.title')}
         </p>
-        <div className="divide-y divide-border/60">
-          {goal ? <IncentiveLine progress={goal} /> : null}
-          {rewashLine ? <RewashLine data={rewashLine} /> : null}
-        </div>
+        {lines}
       </CardContent>
     </Card>
   );
@@ -89,8 +93,8 @@ function Line({
         <Icon className="size-4" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{title}</span>
-        {sub ? <span className="block truncate text-xs text-muted-foreground">{sub}</span> : null}
+        <span className="block text-sm font-medium">{title}</span>
+        {sub ? <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{sub}</span> : null}
       </span>
       {right ? (
         <span className="shrink-0 text-sm font-semibold tabular-nums">{right}</span>
@@ -134,7 +138,7 @@ function RewashLine({ data: d }: { data: MyRewash }) {
     ? t('myToday.rewashPending', { date: formatDateAbsolute(d.pending!.effectiveFrom!) })
     : [t('myToday.rewashReturns', { count: d.me.returns }), limit ? t(limit.key, limit.params) : null]
         .filter(Boolean)
-        .join(' · ');
+        .join('. ');
   return (
     <Line
       to="/my-work?view=rewash"

@@ -198,7 +198,16 @@ Cleanet — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
   Muddati o‘tgan → Bugun boshlash kerak → Keyinroq bo‘ladi. Shuning uchun uzoq
   quriydigan ko‘rpa muddati keyinroq bo‘lsa ham gilamdan oldin turishi mumkin.
   Soat faqat ish vaqti saqlangan va odatdagi vaqtlar ma’lum bo‘lsa yoziladi.
-  Bosh sahifada soni va birinchi buyum turadi. Xodimga kuniga ko‘pi bilan ikki
+  Bosh sahifada soni va birinchi buyum turadi.
+- Tsex xodimining bosh sahifasi: bugun nechta buyumni boshlash kerak va
+  birinchisi, qo‘lidagi ish, o‘zi ishlaydigan bo‘limning ko‘rsatkichlari (navbatlar,
+  yuvilmoqda, qurimoqda, qadoqlanmoqda, bugun tayyor, uzoq kutayotganlar), shu
+  bo‘limdagi yaqin muddatli buyurtmalar (qaysi buyumi tayyor, qaysi biri shu
+  xodimni kutyapti), hamkasblar hozir nima qilyapti va o‘z natijasi. Ikki bo‘limda
+  ishlaydigan odamda har bo‘lim alohida kartada. Buyurtma narxi, mijoz telefoni va
+  hamkasb bitta buyumni qancha vaqtdan beri qilayotgani xodimga ko‘rsatilmaydi:
+  hamkasb vaqti faqat rahbar va menejerda (Tsex → Umumiy).
+- Tsex eslatmalari: xodimga kuniga ko‘pi bilan ikki
   eslatma boradi: ertalab va boshlanmay qolgan buyum bo‘lsa kunduzi.
 - TAYYOR BO‘LISH MUDDATI (promisedAt; ilgari «va’da muddati» deb atalardi) —
   gilam qachongacha qadoqlanib TAYYOR bo‘lishi kerak. Bu TOPSHIRISH muddati
@@ -1204,7 +1213,7 @@ darhol; og‘irroq o‘zgarish — keyingi oydan. Qayta yuvishda xodimga «hisob
 qancha ushlandi» xabari boradi (jarima, qaytarilgan ish haqi, oxirgi N ta
 ishida nechanchi qaytish, limit); qoida o‘zgarsa tsex xodimlariga oldindan xabar ketadi. Xodim
 o‘z holatini «Natijalarim → Qayta yuvish» bo‘limida ko‘radi (limit, qoida, oxirgi
-qaytishlar); bosh sahifadagi «Bugun» kartasida bir qatorli xulosa, «Hisobim»da
+qaytishlar); bosh sahifadagi «Mening natijam» kartasida bir qatorli xulosa, «Hisobim»da
 shu oy qancha ushlangani. Rag‘bat rejalari ham «Natijalarim → Rag‘bat» da,
 bosh sahifada — eng yaqin maqsad bir qatorda. Kutilayotgan
 o‘zgarish «Qayta yuvish → Qoida» bo‘limida ko‘rinadi va bekor qilinadi, kechish radi va to‘lov farqi ham

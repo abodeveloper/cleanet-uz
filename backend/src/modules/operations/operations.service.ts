@@ -61,6 +61,7 @@ import {
   effectiveDeadline,
   type DeadlineUrgency,
 } from '../../common/utils/deadline-urgency.util';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
@@ -100,6 +101,7 @@ import {
   workshopCatalog,
   workshopDoneToday,
 } from './workshop-overview.query';
+import { myWorkshop } from './workshop-mine';
 import { lineSignals, type SignalItem } from './workshop-signals';
 import {
   holdersOf,
@@ -1032,6 +1034,14 @@ export class OperationsService {
       ...(await loadWorkshopOrders(this.itemRepo.manager, data)),
       refreshedAt: data.now.toISOString(),
     };
+  }
+
+  /** Xodimning bosh sahifasi: o'zi ishlaydigan bo'limlar (`myWorkshop`). */
+  async getMyWorkshop(user: AuthUser) {
+    const data = await this.workshopData();
+    return myWorkshop(this.itemRepo.manager, user.userId, data, (lineId) =>
+      this.workshopView(data, lineId === 'all' ? undefined : lineId),
+    );
   }
 
   /** Bo'limlar tahlili: qayerda va nega kutilyapti (`loadWorkshopAnalysis`). */

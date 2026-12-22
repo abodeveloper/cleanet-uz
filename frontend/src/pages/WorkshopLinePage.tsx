@@ -56,8 +56,8 @@ export function WorkshopLinePage() {
   const step = line.steps.find((s) => s.key === stepKey);
   if (!step) {
     if (office) return stepKey ? <Navigate to={workshopLinePath(line.id)} replace /> : <OverviewPage line={line} known={known} />;
-    // Xodimda asosiy sahifa yo'q: ko'rsatkichlar ofisniki, u to'g'ri ishga tushadi —
-    // avval qo'lidagisi, bo'sh bo'lsa navbat.
+    // Xodimda bo'limning asosiy sahifasi yo'q: ko'rsatkichlari uning BOSH sahifasida
+    // (`MyLineCards`), bu yerda to'g'ri ishga tushadi — avval qo'lidagisi, bo'sh bo'lsa navbat.
     if (hand && line.hand > 0) return <Navigate to={workshopLinePath(line.id, HAND_STEP)} replace />;
     const first = firstStep(line.steps.map((s) => ({ step: s })))?.step;
     return first ? <Navigate to={workshopLinePath(line.id, first.key)} replace /> : <EmptyState title={t('linePage.noLine')} />;

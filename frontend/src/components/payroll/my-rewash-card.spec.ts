@@ -22,8 +22,7 @@ describe('«Qayta yuvish» — xodim kartasi', () => {
 
   it('bosh sahifada — bir qatorli «Bugun» xulosasi (web va mobil)', () => {
     for (const f of [
-      '../../pages/dashboard/WasherDashboard.tsx',
-      '../../pages/dashboard/PackagerDashboard.tsx',
+      '../../pages/dashboard/_components/MyResultCard.tsx',
       '../../pages/dashboard/OnSiteWasherDashboard.tsx',
       '../../../../mobile/src/features/dashboard/WasherDashboard.tsx',
       '../../../../mobile/src/features/dashboard/PackagerDashboard.tsx',

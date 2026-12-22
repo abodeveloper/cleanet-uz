@@ -121,9 +121,7 @@ type TodayItem = {
 /** «Hozir nima qilaman?» — xodimning bosh sahifasi (server `WorkshopTodayService`). */
 export type WorkshopToday = {
   due: number;
-  /** Bitta bo'limda ishlasa — nomi. */
-  lineName: string | null;
-  first: (TodayItem & { customerName: string | null; start: ItemStart }) | null;
+  first: (TodayItem & { customerName: string | null; area: number | null; start: ItemStart }) | null;
   groups: {
     group: StartGroup;
     count: number;

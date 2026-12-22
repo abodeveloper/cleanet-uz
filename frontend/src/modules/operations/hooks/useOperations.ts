@@ -39,3 +39,12 @@ export function useWorkshopOverview(enabled = true) {
     refetchInterval: REFETCH_MS,
   });
 }
+
+/** Xodimning bosh sahifasi; kaliti doskaniki ostida — jonli signal bilan yangilanadi. */
+export function useMyWorkshop() {
+  return useQuery({
+    queryKey: [KEY, 'workshop', 'mine'],
+    queryFn: () => operationsApi.myWorkshop(),
+    refetchInterval: REFETCH_MS,
+  });
+}

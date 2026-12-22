@@ -1,8 +1,10 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { OperationsService } from './operations.service';
 
 @ApiTags('Operatsiya')
@@ -37,5 +39,14 @@ export class OperationsController {
   })
   getWorkshopOverview() {
     return this.operationsService.getWorkshopOverview();
+  }
+
+  @Get('workshop/mine')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER)
+  @ApiOperation({
+    summary: 'Tsex xodimi: o‘z bo‘limlari, ulardagi buyurtmalar va jamoa',
+  })
+  getMyWorkshop(@CurrentUser() user: AuthUser) {
+    return this.operationsService.getMyWorkshop(user);
   }
 }
