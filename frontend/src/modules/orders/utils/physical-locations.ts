@@ -32,7 +32,7 @@ export interface ItemPhysicalLocationSource {
 }
 
 /**
- * «Nozik qabuli · C». Ikki joyda ham «C» bo'lishi mumkin — yolg'iz kod
+ * «Nozik qabuli, C» (nuqta bilan ajratish rad — egasi, 2026-12-22). Ikki joyda ham «C» bo'lishi mumkin — yolg'iz kod
  * odamni boshqa joyga yuborardi. Umumiy joyda nom yozilmaydi.
  */
 export function placeWithArea(
@@ -40,7 +40,7 @@ export function placeWithArea(
   areaName: string | null | undefined,
 ): string {
   const value = code?.trim() ?? '';
-  return value && areaName ? `${areaName} · ${value}` : value;
+  return value && areaName ? `${areaName}, ${value}` : value;
 }
 
 export interface CollectItemPhysicalLocationsOptions {

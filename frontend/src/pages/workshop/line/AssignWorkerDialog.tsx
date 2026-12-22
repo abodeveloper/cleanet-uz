@@ -35,7 +35,7 @@ export function AssignWorkerDialog({
   return (
     <AssignPeopleDialog
       title={t(side === 'wash' ? 'linePage.assignWash' : 'linePage.assignPack')}
-      description={`${formatShortId(item.shortId)} · ${item.serviceName} · №\u00a0${item.orderNumber}`}
+      description={`${item.serviceName}, ${formatShortId(item.shortId)}`}
       groups={
         ready
           ? [

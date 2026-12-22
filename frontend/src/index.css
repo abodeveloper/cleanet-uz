@@ -58,6 +58,13 @@
   --color-divider: rgb(0 42 48 / 0.09);
   --color-input: rgb(0 42 48 / 0.2);
   --color-ring: #14d34b;
+  /*
+   * YOZUV yashili alohida (egasi, 2026-12-22: «yashil yozuv o'qishga noqulay»).
+   * Brend yashili oq fonda 2:1 — tugma va chiziq uchun yaxshi, yozuv uchun emas;
+   * bu esa 5:1. `text-primary` shu qiymatni oladi, `bg-`/`border-` brendnikida.
+   */
+  --text-color-primary: #0a7a2e;
+  --text-color-success: #0a7a2e;
   --color-sidebar: #ffffff;
   --color-sidebar-foreground: #002a30;
   --color-sidebar-muted: #0a9f38;
@@ -103,6 +110,8 @@
   --color-divider: rgb(255 255 255 / 0.07);
   --color-input: rgb(255 255 255 / 0.16);
   --color-ring: #14d34b;
+  --text-color-primary: #14d34b;
+  --text-color-success: #4ade80;
   --color-sidebar: #1c201e;
   --color-sidebar-foreground: #eceeed;
   --color-sidebar-muted: #14d34b;

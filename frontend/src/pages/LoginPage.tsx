@@ -180,7 +180,7 @@ export function LoginPage() {
           </div>
           <h1 className="text-4xl font-semibold leading-[1.12] tracking-tight text-white xl:text-5xl">
             {t("login.hero.titlePart1")}{" "}
-            <span className="text-primary">
+            <span className="text-[var(--color-primary)]">
               {t("login.hero.titleHighlight")}
             </span>
           </h1>
@@ -207,7 +207,7 @@ export function LoginPage() {
                 key={labelKey}
                 className="inline-flex items-center gap-1.5 text-xs text-white/55"
               >
-                <Icon className="size-3.5 text-primary" strokeWidth={1.75} />
+                <Icon className="size-3.5 text-[var(--color-primary)]" strokeWidth={1.75} />
                 {t(labelKey)}
               </span>
             ))}

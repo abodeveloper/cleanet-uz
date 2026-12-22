@@ -492,6 +492,9 @@ export function describeOrderActivity(
         // Qayerdan qayerga — ostidagi o'zgarish qatorida (`buildChangeLines`).
         return t('orderDetail.activity.dryingPlace', { shortId: formatShortId(log.shortId) });
       }
+      if (log.shortId && meta.changes && 'dryReadyAt' in (meta.changes as object)) {
+        return t('orderDetail.activity.dryingTime', { shortId: formatShortId(log.shortId) });
+      }
       return t('orderDetail.activity.orderUpdated');
     case 'order_marked_urgent': {
       const reason =

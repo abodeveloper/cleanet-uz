@@ -126,13 +126,13 @@ export function PageHeader({
             </div>
           )}
           {/* Telefonda ham ko'rinadi (foydalanuvchi so'ragan) — lekin ko'pi
-              bilan IKKI qator: uzun izoh sarlavhani cho'zib, ishni pastga
+              bilan UCH qator (ikkitasi gapni yarmida kesardi): uzun izoh sarlavhani cho'zib, ishni pastga
               surmasin; to'liq matn `title` da. */}
           {subtitle && (
             <p
               title={subtitle}
               className={cn(
-                "text-xs text-muted-foreground max-sm:line-clamp-2 sm:text-sm",
+                "text-[13px] leading-snug text-muted-foreground max-sm:line-clamp-3 sm:text-sm",
                 !back && "mt-0.5",
                 compact && "max-sm:hidden",
               )}
@@ -156,7 +156,7 @@ export function PageHeader({
       ) : null}
       {/* Tugma yonida izohga tor joy qolib kesilardi — telefonda to'liq qatorda. */}
       {compact && subtitle ? (
-        <p className="line-clamp-2 w-full text-xs text-muted-foreground sm:hidden">{subtitle}</p>
+        <p className="line-clamp-3 w-full text-[13px] leading-snug text-muted-foreground sm:hidden">{subtitle}</p>
       ) : null}
       {compact && meta ? (
         <p className="w-full text-[11px] leading-4 text-muted-foreground/80 sm:hidden">{meta}</p>

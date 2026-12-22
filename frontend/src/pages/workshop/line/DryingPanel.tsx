@@ -1,4 +1,5 @@
 import { DryingPlaceButton } from '@/pages/tasks/DryingPlace';
+import { DryingTimeButton } from '@/pages/tasks/DryingTime';
 import { useAuthStore } from '@/stores/auth-store';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -15,7 +16,7 @@ import { cn } from '@/lib/utils';
 import type { WorkshopItemCard } from '@/modules/operations';
 import { formatShortId, useStartPackaging, type QueueItem } from '@/modules/orders';
 import { placeWithArea } from '@/modules/orders/utils/physical-locations';
-import { dryingSignal, dryingState, type DryingSignal } from '@/pages/tasks/drying-state';
+import { dryingSignal, dryingState, dryingTimeKey, type DryingSignal } from '@/pages/tasks/drying-state';
 import { formatItemMeasure } from '@/pages/tasks/task-card.utils';
 import { lineParam } from './labor-query';
 
@@ -85,6 +86,7 @@ function DryingBoard({ lineId, office, onStarted }: { lineId: string; office?: O
         url="/orders/items/queue"
         params={params}
         emptyTitle={t('tasks.queue.emptyDrying')}
+        emptyDescription={t('tasks.queue.emptyHints.drying')}
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearAll}
       >
@@ -107,7 +109,7 @@ function DryingBoard({ lineId, office, onStarted }: { lineId: string; office?: O
         }
         description={
           stillDrying
-            ? t('tasks.drying.confirmDesc', {
+            ? t(dryingTimeKey(stillDrying.usual, packItem?.dryingMinutes) === 'usual' ? 'tasks.drying.confirmDesc' : 'tasks.drying.confirmDescSet', {
                 passed: formatDurationMinutes(stillDrying.passed, t),
                 usual: formatDurationMinutes(stillDrying.usual, t),
               })
@@ -151,6 +153,9 @@ function DryingTable({
   packPending?: boolean;
 }) {
   const { t } = useTranslation();
+  // Joy va vaqtni yuvuvchi, qadoqlovchi va rahbar o'zgartiradi (server ham shunday).
+  const role = useAuthStore((x) => x.user?.role);
+  const canEdit = !office || role === 'company_admin';
   const [signal, setSignal] = useState<SignalFilter>('all');
   const now = Date.now();
   const counts = { ready: 0, soon: 0, drying: 0, none: 0 };
@@ -247,7 +252,7 @@ function DryingTable({
                       <ItemCell item={item} />
                     </TableCell>
                     <TableCell className="align-middle min-w-[10rem]">
-                      <ProgressCell dry={dry} />
+                      <ProgressCell item={item} dry={dry} canEdit={canEdit} />
                     </TableCell>
                     <TableCell className="align-middle">
                       <SignalBadge sig={sig} />
@@ -286,7 +291,7 @@ function DryingTable({
                   <IdRow item={item} />
                 </div>
                 <div className="mt-3">
-                  <ProgressCell dry={dry} />
+                  <ProgressCell item={item} dry={dry} canEdit={canEdit} />
                 </div>
                 <div className="mt-3 flex justify-end">
                   <RowAction
@@ -429,15 +434,21 @@ function ItemCell({ item }: { item: QueueItem }) {
   );
 }
 
-function ProgressCell({ dry }: { dry: ReturnType<typeof dryingState> }) {
+function ProgressCell({ item, dry, canEdit }: { item: QueueItem; dry: ReturnType<typeof dryingState>; canEdit: boolean }) {
   const { t } = useTranslation();
+  const change = canEdit ? <DryingTimeButton variant="link" item={item} /> : null;
   if (!dry) {
-    return <span className="text-xs text-muted-foreground">{t('linePage.status.dryingNoTimer')}</span>;
+    return (
+      <div>
+        <p className="text-xs text-muted-foreground">{t('linePage.status.dryingNoTimer')}</p>
+        {change}
+      </div>
+    );
   }
   const pct = Math.min(100, Math.round((dry.passed / Math.max(dry.usual, 1)) * 100));
   return (
     <div className="space-y-1.5">
-      <p className="text-xs tabular-nums text-muted-foreground">
+      <p className="flex flex-wrap justify-between gap-x-3 text-xs tabular-nums text-muted-foreground">
         {dry.ready ? (
           <span className="font-medium text-primary">{t('tasks.drying.ready')}</span>
         ) : (
@@ -445,8 +456,7 @@ function ProgressCell({ dry }: { dry: ReturnType<typeof dryingState> }) {
             <span className="font-medium text-foreground">
               {t('tasks.drying.passed', { time: formatDurationMinutes(dry.passed, t) })}
             </span>
-            {' · '}
-            {t('tasks.drying.usual', { time: formatDurationMinutes(dry.usual, t) })}
+            <span>{t(`tasks.drying.${dryingTimeKey(dry.usual, item.dryingMinutes)}`, { time: formatDurationMinutes(dry.usual, t) })}</span>
           </>
         )}
       </p>
@@ -456,6 +466,7 @@ function ProgressCell({ dry }: { dry: ReturnType<typeof dryingState> }) {
           style={{ width: `${pct}%` }}
         />
       </div>
+      {change}
     </div>
   );
 }

@@ -33,3 +33,21 @@ export function dryingSignal(
   if (state.remaining <= DRYING_SOON_MINUTES) return 'soon';
   return 'drying';
 }
+
+/** Buyum turidagi va serverdagi chegara bilan bir xil. */
+export const DRYING_MINUTES_MAX = 72 * 60;
+
+const COMMON_TIMES = [60, 120, 180, 240, 360];
+
+/** Tayyor vaqtlar: odatdagisi har doim ro'yxatda, o'z o'rnida. */
+export function dryingTimeOptions(usual: number | null | undefined): number[] {
+  return [...new Set([...COMMON_TIMES, ...(usual ? [usual] : [])])].sort((a, b) => a - b);
+}
+
+/**
+ * «odatda 2 soat» faqat turning o'z vaqti turganda rost; xodim shu buyumga
+ * boshqa vaqt qo'ygan bo'lsa — «belgilangan 4 soat». `usual` noma'lum — eski javob.
+ */
+export function dryingTimeKey(total: number, usual: number | null | undefined): 'usual' | 'set' {
+  return usual === undefined || total === usual ? 'usual' : 'set';
+}

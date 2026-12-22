@@ -1,3 +1,4 @@
+import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import { dryingPlaceLabel } from '../../common/utils/place-area-names.util';
 import { DEFAULT_AREA_ID } from '../../common/settings/place-areas';
 import { OrderLabelService } from './order-label.service';
@@ -63,6 +64,7 @@ import {
   PackageItemDto,
   CompleteWashDto,
   SetDryingPlaceDto,
+  SetDryingTimeDto,
   StartPackagingDto,
   RewashItemDto,
   UpdateItemStatusDto,
@@ -1160,8 +1162,63 @@ export class OrderWorkshopService {
           : undefined,
       },
       user,
-      { dry: dto?.dry === true },
+      { dry: dto?.dry === true, dryingMinutes: dto?.dryingMinutes },
     );
+  }
+
+  /**
+   * Yuvilgan buyum yana qancha quriydi — HOZIRDAN sanaladi: odam ushlab ko'rib
+   * «yana bir soat» deydi. Vaqti to'lib navbatga o'tgan, lekin hali ho'l buyum
+   * shu bilan «Qurimoqda» ga qaytadi va eslatma qayta keladi (egasi,
+   * 2026-12-22). Faqat shu buyum: tur sozlamasiga tegilmaydi.
+   */
+  async setDryingTime(itemId: string, dto: SetDryingTimeDto, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    // Dazmol boshlangan bo'lsa buyum qurigan deb olingan: vaqt endi hech
+    // narsani o'zgartirmaydi (`itemStepOf`), jim qabul qilish chalg'itardi.
+    const taken =
+      item.itemStatus !== OrderLifecycleStatus.WASHED ||
+      (await this.dataSource.manager.exists(OrderItemWork, {
+        where: { orderItemId: item.id, leg: 'after_wash' },
+      }));
+    if (taken) {
+      throw new BadRequestException(
+        'Qurish vaqti faqat yuvilgan, hali keyingi ishga olinmagan buyumda o‘zgaradi',
+      );
+    }
+    const from = dryReadyAtOf(item, 0);
+    const to = new Date(Date.now() + dto.minutes * 60_000);
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        OrderItem,
+        { id: item.id, companyId },
+        { dryReadyAt: to },
+      );
+      await this.activityLogService.log(
+        {
+          orderId: item.orderId,
+          activityType: OrderActivityType.ORDER_UPDATED,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            changes: {
+              dryReadyAt: {
+                from: from?.toISOString() ?? null,
+                to: to.toISOString(),
+              },
+            },
+          },
+        },
+        manager,
+      );
+    });
+    return { dryReadyAt: to.toISOString() };
   }
 
   /**
@@ -2076,8 +2133,11 @@ export class OrderWorkshopService {
     itemId: string,
     dto: UpdateItemStatusDto,
     user: AuthUser,
-    /** `dry` — yuvishdan quruq chiqdi (`completeWash`): quritish kutilmaydi. */
-    opts: { dry?: boolean } = {},
+    /**
+     * `dry` — yuvishdan quruq chiqdi (`completeWash`): quritish kutilmaydi.
+     * `dryingMinutes` — shu buyum uchun yuvuvchi aytgan vaqt, turnikidan ustun.
+     */
+    opts: { dry?: boolean; dryingMinutes?: number } = {},
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
@@ -2231,6 +2291,7 @@ export class OrderWorkshopService {
       item.evidenceNote = dto.evidenceNote ?? null;
     }
 
+    let dryingChange: { from: number | null; to: number } | null = null;
     if (dto.status === OrderLifecycleStatus.WASHED) {
       if (dto.dryingLocation !== undefined) {
         // Sxema sozlangan bo'lsa admin ham yo'q joyni yoza olmaydi; sxema —
@@ -2251,13 +2312,17 @@ export class OrderWorkshopService {
       // Bu eslatma va kartadagi vaqt uchun; qadoqlashni to'xtatmaydi.
       // Vaqt yo'q — `washedAt` ning o'zi («kutilmaydi», eski korxona soatiga
       // tushib qolmasin).
-      const dryingMinutes =
+      const usualMinutes =
         (
           await this.dataSource.manager.findOne(Service, {
             where: { id: item.serviceId },
             select: ['id', 'dryingMinutes'],
           })
-        )?.dryingMinutes ?? 0;
+        )?.dryingMinutes ?? null;
+      const dryingMinutes = opts.dryingMinutes ?? usualMinutes ?? 0;
+      if (!opts.dry && dryingMinutes !== (usualMinutes ?? 0)) {
+        dryingChange = { from: usualMinutes, to: dryingMinutes };
+      }
       // «Quruq chiqdi» ham shu belgi bilan: keyingi ish navbatiga darhol o'tadi.
       item.dryReadyAt = new Date(
         item.washedAt.getTime() +
@@ -2378,6 +2443,9 @@ export class OrderWorkshopService {
             washedAt: item.washedAt ? item.washedAt.toISOString() : null,
             // Qayta yuvilganda ustun o'zgaradi — eski davr vaqti jurnaldan olinadi.
             dryReadyAt: item.dryReadyAt ? item.dryReadyAt.toISOString() : null,
+            ...(dryingChange
+              ? { changes: { dryingMinutes: dryingChange } }
+              : {}),
             // Tur odatda quriydi, lekin quruq chiqdi — xodim aytgani tarixda.
             ...(opts.dry ? { dry: true } : {}),
           },

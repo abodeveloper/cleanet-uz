@@ -3325,6 +3325,54 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     ).data.find((i) => i.id === chair.id)?.orderItemProgress;
     expect(progress?.drying).toBeGreaterThan(0);
 
+    // Yuvuvchi shu buyumga boshqa vaqt aytdi: tur sozlamasi o'zgarmaydi.
+    const dryLeft = async () => {
+      const i = await ds
+        .getRepository(OrderItem)
+        .findOneByOrFail({ id: chair.id });
+      return Math.round((i.dryReadyAt!.getTime() - Date.now()) / 60_000);
+    };
+    expect(await dryLeft()).toBe(180);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: chair.id }, { itemStatus: S.WASHING });
+    await asUser(nodira, () =>
+      workshop.completeWash(chair.id, { dryingMinutes: 300 }, nodira),
+    );
+    expect(await dryLeft()).toBe(300);
+    expect(
+      (await ds.getRepository(Service).findOneByOrFail({ id: chair.serviceId }))
+        .dryingMinutes,
+    ).toBe(180);
+
+    // Vaqti to'ldi, navbatga o'tdi, lekin hali ho'l — «+1 soat» qaytaradi.
+    const stageHas = async (stage: string) =>
+      (
+        await asUser(nodira, () =>
+          query.findWorkQueue(nodira, {
+            department: 'pack',
+            stage,
+            limit: 100,
+          } as never),
+        )
+      ).data.some((i) => i.id === chair.id);
+    await ds.getRepository(OrderItem).update(
+      { id: chair.id },
+      {
+        washedAt: new Date(Date.now() - 7_200_000),
+        dryReadyAt: new Date(Date.now() - 60_000),
+      },
+    );
+    expect(await stageHas('queue')).toBe(true);
+    await asUser(nodira, () =>
+      workshop.setDryingTime(chair.id, { minutes: 60 }, nodira),
+    );
+    expect(await dryLeft()).toBe(60);
+    expect([await stageHas('drying'), await stageHas('queue')]).toEqual([
+      true,
+      false,
+    ]);
+
     // Joyni keyin ham yozsa bo'ladi; qadoqlashga olingach — yo'q.
     await asUser(nodira, () =>
       workshop.setDryingPlace(chair.id, { dryingLocation: 'c' }, nodira),
@@ -3341,6 +3389,11 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         workshop.setDryingPlace(chair.id, { dryingLocation: 'B' }, nodira),
       ),
     ).rejects.toThrow('qadoqlashga olinmagan');
+    await expect(
+      asUser(nodira, () =>
+        workshop.setDryingTime(chair.id, { minutes: 60 }, nodira),
+      ),
+    ).rejects.toThrow('keyingi ishga olinmagan');
     await ds
       .getRepository(OrderItem)
       .update(

@@ -47,7 +47,7 @@ export function PlatformLogo({
         className={cn('flex shrink-0 items-center justify-center', className)}
         aria-hidden
       >
-        <BrandMark className={cn('size-full text-primary', iconClassName)} />
+        <BrandMark className={cn('size-full text-[var(--color-primary)]', iconClassName)} />
       </span>
     );
   }

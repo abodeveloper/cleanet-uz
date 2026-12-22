@@ -9,6 +9,7 @@ export function ChoiceRow({
   hint,
   onSelect,
   children,
+  footer,
 }: {
   checked: boolean;
   title: string;
@@ -16,8 +17,11 @@ export function ChoiceRow({
   onSelect: () => void;
   /** Ixtiyoriy misol (masalan bot javobi) — izoh ostida. */
   children?: ReactNode;
+  /** Shu tanlovga tegishli boshqa tugmalar — qatorning ichida, lekin tanlov tugmasidan tashqarida. */
+  footer?: ReactNode;
 }) {
-  return (
+  const surface = checked ? 'bg-primary/10 ring-1 ring-primary/40' : 'bg-muted/40';
+  const row = (
     <button
       type="button"
       role="radio"
@@ -25,7 +29,7 @@ export function ChoiceRow({
       onClick={onSelect}
       className={cn(
         'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-        checked ? 'bg-primary/10 ring-1 ring-primary/40' : 'bg-muted/40 hover:bg-muted/70',
+        !footer && cn(surface, !checked && 'hover:bg-muted/70'),
       )}
     >
       <span
@@ -42,5 +46,12 @@ export function ChoiceRow({
         {children}
       </span>
     </button>
+  );
+  if (!footer) return row;
+  return (
+    <div className={cn('rounded-xl', surface)}>
+      {row}
+      <div className="px-3 pb-3">{footer}</div>
+    </div>
   );
 }

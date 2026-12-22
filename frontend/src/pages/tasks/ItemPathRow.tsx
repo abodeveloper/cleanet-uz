@@ -32,7 +32,7 @@ export function ItemPathRow({ path }: { path: ItemPathStep[] | undefined }) {
               className={cn(
                 'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs leading-none sm:text-sm',
                 done && 'border-transparent bg-muted text-muted-foreground',
-                now && 'border-primary/40 bg-primary/10 font-semibold text-primary-strong',
+                now && 'border-primary/40 bg-primary/10 font-semibold text-primary',
                 !done && !now && 'border-dashed border-border text-muted-foreground',
               )}
             >
