@@ -1,4 +1,4 @@
-import { Check, Globe } from 'lucide-react';
+import { Check, ChevronDown, Globe } from 'lucide-react';
 import { useTranslation, type Locale } from '@/i18n';
 import { useSavePreference } from '@/modules/auth';
 import { Button } from '@/components/ui/button';
@@ -6,9 +6,10 @@ import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -26,7 +27,6 @@ const LOCALES: {
   value: Locale;
   nameKey: string;
   scriptKey?: string;
-  isNew?: boolean;
   short: string;
 }[] = [
   { value: 'uz-Latn', nameKey: 'locale.names.uzLatn', scriptKey: 'locale.scripts.latin', short: 'UZ' },
@@ -34,7 +34,6 @@ const LOCALES: {
     value: 'uz-New',
     nameKey: 'locale.names.uzNew',
     scriptKey: 'locale.scripts.newLatin',
-    isNew: true,
     short: 'ÖZ',
   },
   { value: 'uz-Cyrl', nameKey: 'locale.names.uzCyrl', scriptKey: 'locale.scripts.cyrillic', short: 'УЗ' },
@@ -42,11 +41,11 @@ const LOCALES: {
   { value: 'en', nameKey: 'locale.names.en', short: 'EN' },
 ];
 
-function ScriptBadge({ label, isNew }: { label: string; isNew?: boolean }) {
+function ScriptBadge({ label }: { label: string }) {
   return (
     <Badge
-      variant={isNew ? 'default' : 'muted'}
-      className="shrink-0 px-1.5 py-0 text-[10px] font-medium leading-4"
+      variant="outline"
+      className="shrink-0 rounded-sm bg-transparent px-1.5 py-0 text-[11px] font-normal leading-4 text-muted-foreground"
     >
       {label}
     </Badge>
@@ -85,7 +84,7 @@ export function LanguageSwitcher({
   if (variant === 'list') {
     return (
       <div role="radiogroup" aria-label={t('locale.title')} className={className}>
-        {LOCALES.map(({ value, nameKey, scriptKey, isNew }) => (
+        {LOCALES.map(({ value, nameKey, scriptKey }) => (
           <button
             key={value}
             type="button"
@@ -95,7 +94,7 @@ export function LanguageSwitcher({
             className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm transition-colors hover:bg-accent"
           >
             <span className="min-w-0 truncate">{t(nameKey)}</span>
-            {scriptKey && <ScriptBadge label={t(scriptKey)} isNew={isNew} />}
+            {scriptKey && <ScriptBadge label={t(scriptKey)} />}
             {locale === value && <Check className="ml-auto size-5 shrink-0 text-primary" />}
           </button>
         ))}
@@ -103,17 +102,19 @@ export function LanguageSwitcher({
     );
   }
 
-  const options = LOCALES.map(({ value, nameKey, scriptKey, isNew }) => (
-    <DropdownMenuItem
-      key={value}
-      onClick={() => void applyLocale(value)}
-      className="gap-2"
+  const options = (itemClass?: string) => (
+    <DropdownMenuRadioGroup
+      value={locale}
+      onValueChange={(value) => void applyLocale(value as Locale)}
     >
-      <span className="min-w-0 truncate">{t(nameKey)}</span>
-      {scriptKey && <ScriptBadge label={t(scriptKey)} isNew={isNew} />}
-      {locale === value && <Check className="ml-auto size-4 shrink-0 text-primary" />}
-    </DropdownMenuItem>
-  ));
+      {LOCALES.map(({ value, nameKey, scriptKey }) => (
+        <DropdownMenuRadioItem key={value} value={value} className={itemClass}>
+          <span className="min-w-0 truncate">{t(nameKey)}</span>
+          {scriptKey && <ScriptBadge label={t(scriptKey)} />}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
 
   if (variant === 'menu') {
     return (
@@ -124,7 +125,7 @@ export function LanguageSwitcher({
           <span className="text-xs text-muted-foreground">{current.short}</span>
         </DropdownMenuSubTrigger>
         <DropdownMenuPortal>
-          <DropdownMenuSubContent className="w-52">{options}</DropdownMenuSubContent>
+          <DropdownMenuSubContent className="w-52">{options()}</DropdownMenuSubContent>
         </DropdownMenuPortal>
       </DropdownMenuSub>
     );
@@ -136,24 +137,27 @@ export function LanguageSwitcher({
         <Button
           variant="ghost"
           size={variant === 'icon' ? 'icon' : 'default'}
+          aria-label={`${t('locale.title')}: ${t(current.nameKey)}`}
           className={cn(
             variant === 'sidebar' &&
               'h-9 w-full justify-start gap-2 rounded-md bg-sidebar-accent px-3 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground',
             variant === 'default' &&
-              'gap-2 rounded-md px-2.5 text-muted-foreground',
+              'gap-2 rounded-md px-2.5 text-muted-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground',
             variant === 'icon' && 'rounded-md text-muted-foreground',
             className,
           )}
         >
           <Globe className="size-4 shrink-0" />
+          {/* To'liq nom, «UZ» emas: uch xil o'zbek yozuvi faqat nomda ajraladi. */}
           {variant !== 'icon' && (
-            <span className="truncate text-sm font-medium">{current.short}</span>
+            <span className="truncate text-sm font-medium">{t(current.nameKey)}</span>
           )}
+          {variant === 'default' && <ChevronDown className="size-3.5 shrink-0" />}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>{t('locale.title')}</DropdownMenuLabel>
-        {options}
+        {options('min-h-10')}
       </DropdownMenuContent>
     </DropdownMenu>
   );

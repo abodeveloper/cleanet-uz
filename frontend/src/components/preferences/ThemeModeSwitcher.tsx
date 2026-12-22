@@ -1,4 +1,4 @@
-import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { useThemeStore, type ThemeMode } from '@/stores/theme-store';
 import { useTranslation } from '@/i18n';
 import { useSavePreference } from '@/modules/auth';
@@ -8,6 +8,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -40,19 +42,6 @@ export function ThemeModeSwitcher({
   if (variant === 'dropdown' || variant === 'menu') {
     const activeMode = MODES.find((m) => m.value === theme) ?? MODES[2];
     const ActiveIcon = activeMode.icon;
-    const options = MODES.map(({ value, icon: Icon, labelKey }) => (
-      <DropdownMenuItem
-        key={value}
-        onClick={() => applyTheme(value)}
-        className="justify-between"
-      >
-        <span className="flex items-center gap-2">
-          <Icon className="size-4" />
-          {t(labelKey)}
-        </span>
-        {theme === value && <Check className="size-4 text-primary" />}
-      </DropdownMenuItem>
-    ));
 
     if (variant === 'menu') {
       // Ichma-ich menyu o'rniga uchta ikonka: bir bosishda almashadi va
@@ -94,14 +83,28 @@ export function ThemeModeSwitcher({
             variant="ghost"
             size="icon"
             title={t(activeMode.labelKey)}
-            className={cn('rounded-md text-muted-foreground', className)}
+            aria-label={`${t('theme.title')}: ${t(activeMode.labelKey)}`}
+            className={cn(
+              'rounded-md text-muted-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground',
+              className,
+            )}
           >
             <ActiveIcon className="size-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuLabel>{t('theme.title')}</DropdownMenuLabel>
-          {options}
+          <DropdownMenuRadioGroup
+            value={theme}
+            onValueChange={(mode) => applyTheme(mode as ThemeMode)}
+          >
+            {MODES.map(({ value, icon: Icon, labelKey }) => (
+              <DropdownMenuRadioItem key={value} value={value} className="min-h-10">
+                <Icon />
+                {t(labelKey)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
     );

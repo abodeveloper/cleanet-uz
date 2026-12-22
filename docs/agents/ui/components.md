@@ -2,7 +2,7 @@
 
 Applies to: `frontend/src/components/common/**`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/pages/audit/AuditLayout.tsx`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
 Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`, `frontend/src/lib/lazy-page.spec.ts`, `frontend/src/lib/load-chunk.spec.ts`
-Last verified: 2026-12-20
+Last verified: 2026-12-22
 
 ## Reuse first, create when needed (owner, 2026-12-18)
 
@@ -326,7 +326,7 @@ app on phones with slow internet. Now a page downloads only its own code and one
   browser's own error page.
 - Wrap every other `import()` of UI code in `loadChunk` too. Guards: `lazy-page.spec.ts`, `load-chunk.spec.ts`.
 
-Phone screens and page help: [phone.md](phone.md).
+Phone screens and page help: [phone.md](phone.md). Login page: [login.md](login.md).
 
 ## Text, separators and tight rows (owner, 2026-12-22)
 - **No «A · B» in titles, names and descriptions.** A page title is one thing («Dazmol»); its section goes into the

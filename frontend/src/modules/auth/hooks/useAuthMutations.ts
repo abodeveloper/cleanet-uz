@@ -29,6 +29,7 @@ function useFinishLogin() {
   };
 }
 
+/** Xato matnini kirish formasi o'zi ko'rsatadi — toast qo'shilsa ikki marta chiqardi. */
 export function useLogin() {
   const finish = useFinishLogin();
 
@@ -39,7 +40,6 @@ export function useLogin() {
       if (isFaceRequired(data)) return;
       finish(data);
     },
-    onError: appToast.fromError,
   });
 }
 
