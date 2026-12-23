@@ -112,6 +112,7 @@ export function CustomerContactCard({ form }: { form: Form }) {
         </Section>
 
         <Section
+          focusKey="workshopLocation"
           title={t('settings.company.contactLinks.mapTitle')}
           hint={t('settings.company.contactLinks.mapHint')}
           action={null}
@@ -186,15 +187,18 @@ function Section({
   title,
   hint,
   action,
+  focusKey,
   children,
 }: {
   title: string;
   hint: string;
+  /** `?focus=` shu bo'lakka olib keladi (`useFocusTarget`). */
+  focusKey?: string;
   action: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-3">
+    <section className="space-y-3" data-focus={focusKey}>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-sm font-medium">{title}</p>

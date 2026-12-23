@@ -1,288 +1,305 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertOctagon,
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronRight,
   CircleDashed,
   ClipboardCheck,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { InfoCallout } from '@/components/common';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { InfoCallout, SectionHeader } from '@/components/common';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import {
-  READINESS_HREF,
-  readinessMissingNames,
+  readinessHref,
   readinessMissingText,
   useReadiness,
   type ReadinessItem,
+  type ReadinessLevel,
 } from '@/modules/readiness';
 
 const LEVEL_ORDER = { blocker: 0, review: 1, optional: 2 } as const;
 
-/** Ko'rsatiladigan ismlar chegarasi — qolgani «+N». */
-const MAX_CHIPS = 6;
-
-type RowTone = 'done' | 'blocker' | 'review' | 'optional';
-
-/**
- * Qator ohangi. Rang faqat IKONKA o'ramida va kichik belgida — butun qator
- * bo'yalmaydi: sahifada boshqa bo'yalgan bloklar bor, ular bilan diqqat
- * uchun kurashmasin (moliya sahifalaridagi vazmin karta uslubi).
- */
-const TONE: Record<RowTone, { icon: LucideIcon; wrap: string }> = {
-  done: {
-    icon: Check,
-    wrap: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400',
-  },
+/** Rang — faqat belgi o'ramida va yetishmayotgan narsaning yozuvida. */
+const TONE: Record<ReadinessLevel, { icon: LucideIcon; wrap: string; text: string }> = {
   blocker: {
     icon: AlertOctagon,
-    wrap: 'bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400',
+    wrap: 'bg-red-500/10 text-red-600 dark:text-red-400',
+    text: 'text-red-700 dark:text-red-400',
   },
   review: {
     icon: CircleDashed,
-    wrap: 'bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400',
+    wrap: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+    text: 'text-amber-800 dark:text-amber-400',
   },
   optional: {
     icon: Sparkles,
     wrap: 'bg-muted text-muted-foreground',
+    text: 'text-muted-foreground',
   },
 };
 
-const toneOf = (item: ReadinessItem): RowTone =>
-  item.done ? 'done' : item.level;
+/** Ro'yxatning bo'laklari — karta va sozlamalardagi qator uchun bitta. */
+function readinessParts(all: ReadinessItem[]) {
+  const items = [...all].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
+  const counted = items.filter((i) => i.level !== 'optional');
+  // Bajarilganlar — faqat progressga kiradiganlar: chiziqdagi yashil bo'laklar
+  // bilan bir sanoq, ixtiyoriylar qo'shilsa ikki xil son chiqardi.
+  const done = counted.filter((i) => i.done);
+  const pending = counted.filter((i) => !i.done);
+  return {
+    done,
+    pending,
+    optional: items.filter((i) => !i.done && i.level === 'optional'),
+    blockers: pending.filter((i) => i.level === 'blocker'),
+  };
+}
 
 /**
- * Rahbarga korxonaning ISHGA TAYYORLIGI. Hammasi tayyor bo'lsa karta
- * butunlay yo'qoladi — doim turadigan banner shovqinga aylanardi.
+ * Bosh sahifadagi to'liq ro'yxat. Hammasi tayyor bo'lsa karta butunlay
+ * yo'qoladi — doim turadigan banner shovqinga aylanardi.
  *
- * Nima sozlanganini BAZA aytadi: bandni yopadigan tugma yo'q, har bandda
- * yagona amal — «Sozlash» (tegishli sahifaga olib boradi).
+ * Nima sozlanganini BAZA aytadi: bandni yopadigan tugma yo'q, har qatorda
+ * yagona amal — kerakli joyni ochish.
  */
 export function ReadinessCard() {
   const { t } = useTranslation();
-  const { data, isError, error, refetch, isFetching } = useReadiness(true);
-  const [showDone, setShowDone] = useState(false);
-
+  const query = useReadiness(true);
   // Xato — indamay yo'qolmaydi. Ilgari javob kelmasa karta umuman
   // chizilmasdi va productionda «Ishga tayyorlik» nega yo'qligini bilib
   // bo'lmadi: rahbar hech narsa sozlanmagan korxonani «tayyor» deb o'ylardi.
-  if (isError) {
-    const raw = error instanceof Error ? error.message : '';
-    return (
-      <InfoCallout
-        tone="warning"
-        title={t('readiness.loadFailed')}
-      >
-        <span className="block">
-          {raw && raw !== 'READINESS_BAD_RESPONSE' ? raw : t('readiness.loadFailedHint')}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="mt-2"
-          disabled={isFetching}
-          onClick={() => void refetch()}
-        >
-          {t('readiness.retry')}
-        </Button>
-      </InfoCallout>
-    );
-  }
+  if (query.isError) return <ReadinessError query={query} />;
+  const { data } = query;
   if (!data || data.done === data.total) return null;
 
-  const items = [...data.items].sort(
-    (a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level],
-  );
-  const counted = items.filter((i) => i.level !== 'optional');
-  const pending = counted.filter((i) => !i.done);
-  const optional = items.filter((i) => !i.done && i.level === 'optional');
-  // Bajarilganlar — faqat progressga kiradiganlar: tepadagi «4 / 6» bilan
-  // bir sanoq. Ixtiyoriylar ham qo'shilganda «4 / 6» ostida «Bajarilganlar
-  // (6)» turib, bir kartada ikki xil son chiqardi.
-  const done = counted.filter((i) => i.done);
-
+  const { done, blockers, pending } = readinessParts(data.items);
+  const missing = pending.length - blockers.length;
   return (
     <Card>
-      <CardContent className="space-y-5 p-5 sm:p-6">
-        <div className="flex items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <ClipboardCheck className="size-6" />
-          </span>
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">
-              {t('readiness.title')}
-            </p>
-            <p className="text-3xl font-bold tabular-nums tracking-tight">
-              {data.done}
-              <span className="text-muted-foreground/60"> / {data.total}</span>
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {data.blockersLeft > 0
-                ? t('readiness.subtitleBlocked', { count: data.blockersLeft })
-                : t('readiness.subtitle')}
-            </p>
-            {/* Har band — bitta bo'lak: qaysi biri qolgani bir qarashda. */}
-            <div className="flex gap-1 pt-2" aria-hidden>
-              {counted.map((item) => (
-                <span
-                  key={item.key}
-                  className={cn(
-                    'h-1.5 flex-1 rounded-full',
-                    item.done
-                      ? 'bg-primary'
-                      : item.level === 'blocker'
-                        ? 'bg-red-400/70 dark:bg-red-500/60'
-                        : 'bg-muted-foreground/20',
-                  )}
-                />
-              ))}
-            </div>
-          </div>
+      <SectionHeader
+        icon={ClipboardCheck}
+        title={t('readiness.title')}
+        description={
+          blockers.length === 0
+            ? t('readiness.summary.missing', { count: missing })
+            : missing === 0
+              ? t('readiness.summary.blocked', { count: blockers.length })
+              : t('readiness.summary.both', { count: blockers.length, missing })
+        }
+      >
+        {/* Har band — bitta bo'lak: nechtasi qolgani bir qarashda. */}
+        <div className="flex max-w-md gap-1" aria-hidden>
+          {[...done, ...pending].map((item) => (
+            <span
+              key={item.key}
+              className={cn(
+                'h-1.5 flex-1 rounded-full',
+                item.done
+                  ? 'bg-primary'
+                  : item.level === 'blocker'
+                    ? 'bg-red-500'
+                    : 'bg-muted-foreground/20',
+              )}
+            />
+          ))}
         </div>
-
-        {pending.length > 0 && (
-          <ul className="divide-y divide-border/60 rounded-xl border border-border/60">
-            {pending.map((item) => (
-              <ReadinessRow key={item.key} item={item} />
-            ))}
-          </ul>
-        )}
-
-        {optional.length > 0 && (
-          <div className="space-y-2">
-            <p className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t('readiness.level.optional')}
-            </p>
-            <ul className="divide-y divide-border/60 rounded-xl border border-dashed border-border/80">
-              {optional.map((item) => (
-                <ReadinessRow key={item.key} item={item} />
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {done.length > 0 && (
-          <div className="space-y-2">
-            <button
-              type="button"
-              aria-expanded={showDone}
-              className="inline-flex items-center gap-1.5 rounded-md px-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-              onClick={() => setShowDone((v) => !v)}
-            >
-              <ChevronDown
-                className={cn(
-                  'size-4 transition-transform',
-                  showDone && 'rotate-180',
-                )}
-              />
-              {t('readiness.showDone', { count: done.length })}
-            </button>
-            {showDone && (
-              <ul className="grid gap-x-6 gap-y-1.5 px-1 sm:grid-cols-2">
-                {done.map((item) => (
-                  <li
-                    key={item.key}
-                    className="flex items-center gap-2 text-sm text-muted-foreground"
-                  >
-                    <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span className="truncate">
-                      {t(`readiness.items.${item.key}.title`)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+      </SectionHeader>
+      <CardContent>
+        <ReadinessList items={data.items} />
       </CardContent>
     </Card>
   );
 }
 
-function ReadinessRow({ item }: { item: ReadinessItem }) {
+/**
+ * Sozlamalar tepasidagi BITTA qator: menyudagi qizil son shu yerga olib keladi.
+ * To'liq karta bu yerda telefonda bir ekrandan oshib, sozlamaning o'zini
+ * pastga surardi (egasi, 2026-12-23) — ro'yxat bosilganda ochiladi.
+ */
+export function ReadinessLine() {
   const { t } = useTranslation();
-  const tone = TONE[toneOf(item)];
-  const Icon = tone.icon;
-  const blocker = item.level === 'blocker';
-  const chips = missingChips(item, t);
-  // Chipsiz yetishmovchilik (aloqa maydoni, kassalar) — yorliqli jumla bilan.
-  const note = chips.length ? null : readinessMissingText(item, t);
+  const query = useReadiness(true);
+  const [open, setOpen] = useState(false);
+  if (query.isError) return <ReadinessError query={query} />;
+  const { data } = query;
+  if (!data || data.done === data.total) return null;
 
+  const { blockers, pending } = readinessParts(data.items);
+  const text =
+    blockers.length === 1
+      ? t(`readiness.line.${blockers[0].key}`)
+      : blockers.length > 1
+        ? t('readiness.line.blocked', { count: blockers.length })
+        : t('readiness.line.missing', { count: pending.length });
   return (
-    <li className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
-      <div className="flex min-w-0 flex-1 items-start gap-3">
+    <div className="rounded-lg bg-card shadow-[var(--shadow-card)]">
+      <div className="flex min-h-14 items-center gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-4">
         <span
+          aria-hidden
           className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-lg',
-            tone.wrap,
+            'size-2.5 shrink-0 rounded-full',
+            blockers.length > 0 ? 'bg-red-500' : 'bg-amber-500',
           )}
+        />
+        <p className="min-w-0 flex-1 text-sm">
+          <span className="font-semibold max-sm:block">{t('readiness.title')}:</span> {text}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
         >
-          <Icon className="size-[18px]" />
-        </span>
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="text-sm font-semibold">
-              {t(`readiness.items.${item.key}.title`)}
-            </p>
-            {blocker && (
-              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-400/12 dark:text-red-400">
-                {t('readiness.level.blocker')}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t(`readiness.items.${item.key}.hint`)}
-          </p>
-          {note && <p className="text-sm font-medium">{note}</p>}
-          {chips.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {chips.map((chip) => (
-                <span
-                  key={chip}
-                  className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium"
-                >
-                  {chip}
-                </span>
+          {t(open ? 'readiness.actions.collapse' : 'readiness.actions.expand')}
+          <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
+        </Button>
+      </div>
+      {open ? (
+        <div className="border-t border-border/70 px-3 py-4 sm:px-4">
+          {/* Yig'iladi: kerakli maydon ko'pincha shu sahifaning o'zida. */}
+          <ReadinessList items={data.items} onNavigate={() => setOpen(false)} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ReadinessError({ query }: { query: ReturnType<typeof useReadiness> }) {
+  const { t } = useTranslation();
+  const raw = query.error instanceof Error ? query.error.message : '';
+  return (
+    <InfoCallout tone="warning" title={t('readiness.loadFailed')}>
+      <span className="block">
+        {raw && raw !== 'READINESS_BAD_RESPONSE' ? raw : t('readiness.loadFailedHint')}
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="mt-2"
+        disabled={query.isFetching}
+        onClick={() => void query.refetch()}
+      >
+        {t('readiness.retry')}
+      </Button>
+    </InfoCallout>
+  );
+}
+
+function ReadinessList({ items, onNavigate }: { items: ReadinessItem[]; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  const { pending, optional, done } = readinessParts(items);
+  return (
+    <>
+      <div className="divide-y divide-border/60">
+        {pending.map((item) => (
+          <ReadinessRow key={item.key} item={item} onNavigate={onNavigate} />
+        ))}
+      </div>
+      <div className="mt-3 divide-y divide-border/60 border-t border-border/60">
+        {optional.length > 0 ? (
+          <Fold label={t('readiness.showOptional', { count: optional.length })}>
+            <div className="divide-y divide-border/60 pb-3">
+              {optional.map((item) => (
+                <ReadinessRow key={item.key} item={item} onNavigate={onNavigate} />
               ))}
             </div>
-          )}
-        </div>
+          </Fold>
+        ) : null}
+        {done.length > 0 ? (
+          <Fold label={t('readiness.showDone', { count: done.length })}>
+            <ul className="grid gap-x-6 gap-y-2 pb-3 pt-1 sm:grid-cols-2">
+              {done.map((item) => (
+                <li key={item.key} className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <Check className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  {t(`readiness.items.${item.key}.title`)}
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        ) : null}
       </div>
-      <Button
-        size="sm"
-        // To'siq — asosiy amal; qolganlari shoshilinch emas.
-        variant={blocker ? 'default' : 'outline'}
-        className="w-full shrink-0 sm:w-auto"
-        asChild
+    </>
+  );
+}
+
+function Fold({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="last:-mb-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex min-h-10 w-full items-center justify-between gap-3 rounded-md text-left text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+        onClick={() => setOpen(!open)}
       >
-        <Link to={READINESS_HREF[item.key]}>
-          {t('readiness.actions.open')}
-          <ArrowRight className="size-3.5" />
-        </Link>
-      </Button>
-    </li>
+        {label}
+        <ChevronDown className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open ? children : null}
+    </div>
   );
 }
 
 /**
- * Yetishmayotgan nomlar — alohida CHIP: vergul bilan sanalgan uzun qatorda
- * ism ko'zga ilinmasdi. Ko'p bo'lsa oxirida «+N».
+ * Butun qator — bitta havola. Sabab faqat ishni to'xtatadigan bandda
+ * yoziladi: har qatorda uzun izoh bo'lganda muhimi ajralmasdi.
  */
-function missingChips(
-  item: ReadinessItem,
-  t: (key: string, params?: Record<string, string | number>) => string,
-): string[] {
-  // Aloqa maydoni va kassa — yolg'iz chip («manzil») nima ekanini aytmaydi,
-  // ular «Kiritilmagan: …» jumlasi bilan chiqadi.
-  if (item.key === 'profile' || item.key === 'opening_balance') return [];
-  const names = readinessMissingNames(item, t);
-  if (names.length <= MAX_CHIPS) return names;
-  return [...names.slice(0, MAX_CHIPS), `+${names.length - MAX_CHIPS}`];
+function ReadinessRow({ item, onNavigate }: { item: ReadinessItem; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  const { icon: Icon, wrap, text } = TONE[item.level];
+  const blocker = item.level === 'blocker';
+  const missing = readinessMissingText(item, t);
+  const noCashier = item.key === 'cashier';
+  return (
+    <Link
+      to={readinessHref(item)}
+      onClick={onNavigate}
+      className={cn(
+        'group flex items-center gap-3 rounded-md py-3 outline-none first:pt-0 focus-visible:ring-2 focus-visible:ring-ring/60',
+        blocker && 'max-sm:flex-wrap',
+      )}
+    >
+      <span className={cn('flex size-8 shrink-0 items-center justify-center self-start rounded-lg', wrap)}>
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1 text-sm">
+        <span className="block font-medium">
+          {t(noCashier ? 'readiness.noCashier' : `readiness.items.${item.key}.title`)}
+        </span>
+        {missing ? (
+          <span className={cn('block break-words first-letter:uppercase', text)}>{missing}</span>
+        ) : null}
+        {blocker ? (
+          <span className={cn('block', missing ? 'text-muted-foreground' : text)}>
+            {t(`readiness.why.${item.key}`)}
+          </span>
+        ) : item.level === 'optional' ? (
+          <span className={cn('block', text)}>{t(`readiness.items.${item.key}.hint`)}</span>
+        ) : null}
+      </span>
+      <span
+        className={cn(
+          buttonVariants({ variant: blocker ? 'default' : 'outline', size: 'sm' }),
+          'shrink-0',
+          // To'siq — asosiy amal, telefonda ham tugma; qolganlarida strelka.
+          blocker ? 'max-sm:h-10 max-sm:w-full' : 'group-hover:bg-muted max-sm:hidden',
+        )}
+      >
+        {t(noCashier ? 'readiness.actions.addCashier' : 'readiness.actions.open')}
+        <ArrowRight className="size-3.5" />
+      </span>
+      {blocker ? null : (
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground sm:hidden" />
+      )}
+    </Link>
+  );
 }

@@ -66,7 +66,7 @@ export function MoneyOpeningDialog({
               className="h-11 text-lg font-semibold tabular-nums"
             />
           </div>
-          <InfoCallout tone="info">{t('cashboxes.opening.hint')}</InfoCallout>
+          <InfoCallout tone="info">{t(place?.openingConfirmed === false ? 'cashboxes.opening.hintFirst' : 'cashboxes.opening.hint')}</InfoCallout>
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>

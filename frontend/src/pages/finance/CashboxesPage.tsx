@@ -24,6 +24,7 @@ import {
 import { ConfirmDialog, LoadingState, PageHeader } from "@/components/common";
 import { LedgerHealth } from "@/components/finance/LedgerHealth";
 import { MoneyCardDialog } from "@/components/finance/MoneyCardDialog";
+import { MoneyOpeningDialog } from "@/components/finance/MoneyOpeningDialog";
 import { MoneyTransferDialog } from "@/components/finance/MoneyTransferDialog";
 import {
   isCashPlace,
@@ -39,6 +40,7 @@ import {
   heroPrimaryButton,
   heroSecondaryButton,
 } from "@/components/finance/MoneyHero";
+import { useUrlAction } from "@/hooks/useUrlAction";
 import { useAuthStore } from "@/stores/auth-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,8 +109,17 @@ export function CashboxesPage() {
   const role = useAuthStore((s) => s.user?.role);
   const isAdmin = role === "company_admin";
   const addBank = useAddBank();
+  const [openingId, setOpeningId] = useState<string | null>(null);
 
   const sorted = sortMoneyPlaces(places ?? []);
+  // «Ishga tayyorlik» dan: boshlang'ich puli kiritilmagan birinchi kassaning
+  // oynasi. Bu amal kassa sahifasidagi «⋯» ichida — rahbar uni topa olmasdi.
+  useUrlAction("opening", isAdmin && !!places, () =>
+    setOpeningId(
+      sorted.find((p) => isCashPlace(p.kind) && p.openingConfirmed === false)
+        ?.id ?? null,
+    ),
+  );
   const incoming = pending.filter((tr) => tr.canConfirm);
   const canSendAny = sorted.some(
     (p) => (p.canTransferFrom ?? p.canSend) && p.kind !== "click",
@@ -359,6 +370,10 @@ export function CashboxesPage() {
         toId={dialog?.toId ?? null}
       />
       <RejectDialog transfer={rejecting} onClose={() => setRejecting(null)} />
+      <MoneyOpeningDialog
+        place={sorted.find((p) => p.id === openingId) ?? null}
+        onClose={() => setOpeningId(null)}
+      />
       <MoneyCardDialog
         open={!!newPlace}
         onOpenChange={(o) => !o && setNewPlace(null)}
