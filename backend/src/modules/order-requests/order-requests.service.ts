@@ -1028,9 +1028,11 @@ export class OrderRequestsService {
       COUNT(*) FILTER (WHERE ((${inboxViewWhere('waiting', '$2::uuid')} OR ${inboxViewWhere('due', '$2::uuid')}) AND ${mine})
                          OR (${inboxViewWhere('waiting', '$2::uuid')} AND ${unowned})) AS b_mine`;
     const [row]: Record<string, string>[] = await this.repo.query(
+      // Hamma son faqat ochiqlardan: yopilgan murojaatlar uchun og'ir ichki
+      // so'rovlar bekorga hisoblanib, sahifa 1 soniyada javob berardi (2026-12-23).
       `SELECT ${viewSql}, ${scopeSql}, ${channelSql}, ${badgeSql}
          ${INBOX_FROM}
-        WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)`,
+        WHERE r.company_id = $1 AND r.status = 'pending' AND ($2::uuid IS NULL OR true)`,
       opts.scopeParams ?? [companyId, userId],
     );
     const operatorLike = opts.role === UserRole.OPERATOR;

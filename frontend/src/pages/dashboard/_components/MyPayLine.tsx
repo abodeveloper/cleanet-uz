@@ -26,7 +26,7 @@ export function MyPayLine() {
           {data ? (
             <span className="mt-0.5 block break-words text-sm leading-snug text-muted-foreground">
               {t('myLeads.pay.parts', { base: formatMoney(data.baseAmount), work: formatMoney(data.variableAmount) })}{' '}
-              {t('dashboard.myStats.estHint')}
+              {t('dashboard.myStats.estHint')}.
             </span>
           ) : null}
         </span>

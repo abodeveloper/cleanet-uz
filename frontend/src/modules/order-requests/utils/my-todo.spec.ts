@@ -14,7 +14,7 @@ const lead = (id: string, over: Partial<InboxItem> = {}) =>
 const isToday = (iso: string) => iso.startsWith('2026-12-23');
 
 describe('operatorning «Hozir qilish kerak» ro‘yxati', () => {
-  it('kutayotganlar, vaqti o‘tganlar (eng uzog‘i tepada), bugungi kelgusilar', () => {
+  it('eng uzoq kutgani tepada, bugungi kelgusilar oxirida, ertangisi yo‘q', () => {
     const rows = myTodoRows(
       {
         waiting: [lead('w')],
@@ -26,9 +26,9 @@ describe('operatorning «Hozir qilish kerak» ro‘yxati', () => {
       },
       isToday,
     );
-    expect(rows.map((r) => r.item.id)).toEqual(['w', 'd1', 'd2', 'l']);
-    expect(myTodoSince(rows[0]!)).toBe('2026-12-23T05:00:00Z');
-    expect(myTodoSince(rows[1]!)).toBe('2026-12-22T06:00:00Z');
+    expect(rows.map((r) => r.item.id)).toEqual(['d1', 'w', 'd2', 'l']);
+    expect(myTodoSince(rows[0]!)).toBe('2026-12-22T06:00:00Z');
+    expect(myTodoSince(rows[1]!)).toBe('2026-12-23T05:00:00Z');
   });
 
   it('amal: yozishmada — yozish, raqami bor — qo‘ng‘iroq, raqamsiz — ochish', () => {

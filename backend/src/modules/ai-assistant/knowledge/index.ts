@@ -573,6 +573,13 @@ Qisqa ID (masalan 1055-1): buyum yorlig‘idagi kod — ro‘yxat va buyum
 tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
 /tasks — haydovchida «Hozir»: hozirgi ish, mashinasidagi buyurtmalar va keyingi manzillar; /tasks/plan — «Reja»: bugungi reys, keyingi kunlar, vaqtsiz buyurtmalar va korxona navbati. Bosh sahifa ulardan alohida.
 /my-work — «Natijalarim»: o‘z bajarilgan ishlari tarixi va statistika (KPI).
+  Operator va menejerda bu sahifa boshqacha: murojaatlarga javobi (olgan
+  murojaati, buyurtma bo‘lgani, birinchi javob vaqti, vaqtida qilinmagan
+  qo‘ng‘iroqlar — oldingi davr va jamoa o‘rtachasi bilan), «Hozir qilish kerak»
+  (o‘zini kutayotgan mijozlar, qo‘ng‘iroq yoki yozish tugmasi bilan), haftalar
+  bo‘yicha javob tezligi, nega buyurtma bo‘lmagani va operator o‘zi ochgan
+  buyurtmalar (kunlar bo‘yicha ham). Hamkasblar ismi ko‘rinmaydi. Operatorning
+  bosh sahifasida shuning qisqasi — «Bugungi ishim».
 `.trim(),
   },
   {

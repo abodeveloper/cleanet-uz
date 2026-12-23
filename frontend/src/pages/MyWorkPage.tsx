@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Activity, CheckCircle2, RotateCcw, Trophy, Truck } from 'lucide-react';
 import { IncentiveProgressCard } from '@/components/incentives/IncentiveProgressCard';
 import { MyRewashCard } from '@/components/payroll/MyRewashCard';
@@ -10,6 +10,7 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
 } from '@/components/common';
+import { DateRangeFilter, type DateRangeValue } from '@/components/common/DateRangeFilter';
 import { cn } from '@/lib/utils';
 import { MyWorkStatsPanel } from './me/MyWorkStatsPanel';
 import { OperatorResults } from './me/OperatorResults';
@@ -142,6 +143,7 @@ export function MyWorkPage() {
   const field = isFieldRole(role) && !onlyWorks;
   // Murojaat bilan ishlaydiganlar: natijasi — javob tezligi va buyurtma.
   const leads = role === 'operator' || role === 'manager';
+  const [leadRange, setLeadRange] = useState<DateRangeValue>({ period: 'thisMonth', dateFrom: '', dateTo: '' });
   const { data: incentives } = useIncentiveProgress();
   const views = useMemo(
     () =>
@@ -181,6 +183,11 @@ export function MyWorkPage() {
                 : doneDescription
         }
         icon={Activity}
+        action={
+          leads && view === 'stats' ? (
+            <DateRangeFilter value={leadRange} onChange={setLeadRange} variant="solid" />
+          ) : undefined
+        }
       />
       {views.length > 1 ? (
         <Tabs value={view} onValueChange={(v) => setView(v as MyWorkView)}>
@@ -200,7 +207,7 @@ export function MyWorkPage() {
         </Tabs>
       ) : null}
       {view === 'stats' && leads ? (
-        <OperatorResults />
+        <OperatorResults range={leadRange} />
       ) : view === 'stats' ? (
         <MyWorkStatsPanel />
       ) : view === 'incentives' ? (

@@ -1,8 +1,16 @@
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CHART_PALETTE } from '@/components/charts/palette';
 import { useTranslation } from '@/i18n';
-import { cn } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
 import { minutesText } from './minutes-text';
+
+const STEPS = [10, 15, 30, 60, 120, 240, 480, 1440];
+
+/** O'q belgilari yaxlit vaqtda: «1 soat 20 daq» ikki qatorga bo'linib ketardi. */
+function speedTicks(max: number): number[] {
+  const step = STEPS.find((s) => max / s <= 4) ?? Math.ceil(max / 4 / 1440) * 1440;
+  return Array.from({ length: Math.max(1, Math.ceil(max / step)) + 1 }, (_, i) => i * step);
+}
 
 /**
  * Birinchi javob vaqti hafta bo'yicha: ustun — xodim, punktir — jamoa.
@@ -24,6 +32,7 @@ export function WeeklySpeedChart({
     team: w.team,
   }));
   const hasTeam = rows.some((r) => r.team != null);
+  const ticks = speedTicks(Math.max(0, ...rows.flatMap((r) => [r.mine ?? 0, r.team ?? 0])));
   return (
     <div className={cn(CHART_PALETTE, 'space-y-2')}>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -46,8 +55,16 @@ export function WeeklySpeedChart({
             tickLine={false}
             axisLine={false}
             tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
-            tickFormatter={(v: number) => (v === 0 ? '0' : minutesText(v, t))}
-            width={64}
+            ticks={ticks}
+            domain={[0, ticks[ticks.length - 1]]}
+            tickFormatter={(v: number) =>
+              v === 0
+                ? '0'
+                : v < 60
+                  ? t('reports.leadFunnel.minutes', { count: v })
+                  : t('reports.leadFunnel.hours', { count: formatNumber(v / 60) })
+            }
+            width={60}
           />
           <Tooltip
             cursor={{ fill: 'var(--chart-grid)', opacity: 0.35 }}

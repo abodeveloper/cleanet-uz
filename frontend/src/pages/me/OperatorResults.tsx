@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { LoadingState } from '@/components/common';
-import { DateRangeFilter, type DateRangeValue } from '@/components/common/DateRangeFilter';
+import type { DateRangeValue } from '@/components/common/DateRangeFilter';
 import { HintedLabel } from '@/components/common/HintedLabel';
 import { GrowthPill } from '@/components/charts';
 import { WeeklySpeedChart } from '@/components/customer-results/WeeklySpeedChart';
@@ -31,18 +31,14 @@ const pct = (part: number, total: number) => (total > 0 ? `${Math.round((part / 
  * xulosa → hozir kim kutyapti → javob tezligi va sabablar → o'zi ochgan
  * buyurtmalar. Murojaat raqamlari rahbar ko'radigani bilan bir hisobdan.
  */
-export function OperatorResults() {
-  const [range, setRange] = useState<DateRangeValue>({ period: 'thisMonth', dateFrom: '', dateTo: '' });
+export function OperatorResults({ range }: { range: DateRangeValue }) {
   const leads = useMyLeadResults(range).data;
   const work = useMyWorkforceDetail(range).data;
   return (
     <div className="space-y-6">
-      <div className="flex sm:justify-end">
-        <DateRangeFilter value={range} onChange={setRange} variant="solid" />
-      </div>
       {leads ? <Verdict data={leads} /> : <LoadingState kind="data" />}
       <MyTodoList />
-      {leads ? (
+      {leads && leads.kpi.took + leads.kpi.contacted > 0 ? (
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <WeeklySpeed data={leads} />
           <LossReasons data={leads} />
@@ -65,12 +61,12 @@ function Verdict({ data }: { data: MyLeadReport }) {
   const empty = kpi.took + kpi.contacted === 0;
   const count = (n: number) => t(`${K}.count`, { count: formatNumber(n) });
   const text = empty
-    ? [t(`${K}.empty`)]
+    ? []
     : [
         t(`${K}.line`, { contacted: kpi.contacted, converted: kpi.converted }),
         kpi.medianFirstContactMin == null
           ? null
-          : hasPrev && previous.medianFirstContactMin != null
+          : hasPrev && previous.medianFirstContactMin != null && previous.medianFirstContactMin !== kpi.medianFirstContactMin
             ? t(`${K}.speedPrev`, {
                 time: time(kpi.medianFirstContactMin),
                 prev: time(previous.medianFirstContactMin),
@@ -125,7 +121,7 @@ function Verdict({ data }: { data: MyLeadReport }) {
           </span>
         ) : null}
       </div>
-      <p className="mt-1.5 max-w-[80ch] text-sm text-foreground/80">{text.filter(Boolean).join(' ')}</p>
+      {text.length ? <p className="mt-1.5 max-w-[80ch] text-sm text-foreground/80">{text.filter(Boolean).join(' ')}</p> : null}
       {empty ? null : (
         <dl className="mt-4 grid grid-cols-2 border-t border-divider lg:grid-cols-4 [&>*:nth-child(even)]:border-l [&>*:nth-child(even)]:pl-3.5 [&>*:nth-child(n+3)]:max-lg:border-t [&>*]:border-divider lg:[&>*:nth-child(n+2)]:border-l lg:[&>*:nth-child(n+2)]:pl-5">
           {stats.map((s) => (

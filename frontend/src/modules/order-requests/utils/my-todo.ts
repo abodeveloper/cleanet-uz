@@ -12,7 +12,7 @@ const CHAT_SOURCES = ['instagram', 'bot_chat'];
 
 /**
  * Operatorning «Hozir qilish kerak» ro'yxati — «Murojaatlar → Meniki» dagi
- * holatlardan: javob kutayotganlar, vaqti kelgan qo'ng'iroqlar, bugungi qo'ng'iroqlar.
+ * holatlardan: javob kutayotganlar va vaqti o'tgan qo'ng'iroqlar, keyin bugungi qo'ng'iroqlar.
  */
 export function myTodoRows(
   lists: Partial<Record<MyTodoKind, InboxItem[]>>,
@@ -31,9 +31,11 @@ export function myTodoRows(
             : 'open',
   });
   const at = (i: InboxItem) => new Date(i.callbackAt ?? 0).getTime();
+  const urgent = [...(lists.waiting ?? []).map(row('waiting')), ...(lists.due ?? []).map(row('due'))];
+  const since = (r: MyTodoRow) => new Date(myTodoSince(r) ?? 0).getTime();
   return [
-    ...(lists.waiting ?? []).map(row('waiting')),
-    ...[...(lists.due ?? [])].sort((a, b) => at(a) - at(b)).map(row('due')),
+    // Turidan qat'i nazar eng uzoq kutgani tepada.
+    ...urgent.sort((a, b) => since(a) - since(b)),
     ...(lists.later ?? [])
       .filter((i) => i.callbackAt && isToday(i.callbackAt))
       .sort((a, b) => at(a) - at(b))

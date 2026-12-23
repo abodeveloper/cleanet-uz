@@ -21,8 +21,7 @@ export function MyLeadsTodayCard() {
   const month = useMyLeadResults(MONTH).data?.kpi;
   const { rows, now, isLoading } = useMyTodo();
   const waiting = rows.filter((r) => r.kind !== 'later');
-  // Eng uzoq kutgani — ro'yxat turlar bo'yicha tartiblangan, vaqt bo'yicha emas.
-  const oldest = [...waiting].sort((a, b) => (myTodoSince(a) ?? '').localeCompare(myTodoSince(b) ?? ''))[0];
+  const oldest = waiting[0];
   const since = oldest ? myTodoSince(oldest) : null;
   const facts = [
     { key: 'took', value: today ? t('myLeads.count', { count: today.took }) : '—' },

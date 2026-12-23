@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { cn } from '@/lib/utils';
+import { lowerFirst } from '@/modules/text/join-text';
 import { myTodoSince, requestDisplayName, useMyTodo, type MyTodoRow, type OrderRequest } from '@/modules/order-requests';
 
 const K = 'myLeads.todo';
@@ -82,7 +83,7 @@ function TodoRow({ row, now, onCall }: { row: MyTodoRow; now: number; onCall: ()
   const time = since
     ? formatDurationMinutes(Math.max(1, Math.round((now - new Date(since).getTime()) / 60_000)), t)
     : '';
-  const at = item.callbackAt ? formatDateTime(item.callbackAt) : '';
+  const at = item.callbackAt ? lowerFirst(formatDateTime(item.callbackAt)) : '';
   const Icon = kind === 'later' ? Clock : ICON[action];
   const known = ['instagram', 'bot_chat', 'telegram', 'missed_call'].includes(item.source);
   return (
