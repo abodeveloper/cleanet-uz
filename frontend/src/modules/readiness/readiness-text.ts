@@ -39,6 +39,12 @@ export function readinessMissingNames(
   }
 }
 
+/** «telefon va manzil», uchtadan boshlab «a, b va c». */
+const joinAnd = (names: string[], t: Translate) =>
+  names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} ${t('readiness.missing.and')} ${names[names.length - 1]}`;
+
 /**
  * «Nima yetishmayapti» — ismlar/nomlar yoki son. Sof funksiya (UI import
  * qilmaydi): web va mobil bitta bandni bir xil o'qisin.
@@ -52,12 +58,12 @@ export function readinessMissingText(
     return t('readiness.missing.modes', { list: names.join(', ') });
   }
   if (item.key === 'profile' && names.length) {
-    return t('readiness.missing.profile', { list: names.join(', ') });
+    return t('readiness.missing.profile', { list: joinAnd(names, t) });
   }
   if (item.key === 'opening_balance') {
     // Eski server faqat sonni yuboradi (`missing` bo'sh).
     if (names.length) {
-      return t('readiness.missing.places', { list: names.join(', ') });
+      return t('readiness.missing.places', { list: joinAnd(names, t) });
     }
     if (item.count > 0) {
       return t('readiness.missing.cashboxes', { count: item.count });

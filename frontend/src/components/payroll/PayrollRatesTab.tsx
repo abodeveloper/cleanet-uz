@@ -166,7 +166,7 @@ function ServiceRatesPanel({
     );
   }
 
-  const missing = rows.filter((row) => {
+  const isMissing = (row: ServiceRateRow) => {
     const fields = rateFieldsForScope(row.fulfillmentScope);
     if (fields.washer && !Number(rateValue(edits, row, 'washerRate'))) {
       return true;
@@ -182,7 +182,8 @@ function ServiceRatesPanel({
       return true;
     }
     return false;
-  }).length;
+  };
+  const missing = rows.filter(isMissing).length;
 
   const closedWorkshopLabel = t('payrollSettings.rateWorkshopOnly');
   const closedOnSiteLabel = t('payrollSettings.rateOnSiteOnly');
@@ -225,6 +226,7 @@ function ServiceRatesPanel({
                 return (
                   <tr
                     key={row.serviceId}
+                    data-focus={isMissing(row) ? 'service_rates' : undefined}
                     className="border-b border-border/70 last:border-b-0 hover:bg-muted/30"
                   >
                     <td className="px-3.5 py-2.5 align-middle">

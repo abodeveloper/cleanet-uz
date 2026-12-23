@@ -71,6 +71,7 @@ import {
   segmentTabsTrigger,
 } from '@/components/common/segment-tabs';
 import { formatMinuteOfDay, weekdaysText } from '@/modules/attendance';
+import { useUrlAction } from '@/hooks/useUrlAction';
 
 export function UsersPage() {
   const { t } = useTranslation();
@@ -135,6 +136,13 @@ export function UsersPage() {
       role: 'operator',
       startedOn: todayIso(),
     },
+  });
+
+  // «Ishga tayyorlik» dan: «Kassir qo'shish» — oyna kerakli rol bilan ochiladi.
+  useUrlAction('add', isAdmin, (role) => {
+    if (role !== 'cashier' && role !== 'driver') return;
+    form.setValue('role', role);
+    setModalOpen(true);
   });
 
   // «Yuz orqali kirish» yoqilgan bo'lsa yuzi yo'q xodim KIRA OLMAYDI — bu

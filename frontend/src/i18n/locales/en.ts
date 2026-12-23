@@ -5649,17 +5649,34 @@ export const en: TranslationSchema = {
     loadFailedHint: 'The server returned an unexpected response. Reload the page; if it keeps happening, tell your administrator.',
     retry: 'Try again',
     title: 'Setup readiness',
-    subtitle: 'Until these are filled in, some numbers will be wrong',
-    subtitleBlocked: 'Until {{count}} item(s) are set up, the system stops work at that point',
+    showOptional: 'Optional extras ({{count}})',
+    noCashier: 'No cashier',
     progress: '{{done}} / {{total}} ready',
-    showDone: 'Completed ({{count}})',
-    level: {
-      blocker: 'blocks work',
-      review: 'Missing data',
-      optional: 'Optional',
+    showDone: 'Ready ({{count}})',
+    summary: {
+      missing: '{{count}} not filled in. Without them some numbers will be wrong.',
+      blocked: 'Stopping work: {{count}}.',
+      both: 'Stopping work: {{count}}, also not filled in: {{missing}}.',
+    },
+    line: {
+      missing: '{{count}} not filled in',
+      blocked: '{{count}} stopping work',
+      cashier: 'no cashier, work is stopped',
+      services: 'no priced service, orders cannot be opened',
+      pay_plans: 'staff without pay set cannot start work',
+      service_rates: 'work cannot start on a service without a rate',
+    },
+    why: {
+      cashier: 'Money cannot be accepted: only a cashier takes it and closes the drawer.',
+      services: 'Orders of this type cannot be opened.',
+      pay_plans: 'Staff without pay set cannot start work.',
+      service_rates: 'Work cannot start on a service without a rate.',
     },
     actions: {
       open: 'Set up',
+      expand: 'Show',
+      collapse: 'Hide',
+      addCashier: 'Add a cashier',
     },
     places: {
       cash_drawer: 'Main cash drawer',
@@ -5682,6 +5699,7 @@ export const en: TranslationSchema = {
       cashboxes: 'Missing in {{count}} cash drawer(s)',
       places: 'Not entered: {{list}}',
       profile: 'Not entered: {{list}}',
+      and: 'and',
     },
     items: {
       services: {
@@ -5714,7 +5732,7 @@ export const en: TranslationSchema = {
       },
       workshop_location: {
         title: 'Workshop on the map',
-        hint: 'Driver routes start from the workshop; it appears in the customer bot and on the customer map.',
+        hint: 'The driver’s trip is counted from the workshop.',
       },
       click: {
         title: 'Click online payment',
@@ -6521,6 +6539,7 @@ export const en: TranslationSchema = {
       description: 'Money that was in “{{place}}” when you started using the system. It is not income — it makes the books start from the right point.',
       amount: 'Amount',
       hint: 'If you correct it later, the old entry is reversed and a new one is posted. Enter 0 to remove it.',
+      hintFirst: 'If the drawer was empty, save 0 so‘m.',
       toast: 'Opening balance saved',
     },
     title: 'Cash drawers',

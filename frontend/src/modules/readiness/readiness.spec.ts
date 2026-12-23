@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { READINESS_HREF } from './readiness-links';
+import { READINESS_HREF, readinessHref } from './readiness-links';
 import { readinessMissingText } from './readiness-text';
 import type { ReadinessItem } from './types';
 
@@ -23,6 +23,45 @@ describe('ishga tayyorlik — backend bilan sinxronlik', () => {
   it('har bandning havolasi bor', () => {
     expect(keys.length).toBeGreaterThan(0);
     expect(Object.keys(READINESS_HREF).sort()).toEqual([...keys].sort());
+  });
+
+  /** «Sozlash» bosilganda sahifa o'zgarmay qolmasin: manzildagi nom kodda bor. */
+  it('havoladagi `focus` maydoni sahifada mavjud', () => {
+    const targets: Record<string, [string, string]> = {
+      customerPhone: ['components/settings/CustomerContactCard.tsx', 'name="customerPhone"'],
+      address: ['components/settings/CustomerContactCard.tsx', 'name="address"'],
+      workshopLocation: [
+        'components/settings/CustomerContactCard.tsx',
+        'focusKey="workshopLocation"',
+      ],
+      service_rates: ['components/payroll/PayrollRatesTab.tsx', "'service_rates'"],
+    };
+    const hrefs = [
+      ...Object.values(READINESS_HREF),
+      readinessHref({ key: 'profile', level: 'review', done: false, missing: ['address'], count: 0 }),
+    ];
+    const used = hrefs.flatMap((h) => new URLSearchParams(h.split('?')[1]).get('focus') ?? []);
+    expect([...used].sort()).toEqual(Object.keys(targets).sort());
+    for (const [file, marker] of Object.values(targets)) {
+      expect(read(`frontend/src/${file}`), file).toContain(marker);
+    }
+    expect(read('frontend/src/pages/UsersPage.tsx')).toContain("useUrlAction('add'");
+    expect(read('frontend/src/pages/finance/CashboxesPage.tsx')).toContain('useUrlAction("opening"');
+  });
+
+  /** To'siqning sababi va bir qatorli yozuvi — har to'siq uchun, to'rt tilda. */
+  it('har to‘siqning `why` va `line` matni bor', () => {
+    const blockers = [...backend.matchAll(/item\(\s*'([a-z_]+)',\s*'blocker'/g)].map((m) => m[1]);
+    expect(blockers.length).toBeGreaterThan(0);
+    for (const locale of ['uz-latn', 'uz-cyrl', 'ru', 'en']) {
+      const src = read(`frontend/src/i18n/locales/${locale}.ts`);
+      const block = src.slice(src.indexOf('\n  readiness: {'), src.indexOf('\n  compensationPlan: {'));
+      for (const group of ['why', 'line']) {
+        const at = block.indexOf(`\n    ${group}: {`);
+        const part = block.slice(at, block.indexOf('\n    },', at));
+        for (const key of blockers) expect(part, `${locale}.${group}`).toContain(`\n      ${key}: '`);
+      }
+    }
   });
 
   it('har band to‘rtala tilda nom va izohga ega', () => {
@@ -158,7 +197,7 @@ describe('«Ishga tayyorlik» — xato INDAMAY yashirilmaydi', () => {
     const root = resolve(__dirname, '..', '..');
     const card = readFileSync(resolve(root, 'components/readiness/ReadinessCard.tsx'), 'utf8');
     const api = readFileSync(resolve(root, 'modules/readiness/api.ts'), 'utf8');
-    expect(card).toContain('if (isError)');
+    expect(card.match(/if \(query\.isError\) return/g)).toHaveLength(2);
     expect(card).toContain("t('readiness.loadFailed')");
     // HTML (proksi xatosi) `undefined === undefined` bo'lib karta yo'qolardi.
     expect(api).toContain('Array.isArray(r.data.items)');
