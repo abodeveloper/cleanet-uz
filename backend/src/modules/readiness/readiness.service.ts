@@ -1,11 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import { CompensationPlan } from '../../entities/compensation-plan.entity';
-import { MoneyPlace } from '../../entities/money-place.entity';
 import {
   MoneyPlaceKind,
   OrderFulfillmentMode,
@@ -24,6 +23,7 @@ import {
   workSidesForRole,
 } from '../../common/settings/company-readiness';
 import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
+import { MoneyPlacesService } from '../ledger/money-places.service';
 import { PayrollService } from '../payroll/payroll.service';
 
 /**
@@ -60,8 +60,7 @@ export class ReadinessService {
     private readonly userRepo: Repository<User>,
     @InjectRepository(CompensationPlan)
     private readonly planRepo: Repository<CompensationPlan>,
-    @InjectRepository(MoneyPlace)
-    private readonly placeRepo: Repository<MoneyPlace>,
+    private readonly moneyPlaces: MoneyPlacesService,
     private readonly payrollService: PayrollService,
     private readonly tenantService: TenantService,
   ) {}
@@ -73,33 +72,16 @@ export class ReadinessService {
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
 
-    const [services, staff, cashWithoutOpening, ownerCashCount] = await Promise.all([
+    const [services, staff, withoutOpening] = await Promise.all([
       this.serviceRepo.find({ where: { companyId, isActive: true } }),
       this.userRepo.find({ where: { companyId, isActive: true } }),
-      this.placeRepo.find({
-        where: {
-          companyId,
-          kind: In([MoneyPlaceKind.CASH_DRAWER, MoneyPlaceKind.OWNER_CASH]),
-          archivedAt: IsNull(),
-          // 0 so'm ham kiritilgan hisoblanadi (`opening_confirmed_at`).
-          openingConfirmedAt: IsNull(),
-        },
-        relations: { user: true },
-        order: { createdAt: 'ASC' },
-      }),
-      this.placeRepo.count({
-        where: {
-          companyId,
-          kind: MoneyPlaceKind.OWNER_CASH,
-          archivedAt: IsNull(),
-        },
-      }),
+      this.moneyPlaces.cashPlacesWithoutOpening(companyId),
     ]);
     // Kassa nomi ekranda o'z tilida chiziladi — bu yerda faqat KOD yoki
     // kassaning o'z nomi (`ReadinessInput.cashPlacesWithoutOpening`).
-    const placeCodes = cashWithoutOpening.map((p) => {
+    const placeCodes = withoutOpening.places.map((p) => {
       if (p.kind === MoneyPlaceKind.OWNER_CASH) {
-        return ownerCashCount > 1 && p.user?.fullName
+        return withoutOpening.sharedOwnerCash && p.user?.fullName
           ? `owner_cash:${p.user.fullName}`
           : 'owner_cash';
       }

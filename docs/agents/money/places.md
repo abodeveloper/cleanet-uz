@@ -39,6 +39,10 @@ Why: [ADR](../../decisions/0009-money-attendance.md#a-cash-place-is-a-place-not-
   place returns a cash place name, call it — never write `p.user?.fullName` directly.
 - A former owner's cash is made ownerless (`ensurePlaces`) so a leaver's or role-changed person's money
   is not locked: any owner manages an ownerless owner cash; hidden when empty.
+- Which places a screen shows is ONE rule, `visibleMoneyPlaces` (the cash list and the readiness checklist,
+  `cashPlacesWithoutOpening`; 2026-12-23). Before, the checklist counted every place, so a former owner's hidden
+  empty cash stayed «kiritilmagan» with nowhere to enter it. Rejected: marking it confirmed when the owner leaves —
+  nobody answered the question, and money can still land there later.
 - When no handover place is chosen, the money goes to the closing owner's own cash, otherwise to the oldest owner cash (`defaultOwnerCash`).
 
 **Bank and Click — ON DEMAND** (`ensurePlaces`, `activatePlace`, `POST /money/bank`).

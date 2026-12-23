@@ -118,3 +118,51 @@ export function isCashierHeld(place: PlaceRef, user: PlaceActor): boolean {
 
 export const CASHIER_HELD_MESSAGE =
   'Tsexdagi kassani kassir ushlab turadi — pulni kassir topshiradi («Pul topshirish»), siz qabul qilasiz.';
+
+/** Ko'rinish qoidasiga kerak bo'lgan kassa maydonlari (`user` yuklangan). */
+export interface VisiblePlaceRef extends PlaceRef {
+  id: string;
+  archivedAt: Date | null;
+  user?: { role: string; isActive: boolean } | null;
+}
+
+/**
+ * Ekranda KO'RINADIGAN kassalar — bitta qoida: kassalar ro'yxati ham,
+ * «Ishga tayyorlik» ham shundan oladi. Ilgari ikkinchisi hammasini sanardi va
+ * ketgan rahbarning bo'sh kassasi «kiritilmagan» bo'lib qolaverardi — uni
+ * kiritadigan joy esa ekranda yo'q edi.
+ *
+ * Faqat egasiz (sobiq rahbarning) BO'SH kassasi yashiriladi, u ham boshqa
+ * rahbar kassasi bo'lsa. Puli bo'lsa ko'rinadi: pul hech qachon yashirinmaydi.
+ * Ketgan kassirning kassasi yashirilmaydi: u umumiy kassaga aylanadi
+ * (`releaseOrphanedDrawers`).
+ */
+export function visibleMoneyPlaces<T extends VisiblePlaceRef>(
+  places: readonly T[],
+  balances: ReadonlyMap<string, number>,
+): T[] {
+  const open = places.filter((p) => !p.archivedAt);
+  const hasOwned = open.some(
+    (p) => p.kind === MoneyPlaceKind.OWNER_CASH && hasActiveOwner(p),
+  );
+  return open.filter(
+    (p) =>
+      !isOwnerlessCash(p) ||
+      !hasOwned ||
+      Math.abs(balances.get(p.id) ?? 0) >= 0.005,
+  );
+}
+
+/**
+ * Egasi hozir ham rahbarmi. `user_id` faqat ro'yxat ochilganda bo'shatiladi
+ * (`ensurePlaces`) — o'shangacha ham javob bir xil chiqsin.
+ */
+function hasActiveOwner(p: VisiblePlaceRef): boolean {
+  if (!p.userId) return false;
+  return !p.user || (p.user.isActive && p.user.role === UserRole.COMPANY_ADMIN);
+}
+
+/** Egasi qolmagan (sobiq rahbarning) kassasi — puli bo'lmasa yashirilishi mumkin. */
+export function isOwnerlessCash(p: VisiblePlaceRef): boolean {
+  return p.kind === MoneyPlaceKind.OWNER_CASH && !hasActiveOwner(p);
+}

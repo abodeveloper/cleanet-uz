@@ -47,8 +47,10 @@ import {
   canSeePlaceBalance,
   DRAWER_HOLDER_ROLES,
   isCashierHeld,
+  isOwnerlessCash,
   MONEY_PLACE_HOLDER_ROLES,
   placeUserName,
+  visibleMoneyPlaces,
   type PlaceRef,
 } from './money-place-rules';
 
@@ -109,25 +111,7 @@ export class MoneyPlacesService {
       const sum = (pick: (t: MoneyTransfer) => boolean) =>
         pending.filter(pick).reduce((s, t) => s + Number(t.amount), 0);
 
-      const hasOwnedOwnerCash = places.some(
-        (p) => p.kind === MoneyPlaceKind.OWNER_CASH && !!p.userId && !p.archivedAt,
-      );
-      const visible = places.filter(
-        (p) =>
-          !p.archivedAt &&
-          // Ishdan ketgan kassirning bo'sh kassasi ro'yxatni to'ldirmasin;
-          // puli qolgan bo'lsa — ko'rinadi (pul hech qachon yashirinmaydi).
-          (p.kind !== MoneyPlaceKind.CASH_DRAWER ||
-            !p.userId ||
-            p.user?.isActive !== false ||
-            Math.abs(balances.get(p.id) ?? 0) >= CENT) &&
-          // Egasiz qolgan (sobiq rahbarning) BO'SH kassasi ham yashiriladi —
-          // faqat boshqa rahbar kassasi bor bo'lsa; puli bo'lsa ko'rinadi.
-          (p.kind !== MoneyPlaceKind.OWNER_CASH ||
-            !!p.userId ||
-            !hasOwnedOwnerCash ||
-            Math.abs(balances.get(p.id) ?? 0) >= CENT),
-      );
+      const visible = visibleMoneyPlaces(places, balances);
 
       // Bir martalik savol — faqat so'rovchi rahbarning O'Z kassasi uchun.
       const moveHints = new Map<string, { amount: string }>();
@@ -191,6 +175,37 @@ export class MoneyPlacesService {
           };
         }),
       };
+    });
+  }
+
+  /**
+   * Boshlang'ich puli kiritilmagan NAQD kassalar — «Ishga tayyorlik» uchun.
+   * Faqat ro'yxatda ko'rinadiganlari: ko'rinmaydigan kassaga summa kiritib
+   * bo'lmaydi. 0 so'm ham kiritilgan hisoblanadi (`opening_confirmed_at`).
+   */
+  async cashPlacesWithoutOpening(companyId: string): Promise<{
+    places: MoneyPlace[];
+    sharedOwnerCash: boolean;
+  }> {
+    // Tranzaksiya ichida: daftar yig'indisi «Asosiy kassa» ni qulf bilan qidiradi.
+    return this.dataSource.transaction(async (manager) => {
+      const all = await manager.find(MoneyPlace, {
+        where: {
+          companyId,
+          kind: In([MoneyPlaceKind.CASH_DRAWER, MoneyPlaceKind.OWNER_CASH]),
+          archivedAt: IsNull(),
+        },
+        relations: { user: true },
+        order: { createdAt: 'ASC' },
+      });
+      const sharedOwnerCash = all.filter((p) => p.kind === MoneyPlaceKind.OWNER_CASH).length > 1;
+      // Balans javobni faqat egasiz rahbar kassasida o'zgartiradi. Menyu bu
+      // so'rovni tez-tez yuboradi — butun daftar bekorga yig'ilmasin.
+      const balances = all.some((p) => !p.openingConfirmedAt && isOwnerlessCash(p))
+        ? await this.ledger.cashBalancesByPlace(manager, companyId)
+        : new Map<string, number>();
+      const places = visibleMoneyPlaces(all, balances).filter((p) => !p.openingConfirmedAt);
+      return { places, sharedOwnerCash };
     });
   }
 
