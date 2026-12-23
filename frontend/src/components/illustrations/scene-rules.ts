@@ -238,7 +238,7 @@ const DOMAIN_PREFIXES: [string, EmptyDomain][] = [
   // «Sifat nazorati» — har bo'lim O'Z rasmi (rahbar: «hamma joyda bir xil
   // garnitura — sahifa nimani ko'rsatishidan kelib chiqilmagan»).
   ['/follow-ups/complaints', 'complaints'],
-  ['/follow-ups/quality-results', 'reports'],
+  ['/follow-ups/quality-history', 'reports'],
   ['/follow-ups/quality', 'quality'],
   ['/follow-ups', 'calls'],
   ['/returned-orders', 'orders'],

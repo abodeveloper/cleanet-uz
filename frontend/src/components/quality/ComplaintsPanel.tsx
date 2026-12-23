@@ -44,7 +44,7 @@ function sinceText(iso: string, t: (k: string, p?: Record<string, string | numbe
 }
 
 /**
- * «Sifat nazorati → Shikoyatlar» — chapda ro'yxat (ochiq / hal bo'lgan),
+ * «Baho va shikoyatlar → Shikoyatlar» — chapda ro'yxat (ochiq / hal bo'lgan),
  * o'ngda tanlangan shikoyat: kim ishlagan, tarix va yechim (2026-11-21).
  */
 export function ComplaintsPanel() {

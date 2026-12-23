@@ -30,7 +30,6 @@ import { ScheduledFollowUpCard } from '@/components/follow-ups/ScheduledFollowUp
 import { useTranslation } from '@/i18n';
 import { QualityTabs, type QualityTab } from '@/components/quality/QualityTabs';
 import { ComplaintsPanel } from '@/components/quality/ComplaintsPanel';
-import { QualityResultsPanel } from '@/components/quality/QualityResultsPanel';
 import { useLabels } from '@/i18n/useLabels';
 import { useOperatorOptions } from '@/modules/users';
 
@@ -41,7 +40,7 @@ export const FOLLOW_UPS_SECTIONS = [
   'scheduled',
   'quality',
   'complaints',
-  'quality-results',
+  'quality-history',
   'telephony',
 ] as const;
 
@@ -116,9 +115,9 @@ export function FollowUpsPage({ section }: Props) {
     dateTo: qualityHistoryFilters.filters.dateTo,
   };
 
-  // «Sifat nazorati» — bitta sahifa, uch bo'lim (qo'ng'iroq, shikoyat, natija).
+  // «Baho va shikoyatlar» — bitta sahifa, uch bo'lim (qo'ng'iroq, shikoyat, tarix).
   const isQuality =
-    section === 'quality' || section === 'complaints' || section === 'quality-results';
+    section === 'quality' || section === 'complaints' || section === 'quality-history';
   const pageKey = isQuality ? 'qualityControl' : section;
   const pageTitleKey = `followUps.pages.${pageKey}.title` as const;
   const pageDescriptionKey = `followUps.pages.${pageKey}.description` as const;
@@ -311,13 +310,8 @@ export function FollowUpsPage({ section }: Props) {
         </div>
       ) : null}
 
-      {section === 'quality-results' ? (
+      {section === 'quality-history' ? (
         <div className="space-y-4">
-          <QualityResultsPanel />
-          <h3 className="pt-2 text-base font-semibold">
-            {t('qualityComplaints.results.historyTitle')}
-          </h3>
-
           <PaginatedListView<FollowUpHistoryItem>
             toolbar={
               <div className="space-y-3">

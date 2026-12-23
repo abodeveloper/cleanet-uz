@@ -130,7 +130,7 @@ const HREF_NAV_KEY: Record<string, string> = {
   '/finance/expenses': 'nav.expenses',
   '/follow-ups/logs': 'nav.callsLogs',
   '/follow-ups/quality': 'nav.callsQuality',
-  '/follow-ups/quality-results': 'nav.callsQualityResults',
+  '/reports/ratings': 'nav.reportsRatings',
   '/follow-ups/telephony': 'nav.callsTelephony',
   '/reports/overview': 'nav.reportsOverview',
   '/reports/orders': 'nav.reportsOrders',

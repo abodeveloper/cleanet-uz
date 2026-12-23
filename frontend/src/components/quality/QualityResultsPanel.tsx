@@ -40,7 +40,7 @@ function Block({
 }
 
 /**
- * «Sifat nazorati → Natijalar» — davr bo'yicha rost raqamlar: baho BITTA
+ * «Hisobotlar → Baholar bo'yicha» — davr bo'yicha rost raqamlar: baho BITTA
  * 1–5 shkalada (bot va qo'ng'iroq), «rozi» = 4–5; shikoyat sabablari, xodim
  * kesimi (buyum va ulush bo'yicha) va qanday hal qilingani.
  */

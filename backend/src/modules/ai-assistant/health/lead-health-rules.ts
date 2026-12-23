@@ -74,7 +74,7 @@ export function judgeLeadConversion(
       `Undan oldingi ${LEAD_WINDOW_DAYS} kunda ${m.prevClosed} ta murojaatdan ${m.prevConverted} tasi (${num(prev)}%)`,
     ],
     action:
-      '«Natijalar» da qaysi kanal va qaysi sabab bilan yo‘qotilayotganini ko‘ring: narxmi, javob kechikdimi yoki boshqa joyga ketishyaptimi.',
+      '«Murojaatlar bo‘yicha» hisobotida qaysi kanal va qaysi sabab bilan yo‘qotilayotganini ko‘ring: narxmi, javob kechikdimi yoki boshqa joyga ketishyaptimi.',
     href: '/customer-results',
   };
 }

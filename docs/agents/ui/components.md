@@ -182,7 +182,7 @@ picture.
 - **The picture comes from the SECTION and the STATE, not the page path** (2026-11-22,
   owner: pictures were chosen by page, not by what the part shows). Sections under
   one parent path get their OWN domain (`/follow-ups/quality` → `quality`,
-  `/follow-ups/complaints` → `complaints`, `…/quality-results` → `reports`). A "pick
+  `/follow-ups/complaints` → `complaints`, `…/quality-history` → `reports`). A "pick
   one" state matches WHAT opens in that pane: a conversation → `pickChat` (Murojaatlar),
   a card/job → `pickItem` (Shikoyatlar). If an empty list and an unselected pane sit
   side by side, only one gets a picture, the other text. Ask: "what is MISSING or

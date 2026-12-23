@@ -202,7 +202,7 @@ const PAGES: PageDef[] = [
   { href: '/audit', label: 'Nazorat jurnali', roles: [UserRole.COMPANY_ADMIN] },
   {
     href: '/follow-ups/quality',
-    label: 'Sifat nazorati',
+    label: 'Baho va shikoyatlar',
     roles: ADMIN_OP,
   },
   { href: '/follow-ups/telephony', label: 'Telefoniya', roles: ADMIN_OP },
@@ -216,15 +216,20 @@ const PAGES: PageDef[] = [
     label: 'Buyurtmalar hisoboti',
     roles: ADMIN_MANAGER,
   },
-  // «Mijozlar bilan ishlash → Natijalar» (eski «Hisobotlar → Mijozlar» o'rnida).
-  { href: '/customer-results', label: 'Natijalar', roles: ADMIN_MANAGER },
+  // «Hisobotlar» ichida (2026-12-23 gacha «Mijozlar bilan ishlash → Natijalar»).
+  {
+    href: '/customer-results',
+    label: 'Murojaatlar bo‘yicha',
+    roles: ADMIN_MANAGER,
+  },
+  { href: '/reports/ratings', label: 'Baholar bo‘yicha', roles: ADMIN_MANAGER },
   { href: '/reports/marketing', label: 'Reklama', roles: ADMIN_MANAGER },
   {
     href: '/announcements',
     label: "E'lonlar",
     roles: [UserRole.COMPANY_ADMIN],
   },
-  // «Mijozlar bilan ishlash → SMS» — ochiladigan menyu, uch sahifa.
+  // «Marketing → SMS» — ochiladigan menyu, uch sahifa.
   { href: '/sms', label: 'SMS → Hisob', roles: [UserRole.COMPANY_ADMIN] },
   {
     href: '/promo-sms',
@@ -424,7 +429,9 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/services': '/services',
   '/users': '/users',
   '/audit': '/audit',
-  '/follow-ups/quality-results': '/follow-ups/quality',
+  '/reports/ratings': '/reports/ratings',
+  '/follow-ups/quality-results': '/reports/ratings',
+  '/follow-ups/quality-history': '/follow-ups/quality',
   '/follow-ups/complaints': '/follow-ups/quality',
   '/follow-ups/quality': '/follow-ups/quality',
   '/follow-ups/scheduled': '/order-requests',

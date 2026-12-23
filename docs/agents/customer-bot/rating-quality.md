@@ -4,7 +4,7 @@ Applies to: `backend/src/modules/follow-ups/**`, `backend/src/modules/telegram-b
 Guard specs: `backend/src/modules/follow-ups/quality-bot-rating.spec.ts`, `backend/src/modules/follow-ups/quality-attribution-rules.spec.ts`, `backend/src/modules/follow-ups/quality-complaints.int.spec.ts`, `backend/src/modules/telegram-bot/rating-buttons.spec.ts`, `backend/src/modules/telegram-bot/customer-rating.int.spec.ts`, `backend/src/common/utils/business-time.util.spec.ts`, `frontend/src/modules/quality-complaints/quality-complaints.spec.ts`
 Last verified: 2026-11-30
 
-Read before touching ratings, «Sifat nazorati», complaints, the quality call or
+Read before touching ratings, «Baho va shikoyatlar», complaints, the quality call or
 «Kimning ishiga». Terms: rating / complaint (glossary). Rationale:
 [ADR 0007 — rating is one job](../../decisions/0007-customer-channels.md#rating-complaint-and-quality-call-are-one-job).
 
@@ -33,7 +33,7 @@ Read before touching ratings, «Sifat nazorati», complaints, the quality call o
   `CustomerRatingService.setReason`, `orders.customer_rating_reason`, migration
   `1793570000000`) + «O'tkazish»; a typed comment is accepted too.
 - The reason appears in the owner message («Sabab: …», `data.ratingReason` →
-  `ratingReasons.*`), in «Natijalar → Past baho sabablari» and in the AI `lead_results`.
+  `ratingReasons.*`), in «Baholar bo'yicha» and in the AI `lead_results`.
 
 ## Rating and the quality call are ONE job
 - `CUSTOMER_RATED` also wakes the quality-call consumer
@@ -49,10 +49,13 @@ Read before touching ratings, «Sifat nazorati», complaints, the quality call o
   Shikoyatim bor); 1–3 means complaint. Results: «rozi» = 4–5, average, distribution;
   old «rozi / o'rtacha / norozi» calls count as 5 / 3 / 2.
 
-## «Sifat nazorati»: one page, three sections; a complaint is a JOB
-- Menu item «Sifat nazorati» (`/follow-ups/quality`) with `QualityTabs`: call queue ·
-  Shikoyatlar (`/follow-ups/complaints`, `ComplaintsPanel`) · Natijalar
-  (`/follow-ups/quality-results`, `QualityResultsPanel`).
+## «Baho va shikoyatlar»: one page of WORK; a complaint is a JOB
+- Menu item «Baho va shikoyatlar» («Sifat nazorati» until 2026-12-23) (`/follow-ups/quality`) with `QualityTabs`: call queue ·
+  Shikoyatlar (`/follow-ups/complaints`, `ComplaintsPanel`) · Tarix
+  (`/follow-ups/quality-history`, calls already made).
+- The period report is «Hisobotlar → Baholar bo'yicha» (`/reports/ratings`, `QualityResultsPanel`),
+  owner and manager only, also on the server: the operator used to see whose work drew complaints.
+- The menu number: calls due; for the owner and manager plus open complaints, because they resolve them.
 - **Complaint** — `quality_complaints` (`QualityComplaint`, migration `1793590000000`
   moved the last 30 days with original times), `QualityComplaintsService`,
   `/quality-complaints/*`. One OPEN complaint per order (partial unique index).

@@ -24,17 +24,25 @@ reply; no new lead when the chat or customer already has an open one; when the c
 submits, THAT row becomes `telegram` — `submit`); Instagram; missed call; operator call and
 planned call.
 
-**Menu group «Mijozlar bilan ishlash»** (`customerWorkNavGroup`, 2026-11-21, agreed with the
-owner): «Murojaatlar» (item shown when `NavFlags.orderRequests === true` — in EVERY company since
-2026-11-19, via `useOrderRequestsEnabled` once branding is loaded, `data != null`; mobile passes
-no flag and has no screen, no callback list on mobile) · «Mijozlar» · «Sifat nazorati» ·
-«Reklama» (owner, manager) · «E'lonlar» (`/announcements`) and «SMS xabarnoma» (`/promo-sms`)
-(owner only) · «Natijalar» (owner, manager) · «Telefoniya» (ONLY when connected,
-`NavFlags.telephony`; Kommo: a phone mark only with an integration). The «Qo'ng'iroqlar» group
-is gone: the call log lives on the customer card; `/follow-ups/logs` is not in the menu;
-`/conversations` → `/order-requests?channel=instagram`; «Baholash natijalari» is a route
-(`/follow-ups/quality-results`), not a group item. «Mijoz bilan aloqa» left the menu
-(2026-11-21): an incoming call goes through «Qo'ng'iroq keldi».
+**Menu places** (owner, 2026-12-23; `customerNavItems`, `marketingNavItems`, `reportsNavGroup`).
+Customer work has no group of its own; every item sits by WHAT it is:
+- «Kundalik ish»: «Murojaatlar» (shown when `NavFlags.orderRequests === true` — every company
+  since 2026-11-19, via `useOrderRequestsEnabled`; mobile passes no flag), «Mijozlar», «Baho va
+  shikoyatlar», «Telefoniya» (ONLY when connected, `NavFlags.telephony`). The operator's order is by
+  work: leads, rating calls, orders, ready orders, customers.
+- «Marketing»: «Reklama» (owner, manager), «Aksiyalar» (`promotions_manage`), «E'lonlar» and the
+  «SMS» submenu (owner; a permitted manager sees only «Xabarnomalar»).
+- «Hisobotlar»: «Murojaatlar bo'yicha» (`/customer-results`), «Baholar bo'yicha» (`/reports/ratings`).
+- «Shaxsiy» (operator, manager): own pay and results come after the work.
+
+Phone bottom bar: `getMobileTabs` picks the role's main work pages; it used to take the first
+ungrouped items, so an operator had «Hisobim» and «Natijalarim» there and no lead page.
+Rejected: ~~`customerWorkNavGroup`~~, one group for everything (2026-11-21 to 2026-12-23) — work,
+ads, SMS settings and reports in one list, «operators do not know their work»; the section name
+«Reklama va xabarlar».
+
+Not in the menu: the call log (`/follow-ups/logs`, on the customer card), `/conversations` →
+`/order-requests?channel=instagram`; an incoming call goes through «Qo'ng'iroq keldi».
 
 ## Two axes: SCOPE and VIEW
 

@@ -31,6 +31,7 @@ import {
   useAiEnabled,
 } from '@/modules/companies';
 import {
+  getMobileTabs,
   getNavItems,
   isNavItemActive,
   isNavGroup,
@@ -144,6 +145,7 @@ function SidebarNavItem({
   label: ownLabel,
   icon: Icon,
   excludeActivePaths,
+  alsoActivePaths,
   badgeKey,
   count,
   badges,
@@ -157,7 +159,7 @@ function SidebarNavItem({
   const { t } = useTranslation();
   const label = ownLabel ?? t(labelKey);
   const { pathname } = useLocation();
-  const isActive = isNavItemActive(to, pathname, excludeActivePaths);
+  const isActive = isNavItemActive(to, pathname, excludeActivePaths, alsoActivePaths);
   const badge = count ? { count, overdue: false } : badgeKey ? badges?.[badgeKey] : undefined;
 
   const linkClassName = cn(
@@ -225,14 +227,17 @@ function SidebarNavGroup({
   // Ichma-ich menyu (`children`) — faol holat uning sahifalaridan.
   const leaves = children.flatMap((c) => c.children ?? [c]);
   const childActive = leaves.some((c) =>
-    isNavItemActive(c.to, pathname, c.excludeActivePaths),
+    isNavItemActive(c.to, pathname, c.excludeActivePaths, c.alsoActivePaths),
   );
   const [open, setOpen] = useState(childActive || Boolean(group.pinned));
 
   // Guruh yopiq turganda bolalarning badge'lari ko'rinmaydi — yig'indini
   // guruh sarlavhasida ko'rsatamiz.
   const groupBadge = useMemo(() => {
-    const own = children
+    // Navbatdagi oddiy buyumlar soni (`count`) signallarga qo'shilmaydi: 6 ta
+    // muammo + 26 ta buyum qizil «32» bo'lib turardi (2026-12-23).
+    const signals = children.filter((c) => c.badgeKey);
+    const own = (signals.length ? signals : children)
       .map((c) => (c.count ? { count: c.count, overdue: false } : c.badgeKey ? badges?.[c.badgeKey] : undefined))
       .filter((b): b is NavBadge => Boolean(b));
     if (!own.length) return undefined;
@@ -342,7 +347,7 @@ function CollapsedNavGroup({
 
   const renderItem = (item: NavItem) => {
     const ItemIcon = item.icon;
-    const isActive = isNavItemActive(item.to, pathname, item.excludeActivePaths);
+    const isActive = isNavItemActive(item.to, pathname, item.excludeActivePaths, item.alsoActivePaths);
     const itemBadge = item.count
       ? { count: item.count, overdue: false }
       : item.badgeKey
@@ -422,7 +427,7 @@ function CollapsedNavGroup({
 }
 
 /**
- * Guruh ichidagi ochiladigan menyu (masalan «Mijozlar bilan ishlash → SMS»):
+ * Guruh ichidagi ochiladigan menyu (masalan «Tsex → Rotor»):
  * qator ko'rinishi oddiy menyu qatori bilan bir xil, o'ngda ochish belgisi;
  * ichidagilar guruhniki kabi chiziq bilan bir pog'ona ichkarida.
  */
@@ -439,7 +444,7 @@ function SidebarNavSubmenu({
   const { pathname } = useLocation();
   const { icon: Icon, label, count } = item;
   const children = item.children ?? [];
-  const active = children.some((c) => isNavItemActive(c.to, pathname, c.excludeActivePaths));
+  const active = children.some((c) => isNavItemActive(c.to, pathname, c.excludeActivePaths, c.alsoActivePaths));
   const [open, setOpen] = useState(active);
   useOnValueChange(active, (a) => {
     if (a) setOpen(true);
@@ -646,9 +651,7 @@ export function DashboardLayout() {
   // Haydovchi yo'lda va trackerli mashinada bo'lmasa — joy brauzerdan (sahifa ochiq paytda).
   useWebDriverTracking();
 
-  const mobileTabs = navItems
-    .flatMap((i) => (isNavGroup(i) ? (i.mobileItem ? [i.mobileItem] : []) : [i]))
-    .slice(0, MOBILE_TAB_COUNT);
+  const mobileTabs = getMobileTabs(navItems, user?.role, MOBILE_TAB_COUNT);
 
   const onMoreTab = !mobileTabs.some((tab) =>
     isNavItemActive(tab.to, location.pathname, tab.excludeActivePaths),

@@ -150,7 +150,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'lead_results',
     description:
-      'Mijozlar bilan ishlash natijalari («Natijalar» sahifasi bilan bir hisob): nechta murojaat keldi, nechtasi buyurtma bo‘ldi (foiz, o‘tgan teng davr bilan), ' +
+      'Mijozlar bilan ishlash natijalari («Hisobotlar → Murojaatlar bo‘yicha» sahifasi bilan bir hisob): nechta murojaat keldi, nechtasi buyurtma bo‘ldi (foiz, o‘tgan teng davr bilan), ' +
       'birinchi javob tezligi, kanallar (Instagram, Telegram, qo‘ng‘iroq …) bo‘yicha murojaat va buyurtma, voz kechish sabablari, javob tezligining natijaga ta’siri, ' +
       'operatorlar (olgan, gaplashgan, buyurtma, o‘tkazib yuborilgan qayta qo‘ng‘iroq), qaytmagan doimiy mijozlar, botdagi baholar. ' +
       '«Murojaatlar nechtasi buyurtma bo‘ldi», «konversiya», «qaysi kanal yaxshi», «nega mijoz yo‘qotyapmiz», «operatorlar qanday ishlayapti», «javob tezligi» savollariga.',
