@@ -19,6 +19,8 @@ export {
   useChangePassword,
   useMyCompany,
   useUpdateMyCompany,
+  useDisconnectCustomerBot,
+  useReconnectCustomerBot,
   useSaveWarehouse,
   useTelegramLinkStatus,
   useCreateTelegramLink,

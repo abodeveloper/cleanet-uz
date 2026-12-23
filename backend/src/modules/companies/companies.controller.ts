@@ -78,6 +78,13 @@ export class CompaniesController {
     return this.companiesService.updateMyCompany(dto);
   }
 
+  @Post('me/telegram-bot/reconnect')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Mijoz botini qayta ulash' })
+  reconnectMyBot() {
+    return this.companiesService.reconnectMyBot();
+  }
+
   @Delete('me/logo')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Korxona logosini o'chirish" })

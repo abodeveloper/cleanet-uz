@@ -228,18 +228,17 @@ export const companySettingsSchema = z
         aboutUz: z.string().max(700),
         aboutRu: z.string().max(700),
       })
-      .refine(
-        (v) =>
-          !v.hoursEnabled ||
-          (v.days.length > 0 &&
-            /^\d{2}:\d{2}$/.test(v.open) &&
-            /^\d{2}:\d{2}$/.test(v.close) &&
-            v.close > v.open),
-        {
-          message: 'Ish kunlarini tanlang va yopilish vaqti ochilishdan keyin bo‘lsin',
-          path: ['close'],
-        },
-      ),
+      .superRefine((v, ctx) => {
+        if (!v.hoursEnabled) return;
+        const valid = [v.open, v.close].every((x) => /^\d{2}:\d{2}$/.test(x));
+        const message =
+          v.days.length === 0
+            ? 'Kamida bitta ish kunini tanlang'
+            : !valid || v.close <= v.open
+              ? 'Yopilish vaqti ochilishdan keyin bo‘lsin'
+              : null;
+        if (message) ctx.addIssue({ code: 'custom', message, path: ['close'] });
+      }),
     /**
      * Vaqt qoidalari (matn — inputdan keladi). Chegaralar backenddagi
      * `COMPANY_TIMING_LIMITS` bilan bir xil.

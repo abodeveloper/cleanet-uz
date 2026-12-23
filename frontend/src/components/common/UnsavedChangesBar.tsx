@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { HintTooltip } from './HintTooltip';
@@ -16,19 +16,59 @@ import { HintTooltip } from './HintTooltip';
  * headerda (2026-12-18), shuning uchun unga joy qoldirish shart emas.
  *
  * `onSave` berilmasa «Saqlash» `type="submit"` — panel forma ichida turadi.
+ *
+ * `problem` — saqlash xato maydon tufayli to'xtagan. Forma bir nechta sahifa va
+ * bo'limga bo'lingan: xato ko'rinmayotgan bo'limda bo'lsa «Saqlash» bosilar,
+ * hech narsa saqlanmas va sababi ham aytilmasdi (2026-12-23).
  */
 export function UnsavedChangesBar({
   saving = false,
   disabled = false,
   onCancel,
   onSave,
+  problem = null,
 }: {
   saving?: boolean;
   disabled?: boolean;
   onCancel: () => void;
   onSave?: () => void;
+  problem?: { text: string; onShow: () => void } | null;
 }) {
   const { t } = useTranslation();
+  if (problem) {
+    return (
+      <div className="pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 lg:bottom-9">
+        <div
+          role="alert"
+          className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-card p-2 pl-3 shadow-xl ring-1 ring-destructive sm:pl-4"
+        >
+          <span className="size-2.5 shrink-0 rounded-full bg-destructive" aria-hidden />
+          <p className="min-w-0 flex-1 py-1 text-sm">
+            <span className="font-semibold">{t('common.unsavedChanges.notSaved')}</span> {problem.text}
+          </p>
+          <div className="flex gap-2 max-sm:w-full">
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-10 rounded-xl max-sm:flex-1"
+              onClick={onCancel}
+            >
+              {t('common.actions.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 rounded-xl max-sm:flex-1"
+              onClick={problem.onShow}
+            >
+              {t('common.unsavedChanges.show')}
+              <ArrowRight className="size-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className="pointer-events-none sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 lg:bottom-9"

@@ -19,8 +19,11 @@ the workshop map point or the bot avatar. Runtime and copy rules:
   text in the customer's language, the default line is shown (a promo text in
   another language is never shown). The linked customer's «Xush kelibsiz» also uses
   the company text.
-- UI: «Sozlamalar → Mijoz boti → Salomlashuv xabari» (`CustomerBotWelcomeCard`, live
-  Telegram-style preview on the right).
+- UI: «Sozlamalar → Mijoz boti → Telegram bot» (`CustomerBotProfileCard`,
+  `CustomerBotWelcomeCard`). The preview opens in a dialog («Namunani ko'rish») and its
+  fixed lines live in `BOT_PREVIEW`; `customer-bot-preview.spec.ts` compares them with
+  `telegram-customer-copy.ts` (2026-12-23: the old side preview had drifted from the real
+  message). Rejected: keeping the preview beside the fields — it halved the inputs.
 - Why: [ADR 0007 — bot profile](../../decisions/0007-customer-channels.md#bot-profile-and-webhook).
 
 ## Bot avatar
@@ -29,9 +32,9 @@ the workshop map point or the bot avatar. Runtime and copy rules:
   The round shape is Telegram's.
 
 ## Portfolio «Ishlarimiz» (before / after)
-- The owner adds pairs in «Sozlamalar → Mijoz boti → Ishlarimiz»
+- The owner adds pairs in «Sozlamalar → Mijoz boti → Kabinet → Ishlarimiz»
   (`CustomerBotPortfolioCard`): before and after photo, optional name and service,
-  the «Botda» switch, order. Table `portfolio_items`, module `modules/portfolio`
+  show/hide, order (⋮ menu). Table `portfolio_items`, module `modules/portfolio`
   (`/portfolio`, owner only), at most `PORTFOLIO_MAX_ITEMS` (60).
 - Photos are NEVER taken from order photos — on purpose (a customer's rug must not
   go to advertising without consent). Why: [ADR 0007 — portfolio](../../decisions/0007-customer-channels.md#portfolio-not-from-order-photos).

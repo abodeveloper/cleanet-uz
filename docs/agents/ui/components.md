@@ -106,22 +106,31 @@ Put a new card into the section of ITS topic, not at the end of the list.
   «Kim nima qiladi» · «Buyurtma va muddatlar» · «Nazorat» · «Logistika». All four
   share ONE form and one save bar. (Doc term: Work rules.) Places left on 2026-12-21
   for «Tsex sozlamalari → Joylar»; `rules-places` redirects there (`SETTINGS_TAB_REDIRECTS`).
-- **«Mijoz boti» has four SECTIONS, one visible at a time**
-  (`components/settings/customer-bot-sections.ts`, ids `connect`, `customer`,
-  `orders`, `ai`; URL `?section=`; agreed 2026-11-17):
-  1. Ulanish: token, username, status; the how-to only for a not-yet-connected bot.
-  2. Mijoz ko'radi: greeting, bot description, «ishlarimiz».
-  3. Buyurtma va vaqt: features, working hours; the workshop working days and the
-     service area are a SHORT view of the data in «Ish qoidalari» with a link, NOT a
-     second copy.
-  4. AI sotuvchi: only the switch and «AI suhbatlarni ko'rish» (openConversations); a
-     note only when an action is needed (owner: «izohlar ko'payib ketdi» — «too many notes»). The price rule has NO option (the variant
-     «narx aytmasin, «Narxlar» ga yo'naltirsin» was removed; owner: «nega tanlov?» — «why a choice?», 2026-11-18). «AI
-     biladigan narsalar»: service-description state and Q&A with a «qanday ishlaydi»
-     example (the AI does not copy an answer verbatim, it restates the meaning in the
-     customer's language).
-  - The bot status is ONE line on top (`CustomerBotStatusLine`). ONE form: switching a
-    section keeps unsaved edits; «Saqlash» is `UnsavedChangesBar`.
+- **«Mijoz boti» has five SECTIONS, one visible at a time**
+  (`components/settings/customer-bot-sections.ts`, ids `connect`, `bot`, `kabinet`,
+  `orders`, `ai`; URL `?section=`, old `customer` opens `bot`; owner approved the mockup
+  2026-12-23):
+  1. Ulanish: username, token, «Uzish», the error with «Qayta ulash»; the three steps only
+     for a not-yet-connected bot.
+  2. Telegram bot: bot description, greeting, preview in a dialog.
+  3. Kabinet: look, home page line, «Biz haqimizda» (founding year and landmark live here:
+     inside the AI section they vanished while the AI was off), «Ishlarimiz».
+  4. Buyurtma va vaqt: features, working hours; the workshop working days and the
+     service area are a SHORT view of the data in «Ish qoidalari» with a link
+     (`SettingsLinkRow`), NOT a second copy.
+  5. AI sotuvchi: the switch and «AI suhbatlarni ko'rish»; when on — new suggestions, Q&A
+     (collapsed, one open at a time) and links to what else the AI reads. The price rule has
+     NO option (owner: «nega tanlov?» — «why a choice?», 2026-11-18).
+  - Rejected: the four sections of 2026-11-17 («Mijoz ko'radi» mixed the bot and Kabinet, so
+    nobody knew where a text appears); a status badge per card (the status is ONE line on
+    top, `CustomerBotStatusLine`); the «qanday ishlaydi» block under Q&A (one sentence in
+    the card description says it).
+  - uz/ru texts share ONE language switch per section (`CustomerBotLanguage`), which names
+    the missing Russian texts.
+- **A failed save says where.** All company settings are ONE form, so an error may sit in a
+  section that is not mounted; «Saqlash» used to stop silently (2026-12-23).
+  `useSettingsSaveProblem` maps the field to its page and section, `UnsavedChangesBar`
+  shows it with «Ko'rsatish». A new company field on another tab goes into `TAB_FIELDS`.
 - «AI suhbatlar» is not a page: see [leads/](../leads/README.md) (the old
   `/bot-conversations` redirects to `/order-requests?channel=telegram`).
 

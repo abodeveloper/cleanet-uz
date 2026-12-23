@@ -48,7 +48,7 @@ export type CustomerBotAiSuggestionRow = {
 /**
  * AI O'RGANISH halqasi (rahbar qarori 2026-11-30: «rahbar tasdiqlaydi»).
  * Kuniga bir marta: AI bilmagan savollar va operatorning suhbatdagi javoblari
- * → model savol-javob QORALAMASI tayyorlaydi → rahbar «AI javoblari» da
+ * → model savol-javob QORALAMASI tayyorlaydi → rahbar «AI sotuvchi» da
  * tasdiqlaydi / tahrirlaydi / rad etadi → tasdiqlangani `ai.faq` ga.
  *
  * Javob beruvchi servisdan (`CustomerBotAiService`) ATAYLAB alohida: u faqat

@@ -17,6 +17,8 @@ interface FormTextareaProps<T extends FieldValues> {
   className?: string;
   disabled?: boolean;
   rows?: number;
+  /** Chegara: undan ortig'i yozilmaydi, yorliq qatorida «12 / 500» ko'rinadi. */
+  maxLength?: number;
 }
 
 export function FormTextarea<T extends FieldValues>({
@@ -27,6 +29,7 @@ export function FormTextarea<T extends FieldValues>({
   className,
   disabled,
   rows = 3,
+  maxLength,
 }: FormTextareaProps<T>) {
   const { control } = useFormContext<T>();
 
@@ -36,12 +39,22 @@ export function FormTextarea<T extends FieldValues>({
       name={name}
       render={({ field }) => (
         <FormItem className={className}>
-          <FormLabel>{label}</FormLabel>
+          {maxLength ? (
+            <div className="flex items-end justify-between gap-3">
+              <FormLabel>{label}</FormLabel>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                {String(field.value ?? '').length} / {maxLength}
+              </span>
+            </div>
+          ) : (
+            <FormLabel>{label}</FormLabel>
+          )}
           <FormControl>
             <Textarea
               placeholder={placeholder}
               disabled={disabled}
               rows={rows}
+              maxLength={maxLength}
               {...field}
               value={field.value ?? ''}
             />

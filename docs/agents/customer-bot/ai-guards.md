@@ -17,7 +17,7 @@ through the rules below (a lead / handoff, a draft that the customer confirms).
 - Entry: `TelegramCustomerBotService.answerFreeText` — text that is not a button,
   command or flow. AI off / no key / answer rejected → the old «Tushunmadim».
 - Setting `customer_bot_settings.ai` (`enabled`, default OFF — it costs money; `faq`),
-  UI «Sozlamalar → Mijoz boti → AI javoblari» (`CustomerBotAiCard`). Super admin
+  UI «Sozlamalar → Mijoz boti → AI sotuvchi» (`CustomerBotAiCard`). Super admin
   `ai_enabled` wins.
 - **Module cycle:** the bot module CANNOT import `AiAssistantModule` (attendance /
   subscription → `CompaniesModule` → `TelegramBotModule`). Direction is reversed:
@@ -47,7 +47,7 @@ through the rules below (a lead / handoff, a draft that the customer confirms).
 - About a service (what is included, stains, drying) the AI speaks only from two sources:
   the service DESCRIPTION (`services.description`, «Xizmatlar» form, migration
   `1793350000000`) and the company's Q&A (`customer_bot_settings.ai.faq`, ≤ 30, one
-  language — the model translates; «Mijoz boti → AI javoblari»). Not there →
+  language — the model translates; «Mijoz boti → AI sotuvchi»). Not there →
   «operator aniqlaydi».
 - **The AI KNOWS the open request** (`openRequest`, `requestFactsText`): what was sent
   (service, type, day, address, comment), when («18-noyabr 10:20» — `tashkentWhenText`)

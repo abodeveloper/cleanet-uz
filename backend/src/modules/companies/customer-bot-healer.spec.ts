@@ -48,6 +48,22 @@ describe('korxona boti — o‘z-o‘zini tuzatish', () => {
     );
   });
 
+  it('botni uzish yozilgan tavsifni o‘chirmaydi', () => {
+    const src = read('companies.service.ts');
+    expect(src).not.toMatch(/telegramBotDescription = null/);
+  });
+
+  it('«Qayta ulash» va saqlash webhook’ni bitta joydan yozadi', () => {
+    const src = read('companies.service.ts');
+    const reconnect = src.slice(
+      src.indexOf('async reconnectMyBot('),
+      src.indexOf('private async linkCompanyWebhook('),
+    );
+    expect(reconnect).toContain('this.linkCompanyWebhook(');
+    // Qayta ulash mijozlarni botdan uzmaydi.
+    expect(reconnect).not.toContain('clearCustomerTelegramLinks');
+  });
+
   it('vaqtinchalik manzillar ajratiladi', () => {
     for (const h of [
       'localhost',

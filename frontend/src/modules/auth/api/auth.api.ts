@@ -336,14 +336,29 @@ export const authApi = {
     if (data.telegramWebhookSecret?.trim()) {
       body.telegramWebhookSecret = data.telegramWebhookSecret.trim();
     }
-    // Username bo‘sh = mijoz botini o‘chirish
+    // Username bo‘sh = bot uzilgan. Bot tavsifi yuborilaveradi: ilgari u ham
+    // bo'shatilardi va bot ulanmagan korxona yozgan matnini yo'qotardi.
     if (!(data.telegramBotUsername ?? '').trim()) {
       body.telegramBotToken = '';
       body.telegramWebhookSecret = '';
-      body.telegramBotDescription = '';
     }
     return api.patch<CompanyProfile>('/companies/me', body).then((r) => r.data);
   },
+
+  /** Mijoz botini uzish — faqat ulanish maydonlari, matnlar tegilmaydi. */
+  disconnectCustomerBot: () =>
+    api
+      .patch<CompanyProfile>('/companies/me', {
+        telegramBotUsername: '',
+        telegramBotToken: '',
+        telegramWebhookSecret: '',
+      })
+      .then((r) => r.data),
+
+  reconnectCustomerBot: () =>
+    api
+      .post<CompanyProfile>('/companies/me/telegram-bot/reconnect')
+      .then((r) => r.data),
 
   getTelegramLinkStatus: () =>
     api
