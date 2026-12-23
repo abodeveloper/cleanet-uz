@@ -5658,8 +5658,8 @@ export const ru: TranslationSchema = {
       both: 'Останавливает работу: {{count}}, ещё не заполнено: {{missing}}.',
     },
     line: {
-      missing: 'не заполнено: {{count}}',
-      blocked: 'останавливает работу: {{count}}',
+      missing: 'не заполнено {{count}}',
+      blocked: 'работа стоит, причин {{count}}',
       cashier: 'нет кассира, работа стоит',
       services: 'нет услуги с ценой, заказ не открыть',
       pay_plans: 'сотрудник без оплаты не может начать работу',
