@@ -15322,7 +15322,7 @@ export const ru: TranslationSchema = {
           learnNoAnswer: 'Напишите ответ сами: оператор на этот вопрос не отвечал.',
           learnHasAnswer: 'есть ответ оператора',
           learnWrite: 'Написать ответ',
-          learnReview: 'Проверить и добавить',
+          learnReview: 'Проверить',
           sources: {
             title: 'Что ещё знает AI',
             description: 'Это заполняется в других разделах, AI берёт данные сам.',
