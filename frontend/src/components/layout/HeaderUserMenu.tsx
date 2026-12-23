@@ -97,6 +97,13 @@ function UserIdentity({
           {user?.fullName}
         </p>
         <p className="truncate text-xs text-muted-foreground">{roleLabel}</p>
+        {/* Telefonda tepada faqat «Cleanet» — korxona nomi shu yerda, to'liq.
+            Kompyuterda u yon menyuda doim ko'rinib turadi. */}
+        {size === 'lg' && user?.companyName ? (
+          <p className="mt-0.5 break-words text-[13px] font-medium leading-snug text-foreground">
+            {user.companyName}
+          </p>
+        ) : null}
       </div>
     </div>
   );

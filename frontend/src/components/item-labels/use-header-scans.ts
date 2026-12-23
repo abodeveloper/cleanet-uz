@@ -5,8 +5,8 @@ import { useAuthStore } from '@/stores/auth-store';
 
 /**
  * Sarlavhadagi ikki skaner: mijozning «Bonus» QR'i va buyum yorlig'i. Telefonda
- * ikkalasi yoqilgan bo'lsa BITTA tugma ikkala kodni o'qiydi: ikki tugma korxona
- * nomiga 26 px joy qoldirardi (rahbar, 2026-12-23).
+ * ikkalasi yoqilgan bo'lsa BITTA tugma ikkala kodni o'qiydi: ikki tugma bilan
+ * «Cleanet» yozuvi «C…» bo'lib qolardi (rahbar, 2026-12-23).
  */
 export function useHeaderScans(): { customer: boolean; label: boolean; merged: boolean } {
   const role = useAuthStore((s) => s.user?.role);

@@ -9,17 +9,14 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 
-/** Shundan uzun nom telefonda ikki qatorga sig'maydi. */
-const LONG_NAME = 24;
-
 interface SidebarBrandProps {
   collapsed?: boolean;
   user?: AuthUser | null;
   className?: string;
   /**
-   * Telefon sarlavhasi: «Cleanet» yozuvi o'rnida korxona nomining o'zi, ikki-uch
-   * qatorda. Yonida to'rtta tugma turadi — ikki yozuvga joy yetmay, uzun nom
-   * «Tosh Pr…» bo'lib qolardi (rahbar, 2026-12-23). To'liq nomi «Menyu»da.
+   * Telefon sarlavhasi: logotip va «Cleanet», korxona nomisiz. Yonidagi
+   * tugmalardan ortgan joyda uzun nom «Tosh Pr…» bo'lib qolardi; u profil
+   * oynasida va «Menyu» tepasida to'liq turadi (rahbar, 2026-12-23).
    */
   compact?: boolean;
 }
@@ -47,37 +44,22 @@ export function SidebarBrand({ collapsed, user, className, compact }: SidebarBra
     className,
   );
 
-  if (compact && companyName) {
-    return (
-      <Link to="/" className={shellClass} title={companyName}>
-        <PlatformLogo className="size-8 shrink-0" variant="bare" />
-        <span
-          className={cn(
-            'min-w-0 break-words font-semibold leading-tight text-sidebar-foreground',
-            // Uzun nom maydaroq, lekin uch qatorda to'liq sig'adi.
-            companyName.length > LONG_NAME ? 'line-clamp-3 text-xs' : 'line-clamp-2 text-[13px]',
-          )}
-        >
-          {companyName}
-        </span>
-      </Link>
-    );
-  }
-
   const body = (
     <>
-      <PlatformLogo className="size-10 shrink-0" variant="bare" />
+      <PlatformLogo className={cn('shrink-0', compact ? 'size-9' : 'size-10')} variant="bare" />
       {!collapsed && (
         <div className="min-w-0 flex-1">
           <p className="truncate font-brand text-base font-extrabold leading-tight tracking-tighter text-sidebar-foreground">
             {name}
           </p>
-          <p
-            className="mt-0.5 line-clamp-2 text-xs leading-tight text-sidebar-foreground/65"
-            title={subtitle}
-          >
-            {subtitle}
-          </p>
+          {compact ? null : (
+            <p
+              className="mt-0.5 line-clamp-2 text-xs leading-tight text-sidebar-foreground/65"
+              title={subtitle}
+            >
+              {subtitle}
+            </p>
+          )}
         </div>
       )}
     </>
