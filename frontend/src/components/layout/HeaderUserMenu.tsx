@@ -1,6 +1,6 @@
 import { useState, type ComponentPropsWithoutRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Globe, LogOut, Palette } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, Globe, LogOut, Palette } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -97,13 +97,6 @@ function UserIdentity({
           {user?.fullName}
         </p>
         <p className="truncate text-xs text-muted-foreground">{roleLabel}</p>
-        {/* Telefonda tepada faqat «Cleanet» — korxona nomi shu yerda, to'liq.
-            Kompyuterda u yon menyuda doim ko'rinib turadi. */}
-        {size === 'lg' && user?.companyName ? (
-          <p className="mt-0.5 break-words text-[13px] font-medium leading-snug text-foreground">
-            {user.companyName}
-          </p>
-        ) : null}
       </div>
     </div>
   );
@@ -149,6 +142,19 @@ function ProfileSheetBody({
       </button>
 
       <div className="mx-3 my-1.5 border-t border-divider" />
+
+      {/* Telefonda tepada faqat «Cleanet» — korxona nomi shu yerda, to'liq.
+          O'z qatorida: ism va lavozim ostida turganda kartani buzardi (rahbar,
+          2026-12-23). Havola emas, shuning uchun «›» yo'q. */}
+      {user?.companyName ? (
+        <>
+          <div className="flex min-h-12 items-center gap-3 px-3 py-2 text-sm font-medium">
+            <Building2 className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 break-words leading-snug">{user.companyName}</span>
+          </div>
+          <div className="mx-3 my-1.5 border-t border-divider" />
+        </>
+      ) : null}
 
       {items
         .filter((i) => i.value !== 'profile')
