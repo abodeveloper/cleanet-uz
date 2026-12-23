@@ -838,6 +838,21 @@ export interface LeadOperatorReport {
   }[];
 }
 
+type LeadOperatorKpi = LeadOperatorReport['kpi'];
+
+/** «Natijalarim» — operatorning o'zi uchun; `team` — ismsiz o'rtacha, yolg'iz bo'lsa `null`. */
+export interface MyLeadReport {
+  from: string;
+  to: string;
+  prevFrom: string;
+  prevTo: string;
+  kpi: LeadOperatorKpi;
+  previous: LeadOperatorKpi;
+  team: LeadOperatorReport['team'] | null;
+  weekly: LeadOperatorReport['weekly'];
+  declineReasons: LeadOperatorReport['declineReasons'];
+}
+
 export interface LeadResultsReport {
   from: string;
   to: string;
@@ -954,6 +969,10 @@ export const analyticsApi = {
       .get<WorkforceDetail>(`/reports/workforce/${workerId}`, {
         params: toParams(r),
       })
+      .then((res) => res.data),
+  myLeadResults: (r: DateRangeParams) =>
+    api
+      .get<MyLeadReport>('/reports/me/lead-results', { params: toParams(r) })
       .then((res) => res.data),
   myWorkforce: (r: DateRangeParams) =>
     api

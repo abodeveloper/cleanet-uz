@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { orderRequestsApi } from '../api/order-requests.api';
+import { myTodoRows } from '../utils/my-todo';
 import type {
   InboxChannel,
   InboxScope,
@@ -7,6 +8,9 @@ import type {
   QuickReply,
   OrderRequestOutcomeInput,
 } from '../types/order-request.types';
+
+/** Toshkent kuni — brauzer mintaqasiga bog'liq emas. */
+const businessDay = (ms: number) => new Date(ms + 5 * 3_600_000).toISOString().slice(0, 10);
 
 export const orderRequestKeys = {
   all: ['order-requests'] as const,
@@ -218,6 +222,37 @@ export function useInbox(
     placeholderData: (prev) => prev,
     refetchInterval: 10_000,
   });
+}
+
+/** O'ziniki — «Natijalarim» va bosh sahifa: ro'yxat ochiq turganida ham kamroq so'raladi. */
+function useMyInbox(view: InboxView) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'inbox', 'mine', view, 'todo'] as const,
+    queryFn: () => orderRequestsApi.inbox({ view, scope: 'mine' }),
+    refetchInterval: 60_000,
+  });
+}
+
+/**
+ * «Hozir qilish kerak»: o'zimning murojaatlarim, sonlari bilan. `now` — oxirgi
+ * javob kelgan payt: kutish vaqti shu paytga nisbatan aytiladi.
+ */
+export function useMyTodo() {
+  const waiting = useMyInbox('waiting');
+  const due = useMyInbox('due');
+  const later = useMyInbox('later');
+  const now = Math.max(waiting.dataUpdatedAt, due.dataUpdatedAt, later.dataUpdatedAt);
+  const today = businessDay(now);
+  return {
+    rows: myTodoRows(
+      { waiting: waiting.data?.items, due: due.data?.items, later: later.data?.items },
+      (iso) => businessDay(new Date(iso).getTime()) === today,
+    ),
+    open: waiting.data?.counts.scopes.mine ?? 0,
+    unowned: waiting.data?.counts.scopes.unowned ?? 0,
+    now,
+    isLoading: waiting.isLoading || due.isLoading || later.isLoading,
+  };
 }
 
 /** «Jamoa» — ochiq murojaatlar mas'ul bo'yicha (rahbar, menejer). */

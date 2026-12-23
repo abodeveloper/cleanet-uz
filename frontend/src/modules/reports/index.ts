@@ -67,6 +67,7 @@ export type {
   CashFlowAccount,
   LeadResultsReport,
   LeadOperatorReport,
+  MyLeadReport,
 } from './api/analytics.api';
 export {
   useOverviewReport,
@@ -76,6 +77,7 @@ export {
   useLeadFunnelReport,
   useLeadResultsReport,
   useLeadOperatorReport,
+  useMyLeadResults,
   useWorkforceReport,
   useWorkforceDetail,
   useMyWorkforceDetail,
@@ -96,3 +98,4 @@ export {
 } from './close-day-verdict';
 
 export { operatorsVerdict, speedVerdict } from './lead-verdicts';
+export { myLeadVerdict, weeklySpeedVerdict, type MyLeadVerdict } from './my-lead-verdict';

@@ -25,6 +25,8 @@ import {
   SectionHeading,
   MyStatsHeading,
   MyPayCard,
+  MyPayLine,
+  MyLeadsTodayCard,
 } from './_components';
 
 export function OperatorDashboard() {
@@ -32,6 +34,7 @@ export function OperatorDashboard() {
   const user = useAuthStore((s) => s.user);
   const name = user?.fullName?.split(' ')[0] ?? '';
   const allowedActions = useCompanyAllowedActions();
+  const operator = user?.role === 'operator';
 
   const stats = useDashboardStats(true).data;
   const ready = useOperatorReadyCounts().data;
@@ -74,6 +77,10 @@ export function OperatorDashboard() {
       {/* Menejerga biznes tahlili (operatorda o'zi chizilmaydi). */}
       <InsightsSummaryCard />
 
+      {operator ? <MyLeadsTodayCard /> : null}
+
+      <div className="space-y-3">
+      {operator ? <SectionHeading>{t('myLeads.company')}</SectionHeading> : null}
       <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label={t('dashboard.metric.ordersInProgress')}
@@ -108,10 +115,6 @@ export function OperatorDashboard() {
           to="/customers"
         />
       </div>
-
-      <div className="space-y-3">
-        <MyStatsHeading />
-        <MyPayCard />
       </div>
 
       <div className="space-y-3">
@@ -155,6 +158,15 @@ export function OperatorDashboard() {
           />
         </div>
       </div>
+
+      {operator ? (
+        <MyPayLine />
+      ) : (
+        <div className="space-y-3">
+          <MyStatsHeading />
+          <MyPayCard />
+        </div>
+      )}
     </div>
   );
 }

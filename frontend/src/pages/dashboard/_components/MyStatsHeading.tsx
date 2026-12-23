@@ -12,14 +12,14 @@ import { SectionHeading } from './SectionHeading';
  * 2026» deb yozilganda izoh sarlavhadan uzun bo'lib, yil ikki marta
  * takrorlanardi. Belgi nima ekani — `title` da (sichqoncha ustida).
  */
-export function MyStatsHeading() {
+export function MyStatsHeading({ title }: { title?: string }) {
   const { t } = useTranslation();
   const { locale } = useFormatDate();
   const { period } = useMyPayPeriod();
   const months = dictFor(locale).date.months;
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-      <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
+      <SectionHeading>{title ?? t('dashboard.myStats.title')}</SectionHeading>
       {period ? (
         <span
           title={t(

@@ -164,6 +164,8 @@ export function OperatorProductivityCharts({
           </ChartCard>
         ) : null}
 
+        {/* O'z sahifasida bo'sh halqa turmasin: ish «Murojaatlar» da, jurnal faqat formadan yoziladi. */}
+        {withPay || callTotal > 0 ? (
         <ChartCard
           title={t('myReports.operatorCallOutcomesTitle')}
           subtitle={t('myReports.operatorCallOutcomesSub', {
@@ -180,6 +182,7 @@ export function OperatorProductivityCharts({
             <ChartEmpty label={t('myReports.operatorNoCalls')} />
           )}
         </ChartCard>
+        ) : null}
       </div>
 
       <div className="space-y-3">

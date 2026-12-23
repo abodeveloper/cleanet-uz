@@ -12,6 +12,7 @@ import {
 } from '@/components/common';
 import { cn } from '@/lib/utils';
 import { MyWorkStatsPanel } from './me/MyWorkStatsPanel';
+import { OperatorResults } from './me/OperatorResults';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs, DRIVER_MY_WORK_TABS } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
@@ -139,6 +140,8 @@ export function MyWorkPage() {
   // Faqat dazmollaydigan xodimda yuvish/qadoqlash tarixi ham, qayta yuvish jarimasi ham yo'q.
   const onlyWorks = isWorkshopWorker(role) && !workshopJobsOf(role, jobs).length;
   const field = isFieldRole(role) && !onlyWorks;
+  // Murojaat bilan ishlaydiganlar: natijasi — javob tezligi va buyurtma.
+  const leads = role === 'operator' || role === 'manager';
   const { data: incentives } = useIncentiveProgress();
   const views = useMemo(
     () =>
@@ -170,7 +173,7 @@ export function MyWorkPage() {
         title={t('nav.myWork')}
         description={
           view === 'stats'
-            ? t('myStats.description')
+            ? t(leads ? 'myLeads.description' : 'myStats.description')
             : view === 'incentives'
               ? t('myWork.descriptionIncentives')
               : view === 'rewash'
@@ -196,7 +199,9 @@ export function MyWorkPage() {
           </div>
         </Tabs>
       ) : null}
-      {view === 'stats' ? (
+      {view === 'stats' && leads ? (
+        <OperatorResults />
+      ) : view === 'stats' ? (
         <MyWorkStatsPanel />
       ) : view === 'incentives' ? (
         <IncentiveProgressCard />
