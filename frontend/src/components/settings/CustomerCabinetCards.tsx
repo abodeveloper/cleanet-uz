@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, House, Palette } from 'lucide-react';
+import { Building2, House, Palette, Plus } from 'lucide-react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { SectionHeader } from '@/components/common';
@@ -85,7 +85,9 @@ export function CabinetLookCard({ form }: Props) {
   const setColor = (v: string | null) =>
     form.setValue('customerBot.cabinetColor', v, { shouldDirty: true });
   const tones = brandTones(color);
-  const swatches = [...new Set([...suggested, DEFAULT_BRAND])];
+  // Standart rang birinchi, keyin logotipdan olinganlari.
+  const swatches = [...new Set([DEFAULT_BRAND, ...suggested])];
+  const custom = Boolean(color && !swatches.includes(color));
 
   return (
     <Card>
@@ -130,16 +132,22 @@ export function CabinetLookCard({ form }: Props) {
               );
             })}
             <label className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
-              <input
-                type="color"
-                value={color ?? DEFAULT_BRAND}
-                onChange={(e) => setColor(e.target.value)}
+              <span
                 className={cn(
-                  'size-11 cursor-pointer rounded-xl border border-dashed border-input bg-transparent p-1',
-                  color && !swatches.includes(color) && 'ring-2 ring-foreground ring-offset-2 ring-offset-background',
+                  'relative flex size-11 items-center justify-center rounded-xl border border-dashed border-input',
+                  custom && 'border-transparent ring-2 ring-foreground ring-offset-2 ring-offset-background',
                 )}
-                aria-label={t(`${K}.colorOther`)}
-              />
+                style={custom ? { background: color ?? undefined } : undefined}
+              >
+                {custom ? null : <Plus className="size-4" />}
+                <input
+                  type="color"
+                  value={color ?? DEFAULT_BRAND}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="absolute inset-0 size-full cursor-pointer opacity-0"
+                  aria-label={t(`${K}.colorOther`)}
+                />
+              </span>
               {t(`${K}.colorOther`)}
             </label>
             <span

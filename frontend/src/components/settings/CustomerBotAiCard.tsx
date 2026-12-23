@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   GraduationCap,
   ListPlus,
   MessageCircleQuestion,
@@ -134,9 +135,11 @@ export function CustomerBotAiSourcesCard({
     { name: t(`${K}.sources.address`), value: addressText([form.watch('address')]) },
   ];
   const missingText = (rows: { name: string; ok: boolean }[]) =>
-    t(`${K}.sources.missing`, {
-      names: joinLabels(rows.filter((r) => !r.ok).map((r) => r.name)),
-    });
+    rows.some((r) => r.ok)
+      ? t(`${K}.sources.missing`, {
+          names: joinLabels(rows.filter((r) => !r.ok).map((r) => r.name)),
+        })
+      : t(`${K}.sources.none`);
   const valueRow = (rows: { name: string; value?: string | null }[]) => {
     const checked = rows.map((r) => ({ name: r.name, ok: has(r.value) }));
     return checked.every((r) => r.ok)
@@ -159,7 +162,7 @@ export function CustomerBotAiSourcesCard({
             value={
               services.missing.length === 0
                 ? t(`${K}.sources.servicesAll`, { count: services.total })
-                : t(`${K}.sources.missing`, {
+                : t(`${K}.sources.servicesMissing`, {
                     names:
                       services.missing.length > 5
                         ? t(`${K}.sources.andMore`, {
@@ -318,65 +321,72 @@ export function CustomerBotFaqCard({ form }: { form: UseFormReturn<CompanySettin
           <ul className="divide-y divide-border/70 rounded-lg border border-border">
             {fields.map((item, i) => (
               <li key={item.id} className={cn('p-3 sm:px-4', open === i && 'bg-muted/40')}>
-                <button
-                  type="button"
-                  aria-expanded={open === i}
-                  onClick={() => setOpen(open === i ? null : i)}
-                  className="flex w-full items-start gap-3 rounded-md text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words font-medium">
-                      {items[i]?.q?.trim() || t(`${K}.faqNew`)}
-                    </span>
-                    {open === i ? null : items[i]?.a?.trim() ? (
-                      <span className="line-clamp-2 text-muted-foreground">{items[i].a}</span>
-                    ) : (
-                      <span className="block text-amber-800 dark:text-amber-400">
-                        {t(`${K}.faqNoAnswer`)}
-                      </span>
-                    )}
-                  </span>
-                  <ChevronDown
-                    className={cn(
-                      'mt-0.5 size-[18px] shrink-0 text-muted-foreground transition-transform',
-                      open === i && 'rotate-180',
-                    )}
-                  />
-                </button>
                 {open === i ? (
-                  <div className="mt-3 space-y-3">
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium">{t(`${K}.faqQ`)}</span>
-                      <Input
-                        {...form.register(`customerBot.aiFaq.${i}.q`)}
-                        maxLength={200}
-                        placeholder={t(`${K}.faqQPh`)}
-                      />
-                    </label>
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium">{t(`${K}.faqA`)}</span>
-                      <Textarea
-                        {...form.register(`customerBot.aiFaq.${i}.a`)}
-                        maxLength={600}
-                        rows={3}
-                        placeholder={t(`${K}.faqAPh`)}
-                      />
-                    </label>
-                    <Button
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1 space-y-3">
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium">{t(`${K}.faqQ`)}</span>
+                        <Input
+                          {...form.register(`customerBot.aiFaq.${i}.q`)}
+                          maxLength={200}
+                          placeholder={t(`${K}.faqQPh`)}
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium">{t(`${K}.faqA`)}</span>
+                        <Textarea
+                          {...form.register(`customerBot.aiFaq.${i}.a`)}
+                          maxLength={600}
+                          rows={3}
+                          placeholder={t(`${K}.faqAPh`)}
+                        />
+                      </label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-3 text-destructive hover:text-destructive"
+                        onClick={() => {
+                          remove(i);
+                          setOpen(null);
+                        }}
+                      >
+                        <Trash2 className="size-4" />
+                        {t(`${K}.faqRemove`)}
+                      </Button>
+                    </div>
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="-ml-3 text-destructive hover:text-destructive"
-                      onClick={() => {
-                        remove(i);
-                        setOpen(null);
-                      }}
+                      aria-expanded
+                      aria-label={t(`${K}.faqClose`)}
+                      onClick={() => setOpen(null)}
+                      className="-m-2 shrink-0 rounded-md p-2 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
                     >
-                      <Trash2 className="size-4" />
-                      {t(`${K}.faqRemove`)}
-                    </Button>
+                      <ChevronUp className="size-[18px]" />
+                    </button>
                   </div>
-                ) : null}
+                ) : (
+                  <button
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => setOpen(i)}
+                    className="flex w-full items-center gap-3 rounded-md text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-medium">
+                        {items[i]?.q?.trim() || t(`${K}.faqNew`)}
+                      </span>
+                      {items[i]?.a?.trim() ? (
+                        <span className="line-clamp-2 text-muted-foreground">{items[i].a}</span>
+                      ) : (
+                        <span className="block text-amber-800 dark:text-amber-400">
+                          {t(`${K}.faqNoAnswer`)}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown className="size-[18px] shrink-0 text-muted-foreground" />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

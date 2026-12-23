@@ -113,7 +113,7 @@ export function CustomerBotFeaturesCard({ form }: Props) {
                         render={({ field }) => (
                           <TimeField
                             {...field}
-                            className="h-10 min-w-0 flex-1 sm:w-32 sm:flex-none"
+                            className="h-10 min-w-0 flex-1 max-sm:[&_input]:pl-2 max-sm:[&_input]:pr-7 sm:w-32 sm:flex-none"
                             aria-label={t(`settings.company.customerBot.features.${side}`)}
                           />
                         )}

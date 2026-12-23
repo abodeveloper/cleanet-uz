@@ -48,7 +48,6 @@ export function CustomerBotWelcomeCard({ form, locale }: Props) {
           key={locale}
           name={locale === 'uz' ? 'customerBot.welcomeUz' : 'customerBot.welcomeRu'}
           label={t(`${K}.text`)}
-          hint={t(`${K}.hint`)}
           maxLength={500}
           rows={3}
         />
