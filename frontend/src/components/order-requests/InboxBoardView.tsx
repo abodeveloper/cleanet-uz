@@ -72,7 +72,8 @@ export function InboxBoardView({
   const rate = closedTotal ? Math.round((count('converted') / closedTotal) * 100) : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // `min-w-0`: usiz keng ustunlar butun kartani cho'zib, o'ng chetdagi tugmalar kesilardi.
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="grid gap-3 border-b border-border/60 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div className="flex items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -148,7 +149,7 @@ export function InboxBoardView({
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-muted/20 p-3">
         <div
-          className="grid h-full min-w-[60rem] gap-3"
+          className="grid h-full min-w-[56rem] gap-2"
           style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
         >
           {columns.map((col) => (
@@ -156,9 +157,10 @@ export function InboxBoardView({
               key={col.key}
               className="flex min-h-0 min-w-0 flex-col rounded-xl bg-muted/70 dark:bg-muted/40"
             >
-              <h3 className="flex items-center gap-2 px-3 pb-2 pt-3 text-xs font-semibold">
-                <span className={cn('size-2 rounded-full', STAGE_DOT[col.key])} />
-                <span className="flex-1 truncate">{t(`${K}.col.${col.key}`)}</span>
+              {/* Bosqich nomi to'liq: ikki qatorga tushsa ham hamma ustun boshi bir balandlikda. */}
+              <h3 className="flex min-h-13 items-center gap-1.5 py-2 pl-3 pr-2 text-xs font-semibold leading-tight">
+                <span className={cn('size-2 shrink-0 rounded-full', STAGE_DOT[col.key])} />
+                <span className="min-w-0 flex-1 break-words">{t(`${K}.col.${col.key}`)}</span>
                 <HintTooltip label={t('orderRequests.inbox.guide.columnHint')}>
                   <button
                     type="button"

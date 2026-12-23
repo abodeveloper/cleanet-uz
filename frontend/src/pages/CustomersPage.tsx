@@ -358,7 +358,7 @@ export function CustomersPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
+                    <TableCell className="max-w-[220px] whitespace-normal text-sm text-muted-foreground">
                       {formatCustomerSource(c, t)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">

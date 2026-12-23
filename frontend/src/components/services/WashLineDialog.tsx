@@ -155,8 +155,8 @@ export function WashLineDialog({
                     >
                       <ServiceArt flat name={c.name} kind={c.kind} size={28} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm">{c.name}</span>
-                        {other ? <span className="block truncate text-xs text-muted-foreground">{other}</span> : null}
+                        <span className="block break-words text-sm leading-tight">{c.name}</span>
+                        {other ? <span className="block break-words text-xs text-muted-foreground">{other}</span> : null}
                       </span>
                       {on ? <Check className="size-4 shrink-0 text-primary" /> : null}
                     </button>

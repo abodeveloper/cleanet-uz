@@ -43,7 +43,7 @@ export function AuditDetailStack({
   }
 
   return (
-    <div className={cn('min-w-44 max-w-sm space-y-1', className)}>{children}</div>
+    <div data-wide className={cn('max-w-sm space-y-1 sm:min-w-44', className)}>{children}</div>
   );
 }
 

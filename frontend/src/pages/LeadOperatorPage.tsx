@@ -185,7 +185,7 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
               const max = data.declineReasons[0].count || 1;
               return (
                 <div key={r.reason} className="grid grid-cols-[10rem_1fr_2rem] items-center gap-3 text-sm">
-                  <span className="truncate">{t(`orderRequests.declineReasons.${r.reason}`)}</span>
+                  <span className="break-words leading-tight">{t(`orderRequests.declineReasons.${r.reason}`)}</span>
                   <Bar value={(r.count / max) * 100} className="bg-amber-500" />
                   <span className="text-right tabular-nums">{r.count}</span>
                 </div>

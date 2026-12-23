@@ -67,7 +67,7 @@ function Row({ on, label, onClick }: { on: boolean; label: string; onClick: () =
       >
         {on ? <Check className="size-3" /> : null}
       </span>
-      <span className="min-w-0 truncate">{label}</span>
+      <span className="min-w-0 break-words">{label}</span>
     </button>
   );
 }

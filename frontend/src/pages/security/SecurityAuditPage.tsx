@@ -194,7 +194,7 @@ function SourceCell({
   const DeviceIcon = device.mobile ? Smartphone : Laptop;
 
   return (
-    <AuditDetailStack className="min-w-36">
+    <AuditDetailStack className="sm:min-w-36">
       <SourceIconLine icon={Globe} mono>
         {ip ?? '—'}
       </SourceIconLine>

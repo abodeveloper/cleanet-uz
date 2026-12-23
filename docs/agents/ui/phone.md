@@ -20,6 +20,11 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   tables in reports keep `phone="scroll"`. The order list has its own card,
   `OrderPhoneCard` (next item). Rejected: a
   12-column table scrolled sideways; a hand-written `label` on every cell.
+  A cell with long text («old → new» in the journal) takes the full row: put `data-wide` on its
+  first child (`AuditDetailStack` does it) — at half width it ran off the edge (2026-12-23).
+- Fixed words are never cut with «…» (owner, 2026-12-23: «Qadoq…» with free space next to it):
+  a button, chip, stage or reason name wraps or is as wide as its text. `truncate` is only for
+  text people typed (a chat title, a name in a tight row).
 - Order card (owner, 2026-12-20): each order is a SEPARATE card (`PaginatedListView`
   `phoneCards`; glued rows were rejected) with only what a decision needs: number, urgent or
   on-site badge, customer, sum, balance, status, ONE deadline line and the warnings. Place of

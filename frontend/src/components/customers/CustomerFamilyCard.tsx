@@ -76,7 +76,7 @@ export function CustomerFamilyCard({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 pb-3">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
           <Users className="size-4 text-primary" />
           {t('customers.family.title')}
@@ -88,7 +88,7 @@ export function CustomerFamilyCard({
           </Button>
         ) : null}
       </CardHeader>
-      <CardContent className="space-y-3 pt-0">
+      <CardContent className="space-y-3">
         <p className="text-xs text-muted-foreground">{t('customers.family.hint')}</p>
         {rows.length === 0 && !adding ? (
           <p className="text-sm text-muted-foreground">{t('customers.family.empty')}</p>

@@ -63,7 +63,7 @@ export function LogisticsModeSegment({
             )}
           >
             <Icon className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{option.label}</span>
+            <span className="min-w-0 text-center leading-tight">{option.label}</span>
           </button>
         );
       })}

@@ -1199,7 +1199,7 @@ function RatingsSection({ data }: { data: LeadResultsReport }) {
               key={x.reason}
               className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2rem] items-center gap-2 text-xs"
             >
-              <span className="truncate">{t(`ratingReasons.${x.reason}`)}</span>
+              <span className="break-words leading-tight">{t(`ratingReasons.${x.reason}`)}</span>
               <Bar
                 value={(x.count / Math.max(1, r.reasons[0].count)) * 100}
                 className="bg-orange-400"

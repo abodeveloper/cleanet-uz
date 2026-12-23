@@ -101,6 +101,31 @@ export function parseAuditSnapshot(snapshot: AuditSnapshot): AuditSnapshotView {
   return { isDiff: false, changes: [], fields };
 }
 
+/** Ichidagi qiymatlari tarjima qilinadigan obyekt sozlamalar (`formatOverviewAuditValue`). */
+const READABLE_OBJECTS = new Set(['actionPermissions', 'fieldRules']);
+
+/**
+ * Obyekt sozlama (JSONB) o'zgarishi ekranda qanday ko'rinadi. `null` — ichini
+ * o'qiladigan qilib bo'lmaydi, faqat «o'zgartirildi» deyiladi: ilgari bunday
+ * qator «[object Object] → [object Object]» bo'lib chiqardi (2026-12-23).
+ * Huquqlar va maydon qoidalarida faqat FARQ qilgan bandlar qoladi — o'nta
+ * banddan bittasi o'zgarganda qaysi biri ekanini qidirib o'tirmaslik uchun.
+ */
+export function readableChange(change: AuditFieldChange): AuditFieldChange | null {
+  const { key, from, to } = change;
+  const opaque = (v: unknown) =>
+    Array.isArray(v) ? v.some((x) => typeof x === 'object' && x !== null) : isPlainObject(v);
+  if (!opaque(from) && !opaque(to)) return change;
+  if (key === 'workshopLocation') return change;
+  if (!READABLE_OBJECTS.has(key)) return null;
+  const a = isPlainObject(from) ? from : {};
+  const b = isPlainObject(to) ? to : {};
+  const differs = (k: string) => !valuesEqual(a[k], b[k]);
+  const only = (o: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(o).filter(([k]) => differs(k)));
+  return { key, from: only(a), to: only(b) };
+}
+
 /** Maydon qiymatini o'qiladigan matnga aylantiradi. */
 export function formatAuditValue(
   key: string,
@@ -186,13 +211,13 @@ export function buildAuditSummaryLines(
     if (view.changes.length === 0) {
       return [{ kind: 'message', key: 'empty', value: t('finance.audit.summaryNoChange') }];
     }
-    return view.changes.slice(0, 4).map((c) => ({
-      kind: 'change' as const,
-      key: c.key,
-      label: fieldLabel(c.key),
-      from: formatValue(c.key, c.from),
-      to: formatValue(c.key, c.to),
-    }));
+    return view.changes.slice(0, 4).map((change): AuditSummaryLine => {
+      const label = fieldLabel(change.key);
+      const c = readableChange(change);
+      return c
+        ? { kind: 'change', key: c.key, label, from: formatValue(c.key, c.from), to: formatValue(c.key, c.to) }
+        : { kind: 'labeled', key: change.key, label, value: t('finance.audit.summaryChanged') };
+    });
   }
 
   const preferred = [
