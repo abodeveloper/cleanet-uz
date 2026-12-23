@@ -685,3 +685,80 @@ describe('Yopilgan kun orqa sanali yozuv bilan o‘zgarmaydi (26–27)', () => {
     await expect(spend(new Date(Date.now() + DAY), 7_000)).rejects.toThrow(/Kelajakdagi sana/);
   });
 });
+
+/**
+ * «Ishga tayyorlik» faqat ro'yxatda KO'RINADIGAN kassani so'raydi: ketgan
+ * rahbarning bo'sh kassasi sanalardi-yu, summa kiritadigan joy ekranda yo'q edi.
+ */
+describe('Boshlang‘ich puli kiritilmagan kassalar ro‘yxat bilan bir xil', () => {
+  const ADMIN2 = '28888888-8888-4888-8888-888888888888';
+  const admin2: AuthUser = { userId: ADMIN2, role: UserRole.COMPANY_ADMIN } as AuthUser;
+  const asked = async () =>
+    (await money.cashPlacesWithoutOpening(COMPANY)).places.map((p) => p.id).sort();
+  const listed = async () =>
+    (await money.list(admin)).places
+      .filter(
+        (p) =>
+          [MoneyPlaceKind.CASH_DRAWER, MoneyPlaceKind.OWNER_CASH].includes(p.kind) &&
+          !p.openingConfirmed,
+      )
+      .map((p) => p.id)
+      .sort();
+  let second: string;
+
+  beforeAll(async () => {
+    const users = ds.getRepository(User);
+    await users.save(
+      users.create({
+        id: ADMIN2,
+        companyId: COMPANY,
+        fullName: 'Ikkinchi rahbar',
+        phone: '+998900000008',
+        passwordHash: 'x',
+        role: UserRole.COMPANY_ADMIN,
+      }),
+    );
+    await money.list(admin2);
+    second = await ds.transaction((m) => resolver.ownerCashFor(m, COMPANY, ADMIN2));
+  });
+
+  it('ikkinchi rahbar ishlayapti — uning kassasi so‘raladi', async () => {
+    expect(await asked()).toContain(second);
+    expect(await asked()).toEqual(await listed());
+  });
+
+  it('ikkinchi rahbar ketdi, kassasi bo‘sh — so‘ralmaydi (ro‘yxat ochilmasdan ham)', async () => {
+    await ds.getRepository(User).update({ id: ADMIN2 }, { isActive: false });
+    expect(await asked()).not.toContain(second);
+    expect(await listed()).not.toContain(second);
+    expect(await asked()).toEqual(await listed());
+  });
+
+  it('o‘sha kassada pul bor — ko‘rinadi va so‘raladi', async () => {
+    await cashPayment(7_000, new Date(), CASHIER, second);
+    expect(await balance(second)).toBe(7_000);
+    expect(await asked()).toContain(second);
+    expect(await asked()).toEqual(await listed());
+  });
+
+  it('ketgan kassirning kassasi umumiy bo‘ladi — so‘raladi', async () => {
+    const places = ds.getRepository(MoneyPlace);
+    const drawer = await places.save(
+      places.create({
+        companyId: COMPANY,
+        kind: MoneyPlaceKind.CASH_DRAWER,
+        name: 'Uchinchi stol',
+        userId: CASHIER2,
+        archivedAt: null,
+      }),
+    );
+    await ds.getRepository(User).update({ id: CASHIER2 }, { isActive: false });
+    expect(await asked()).toContain(drawer.id);
+    expect(await asked()).toEqual(await listed());
+  });
+
+  it('hammasi kiritilgan — hech narsa so‘ralmaydi', async () => {
+    for (const id of await listed()) await money.setOpening(id, 0, admin);
+    expect(await asked()).toEqual([]);
+  });
+});
