@@ -47,6 +47,7 @@ import {
   canSeePlaceBalance,
   DRAWER_HOLDER_ROLES,
   isCashierHeld,
+  isOwnerlessCash,
   MONEY_PLACE_HOLDER_ROLES,
   placeUserName,
   visibleMoneyPlaces,
@@ -186,22 +187,26 @@ export class MoneyPlacesService {
     places: MoneyPlace[];
     sharedOwnerCash: boolean;
   }> {
-    const manager = this.dataSource.manager;
-    const all = await manager.find(MoneyPlace, {
-      where: {
-        companyId,
-        kind: In([MoneyPlaceKind.CASH_DRAWER, MoneyPlaceKind.OWNER_CASH]),
-        archivedAt: IsNull(),
-      },
-      relations: { user: true },
-      order: { createdAt: 'ASC' },
+    // Tranzaksiya ichida: daftar yig'indisi «Asosiy kassa» ni qulf bilan qidiradi.
+    return this.dataSource.transaction(async (manager) => {
+      const all = await manager.find(MoneyPlace, {
+        where: {
+          companyId,
+          kind: In([MoneyPlaceKind.CASH_DRAWER, MoneyPlaceKind.OWNER_CASH]),
+          archivedAt: IsNull(),
+        },
+        relations: { user: true },
+        order: { createdAt: 'ASC' },
+      });
+      const sharedOwnerCash = all.filter((p) => p.kind === MoneyPlaceKind.OWNER_CASH).length > 1;
+      // Balans javobni faqat egasiz rahbar kassasida o'zgartiradi. Menyu bu
+      // so'rovni tez-tez yuboradi — butun daftar bekorga yig'ilmasin.
+      const balances = all.some((p) => !p.openingConfirmedAt && isOwnerlessCash(p))
+        ? await this.ledger.cashBalancesByPlace(manager, companyId)
+        : new Map<string, number>();
+      const places = visibleMoneyPlaces(all, balances).filter((p) => !p.openingConfirmedAt);
+      return { places, sharedOwnerCash };
     });
-    const sharedOwnerCash = all.filter((p) => p.kind === MoneyPlaceKind.OWNER_CASH).length > 1;
-    // Ko'p korxonada hammasi kiritilgan — daftar yig'indisi bekorga sanalmaydi.
-    if (all.every((p) => p.openingConfirmedAt)) return { places: [], sharedOwnerCash };
-    const balances = await this.ledger.cashBalancesByPlace(manager, companyId);
-    const places = visibleMoneyPlaces(all, balances).filter((p) => !p.openingConfirmedAt);
-    return { places, sharedOwnerCash };
   }
 
   /** O'tkazmalar: kutilayotganlar va tarix (o'zi boshqaradigan kassalar bo'yicha). */

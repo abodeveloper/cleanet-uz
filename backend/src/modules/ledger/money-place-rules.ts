@@ -142,14 +142,14 @@ export function visibleMoneyPlaces<T extends VisiblePlaceRef>(
   balances: ReadonlyMap<string, number>,
 ): T[] {
   const open = places.filter((p) => !p.archivedAt);
-  const ownerless = (p: T) =>
-    p.kind === MoneyPlaceKind.OWNER_CASH && !hasActiveOwner(p);
   const hasOwned = open.some(
     (p) => p.kind === MoneyPlaceKind.OWNER_CASH && hasActiveOwner(p),
   );
   return open.filter(
     (p) =>
-      !ownerless(p) || !hasOwned || Math.abs(balances.get(p.id) ?? 0) >= 0.005,
+      !isOwnerlessCash(p) ||
+      !hasOwned ||
+      Math.abs(balances.get(p.id) ?? 0) >= 0.005,
   );
 }
 
@@ -160,4 +160,9 @@ export function visibleMoneyPlaces<T extends VisiblePlaceRef>(
 function hasActiveOwner(p: VisiblePlaceRef): boolean {
   if (!p.userId) return false;
   return !p.user || (p.user.isActive && p.user.role === UserRole.COMPANY_ADMIN);
+}
+
+/** Egasi qolmagan (sobiq rahbarning) kassasi — puli bo'lmasa yashirilishi mumkin. */
+export function isOwnerlessCash(p: VisiblePlaceRef): boolean {
+  return p.kind === MoneyPlaceKind.OWNER_CASH && !hasActiveOwner(p);
 }
