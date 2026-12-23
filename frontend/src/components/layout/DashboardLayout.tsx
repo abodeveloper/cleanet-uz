@@ -12,7 +12,7 @@ import { IncomingCallCard } from '@/components/order-requests/IncomingCallCard';
 import { useWebDriverTracking } from '@/modules/driver-tracking/hooks/useWebDriverTracking';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  MoreHorizontal,
+  Menu,
   ChevronDown,
   PanelLeft,
   Sparkles,
@@ -726,12 +726,12 @@ export function DashboardLayout() {
           <div
             className={cn(
               TOPBAR_ROW,
-              'gap-2 border-divider pl-4 pr-2 sm:gap-3 sm:px-6',
+              'gap-2 border-divider pl-3 pr-2 sm:gap-3 sm:px-6',
             )}
           >
-            {/* Menyu pastda, «Boshqa» da — tepada ikkinchi tugmasi yo'q
+            {/* Menyu pastda, «Menyu» da — tepada ikkinchi tugmasi yo'q
                 (2026-12-19). O'rnida qaysi korxonada ekani ko'rinadi. */}
-            <SidebarBrand user={user} className="lg:hidden" />
+            <SidebarBrand user={user} compact className="lg:hidden" />
 
             <Tooltip>
               <TooltipTrigger asChild>
@@ -881,7 +881,7 @@ export function DashboardLayout() {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              aria-label={t('common.more')}
+              aria-label={t('nav.menu')}
               className={cn(
                 'flex min-w-0 flex-col items-center gap-0.5 px-1 py-1',
                 // Sahifa pastki tugmalarda yo'q — u shu menyudan ochilgan.
@@ -894,10 +894,10 @@ export function DashboardLayout() {
                   onMoreTab && 'bg-primary/15',
                 )}
               >
-                <MoreHorizontal className="size-5" />
+                <Menu className="size-5" />
               </div>
               <span className="line-clamp-2 w-full min-w-0 text-center text-[10px] font-medium leading-tight">
-                {t('common.more')}
+                {t('nav.menu')}
               </span>
             </button>
           </div>

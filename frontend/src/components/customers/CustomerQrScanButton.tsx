@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { QrCode } from 'lucide-react';
 import { HintTooltip } from '@/components/common';
 import { CameraScanDialog } from '@/components/item-labels/CameraScanDialog';
+import { useHeaderScans } from '@/components/item-labels/use-header-scans';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
 import {
@@ -17,10 +18,7 @@ import {
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { formatMoney } from '@/lib/number-format';
-import { canViewCustomers } from '@/lib/role-access';
 import { isCustomerQr, useScanCustomerQr, type CustomerQrScan } from '@/modules/bonus';
-import { useCompanyBranding } from '@/modules/companies';
-import { useAuthStore } from '@/stores/auth-store';
 
 const K = 'bonus.scan';
 
@@ -32,12 +30,12 @@ const K = 'bonus.scan';
  */
 export function CustomerQrScanButton() {
   const { t } = useTranslation();
-  const role = useAuthStore((s) => s.user?.role);
-  const { data: branding } = useCompanyBranding();
+  const { customer, merged } = useHeaderScans();
   const scan = useScanCustomerQr();
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState<CustomerQrScan | null>(null);
-  if (!branding?.bonusProgramEnabled || !canViewCustomers(role)) return null;
+  // Telefonda yorliq skaneri bu kodni ham o'qiydi (`ItemScanButton`).
+  if (!customer || merged) return null;
   return (
     <>
       <HintTooltip label={t(`${K}.button`)} side="bottom">
@@ -133,7 +131,7 @@ export function CustomerQrFoundDialog({
                           className="hover:bg-muted/60 flex w-full items-center gap-3 px-3 py-2 text-left text-sm"
                           onClick={() => go(`/orders/${o.id}`)}
                         >
-                          <span className="font-medium">№ {o.orderNumber}</span>
+                          <span className="shrink-0 whitespace-nowrap font-medium">№ {o.orderNumber}</span>
                           <StatusBadge status={o.status} labels={orderStatus} />
                           <span className="ml-auto text-right tabular-nums">
                             {formatMoney(Math.max(0, o.totalAmount - o.paidAmount))}

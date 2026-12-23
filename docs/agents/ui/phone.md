@@ -31,8 +31,14 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   work, all dates, created time, call and delete are in the «⋯» sheet. A tap on the card opens
   the order. Rejected: a tap opening the sheet (one more tap to reach the order); delete on the
   card (pressed by accident).
-- The header has no menu button: the menu is «Boshqa» in the bottom bar, which is highlighted
-  when the open page is not one of the bottom tabs. The header shows the brand and company.
+- The header has no menu button: the menu is «Menyu» (`nav.menu`, menu icon) in the bottom bar, which is
+  highlighted when the open page is not one of the bottom tabs. Owner, 2026-12-23: «Boshqa» with three dots did not
+  say what it opens; it opens the WHOLE menu, not leftovers.
+- The header shows the logo and the word «Cleanet», no company name (`SidebarBrand` `compact`; owner, 2026-12-23): next
+  to the buttons a long name read «Tosh Pr…». The company name stands in full in the profile sheet (`HeaderUserMenu`), in its
+  OWN row below the person's card, never as a third line under name and role, and at the top of «Menyu». Rejected the same day: the company name instead of the word «Cleanet». With both scanners
+  on, the phone shows ONE scan button that reads the customer QR and the item label (`useHeaderScans`), otherwise
+  «Cleanet» itself is cut; the desktop keeps two. Do not add a fifth control here.
 - Page actions (owner, 2026-12-20): `PageHeader` `primary` is ONE button next to the title
   with a short name on phone («Yangi»), `menu` goes under «⋯»; desktop shows them all.
   `outline` marks a single secondary action, `overflow` keeps a rare one under «⋯» on desktop

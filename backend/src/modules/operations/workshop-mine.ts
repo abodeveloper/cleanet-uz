@@ -13,7 +13,10 @@ import { workDoers } from '../../common/utils/item-works.util';
 import { isWorkshopLeg, workKey } from '../../common/utils/service-addons.util';
 import type { LiveItem } from '../../common/utils/workshop-items.query';
 import type { WorkshopPace } from '../../common/utils/workshop-pace.util';
-import { workshopStartsOf } from '../../common/utils/workshop-starts.query';
+import {
+  workshopStartsOf,
+  type WaitingItem,
+} from '../../common/utils/workshop-starts.query';
 import { washLineOf } from '../../common/utils/workshop-worker';
 import type { Order } from '../../entities/order.entity';
 import { openItemsOf, type workshopCatalog } from './workshop-overview.query';
@@ -42,20 +45,49 @@ type LineBoard = {
   late: Partial<Record<ItemStep, number>>;
   drying: { soon: number; nextMinutes: number | null };
   doneToday: { wash: number; pack: number };
-  hasWork: boolean;
   signals: LineSignal[];
 };
 
+type Job = 'wash' | 'pack' | 'work';
+
+/** «4 ta yuvish, 1 ta dazmol»: ish bo'yicha son, buyum yo'lidagi tartibda. */
+function todoOf(waiting: WaitingItem[]) {
+  const path: Partial<Record<ItemStep, number>> = {
+    before_work: 0,
+    wash_queue: 1,
+    after_work: 2,
+    pack_queue: 3,
+  };
+  const rows = new Map<
+    string,
+    { job: Job; stepKey: string; workName: string | null; count: number }
+  >();
+  const ordered = [...waiting].sort(
+    (a, b) => (path[a.step!] ?? 0) - (path[b.step!] ?? 0),
+  );
+  for (const { job, stepKey, work } of ordered) {
+    const row = rows.get(stepKey) ?? {
+      job,
+      stepKey,
+      workName: job === 'work' ? (work?.name ?? null) : null,
+      count: 0,
+    };
+    row.count += 1;
+    rows.set(stepKey, row);
+  }
+  return [...rows.values()];
+}
+
 const WAITING_STEPS = ['wash_queue', 'drying', 'pack_queue'] as const;
 
-type Job = 'wash' | 'pack' | 'work';
 type Doing = {
+  lineId: string;
   job: Job;
   workName: string | null;
   kindName: string;
   shortId: string;
   lineName: string | null;
-  /** Qo'lida jami nechta buyum. */
+  /** Shu bo'limda qo'lida nechta buyum. */
   count: number;
 };
 
@@ -63,18 +95,23 @@ type Doing = {
 export const lineKeyOf = (
   service: Parameters<typeof washLineOf>[0],
   lines: { id: string; name: string }[],
-): string => (lines.length ? (washLineOf(service, lines)?.id ?? 'none') : 'all');
+): string =>
+  lines.length ? (washLineOf(service, lines)?.id ?? 'none') : 'all';
 
-/** Shu bo'limda kimga qaysi bosqichlar berilgan. */
-export function workerStepsIn(
-  data: Pick<WorkshopMineData, 'lines' | 'allStaff' | 'team' | 'catalog'>,
+type StaffData = Pick<
+  WorkshopMineData,
+  'lines' | 'allStaff' | 'team' | 'catalog'
+>;
+
+/** Shu bo'limda kimga qaysi qo'shimcha ishlar berilgan («Dazmol»). */
+function workerWorksIn(
+  { lines, allStaff, catalog }: StaffData,
   worker: WorkshopStaff,
   lineKey: string,
-): ItemStep[] {
-  const { lines, allStaff, team } = data;
+) {
   const lineIds = lines.map((l) => l.id);
   const lineId = lineIds.includes(lineKey) ? lineKey : null;
-  const works = data.catalog
+  return catalog
     .filter((s) => lineKeyOf(s.service, lines) === lineKey)
     .flatMap((s) =>
       (s.service.addons ?? []).filter(
@@ -88,6 +125,17 @@ export function workerStepsIn(
           ).includes(worker),
       ),
     );
+}
+
+/** Shu bo'limda kimga qaysi bosqichlar berilgan. */
+export function workerStepsIn(
+  data: StaffData,
+  worker: WorkshopStaff,
+  lineKey: string,
+): ItemStep[] {
+  const { lines, team } = data;
+  const lineId = lines.some((l) => l.id === lineKey) ? lineKey : null;
+  const works = workerWorksIn(data, worker, lineKey);
   return [
     ...(works.some((w) => w.leg === 'before_wash')
       ? (['before_work'] as const)
@@ -101,10 +149,11 @@ export function workerStepsIn(
 }
 
 /**
- * Xodimning bosh sahifasi: O'ZI ishlaydigan bo'limlarning ko'rsatkichlari,
- * ulardagi buyurtmalar va kim nima qilyapti (egasi, 2026-12-22: «bo'lim
- * ko'rsatkichlari ularga ko'rsatilmayabdi»). Sonlar rahbar doskasidagi bilan
- * bitta hisobdan (`workshopView`).
+ * Xodimga: O'ZI ishlaydigan bo'limlarning ko'rsatkichlari, ulardagi buyurtmalar
+ * va kim nima qilyapti (egasi, 2026-12-22: «bo'lim ko'rsatkichlari ularga
+ * ko'rsatilmayabdi»). Bitta javobdan ikki sahifa o'qiydi: bosh sahifa — bo'limda
+ * uni nima kutayotgani (`todo`), bo'limning «Asosiy»si — qolgani. Sonlar rahbar
+ * doskasidagi bilan bitta hisobdan (`workshopView`).
  *
  * Maydonlar QO'LDA tanlanadi, doska javobi berib yuborilmaydi: narx, mijoz va
  * xodim telefoni, hamkasb bitta buyumni qancha vaqtdan beri qilayotgani va
@@ -117,7 +166,6 @@ export async function myWorkshop(
   boardOf: (lineId: string) => LineBoard,
 ) {
   const { lines, allStaff, items, team } = data;
-  const lineIds = lines.map((l) => l.id);
   const keyOf = (service: Parameters<typeof washLineOf>[0]) =>
     lineKeyOf(service, lines);
   const me = allStaff.find((w) => w.id === userId);
@@ -156,32 +204,72 @@ export async function myWorkshop(
     Object.fromEntries(
       WAITING_STEPS.flatMap((s) => (map[s] === undefined ? [] : [[s, map[s]]])),
     ) as Partial<Record<ItemStep, number>>;
+  // Har qo'shimcha ish alohida: «Dazmol» navbati «Tikish» niki bilan qo'shilib
+  // ketmasin, kutayotgani va qilinayotgani ham bitta son bo'lmasin.
+  const worksOf = (lineId: string) => {
+    const services = data.catalog.filter((s) => keyOf(s.service) === lineId);
+    const mine = new Set(
+      workerWorksIn(data, me, lineId).map((w) => workKey(w.name)),
+    );
+    const rows = new Map<
+      string,
+      {
+        name: string;
+        stepKey: string;
+        beforeWash: boolean;
+        mine: boolean;
+        kinds: string[];
+        waiting: number;
+        active: number;
+      }
+    >();
+    const row = (work: { name: string; leg?: string | null }) => {
+      const key = workKey(work.name);
+      const seen = rows.get(key) ?? {
+        name: work.name,
+        stepKey: `work:${key}`,
+        beforeWash: work.leg === 'before_wash',
+        mine: mine.has(key),
+        kinds: [],
+        waiting: 0,
+        active: 0,
+      };
+      rows.set(key, seen);
+      return seen;
+    };
+    for (const { service } of services) {
+      for (const addon of service.addons ?? []) {
+        if (!isWorkshopLeg(addon.leg)) continue;
+        const { kinds } = row(addon);
+        const kind = serviceBaseItemName(service);
+        if (!kinds.includes(kind)) kinds.push(kind);
+      }
+    }
+    for (const entry of live) {
+      if (!entry.work || keyOf(entry.item.service) !== lineId) continue;
+      if (entry.step !== 'before_work' && entry.step !== 'after_work') continue;
+      const begun = entry.works.some(
+        (w) => w.addonId === entry.work!.id && !w.doneAt,
+      );
+      row(entry.work)[begun ? 'active' : 'waiting'] += 1;
+    }
+    return [...rows.values()];
+  };
   const lineRows = own.map(({ id, name, mine }) => {
     const board = boardOf(id);
-    const inLine = live.filter((e) => keyOf(e.item.service) === id);
     return {
       id,
       name,
       /** Qaysi bosqichlar shu xodimniki. */
       mine,
+      /** Shu bo'limda aynan shu xodimni kutayotgan ishlar. */
+      todo: todoOf(waiting.filter((w) => w.lineId === id)),
       steps: board.steps,
       oldest: waits(board.oldest),
       late: waits(board.late),
       drying: board.drying,
       doneToday: board.doneToday,
-      hasWork: board.hasWork,
-      /** Shu bo'limdagi qo'shimcha ishlar va sahifasi («Dazmol»). */
-      works: [
-        ...new Map(
-          [
-            ...data.catalog
-              .filter((s) => keyOf(s.service) === id)
-              .flatMap((s) => s.service.addons ?? [])
-              .filter((a) => isWorkshopLeg(a.leg)),
-            ...inLine.flatMap((e) => e.work ?? []),
-          ].map((w) => [workKey(w.name), w.name] as const),
-        ),
-      ].map(([key, workName]) => ({ name: workName, stepKey: `work:${key}` })),
+      works: worksOf(id),
       /** Odatdagidan uzoq kutayotganlar; kim aybdorligi aytilmaydi. */
       waiting: board.signals.flatMap((s) =>
         s.type === 'waiting'
@@ -227,6 +315,8 @@ export async function myWorkshop(
           const begun = entry?.works.some((w) => !w.doneAt) ?? false;
           return {
             itemId: item.id,
+            lineId: keyOf(item.service),
+            lineName: washLineOf(item.service, lines)?.name ?? null,
             kindName: item.service ? serviceBaseItemName(item.service) : '—',
             itemKind: item.service ? serviceItemKind(item.service) : null,
             ready: isReadyInWorkshop(item.itemStatus),
@@ -246,14 +336,19 @@ export async function myWorkshop(
     })
     .sort(compareByQueueOrder);
 
-  const doing = new Map<string, Doing>();
+  // Bo'lim bo'yicha alohida: hamkasb boshqa bo'limda ishlayotgan bo'lsa, bu
+  // bo'limda «bo'sh» deb ko'rinmasin.
+  const doing = new Map<string, Doing[]>();
   const add = (workerId: string, entry: LiveItem, job: Job, name?: string) => {
-    const seen = doing.get(workerId);
+    const lineId = keyOf(entry.item.service);
+    const list = doing.get(workerId) ?? [];
+    const seen = list.find((d) => d.lineId === lineId);
     if (seen) {
       seen.count += 1;
       return;
     }
-    doing.set(workerId, {
+    list.push({
+      lineId,
       job,
       workName: name ?? null,
       kindName: entry.kindName,
@@ -261,6 +356,7 @@ export async function myWorkshop(
       lineName: washLineOf(entry.item.service, lines)?.name ?? null,
       count: 1,
     });
+    doing.set(workerId, list);
   };
   for (const entry of live) {
     const side =
@@ -279,20 +375,28 @@ export async function myWorkshop(
     }
   }
   const mates = allStaff
-    .filter(
-      (w) =>
-        w.id !== userId &&
-        !team.isAway(w) &&
-        own.some((l) => stepsOf(w, l.id).length > 0),
-    )
-    .map((w) => ({
-      id: w.id,
-      name: w.fullName,
-      avatarUrl: w.avatarUrl,
-      /** `null` — hozir bo'sh. */
-      doing: doing.get(w.id) ?? null,
-    }))
-    .sort((a, b) => Number(!a.doing) - Number(!b.doing));
+    .filter((w) => w.id !== userId && !team.isAway(w))
+    .map((w) => {
+      const busyIn = doing.get(w.id) ?? [];
+      return {
+        id: w.id,
+        name: w.fullName,
+        avatarUrl: w.avatarUrl,
+        /** Shu xodimning qaysi bo'limlarida hamkasb: ishi bor yoki buyum ushlab turibdi. */
+        lineIds: own.flatMap(({ id }) =>
+          stepsOf(w, id).length || busyIn.some((d) => d.lineId === id)
+            ? [id]
+            : [],
+        ),
+        /**
+         * Bo'lim bo'yicha; bo'sh ro'yxat — hozir bo'sh. Nomi `doing` EMAS: u bitta
+         * obyekt edi, yangilanmagan ochiq sahifa ro'yxatni o'qib yiqilardi.
+         */
+        jobs: busyIn,
+      };
+    })
+    .filter((w) => w.lineIds.length)
+    .sort((a, b) => Number(!a.jobs.length) - Number(!b.jobs.length));
 
   return { lines: lineRows, orders: orderRows, team: mates };
 }
