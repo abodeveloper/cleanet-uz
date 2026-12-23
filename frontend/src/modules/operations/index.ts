@@ -115,6 +115,7 @@ export {
 } from './workshop-items';
 export { buildPlaceStage, itemsInSlot, placedCount, usesPlaces, type PlaceAreaView } from './workshop-places';
 export {
+  forecastCalmText,
   forecastProgress,
   forecastWarningText,
   lateOrderText,

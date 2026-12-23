@@ -66,6 +66,8 @@ export function WorkCountShareValue({
   count: string | number;
   share: string | number;
 }) {
+  // Yolg'iz ishlaganda ulush = son: «6 / 6» nimani anglatishi tushunarsiz edi.
+  if (Math.abs(Number(count) - Number(share)) < 0.005) return <span className="tabular-nums">{count}</span>;
   return (
     <span className="inline-flex items-baseline gap-1.5 tabular-nums">
       <span className="text-foreground">{count}</span>

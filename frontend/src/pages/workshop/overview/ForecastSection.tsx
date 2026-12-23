@@ -5,6 +5,7 @@ import { useTranslation } from '@/i18n';
 import { formatDayMonth, formatDayMonthLong } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import {
+  forecastCalmText,
   forecastProgress,
   forecastWarningText,
   type DayTab,
@@ -24,6 +25,7 @@ export function ForecastSection({ forecast, onShow }: { forecast: WorkshopForeca
   const { t, locale } = useTranslation();
   const many = forecast.lines.length > 1;
   const progress = forecastProgress(forecast);
+  const calm = forecastCalmText(forecast, t);
   const isTomorrow = (i: number) => i === 1 && forecast.tomorrow;
   const head = (i: number, short: boolean) => {
     if (i === 0) return t('date.today');
@@ -87,8 +89,12 @@ export function ForecastSection({ forecast, onShow }: { forecast: WorkshopForeca
             ))}
             {warnings.length ? null : (
               <li className="flex items-center gap-2.5 p-4 text-sm text-muted-foreground sm:px-5">
-                <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
-                {t(`${F}.calm`)}
+                {calm.calm ? (
+                  <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
+                ) : (
+                  <CalendarClock className="size-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+                )}
+                {calm.text}
               </li>
             )}
           </ul>
