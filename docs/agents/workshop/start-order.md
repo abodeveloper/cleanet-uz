@@ -1,7 +1,7 @@
 # What a workshop worker starts first
 
-Applies to: `backend/src/common/utils/item-start.util.ts`, `backend/src/common/utils/item-start.query.ts`, `backend/src/common/utils/workshop-starts.query.ts`, `backend/src/modules/notifications/workshop-start-reminder.ts`, `backend/src/modules/operations/workshop-about.ts`, `frontend/src/pages/workshop/line/AboutPage.tsx`, `frontend/src/pages/dashboard/_components/WorkTodayCard.tsx`, `backend/src/modules/orders/workshop-today.service.ts`, `frontend/src/pages/workshop/line/StartGroups.tsx`, `frontend/src/pages/dashboard/WorkshopWorkerDashboard.tsx`, `backend/src/modules/operations/workshop-mine.ts`
-Guard specs: `backend/src/common/utils/item-start.util.spec.ts`, `backend/src/modules/notifications/workshop-start-reminder.spec.ts`, `frontend/src/pages/tasks/start-reason.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («navbat «qachongacha boshlash kerak» tartibida», «xodim bosh sahifasi: …»), `frontend/src/pages/dashboard/_components/worker-home.spec.ts`
+Applies to: `backend/src/common/utils/item-start.util.ts`, `backend/src/common/utils/item-start.query.ts`, `backend/src/common/utils/workshop-starts.query.ts`, `backend/src/modules/notifications/workshop-start-reminder.ts`, `backend/src/modules/operations/workshop-about.ts`, `frontend/src/pages/workshop/line/AboutPage.tsx`, `frontend/src/pages/dashboard/_components/WorkTodayCard.tsx`, `backend/src/modules/orders/workshop-today.service.ts`, `frontend/src/pages/workshop/line/StartGroups.tsx`, `frontend/src/pages/dashboard/WorkshopWorkerDashboard.tsx`, `frontend/src/pages/workshop/line/WorkerOverview.tsx`, `backend/src/modules/operations/workshop-mine.ts`
+Guard specs: `backend/src/common/utils/item-start.util.spec.ts`, `backend/src/modules/notifications/workshop-start-reminder.spec.ts`, `frontend/src/pages/tasks/start-reason.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («navbat «qachongacha boshlash kerak» tartibida», «xodim bosh sahifasi: …»), `frontend/src/pages/workshop/line/worker-line.spec.ts`
 Last verified: 2026-12-23
 
 Owner, 2026-12-22: phase 1 of the workshop plan (later: the manager's day page, places, analytics with a forecast).
@@ -32,26 +32,34 @@ Question answered: «Hozir nima qilaman?». Mockup: `docs/mockups/2026-12-22-tse
   only (same reason: it ignores drying); giving each item to a person automatically (people help each other, and a
   wrong guess stops the work); a message per item (noise).
 
-## The worker's home page
-Owner, 2026-12-22: «bo‘limning ko‘rsatkichlari ularga ko‘rsatilmayabdi». Mockup: `docs/mockups/2026-12-22-xodim-A.png`.
-- **One page for every workshop job** (`WorkshopWorkerDashboard`; ~~`WasherDashboard`~~, ~~`PackagerDashboard`~~ and
-  ~~`WorksDashboard`~~ are gone on web), top to bottom: own work (`WorkTodayCard`), own lines (`MyLineCards`), orders
-  with the nearest date (`MyOrdersCard`), who does what (`TeamNowCard`), own result (`MyResultCard`). Intake, warehouse
-  and dispatch cards appear only with that permission.
-- Source: `GET /operations/workshop/mine` (`myWorkshop`), washer and packager only. Line numbers come from
-  `workshopView`, the same call as the manager's board; «sizniki» marks come from `workshopStartsOf(…).forWorker`, the
-  same call as the queue. Never count them a second way.
-- **Lines:** only those where the person has a job or an item in hand; two lines are two cards, never one sum (4
-  carpets and 4 pillows are different work). A blue frame marks the steps that are the person's own.
-- **Orders:** only orders with an item in those lines, but ALL items of the order are shown, also from other lines, so
-  it is clear what the order waits for. More than 4 items: same kind and step are grouped with a count.
+## The worker's home page and the section's «Asosiy»
+Owner, 2026-12-22: «bo‘limning ko‘rsatkichlari ularga ko‘rsatilmayabdi». All of it went onto the home page; the next
+day the owner called that page «juda tartibsiz» and asked why who-does-what is there and why a section has no «Asosiy»
+of its own. Mockups: `docs/mockups/2026-12-23-xodim-bosh-sahifa.png`, `2026-12-23-xodim-bolim-asosiy.png`,
+`2026-12-23-xodim-telefon.png`.
+- **Home = only the person's own things** (`WorkshopWorkerDashboard`, one page for every workshop job): own work and
+  the item in hand (`WorkTodayCard`), one row per section with a sentence of what waits for THEM there (`lineTodo`, the
+  row opens the section's «Asosiy»), own result (`MyResultCard`). Intake, warehouse and dispatch cards appear only with
+  that permission. Do not put the section's state, orders or colleagues back here.
+- **«Asosiy» = the section** (`WorkerOverview` at `/workshop/line/:lineId`), first in the worker's menu of EVERY section,
+  also with one job: warning sentence, stages, orders with the nearest date, who does what.
+- **Stages** (`lineStages`): one card per job in the order the item travels — queue, longest wait, in work, done today.
+  Each extra work is its own card, with its own queue and in-work numbers. «Ochish» only on the person's own job; no blue
+  frames. Rejected: seven small tiles (which number belongs to which job was not readable).
+- Source of both pages: `GET /operations/workshop/mine` (`myWorkshop`), washer and packager only. Line numbers come from
+  `workshopView`, the same call as the manager's board; «siz» marks and the home row (`todo`) come from
+  `workshopStartsOf(…).forWorker`, the same call as the queue. Never count them a second way.
+- **Orders:** only orders with an item in this section, but ALL items of the order are shown, so it is clear what the
+  order waits for; an item from another section carries its name. More than 4 items: same kind and step are grouped with
+  a count.
+- **Who does what** (`lineTeam`): a colleague busy in another section is shown with that section's name, never «bo‘sh».
 - **Not sent to a worker, not just hidden:** prices, the customer's phone, colleagues' phones, how long a colleague
   has had an item, who is to blame for a delay. `myWorkshop` picks fields by hand; never return the board's response.
 - «In hand» = an approved team row, the same condition as the menu and the «Qo‘limda» page (`IN_HAND_SQL`). «Who does
   what» uses the manager's `holdersOf`, which also covers old items without a team row. Do not merge the two in one place
   only: the home card would then say 2 and the page it opens 0.
-- Rejected: two tabs (B: the line's state stayed one tap away and nobody would open it); a path with the person's place
-  on it (C: unreadable with two lines or an extra work).
+- Rejected: everything on one home page (variant A, 2026-12-22 — own work and the section's state mixed); two tabs on
+  the home page (B); a path with the person's place on it (C: unreadable with two lines or an extra work).
 
 ## «Bo'lim haqida»: what a worker must know about their section
 
@@ -59,8 +67,8 @@ Owner, 2026-12-23: does a person attached to a section know what is washed there
 they earn for it? The queue shows only today's items; the whole path was visible only on
 the owner's passport page.
 
-- Page: `AboutPage` at `/workshop/line/:lineId/about` (`ABOUT_STEP`), opened from the line
-  card on the home page and from the line page header. Worker only; the office uses the passport.
+- Page: `AboutPage` at `/workshop/line/:lineId/about` (`ABOUT_STEP`), opened from the
+  header of the section's pages. Worker only; the office uses the passport.
 - Source: `GET /operations/workshop/mine/:lineId/about` (`workshopAbout`), washer and packager
   only. Kinds with sizes and types, the path with own steps in a blue frame, usual times
   (`WorkshopPace`, drying from the catalogue), places, colleagues and their jobs. No price, pay

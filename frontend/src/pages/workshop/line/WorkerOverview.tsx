@@ -1,119 +1,108 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, Droplets, Package, PackageCheck, Shirt, TriangleAlert, Wind, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Check, Droplets, Package, Shirt, Wind, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { UserAvatar } from '@/components/common';
+import { EmptyState, InfoCallout, LoadingState, UserAvatar } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useLabels, useTranslation } from '@/i18n';
 import { formatDateTimeShort } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
-import { ABOUT_STEP, workshopLinePath } from '@/modules/item-works';
-import type { MyWorkshop, MyWorkshopLine, MyWorkshopOrder } from '@/modules/operations';
+import { useMyWorkshop, type MyWorkshopOrder } from '@/modules/operations';
 import { formatShortId } from '@/modules/orders';
-import { HomeHeading } from './HomeHeading';
-import { lineTiles, lineWarnings, orderTiles, type LineTile } from './worker-home';
+import { HomeHeading } from '@/pages/dashboard/_components/HomeHeading';
+import { lineStages, lineTeam, lineWarnings, orderTiles, type LineMate, type StageCard } from './worker-line';
 
 const CARD = 'rounded-xl bg-card shadow-[var(--shadow-card)]';
-const TILE_ICON: Record<LineTile['key'], LucideIcon> = {
-  washQueue: Droplets,
-  washing: Droplets,
-  drying: Wind,
-  extra: Shirt,
-  packQueue: Package,
-  packaging: Package,
-  ready: PackageCheck,
-};
+const STAGE_ICON: Record<StageCard['icon'], LucideIcon> = { wash: Droplets, dry: Wind, work: Shirt, pack: Package };
 const ORDERS_SHOWN = 3;
 const TEAM_SHOWN = 5;
 const MORE_STEP = 10;
 
-/** Xodim ishlaydigan bo'limlar: rahbar doskasidagi sonlar, o'z ishi ko'k ramkada. */
-export function MyLineCards({ lines }: { lines: MyWorkshopLine[] }) {
+/**
+ * Bo'limning «Asosiy» sahifasi xodim uchun (egasi, 2026-12-23): bosqichlar, yaqin
+ * muddatli buyurtmalar va kim nima qilyapti — faqat shu bo'limniki. Ilgari
+ * hammasi bosh sahifada edi va o'z ishi bilan aralashib ketardi.
+ */
+export function WorkerOverview({ lineId }: { lineId: string }) {
   const { t } = useTranslation();
-  const marked = lines.filter((l) => l.mine.length);
-  return (
-    <>
-      {lines.map((line) => (
-        <section key={line.id} className="space-y-2.5">
-          <HomeHeading link={{ to: workshopLinePath(line.id), label: t('workerHome.openLine') }}>{lineTitle(line, t)}</HomeHeading>
-          <LineCard line={line} legend={line.id === marked.at(-1)?.id} />
-        </section>
-      ))}
-    </>
-  );
-}
-
-const lineTitle = (line: MyWorkshopLine, t: (key: string, params?: Record<string, string>) => string) =>
-  line.name ? t('workerHome.lineNow', { name: line.name }) : t(line.id === 'none' ? 'workerHome.noLineNow' : 'workerHome.workshopNow');
-
-function LineCard({ line, legend }: { line: MyWorkshopLine; legend: boolean }) {
-  const { t } = useTranslation();
+  const { data, isError, refetch } = useMyWorkshop();
+  if (isError && !data) {
+    return <EmptyState title={t('workerHome.loadError')} action={<Button onClick={() => void refetch()}>{t('readiness.retry')}</Button>} />;
+  }
+  if (!data) return <LoadingState kind="data" />;
+  const line = data.lines.find((l) => l.id === lineId);
+  if (!line) return <EmptyState title={t('linePage.status.empty')} />;
   const warnings = lineWarnings(line, t);
+  const stages = lineStages(line, t);
+  const team = lineTeam(data.team, lineId);
   return (
-    <div className={cn(CARD, 'p-3 sm:p-4')}>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-        {lineTiles(line, t).map((tile) => (
-          <li key={tile.key}>
-            <Tile tile={tile} />
-          </li>
-        ))}
-      </ul>
-      {warnings.length ? (
-        <p className="mt-3 flex items-start gap-2.5 border-t border-divider px-1 pt-3 text-sm">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-          <span>{warnings.map((w) => `${w.replace(/\.$/, '')}.`).join(' ')}</span>
-        </p>
-      ) : null}
-      {legend ? (
-        <p className="mt-2.5 flex items-center gap-2 px-1 text-sm text-muted-foreground">
-          <span className="size-3.5 shrink-0 rounded border-2 border-blue-600 dark:border-blue-400" aria-hidden />
-          {t('workerHome.legend')}
-        </p>
-      ) : null}
-      <Link
-        to={workshopLinePath(line.id, ABOUT_STEP)}
-        className="tap mt-3 flex items-center justify-between gap-3 border-t border-divider px-1 pt-3 text-sm font-medium hover:underline"
-      >
-        {t('workerHome.about')}
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      </Link>
-    </div>
-  );
-}
-
-function Tile({ tile }: { tile: LineTile }) {
-  const Icon = TILE_ICON[tile.key];
-  const ready = tile.key === 'ready' && tile.count > 0;
-  const body = (
     <>
-      <span className="flex items-center justify-between gap-2">
-        <span
+      {warnings.length ? <InfoCallout tone="warning">{warnings.map((w) => `${w.replace(/\.$/, '')}.`).join(' ')}</InfoCallout> : null}
+      <section className="space-y-2.5">
+        <HomeHeading>{t('linePage.worker.stages')}</HomeHeading>
+        <ul
           className={cn(
-            'text-2xl font-bold leading-tight tabular-nums',
-            tile.late && 'text-amber-700 dark:text-amber-400',
-            ready && 'text-emerald-800 dark:text-emerald-400',
+            'max-sm:divide-y max-sm:divide-divider max-sm:overflow-hidden max-sm:rounded-xl max-sm:bg-card max-sm:shadow-[var(--shadow-card)] sm:grid sm:grid-cols-2 sm:gap-4',
+            stages.length === 3 ? 'lg:grid-cols-3' : 'xl:grid-cols-4',
           )}
         >
-          {tile.count}
-        </span>
-        <Icon className={cn('size-4 shrink-0 text-muted-foreground', ready && 'text-emerald-800 dark:text-emerald-400')} aria-hidden />
-      </span>
-      <span className="mt-0.5 block text-sm font-semibold leading-snug">{tile.label}</span>
-      {tile.sub ? (
-        <span className={cn('mt-0.5 block text-[13px] leading-snug text-muted-foreground', tile.late && 'font-semibold text-amber-800 dark:text-amber-300')}>
-          {tile.sub}
-        </span>
-      ) : null}
+          {stages.map((stage) => (
+            <Stage key={stage.key} stage={stage} />
+          ))}
+        </ul>
+      </section>
+      <div className={cn('grid items-start gap-6', team.length > 0 && 'lg:grid-cols-2')}>
+        <Orders orders={data.orders.filter((o) => o.items.some((i) => i.lineId === lineId))} lineId={lineId} />
+        {team.length ? <Team team={team} /> : null}
+      </div>
     </>
   );
-  const box = cn('block h-full rounded-lg border-2 px-3 py-2.5', tile.mine ? 'border-blue-600 dark:border-blue-400' : 'border-transparent bg-muted/60');
-  return tile.to ? (
-    <Link to={tile.to} className={cn(box, 'transition-colors hover:bg-muted')}>
-      {body}
-    </Link>
-  ) : (
-    <div className={box}>{body}</div>
+}
+
+function Stage({ stage }: { stage: StageCard }) {
+  const { t } = useTranslation();
+  const Icon = STAGE_ICON[stage.icon];
+  const amber = 'text-amber-800 dark:text-amber-300';
+  return (
+    <li className="flex items-start justify-between gap-3 p-4 sm:flex-col sm:items-stretch sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-card)]">
+      <div className="min-w-0">
+        <h4 className="flex items-center gap-2 font-semibold">
+          <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          {stage.title}
+        </h4>
+        <p className="mt-2 flex items-baseline gap-2 text-sm">
+          <span className={cn('text-2xl font-bold leading-tight tabular-nums sm:text-3xl', stage.late && amber)}>{stage.count}</span>
+          {stage.unit}
+        </p>
+        {stage.oldest ? <p className={cn('text-sm text-muted-foreground', stage.late && cn('font-semibold', amber))}>{stage.oldest}</p> : null}
+        {stage.facts.length || stage.note ? (
+          <div className="mt-2 space-y-1 text-sm text-muted-foreground sm:mt-3 sm:border-t sm:border-divider sm:pt-3">
+            {stage.note ? <p>{stage.note}</p> : null}
+            {stage.facts.map((fact) => (
+              <p key={fact.label} className="flex gap-1.5 sm:justify-between sm:gap-3">
+                {fact.label}
+                <span className="shrink-0 font-semibold text-foreground tabular-nums">{fact.value}</span>
+              </p>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {stage.to ? (
+        <Button
+          asChild
+          variant="secondary"
+          className="shrink-0 bg-primary/12 font-semibold text-emerald-900 hover:bg-primary/20 sm:mt-auto sm:w-full dark:text-emerald-200"
+        >
+          <Link to={stage.to} aria-label={`${stage.title}: ${t('workerHome.openLine')}`}>
+            {t('workerHome.openLine')}
+            <ArrowRight aria-hidden />
+          </Link>
+        </Button>
+      ) : stage.mine ? null : (
+        <p className="text-sm text-muted-foreground max-sm:hidden sm:mt-auto sm:py-2">{t('linePage.worker.notMine')}</p>
+      )}
+    </li>
   );
 }
 
@@ -135,8 +124,8 @@ function useMore<R>(rows: R[], first: number): { shown: R[]; button: ReactNode }
   };
 }
 
-/** Shu bo'limlarda buyumi bor buyurtmalar: qaysi buyumi tayyor, qaysi biri shu xodimni kutyapti. */
-export function MyOrdersCard({ orders }: { orders: MyWorkshop['orders'] }) {
+/** Shu bo'limda buyumi bor buyurtmalar: qaysi buyumi tayyor, qaysi biri shu xodimni kutyapti. */
+function Orders({ orders, lineId }: { orders: MyWorkshopOrder[]; lineId: string }) {
   const { t } = useTranslation();
   const { shown, button } = useMore(orders, ORDERS_SHOWN);
   return (
@@ -147,7 +136,7 @@ export function MyOrdersCard({ orders }: { orders: MyWorkshop['orders'] }) {
           <ul className="divide-y divide-divider">
             {shown.map((order) => (
               <li key={order.orderId}>
-                <OrderRow order={order} />
+                <OrderRow order={order} lineId={lineId} />
               </li>
             ))}
           </ul>
@@ -160,7 +149,7 @@ export function MyOrdersCard({ orders }: { orders: MyWorkshop['orders'] }) {
   );
 }
 
-function OrderRow({ order }: { order: MyWorkshopOrder }) {
+function OrderRow({ order, lineId }: { order: MyWorkshopOrder; lineId: string }) {
   const { t, locale } = useTranslation();
   const { orderStatus } = useLabels();
   const statusLabel = (s: string) => orderStatus[s as keyof typeof orderStatus] ?? s;
@@ -188,14 +177,9 @@ function OrderRow({ order }: { order: MyWorkshopOrder }) {
         <span>{order.ready ? t('workerHome.ready', { ready: order.ready, total }) : t('workerHome.readyNone', { total })}</span>
       </span>
       <span className="mt-3 grid grid-cols-4 gap-x-1.5 gap-y-4 sm:flex sm:flex-wrap sm:gap-4">
-        {orderTiles(order.items, statusLabel, t).map(({ key, item, count, label }) => (
+        {orderTiles(order.items, lineId, statusLabel, t).map(({ key, item, count, label }) => (
           <span key={key} className="flex min-w-0 flex-col items-center text-center sm:w-20">
-            <span
-              className={cn(
-                'relative rounded-md',
-                item.mine && 'ring-2 ring-blue-600 ring-offset-2 ring-offset-card dark:ring-blue-400',
-              )}
-            >
+            <span className="relative">
               <span className={cn('block', item.ready && 'opacity-60')}>
                 <ServiceArt flat name={item.kindName} kind={item.itemKind} size={46} />
               </span>
@@ -213,7 +197,7 @@ function OrderRow({ order }: { order: MyWorkshopOrder }) {
             <span
               className={cn(
                 'mt-1.5 w-full break-words text-[11px] leading-tight text-muted-foreground sm:text-xs',
-                item.mine && 'font-semibold text-blue-800 dark:text-blue-300',
+                item.mine && 'font-semibold text-foreground',
               )}
             >
               {label}
@@ -226,16 +210,15 @@ function OrderRow({ order }: { order: MyWorkshopOrder }) {
 }
 
 /** Kim nima qilyapti. Qancha vaqtdan beri ekani ATAYLAB yo'q: uni faqat rahbar ko'radi. */
-export function TeamNowCard({ team, showLine }: { team: MyWorkshop['team']; showLine: boolean }) {
+function Team({ team }: { team: LineMate[] }) {
   const { t } = useTranslation();
   const { shown, button } = useMore(team, TEAM_SHOWN);
-  if (!team.length) return null;
   return (
     <section className="space-y-2.5">
-      <HomeHeading>{t('linePage.whoDoesWhat')}</HomeHeading>
+      <HomeHeading>{t('linePage.worker.team')}</HomeHeading>
       <div className={cn(CARD, 'overflow-hidden')}>
         <ul className="divide-y divide-divider">
-          {shown.map(({ id, name, avatarUrl, doing }) => (
+          {shown.map(({ id, name, avatarUrl, doing, elsewhere }) => (
             <li key={id} className="flex items-center gap-3 px-4 py-3">
               <UserAvatar avatarUrl={avatarUrl} fullName={name} className="size-10" />
               <div className="min-w-0">
@@ -248,7 +231,7 @@ export function TeamNowCard({ team, showLine }: { team: MyWorkshop['team']; show
                           work: doing.workName ?? '',
                         }),
                         doing.count > 1 ? t('workerHome.team.more', { count: doing.count - 1 }) : null,
-                        showLine ? doing.lineName : null,
+                        elsewhere ? (doing.lineName ?? t('linePage.elsewhere').toLowerCase()) : null,
                       ]
                         .filter(Boolean)
                         .join(', ')

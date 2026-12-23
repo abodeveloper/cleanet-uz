@@ -151,21 +151,21 @@ describe('bo‘lim menyusi — Asosiy, Yuvish, Qadoqlash alohida (egasi, 2026-12
     expect(paths).toEqual(expect.arrayContaining(['/workshop/line/all', '/workshop/line/all/wash', '/workshop/line/all/pack']));
   });
 
-  it('xodim: bitta ishi — o‘zi turadi; ishi ko‘p bo‘lsa guruh, telefonda bitta band, birinchisi «Qo‘limda»; «Asosiy» yo‘q', () => {
+  it('xodim: har bo‘limda «Asosiy» birinchi, ishi ko‘p bo‘lsa «Qo‘limda»; telefonda bitta band (egasi, 2026-12-23)', () => {
     const washOnly = { ...rotor, steps: [step('wash', 'wash')] };
-    expect(nav('washer', [washOnly]).map((i) => i.to)).toContain('/workshop/line/rotor/wash');
-    expect(nav('washer', [washOnly]).some((i) => i.mobileItem)).toBe(false);
     const groups = (lines: (typeof rotor)[]) =>
       nav('washer', lines)
         .filter((i) => i.mobileItem)
-        .map((g) => [g.label, g.mobileItem?.to, g.children!.map((c) => c.to.split('/').pop())]);
-    expect(groups([rotor])).toEqual([['Rotor', '/workshop/line/rotor', ['hand', 'wash', 'pack']]]);
+        .map((g) => [g.label, g.mobileItem?.to, g.children!.map((c) => c.to.replace(/^\/workshop\/line\//, ''))]);
+    expect(groups([washOnly])).toEqual([['Rotor', '/workshop/line/rotor', ['rotor', 'rotor/wash']]]);
     expect(groups([rotor, nozik])).toEqual([
-      ['Rotor', '/workshop/line/rotor', ['hand', 'wash', 'pack']],
-      ['Nozik', '/workshop/line/nozik', ['hand', 'wash', 'work%3Adazmol', 'pack']],
+      ['Rotor', '/workshop/line/rotor', ['rotor', 'rotor/hand', 'rotor/wash', 'rotor/pack']],
+      ['Nozik', '/workshop/line/nozik', ['nozik', 'nozik/hand', 'nozik/wash', 'nozik/work%3Adazmol', 'nozik/pack']],
     ]);
-    // Ko'p bo'limda bitta ishi borida «Qo'limda» yo'q.
-    expect(groups([washOnly, nozik])[0]).toEqual(['Rotor', '/workshop/line/rotor', ['wash']]);
+    // «Asosiy» ichki sahifada yonmaydi, «Bo'lim haqida» esa uning ichida.
+    const main = nav('washer', [rotor]).find((i) => i.mobileItem)!.children![0] as Item & { excludeActivePaths: string[] };
+    const active = (path: string) => isNavItemActive(main.to, `/workshop/line/rotor${path}`, main.excludeActivePaths);
+    expect([active(''), active('/about'), active('/hand'), active('/wash')]).toEqual([true, true, false, false]);
     // Ofis ishlamaydi.
     expect(JSON.stringify(office([rotor]))).not.toContain('/hand');
   });

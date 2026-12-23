@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Droplets, Hand, Info, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
+import { Droplets, Hand, Info, LayoutDashboard, MapPinned, Package, Settings2, Shirt, Split } from 'lucide-react';
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { queryKeys } from '@/api';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
@@ -17,6 +17,7 @@ import { AboutPage } from './workshop/line/AboutPage';
 import { HandStep } from './workshop/line/HandStep';
 import { LineOverview } from './workshop/line/LineOverview';
 import { OfficeBoard } from './workshop/line/OfficeBoard';
+import { WorkerOverview } from './workshop/line/WorkerOverview';
 import { WorkerQueue } from './workshop/line/WorkerQueue';
 import { WorkQueueStep } from './workshop/line/WorkQueueStep';
 import { WorkStep } from './workshop/line/WorkStep';
@@ -29,7 +30,7 @@ const firstStep = <T extends { step: WorkshopLineStep }>(options: T[]): T | unde
 
 /**
  * BO'LIM SAHIFALARI (egasi, 2026-12-15): har bo'limda ASOSIY (ko'rsatkichlar,
- * faqat ofisga), YUVISH, QADOQLASH va qo'shimcha ishi bo'lsa — uning o'zi.
+ * ofisda `LineOverview`, xodimda `WorkerOverview`), YUVISH, QADOQLASH va qo'shimcha ishi bo'lsa — uning o'zi.
  * Har biri menyuda alohida band. Hammasi bitta sahifada yorliq bo'lib turgan
  * ko'rinish shu kuni rad etildi.
  */
@@ -56,12 +57,8 @@ export function WorkshopLinePage() {
   if (hand && stepKey === HAND_STEP) return <HandPage line={line} known={known} />;
   const step = line.steps.find((s) => s.key === stepKey);
   if (!step) {
-    if (office) return stepKey ? <Navigate to={workshopLinePath(line.id)} replace /> : <OverviewPage line={line} known={known} />;
-    // Xodimda bo'limning asosiy sahifasi yo'q: ko'rsatkichlari uning BOSH sahifasida
-    // (`MyLineCards`), bu yerda to'g'ri ishga tushadi — avval qo'lidagisi, bo'sh bo'lsa navbat.
-    if (hand && line.hand > 0) return <Navigate to={workshopLinePath(line.id, HAND_STEP)} replace />;
-    const first = firstStep(line.steps.map((s) => ({ step: s })))?.step;
-    return first ? <Navigate to={workshopLinePath(line.id, first.key)} replace /> : <EmptyState title={t('linePage.noLine')} />;
+    if (stepKey) return <Navigate to={workshopLinePath(line.id)} replace />;
+    return office ? <OverviewPage line={line} known={known} /> : <WorkerOverviewPage line={line} />;
   }
   return (
     <StepPage key={`${line.id}:${step.key}`} line={line} step={step} known={known} office={office} />
@@ -111,6 +108,9 @@ function stepIntro(step: WorkshopLineStep, office: boolean, t: T): string {
   });
 }
 
+/** «Asosiy» — bo'limning o'z manzili, bosqich kaliti yo'q. */
+const MAIN_STEP = '';
+
 /** Bitta ish qiladigan xodimda «Qo'limda» yo'q: uning sahifasidagi «Yuvilmoqda» shuning o'zi. */
 const hasHand = (line: WorkshopLineView) => line.steps.length > 1;
 
@@ -121,9 +121,9 @@ const hasHand = (line: WorkshopLineView) => line.steps.length > 1;
 function JobRow({ line, current }: { line: WorkshopLineView; current: string }) {
   const { t } = useTranslation();
   const row = useCenterCurrent<HTMLElement>(current);
-  if (!hasHand(line)) return null;
-  const jobs = [
-    { key: HAND_STEP, label: t('linePage.hand'), count: line.hand },
+  const jobs: { key: string; label: string; count?: number }[] = [
+    { key: MAIN_STEP, label: t('nav.workshopOverview') },
+    ...(hasHand(line) ? [{ key: HAND_STEP, label: t('linePage.hand'), count: line.hand }] : []),
     ...line.steps.map((s) => ({ key: s.key, label: stepLabel(s, t), count: s.waiting + s.active })),
   ];
   return (
@@ -131,14 +131,15 @@ function JobRow({ line, current }: { line: WorkshopLineView; current: string }) 
       {jobs.map((job) => (
         <NavLink
           key={job.key}
-          to={workshopLinePath(line.id, job.key)}
+          to={workshopLinePath(line.id, job.key || undefined)}
           className={cn(
-            'flex min-w-[4.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-2 text-center text-[13px] leading-tight font-medium',
+            // Eni yozuviga qarab: teng bo'linsa «Asosiy» bilan beshinchi band ekrandan chiqib ketardi.
+            'flex min-w-13 flex-[1_0_auto] flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-2 text-center text-[13px] leading-tight font-medium',
             job.key === current ? 'bg-foreground text-background dark:bg-white/15 dark:text-foreground' : 'bg-card text-foreground shadow-[var(--shadow-card)]',
           )}
         >
-          <span className="line-clamp-2">{job.label}</span>
-          <span className="text-xs tabular-nums opacity-80">{job.count}</span>
+          <span className="line-clamp-2 max-w-24">{job.label}</span>
+          {job.count === undefined ? null : <span className="text-xs tabular-nums opacity-80">{job.count}</span>}
         </NavLink>
       ))}
     </nav>
@@ -160,6 +161,17 @@ function HandPage({ line, known }: { line: WorkshopLineView; known: string[] }) 
       <PageHeader title={t('linePage.hand')} description={pageIntro(name, t('linePage.intro.hand'), t)} icon={Hand} primary={aboutLink(line, t)} />
       <JobRow line={line} current={HAND_STEP} />
       <HandStep line={line} known={known} />
+    </div>
+  );
+}
+
+function WorkerOverviewPage({ line }: { line: WorkshopLineView }) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-6">
+      <PageHeader title={lineName(line, t) ?? t('nav.workshopFloor')} description={t('linePage.worker.hint')} icon={Split} primary={aboutLink(line, t)} />
+      <JobRow line={line} current={MAIN_STEP} />
+      <WorkerOverview lineId={line.id} />
     </div>
   );
 }

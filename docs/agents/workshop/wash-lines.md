@@ -42,7 +42,8 @@ a wash LINE («bo'lim» in the UI) is the place.
     items while the pack page lists only its own. By-kind table: a dash = this kind has no such step at all, 0 = it has
     one but nothing is there. Removed the same day, facts moved: the job cards with three numbers (→ path cards), the
     «uzoq turganlar» / «qayta yuvish» number cards (→ signals, summary line), the busiest-worker cards (→ who does what).
-    A worker has no such page: the line's numbers are on their home page ([start-order.md](start-order.md)).
+    A worker has their own «Asosiy» (`WorkerOverview`) at the same address, without names to blame, prices or phones
+    ([start-order.md](start-order.md)).
   - Office job page (`OfficeBoard`): the team board — a card per worker with the items in hand (`ItemChip`: intake place,
     duration, share), then «Navbatda», «Bajarilgan». On **pack** also «Qurimoqda» (`DryingOfficeBoard` /
     `stage=drying` → `ItemChip`; pack `stage=queue` excludes drying). Not a department — visibility for the
@@ -64,13 +65,14 @@ a wash LINE («bo'lim» in the UI) is the place.
     button that needs it — start / finish washing, start / finish packing (owner, 2026-12-15). The
     button always opens the dialog; what is missing is said next to the confirm button. Join requests
     stay on the card: they wait for an answer.
-  - Worker menu (`workerLineItems`): one line and one job — the job itself. Otherwise a pinned group per line and
-    ONE entry per line in the phone's bottom bar (`NavGroup.mobileItem`); the jobs are the row on top of the page
+  - Worker menu (`workerLineItems`): a pinned group per line, «Asosiy» first, also with one job (owner, 2026-12-23;
+    before that one line with one job was the job itself), and ONE entry per line in the phone's bottom bar (`NavGroup.mobileItem`); the jobs are the row on top of the page
     (`JobRow`). Before 2026-12-20 one line with several jobs put each job in the bottom bar; with «Qo‘limda» they
     no longer fit there.
   - **«Qo‘limda»** (`HandStep`, `/workshop/line/:lineId/hand`; owner, 2026-12-20) — everything the worker is working on
     in this line now, whatever the job: washing, ironing, packing, first taken on top. Only for a worker with several
-    jobs in the line; with one job «Yuvilmoqda» is the same list. The line opens on it while it is not empty. The count
+    jobs in the line; with one job «Yuvilmoqda» is the same list. Before 2026-12-23 the
+    line opened on it; now it opens on «Asosiy». The count
     (`WorkshopLineView.hand`) and the lists (`mine` in `WorkQueueQueryDto`) share `IN_HAND_SQL`: a helper's item is
     in hand, a join request that nobody approved is not.
   - **Path row** (`ItemPathRow`, server `itemPathOf`): every card shows the path of THIS item, not of its kind — two
