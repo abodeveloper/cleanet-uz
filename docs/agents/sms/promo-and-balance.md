@@ -177,7 +177,7 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   Eskiz) and our internal `sms_topup_min` 100 000 (company → platform).
 
 ## SMS xabarnoma (`modules/promo-sms`, 2026-11-29)
-Menu «Mijozlar bilan ishlash → SMS → Xabarnomalar», `/promo-sms`. Who: `COMPANY_ACTIONS.PROMO_SMS_SEND`
+Menu «Marketing → SMS → Xabarnomalar», `/promo-sms`. Who: `COMPANY_ACTIONS.PROMO_SMS_SEND`
 (default owner; manager via «Menejer huquqlari») — details in `sms-money-screens.md` «Manager access». DELIBERATELY SEPARATE from
 announcements (an announcement sits in the cabinet and bot; the xabarnoma is a one-time PAID distribution;
 one form would confuse). Three parts (mock-up in the project notes; Eskiz «Mening matnlarim», the

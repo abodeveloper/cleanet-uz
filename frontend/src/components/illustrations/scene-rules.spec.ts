@@ -32,7 +32,7 @@ describe('holat rasmlari — rasm haqiqatga mos', () => {
     expect(emptyDomainFor('/debtors')).toBe('debts');
     expect(emptyDomainFor('/follow-ups/quality')).toBe('quality');
     expect(emptyDomainFor('/follow-ups/complaints')).toBe('complaints');
-    expect(emptyDomainFor('/follow-ups/quality-results')).toBe('reports');
+    expect(emptyDomainFor('/follow-ups/quality-history')).toBe('reports');
     expect(emptyDomainFor('/follow-ups/telephony')).toBe('calls');
     expect(emptyDomainFor('/attendance')).toBe('attendance');
     expect(emptyDomainFor('/platform/audit')).toBe('audit');

@@ -4,11 +4,15 @@ Applies to: `backend/src/modules/reports/reports.service.ts`, `backend/src/modul
 Guard specs: `backend/src/modules/reports/lead-funnel.int.spec.ts`, `backend/src/modules/ai-assistant/health/lead-health-rules.spec.ts`, `backend/src/modules/marketing/marketing.int.spec.ts`, `frontend/src/modules/follow-ups/contact-channels.spec.ts`, `backend/src/modules/meta/instagram-inbox.int.spec.ts`
 Last verified: 2026-11-30
 
-Read before changing the «Natijalar» page, the lead funnel, winback, the AI lead findings, the
+Read before changing the «Murojaatlar bo'yicha» page, the lead funnel, winback, the AI lead findings, the
 «Reklama» page, the channel/source model, or revenue attribution. Lead mechanics:
 [request-lifecycle.md](request-lifecycle.md). Customer stages: [people-and-stages.md](people-and-stages.md).
 
-## «Natijalar» page and the lead funnel
+## «Hisobotlar → Murojaatlar bo'yicha» and the lead funnel
+
+Called «Natijalar» until 2026-12-23 (owner: "results of what?"); the route did not change. Customer
+ratings are NOT on this page: it counted bot ratings only while «Baholar bo'yicha» counts bot and
+calls, so two pages showed two numbers. The API still returns `ratings` for the AI tool, labelled as bot ratings.
 
 Page `/customer-results` (`CustomerResultsPage`; `GET /reports/lead-results` → `getLeadResults`;
 the funnel `leadFunnelFor` is the SAME count). Owner and manager. The old
@@ -22,7 +26,7 @@ yo'qotildi / ochiq / birinchi javob — median); NEW and RETURNED people are SEP
 customer would inflate conversion); loss reasons; operators. «Soxta» is never counted;
 `call`/`outreach` leads do not enter response speed. `not_order` («Boshqa masala») is excluded from
 sales entirely — funnel, conversion, speed, analysis findings and the «Bosqichlar» columns drop
-it; «Natijalar» shows it on its own row (`otherMatters`). The old «Sotuvga aylanish» card (from the
+it; «Murojaatlar bo'yicha» shows it on its own row (`otherMatters`). The old «Sotuvga aylanish» card (from the
 call log) was removed: the percentage exists only in the funnel.
 
 **The owner's six questions** — each section opens with a summary:
@@ -32,8 +36,7 @@ call log) was removed: the percentage exists only in the funnel.
 4. Loss reasons.
 5. Response speed (≤ 5 / 5–30 / 30+ minutes → order percent).
 6. Operators (taken, talked, ordered, first answer, MISSED callbacks — no result within 1 hour of
-   the agreed time and no human reply in the chat) · returns of new customers · winback result ·
-   bot ratings.
+   the agreed time and no human reply in the chat) · returns of new customers · winback result.
 
 **A small gap is not a verdict** (2026-12-23, `modules/reports/lead-verdicts.ts`): «tez javob …» and «eng yaxshi natija»
 need `VERDICT_MIN_SAMPLE` leads on each side and `VERDICT_CLEAR_GAP` points; otherwise the page says there is no clear
@@ -53,9 +56,9 @@ in «Mijozlar → Yo'qotilgan».
 
 **Operator page** — a row click opens `/customer-results/operators/:userId` (`LeadOperatorPage`,
 `GET /reports/lead-results/operator/:userId` → `getLeadOperatorResults`): the numbers share ONE
-definition with the «Natijalar» table (owner = `owner_id`; talked/order/revenue =
+definition with the «Murojaatlar bo'yicha» table (owner = `owner_id`; talked/order/revenue =
 `first_contact_by_id`), the team average, weekly response speed, reasons, the list of late replies /
-missed callbacks (`MISSED_CALLBACK_SQL` — one query with «Natijalar»).
+missed callbacks (`MISSED_CALLBACK_SQL` — one query with «Murojaatlar bo'yicha»).
 
 ## The operator's own page: «Natijalarim»
 
@@ -99,7 +102,7 @@ lead), a summary sentence, and returned in 30 days (`winbackReturned`). The chip
 come from ONE rule — `lapsedForStage` (`lapsedByRhythm` + silent over 1.5 years). Marking several
 and planning at once — `POST /order-requests/plan-calls` (`planCallsFor`, ≤ 200; owner/manager
 choose the owner, an operator only themselves): each gets a `winback = true` plan lead (migration
-`1793580000000`), or the open one if it exists. The «Natijalar» winback result counts from THIS mark.
+`1793580000000`), or the open one if it exists. The «Murojaatlar bo'yicha» winback result counts from THIS mark.
 
 ## Channel and source are SEPARATE
 - Source section name: «Kanal va manba» (channel and source). A customer with an order is not labelled «reklama olib keldi» («the ad brought them») — an ad is written to a person only when they have no order yet.
@@ -124,7 +127,7 @@ choose the owner, an operator only themselves): each gets a `winback = true` pla
 
 ## Marketing attribution — «mijoz qaysi reklamadan keldi?»
 
-(2026-11-19, agreed with the owner; `modules/marketing`; page «Hisobotlar → Reklama»
+(2026-11-19, agreed with the owner; `modules/marketing`; page «Marketing → Reklama»
 `/reports/marketing`; view — owner and manager, write — owner only.) A campaign
 (`marketing_campaigns`) = name, channel (Instagram / Telegram / Facebook / flyer / other), a bot
 link mark and an optional ad phone number. Two paths, neither needs Meta verification:

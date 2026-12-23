@@ -8,7 +8,6 @@ import { canDoAction as checkAction } from '@/modules/companies/action-permissio
 import {
   ArrowDownUp,
   CalendarX2,
-  Contact,
   Droplets,
   Factory,
   Hand,
@@ -73,6 +72,7 @@ import {
   Shirt,
   Gauge,
   Split,
+  Star,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -82,7 +82,8 @@ import type { UserRole } from '@/stores/auth-store';
  * - `tasks` — maydon xodimining «Mening vazifalarim» ochiq ishlar soni.
  * - `myCash` — haydovchi/joyida yuvuvchining kassaga topshirilmagan to‘lovlari.
  * - `cashHandover` — kassir/admin qabul qilishi kerak bo‘lgan to‘lovlar.
- * - `callsScheduled` / `callsQuality` — reja va sifat qo‘ng‘iroqlari (bugun + kechikkan).
+ * - `callsScheduled` — reja qo‘ng‘iroqlari (bugun + kechikkan).
+ * - `callsQuality` — baho so‘rash qo‘ng‘iroqlari; rahbar va menejerga ochiq shikoyatlar ham.
  */
 export type NavBadgeKey =
   | 'extraTasks'
@@ -124,10 +125,18 @@ export type NavBadgeKey =
  * yopilmaydigan sarlavhalar ostida — «Kundalik ish», «Moliya», «Nazorat»,
  * «Korxona». Bo'limsiz bandlar (Bosh sahifa, shaxsiy sahifalar) eng tepada,
  * sarlavhasiz. Ilgari hamma narsa bitta «Menyu» yozuvi ostida edi — 52 ta
- * havola qayerda nima borligini aytmasdi. Bo'lim faqat ko'rinish: huquq va
- * tartib o'zgarmaydi.
+ * havola qayerda nima borligini aytmasdi. Bo'lim faqat ko'rinish: huquq
+ * o'zgarmaydi. 2026-12-23 dan ikkita yangi bo'lim: «Marketing» (reklama va
+ * mijozga xabarlar kundalik ish emas) va «Shaxsiy» (operator va menejerda
+ * o'z hisobi ish sahifalaridan keyin turadi).
  */
-export type NavSectionKey = 'daily' | 'money' | 'control' | 'company';
+export type NavSectionKey =
+  | 'daily'
+  | 'marketing'
+  | 'money'
+  | 'control'
+  | 'company'
+  | 'personal';
 
 export type NavItem = {
   to: string;
@@ -138,12 +147,13 @@ export type NavItem = {
   /** Bu yo'llarda parent menyu active bo'lmasin */
   excludeActivePaths?: string[];
   /**
-   * Guruh ichidagi ochiladigan menyu (bir pog'ona, masalan «Mijozlar bilan
-   * ishlash → SMS»). Bor bo'lsa qatorning o'zi havola emas — `to` birinchi
+   * Guruh ichidagi ochiladigan menyu (bir pog'ona, masalan «Tsex → Rotor»). Bor bo'lsa qatorning o'zi havola emas — `to` birinchi
    * sahifa (eski o'quvchilar uchun); faol holat bolalardan.
    */
   children?: NavItem[];
   badgeKey?: NavBadgeKey;
+  /** Shu yo'llarda ham band yonadi (sahifaning boshqa manzildagi tablari). */
+  alsoActivePaths?: string[];
   /** Tayyor son — `badgeKey` bo'lmagan bandda (bo'limlar soni oldindan noma'lum). */
   count?: number;
   section?: NavSectionKey;
@@ -178,7 +188,9 @@ export function isNavItemActive(
   to: string,
   pathname: string,
   excludeActivePaths?: string[],
+  alsoActivePaths?: string[],
 ): boolean {
+  if (alsoActivePaths?.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return true;
   if (
     excludeActivePaths?.some(
       (p) => pathname === p || pathname.startsWith(`${p}/`),
@@ -555,68 +567,33 @@ function payrollNavGroup(): NavGroup {
 }
 
 /**
- * «Mijozlar bilan ishlash» (2026-11-21, rahbar bilan kelishilgan chizma):
- * mijoz bilan ishning HAMMASI — kundalik ish va uning natijasi — bitta
- * guruhda. Ilgari uch joyga bo'lingan edi: «Murojaatlar» va «Mijozlar»
- * alohida bandlar, sifat qo'ng'iroqlari «Qo'ng'iroqlar» guruhida, reklama
- * va mijozlar hisoboti «Hisobotlar» ichida. «Telefoniya» — faqat ulanganda.
- * «Reklama» va «Natijalar» — rahbar va menejer (hisobot ko'radiganlar).
+ * Mijoz bilan KUNDALIK ish: murojaatlar, mijozlar, baho va shikoyatlar.
+ *
+ * 2026-11-21 dan 2026-12-23 gacha bular reklama, SMS, aksiya va hisobot bilan
+ * birga «Mijozlar bilan ishlash» guruhida edi. Rahbar: «hamma narsa uni
+ * ichida, operatorlar o'z ishini bilmaydi». Endi guruh yo'q: ish — shu yerda,
+ * reklama va xabarlar — `marketingNavItems`, hisobotlar — `reportsNavGroup`.
+ * «Telefoniya» — faqat ulanganda.
  */
-function customerWorkNavGroup(
+function customerNavItems(
   role: UserRole | undefined,
   flags?: NavFlags,
-  perms?: ActionPermissions,
-  allowedActions?: AllowedActions,
-): NavGroup {
-  const reports = canAccessCustomerResults(role);
+): Record<'requests' | 'customers' | 'quality' | 'telephony', NavItem[]> {
   return {
-    labelKey: 'nav.customerWork',
-    icon: Contact,
-    children: [
-      ...withOrderRequests(role, flags),
-      { to: '/customers', labelKey: 'nav.customers', icon: Users },
+    requests: withOrderRequests(role, flags),
+    customers: [{ to: '/customers', labelKey: 'nav.customers', icon: Users }],
+    quality: [
       {
         to: '/follow-ups/quality',
         labelKey: 'nav.callsQuality',
         icon: BadgeCheck,
         badgeKey: 'callsQuality',
+        // Uch bo'lim ham shu bandniki (`QualityTabs`).
+        alsoActivePaths: ['/follow-ups/complaints', '/follow-ups/quality-history'],
       },
-      ...(reports
-        ? [
-            { to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Target },
-            // E'lonlar — korxona nomidan mijozlarga ommaviy xabar, faqat rahbar.
-            ...(role === 'company_admin'
-              ? [
-                  { to: '/announcements', labelKey: 'nav.announcements', icon: Megaphone },
-                  // «SMS» — shu guruh ichida ochiladigan menyu, uch sahifa (owner
-                  // 2026-12-06: «mijozlar bilan ishlash ichida ochiladigan menyu»).
-                  // Hammasi bitta SMS hisobidan. Rejected: bitta qator + sahifada
-                  // tablar (tugmalar qayerda turishi chalkashdi) va alohida guruh.
-                  {
-                    to: '/sms',
-                    labelKey: 'nav.sms',
-                    icon: MessageSquareText,
-                    children: [
-                      // `/sms/auto` ham `/sms/` bilan boshlanadi — «Hisob» u yerda yonmasin.
-                      { to: '/sms', labelKey: 'nav.smsAccount', icon: Wallet, excludeActivePaths: ['/sms/auto'] },
-                      { to: '/promo-sms', labelKey: 'nav.smsPromo', icon: Send },
-                      { to: '/sms/auto', labelKey: 'nav.smsAuto', icon: MessagesSquare },
-                    ],
-                  },
-                ]
-              : canSendPromoSms(role, perms, allowedActions)
-                ? // Ruxsat berilgan menejer — faqat «Xabarnomalar» (Hisob va
-                  // Avtomatik xabarlar rahbarniki), shuning uchun ichma-ich menyu emas.
-                  [{ to: '/promo-sms', labelKey: 'nav.smsPromo', icon: Send }]
-                : []),
-            { to: '/customer-results', labelKey: 'nav.customerResults', icon: ChartColumn },
-          ]
-        : []),
-      // Aksiyalar — sozlanadigan huquq (`promotions_manage`, default rahbar).
-      ...(canManagePromotions(role, perms, allowedActions)
-        ? [{ to: '/promotions', labelKey: 'nav.promotions', icon: TicketPercent }]
-        : []),
-      ...(flags?.telephony === true
+    ],
+    telephony:
+      flags?.telephony === true
         ? [
             {
               to: '/follow-ups/telephony',
@@ -624,9 +601,52 @@ function customerWorkNavGroup(
               icon: PhoneCall,
             },
           ]
-        : []),
-    ],
+        : [],
   };
+}
+
+/**
+ * «Marketing» — mijoz jalb qilish va ommaviy xabarlar (rahbar, 2026-12-23;
+ * «Reklama va xabarlar» nomi rad etilgan). Band faqat huquqi borga: bo'sh
+ * bo'lsa bo'lim sarlavhasi ham chizilmaydi.
+ */
+function marketingNavItems(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): NavEntry[] {
+  const items: NavEntry[] = [];
+  if (canAccessCustomerResults(role)) {
+    items.push({ to: '/reports/marketing', labelKey: 'nav.reportsMarketing', icon: Target });
+  }
+  // Aksiyalar — sozlanadigan huquq (`promotions_manage`, default rahbar).
+  if (canManagePromotions(role, perms, allowedActions)) {
+    items.push({ to: '/promotions', labelKey: 'nav.promotions', icon: TicketPercent });
+  }
+  if (role === 'company_admin') {
+    items.push(
+      // E'lonlar — korxona nomidan mijozlarga ommaviy xabar, faqat rahbar.
+      { to: '/announcements', labelKey: 'nav.announcements', icon: Megaphone },
+      // «SMS» — ochiladigan menyu, uch sahifa BIRGA (owner 2026-12-06), hammasi
+      // bitta SMS hisobidan. Rejected: bitta qator + sahifada tablar
+      // (tugmalar qayerda turishi chalkashdi).
+      {
+        labelKey: 'nav.sms',
+        icon: MessageSquareText,
+        children: [
+          // `/sms/auto` ham `/sms/` bilan boshlanadi — «Hisob» u yerda yonmasin.
+          { to: '/sms', labelKey: 'nav.smsAccount', icon: Wallet, excludeActivePaths: ['/sms/auto'] },
+          { to: '/promo-sms', labelKey: 'nav.smsPromo', icon: Send },
+          { to: '/sms/auto', labelKey: 'nav.smsAuto', icon: MessagesSquare },
+        ],
+      },
+    );
+  } else if (role === 'manager' && canSendPromoSms(role, perms, allowedActions)) {
+    // Ruxsat berilgan menejer — faqat «Xabarnomalar» (Hisob va Avtomatik
+    // xabarlar rahbarniki), shuning uchun ochiladigan menyu emas.
+    items.push({ to: '/promo-sms', labelKey: 'nav.smsPromo', icon: Send });
+  }
+  return items;
 }
 
 /**
@@ -664,7 +684,7 @@ export function canGiveCustomerGift(
   return canDoAction(role, 'customer_gift', undefined, allowedActions);
 }
 
-/** «Natijalar» (mijozlar bilan ishlash hisoboti) — rahbar va menejer. */
+/** «Hisobotlar → Murojaatlar bo'yicha» — rahbar va menejer. */
 export function canAccessCustomerResults(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'manager';
 }
@@ -824,6 +844,13 @@ function workshopNavGroup(
   return [{ labelKey: own ? 'nav.workshopWhole' : 'nav.operations', icon: Factory, children }];
 }
 
+const READY_ORDERS_NAV: NavItem = {
+  to: '/ready-orders',
+  labelKey: 'nav.readyOrders',
+  icon: PackageCheck,
+  badgeKey: 'ready',
+};
+
 /**
  * «Logistika» — gilam sex bilan mijoz ORASIDA: tayyor buyurtmalar
  * (yetkazishni rejalashtirish), haydovchilar taxtasi (muammolar, shu jumladan
@@ -832,16 +859,13 @@ function workshopNavGroup(
 function logisticsNavGroup(
   role: UserRole,
   flags?: NavFlags,
+  /** Operatorda «Tayyor buyurtmalar» kundalik ishlar orasida — takrorlanmaydi. */
+  withReady = true,
 ): NavGroup[] {
   const boards = canAccessOperationsBoards(role);
   const children: NavItem[] = [];
-  if (canAccessReadyOrders(role)) {
-    children.push({
-      to: '/ready-orders',
-      labelKey: 'nav.readyOrders',
-      icon: PackageCheck,
-      badgeKey: 'ready',
-    });
+  if (withReady && canAccessReadyOrders(role)) {
+    children.push(READY_ORDERS_NAV);
   }
   if (boards) {
     children.push({
@@ -867,6 +891,8 @@ function reportsNavGroup(includeFinance: boolean): NavGroup {
   const children: NavItem[] = [
     { to: '/reports/overview', labelKey: 'nav.reportsOverview', icon: LineChart },
     { to: '/reports/orders', labelKey: 'nav.reportsOrders', icon: PackageSearch },
+    { to: '/customer-results', labelKey: 'nav.customerResults', icon: ChartColumn },
+    { to: '/reports/ratings', labelKey: 'nav.reportsRatings', icon: Star },
     { to: '/reports/services', labelKey: 'nav.reportsServices', icon: Layers },
     { to: '/reports/workforce', labelKey: 'nav.reportsWorkforce', icon: UserRoundSearch },
   ];
@@ -1265,27 +1291,38 @@ export function getNavItems(
     return items;
   }
 
+  const customer = customerNavItems(role, flags);
+  const personal = inSection('personal', [
+    { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
+    { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
+  ]);
+  const orders: NavItem = {
+    to: '/orders',
+    labelKey: 'nav.orders',
+    icon: ShoppingBag,
+    badgeKey: 'urgent',
+    excludeActivePaths: ['/orders/new'],
+  };
+
+  // Operator — ishi GURUHSIZ, ish tartibida: avval kutayotgan mijoz, keyin
+  // qo'ng'iroq, keyin buyurtma. O'z hisobi oxirida (rahbar, 2026-12-23).
   if (role === 'operator') {
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
-      { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
-      { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
       ...inSection('daily', [
-        {
-          to: '/orders',
-          labelKey: 'nav.orders',
-          icon: ShoppingBag,
-          badgeKey: 'urgent',
-          excludeActivePaths: ['/orders/new'],
-        },
-        // Mijoz bilan ish — bitta guruh (kiruvchi qo'ng'iroq ham «Murojaatlar»
-        // da — «Qo'ng'iroq keldi»).
-        customerWorkNavGroup(role, flags, perms, allowedActions),
+        ...customer.requests,
+        ...customer.quality,
+        orders,
+        READY_ORDERS_NAV,
+        ...customer.customers,
+        ...customer.telephony,
         ...workshopNavGroup(role, flags, perms, allowedActions),
-        ...logisticsNavGroup(role, flags),
+        ...logisticsNavGroup(role, flags, false),
       ]),
+      ...inSection('marketing', marketingNavItems(role, perms, allowedActions)),
       ...inSection('control', withLosses(role, perms, allowedActions)),
-      ...inSection('company', [...withAttendance(flags), ...withRules(flags)]),
+      ...personal,
+      ...inSection('personal', [...withAttendance(flags), ...withRules(flags)]),
     ];
   }
 
@@ -1295,25 +1332,24 @@ export function getNavItems(
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       ...withInsights(role, flags),
-      { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
-      { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
       ...inSection('daily', [
-        {
-          to: '/orders',
-          labelKey: 'nav.orders',
-          icon: ShoppingBag,
-          badgeKey: 'urgent',
-          excludeActivePaths: ['/orders/new'],
-        },
-        customerWorkNavGroup(role, flags, perms, allowedActions),
+        orders,
+        ...customer.requests,
+        ...customer.customers,
+        ...customer.quality,
+        ...customer.telephony,
         ...workshopNavGroup(role, flags, perms, allowedActions),
         ...logisticsNavGroup(role, flags),
       ]),
+      ...inSection('marketing', marketingNavItems(role, perms, allowedActions)),
       ...inSection('control', [
         reportsNavGroup(false),
         ...withLosses(role, perms, allowedActions),
+        // Menejer davomatda hammani ko'radi — bu nazorat, shaxsiy sahifa emas.
+        ...withAttendance(flags),
       ]),
-      ...inSection('company', [...withAttendance(flags), ...withRules(flags)]),
+      ...personal,
+      ...inSection('personal', withRules(flags)),
     ];
   }
 
@@ -1343,17 +1379,15 @@ export function getNavItems(
     { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
     ...withInsights(role, flags),
     ...inSection('daily', [
-      {
-        to: '/orders',
-        labelKey: 'nav.orders',
-        icon: ShoppingBag,
-        badgeKey: 'urgent',
-        excludeActivePaths: ['/orders/new'],
-      },
-      customerWorkNavGroup(role, flags, perms, allowedActions),
+      orders,
+      ...customer.requests,
+      ...customer.customers,
+      ...customer.quality,
+      ...customer.telephony,
       ...workshopNavGroup('company_admin', flags, perms, allowedActions),
       ...logisticsNavGroup('company_admin', flags),
     ]),
+    ...inSection('marketing', marketingNavItems(role, perms, allowedActions)),
   ];
 
   if (canAccessFinance(role)) {
@@ -1388,6 +1422,33 @@ export function getNavItems(
   );
 
   return items;
+}
+
+/**
+ * Telefon pastki panelidagi bandlar — rolning ENG KO'P ochadigan ishi.
+ * Ilgari menyuning birinchi uch guruhsiz bandi olinardi: operatorda «Hisobim»
+ * va «Natijalarim» chiqib, «Murojaatlar» menyu ichida qolardi (2026-12-23).
+ * Ro'yxatda yo'q rolda (yoki bandi hali yuklanmaganda) — avvalgi tartib.
+ */
+const MOBILE_TAB_PATHS: Partial<Record<UserRole, string[]>> = {
+  operator: ['/', '/order-requests', '/orders'],
+  manager: ['/', '/insights', '/orders'],
+  cashier: ['/', '/cash-handover', '/orders'],
+};
+
+export function getMobileTabs(
+  entries: NavEntry[],
+  role: UserRole | undefined,
+  count: number,
+): NavItem[] {
+  const leaves = entries.flatMap((e) => (isNavGroup(e) ? e.children : [e]));
+  const chosen = ((role && MOBILE_TAB_PATHS[role]) ?? [])
+    .map((to) => leaves.find((i) => i.to === to))
+    .filter((i): i is NavItem => Boolean(i));
+  const rest = entries
+    .flatMap((e) => (isNavGroup(e) ? (e.mobileItem ? [e.mobileItem] : []) : [e]))
+    .filter((i) => !chosen.some((c) => c.to === i.to));
+  return [...chosen, ...rest].slice(0, count);
 }
 
 export function canAccessRoute(

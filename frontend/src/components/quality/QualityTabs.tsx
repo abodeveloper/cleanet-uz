@@ -11,17 +11,18 @@ import { useQualityStats } from '@/modules/follow-ups';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-export type QualityTab = 'quality' | 'complaints' | 'quality-results';
+export type QualityTab = 'quality' | 'complaints' | 'quality-history';
 
 const HREF: Record<QualityTab, string> = {
   quality: '/follow-ups/quality',
   complaints: '/follow-ups/complaints',
-  'quality-results': '/follow-ups/quality-results',
+  'quality-history': '/follow-ups/quality-history',
 };
 
 /**
- * «Sifat nazorati» — bitta sahifa, uch bo'lim (2026-11-21, rahbar bilan
- * kelishilgan): qo'ng'iroq navbati, shikoyatlar (ISH), natijalar.
+ * «Baho va shikoyatlar» — faqat ISH: baho so'rash qo'ng'iroqlari, shikoyatlar
+ * va qilingan qo'ng'iroqlar tarixi. Davr hisoboti bu yerda emas (rahbar,
+ * 2026-12-23): u «Hisobotlar → Baholar bo'yicha» da, rahbar va menejerga.
  */
 export function QualityTabs({ value }: { value: QualityTab }) {
   const { t } = useTranslation();
@@ -36,10 +37,10 @@ export function QualityTabs({ value }: { value: QualityTab }) {
       <div className={segmentTabsShell}>
         <TabsList className={segmentTabsList}>
           {(Object.keys(HREF) as QualityTab[]).map((tab) => (
-            <TabsTrigger key={tab} value={tab} asChild className={segmentTabsTrigger}>
+            <TabsTrigger key={tab} value={tab} asChild className={cn(segmentTabsTrigger, 'max-sm:px-2')}>
               <Link to={HREF[tab]}>
                 {t(`qualityComplaints.tabs.${tab}`)}
-                {tab !== 'quality-results' ? (
+                {tab !== 'quality-history' ? (
                   <span className={cn(segmentTabsCountBadge, 'min-w-[1.75rem]')}>
                     {n[tab] ?? ' '}
                   </span>

@@ -37,6 +37,7 @@ import { useMoneyIncomingCount } from '@/modules/money';
 import { useWorkshopOverview } from '@/modules/operations';
 import { useReadiness } from '@/modules/readiness';
 import { useInboxCounts } from '@/modules/order-requests';
+import { useQualityComplaintCounts } from '@/modules/quality-complaints';
 import { useOrderRequestsEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 
 export type NavBadge = { count: number; overdue: boolean };
@@ -96,6 +97,9 @@ export function useNavBadges(): NavBadges {
   // kelgan qayta qo'ng'iroqlar (sahifadagi ko'rinishlar bilan bir manba).
   const inbox = useInboxCounts(followUpsEnabled && botOrdering);
   const qualityStats = useQualityStats(followUpsEnabled);
+  // Shikoyatni rahbar va menejer hal qiladi — operatorga bu son ish emas.
+  const complaintsEnabled = role === 'company_admin' || role === 'manager';
+  const complaints = useQualityComplaintCounts(complaintsEnabled);
   const handovers = usePendingHandovers(handoverEnabled);
   const myHandovers = useMyPendingHandovers(myCashEnabled);
   const waiverRequests = usePendingWaiverRequestsCount(waiverRequestsEnabled);
@@ -215,9 +219,12 @@ export function useNavBadges(): NavBadges {
       }
     }
 
-    if (followUpsEnabled && qualityStats.data) {
-      const overdue = qualityStats.data.queue.overdue ?? 0;
-      const due = overdue + (qualityStats.data.queue.today ?? 0);
+    if (followUpsEnabled) {
+      const overdue = qualityStats.data?.queue.overdue ?? 0;
+      const calls = overdue + (qualityStats.data?.queue.today ?? 0);
+      // `enabled: false` keshni yashirmaydi: sahifadagi tab shu so'rovni yuklasa,
+      // operatorning soniga ham shikoyatlar qo'shilib qolardi.
+      const due = calls + (complaintsEnabled ? (complaints.data?.open ?? 0) : 0);
       if (due > 0) {
         badges.callsQuality = { count: due, overdue: overdue > 0 };
       }
@@ -244,6 +251,8 @@ export function useNavBadges(): NavBadges {
     followUpsEnabled,
     followUps.data,
     qualityStats.data,
+    complaintsEnabled,
+    complaints.data,
     inbox.data,
     handoverEnabled,
     handovers.data,

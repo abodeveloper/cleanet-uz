@@ -55,6 +55,7 @@ const RewashPage = lazyPage(() => import('@/pages/RewashPage').then((m) => m.Rew
 const NotFoundPage = lazyPage(() => import('@/pages/NotFoundPage').then((m) => m.NotFoundPage));
 const ReportsOrdersPage = lazyPage(() => import('@/pages/reports/ReportsOrdersPage').then((m) => m.ReportsOrdersPage));
 const ReportsServicesPage = lazyPage(() => import('@/pages/reports/ReportsServicesPage').then((m) => m.ReportsServicesPage));
+const ReportsRatingsPage = lazyPage(() => import('@/pages/reports/ReportsRatingsPage').then((m) => m.ReportsRatingsPage));
 const ReportsWorkforcePage = lazyPage(() => import('@/pages/reports/ReportsWorkforcePage').then((m) => m.ReportsWorkforcePage));
 const ReportsWorkerDetailPage = lazyPage(() => import('@/pages/reports/ReportsWorkerDetailPage').then((m) => m.ReportsWorkerDetailPage));
 const MarketingPage = lazyPage(() => import('@/pages/reports/MarketingPage').then((m) => m.MarketingPage));
@@ -116,6 +117,7 @@ const LossCaseDetailPage = lazyPage(() => import('@/pages/LossCaseDetailPage').t
 const SettingsPage = lazyPage(() => import('@/pages/SettingsPage').then((m) => m.SettingsPage));
 const FollowUpsPage = lazyPage(() => import('@/pages/FollowUpsPage').then((m) => m.FollowUpsPage));
 const FollowUpsLegacyRedirect = lazyPage(() => import('@/pages/FollowUpsLegacyRedirect').then((m) => m.FollowUpsLegacyRedirect));
+const QualityResultsRedirect = lazyPage(() => import('@/pages/FollowUpsLegacyRedirect').then((m) => m.QualityResultsRedirect));
 const PlatformAiPage = lazyPage(() => import('@/pages/platform/PlatformAiPage').then((m) => m.PlatformAiPage));
 const PlatformAuditPage = lazyPage(() => import('@/pages/platform/PlatformAuditPage').then((m) => m.PlatformAuditPage));
 const PlatformOutboxPage = lazyPage(() => import('@/pages/platform/PlatformOutboxPage').then((m) => m.PlatformOutboxPage));
@@ -400,11 +402,11 @@ const ROUTES = createRoutesFromElements(
           }
         />
         <Route
-          path="follow-ups/quality-results"
+          path="follow-ups/quality-history"
           element={
             <GuardedPage
               path="/follow-ups"
-              element={<FollowUpsPage section="quality-results" />}
+              element={<FollowUpsPage section="quality-history" />}
             />
           }
         />
@@ -543,6 +545,15 @@ const ROUTES = createRoutesFromElements(
         />
         {/* «Hisobotlar → Mijozlar» o'rnida «Mijozlar bilan ishlash → Natijalar» (2026-11-21). */}
         <Route path="reports/customers" element={<Navigate to="/customer-results" replace />} />
+        <Route
+          path="reports/ratings"
+          element={<GuardedPage path="/reports/ratings" element={<ReportsRatingsPage />} />}
+        />
+        {/* Eski «Sifat nazorati → Natijalar» (2026-12-23 gacha). */}
+        <Route
+          path="follow-ups/quality-results"
+          element={<GuardedPage path="/follow-ups" element={<QualityResultsRedirect />} />}
+        />
         <Route
           path="customer-results"
           element={<GuardedPage path="/customer-results" element={<CustomerResultsPage />} />}

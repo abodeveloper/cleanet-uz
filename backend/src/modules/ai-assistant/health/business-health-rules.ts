@@ -391,7 +391,7 @@ export function judgeSalesTrend(
       verdict.fact,
     ].filter(Boolean),
     action:
-      'Doimiy mijozlarga eslatma yoki aksiya yuboring; mavsumiy pasayishmi yoki mijoz yo‘qotyapsizmi — «Natijalar» sahifasidan tekshiring.',
+      'Doimiy mijozlarga eslatma yoki aksiya yuboring; mavsumiy pasayishmi yoki mijoz yo‘qotyapsizmi — «Murojaatlar bo‘yicha» hisobotidan tekshiring.',
     href: '/customer-results',
   };
 }
@@ -454,7 +454,7 @@ export function judgeRevenue(
       verdict.fact,
     ].filter(Boolean),
     action:
-      'Buyurtmalar soni kamayganmi yoki o‘rtacha chek — «Foyda va zarar» va «Natijalar» sahifasidan aniqlang.',
+      'Buyurtmalar soni kamayganmi yoki o‘rtacha chek — «Foyda va zarar» va «Murojaatlar bo‘yicha» hisobotidan aniqlang.',
     href: '/reports/finance',
   };
 }

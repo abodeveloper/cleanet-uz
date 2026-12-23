@@ -1,4 +1,3 @@
-import { lowerFirst } from "@/modules/text/join-text";
 import { createContext, useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -6,7 +5,6 @@ import {
   ChartColumn,
   Clock3,
   MessagesSquare,
-  Star,
   UserPlus,
   Percent,
   Wallet,
@@ -209,11 +207,13 @@ function withSpark(change: React.ReactNode, values: Array<number | null>) {
 }
 
 /**
- * «Mijozlar bilan ishlash → Natijalar» (2026-11-21, rahbar bilan
+ * «Hisobotlar → Murojaatlar bo'yicha» (2026-11-21, rahbar bilan
  * kelishilgan chizma bo'yicha). Rahbarning olti savoli — har bo'lim avval
  * XULOSANI so'z bilan aytadi, raqamlar uning isboti. Avvalgi «Hisobotlar →
  * Mijozlar» sahifasi (voronka, segment, qarz, baho aralash) shu yerga
- * almashtirilgan; qarz — «Moliya → Qarzdorlar» da.
+ * almashtirilgan; qarz — «Moliya → Qarzdorlar» da, mijoz bahosi —
+ * «Baholar bo'yicha» da (2026-12-23: bu yerda faqat bot bahosi sanalib, ikki
+ * sahifada ikki xil son chiqardi).
  */
 export function CustomerResultsPage() {
   const { t } = useTranslation();
@@ -237,7 +237,6 @@ export function CustomerResultsPage() {
       {isLoading || !data ? (
         <LoadingState kind="data" />
       ) : data.summary.requests === 0 &&
-        data.ratings.count === 0 &&
         !data.lapsed.total ? (
         <EmptyState
           title={t(`${K}.empty.title`)}
@@ -262,7 +261,6 @@ export function CustomerResultsPage() {
               <CohortSection data={data} />
               <WinbackSection data={data} />
               <FunnelSection data={data} />
-              <RatingsSection data={data} />
             </div>
           </CompactCtx.Provider>
         </div>
@@ -1107,121 +1105,6 @@ function WinbackSection({ data }: { data: LeadResultsReport }) {
           <ArrowRight className="size-4" />
         </Link>
       </Button>
-    </Section>
-  );
-}
-
-function RatingsSection({ data }: { data: LeadResultsReport }) {
-  const { t } = useTranslation();
-  const r = data.ratings;
-  const max = Math.max(1, ...r.distribution.map((d) => d.count));
-  const lowCount = r.distribution
-    .filter((d) => d.star <= 3)
-    .reduce((a, d) => a + d.count, 0);
-  const STAR_COLOR: Record<number, string> = {
-    5: "bg-primary",
-    4: "bg-primary/50",
-    3: "bg-amber-300",
-    2: "bg-orange-400",
-    1: "bg-red-500",
-  };
-  const last = r.low[0];
-  return (
-    <Section
-      question={t(`${K}.ratings.question`)}
-      compact={
-        r.count ? (
-          <div className="space-y-1.5">
-            {r.distribution.map((d) => (
-              <MiniRow
-                key={d.star}
-                label={`${d.star} ★`}
-                share={(d.count / max) * 100}
-                barClass={STAR_COLOR[d.star]}
-                value={d.count}
-              />
-            ))}
-          </div>
-        ) : null
-      }
-      verdict={
-        r.count
-          ? [
-              t(`${K}.ratings.verdict`, {
-                average: formatNumber(r.average ?? 0),
-                count: r.count,
-              }),
-              lowCount ? t(`${K}.ratings.low`, { count: lowCount }) : null,
-            ]
-              .filter(Boolean)
-              .join(" ")
-          : t(`${K}.ratings.none`)
-      }
-    >
-      {r.count ? (
-        <div className="space-y-1.5">
-          {r.distribution.map((d) => (
-            <div
-              key={d.star}
-              className="grid grid-cols-[2.5rem_minmax(0,1fr)_2rem] items-center gap-2 text-xs"
-            >
-              <span className="inline-flex items-center gap-0.5 text-muted-foreground">
-                {d.star}
-                <Star className="size-3" />
-              </span>
-              <Bar
-                value={(d.count / max) * 100}
-                className={STAR_COLOR[d.star]}
-              />
-              <span className="text-right tabular-nums">{d.count}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {r.reasons.length ? (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">
-            {t(`${K}.ratings.reasonsTitle`)}
-          </p>
-          {r.reasons.map((x) => (
-            <div
-              key={x.reason}
-              className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2rem] items-center gap-2 text-xs"
-            >
-              <span className="break-words leading-tight">{t(`ratingReasons.${x.reason}`)}</span>
-              <Bar
-                value={(x.count / Math.max(1, r.reasons[0].count)) * 100}
-                className="bg-orange-400"
-              />
-              <span className="text-right tabular-nums">{x.count}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {last ? (
-        <Link
-          to={`/orders/${last.orderId}`}
-          className="block rounded-lg bg-muted/50 px-4 py-3 transition-colors hover:bg-muted"
-        >
-          <span className="block text-xs text-muted-foreground">
-            {t(`${K}.ratings.lastLow`, {
-              rating: last.rating,
-              number: last.orderNumber,
-            })}
-            {last.reason ? `, ${lowerFirst(t(`ratingReasons.${last.reason}`))}` : ""}
-          </span>
-          <span className="mt-0.5 block text-sm">
-            {last.comment ? `«${last.comment}»` : t(`${K}.ratings.noComment`)}
-          </span>
-        </Link>
-      ) : null}
-      <Link
-        to="/follow-ups/quality-results"
-        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-      >
-        {t(`${K}.ratings.quality`)}
-        <ArrowRight className="size-3.5" />
-      </Link>
     </Section>
   );
 }

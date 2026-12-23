@@ -64,7 +64,8 @@ export class QualityComplaintsController {
   }
 
   @Get('stats')
-  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  // Kimning ishiga shikoyat tushgani bor — operatorga ochilmaydi (2026-12-23).
+  @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Sifat natijalari: mamnunlik, sabablar, xodimlar' })
   stats(@Query() q: DateRangeQueryDto) {
     return this.service.stats(q);

@@ -290,7 +290,7 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   `customer-app-locales.spec.ts` turns red if English equals Uzbek).
 
 ## Announcements — promo and news for customers (2026-11-27)
-The owner writes them in «Mijozlar bilan ishlash → E'lonlar» (`/announcements`, owner only): title,
+The owner writes them in «Marketing → E'lonlar» (`/announcements`, owner only): title,
 text (≤ 800 — so a Telegram caption fits 1024), image (EXIF/GPS stripped,
 `/uploads/announcements/<company>/`), button (`order` — service preselected, `details`, `none`), a period,
 audience (`all` / `customers` — has a non-cancelled order / `prospects` — none, guests too), «birinchi tursin». Table `announcements` (module `modules/announcements`, migration `1793800000000`). The state is

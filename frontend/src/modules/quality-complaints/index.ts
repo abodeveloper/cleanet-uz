@@ -105,8 +105,9 @@ export function useQualityComplaints(status: 'open' | 'resolved' | 'all') {
   });
 }
 
-export function useQualityComplaintCounts() {
+export function useQualityComplaintCounts(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...KEY, 'counts'],
     queryFn: () =>
       api

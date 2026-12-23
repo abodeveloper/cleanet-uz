@@ -12,8 +12,8 @@ Decision history: [ADR 0008](../../decisions/0008-leads-notifications.md) (secti
 |---|---|
 | [request-lifecycle.md](request-lifecycle.md) | Call outcomes («Kelishildi», «Javob bermadi», «Keyinroq», «Voz kechdi», «Soxta», «Boshqa masala»), conversion to an order, cancel reason, missed/answered-unlogged calls, «Qo'ng'iroq keldi» |
 | [people-and-stages.md](people-and-stages.md) | Customer stage (Qiziqqan / Mijoz / Doimiy / Yo'qotilgan), «new customers» counting, nameless person, duplicate cards and merge |
-| [inbox-workspace.md](inbox-workspace.md) | The list (scope × view), layout, assignment and auto-assign, who is notified, AI quiet after a human, quick replies, the «Mijozlar bilan ishlash» menu group |
-| [reports-and-marketing.md](reports-and-marketing.md) | «Natijalar», lead funnel, winback, AI lead findings, channel vs source, «Reklama», ad referral |
+| [inbox-workspace.md](inbox-workspace.md) | The list (scope × view), layout, assignment and auto-assign, who is notified, AI quiet after a human, quick replies, the menu places of customer work |
+| [reports-and-marketing.md](reports-and-marketing.md) | «Murojaatlar bo'yicha», lead funnel, winback, AI lead findings, channel vs source, «Reklama», ad referral |
 | [meta-instagram.md](meta-instagram.md) | Meta app and webhook, connecting a company's Instagram, Direct → lead, 24-hour reply window, Instagram AI agent |
 
 Neighbours: lead notification text and delivery — [../notifications/README.md](../notifications/README.md);
