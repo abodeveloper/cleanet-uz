@@ -228,3 +228,47 @@ it('operator sahifasi: ro‘yxat 30 ta, soni esa to‘liq', async () => {
   expect(res.kpi.missedCallbacks).toBe(before.missedCallbacks);
   expect(res.attention.filter((a) => a.kind === 'slow')).toHaveLength(30);
 });
+
+it('operatorning o‘zi: rahbar ko‘rgan raqam, oldingi davr, jamoa ismsiz', async () => {
+  const ali = await ds
+    .getRepository(User)
+    .findOneByOrFail({ fullName: 'Operator Ali' });
+  const alone = await service.getMyLeadResults(ali.id, { period: 'last7' } as never);
+  expect(alone.team).toBeNull();
+  expect(alone.weekly.every((w) => w.team === null)).toBe(true);
+
+  const vali = await ds.getRepository(User).save(
+    ds.getRepository(User).create({
+      companyId: COMPANY,
+      fullName: 'Operator Vali',
+      phone: '+998933330003',
+      passwordHash: 'x',
+      role: UserRole.OPERATOR,
+    }),
+  );
+  // Vali: shu haftada 2 ta (1 buyurtma), undan oldingi haftada 3 ta.
+  await ds.query(
+    `INSERT INTO customer_order_requests
+       (company_id, source, status, owner_id, first_contact_by_id, first_contact_at, created_at)
+     SELECT $1, 'telegram', CASE WHEN n = 1 THEN 'converted' ELSE 'pending' END, $2, $2,
+            now() - make_interval(days => CASE WHEN n <= 2 THEN 1 ELSE 9 END) + interval '10 minutes',
+            now() - make_interval(days => CASE WHEN n <= 2 THEN 1 ELSE 9 END)
+       FROM generate_series(1, 5) n`,
+    [COMPANY, vali.id],
+  );
+  const query = { period: 'last7' } as never;
+  const mine = await service.getMyLeadResults(vali.id, query);
+  const owner = await service.getLeadOperatorResults(vali.id, query);
+  expect(mine.kpi).toEqual(owner.kpi);
+  expect(mine.kpi).toMatchObject({
+    took: 2,
+    contacted: 2,
+    converted: 1,
+    medianFirstContactMin: 10,
+  });
+  expect(mine.previous).toMatchObject({ took: 3, converted: 0 });
+  expect(mine.team).toMatchObject({ people: 2 });
+  // Hamkasbning ismi ham, murojaatlar ro'yxati ham javobda yo'q.
+  expect(JSON.stringify(mine)).not.toContain('Operator Ali');
+  expect(mine).not.toHaveProperty('attention');
+});

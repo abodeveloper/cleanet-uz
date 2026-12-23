@@ -270,6 +270,18 @@ export class ReportsController {
     return this.reportsService.getCustomersReport(query);
   }
 
+  @Get('me/lead-results')
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER)
+  @ApiOperation({
+    summary: "«Natijalarim» → operatorning o'z murojaatlari (faqat current user)",
+  })
+  getMyLeadResults(
+    @Query() query: DateRangeQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.getMyLeadResults(user.userId, query);
+  }
+
   @Get('me/workforce')
   @Roles(
     UserRole.WASHER,

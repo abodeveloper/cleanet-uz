@@ -111,6 +111,21 @@ const WORK_LOG_STATUS_PERIOD_PARAMS = {
 };
 
 /**
+ * Bitta operator murojaatlari: `$1` korxona, `$2`–`$3` davr, `$4` xodim.
+ * Rahbar ko'radigan sahifa va operatorning o'z sahifasi BITTA ta'rifdan.
+ */
+const LEAD_OPERATOR_SQL = {
+  scope: `r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
+        AND r.status NOT IN ('fake', 'merged', 'not_order') AND NOT (r.status = 'cancelled' AND r.decline_reason IS NOT DISTINCT FROM 'mistake')`,
+  mine: `(r.owner_id = $4 OR r.first_contact_by_id = $4)`,
+  firstMin: `EXTRACT(EPOCH FROM (r.first_contact_at - r.created_at::timestamptz)) / 60`,
+  incoming: `r.source NOT IN ('call', 'outreach')`,
+  /** Kech javob: mijoz murojaatidan 30 daqiqadan keyin. */
+  slow: `(r.source NOT IN ('call', 'outreach') AND r.first_contact_at IS NOT NULL
+            AND r.first_contact_at - r.created_at::timestamptz > interval '30 minutes')`,
+};
+
+/**
  * O'tkazib yuborilgan qayta qo'ng'iroq (`r`, `$1` korxona, `$2..$3` davr):
  * kelishilgan vaqt davrda va 1 soatdan ko'p o'tgan, shundan keyin 1 soat
  * ichida natija yozilmagan va chatda odam javob bermagan. «Natijalar» va
@@ -4598,27 +4613,12 @@ export class ReportsService {
     if (!person) throw new NotFoundException('Xodim topilmadi');
     const { range } = this.resolveAnalyticsRange(query, DateRangePeriod.LAST30);
     const params = [companyId, range.from, range.to, userId];
-    const scope = `r.company_id = $1 AND r.created_at BETWEEN $2 AND $3
-        AND r.status NOT IN ('fake', 'merged', 'not_order') AND NOT (r.status = 'cancelled' AND r.decline_reason IS NOT DISTINCT FROM 'mistake')`;
-    const mine = `(r.owner_id = $4 OR r.first_contact_by_id = $4)`;
-    const firstMin = `EXTRACT(EPOCH FROM (r.first_contact_at - r.created_at::timestamptz)) / 60`;
-    const incoming = `r.source NOT IN ('call', 'outreach')`;
+    const { scope, mine, firstMin, incoming, slow } = LEAD_OPERATOR_SQL;
     const q = (sql: string) => this.customerRepo.query(sql, params);
     const n = (v: unknown) => Number(v ?? 0) || 0;
     const min = (v: unknown) => (v == null ? null : Math.round(Number(v)));
     const [kpi, team, weekly, reasons, attention, missed] = await Promise.all([
-      // «Natijalar» jadvali bilan BIR ta'rif: mas'ul bo'lgani — `owner_id`,
-      // gaplashgani, buyurtmasi va tushumi — birinchi bo'lib o'zi gaplashgani.
-      q(`SELECT COUNT(*) FILTER (WHERE r.owner_id = $4) AS took,
-                COUNT(*) FILTER (WHERE r.first_contact_by_id = $4) AS contacted,
-                COUNT(*) FILTER (WHERE r.first_contact_by_id = $4 AND r.status = 'converted') AS converted,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY ${firstMin})
-                  FILTER (WHERE r.first_contact_by_id = $4 AND ${incoming}) AS median_min,
-                COALESCE(SUM(o.total_amount) FILTER (WHERE r.first_contact_by_id = $4 AND r.status = 'converted'), 0) AS revenue,
-                COUNT(DISTINCT o.id) FILTER (WHERE r.first_contact_by_id = $4 AND r.status = 'converted') AS orders
-           FROM customer_order_requests r
-           LEFT JOIN orders o ON o.id = r.order_id AND o.status <> 'cancelled'
-          WHERE ${scope} AND ${mine}`),
+      this.leadOperatorKpi(companyId, userId, range),
       q(`SELECT COUNT(*) FILTER (WHERE r.first_contact_at IS NOT NULL) AS contacted,
                 COUNT(*) FILTER (WHERE r.first_contact_at IS NOT NULL AND r.status = 'converted') AS converted,
                 percentile_cont(0.5) WITHIN GROUP (ORDER BY ${firstMin})
@@ -4647,28 +4647,21 @@ export class ReportsService {
       // Kech javob (30 daqiqadan ko'p) — kiruvchi murojaatlar.
       q(`SELECT r.id, COALESCE(r.customer_name, r.instagram_username, r.customer_phone) AS name,
                 ${requestChannelSql('r')} AS channel, r.created_at, r.status, r.decline_reason,
-                ${firstMin} AS first_min, r.callback_at,
-                -- Ro'yxat 30 ta bilan cheklangan, soni esa to'liq aytiladi.
-                COUNT(*) OVER () AS total,
-                COUNT(*) FILTER (WHERE r.status = 'converted') OVER () AS total_converted
+                ${firstMin} AS first_min, r.callback_at
            FROM customer_order_requests r
-          WHERE ${scope} AND ${mine} AND ${incoming}
-            AND r.first_contact_at IS NOT NULL
-            AND r.first_contact_at - r.created_at::timestamptz > interval '30 minutes'
+          WHERE ${scope} AND ${mine} AND ${slow}
           ORDER BY r.first_contact_at - r.created_at::timestamptz DESC
           LIMIT 30`),
       q(`SELECT r.id, COALESCE(r.customer_name, r.instagram_username, r.customer_phone) AS name,
                 ${requestChannelSql('r')} AS channel, r.created_at, r.status, r.decline_reason,
-                NULL AS first_min, r.callback_at, COUNT(*) OVER () AS total
+                NULL AS first_min, r.callback_at
            FROM customer_order_requests r
           WHERE ${MISSED_CALLBACK_SQL}
             AND COALESCE(r.owner_id, r.handled_by_id) = $4
           ORDER BY r.callback_at DESC
           LIMIT 30`),
     ]);
-    const k = (kpi as Record<string, unknown>[])[0] ?? {};
     const tm = (team as Record<string, unknown>[])[0] ?? {};
-    const totalOf = (rows: unknown) => (rows as Record<string, unknown>[])[0];
     const row = (r: Record<string, unknown>, kind: 'slow' | 'missed') => ({
       id: String(r.id),
       kind,
@@ -4689,17 +4682,7 @@ export class ReportsService {
         role: person.role,
         avatarUrl: person.avatarUrl ?? null,
       },
-      kpi: {
-        took: n(k.took),
-        contacted: n(k.contacted),
-        converted: n(k.converted),
-        medianFirstContactMin: min(k.median_min),
-        revenue: n(k.revenue),
-        orders: n(k.orders),
-        missedCallbacks: n(totalOf(missed)?.total),
-        slowReplies: n(totalOf(attention)?.total),
-        slowConverted: n(totalOf(attention)?.total_converted),
-      },
+      kpi,
       team: {
         contacted: n(tm.contacted),
         converted: n(tm.converted),
@@ -4719,6 +4702,82 @@ export class ReportsService {
         ...(missed as Record<string, unknown>[]).map((r) => row(r, 'missed')),
         ...(attention as Record<string, unknown>[]).map((r) => row(r, 'slow')),
       ],
+    };
+  }
+
+  /** Bir operatorning bitta davrdagi raqamlari — o'zining sahifasi oldingi davrni ham so'raydi. */
+  private async leadOperatorKpi(
+    companyId: string,
+    userId: string,
+    range: DateRange,
+  ) {
+    const { scope, mine, firstMin, incoming, slow } = LEAD_OPERATOR_SQL;
+    const q = (sql: string): Promise<Record<string, unknown>[]> =>
+      this.customerRepo.query(sql, [companyId, range.from, range.to, userId]);
+    const n = (v: unknown) => Number(v ?? 0) || 0;
+    const [[k = {}], [missed]] = await Promise.all([
+      // «Natijalar» jadvali bilan BIR ta'rif: mas'ul bo'lgani — `owner_id`,
+      // gaplashgani, buyurtmasi va tushumi — birinchi bo'lib o'zi gaplashgani.
+      q(`SELECT COUNT(*) FILTER (WHERE r.owner_id = $4) AS took,
+                COUNT(*) FILTER (WHERE r.first_contact_by_id = $4) AS contacted,
+                COUNT(*) FILTER (WHERE r.first_contact_by_id = $4 AND r.status = 'converted') AS converted,
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY ${firstMin})
+                  FILTER (WHERE r.first_contact_by_id = $4 AND ${incoming}) AS median_min,
+                COALESCE(SUM(o.total_amount) FILTER (WHERE r.first_contact_by_id = $4 AND r.status = 'converted'), 0) AS revenue,
+                COUNT(DISTINCT o.id) FILTER (WHERE r.first_contact_by_id = $4 AND r.status = 'converted') AS orders,
+                COUNT(DISTINCT r.id) FILTER (WHERE ${slow}) AS slow,
+                COUNT(DISTINCT r.id) FILTER (WHERE ${slow} AND r.status = 'converted') AS slow_converted
+           FROM customer_order_requests r
+           LEFT JOIN orders o ON o.id = r.order_id AND o.status <> 'cancelled'
+          WHERE ${scope} AND ${mine}`),
+      q(`SELECT COUNT(*) AS n
+           FROM customer_order_requests r
+          WHERE ${MISSED_CALLBACK_SQL}
+            AND COALESCE(r.owner_id, r.handled_by_id) = $4`),
+    ]);
+    return {
+      took: n(k.took),
+      contacted: n(k.contacted),
+      converted: n(k.converted),
+      medianFirstContactMin:
+        k.median_min == null ? null : Math.round(Number(k.median_min)),
+      revenue: n(k.revenue),
+      orders: n(k.orders),
+      missedCallbacks: n(missed?.n),
+      slowReplies: n(k.slow),
+      slowConverted: n(k.slow_converted),
+    };
+  }
+
+  /**
+   * «Natijalarim» — operatorning O'ZI uchun (egasi, 2026-12-23): rahbar
+   * ko'radigan raqamlarning o'zi, oldingi davr bilan. Ilgari o'z sahifasida
+   * aylanish qo'ng'iroq jurnalidan olinib, 52 ta murojaatli odamda «—» turardi.
+   *
+   * Jamoa — faqat o'rtachasi, hamkasb ismi berilmaydi; yolg'iz operatorda
+   * jamoa yo'q (`null`), aks holda o'zi bilan solishtirilardi.
+   */
+  async getMyLeadResults(userId: string, query: DateRangeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range, prev } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.LAST30,
+    );
+    const [{ kpi, team, weekly, declineReasons }, previous] = await Promise.all([
+      this.getLeadOperatorResults(userId, query),
+      this.leadOperatorKpi(companyId, userId, prev),
+    ]);
+    const alone = team.people < 2;
+    return {
+      from: range.from,
+      to: range.to,
+      prevFrom: prev.from,
+      prevTo: prev.to,
+      kpi,
+      previous,
+      team: alone ? null : team,
+      weekly: alone ? weekly.map((w) => ({ ...w, team: null })) : weekly,
+      declineReasons,
     };
   }
 

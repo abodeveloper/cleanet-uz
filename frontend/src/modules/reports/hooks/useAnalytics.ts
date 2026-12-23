@@ -35,6 +35,14 @@ export function useLeadOperatorReport(userId: string | undefined, range: DateRan
   });
 }
 
+export function useMyLeadResults(range: DateRangeParams) {
+  return useQuery({
+    queryKey: [KEY, 'my-leads', range],
+    queryFn: () => analyticsApi.myLeadResults(range),
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useOrdersReport(range: DateRangeParams) {
   return useQuery({
     queryKey: [KEY, 'orders', range],
