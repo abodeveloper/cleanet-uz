@@ -250,6 +250,7 @@ export function useMyTodo() {
     ),
     open: waiting.data?.counts.scopes.mine ?? 0,
     unowned: waiting.data?.counts.scopes.unowned ?? 0,
+    unownedWaiting: waiting.data?.counts.unownedWaiting ?? 0,
     now,
     isLoading: waiting.isLoading || due.isLoading || later.isLoading,
   };

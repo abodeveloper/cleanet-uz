@@ -128,6 +128,8 @@ import {
   inboxWaitingSql,
   type InboxChannel,
   type InboxView,
+  inboxStart,
+  type InboxTodo,
 } from './request-inbox';
 
 /**
@@ -1023,19 +1025,30 @@ export class OrderRequestsService {
       .join(', ');
     const mine = inboxScopeWhere('mine', '$2::uuid');
     const unowned = inboxScopeWhere('unowned', '$2::uuid');
-    const badgeSql = `
-      COUNT(*) FILTER (WHERE (${inboxViewWhere('waiting', '$2::uuid')} OR ${inboxViewWhere('due', '$2::uuid')})) AS b_all,
-      COUNT(*) FILTER (WHERE ((${inboxViewWhere('waiting', '$2::uuid')} OR ${inboxViewWhere('due', '$2::uuid')}) AND ${mine})
-                         OR (${inboxViewWhere('waiting', '$2::uuid')} AND ${unowned})) AS b_mine`;
+    const waiting = inboxViewWhere('waiting', '$2::uuid');
+    const due = inboxViewWhere('due', '$2::uuid');
+    const todoSql = `
+      COUNT(*) FILTER (WHERE ${waiting}) AS t_all_waiting,
+      COUNT(*) FILTER (WHERE ${due}) AS t_all_due,
+      COUNT(*) FILTER (WHERE ${waiting} AND ${mine}) AS t_mine_waiting,
+      COUNT(*) FILTER (WHERE ${due} AND ${mine}) AS t_mine_due,
+      COUNT(*) FILTER (WHERE ${waiting} AND ${unowned}) AS t_unowned_waiting`;
     const [row]: Record<string, string>[] = await this.repo.query(
       // Hamma son faqat ochiqlardan: yopilgan murojaatlar uchun og'ir ichki
       // so'rovlar bekorga hisoblanib, sahifa 1 soniyada javob berardi (2026-12-23).
-      `SELECT ${viewSql}, ${scopeSql}, ${channelSql}, ${badgeSql}
+      `SELECT ${viewSql}, ${scopeSql}, ${channelSql}, ${todoSql}
          ${INBOX_FROM}
         WHERE r.company_id = $1 AND r.status = 'pending' AND ($2::uuid IS NULL OR true)`,
       opts.scopeParams ?? [companyId, userId],
     );
     const operatorLike = opts.role === UserRole.OPERATOR;
+    const todo: InboxTodo = {
+      allWaiting: Number(row?.t_all_waiting ?? 0),
+      allDue: Number(row?.t_all_due ?? 0),
+      mineWaiting: Number(row?.t_mine_waiting ?? 0),
+      mineDue: Number(row?.t_mine_due ?? 0),
+      unownedWaiting: Number(row?.t_unowned_waiting ?? 0),
+    };
     return {
       views: Object.fromEntries(
         views.map((v) => [v, Number(row?.[v] ?? 0)]),
@@ -1046,7 +1059,12 @@ export class OrderRequestsService {
       channels: Object.fromEntries(
         channels.map((ch) => [ch, Number(row?.[`ch_${ch}`] ?? 0)]),
       ) as Record<InboxChannel, number>,
-      badge: Number((operatorLike ? row?.b_mine : row?.b_all) ?? 0),
+      badge: operatorLike
+        ? todo.mineWaiting + todo.mineDue + todo.unownedWaiting
+        : todo.allWaiting + todo.allDue,
+      /** Hech kim olmagan, javob kutayotganlar — operator bosh sahifasi uchun. */
+      unownedWaiting: todo.unownedWaiting,
+      start: inboxStart(operatorLike, todo),
     };
   }
 

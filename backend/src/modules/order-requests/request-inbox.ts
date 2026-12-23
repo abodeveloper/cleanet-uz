@@ -258,3 +258,33 @@ export function waitingSince(
   }
   return since;
 }
+
+/** Belgi sanaydigan ishlar — doira va holat bo'yicha. */
+export interface InboxTodo {
+  mineWaiting: number;
+  mineDue: number;
+  unownedWaiting: number;
+  allWaiting: number;
+  allDue: number;
+}
+
+/**
+ * Sahifa QAYERDA ochiladi: menyu belgisi sanagan ish ko'rinadigan joyda.
+ * Ilgari operator doim «Meniki, Javob kutmoqda» ga tushardi: belgida mas'ulsiz
+ * 4 ta kutib tursa ham sahifa «Javob kutayotgan mijoz yo'q» derdi (2026-12-23).
+ * Avval o'zining ishi, keyin hech kim olmagan mijoz.
+ */
+export function inboxStart(
+  operator: boolean,
+  n: InboxTodo,
+): { scope: InboxScope; view: InboxView } {
+  if (!operator) {
+    return {
+      scope: 'all',
+      view: !n.allWaiting && n.allDue ? 'due' : 'waiting',
+    };
+  }
+  if (n.mineWaiting) return { scope: 'mine', view: 'waiting' };
+  if (n.mineDue) return { scope: 'mine', view: 'due' };
+  return { scope: n.unownedWaiting ? 'unowned' : 'mine', view: 'waiting' };
+}
