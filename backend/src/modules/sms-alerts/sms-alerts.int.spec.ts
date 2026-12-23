@@ -186,6 +186,17 @@ it('bugun balans yetmay ketmagan SMS — «tugadi»; balans yetarli bo‘lsa —
   expect(delivered[0]).toMatchObject({ type: 'sms_balance_empty' });
 });
 
+it('balans tugagach to‘ldirilgan — eski rad etish uchun «tugadi» demaydi', async () => {
+  await ds.getRepository(SmsMessage).insert({
+    companyId: COMPANY,
+    kind: 'ready',
+    phoneTail: '1234',
+    status: 'no_balance',
+  });
+  await credit(100_000);
+  expect(await service.checkCompanies()).toBe(0);
+});
+
 it('Eskiz korxonalar puli + zaxiradan kam — super adminga bitta xabar', async () => {
   await credit(250_000);
   eskizBalance = 500_000;

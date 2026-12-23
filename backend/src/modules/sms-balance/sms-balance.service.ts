@@ -30,9 +30,13 @@ import {
   markupFor,
   money,
   SMS_TOPUP_BACK_PATH,
+  type ServiceMonth,
   type SmsTopupBack,
+  tashkentMonth,
   withMarkup,
+  withServiceMonths,
   settleDelta,
+  SMS_BALANCE_LOW,
   ledgerRows,
   smsBillingOf,
   topupBlock,
@@ -42,6 +46,23 @@ import {
 
 /** Xizmat SMS'ining daftardagi kaliti — `sms_messages.id` bilan. */
 export const serviceSmsRef = (smsId: string) => `sms:${smsId}`;
+
+/** Tarixda ko'rinadigan harakatlar (oylik yig'indilardan tashqari). */
+const HISTORY_MAX = 200;
+
+/**
+ * Har xizmat SMS'i — bitta qator: yuborilgan vaqti (band qilingan payt), sof
+ * narxi va qaytarilgan-qaytarilmagani. Rahbar sahifasi ham, super admin
+ * «SMS xizmati» ham shundan — ikkalasida bir son.
+ */
+export const SERVICE_SENDS_SQL = `
+  SELECT company_id, ref,
+         MIN(created_at) FILTER (WHERE kind = 'reserve') AS at,
+         -SUM(amount) AS spent,
+         bool_or(kind = 'release') AS released
+    FROM sms_balance_entries
+   WHERE ref LIKE 'sms:%'
+   GROUP BY company_id, ref`;
 
 const BLOCK_TEXT: Record<Exclude<TopupBlock, null>, string> = {
   disabled:
@@ -180,21 +201,15 @@ export class SmsBalanceService {
       clickReady,
       company,
       stuck,
-      service,
+      serviceMonths,
       promo,
       gift,
     ] = await Promise.all([
       this.configFor(companyId),
       this.balance(companyId),
       // Har xizmat SMS'i o'z qatorini yozadi (`sms:<id>`) — tarixda ular
-      // to'ldirishlarni bir kunda ko'mib yuborardi; ular pastda yig'indi bo'lib chiqadi.
-      this.entries
-        .createQueryBuilder('e')
-        .where('e.company_id = :companyId', { companyId })
-        .andWhere(`(e.ref IS NULL OR e.ref NOT LIKE 'sms:%')`)
-        .orderBy('e.created_at', 'DESC')
-        .take(100)
-        .getMany(),
+      // to'ldirishlarni bir kunda ko'mib yuborardi; ular OYLIK qator bo'lib qo'shiladi.
+      this.historyEntries(companyId),
       this.platform.isClickCheckoutReady(),
       this.companies.findOne({
         where: { id: companyId },
@@ -210,15 +225,20 @@ export class SmsBalanceService {
         .orderBy('t.created_at', 'DESC')
         .take(20)
         .getMany(),
-      this.serviceThisMonth(companyId),
+      this.serviceByMonth(companyId),
       this.promoThisMonth(companyId),
       this.giftTotal(companyId),
     ]);
+    const month = tashkentMonth(new Date());
+    const service = serviceMonths.find((m) => m.month === month);
     return {
       balance,
       billing: cfg.billing,
       /** Shu oy balansdan to'langan xizmat SMS'lari (sof). */
-      serviceThisMonth: service,
+      serviceThisMonth: {
+        count: service?.count ?? 0,
+        spent: service?.spent ?? 0,
+      },
       /** Shu oy boshlangan xabarnomalar: hisoblangan narx va hali ushlab turilgani. */
       promoThisMonth: promo,
       /**
@@ -228,6 +248,8 @@ export class SmsBalanceService {
        */
       gift,
       topupMin: cfg.topupMin,
+      /** Balans shundan kam — sahifa «kam qoldi» deydi (bildirishnoma ham). */
+      lowThreshold: SMS_BALANCE_LOW,
       /** Bir xizmat SMS qismi, taxminan (operatorga qarab farq qiladi). */
       serviceSmsPrice: withMarkup(cfg.servicePartPrice ?? 170, cfg.markupPct),
       /** Bir aksiya SMS qismi, taxminan. */
@@ -247,16 +269,24 @@ export class SmsBalanceService {
         clickTransId: t.externalId,
         at: t.createdAt,
       })),
-      history: ledgerRows(
-        history.map((e) => ({
-          id: e.id,
-          kind: e.kind,
-          amount: money(e.amount),
-          ref: e.ref,
-          note: e.note,
-          at: e.createdAt,
-        })),
+      // Tarix yig'indisi = balans (kesilmagan bo'lsa): ilgari buyurtma SMS'lari
+      // tushib qolardi va to'ldirilgan pul qayerga ketgani ko'rinmasdi (2026-12-23).
+      history: withServiceMonths(
+        ledgerRows(
+          history.entries.map((e) => ({
+            id: e.id,
+            kind: e.kind,
+            amount: money(e.amount),
+            ref: e.ref,
+            note: e.note,
+            at: e.createdAt,
+          })),
+        ),
+        serviceMonths,
+        history.truncated,
       ),
+      /** Eskiroq harakatlar ham bor — ro'yxat oxirida aytiladi. */
+      historyTruncated: history.truncated,
     };
   }
 
@@ -580,17 +610,60 @@ export class SmsBalanceService {
     return money(row?.sum);
   }
 
-  /** Shu oy (Toshkent) xizmat SMS'lari: soni va sof yechilgan summa. */
-  private async serviceThisMonth(companyId: string) {
-    const [row] = (await this.entries.query(
-      `SELECT COUNT(*) FILTER (WHERE kind = 'reserve')::int AS n,
-              COALESCE(-SUM(amount), 0) AS spent
-         FROM sms_balance_entries
-        WHERE company_id = $1 AND ref LIKE 'sms:%'
-          AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'`,
+  /**
+   * Tarix qatorlari: harakatlar yangisidan, yuborishning yakuni (`settle`,
+   * `release`) esa o'z band qilishi bilan BIRGA olinadi. Ilgari hammasi bitta
+   * 100 talik chegarada edi — juftning bittasi kesilsa yuborish «ushlab
+   * turilibdi» bo'lib qolar yoki umuman yo'qolardi.
+   */
+  private async historyEntries(companyId: string) {
+    const rows = await this.entries
+      .createQueryBuilder('e')
+      .where('e.company_id = :companyId', { companyId })
+      .andWhere(`(e.ref IS NULL OR e.ref NOT LIKE 'sms:%')`)
+      .andWhere(`e.kind NOT IN ('settle', 'release')`)
+      .orderBy('e.created_at', 'DESC')
+      .take(HISTORY_MAX + 1)
+      .getMany();
+    const truncated = rows.length > HISTORY_MAX;
+    const shown = rows.slice(0, HISTORY_MAX);
+    const refs = shown
+      .filter((e) => e.kind === 'reserve' && e.ref)
+      .map((e) => e.ref as string);
+    const ends = refs.length
+      ? await this.entries.find({
+          where: {
+            companyId,
+            kind: In(['settle', 'release']),
+            ref: In(refs),
+          },
+        })
+      : [];
+    return { entries: [...shown, ...ends], truncated };
+  }
+
+  /**
+   * Balansdan to'langan xizmat SMS'lari oyma-oy (Toshkent), yangisidan. SMS
+   * YUBORILGAN oyiga yoziladi, narx farqi keyingi oyda qaytsa ham: ilgari oy
+   * boshida «bu oy» manfiy chiqardi (−55 so'm). Yuborilmagani sanalmaydi.
+   */
+  private async serviceByMonth(companyId: string): Promise<ServiceMonth[]> {
+    const rows = (await this.entries.query(
+      `SELECT to_char(s.at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') AS month,
+              COUNT(*) FILTER (WHERE NOT s.released)::int AS n,
+              COALESCE(SUM(s.spent), 0) AS spent,
+              MAX(s.at) AS last_at
+         FROM (${SERVICE_SENDS_SQL}) s
+        WHERE s.company_id = $1
+        GROUP BY 1 ORDER BY 1 DESC`,
       [companyId],
-    )) as { n: number; spent: string }[];
-    return { count: row?.n ?? 0, spent: money(row?.spent) };
+    )) as { month: string; n: number; spent: string; last_at: Date }[];
+    return rows.map((r) => ({
+      month: r.month,
+      count: r.n,
+      spent: money(r.spent),
+      at: r.last_at,
+    }));
   }
 
   /**

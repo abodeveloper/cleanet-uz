@@ -55,6 +55,7 @@ export function SmsBalanceActions({
         type="button"
         variant={primaryLabel ? 'default' : 'outline'}
         size={primaryLabel ? 'default' : 'sm'}
+        className={primaryLabel ? 'max-sm:w-full' : undefined}
         onClick={() => (data.topupAvailable ? setPayOpen(true) : setOffOpen(true))}
       >
         {primaryLabel ?? t('smsCampaigns.hub.status.topup')}

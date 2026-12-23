@@ -182,8 +182,8 @@ const FINAL_SMS_STATUSES = new Set([
 export const SMS_BALANCE_LOW = 20_000;
 
 /**
- * Rahbarga qaysi ogohlantirish: `empty` — bugun SMS balans yetmay ketmagan
- * (`no_balance`), `low` — balans `SMS_BALANCE_LOW` dan kam. Kuniga bittadan.
+ * Rahbarga qaysi ogohlantirish: `empty` — bugun, oxirgi to'ldirishdan KEYIN,
+ * SMS balans yetmay ketmagan (`no_balance`), `low` — balans `SMS_BALANCE_LOW` dan kam. Kuniga bittadan.
  */
 export function companyBalanceAlert(input: {
   balance: number;
@@ -295,6 +295,8 @@ export function money(value: string | number | null | undefined): number {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 }
 
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export type LedgerEntry = {
   id: string;
   kind: string;
@@ -324,6 +326,7 @@ export function ledgerRows(entries: LedgerEntry[]) {
     amount: number;
     note: string | null;
     at: Date;
+    campaignId?: string;
   }[] = [];
   for (const e of entries) {
     const group = e.ref ? byRef.get(e.ref) : undefined;
@@ -346,7 +349,48 @@ export function ledgerRows(entries: LedgerEntry[]) {
       amount: Math.round(group.reduce((s, g) => s + g.amount, 0)),
       note: e.note,
       at: e.at,
+      // Xabarnoma ledger kaliti — jo'natma id'si: qatordan hisobotiga o'tiladi.
+      ...(e.ref && UUID_RE.test(e.ref) ? { campaignId: e.ref } : {}),
     });
   }
   return rows;
+}
+
+/** Toshkent oyi, `YYYY-MM` (UTC+5, yozgi vaqt yo'q). */
+export function tashkentMonth(at: Date): string {
+  return new Date(at.getTime() + 5 * 3_600_000).toISOString().slice(0, 7);
+}
+
+/** Bir oyda balansdan ketgan xizmat SMS'lari. */
+export type ServiceMonth = {
+  month: string;
+  count: number;
+  spent: number;
+  at: Date;
+};
+
+/**
+ * Tarixga buyurtma SMS'larining oylik qatorlarini qo'shadi (yangisidan).
+ * Har SMS alohida qator bo'lsa to'ldirishlar ko'rinmay qolardi, umuman
+ * bo'lmasa — yig'indi balansga teng chiqmasdi. Tarix kesilgan bo'lsa undan
+ * eski oylar ham qo'shilmaydi: aks holda ular orasida teshik bilinmasdi.
+ */
+export function withServiceMonths<T extends { at: Date }>(
+  rows: T[],
+  months: ServiceMonth[],
+  truncated: boolean,
+) {
+  const oldest = truncated ? rows[rows.length - 1]?.at : undefined;
+  const service = months
+    .filter((m) => m.spent !== 0 && (!oldest || m.at >= oldest))
+    .map((m) => ({
+      id: `service:${m.month}`,
+      kind: 'service',
+      amount: -m.spent,
+      note: null,
+      at: m.at,
+      month: m.month,
+      count: m.count,
+    }));
+  return [...rows, ...service].sort((a, b) => b.at.getTime() - a.at.getTime());
 }

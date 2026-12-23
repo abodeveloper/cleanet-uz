@@ -215,3 +215,55 @@ it('sovg‘a jami — tarix qirqilsa ham, ikkinchi marta yozilmaydi', async () =
   expect(await service.grantPromoGift(COMPANY)).toBe(0);
   expect((await service.overview(COMPANY)).gift).toBe(before + 20000);
 });
+
+describe('hisob ko‘rinishi — raqamlar balansga mos', () => {
+  const CO = '88888888-8888-4888-8888-8888888888c2';
+  const row = (kind: string, amount: number, ref: string, at: string) =>
+    ds.query(
+      `INSERT INTO sms_balance_entries (company_id, kind, amount, ref, created_at) VALUES ($1, $2, $3, $4, ${at})`,
+      [CO, kind, amount, ref],
+    );
+  const LAST_MONTH = `date_trunc('month', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent' - interval '1 day'`;
+
+  it('o‘tgan oy SMS’ining farqi shu oyda qaytsa ham sarf manfiy chiqmaydi; yuborilmagani sanalmaydi', async () => {
+    await row('topup', 100000, 'acc-top', `now() - interval '70 days'`);
+    await row('reserve', -204, 'sms:old', LAST_MONTH);
+    await row('settle', 55, 'sms:old', 'now()');
+    await row('reserve', -204, 'sms:rel', 'now()');
+    await row('release', 204, 'sms:rel', 'now()');
+    let o = await service.overview(CO);
+    expect(o.serviceThisMonth).toEqual({ count: 0, spent: 0 });
+    await row('reserve', -204, 'sms:new', 'now()');
+    o = await service.overview(CO);
+    expect(o.serviceThisMonth).toEqual({ count: 1, spent: 204 });
+  });
+
+  it('tarix yig‘indisi balansga teng, buyurtma SMS’lari oylik qatorda', async () => {
+    const campaign = '77777777-7777-4777-8777-777777777777';
+    await row('reserve', -9000, campaign, 'now()');
+    await row('settle', 80, campaign, 'now()');
+    const o = await service.overview(CO);
+    expect(o.history.reduce((s, h) => s + h.amount, 0)).toBe(o.balance);
+    const months = o.history.filter((h) => h.kind === 'service');
+    expect(months.map((m) => m.amount)).toEqual([-204, -149]);
+    expect(o.history.find((h) => h.kind === 'spent')).toMatchObject({
+      amount: -8920,
+      campaignId: campaign,
+    });
+    expect(o.historyTruncated).toBe(false);
+  });
+
+  it('uzun tarix: yakuni kesilmaydi va ro‘yxat to‘liq emasligi aytiladi', async () => {
+    await ds.query(
+      `INSERT INTO sms_balance_entries (company_id, kind, amount, ref, created_at)
+       SELECT $1, k.kind, k.amount, 'bulk-' || g, now() - (g || ' hours')::interval
+         FROM generate_series(1, 205) g,
+              (VALUES ('reserve', -100), ('settle', 10)) AS k(kind, amount)`,
+      [CO],
+    );
+    const o = await service.overview(CO);
+    expect(o.historyTruncated).toBe(true);
+    expect(o.history.filter((h) => h.kind === 'held')).toHaveLength(0);
+    expect(o.history.some((h) => h.kind === 'topup')).toBe(false);
+  });
+});

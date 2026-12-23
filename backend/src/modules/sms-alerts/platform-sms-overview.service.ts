@@ -4,6 +4,7 @@ import { PlatformTenantService } from '../../common/services/platform-tenant.ser
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { PROMO_SMS_SETTLE_AFTER_HOURS } from '../promo-sms/promo-sms-rules';
 import { markupFor, money } from '../sms-balance/sms-balance-rules';
+import { SERVICE_SENDS_SQL } from '../sms-balance/sms-balance.service';
 import { tashkentMonthStart } from '../sms/customer-sms';
 import { CustomerSmsService } from '../sms/customer-sms.service';
 import { EskizSmsService } from '../sms/eskiz-sms.service';
@@ -279,10 +280,12 @@ export class PlatformSmsOverviewService {
                   SUM(amount) FILTER (WHERE kind = 'topup') AS topped,
                   SUM(amount) FILTER (WHERE kind = 'gift') AS gift,
                   MAX(created_at) FILTER (WHERE kind = 'topup') AS last_topup,
-                  -SUM(amount) FILTER (WHERE ref LIKE 'sms:%' AND created_at >= $1 AND created_at < $3) AS service_spent,
                   SUM(amount) FILTER (WHERE kind = 'topup' AND created_at >= $1 AND created_at < $3) AS topped_month,
                   COUNT(*) FILTER (WHERE kind = 'topup' AND created_at >= $1 AND created_at < $3)::int AS topups_month
              FROM sms_balance_entries GROUP BY company_id),
+         sv AS (
+           SELECT company_id, SUM(spent) AS service_spent
+             FROM (${SERVICE_SENDS_SQL}) s WHERE at >= $1 AND at < $3 GROUP BY company_id),
          m AS (
            SELECT company_id,
                   COALESCE(SUM(segments) FILTER (WHERE status IN ('pending', 'sent')), 0)::int AS used,
@@ -310,7 +313,7 @@ export class PlatformSmsOverviewService {
                 COALESCE(p.charged_est, 0) AS promo_charged_est,
                 COALESCE(e.balance, 0) AS balance, COALESCE(e.topped, 0) AS topped,
                 COALESCE(e.gift, 0) AS gift, e.last_topup,
-                COALESCE(e.service_spent, 0) AS service_spent,
+                COALESCE(sv.service_spent, 0) AS service_spent,
                 COALESCE(e.topped_month, 0) AS topped_month, COALESCE(e.topups_month, 0) AS topups_month,
                 COALESCE(m.used, 0) AS used, COALESCE(m.paid_balance, 0) AS paid_balance,
                 COALESCE(m.paid_cleanet, 0) AS paid_cleanet, COALESCE(m.not_sent, 0) AS not_sent,
@@ -319,6 +322,7 @@ export class PlatformSmsOverviewService {
                 COALESCE(p.promo_held, 0) AS promo_held
            FROM companies c
            LEFT JOIN e ON e.company_id = c.id
+           LEFT JOIN sv ON sv.company_id = c.id
            LEFT JOIN m ON m.company_id = c.id
            LEFT JOIN p ON p.company_id = c.id
           ORDER BY c.name`,
