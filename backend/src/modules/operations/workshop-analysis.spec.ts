@@ -97,6 +97,7 @@ describe('bo‘lim tahlili', () => {
     expect(result.queue).toEqual({
       job: { type: 'work', workName: 'Dazmol' },
       waitMinutes: 300,
+      few: null,
     });
     expect(result.main).toMatchObject({
       kindName: 'Parda',
@@ -110,6 +111,27 @@ describe('bo‘lim tahlili', () => {
       'pack',
     ]);
     expect(result.days).toBe(10);
+  });
+
+  it('bir necha buyum turib qolgani doimiy navbat emas: soni aytiladi, odam so‘ralmaydi', () => {
+    // 12 tasi 40 daqiqada o'tgan, 2 tasi 600 daqiqa turgan: o'rtacha 120.
+    const result = run(
+      Array.from({ length: 14 }, (_, i) =>
+        curtain(10 + (i % 8), i < 2 ? 600 : 40),
+      ).flat(),
+    );
+    expect(result).toMatchObject({
+      status: 'queue',
+      queue: {
+        job: { type: 'work', workName: 'Dazmol' },
+        few: { count: 2, waitMinutes: 600, usualMinutes: 40 },
+      },
+      advice: null,
+    });
+    const text = formatLineAnalysis('Nozik', result);
+    expect(text).toContain('14 tadan 2 tasi turib qolgan');
+    expect(text).not.toContain('Asosiy navbat');
+    expect(text).not.toContain('ruxsat');
   });
 
   it('kutish qisqa bo‘lsa navbat deb aytmaydi; quritish kutish emas', () => {

@@ -29,6 +29,14 @@ customers.
   night `kpi_trend` said 1 985 000 and `pnl_report` 4 862 280 for the same month. Rejected:
   recomputing the day from every place that writes an expense or a payment — one forgotten place
   brings the difference back. Order counts still settle at night.
+- **On time is read live too and belongs to the DEADLINE day** (`dueByDay`, 2026-12-23), the rule of
+  [`week-and-forecast.md`](../workshop/week-and-forecast.md). The columns kept their old names
+  (`promisedCompleted`, `onTimeCompleted`).
+- **An unfinished period is compared with the same part of the previous one**, to the hour
+  (`BusinessStatsService.period`, 2026-12-23; page and chat): in the morning an empty today against a full day
+  showed «−9%» for a growing company. «Hisobotlar» already did this (`previousDateRange`). The dashed chart
+  line keeps the full previous period. Rejected: leaving today out — the number would differ from «Hisobotlar».
+- Returning share = returning / orders that were NOT cancelled, like `repeatRate` in «Hisobotlar».
 - A ratio comes from the period SUM; on a small sample it is `null`.
 - Adding a branch adds `branch_id` to the unique key.
 - The `kpi` response has `days` and `previous.days`; the manager gets income and expense as

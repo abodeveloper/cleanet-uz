@@ -207,33 +207,34 @@ export function judgeOverdueOpen(m: OverdueOpenMetrics): HealthFinding | null {
 
 export type LateCompletionMetrics = {
   late: number;
-  completed: number;
+  /** Muddati kelgan buyurtmalar, tugamagani ham (`due-orders.util`). */
+  due: number;
   prevLate: number;
-  prevCompleted: number;
+  prevDue: number;
 };
 
-/** Topshirilgan buyurtmalarning necha foizi kechikib topshirilgan — trend. */
+/** Muddati kelgan buyurtmalarning necha foizi kechikkan — trend. */
 export function judgeLateCompletion(
   m: LateCompletionMetrics,
   t: ThresholdPair = DEFAULT_HEALTH_RULES.latePct,
 ): HealthFinding | null {
-  if (m.completed < 5) return null;
-  const cur = pct(m.late, m.completed);
-  const prev = pct(m.prevLate, m.prevCompleted);
-  const worse = m.prevCompleted >= 5 && cur - prev >= 5;
+  if (m.due < 5) return null;
+  const cur = pct(m.late, m.due);
+  const prev = pct(m.prevLate, m.prevDue);
+  const worse = m.prevDue >= 5 && cur - prev >= 5;
   if (cur < t.warn && !worse) return null;
   return {
     id: 'late_completion',
     area: 'workshop',
     severity: cur >= t.crit ? 'critical' : 'warning',
-    title: `Buyurtmalarning ${num(cur)}% i tayyor bo‘lish muddatidan kech tayyorlangan`,
+    title: `Buyurtmalarning ${num(cur)}% i muddatida tayyor bo‘lmagan`,
     facts: [
-      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda topshirilgan ${m.completed} ta buyurtmadan ${m.late} tasi muddatidan kech tayyor bo‘lgan`,
-      m.prevCompleted > 0 ? `Solishtirish uchun: ${trend(prev, cur)}` : '',
+      `Oxirgi ${HEALTH_WINDOW_DAYS} kunda muddati kelgan ${m.due} ta buyurtmadan ${m.late} tasi vaqtida tayyor bo‘lmagan`,
+      m.prevDue > 0 ? `Solishtirish uchun: ${trend(prev, cur)}` : '',
     ].filter(Boolean),
     action:
-      'Qaysi bosqich sekinlashtirayotganini «Buyurtmalar hisoboti»dagi bosqich vaqtlaridan aniqlang; tayyor bo‘lish muddati sozlamasi real tsex tezligiga mosmi — tekshiring.',
-    href: '/reports/orders',
+      '«Tsex → Umumiy» sahifasidagi «Tahlil» bo‘limida har bir buyurtma nega kechikkani yozilgan: ko‘p takrorlangan sababdan boshlang. «Muddat qisqa berilgan» ko‘p bo‘lsa, tayyor bo‘lish muddati sozlamasini uzaytiring.',
+    href: '/workshop/overview',
   };
 }
 

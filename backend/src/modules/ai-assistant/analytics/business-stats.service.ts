@@ -4,6 +4,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import { businessDayEdge } from '../../../common/utils/date-range.util';
+import {
+  DUE_AT_SQL,
+  DUE_ORDER_SQL,
+  DUE_READY_SQL,
+} from '../../../common/utils/due-orders.util';
 import { FIRST_ORDER_SQL } from '../../../common/utils/customer-stage.util';
 import { BusinessDayStat } from '../../../entities/business-day-stat.entity';
 import {
@@ -28,6 +33,10 @@ const MAX_BACKFILL_DAYS = 400;
  */
 export const RECOMPUTE_DAYS = 40;
 
+/** Kun oxiri; `until` berilsa — shu paytgacha. */
+const dayEnd = (day: string, until?: Date): Date =>
+  until ?? (businessDayEdge(shiftDay(day, 1), 'start') as Date);
+
 type Part = Array<Partial<BusinessDay> & { day: string }>;
 
 /**
@@ -41,7 +50,9 @@ type Part = Array<Partial<BusinessDay> & { day: string }>;
  * - yopilgan / o'rtacha chek — `orders.completed_at` (`getOverview`);
  * - qaytgan mijoz — oldin bekor qilinmagan buyurtmasi borlar (`repeatQb`);
  * - m² — o'lchov birligi `sq_meter` bo'lgan xizmatlar maydoni.
- * Va'da va bajarilish vaqti joyida yuvishsiz: u yerda muddat — tashrif.
+ * - vaqtida tayyor — muddati shu kuni kelgan buyurtmalar (`due-orders.util`),
+ *   «Tsex → Tahlil» bilan bir qoida.
+ * Bajarilish vaqti joyida yuvishsiz: u yerda muddat — tashrif.
  */
 @Injectable()
 export class BusinessStatsService {
@@ -60,11 +71,16 @@ export class BusinessStatsService {
    * yoziladi. Haftalik ish haqi varaqasi dushanba ertalab yoziladi-yu, sanasi
    * yakshanba — jadval tundagi nusxani berar va AI bir savolda 1 985 000,
    * boshqasida (`pnl_report`) 4 862 280 so'm chiqim derdi (2026-12-22).
+   * MUDDAT ham jonli: kechikkan buyurtma keyin tayyor bo'ladi, qayta yuvishga
+   * qaytgani esa yana kechikadi, «Tsex» sahifasi esa hozirgi holatni aytadi.
+   *
+   * `until` — oxirgi kunning faqat shu paytgacha bo'lgan qismi.
    */
   async range(
     companyId: string,
     from: string,
     to: string,
+    until?: Date,
   ): Promise<BusinessDay[]> {
     const today = businessDateKey(new Date());
     const oldest = shiftDay(today, -MAX_BACKFILL_DAYS);
@@ -77,16 +93,91 @@ export class BusinessStatsService {
       start <= pastEnd
         ? await this.ensureStored(companyId, start, pastEnd)
         : [];
-    const [live, money] = await Promise.all([
-      end === today ? this.compute(companyId, today, today) : [],
-      this.moneyByDay(companyId, start, end),
+    const [live, money, due] = await Promise.all([
+      until || end === today
+        ? this.compute(companyId, end, end, until)
+        : Promise.resolve([]),
+      this.moneyByDay(companyId, start, end, until),
+      this.dueByDay(companyId, start, end, until),
     ]);
-    return [...stored, ...live].map((d) => ({
-      ...d,
-      // Yozuv o'chirilgan yoki bekor qilingan kun jonli ro'yxatda yo'q — nol.
-      revenue: money.revenue.get(d.day) ?? 0,
-      expenses: money.expenses.get(d.day) ?? 0,
-    }));
+    return [...stored.filter((d) => d.day !== live[0]?.day), ...live].map(
+      (d) => ({
+        ...d,
+        // Yozuv o'chirilgan yoki bekor qilingan kun jonli ro'yxatda yo'q — nol.
+        revenue: money.revenue.get(d.day) ?? 0,
+        expenses: money.expenses.get(d.day) ?? 0,
+        promisedCompleted: due.get(d.day)?.due ?? 0,
+        onTimeCompleted: due.get(d.day)?.onTime ?? 0,
+      }),
+    );
+  }
+
+  /**
+   * Davr va undan OLDINGI teng davr — sahifa ham, chat ham shundan.
+   *
+   * Davr hali tugamagan bo'lsa oldingisidan ham faqat shu paytgacha o'tgan
+   * qismi solishtiriladi (`previousDateRange` bilan bir qoida): ertalab bugun
+   * bo'sh, o'sha to'liq 7 kun bilan solishtirilib, o'sayotgan korxonaga qizil
+   * «−9%» chiqardi (2026-12-23). `previous.days` — grafikdagi punktir uchun
+   * to'liq davr, foiz `previous.compared` dan.
+   */
+  async period(companyId: string, from: string, to: string) {
+    const now = new Date();
+    const today = businessDateKey(now);
+    const length = enumerateDays(from, to).length;
+    const prevFrom = shiftDay(from, -length);
+    const prevTo = shiftDay(from, -1);
+    const running = from <= today && today <= to;
+    const sameDay = shiftDay(today, -length);
+    const [days, prevDays, compared] = await Promise.all([
+      this.range(companyId, from, to),
+      this.range(companyId, prevFrom, prevTo),
+      running
+        ? this.range(
+            companyId,
+            prevFrom,
+            sameDay,
+            new Date(now.getTime() - length * 86_400_000),
+          )
+        : null,
+    ]);
+    return {
+      days,
+      previous: {
+        from: prevFrom,
+        to: running ? sameDay : prevTo,
+        days: prevDays,
+        compared: compared ?? prevDays,
+      },
+    };
+  }
+
+  /** Muddati shu kuni kelgan (hozirgacha) buyurtmalar va vaqtida bo'lgani. */
+  private async dueByDay(
+    companyId: string,
+    from: string,
+    to: string,
+    until?: Date,
+  ): Promise<Map<string, { due: number; onTime: number }>> {
+    const now = new Date();
+    const end = dayEnd(to, until);
+    const rows = await this.repo.query<
+      Array<{ day: string; due: string; on_time: string }>
+    >(
+      `SELECT ${DAY(DUE_AT_SQL)} AS day, COUNT(*) AS due,
+              COUNT(*) FILTER (WHERE ${DUE_READY_SQL} <= ${DUE_AT_SQL}) AS on_time
+         FROM orders o
+        WHERE o.company_id = $1 AND ${DUE_ORDER_SQL}
+          AND ${DUE_AT_SQL} >= $2 AND ${DUE_AT_SQL} < $3
+        GROUP BY 1`,
+      [companyId, businessDayEdge(from, 'start'), end < now ? end : now],
+    );
+    return new Map(
+      rows.map((r) => [
+        r.day,
+        { due: Number(r.due) || 0, onTime: Number(r.on_time) || 0 },
+      ]),
+    );
   }
 
   /** Har kecha 01:00 (Toshkent): oxirgi `RECOMPUTE_DAYS` kun qayta. */
@@ -162,11 +253,12 @@ export class BusinessStatsService {
     companyId: string,
     from: string,
     to: string,
+    until?: Date,
   ): Promise<{ revenue: Map<string, number>; expenses: Map<string, number> }> {
     const p = [
       companyId,
       businessDayEdge(from, 'start') as Date,
-      businessDayEdge(shiftDay(to, 1), 'start') as Date,
+      dayEnd(to, until),
     ];
     type Row = { day: string; v: string };
     const [revenue, expenses] = await Promise.all([
@@ -199,23 +291,26 @@ export class BusinessStatsService {
     companyId: string,
     from: string,
     to: string,
+    until?: Date,
   ): Promise<BusinessDay[]> {
     const fromAt = businessDayEdge(from, 'start') as Date;
-    const toAt = businessDayEdge(shiftDay(to, 1), 'start') as Date;
+    const toAt = dayEnd(to, until);
     const p = [companyId, fromAt, toAt];
     const q = <T>(sql: string) => this.repo.query<T>(sql, p);
 
-    const [money, created, completed, washed, customers] = await Promise.all([
-      this.moneyByDay(companyId, from, to),
-      q<
-        Array<{
-          day: string;
-          n: string;
-          cancelled: string;
-          returning: string;
-        }>
-      >(
-        `SELECT ${DAY('o.created_at')} AS day,
+    const [money, due, created, completed, washed, customers] =
+      await Promise.all([
+        this.moneyByDay(companyId, from, to, until),
+        this.dueByDay(companyId, from, to, until),
+        q<
+          Array<{
+            day: string;
+            n: string;
+            cancelled: string;
+            returning: string;
+          }>
+        >(
+          `SELECT ${DAY('o.created_at')} AS day,
                   COUNT(*) AS n,
                   COUNT(*) FILTER (WHERE o.status = 'cancelled') AS cancelled,
                   COUNT(*) FILTER (WHERE o.status <> 'cancelled' AND EXISTS (
@@ -228,44 +323,34 @@ export class BusinessStatsService {
              FROM orders o
             WHERE o.company_id = $1 AND o.created_at >= $2 AND o.created_at < $3
             GROUP BY 1`,
-      ),
-      q<
-        Array<{
-          day: string;
-          n: string;
-          amount: string;
-          promised: string;
-          on_time: string;
-          lead_sum: string | null;
-          lead_n: string;
-          lead_median: string | null;
-        }>
-      >(
-        `WITH c AS (
+        ),
+        q<
+          Array<{
+            day: string;
+            n: string;
+            amount: string;
+            lead_sum: string | null;
+            lead_n: string;
+            lead_median: string | null;
+          }>
+        >(
+          `WITH c AS (
              SELECT ${DAY('o.completed_at')} AS day, o.total_amount,
-                    -- Ko'chirilgan muddatda BIRINCHISI: surish kechikishni o'chirmaydi.
-                    COALESCE(o.original_promised_at, o.promised_at) AS promised_at,
-                    o.ready_at, o.completed_at,
                     CASE WHEN o.fulfillment_mode <> 'on_site' AND o.picked_up_at IS NOT NULL
-                         THEN EXTRACT(EPOCH FROM (o.completed_at - o.picked_up_at)) / 3600 END AS lead_h,
-                    o.fulfillment_mode
+                         THEN EXTRACT(EPOCH FROM (o.completed_at - o.picked_up_at)) / 3600 END AS lead_h
                FROM orders o
               WHERE o.company_id = $1 AND o.status = 'completed'
                 AND o.completed_at >= $2 AND o.completed_at < $3)
            SELECT day, COUNT(*) AS n, SUM(total_amount) AS amount,
-                  COUNT(*) FILTER (WHERE fulfillment_mode <> 'on_site' AND promised_at IS NOT NULL) AS promised,
-                  -- «Vaqtida» = TAYYOR bo'lish muddatida qadoqlandi (ready_at),
-                  -- topshirish emas: mijoz tanlagan kech sana tsexning kechikishi
-                  -- emas. Eski yozuvda ready_at yo'q — yopilish (zaxira).
-                  COUNT(*) FILTER (WHERE fulfillment_mode <> 'on_site' AND promised_at IS NOT NULL
-                                     AND COALESCE(ready_at, completed_at) <= promised_at) AS on_time,
                   SUM(lead_h) AS lead_sum,
                   COUNT(lead_h) AS lead_n,
                   percentile_cont(0.5) WITHIN GROUP (ORDER BY lead_h) AS lead_median
              FROM c GROUP BY day`,
-      ),
-      q<Array<{ day: string; n: string; rewash: string; area: string | null }>>(
-        `SELECT ${DAY('i.washed_at')} AS day,
+        ),
+        q<
+          Array<{ day: string; n: string; rewash: string; area: string | null }>
+        >(
+          `SELECT ${DAY('i.washed_at')} AS day,
                   COUNT(*) AS n,
                   COUNT(*) FILTER (WHERE i.is_rewash) AS rewash,
                   SUM(CASE WHEN s.unit_type = 'sq_meter' THEN COALESCE(i.area, 0) ELSE 0 END) AS area
@@ -273,21 +358,26 @@ export class BusinessStatsService {
              JOIN services s ON s.id = i.service_id
             WHERE i.company_id = $1 AND i.washed_at >= $2 AND i.washed_at < $3
             GROUP BY 1`,
-      ),
-      q<Array<{ day: string; n: string }>>(
-        // Yangi mijoz = BIRINCHI buyurtmasi shu kunda (bazaga yozilgan kun
-        // emas — qiziqqan odam ham bazada saqlanadi, `customer-stage.util`).
-        `SELECT ${DAY('f.first_at')} AS day, COUNT(*) AS n
+        ),
+        q<Array<{ day: string; n: string }>>(
+          // Yangi mijoz = BIRINCHI buyurtmasi shu kunda (bazaga yozilgan kun
+          // emas — qiziqqan odam ham bazada saqlanadi, `customer-stage.util`).
+          `SELECT ${DAY('f.first_at')} AS day, COUNT(*) AS n
              FROM (${FIRST_ORDER_SQL}) f
             WHERE f.first_at >= $2 AND f.first_at < $3
             GROUP BY 1`,
-      ),
-    ]);
+        ),
+      ]);
 
     const n = (v: string | number | null | undefined) => Number(v ?? 0) || 0;
     const parts: Part[] = [
       [...money.revenue].map(([day, revenue]) => ({ day, revenue })),
       [...money.expenses].map(([day, expenses]) => ({ day, expenses })),
+      [...due].map(([day, d]) => ({
+        day,
+        promisedCompleted: d.due,
+        onTimeCompleted: d.onTime,
+      })),
       created.map((r) => ({
         day: r.day,
         ordersCreated: n(r.n),
@@ -298,8 +388,6 @@ export class BusinessStatsService {
         day: r.day,
         ordersCompleted: n(r.n),
         completedAmount: n(r.amount),
-        promisedCompleted: n(r.promised),
-        onTimeCompleted: n(r.on_time),
         leadHoursSum: Math.round(n(r.lead_sum) * 100) / 100,
         leadCount: n(r.lead_n),
         leadHoursMedian:

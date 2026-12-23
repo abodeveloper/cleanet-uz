@@ -7,6 +7,11 @@ import {
   resolveHealthRules,
   type HealthRules,
 } from '../../../common/settings/health-rules';
+import {
+  DUE_AT_SQL,
+  DUE_ORDER_SQL,
+  DUE_READY_SQL,
+} from '../../../common/utils/due-orders.util';
 import { loadWorkshopItems } from '../../../common/utils/workshop-items.query';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { PayrollService } from '../../payroll/payroll.service';
@@ -373,20 +378,23 @@ export class BusinessHealthService {
 
   private async lateCompletion(c: string, rules: HealthRules) {
     const r = await this.one<Record<string, string>>(
-      `SELECT COUNT(*) FILTER (WHERE completed_at >= now() - ${this.W}) AS completed,
-              COUNT(*) FILTER (WHERE completed_at >= now() - ${this.W} AND COALESCE(ready_at, completed_at) > COALESCE(original_promised_at, promised_at)) AS late,
-              COUNT(*) FILTER (WHERE completed_at < now() - ${this.W}) AS prev_completed,
-              COUNT(*) FILTER (WHERE completed_at < now() - ${this.W} AND COALESCE(ready_at, completed_at) > COALESCE(original_promised_at, promised_at)) AS prev_late
-         FROM orders
-        WHERE company_id = $1 AND status = 'completed' AND fulfillment_mode = 'workshop'
-          AND promised_at IS NOT NULL AND completed_at >= now() - 2 * ${this.W}`,
+      `SELECT COUNT(*) FILTER (WHERE due_at >= now() - ${this.W}) AS due,
+              COUNT(*) FILTER (WHERE due_at >= now() - ${this.W} AND late) AS late,
+              COUNT(*) FILTER (WHERE due_at < now() - ${this.W}) AS prev_due,
+              COUNT(*) FILTER (WHERE due_at < now() - ${this.W} AND late) AS prev_late
+         FROM (SELECT ${DUE_AT_SQL} AS due_at,
+                      (${DUE_READY_SQL} <= ${DUE_AT_SQL}) IS NOT TRUE AS late
+                 FROM orders o
+                WHERE o.company_id = $1 AND ${DUE_ORDER_SQL}
+                  AND ${DUE_AT_SQL} >= now() - 2 * ${this.W}
+                  AND ${DUE_AT_SQL} < now()) d`,
       [c],
     );
     return judgeLateCompletion(
       {
-        completed: this.n(r?.completed),
+        due: this.n(r?.due),
         late: this.n(r?.late),
-        prevCompleted: this.n(r?.prev_completed),
+        prevDue: this.n(r?.prev_due),
         prevLate: this.n(r?.prev_late),
       },
       rules.latePct,

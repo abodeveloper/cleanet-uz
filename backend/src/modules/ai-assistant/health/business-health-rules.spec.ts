@@ -73,9 +73,9 @@ describe('biznes salomatligi qoidalari', () => {
     expect(
       judgeLateCompletion({
         late: 1,
-        completed: 40,
+        due: 40,
         prevLate: 1,
-        prevCompleted: 40,
+        prevDue: 40,
       }),
     ).toBeNull();
     expect(judgeSalesTrend({ orders: 95, prevOrders: 100 })).toBeNull();
@@ -86,9 +86,9 @@ describe('biznes salomatligi qoidalari', () => {
     expect(
       judgeLateCompletion({
         late: 2,
-        completed: 3,
+        due: 3,
         prevLate: 0,
-        prevCompleted: 0,
+        prevDue: 0,
       }),
     ).toBeNull();
     expect(
@@ -107,9 +107,9 @@ describe('biznes salomatligi qoidalari', () => {
     // 4% dan 9% ga: chegara (15%) dan past, lekin 5 punktdan ko‘p o‘sgan.
     const f = judgeLateCompletion({
       late: 9,
-      completed: 100,
+      due: 100,
       prevLate: 4,
-      prevCompleted: 100,
+      prevDue: 100,
     });
     expect(f).not.toBeNull();
     expect(f!.facts.join(' ')).toContain('4% edi');
@@ -235,9 +235,9 @@ describe('biznes salomatligi qoidalari', () => {
     })!;
     const late = judgeLateCompletion({
       late: 20,
-      completed: 100,
+      due: 100,
       prevLate: 20,
-      prevCompleted: 100,
+      prevDue: 100,
     })!;
     const cash = judgeCashShortage({
       days: 1,

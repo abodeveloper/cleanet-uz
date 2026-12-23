@@ -30,10 +30,15 @@ call log) was removed: the percentage exists only in the funnel.
 2. Funnel (new / returned).
 3. Channels (sum of orders opened from those leads).
 4. Loss reasons.
-5. Response speed (≤ 5 / 5–30 / 30+ minutes → order percent; no verdict when a group has < 3).
+5. Response speed (≤ 5 / 5–30 / 30+ minutes → order percent).
 6. Operators (taken, talked, ordered, first answer, MISSED callbacks — no result within 1 hour of
    the agreed time and no human reply in the chat) · returns of new customers · winback result ·
    bot ratings.
+
+**A small gap is not a verdict** (2026-12-23, `modules/reports/lead-verdicts.ts`): «tez javob …» and «eng yaxshi natija»
+need `VERDICT_MIN_SAMPLE` leads on each side and `VERDICT_CLEAR_GAP` points; otherwise the page says there is no clear
+difference. Before, 40% against 39% read «1 baravar ko'p buyurtma». The chat tool gets the same limits.
+The operator page counts late replies and missed callbacks in full; only the LIST stops at 30.
 
 Since 2026-11-22 (sketch on the «Mijozlar natijalari» canvas): 4 top numbers with a daily
 `Sparkline` (lead, conversion, revenue from leads — `revenue`, first answer — `daily`); the weekly

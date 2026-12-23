@@ -121,7 +121,8 @@ export class AiInsightsController {
   }
 
   /**
-   * Davr ko'rsatkichlari va undan OLDINGI teng davr bilan solishtirish.
+   * Davr ko'rsatkichlari va undan OLDINGI teng davr bilan solishtirish; davr
+   * tugamagan bo'lsa oldingisi ham shu soatgacha (`BusinessStatsService.period`).
    * Standart — oxirgi 30 kun (bugun bilan).
    */
   @Get('kpi')
@@ -139,13 +140,11 @@ export class AiInsightsController {
     if (start > end || length === 0 || length > MAX_RANGE_DAYS) {
       throw new BadRequestException('Davr noto‘g‘ri');
     }
-    const prevEnd = shiftDay(start, -1);
-    const prevStart = shiftDay(prevEnd, -(length - 1));
-
-    const [days, prevDays] = await Promise.all([
-      this.stats.range(user.companyId, start, end),
-      this.stats.range(user.companyId, prevStart, prevEnd),
-    ]);
+    const { days, previous } = await this.stats.period(
+      user.companyId,
+      start,
+      end,
+    );
     const money = (HEALTH_AREAS_BY_ROLE[user.role] ?? []).includes('money');
     return {
       from: start,
@@ -153,13 +152,13 @@ export class AiInsightsController {
       days: days.map((d) => (money ? d : hideMoneyDay(d))),
       summary: money ? summarizePeriod(days) : hideMoney(summarizePeriod(days)),
       previous: {
-        from: prevStart,
-        to: prevEnd,
-        // Grafikdagi punktir chiziq — o'tgan davr kunma-kun.
-        days: prevDays.map((d) => (money ? d : hideMoneyDay(d))),
+        from: previous.from,
+        to: previous.to,
+        // Grafikdagi punktir chiziq — o'tgan davr kunma-kun, to'liq.
+        days: previous.days.map((d) => (money ? d : hideMoneyDay(d))),
         summary: money
-          ? summarizePeriod(prevDays)
-          : hideMoney(summarizePeriod(prevDays)),
+          ? summarizePeriod(previous.compared)
+          : hideMoney(summarizePeriod(previous.compared)),
       },
     };
   }

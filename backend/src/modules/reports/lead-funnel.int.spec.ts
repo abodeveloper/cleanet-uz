@@ -208,3 +208,23 @@ it('mijoz o‘zi bekor qilgan: sababli — yo‘qotilgan, «Xato yubordim» — 
   expect(res.declineReasons).toContainEqual({ reason: 'schedule', count: 1 });
   expect(res.declineReasons.find((r) => r.reason === 'mistake')).toBeUndefined();
 });
+
+it('operator sahifasi: ro‘yxat 30 ta, soni esa to‘liq', async () => {
+  const op = await ds
+    .getRepository(User)
+    .findOneByOrFail({ fullName: 'Operator Ali' });
+  const before = (await service.getLeadOperatorResults(op.id, {})).kpi;
+  await ds.query(
+    `INSERT INTO customer_order_requests
+       (company_id, source, status, owner_id, first_contact_by_id, first_contact_at, created_at)
+     SELECT $1, 'telegram', CASE WHEN n <= 9 THEN 'converted' ELSE 'pending' END,
+            $2, $2, now(), now() - interval '45 minutes'
+       FROM generate_series(1, 44) n`,
+    [COMPANY, op.id],
+  );
+  const res = await service.getLeadOperatorResults(op.id, {});
+  expect(res.kpi.slowReplies - before.slowReplies).toBe(44);
+  expect(res.kpi.slowConverted - before.slowConverted).toBe(9);
+  expect(res.kpi.missedCallbacks).toBe(before.missedCallbacks);
+  expect(res.attention.filter((a) => a.kind === 'slow')).toHaveLength(30);
+});
