@@ -14,6 +14,11 @@ import {
   serviceBaseItemName,
   serviceGroupKey,
 } from '../../common/settings/service-catalog';
+import {
+  DUE_AT_SQL,
+  DUE_ORDER_SQL,
+  DUE_READY_SQL,
+} from '../../common/utils/due-orders.util';
 import { READY_ITEM_STATUSES } from '../../common/utils/order-ready.util';
 import {
   loadWorkshopItems,
@@ -226,10 +231,8 @@ async function loadSpans(
 }
 
 /**
- * Muddati shu oraliqda KELGAN buyurtmalar. Tayyor bo'lgan kuni bo'yicha emas:
- * hali tugamagan kechikkan buyurtma hech qaysi haftaga tushmay, foiz yaxshi
- * ko'rinardi. Muddat — birinchi va'da (biznes hisoboti bilan bir xil).
- * Hech bir buyumi tsexga yetib kelmagani kirmaydi: u olib kelishning ishi.
+ * Muddati shu oraliqda KELGAN buyurtmalar. Qoida `due-orders.util` da:
+ * «Tahlil» sahifasi va AI topilmasi ham aynan shuni sanaydi.
  */
 async function loadDueOrders(
   manager: EntityManager,
@@ -245,25 +248,12 @@ async function loadDueOrders(
     ready_at: Date | null;
   }[] = await manager.query(
     `SELECT o.id, o.order_number, c.full_name AS customer,
-            COALESCE(o.original_promised_at, o.promised_at) AS deadline,
-            COALESCE(o.ready_at, o.completed_at) AS ready_at
+            ${DUE_AT_SQL} AS deadline, ${DUE_READY_SQL} AS ready_at
        FROM orders o
        LEFT JOIN customers c ON c.id = o.customer_id
-      WHERE o.company_id = $1 AND o.fulfillment_mode::text = $4
-        AND o.status::text <> $5
-        AND COALESCE(o.original_promised_at, o.promised_at) >= $2
-        AND COALESCE(o.original_promised_at, o.promised_at) < $3
-        AND EXISTS (SELECT 1 FROM order_items i
-                     WHERE i.order_id = o.id AND i.item_status::text <> ALL($6)
-                       AND i.item_status::text NOT IN ('pending', 'in_transit'))`,
-    [
-      companyId,
-      from,
-      to,
-      OrderFulfillmentMode.WORKSHOP,
-      OrderLifecycleStatus.CANCELLED,
-      TERMINAL_ITEM_STATUSES,
-    ],
+      WHERE o.company_id = $1 AND ${DUE_ORDER_SQL}
+        AND ${DUE_AT_SQL} >= $2 AND ${DUE_AT_SQL} < $3`,
+    [companyId, from, to],
   );
   return rows.map((r) => ({
     orderId: r.id,

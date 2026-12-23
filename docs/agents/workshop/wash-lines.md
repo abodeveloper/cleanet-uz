@@ -188,6 +188,10 @@ this says what is USUALLY wrong in this line, why, and what may help.
   medians do not. Forgotten items (4× the median) are dropped first. Values are rounded once, on the server (`roundMinutes`).
 - **The queue** = the job that cost the line the most waiting in total (wait × items), only from an hour and a quarter of the
   time without drying. Drying is never called waiting.
+- **A few stuck items are not a queue** (`queue.few`, 2026-12-23): when the usual (median) wait is under an hour, the card
+  says how many items got stuck and how long the rest usually wait, and gives no advice about people. Before, 13 of 155
+  carpets lying for two days read «navbat 1 soat 40 daqiqa, yana bir kishiga ruxsat bering», while half of them waited
+  under 40 minutes. The status stays `queue`, so an older open page still draws the card.
 - **No drying time set for the kind** (`services.drying_minutes`) → the journal writes «ready» at the moment of washing, so the
   wait for the next job also holds the drying. It is never named as a queue: status `unclear`, the card gives the time and asks
   to enter the drying time (`set_drying`). When it is entered, items washed before the first recorded drying are left out

@@ -329,19 +329,17 @@ export class AssistantDataToolsService {
     const today = businessDateKey(new Date());
     const to = range ? businessDateKey(range.to) : today;
     const from = range ? businessDateKey(range.from) : shiftDay(today, -29);
-    const length = enumerateDays(from, to).length;
-    const prevTo = shiftDay(from, -1);
-    const prevFrom = shiftDay(prevTo, -(length - 1));
-    const [cur, prev] = await Promise.all([
-      this.businessStats.range(user.companyId, from, to > today ? today : to),
-      this.businessStats.range(user.companyId, prevFrom, prevTo),
-    ]);
+    const { days: cur, previous } = await this.businessStats.period(
+      user.companyId,
+      from,
+      to,
+    );
     return {
       summary: formatKpiTrend(
         summarizePeriod(cur),
-        summarizePeriod(prev),
-        { from, to },
-        { from: prevFrom, to: prevTo },
+        summarizePeriod(previous.compared),
+        { from, to: to > today ? today : to },
+        { from: previous.from, to: previous.to },
         this.seesMoney(user),
       ),
       chart: trendChart(cur, this.seesMoney(user)) ?? undefined,

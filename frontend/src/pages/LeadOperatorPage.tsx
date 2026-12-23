@@ -89,8 +89,8 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
     tm.medianFirstContactMin != null &&
     k.medianFirstContactMin > Math.max(10, tm.medianFirstContactMin * 1.5);
   const lowRate = rate != null && teamRate != null && k.contacted >= 5 && rate <= teamRate - 10;
-  const slowRows = data.attention.filter((a) => a.kind === 'slow');
-  const slowConverted = slowRows.filter((a) => a.status === 'converted').length;
+  const listed = data.attention.length;
+  const attentionTotal = k.slowReplies + k.missedCallbacks;
 
   const verdict = [
     slower
@@ -100,8 +100,8 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
         })
       : null,
     lowRate ? t(`${K}.verdictLowRate`, { rate: rate ?? 0, team: teamRate ?? 0 }) : null,
-    slowRows.length >= 3
-      ? t(`${K}.verdictSlowRows`, { count: slowRows.length, converted: slowConverted })
+    k.slowReplies >= 3
+      ? t(`${K}.verdictSlowRows`, { count: k.slowReplies, converted: k.slowConverted })
       : null,
     k.missedCallbacks > 0 ? t(`${K}.verdictMissed`, { count: k.missedCallbacks }) : null,
   ].filter(Boolean);
@@ -242,6 +242,11 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
                 ))}
               </TableBody>
             </Table>
+            {attentionTotal > listed ? (
+              <p className="pt-3 text-sm text-muted-foreground">
+                {t(`${K}.attentionShown`, { shown: listed, total: attentionTotal })}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </Section>

@@ -41,6 +41,8 @@ import { WeeklyLeadsChart } from "@/components/customer-results/WeeklyLeadsChart
 import { minutesText } from "@/components/customer-results/minutes-text";
 import { formatMoney, formatNumber, cn } from "@/lib/utils";
 import {
+  operatorsVerdict,
+  speedVerdict,
   useLeadResultsReport,
   type LeadResultsReport,
 } from "@/modules/reports";
@@ -662,24 +664,11 @@ function SpeedSection({ data }: { data: LeadResultsReport }) {
   const { t } = useTranslation();
   const rows = data.speed;
   const rateOf = (r: (typeof rows)[number]) => pct(r.converted, r.total);
-  const fast = rows.find((r) => r.bucket === "fast");
-  const slow = rows.find((r) => r.bucket === "slow");
-  const fastRate = fast ? rateOf(fast) : null;
-  const slowRate = slow ? rateOf(slow) : null;
-  const enough = (fast?.total ?? 0) >= 3 && (slow?.total ?? 0) >= 3;
-  let verdict: string;
-  if (!enough || fastRate == null || slowRate == null) {
-    verdict = t(`${K}.speed.little`);
-  } else if (fastRate > slowRate) {
-    verdict =
-      slowRate > 0
-        ? t(`${K}.speed.faster`, {
-            times: formatNumber(Math.round((fastRate / slowRate) * 10) / 10),
-          })
-        : t(`${K}.speed.fasterAbs`, { fast: fastRate, slow: slowRate });
-  } else {
-    verdict = t(`${K}.speed.noEffect`);
-  }
+  const v = speedVerdict(rows);
+  const verdict =
+    v.type === "faster"
+      ? t(`${K}.speed.fasterAbs`, { fast: v.fast, slow: v.slow })
+      : t(`${K}.speed.${v.type === "little" ? "little" : "noEffect"}`);
   return (
     <Section
       question={t(`${K}.speed.question`)}
@@ -749,19 +738,19 @@ function OperatorsSection({ data }: { data: LeadResultsReport }) {
   const navigate = useNavigate();
   const ops = data.operators;
   if (!ops.length) return null;
-  const best = [...ops]
-    .filter((o) => o.contacted >= 3)
-    .sort((a, b) => b.converted / b.contacted - a.converted / a.contacted)[0];
+  const compared = operatorsVerdict(ops);
   const missed = [...ops].sort(
     (a, b) => b.missedCallbacks - a.missedCallbacks,
   )[0];
   const verdict = [
-    best
+    compared?.type === "best"
       ? t(`${K}.operators.best`, {
-          name: best.name,
-          rate: pct(best.converted, best.contacted) ?? 0,
+          name: compared.operator.name,
+          rate: compared.rate,
         })
-      : null,
+      : compared
+        ? t(`${K}.operators.similar`)
+        : null,
     missed && missed.missedCallbacks > 0
       ? t(`${K}.operators.missed`, {
           name: missed.name,

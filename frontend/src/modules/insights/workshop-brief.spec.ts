@@ -9,7 +9,7 @@ const queue: WorkshopAnalysis = {
   days: 30,
   workHoursOnly: true,
   main: { kindName: 'Parda', count: 24, totalMinutes: 540, dryingMinutes: 90, dryingUnknown: false },
-  queue: { job: { type: 'work', workName: 'Dazmol' }, waitMinutes: 300 },
+  queue: { job: { type: 'work', workName: 'Dazmol' }, waitMinutes: 300, few: null },
   absence: { worker: 'Zulfiya', awayMinutes: 360, otherMinutes: 150 },
   advice: { type: 'grant', only: 'Zulfiya', worker: 'Nodira' },
 };
@@ -24,6 +24,25 @@ describe('bo‘lim xulosasi matni', () => {
         'Tun hisobga kirmagan. ' +
         'Zulfiya ishda bo‘lmagan kunlari navbatda 6 soat kutilgan, boshqa kunlari 2 soat 30 daqiqa. ' +
         'Bu ishga faqat Zulfiya ruxsatli. Nodiraga ham ruxsat berish yordam berishi mumkin.',
+    );
+  });
+
+  it('bir necha buyum turib qolgan: hammasi kutyapti demaydi', () => {
+    const a: WorkshopAnalysis = {
+      ...queue,
+      main: { ...queue.main, kindName: 'Gilam', count: 155 },
+      queue: {
+        job: { type: 'pack', workName: null },
+        waitMinutes: 100,
+        few: { count: 13, waitMinutes: 780, usualMinutes: 40 },
+      },
+      absence: null,
+      advice: null,
+    };
+    expect(text(a)).toBe(
+      'Gilam qadoqlash navbatida odatda uzoq kutmaydi, lekin ayrimlari turib qolgan. ' +
+        'So‘nggi 30 kunda 155 ta buyumdan 13 tasi shu navbatda o‘rtacha 13 soat kutgan, qolganlari odatda 40 daqiqa. ' +
+        'Tun hisobga kirmagan.',
     );
   });
 
@@ -54,8 +73,10 @@ describe('bo‘lim xulosasi matni', () => {
   it('to‘rt tilda ham to‘ldirilmagan joy yo‘q', () => {
     for (const locale of ['uz-Latn', 'uz-Cyrl', 'ru', 'en'] as const) {
       for (const type of ['wash', 'pack', 'work'] as const) {
-        const a = { ...queue, queue: { job: { type, workName: 'Dazmol' }, waitMinutes: 300 } };
+        const a = { ...queue, queue: { job: { type, workName: 'Dazmol' }, waitMinutes: 300, few: null } };
         expect(text(a, locale)).not.toMatch(/\{\{|workshopBrief/);
+        const few = { count: 3, waitMinutes: 1200, usualMinutes: 40 };
+        expect(text({ ...a, queue: { ...a.queue, few } }, locale)).not.toMatch(/\{\{|workshopBrief/);
       }
     }
   });

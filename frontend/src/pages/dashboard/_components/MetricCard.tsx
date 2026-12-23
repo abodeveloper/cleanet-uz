@@ -148,7 +148,8 @@ export function MetricCard({
               </span>
             ) : textValue ? (
               <p className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight text-foreground">
-                {display as string}
+                {/* Pul nomi keyingi qatorga tushsin: NBSP bilan «4 590 000 so'n» kesilardi. */}
+                {(display as string).replace(/\u00A0(?=\D+$)/, ' ')}
               </p>
             ) : (
               <div

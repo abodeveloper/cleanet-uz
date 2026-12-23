@@ -16,6 +16,7 @@ export type BusinessDay = {
   ordersReturning: number;
   ordersCompleted: number;
   completedAmount: number;
+  /** Muddati shu kuni kelgan buyurtmalar va ulardan vaqtida tayyor bo'lgani. */
   promisedCompleted: number;
   onTimeCompleted: number;
   leadHoursSum: number;
@@ -98,13 +99,13 @@ export type PeriodSummary = {
   ordersCompleted: number;
   /** O'rtacha chek — yopilgan buyurtmalar bo'yicha. */
   avgCheck: number | null;
-  /** Tayyor bo'lish muddatida tayyorlangan %, muddati bo'lganlardan (`ready_at`). */
+  /** Muddatida tayyor bo'lgan %, muddati shu davrda kelganlardan (`due-orders.util`). */
   onTimePct: number | null;
   /** O'rtacha bajarilish vaqti, soat. */
   leadHoursAvg: number | null;
   rewashPct: number | null;
   cancelPct: number | null;
-  /** Qaytgan mijozlar ulushi — shu davrda ochilgan buyurtmalardan. */
+  /** Qaytgan mijozlar ulushi — shu davrda ochilgan, bekor qilinmagan buyurtmalardan. */
   returningPct: number | null;
   newCustomers: number;
   areaWashed: number;
@@ -135,7 +136,12 @@ export function summarizePeriod(rows: BusinessDay[]): PeriodSummary {
         : null,
     rewashPct: rate(sum('rewashItems'), itemsWashed, 10),
     cancelPct: rate(sum('ordersCancelled'), ordersCreated),
-    returningPct: rate(sum('ordersReturning'), ordersCreated),
+    // Bekor qilingani suratda yo'q — maxrajda ham bo'lmasin («Hisobotlar»
+    // dagi `repeatRate` bilan bir xil: ilgari 89% va 94,5% chiqardi).
+    returningPct: rate(
+      sum('ordersReturning'),
+      ordersCreated - sum('ordersCancelled'),
+    ),
     newCustomers: sum('newCustomers'),
     areaWashed: round2(sum('areaWashed')),
     itemsWashed,

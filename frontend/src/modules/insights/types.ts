@@ -163,7 +163,12 @@ export type WorkshopAnalysis =
       days: number;
       workHoursOnly: boolean;
       main: BriefKind;
-      queue: { job: BriefJob; waitMinutes: number } | null;
+      queue: {
+        job: BriefJob;
+        waitMinutes: number;
+        /** Navbat hammada emas: shu nechtasi turib qolgan. */
+        few: { count: number; waitMinutes: number; usualMinutes: number } | null;
+      } | null;
       absence: {
         worker: string;
         awayMinutes: number;

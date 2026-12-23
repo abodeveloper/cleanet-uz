@@ -3527,6 +3527,7 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(line.queue).toEqual({
       job: { type: 'wash', workName: null },
       waitMinutes: 660,
+      few: null,
     });
     expect(line.absence).toEqual({
       worker: washer.fullName,

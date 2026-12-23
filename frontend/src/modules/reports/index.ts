@@ -94,3 +94,5 @@ export {
   type CloseDayState,
   type CloseDayVerdict,
 } from './close-day-verdict';
+
+export { operatorsVerdict, speedVerdict } from './lead-verdicts';

@@ -12,6 +12,8 @@ import {
 } from '../../../common/enums/index';
 import { Customer } from '../../../entities/customer.entity';
 import { Order } from '../../../entities/order.entity';
+import { OrderItem } from '../../../entities/order-item.entity';
+import { Service } from '../../../entities/service.entity';
 import { Expense } from '../../../entities/expense.entity';
 import { shiftDay } from './business-stats-rules';
 import { BusinessStatsService, RECOMPUTE_DAYS } from './business-stats.service';
@@ -123,29 +125,141 @@ it('money written later with a past date is counted at once, a removed one too',
   expect(await spent()).toBe(0);
 });
 
-it('moving the ready-by date later does not turn a late order into an on-time one', async () => {
-  const today = businessDateKey(new Date());
-  const customer = await ds
-    .getRepository(Customer)
-    .save({ companyId: COMPANY, fullName: 'Mijoz', phoneNumber: '+998900000001' });
+describe('on time is counted by the DEADLINE day, the same rule as «Tsex → Tahlil»', () => {
+  const HOUR = 3_600_000;
   const now = Date.now();
-  const at = (hours: number) => new Date(now + hours * 3_600_000);
-  const order = (orderNumber: number, extra: Partial<Order>) =>
-    ds.getRepository(Order).save({
+  const at = (hours: number) => new Date(now + hours * HOUR);
+  let number = 100;
+  /** Bitta buyumli buyurtma; `item` — buyum holati. */
+  const order = async (
+    extra: Partial<Order>,
+    item = OrderLifecycleStatus.COMPLETED,
+  ) => {
+    const customer =
+      (await ds
+        .getRepository(Customer)
+        .findOneBy({ phoneNumber: '+998900000001' })) ??
+      (await ds.getRepository(Customer).save({
+        companyId: COMPANY,
+        fullName: 'Mijoz',
+        phoneNumber: '+998900000001',
+      }));
+    const saved = await ds.getRepository(Order).save({
       companyId: COMPANY,
       customerId: customer.id,
-      orderNumber,
+      orderNumber: ++number,
       fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
       status: OrderLifecycleStatus.COMPLETED,
-      readyAt: at(-1),
-      completedAt: new Date(now - 1000),
       ...extra,
     } as Order);
-  // Muddat kecha edi, ertaga deb ko'chirildi, bugun tayyor bo'ldi — kechikkan.
-  await order(1, { promisedAt: at(24), originalPromisedAt: at(-24) });
-  await order(2, { promisedAt: at(24) });
+    const service =
+      (await ds.getRepository(Service).findOneBy({ companyId: COMPANY })) ??
+      (await ds.getRepository(Service).save({
+        companyId: COMPANY,
+        name: 'Gilam',
+        pricePerUnit: '1',
+        unitType: 'sq_meter',
+      } as never));
+    await ds.getRepository(OrderItem).save({
+      companyId: COMPANY,
+      orderId: saved.id,
+      serviceId: (service as Service).id,
+      quantity: 1,
+      shortId: `${number}-1`,
+      itemStatus: item,
+    } as never);
+  };
+  const days = async (back = 4) => {
+    const today = businessDateKey(new Date());
+    const rows = await service.range(COMPANY, shiftDay(today, -back), today);
+    return {
+      due: rows.reduce((s, d) => s + d.promisedCompleted, 0),
+      onTime: rows.reduce((s, d) => s + d.onTimeCompleted, 0),
+    };
+  };
 
-  const day = (await service.range(COMPANY, today, today)).at(-1)!;
-  expect(day.promisedCompleted).toBe(2);
-  expect(day.onTimeCompleted).toBe(1);
+  it('an unfinished late order counts, a deadline still ahead does not', async () => {
+    await order({ promisedAt: at(-30), readyAt: at(-40), completedAt: at(-1) });
+    // Hali tayyor emas: yopilganlar bo'yicha sanaganda umuman ko'rinmasdi.
+    await order(
+      { promisedAt: at(-30), status: OrderLifecycleStatus.WASHING },
+      OrderLifecycleStatus.WASHING,
+    );
+    // Muddat kelmagan, tsexga yetib kelmagan, bekor qilingan — kirmaydi.
+    await order({ promisedAt: at(30), readyAt: at(-1), completedAt: at(-1) });
+    await order(
+      { promisedAt: at(-30), status: OrderLifecycleStatus.PENDING },
+      OrderLifecycleStatus.PENDING,
+    );
+    await order(
+      { promisedAt: at(-30), status: OrderLifecycleStatus.CANCELLED },
+      OrderLifecycleStatus.CANCELLED,
+    );
+    expect(await days()).toEqual({ due: 2, onTime: 1 });
+  });
+
+  it('moving the ready-by date later does not turn a late order into an on-time one', async () => {
+    const before = await days();
+    await order({
+      promisedAt: at(24),
+      originalPromisedAt: at(-24),
+      readyAt: at(-1),
+      completedAt: at(-1),
+    });
+    expect(await days()).toEqual({
+      due: before.due + 1,
+      onTime: before.onTime,
+    });
+  });
+});
+
+it('an unfinished period is compared with the same part of the previous one', async () => {
+  const today = businessDateKey(new Date());
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const expenses = ds.getRepository(Expense);
+  const spend = (amount: number, spentAt: Date) =>
+    expenses.save(
+      expenses.create({
+        companyId: COMPANY,
+        amount: String(amount),
+        category: ExpenseCategory.OTHER,
+        status: ExpenseStatus.APPROVED,
+        spentAt,
+      }),
+    );
+  const sum = (rows: { expenses: number }[]) =>
+    rows.reduce((s, d) => s + d.expenses, 0);
+  const from = shiftDay(today, -6);
+  // O'tgan davrning oxirgi kuni: bittasi shu soatdan oldin, bittasi keyin.
+  const base = await service.period(COMPANY, from, today);
+  await spend(100, new Date(now - 7 * DAY - 1000));
+  const edge = businessDayEdge(shiftDay(today, -7), 'end') as Date;
+  await spend(900, edge);
+  const p = await service.period(COMPANY, from, today);
+  expect(p.previous).toMatchObject({
+    from: shiftDay(today, -13),
+    to: shiftDay(today, -7),
+  });
+  expect(sum(p.previous.compared) - sum(base.previous.compared)).toBe(100);
+  // Grafikdagi punktir to'liq kunni chizadi.
+  expect(sum(p.previous.days) - sum(base.previous.days)).toBe(1000);
+
+  // Haftaning o'rtasi: kelgusi kunlar uchun oldingi davr ham kesiladi.
+  const week = await service.period(
+    COMPANY,
+    shiftDay(today, -1),
+    shiftDay(today, 5),
+  );
+  expect(week.previous.to).toBe(shiftDay(today, -7));
+  expect(week.days).toHaveLength(2);
+  expect(week.previous.compared).toHaveLength(2);
+
+  // Tugagan davr to'liq solishtiriladi.
+  const done = await service.period(
+    COMPANY,
+    shiftDay(today, -13),
+    shiftDay(today, -7),
+  );
+  expect(done.previous.compared).toBe(done.previous.days);
 });
