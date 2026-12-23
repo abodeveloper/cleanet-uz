@@ -4,6 +4,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { TextWithMark } from '@/components/common/HintedLabel';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
@@ -80,9 +81,14 @@ export function TeamShareList({
                 : 'text-muted-foreground',
             )}
           >
-            {member.name}
+            {member.isLead ? (
+              <TextWithMark text={member.name}>
+                <LeadStar label={tooltip} className="ml-1.5 align-[-0.1em]" />
+              </TextWithMark>
+            ) : (
+              member.name
+            )}
           </span>
-          {member.isLead ? <LeadStar label={tooltip} /> : null}
           {member.shareLabel ? (
             <span className="ml-auto shrink-0 tabular-nums text-xs text-muted-foreground">
               {member.shareLabel}

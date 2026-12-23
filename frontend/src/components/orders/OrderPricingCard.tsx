@@ -306,7 +306,7 @@ export function OrderPricingCard({
         ) : null}
       </CardHeader>
       <CardContent className="space-y-4">
-        <Table inset className="min-w-[520px]">
+        <Table phone="cards" phoneHideEmpty inset className="min-w-[520px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>
@@ -588,7 +588,7 @@ export function OrderPricingCard({
               <Banknote className="size-3.5" aria-hidden />
               {t('orderDetail.pricing.paymentsTitle')}
             </p>
-            <Table inset className="min-w-[640px]">
+            <Table phone="cards" phoneHideEmpty inset className="min-w-[640px]">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead>
@@ -621,7 +621,11 @@ export function OrderPricingCard({
                         {t('orderDetail.pricing.colDate')}
                       </TableHeadLabel>
                     </TableHead>
-                    {showPaymentActions && <TableHead />}
+                    {showPaymentActions && (
+                      <TableHead>
+                        <span className="sr-only">{t('common.fields.actions')}</span>
+                      </TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>

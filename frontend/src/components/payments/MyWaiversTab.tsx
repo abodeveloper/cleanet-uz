@@ -259,7 +259,7 @@ export function MyWaiversTab() {
           </CardHeader>
           <CardContent className="space-y-4 p-0 pb-4">
             <div className="overflow-x-auto">
-              <Table>
+              <Table phone="cards" phoneHideEmpty>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('finance.waivers.order')}</TableHead>

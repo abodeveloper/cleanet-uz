@@ -33,7 +33,7 @@ export function CallLogsTable({
   const { formatDateTime } = useFormatDate();
 
   return (
-    <Table>
+    <Table phone="cards" phoneHideEmpty>
       <TableHeader>
         <TableRow>
           <TableIndexHead />

@@ -143,7 +143,7 @@ function PenaltyLinesTable({ lines }: { lines: PayrollPenaltyLine[] }) {
 
   return (
     <div className="overflow-x-auto">
-      <Table className="min-w-[640px]">
+      <Table phone="cards" phoneHideEmpty className="min-w-[640px]">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="h-9 text-xs font-medium uppercase tracking-wide text-muted-foreground">

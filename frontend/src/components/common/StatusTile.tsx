@@ -1,5 +1,5 @@
-import { Info, type LucideIcon } from 'lucide-react';
-import { HintTooltip } from './HintTooltip';
+import type { LucideIcon } from 'lucide-react';
+import { HintedLabel } from './HintedLabel';
 import { Card, CardContent } from '@/components/ui/card';
 
 /**
@@ -31,14 +31,9 @@ export function StatusTile({
             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-foreground/70">
               <Icon className="size-4" aria-hidden />
             </span>
-            {label}
-            {info ? (
-              <HintTooltip label={info}>
-                <button type="button" className="text-muted-foreground/70 hover:text-foreground" aria-label={info}>
-                  <Info className="size-3.5" />
-                </button>
-              </HintTooltip>
-            ) : null}
+            <span className="min-w-0">
+              <HintedLabel label={label} hint={info} />
+            </span>
           </span>
           {action}
         </div>

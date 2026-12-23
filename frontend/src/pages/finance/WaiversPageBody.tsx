@@ -85,7 +85,7 @@ function HistoryTable({
 
   return (
     <div className="overflow-x-auto">
-      <Table>
+      <Table phone="cards" phoneHideEmpty>
         <TableHeader>
           <TableRow>
             <TableIndexHead />
@@ -166,7 +166,7 @@ function QueueTable({
 
   return (
     <div className="overflow-x-auto">
-      <Table>
+      <Table phone="cards" phoneHideEmpty>
         <TableHeader>
           <TableRow>
             <TableIndexHead />
@@ -268,7 +268,7 @@ function LiabilitiesTable({
 
   return (
     <div className="overflow-x-auto">
-      <Table>
+      <Table phone="cards" phoneHideEmpty>
         <TableHeader>
           <TableRow>
             <TableIndexHead />

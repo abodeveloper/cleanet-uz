@@ -12,7 +12,7 @@ import {
   useMyPayrollSummary,
 } from '@/modules/payroll';
 import { HomeHeading } from './HomeHeading';
-import { MetricHint } from './MetricHint';
+import { HintedLabel } from '@/components/common/HintedLabel';
 import { MyTodayCard } from './MyTodayCard';
 
 const EMPTY = '—';
@@ -71,9 +71,8 @@ export function MyResultCard({ job }: { job: 'wash' | 'pack' | 'work' }) {
 function Fact({ label, hint, value, sub }: { label: string; hint: string; value: string; sub: ReactNode }) {
   return (
     <div className="min-w-0 p-3.5 sm:p-4">
-      <dt className="flex items-center gap-1 text-[13px] leading-snug text-muted-foreground">
-        {label}
-        <MetricHint text={hint} />
+      <dt className="text-[13px] leading-snug text-muted-foreground">
+        <HintedLabel label={label} hint={hint} />
       </dt>
       <dd className="mt-0.5 break-words text-lg font-bold leading-snug tabular-nums">{value}</dd>
       {sub ? <dd className="mt-0.5 break-words text-[13px] leading-snug text-muted-foreground">{sub}</dd> : null}

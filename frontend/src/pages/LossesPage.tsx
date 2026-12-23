@@ -417,7 +417,7 @@ export function LossesPage() {
             />
           )
         ) : (
-            <Table>
+            <Table phone="cards" phoneHideEmpty>
               <TableHeader>
                 <TableRow>
                   <TableIndexHead />

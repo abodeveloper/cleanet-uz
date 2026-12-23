@@ -170,13 +170,13 @@ export function CustomerMessagesTab() {
         <CardContent className="pt-0">
           {/* Kanal nomi va narxi ustun boshida BIR MARTA (owner 2026-12-06: har
               qatordagi ramkali «Telegram tekin / SMS ≈ narx» tugmalari xunuk edi). */}
-          <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] items-end gap-3 border-b border-border/60 bg-card pb-2 pt-1 text-xs font-medium text-muted-foreground sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-            <span>{t(`${A}.colMessage`)}</span>
-            <span className="text-center">
+          <div className="sticky top-0 z-10 grid grid-cols-2 items-end gap-3 border-b border-border/60 bg-card pb-2 pt-1 text-xs font-medium text-muted-foreground sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
+            <span className="max-sm:hidden">{t(`${A}.colMessage`)}</span>
+            <span className="sm:text-center">
               <span className="block text-foreground">Telegram</span>
               {t(`${A}.telegram.free`)}
             </span>
-            <span className="text-center">
+            <span className="sm:text-center">
               <span className="block text-foreground">SMS</span>
               {price ? `≈ ${formatMoney(price)}` : ''}
             </span>
@@ -392,7 +392,11 @@ function ChannelTiles({
 
 type Toggle = { checked: boolean; disabled?: boolean; onChange: (v: boolean) => void };
 
-/** Bitta xabar: nomi, qachon ketadi, mijoz nima o'qiydi; ustunlarda ikki o'chirgich. */
+/**
+ * Bitta xabar: nomi, qachon ketadi, mijoz nima o'qiydi; ustunlarda ikki o'chirgich.
+ * Telefonda matn to'liq enda, o'chirgichlar ostida o'z kanali nomi bilan: uch
+ * ustun matnga 46px qoldirib, har so'zni alohida qatorga tushirardi.
+ */
 function MessageRow({
   title,
   hint,
@@ -409,8 +413,8 @@ function MessageRow({
   sms: Toggle | null;
 }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] items-center gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-      <div className="min-w-0">
+    <li className="grid grid-cols-2 items-center gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
+      <div className="min-w-0 max-sm:col-span-2">
         <p className="text-sm font-medium">{title}</p>
         <p className="text-xs text-muted-foreground">{hint}</p>
         {sample ? (
@@ -425,7 +429,8 @@ function MessageRow({
 
 function Cell({ name, channel, toggle, empty }: { name: string; channel: string; toggle: Toggle | null; empty: string }) {
   return (
-    <div className="flex justify-center">
+    <div className="flex items-center gap-2 sm:justify-center">
+      <span className="text-xs font-medium text-muted-foreground sm:hidden">{channel}</span>
       {toggle ? (
         <Switch
           checked={toggle.checked}
@@ -434,7 +439,7 @@ function Cell({ name, channel, toggle, empty }: { name: string; channel: string;
           onCheckedChange={toggle.onChange}
         />
       ) : (
-        <span className="text-center text-xs text-muted-foreground">{empty}</span>
+        <span className="text-xs text-muted-foreground sm:text-center">{empty}</span>
       )}
     </div>
   );

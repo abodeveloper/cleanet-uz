@@ -2,6 +2,7 @@ import { Contact, MapPin, Phone, Plus, Trash2, type LucideIcon } from 'lucide-re
 import { WorkshopLocationPicker } from '@/components/attendance/WorkshopLocationPicker';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { SectionHeader } from '@/components/common';
 import {
   SOCIAL_BRAND,
@@ -221,13 +222,14 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3">
-      <span className="flex h-11 w-28 shrink-0 items-center gap-2 text-sm text-muted-foreground sm:w-40">
+    <div className="flex items-start gap-3 max-sm:flex-wrap max-sm:gap-y-1.5">
+      {/* Telefonda nom maydon USTIDA: yonma-yon turganda raqam yarmida kesilardi. */}
+      <span className="flex w-40 shrink-0 items-center gap-2 text-sm text-muted-foreground max-sm:w-full sm:h-11">
         <Icon className="size-4 shrink-0" strokeWidth={2} />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 break-words">{label}</span>
       </span>
       <div className="min-w-0 flex-1">{children}</div>
-      <span className="flex h-11 w-9 shrink-0 items-center justify-center">
+      <span className={cn('flex h-11 w-9 shrink-0 items-center justify-center', !onRemove && 'max-sm:hidden')}>
         {onRemove ? (
           <Button
             type="button"

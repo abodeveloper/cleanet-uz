@@ -339,11 +339,13 @@ export function ReportsWorkforcePage() {
                     </p>
                     ) : null}
                     <p className="text-xs text-muted-foreground">
-                      {(data.roleSummaries.washer?.workerCount ?? 0) +
-                        (data.roleSummaries.packager?.workerCount ?? 0) +
-                        (data.roleSummaries.driver?.workerCount ?? 0) +
-                        (data.roleSummaries.operator?.workerCount ?? 0)}{" "}
-                      {t("reports.workforce.workerCount").toLowerCase()}
+                      {t("reports.workforce.teamCount", {
+                        count:
+                          (data.roleSummaries.washer?.workerCount ?? 0) +
+                          (data.roleSummaries.packager?.workerCount ?? 0) +
+                          (data.roleSummaries.driver?.workerCount ?? 0) +
+                          (data.roleSummaries.operator?.workerCount ?? 0),
+                      })}
                     </p>
                   </CardContent>
                 </Card>
@@ -360,8 +362,9 @@ export function ReportsWorkforcePage() {
                     </p>
                     ) : null}
                     <p className="text-xs text-muted-foreground">
-                      {data.roleSummaries.on_site_washer?.workerCount ?? 0}{" "}
-                      {t("reports.workforce.workerCount").toLowerCase()}
+                      {t("reports.workforce.teamCount", {
+                        count: data.roleSummaries.on_site_washer?.workerCount ?? 0,
+                      })}
                     </p>
                   </CardContent>
                 </Card>
@@ -417,7 +420,7 @@ export function ReportsWorkforcePage() {
             </SectionHeading>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               <MetricCard
-                label={t("reports.workforce.workerCount")}
+                label={t("reports.workforce.activeWorkers")}
                 value={data.workerCount}
                 icon={UsersRound}
                 tone="blue"

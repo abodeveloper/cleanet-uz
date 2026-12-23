@@ -28,10 +28,12 @@ export function SectionHeader({
 }) {
   return (
     <CardHeader>
-      <div className="flex items-start gap-3">
+      {/* Izoh alohida katakda: telefonda u tugma OSTIDAN to'liq kenglikda
+          ketadi — yonida turganda 87px ga siqilib, besh qatorga tushardi. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3">
         <span
           className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-lg',
+            'row-span-2 flex size-9 shrink-0 items-center justify-center rounded-lg',
             tone === 'danger'
               ? 'bg-red-500/10 text-red-600 dark:text-red-400'
               : tone === 'success'
@@ -41,12 +43,14 @@ export function SectionHeader({
         >
           <Icon className="size-[18px]" />
         </span>
-        <div className="min-w-0 flex-1">
-          <CardTitle>{title}</CardTitle>
-          {description && <CardDescription className="mt-1">{description}</CardDescription>}
-          {children ? <div className="mt-3">{children}</div> : null}
-        </div>
-        {action && <div className="shrink-0">{action}</div>}
+        <CardTitle className={cn('min-w-0', !action && 'col-span-2')}>{title}</CardTitle>
+        {action && <div className="shrink-0 sm:row-span-2">{action}</div>}
+        {description || children ? (
+          <div className={cn('col-start-2 min-w-0', action ? 'max-sm:col-span-2' : 'col-span-2')}>
+            {description && <CardDescription className="mt-1">{description}</CardDescription>}
+            {children ? <div className="mt-3">{children}</div> : null}
+          </div>
+        ) : null}
       </div>
     </CardHeader>
   );

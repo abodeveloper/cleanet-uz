@@ -108,7 +108,7 @@ export function PromoSmsTemplatesTab() {
         />
       ) : (
         <Card className="overflow-hidden">
-          <Table>
+          <Table phone="cards" phoneHideEmpty>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-12 pl-5">№</TableHead>
@@ -182,7 +182,7 @@ function TemplateRow({
 
   return (
     <TableRow>
-      <TableCell className="pl-5 text-xs tabular-nums text-muted-foreground">{n}</TableCell>
+      <TableCell data-cell="index" className="pl-5 text-xs tabular-nums text-muted-foreground">{n}</TableCell>
       <TableCell className="py-3.5">
         {/* SMS ko'rinishida — mijoz telefonida qanday o'qishini sezdiradi. */}
         <p className="whitespace-normal break-words rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed">

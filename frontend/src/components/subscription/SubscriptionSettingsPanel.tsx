@@ -320,7 +320,7 @@ export function SubscriptionSettingsPanel() {
           </CardContent>
         ) : (
           <CardContent className="overflow-x-auto p-0">
-            <Table>
+            <Table phone="cards" phoneHideEmpty>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="px-6">

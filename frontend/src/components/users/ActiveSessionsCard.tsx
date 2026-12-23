@@ -178,7 +178,7 @@ function SessionRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="truncate text-sm font-medium">
+          <span className="min-w-0 break-words text-sm font-medium">
             {device.title ?? t('sessions.unknownDevice')}
           </span>
           {session.current ? (

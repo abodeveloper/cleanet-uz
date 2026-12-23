@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { MetricHint } from './MetricHint';
+import { HintedLabel } from '@/components/common/HintedLabel';
 
 export type MetricTone =
   | 'default'
@@ -86,7 +86,7 @@ export interface MetricCardProps {
   tone?: MetricTone;
   /** Kichik qo'shimcha satr — matn yoki custom UI. */
   sub?: ReactNode;
-  /** Label yonida ⓘ tooltip — metrika qanday hisoblanishi. */
+  /** Nom oxiridagi «?» — metrika qanday hisoblanishi. */
   hint?: string;
   /** Berilsa, karta bosiladigan link bo'ladi. */
   to?: string;
@@ -114,15 +114,16 @@ export function MetricCard({
   const body = (
     <CardContent className="flex h-full flex-col p-3 sm:p-3.5">
       <div className="flex min-h-0 flex-1 items-start justify-between gap-2">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
+        <div className="@container flex min-h-0 min-w-0 flex-1 flex-col gap-1">
           {/* 1. Label */}
           {/* Telefonda karta yarim enda: nom kesilmay ikki qatorga tushadi,
               ikonka esa shu qatorda kichik — summaga to'liq en qolsin. */}
-          <div className="flex min-w-0 items-start gap-0.5 sm:h-5 sm:items-center sm:gap-1">
-            <p className="min-w-0 text-xs font-medium leading-4 text-muted-foreground max-sm:line-clamp-2 max-sm:tracking-tight sm:truncate sm:leading-5" title={label}>
-              {label}
+          {/* Tor (yonma-yon) kartada ikki qatorlik joy doim band: nomi qisqa
+              qo'shnisi bilan sonlar bir chiziqda tursin. Keng kartada kerak emas. */}
+          <div className="flex min-w-0 items-start gap-1.5 max-sm:@max-[13rem]:min-h-8 sm:min-h-5">
+            <p className="min-w-0 break-words text-xs font-medium leading-4 text-muted-foreground max-sm:tracking-tight sm:leading-5">
+              <HintedLabel label={label} hint={hint} />
             </p>
-            {hint ? <MetricHint text={hint} /> : null}
             <span
               className={cn(
                 'ml-auto flex size-6 shrink-0 items-center justify-center rounded-md sm:hidden',
@@ -166,7 +167,7 @@ export function MetricCard({
           {/* 3. Pastki satr — faqat matn bo‘lsa (bo‘sh joy band qilinmaydi) */}
           {sub != null && sub !== '' ? (
             typeof sub === 'string' || typeof sub === 'number' ? (
-              <p className="text-[11px] leading-4 text-muted-foreground max-sm:line-clamp-2 sm:truncate">
+              <p className="break-words text-[11px] leading-4 text-muted-foreground">
                 {sub}
               </p>
             ) : (

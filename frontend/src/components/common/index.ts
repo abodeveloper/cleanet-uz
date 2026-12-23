@@ -63,6 +63,7 @@ export {
 export { NoteText } from './NoteText';
 export { PersonCell } from './PersonCell';
 export { HintTooltip } from './HintTooltip';
+export { HintedLabel, TextWithMark } from './HintedLabel';
 export { StatusTile } from './StatusTile';
 export {
   ChoiceCards,

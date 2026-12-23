@@ -7,7 +7,6 @@ import {
   Building2,
   CheckCircle2,
   ExternalLink,
-  Info,
   MessageSquareText,
   Search,
   Server,
@@ -17,7 +16,7 @@ import {
 } from 'lucide-react';
 import {
   EmptyState,
-  HintTooltip,
+  HintedLabel,
   InfoCallout,
   LoadingState,
   MonthSelect,
@@ -326,12 +325,7 @@ function ProfitCard({ profit: p }: { profit: PlatformSmsOverview['profit'] }) {
         {row(t(`${R}.free`, { parts: formatNumber(p.freeParts) }), approxMinus(p.freeCost), { muted: true })}
         {row(t(`${R}.codes`, { parts: formatNumber(p.codeParts) }), approxMinus(p.codesCost), { muted: true })}
         {row(
-          <span className="inline-flex items-center gap-1.5">
-            {t(`${R}.other`)}
-            <HintTooltip label={t(`${R}.otherInfo`)}>
-              <Info className="size-3.5 opacity-70" aria-label={t(`${R}.otherInfo`)} />
-            </HintTooltip>
-          </span>,
+          <HintedLabel label={t(`${R}.other`)} hint={t(`${R}.otherInfo`)} />,
           p.other == null ? t(`${R}.otherUnknown`) : minus(p.other),
           { muted: true },
         )}

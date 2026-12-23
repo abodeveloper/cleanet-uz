@@ -146,7 +146,7 @@ export function PromoSmsPage() {
             />
           ) : (
             <Card className="overflow-hidden">
-              <Table>
+              <Table phone="cards" phoneHideEmpty>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="min-w-72 pl-5">{t('smsCampaigns.textLabel')}</TableHead>

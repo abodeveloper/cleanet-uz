@@ -127,7 +127,7 @@ export function VehicleTable({
 
   return (
     <ListCard toolbar={toolbar} total={rows.length}>
-        <Table>
+        <Table phone="cards" phoneHideEmpty>
           <TableHeader>
             <TableRow>
               <TableHead className="pl-6">

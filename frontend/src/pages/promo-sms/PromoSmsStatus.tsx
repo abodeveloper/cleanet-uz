@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, CheckCheck, Info, Smartphone, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bot, CheckCheck, Smartphone, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 import { KabinetLinkRow } from '@/components/notifications/KabinetLinkRow';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
-import { HintTooltip } from '@/components/common';
+import { HintedLabel } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -62,13 +62,8 @@ export function PromoSmsStatusStrip({
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/70">
             <Wallet className="size-[18px]" aria-hidden />
           </span>
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            {t('smsCampaigns.metrics.balance')}
-            <HintTooltip label={balanceInfo}>
-              <button type="button" className="text-muted-foreground/70 hover:text-foreground" aria-label={balanceInfo}>
-                <Info className="size-3.5" />
-              </button>
-            </HintTooltip>
+          <span className="text-sm text-muted-foreground">
+            <HintedLabel label={t('smsCampaigns.metrics.balance')} hint={balanceInfo} />
           </span>
           <span className="text-lg font-bold tabular-nums">{formatMoney(o.balance)}</span>
           <span className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">

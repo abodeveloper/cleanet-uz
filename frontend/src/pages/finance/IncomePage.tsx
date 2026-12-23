@@ -117,7 +117,7 @@ export function IncomePage() {
         onClearFilters={clearAll}
       >
         {(rows, { rowOffset }) => (
-          <Table>
+          <Table phone="cards" phoneHideEmpty>
             <TableHeader>
               <TableRow>
                 <TableIndexHead />

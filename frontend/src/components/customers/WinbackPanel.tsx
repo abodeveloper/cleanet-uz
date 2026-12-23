@@ -266,7 +266,7 @@ export function WinbackPanel() {
         ) : items.length === 0 ? (
           <EmptyState bare title={t(data?.total ? `${K}.emptyFiltered` : `${K}.empty`)} />
         ) : (
-          <Table>
+          <Table phone="cards" phoneHideEmpty>
             <TableHeader>
               <TableRow>
                 {canPlan ? (
@@ -286,7 +286,9 @@ export function WinbackPanel() {
                 <TableHead>{t(`${K}.col.last`)}</TableHead>
                 <TableHead className="text-right">{t(`${K}.col.total`)}</TableHead>
                 <TableHead>{t(`${K}.col.state`)}</TableHead>
-                <TableHead className="text-right" />
+                <TableHead className="text-right">
+                  <span className="sr-only">{t('common.fields.actions')}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
