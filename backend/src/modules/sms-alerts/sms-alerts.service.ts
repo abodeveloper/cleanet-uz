@@ -110,7 +110,10 @@ export class SmsAlertsService {
               COALESCE((SELECT SUM(e.amount) FROM sms_balance_entries e WHERE e.company_id = c.id), 0) AS balance,
               (SELECT COUNT(*)::int FROM sms_messages s
                 WHERE s.company_id = c.id AND s.status = 'no_balance'
-                  AND s.created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent') AS no_balance
+                  AND s.created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'
+                  -- To'ldirilgan bo'lsa eski rad etishlar «tugadi» demaydi.
+                  AND s.created_at > COALESCE((SELECT MAX(e.created_at) FROM sms_balance_entries e
+                        WHERE e.company_id = c.id AND e.kind IN ('topup', 'gift')), '-infinity')) AS no_balance
          FROM companies c
         WHERE c.sms_allowed AND c.customer_sms_enabled AND c.is_active
           AND (c.sms_billing = 'at_cost' OR EXISTS (

@@ -8,7 +8,20 @@ import { appToast } from '@/lib/app-toast';
  * (platformaning Click hisobi), korxona kassasiga yozilmaydi.
  */
 /** `spent`/`held` — server bitta yuborishni bitta qatorga yig'adi (`ledgerRows`). */
-export type SmsBalanceKind = 'topup' | 'reserve' | 'settle' | 'release' | 'adjust' | 'gift' | 'spent' | 'held';
+export type SmsBalanceKind = 'topup' | 'reserve' | 'settle' | 'release' | 'adjust' | 'gift' | 'spent' | 'held' | 'service';
+
+export type SmsBalanceRow = {
+  id: string;
+  kind: SmsBalanceKind;
+  amount: number;
+  note: string | null;
+  at: string;
+  /** `spent` / `held` — SMS xabarnoma id'si (hisobotiga havola). */
+  campaignId?: string;
+  /** `service` — bir oydagi buyurtma SMS'lari: `YYYY-MM` va soni. */
+  month?: string;
+  count?: number;
+};
 
 export type SmsBalanceOverview = {
   balance: number;
@@ -21,7 +34,11 @@ export type SmsBalanceOverview = {
   promoSmsPrice?: number;
   /** Onlayn to'ldirish ochiqmi (platforma yoqqan va Click sozlangan). */
   topupAvailable: boolean;
-  history: { id: string; kind: SmsBalanceKind; amount: number; note: string | null; at: string }[];
+  history: SmsBalanceRow[];
+  /** Eskiroq harakatlar ham bor, ro'yxatda yo'q (eski serverda yo'q). */
+  historyTruncated?: boolean;
+  /** Balans shundan kam — «kam qoldi» (server ogohlantirishi bilan bir qiymat). */
+  lowThreshold?: number;
   /** `at_cost` — xizmat SMS'lari ham shu balansdan, tannarxda. Eski serverda yo'q. */
   billing?: 'included' | 'at_cost';
   /** Shu oy xizmat SMS'lariga yechilgan (soni va sof summa). */

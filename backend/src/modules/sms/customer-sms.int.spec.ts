@@ -412,7 +412,7 @@ describe('tannarx rejimi (`sms_billing = at_cost`)', () => {
     const view = await balance.overview(COMPANY);
     expect(view.serviceThisMonth).toEqual({ count: 2, spent: 370 });
     // Tarixda har SMS qatori yo'q — faqat to'ldirish.
-    expect(view.history.map((h) => h.kind)).toEqual(['topup']);
+    expect(view.history.map((h) => h.kind)).toEqual(['service', 'topup']);
     expect(view).not.toHaveProperty('markupPct'); // rahbarga foiz ketmaydi
     expect((await balance.overview(COMPANY, true)).markupPct).toBe(0);
   });

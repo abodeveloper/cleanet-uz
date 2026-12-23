@@ -23,7 +23,7 @@ export function SmsBalanceHistoryCard() {
         description={t("smsSection.account.historyHint")}
       />
       <CardContent className="space-y-4">
-        <SmsBalanceLedger data={data} summary={false} />
+        <SmsBalanceLedger data={data} summary={false} campaignLinks />
       </CardContent>
     </Card>
   );
