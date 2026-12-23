@@ -87,6 +87,15 @@ export const PROMO_RECIPIENTS_PAGE = 50;
 const PROMO_SERVICE_LIMIT_TEXT =
   'Xabarnomani birozdan keyin yuboring: SMS xizmati yangi xabarnomaga tayyorlanmoqda.';
 
+type CampaignPromoResult = {
+  name: string;
+  code: string | null;
+  days: number;
+  customers: number;
+  orders: number;
+  revenue: number;
+};
+
 @Injectable()
 export class PromoSmsService {
   private readonly logger = new Logger(PromoSmsService.name);
@@ -356,8 +365,14 @@ export class PromoSmsService {
       order: { createdAt: 'DESC' },
       take: 100,
     });
-    const progress = await this.sender.progressMany(rows.map((r) => r.id));
-    return rows.map((c) => this.campaignView(c, progress.get(c.id)));
+    const [progress, promo] = await Promise.all([
+      this.sender.progressMany(rows.map((r) => r.id)),
+      this.campaignPromoResults(companyId, rows),
+    ]);
+    return rows.map((c) => ({
+      ...this.campaignView(c, progress.get(c.id)),
+      promo: promo.get(c.id) ?? null,
+    }));
   }
 
   /** Yangi tarqatma: tasdiqlangan matn + kimga + qachon → darhol rejada. */
@@ -487,7 +502,8 @@ export class PromoSmsService {
     return {
       ...this.campaignView(c, progress),
       createdByName: author[0]?.full_name ?? null,
-      promo: c.promotionId ? await this.campaignPromoResult(c) : null,
+      promo:
+        (await this.campaignPromoResults(companyId, [c])).get(c.id) ?? null,
     };
   }
 
@@ -515,40 +531,61 @@ export class PromoSmsService {
   /**
    * «Jo'natmadan keyin N kishi kod bilan buyurtma berdi» — SHU jo'natmani
    * olganlar, kun chegarasi `PROMO_SMS_ATTRIBUTION_DAYS`. Tushum — yopilgan
-   * buyurtmalardan (o'lchanmagan summa yakuniy emas). Sahifa faqat rahbarga.
+   * buyurtmalardan (o'lchanmagan summa yakuniy emas). Sahifa rahbarga va ruxsat
+   * berilgan menejerga. Ro'yxat ham, natija sahifasi ham SHUNDAN: ilgari ro'yxatda
+   * yo'q edi — rahbar qaysi matn buyurtma olib kelganini bittalab ochib bilardi.
    */
-  private async campaignPromoResult(c: PromoSmsCampaign) {
-    const [p] = await this.db.query<{ name: string; code: string | null }[]>(
-      `SELECT name, code FROM promotions WHERE id = $1`,
-      [c.promotionId],
-    );
-    if (!p) return null;
-    const [r] = await this.db.query<
-      { customers: number; orders: number; revenue: string }[]
+  private async campaignPromoResults(
+    companyId: string,
+    campaigns: PromoSmsCampaign[],
+  ) {
+    const ids = campaigns.filter((c) => c.promotionId).map((c) => c.id);
+    if (!ids.length) return new Map<string, CampaignPromoResult>();
+    const rows = await this.db.query<
+      {
+        id: string;
+        name: string;
+        code: string | null;
+        customers: number;
+        orders: number;
+        revenue: string;
+      }[]
     >(
-      `SELECT COUNT(DISTINCT op.customer_id)::int AS customers,
-              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL)::int AS orders,
-              COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'completed'), 0) AS revenue
-         FROM order_promotions op
-         JOIN orders o ON o.id = op.order_id
-         JOIN promo_sms_deliveries d
-           ON d.campaign_id = $1 AND d.customer_id = op.customer_id
-          AND d.status = ANY($4)
-          AND d.submitted_at <= op.created_at
-          AND op.created_at < d.submitted_at + interval '${PROMO_SMS_ATTRIBUTION_DAYS} days'
-        WHERE op.promotion_id = $2 AND op.company_id = $3
-          AND op.removed_at IS NULL AND op.wins
-          AND o.status <> 'cancelled'`,
-      [c.id, c.promotionId, c.companyId, [...PROMO_SMS_SENT_STATUSES]],
+      `SELECT c.id, p.name, p.code,
+              COUNT(DISTINCT x.customer_id)::int AS customers,
+              COUNT(*) FILTER (WHERE x.order_id IS NOT NULL AND x.split_from_order_id IS NULL)::int AS orders,
+              COALESCE(SUM(x.total_amount) FILTER (WHERE x.status = 'completed'), 0) AS revenue
+         FROM promo_sms_campaigns c
+         JOIN promotions p ON p.id = c.promotion_id
+         LEFT JOIN LATERAL (
+           SELECT op.customer_id, op.order_id, op.split_from_order_id, o.total_amount, o.status
+             FROM order_promotions op
+             JOIN orders o ON o.id = op.order_id
+             JOIN promo_sms_deliveries d
+               ON d.campaign_id = c.id AND d.customer_id = op.customer_id
+              AND d.status = ANY($3)
+              AND d.submitted_at <= op.created_at
+              AND op.created_at < d.submitted_at + interval '${PROMO_SMS_ATTRIBUTION_DAYS} days'
+            WHERE op.promotion_id = c.promotion_id AND op.company_id = c.company_id
+              AND op.removed_at IS NULL AND op.wins
+              AND o.status <> 'cancelled') x ON true
+        WHERE c.company_id = $1 AND c.id = ANY($2::uuid[])
+        GROUP BY c.id, p.name, p.code`,
+      [companyId, ids, [...PROMO_SMS_SENT_STATUSES]],
     );
-    return {
-      name: p.name,
-      code: p.code,
-      days: PROMO_SMS_ATTRIBUTION_DAYS,
-      customers: r?.customers ?? 0,
-      orders: r?.orders ?? 0,
-      revenue: Number(r?.revenue) || 0,
-    };
+    return new Map<string, CampaignPromoResult>(
+      rows.map((r) => [
+        r.id,
+        {
+          name: r.name,
+          code: r.code,
+          days: PROMO_SMS_ATTRIBUTION_DAYS,
+          customers: r.customers,
+          orders: r.orders,
+          revenue: Number(r.revenue) || 0,
+        },
+      ]),
+    );
   }
 
   async cancelCampaign(companyId: string, id: string) {

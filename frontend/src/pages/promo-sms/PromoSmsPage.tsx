@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Circle, Hourglass, MessageSquareText, Plus } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Check, Circle, Hourglass, MessageSquareText, Plus } from 'lucide-react';
 import { EmptyState, InfoCallout, LoadingState, PageHeader } from '@/components/common';
 import { promoSmsEmptyScene } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   segmentTabsCountBadge,
   segmentTabsList,
@@ -13,7 +11,7 @@ import {
   segmentTabsTrigger,
 } from '@/components/common/segment-tabs';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useFormatDate, useTranslation } from '@/i18n';
+import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { tashkentDateKey } from '@/modules/announcements';
@@ -22,15 +20,15 @@ import {
   usePromoSmsCampaigns,
   usePromoSmsOverview,
   usePromoSmsTemplates,
-  type PromoSmsCampaign,
+  type PromoSmsOverview,
 } from '@/modules/promo-sms';
-import { CampaignStatusBadge, useAudienceLabel } from './promo-sms-parts';
+import { PromoSmsCampaigns } from './PromoSmsCampaigns';
 import { PromoSmsRulesTab } from './PromoSmsRulesTab';
 import { PromoSmsTemplatesTab } from './PromoSmsTemplatesTab';
 import { promoSmsLeft } from './promo-sms-money';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
 import { useSmsPaidReturn } from '@/modules/sms-balance';
-import { PromoSmsStatusStrip } from './PromoSmsStatus';
+import { ConsentGrowSheet, PromoSmsStatusStrip } from './PromoSmsStatus';
 
 /**
  * «SMS xabarnoma» — ikki bo'lim: TARQATMALAR (yuborilgan va rejadagi) va
@@ -73,10 +71,14 @@ export function PromoSmsPage() {
     .filter((c) => c.cost == null && (c.status === 'sending' || c.status === 'sent'))
     .reduce((sum, c) => sum + (c.reserved ?? 0), 0);
   const hasCampaigns = (campaigns.data?.length ?? 0) > 0;
+  // Hali birortasi ketmagan (faqat rejada) — «0 ta SMS, sarf 0 so'm» hech narsa demaydi.
+  const hasStarted = (campaigns.data ?? []).some((c) => c.startedAt);
   const smsLeft = promoSmsLeft(o);
   const texts = templates.data ?? [];
   const approved = texts.filter((x) => x.moderation === 'approved' && !x.stale).length;
   const canSend = !off && approved > 0 && o?.rulesAccepted !== false;
+  // Faqat «Jo'natmalar» da: «Matnlar» ning o'z yashil tugmasi bor, «Qoidalar» esa
+  // o'qish uchun — ikkita asosiy tugma yonma-yon turardi (2026-12-23).
   // Sarlavhadagi tugma faqat jo'natmalar bor va yuborish mumkin bo'lganda: bo'sh
   // sahifada keyingi to'g'ri qadamni «3 qadam» kartasi o'zi aytadi (takror tugma yo'q).
   const setupInput = {
@@ -96,7 +98,7 @@ export function PromoSmsPage() {
         title={t('smsCampaigns.pageTitle')}
         description={t('smsCampaigns.pageSubtitle')}
         icon={MessageSquareText}
-        primary={hasCampaigns && canSend ? { label: t('smsCampaigns.new'), shortLabel: t('common.actions.new'), icon: Plus, to: '/promo-sms/new' } : null}
+        primary={tab === 'campaigns' && hasCampaigns && canSend ? { label: t('smsCampaigns.new'), shortLabel: t('common.actions.new'), icon: Plus, to: '/promo-sms/new' } : null}
       />
 
       {off ? <InfoCallout tone="warning">{t('smsCampaigns.off')}</InfoCallout> : null}
@@ -129,7 +131,7 @@ export function PromoSmsPage() {
       ) : (
         <>
           {o?.available ? (
-            <PromoSmsStatusStrip o={o} month={hasCampaigns ? { delivered: deliveredThisMonth, spent: spentThisMonth, held: heldThisMonth } : null} />
+            <PromoSmsStatusStrip o={o} month={hasStarted ? { delivered: deliveredThisMonth, spent: spentThisMonth, held: heldThisMonth } : null} />
           ) : null}
           {campaigns.isLoading ? (
             <LoadingState />
@@ -140,101 +142,16 @@ export function PromoSmsPage() {
               description={setupHint(setupStage(setupInput))}
               action={
                 off ? undefined : (
-                  <SetupSteps {...setupInput} rulesBy={o?.rulesAcceptedByName ?? null} />
+                  <SetupSteps {...setupInput} rulesBy={o?.rulesAcceptedByName ?? null} overview={o} />
                 )
               }
             />
           ) : (
-            <Card className="overflow-hidden">
-              <Table phone="cards" phoneHideEmpty>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-72 pl-5">{t('smsCampaigns.textLabel')}</TableHead>
-                    <TableHead className="w-32">{t('smsCampaigns.cols.when')}</TableHead>
-                    <TableHead className="w-36">{t('smsCampaigns.cols.audience')}</TableHead>
-                    <TableHead className="w-16 text-right">{t('smsCampaigns.cols.people')}</TableHead>
-                    <TableHead className="w-44">{t('smsCampaigns.cols.result')}</TableHead>
-                    <TableHead className="w-32 text-right">{t('smsCampaigns.cols.price')}</TableHead>
-                    <TableHead className="w-36">{t('smsCampaigns.templates.col.status')}</TableHead>
-                    <TableHead className="w-10" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {campaigns.data.map((c) => (
-                    <CampaignRow key={c.id} c={c} />
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
+            <PromoSmsCampaigns campaigns={campaigns.data} />
           )}
         </>
       )}
     </div>
-  );
-}
-
-/**
- * Jo'natmalar ro'yxati qatori (owner 2026-12-06 maketi): sana, guruh va
- * odamlar soni matn ostida bir qatorda; natija so'z bilan («2 tasiga yetdi»),
- * «yetdi / ketdi» kasri tushunarsiz edi. Yakuniy narx hali aniqlanmagan
- * bo'lsa summa ostida «ushlab turilibdi» — «~» belgisi hech narsa aytmasdi.
- */
-function CampaignRow({ c }: { c: PromoSmsCampaign }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { formatDateTime } = useFormatDate();
-  const audienceLabel = useAudienceLabel();
-  const when = c.status === 'scheduled' ? c.sendAt : (c.startedAt ?? c.sendAt);
-  const sentOrSending = c.status === 'sending' || c.status === 'sent';
-  const pct = c.sent > 0 ? Math.min(100, Math.round((c.delivered / c.sent) * 100)) : 0;
-  const people = sentOrSending ? c.sent : c.total;
-
-  return (
-    <TableRow className="group cursor-pointer" onClick={() => navigate(`/promo-sms/${c.id}`)}>
-      <TableCell className="py-3.5 pl-5">
-        <Link to={`/promo-sms/${c.id}`} className="whitespace-normal break-words text-sm font-medium leading-snug group-hover:text-primary">
-          {c.text}
-        </Link>
-      </TableCell>
-      {/* Har ma'lumot o'z ustunida (owner 2026-12-06: matn ostiga tiqilgan
-          «sana · kimga · N kishi» qatori chalkash edi). */}
-      <TableCell className="whitespace-normal text-sm tabular-nums">{when ? formatDateTime(when) : '—'}</TableCell>
-      <TableCell className="whitespace-normal text-sm">{audienceLabel(c.audience)}</TableCell>
-      <TableCell className="text-right text-sm tabular-nums">{people > 0 ? formatNumber(people) : '—'}</TableCell>
-      <TableCell>
-        {sentOrSending && c.sent > 0 ? (
-          <div className="space-y-1.5">
-            <p className="whitespace-nowrap text-sm">
-              <span className="font-medium">{t('smsCampaigns.list.delivered', { count: c.delivered })}</span>
-              <span className="text-muted-foreground"> ({pct}%)</span>
-            </p>
-            <div className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-            </div>
-          </div>
-        ) : (
-          <span className="text-sm text-muted-foreground">—</span>
-        )}
-      </TableCell>
-      <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">
-        {c.cost != null ? (
-          <span className="font-medium">{formatMoney(c.cost)}</span>
-        ) : c.reserved > 0 ? (
-          <>
-            <span className="block font-medium">{formatMoney(c.reserved)}</span>
-            <span className="text-xs text-amber-700 dark:text-amber-400">{t('smsCampaigns.list.held')}</span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        )}
-      </TableCell>
-      <TableCell className="whitespace-nowrap">
-        <CampaignStatusBadge c={c} withReason />
-      </TableCell>
-      <TableCell>
-        <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
-      </TableCell>
-    </TableRow>
   );
 }
 
@@ -258,9 +175,14 @@ function setupStage(s: SetupInput): SetupStage {
  * BITTA asosiy tugma (keyingi to'g'ri qadam). Rejected (2026-11-30, rahbar):
  * nol raqamli kartalar va matn yo'q bo'lsa ham bosiladigan «Yangi SMS jo'natma».
  */
-function SetupSteps(p: SetupInput & { rulesBy: string | null }) {
+function SetupSteps(p: SetupInput & { rulesBy: string | null; overview: PromoSmsOverview | undefined }) {
   const { t } = useTranslation();
+  const [grow, setGrow] = useState(false);
   const stage = setupStage(p);
+  // Rozi mijoz bo'lmasa «hammasiga yetadimi» degan savolning o'zi yo'q: ilgari
+  // balansda pul bo'lsa ham «rozilarning hammasiga yetmaydi» derdi (2026-12-23).
+  const nobody = p.consented === 0;
+  const balanceDone = nobody ? p.smsLeft > 0 : p.smsLeft >= p.consented;
   const rows: { key: string; done: boolean; wait?: boolean; label: string; note?: string; to?: string; go?: string }[] = [
     {
       key: 'rules',
@@ -291,17 +213,26 @@ function SetupSteps(p: SetupInput & { rulesBy: string | null }) {
           ? t('smsCampaigns.setup.consentDone', { count: p.consented })
           : t('smsCampaigns.setup.consent'),
       note: p.consented > 0 ? undefined : t('smsCampaigns.setup.consentHint'),
+      to: 'grow',
+      go: t('smsCampaigns.hub.grow.title'),
     },
     {
       key: 'balance',
-      done: p.consented > 0 && p.smsLeft >= p.consented,
-      label: t(
-        p.consented > 0 && p.smsLeft >= p.consented ? 'smsCampaigns.hub.setupBalanceDone' : 'smsCampaigns.hub.setupBalance',
-        { count: formatNumber(p.smsLeft) },
-      ),
+      done: balanceDone,
+      label:
+        nobody && !balanceDone
+          ? t('smsCampaigns.hub.goBalance')
+          : t(
+              nobody
+                ? 'smsCampaigns.hub.setupBalanceHas'
+                : balanceDone
+                  ? 'smsCampaigns.hub.setupBalanceDone'
+                  : 'smsCampaigns.hub.setupBalance',
+              { count: formatNumber(p.smsLeft) },
+            ),
       // Nega yetmaydi — balansning bir qismi buyurtma SMS'lariga qoladi.
       note:
-        p.keep > 0 && !(p.consented > 0 && p.smsLeft >= p.consented)
+        p.keep > 0 && !balanceDone
           ? t('smsCampaigns.hub.status.keep', { keep: formatMoney(p.keep) })
           : undefined,
       to: 'topup',
@@ -341,12 +272,15 @@ function SetupSteps(p: SetupInput & { rulesBy: string | null }) {
         ) : next?.key === 'balance' ? (
           // To'ldirish shu yerda ochiladi — «Obuna» ga olib ketmaydi (2026-12-06).
           <SmsBalanceActions primaryLabel={next.go} />
+        ) : next?.key === 'consent' ? (
+          <Button onClick={() => setGrow(true)}>{next.go}</Button>
         ) : next ? (
           <Button asChild>
             <Link to={next.to!}>{next.go}</Link>
           </Button>
         ) : null}
       </div>
+      {p.overview ? <ConsentGrowSheet open={grow} onOpenChange={setGrow} o={p.overview} /> : null}
     </div>
   );
 }

@@ -24,7 +24,7 @@ service path are in [../eskiz-sms-rules.md](../eskiz-sms-rules.md). Rationale:
   goes through them.
 - The customer can switch it off in the cabinet «Profil» (`POST /customer-app/profile/promo-sms`) and
   staff on the customer card «⋯» («SMS yubormaslik»; the trace is `opted_out`). The count of consenting
-  customers is on the «SMS xabarnoma» page («Rozi mijozlar»; the by-source split left «Sozlamalar» on
+  customers is on the «SMS xabarnoma» page («SMS olishga rozi»; the by-source split left «Sozlamalar» on
   2026-12-05).
 - **Where consent is asked** (2026-11-30, agreed with the owner):
   1. In the bot after a HIGH rating, one question «Ha, yuboring / Kerak emas» (`psc:` callback, `bot`),
@@ -251,7 +251,7 @@ Mailchimp/Brevo pattern):
   - A blacklisted customer (`isBlacklisted`) gets NO promo SMS even with consent (owner's decision,
     2026-11-30). Rejected: leave it to the owner to pick the audience — one forgotten filter sends a
     promo to someone the company refuses to serve.
-  - The «SMS xabarnoma» page card «Rozi mijozlar» is the plain consent count; the exact
+  - The «SMS xabarnoma» page fact «SMS olishga rozi» is the plain consent count; the exact
     recipient count (30-day cap applied) is on the new-distribution form.
   - The form blocks a time already passed today (the server would silently send «now») and when SMS
     is off; «N days» also takes any number 7–730, not only the quick picks.
@@ -296,13 +296,14 @@ Mailchimp/Brevo pattern):
 Complaint: «hammasi har xil joyda» — the page did not show the balance before the first send, one balance
 read «≈ 67 aksiya SMS'i» here and «≈ 245 ta SMS» in settings, the top-up link led to a page without a top-up,
 and the rules were one 11-item list.
-- **Status row, ALWAYS** (`PromoSmsStatusStrip`): balance in promo SMS (`promoSmsLeft` = `spendable` /
-  `partCost`, the same number as the send form), the price of one part, «free plan SMS are for order messages
-  only» and the kept service reserve, «To'ldirish» → `PROMO_TOPUP_URL`; consented with sources and
-  «Ko'paytirish» (a sheet: Kabinet link + QR via `KabinetLinkRow`, bot, staff, each with its count). «Shu oy»
-  (delivered + spent) only once there is a campaign — the 2026-11-30 rejection of zero tiles stands.
+- **Status row, ALWAYS** (`PromoSmsStatusStrip`; layout since 2026-12-23 in [sms-money-screens](sms-money-screens.md)):
+  the balance in promo SMS (`promoSmsLeft` = `spendable` / `partCost`, the same number as the send form), consented
+  with sources and «Ko'paytirish» (a sheet: Kabinet link + QR via `KabinetLinkRow`, bot, staff, each with its
+  count). «Shu oy» only once a campaign has started — the 2026-11-30 rejection of zero tiles stands.
 - **Setup has 4 steps**: rules → approved text → consent → balance (`setupStage` `balance`: `promoSmsLeft`
-  below the consented count; the button opens the top-up).
+  below the consented count; the button opens the top-up). With nobody consented the balance step only says what
+  the balance covers (before 2026-12-23 it claimed «rozilarning hammasiga yetmaydi» with money on the balance),
+  and the button of the consent step opens the `ConsentGrowSheet`.
 - **Rules tab is one column** (owner 2026-12-06 rejected two side-by-side columns — «ikki qator»), in reading
   order: «Tizim o'zi cheklaydi» (`PromoSmsLimitsList` — only what the server enforces:
   consent, 09–18, 2 per 30 days, Eskiz approval, currency, balance) and the legal list (collapsed rows, same
@@ -318,8 +319,7 @@ and the rules were one 11-item list.
 The first status row was rejected as «tartibsiz» (money smaller than the count beside it, a green «≈ 0», two-line
 grey text in cards, mixed button styles, unequal widths) and «To'ldirish va tarix» jumped to the «Obuna» tab
 («hamma narsa chalkash»). Now:
-- `PromoSmsStatusStrip` tiles are equal, every value the same size, ONE hint line, one small outline action top
-  right; the promo count is red only when it does not cover the consented. Free-SMS / reserve note sits in the (i).
+- Every value the same size, one small outline action top right (still true in the 2026-12-23 layout).
 - **Top-up and history open in place** (`SmsBalanceActions`: the same `SmsTopupDialog` and `SmsBalanceLedger` as
   «Obuna»), on the promo page, its setup step, the send form and the «SMS» section. With online top-up off
   the button opens a panel that says «Cleanet bilan bog'laning». Click returns to the tab it started on
