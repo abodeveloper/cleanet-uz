@@ -125,14 +125,12 @@ export function PageHeader({
               {help ? <span className="-mx-2 -my-1.5 sm:hidden">{help(true)}</span> : null}
             </div>
           )}
-          {/* Telefonda ham ko'rinadi (foydalanuvchi so'ragan) — lekin ko'pi
-              bilan UCH qator (ikkitasi gapni yarmida kesardi): uzun izoh sarlavhani cho'zib, ishni pastga
-              surmasin; to'liq matn `title` da. */}
+          {/* Telefonda ham TO'LIQ ko'rinadi: qatorlar soni cheklanganda gap
+              yarmida kesilardi, `title` esa barmoqqa ochilmaydi (2026-12-23). */}
           {subtitle && (
             <p
-              title={subtitle}
               className={cn(
-                "text-[13px] leading-snug text-muted-foreground max-sm:line-clamp-3 sm:text-sm",
+                "text-[13px] leading-snug text-muted-foreground sm:text-sm",
                 !back && "mt-0.5",
                 compact && "max-sm:hidden",
               )}
@@ -156,7 +154,7 @@ export function PageHeader({
       ) : null}
       {/* Tugma yonida izohga tor joy qolib kesilardi — telefonda to'liq qatorda. */}
       {compact && subtitle ? (
-        <p className="line-clamp-3 w-full text-[13px] leading-snug text-muted-foreground sm:hidden">{subtitle}</p>
+        <p className="w-full text-[13px] leading-snug text-muted-foreground sm:hidden">{subtitle}</p>
       ) : null}
       {compact && meta ? (
         <p className="w-full text-[11px] leading-4 text-muted-foreground/80 sm:hidden">{meta}</p>

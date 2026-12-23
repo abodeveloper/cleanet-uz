@@ -277,13 +277,13 @@ export function OrderBadges({
         <Badge
           variant={isCancelled ? "outline" : "danger"}
           className={cn(
-            "min-w-0 max-w-full gap-1",
+            // Sabab — ishchi o'qishi kerak bo'lgan gap: kesilmaydi, qatorga tushadi.
+            "min-w-0 max-w-full gap-1 whitespace-normal rounded-xl text-left",
             isCancelled && "text-muted-foreground",
           )}
-          title={reason?.trim() || undefined}
         >
           <TriangleAlert className={cn("size-3 shrink-0", muted)} />
-          <span className="truncate">
+          <span className="min-w-0 break-words">
             {t("orderUrgent.badge")}
             {reason?.trim() ? ` — ${reason.trim()}` : ""}
           </span>
@@ -549,7 +549,7 @@ function DispatchStep({
       <div className="min-w-0">
         <span
           className={cn(
-            "block truncate text-xs font-medium leading-tight",
+            "block text-xs font-medium leading-tight",
             done
               ? "text-emerald-900 dark:text-emerald-100"
               : active

@@ -63,7 +63,7 @@ export function TelephonyCallsTable({ calls, rowOffset }: Props) {
     useAuthStore((s) => s.user?.role) === 'company_admin';
 
   return (
-    <Table>
+    <Table phone="cards" phoneHideEmpty>
       <TableHeader>
         <TableRow>
           <TableIndexHead />

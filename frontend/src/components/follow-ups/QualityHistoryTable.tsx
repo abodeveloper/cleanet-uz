@@ -56,7 +56,7 @@ export function QualityHistoryTable({
   const { formatDateTime } = useFormatDate();
 
   return (
-    <Table>
+    <Table phone="cards" phoneHideEmpty>
       <TableHeader>
         <TableRow>
           <TableIndexHead />

@@ -67,7 +67,7 @@ export function CampaignRecipients({ id, live }: { id: string; live: boolean }) 
           // Jadval — ism, telefon, holat, vaqt/sabab alohida ustunda (owner
           // 2026-12-06: bir qatorga tiqilgan ro'yxat «chiroyli emas»).
           <div className="table-scroll rounded-xl border">
-            <Table>
+            <Table phone="cards" phoneHideEmpty>
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">{t(`${R}.col.name`)}</TableHead>

@@ -54,7 +54,7 @@ export function InsightsSummaryCard() {
             {t('insights.summary.sub')}
           </p>
         </div>
-        <Button asChild size="sm" variant="ghost" className="shrink-0">
+        <Button asChild size="sm" variant="ghost" className="shrink-0 max-sm:hidden">
           <Link to="/insights">
             {t('insights.summary.more')}
             <ChevronRight className="size-4" />
@@ -76,7 +76,7 @@ export function InsightsSummaryCard() {
                   className={cn('mt-1.5 size-2 shrink-0 rounded-full', ft.dot)}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 text-sm font-medium">
+                  <span className="block text-sm font-medium">
                     {f.title}
                   </span>
                   <FindingMeta finding={f} />
@@ -99,14 +99,20 @@ export function InsightsSummaryCard() {
         })}
       </ul>
 
-      {findings.length > SHOWN && (
-        <Link
-          to="/insights"
-          className="block border-t border-border px-4 py-2 text-xs text-muted-foreground hover:text-foreground"
-        >
-          {t('insights.summary.andMore', { count: findings.length - SHOWN })}
-        </Link>
-      )}
+      {/* Telefonda «Tahlil» tugmasi sarlavhani to'rt qatorga siqardi — u yerda
+          shu pastki qator uning o'rnini bosadi. */}
+      <Link
+        to="/insights"
+        className={cn(
+          'flex items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground',
+          findings.length <= SHOWN && 'sm:hidden',
+        )}
+      >
+        {findings.length > SHOWN
+          ? t('insights.summary.andMore', { count: findings.length - SHOWN })
+          : t('insights.summary.more')}
+        <ChevronRight className="size-4 shrink-0 sm:hidden" />
+      </Link>
     </Card>
   );
 }

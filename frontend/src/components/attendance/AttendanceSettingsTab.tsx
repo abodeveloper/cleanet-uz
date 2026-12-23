@@ -935,7 +935,7 @@ export function AttendanceSettingsTab() {
               {t('attendance.settings.staffEmpty')}
             </p>
           ) : (
-          <Table>
+          <Table phone="cards" phoneHideEmpty>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('attendance.columns.employee')}</TableHead>

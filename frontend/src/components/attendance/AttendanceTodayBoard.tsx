@@ -548,7 +548,7 @@ export function AttendanceTodayBoard() {
       ) : (
         <Card>
           <CardContent className="p-0">
-            <Table>
+            <Table phone="cards" phoneHideEmpty>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('attendance.columns.employee')}</TableHead>

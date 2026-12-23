@@ -1098,8 +1098,9 @@ export function OrderDetailPage() {
                 title={
                   <>
                     {t("orderDetail.titleWord")}{" "}
-                    <span className="font-mono tabular-nums text-primary">
-                      № {order.orderNumber}
+                    {/* `font-mono` emas: undagi keng «№» oldidagi so'zga yopishardi. */}
+                    <span className="whitespace-nowrap tabular-nums text-primary">
+                      №&nbsp;{order.orderNumber}
                     </span>
                   </>
                 }

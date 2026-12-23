@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { MetricHint } from '@/pages/dashboard/_components/MetricHint';
+import { HintedLabel } from '@/components/common/HintedLabel';
 
 export type SummaryTone =
   | 'green'
@@ -78,24 +78,9 @@ export function FinanceSummaryCard({
           </div>
           {/* Tor katakda matn ikonka OSTIGA tushadi: «2 877 280 s / o'm» bo'linardi. */}
           <div className={cn('min-w-0 flex-1', bare && 'basis-32')}>
-            <div className="flex min-w-0 items-center gap-1">
-              <span
-                className={cn(
-                  'min-w-0 text-xs font-medium text-muted-foreground',
-                  // Tor katakda («Sentabr 2026: ishlab topildi») kesilgan
-                  // yorliq o'qilmasdi — ramkasiz variantda ikki qatorga
-                  // chiqadi, odatiy kartada esa avvalgidek bitta qator.
-                  bare ? 'line-clamp-2 leading-snug' : 'truncate',
-                )}
-              >
-                {label}
-              </span>
-              {hint ? (
-                <span className="inline-flex shrink-0">
-                  <MetricHint text={hint} />
-                </span>
-              ) : null}
-            </div>
+            <p className="break-words text-xs font-medium leading-snug text-muted-foreground">
+              <HintedLabel label={label} hint={hint} />
+            </p>
             <p
               className={cn(
                 'mt-1 break-words leading-snug tabular-nums tracking-tight',

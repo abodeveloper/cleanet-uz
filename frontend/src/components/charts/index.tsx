@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/card";
 import { cn, formatCompactNumber } from "@/lib/utils";
 import { CHART_PALETTE, SERIES, SERIES_HEX } from "./palette";
-import { MetricHint } from "@/pages/dashboard/_components/MetricHint";
+import { HintedLabel } from "@/components/common/HintedLabel";
 import { useTranslation } from "@/i18n";
 
 // ─── O'sish "pill" (FinanceSummaryCard footer'i uchun) ────────
@@ -109,10 +109,9 @@ export function ChartCard({
     >
       <CardHeader className="flex-row items-start justify-between gap-2 space-y-0 pb-3">
         <div className="min-w-0 space-y-0.5">
-          <div className="flex items-center gap-1.5">
-            <CardTitle className="text-sm font-semibold">{title}</CardTitle>
-            {hint ? <MetricHint text={hint} /> : null}
-          </div>
+          <CardTitle className="text-sm font-semibold">
+            <HintedLabel label={title} hint={hint} />
+          </CardTitle>
           {subtitle && (
             <CardDescription className="text-xs">{subtitle}</CardDescription>
           )}

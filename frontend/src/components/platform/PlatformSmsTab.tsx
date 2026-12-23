@@ -19,7 +19,7 @@ import {
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { appToast } from '@/lib/app-toast';
-import { ConfirmDialog, DetailSection, HintTooltip, InfoCallout, LoadingState } from '@/components/common';
+import { ConfirmDialog, DetailSection, HintTooltip, HintedLabel, InfoCallout, LoadingState } from '@/components/common';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { useEskizHealth, useSmsPriceCheck } from '@/modules/sms-balance';
 import { Badge } from '@/components/ui/badge';
@@ -369,8 +369,9 @@ function SmsMoneyCard({ settings }: { settings: Settings }) {
                 aria-label={t('smsBalance.platform.enabled')}
                 onCheckedChange={(v) => update.mutate({ smsTopupEnabled: v })}
               />
-              {t('smsBalance.platform.enabled')}
-              <InfoHint label={t('smsBalance.platform.enabledHint')} />
+              <span>
+                <HintedLabel label={t('smsBalance.platform.enabled')} hint={t('smsBalance.platform.enabledHint')} />
+              </span>
             </label>
           </div>
         </MoneyGroup>
@@ -440,9 +441,8 @@ function MoneyField({
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="flex items-center gap-1.5 text-sm font-medium" htmlFor={id}>
-        {label}
-        <InfoHint label={hint} />
+      <label className="block text-sm font-medium" htmlFor={id}>
+        <HintedLabel label={label} hint={hint} />
       </label>
       <div className="relative">
         {/* Matn maydoni: «100 000» bo'shliq bilan o'qiladi (number input
@@ -526,10 +526,7 @@ function SmsConnectCard({
     <DetailSection
       icon={Plug}
       title={
-        <span className="flex items-center gap-1.5">
-          {t(`${P}.connectTitle`)}
-          <InfoHint label={t(`${P}.connectHint`)} />
-        </span>
+        <HintedLabel label={t(`${P}.connectTitle`)} hint={t(`${P}.connectHint`)} />
       }
       description={t(`${P}.connectShort`)}
     >
@@ -607,9 +604,8 @@ function SmsConnectCard({
 function ConnectField({ id, label, hint, children }: { id: string; label: string; hint: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label className="flex items-center gap-1.5 text-sm font-medium" htmlFor={id}>
-        {label}
-        <InfoHint label={hint} />
+      <label className="block text-sm font-medium" htmlFor={id}>
+        <HintedLabel label={label} hint={hint} />
       </label>
       {children}
     </div>

@@ -130,6 +130,7 @@ Put a new card into the section of ITS topic, not at the end of the list.
 `components/common/HintTooltip.tsx` says on hover what the button does («Ochish»,
 «Yig'ish», «Nuqson rasmi»). The browser `title` is late and unstyled; `aria-label`
 alone is for screen readers only. KEEP `aria-label` too (mobile/keyboard). No guard.
+A label with an explanation is not this: use `HintedLabel` (`ui/phone.md`).
 
 ## `DetailPage`: ONE template for record pages
 

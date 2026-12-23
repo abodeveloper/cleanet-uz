@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { MetricTone } from './MetricCard';
-import { MetricHint } from './MetricHint';
+import { HintedLabel } from '@/components/common/HintedLabel';
 
 const toneClasses: Record<MetricTone, string> = {
   default: 'bg-muted text-muted-foreground',
@@ -61,18 +61,15 @@ export function AttentionCard({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1">
-              <p className="min-w-0 text-xs font-medium leading-5 text-muted-foreground max-sm:line-clamp-3 sm:truncate">
-                {label}
-              </p>
-              {hint ? <MetricHint text={hint} /> : null}
-            </div>
+            <p className="break-words text-xs font-medium leading-5 text-muted-foreground">
+              <HintedLabel label={label} hint={hint} />
+            </p>
             {settled ? (
-              <p className="mt-0.5 truncate text-sm font-medium text-emerald-600 dark:text-emerald-400">
+              <p className="mt-0.5 break-words text-sm font-medium leading-snug text-emerald-600 dark:text-emerald-400">
                 {emptyLabel ?? '—'}
               </p>
             ) : (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 <span className="text-base font-semibold tabular-nums tracking-tight text-foreground">
                   {count}
                 </span>

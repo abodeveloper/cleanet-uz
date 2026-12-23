@@ -2,7 +2,7 @@
 
 Applies to: `frontend/src/components/common/ListToolbar.tsx`, `frontend/src/components/common/FilterSheet.tsx`, `frontend/src/components/common/list-sort.ts`, `frontend/src/components/common/HeaderActions.tsx`, `frontend/src/components/orders/OrderPhoneCard.tsx`, `frontend/src/pages/tasks/TaskCardFooter.tsx`, `frontend/src/components/layout/HeaderUserMenu.tsx`, `frontend/src/index.css`
 Guard specs: none — check with `scripts/ui-check.mjs` (skill `ui-check`)
-Last verified: 2026-12-20
+Last verified: 2026-12-23
 
 ## Phone
 
@@ -45,6 +45,14 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   a full-width «Orqaga» button on forms.
 - `MetricCard` goes two per row, the label wraps
   and is never cut, an odd last card takes the full row.
+- A mark stays with its word (owner, 2026-12-23): «?» after a label or a star after a name is
+  glued to the LAST WORD with `HintedLabel` / `TextWithMark` (`components/common/HintedLabel.tsx`).
+  In its own flex column the mark flew to the card edge as soon as the label took two lines.
+  «?» also opens on a tap, and tooltips and menus keep a gap from the screen edge
+  (`collisionPadding`). Guard: `hinted-label.spec.ts`.
+- Text a person must read is not cut on phone (2026-12-23): page description, problem title,
+  urgent reason wrap to as many lines as needed, because `title` does not open on a tap.
+  A control next to a text goes to its own row when the text gets under ~100 px.
 - Filters open in ONE bottom sheet (`FilterSheet`, owner 2026-12-20): choices are visible
   buttons, the calendar opens only under «Boshqa oraliq», sorting is there too (`ListToolbar`
   `sort`, built with `listSort`; a card list has no header). A choice works at once, so the

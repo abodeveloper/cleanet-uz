@@ -209,7 +209,7 @@ export function WaiversAppliedTab() {
         onClearFilters={clearAll}
       >
         {(waivers, { rowOffset }) => (
-          <Table>
+          <Table phone="cards" phoneHideEmpty>
             <TableHeader>
               <TableRow>
                 <TableIndexHead />

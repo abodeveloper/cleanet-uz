@@ -256,7 +256,7 @@ export function PayrollPage() {
                 }
               />
             ) : (
-                <Table>
+                <Table phone="cards" phoneHideEmpty>
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t('payroll.history.period')}</TableHead>
@@ -383,7 +383,8 @@ function CurrentPeriodCard() {
           })}
         </span>
       </span>
-      <span className="ml-auto text-right">
+      {/* Telefonda summa pastki qatorda: yonida davr sanasi ikkiga bo'linardi. */}
+      <span className="text-right max-sm:order-last max-sm:flex max-sm:w-full max-sm:items-baseline max-sm:justify-between max-sm:border-t max-sm:border-border/60 max-sm:pt-2 sm:ml-auto">
         <span className="block text-xs text-muted-foreground">
           {t('payroll.history.current.soFar')}
         </span>

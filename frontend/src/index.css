@@ -388,7 +388,8 @@ body {
     right: 0.5rem;
   }
   .table-cards-tidy tbody tr:has(> td:last-child > button[aria-haspopup='menu']) {
-    & > td[data-cell='mark'] {
+    /* `:not` — «⋯» ning o'zi ham nomsiz ustun; usiz u ham chetdan surilib ketardi. */
+    & > td[data-cell='mark']:not(:has(> button[aria-haspopup='menu'])) {
       right: 3.25rem;
     }
     & > td[data-cell='title'] {

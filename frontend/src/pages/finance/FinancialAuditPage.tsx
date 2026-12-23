@@ -321,7 +321,7 @@ export function FinancialAuditPage() {
         onClearFilters={clearAll}
       >
         {(rows, { rowOffset }) => (
-          <Table>
+          <Table phone="cards" phoneHideEmpty>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-8" />

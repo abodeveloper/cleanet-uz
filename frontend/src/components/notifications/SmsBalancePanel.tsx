@@ -67,7 +67,7 @@ export function SmsBalanceLedger({
           <Table style={{ minWidth: 0 }}>
             <TableHeader>
               <TableRow>
-                <TableHead>{t('smsBalance.col.date')}</TableHead>
+                <TableHead className="max-sm:hidden">{t('smsBalance.col.date')}</TableHead>
                 <TableHead>{t('smsBalance.col.what')}</TableHead>
                 <TableHead className="text-right">{t('smsBalance.col.amount')}</TableHead>
               </TableRow>
@@ -83,10 +83,10 @@ export function SmsBalanceLedger({
                   <TableRow key={h.id}>
                     {/* Sana ikki qatorga tushishi mumkin: tor yon oynada bir qatorli
                         sana summani o'ngdan qirqib yuborardi («+20…»). */}
-                    <TableCell className="whitespace-normal text-sm text-muted-foreground">
+                    <TableCell className="whitespace-normal text-sm text-muted-foreground max-sm:hidden">
                       {formatDateTime(h.at)}
                     </TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell className="text-sm max-sm:pr-0">
                       <span className="flex items-center gap-2">
                         <Icon
                           className={cn('size-4 shrink-0', plus ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground')}
@@ -102,6 +102,8 @@ export function SmsBalanceLedger({
                           {held ? (
                             <span className="block text-xs text-muted-foreground">{t('smsBalance.kindHints.held')}</span>
                           ) : null}
+                          {/* Telefonda sana alohida ustunda to'rt qatorga siqilardi. */}
+                          <span className="block text-xs text-muted-foreground sm:hidden">{formatDateTime(h.at)}</span>
                         </span>
                       </span>
                     </TableCell>
