@@ -24,7 +24,7 @@ import {
   type WorkshopStaff,
 } from './workshop-team';
 
-type Data = {
+export type WorkshopMineData = {
   companyId: string;
   now: Date;
   lines: { id: string; name: string }[];
@@ -59,6 +59,47 @@ type Doing = {
   count: number;
 };
 
+/** Bo'lim kaliti: id'si, `none` — bo'limsiz, `all` — bo'lim ochilmagan. */
+export const lineKeyOf = (
+  service: Parameters<typeof washLineOf>[0],
+  lines: { id: string; name: string }[],
+): string => (lines.length ? (washLineOf(service, lines)?.id ?? 'none') : 'all');
+
+/** Shu bo'limda kimga qaysi bosqichlar berilgan. */
+export function workerStepsIn(
+  data: Pick<WorkshopMineData, 'lines' | 'allStaff' | 'team' | 'catalog'>,
+  worker: WorkshopStaff,
+  lineKey: string,
+): ItemStep[] {
+  const { lines, allStaff, team } = data;
+  const lineIds = lines.map((l) => l.id);
+  const lineId = lineIds.includes(lineKey) ? lineKey : null;
+  const works = data.catalog
+    .filter((s) => lineKeyOf(s.service, lines) === lineKey)
+    .flatMap((s) =>
+      (s.service.addons ?? []).filter(
+        (a) =>
+          isWorkshopLeg(a.leg) &&
+          workDoers(
+            allStaff,
+            a,
+            { categoryKey: s.kindKey, washLineId: lineId },
+            lineIds,
+          ).includes(worker),
+      ),
+    );
+  return [
+    ...(works.some((w) => w.leg === 'before_wash')
+      ? (['before_work'] as const)
+      : []),
+    ...(team.covers(worker, 'wash', lineId) ? (['wash_queue'] as const) : []),
+    ...(works.some((w) => w.leg === 'after_wash')
+      ? (['after_work'] as const)
+      : []),
+    ...(team.covers(worker, 'pack', lineId) ? (['pack_queue'] as const) : []),
+  ];
+}
+
 /**
  * Xodimning bosh sahifasi: O'ZI ishlaydigan bo'limlarning ko'rsatkichlari,
  * ulardagi buyurtmalar va kim nima qilyapti (egasi, 2026-12-22: «bo'lim
@@ -72,13 +113,13 @@ type Doing = {
 export async function myWorkshop(
   manager: EntityManager,
   userId: string,
-  data: Data,
+  data: WorkshopMineData,
   boardOf: (lineId: string) => LineBoard,
 ) {
   const { lines, allStaff, items, team } = data;
   const lineIds = lines.map((l) => l.id);
   const keyOf = (service: Parameters<typeof washLineOf>[0]) =>
-    lines.length ? (washLineOf(service, lines)?.id ?? 'none') : 'all';
+    lineKeyOf(service, lines);
   const me = allStaff.find((w) => w.id === userId);
   if (!me) return { lines: [], orders: [], team: [] };
 
@@ -89,34 +130,8 @@ export async function myWorkshop(
   const waitingIds = new Set(waiting.map((w) => w.item.id));
   const handIds = new Set(hand.map((h) => h.item.id));
 
-  /** Shu bo'limda kimga qaysi bosqichlar berilgan. */
-  const stepsOf = (worker: WorkshopStaff, lineKey: string): ItemStep[] => {
-    const lineId = lineIds.includes(lineKey) ? lineKey : null;
-    const works = data.catalog
-      .filter((s) => keyOf(s.service) === lineKey)
-      .flatMap((s) =>
-        (s.service.addons ?? []).filter(
-          (a) =>
-            isWorkshopLeg(a.leg) &&
-            workDoers(
-              allStaff,
-              a,
-              { categoryKey: s.kindKey, washLineId: lineId },
-              lineIds,
-            ).includes(worker),
-        ),
-      );
-    return [
-      ...(works.some((w) => w.leg === 'before_wash')
-        ? (['before_work'] as const)
-        : []),
-      ...(team.covers(worker, 'wash', lineId) ? (['wash_queue'] as const) : []),
-      ...(works.some((w) => w.leg === 'after_wash')
-        ? (['after_work'] as const)
-        : []),
-      ...(team.covers(worker, 'pack', lineId) ? (['pack_queue'] as const) : []),
-    ];
-  };
+  const stepsOf = (worker: WorkshopStaff, lineKey: string) =>
+    workerStepsIn(data, worker, lineKey);
 
   const live = items.filter((e) => e.step);
   const busy = new Set(live.map((e) => keyOf(e.item.service)));

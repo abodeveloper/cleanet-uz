@@ -143,6 +143,7 @@ import { DryingStatus } from "./DryingStatus";
 import { WetTimeFooter } from "./DryingTime";
 import { dryingState, dryingTimeKey } from "./drying-state";
 import { ItemPathRow } from "./ItemPathRow";
+import { ItemPayRow } from "./ItemPayRow";
 import { StartReason } from "./StartReason";
 import { useNextJob } from "./useNextJob";
 
@@ -598,6 +599,21 @@ export function QueueItemCard({
     (isPackager &&
       item.itemStatus !== "washed" &&
       item.itemStatus !== "packaging");
+  // Navbatdagi buyumda — to'liq haq, boshlanganida — faqat o'z ulushi. Hamkasb
+  // yolg'iz ishlayotgan buyumda va tarixda chiqmaydi: u yerda tarif muzlagan.
+  const paySide = isPackager ? ("pack" as const) : ("wash" as const);
+  const inWork =
+    item.itemStatus === (isPackager ? "packaging" : "washing");
+  const myShare = (isPackager ? item.packagers : item.washers)?.find(
+    (w) => w.workerId === user?.id,
+  )?.share;
+  const payShare = isHistoryItem
+    ? null
+    : inWork
+      ? myShare == null
+        ? null
+        : Number(myShare)
+      : 1;
   // Ish jurnali yozuvi — amallar buyum ID si bilan (log.id emas).
   const actionItemId = item.orderItemId ?? item.id;
 
@@ -942,6 +958,13 @@ export function QueueItemCard({
             label={t("tasks.fields.dimensions")}
             value={formatItemMeasure(item, t)}
           />
+          {payShare != null ? (
+            <ItemPayRow
+              work={{ side: paySide, serviceId: item.serviceId }}
+              item={item}
+              share={payShare}
+            />
+          ) : null}
           {displayWashers.length ? (
             <>
               <InfoRow

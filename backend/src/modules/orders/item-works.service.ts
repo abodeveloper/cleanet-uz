@@ -317,6 +317,8 @@ export class ItemWorksService {
           startedAt: row?.startedAt ?? null,
           isStuck: stuck,
           usualMinutes: usual,
+          // Haq — faqat uni oladigan odamning o'ziga, xizmat birligiga.
+          ...(WORKER_ROLES.includes(user.role) ? { unitPay: work.pay ?? 0 } : {}),
           workerId: row?.workerId ?? null,
           workerName: row?.worker?.fullName ?? null,
         }),

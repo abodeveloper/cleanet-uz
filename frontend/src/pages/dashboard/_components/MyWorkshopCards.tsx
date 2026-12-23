@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, Droplets, Package, PackageCheck, Shirt, TriangleAlert, Wind, type LucideIcon } from 'lucide-react';
+import { Check, ChevronRight, Droplets, Package, PackageCheck, Shirt, TriangleAlert, Wind, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { UserAvatar } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useLabels, useTranslation } from '@/i18n';
 import { formatDateTimeShort } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
-import { workshopLinePath } from '@/modules/item-works';
+import { ABOUT_STEP, workshopLinePath } from '@/modules/item-works';
 import type { MyWorkshop, MyWorkshopLine, MyWorkshopOrder } from '@/modules/operations';
 import { formatShortId } from '@/modules/orders';
 import { HomeHeading } from './HomeHeading';
@@ -71,6 +71,13 @@ function LineCard({ line, legend }: { line: MyWorkshopLine; legend: boolean }) {
           {t('workerHome.legend')}
         </p>
       ) : null}
+      <Link
+        to={workshopLinePath(line.id, ABOUT_STEP)}
+        className="tap mt-3 flex items-center justify-between gap-3 border-t border-divider px-1 pt-3 text-sm font-medium hover:underline"
+      >
+        {t('workerHome.about')}
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      </Link>
     </div>
   );
 }

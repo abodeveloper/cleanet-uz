@@ -108,6 +108,7 @@ import {
   type ItemListData,
 } from './workshop-item-list';
 import { loadPlaceMap } from './workshop-places';
+import { workshopAbout } from './workshop-about';
 import { myWorkshop } from './workshop-mine';
 import { lineSignals, type SignalItem } from './workshop-signals';
 import {
@@ -1124,6 +1125,26 @@ export class OperationsService {
     return myWorkshop(this.itemRepo.manager, user.userId, data, (lineId) =>
       this.workshopView(data, lineId === 'all' ? undefined : lineId),
     );
+  }
+
+  /** Xodimning «Bo'lim haqida» sahifasi (`workshopAbout`). */
+  async getWorkshopAbout(user: AuthUser, lineId: string) {
+    const data = await this.workshopData();
+    const company = await this.itemRepo.manager.findOne(Company, {
+      where: { id: data.companyId },
+      select: [
+        'id',
+        'fieldRules',
+        'intakeLocations',
+        'dryingLocations',
+        'packagingRacks',
+        'placeAreas',
+        'washLines',
+      ],
+    });
+    const about = workshopAbout(data, company ?? {}, user.userId, lineId);
+    if (!about) throw new NotFoundException('Bo‘lim topilmadi');
+    return about;
   }
 
   /** «Umumiy → Tahlil»: bir hafta yakuni va bo'limlarning 30 kunlik odati. */

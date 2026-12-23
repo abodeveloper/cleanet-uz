@@ -114,4 +114,16 @@ export class OperationsController {
   getMyWorkshop(@CurrentUser() user: AuthUser) {
     return this.operationsService.getMyWorkshop(user);
   }
+
+  @Get('workshop/mine/:lineId/about')
+  @Roles(UserRole.WASHER, UserRole.PACKAGER)
+  @ApiOperation({
+    summary: '«Bo‘lim haqida»: buyumlar yo‘li, joylar va kim nima qiladi',
+  })
+  getWorkshopAbout(
+    @Param('lineId') lineId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.operationsService.getWorkshopAbout(user, lineId);
+  }
 }

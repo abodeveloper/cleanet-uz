@@ -14,6 +14,8 @@ export type {
   ForecastLine,
   LateReasonRow,
   MyWorkshop,
+  WorkshopAbout,
+  WorkshopAboutStep,
   MyWorkshopItem,
   MyWorkshopLine,
   MyWorkshopOrder,
@@ -61,6 +63,7 @@ export {
 export {
   useLogisticsOps,
   useMyWorkshop,
+  useWorkshopAbout,
   useWorkshopItem,
   useWorkshopItems,
   useWorkshopOps,

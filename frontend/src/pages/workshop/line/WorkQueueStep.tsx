@@ -21,6 +21,7 @@ import { dryingState, dryingTimeKey } from '@/pages/tasks/drying-state';
 import { DryingPlaceRow } from '@/pages/tasks/DryingPlace';
 import { DryingStatus } from '@/pages/tasks/DryingStatus';
 import { ItemPathRow } from '@/pages/tasks/ItemPathRow';
+import { ItemPayRow } from '@/pages/tasks/ItemPayRow';
 import { StartReason } from '@/pages/tasks/StartReason';
 import { TaskCardFooter } from '@/pages/tasks/TaskCardFooter';
 import { InfoPanel, InfoRow, OrderBadges, TaskCardOrderRef, TaskCardSubject } from '@/pages/tasks/taskCardParts';
@@ -194,6 +195,7 @@ export function WorkCard({
           ) : null}
           {done ? <InfoRow icon={CheckCircle2} iconTone="green" label={t('linePage.doneToday')} value={formatTimeOfDay(done.completedAt, locale)} /> : null}
           <InfoRow icon={Scale} label={t('itemWorks.amount')} value={size > 0 ? `${formatNumber(size)}\u00a0${serviceUnits[item.unitType]}` : null} />
+          {open && (mine || !open.startedAt) ? <ItemPayRow work={{ side: 'work', unitPay: open.unitPay ?? 0 }} item={item} /> : null}
           <InfoRow icon={Droplets} iconTone="blue" label={t('itemWorks.washedBy')} value={open?.washerNames?.join(', ') || null} />
           {/* Yuvilgan parda qabul joyida emas: quritishdagi joyi — o'zgartirsa ham
               bo'ladi; yozilmagan bo'lsa oxirgi ma'lum joyi alohida nom bilan. */}

@@ -93,7 +93,16 @@ export interface CompensationServiceRate {
   packRate?: number;
   companyPackRate?: number;
   packOverridden?: boolean;
+  /** Buyum turi, turi nomi va bo'limi — ro'yxatni guruhlash uchun. Eski serverda yo'q. */
+  kindKey?: string;
+  kindName?: string;
+  itemKind?: string;
+  variantName?: string | null;
+  washLineId?: string | null;
 }
+
+/** Yuvish bo'limi; `own` — xodim shu yerda yuvadi yoki qadoqlaydi. */
+export type RateLine = { id: string; name: string | null; own: boolean };
 
 /** Admin ko'rinishi: xizmat va rollar uchun tariflar. */
 export interface ServiceRateRow {
@@ -143,6 +152,8 @@ export interface CompensationPlan {
   /** Ikkala sex ishi: `rate` — yuvish, `packRate` — qadoqlash. Eski serverda yo'q. */
   dualLabor?: boolean;
   serviceRates?: CompensationServiceRate[];
+  /** Bo'limlar (bo'sh — bo'lim ochilmagan yoki tsex xodimi emas). */
+  rateLines?: RateLine[];
   /** Qo'shimcha ishlar haqi: «Dazmol: Parda». Haydovchida — uydagilari, donaga. */
   workRates?: { id: string; name: string; unitType: string; rate: number }[];
 }
