@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { keepNumbersTogether } from '@/modules/ai-assistant/answer-format';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Download } from 'lucide-react';
@@ -15,11 +15,7 @@ import {
 } from '@/modules/ai-assistant/answer-table';
 import { downloadExcelTable } from '@/lib/csv-export';
 import { labelContainsWords } from '@/modules/ai-assistant/label-match';
-import { loadChunk } from '@/lib/load-chunk';
 import { richUiBreak } from '@/modules/ai-assistant/smooth-text';
-
-/** OpenUI kutubxonasi faqat bloki bor javobda yuklanadi. */
-const RichUiView = lazy(() => loadChunk(() => import('./rich-ui/RichUiView')));
 
 /**
  * Javobdagi jadval: ixcham, eni sig'masa gorizontal suriladi; ostida
@@ -108,11 +104,9 @@ type Props = {
   children?: ReactNode;
   /** Matndan keyingi qism (grafik, amal, havolalar) uchun — yumshoq paydo bo'lish. */
   tailClassName?: string;
-  /** Vizual blok (OpenUI Lang, server tekshirgan) va matndagi joyi. */
-  ui?: string;
-  uiAt?: number;
-  /** Blokdagi tugma — chatga savol yuboradi. */
-  onAsk?: (text: string) => void;
+  /** Vizual blok (`RichUiSlot`) va matndagi joyi. */
+  block?: ReactNode;
+  blockAt?: number;
 };
 
 const HREF_NAV_KEY: Record<string, string> = {
@@ -386,19 +380,18 @@ export function AssistantMessageBody({
   onNavigate,
   children,
   tailClassName,
-  ui,
-  uiAt,
-  onAsk,
+  block,
+  blockAt,
 }: Props) {
   // Blok matnning o'rtasida turadi: matn shu joyda ikkiga bo'linadi.
-  const at = ui ? richUiBreak(raw, uiAt) : raw.length;
+  const at = block ? richUiBreak(raw, blockAt) : raw.length;
   const text = useMemo(() => keepNumbersTogether(raw), [raw]);
   const head = useMemo(() => keepNumbersTogether(raw.slice(0, at)), [raw, at]);
   const tail = useMemo(() => keepNumbersTogether(raw.slice(at)), [raw, at]);
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
   const headBlocks = parseBlocks(head);
-  const tailBlocks = ui ? parseBlocks(tail) : [];
+  const tailBlocks = block ? parseBlocks(tail) : [];
 
   // Nom avval menyudan olinadi — statik xarita hamma sahifani qamramaydi
   // (masalan «/users», «/payroll»), aks holda nom o‘rniga yo‘l ko‘rinardi.
@@ -568,11 +561,7 @@ export function AssistantMessageBody({
       {/* Matn o'lchami va oralig'i ChatGPT/Claude kabi: 14 px, keng qator. */}
       <div className="space-y-3 text-[14px] leading-[1.65] text-foreground">
         {renderBlocks(headBlocks, 'h')}
-        {ui ? (
-          <Suspense fallback={<div className="h-24 animate-pulse rounded-lg bg-muted/50" />}>
-            <RichUiView ui={ui} onAsk={onAsk} onNavigate={onNavigate} />
-          </Suspense>
-        ) : null}
+        {block ? <div key="block">{block}</div> : null}
         {renderBlocks(tailBlocks, 't')}
       </div>
 

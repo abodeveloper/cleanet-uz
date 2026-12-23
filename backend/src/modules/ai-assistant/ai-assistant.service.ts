@@ -67,15 +67,13 @@ import { humanizeCodes, percentComma } from './tools/assistant-answer-codes';
 import {
   dropPhantomChartLines,
   pickServerCharts,
-  requestedChartKind,
 } from './tools/assistant-charts';
-import { RICH_UI_RULE } from './tools/assistant-rich-ui-prompt';
 import {
-  checkRichUi,
-  extractRichUi,
-  mergeServerCharts,
-  takeSentinel,
-} from './tools/assistant-rich-ui';
+  answerVisual,
+  streamWithVisual,
+} from './tools/assistant-answer-visual';
+import { RICH_UI_RULE } from './tools/assistant-rich-ui-prompt';
+import { extractRichUi, takeSentinel } from './tools/assistant-rich-ui';
 import {
   isGuideOnlyQuestion,
   needsLiveData,
@@ -138,6 +136,8 @@ type AnswerContext = {
   availablePages: ReturnType<typeof resolveAvailablePages>;
   progress: AssistantProgress;
   answerStream: AssistantAnswerStream | undefined;
+  /** Shu paytgacha olingan natijalar — oqimdagi blok shular bilan tekshiriladi. */
+  liveResults: AssistantToolResult[];
   askStarted: number;
   /** Foydalanuvchi «To'xtatish» ni bosdi yoki sahifani yopdi. */
   signal?: AbortSignal;
@@ -284,6 +284,7 @@ export class AiAssistantService {
         dataTools: [],
         links: cached.links,
         suggestions: cached.suggestions ?? [],
+        ...(cached.ui ? { ui: cached.ui, uiAt: cached.uiAt } : {}),
         logId,
         triedModels: [cached.model],
         cached: true,
@@ -349,11 +350,18 @@ export class AiAssistantService {
       availablePages: resolveAvailablePages(user.role, dto.pages),
       progress,
       answerStream,
+      liveResults: [],
       askStarted,
       signal,
       explicit,
       noModel: limit !== null,
     };
+    if (answerStream && dto.richUi) {
+      ctx.answerStream = streamWithVisual(
+        answerStream,
+        (block) => this.visualOf(ctx, block, ctx.liveResults).ui,
+      );
+    }
 
     const started = Date.now();
     try {
@@ -373,7 +381,7 @@ export class AiAssistantService {
           this.logger.warn(
             `Tool rejimi yiqildi — reja yo'liga: ${err instanceof Error ? err.message : err}`,
           );
-          answerStream?.onReset();
+          ctx.answerStream?.onReset();
         }
       }
       outcome ??= await this.answerWithPlan(ctx, wantsAction);
@@ -385,52 +393,18 @@ export class AiAssistantService {
       const rich = extractRichUi(outcome.text);
       const split = splitSuggestions(rich.text);
       const okResults = outcome.toolResults.filter((r) => r.ok);
-      const uiCheck =
-        rich.block && dto.richUi
-          ? checkRichUi(
-              rich.block,
-              // Asos: savol, tool natijalari va bilim bazasi (qo'llanma qadamlari).
-              [
-                dto.message,
-                okResults.length
-                  ? this.dataTools.formatResultsForPrompt(okResults)
-                  : '',
-                ctx.knowledge,
-              ].join('\n'),
-            )
-          : null;
-      // Server grafiklari — tool ma'lumotidan (model raqam to'qimaydi).
-      const serverCharts = pickServerCharts(
-        okResults.flatMap((r) => (r.chart ? [r.chart] : [])),
-        dto.message,
-      );
-      // Web (richUi): HAMMA vizual bitta OpenUI blokda. Model grafik chizmagan
-      // bo'lsa server grafigi blokka qo'shiladi; blok yo'q bo'lsa — yolg'iz
-      // grafikdan blok yasaladi. Eski `charts` faqat mobil/eski mijozga.
-      // Model so'ralgan TURdagi grafikni chizmagan bo'lsa (doiraviy o'rniga
-      // ustunli) — serverning shu turdagi grafigi qo'shiladi.
-      const wantKind = requestedChartKind(dto.message);
-      const KIND_RE = {
-        pie: /(PieChart|RadialChart|SingleStackedBarChart)\(/,
-        bar: /(BarChart|HorizontalBarChart)\(/,
-        line: /(LineChart|AreaChart)\(/,
-      };
-      const modelHasWanted = wantKind
-        ? KIND_RE[wantKind].test(uiCheck?.ui ?? '')
-        : !!uiCheck?.hasChart;
-      const ui = dto.richUi
-        ? mergeServerCharts(
-            uiCheck?.ui ?? null,
-            // Server grafigi faqat grafik SO'RALGANDA yoki model blok umuman
-            // yozmaganda qo'shiladi: «nega qayta yuvish ko'paydi?» javobiga
-            // kunlik buyurtmalar grafigi yopishib, chalg'itardi.
-            modelHasWanted ||
-              (uiCheck?.ui && !matchesAny(CHART_QUESTION, dto.message))
-              ? []
-              : serverCharts,
-          )
+      // Web (richUi): HAMMA vizual bitta OpenUI blokda (oqimda ham aynan shu
+      // funksiya — `visualOf`). Eski `charts` faqat mobil/eski mijozga.
+      const visual = dto.richUi
+        ? this.visualOf(ctx, rich.block, okResults)
         : null;
-      const charts = dto.richUi ? [] : serverCharts;
+      const ui = visual?.ui ?? null;
+      const charts = dto.richUi
+        ? []
+        : pickServerCharts(
+            okResults.flatMap((r) => (r.chart ? [r.chart] : [])),
+            dto.message,
+          );
       // Ichki kodlar («pending_intake») xodimga ko'rinmasin.
       const placed = takeSentinel(
         dropPhantomChartLines(
@@ -438,9 +412,10 @@ export class AiAssistantService {
           charts.length > 0 || !!ui,
         ),
       );
-      // Blok model yozmagan bo'lsa (faqat server grafigi) — matn OXIRIDA.
-      const answer = placed.text;
-      const uiAt = uiCheck?.ui ? placed.uiAt : answer.length;
+      // Blok model yozgan JOYDA; yozmagan bo'lsa (faqat server grafigi) — matn
+      // oxirida. Bloki tekshiruvdan o'tmay o'rniga server grafigi qo'yilganda
+      // ham o'sha joyda: ekranda unga joy allaqachon ajratilgan.
+      const { text: answer, uiAt } = placed;
       // Savolning tayyor javoblari («Bilmayman», «Ertaga kun davomida»).
       const suggestions = outcome.suggestions?.length
         ? outcome.suggestions
@@ -501,7 +476,7 @@ export class AiAssistantService {
           dataToolNames.length ? 'data' : null,
           outcome.planFailed ? 'pfail' : null,
           rich.block
-            ? `ui:${ui ? 'ok' : 'none'}${uiCheck?.dropped.length ? `-${uiCheck.dropped.length}` : ''}`
+            ? `ui:${ui ? 'ok' : 'none'}${visual?.dropped.length ? `-${visual.dropped.length}` : ''}`
             : null,
         ]
           .filter(Boolean)
@@ -530,6 +505,7 @@ export class AiAssistantService {
           sources: sourceIds,
           links,
           suggestions,
+          ...(ui ? { ui, uiAt } : {}),
           retrievalMode: retrieval.mode,
         });
       }
@@ -579,6 +555,29 @@ export class AiAssistantService {
   }
 
   /**
+   * Javob vizuali: har raqam savol, tool natijasi yoki bilim bazasida
+   * (qo'llanma qadamlari) bo'lishi shart — server tekshiradi (`answerVisual`).
+   */
+  private visualOf(
+    ctx: AnswerContext,
+    block: string | null,
+    results: AssistantToolResult[],
+  ) {
+    const ok = results.filter((r) => r.ok);
+    return answerVisual({
+      block,
+      message: ctx.dto.message,
+      facts: [
+        ctx.dto.message,
+        ok.length ? this.dataTools.formatResultsForPrompt(ok) : '',
+        ctx.knowledge,
+      ].join('\n'),
+      charts: ok.flatMap((r) => (r.chart ? [r.chart] : [])),
+      chartAsked: matchesAny(CHART_QUESTION, ctx.dto.message),
+    });
+  }
+
+  /**
    * Tool rejimi: savoldagi aniq narsalar (buyurtma raqami, tahlil savoli…)
    * oldindan bajariladi, qolganini model o'zi chaqiradi (`runToolLoop`).
    * Har chaqiruv rol huquqi bilan executor'dan o'tadi.
@@ -591,6 +590,7 @@ export class AiAssistantService {
       progress({ stage: 'data', tools: seeds.map((c) => c.name) });
       seeded = await this.dataTools.executeEach(user, seeds);
     }
+    ctx.liveResults = [...seeded];
 
     const isAnalysis =
       seeded.some((r) => r.ok && r.name === 'business_health') ||
@@ -626,7 +626,11 @@ export class AiAssistantService {
     const result = await runToolLoop({
       session,
       toCall: (name, args) => this.toolPlanner.sanitizeCall(name, args),
-      execute: (calls) => this.dataTools.executeEach(user, calls),
+      execute: async (calls) => {
+        const results = await this.dataTools.executeEach(user, calls);
+        ctx.liveResults.push(...results);
+        return results;
+      },
       format: (r) => this.dataTools.formatResultsForPrompt([r]),
       onBatch: (calls, round) => {
         progress({
@@ -725,6 +729,8 @@ export class AiAssistantService {
         progress,
       );
     }
+
+    ctx.liveResults = toolResults;
 
     // Amal TAKLIFI — faqat amal so‘ralganda; bajarish foydalanuvchi tasdig‘idan keyin.
     if (wantsAction) progress({ stage: 'action' });

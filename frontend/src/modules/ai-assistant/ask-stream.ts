@@ -17,6 +17,7 @@ type StreamEvent =
   | ({ type: 'stage' } & AssistantStage)
   | { type: 'delta'; text: string }
   | { type: 'reset' }
+  | { type: 'ui'; ui: string | null }
   | { type: 'result'; data: AskAssistantResponse }
   | ({
       type: 'error';
@@ -73,6 +74,8 @@ export type AskStreamHandlers = {
   onText: (delta: string) => void;
   /** Yozilgan bo'laklar bekor — model qaytadan yozyapti. */
   onReset: () => void;
+  /** Vizual blok tekshirildi (`null` — tekshiruvdan o'tmadi). */
+  onUi: (ui: string | null) => void;
 };
 
 export async function askAssistantStream(
@@ -156,6 +159,8 @@ export async function askAssistantStream(
           handlers.onText(ev.text);
         } else if (ev.type === 'reset') {
           handlers.onReset();
+        } else if (ev.type === 'ui') {
+          handlers.onUi(ev.ui);
         } else if (ev.type === 'result') {
           return ev.data;
         } else if (ev.type === 'error') {

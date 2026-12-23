@@ -128,6 +128,7 @@ export class AiAssistantController {
         {
           onText: (text) => send({ type: 'delta', text }),
           onReset: () => send({ type: 'reset' }),
+          onUi: (ui) => send({ type: 'ui', ui }),
         },
         stop.signal,
       );

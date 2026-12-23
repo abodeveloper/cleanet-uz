@@ -9,6 +9,9 @@ export type CachedAnswer = {
   links: AssistantNavLink[];
   /** Javob ostidagi taklif savollar. */
   suggestions?: string[];
+  /** Vizual blok (qo'llanma qadamlari) — usiz takroriy savolda yo'qolardi. */
+  ui?: string;
+  uiAt?: number;
   retrievalMode: string;
 };
 

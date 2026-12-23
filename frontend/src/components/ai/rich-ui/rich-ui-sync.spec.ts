@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createParser } from '@openuidev/react-lang';
 import { RICH_UI_EXCLUDED, richUiAllowed, richUiLibrary } from './catalog';
 import { renderCatalogFile } from './catalog-file';
-import { richUiBreak, richUiPending, withoutRichUiBlock } from '@/modules/ai-assistant/smooth-text';
+import { liveRichUi, richUiBreak, withoutRichUiBlock } from '@/modules/ai-assistant/smooth-text';
 
 const backendFile = resolve(
   __dirname,
@@ -46,7 +46,7 @@ describe('vizual blok — OpenUI katalogi', () => {
     expect(withoutRichUiBlock('Xulosa.\n```openui\nroot = Stack([a])\n```\nSabab.')).toBe('Xulosa.\n\nSabab.');
     const partial = 'Xulosa.\n```openui\nroot = Stack([';
     expect(withoutRichUiBlock(partial)).toBe('Xulosa.');
-    expect(richUiPending(partial)).toBe(true);
+    expect(liveRichUi(partial)?.at).toBe('Xulosa.'.length);
     expect(withoutRichUiBlock('kod `pending`')).toBe('kod `pending`');
   });
 

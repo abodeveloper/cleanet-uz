@@ -39,3 +39,14 @@ export function hidePartialTable(text: string): string {
   }
   return text;
 }
+
+/**
+ * Oxirgi qatorda HALI yozib bo'linmagan belgi: yolg'iz «-», «1.», «##» yoki
+ * havolaning yarmi. U bir lahza oddiy matn bo'lib chiqib, keyin ro'yxat yoki
+ * havolaga sakrardi. Faqat yozilayotgan matnga — tugaganiga emas.
+ */
+export function hidePartialMarkup(text: string): string {
+  return text
+    .replace(/(^|\n)[ \t]*(?:[-•*]|\d{1,2}[.)]|#{1,3})[ \t]*$/, '$1')
+    .replace(/\[([^\]\n]*)\]\([^)\n]*$/, '$1');
+}
