@@ -79,7 +79,10 @@ export class BusinessDayStat {
   })
   completedAmount: number;
 
-  /** Va'da muddati bo'lgan yopilganlar (joyida yuvishsiz) va ulardan vaqtida. */
+  /**
+   * Muddati shu kuni kelgan buyurtmalar va ulardan vaqtida tayyor bo'lgani
+   * (`due-orders.util`). Nomi eski: 2026-12-23 gacha yopilganlar sanalardi.
+   */
   @Column({ name: 'promised_completed', type: 'int', default: 0 })
   promisedCompleted: number;
 

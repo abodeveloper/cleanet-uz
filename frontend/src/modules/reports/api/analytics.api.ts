@@ -813,6 +813,9 @@ export interface LeadOperatorReport {
     revenue: number;
     orders: number;
     missedCallbacks: number;
+    /** 30 daqiqadan kech javob, to'liq soni (`attention` 30 ta bilan cheklangan). */
+    slowReplies: number;
+    slowConverted: number;
   };
   team: {
     contacted: number;

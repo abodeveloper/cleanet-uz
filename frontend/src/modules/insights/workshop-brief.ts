@@ -21,7 +21,20 @@ export function workshopBriefText(analysis: WorkshopAnalysis, t: T): string {
     item: main.kindName.toLowerCase(),
   };
   const parts: string[] = [];
-  if (queue) {
+  if (queue?.few) {
+    parts.push(
+      t(`${B}.few.${queue.job.type}`, {
+        kind: main.kindName,
+        work: (queue.job.workName ?? '').toLowerCase(),
+      }),
+      t(`${B}.timeFew`, {
+        ...base,
+        few: queue.few.count,
+        long: time(queue.few.waitMinutes),
+        usual: time(queue.few.usualMinutes),
+      }),
+    );
+  } else if (queue) {
     parts.push(
       t(`${B}.queue.${queue.job.type}`, {
         kind: main.kindName,

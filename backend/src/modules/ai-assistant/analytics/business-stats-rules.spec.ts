@@ -69,4 +69,17 @@ describe('kunlik ko‘rsatkichlar → davr xulosasi', () => {
     expect(s.avgCheck).toBe(250_000);
     expect(s.leadHoursAvg).toBe(72);
   });
+
+  it('qaytgan mijozlar ulushi bekor qilinganisiz sanaladi', () => {
+    const s = summarizePeriod([
+      {
+        ...emptyDay('a'),
+        ordersCreated: 20,
+        ordersCancelled: 4,
+        ordersReturning: 12,
+      },
+    ]);
+    expect(s.returningPct).toBe(75);
+    expect(s.cancelPct).toBe(20);
+  });
 });

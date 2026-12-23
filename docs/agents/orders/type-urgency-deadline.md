@@ -126,7 +126,7 @@ historical. The debt-return «va'da sanasi» is a real customer promise and does
   response). Earlier TS took «the nearest» («eng yaqini») and SQL «the plan if present», and looked at the window
   START.
 - **«Vaqtida» (on time) = ready moment ≤ deadline**, not closing: a late date chosen by the customer
-  is not the workshop's delay (`business_day_stats.on_time`, the `late_completion` check, the
+  is not the workshop's delay (`business_day_stats`, the `late_completion` check — both by DEADLINE day, `due-orders.util.ts` — the
   closed-order mark «Vaqtida tayyorlandi»). An old record without `ready_at` uses closing
   (fallback). Business-stats code: `business-stats.service.ts`.
 - **A date moved LATER keeps the first one** (`orders.original_promised_at`, owner 2026-12-22: «eski muddat hisobotda

@@ -4647,7 +4647,10 @@ export class ReportsService {
       // Kech javob (30 daqiqadan ko'p) — kiruvchi murojaatlar.
       q(`SELECT r.id, COALESCE(r.customer_name, r.instagram_username, r.customer_phone) AS name,
                 ${requestChannelSql('r')} AS channel, r.created_at, r.status, r.decline_reason,
-                ${firstMin} AS first_min, r.callback_at
+                ${firstMin} AS first_min, r.callback_at,
+                -- Ro'yxat 30 ta bilan cheklangan, soni esa to'liq aytiladi.
+                COUNT(*) OVER () AS total,
+                COUNT(*) FILTER (WHERE r.status = 'converted') OVER () AS total_converted
            FROM customer_order_requests r
           WHERE ${scope} AND ${mine} AND ${incoming}
             AND r.first_contact_at IS NOT NULL
@@ -4656,7 +4659,7 @@ export class ReportsService {
           LIMIT 30`),
       q(`SELECT r.id, COALESCE(r.customer_name, r.instagram_username, r.customer_phone) AS name,
                 ${requestChannelSql('r')} AS channel, r.created_at, r.status, r.decline_reason,
-                NULL AS first_min, r.callback_at
+                NULL AS first_min, r.callback_at, COUNT(*) OVER () AS total
            FROM customer_order_requests r
           WHERE ${MISSED_CALLBACK_SQL}
             AND COALESCE(r.owner_id, r.handled_by_id) = $4
@@ -4665,6 +4668,7 @@ export class ReportsService {
     ]);
     const k = (kpi as Record<string, unknown>[])[0] ?? {};
     const tm = (team as Record<string, unknown>[])[0] ?? {};
+    const totalOf = (rows: unknown) => (rows as Record<string, unknown>[])[0];
     const row = (r: Record<string, unknown>, kind: 'slow' | 'missed') => ({
       id: String(r.id),
       kind,
@@ -4692,7 +4696,9 @@ export class ReportsService {
         medianFirstContactMin: min(k.median_min),
         revenue: n(k.revenue),
         orders: n(k.orders),
-        missedCallbacks: (missed as unknown[]).length,
+        missedCallbacks: n(totalOf(missed)?.total),
+        slowReplies: n(totalOf(attention)?.total),
+        slowConverted: n(totalOf(attention)?.total_converted),
       },
       team: {
         contacted: n(tm.contacted),

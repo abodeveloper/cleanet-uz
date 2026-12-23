@@ -27,6 +27,22 @@ const pct = (part: number, total: number) =>
 const money = (v: number) =>
   `${Math.round(v).toLocaleString('ru-RU').replace(/ /g, ' ')} so‘m`;
 
+/** Sahifadagi hukm bilan bir chegara: `modules/reports/lead-verdicts.ts`. */
+const MIN_SAMPLE = 5;
+const CLEAR_GAP = 10;
+
+function speedNote(speed: LeadResults['speed']): string {
+  const fast = speed.find((b) => b.bucket === 'fast');
+  const slow = speed.find((b) => b.bucket === 'slow');
+  if (!fast || !slow || fast.total < MIN_SAMPLE || slow.total < MIN_SAMPLE) {
+    return ` (tez yoki kech guruhda ${MIN_SAMPLE} tadan kam — xulosa qilinmasin)`;
+  }
+  const gap = (fast.converted / fast.total - slow.converted / slow.total) * 100;
+  return Math.abs(gap) < CLEAR_GAP
+    ? ' (farq juda kichik — tezlik natijaga ta’sir qilgan demang)'
+    : '';
+}
+
 /**
  * `lead_results` tool natijasi — «Natijalar» sahifasi bilan BIR manba
  * (`getLeadResults`), ya'ni chat va sahifa bir xil raqam aytadi. Har qism
@@ -82,9 +98,7 @@ export function summarizeLeadResults(r: LeadResults, period: string): string {
         return `${label} javob — ${b.total} murojaat, ${b.total ? `${pct(b.converted, b.total)}% buyurtma` : 'yo‘q'}`;
       })
       .join('; ');
-    lines.push(
-      `- Javob tezligi va natija: ${speed}${r.speed.some((b) => b.total < 3) ? ' (ba’zi guruhda 3 tadan kam — xulosa qilinmasin)' : ''}`,
-    );
+    lines.push(`- Javob tezligi va natija: ${speed}${speedNote(r.speed)}`);
   }
   const ops = r.operators
     .slice(0, 8)

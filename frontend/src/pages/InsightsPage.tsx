@@ -188,6 +188,7 @@ type Metric = {
   icon: typeof Banknote;
   tone: MetricTone;
   change: React.ReactNode;
+  hint?: string;
   spark?: SparkMetric;
 };
 
@@ -256,6 +257,7 @@ function PrimaryMetrics({
     {
       key: 'onTime',
       label: t('insights.metrics.onTime'),
+      hint: t('insights.metrics.onTimeHint'),
       value: pct(cur.onTimePct),
       icon: Clock,
       tone: 'teal',
@@ -293,12 +295,14 @@ function PrimaryMetrics({
         <MetricCard
           key={c.key}
           label={c.label}
+          hint={c.hint}
           icon={c.icon}
           tone={c.tone}
           // ReactNode: matnli qiymat («21 400 000 so'm») kichik shriftga tushmasin.
           value={
-            <span className="block truncate text-xl font-semibold tabular-nums leading-none tracking-tight sm:text-2xl">
-              {c.value}
+            // «so'm» sig'masa pastga tushadi, son hech qachon kesilmaydi.
+            <span className="block text-xl font-semibold tabular-nums leading-tight tracking-tight sm:text-2xl lg:text-xl xl:text-2xl">
+              {c.value.replace(/\u00A0(?=\D+$)/, ' ')}
             </span>
           }
           sub={

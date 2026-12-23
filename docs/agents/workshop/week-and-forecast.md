@@ -27,8 +27,10 @@ the orders list). The program finds the reasons itself; a worker writes nothing.
 - A week holds the orders whose DEADLINE fell into it, up to now; still not ready → late. By the ready or closing day an
   unfinished late order would belong to no week and the percent would flatter.
 - Deadline = the first promise, `COALESCE(original_promised_at, promised_at)`; the rule «ready moment ≤ deadline» is the
-  one of [../orders/type-urgency-deadline.md](../orders/type-urgency-deadline.md). The business report counts by CLOSING
-  day, so its percent for the same week may differ.
+  one of [../orders/type-urgency-deadline.md](../orders/type-urgency-deadline.md).
+- ONE rule everywhere, SQL parts in `backend/src/common/utils/due-orders.util.ts` (owner, 2026-12-23): this tab, the
+  Insights page, the chat and the `late_completion` finding. Before, the business side counted by CLOSING day and said 89%
+  where this tab said 71%: an unfinished late order was in neither number. Rejected: explaining the difference on screen.
 - An order none of whose items reached the workshop is left out: that is the pickup's delay.
 - A past week can still change: a delivered order that returns for a rewash gets `ready_at` cleared and becomes late with
   the reason «Qayta yuvishga qaytgan». The business report does the same.

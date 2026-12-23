@@ -45,6 +45,19 @@ export type KindTime = {
   steps: { job: AnalysisJob; waitMinutes: number; workMinutes: number }[];
 };
 
+/**
+ * O'rtacha bir nechta juda uzoq turgan buyumdan ham ko'tariladi: 155 ta gilamdan
+ * 13 tasi ikki kun turib, karta «navbat uzun, yana odam kerak» derdi, gilamlarning
+ * yarmi esa 40 daqiqada o'tgan edi (2026-12-23).
+ */
+export type FewWaited = {
+  count: number;
+  /** Shularning o'rtacha kutgani. */
+  waitMinutes: number;
+  /** Qolganlari odatda (mediana). */
+  usualMinutes: number;
+};
+
 export type AnalysisAdvice =
   /** Ishga faqat `only` ruxsatli; `worker` shu bo'limda va yuki kamroq. */
   | { type: 'grant'; only: string; worker: string }
@@ -63,7 +76,12 @@ export type LineAnalysis =
       workHoursOnly: boolean;
       main: KindTime;
       /** Faqat `queue` da: eng ko'p kutiladigan ish. */
-      queue: { job: AnalysisJob; waitMinutes: number } | null;
+      queue: {
+        job: AnalysisJob;
+        waitMinutes: number;
+        /** Navbat hammada emas: shu nechtasi turib qolgan, qolgani tez o'tgan. */
+        few: FewWaited | null;
+      } | null;
       others: KindTime[];
       absence: {
         worker: string;
@@ -196,11 +214,30 @@ function separateDrying(all: Trip[]): { list: Trip[]; unknown: boolean } {
 type Kind = {
   time: KindTime;
   /** Ishlar vaqti bo'yicha, yaxlitlanmagan: qaror shundan. */
-  waits: { key: PaceJob; job: AnalysisJob; wait: number }[];
+  waits: {
+    key: PaceJob;
+    job: AnalysisJob;
+    wait: number;
+    few: FewWaited | null;
+  }[];
   busy: number;
   drying: number;
   sessions: Session[];
 };
+
+/** Yarmidan ko'pi tez o'tgan bo'lsa — kimlar turib qolgani; aks holda `null`. */
+function fewWaited(waits: number[]): FewWaited | null {
+  if (median(waits) >= QUEUE_MIN_MINUTES) return null;
+  const long = waits.filter((w) => w >= QUEUE_MIN_MINUTES);
+  if (!long.length) return null;
+  return {
+    count: long.length,
+    waitMinutes: roundMinutes(mean(long)),
+    usualMinutes: roundMinutes(
+      median(waits.filter((w) => w < QUEUE_MIN_MINUTES)),
+    ),
+  };
+}
 
 function kindTime(
   kindName: string,
@@ -239,6 +276,11 @@ function kindTime(
       job,
       wait: perItem(key, 'wait'),
       work: perItem(key, 'work'),
+      few: fewWaited(
+        trips.flatMap((t) =>
+          t.sessions.filter((s) => s.row.job === key).map((s) => s.wait),
+        ),
+      ),
     }));
   const total = mean(trips.map((t) => t.total));
   const known = steps.reduce((s, x) => s + x.wait + x.work, 0);
@@ -359,14 +401,18 @@ export function analyzeLine(
     queue: worst && {
       job: worst.job,
       waitMinutes: roundMinutes(worst.wait),
+      few: worst.few,
     },
     others: kinds
       .filter((k) => k !== main)
       .sort((a, b) => b.time.count - a.time.count)
       .map((k) => k.time),
     absence: worst && absenceOf(worst.kind.sessions, worst.key, staff),
+    // Ko'pchiligi tez o'tgan bo'lsa odam yetadi: ruxsat maslahati noto'g'ri bo'lardi.
     advice: worst
-      ? adviceFor(worst.kind.key, worst.job, staff, load)
+      ? worst.few
+        ? null
+        : adviceFor(worst.kind.key, worst.job, staff, load)
       : unclear && { type: 'set_drying' },
   };
 }
@@ -477,11 +523,13 @@ export function formatLineAnalysis(
     title,
     `Davr: oxirgi ${analysis.days} kun (bugun kirmagan), bitta buyumga o‘rtacha${analysis.workHoursOnly ? ', faqat ish vaqti, tun hisobga kirmagan' : ''}.`,
     ...[main, ...analysis.others].map(kind),
-    queue
-      ? `Asosiy navbat: ${clean(main.kindName)} — ${job(queue.job)}, o‘rtacha ${hoursUz(queue.waitMinutes)} kutadi.`
-      : analysis.status === 'unclear'
-        ? `${clean(main.kindName)} yuvilgandan keyin uzoq turadi, sababi noma’lum: shu turga quritish vaqti kiritilmagan. Tavsiya: vaqtini kiritish, shunda navbat qurishdan ajraladi.`
-        : 'Uzoq navbat topilmadi.',
+    queue?.few
+      ? `${clean(main.kindName)} ${job(queue.job)} navbatida odatda uzoq kutmaydi: ${main.count} tadan ${queue.few.count} tasi turib qolgan (o‘rtacha ${hoursUz(queue.few.waitMinutes)}), qolganlari odatda ${hoursUz(queue.few.usualMinutes)} kutgan. Bu doimiy navbat emas, odam yetishmasligi demang.`
+      : queue
+        ? `Asosiy navbat: ${clean(main.kindName)} — ${job(queue.job)}, o‘rtacha ${hoursUz(queue.waitMinutes)} kutadi.`
+        : analysis.status === 'unclear'
+          ? `${clean(main.kindName)} yuvilgandan keyin uzoq turadi, sababi noma’lum: shu turga quritish vaqti kiritilmagan. Tavsiya: vaqtini kiritish, shunda navbat qurishdan ajraladi.`
+          : 'Uzoq navbat topilmadi.',
     ...(absence
       ? [
           `${clean(absence.worker)} ishda bo‘lmagan kunlari bu navbatda ${hoursUz(absence.awayMinutes)} kutilgan, boshqa kunlari ${hoursUz(absence.otherMinutes)}.`,
