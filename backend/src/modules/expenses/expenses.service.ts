@@ -14,6 +14,7 @@ import {
   Repository,
   type SelectQueryBuilder,
 } from 'typeorm';
+import { assertMoneyNotInFuture } from '../../common/utils/money-date.util';
 import { TenantService } from '../../common/services/tenant.service';
 import {
   buildPaginatedResult,
@@ -549,6 +550,7 @@ export class ExpensesService {
     this.assertNotManualSalary(dto.category);
     const companyId = this.tenantService.requireCompanyId();
     let spentAt = dto.spentAt ? new Date(dto.spentAt) : new Date();
+    assertMoneyNotInFuture(spentAt);
     await this.periodLock.assertOpen(spentAt, 'chiqim');
     const selfApproves = await this.canApprove(user, companyId);
     const { paidBy, payerId } = await this.resolvePaidBy(dto, user, companyId);
@@ -666,6 +668,7 @@ export class ExpensesService {
     // Yopilgan kunga tegib bo'lmaydi (joriy kun ham, ko'chiriladigan yangi kun ham).
     await this.periodLock.assertOpen(expense.spentAt, 'chiqim');
     if (dto.spentAt !== undefined) {
+      assertMoneyNotInFuture(new Date(dto.spentAt));
       await this.periodLock.assertOpen(new Date(dto.spentAt), 'chiqim');
     }
 

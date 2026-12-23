@@ -22,6 +22,7 @@ import {
 } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { isCollectedByStaff } from './payment-source';
+import { assertCalendarDay, assertDayStarted } from '../../common/utils/money-date.util';
 import { TenantService } from '../../common/services/tenant.service';
 import { resolveDateRange } from '../../common/utils/date-range.util';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
@@ -95,6 +96,7 @@ export class CashCloseService {
   ) {}
 
   async get(query: CashCloseQuery, user: AuthUser) {
+    if (query.date) assertCalendarDay(query.date);
     const companyId = this.tenantService.requireCompanyId();
     return this.dataSource.transaction(async (manager) => {
       // Ishdan ketgan kassirning kassasi tanlovdan yo'qolmasin — umumiy bo'ladi.
@@ -104,6 +106,7 @@ export class CashCloseService {
   }
 
   async save(input: SaveCashCloseInput, user: AuthUser) {
+    assertDayStarted(input.date);
     const companyId = this.tenantService.requireCompanyId();
     const counted = Number(input.countedCash);
     if (!Number.isFinite(counted) || counted < 0) {
@@ -124,10 +127,9 @@ export class CashCloseService {
         );
       }
       const main = await this.mainPlaceId(manager, companyId);
-      // Ikki kishi bir vaqtda yopsa farq ikki marta yozilmasin.
-      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-        `cash_close:${companyId}:${input.date}:${place.id}`,
-      ]);
+      // Ikki kishi bir vaqtda yopsa farq ikki marta yozilmasin. Qulf — KASSA
+      // bo'yicha: kunlar zanjir, yonma-yon ikki kun ham navbat bilan yopiladi.
+      await this.lockPlace(manager, companyId, place.id);
       let record = await this.findRecord(manager, companyId, input.date, place.id, main, true);
       if (record?.closedAt) {
         throw new BadRequestException('Bu kun allaqachon yopilgan. Avval qayta oching.');
@@ -222,10 +224,12 @@ export class CashCloseService {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       throw new BadRequestException("Sana YYYY-MM-DD formatida bo'lishi kerak");
     }
+    assertCalendarDay(date);
     const companyId = this.tenantService.requireCompanyId();
     return this.dataSource.transaction(async (manager) => {
       const place = await this.resolvePlace(manager, companyId, placeId, user);
       const main = await this.mainPlaceId(manager, companyId);
+      await this.lockPlace(manager, companyId, place.id);
       const record = await this.findRecord(manager, companyId, date, place.id, main, true);
       if (!record) throw new BadRequestException('Bu kun uchun yozuv topilmadi');
       if (!record.closedAt) throw new BadRequestException('Bu kun hali yopilmagan');
@@ -537,6 +541,8 @@ export class CashCloseService {
    * yopilmagani normal, rahbar esa o'z cho'ntagini kunlik yopmaydi.
    */
   async history(query: { from?: string; to?: string; placeId?: string }, user: AuthUser) {
+    if (query.from) assertCalendarDay(query.from);
+    if (query.to) assertCalendarDay(query.to);
     const companyId = this.tenantService.requireCompanyId();
     const manager = this.dataSource.manager;
     const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -923,6 +929,13 @@ export class CashCloseService {
       throw new NotFoundException('Kassa topilmadi');
     }
     return place;
+  }
+
+  /** Shu kassani yopish va qayta ochish navbat bilan boradi. */
+  private async lockPlace(manager: EntityManager, companyId: string, placeId: string) {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `cash_close:${companyId}:${placeId}`,
+    ]);
   }
 
   private mainPlaceId(manager: EntityManager, companyId: string) {

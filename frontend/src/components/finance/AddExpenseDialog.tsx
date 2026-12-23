@@ -359,6 +359,7 @@ export function AddExpenseDialog({
             <Label>{t('expenses.form.spentAt')}</Label>
             <DateTimeField
               value={spentAt}
+              max={toDatetimeLocalValue(new Date().toISOString()).slice(0, 10)}
               onChange={(next) => setSpentAt(next)}
             />
           </div>

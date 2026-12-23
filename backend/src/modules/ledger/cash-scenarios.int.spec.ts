@@ -633,3 +633,55 @@ describe('Buyurtma bo‘lindi — naqd avans ham bo‘linadi (25)', () => {
     expect((await ledger.reconcile()).ok).toBe(true);
   });
 });
+
+describe('Yopilgan kun orqa sanali yozuv bilan o‘zgarmaydi (26–27)', () => {
+  const key = (back: number) => businessDayKeyOf(new Date(Date.now() - back * DAY));
+  const D1 = key(6);
+  const D2 = key(5);
+  const spend = (spentAt: Date, amount: number) =>
+    expenses.create(
+      { amount, category: ExpenseCategory.FOOD, spentAt: spentAt.toISOString() } as any,
+      cashier,
+    );
+
+  beforeAll(async () => {
+    // Ikkala kun kechqurun 19:00 da sanalgan.
+    for (const day of [D1, D2]) {
+      await cashClose.save({ date: day, placeId: main, countedCash: 90_000, note: 'Sanaldi', close: true }, cashier);
+      await ds
+        .getRepository(CashCloseRecord)
+        .update({ companyId: COMPANY, businessDate: day }, { closedAt: at(day, '19:00') });
+    }
+  });
+
+  const openingAfter = async () =>
+    Number((await cashClose.get({ date: key(4), placeId: main }, cashier)).openingBalance);
+
+  it('26. birinchi kunning sanoqdan KEYINGI vaqti ham yopiq: undan keyingi kun sanalgan', async () => {
+    expect(await openingAfter()).toBe(90_000);
+    await expect(spend(at(D1, '20:00'), 5_000)).rejects.toThrow(/Yopilgan kunni tuzatish/);
+    // Xabar tuzatiladigan (sanalgan) kunni aytadi, yozuv sanasini emas.
+    await expect(spend(at(D1, '20:00'), 5_000)).rejects.toThrow(D2.split('-').reverse().join('.'));
+    expect(await openingAfter()).toBe(90_000);
+  });
+
+  it('26. oxirgi sanoqdan keyin berilgan pul — odatdagidek ertangi kunga tushadi', async () => {
+    const e = await spend(at(D2, '20:00'), 5_000);
+    expect(await openingAfter()).toBe(85_000);
+    await expenses.remove(e!.id, admin);
+    expect(await openingAfter()).toBe(90_000);
+  });
+
+  it('27. kelmagan kun yopilmaydi, yo‘q sana tushunarli rad etiladi', async () => {
+    await expect(
+      cashClose.save({ date: key(-1), placeId: main, countedCash: 0, note: 'x', close: true }, cashier),
+    ).rejects.toThrow(/hali kelmagan/);
+    await expect(
+      cashClose.save({ date: '2026-13-45', placeId: main, countedCash: 0, close: true }, cashier),
+    ).rejects.toThrow(/sana yo‘q/);
+  });
+
+  it('27. kelajak sanali chiqim yozilmaydi', async () => {
+    await expect(spend(new Date(Date.now() + DAY), 7_000)).rejects.toThrow(/Kelajakdagi sana/);
+  });
+});

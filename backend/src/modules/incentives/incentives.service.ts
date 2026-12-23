@@ -444,12 +444,24 @@ export class IncentivesService {
    * Tiklashda arxivda turgan kunlar «hisoblanmadi» deb yoziladi — ular
    * keyin orqaga qarab hisoblanib ketmasin.
    */
-  async archiveRule(id: string, archived: boolean, effectiveFrom?: string) {
+  async archiveRule(
+    id: string,
+    archived: boolean,
+    effectiveFrom?: string,
+    actor?: AuthUser,
+  ) {
     const rule = await this.findRule(id);
     const today = businessDateKey(new Date());
     if (archived) {
       await this.evaluateRule(rule, addDayKey(today, -1));
       if (rule.archivedAt) throw new BadRequestException('Qoida allaqachon arxivlangan');
+      // Arxiv kelgusi versiyalarni bekor qiladi — boshlanmagan qoidada bu
+      // yagona versiya: tiklangach qoida na ishlar, na tahrirlanar edi.
+      if (await this.notStartedVersion(rule.id)) {
+        throw new BadRequestException(
+          'Qoida hali boshlanmagan — arxivlashning o‘rniga o‘chiring',
+        );
+      }
       rule.archivedAt = new Date();
       // Qoida joriy davr oxirida to'xtaydi — undan keyingi rejalashtirilgan
       // o'zgarishlar ma'nosiz (qayta chiqarilganda eski reja «tirilmasin»).
@@ -482,11 +494,48 @@ export class IncentivesService {
         ) {
           await this.skipDay(rule, from, incentivePeriodRange(from, rule.period).to);
         }
+        await this.scheduleRestart(rule, addDayKey(end, 1), start, actor);
         rule.archivedAt = null;
       }
     }
     await this.ruleRepo.save(rule);
     return this.ruleWithVersions(rule.id);
+  }
+
+  /**
+   * Arxivda turgan oraliq — «to'xtatilgan», tanlangan kundan — faol. Faqat
+   * kunlar «hisoblanmadi» deb yozilsa kam: eski versiya faol qolib, xodim
+   * bugun ham «≈ +9 600 so'm, kechasi hisobga tushadi» ni ko'rardi, pul esa
+   * tushmasdi (oylik qoidada butun oy). Endi bu oddiy to'xtatish va qayta
+   * yoqish: holat «To'xtatilgan», «… dan faol» o'zgarishi ko'rinib turadi.
+   */
+  private async scheduleRestart(
+    rule: IncentiveRule,
+    idleFrom: string,
+    start: string,
+    actor?: AuthUser,
+  ) {
+    const base = await this.versionAt(rule.id, idleFrom);
+    if (!base) return;
+    const rows = [
+      ...(idleFrom < start ? [{ day: idleFrom, active: false }] : []),
+      { day: start, active: true },
+    ];
+    await this.versionRepo.save(
+      rows.map(({ day, active }) =>
+        this.versionRepo.create({
+          companyId: rule.companyId,
+          ruleId: rule.id,
+          effectiveFrom: day,
+          active,
+          tiers: normalizeTiers(base.tiers),
+          minMeasure: base.minMeasure,
+          rewardMode: IncentiveRewardMode.FLAT,
+          createdById: actor?.userId ?? null,
+          cancelledAt: null,
+        }),
+      ),
+    );
   }
 
   /** Arxivlangan (yoki davr oxirida arxivga o'tayotgan) qoida shartlari o'zgarmaydi. */
@@ -671,10 +720,25 @@ export class IncentivesService {
 
     for (const input of awards) {
       const result = await this.dataSource.transaction(async (m) => {
+        // Qulf tartibi hisobdagi «Bekor qilish» bilan BIR XIL (`cancelAdjustment`):
+        // avval mukofot yozuvi, keyin rag'bat. Teskari tartibda ikki sahifadan
+        // bir vaqtda bosilsa baza ikkalasini ham «deadlock» bilan yiqitardi.
+        const adj = await m.findOne(PayrollAdjustment, {
+          where: { companyId, incentiveAwardId: input.id },
+          lock: { mode: 'pessimistic_write' },
+        });
         const award = await m.findOne(IncentiveAward, {
           where: { id: input.id, companyId },
           lock: { mode: 'pessimistic_write' },
         });
+        // Butun kunni bekor qilishda birortasi shu payt hisobdan bekor
+        // qilingan bo'lsa — qolganlari davom etadi.
+        if (
+          awards.length > 1 &&
+          award?.status === IncentiveAwardStatus.CANCELLED
+        ) {
+          return null;
+        }
         if (!award || award.status !== IncentiveAwardStatus.ACTIVE) {
           throw new BadRequestException('Rag‘bat allaqachon bekor qilingan');
         }
@@ -685,10 +749,6 @@ export class IncentivesService {
         // xil yopamiz (chiqim rad, defter teskari, yozuv O'CHMAYDI) —
         // qoldiqqa bekor qilingan KUNDA qaytadi, o'tgan kun o'zgarmaydi.
         const cancelledAt = new Date();
-        const adj = await m.findOne(PayrollAdjustment, {
-          where: { companyId, incentiveAwardId: award.id },
-          lock: { mode: 'pessimistic_write' },
-        });
         let revoked = 0;
         if (adj && !adj.cancelledAt) {
           if (adj.expenseId) {
@@ -731,7 +791,7 @@ export class IncentivesService {
         await m.save(award);
         return { award, revoked };
       });
-      done.push(result);
+      if (result) done.push(result);
     }
 
     const rules = await this.ruleRepo.find({
@@ -1131,7 +1191,7 @@ export class IncentivesService {
               perUnit
                 ? `${a.measure} ${unitText} × ${formatSom(a.rate)}`
                 : `${a.measure} ${unitText}`,
-            ].join(' | '),
+            ].join(', '),
           });
         }
         if (a.qualified) {

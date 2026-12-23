@@ -8,10 +8,15 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  SerialId,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
@@ -26,7 +31,11 @@ import { IncentivesService } from './incentives.service';
 @ApiTags("Rag'bat qoidalari")
 @ApiBearerAuth()
 @Controller('incentives')
+// «Bir o'rinda bitta qoida» va «bir kunda bitta o'zgarish» — tekshirib keyin
+// yoziladi: navbatsiz tez-tez bosilsa bir xil qoida to'rttagacha yaratilardi.
 @UseGuards(RolesGuard)
+@UseInterceptors(SerialWritesInterceptor)
+@SerialId('company')
 export class IncentivesController {
   constructor(private readonly incentives: IncentivesService) {}
 
@@ -82,10 +91,14 @@ export class IncentivesController {
 
   @Post('rules/:id/restore')
   @Roles(UserRole.COMPANY_ADMIN)
-  restore(@Param('id') id: string, @Body() dto: IncentiveEffectiveDto) {
+  restore(
+    @Param('id') id: string,
+    @Body() dto: IncentiveEffectiveDto,
+    @CurrentUser() user: AuthUser,
+  ) {
     // Davr tugamagan bo'lsa — arxivlashni bekor qilish; tugagan bo'lsa —
     // `effectiveFrom` dan qayta ishga tushirish (faqat oldinga).
-    return this.incentives.archiveRule(id, false, dto.effectiveFrom);
+    return this.incentives.archiveRule(id, false, dto.effectiveFrom, user);
   }
 
   @Delete('rules/:id')

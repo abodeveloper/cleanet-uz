@@ -65,7 +65,8 @@ describe('Kassa farqi → daftar', () => {
     const save = svc.slice(svc.indexOf('async save('), svc.indexOf('async reopen('));
     expect(save).toContain('LedgerService.deriveFromCashClose(saved)');
     // Ikki kishi bir vaqtda yopsa farq ikki marta yozilmasin.
-    expect(save).toContain('pg_advisory_xact_lock');
+    expect(save).toContain('await this.lockPlace(manager, companyId, place.id);');
+    expect(svc).toContain('pg_advisory_xact_lock');
     const reopen = svc.slice(svc.indexOf('async reopen('), svc.indexOf('private async build('));
     expect(reopen).toContain('LedgerRefType.CASH_CLOSE');
     expect(reopen).toContain('cashCloseOccurredAt(date)');

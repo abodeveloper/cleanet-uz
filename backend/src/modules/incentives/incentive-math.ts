@@ -325,13 +325,15 @@ export function evaluateIncentive(input: {
     );
     const qualifiedTotal = qualifiedRows.reduce((s, c) => s + c.measure, 0);
     const pot = tier ? tier.reward : 0;
+    const shares = splitWhole(
+      pot,
+      qualifiedRows.map((c) => c.measure),
+    );
     const awards = eligible.map((c) => {
       const measure = round2(c.measure);
-      const qualified = qualifiedRows.includes(c);
-      const amount =
-        qualified && qualifiedTotal > 0
-          ? Math.round((pot * c.measure) / qualifiedTotal)
-          : 0;
+      const at = qualifiedRows.indexOf(c);
+      const qualified = at >= 0;
+      const amount = qualified && qualifiedTotal > 0 ? shares[at] : 0;
       return {
         workerId: c.workerId,
         measure,
@@ -529,6 +531,29 @@ export function isVersionReduction(
     const now = reachedTier(t.threshold, b);
     return !now || now.reward + 1e-9 < t.reward;
   });
+}
+
+/**
+ * Butun so'mni hajmga qarab bo'lish — yig'indi AYNAN `pot` ga teng. Har ulush
+ * alohida yaxlitlansa 100 000 dan 100 001 yoki 99 999 chiqardi; ortgan so'mlar
+ * eng katta qoldiqli ulushlarga bittadan beriladi.
+ */
+export function splitWhole(pot: number, weights: number[]): number[] {
+  const whole = Math.round(pot);
+  const total = weights.reduce((s, w) => s + w, 0);
+  if (!(total > 0) || whole <= 0) return weights.map(() => 0);
+  const exact = weights.map((w) => (whole * w) / total);
+  const out = exact.map((x) => Math.floor(x + 1e-9));
+  let left = whole - out.reduce((s, x) => s + x, 0);
+  const order = exact
+    .map((x, i) => ({ i, rest: x - out[i] }))
+    .sort((a, b) => b.rest - a.rest || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
 }
 
 export function round2(n: number): number {

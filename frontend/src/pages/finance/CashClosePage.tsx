@@ -220,6 +220,11 @@ export function CashClosePage() {
       : null;
   const shortage = openDiff != null && openDiff < -0.005 ? -openDiff : 0;
   const penalized = Number(data?.record?.penaltyTotal ?? 0);
+  // Jarima yozilgan, kamomad esa yo'qolgan (kun qayta ochilib, hisobga mos
+  // yopilgan): jarima o'zi bekor bo'lmaydi — rahbar bilmasa xodimdan nohaq
+  // ushlanardi. Tuzatishlar ro'yxati bo'lsa o'sha yerning o'zida aytiladi.
+  const penaltyLeft =
+    isAdmin && penalized - shortage > 0.005 && !corrections?.items.length;
   // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
   const { expenseCategories, positions: roles } = useLabels();
   const categoryName = (v: string) => expenseCategories.find((c) => c.value === v)?.label ?? v;
@@ -292,6 +297,7 @@ export function CashClosePage() {
               <DateField
                 value={date}
                 required
+                max={today}
                 onChange={(next) => setDate(next)}
                 className="h-8 w-auto border-0 bg-transparent px-2 text-sm dark:bg-transparent"
               />
@@ -435,6 +441,12 @@ export function CashClosePage() {
               </>
             }
           />
+
+          {penaltyLeft ? (
+            <InfoCallout tone="warning">
+              {t("finance.cashClose.correction.penaltyLeft", { amount: formatMoney(penalized) })}
+            </InfoCallout>
+          ) : null}
 
           {!canClose && !isClosed && (
             <InfoCallout tone="info">{t("finance.cashClose.viewOnly")}</InfoCallout>

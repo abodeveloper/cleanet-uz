@@ -14,8 +14,12 @@ import type { AuthUser } from '../interfaces/auth.interface';
 import { KeyedQueue } from './keyed-queue';
 import { RepeatMemory } from './repeat-memory';
 
-/** Yo'ldagi `:id` nimaning raqami — shundan buyurtma topiladi. */
-export type SerialIdKind = 'order' | 'payment' | 'other';
+/**
+ * Yo'ldagi `:id` nimaning raqami — shundan buyurtma topiladi. `company` —
+ * qoida butun korxonaga bitta (rag'bat o'rni): ikki rahbar bir vaqtda yaratsa
+ * ham navbat bilan ketadi, yo'lda raqam bo'lishi shart emas.
+ */
+export type SerialIdKind = 'order' | 'payment' | 'company' | 'other';
 const SERIAL_ID_KIND = 'serial_id_kind';
 export const SerialId = (kind: SerialIdKind) =>
   SetMetadata(SERIAL_ID_KIND, kind);
@@ -74,10 +78,13 @@ export class SerialWritesInterceptor implements NestInterceptor {
         SERIAL_ID_KIND,
         [context.getHandler(), context.getClass()],
       ) ?? 'other';
-    const target = await this.targetKey(
-      request.params as Record<string, string | undefined>,
-      kind,
-    );
+    const target =
+      kind === 'company'
+        ? `company:${request.user?.companyId}`
+        : await this.targetKey(
+            request.params as Record<string, string | undefined>,
+            kind,
+          );
     // Tartib muhim: avval buyurtma, keyin xodim — ikki so'rov bir-birini kutib qolmaydi.
     const keys = [target, request.user ? `user:${request.user.userId}` : null];
     const once =

@@ -107,12 +107,17 @@ export const DateField = React.forwardRef<HTMLButtonElement, DateFieldProps>(
   },
 );
 
+export interface DateTimeFieldProps extends BaseProps {
+  /** Eng kech KUN (YYYY-MM-DD) — vaqtni server tekshiradi. */
+  max?: string;
+}
+
 /**
  * Sana va vaqt (YYYY-MM-DDTHH:mm, biznes mintaqasida). Ikkalasi to'lmaguncha
  * qiymat bo'sh: taxminiy soat o'zimizdan qo'yilmaydi — operator sezmay
  * mijozga noto'g'ri vaqt aytardi. Nima yetishmayotgani maydon ostida yoziladi.
  */
-export const DateTimeField = React.forwardRef<HTMLButtonElement, BaseProps>(
+export const DateTimeField = React.forwardRef<HTMLButtonElement, DateTimeFieldProps>(
   function DateTimeField(
     { value, onChange, required, className, disabled, onBlur, ...props },
     ref,
