@@ -79,7 +79,7 @@ not touch a closed day and redirects to this action. The days chain stays intact
   «Before a count» means ANY later count of that place, not only the count of the entry's own day (`closedRecordAt`,
   2026-12-23): an expense dated the 21st, after that day's count, used to pass while the 22nd was already closed, and the
   counted 654 000 of the 22nd silently became 646 000. The correction goes to the first count that saw the money.
-- Money is not given in the future: an expense, an employee payment or a bonus dated later than now is refused
+- Money is not given in the future: an expense, an employee payment or a bonus PAID IN CASH dated later than now is refused
   (`assertMoneyNotInFuture`, 10 minutes for clock differences) — it would not leave today's drawer and the close would
   show a shortage without a reason.
 - A later-written expense/salary is linked to the close: `expenses.cash_close_id`,

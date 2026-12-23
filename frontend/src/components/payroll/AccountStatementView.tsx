@@ -422,6 +422,8 @@ export function AccountStatementView({
                 ? t('payroll.statement.incentive.summary', {
                     rule: x.rule,
                     tier: formatNumber(x.tier),
+                    unit:
+                      x.unit === 'orders' ? t('payroll.statement.incentive.trips') : 'm²',
                   })
                 : // 2026-12-23 gacha yozilgan izohlarda ajratuvchi « | » edi.
                   (row.note ?? '').replaceAll(' | ', ', '),

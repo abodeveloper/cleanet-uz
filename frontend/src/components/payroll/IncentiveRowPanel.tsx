@@ -11,8 +11,9 @@ const VISIBLE_ITEMS = 5;
 
 /**
  * Hisob tarixidagi «Rag'bat» qatori OCHILGANDA — pul qayerdan kelgani:
- * jamoa natijasi, pog'ona, xodimning hissasi, formula va o'sha kuni yuvgan
- * gilamlari. Ilgari qatorda faqat bitta izoh satri turardi va xodim
+ * jamoa natijasi, pog'ona, xodimning hissasi, formula va davrda hisobga
+ * kirgan buyumlari. Matn o'lchov (yuvish, qadoq, safar), kimniki va mukofot
+ * turiga qarab: ilgari haydovchiga ham «Siz yuvdingiz» deyilardi. Ilgari qatorda faqat bitta izoh satri turardi va xodim
  * «51 200 nimaga?» degan savolga javob topolmasdi.
  *
  * Qiymatlar HISOBLANGAN paytdagi (`incentive_awards`) — keyingi
@@ -31,32 +32,44 @@ export function IncentiveRowPanel({
   const shown = showAll ? items : items.slice(0, VISIBLE_ITEMS);
   const fmt = (n: number | null | undefined) => formatNumber(n ?? 0);
   const itemsMeasure = items.reduce((s, x) => s + x.measure, 0);
+  const unit = detail.unit === 'orders' ? t('payroll.statement.incentive.trips') : 'm²';
+  const team = detail.scope !== 'individual';
+  const fixed = detail.rewardKind === 'fixed';
 
   return (
     <div className="@container space-y-3">
       <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
-        <Fact
-          icon={Users}
-          label={t('payroll.statement.incentive.team')}
-          value={`${fmt(detail.teamTotal)} m²`}
-          sub={t('payroll.statement.incentive.teamSub', {
-            count: detail.contributors ?? 0,
-            tier: fmt(detail.tier),
-          })}
-        />
+        {team ? (
+          <Fact
+            icon={Users}
+            label={t('payroll.statement.incentive.team')}
+            value={`${fmt(detail.teamTotal)} ${unit}`}
+            sub={t('payroll.statement.incentive.teamSub', {
+              count: detail.contributors ?? 0,
+              tier: fmt(detail.tier),
+              unit,
+            })}
+          />
+        ) : null}
         <Fact
           icon={Trophy}
           label={t('payroll.statement.incentive.tier')}
-          value={t('payroll.statement.incentive.tierValue', { rate: fmt(detail.rate) })}
-          sub={t('payroll.statement.incentive.tierSub', { tier: fmt(detail.tier) })}
+          value={
+            fixed
+              ? t('payroll.statement.incentive.tierFixed', {
+                  amount: fmt(team ? detail.pool : detail.amount),
+                })
+              : t('payroll.statement.incentive.tierValue', { rate: fmt(detail.rate), unit })
+          }
+          sub={t('payroll.statement.incentive.tierSub', { tier: fmt(detail.tier), unit })}
         />
         <Fact
           icon={Ruler}
-          label={t('payroll.statement.incentive.self')}
-          value={`${fmt(detail.measure)} m²`}
+          label={t(`payroll.statement.incentive.selfBy.${detail.metric ?? 'washed_area'}`)}
+          value={`${fmt(detail.measure)} ${unit}`}
           sub={
             detail.minimum
-              ? t('payroll.statement.incentive.selfSub', { min: fmt(detail.minimum) })
+              ? t('payroll.statement.incentive.selfSub', { min: fmt(detail.minimum), unit })
               : null
           }
         />
@@ -70,11 +83,24 @@ export function IncentiveRowPanel({
       </div>
 
       <p className="rounded-lg bg-emerald-500/8 px-3 py-2 text-sm font-medium tabular-nums text-emerald-800 ring-1 ring-emerald-500/20 dark:text-emerald-200">
-        {t('payroll.statement.incentive.formula', {
-          measure: fmt(detail.measure),
-          rate: fmt(detail.rate),
-          amount: fmt(detail.amount),
-        })}
+        {fixed
+          ? t(
+              team
+                ? 'payroll.statement.incentive.formulaPot'
+                : 'payroll.statement.incentive.formulaGoal',
+              {
+                pool: fmt(detail.pool),
+                tier: fmt(detail.tier),
+                unit,
+                amount: fmt(detail.amount),
+              },
+            )
+          : t('payroll.statement.incentive.formula', {
+              measure: fmt(detail.measure),
+              rate: fmt(detail.rate),
+              unit,
+              amount: fmt(detail.amount),
+            })}
       </p>
 
       {items.length ? (

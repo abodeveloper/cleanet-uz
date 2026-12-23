@@ -1,6 +1,4 @@
-import { of } from 'rxjs';
-import { delay } from 'rxjs/operators';
-import { lastValueFrom, defer } from 'rxjs';
+import { defer, delay, lastValueFrom, of } from 'rxjs';
 import { Reflector } from '@nestjs/core';
 import { IncentivesController } from '../../modules/incentives/incentives.controller';
 import { SerialWritesInterceptor } from './serial-writes.interceptor';
@@ -15,7 +13,7 @@ describe('SerialWritesInterceptor — korxona navbati', () => {
     lastValueFrom(
       interceptor.intercept(
         {
-          getHandler: () => IncentivesController.prototype.create,
+          getHandler: () => () => undefined,
           getClass: () => IncentivesController,
           switchToHttp: () => ({
             getRequest: () => ({

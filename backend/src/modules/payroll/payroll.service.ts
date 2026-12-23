@@ -15,7 +15,15 @@ import {
 } from '../../entities/incentive-award.entity';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { IncentiveDay } from '../../entities/incentive-day.entity';
-import { IncentiveRule } from '../../entities/incentive-rule.entity';
+import {
+  IncentiveMetric,
+  IncentiveRewardKind,
+  IncentiveRule,
+  IncentiveScope,
+} from '../../entities/incentive-rule.entity';
+import { IncentiveRuleVersion } from '../../entities/incentive-rule-version.entity';
+import { INCENTIVE_METRICS } from '../incentives/incentive-catalog';
+import { normalizeTiers, reachedTier } from '../incentives/incentive-math';
 import {
   BadRequestException,
   ForbiddenException,
@@ -556,7 +564,15 @@ export interface AdjustmentRowDetail {
 /** Hisob tarixidagi «Rag'bat» qatorining tafsiloti (`incentiveDetails`). */
 export interface IncentiveRowDetail {
   rule: string | null;
+  /** Panel har o'lchov va davrga to'g'ri gapirsin (yuvish, qadoq, safar). */
+  metric: IncentiveMetric;
+  unit: 'sqm' | 'orders';
+  scope: IncentiveScope;
+  rewardKind: IncentiveRewardKind;
   dayKey: string;
+  periodTo: string;
+  /** Jamoaning umumiy summasi (qat'iy mukofotda bo'linadi). */
+  pool: number | null;
   measure: number;
   rate: number;
   amount: number;
@@ -754,7 +770,8 @@ export class PayrollService {
         : false;
 
     const now = dto.recordedAt ? new Date(dto.recordedAt) : new Date();
-    assertMoneyNotInFuture(now);
+    // Faqat pul berilganda: hisobga yoziladigan bonus/jarima kassaga tegmaydi.
+    if (paidInCash) assertMoneyNotInFuture(now);
     await this.periodLock.assertOpen(now, 'bonus/jarima');
 
     // Buyumga bog'langan jarima — yo'qotish ISHIGA ham bog'lanadi, aks holda
@@ -2934,9 +2951,13 @@ export class PayrollService {
       },
     });
     if (!awards.length) return out;
-    const [days, rules] = await Promise.all([
-      m.find(IncentiveDay, {
-        where: { companyId, id: In([...new Set(awards.map((a) => a.dayId))]) },
+    const days = await m.find(IncentiveDay, {
+      where: { companyId, id: In([...new Set(awards.map((a) => a.dayId))]) },
+    });
+    const versionIds = days.map((d) => d.versionId).filter((x): x is string => !!x);
+    const [versions, rules] = await Promise.all([
+      m.find(IncentiveRuleVersion, {
+        where: { companyId, id: In([...new Set(versionIds)]) },
       }),
       m.find(IncentiveRule, {
         where: { companyId, id: In([...new Set(awards.map((a) => a.ruleId))]) },
@@ -2951,10 +2972,23 @@ export class PayrollService {
       if (!award) continue;
       const day = dayById.get(award.dayId);
       const dayKey = String(award.dayKey).slice(0, 10);
+      const rule = ruleById.get(award.ruleId);
+      if (!rule) continue;
+      const spec = INCENTIVE_METRICS[rule.metric];
+      // Davrning HAMMASI va shu o'lchovning ishi: ilgari faqat birinchi
+      // kunning yuvishlari olinardi — haftalik «72 m²» ostida 12 m² turardi,
+      // qadoqlash mukofotida esa yuvilgan gilamlar.
+      const periodTo = String(day?.periodTo ?? dayKey).slice(0, 10);
       const start = businessDayEdge(dayKey, 'start');
-      const end = businessDayEdge(dayKey, 'end');
+      const end = businessDayEdge(periodTo, 'end');
+      // Shaxsiy rejada kunda umumiy pog'ona yo'q — xodim yetgani shartdan.
+      const version = versions.find((v) => v.id === day?.versionId);
+      const ownTier =
+        rule.scope === IncentiveScope.INDIVIDUAL && version
+          ? reachedTier(Number(award.measure), normalizeTiers(version.tiers))
+          : null;
       const items =
-        start && end
+        start && end && spec.workLogRole
           ? await m
               .createQueryBuilder(OrderItemWorkLog, 'log')
               .innerJoin(OrderItem, 'item', 'item.id = log.orderItemId')
@@ -2968,7 +3002,7 @@ export class PayrollService {
               .addSelect('log.share', 'share')
               .where('log.companyId = :companyId', { companyId })
               .andWhere('log.workerId = :workerId', { workerId })
-              .andWhere('log.role = :washer', { washer: WorkLogRole.WASHER })
+              .andWhere('log.role = :role', { role: spec.workLogRole })
               .andWhere('log.status = :counted', {
                 counted: WorkLogStatus.COUNTED,
               })
@@ -2993,13 +3027,23 @@ export class PayrollService {
               }>()
           : [];
       out.set(adj.id, {
-        rule: ruleById.get(award.ruleId)?.name ?? null,
+        rule: rule.name,
+        metric: rule.metric,
+        unit: spec.unit,
+        scope: rule.scope,
+        rewardKind: rule.rewardKind,
         dayKey,
+        periodTo,
+        pool: day ? num(day.pool) : null,
         measure: num(award.measure),
         rate: num(award.rewardRate),
         amount: num(award.amount),
         teamTotal: day ? num(day.teamTotal) : null,
-        tier: day?.tierThreshold != null ? num(day.tierThreshold) : null,
+        tier: ownTier
+          ? num(ownTier.threshold)
+          : day?.tierThreshold != null
+            ? num(day.tierThreshold)
+            : null,
         minimum: day ? num(day.minimum) : null,
         contributors: day?.contributors ?? null,
         items: items.map((r) => ({

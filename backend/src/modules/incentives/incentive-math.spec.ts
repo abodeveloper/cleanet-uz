@@ -324,3 +324,21 @@ describe('jamoa mukofoti butun so‘mda bo‘linadi', () => {
     }
   });
 });
+
+describe('hisobdagi rag‘bat tafsiloti (`incentiveDetails`)', () => {
+  it('davrning hammasi va shu o‘lchovning ishi olinadi', () => {
+    const payroll = readFileSync(
+      join(__dirname, '../payroll/payroll.service.ts'),
+      'utf8',
+    );
+    const body = payroll.slice(
+      payroll.indexOf('private async incentiveDetails('),
+      payroll.indexOf('async getStatement('),
+    );
+    // Ilgari haftalik «72 m²» ostida faqat dushanbaning 12 m² i, qadoqlash
+    // mukofotida esa yuvilgan gilamlar turardi (2026-12-23).
+    expect(body).toContain("businessDayEdge(periodTo, 'end')");
+    expect(body).toContain('{ role: spec.workLogRole }');
+    expect(body).not.toContain('WorkLogRole.WASHER');
+  });
+});

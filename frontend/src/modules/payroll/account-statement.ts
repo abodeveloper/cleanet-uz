@@ -67,6 +67,14 @@ export interface AdjustmentRowDetail {
 /** «Rag'bat» qatorining tafsiloti — hisoblangan paytdagi qiymatlar. */
 export interface IncentiveRowDetail {
   rule: string | null;
+  metric?: 'washed_area' | 'packed_area' | 'on_site_area' | 'driver_orders';
+  unit?: 'sqm' | 'orders';
+  scope?: 'team' | 'individual';
+  rewardKind?: 'per_unit' | 'fixed';
+  /** Jamoaning umumiy summasi (qat'iy mukofot shundan bo'linadi). */
+  pool?: number | null;
+  /** Davr oxiri (`dayKey` — boshi). */
+  periodTo?: string;
   dayKey?: string;
   measure?: number;
   rate?: number;
