@@ -127,43 +127,49 @@ export function WorkerScorecard({
               g.avgPerDayGrowth,
             )}
           />
-          <MetricCard
-            label={t('reports.workforce.measureSqm')}
-            value={formatNumber(sc.measureSqm)}
-            icon={TrendingUp}
-            tone="green"
-            sub={withGrowth(
-              sc.avgSqmPerDay
-                ? t('myReports.avgPerDaySub', { value: sc.avgSqmPerDay })
-                : undefined,
-              g.totalMeasureGrowth,
-            )}
-            hint={t('reports.workforce.hintMeasureSqm')}
-          />
-          <MetricCard
-            label={t('reports.workforce.measureKg')}
-            value={formatNumber(sc.measureKg)}
-            icon={Scale}
-            tone="green"
-            sub={
-              sc.avgKgPerDay
-                ? t('myReports.avgPerDaySub', { value: sc.avgKgPerDay })
-                : undefined
-            }
-            hint={t('reports.workforce.hintMeasureKg')}
-          />
-          <MetricCard
-            label={t('reports.workforce.measurePiece')}
-            value={formatNumber(sc.measurePiece ?? 0)}
-            icon={Boxes}
-            tone="blue"
-            sub={
-              sc.avgPiecePerDay
-                ? t('myReports.avgPerDaySub', { value: sc.avgPiecePerDay })
-                : undefined
-            }
-            hint={t('reports.workforce.hintMeasurePiece')}
-          />
+          {Number(sc.measureSqm ?? 0) > 0 ? (
+            <MetricCard
+              label={t('reports.workforce.measureSqm')}
+              value={formatNumber(sc.measureSqm)}
+              icon={TrendingUp}
+              tone="green"
+              sub={withGrowth(
+                sc.avgSqmPerDay
+                  ? t('myReports.avgPerDaySub', { value: sc.avgSqmPerDay })
+                  : undefined,
+                g.totalMeasureGrowth,
+              )}
+              hint={t('reports.workforce.hintMeasureSqm')}
+            />
+          ) : null}
+          {Number(sc.measureKg ?? 0) > 0 ? (
+            <MetricCard
+              label={t('reports.workforce.measureKg')}
+              value={formatNumber(sc.measureKg)}
+              icon={Scale}
+              tone="green"
+              sub={
+                sc.avgKgPerDay
+                  ? t('myReports.avgPerDaySub', { value: sc.avgKgPerDay })
+                  : undefined
+              }
+              hint={t('reports.workforce.hintMeasureKg')}
+            />
+          ) : null}
+          {Number(sc.measurePiece ?? 0) > 0 ? (
+            <MetricCard
+              label={t('reports.workforce.measurePiece')}
+              value={formatNumber(sc.measurePiece ?? 0)}
+              icon={Boxes}
+              tone="blue"
+              sub={
+                sc.avgPiecePerDay
+                  ? t('myReports.avgPerDaySub', { value: sc.avgPiecePerDay })
+                  : undefined
+              }
+              hint={t('reports.workforce.hintMeasurePiece')}
+            />
+          ) : null}
           {sc.topWorkService ? (
             <MetricCard
               label={t('reports.workforce.topWorkService')}

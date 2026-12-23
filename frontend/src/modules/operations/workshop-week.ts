@@ -30,6 +30,15 @@ export function forecastWarningText(
   };
 }
 
+/**
+ * Keyingi kunlar bo'sh, lekin BUGUN ortiqcha bo'lsa — ikkalasi ham aytiladi.
+ * Yashil belgili «oshmaydi» gapi «22 ta, 16 tasi ortiqcha» ustida turardi (2026-12-23).
+ */
+export function forecastCalmText(forecast: WorkshopForecast, t: T): { text: string; calm: boolean } {
+  const count = forecast.lines.reduce((sum, l) => sum + (l.usual === null ? 0 : Math.max(0, (l.counts[0] ?? 0) - l.usual)), 0);
+  return count ? { text: t(`${F}.calmButToday`, { count }), calm: false } : { text: t(`${F}.calm`), calm: true };
+}
+
 /** Hamma bo'limda «odatda» noma'lum bo'lsa — necha kun yig'ilgani; aks holda `null`. */
 export function forecastProgress(forecast: WorkshopForecast): { known: number; left: number } | null {
   if (forecast.lines.some((l) => l.usual !== null)) return null;

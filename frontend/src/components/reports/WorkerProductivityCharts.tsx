@@ -73,7 +73,12 @@ function useUnitSeries(
 ) {
   return useMemo(() => {
     if (!block?.series.length) return [];
-    return block.series.map((s) => ({
+    // Davrda shu xodim QILGAN xizmatlar: server katalogdagi hammasini beradi,
+    // izohda 12 ta nom turardi, yuvuvchida «Divan» ham (2026-12-23).
+    const worked = block.series.filter((s) =>
+      block.points.some((p) => Number((p as Record<string, unknown>)[s.key]) > 0),
+    );
+    return worked.map((s) => ({
       key: s.key,
       name:
         s.key === '_other' ||
@@ -169,7 +174,7 @@ export function WorkerProductivityCharts({
   const avgKg = activeDays.length > 0 ? totalKg / activeDays.length : 0;
   const avgPiece = activeDays.length > 0 ? totalPiece / activeDays.length : 0;
 
-  // showMeasures bo‘lsa m² / kg / dona kartalari har doim chiqadi.
+  // Faqat shu davrda ishlangan birlik: gilam yuvuvchiga bo'sh «kg» grafigi kerak emas.
   const unitCharts: {
     key: UnitKey;
     block: DailyMeasureByServiceBlock | null;
@@ -233,7 +238,7 @@ export function WorkerProductivityCharts({
           colorOffset: 4,
           fallbackTrend: pieceTrend,
         },
-      ]
+      ].filter((c) => c.fallbackTrend.some((p) => p.value > 0)) as typeof unitCharts
     : [];
 
   return (
@@ -290,12 +295,15 @@ export function WorkerProductivityCharts({
           {unitCharts.map((card) => (
             <UnitMeasureChart key={card.key} card={card} />
           ))}
-          <RewashReasonsCard
-            slices={rewashSlices}
-            total={rewashTotal}
-            canDrill={canDrill}
-            onOpenLines={scrollToRewashLines}
-          />
+          {/* Pulsiz sahifada u tepada, «Kunlik ishlar» yonida turadi. */}
+          {withPay ? (
+            <RewashReasonsCard
+              slices={rewashSlices}
+              total={rewashTotal}
+              canDrill={canDrill}
+              onOpenLines={scrollToRewashLines}
+            />
+          ) : null}
         </div>
       ) : null}
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { uzLatn } from '@/i18n/locales/uz-latn';
-import type { ForecastLine, LateReasonRow, WorkshopWeek } from './api/operations.api';
+import type { ForecastLine, LateReasonRow, WorkshopForecast, WorkshopWeek } from './api/operations.api';
 import {
+  forecastCalmText,
   forecastProgress,
   forecastWarningText,
   lateOrderText,
@@ -30,6 +31,13 @@ describe('keyingi kunlar', () => {
     ...over,
   });
   const opts = { lineName: 'Rotor', day: 'Ertaga', tomorrow: true };
+
+  it('keyingi kunlar bo‘sh, bugun ortiqcha — «hammasi joyida» deyilmaydi', () => {
+    const of = (counts: number[]) => forecastCalmText({ lines: [line({ counts, warning: null })] } as WorkshopForecast, t);
+    expect(of([4, 6, 5, 3])).toEqual({ text: 'Keyingi kunlarda ish odatdagidan oshmaydi', calm: true });
+    expect(of([22, 6, 5, 0]).calm).toBe(false);
+    expect(of([22, 6, 5, 0]).text).toContain('Bugun odatdagidan 16 ta ko‘p');
+  });
 
   it('maketdagi gap', () => {
     expect(forecastWarningText(line(), opts, t)).toEqual({

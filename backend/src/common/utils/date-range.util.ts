@@ -184,3 +184,24 @@ function parseBusinessDate(value: string, edge: 'start' | 'end'): Date | null {
     ? startOfBusinessDay(y, m, d)
     : endOfBusinessDay(y, m, d);
 }
+
+/**
+ * Taqqoslash uchun oldingi teng davr. Davr hali TUGAMAGAN bo'lsa undan faqat
+ * shu paytgacha o'tgan qismi olinadi: chorshanbada to'lov haftasi (dushanba–
+ * yakshanba) oldingi TO'LIQ hafta bilan solishtirilib, yaxshi ishlagan xodimga
+ * qizil «−57%» chiqardi (2026-12-23). Rad etilgani — foizni davr tugaguncha
+ * yashirish: xodim va rahbar o'sishni aynan hafta ichida ko'rmoqchi.
+ */
+export function previousDateRange(
+  range: DateRange,
+  now: Date = new Date(),
+): DateRange {
+  const start = range.from.getTime();
+  const span = range.to.getTime() - start;
+  const from = start - span - 1;
+  const running = now >= range.from && now < range.to;
+  return {
+    from: new Date(from),
+    to: new Date(running ? from + (now.getTime() - start) : start - 1),
+  };
+}

@@ -70,7 +70,7 @@ export function payTermsLines(
   };
 }
 
-/** «Pul beriladi: oyda bir marta · keyingisi 5 oktabr · maosh turiga qarab» */
+/** «Pul beriladi: oyda bir marta, keyingisi 5 oktabr, maosh turiga qarab» */
 export function payoutLine(
   payout: {
     rhythm: string;
@@ -117,5 +117,5 @@ export function payoutLine(
       : '',
   ]
     .filter(Boolean)
-    .join(' | ');
+    .join(', ');
 }

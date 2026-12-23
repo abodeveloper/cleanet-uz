@@ -218,7 +218,7 @@ export function IncentiveDaysList({
                         ) : null}
                         {a.status === 'cancelled' && a.cancelReason ? (
                           <p className="col-span-full text-xs text-muted-foreground">
-                            {[a.cancelledByName, a.cancelReason].filter(Boolean).join(' | ')}
+                            {[a.cancelledByName, a.cancelReason].filter(Boolean).join(', ')}
                           </p>
                         ) : null}
                       </div>

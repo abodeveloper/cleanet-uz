@@ -33,6 +33,7 @@ import {
   resolvePagination,
 } from '../../common/dto/pagination.dto';
 import {
+  previousDateRange,
   resolveDateRange,
   type DateRange,
 } from '../../common/utils/date-range.util';
@@ -190,12 +191,7 @@ export class ReportsService {
   ): { range: DateRange; prev: DateRange } {
     const range =
       resolveDateRange(query) ?? resolveDateRange({ period: fallback })!;
-    const span = range.to.getTime() - range.from.getTime();
-    const prev: DateRange = {
-      from: new Date(range.from.getTime() - span - 1),
-      to: new Date(range.from.getTime() - 1),
-    };
-    return { range, prev };
+    return { range, prev: previousDateRange(range) };
   }
 
   /** Buyurtma QB ga fulfillmentMode filtrini qo‘llash. */

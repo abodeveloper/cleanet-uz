@@ -24,7 +24,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Inbox, Table2, TrendingUp, TrendingDown, type LucideIcon } from "lucide-react";
+import { Inbox, Minus, Table2, TrendingUp, TrendingDown, type LucideIcon } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -55,21 +55,26 @@ export function GrowthPill({
       <span className="text-xs text-muted-foreground">{suffix}</span>
     ) : null;
   }
-  const up = value >= 0;
+  // O'zgarmagan ko'rsatkich — yaxshi ham, yomon ham emas: «Qayta yuvish +0.0%»
+  // qizil va yuqoriga o'q bilan chiqardi (2026-12-23).
+  const same = Math.abs(value) < 0.05;
+  const up = value > 0;
   const good = invert ? !up : up;
-  const Icon = up ? TrendingUp : TrendingDown;
+  const Icon = same ? Minus : up ? TrendingUp : TrendingDown;
   return (
     <span className="inline-flex items-center gap-1.5 text-xs">
       <span
         className={cn(
           "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-semibold",
-          good
+          same
+            ? "bg-muted text-muted-foreground"
+            : good
             ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
             : "bg-red-500/12 text-red-600 dark:text-red-400",
         )}
       >
         <Icon className="size-3" />
-        {`${up ? "+" : ""}${value.toFixed(1)}%`}
+        {same ? "0%" : `${up ? "+" : ""}${value.toFixed(1)}%`}
       </span>
       {suffix && <span className="text-muted-foreground">{suffix}</span>}
     </span>
