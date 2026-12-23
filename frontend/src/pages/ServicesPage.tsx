@@ -358,7 +358,7 @@ function TypeRow({
   return (
     <li className={cn(ROW, 'relative min-h-14 py-2.5 transition-colors', canEdit && 'hover:bg-muted/40')}>
       <div className={cn('flex min-w-0 flex-col gap-0.5', !s.isActive && 'text-muted-foreground')}>
-        <p className="truncate text-sm font-medium">{name}</p>
+        <p className="break-words text-sm font-medium">{name}</p>
         {/* O'z ustuni sig'magan ekranda narx va haq nom ostida. */}
         <p className="text-sm sm:hidden">{price}</p>
         {details.length ? <p className="text-xs text-muted-foreground">{joinLabels(details)}</p> : null}

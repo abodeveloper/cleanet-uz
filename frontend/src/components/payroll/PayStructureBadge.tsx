@@ -104,7 +104,7 @@ export function PayStructureBadge({
           strokeWidth={2.25}
         />
       </span>
-      <span className="min-w-0 truncate">
+      <span className="min-w-0 leading-tight">
         {!structure && missing
           ? t('users.detail.payPlanMissing')
           : t(payStructureLabelKey(structure))}

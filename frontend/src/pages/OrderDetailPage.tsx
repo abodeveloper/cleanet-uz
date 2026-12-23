@@ -2052,7 +2052,8 @@ export function OrderDetailPage() {
         </CardHeader>
         <CardContent className="relative p-0">
           {showPartialReady ? (
-            <div className="px-4 pb-3 sm:px-6">
+            // `p-0` karta: tepadagi oraliqni o'zi bermasa xabar sarlavha chizig'iga yopishadi.
+            <div className="p-4 sm:px-6">
               <InfoCallout tone="primary" compact>
                 <span className="flex flex-wrap items-center justify-between gap-2">
                   <span>

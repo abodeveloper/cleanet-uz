@@ -384,12 +384,12 @@ export function OrderRequestsPage() {
           </div>
         ) : null}
         {team ? (
-          <div className="flex h-[50px] items-center gap-2 rounded-xl border border-border/35 bg-card px-4 text-sm text-muted-foreground shadow-[var(--shadow-card)] dark:border-white/15 dark:bg-muted/40">
+          <div className="flex min-h-[50px] items-center gap-2 rounded-xl border border-border/35 bg-card px-4 text-sm text-muted-foreground shadow-[var(--shadow-card)] dark:border-white/15 dark:bg-muted/40">
             {(() => {
               const Icon = MODE_ICON[mode];
               return <Icon className="size-4 shrink-0 text-primary" />;
             })()}
-            <span className="truncate">{t(`${K}.team.modeHint.${mode}`)}</span>
+            <span className="min-w-0 py-1.5 leading-snug">{t(`${K}.team.modeHint.${mode}`)}</span>
           </div>
         ) : (
           <div className="flex gap-2">

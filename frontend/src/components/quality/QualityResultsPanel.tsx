@@ -175,7 +175,7 @@ export function QualityResultsPanel() {
                 key={r.score}
                 className="grid grid-cols-[10rem_1fr_2rem] items-center gap-3 text-sm"
               >
-                <span className="truncate">{t(`${K}.score.${r.score}`)}</span>
+                <span className="break-words leading-tight">{t(`${K}.score.${r.score}`)}</span>
                 <span className="block h-2 overflow-hidden rounded-full bg-muted">
                   <span
                     className={

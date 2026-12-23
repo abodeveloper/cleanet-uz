@@ -1950,7 +1950,8 @@ export function DriverTaskCard({
         kutayotgani ochiq yozib qo'yiladi.
       */}
       {awaitingReturnConfirm ? (
-        <CardContent className="pt-0">
+        // Yig'iladigan kartada sarlavha chizig'i yo'q — tepadagi oraliq shart emas.
+        <CardContent className={fold ? "p-4 pt-0" : "pt-4"}>
           <TaskCardNotice>
             {t("tasks.driver.returnAwaitingConfirm")}
           </TaskCardNotice>

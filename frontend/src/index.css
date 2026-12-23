@@ -357,7 +357,9 @@ body {
     line-height: 1rem;
   }
   .table-cards tbody td[data-cell='title'],
-  .table-cards tbody td[data-cell='wide'] {
+  .table-cards tbody td[data-cell='wide'],
+  /* Uzun matnli ustun (jurnaldagi «eski → yangi») — yarim enda chetdan kesilardi. */
+  .table-cards tbody td:has(> [data-wide]) {
     grid-column: 1 / -1;
   }
   .table-cards tbody td[data-cell='title'] {

@@ -43,11 +43,11 @@ import type { UserItem } from '@/modules/users';
 import { roleToneClass } from '@/lib/role-tone';
 import {
   buildAuditSummaryLines,
-  formatAuditValue,
   parseAuditSnapshot,
+  readableChange,
   type AuditSummaryLine,
 } from '@/pages/finance/audit-snapshot';
-import { auditNoteLabel } from '@/pages/company-detail/audit-format';
+import { auditNoteLabel, formatOverviewAuditValue } from '@/pages/company-detail/audit-format';
 
 export type DomainAuditEntityType =
   | 'company'
@@ -172,16 +172,20 @@ function DomainDetailPanel({
 }) {
   const { t } = useTranslation();
   const rows = view.isDiff
-    ? view.changes.map((c) => ({
-        key: c.key,
-        content: (
-          <AuditChangeValue
-            from={formatValue(c.key, c.from)}
-            to={formatValue(c.key, c.to)}
-          />
-        )}))
+    ? view.changes.map((change) => {
+        const c = readableChange(change);
+        return {
+          key: change.key,
+          content: c ? (
+            <AuditChangeValue from={formatValue(c.key, c.from)} to={formatValue(c.key, c.to)} />
+          ) : (
+            t('finance.audit.summaryChanged')
+          ),
+        };
+      })
     : Object.entries(view.fields)
-        .filter(([, v]) => v != null && v !== '')
+        // Ichi o'qilmaydigan obyekt yagona holatda hech narsa aytmaydi.
+        .filter(([key, v]) => v != null && v !== '' && readableChange({ key, from: null, to: v }))
         .slice(0, 12)
         .map(([key, value]) => ({
           key,
@@ -286,7 +290,14 @@ export function DomainAuditPage({
     dateFrom: filters.dateFrom,
     dateTo: filters.dateTo};
 
-  const fieldLabel = (key: string) => {
+  const fieldLabel = (key: string): string => {
+    // `placeAreas.drying`, `washLine.Rotor` — nuqtadan keyingisi bosqich yoki bo'lim nomi.
+    if (key.startsWith('placeAreas.')) {
+      return `${t('washLines.places')}: ${t(`placeAreas.stages.${key.slice('placeAreas.'.length)}`)}`;
+    }
+    if (key.startsWith('washLine.')) {
+      return `${t('auditHub.domain.fields.washLineId')}: ${key.slice('washLine.'.length)}`;
+    }
     const i18nKey = `auditHub.domain.fields.${key}`;
     const label = t(i18nKey);
     if (label !== i18nKey) return label;
@@ -296,7 +307,7 @@ export function DomainAuditPage({
   };
 
   const formatValue = (key: string, value: unknown) =>
-    formatAuditValue(key, value, { formatDateTime });
+    formatOverviewAuditValue(key, value, formatDateTime, t, roles);
 
   return (
     <div className="space-y-4">

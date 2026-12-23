@@ -97,8 +97,11 @@ export function LineStaff({ data, lineId }: { data: WashLinesOverview; lineId: s
                   ) : null}
                 </span>
               </span>
-              {/* Tugmalar ism ostida: yonma-yon turganda tor ustunda ism ezilib qolardi. */}
-              <div className="grid max-w-xl grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 sm:pl-12">
+              {/* Tugmalar ism ostida: yonma-yon turganda tor ustunda ism ezilib qolardi.
+                  Eni yozuviga qarab: teng ustunlarda «Qadoqlash» bo‘sh joy turib
+                  «Qadoq…» bo‘lib kesilardi (egasi, 2026-12-23). Ishlar hamma
+                  qatorda bir xil, shuning uchun tugmalar baribir tik tekis turadi. */}
+              <div className="flex flex-wrap gap-1.5 sm:pl-12">
                 {jobs.map((job) => {
                   const on = job.has(w);
                   const Icon = on ? Check : JOB_ICON[job.tone];
@@ -110,12 +113,12 @@ export function LineStaff({ data, lineId }: { data: WashLinesOverview; lineId: s
                       disabled={change.isPending}
                       onClick={() => press(w, job)}
                       className={cn(
-                        'inline-flex h-10 min-w-0 items-center justify-center gap-1 rounded-lg border px-1.5 text-xs font-semibold sm:gap-1.5 sm:px-3 sm:text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60',
+                        'inline-flex min-h-10 min-w-24 max-w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60',
                         on ? JOB_ON[job.tone] : 'border-border bg-card text-muted-foreground hover:bg-muted/60',
                       )}
                     >
-                      <Icon className="size-3 shrink-0 sm:size-3.5" aria-hidden />
-                      <span className="truncate">{job.label}</span>
+                      <Icon className="size-3.5 shrink-0" aria-hidden />
+                      <span className="min-w-0 break-words">{job.label}</span>
                     </button>
                   );
                 })}
