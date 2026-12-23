@@ -13,15 +13,19 @@ are paid from ONE balance, so everything about SMS lives in ONE section (mock-up
   `SidebarNavSubmenu`) with three pages, company admin only. Each page has its own header; no section
   tabs (owner 2026-12-06 rejected, the same day: one «SMS» row with page tabs — a shared header and a tab
   row made it unclear where buttons go; a separate top-level «SMS» group; invented underline tabs):
-  - «Hisob» `/sms` (`SmsAccountPage`) — the ONE money home: `SmsVerdict` (with SMS off, a button to «Avtomatik xabarlar»), «To'ldirish» in the balance tile (never in
-    a shared header),
-    four `StatusTile`s (the shared card, `components/common/StatusTile.tsx`) — balance (gift mentioned once under it from `overview().gift`; NOT a separate balance, owner:
-    «balans bitta bo'laversin, boshida qancha taqdim etilganini bilsa bo'ldi»), the plan's free SMS left
-    this month (same numbers as `SmsMonthCard`), and the two per-SMS prices as SEPARATE tiles (owner 2026-12-06) —
-    then «Bu oy SMS'ga balansdan» as three tiles (`SmsMonthTiles`) and `SmsBalanceHistoryCard`
-    (this month's spend: order SMS `serviceThisMonth`, promo `promoThisMonth` = the promo page's rule, plus
-    the history). `?topup=1` opens the top-up (alerts `sms_balance_low/empty` link
-    to `/sms?topup=1`). No «≈ N ta xabarnoma» here — it depends on the order-SMS reserve.
+  - «Hisob» `/sms` (`SmsAccountPage`) — the ONE money home. Layout picked by the owner 2026-12-23 («katta
+    balansli»), instead of seven equal tiles where nothing stood out:
+    - `SmsBalanceCard`: the balance, how many order SMS it buys, the SMS state as a chip with one sentence
+      (`smsVerdict`), «Balansni to'ldirish», both per-SMS prices. With SMS off, a button to «Avtomatik xabarlar».
+    - `SmsMonthSpendCard`: the plan's free SMS with a bar, then what this month took from the balance. The rows
+      add up to the total: a promo price that is not final yet is counted in its own row.
+    - `SmsBalanceHistoryCard`: the activity. The gift is one row there, not a separate balance (owner:
+      «balans bitta bo'laversin, boshida qancha taqdim etilganini bilsa bo'ldi»).
+    - An unconfirmed Click payment younger than 72 hours is announced on top (`freshUnconfirmed`): the money may
+      have left the card without reaching the balance. Before, only Cleanet saw it.
+    `?topup=1` opens the top-up (alerts `sms_balance_low/empty` link to `/sms?topup=1`). No «≈ N ta xabarnoma»
+    here — it depends on the order-SMS reserve. Rejected: one card with three equal columns; numbered steps
+    «avval tekin SMS, keyin balans» (empty first step in an `at_cost` company).
   - «Xabarnomalar» `/promo-sms` — the promo page; its balance is ONE line (`PromoSmsStatusStrip`: sum,
     «≈ N ta SMS» by `promoSmsLeft`, the same as the send form, a «tarix» link to `/sms`, in-place top-up).
   - «Avtomatik xabarlar» `/sms/auto` (`CustomerMessagesTab`, mock-up
@@ -56,8 +60,23 @@ The ledger keeps `reserve` + `settle` (the hold is a real deduction, so two para
 spend the same money twice), but the owner read «−814, then +55» as «took it and gave some back».
 `ledgerRows` folds each send into ONE row: finished → `spent` (net price), still sending → `held`
 (grey, no sign, «haqiqiy narxi shu yerda turadi» hint), released → no row (the money never left).
+A promo row links to its report (`campaignId`).
 Only the view changes; balance and ledger rows are untouched. Rejected: writing no ledger row until
 the price is known — the balance would show money that is already promised to Eskiz.
+
+## Numbers must match the balance (2026-12-23)
+
+Checked on request («mexanizmda xatolik bordir»). The balance was right, the view was not:
+- **The history adds up to the balance** (`withServiceMonths`): order SMS stand as one row per month (kind
+  `service`). They were left out, so topped-up money had no visible trace. Rejected: a row per SMS (buries the
+  top-ups). When the list is cut (`historyTruncated`) the page says so, and older months are cut with it.
+- **An order SMS belongs to the month it was SENT** (`SERVICE_SENDS_SQL`, shared with the super admin page):
+  the price difference that comes back next month used to make «bu oy» negative; a released SMS was counted.
+- **A send and its settlement are read together** (`historyEntries`): with one flat limit a cut pair looked
+  like money still on hold.
+- **The verdict is the state NOW** (`smsVerdict`): one `no_balance` SMS kept «balans tugagan» until the end of
+  the month even after a top-up. Now «empty» = the balance cannot pay one SMS; the missed ones are a separate
+  sentence. `checkCompanies` also ignores refusals older than the last top-up.
 
 ## Manager access (2026-12-07)
 

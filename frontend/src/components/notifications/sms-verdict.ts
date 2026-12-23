@@ -58,3 +58,17 @@ export function smsVerdict(
   else key = data.limit > 0 ? 'quota' : 'unlimited';
   return { key, tone: TONE[key], missed: key === 'empty' ? 0 : (data.noBalance ?? 0) };
 }
+
+/** Shuncha vaqtdan eski tasdiqsiz to'lov — tashlab ketilgan urinish. */
+const UNCONFIRMED_FRESH_MS = 72 * 60 * 60 * 1000;
+
+/**
+ * Click boshlagan, lekin tasdiqlamagan to'ldirishlar jami. Pul kartadan
+ * yechilib, balansga tushmagan bo'lishi mumkin — ilgari buni faqat Cleanet
+ * ko'rardi, rahbar esa puli qayerdaligini bilmasdi.
+ */
+export function freshUnconfirmed(rows: SmsBalanceOverview['unconfirmed'], now: number): number {
+  return (rows ?? [])
+    .filter((r) => now - new Date(r.at).getTime() < UNCONFIRMED_FRESH_MS)
+    .reduce((sum, r) => sum + r.amount, 0);
+}

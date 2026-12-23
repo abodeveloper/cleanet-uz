@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, MessageSquareOff } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
@@ -16,7 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import type { CustomerSmsOverview } from '@/modules/notifications';
 import type { SmsBalanceOverview } from '@/modules/sms-balance';
-import { SmsBalanceActions } from './SmsBalanceActions';
+import { smsCount } from './sms-verdict';
 import { ClickLogo, PaymeLogo } from '@/components/subscription/payment-method-logos';
 import {
   SubscriptionPayMethodPicker,
@@ -24,97 +23,6 @@ import {
 } from '@/components/subscription/SubscriptionPayMethodPicker';
 
 const M = 'customerMessages';
-
-/** Balans necha SMS'ga yetadi (taxminan, butun). */
-function smsCount(balance: number, price: number | undefined): number {
-  return price && price > 0 ? Math.max(0, Math.floor(balance / price)) : 0;
-}
-
-type Tone = 'ok' | 'warn' | 'danger' | 'muted';
-
-/**
- * Sahifa tepasidagi XULOSA — rahbar birinchi o'qiydigan gap («verdict
- * first»): SMS ishlayaptimi, tekin SMS'dan qancha qoldi, balans nechta SMS'ga
- * yetadi. Raqamlar pastdagi kartalarda — isbot sifatida.
- */
-export function SmsVerdict({
-  data,
-  balance,
-  on,
-  action,
-  noTopup = false,
-}: {
-  data: CustomerSmsOverview;
-  balance: SmsBalanceOverview | undefined;
-  on: boolean;
-  action: React.ReactNode;
-  /** «Hisob» da «To'ldirish» sarlavhada turadi — ikkinchi tugma kerak emas. */
-  noTopup?: boolean;
-}) {
-  const { t } = useTranslation();
-  const used = data.used;
-  const limit = data.limit;
-  const money = balance?.balance ?? data.balance ?? 0;
-  const count = smsCount(money, balance?.serviceSmsPrice);
-  const atCost = data.billing === 'at_cost';
-  const quotaUsed = !atCost && limit > 0 && used >= limit;
-
-  let key: string;
-  let tone: Tone;
-  let topup = false;
-  if (data.off === 'platform') [key, tone] = ['blockedPlatform', 'muted'];
-  else if (data.off === 'not_allowed') [key, tone] = ['blockedNotAllowed', 'muted'];
-  else if (!on) [key, tone] = ['off', 'muted'];
-  else if (!data.platformReady) [key, tone] = ['notReady', 'warn'];
-  else if ((atCost || quotaUsed) && (money <= 0 || (data.noBalance ?? 0) > 0)) {
-    [key, tone, topup] = ['empty', 'danger', true];
-  } else if (atCost) [key, tone, topup] = ['atCost', 'ok', true];
-  else if (quotaUsed) [key, tone, topup] = ['fromBalance', 'warn', true];
-  else if (limit > 0) [key, tone] = ['quota', 'ok'];
-  else [key, tone] = ['unlimited', 'ok'];
-
-  const Icon =
-    tone === 'ok' ? CheckCircle2 : tone === 'muted' ? MessageSquareOff : AlertTriangle;
-  const vars = {
-    used: formatNumber(used),
-    limit: formatNumber(limit),
-    left: formatNumber(Math.max(0, limit - used)),
-    balance: formatMoney(money),
-    count: formatNumber(count),
-  };
-
-  return (
-    <Card>
-      <CardContent className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
-        <div className="flex min-w-0 flex-[1_1_22rem] items-start gap-3.5">
-          <span
-            className={cn(
-              'flex size-11 shrink-0 items-center justify-center rounded-xl',
-              tone === 'ok' && 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/12 dark:text-emerald-400',
-              tone === 'warn' && 'bg-amber-100 text-amber-700 dark:bg-amber-400/12 dark:text-amber-400',
-              tone === 'danger' && 'bg-red-100 text-red-700 dark:bg-red-400/12 dark:text-red-400',
-              tone === 'muted' && 'bg-muted text-muted-foreground',
-            )}
-          >
-            <Icon className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0 space-y-1.5">
-            <p className="text-lg font-bold leading-snug">{t(`${M}.verdict.${key}.title`)}</p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t(`${M}.verdict.${key}.text`, vars)}
-            </p>
-            {topup && balance && !noTopup ? (
-              <div className="pt-1">
-                <SmsBalanceActions primaryLabel={t(`${M}.balance.topup`)} />
-              </div>
-            ) : null}
-          </div>
-        </div>
-        {action}
-      </CardContent>
-    </Card>
-  );
-}
 
 const REASONS = ['opted_out', 'failed', 'no_balance', 'limit', 'not_configured'] as const;
 

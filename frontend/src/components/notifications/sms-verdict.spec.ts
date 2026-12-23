@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { smsCount, smsVerdict } from './sms-verdict';
+import { freshUnconfirmed, smsCount, smsVerdict } from './sms-verdict';
 
 const sms = (p: Partial<Parameters<typeof smsVerdict>[0]> = {}) => ({
   off: null,
@@ -44,5 +44,17 @@ describe('«SMS → Hisob» xulosasi', () => {
     expect(key({ off: 'platform' }, 0, false)).toBe('blockedPlatform');
     expect(key({ off: 'not_allowed' }, 0, false)).toBe('blockedNotAllowed');
     expect(key({ platformReady: false })).toBe('notReady');
+  });
+
+  it('tasdiqlanmagan to‘lov: faqat yangilari, eski urinish chiqmaydi', () => {
+    const now = Date.UTC(2026, 11, 23, 12);
+    const row = (hours: number, amount: number) => ({
+      id: String(hours),
+      amount,
+      clickTransId: null,
+      at: new Date(now - hours * 3_600_000).toISOString(),
+    });
+    expect(freshUnconfirmed([row(1, 100_000), row(71, 50_000), row(73, 200_000)], now)).toBe(150_000);
+    expect(freshUnconfirmed(undefined, now)).toBe(0);
   });
 });
