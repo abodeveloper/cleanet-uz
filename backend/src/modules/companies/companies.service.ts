@@ -943,10 +943,8 @@ export class CompaniesService {
       }
     }
 
-    // Username bo‘sh = bot o‘chiriladi — description ham tozalanadi
-    if (dto.telegramBotUsername !== undefined && !company.telegramBotUsername) {
-      company.telegramBotDescription = null;
-    }
+    // Bot uzilsa ham tavsif QOLADI: ilgari u shu yerda tozalanardi va bot
+    // ulanmagan korxonada istalgan sozlamani saqlash yozilgan matnni o'chirardi.
 
     // Token + username bor, secret yo‘q → avtomatik yaratish
     const willHaveBot =
@@ -1004,6 +1002,72 @@ export class CompaniesService {
       ...(await this.toCompanyProfileView(saved, health)),
       telegramBotSync: sync,
     };
+  }
+
+  /**
+   * «Qayta ulash» — webhook'ni majburan qayta yozadi. O'zgarishsiz «Saqlash»
+   * buni qilmaydi (`telegramTouched`), shuning uchun nosoz botda alohida amal
+   * kerak. Mijozlar bog'lanishi va bot profili tegilmaydi.
+   */
+  async reconnectMyBot() {
+    const companyId = this.tenantService.requireCompanyId();
+    const company = await this.findOne(companyId);
+    if (!companyHasCustomerBot(company)) {
+      throw new BadRequestException('Avval bot nomi va tokenini kiriting');
+    }
+    if (!company.telegramWebhookSecret?.trim()) {
+      company.telegramWebhookSecret = randomBytes(24).toString('hex');
+      await this.companyRepo.save(company);
+    }
+    const link = await this.linkCompanyWebhook(
+      company.id,
+      company.telegramBotToken!.trim(),
+      company.telegramWebhookSecret,
+    );
+    return {
+      ...(await this.toCompanyProfileView(
+        company,
+        await this.probeTelegramHealth(company),
+      )),
+      telegramBotSync: {
+        webhookOk: link.ok,
+        commandsOk: null,
+        descriptionOk: null,
+        nameOk: null,
+        photoOk: null,
+        message: link.ok ? 'Bot qayta ulandi' : link.message,
+      } satisfies TelegramBotSyncResult,
+    };
+  }
+
+  /** Webhook'ni yozadi — saqlash ham, «Qayta ulash» ham shu yerdan. */
+  private async linkCompanyWebhook(
+    companyId: string,
+    token: string,
+    secret: string,
+  ): Promise<{ ok: boolean; message: string | null }> {
+    const url = await this.companyWebhookUrl(companyId);
+    if (!url) {
+      return {
+        ok: false,
+        message:
+          'Ulanish avtomatik sozlanmadi — Cleanet yordamiga murojaat qiling.',
+      };
+    } else if (await this.webhookOwnedElsewhere(token, url)) {
+      // Lokal muhitda ishlayotgan serverning botini o'g'irlamaslik uchun.
+      return { ok: false, message: BOT_OWNED_ELSEWHERE_MESSAGE };
+    } else {
+      const webhook = await this.telegramApi.setWebhook(url, secret, token);
+      if (webhook.ok) return { ok: true, message: null };
+      this.logger.warn(
+        `Company ${companyId} setWebhook failed: ${webhook.description}`,
+      );
+      return {
+        ok: false,
+        message:
+          'Telegram botni ulamadi. Bot nomi va tokeni BotFather dagidek yozilganini tekshiring.',
+      };
+    }
   }
 
   private async clearCustomerTelegramLinks(companyId: string): Promise<void> {
@@ -1064,8 +1128,8 @@ export class CompaniesService {
           nameOk: null,
           photoOk: null,
           message: del.ok
-            ? 'Mijoz boti o‘chirildi, webhook bekor qilindi.'
-            : `Webhook o‘chirishda xato: ${del.description ?? 'noma’lum'}`,
+            ? 'Bot uzildi'
+            : 'Bot Cleanet dan uzildi, lekin Telegram javob bermadi',
         };
       }
       return {
@@ -1085,32 +1149,11 @@ export class CompaniesService {
         descriptionOk: null,
         nameOk: null,
         photoOk: null,
-        message: 'Bot token yoki webhook secret yetarli emas.',
+        message: 'Bot nomi yoki tokeni yetarli emas',
       };
     }
 
-    const url = await this.companyWebhookUrl(company.id);
-    let webhookOk: boolean | null = null;
-    let webhookMessage: string | null = null;
-
-    if (!url) {
-      webhookOk = false;
-      webhookMessage =
-        'Ulanish avtomatik sozlanmadi — Cleanet yordamiga murojaat qiling.';
-    } else if (await this.webhookOwnedElsewhere(token, url)) {
-      // Lokal muhitda ishlayotgan serverning botini o'g'irlamaslik uchun.
-      webhookOk = false;
-      webhookMessage = BOT_OWNED_ELSEWHERE_MESSAGE;
-    } else {
-      const webhook = await this.telegramApi.setWebhook(url, secret, token);
-      webhookOk = webhook.ok;
-      if (!webhook.ok) {
-        this.logger.warn(
-          `Company ${company.id} setWebhook failed: ${webhook.description}`,
-        );
-        webhookMessage = `Webhook ulanmadi: ${webhook.description ?? 'noma’lum xato'}`;
-      }
-    }
+    const link = await this.linkCompanyWebhook(company.id, token, secret);
 
     // Ro'yxat bot bilan BITTA manbadan — aks holda yangi buyruq botda
     // ishlaydi-yu, menyuda ko'rinmaydi.
@@ -1148,20 +1191,16 @@ export class CompaniesService {
     }
 
     return {
-      webhookOk,
+      webhookOk: link.ok,
       commandsOk: commands,
       descriptionOk: profileOk,
       nameOk: nameResult.ok,
       photoOk: photoResult,
       message:
-        webhookMessage ??
-        (webhookOk
-          ? profileOk
-            ? 'Webhook va bot description yangilandi.'
-            : `Webhook OK, lekin description yangilanmadi: ${description.description ?? short.description ?? 'xato'}`
-          : webhookOk === false && url
-            ? `Webhook xato. Description: ${profileOk ? 'OK' : 'xato'}`
-            : null),
+        link.message ??
+        (profileOk
+          ? 'Saqlandi, bot yangilandi'
+          : 'Saqlandi, lekin Telegram bot tavsifini yangilamadi. Birozdan keyin qayta saqlang.'),
     };
   }
 
