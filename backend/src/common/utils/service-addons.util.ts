@@ -407,6 +407,6 @@ export function requestAddonFields(
     picks?.some((p) => p.serviceId === serviceId && p.addonId === a.id),
   );
   return addons.length
-    ? { addons, detail: addons.map((a) => a.name).join(' · ') }
+    ? { addons, detail: addons.map((a) => a.name).join(', ') }
     : {};
 }

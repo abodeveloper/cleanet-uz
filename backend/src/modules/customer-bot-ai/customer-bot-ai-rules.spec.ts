@@ -77,7 +77,7 @@ function facts(over: Partial<CustomerBotAiFacts> = {}): CustomerBotAiFacts {
   return {
     locale: 'uz',
     companyName: 'Toza Gilam',
-    hours: 'Du–Sha · 09:00–19:00',
+    hours: 'Du–Sha 09:00–19:00',
     address: 'Navoiy, Orzu ko‘chasi',
     hasPhone: true,
     leadDays: 3,
@@ -533,7 +533,7 @@ describe('mijoz boti AI — suhbatdan buyurtma qoralamasi', () => {
       text,
       'ha',
     );
-    expect(p?.comment).toBe('Gilam yuvdirmoqchi edim · 2 ta, 3x4 va 2x3');
+    expect(p?.comment).toBe('Gilam yuvdirmoqchi edim. 2 ta, 3x4 va 2x3');
   });
 
   it('istakda «tayyorladim» degan matn — qayta yozdiriladi', () => {
@@ -1209,7 +1209,7 @@ describe('mijoz boti AI — murojaat faqat kerak bo‘lsa (Telegram)', () => {
 
 describe('mijoz boti AI — to‘lov va mijoz holati', () => {
   it('to‘lamoqchi — «Hisobim» emas, to‘g‘ridan-to‘g‘ri to‘lash tugmalari', () => {
-    const pay = [[{ text: '💳 № 151 · 268 000', callback_data: 'pay:o1' }]];
+    const pay = [[{ text: '💳 № 151: 268 000', callback_data: 'pay:o1' }]];
     const rows = buttonsFor(
       { answer: 'x', intent: 'pay', estimate: null, order: null },
       { orderingEnabled: true, canPayOnline: true },
@@ -1673,7 +1673,7 @@ describe('mijoz boti AI — tezkor so‘rov va sotuvchi tartibi', () => {
         facts(),
         'ertaga 2 ta gilamni tezkor olib keting',
       )!.comment,
-    ).toBe('TEZKOR so‘raldi · ertaga 2 ta gilamni tezkor olib keting');
+    ).toBe('TEZKOR so‘raldi. ertaga 2 ta gilamni tezkor olib keting');
     expect(
       judgeOrderPrefill(order, facts(), 'ertaga 2 ta gilamni olib keting')!
         .comment,

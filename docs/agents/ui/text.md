@@ -1,7 +1,7 @@
 # Text on screen: separators, green text, tight rows
 
 Applies to: `frontend/src/modules/text/join-text.ts`, `frontend/src/pages/**`, `frontend/src/components/**`, `frontend/src/i18n/locales/**`
-Guard specs: `no-dot-separators.spec.ts`, `join-text.spec.ts`
+Guard specs: `no-dot-separators.spec.ts`, `customer-no-dots.spec.ts`, `join-text.spec.ts`
 Last verified: 2026-12-23
 
 ## Rules (owner, 2026-12-22)
@@ -12,10 +12,14 @@ Last verified: 2026-12-23
   `withRole`; names and free notes — plain `join(', ')`. A count goes in brackets: «Arxiv (3)». Guard for all staff
   pages since 2026-12-23: `no-dot-separators.spec.ts`. Rejected: one comma rule everywhere — «A, Yopdi: B» read as a
   broken sentence.
-- **Three dots stay.** DATA: a stored address splits on « · » (`splitFullAddress`), shown through `addressText`;
-  notification templates (`notif.*`, `NOTIFY_SEP` on the server) split on it and drop empty facts, the reader sees one
-  fact per line. So a single fact never contains « · »: «№ 10 · Abbos» came out as two lines. NOT YET DONE: the customer
-  Kabinet and the customer bot, a separate piece of work.
+- **Two dots stay, both DATA.** A stored address splits on « · » (`ADDRESS_SEP`, `splitFullAddress`), shown through
+  `addressText`; staff notification templates (`notif.*`, `NOTIFY_SEP` on the server) split on it and drop empty facts,
+  the reader sees one fact per line. So a single fact never contains « · »: «№ 10 · Abbos» came out as two lines.
+- **The customer Kabinet and the customer bot follow the same rule** (2026-12-23). Server text: commas, «№ 12: holat,
+  summa», a count or a note in brackets, a bilingual label with a slash («Til / Язык»). Stored text (address, old request
+  details) goes to the customer through `withoutDots`; an AI answer passes it too. The old button text stays in
+  `aliases`: an old keyboard may still be on the phone. Item variants that contain a comma are joined with «; »
+  (`joinVariants`). Guard: `customer-no-dots.spec.ts`.
 - **Name + role is «Umid Qodirov (Yuvuvchi)»; reasons are commas, the free note comes after a colon**
   (`formatRewashDisplay`).
 - **A start → end range is `formatRangeCompact`** («16-dek, 04:30 → 08:30»); two full dates took three lines on a phone.

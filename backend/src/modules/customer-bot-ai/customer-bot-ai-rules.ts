@@ -12,6 +12,7 @@
  *    (`acceptCustomerAnswer`), aks holda shablon javob;
  *  - tugmani model emas, server qo'yadi (`intent` → mavjud oqim).
  */
+import { withoutDots } from '../../common/utils/without-dots.util';
 import {
   mentionsAddon,
   isPiecePriced,
@@ -639,7 +640,7 @@ export function howToLines(f: CustomerBotAiFacts): string[] {
     "- Holat va summa: «📦 Buyurtmalarim». Botga o'zi xabar keladi: haydovchi yo'lga chiqqanda, buyurtma tayyor bo'lganda, yetkazish vaqti belgilanganda va buyurtma yopilganda.",
     `- Qarz va to'lov: «💳 Hisobim» — yopilgan buyurtmalar qarzi va joriy buyurtmalar qoldig'i alohida ko'rinadi. ${
       f.canPayOnline
-        ? "Onlayn (Click): «💳 Hisobim» ostidagi «💳 № … · summa» tugmasi — summasi yakuniy buyurtmaga va qarzga; yuvilayotgan (o'lchanmagan) buyurtmaga hali emas"
+        ? "Onlayn (Click): «💳 Hisobim» ostidagi «💳 № …: summa» tugmasi — summasi yakuniy buyurtmaga va qarzga; yuvilayotgan (o'lchanmagan) buyurtmaga hali emas"
         : "Onlayn to'lov yo'q — naqd; qarzni qanday to'lashni operator kelishadi"
     }${cab ? '. Kabinet → Profil → «To‘lovlarim» — to‘lovlar tarixi' : ''}.`,
     `- Manzil: «📍 Manzilim» — joylashuvni yuborib saqlaydi${cab ? '; bir nechta manzil (uy, ishxona, podyezd, qavat, mo‘ljal) — Kabinet → Profil → «Manzillarim»' : ''}.`,
@@ -1406,7 +1407,7 @@ export function judgeOrderPrefill(
     when,
     addressText,
     comment: express
-      ? `${EXPRESS_COMMENT_MARK}${comment ? ` · ${comment}` : ''}`.slice(0, 500)
+      ? `${EXPRESS_COMMENT_MARK}${comment ? `. ${comment}` : ''}`.slice(0, 500)
       : comment,
     express,
     addons: mode === 'on_site' ? [] : addonPicks(),
@@ -1442,7 +1443,12 @@ export function orderComment(customerText: string): string | null {
     .filter(
       (s) => s.length > 1 && !GREETING_RE.test(s) && !ORDER_YES_RE.test(s),
     );
-  const text = parts.join(' · ').slice(0, 500).trim();
+  // Har xabar — alohida gap; mijoz «?» yoki «!» bilan tugatgan bo'lsa nuqta qo'shilmaydi.
+  const text = parts
+    .map((p, i) => (i < parts.length - 1 && !/[.!?…,;:]$/.test(p) ? `${p}.` : p))
+    .join(' ')
+    .slice(0, 500)
+    .trim();
   return text || null;
 }
 
@@ -1813,8 +1819,9 @@ export function judgeCustomerAnswer(
 ): CustomerAiJudgement {
   // Buyurtma raqami hamma joyda «№ 12» (uzilmaydigan bo'shliq bilan) —
   // model «#12» yoki «№12» yozsa ham.
+  // « · » — faktlar ro'yxatidagi belgi: model uni mijozga ko'chirmasin.
   const answer = withoutFillerClosing(
-    (typeof raw.answer === 'string' ? raw.answer.trim() : '').replace(
+    withoutDots(typeof raw.answer === 'string' ? raw.answer.trim() : '').replace(
       /(^|[\s(«"'*|,;:—–-])[#№]\s?(\d{1,8})\b/g,
       '$1№\u00a0$2',
     ),

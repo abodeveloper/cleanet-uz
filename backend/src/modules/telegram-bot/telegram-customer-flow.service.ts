@@ -1,4 +1,5 @@
 import { expressUnitPrice } from '../../common/utils/order-pricing.util';
+import { withoutDots } from '../../common/utils/without-dots.util';
 import {
   localizedAddonName,
   requestAddonFields,
@@ -1355,12 +1356,12 @@ export class TelegramCustomerFlowService {
           )?.address?.trim() || null
         : null;
     const location = draft.location
-      ? draft.addressText || L('lokatsiya yuborildi', 'геолокация отправлена')
+      ? withoutDots(draft.addressText) || L('lokatsiya yuborildi', 'геолокация отправлена')
       : draft.useSavedLocation
         ? savedAddress
-          ? L(`${savedAddress} (saqlangan)`, `${savedAddress} (сохранённый)`)
+          ? L(`${withoutDots(savedAddress)} (saqlangan)`, `${withoutDots(savedAddress)} (сохранённый)`)
           : L('saqlangan manzil', 'сохранённый адрес')
-        : draft.addressText;
+        : withoutDots(draft.addressText);
     await this.showPanel(
       chatId,
       draft,
@@ -1907,7 +1908,7 @@ export class TelegramCustomerFlowService {
       );
     return rows.map((r) => ({
       id: r.id,
-      name: `${(r.name ?? L('Buyum', 'Изделие')).replace(/\s+yuvish$/i, '')} · № ${r.short_id}`,
+      name: `${(r.name ?? L('Buyum', 'Изделие')).replace(/\s+yuvish$/i, '')} № ${r.short_id}`,
     }));
   }
 
@@ -2100,8 +2101,8 @@ export class TelegramCustomerFlowService {
     const views = await withPendingWaivers(this.orderRepo.manager, orders);
     return views.map((o) => [
       {
-        // Qisqa: «💳 #12 · 150 000 so'm» — uzun matn tugmada kesilardi.
-        text: `💳 № ${o.orderNumber} · ${formatSom(
+        // Qisqa: «💳 № 12: 150 000 so'm» — uzun matn tugmada kesilardi.
+        text: `💳 № ${o.orderNumber}: ${formatSom(
           orderRemaining({
             total: Number(o.totalAmount) || 0,
             paid: Number(o.paidAmount) || 0,

@@ -237,7 +237,7 @@ it('to‘g‘ri kod → sessiya; xato kodlar sanaladi, 5 tadan keyin to‘g‘ri
   const ok = await login.verifyLogin(COMPANY, '+998901112233', code, 'Mozilla (iPhone) Safari/1');
   expect(ok.token).toMatch(/^tok:/);
   const session = await ds.getRepository(CustomerAppSession).findOneOrFail({ where: { customerId: c.id } });
-  expect(session.deviceName).toBe('Safari · iPhone');
+  expect(session.deviceName).toBe('Safari, iPhone');
   // Bir martalik — ikkinchi marta o'tmaydi.
   await expect(login.verifyLogin(COMPANY, '+998901112233', code, null)).rejects.toThrow();
 

@@ -43,16 +43,16 @@ describe('mijoz yo‘l taxmini', () => {
   it('≈ belgisi taxminda', () => {
     expect(
       formatCustomerEtaValue({ km: 3.9, minutes: 7, approx: true }, 'uz'),
-    ).toBe('≈ 3,9 km · 7 daqiqa');
+    ).toBe('≈ 3,9 km, 7 daqiqa');
     expect(
       formatCustomerEtaValue({ km: 3.9, minutes: 7, approx: false }, 'ru'),
-    ).toBe('3,9 km · 7 мин');
+    ).toBe('3,9 km, 7 мин');
   });
 
   it('fakt juftligi', () => {
     expect(
       customerEtaFactPair({ km: 2, minutes: 5, approx: false }, 'uz'),
-    ).toEqual(['Taxminan qoldi', '2 km · 5 daqiqa']);
+    ).toEqual(['Taxminan qoldi', '2 km, 5 daqiqa']);
   });
 
   it('koordinata tekshiruvi', () => {

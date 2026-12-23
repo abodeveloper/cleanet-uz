@@ -214,12 +214,11 @@ export function FamilyCardLine({ data, fallback }: { data: CustomerAppOverview; 
       type="button"
       disabled={busy !== null}
       onClick={() => void open(mine.customerId)}
-      className="ca-press mt-6 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
+      className="ca-press mt-6 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
       style={{ background: 'rgba(255,255,255,.16)' }}
     >
       <Users className="size-3.5 shrink-0" />
       <span className="truncate">{t('customerApp.family.viewing', { name: shortCardName(current.name) })}</span>
-      <span className="text-white/60">·</span>
       <span className="shrink-0 underline underline-offset-2">{t('customerApp.family.backToMine')}</span>
     </button>
   );
@@ -252,10 +251,10 @@ export function FollowersGroup({ data }: { data: CustomerAppOverview }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15.5px] font-semibold leading-snug">
                   {f.name ?? formatPhoneDisplay(f.phone)}
-                  {f.note ? <span className="font-normal text-(--muted)"> · {f.note}</span> : null}
+                  {f.note ? <span className="font-normal text-(--muted)"> ({f.note})</span> : null}
                 </span>
                 <span className="mt-0.5 block text-[13px] leading-snug text-(--muted)">
-                  {f.name ? `${formatPhoneDisplay(f.phone)} · ` : ''}
+                  {f.name ? <span className="block tabular-nums">{formatPhoneDisplay(f.phone)}</span> : null}
                   {t('customerApp.family.followerText')}
                 </span>
               </span>

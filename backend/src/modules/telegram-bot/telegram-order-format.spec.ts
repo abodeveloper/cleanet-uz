@@ -188,7 +188,7 @@ describe('formatCustomerOrderDetail', () => {
     expect(text).toContain('— <b>132 000 so‘m</b>');
     expect(text).toContain('Chegirma (5%)');
     // Progress sarlavhada; pastki footer yo‘q — Hisobga yopishmasin.
-    expect(text).toContain('<b>Buyumlar</b> · 0/2 yuvildi');
+    expect(text).toContain('<b>Buyumlar</b> (0/2 yuvildi)');
     expect(text).not.toContain('buyum yuvishdan o‘tdi');
     // Tezkor — Buyurtma #N dan keyin, bo‘sh qator bilan.
     expect(text).toMatch(/Buyurtma №\u00a01<\/b>\n<i>Tezkor xizmat<\/i>/);

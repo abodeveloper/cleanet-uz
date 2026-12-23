@@ -222,7 +222,7 @@ export function instagramReplyText(
         .toString()
         .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
       parts.push(
-        `${locale === 'ru' ? 'Оплатить' : 'To‘lash'} №\u00a0${p.orderNumber} · ${sum} ${som}: ${p.url}`,
+        `${locale === 'ru' ? 'Оплатить' : 'To‘lash'} №\u00a0${p.orderNumber}, ${sum} ${som}: ${p.url}`,
       );
     }
   }

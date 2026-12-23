@@ -404,7 +404,7 @@ export function customerWorkLines(
     [ServiceUnitType.PIECE]: L('dona', 'шт', 'pc'),
   };
   return mergeWorkLines(rows).map((w) => ({
-    label: `${localizedAddonName(w.name, lang)} · ${trimNum(w.measure)} ${unit[w.unitType]} × ${formatSom(w.price)}`,
+    label: `${localizedAddonName(w.name, lang)}, ${trimNum(w.measure)} ${unit[w.unitType]} × ${formatSom(w.price)}`,
     sum: w.total,
   }));
 }
@@ -873,14 +873,14 @@ function billingBlock(order: Order): string[] {
 export function formatOrderListLine(order: Order): string {
   const st = customerOrderStatus(order);
   const total = customerTotals(order).final;
-  const money = total > 0.5 ? ` · ${formatSom(total)}` : '';
-  return `№ ${order.orderNumber} · ${st.title}${money}`;
+  const money = total > 0.5 ? `, ${formatSom(total)}` : '';
+  return `№ ${order.orderNumber}: ${st.title}${money}`;
 }
 
 /** Inline tugma matni (64 belgi). */
 export function formatCustomerOrderButton(order: Order): string {
   const st = customerOrderStatus(order);
-  return `№ ${order.orderNumber} · ${st.title}`.slice(0, 64);
+  return `№ ${order.orderNumber}: ${st.title}`.slice(0, 64);
 }
 
 const WASHED_OR_LATER: string[] = [
@@ -926,7 +926,7 @@ export function formatCustomerOrderDetail(order: Order): string {
   lines.push(
     '',
     live.length > 1
-      ? `<b>${esc(L('Buyumlar', 'Изделия'))}</b> · ${esc(L(`${done}/${live.length} yuvildi`, `постирано ${done}/${live.length}`))}`
+      ? `<b>${esc(L('Buyumlar', 'Изделия'))}</b> (${esc(L(`${done}/${live.length} yuvildi`, `постирано ${done}/${live.length}`))})`
       : `<b>${esc(L('Buyumlar', 'Изделия'))}</b>`,
   );
 
@@ -950,7 +950,7 @@ export function formatCustomerOrderDetail(order: Order): string {
               item.itemStatus === OrderLifecycleStatus.CANCELLED
                 ? L('bekor qilingan', 'отменено')
                 : L('hisobga kirmaydi', 'не учитывается');
-            return `<s>${esc(`${name} — ${measure}`)}</s> · ${esc(why)}`;
+            return `<s>${esc(`${name} — ${measure}`)}</s> (${esc(why)})`;
           }
           const rate = itemUnitRate(order, item);
           const sum = itemLineTotal(order, item);
@@ -962,7 +962,7 @@ export function formatCustomerOrderDetail(order: Order): string {
               : esc(name);
           // «×» faqat o'lcham RAQAM bo'lganda: «o'lcham kutilmoqda × narx»
           // ma'nosiz — u yerda shunchaki narx ko'rsatiladi.
-          const sep = /\d/.test(measure) ? ' × ' : ' · ';
+          const sep = /\d/.test(measure) ? ' × ' : ', ';
           return `${head}\n<i>${esc(`${measure}${rate ? `${sep}${rate}` : ''}`)}</i>`;
         }),
       ),

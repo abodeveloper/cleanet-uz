@@ -83,7 +83,7 @@ function ContactSheet({ onClose }: { onClose: () => void }) {
           ? t('customerApp.contact.openUntil', { time: hv.close })
           : t('customerApp.contact.openNow')
         : t('customerApp.contact.closedNow');
-  const hoursText = hv ? `${hv.days} · ${hv.time}` : (c?.hours ?? null);
+  const hoursText = hv ? `${hv.days} ${hv.time}` : (c?.hours ?? null);
 
   const rows: React.ReactNode[] = [];
   phones.forEach((p, i) =>

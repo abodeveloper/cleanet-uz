@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CalendarClock, Gift, ChevronRight, CircleCheck, CircleX, HeartHandshake, MapPin, Package, Send, Truck, Undo2, Wallet, CheckCheck, X, type LucideIcon } from 'lucide-react';
 import { customerAppApi, type CustomerAppMessage, type CustomerAppMessages } from '@/modules/customer-app';
+import { joinLabels, savedNote } from '@/modules/text/join-text';
 import { overviewKey } from './orders';
 import { LIVE_REFRESH, Retry, dateTimeLabel, dayLabel, haptic, useApp, useBackButton, type T } from './shared';
 import { BottomSheet, EmptyCard, Hero, IconBadge, PrimaryButton, Reveal, ScreenSkeleton } from './ui';
@@ -211,7 +212,7 @@ function messageTarget(m: Pick<CustomerAppMessage, 'kind' | 'orderNumber'>): str
  * sahifasida (`CourierCard`, egasi 2026-12-02).
  */
 function factsOf(m: CustomerAppMessage) {
-  return m.facts.filter(([, v]) => v && !isPhone(v)).map(([l, v]) => [typeset(l), typeset(v)] as const);
+  return m.facts.filter(([, v]) => v && !isPhone(v)).map(([l, v]) => [typeset(l), typeset(savedNote(v))] as const);
 }
 
 /**
@@ -223,7 +224,7 @@ function MessageRow({ m, first, stale, onOpen }: { m: CustomerAppMessage; first:
   const facts = factsOf(m);
   const unread = !m.read;
   // Bir qatorli izoh: avval faktlar («Haydovchi: Kamron Komilov»), bo'lmasa izoh.
-  const preview = facts.length ? facts.map(([l, v]) => `${l}: ${v}`).join(' · ') : m.note ? typeset(m.note) : null;
+  const preview = facts.length ? joinLabels(facts.map(([l, v]) => `${l}: ${v}`)) : m.note ? typeset(m.note) : null;
 
   return (
     <button

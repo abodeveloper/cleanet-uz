@@ -85,7 +85,7 @@ describe('So‘rovdagi qo‘shimcha xizmatlar', () => {
   it('nomi va narxi katalogdan; operator matnida ham bor', async () => {
     const s = await ask(OrderFulfillmentMode.WORKSHOP, ['a1', 'begona']);
     expect(s.addons).toEqual([lay]);
-    expect(s.detail).toBe('2 ta · Solib berish');
+    expect(s.detail).toBe('2 ta, Solib berish');
   });
 
   it('joyida yuvishda tashlanadi', async () => {

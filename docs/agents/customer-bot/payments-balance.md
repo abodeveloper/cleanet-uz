@@ -40,7 +40,7 @@ through ONE function, `TelegramCustomerFlowService.sendPayLink`:
   (the customer) returns an open link UNTOUCHED.
 - **Only exception — the customer's DELIBERATE choice:** when the link is below the
   remainder the bot shows TWO buttons — «💳 20 000 so'm to'lash» (the agreed part) and
-  «Hammasini to'lash · 268 000 so'm» (`payall:`, `customerFullBalance`); the second
+  «Hammasini to'lash: 268 000 so'm» (`payall:`, `customerFullBalance`); the second
   replaces that link with the whole remainder. No path touches a link the customer is
   confirming (Prepare).
 - Guard: `customer-pay-flow.spec.ts`. The Cabinet uses the same decision —

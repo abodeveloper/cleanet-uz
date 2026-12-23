@@ -117,6 +117,6 @@ export function deviceNameFromUa(ua: string | null | undefined): string | null {
           : /Safari\//.test(s)
             ? 'Safari'
             : null;
-  const name = [browser, os].filter(Boolean).join(' · ');
+  const name = [browser, os].filter(Boolean).join(', ');
   return name ? name.slice(0, 120) : s.slice(0, 120);
 }

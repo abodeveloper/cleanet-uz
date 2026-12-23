@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThan, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus, OrderType } from '../../common/enums';
+import { withoutDots } from '../../common/utils/without-dots.util';
 import { customerLeadDays } from '../../common/utils/promise-deadline.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import { Company } from '../../entities/company.entity';
@@ -683,7 +684,7 @@ export class CustomerBotAiReplyService {
                 ? pending.fulfillmentMode
                 : null,
             when: pending.preferredWhen,
-            address: pending.addressText,
+            address: withoutDots(pending.addressText),
             comment: pending.comment,
             talked: !!pending.firstContactAt,
             attempts: pending.attempts ?? 0,

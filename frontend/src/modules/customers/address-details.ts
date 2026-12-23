@@ -14,6 +14,9 @@ export type AddressParts = {
   rest: string;
 };
 
+/** Saqlangan manzil bo'laklari orasidagi belgi — MA'LUMOT, ekranga `addressText` orqali chiqadi. */
+export const ADDRESS_SEP = ' · ';
+
 const EMPTY: AddressParts = { entrance: '', floor: '', apartment: '', landmark: '', rest: '' };
 
 export function parseAddressDetails(text: string | null | undefined): AddressParts {

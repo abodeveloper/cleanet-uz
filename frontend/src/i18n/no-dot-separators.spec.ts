@@ -17,9 +17,8 @@ const DATA = [
   'components/orders/address/OrderAddressBlock.tsx',
   'pages/CreateOrderPage.tsx',
 ];
-/** Mijoz kabineti va boti alohida ishda ko'riladi (shu testdan ham o'sha ishda chiqadi). */
-const CUSTOMER = ['pages/customer-app/', 'components/settings/CustomerBotWelcomeCard.tsx'];
-const KEYS = /^(notif|customerApp)\./;
+/** Bot va Kabinet serverining matnlari: `backend/src/customer-no-dots.spec.ts`. */
+const KEYS = /^notif\./;
 
 const parse = (file: string) =>
   ts.createSourceFile(file, readFileSync(join(SRC, file), 'utf8'), ts.ScriptTarget.Latest, true);
@@ -47,7 +46,7 @@ describe('« · » ajratgichi', () => {
   });
 
   it('sahifa kodida yo‘q (izohlar hisobga olinmaydi)', () => {
-    const skip = [...DATA, ...CUSTOMER, 'i18n/locales/'];
+    const skip = [...DATA, 'i18n/locales/'];
     const hits = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
       .filter((f) => /\.tsx?$/.test(f) && !/\.spec\.tsx?$/.test(f) && !skip.some((s) => f.startsWith(s)))
       .filter((f) => /·|&middot;|\\u00b7/i.test(readFileSync(join(SRC, f), 'utf8')))

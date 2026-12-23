@@ -44,7 +44,7 @@ export function accumulateDeliveryEta(
   };
 }
 
-/** Mijoz kartasida «≈ 3,9 km · 7 daqiqa». */
+/** Mijoz kartasida «≈ 3,9 km, 7 daqiqa». */
 export function formatCustomerEtaValue(
   leg: RouteLeg,
   locale: 'uz' | 'ru' | 'en',
@@ -56,7 +56,7 @@ export function formatCustomerEtaValue(
       : locale === 'en'
         ? customerEtaDurationEn(leg.minutes)
         : customerEtaDurationUz(leg.minutes);
-  const body = `${km} km · ${time}`;
+  const body = `${km} km, ${time}`;
   return leg.approx ? `≈ ${body}` : body;
 }
 

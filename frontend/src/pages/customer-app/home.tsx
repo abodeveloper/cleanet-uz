@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Check, ChevronRight, CreditCard, Hand, Headset, MessageCircle, Package, Share2, Star, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { joinLabels } from '@/modules/text/join-text';
 import { DebtBlock } from './debt';
 import { SceneIllustration } from '@/components/illustrations';
 import { WelcomeCard } from './sign-in';
@@ -227,7 +228,7 @@ export function StageSteps({ stages }: { stages: CustomerAppActiveOrder['stages'
       {current ? (
         <p className="mt-2 flex items-center justify-between gap-2 text-[12.5px]">
           <span className="font-bold text-(--accent)">
-            {t('customerApp.stage.of', { n: idx + 1, total: stages.length })} · {current.title}
+            {current.title} ({t('customerApp.stage.of', { n: idx + 1, total: stages.length })})
           </span>
           {next ? <span className="truncate text-(--muted)">{t('customerApp.stage.next', { title: next.title })}</span> : null}
         </p>
@@ -244,8 +245,10 @@ function ActiveOrderCard({ order }: { order: CustomerAppActiveOrder }) {
           qatorga siqilmaydi (egasi, 2026-12-02). */}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <p className="whitespace-nowrap text-[13px] font-semibold text-(--muted)">
-          {t('customerApp.order.title', { number: order.orderNumber })}
-          {order.itemCount ? ` · ${t('customerApp.order.itemsShort', { count: order.itemCount })}` : ''}
+          {joinLabels([
+            t('customerApp.order.title', { number: order.orderNumber }),
+            order.itemCount ? t('customerApp.order.itemsShort', { count: order.itemCount }) : null,
+          ])}
         </p>
         {order.schedule ? (
           <Chip tone="brand">

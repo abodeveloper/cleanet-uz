@@ -52,7 +52,7 @@ function WorksList({ works: all, canOrder, name }: { works: CustomerAppWork[]; c
       <div className="relative z-10 mx-auto -mt-10 max-w-lg space-y-5 px-5">
         {services.length > 1 ? (
           <div className="ca-scroll -mx-5 flex gap-2 overflow-x-auto px-5">
-            {[[null, `${t('customerApp.works.all')} · ${all.length}`] as const, ...services].map(([id, label]) => {
+            {[[null, `${t('customerApp.works.all')} (${all.length})`] as const, ...services].map(([id, label]) => {
               const on = filter === id;
               return (
                 <button
