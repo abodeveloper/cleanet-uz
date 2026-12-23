@@ -1,12 +1,11 @@
-import { ArrowRight, CalendarDays, MapPinned } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { CalendarDays, MapPinned } from 'lucide-react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { SectionHeader } from '@/components/common';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { CompanySettingsFormData } from '@/modules/auth';
 import type { CustomerBotCompanyInfo } from './customer-bot-connection';
+import { SettingsLinkRow } from './SettingsLinkRow';
 
 const K = 'settings.company.customerBot.schedule';
 
@@ -47,7 +46,7 @@ export function CustomerBotScheduleCard({
         description={t(`${K}.description`)}
       />
       <CardContent className="divide-y divide-border/60">
-        <Row
+        <SettingsLinkRow
           icon={CalendarDays}
           label={t(`${K}.workDays`)}
           value={
@@ -55,11 +54,11 @@ export function CustomerBotScheduleCard({
               ? `${days}${holidays.length ? `, ${t(`${K}.holidays`, { count: holidays.length })}` : ''}`
               : t(`${K}.workDaysNotSet`)
           }
-          hint={t(`${K}.workDaysHint`)}
-          href="/settings?tab=rules-orders"
+          to="/settings?tab=rules-orders"
+          action={t(`${K}.open`)}
           warn={!configured}
         />
-        <Row
+        <SettingsLinkRow
           icon={MapPinned}
           label={t(`${K}.area`)}
           value={
@@ -67,47 +66,10 @@ export function CustomerBotScheduleCard({
               ? t(`${K}.areaValue`, { km: radius })
               : t(`${K}.areaNotSet`)
           }
-          hint={t(`${K}.areaHint`)}
-          href="/settings?tab=rules-logistics"
+          to="/settings?tab=rules-logistics"
+          action={t(`${K}.open`)}
         />
       </CardContent>
     </Card>
-  );
-}
-
-function Row({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  href,
-  warn = false,
-}: {
-  icon: typeof CalendarDays;
-  label: string;
-  value: string;
-  hint: string;
-  /** «Ish qoidalari» ning o'sha bo'limi: ish kunlari — muddatlarda, hudud — logistikada. */
-  href: string;
-  warn?: boolean;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{label}</p>
-        <p className={warn ? 'text-sm text-amber-700 dark:text-amber-400' : 'text-sm'}>
-          {value}
-        </p>
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      </div>
-      <Button type="button" variant="outline" size="sm" asChild>
-        <Link to={href}>
-          {t(`${K}.open`)}
-          <ArrowRight className="size-4" />
-        </Link>
-      </Button>
-    </div>
   );
 }

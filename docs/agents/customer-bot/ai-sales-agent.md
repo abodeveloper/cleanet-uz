@@ -131,7 +131,7 @@ was not the gap — the missing piece was a loop back from conversations.
   writes it). Stops while `LEARN_PENDING_MAX` wait.
 - Table `customer_bot_ai_suggestions`; owner only (`@Roles` COMPANY_ADMIN) approves with
   edits → appended to `ai.faq` under a row lock; reject only marks. The settings form is
-  refreshed from the reply (`AiSuggestions` in `CustomerBotAiCard.tsx`) — otherwise the
+  refreshed from the reply (`CustomerBotSuggestionsCard` in `CustomerBotAiCard.tsx`) — otherwise the
   next page save would drop the added item.
 - Rejected: auto-learning (an operator's one-off «sizga 10%» would become a promise to
   everyone); real retrieval (RAG) — revisit when the Q&A outgrows the prompt.

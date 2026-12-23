@@ -1,8 +1,17 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, EyeOff, Images, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  EllipsisVertical,
+  Eye,
+  EyeOff,
+  Images,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { ConfirmDialog, ImageUpload, SectionHeader } from '@/components/common';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -13,6 +22,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { SearchableSelect } from '@/components/ui/searchable-select';
@@ -68,9 +83,10 @@ export function CustomerBotPortfolioCard() {
         icon={Images}
         title={t('settings.company.customerBot.portfolio.title')}
         description={t('settings.company.customerBot.portfolio.description')}
+        actionBelow
         action={
           items.length > 0 ? (
-            <Button type="button" size="sm" disabled={full} onClick={() => setEditing('new')}>
+            <Button type="button" variant="outline" size="sm" disabled={full} onClick={() => setEditing('new')}>
               <Plus className="size-4" />
               {t('settings.company.customerBot.portfolio.add')}
             </Button>
@@ -171,7 +187,7 @@ function PortfolioTile({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
       <button
         type="button"
         onClick={onEdit}
@@ -180,74 +196,55 @@ function PortfolioTile({
       >
         <PhotoHalf src={item.beforePhoto} label={t('settings.company.customerBot.portfolio.before')} />
         <PhotoHalf src={item.afterPhoto} label={t('settings.company.customerBot.portfolio.after')} />
-        {!item.published ? (
-          <span className="absolute inset-0 flex items-center justify-center bg-background/60">
-            <Badge variant="muted" className="gap-1">
-              <EyeOff className="size-3.5" />
-              {t('settings.company.customerBot.portfolio.hidden')}
-            </Badge>
-          </span>
-        ) : null}
       </button>
-      <div className="space-y-3 p-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">
-            {item.title || t('settings.company.customerBot.portfolio.untitled')}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            {item.service?.name ?? t('settings.company.customerBot.portfolio.noService')}
+      <div className="flex items-center gap-2 p-3 pr-1.5">
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="truncate font-medium">{item.title || t('settings.company.customerBot.portfolio.untitled')}</p>
+          {item.service ? (
+            <p className="truncate text-muted-foreground">{item.service.name}</p>
+          ) : null}
+          <p className="text-muted-foreground">
+            {t(item.published ? 'settings.company.customerBot.portfolio.published' : 'settings.company.customerBot.portfolio.hidden')}
           </p>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Switch checked={item.published} onCheckedChange={onPublished} />
-            {t('settings.company.customerBot.portfolio.published')}
-          </label>
-          <div className="flex items-center gap-0.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8"
-              disabled={first}
-              onClick={onUp}
-              aria-label={t('settings.company.customerBot.portfolio.moveUp')}
+              className="shrink-0"
+              aria-label={t('settings.company.customerBot.portfolio.actions')}
             >
-              <ArrowUp className="size-4" />
+              <EllipsisVertical className="size-4" />
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8"
-              disabled={last}
-              onClick={onDown}
-              aria-label={t('settings.company.customerBot.portfolio.moveDown')}
-            >
-              <ArrowDown className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8"
-              onClick={onEdit}
-              aria-label={t('settings.company.customerBot.portfolio.edit')}
-            >
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onEdit}>
               <Pencil className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8 text-destructive hover:text-destructive"
-              onClick={onDelete}
-              aria-label={t('settings.company.customerBot.portfolio.delete')}
+              {t('settings.company.customerBot.portfolio.edit')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onPublished(!item.published)}>
+              {item.published ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              {t(item.published ? 'settings.company.customerBot.portfolio.hide' : 'settings.company.customerBot.portfolio.show')}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={first} onSelect={onUp}>
+              <ArrowUp className="size-4" />
+              {t('settings.company.customerBot.portfolio.moveUp')}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={last} onSelect={onDown}>
+              <ArrowDown className="size-4" />
+              {t('settings.company.customerBot.portfolio.moveDown')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onSelect={onDelete}
             >
               <Trash2 className="size-4" />
-            </Button>
-          </div>
-        </div>
+              {t('settings.company.customerBot.portfolio.delete')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
@@ -255,9 +252,9 @@ function PortfolioTile({
 
 function PhotoHalf({ src, label }: { src: string; label: string }) {
   return (
-    <span className="relative block aspect-square bg-muted">
+    <span className="relative block h-36 bg-muted">
       <img src={mediaUrl(src) ?? undefined} alt="" className="size-full object-cover" loading="lazy" />
-      <span className="absolute left-1.5 top-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[11px] font-medium text-white">
+      <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white">
         {label}
       </span>
     </span>

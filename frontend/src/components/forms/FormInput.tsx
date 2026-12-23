@@ -30,6 +30,7 @@ interface FormInputProps<T extends FieldValues> {
   /** Pul maydoni ichida o'ngda turadigan birlik («so'm/kg»). */
   suffix?: string;
   minLength?: number;
+  maxLength?: number;
   step?: string;
   /** Brauzer avtoto'ldirishi: token/secret maydonlarida "off" beriladi. */
   autoComplete?: string;
@@ -48,6 +49,7 @@ export function FormInput<T extends FieldValues>({
   disabled,
   suffix,
   minLength,
+  maxLength,
   step,
   autoComplete,
 }: FormInputProps<T>) {
@@ -112,6 +114,7 @@ export function FormInput<T extends FieldValues>({
                 placeholder={placeholder}
                 disabled={disabled}
                 minLength={minLength}
+                maxLength={maxLength}
                 step={step}
                 autoComplete={autoComplete}
                 {...field}

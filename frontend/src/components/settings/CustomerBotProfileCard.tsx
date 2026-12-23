@@ -4,34 +4,23 @@ import { SectionHeader } from '@/components/common';
 import { FormTextarea } from '@/components/forms';
 import { Card, CardContent } from '@/components/ui/card';
 import type { CompanySettingsFormData } from '@/modules/auth';
+import type { BotTextLocale } from './CustomerBotSections';
 
-/**
- * Bot tavsifi — mijoz botni ochganda Telegram'ning o'zi ko'rsatadigan
- * matn. Ilgari u token bilan bitta «Bot ma'lumotlari» texnik kartasida
- * edi, holbuki u MIJOZ o'qiydigan matn (AI ham undan foydalanadi) — endi
- * «Mijoz ko'radi» bo'limida, salomlashuv bilan yonma-yon.
- */
-export function CustomerBotProfileCard() {
+const K = 'settings.company.customerBot.profile';
+
+/** Bot tavsifi — «Start» dan OLDIN Telegram ko'rsatadigan matn (AI ham o'qiydi). */
+export function CustomerBotProfileCard({ locale }: { locale: BotTextLocale }) {
   const { t } = useTranslation();
   return (
     <Card>
-      <SectionHeader
-        icon={IdCard}
-        title={t('settings.company.customerBot.profile.title')}
-        description={t('settings.company.customerBot.profile.description')}
-      />
-      <CardContent className="space-y-4">
+      <SectionHeader icon={IdCard} title={t(`${K}.title`)} description={t(`${K}.description`)} />
+      <CardContent>
         <FormTextarea<CompanySettingsFormData>
-          name="telegramBotDescription"
-          label={t('settings.company.customerBot.botDescription')}
-          hint={t('settings.company.customerBot.botDescriptionHint')}
-          placeholder={t('settings.company.customerBot.botDescriptionPlaceholder')}
-          rows={3}
-        />
-        <FormTextarea<CompanySettingsFormData>
-          name="customerBot.descriptionRu"
-          label={t('settings.company.customerBot.botDescriptionRu')}
-          hint={t('settings.company.customerBot.botDescriptionRuHint')}
+          key={locale}
+          name={locale === 'uz' ? 'telegramBotDescription' : 'customerBot.descriptionRu'}
+          label={t(`${K}.text`)}
+          hint={t(`${K}.hint`)}
+          maxLength={512}
           rows={3}
         />
       </CardContent>

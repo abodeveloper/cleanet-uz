@@ -655,7 +655,7 @@ export class CustomerAppService {
         // «Savol berish» — botdagi suhbatga qaytadi (AI/operator o'sha yerda).
         botLink: companyBotDeepLink(company.telegramBotUsername),
       },
-      // Kabinet ko'rinishi — rahbar «Mijoz boti → Mijoz ko'radi» da sozlaydi.
+      // Kabinet ko'rinishi — rahbar «Mijoz boti → Kabinet» da sozlaydi.
       brand: {
         logo: cabinet.logo,
         color: cabinet.color,

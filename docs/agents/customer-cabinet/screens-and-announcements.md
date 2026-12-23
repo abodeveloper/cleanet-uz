@@ -168,8 +168,8 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
 - Ratings show only the average and count (≥ 5 ratings), never another customer's name or comment.
   «Ishlarimiz» — name and description (`portfolio_items.description`, migration `1793620000000`);
   if the company has no photos, «Biz qanday ishlaymiz» (stage scenes) — another workshop's
-  before/after («oldin/keyin») is NOT shown. Owner setting: «Mijoz boti → Mijoz ko'radi → Kabinet ko'rinishi»
-  (`CustomerCabinetCard`; an old form saving does not erase it — `keepStoredCabinet`).
+  before/after («oldin/keyin») is NOT shown. Owner setting: «Mijoz boti → Kabinet»
+  (`CabinetLookCard`, `CabinetHomeCard`, `CabinetAboutCard`; an old form saving does not erase it — `keepStoredCabinet`).
 - The request card: service, «Olib ketish» / «Usta kelishi», address lines, and when the operator will
   call (`nextCall`). Empty states — `EmptyCard` (scene/character, title, hint, ONE action: open request —
   the garniture operator; no active order — the washer); «not found» — `NotFoundState` (unknown address,
@@ -197,7 +197,7 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   description (`telegramBotDescription`) is NOT shown — it is written for BotFather («Demo bot») and says
   nothing about the company to a customer (owner, 2026-12-02). Rejected: keeping it as a fallback.
 - Order by the customer's question: open now? + two actions (call, «Yozish» → `backToChat`) → «Biz
-  haqimizda» card: owner text (`cabinet.about`, settings «Mijoz ko'radi», up to `CABINET_ABOUT_MAX`) and
+  haqimizda» card: owner text (`cabinet.about`, settings «Mijoz boti → Kabinet», up to `CABINET_ABOUT_MAX`) and
   facts from DATA only — founding year (`ai.foundedYear`) and completed orders rounded down ON THE SERVER (`roundDownOrders`, the endpoint is guest-readable) and shown with «+»,
   hidden below `ABOUT_ORDERS_MIN` (a small number reads as weakness) → 3 work thumbnails → `works` →
   one card with map, address + «Yo'l ko'rsatish», hours → extra numbers (the main one is the call button

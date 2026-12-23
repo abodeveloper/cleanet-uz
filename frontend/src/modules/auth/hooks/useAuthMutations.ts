@@ -9,7 +9,7 @@ import {
   isFaceRequired,
   type LoginTokenResponse,
 } from '@/modules/face-auth/face-login';
-import { authApi } from '../api/auth.api';
+import { authApi, type CompanyProfile } from '../api/auth.api';
 import type {
   LoginFormData,
   PasswordChangeFormData,
@@ -117,14 +117,14 @@ export function useMyCompany(enabled: boolean) {
   });
 }
 
-export function useUpdateMyCompany() {
+/** Korxona profilini qaytaradigan amallar — kesh yangilanishi bitta joyda. */
+function useCompanyMutation<T>(mutationFn: (data: T) => Promise<CompanyProfile>) {
   const queryClient = useQueryClient();
   const updateUser = useAuthStore((s) => s.updateUser);
   const user = useAuthStore((s) => s.user);
 
   return useMutation({
-    mutationFn: (data: Parameters<typeof authApi.updateMyCompany>[0]) =>
-      authApi.updateMyCompany(data),
+    mutationFn,
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.auth.company, data);
       // Amal huquqlari menyu va sahifa ruxsatlarini boshqaradi — branding
@@ -157,6 +157,18 @@ export function useUpdateMyCompany() {
     },
     onError: appToast.fromError,
   });
+}
+
+export function useUpdateMyCompany() {
+  return useCompanyMutation(authApi.updateMyCompany);
+}
+
+export function useDisconnectCustomerBot() {
+  return useCompanyMutation<void>(authApi.disconnectCustomerBot);
+}
+
+export function useReconnectCustomerBot() {
+  return useCompanyMutation<void>(authApi.reconnectCustomerBot);
 }
 
 export function useTelegramLinkStatus() {

@@ -146,6 +146,7 @@ import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { ReadinessCard } from "@/components/readiness/ReadinessCard";
 import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
 import { CustomerContactCard } from "@/components/settings/CustomerContactCard";
+import { useSettingsSaveProblem } from "@/components/settings/settings-save-problem";
 import { readContactLinksForm } from "@/modules/auth/schemas/contact-links-form";
 import { readCustomerBotForm } from "@/modules/auth/schemas/customer-bot-form";
 
@@ -687,6 +688,8 @@ export function SettingsPage() {
     }
   }, [companyInfo, dispatchSettings, companyForm]);
 
+  const saveProblem = useSettingsSaveProblem(companyForm);
+
   const handleProfileSave = async (data: ProfileFormData) => {
     await updateProfile.mutateAsync(data);
     // Saqlangan qiymat yangi «boshlang'ich» — o'zgarish paneli yopiladi.
@@ -707,6 +710,22 @@ export function SettingsPage() {
     dispatchRules,
     ...company
   }: CompanySettingsFormData) => {
+    // Bot nomi va tokeni faqat BIRGA ishlaydi: bittasi yozilsa server botni
+    // ulamas, forma esa «saqlandi» derdi.
+    const username = company.telegramBotUsername?.trim();
+    const token = company.telegramBotToken?.trim();
+    if (username && !token && !companyInfo?.telegramBotTokenConfigured) {
+      companyForm.setError("telegramBotToken", {
+        message: t("settings.company.customerBot.connect.tokenNeeded"),
+      });
+      return;
+    }
+    if (!username && token) {
+      companyForm.setError("telegramBotUsername", {
+        message: t("settings.company.customerBot.connect.usernameNeeded"),
+      });
+      return;
+    }
     const dirty = Object.keys(companyForm.formState.dirtyFields);
     const dispatchDirty = dirty.includes("dispatchRules");
     if (dispatchDirty && dispatchRules) {
@@ -1176,6 +1195,7 @@ export function SettingsPage() {
                 form={companyForm}
                 companyInfo={companyInfo}
                 saving={isCustomerBotSaving}
+                problem={saveProblem}
                 onSubmit={handleCompanySave}
               />
             </TabsContent>
@@ -1281,6 +1301,7 @@ export function SettingsPage() {
                   {companyForm.formState.isDirty && (
                     <UnsavedChangesBar
                       saving={isLoading}
+                      problem={saveProblem}
                       onCancel={() => companyForm.reset()}
                     />
                   )}
@@ -1786,6 +1807,7 @@ export function SettingsPage() {
                   {companyForm.formState.isDirty && (
                     <UnsavedChangesBar
                       saving={isLoading}
+                      problem={saveProblem}
                       onCancel={() => companyForm.reset()}
                     />
                   )}
@@ -1839,6 +1861,7 @@ export function SettingsPage() {
                   {companyForm.formState.isDirty && (
                     <UnsavedChangesBar
                       saving={isLoading}
+                      problem={saveProblem}
                       onCancel={() => companyForm.reset()}
                     />
                   )}

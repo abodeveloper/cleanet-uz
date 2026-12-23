@@ -48,10 +48,15 @@ settings. Terms follow [glossary](../glossary.md). Rationale: [ADR 0007](../../d
 - `rating: true` is a deliberate exception to the general "defaults keep today's
   behavior" rule: it changes no flow, it only adds a record. Defaults change only
   by that rule elsewhere; here only the values are listed.
-- UI: «Sozlamalar → Mijoz boti → Botdagi imkoniyatlar».
+- UI: «Sozlamalar → Mijoz boti → Buyurtma va vaqt» (`CustomerBotFeaturesCard`).
 - Greeting, portfolio and contact settings: [profile-content](profile-content.md).
 
 ## Saving settings must not disconnect customers
+- Disconnecting the bot is its own action («Ulanish → Uzish», `disconnectCustomerBot`) and
+  keeps the bot description (2026-12-23). Before that an empty username nulled
+  `telegramBotDescription`, so a company WITHOUT a bot lost the text on every save.
+  «Qayta ulash» — `POST /companies/me/telegram-bot/reconnect` (`reconnectMyBot`) re-links
+  with the stored token; «Saqlash» with nothing changed never did that.
 - The settings form is ONE form and every «Saqlash» sends `telegramBotUsername`.
   Never call `clearCustomerTelegramLinks` because a username was merely GIVEN.
 - Act only when a VALUE changed: `botChanged` (token or username). The bot profile

@@ -31,7 +31,7 @@ export function CustomerBotFeaturesCard({ form }: Props) {
         title={t('settings.company.customerBot.features.title')}
         description={t('settings.company.customerBot.features.description')}
       />
-      <CardContent className="divide-y divide-border/60">
+      <CardContent className="divide-y divide-border/60 py-3">
         <ToggleRow
           form={form}
           name="customerBot.ordering"
@@ -56,12 +56,12 @@ export function CustomerBotFeaturesCard({ form }: Props) {
             bare
           />
           {hoursEnabled ? (
-            <div className="space-y-3 pl-9">
+            <div className="space-y-3 sm:pl-9">
               <Controller
                 control={form.control}
                 name="customerBot.days"
                 render={({ field }) => (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="grid grid-cols-7 gap-1 sm:flex sm:gap-1.5">
                     {WEEKDAYS.map((d) => {
                       const on = field.value.includes(d);
                       return (
@@ -77,10 +77,10 @@ export function CustomerBotFeaturesCard({ form }: Props) {
                             )
                           }
                           className={cn(
-                            'h-8 min-w-11 rounded-md border px-2 text-xs font-medium transition-colors',
+                            'h-10 rounded-md border px-1 text-xs font-medium transition-colors sm:min-w-12 sm:px-2 sm:text-sm',
                             on
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-border bg-background text-muted-foreground hover:bg-muted',
+                              ? 'border-foreground bg-foreground text-background'
+                              : 'border-border bg-card text-muted-foreground hover:bg-muted',
                           )}
                         >
                           {t(`settings.company.customerBot.features.weekdays.${d}`)}
@@ -90,33 +90,41 @@ export function CustomerBotFeaturesCard({ form }: Props) {
                   </div>
                 )}
               />
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Controller
-                  control={form.control}
-                  name="customerBot.open"
-                  render={({ field }) => (
-                    <TimeField
-                      {...field}
-                      className="h-9 w-32"
-                      aria-label={t('settings.company.customerBot.features.open')}
-                    />
-                  )}
-                />
-                <span className="text-muted-foreground">—</span>
-                <Controller
-                  control={form.control}
-                  name="customerBot.close"
-                  render={({ field }) => (
-                    <TimeField
-                      {...field}
-                      className="h-9 w-32"
-                      aria-label={t('settings.company.customerBot.features.close')}
-                    />
-                  )}
-                />
+              {/* «09:00 dan 18:00 gacha», ruschada «с 09:00 до 18:00» — so'z o'rni tilga bog'liq. */}
+              <div className="flex items-center gap-2 text-sm">
+                {t('settings.company.customerBot.features.hoursRange')
+                  .split(/(\{from\}|\{to\})/)
+                  .map((part) => part.trim())
+                  .filter(Boolean)
+                  .map((part) => {
+                    if (part !== '{from}' && part !== '{to}') {
+                      return (
+                        <span key={part} className="shrink-0">
+                          {part}
+                        </span>
+                      );
+                    }
+                    const side = part === '{from}' ? 'open' : 'close';
+                    return (
+                      <Controller
+                        key={part}
+                        control={form.control}
+                        name={`customerBot.${side}`}
+                        render={({ field }) => (
+                          <TimeField
+                            {...field}
+                            className="h-10 min-w-0 flex-1 max-sm:[&_input]:pl-2 max-sm:[&_input]:pr-7 sm:w-32 sm:flex-none"
+                            aria-label={t(`settings.company.customerBot.features.${side}`)}
+                          />
+                        )}
+                      />
+                    );
+                  })}
               </div>
               {closeError ? (
-                <p className="text-xs text-destructive">{closeError}</p>
+                <p data-invalid className="text-sm text-destructive">
+                  {closeError}
+                </p>
               ) : null}
             </div>
           ) : null}
@@ -152,7 +160,7 @@ function ToggleRow({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">{label}</p>
-            <p className="text-xs text-muted-foreground">{hint}</p>
+            <p className="text-sm text-muted-foreground">{hint}</p>
           </div>
           <Switch
             checked={Boolean(field.value)}

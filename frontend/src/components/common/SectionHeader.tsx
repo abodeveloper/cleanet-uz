@@ -16,6 +16,7 @@ export function SectionHeader({
   action,
   children,
   tone = 'default',
+  actionBelow = false,
 }: {
   /** lucide ikonkasi yoki brend glifi (`social-icons`). */
   icon: React.ComponentType<{ className?: string }>;
@@ -25,6 +26,8 @@ export function SectionHeader({
   children?: React.ReactNode;
   /** Ikonka rangi ma'no bilan: `danger` — kutayotgan muammo, `success` — hammasi joyida. */
   tone?: 'default' | 'danger' | 'success';
+  /** Telefonda tugma izoh OSTIDA, to'liq enda: nomi uzun tugma sarlavhani siqardi. */
+  actionBelow?: boolean;
 }) {
   return (
     <CardHeader>
@@ -43,8 +46,18 @@ export function SectionHeader({
         >
           <Icon className="size-[18px]" />
         </span>
-        <CardTitle className={cn('min-w-0', !action && 'col-span-2')}>{title}</CardTitle>
-        {action && <div className="shrink-0 sm:row-span-2">{action}</div>}
+        <CardTitle className={cn('min-w-0', !action ? 'col-span-2' : actionBelow && 'max-sm:col-span-2')}>{title}</CardTitle>
+        {action && (
+          <div
+            className={cn(
+              'shrink-0 sm:row-span-2',
+              actionBelow &&
+                'max-sm:order-last max-sm:col-span-3 max-sm:mt-3 max-sm:[&>*]:h-10 max-sm:[&>*]:w-full',
+            )}
+          >
+            {action}
+          </div>
+        )}
         {description || children ? (
           <div className={cn('col-start-2 min-w-0', action ? 'max-sm:col-span-2' : 'col-span-2')}>
             {description && <CardDescription className="mt-1">{description}</CardDescription>}

@@ -1,48 +1,29 @@
-import {
-  Activity,
-  Bot,
-  CheckCircle2,
-  ExternalLink,
-  ListOrdered,
-  MessageCircle,
-  Radio,
-  ShieldAlert,
-  XCircle,
-} from 'lucide-react';
-import { Controller, type UseFormReturn } from 'react-hook-form';
+import { useState } from 'react';
+import { Bot, CircleX, ExternalLink, RefreshCw, Unplug } from 'lucide-react';
+import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
-import { InfoCallout, SectionHeader } from '@/components/common';
+import { ConfirmDialog, SectionHeader } from '@/components/common';
 import { FormInput } from '@/components/forms';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { PasswordInput } from '@/components/ui/password-input';
-import type { CompanySettingsFormData } from '@/modules/auth';
+import {
+  useDisconnectCustomerBot,
+  useReconnectCustomerBot,
+  type CompanySettingsFormData,
+} from '@/modules/auth';
+import { cn } from '@/lib/utils';
 import {
   botConnection,
+  type BotProblem,
   type CustomerBotCompanyInfo,
 } from './customer-bot-connection';
 
-const SETUP_STEPS = [
-  'settings.company.customerBot.step1',
-  'settings.company.customerBot.step2',
-  'settings.company.customerBot.step3',
-  'settings.company.customerBot.step4',
-] as const;
-
-const HEALTH_KEY = {
-  ok: 'healthOk',
-  mismatch: 'healthMismatch',
-  missing_url: 'healthMissing',
-  no_public_url: 'healthNoPublic',
-  error: 'healthError',
-  disabled: 'healthDisabled',
-} as const;
+const K = 'settings.company.customerBot';
 
 /**
- * «Ulanish» bo'limi — texnik qism: yo'riqnoma (faqat ulanmagan botda),
- * username va token, holat tafsiloti. Bot tavsifi bu yerda EMAS — u mijoz
- * ko'radigan matn («Mijoz ko'radi»).
+ * «Ulanish» — bitta karta. Bot holati faqat tepadagi qatorda: ilgari shu
+ * yerda ham besh xil belgi bilan takrorlanar, xato paytida «Yoqilgan» va
+ * «Xato bor» yonma-yon turardi.
  */
 export function CustomerBotConnection({
   form,
@@ -51,240 +32,176 @@ export function CustomerBotConnection({
   form: UseFormReturn<CompanySettingsFormData>;
   companyInfo?: CustomerBotCompanyInfo | null;
 }) {
+  const { status, problem } = botConnection(companyInfo);
+  return status === 'off' ? (
+    <ConnectSteps />
+  ) : (
+    <ConnectedBot
+      problem={problem}
+      tokenHint={companyInfo?.telegramBotTokenHint ?? null}
+      unsaved={form.formState.isDirty}
+    />
+  );
+}
+
+function Credentials({ tokenHint, className }: { tokenHint?: string | null; className?: string }) {
   const { t } = useTranslation();
-  const { enabled, health, healthStatus, webhookError, deepLink, status } =
-    botConnection(companyInfo);
-  const tokenReady = Boolean(companyInfo?.telegramBotTokenConfigured);
-  const secretReady = Boolean(companyInfo?.telegramWebhookSecretConfigured);
-  const connectionOk = status === 'ok';
-
   return (
-    <>
-      {!enabled ? (
-        <>
-        <Card>
-          <SectionHeader
-            icon={ListOrdered}
-            title={t('settings.company.customerBot.guideTitle')}
-            description={t('settings.company.customerBot.guideDescription')}
-          />
-          <CardContent className="space-y-4">
-            <InfoCallout
-              tone="info"
-              icon={MessageCircle}
-              title={t('settings.company.customerBot.guideBothTitle')}
-            >
-              {t('settings.company.customerBot.guideBothBody')}
-            </InfoCallout>
+    <div className={cn('grid gap-4', className)}>
+      <FormInput<CompanySettingsFormData>
+        name="telegramBotUsername"
+        label={t(`${K}.connect.username`)}
+        placeholder={t(`${K}.connect.usernamePh`)}
+        autoComplete="off"
+      />
+      <FormInput<CompanySettingsFormData>
+        name="telegramBotToken"
+        type="password"
+        label={t(`${K}.connect.token`)}
+        placeholder={tokenHint ?? t(`${K}.connect.tokenPh`)}
+        hint={tokenHint ? t(`${K}.connect.tokenHint`) : undefined}
+        autoComplete="off"
+      />
+    </div>
+  );
+}
 
-            <ol className="space-y-2.5 rounded-xl border border-border/60 bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
-              {SETUP_STEPS.map((key, i) => (
-                <li key={key} className="flex gap-2.5">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
-                    {i + 1}
-                  </span>
-                  <span className="leading-snug pt-0.5">{t(key)}</span>
-                </li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
-
-        </>
-      ) : null}
-      <Card>
-        <SectionHeader
-          icon={Bot}
-          title={t('settings.company.customerBot.credsTitle')}
-          description={t('settings.company.customerBot.credsDescription')}
-        />
-        <CardContent className="space-y-4">
-          <FormInput<CompanySettingsFormData>
-            name="telegramBotUsername"
-            label={t('settings.company.customerBot.username')}
-            hint={t('settings.company.customerBot.usernameHint')}
-          />
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                className="text-sm font-medium"
-                htmlFor="customer-bot-token"
-              >
-                {t('settings.company.customerBot.token')}
-              </label>
-              {tokenReady ? (
-                <Badge variant="success">
-                  {t('settings.company.customerBot.configured')}
-                </Badge>
-              ) : (
-                <Badge variant="muted">
-                  {t('settings.company.customerBot.notConfigured')}
-                </Badge>
-              )}
-            </div>
-            <Controller
-              control={form.control}
-              name="telegramBotToken"
-              render={({ field }) => (
-                <PasswordInput
-                  id="customer-bot-token"
-                  autoComplete="off"
-                  placeholder={
-                    companyInfo?.telegramBotTokenHint ??
-                    t('settings.company.customerBot.tokenPlaceholder')
-                  }
-                  value={field.value ?? ''}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  name={field.name}
-                  ref={field.ref}
-                />
-              )}
-            />
-            <p className="text-xs text-muted-foreground">
-              {companyInfo?.telegramBotTokenHint
-                ? t('settings.company.customerBot.tokenHintConfigured', {
-                    hint: companyInfo.telegramBotTokenHint,
-                  })
-                : t('settings.company.customerBot.tokenHint')}
-            </p>
-          </div>
-
-          <InfoCallout tone="primary" icon={Bot}>
-            {t('settings.company.customerBot.disableHint')}
-          </InfoCallout>
-
-        </CardContent>
-      </Card>
-
-      <Card>
-        <SectionHeader
-          icon={Activity}
-          title={t('settings.company.customerBot.healthTitle')}
-          description={t('settings.company.customerBot.healthDescription')}
-        />
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {connectionOk ? (
-              <Badge variant="success" className="gap-1">
-                <CheckCircle2 className="size-3.5" />
-                {t('settings.company.customerBot.statusOk')}
-              </Badge>
-            ) : webhookError || healthStatus === 'error' ? (
-              <Badge variant="danger" className="gap-1">
-                <XCircle className="size-3.5" />
-                {t('settings.company.customerBot.statusError')}
-              </Badge>
-            ) : enabled ? (
-              <Badge variant="muted" className="gap-1">
-                <Radio className="size-3.5" />
-                {t('settings.company.customerBot.statusPending')}
-              </Badge>
-            ) : (
-              <Badge variant="muted" className="gap-1">
-                <Radio className="size-3.5" />
-                {t('settings.company.customerBot.statusOff')}
-              </Badge>
-            )}
-
-            {enabled ? (
-              <Badge variant="success">
-                {t('settings.company.customerBot.statusOn')}
-              </Badge>
-            ) : null}
-
-            {/* healthOk = «Ulangan» — yuqoridagi statusOk bilan dublikat;
-                faqat nosozlik holatlarida alohida badge kerak. */}
-            {health &&
-            healthStatus !== 'disabled' &&
-            healthStatus !== 'ok' ? (
-              <Badge variant="muted">
-                {t(
-                  `settings.company.customerBot.${HEALTH_KEY[healthStatus]}`,
-                )}
-              </Badge>
-            ) : null}
-          </div>
-
-          <p className="text-sm text-muted-foreground">
-            {enabled
-              ? t('settings.company.customerBot.enabled')
-              : t('settings.company.customerBot.disabledHint')}
-          </p>
-
-          <dl className="space-y-3 rounded-xl border border-border/60 bg-muted/30 px-4 py-3.5 text-sm">
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {t('settings.company.customerBot.connectionLabel')}
-              </dt>
-              <dd className="text-right text-xs font-medium">
-                {secretReady ? (
-                  <Badge variant="success">
-                    {t('settings.company.customerBot.configured')}
-                  </Badge>
-                ) : (
-                  <Badge variant="muted">
-                    {t('settings.company.customerBot.notConfigured')}
-                  </Badge>
-                )}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="shrink-0 text-muted-foreground">
-                {t('settings.company.customerBot.deepLinkLabel')}
-              </dt>
-              <dd className="max-w-[65%] truncate text-right text-xs font-medium">
-                {deepLink || '—'}
-              </dd>
-            </div>
-            {health?.detail ? (
-              <div className="flex justify-between gap-3">
-                <dt className="shrink-0 text-muted-foreground">
-                  {t('settings.company.customerBot.healthDetail')}
-                </dt>
-                <dd className="max-w-[65%] text-right text-xs text-muted-foreground">
-                  {health.detail}
-                </dd>
-              </div>
-            ) : null}
-            {webhookError ? (
-              <div className="flex justify-between gap-3">
-                <dt className="shrink-0 text-muted-foreground">
-                  {t('settings.company.customerBot.webhookErrors')}
-                </dt>
-                <dd className="max-w-[65%] text-right text-xs font-medium text-destructive">
-                  {webhookError}
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-
-          {healthStatus === 'no_public_url' ? (
-            <InfoCallout tone="warning" icon={ShieldAlert}>
-              {t('settings.company.customerBot.noPublicUrlHint')}
-            </InfoCallout>
-          ) : null}
-
-          {webhookError || healthStatus === 'error' ? (
-            <InfoCallout tone="warning" icon={ShieldAlert}>
-              {t('settings.company.customerBot.webhookHelp')}
-            </InfoCallout>
-          ) : null}
-
-          {deepLink ? (
-            <Button type="button" variant="secondary" asChild>
-              <a href={deepLink} target="_blank" rel="noreferrer">
+function ConnectSteps() {
+  const { t } = useTranslation();
+  return (
+    <Card>
+      <SectionHeader
+        icon={Bot}
+        title={t(`${K}.connect.newTitle`)}
+        description={t(`${K}.connect.newDescription`)}
+      />
+      <CardContent>
+        <ol className="space-y-6">
+          <Step n={1} title={t(`${K}.connect.step1`)} text={t(`${K}.connect.step1Text`)}>
+            <Button type="button" variant="outline" size="sm" asChild>
+              <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">
                 <ExternalLink className="size-4" />
-                {t('settings.company.customerBot.openBot')}
+                {t(`${K}.connect.openBotFather`)}
               </a>
             </Button>
-          ) : null}
+          </Step>
+          <Step n={2} title={t(`${K}.connect.step2`)} text={t(`${K}.connect.step2Text`)}>
+            <Credentials className="items-start md:grid-cols-2" />
+          </Step>
+          <Step n={3} title={t(`${K}.connect.step3`)} text={t(`${K}.connect.step3Text`)} />
+        </ol>
+      </CardContent>
+    </Card>
+  );
+}
 
-          <p className="text-xs text-muted-foreground">
-            {t('settings.company.customerBot.healthHint')}
-          </p>
-        </CardContent>
-      </Card>
-    </>
+function Step({
+  n,
+  title,
+  text,
+  children,
+}: {
+  n: number;
+  title: string;
+  text: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li className="flex gap-3">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+        {n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="text-sm text-muted-foreground">{text}</p>
+        {children ? <div className="mt-3">{children}</div> : null}
+      </div>
+    </li>
+  );
+}
+
+function ConnectedBot({
+  problem,
+  tokenHint,
+  unsaved,
+}: {
+  problem: BotProblem | null;
+  tokenHint: string | null;
+  /** Bu amallar formani qayta yuklaydi — yozilayotgan matn yo'qolmasin. */
+  unsaved: boolean;
+}) {
+  const { t } = useTranslation();
+  const [confirming, setConfirming] = useState(false);
+  const disconnect = useDisconnectCustomerBot();
+  const reconnect = useReconnectCustomerBot();
+  return (
+    <Card>
+      <SectionHeader
+        icon={Bot}
+        title={t(`${K}.connect.title`)}
+        description={t(`${K}.connect.description`)}
+      />
+      <CardContent className="space-y-5">
+        {problem ? (
+          <div
+            role="alert"
+            className="flex gap-3 rounded-lg bg-red-500/10 p-4 text-sm text-red-900 dark:text-red-200"
+          >
+            <CircleX className="mt-0.5 size-[18px] shrink-0" />
+            <div className="min-w-0">
+              <p className="font-semibold">{t(`${K}.connect.problem.${problem}`)}</p>
+              <p className="mt-0.5">{t(`${K}.connect.problem.${problem}Text`)}</p>
+              {problem === 'support' ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 text-foreground"
+                  disabled={reconnect.isPending || unsaved}
+                  onClick={() => reconnect.mutate()}
+                >
+                  <RefreshCw className={cn('size-4', reconnect.isPending && 'animate-spin')} />
+                  {t(`${K}.connect.reconnect`)}
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        <Credentials tokenHint={tokenHint} />
+
+        <div className="flex flex-col gap-3 border-t border-border/70 pt-5 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">{t(`${K}.connect.disconnect`)}</p>
+            <p className="text-sm text-muted-foreground">
+              {t(`${K}.connect.${unsaved ? 'saveFirst' : 'disconnectText'}`)}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            disabled={unsaved}
+            onClick={() => setConfirming(true)}
+          >
+            <Unplug className="size-4" />
+            {t(`${K}.connect.disconnectAction`)}
+          </Button>
+        </div>
+      </CardContent>
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t(`${K}.connect.confirmTitle`)}
+        description={t(`${K}.connect.confirmText`)}
+        confirmLabel={t(`${K}.connect.disconnectAction`)}
+        confirmVariant="destructive"
+        isLoading={disconnect.isPending}
+        onConfirm={() =>
+          disconnect.mutate(undefined, { onSuccess: () => setConfirming(false) })
+        }
+      />
+    </Card>
   );
 }

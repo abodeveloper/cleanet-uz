@@ -1,6 +1,7 @@
 import {
   Bot,
   CalendarClock,
+  Send,
   Sparkles,
   Smartphone,
   type LucideIcon,
@@ -8,34 +9,35 @@ import {
 import { useSearchParams } from 'react-router-dom';
 
 /**
- * «Mijoz boti» — besh BO'LIM, bir vaqtda bittasi ko'rinadi (foydalanuvchi
- * bilan kelishilgan, 2026-11-17). Ilgari hammasi bitta ~4 500 px ustunda
- * edi: ulanish yo'riqnomasi, token, imkoniyatlar, AI, salomlashuv va
- * portfolio aralash turar, AI kartasida sozlama bilan suhbatlar jurnali
- * birga edi. Suhbatlar — alohida «AI suhbatlar» sahifasida
- * (`/bot-conversations`), sozlama emas. Bo'lim — URL'da (`section`), forma bitta: bo'lim almashganda
- * kiritilgan o'zgarish yo'qolmaydi, «Saqlash» pastda (`UnsavedChangesBar`).
+ * «Mijoz boti» — besh BO'LIM, bir vaqtda bittasi ko'rinadi. 2026-12-23 gacha
+ * to'rtta edi: «Mijoz ko'radi» da bot va Kabinet aralash turar, qaysi matn
+ * qayerda chiqishi bilinmasdi — u «Telegram bot» va «Kabinet» ga bo'lindi
+ * (egasi tasdiqlagan chizma). Suhbatlar — `/order-requests`, sozlama emas.
+ * Bo'lim — URL'da (`section`), forma bitta: bo'lim almashganda kiritilgan
+ * o'zgarish yo'qolmaydi, «Saqlash» pastda (`UnsavedChangesBar`).
  */
 export const CUSTOMER_BOT_SECTIONS = [
   { id: 'connect', icon: Bot },
-  { id: 'customer', icon: Smartphone },
+  { id: 'bot', icon: Send },
+  { id: 'kabinet', icon: Smartphone },
   { id: 'orders', icon: CalendarClock },
   { id: 'ai', icon: Sparkles },
 ] as const satisfies ReadonlyArray<{ id: string; icon: LucideIcon }>;
 
 export type CustomerBotSectionId = (typeof CUSTOMER_BOT_SECTIONS)[number]['id'];
 
-/** Bo'lim URL'dan; yo'q bo'lsa — bot ulanmagan bo'lsa «Ulanish», aks holda «Mijoz ko'radi». */
+/** Saqlab qo'yilgan eski havola (`?section=customer`). */
+const LEGACY_SECTIONS: Record<string, CustomerBotSectionId> = { customer: 'bot' };
+
+export const customerBotHref = (section: CustomerBotSectionId) =>
+  `/settings?tab=customer-bot&section=${section}`;
+
+/** Bo'lim URL'dan; yo'q bo'lsa — bot ishlamasa «Ulanish», aks holda «Telegram bot». */
 export function useCustomerBotSection(connected: boolean) {
   const [params, setParams] = useSearchParams();
-  const raw = params.get('section');
-  const section: CustomerBotSectionId = CUSTOMER_BOT_SECTIONS.some(
-    (s) => s.id === raw,
-  )
-    ? (raw as CustomerBotSectionId)
-    : connected
-      ? 'customer'
-      : 'connect';
+  const raw = params.get('section') ?? '';
+  const known = CUSTOMER_BOT_SECTIONS.find((s) => s.id === raw)?.id ?? LEGACY_SECTIONS[raw];
+  const section: CustomerBotSectionId = known ?? (connected ? 'bot' : 'connect');
   const setSection = (next: CustomerBotSectionId) => {
     const p = new URLSearchParams(params);
     p.set('section', next);
@@ -44,5 +46,4 @@ export function useCustomerBotSection(connected: boolean) {
   return [section, setSection] as const;
 }
 
-
-export type BotStatus = 'ok' | 'error' | 'pending' | 'off';
+export type BotStatus = 'ok' | 'error' | 'off';
