@@ -12,7 +12,9 @@ import {
   DUE_ORDER_SQL,
   DUE_READY_SQL,
 } from '../../../common/utils/due-orders.util';
+import { openDebt } from '../../../common/utils/open-debt.query';
 import { loadWorkshopItems } from '../../../common/utils/workshop-items.query';
+import { attendanceFacts } from './attendance-facts';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { PayrollService } from '../../payroll/payroll.service';
 import { AttendanceService } from '../../attendance/attendance.service';
@@ -613,22 +615,8 @@ export class BusinessHealthService {
   }
 
   private async debt(c: string, rules: HealthRules) {
-    const r = await this.one<Record<string, string>>(
-      `SELECT COALESCE(SUM(rest), 0) AS total,
-              COALESCE(SUM(rest) FILTER (WHERE completed_at < now() - ${this.W}), 0) AS overdue,
-              COUNT(DISTINCT customer_id) AS debtors
-         FROM (SELECT customer_id, completed_at,
-                      total_amount - paid_amount - waived_amount AS rest
-                 FROM orders WHERE company_id = $1 AND status = 'completed') x
-        WHERE rest > 0`,
-      [c],
-    );
     return judgeDebt(
-      {
-        total: this.n(r?.total),
-        overdue: this.n(r?.overdue),
-        debtors: this.n(r?.debtors),
-      },
+      await openDebt(this.db, c, HEALTH_WINDOW_DAYS),
       rules.oldDebtPct,
     );
   }
@@ -1029,32 +1017,18 @@ export class BusinessHealthService {
     const curFrom = shiftKey(curTo, -(STAFF_WINDOW_DAYS - 1));
     const prevTo = shiftKey(curFrom, -1);
     const prevFrom = shiftKey(prevTo, -(STAFF_WINDOW_DAYS - 1));
-    const cur = await this.attendance.timesheet(c, curFrom, curTo);
-    if (!cur.enabled || cur.rows.length === 0) return null;
-    const prev = await this.attendance.timesheet(c, prevFrom, prevTo);
-
-    const worked: { uid: string; day: string }[] = await this.db.query(
-      `SELECT DISTINCT performed_by_id AS uid,
-              to_char(created_at + interval '5 hours', 'YYYY-MM-DD') AS day
-         FROM order_activity_logs
-        WHERE company_id = $1 AND performed_by_id IS NOT NULL
-          AND created_at >= $2 AND created_at <= $3`,
-      [c, businessDayEdge(curFrom, 'start'), businessDayEdge(curTo, 'end')],
-    );
-    const workedSet = new Set(worked.map((w) => `${w.uid}:${w.day}`));
+    const facts = (from: string, to: string) =>
+      attendanceFacts(this.db, this.attendance, c, from, to);
+    const cur = await facts(curFrom, curTo);
+    if (!cur.enabled || cur.people.length === 0) return null;
+    const prev = await facts(prevFrom, prevTo);
+    const late = (f: typeof cur) =>
+      f.people.reduce((sum, p) => sum + p.lateCount, 0);
 
     return judgeAttendance({
-      people: cur.rows.map((r) => ({
-        name: r.fullName,
-        lateCount: r.totals.lateCount,
-        lateMinutes: r.totals.lateMinutes,
-        absentDays: r.days.filter(
-          (d) =>
-            d.state === 'absent' && !workedSet.has(`${r.userId}:${d.workDate}`),
-        ).length,
-      })),
-      lateTotal: cur.rows.reduce((s, r) => s + r.totals.lateCount, 0),
-      prevLateTotal: prev.rows.reduce((s, r) => s + r.totals.lateCount, 0),
+      people: cur.people,
+      lateTotal: late(cur),
+      prevLateTotal: late(prev),
     });
   }
 

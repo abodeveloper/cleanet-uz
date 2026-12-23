@@ -29,6 +29,13 @@ export function useInsightsKpi(from: string, to: string) {
   });
 }
 
+export function useInsightsAreas(from: string, to: string) {
+  return useQuery({
+    queryKey: [...queryKeys.insights.areas, from, to],
+    queryFn: () => insightsApi.areas(from, to),
+  });
+}
+
 export function useInsightsForecast() {
   return useQuery({
     queryKey: queryKeys.insights.forecast,

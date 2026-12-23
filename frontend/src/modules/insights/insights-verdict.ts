@@ -26,6 +26,10 @@ export function insightsVerdict(findings: InsightFinding[]): InsightsVerdict {
   };
 }
 
+/** Shundan kichik o'zgarish neytral ko'rsatiladi. */
+const NOISE_PCT = 5;
+const NOISE_POINTS = 2;
+
 export type MetricChange = {
   /** O'zgarish, %; o'tgan davr nol yoki noma'lum — `null`. */
   pct: number | null;
@@ -52,7 +56,9 @@ export function metricChange(
     if (prev === 0) return { pct: null, good: null };
     pct = Math.round(((cur - prev) / Math.abs(prev)) * 100);
   }
-  if (pct === 0) return { pct: 0, good: null };
+  // Kichik tebranish — yaxshi ham, yomon ham emas: «−3%» qizil bo'lib turganda
+  // rahbar bo'lmagan muammoni qidirardi (2026-12-23).
+  if (Math.abs(pct) < (kind === 'points' ? NOISE_POINTS : NOISE_PCT)) return { pct, good: null };
   return { pct, good: pct > 0 === higherIsBetter };
 }
 

@@ -73,6 +73,7 @@ A difference must lead to follow-up, the way loss cases do.
 - **The owner is notified** (`cash_close_shortage` / `cash_close_surplus`, topic `cashbox`, `MoneyPlacesService.notifyCashCloseDifference`) —
   not the person who closed.
 - **Profit-and-loss:** `cashShortage` / `cashSurplus` (`CASH_OVER_SHORT`, net) are subtracted from profit (`reports.service.ts`).
+  Everywhere that shows profit uses `cashDifference` — the overview once skipped it and «Hisobotlar» gave two different profits (2026-12-23).
 - **Liability:** `payroll_adjustments.cash_close_id` — «Javobgarlikka yozish» on the day page links a penalty («Kassa yetishmovchiligi») to this close.
   NOT mandatory (like compensation/penalty — the owner's decision) and only on a day closed by a cashier. A linked penalty is not deleted but cancelled
   (`isSystemAdjustment`).

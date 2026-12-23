@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { LedgerAccount } from '../../common/enums';
 import { PayrollAdjustmentType } from '../../entities/payroll-adjustment.entity';
 import { isSystemAdjustment } from '../payroll/adjustment-removal';
 import { TOPIC_BY_TYPE } from '../notifications/notification-topics';
@@ -50,8 +51,14 @@ describe('Kun yopishdagi kamomad bilan ishlash', () => {
 
   it('kamomad foyda-zararga kiradi', () => {
     const pnl = reports.slice(reports.indexOf('  async getPnl('), reports.indexOf('  async getPnl(') + 12000);
-    expect(pnl).toContain('LedgerAccount.CASH_OVER_SHORT');
+    expect(pnl).toContain('await cashDifference(');
     expect(pnl).toContain('revenue - totalExpenses - cashNet');
+    // «Asosiy ko'rsatkichlar» ham shu foydani aytadi, oldingi davr bilan birga.
+    expect(reports).toContain('revenue - expenses - cashNet');
+    expect(reports).toContain('prevRevenue - prevExpenses - prevCashNet');
+    const query = read('../../common/utils/cash-difference.query.ts');
+    expect(query).toContain(`account = '${LedgerAccount.CASH_OVER_SHORT}'`);
+    expect(query).toContain('SUM(debit - credit)');
   });
 
   it('jarima yopishga bog‘lanadi: faqat kamomadli kunga va faqat jarima', () => {

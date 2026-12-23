@@ -261,23 +261,26 @@ export function WorkerScorecard({
             icon={Receipt}
             tone="teal"
           />
-          <MetricCard
-            label={t('reports.customers.conversion')}
-            value={
-              sc.conversionRate != null
-                ? `${sc.conversionRate}%`
-                : t('reports.hints.na')
-            }
-            icon={PhoneCall}
-            tone="violet"
-            sub={withGrowth(
-              t('reports.customers.conversionSub', {
-                converted: sc.conversions,
-                total: sc.followUps,
-              }),
-              g.conversionRateGrowth,
-            )}
-          />
+          {/* Qo'ng'iroq jurnali yuritilmasa bu «—, 0/0» edi: ko'rsatkich emas. */}
+          {sc.followUps > 0 ? (
+            <MetricCard
+              label={t('reports.customers.conversion')}
+              value={
+                sc.conversionRate != null
+                  ? `${sc.conversionRate}%`
+                  : t('reports.hints.na')
+              }
+              icon={PhoneCall}
+              tone="violet"
+              sub={withGrowth(
+                t('reports.customers.conversionSub', {
+                  converted: sc.conversions,
+                  total: sc.followUps,
+                }),
+                g.conversionRateGrowth,
+              )}
+            />
+          ) : null}
           <MetricCard
             label={t('reports.workforce.avgPerDayLabel')}
             value={sc.avgPerDay}

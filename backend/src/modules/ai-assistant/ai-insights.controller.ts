@@ -16,6 +16,7 @@ import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { businessDateKey } from '../../common/utils/business-time.util';
 import { BusinessStatsService } from './analytics/business-stats.service';
+import { InsightsAreasService } from './analytics/insights-areas.service';
 import { BusinessForecastService } from './analytics/business-forecast.service';
 import {
   type BusinessDay,
@@ -48,6 +49,7 @@ export class AiInsightsController {
     private readonly stats: BusinessStatsService,
     private readonly forecasts: BusinessForecastService,
     private readonly workshopBrief: WorkshopBriefService,
+    private readonly areasService: InsightsAreasService,
   ) {}
 
   /** Keyingi 7 / 30 kun: buyurtmalar va (faqat rahbarga) tushum. */
@@ -120,6 +122,22 @@ export class AiInsightsController {
     return this.findings.acknowledge(user, id);
   }
 
+  /** Yo'nalishlar kartasi uchun `kpi` da yo'q raqamlar, oldingi teng davr bilan. */
+  @Get('areas')
+  @ApiOperation({
+    summary: '«Tahlil» yo‘nalishlari: murojaat, yetkazish, xodim, pul',
+  })
+  areas(
+    @CurrentUser() user: AuthUser,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    if (!user.companyId) throw new BadRequestException('Korxona aniqlanmadi');
+    const { start, end } = periodOf(from, to);
+    const money = (HEALTH_AREAS_BY_ROLE[user.role] ?? []).includes('money');
+    return this.areasService.areas(user.companyId, start, end, money);
+  }
+
   /**
    * Davr ko'rsatkichlari va undan OLDINGI teng davr bilan solishtirish; davr
    * tugamagan bo'lsa oldingisi ham shu soatgacha (`BusinessStatsService.period`).
@@ -133,13 +151,7 @@ export class AiInsightsController {
     @Query('to') to?: string,
   ) {
     if (!user.companyId) throw new BadRequestException('Korxona aniqlanmadi');
-    const today = businessDateKey(new Date());
-    const end = to && DAY_RE.test(to) ? to : today;
-    const start = from && DAY_RE.test(from) ? from : shiftDay(end, -29);
-    const length = enumerateDays(start, end).length;
-    if (start > end || length === 0 || length > MAX_RANGE_DAYS) {
-      throw new BadRequestException('Davr noto‘g‘ri');
-    }
+    const { start, end } = periodOf(from, to);
     const { days, previous } = await this.stats.period(
       user.companyId,
       start,
@@ -162,6 +174,18 @@ export class AiInsightsController {
       },
     };
   }
+}
+
+/** Tekshirilgan davr; standart — oxirgi 30 kun (bugun bilan). */
+function periodOf(from?: string, to?: string): { start: string; end: string } {
+  const today = businessDateKey(new Date());
+  const end = to && DAY_RE.test(to) ? to : today;
+  const start = from && DAY_RE.test(from) ? from : shiftDay(end, -29);
+  const length = enumerateDays(start, end).length;
+  if (start > end || length === 0 || length > MAX_RANGE_DAYS) {
+    throw new BadRequestException('Davr noto‘g‘ri');
+  }
+  return { start, end };
 }
 
 /** «0» emas, `null`: menejer ekranida «tushum 0» yolg'on raqam bo'lardi. */

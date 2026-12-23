@@ -43,6 +43,9 @@ the END of the range. Why: [ADR
   report «on time», `driverPunctuality`, the late-delivery count. A new place
   must NOT read
   `*_scheduled_at` directly.
+- «Tahlil → Yetkazish» counts VISITS by the day they were due (`visitPunctuality`): one that
+  was not made at all is late. The driver scorecard counts only visits made, so its percent
+  may be higher — it rates the person, this one rates the promise to the customer (2026-12-23).
 - The «Optimal tartib» planner waits when it arrives before the range start and
   does not
   spend the 30-minute grace on purpose — see [route-plan.md](route-plan.md).

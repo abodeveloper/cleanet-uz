@@ -19,6 +19,7 @@ export const queryKeys = {
     all: ['insights'] as const,
     findings: ['insights', 'findings'] as const,
     kpi: ['insights', 'kpi'] as const,
+    areas: ['insights', 'areas'] as const,
     rules: ['insights', 'rules'] as const,
     forecast: ['insights', 'forecast'] as const,
     workshop: (washLine: string, locale: string) =>

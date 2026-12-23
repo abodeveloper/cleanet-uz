@@ -37,6 +37,7 @@ import {
   resolveDateRange,
   type DateRange,
 } from '../../common/utils/date-range.util';
+import { cashDifference } from '../../common/utils/cash-difference.query';
 import {
   DateRangePeriod,
   DateRangeQueryDto,
@@ -1230,6 +1231,8 @@ export class ReportsService {
       completedRow,
       prevCompletedRow,
       debtRow,
+      cashNet,
+      prevCashNet,
     ] = await Promise.all([
       this.sumPayments(companyId, range),
       this.sumPayments(companyId, prev),
@@ -1246,10 +1249,13 @@ export class ReportsService {
         .select('COALESCE(SUM(c.debt_balance), 0)', 'total')
         .where('c.company_id = :companyId', { companyId })
         .getRawOne<{ total: string }>(),
+      cashDifference(this.expenseRepo.manager, companyId, range),
+      cashDifference(this.expenseRepo.manager, companyId, prev),
     ]);
 
-    const profit = revenue - expenses;
-    const prevProfit = prevRevenue - prevExpenses;
+    // «Foyda va zarar» bilan bir foyda: kassa kamomadi ham ayriladi.
+    const profit = revenue - expenses - cashNet;
+    const prevProfit = prevRevenue - prevExpenses - prevCashNet;
     const completed = Number(completedRow?.count ?? 0);
     const prevCompleted = Number(prevCompletedRow?.count ?? 0);
     const completedTotal = Number(completedRow?.total ?? 0);
@@ -5389,16 +5395,11 @@ export class ReportsService {
     // Kassa farqi (kun yopishdagi kamomad / ortiqcha) — daftarda alohida
     // hisob (`CASH_OVER_SHORT`). Ilgari hisobot uni o'qimasdi: yo'qolgan
     // pul foydani kamaytirmas va hech qayerda ko'rinmasdi.
-    const overShort = await this.expenseRepo.manager
-      .createQueryBuilder(LedgerEntry, 'l')
-      .select('COALESCE(SUM(CAST(l.debit AS DECIMAL)), 0)', 'shortage')
-      .addSelect('COALESCE(SUM(CAST(l.credit AS DECIMAL)), 0)', 'surplus')
-      .where('l.company_id = :companyId', { companyId })
-      .andWhere('l.account = :acc', { acc: LedgerAccount.CASH_OVER_SHORT })
-      .andWhere('l.occurred_at BETWEEN :from AND :to', { from: range.from, to: range.to })
-      .getRawOne<{ shortage: string; surplus: string }>();
-    // Qayta ochilgan kunning teskari yozuvi ikkala tomonga tushadi — sof farq.
-    const cashNet = Number(overShort?.shortage ?? 0) - Number(overShort?.surplus ?? 0);
+    const cashNet = await cashDifference(
+      this.expenseRepo.manager,
+      companyId,
+      range,
+    );
     const cashShortage = Math.max(0, cashNet);
     const cashSurplus = Math.max(0, -cashNet);
 
