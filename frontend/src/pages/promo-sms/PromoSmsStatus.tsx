@@ -1,32 +1,30 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, CheckCheck, Smartphone, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bot, Send, Smartphone, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 import { KabinetLinkRow } from '@/components/notifications/KabinetLinkRow';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
 import { HintedLabel } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import type { PromoSmsOverview } from '@/modules/promo-sms';
 import { promoSmsLeft } from './promo-sms-money';
-import { StatusTile } from '@/components/common';
-import { useAuthStore } from '@/stores/auth-store';
 
 const H = 'smsCampaigns.hub';
+const B = 'smsCampaigns.board';
 
 /**
  * Sahifa tepasidagi holat — HAR DOIM, birinchi jo'natmagacha ham (2026-12-06,
- * egasi: «bu yerda balans qanday — bilmaydi»). Rejected (2026-11-30): bo'sh
- * sahifada «0 · 0 so'm · 0» — shuning uchun «Shu oy» faqat jo'natma bo'lganda.
+ * egasi: «bu yerda balans qanday — bilmaydi»). «Shu oy» faqat jo'natma bo'lganda.
  *
- * Qoidalar (egasi 2026-12-06: birinchi variant «tartibsiz» edi): kartalar teng
- * kenglikda, qiymat hammasida bir o'lchamda, izoh BITTA qator, amal — o'ng
- * yuqoridagi bir xil kichik tugma (sahifadagi yagona yashil tugma — «Yangi
- * jo'natma»). Rang faqat ma'noli: balans rozilarga yetmasa — qizil, aks holda
- * kulrang. Tekin SMS va zaxira izohi — yorliq yonidagi (i) da.
+ * Bitta karta, uch ustun (rahbar tanlagan variant, 2026-12-23): har birida nomi,
+ * bitta katta raqam va bitta izoh. Ilgari balans alohida yotiq qator, qolgani
+ * ikki karta edi — ro'yxat telefonda uch ekran pastda boshlanardi. Balans SMS
+ * SONIDA — bu sahifadagi savol «nechtaga yetadi»; jami summa, zaxira va tekin
+ * SMS izohi (?) da, to'liq hisob — «SMS → Hisob».
  */
 export function PromoSmsStatusStrip({
   o,
@@ -36,123 +34,114 @@ export function PromoSmsStatusStrip({
   month: { delivered: number; spent: number; held: number } | null;
 }) {
   const { t } = useTranslation();
-  const owner = useAuthStore((st) => st.user?.role) === 'company_admin';
   const [grow, setGrow] = useState(false);
   const left = promoSmsLeft(o);
   const short = left < o.consented;
-  // Zaxira bo'lsa qator aksiyaga QOLADIGAN pulni yozadi: «80 000 so'm» va
-  // «≈ 147 ta SMS» yonma-yon bo'linmasdi va rahbar «xato» deb o'yladi
-  // (owner 2026-12-06). Zaxira summasi va bitta SMS narxi — (i) da.
   const keep = o.serviceKeep ?? 0;
-  const forPromo = o.spendable ?? o.balance;
+  const by = o.consentedBySource;
   const balanceInfo = [
-    t(`${H}.status.freeNote`),
+    t(`${B}.balanceTotal`, { sum: formatMoney(o.balance) }),
     keep > 0 ? t(`${H}.status.keep`, { keep: formatMoney(keep) }) : null,
-    keep > 0 && o.partCost ? t(`${H}.status.perPart`, { price: formatMoney(o.partCost) }) + '.' : null,
+    t(`${H}.status.freeNote`),
   ]
     .filter(Boolean)
     .join(' ');
+  const forPromo = { sum: formatMoney(o.spendable ?? o.balance), price: formatMoney(o.partCost ?? 0) };
   return (
     <>
-      {/* Balans — bitta qator (owner 2026-12-06, «SMS» bo'limi): to'liq hisob,
-          sovg'a, tekin SMS va tarix «SMS → Hisob» da. «≈ N ta» — jo'natish
-          formasi bilan bir xil (`promoSmsLeft`, zaxira ayirilgan). */}
-      <Card className="py-0">
-        <CardContent className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 sm:px-5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/70">
-            <Wallet className="size-[18px]" aria-hidden />
-          </span>
-          <span className="text-sm text-muted-foreground">
-            <HintedLabel label={t('smsCampaigns.metrics.balance')} hint={balanceInfo} />
-          </span>
-          <span className="text-lg font-bold tabular-nums">{formatMoney(o.balance)}</span>
-          <span className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">
-            {keep > 0 ? (
-              <span className={cn(short && 'font-medium text-destructive')}>
-                {t(`${H}.status.forPromo`, { sum: formatMoney(forPromo), count: formatNumber(left) })}
-              </span>
-            ) : (
-              <>
-                <span className={cn(short && 'font-medium text-destructive')}>
-                  {t('smsCampaigns.metrics.balanceSms', { count: formatNumber(left) })}
-                </span>
-                {o.partCost ? `, ${t(`${H}.status.perPart`, { price: formatMoney(o.partCost) })}` : null}
-              </>
-            )}
-            {/* Tarix «SMS → Hisob» da — u sahifa faqat rahbarniki. */}
-            {owner ? (
-              <>
-                {', '}
-                <Link to="/sms" className="underline underline-offset-2 hover:text-foreground">
-                  {t('smsBalance.historyLink')}
-                </Link>
-              </>
-            ) : null}
-          </span>
-          <SmsBalanceActions />
-        </CardContent>
-      </Card>
-      <div className={cn('grid gap-3', month ? 'sm:grid-cols-2' : 'sm:grid-cols-1')}>
-        <StatusTile
-          icon={UserCheck}
-          label={t('smsCampaigns.metrics.consented')}
-          value={formatNumber(o.consented)}
-          hint={o.consentedBySource ? <ConsentSources by={o.consentedBySource} /> : null}
-          action={
-            <Button variant="outline" size="sm" onClick={() => setGrow(true)}>
-              {t(`${H}.status.grow`)}
-            </Button>
-          }
-        />
-        {month ? (
-          <StatusTile
-            icon={CheckCheck}
-            label={t('smsCampaigns.metrics.month')}
-            value={formatNumber(month.delivered)}
+      <Card className="@container overflow-hidden py-0">
+        <div
+          className={cn(
+            'divide-y divide-border/60 @4xl:grid @4xl:divide-x @4xl:divide-y-0',
+            month ? '@4xl:grid-cols-3' : '@4xl:grid-cols-2',
+          )}
+        >
+          <Fact
+            icon={UserCheck}
+            label={t(`${B}.consented`)}
+            value={t(`${B}.consentedValue`, { count: formatNumber(o.consented) })}
             hint={
-              month.held > 0
-                ? t(`${H}.status.spentHeld`, { sum: formatMoney(month.spent), held: formatMoney(month.held) })
-                : t(`${H}.status.spent`, { sum: formatMoney(month.spent) })
+              by
+                ? t(`${B}.sources`, {
+                    kabinet: formatNumber(by.kabinet),
+                    bot: formatNumber(by.bot),
+                    staff: formatNumber(by.staff),
+                  })
+                : null
+            }
+            action={
+              <Button variant="outline" size="sm" onClick={() => setGrow(true)}>
+                {t(`${H}.status.grow`)}
+              </Button>
             }
           />
-        ) : null}
-      </div>
+          <Fact
+            icon={Wallet}
+            label={<HintedLabel label={t(`${B}.balance`)} hint={balanceInfo} />}
+            value={t(`${B}.balanceValue`, { count: formatNumber(left) })}
+            danger={short}
+            hint={
+              <>
+                {short ? <span className="block text-destructive">{t(`${B}.balanceShort`)}</span> : null}
+                {o.partCost ? t(`${B}.balanceHint`, forPromo) : null}
+              </>
+            }
+            action={<SmsBalanceActions />}
+          />
+          {month ? (
+            <Fact
+              icon={Send}
+              label={t('smsCampaigns.metrics.month')}
+              value={t(`${B}.monthValue`, { count: formatNumber(month.delivered) })}
+              hint={
+                month.held > 0
+                  ? t(`${B}.spentPending`, { sum: formatMoney(month.spent + month.held), held: formatMoney(month.held) })
+                  : t(`${B}.spent`, { sum: formatMoney(month.spent) })
+              }
+            />
+          ) : null}
+        </div>
+      </Card>
       <ConsentGrowSheet open={grow} onOpenChange={setGrow} o={o} />
     </>
   );
 }
 
-/**
- * Rozilik manbalari — belgi, nom va son (owner 2026-12-06: «Botda 0 ·
- * Kabinetda 3 · Xodim orqali 0» bir qator matn «chiroyli emas»). Belgilar
- * «Ko'paytirish» oynasidagi bilan bir xil.
- */
-function ConsentSources({ by }: { by: { bot: number; kabinet: number; staff: number } }) {
-  const { t } = useTranslation();
-  const items: { key: keyof typeof by; icon: LucideIcon }[] = [
-    { key: 'bot', icon: Bot },
-    { key: 'kabinet', icon: Smartphone },
-    { key: 'staff', icon: UserRound },
-  ];
+function Fact({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  action,
+  danger,
+}: {
+  icon: LucideIcon;
+  label: ReactNode;
+  value: string;
+  hint: ReactNode;
+  action?: ReactNode;
+  danger?: boolean;
+}) {
   return (
-    <span className="mt-0.5 flex flex-wrap gap-1.5">
-      {items.map(({ key, icon: Icon }) => (
-        <span key={key} className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          <Icon className="size-3.5" aria-hidden />
-          {t(`smsCampaigns.metrics.source.${key}`)}
-          <span className="font-semibold tabular-nums text-foreground">{formatNumber(by[key])}</span>
+    <div className="flex flex-col gap-1 p-5 sm:px-6">
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          <Icon className="size-4 shrink-0" aria-hidden />
+          <span className="min-w-0">{label}</span>
         </span>
-      ))}
-    </span>
+        {action}
+      </div>
+      <p className={cn('text-2xl font-bold tracking-tight tabular-nums', danger && 'text-destructive')}>{value}</p>
+      {hint ? <p className="text-sm leading-snug text-muted-foreground">{hint}</p> : null}
+    </div>
   );
 }
-
 
 /**
  * «Ko'paytirish» — rozilik qayerdan keladi va har manbada nechta. Kabinet
  * havolasi va QR shu yerda (yana «SMS → Avtomatik xabarlar» da).
  */
-function ConsentGrowSheet({
+export function ConsentGrowSheet({
   open,
   onOpenChange,
   o,
@@ -163,7 +152,7 @@ function ConsentGrowSheet({
 }) {
   const { t } = useTranslation();
   const src = o.consentedBySource;
-  const rows: { key: 'kabinet' | 'bot' | 'staff'; icon: LucideIcon; extra?: React.ReactNode }[] = [
+  const rows: { key: 'kabinet' | 'bot' | 'staff'; icon: LucideIcon; extra?: ReactNode }[] = [
     { key: 'kabinet', icon: Smartphone, extra: <KabinetLinkRow size="sm" /> },
     { key: 'bot', icon: Bot },
     { key: 'staff', icon: UserRound },

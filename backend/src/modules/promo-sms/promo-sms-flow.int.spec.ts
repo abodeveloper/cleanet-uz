@@ -368,14 +368,29 @@ it('matndagi aksiya kodi jo‘natmani aksiyaga bog‘laydi; sahifada «kod bilan
      VALUES ($1, $2, $3, $4, 'operator')`,
     [COMPANY, order.id, promo.id, customer.id],
   );
-  expect((await sms.viewCampaign(COMPANY, c.id)).promo).toEqual({
+  const promoResult = {
     name: 'Qish',
     code: 'QISH30',
     days: 30,
     customers: 1,
     orders: 1,
     revenue: 140000,
+  };
+  expect((await sms.viewCampaign(COMPANY, c.id)).promo).toEqual(promoResult);
+  // Ro'yxat ham shu sonni beradi; kodsiz jo'natmada — `null`, hali buyurtma
+  // kelmaganida — nol (LEFT JOIN qatori buyurtma bo'lib sanalmaydi).
+  const silent = await sms.createCampaign(COMPANY, USER, {
+    templateId: t.id,
+    audience: { kind: 'all' },
   });
+  const list = await sms.listCampaigns(COMPANY);
+  expect(list.find((x) => x.id === c.id)?.promo).toEqual(promoResult);
+  expect(list.find((x) => x.id === silent.id)?.promo).toMatchObject({
+    customers: 0,
+    orders: 0,
+    revenue: 0,
+  });
+  await sms.cancelCampaign(COMPANY, silent.id);
 });
 
 it('sovg‘a: rahbar sahifasida, jo‘natmasi yo‘q bo‘lsa; oddiy `overview` bermaydi', async () => {

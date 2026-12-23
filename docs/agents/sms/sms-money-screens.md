@@ -1,6 +1,6 @@
 # SMS money on screens — the «SMS» section
 
-Applies to: `frontend/src/pages/sms/**`, `frontend/src/components/notifications/CustomerMessagesTab.tsx`, `frontend/src/components/notifications/SmsBalanceHistoryCard.tsx`, `frontend/src/components/notifications/SmsBalanceActions.tsx`
+Applies to: `frontend/src/pages/sms/**`, `frontend/src/pages/promo-sms/**`, `frontend/src/components/notifications/CustomerMessagesTab.tsx`, `frontend/src/components/notifications/SmsBalanceHistoryCard.tsx`, `frontend/src/components/notifications/SmsBalanceActions.tsx`
 Guard specs: `backend/src/modules/sms-balance/sms-balance.int.spec.ts`, `backend/src/modules/promo-sms/promo-sms-access.spec.ts`
 Last verified: 2026-12-07
 
@@ -26,8 +26,8 @@ are paid from ONE balance, so everything about SMS lives in ONE section (mock-up
     `?topup=1` opens the top-up (alerts `sms_balance_low/empty` link to `/sms?topup=1`). No «≈ N ta xabarnoma»
     here — it depends on the order-SMS reserve. Rejected: one card with three equal columns; numbered steps
     «avval tekin SMS, keyin balans» (empty first step in an `at_cost` company).
-  - «Xabarnomalar» `/promo-sms` — the promo page; its balance is ONE line (`PromoSmsStatusStrip`: sum,
-    «≈ N ta SMS» by `promoSmsLeft`, the same as the send form, a «tarix» link to `/sms`, in-place top-up).
+  - «Xabarnomalar» `/promo-sms` — the promo page; it shows how many promo SMS the balance covers
+    (`PromoSmsStatusStrip`, `promoSmsLeft`, the same as the send form) with an in-place top-up; layout below.
   - «Avtomatik xabarlar» `/sms/auto` (`CustomerMessagesTab`, mock-up
     `docs/mockups/2026-12-06-avtomatik-xabarlar.html`) — EVERY message the customer gets by itself, Telegram
     AND SMS together (owner: «hammasini bir yerdan boshqaramiz, SMS'ga kirmagan taqdirida ham»): two channel
@@ -53,6 +53,24 @@ are paid from ONE balance, so everything about SMS lives in ONE section (mock-up
   Manager access to «Xabarnomalar» (owner said yes) needs its own configurable action — not done yet.
 - Super admin: «Obuna va to'lovlar» on the company page; all top-ups also in «Tariflar va obuna →
   To'lovlar» (`PlatformPaymentsService`).
+
+## promo-sms page layout (2026-12-23, owner picked it from three drawings)
+Before: three unlike cards, then one table where a campaign being sent was lost among old ones and half the
+cells were «—»; on a phone the list started three screens down.
+- `PromoSmsStatusStrip` is ONE card with three columns (consent, what the balance covers, this month), each with one
+  number and one hint. The balance is counted in SMS; the total sum, the service reserve and the free-SMS note are
+  in the «?». Red, with a sentence, only when it does not cover the consented. No «tarix» link — «SMS → Hisob» is
+  one menu row away.
+- `PromoSmsCampaigns`: `sending` and `scheduled` are cards on top («Hozir va rejada», `splitCampaigns`), the rest is
+  the «Yuborilganlar» table, every fact in its own column. Rejected: a card per campaign (results cannot be
+  compared) and a list with date and audience in one grey line (also rejected 2026-12-06).
+- **The sending bar is sent of ALL people** (`campaignProgress`). Before, it was delivered of sent, so a campaign that
+  had just started looked almost done. A finished one is delivered of sent, the same as the result page
+  (`campaignOutcome`); while no report has come and the price is not final it says «yetgani tekshirilyapti»,
+  not «0 tasiga yetdi».
+- «Kod bilan N kishi buyurtma berdi» is in the list too: `listCampaigns` and `viewCampaign` share one query
+  (`campaignPromoResults`).
+- One green button per tab: «Yangi SMS jo'natma» only on «Jo'natmalar»; «Yuborish» in the texts table is outlined.
 
 ## History: one send — one row (owner 2026-12-06)
 

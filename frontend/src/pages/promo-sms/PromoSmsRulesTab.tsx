@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { SectionHeader } from '@/components/common';
 import { InfoCallout } from '@/components/common/InfoCallout';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { useAuthStore } from '@/stores/auth-store';
@@ -97,29 +98,25 @@ export function PromoSmsRulesTab() {
           bo'lib, ko'z qaysi birini avval o'qishni bilmasdi. Tartib — o'qish
           tartibi: tizim nimani o'zi qiladi → korxona nimaga javob beradi →
           imzo. */}
-      <Card>
-        <CardContent className="space-y-1 p-5">
-          <h3 className="text-base font-semibold">{t('smsCampaigns.hub.limits.title')}</h3>
-          <p className="text-sm text-muted-foreground">{t('smsCampaigns.hub.limits.hint')}</p>
+      <Card className="gap-0 pb-0">
+        <SectionHeader icon={ShieldCheck} title={t('smsCampaigns.hub.limits.title')} description={t('smsCampaigns.hub.limits.hint')} />
+        <CardContent className="px-5 py-2 sm:px-6">
           <PromoSmsLimitsList />
         </CardContent>
       </Card>
 
-      <Card className="gap-0 overflow-hidden py-0">
-        <div className="space-y-1 px-5 pb-3 pt-5">
-          <h3 className="text-base font-semibold">{t('smsCampaigns.hub.legalTitle')}</h3>
-          <p className="text-sm text-muted-foreground">{t('smsCampaigns.hub.legalHint')}</p>
-        </div>
+      <Card className="gap-0 overflow-hidden pb-0">
+        <SectionHeader icon={Gavel} title={t('smsCampaigns.hub.legalTitle')} description={t('smsCampaigns.hub.legalHint')} />
         {GROUPS.map((group) => (
-          <section key={group.title} className="border-t">
-            <h4 className="px-5 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <section key={group.title} className="border-t first-of-type:border-t-0">
+            <h4 className="px-5 pb-1 pt-4 sm:px-6 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t(`smsCampaigns.legal.${group.title}`)}
             </h4>
             <ul className="divide-y">
               {group.rules.map(({ key, icon: Icon }) => (
                 <li key={key}>
                   <details className="group">
-                    <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3 hover:bg-muted/30 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3 sm:px-6 hover:bg-muted/30 [&::-webkit-details-marker]:hidden">
                       <Icon className="size-4 shrink-0 text-primary" aria-hidden />
                       <span className="text-xs tabular-nums text-muted-foreground">
                         {String(RULE_NO.get(key)).padStart(2, '0')}

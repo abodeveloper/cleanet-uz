@@ -204,7 +204,7 @@ function TemplateRow({
       <TableCell className="pr-4">
         <div className="flex items-center justify-end gap-1.5">
           {tpl.moderation === 'approved' ? (
-            <Button size="sm" asChild>
+            <Button size="sm" variant="outline" asChild>
               <Link to={`/promo-sms/new?template=${tpl.id}`}>
                 <Send className="size-3.5" />
                 {t('smsCampaigns.templates.useIt')}
