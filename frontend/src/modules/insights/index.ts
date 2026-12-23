@@ -3,6 +3,7 @@ export {
   useAcknowledgeFinding,
   useHealthRules,
   useInsightFindings,
+  useInsightsAreas,
   useInsightsForecast,
   useInsightsKpi,
   useSaveHealthRules,
@@ -26,6 +27,7 @@ export {
   type InsightSummary,
   type InsightsForecast,
   type ForecastRange,
+  type InsightsAreas,
   type InsightsKpi,
   type InsightDay,
   type ThresholdPair,
@@ -41,3 +43,17 @@ export {
   type TrendPoint,
 } from './insights-trend';
 export { workshopBriefText } from './workshop-brief';
+export {
+  areaOfFinding,
+  buildAreas,
+  firstActions,
+  INSIGHT_AREAS,
+  insightsHeadline,
+  type AreaCard,
+  type AreaMetric,
+  type AreaSentence,
+  type AreaState,
+  type AreaValue,
+  type InsightAreaKey,
+  type InsightsHeadline,
+} from './areas';

@@ -143,7 +143,9 @@ describe('chiqim o‘sishi', () => {
       w,
       label,
     )!;
-    expect(f.title).toBe('Chiqimlar 50% oshdi — tushum esa deyarli o‘zgarmadi');
+    expect(f.title).toBe(
+      'Ish haqidan boshqa chiqimlar 50% oshdi — tushum esa deyarli o‘zgarmadi',
+    );
     expect(f.facts[1]).toBe(
       "Kimyoviy vositalar: 2 000 000 so'm → 3 500 000 so'm",
     );
@@ -172,7 +174,7 @@ describe('sof natija', () => {
     const f = judgeNetResult(period({ revenue: 14_000_000 }), period(), w)!;
     // 11 mln → 5 mln: −55%
     expect(f.title).toBe(
-      "Sof natija 55% kamaydi — 5 000 000 so'm, oldin 11 000 000 so'm",
+      "Berilmagan maosh ham qo‘shilsa, foyda 55% kamaydi — 5 000 000 so'm, oldin 11 000 000 so'm",
     );
     expect(f.facts).toContain("Asosiy sabab: tushum 6 000 000 so'mga kamaydi");
     expect(f.severity).toBe('critical');
@@ -181,7 +183,7 @@ describe('sof natija', () => {
   it('zarar — har doim jiddiy', () => {
     const f = judgeNetResult(period({ revenue: 8_000_000 }), period(), w)!;
     expect(f.title).toBe(
-      "Oxirgi 4 hafta zarar bilan yakunlandi — 1 000 000 so'm zarar",
+      "Berilmagan maosh ham qo‘shilsa, oxirgi 4 hafta zarar bilan yakunlandi — 1 000 000 so'm zarar",
     );
     expect(f.severity).toBe('critical');
   });

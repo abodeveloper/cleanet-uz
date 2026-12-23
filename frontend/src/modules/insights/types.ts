@@ -71,6 +71,33 @@ export interface InsightsKpi {
   };
 }
 
+type LeadsPeriod = {
+  requests: number;
+  contacted: number;
+  converted: number;
+  lost: number;
+  medianFirstContactMin: number | null;
+};
+type VisitsPeriod = { visits: number; onTime: number; late: number };
+type StaffPeriod = {
+  people: number;
+  /** Davomat yuritilmasa `null`. */
+  attendance: { late: number; absent: number } | null;
+};
+
+/** `GET /ai/insights/areas` — `kpi` da yo'q raqamlar; menejerda `money` yo'q. */
+export interface InsightsAreas {
+  leads: {
+    cur: LeadsPeriod;
+    prev: LeadsPeriod;
+    slowest: { name: string; minutes: number; team: number } | null;
+  };
+  delivery: { cur: VisitsPeriod; prev: VisitsPeriod };
+  staff: { cur: StaffPeriod; prev: StaffPeriod };
+  /** `shortage` — kassa farqi (musbat — kamomad), foydadan ayriladi. */
+  money: { shortage: { cur: number; prev: number }; debt: number } | null;
+}
+
 export type ThresholdPair = { warn: number; crit: number };
 
 export interface HealthRules {

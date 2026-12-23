@@ -12,7 +12,7 @@ import {
   useFindingPageLabel,
   verdictLine,
 } from './insight-findings';
-import { FindingMeta } from './InsightsProblemsPanel';
+import { FindingMeta } from './ProblemRow';
 
 /** Bosh sahifada ko'rsatiladigan muammolar soni — qolgani «Tahlil» da. */
 const SHOWN = 3;

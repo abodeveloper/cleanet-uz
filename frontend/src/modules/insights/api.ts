@@ -2,6 +2,7 @@ import { api } from '@/api';
 import type {
   HealthRules,
   InsightFinding,
+  InsightsAreas,
   InsightsForecast,
   InsightsKpi,
   WorkshopBrief,
@@ -21,6 +22,11 @@ export const insightsApi = {
   kpi: (from: string, to: string) =>
     api
       .get<InsightsKpi>('/ai/insights/kpi', { params: { from, to } })
+      .then((r) => r.data),
+
+  areas: (from: string, to: string) =>
+    api
+      .get<InsightsAreas>('/ai/insights/areas', { params: { from, to } })
       .then((r) => r.data),
 
   forecast: () =>

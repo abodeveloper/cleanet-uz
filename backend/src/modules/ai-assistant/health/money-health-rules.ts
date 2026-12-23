@@ -335,7 +335,8 @@ export function judgeExpenseGrowth(
     id: 'expense_growth',
     area: 'money',
     severity: growth >= t.crit ? 'critical' : 'warning',
-    title: `Chiqimlar ${growth}% oshdi — tushum esa ${Math.abs(revGrowth) < 5 ? 'deyarli o‘zgarmadi' : revGrowth > 0 ? `${revGrowth}% o‘sdi` : `${Math.abs(revGrowth)}% kamaydi`}`,
+    // Kartadagi «Chiqim» ish haqini ham qo'shadi — bu yerda aytilmasa ikki xil son.
+    title: `Ish haqidan boshqa chiqimlar ${growth}% oshdi — tushum esa ${Math.abs(revGrowth) < 5 ? 'deyarli o‘zgarmadi' : revGrowth > 0 ? `${revGrowth}% o‘sdi` : `${Math.abs(revGrowth)}% kamaydi`}`,
     facts: [
       `${capital(w.current.label)}: ${formatSom(cur.expenses)}, ${w.previous.label}: ${formatSom(base.expenses)}`,
       ...grew.map(
@@ -412,8 +413,9 @@ export function judgeNetResult(
     area: 'money',
     severity,
     title: loss
-      ? `${capital(w.current.short)} zarar bilan yakunlandi — ${formatSom(-now)} zarar`
-      : `Sof natija ${drop}% kamaydi — ${formatSom(now)}, oldin ${formatSom(before)}`,
+      ? `Berilmagan maosh ham qo‘shilsa, ${w.current.short} zarar bilan yakunlandi — ${formatSom(-now)} zarar`
+      : // «Foyda» to'langan pul bo'yicha, bu — berilmagan maosh bilan.
+        `Berilmagan maosh ham qo‘shilsa, foyda ${drop}% kamaydi — ${formatSom(now)}, oldin ${formatSom(before)}`,
     facts: [
       // Davr va «hisoblangan» so'zi formulaning O'ZIDA: alohida izoh
       // qatori («Ish haqi — hisoblangani») hech narsani isbotlamasdi.

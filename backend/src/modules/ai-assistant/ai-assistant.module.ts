@@ -37,6 +37,7 @@ import { WorkshopBriefService } from './health/workshop-brief.service';
 import { SystemTextService } from './llm/system-text.service';
 import { AiInsightsController } from './ai-insights.controller';
 import { BusinessStatsService } from './analytics/business-stats.service';
+import { InsightsAreasService } from './analytics/insights-areas.service';
 import { BusinessForecastService } from './analytics/business-forecast.service';
 import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
@@ -157,6 +158,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AiUsageService,
     BusinessStatsService,
     BusinessForecastService,
+    InsightsAreasService,
     BusinessFindingsService,
     BusinessWeeklyBriefService,
     SystemTextService,

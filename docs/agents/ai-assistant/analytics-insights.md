@@ -56,7 +56,8 @@ lifecycle, not a state.
   mark is cleared if the level RISES.
 - The morning message is built from the findings table (`BusinessHealthNotifier.sendFor`), not from a fresh computation.
 - API: `GET /ai/insights/findings?status=`, `PATCH /ai/insights/findings/:id/ack`,
-  `GET /ai/insights/kpi?from&to` (with the previous equal period).
+  `GET /ai/insights/kpi?from&to` and `GET /ai/insights/areas?from&to` (with the previous equal
+  period).
 - **Thresholds are company settings** (`companies.health_rules`,
   `common/settings/health-rules.ts`): 10 owner-readable ones — lateness, rewash, cancellation,
   sales and revenue drop, old-debt share, labour-share growth (PUNKT), expense growth,
@@ -147,23 +148,38 @@ type/topic `business_health_weekly` / `business_health`.
 ## Insights page `/insights`
 
 `InsightsPage`, owner and manager, in the menu under «Bosh sahifa» (`NavFlags.insights`; only
-web sets it — no mobile screen yet). Order follows the OWNER'S QUESTIONS:
+web sets it — no mobile screen yet). Rebuilt by AREAS on 2026-12-23 (owner approved
+`docs/mockups/2026-12-23-tahlil-yonalishlar.html`):
 
-1. `InsightsProblemsPanel` — summary sentence and problems under it, each with its own page
-   button (label FROM THE MENU, `getAssistantNavPages`); evidence; «AI'dan so'rash» (chat with
-   that problem name); «Ko'rdim» when a row opens; «Hal bo'lganlar» is the second view of the
-   same card.
-2. 4 main `MetricCard`s (income, or new orders for the manager; closed; on time; rewash) —
-   difference in `ChangePill` (arrow = direction, COLOUR = good/bad; percentage points —
-   `metricChange`) and a daily `Sparkline`.
-3. `InsightsTrendCard` — this period, the previous (dashed) and the next-7-day forecast
+1. `InsightsHeadlineCard` — one sentence (`insightsHeadline`: best area growth + the two worst
+   problems), the areas grouped by state, what the period is compared with, and a strip of the
+   areas (a tap scrolls to the card).
+2. `FirstActionsCard` — ONLY the first three problems (`firstActions`) with what to do and the
+   page button (label FROM THE MENU, `getAssistantNavPages`); «Hal bo'lganlar» is its second view.
+3. `AreaCard` × 6 — sales, leads, workshop, delivery, money, staff (`INSIGHT_AREAS`): state, one
+   sentence, three numbers, a compact list, and the problems of that area. **This is the only
+   home of a problem** (`areaOfFinding`): evidence, «AI'dan so'rash», «Ko'rdim» are here.
+4. `InsightsTrendCard` — this period, the previous (dashed) and the next-7-day forecast
    interval (shade) on ONE chart, 7/30 numbers below. Today (unfinished) is excluded from the
    actual line; the forecast starts at today (`trendPoints`). Forecast has `daily` (daily 80%
    interval, `forecast().day`). There is no separate forecast card.
-4. The rest as a compact list.
 
+- **Problems are the CURRENT state, numbers belong to the chosen period** — the headline card
+  says so, because 7 / 30 / 90 changes the numbers and never the problems.
+- **State** (`buildAreas`): an open critical problem → «Muammo bor»; a warning, or a noticeably
+  worse watched number → «E'tibor kerak»; no data at all → «Ma'lumot kam», never «Yaxshi».
+- **A small change is neutral** (`metricChange`): under 5% or 2 points the pill is grey. Attendance
+  counts also need a gap of 3 (`MIN_ATTENDANCE_GAP`): 1 → 2 late arrivals is chance. A change of
+  300% and more reads «11 baravar», not «+1 000%».
+- The numbers the daily table lacks come from `GET /ai/insights/areas?from&to`
+  (`InsightsAreasService`): lead replies, visits, attendance, cash shortage and open debt, both
+  periods at once (`BusinessStatsService.period` — the unfinished day is compared with the same
+  part). `money` is `null` for the manager. Each number is computed by the SAME function as its
+  own page (`openDebt`, `cashDifference`, `attendanceFacts`, `visitPunctuality`) — a second
+  query for the same fact is how the page used to disagree with «Hisobotlar».
+- The slowest operator is named (`slowestOperator`) only with 5 replies and a clear gap.
 - Home-page block `InsightsSummaryCard` (owner and manager dashboard): drawn only when there is
-  a problem; a SHORT copy of the panel (same colours and button names — `insight-findings.ts`):
+  a problem; a SHORT copy of the first problems (same colours and button names — `insight-findings.ts`):
   top 3, the whole row is a link (a button does not fit on a phone).
 - **Problem row is RESTRAINED:** colour ONLY on the dot before the title; meta
   («Jiddiy · 2 kundan beri · Pul») is grey text; the page button is neutral `outline`. Details

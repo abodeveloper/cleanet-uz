@@ -1,7 +1,9 @@
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { businessDateKey } from '../../../common/utils/business-time.util';
+import { cashDifference } from '../../../common/utils/cash-difference.query';
 import { businessDayEdge } from '../../../common/utils/date-range.util';
+import { visitPunctuality } from '../../../common/utils/visit-punctuality.query';
 import { BusinessDayStat } from '../../../entities/business-day-stat.entity';
 import { Company } from '../../../entities/company.entity';
 import {
@@ -262,4 +264,68 @@ it('an unfinished period is compared with the same part of the previous one', as
     shiftDay(today, -7),
   );
   expect(done.previous.compared).toBe(done.previous.days);
+});
+
+it('visits belong to the hour they were due: one not made yet is late, a future one is not counted', async () => {
+  const now = Date.now();
+  const at = (hours: number) => new Date(now + hours * 3_600_000);
+  const range = { from: at(-20), to: at(20) };
+  const before = await visitPunctuality(ds, COMPANY, range);
+  const customer = await ds
+    .getRepository(Customer)
+    .findOneByOrFail({ companyId: COMPANY });
+  let number = 900;
+  const order = (extra: Partial<Order>) =>
+    ds.getRepository(Order).save({
+      companyId: COMPANY,
+      customerId: customer.id,
+      orderNumber: ++number,
+      fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+      status: OrderLifecycleStatus.PENDING,
+      ...extra,
+    } as Order);
+  // Vaqtida olib kelingan va oynadan keyin yetkazilgan.
+  await order({
+    pickupScheduledAt: at(-10),
+    pickupWindowEnd: at(-8),
+    pickupInVanAt: at(-9),
+    deliveryScheduledAt: at(-5),
+    deliveryWindowEnd: at(-4),
+    deliveredAt: at(-3),
+  });
+  // Oyna oxiri yo'q: aniq vaqtga yarim soat muhlat. Hali borilmagan — kechikkan.
+  await order({ pickupScheduledAt: at(-6), pickupInVanAt: at(-5.75) });
+  await order({ pickupScheduledAt: at(-6) });
+  // Kelgusi, bekor qilingan va joyida yuvish kirmaydi.
+  await order({ pickupScheduledAt: at(5), pickupWindowEnd: at(6) });
+  await order({
+    pickupScheduledAt: at(-6),
+    status: OrderLifecycleStatus.CANCELLED,
+  });
+  await order({
+    pickupScheduledAt: at(-6),
+    fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+  });
+  const after = await visitPunctuality(ds, COMPANY, range);
+  expect(after.visits - before.visits).toBe(4);
+  expect(after.onTime - before.onTime).toBe(2);
+  expect(after.late - before.late).toBe(2);
+});
+
+it('cash difference is net: a reopened day cancels itself out', async () => {
+  const range = {
+    from: new Date(Date.now() - 3_600_000),
+    to: new Date(Date.now() + 3_600_000),
+  };
+  const entry = (debit: number, credit: number) =>
+    ds.query(
+      `INSERT INTO ledger_entries (company_id, transaction_id, account, debit, credit, entry_type, ref_type, occurred_at)
+       VALUES ($1, uuid_generate_v4(), 'cash_over_short', $2, $3, 'cash_difference', 'cash_close', now())`,
+      [COMPANY, debit, credit],
+    );
+  expect(await cashDifference(ds, COMPANY, range)).toBe(0);
+  await entry(150000, 0);
+  await entry(0, 150000);
+  await entry(40000, 0);
+  expect(await cashDifference(ds, COMPANY, range)).toBe(40000);
 });

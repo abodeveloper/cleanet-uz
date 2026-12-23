@@ -150,8 +150,20 @@ details open in a panel INSIDE the row. Finding text is written for the owner (s
   coloured meta, green links; row background painting.
 - Developer-style finding text («12 / 80», «mediana»).
 
+### Change, 2026-12-23: the page is built by six areas
+The owner: «tahlil degan sahifa … juda sodda emasmi, alohida yondashilmagan». The page listed problems and
+ten sales numbers; leads, delivery, staff and money had no verdict at all. Now one sentence for the whole
+company, the first three actions, then a card per area with its state, numbers and problems. A problem has
+one home — its area card; the top shows only the first three. Restrained problem rows stay.
+
+Rejected for this change:
+- a tab per area — the owner would have to open six tabs to learn where it is bad;
+- a summary written by a model — paid on every open, and it may disagree with the numbers;
+- the full problem list on top AND in the areas — the same fact twice;
+- one score out of 100 — it does not say what to do.
+
 ### Consequences
-`InsightsSummaryCard` on the home page copies the panel (same colours/button names via
+`InsightsSummaryCard` on the home page copies the first problems (same colours/button names via
 `insight-findings.ts`). Rules: `docs/agents/ai-assistant/analytics-insights.md`,
 `docs/agents/ai-assistant/health-checks.md`.
 

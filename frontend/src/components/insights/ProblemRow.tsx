@@ -1,147 +1,24 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  ChevronDown,
-  Eye,
-  History,
-  Sparkles,
-  Tag,
-} from 'lucide-react';
-import { LoadingState } from '@/components/common';
+import { ArrowRight, ChevronDown, Clock, Eye, Sparkles, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import {
-  findingAgeDays,
-  insightsVerdict,
-  type InsightFinding,
-  useAcknowledgeFinding,
-  useInsightFindings,
-} from '@/modules/insights';
-import {
-  FINDING_TONE,
-  useFindingPageLabel,
-  verdictLine,
-} from './insight-findings';
+import { areaOfFinding, findingAgeDays, type InsightFinding } from '@/modules/insights';
+import { FINDING_TONE } from './insight-findings';
 
-/**
- * Sahifaning BOSHI: xulosa so'z bilan va uning ostida muammolar — har
- * biri o'z tugmasi bilan (qaysi sahifada hal qilinadi). Isbot, «AI'dan
- * so'rash» va «Ko'rdim» qator ochilganda. Hal bo'lganlar — shu kartaning
- * ikkinchi ko'rinishi, alohida bo'lim emas.
- */
-export function InsightsProblemsPanel({
-  onAsk,
-}: {
-  /** Yo'q bo'lsa (korxonada AI o'chiq) «AI'dan so'rash» chizilmaydi. */
-  onAsk?: (finding: InsightFinding) => void;
-}) {
-  const { t } = useTranslation();
-  const [showResolved, setShowResolved] = useState(false);
-  const open = useInsightFindings('open');
-  const resolved = useInsightFindings('resolved', showResolved);
-  const ack = useAcknowledgeFinding();
-  const pageLabel = useFindingPageLabel();
-
-  const verdict = insightsVerdict(open.data ?? []);
-  const list = showResolved ? resolved : open;
-  const tone = verdict.tone === 'ok' ? null : FINDING_TONE[verdict.tone];
-
-  return (
-    <Card className="overflow-hidden border border-border">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
-        <span
-          className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-lg',
-            tone?.icon ??
-              'bg-emerald-100 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400',
-          )}
-        >
-          {tone ? (
-            <AlertTriangle className="size-5" />
-          ) : (
-            <CheckCircle2 className="size-5" />
-          )}
-        </span>
-        <div className="min-w-[12rem] flex-1">
-          <p className="font-semibold leading-snug">
-            {showResolved
-              ? t('insights.problems.resolvedTitle')
-              : open.isLoading
-                ? t('insights.verdict.loading')
-                : verdict.tone === 'ok'
-                  ? t(verdict.key)
-                  : verdictLine(t, verdict)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {showResolved
-              ? t('insights.empty.resolvedHint')
-              : t('insights.problems.sub')}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowResolved((v) => !v)}
-        >
-          {showResolved ? (
-            <>
-              <AlertTriangle className="size-4" />
-              {t('insights.problems.showOpen')}
-            </>
-          ) : (
-            <>
-              <History className="size-4" />
-              {t('insights.sections.resolved')}
-            </>
-          )}
-        </Button>
-      </div>
-
-      {list.isLoading ? (
-        <div className="border-t border-border">
-          <LoadingState kind="data" />
-        </div>
-      ) : list.data?.length ? (
-        <ul className="divide-y divide-border border-t border-border">
-          {list.data.map((f) => (
-            <ProblemRow
-              key={f.id}
-              finding={f}
-              pageLabel={f.href ? pageLabel(f.href) : null}
-              acknowledging={ack.isPending && ack.variables === f.id}
-              onAcknowledge={() => ack.mutate(f.id)}
-              onAsk={onAsk ? () => onAsk(f) : undefined}
-            />
-          ))}
-        </ul>
-      ) : showResolved ? (
-        <p className="border-t border-border px-5 py-6 text-center text-sm text-muted-foreground">
-          {t('insights.empty.resolvedTitle')}
-        </p>
-      ) : !open.isLoading ? (
-        <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground">
-          {t('insights.empty.openHint')}
-        </p>
-      ) : null}
-    </Card>
-  );
-}
-
-function ProblemRow({
+/** Bitta muammo: isboti, nima qilish, «AI'dan so'rash» va «Ko'rdim» — qator ochilganda. */
+export function ProblemRow({
   finding,
+  inArea = false,
   pageLabel,
   acknowledging,
   onAcknowledge,
   onAsk,
 }: {
   finding: InsightFinding;
+  /** Yo'nalish kartasida: qisqa qator, qolgani ochilganda; soha nomi takrorlanmaydi. */
+  inArea?: boolean;
   pageLabel: string | null;
   acknowledging: boolean;
   onAcknowledge: () => void;
@@ -158,7 +35,7 @@ function ProblemRow({
 
   return (
     <li>
-      <div className="flex items-start gap-3 px-4 py-4 sm:px-5">
+      <div className={cn('flex items-start gap-3 px-4', inArea ? 'py-2.5' : 'py-4 sm:px-5')}>
         <span
           className={cn(
             'mt-[0.45rem] size-2 shrink-0 rounded-full',
@@ -174,16 +51,16 @@ function ProblemRow({
           <span className="block font-medium leading-snug">
             {finding.title}
           </span>
-          {!resolved && finding.action && (
+          {!inArea && !resolved && finding.action && (
             <span className="mt-1 block text-sm text-muted-foreground">
               {finding.action}
             </span>
           )}
-          <FindingMeta finding={finding} />
+          {inArea ? null : <FindingMeta finding={finding} />}
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
-          {!resolved && finding.href && pageLabel && (
+          {!inArea && !resolved && finding.href && pageLabel && (
             <Button
               asChild
               size="sm"
@@ -219,8 +96,11 @@ function ProblemRow({
       {expanded && (
         // Tafsilot — oq qator ICHIDAGI yumshoq panel: qatorning o'zi
         // bo'yalsa karta sahifa foniga qo'shilib ketardi.
-        <div className="px-4 pb-4 sm:pl-10 sm:pr-5">
+        <div className={cn('px-4 pb-4', !inArea && 'sm:pl-10 sm:pr-5')}>
           <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3.5">
+            {inArea && !resolved && finding.action ? (
+              <p className="text-sm">{finding.action}</p>
+            ) : null}
             {finding.facts.length > 0 && (
               <ul className="space-y-1.5 text-sm">
                 {finding.facts.map((fact) => (
@@ -238,7 +118,7 @@ function ProblemRow({
                     asChild
                     size="sm"
                     variant="outline"
-                    className="sm:hidden"
+                    className={inArea ? undefined : 'sm:hidden'}
                   >
                     <Link to={finding.href}>
                       {pageLabel}
@@ -280,6 +160,7 @@ function ProblemRow({
                 </span>
               </div>
             )}
+            {inArea ? <FindingMeta finding={finding} showArea={false} /> : null}
           </div>
         </div>
       )}
@@ -292,7 +173,7 @@ function ProblemRow({
  * emas: «Jiddiy · Bugun paydo bo'ldi · Pul» uchta har xil narsani bitta
  * kulrang qatorga qo'shib yuborardi. Rang faqat daraja nuqtasida.
  */
-export function FindingMeta({ finding }: { finding: InsightFinding }) {
+export function FindingMeta({ finding, showArea = true }: { finding: InsightFinding; showArea?: boolean }) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
   const resolved = finding.status === 'resolved';
@@ -329,10 +210,12 @@ export function FindingMeta({ finding }: { finding: InsightFinding }) {
             ? t('insights.finding.openForDays', { days: age })
             : t('insights.finding.openToday')}
       </span>
-      <span className={item}>
-        <Tag className="size-3.5" />
-        {t(`insights.area.${finding.area}`)}
-      </span>
+      {showArea ? (
+        <span className={item}>
+          <Tag className="size-3.5" />
+          {t(`insights.areas.name.${areaOfFinding(finding)}`)}
+        </span>
+      ) : null}
       {finding.acknowledgedAt && !resolved && (
         <span className={item}>
           <Eye className="size-3.5" />

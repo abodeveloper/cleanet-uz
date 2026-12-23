@@ -32,12 +32,17 @@ describe('o‘tgan davrga nisbatan o‘zgarish', () => {
   });
 
   it('foizdagi ko‘rsatkich — punkt farqi', () => {
-    expect(metricChange(6, 5, false, 'points')).toEqual({ pct: 1, good: false });
+    expect(metricChange(8, 5, false, 'points')).toEqual({ pct: 3, good: false });
   });
 
   it('o‘tgan davr nol yoki noma’lum — taqqoslanmaydi', () => {
     expect(metricChange(10, 0, true)).toEqual({ pct: null, good: null });
     expect(metricChange(null, 5, true)).toEqual({ pct: null, good: null });
+  });
+
+  it('kichik o‘zgarish rangsiz: soni aytiladi, hukm yo‘q', () => {
+    expect(metricChange(97, 100, true)).toEqual({ pct: -3, good: null });
+    expect(metricChange(6, 5, false, 'points')).toEqual({ pct: 1, good: null });
   });
 
   it('o‘zgarmagan — neytral', () => {
