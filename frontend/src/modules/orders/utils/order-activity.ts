@@ -437,10 +437,18 @@ export function describeOrderActivity(
         segment(t, 'orderDetail.activity.customerRatedComment', meta.comment, 'comment')
       );
     case 'order_split':
-      return t('orderDetail.activity.orderSplit', {
-        number: String(meta.subOrderNumber ?? '—'),
-        count: Number(meta.itemCount ?? 0),
-      });
+      return (
+        t('orderDetail.activity.orderSplit', {
+          number: String(meta.subOrderNumber ?? '—'),
+          count: Number(meta.itemCount ?? 0),
+        }) +
+        segment(
+          t,
+          'orderDetail.activity.orderSplitPaid',
+          meta.movedPaid == null ? null : moneyLabel(meta.movedPaid),
+          'amount',
+        )
+      );
     case 'order_claimed':
       return t(
         isOnSite

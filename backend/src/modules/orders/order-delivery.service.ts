@@ -25,12 +25,15 @@ import {
   UserRole,
   OrderLifecycleStatus,
   OrderActivityType,
-  OrderDiscountType,
   OrderIntakeReason,
   OrderLogisticsMode,
   OrderFulfillmentMode,
 } from '../../common/enums';
-import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
+import {
+  computeItemLineTotal,
+  orderMinCheckAmount,
+  resolveOrderDiscountInputs,
+} from '../../common/utils/order-pricing.util';
 import { releasedStorageFields, clearedOutboundDispatchFields } from '../../common/utils/order-storage.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
@@ -44,7 +47,9 @@ import { CompanyFieldRulesService } from '../../common/services/company-field-ru
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { OrderItem } from '../../entities/order-item.entity';
 import { Order } from '../../entities/order.entity';
+import type { CollectPaymentDto } from '../payments/dto/payment.dto';
 import { PaymentsService } from '../payments/payments.service';
+import { splitOrderPayments } from '../payments/split-order-payments';
 import { WaiverRequestsService } from '../payments/waiver-requests.service';
 import { PayrollService } from '../payroll/payroll.service';
 import { OrderSupportService } from './order-support.service';
@@ -730,6 +735,15 @@ export class OrderDeliveryService {
       await this.support.syncOrderStatus(fullOrder.id, user, manager);
       if (targetOrderId !== fullOrder.id) {
         await this.support.recalculateOrderTotal(targetOrderId, manager);
+        // Qolgan qism hozir topshirilyapti — avansning faqat ortig'i qaytgan
+        // buyumlarga o'tadi.
+        await this.splitPaidAmount(
+          manager,
+          companyId,
+          fullOrder.id,
+          targetOrderId,
+          'parent',
+        );
         await this.support.syncOrderStatus(targetOrderId, user, manager);
       }
 
@@ -789,7 +803,7 @@ export class OrderDeliveryService {
         "Faqat omborga qo'yish kutilayotgan buyurtmani tasdiqlash mumkin",
       );
     }
-    await this.labels.assertOrderProof(id, 'storage');
+    const proof = await this.labels.assertOrderProof(id, 'storage', user);
 
     // Joy yozildi — kelib chiqish xotirasi ishlatilib bo'ldi.
     order.previousWarehouseLocation = null;
@@ -813,6 +827,7 @@ export class OrderDeliveryService {
       user,
     );
     await this.orderRepo.save(order);
+    await this.labels.consume(this.orderRepo.manager, proof);
 
     await this.activityLogService.log({
       orderId: order.id,
@@ -1271,6 +1286,47 @@ export class OrderDeliveryService {
     return this.waiverRequests.orderRemainingBalance(order, pending);
   }
 
+  /**
+   * To'lov bilan topshirish — ilova doim shu yo'ldan keladi. Tekshiruvlar
+   * to'lovsiz yo'l (`completeDelivery`) bilan BIR XIL: ilgari to'lov bilan
+   * kelgan so'rov skanerni ham, xarita nuqtasini ham, buyurtma kimga
+   * tayinlanganini ham chetlab o'tardi (2026-12-23).
+   */
+  async collectOnDelivery(
+    orderId: string,
+    payment: CollectPaymentDto,
+    user: AuthUser,
+  ) {
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'delivery',
+    );
+    if (order.status !== OrderLifecycleStatus.OUT_FOR_DELIVERY) {
+      throw new BadRequestException('Avval yetkazishni boshlang');
+    }
+    await this.support.assertCustomerMapPin(order);
+    const proof = await this.labels.assertOrderProof(orderId, 'delivery', user);
+    return this.paymentsService.collectFromCustomer(orderId, payment, user, {
+      onHandedOver: (manager) => this.labels.consume(manager, proof),
+    });
+  }
+
+  /** Mijoz o'zi olib ketadi, to'lov bilan — skaner `confirmCustomerCollect` dagidek. */
+  async collectAtCounter(
+    orderId: string,
+    payment: CollectPaymentDto,
+    user: AuthUser,
+  ) {
+    const proof = await this.labels.assertOrderProof(orderId, 'dispatch', user);
+    return this.paymentsService.collectAtCounter(
+      orderId,
+      payment,
+      user,
+      (manager) => this.labels.consume(manager, proof),
+    );
+  }
+
   async completeDelivery(orderId: string, user: AuthUser) {
     const order = await this.support.getOrderForDriverAction(
       orderId,
@@ -1281,7 +1337,11 @@ export class OrderDeliveryService {
       throw new BadRequestException('Avval yetkazishni boshlang');
     }
     await this.support.assertCustomerMapPin(order);
-    await this.labels.assertOrderProof(orderId, 'delivery');
+    const proof = await this.labels.assertOrderProof(
+      orderId,
+      'delivery',
+      user,
+    );
 
     const deliveredAt = new Date();
     // Faqat xotiradagi `order` ni to'ldiradi (bazaga yozmaydi).
@@ -1319,6 +1379,7 @@ export class OrderDeliveryService {
       );
       // Statusni delivered_at yozilgach sync qilamiz (sync delivered_at ni o‘chirib yubormasligi uchun).
       await this.support.syncOrderStatus(orderId, user, manager);
+      await this.labels.consume(manager, proof);
 
       await this.activityLogService.log(
         {
@@ -1385,7 +1446,11 @@ export class OrderDeliveryService {
     if (!canDispatch) {
       throw new ForbiddenException('Mijozga berib yuborishga ruxsat yo‘q');
     }
-    await this.labels.assertOrderProof(orderId, 'dispatch');
+    const proof = await this.labels.assertOrderProof(
+      orderId,
+      'dispatch',
+      user,
+    );
 
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
@@ -1463,6 +1528,7 @@ export class OrderDeliveryService {
         { deliveredAt, completedAt: deliveredAt },
       );
       await this.support.syncOrderStatus(orderId, user, manager);
+      await this.labels.consume(manager, proof);
 
       await this.activityLogService.log(
         {
@@ -1664,16 +1730,31 @@ export class OrderDeliveryService {
       );
     };
     const splitSubtotal = splitItems.reduce((s, i) => s + lineTotalOf(i), 0);
-    const parentSubtotal = order.items.reduce((s, i) => s + lineTotalOf(i), 0);
+    // Chiqib ketgan buyum hisobda yo'q — ulushni ham kichraytirmasin.
+    const parentSubtotal = liveOrderItems(order.items).reduce(
+      (s, i) => s + lineTotalOf(i),
+      0,
+    );
     const ratio = parentSubtotal > 0 ? splitSubtotal / parentSubtotal : 0;
 
     // Sobit (fixed) chegirma ulushga mutanosib bo'linadi; foizli chegirma
     // ikkala buyurtmada bir xil qoladi (o'z-o'zidan mutanosib).
-    const parentFixedDiscount = Number(order.discountValue) || 0;
-    const subFixedDiscount =
-      order.discountType === OrderDiscountType.AMOUNT
-        ? Number((parentFixedDiscount * ratio).toFixed(2))
-        : 0;
+    // `discountType` ga QARALMAYDI: yangi buyurtmada u doim NONE, summa
+    // `discountValue` da — tur bo'yicha tekshiruv chegirmani butunlay asosiy
+    // buyurtmada qoldirardi (2026-12-23).
+    const parentFixedDiscount = resolveOrderDiscountInputs(order).amount;
+    const subFixedDiscount = Number((parentFixedDiscount * ratio).toFixed(2));
+
+    // «Eng kam summa» sharti butun buyurtmaga qo'yilgan: bo'lishdan oldin
+    // bajarilgan bo'lsa, yarmi kichik bo'lgani uchun foiz yo'qolmasin.
+    const minAmount = Number(order.operatorMinOrderAmount) || 0;
+    const passedMin = minAmount > 0 && orderMinCheckAmount(order) >= minAmount;
+    const stored = splitItems.every(
+      (i) => i.itemStatus === OrderLifecycleStatus.IN_STORAGE,
+    );
+    const planned = splitItems.every(
+      (i) => i.itemStatus === OrderLifecycleStatus.READY_FOR_DELIVERY,
+    );
 
     const subOrderNumber =
       await this.orderNumberService.getNextOrderNumber(companyId);
@@ -1700,8 +1781,12 @@ export class OrderDeliveryService {
       await manager.update(
         Order,
         { id: order.id },
-        { servicePriceRules: frozenRules },
+        {
+          servicePriceRules: frozenRules,
+          ...(passedMin ? { operatorMinOrderAmount: '0.00' } : {}),
+        },
       );
+      if (passedMin) order.operatorMinOrderAmount = '0.00';
       const subOrder = manager.create(Order, {
         companyId,
         orderNumber: subOrderNumber,
@@ -1728,14 +1813,54 @@ export class OrderDeliveryService {
         paidAmount: '0.00',
         discountType: order.discountType,
         discountPercent: order.discountPercent,
-        discountValue: subFixedDiscount.toFixed(2),
+        discountValue:
+          parentFixedDiscount > 0
+            ? subFixedDiscount.toFixed(2)
+            : order.discountValue,
         servicePriceOverrides: order.servicePriceOverrides,
         servicePriceRules: frozenRules,
         serviceAddons: order.serviceAddons,
         // Korxonadan emas, OTA-buyurtmadan: sozlama o'zgargan bo'lsa ham
         // bo'lingan buyurtmalar bitta hisobda qoladi.
         addonPricing: order.addonPricing,
-        notes: `Asosiy buyurtma № ${order.orderNumber} dan ajratilgan`,
+        // Manzil ham buyurtmaniki: ko'chirilmasa haydovchi mijozning uyiga
+        // borardi, buyum esa «boshqa manzil» dan olingan bo'lardi.
+        serviceAddress: order.serviceAddress,
+        serviceAddressDetails: order.serviceAddressDetails,
+        serviceLocationLat: order.serviceLocationLat,
+        serviceLocationLng: order.serviceLocationLng,
+        servicePinSource: order.servicePinSource,
+        servicePinUnverifiedById: order.servicePinUnverifiedById,
+        driverNote: order.driverNote,
+        deliveryNotes: order.deliveryNotes,
+        // Haq olib kelish/ochilish kunidagi tarif bilan muzlatilgan — ajratilgan
+        // qism bugungi tarifga o'tib ketmasin.
+        driverPickupPercent: order.driverPickupPercent,
+        operatorCommissionPercent: order.operatorCommissionPercent,
+        operatorMinOrderAmount: order.operatorMinOrderAmount,
+        // «Har buyurtma uchun» haq bitta: mijoz bitta buyurtma bergan. Olib
+        // kelish safari ham bitta (summasi asosiy buyurtmada muzlatilgan).
+        operatorPerOrder: '0.00',
+        ...(planned
+          ? {
+              deliveryScheduledAt: order.deliveryScheduledAt,
+              deliveryWindowEnd: order.deliveryWindowEnd,
+              deliveryWindowKind: order.deliveryWindowKind,
+              deliveryDriverAssignedAt: order.deliveryDriverAssignedAt,
+              deliveryAssignSource: order.deliveryAssignSource,
+            }
+          : {}),
+        ...(stored
+          ? {
+              warehouseLocation: order.warehouseLocation,
+              storageReason: order.storageReason,
+              storedAt: order.storedAt,
+              storedById: order.storedById,
+              expectedRetrievalAt: order.expectedRetrievalAt,
+            }
+          : {}),
+        // Operatorning izohi ham buyum bilan birga ketadi.
+        notes: [`Asosiy buyurtma № ${order.orderNumber} dan ajratilgan`, order.notes?.trim()].filter(Boolean).join('. '),
       });
 
       const saved = await manager.save(Order, subOrder);
@@ -1751,18 +1876,45 @@ export class OrderDeliveryService {
       await freezePromoForSplit(manager, order, saved.id, ratio);
 
       // Ota-buyurtmada sobit chegirmaning qolgan ulushi saqlanadi.
-      if (order.discountType === OrderDiscountType.AMOUNT) {
+      if (parentFixedDiscount > 0) {
         order.discountValue = Math.max(
           parentFixedDiscount - subFixedDiscount,
           0,
         ).toFixed(2);
-        await manager.save(Order, order);
+        // `save(order)` EMAS: `order.items` da ajratilgan buyumlar hali turibdi,
+        // saqlash ularni asosiy buyurtmaga qaytarib yozardi.
+        await manager.update(
+          Order,
+          { id: order.id },
+          { discountValue: order.discountValue },
+        );
       }
 
       return saved;
     };
 
     return manager ? run(manager) : this.dataSource.transaction(run);
+  }
+
+  /** Avansni bo'ladi; pul ko'chsa bonus chegarasi ham qayta chiqadi. */
+  private async splitPaidAmount(
+    manager: EntityManager,
+    companyId: string,
+    parentId: string,
+    childId: string,
+    coverFirst: 'parent' | 'child',
+  ): Promise<number> {
+    const moved = await splitOrderPayments(manager, {
+      companyId,
+      parentId,
+      childId,
+      coverFirst,
+    });
+    if (moved > 0) {
+      await this.support.recalculateOrderTotal(childId, manager);
+      await this.support.recalculateOrderTotal(parentId, manager);
+    }
+    return moved;
   }
 
   async splitOrder(id: string, dto: SplitOrderDto, user?: AuthUser) {
@@ -1818,6 +1970,14 @@ export class OrderDeliveryService {
       // va statuslarini buyum holatlariga moslaymiz.
       await this.support.recalculateOrderTotal(order.id, manager);
       await this.support.recalculateOrderTotal(sub.id, manager);
+      // Ajratilgan qism avval topshiriladi — avans avval uni qoplaydi.
+      const movedPaid = await this.splitPaidAmount(
+        manager,
+        companyId,
+        order.id,
+        sub.id,
+        'child',
+      );
       await this.support.syncOrderStatus(order.id, user, manager);
       await this.support.syncOrderStatus(sub.id, user, manager);
 
@@ -1831,6 +1991,7 @@ export class OrderDeliveryService {
             subOrderId: sub.id,
             subOrderNumber: sub.orderNumber,
             itemCount: readyItems.length,
+            ...(movedPaid > 0 ? { movedPaid: movedPaid.toFixed(2) } : {}),
           },
         },
         manager,

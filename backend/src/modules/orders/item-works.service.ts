@@ -485,8 +485,13 @@ export class ItemWorksService {
           'Bu ish hozir kutilmayapti — sahifani yangilang',
         );
       }
-      if (rows.some((r) => r.addonId === workId)) {
-        throw new BadRequestException('Bu ishni boshqa xodim boshlagan');
+      const started = rows.find((r) => r.addonId === workId);
+      if (started) {
+        throw new BadRequestException(
+          started.workerId === workerId
+            ? 'Bu ish allaqachon boshlangan — sahifani yangilang'
+            : 'Bu ishni boshqa xodim boshlagan',
+        );
       }
       const doers = await workAccess(manager, companyId);
       if (own && !doers(work, service).includes(workerId)) {

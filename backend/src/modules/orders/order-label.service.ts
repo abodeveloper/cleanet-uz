@@ -49,10 +49,12 @@ import {
   pickupLabelGap,
   generateLabelCode,
   hasLabelProof,
+  labelProofAt,
   intakeLabelGap,
   isLabelEntryLocked,
   isLabelCodeShape,
   normalizeLabelCode,
+  type UsedLabelProof,
 } from './item-label-rules';
 
 /**
@@ -105,8 +107,9 @@ export class OrderLabelService {
   }
 
   /** Qabul kartasidagi ro'yxat. Kod qaytmaydi. */
-  async checklist(orderId: string) {
+  async checklist(orderId: string, user: AuthUser) {
     const order = await this.loadOrder(orderId);
+    const userId = user.userId;
     // Kodi bor, lekin «chop etilgan» belgisi yo'q — yorliq chiqqandan keyin
     // buyum o'zgargan (`labelOutdated`): qo'ldagi yorliq eski ma'lumotli.
     const coded = new Set(
@@ -129,7 +132,9 @@ export class OrderLabelService {
         stale: !i.labelPrintedAt && coded.has(i.id),
         scanned: !!i.intakeScannedAt,
         pickupScanned: !!i.pickupScannedAt,
-        proofSteps: LABEL_PROOF_STEPS.filter((step) => hasLabelProof(i, step)),
+        proofSteps: LABEL_PROOF_STEPS.filter((step) =>
+          hasLabelProof(i, step, userId),
+        ),
         skipped: !!i.labelSkippedAt,
         // Skaner oynasidagi «Qolganlar» ro'yxati: odam stoldan qaysi gilamni
         // izlashini o'lchamidan taniydi.
@@ -497,11 +502,12 @@ export class OrderLabelService {
         problem: labelScanProblem(item.itemStatus) ?? '',
       };
     }
-    if (hasLabelProof(item, input.step)) {
+    if (hasLabelProof(item, input.step, user.userId)) {
       return {
         status: 'already' as const,
         item: view,
-        scannedAt: item.labelProofs?.[input.step] ?? new Date().toISOString(),
+        scannedAt: labelProofAt(item.labelProofs?.[input.step]) ??
+          new Date().toISOString(),
       };
     }
     return { status: 'ok' as const, item: view };
@@ -522,10 +528,15 @@ export class OrderLabelService {
       where: { id: input.itemId, orderId, companyId },
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
-    if (!hasLabelProof(item, input.step)) return { itemId: item.id };
-    const proofs = { ...item.labelProofs };
-    delete proofs[input.step];
-    await this.itemRepo.update({ id: item.id, companyId }, { labelProofs: proofs });
+    if (!hasLabelProof(item, input.step, user.userId)) {
+      return { itemId: item.id };
+    }
+    await this.dropProofs(
+      this.itemRepo.manager,
+      companyId,
+      [item.id],
+      input.step,
+    );
     await this.record(item.id, 'proof_undo', user, { stage: input.step });
     return { itemId: item.id };
   }
@@ -551,9 +562,19 @@ export class OrderLabelService {
     if (isTerminalItemStatus(item.itemStatus)) {
       throw new BadRequestException(labelScanProblem(item.itemStatus) ?? '');
     }
-    await this.itemRepo.update(
-      { id: item.id, companyId: item.companyId },
-      { labelProofs: { ...item.labelProofs, [input.step]: new Date().toISOString() } },
+    // Bazaning o'zida qo'shiladi: tsex «berdim», haydovchi «oldim» ni bir paytda
+    // skanerlasa, butun ustunni qayta yozish bittasini o'chirib yuborardi.
+    await this.itemRepo.query(
+      `UPDATE order_items
+          SET label_proofs = COALESCE(label_proofs, '{}'::jsonb)
+                || jsonb_build_object($3::text, $4::jsonb)
+        WHERE id = $1 AND company_id = $2`,
+      [
+        item.id,
+        item.companyId,
+        input.step,
+        JSON.stringify({ at: new Date().toISOString(), by: user.userId }),
+      ],
     );
     await this.record(item.id, 'scanned', user, {
       method: input.method,
@@ -564,47 +585,72 @@ export class OrderLabelService {
 
   /**
    * Bitta buyum amali: yorlig'i bor buyum skanerlanmagan bo'lsa o'tmaydi.
-   * Isbot BIR MARTALIK — o'tgach o'chiriladi (`consumeProofs`). Ilgari u 15
-   * daqiqa qayta ishlatilardi: amal bekor qilinib qayta bosilsa skanersiz
-   * o'tib ketardi (foydalanuvchi topgan).
+   * Isbot BIR MARTALIK, lekin amal BAJARILGANDA o'chadi: chaqiruvchi qaytgan
+   * qiymatni o'z tranzaksiyasi oxirida `consume` ga beradi. Ilgari shu yerda
+   * o'chardi — formadagi xato (masalan ulushlar 110%) yoki to'siq bo'lsa, odam
+   * qo'lidagi buyumni qaytadan skanerlashi kerak edi (2026-12-23).
    */
-  async assertItemProof(item: OrderItem, step: LabelProofStep) {
-    if (!item.labelPrintedAt) return;
-    if (hasLabelProof(item, step)) {
-      await this.consumeProofs([item], step);
-      return;
+  async assertItemProof(
+    item: OrderItem,
+    step: LabelProofStep,
+    user: AuthUser,
+  ): Promise<UsedLabelProof> {
+    if (!item.labelPrintedAt) return null;
+    if (hasLabelProof(item, step, user.userId)) {
+      return { companyId: item.companyId, itemIds: [item.id], step };
     }
     if (await this.required(item.orderId)) {
       throw new BadRequestException(
         `${item.shortId} yorlig'ini avval skanerlang`,
       );
     }
+    return null;
   }
 
   /** Buyurtma amali: hamma tirik buyum shu bosqichda skanerlangan bo'lsin. */
-  async assertOrderProof(orderId: string, step: LabelProofStep) {
-    if (!(await this.required(orderId))) return;
+  async assertOrderProof(
+    orderId: string,
+    step: LabelProofStep,
+    user: AuthUser,
+  ): Promise<UsedLabelProof> {
+    if (!(await this.required(orderId))) return null;
     const order = await this.loadOrder(orderId);
     const labeled = liveOrderItems(order.items).filter((i) => i.labelPrintedAt);
-    const missing = labeled.filter((i) => !hasLabelProof(i, step)).length;
+    const missing = labeled.filter(
+      (i) => !hasLabelProof(i, step, user.userId),
+    ).length;
     if (missing > 0) {
       throw new BadRequestException(`${missing} ta buyum skanerlanmagan`);
     }
-    await this.consumeProofs(labeled, step);
+    return {
+      companyId: order.companyId,
+      itemIds: labeled.map((i) => i.id),
+      step,
+    };
   }
 
-  /** Ishlatilgan isbot o'chadi — keyingi amal yana skaner so'raydi. */
-  private async consumeProofs(items: OrderItem[], step: LabelProofStep) {
-    for (const item of items) {
-      if (!item.labelProofs?.[step]) continue;
-      const proofs = { ...item.labelProofs };
-      delete proofs[step];
-      await this.itemRepo.update(
-        { id: item.id, companyId: item.companyId },
-        { labelProofs: proofs },
-      );
-      item.labelProofs = proofs;
-    }
+  /**
+   * Ishlatilgan isbot o'chadi — keyingi amal yana skaner so'raydi. Amal
+   * tranzaksiyasining OXIRIDA: undan oldin buyumlar xotiradagi eski
+   * `labelProofs` bilan saqlansa isbot qaytib kelib qolardi.
+   */
+  async consume(manager: EntityManager, used: UsedLabelProof): Promise<void> {
+    if (!used) return;
+    await this.dropProofs(manager, used.companyId, used.itemIds, used.step);
+  }
+
+  private async dropProofs(
+    manager: EntityManager,
+    companyId: string,
+    itemIds: string[],
+    step: LabelProofStep,
+  ): Promise<void> {
+    if (!itemIds.length) return;
+    await manager.query(
+      `UPDATE order_items SET label_proofs = label_proofs - $3::text
+        WHERE company_id = $1 AND id = ANY($2::uuid[])`,
+      [companyId, itemIds, step],
+    );
   }
 
   /**
@@ -612,7 +658,10 @@ export class OrderLabelService {
    * skanerlaydi. Bitta tomonning skaneri ikkinchisini isbotlamaydi: gilam
    * yo'qolsa aynan shu ikki qayddan kimda ekani ko'rinadi.
    */
-  async assertReleaseProof(orderId: string, user: AuthUser) {
+  async assertReleaseProof(
+    orderId: string,
+    user: AuthUser,
+  ): Promise<UsedLabelProof> {
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
@@ -620,7 +669,7 @@ export class OrderLabelService {
     });
     const isDriver =
       user.role === UserRole.DRIVER && order?.deliveryDriverId === user.userId;
-    await this.assertOrderProof(orderId, isDriver ? 'load' : 'dispatch');
+    return this.assertOrderProof(orderId, isDriver ? 'load' : 'dispatch', user);
   }
 
   /** Istalgan joyda: skanerlangan gilam kimniki. */

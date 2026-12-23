@@ -74,7 +74,7 @@ export function TeamShareList({
         >
           <span
             className={cn(
-              'min-w-0 truncate',
+              'min-w-0 break-words',
               member.isLead
                 ? 'font-medium text-foreground'
                 : 'text-muted-foreground',

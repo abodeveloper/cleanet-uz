@@ -15,6 +15,7 @@ import {
 } from '../../common/utils/price-rules.util';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -192,6 +193,30 @@ export class OrderSupportService {
   /**
    * Qadoqlovchilar KPI ulushini teng bo‘lib beradi.
    */
+
+  /**
+   * Buyum qatorini qulflaydi va holati so'rov boshida o'qilgandek ekanini
+   * tekshiradi — tranzaksiyaning BIRINCHI ishi. Ikki odam (yoki ikki marta
+   * bosish) bitta buyumni birga o'tkazsa, ikkinchisi shu yerda to'xtaydi:
+   * aks holda ish haqi ikki marta yozilardi (2026-12-23).
+   */
+  async lockItemAt(
+    manager: EntityManager,
+    item: Pick<OrderItem, 'id' | 'companyId' | 'shortId'>,
+    expected: OrderLifecycleStatus,
+  ): Promise<void> {
+    const rows: Array<{ item_status: OrderLifecycleStatus }> =
+      await manager.query(
+        `SELECT item_status FROM order_items
+          WHERE id = $1 AND company_id = $2 FOR UPDATE`,
+        [item.id, item.companyId],
+      );
+    if (rows[0]?.item_status !== expected) {
+      throw new ConflictException(
+        `${item.shortId} holati hozirgina o‘zgardi — sahifani yangilang`,
+      );
+    }
+  }
 
   /**
    * Buyum yuvib/qadoqlab bo'linganda — har bir FAOL (approved) ishchi uchun

@@ -38,10 +38,17 @@ describe('HttpExceptionFilter', () => {
     });
   });
 
-  it('boshqa baza xatosi — umumiy matn, SQL tafsiloti oshkor bo‘lmaydi', () => {
+  it('takroriy yozuv — 409 va tushunarli matn, server xatosi emas', () => {
     const out = run(
       dbError('23505', 'duplicate key value violates unique constraint "UQ_x"'),
     );
+    expect(out.status).toBe(409);
+    expect(out.message).toContain('allaqachon bor');
+    expect(out.message).not.toContain('UQ_x');
+  });
+
+  it('boshqa baza xatosi — umumiy matn, SQL tafsiloti oshkor bo‘lmaydi', () => {
+    const out = run(dbError('42703', 'column "abc" does not exist'));
     expect(out.status).toBe(500);
     expect(out.message).toBe('Ichki server xatosi');
   });

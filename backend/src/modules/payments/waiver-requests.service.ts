@@ -249,17 +249,20 @@ export class WaiverRequestsService {
     order.waiveReason = reason;
     await manager.save(order);
 
-    await this.activityLogService.log({
-      orderId: order.id,
-      activityType: OrderActivityType.AMOUNT_WAIVED,
-      performedById: user?.userId ?? null,
-      performedByRole: user?.role ?? null,
-      metadata: {
-        amount: waiveAmount.toFixed(2),
-        reason,
-        ...(effectiveType ? { waiveType: effectiveType } : {}),
+    await this.activityLogService.log(
+      {
+        orderId: order.id,
+        activityType: OrderActivityType.AMOUNT_WAIVED,
+        performedById: user?.userId ?? null,
+        performedByRole: user?.role ?? null,
+        metadata: {
+          amount: waiveAmount.toFixed(2),
+          reason,
+          ...(effectiveType ? { waiveType: effectiveType } : {}),
+        },
       },
-    });
+      manager,
+    );
   }
 
   private resolveWaiverComment(
@@ -794,18 +797,21 @@ export class WaiverRequestsService {
       liability.settlementNote = dto.note?.trim() || null;
       await manager.save(liability);
 
-      await this.activityLogService.log({
-        orderId: liability.orderId,
-        activityType: OrderActivityType.STAFF_LIABILITY_SETTLED,
-        performedById: user.userId,
-        performedByRole: user.role,
-        metadata: {
-          amount: liability.amount,
-          liabilityId: liability.id,
-          workerId: liability.workerId,
-          method: dto.method,
+      await this.activityLogService.log(
+        {
+          orderId: liability.orderId,
+          activityType: OrderActivityType.STAFF_LIABILITY_SETTLED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount: liability.amount,
+            liabilityId: liability.id,
+            workerId: liability.workerId,
+            method: dto.method,
+          },
         },
-      });
+        manager,
+      );
 
       const refreshedLiability = await manager.findOne(StaffLiability, {
         where: { id: liability.id },
@@ -857,17 +863,20 @@ export class WaiverRequestsService {
     order.waiveReason = reason;
     await manager.save(order);
 
-    await this.activityLogService.log({
-      orderId: order.id,
-      activityType: OrderActivityType.AMOUNT_WAIVED,
-      performedById: user.userId,
-      performedByRole: user.role,
-      metadata: {
-        amount: waiveAmount.toFixed(2),
-        reason,
-        ...(waiveType ? { waiveType } : {}),
+    await this.activityLogService.log(
+      {
+        orderId: order.id,
+        activityType: OrderActivityType.AMOUNT_WAIVED,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          amount: waiveAmount.toFixed(2),
+          reason,
+          ...(waiveType ? { waiveType } : {}),
+        },
       },
-    });
+      manager,
+    );
   }
 
   private assertReviewer(user: AuthUser) {

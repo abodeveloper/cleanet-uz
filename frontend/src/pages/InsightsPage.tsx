@@ -437,17 +437,19 @@ function SecondaryMetrics({
           {rows.map((r) => (
             <li
               key={r.key}
-              className="flex items-center gap-3 border-b border-border py-3 last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-3 sm:flex-nowrap last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
             >
               <r.icon className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+              <span className="min-w-0 flex-1 text-sm text-muted-foreground">
                 {r.label}
               </span>
-              <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
-                <span className="text-sm font-semibold tabular-nums">
-                  {r.value}
-                </span>
-                <span className="sm:w-28 sm:text-right">{r.change}</span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums">
+                {r.value}
+              </span>
+              {/* Telefonda o'zgarish alohida qatorda: yonma-yon tursa
+                  ko'rsatkich nomiga joy qolmasdi («Yangi b…»). */}
+              <span className="basis-full pl-7 sm:w-28 sm:shrink-0 sm:basis-auto sm:pl-0 sm:text-right">
+                {r.change}
               </span>
             </li>
           ))}

@@ -57,7 +57,8 @@ describe('chiqib ketgan buyum — shartlarda hisobga olinmaydi', () => {
       join(__dirname, '../payments'),
     ];
     // Foydalanuvchi tanlagan to'plamlar — ular butun buyurtma emas.
-    const SELECTION = /^(reworkItems|readyItems|selected|drafts|editable)$/;
+    // `splitItems` — `splitItemsIntoSubOrder` ga berilgan readyItems/reworkItems.
+    const SELECTION = /^(reworkItems|readyItems|splitItems|selected|drafts|editable)$/;
     const hits: string[] = [];
 
     for (const dir of dirs) {

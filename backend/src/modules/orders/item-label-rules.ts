@@ -1,5 +1,9 @@
 import { randomInt } from 'node:crypto';
 import { OrderLifecycleStatus, isTerminalItemStatus } from '../../common/enums';
+import type {
+  LabelProof,
+  LabelProofs,
+} from '../../entities/order-item.entity';
 
 /**
  * Buyum yorlig'i — sof qoidalar.
@@ -36,15 +40,43 @@ export type LabelProofStep = (typeof LABEL_PROOF_STEPS)[number];
 /** Skanerdan keyin tasdiq oynasi to'ldirilguncha yetadigan vaqt. */
 export const LABEL_PROOF_MINUTES = 15;
 
+/**
+ * Buyumni bitta odam ishga oladi: isbot faqat skanerlaganning o'ziniki. Aks
+ * holda biri skanerlab ulgurgan gilamni boshqasi qo'liga olmasdan boshlab
+ * yuborardi (2026-12-23, haqiqiy sinovda chiqdi). Buyurtma bosqichlarida
+ * (ombor, berish) esa bir necha kishi birga skanerlaydi — hammasiniki yaraydi.
+ */
+const PERSONAL_STEPS: readonly LabelProofStep[] = ['wash_start', 'pack_start'];
+
+/** Tekshiruvdan o'tgan isbot — amal bajarilgach o'chiriladi (`consume`). */
+export type UsedLabelProof = {
+  companyId: string;
+  itemIds: string[];
+  step: LabelProofStep;
+} | null;
+
+export function labelProofAt(proof: LabelProof | undefined): string | null {
+  if (!proof) return null;
+  return typeof proof === 'string' ? proof : proof.at;
+}
+
 export function hasLabelProof(
-  item: { labelProofs: Record<string, string> | null },
+  item: { labelProofs: LabelProofs | null },
   step: LabelProofStep,
+  userId: string,
   now: Date = new Date(),
 ): boolean {
-  const at = item.labelProofs?.[step];
-  return (
-    !!at && now.getTime() - new Date(at).getTime() <= LABEL_PROOF_MINUTES * 60_000
-  );
+  const proof = item.labelProofs?.[step];
+  const at = labelProofAt(proof);
+  if (!at) return false;
+  if (
+    PERSONAL_STEPS.includes(step) &&
+    typeof proof === 'object' &&
+    proof.by !== userId
+  ) {
+    return false;
+  }
+  return now.getTime() - new Date(at).getTime() <= LABEL_PROOF_MINUTES * 60_000;
 }
 
 /** Holatga o'tish qaysi isbotni talab qiladi (`PATCH items/:id/status` ham shu yerdan). */

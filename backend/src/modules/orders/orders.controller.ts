@@ -24,6 +24,11 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import {
+  OnePerRequest,
+  SerialId,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   OrdersListQueryDto,
@@ -119,6 +124,8 @@ import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 @ApiBearerAuth()
 @Controller('orders')
 @UseGuards(RolesGuard, ActionPermissionGuard)
+@UseInterceptors(SerialWritesInterceptor)
+@SerialId('order')
 export class OrdersController {
   constructor(
     private readonly ordersService: OrdersService,
@@ -491,6 +498,7 @@ export class OrdersController {
   }
 
   @Post()
+  @OnePerRequest()
 
   @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
@@ -946,7 +954,7 @@ export class OrdersController {
   ) {
     if (dto.payment) {
       // Payment collection and delivery completion run in a single transaction
-      return this.paymentsService.collectFromCustomer(id, dto.payment, user);
+      return this.delivery.collectOnDelivery(id, dto.payment, user);
     }
     return this.delivery.completeDelivery(id, user);
   }
@@ -1079,11 +1087,7 @@ export class OrdersController {
     @Body() dto: CompleteDeliveryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    const order = await this.onSite.completeOnSite(id, user);
-    if (dto.payment) {
-      return this.paymentsService.collectFromCustomer(id, dto.payment, user);
-    }
-    return order;
+    return this.onSite.completeOnSite(id, user, dto.payment);
   }
 
   @Post(':id/on-site/request-rewash')
@@ -1194,7 +1198,7 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     if (dto?.payment) {
-      return this.paymentsService.collectAtCounter(id, dto.payment, user);
+      return this.delivery.collectAtCounter(id, dto.payment, user);
     }
     return this.delivery.confirmCustomerCollect(id, user);
   }
@@ -1435,8 +1439,8 @@ export class OrdersController {
    */
   @Get(':id/labels')
   @ApiOperation({ summary: 'Yorliq holati (qabul kartasi uchun, kodsiz)' })
-  labelChecklist(@Param('id') id: string) {
-    return this.labels.checklist(id);
+  labelChecklist(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.labels.checklist(id, user);
   }
 
   @Post(':id/labels/print')

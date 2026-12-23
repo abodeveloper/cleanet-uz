@@ -254,7 +254,7 @@ function CategoryCard({
       <div className="flex items-center gap-3 p-4">
         <ServiceArt flat name={c.name} kind={c.kind} size={48} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-semibold leading-tight">{c.name}</h2>
+          <h2 className="break-words text-base font-semibold leading-tight">{c.name}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{t('servicesPage.category.typeCount', { count: total })}</p>
         </div>
         {canEdit ? (

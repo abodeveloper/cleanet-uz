@@ -129,7 +129,7 @@ export class DriverRouteService {
       return this.get(user);
     }
     if (full && (await vanCargoCount(this.dataSource.manager, companyId, user.userId)) === 0) {
-      throw new BadRequestException("Mashinada hali gilam yo'q");
+      throw new BadRequestException("Mashinada hali buyum yo'q");
     }
     await this.savePref(user.userId, { vanFull: full, loadDone: false });
     if (full) await this.releaseAutoHeldDeliveries(companyId, user.userId);

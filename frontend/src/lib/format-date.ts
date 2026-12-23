@@ -323,6 +323,15 @@ export function toDateLocalValue(iso: string | null | undefined): string {
 }
 
 /**
+ * Lug'atdagi ruscha oylar kun bilan o'qiladi («28 декабря»). Kunsiz sarlavhada
+ * bosh kelishik kerak: «Декабрь 2026», «Декабря 2026» emas.
+ */
+const RU_MONTHS_ALONE = [
+  'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+  'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
+];
+
+/**
  * Oy sarlavhasi (kalendar) — ilova tilidagi `date.months`.
  * `toLocaleDateString` emas: brauzer tili / o‘zbek Intl xato berishi mumkin.
  * Sana matnida oy kichik harf (`12 yanvar`); sarlavhada bosh harf (`Yanvar 2026`).
@@ -332,7 +341,7 @@ export function formatMonthYear(
   monthIndex: number,
   locale: Locale,
 ): string {
-  const months = dictFor(locale).date.months;
+  const months = locale === 'ru' ? RU_MONTHS_ALONE : dictFor(locale).date.months;
   const raw = months[monthIndex] ?? months[0];
   const month =
     raw.length > 0 ? raw.charAt(0).toLocaleUpperCase() + raw.slice(1) : raw;

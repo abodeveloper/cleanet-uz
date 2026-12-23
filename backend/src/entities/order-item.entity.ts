@@ -15,6 +15,10 @@ import type { OrderServiceAddon } from '../common/utils/service-addons.util';
 import { OrderItemWasher } from './order-item-washer.entity';
 import { OrderItemPackager } from './order-item-packager.entity';
 
+/** Kim va qachon skanerladi. Eski yozuvlar — faqat vaqt matni (15 daqiqa yashaydi). */
+export type LabelProof = string | { at: string; by: string };
+export type LabelProofs = Record<string, LabelProof>;
+
 @Entity('order_items')
 @Index(['companyId', 'shortId'], { unique: true })
 @Index('UQ_order_items_label_code', ['companyId', 'labelCode'], {
@@ -73,11 +77,11 @@ export class OrderItem extends BaseTenantEntity {
   pickupScannedAt: Date | null;
 
   /**
-   * Bosqich isbotlari: `{ dispatch: iso, load: iso }`. Har bosqich alohida —
+   * Bosqich isbotlari: `{ dispatch: { at, by }, load: { at, by } }`. Har bosqich alohida —
    * qo'lma-qo'l o'tishda ikki tomon ham skanerlaydi va bir-birini bosmaydi.
    */
   @Column({ name: 'label_proofs', type: 'jsonb', default: {} })
-  labelProofs: Record<string, string>;
+  labelProofs: LabelProofs;
 
   /** Qadoqqa yakuniy yorliq yopishtirildi. Yorliq kodi shu bilan yangilanadi. */
   @Column({ name: 'final_label_at', type: 'timestamptz', nullable: true })

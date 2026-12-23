@@ -10,7 +10,12 @@ import {
   Put,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import {
+  OnePerRequest,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -42,6 +47,7 @@ import {
 @ApiBearerAuth()
 @Controller('payroll')
 @UseGuards(RolesGuard)
+@UseInterceptors(SerialWritesInterceptor)
 export class PayrollController {
   constructor(
     private readonly payrollService: PayrollService,
@@ -463,6 +469,7 @@ export class PayrollController {
   }
 
   @Post('payments')
+  @OnePerRequest()
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: "Xodimga avans/to'lov yozish" })
   recordPayment(
@@ -473,6 +480,7 @@ export class PayrollController {
   }
 
   @Post('adjustments')
+  @OnePerRequest()
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: 'Istalgan paytda bonus yoki jarima yozish' })
   recordAdjustment(

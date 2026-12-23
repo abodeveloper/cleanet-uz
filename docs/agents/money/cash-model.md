@@ -150,6 +150,7 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts`.
 | 22 | Two cashiers take turns, swap at noon | The leaver counts and presses «Smena topshirish», the arriver «Qabul qildim»; the difference is booked to the leaver (rule 6) |
 | 23 | A payment arrived in the drawer after the shift was counted | Accept is rejected — recount |
 | 24 | Owner: "who took and gave how much today?" («bugun kim qancha oldi va berdi?») | «Kunlik yopish» → «Kim qancha» table |
+| 25 | An order with a cash advance is split into two (2026-12-23) | The money does not move: the drawer, the day and the cashier stay the same, only the entry is divided between the two orders ([split-and-repeat.md](../orders/split-and-repeat.md)) |
 
 **Through the AI assistant (2026-12-07).** An expense, a debt payment or a pay link proposed by AI
 is executed by the SAME service as the screen (`AssistantMoneyActionsService`), so every rule and

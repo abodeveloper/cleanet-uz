@@ -8,6 +8,7 @@ import {
   Put,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -23,6 +24,10 @@ import {
 import { ReportsQueryDto } from './dto/reports-query.dto';
 import { CashCloseHistoryQueryDto, CashCloseQueryDto } from './dto/cash-close-query.dto';
 import { SaveCashCloseDto } from './dto/save-cash-close.dto';
+import {
+  OnePerRequest,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { CashCloseService } from './cash-close.service';
 import { PlaceStatementService } from './place-statement.service';
 import { EncashmentDto } from './dto/encashment.dto';
@@ -174,6 +179,8 @@ export class ReportsController {
   }
 
   @Post('finance/cash-close/encashment')
+  @UseInterceptors(SerialWritesInterceptor)
+  @OnePerRequest()
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({
     summary: "Inkassatsiya: kassadan naqdni bank/seyfga o'tkazish",

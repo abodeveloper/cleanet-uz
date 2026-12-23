@@ -29,6 +29,7 @@ import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
 import { User } from '../../entities/user.entity';
 import { ExpensesService } from '../expenses/expenses.service';
 import { CashCloseService } from '../reports/cash-close.service';
+import { splitOrderPayments } from '../payments/split-order-payments';
 import { LedgerService } from './ledger.service';
 import { MoneyPlaceResolver } from './money-place-resolver.service';
 import { MoneyPlacesService } from './money-places.service';
@@ -578,6 +579,55 @@ describe('Smena topshirish (22–24)', () => {
   it('mas’ulli kassada smena yo‘q; daftarni qayta qurish va tekshiruv mos', async () => {
     await expect(shifts.count({ placeId: ownerCash, countedCash: 0 }, cashier)).rejects.toThrow();
     const before = await balance(main);
+    await ledger.rebuild();
+    expect(await balance(main)).toBe(before);
+    expect((await ledger.reconcile()).ok).toBe(true);
+  });
+});
+
+describe('Buyurtma bo‘lindi — naqd avans ham bo‘linadi (25)', () => {
+  it('25. pul qimirlamaydi: kassa, kun va kassir o‘sha, faqat yozuv ikki buyurtmaga ajraladi', async () => {
+    const orders = ds.getRepository(Order);
+    const make = (n: number, total: number, paid: number) =>
+      orders.save(
+        orders.create({
+          companyId: COMPANY,
+          orderNumber: n,
+          customerId: CUSTOMER,
+          status: OrderLifecycleStatus.QUEUED,
+          totalAmount: total.toFixed(2),
+          paidAmount: paid.toFixed(2),
+        }),
+      );
+    // 150 000 lik buyurtma, 100 000 avans; 90 000 lik qismi ajratildi.
+    const parent = await make(2, 60_000, 100_000);
+    const child = await make(3, 90_000, 0);
+    const advance = await cashPayment(100_000, new Date(), CASHIER);
+    await ds.getRepository(Payment).update({ id: advance.id }, { orderId: parent.id });
+
+    const before = await balance(main);
+    const dayBefore = await cashClose.get({ date: today(), placeId: main }, cashier);
+    await ds.transaction((m) =>
+      splitOrderPayments(m, {
+        companyId: COMPANY,
+        parentId: parent.id,
+        childId: child.id,
+        coverFirst: 'child',
+      }),
+    );
+
+    expect(await balance(main)).toBe(before);
+    const dayAfter = await cashClose.get({ date: today(), placeId: main }, cashier);
+    expect(dayAfter.cashIn).toBe(dayBefore.cashIn);
+    expect(dayAfter.refunds).toBe(dayBefore.refunds);
+    // Kassirning summasi o'sha; yozuvlar SONI bittaga oshadi (bitta yozuv ikkiga ajraldi).
+    const sums = (d: typeof dayBefore) =>
+      d.byPerson.map((p) => [p.userId, p.cashIn, p.cashOut]);
+    expect(sums(dayAfter)).toEqual(sums(dayBefore));
+    const paid = async (id: string) =>
+      Number((await orders.findOneByOrFail({ id })).paidAmount);
+    expect([await paid(parent.id), await paid(child.id)]).toEqual([10_000, 90_000]);
+
     await ledger.rebuild();
     expect(await balance(main)).toBe(before);
     expect((await ledger.reconcile()).ok).toBe(true);

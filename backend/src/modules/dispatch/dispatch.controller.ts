@@ -1,4 +1,8 @@
-import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+  SerialId,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -116,6 +120,7 @@ const DISPATCHERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN
 @ApiTags('Dispatch')
 @ApiBearerAuth()
 @UseGuards(RolesGuard, ActionPermissionGuard)
+@UseInterceptors(SerialWritesInterceptor)
 @Controller('dispatch')
 export class DispatchController {
   constructor(
@@ -185,6 +190,7 @@ export class DispatchController {
   }
 
   @Post('orders/:id/return-request')
+  @SerialId('order')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Dispetcher biriktirgan buyurtmani qaytarish so‘rovi' })
   returnRequest(
@@ -227,6 +233,7 @@ export class DispatchController {
   }
 
   @Post('orders/:id/transfer')
+  @SerialId('order')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Buyurtmani boshqa haydovchiga berish taklifi' })
   createTransfer(

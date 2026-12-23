@@ -44,6 +44,7 @@ import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { User } from '../../entities/user.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import type { CollectPaymentDto } from '../payments/dto/payment.dto';
 import { PaymentsService } from '../payments/payments.service';
 import { OrderSupportService } from './order-support.service';
 import {
@@ -1928,7 +1929,17 @@ export class OrderOnSiteService {
     return (row?.metadata as Record<string, unknown> | null) ?? null;
   }
 
-  async completeOnSite(orderId: string, user: AuthUser) {
+  /**
+   * `payment` — ish yakuni va mijoz to'lovi BITTA tranzaksiya. Ilgari ish avval
+   * yopilardi: to'lov rad etilsa (masalan summa qoldiqdan ko'p) buyurtma
+   * yakunlangan, butun summa esa mijozning qarzi bo'lib qolardi va yuvuvchi
+   * pulni qayta yoza olmasdi (2026-12-23).
+   */
+  async completeOnSite(
+    orderId: string,
+    user: AuthUser,
+    payment?: CollectPaymentDto,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.support.getOrderForOnSiteParticipantAction(
       orderId,
@@ -1974,6 +1985,11 @@ export class OrderOnSiteService {
 
     await this.dataSource.transaction(async (manager) => {
       for (const item of toComplete) {
+        await this.support.lockItemAt(
+          manager,
+          item,
+          OrderLifecycleStatus.WASHING,
+        );
         const activeCount = await manager.count(OrderItemWasher, {
           where: { orderItemId: item.id, companyId, approved: true },
         });
@@ -2025,17 +2041,26 @@ export class OrderOnSiteService {
           intakeReason: null,
         },
       );
-    });
-
-    await this.activityLogService.log({
-      orderId,
-      activityType: OrderActivityType.ON_SITE_COMPLETED,
-      performedById: user.userId,
-      performedByRole: user.role,
-      metadata: { fulfillmentMode: OrderFulfillmentMode.ON_SITE },
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.ON_SITE_COMPLETED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: { fulfillmentMode: OrderFulfillmentMode.ON_SITE },
+        },
+        manager,
+      );
+      // Qarz (bo'lsa) ham shu yerda yoziladi — pastdagi «to'lovsiz yopildi» yo'q.
+      if (payment) {
+        await this.paymentsService.collectFromCustomer(orderId, payment, user, {
+          manager,
+        });
+      }
     });
 
     const fresh = await this.support.findOne(orderId);
+    if (payment) return fresh;
     const remaining =
       Number(fresh.totalAmount) -
       Number(fresh.paidAmount) -

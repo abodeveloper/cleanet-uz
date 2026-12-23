@@ -869,7 +869,7 @@ export function DashboardLayout() {
                   </div>
                   <span
                     className={cn(
-                      'w-full min-w-0 truncate text-center text-[10px] font-medium leading-tight',
+                      'line-clamp-2 w-full min-w-0 text-center text-[10px] font-medium leading-tight',
                       isActive ? 'text-primary' : 'text-muted-foreground',
                     )}
                   >
@@ -896,7 +896,7 @@ export function DashboardLayout() {
               >
                 <MoreHorizontal className="size-5" />
               </div>
-              <span className="w-full min-w-0 truncate text-center text-[10px] font-medium leading-tight">
+              <span className="line-clamp-2 w-full min-w-0 text-center text-[10px] font-medium leading-tight">
                 {t('common.more')}
               </span>
             </button>

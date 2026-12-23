@@ -2,6 +2,7 @@ import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
+import { splitOrderPayments } from './split-order-payments';
 import { WaiverRequestsService } from './waiver-requests.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
@@ -316,5 +317,109 @@ describe('refundPayment', () => {
     await expect(
       service.refundPayment(p.id, { reason: '  ' }, cashier),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+/**
+ * Buyurtma bo'linganda avans: pul ikki marta so'ralmasin, defterda esa bir so'm
+ * ham qimirlamasin (kun, kassa, aylanma o'sha).
+ */
+describe('splitOrderPayments', () => {
+  const rows = (id: string) =>
+    ds.getRepository(LedgerEntry).find({ where: { refId: id } });
+
+  async function split(
+    total: [number, number],
+    advances: [number, PaymentStatus][],
+    coverFirst: 'parent' | 'child',
+  ) {
+    const paid = advances.reduce((s, [a]) => s + a, 0);
+    const parent = await makeOrder(total[0], paid);
+    const child = await makeOrder(total[1], 0);
+    const pays: Payment[] = [];
+    for (const [amount, status] of advances) {
+      const p = await makePayment(parent, amount, status);
+      if (status === PaymentStatus.COMPLETED) {
+        const posting = LedgerService.deriveFromPayment(p);
+        await ledger.postSource(ds.manager, posting, { createdById: CASHIER_ID });
+      }
+      pays.push(p);
+    }
+    const before = await ledger.getBalances();
+    const moved = await ds.transaction((m) =>
+      splitOrderPayments(m, {
+        companyId: COMPANY,
+        parentId: parent.id,
+        childId: child.id,
+        coverFirst,
+      }),
+    );
+    expect(await ledger.getBalances()).toEqual(before);
+    const read = async (id: string) => ({
+      paid: Number(
+        (await ds.getRepository(Order).findOneByOrFail({ id })).paidAmount,
+      ),
+      payments: (
+        await ds.getRepository(Payment).find({ where: { orderId: id } })
+      )
+        .map((p) => Number(p.amount))
+        .sort((a, b) => a - b),
+    });
+    return {
+      moved,
+      parent: await read(parent.id),
+      child: await read(child.id),
+      childId: child.id,
+      pays,
+    };
+  }
+
+  it('kassadagi avans: avval ajratilgan qism qoplanadi, defter ham bo‘linadi', async () => {
+    const r = await split(
+      [60_000, 90_000],
+      [[100_000, PaymentStatus.COMPLETED]],
+      'child',
+    );
+    expect(r.moved).toBe(90_000);
+    expect(r.parent).toEqual({ paid: 10_000, payments: [10_000] });
+    expect(r.child).toEqual({ paid: 90_000, payments: [90_000] });
+    const twin = await ds
+      .getRepository(Payment)
+      .findOneByOrFail({ orderId: r.childId });
+    const [oldRows, newRows] = [await rows(r.pays[0].id), await rows(twin.id)];
+    expect(oldRows).toHaveLength(2);
+    expect(newRows).toHaveLength(2);
+    expect(newRows[0].occurredAt).toEqual(oldRows[0].occurredAt);
+    expect(newRows.map((x) => x.placeId).sort()).toEqual(
+      oldRows.map((x) => x.placeId).sort(),
+    );
+  });
+
+  it('eshikda bir qismi qaytarilsa: topshirilgani avval qoplanadi, faqat ortig‘i o‘tadi', async () => {
+    const r = await split(
+      [60_000, 90_000],
+      [[100_000, PaymentStatus.PENDING]],
+      'parent',
+    );
+    expect(r.parent).toEqual({ paid: 60_000, payments: [60_000] });
+    expect(r.child).toEqual({ paid: 40_000, payments: [40_000] });
+  });
+
+  it('butunligicha sig‘adigan to‘lov bo‘linmaydi', async () => {
+    const r = await split(
+      [60_000, 50_000],
+      [
+        [30_000, PaymentStatus.COMPLETED],
+        [50_000, PaymentStatus.PENDING],
+      ],
+      'child',
+    );
+    expect(r.child).toEqual({ paid: 50_000, payments: [20_000, 30_000] });
+    expect(r.parent).toEqual({ paid: 30_000, payments: [30_000] });
+  });
+
+  it('avans yo‘q — hech narsa o‘zgarmaydi', async () => {
+    const r = await split([60_000, 90_000], [], 'child');
+    expect(r.moved).toBe(0);
   });
 });

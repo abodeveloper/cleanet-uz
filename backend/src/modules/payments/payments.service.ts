@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   Brackets,
   DataSource,
+  EntityManager,
   IsNull,
   LessThan,
   Not,
@@ -381,6 +382,16 @@ export class PaymentsService {
     orderId: string,
     dto: CollectPaymentDto,
     user: AuthUser,
+    opts: {
+      /**
+       * Topshirish tekshiruvidan o'tdi (`OrderDeliveryService.collectOnDelivery`):
+       * tranzaksiya ichida chaqiriladi, skaner isbotini o'chiradi. Yo'q bo'lsa
+       * yo'ldagi buyurtma to'lov orqali yopilmaydi — skaner chetlab o'tilardi.
+       */
+      onHandedOver?: (manager: EntityManager) => Promise<void>;
+      /** Joyida yuvishni yakunlash bilan BITTA tranzaksiya (`completeOnSite`). */
+      manager?: EntityManager;
+    } = {},
   ) {
     if (
       user.role !== UserRole.DRIVER &&
@@ -393,7 +404,7 @@ export class PaymentsService {
 
     const companyId = this.tenantService.requireCompanyId();
 
-    return this.dataSource.transaction(async (manager) => {
+    const collect = async (manager: EntityManager) => {
       await this.lockOrderRow(manager, orderId, companyId);
       const order = await manager.findOne(Order, {
         where: { id: orderId, companyId },
@@ -418,12 +429,25 @@ export class PaymentsService {
 
       if (
         order.status !== OrderLifecycleStatus.OUT_FOR_DELIVERY &&
-        order.status !== OrderLifecycleStatus.COMPLETED &&
-        !(isOnSite && order.status === OrderLifecycleStatus.WASHING)
+        order.status !== OrderLifecycleStatus.COMPLETED
       ) {
         throw new BadRequestException(
           "To'lovni faqat yetkazilgan yoki joyida yakunlangan buyurtma uchun qabul qilish mumkin",
         );
+      }
+
+      if (!isOnSite) {
+        if (order.deliveryDriverId && order.deliveryDriverId !== user.userId) {
+          throw new ForbiddenException(
+            'Bu yetkazish vazifasi sizga tayinlanmagan',
+          );
+        }
+        if (order.status === OrderLifecycleStatus.OUT_FOR_DELIVERY) {
+          if (!opts.onHandedOver) {
+            throw new BadRequestException('Avval yetkazishni yakunlang');
+          }
+          await opts.onHandedOver(manager);
+        }
       }
 
       // Complete any remaining OUT_FOR_DELIVERY items within the same transaction
@@ -436,18 +460,6 @@ export class PaymentsService {
         },
         { itemStatus: OrderLifecycleStatus.COMPLETED },
       );
-
-      if (isOnSite) {
-        await manager.update(
-          OrderItem,
-          {
-            orderId: order.id,
-            companyId,
-            itemStatus: OrderLifecycleStatus.WASHING,
-          },
-          { itemStatus: OrderLifecycleStatus.COMPLETED },
-        );
-      }
 
       const items = await manager.find(OrderItem, {
         where: { orderId: order.id, companyId },
@@ -566,7 +578,8 @@ export class PaymentsService {
       });
 
       // Bitta yig'ish = bitta bildirishnoma (aralash bo'lsa ham). Tafsilot metada.
-      await this.activityLogService.log({
+      await this.activityLogService.log(
+        {
         orderId: order.id,
         activityType: isOnSite
           ? OrderActivityType.PAYMENT_COLLECTED_BY_ON_SITE_WASHER
@@ -584,7 +597,9 @@ export class PaymentsService {
             ? OrderFulfillmentMode.ON_SITE
             : OrderFulfillmentMode.WORKSHOP,
         },
-      });
+      },
+        manager,
+      );
 
       // Mijoz qarzi: yig'ilgan summa darhol hisobdan tushadi (PENDING = haydovchi
       // ↔ kassa, mijozga aloqasi yo'q). Buyurtma yopiladi, qoldiq bo'lsa qarz.
@@ -604,7 +619,10 @@ export class PaymentsService {
         where: { id: orderId },
         relations: ['customer', 'payments', 'payments.collectedBy'],
       });
-    });
+    };
+    return opts.manager
+      ? collect(opts.manager)
+      : this.dataSource.transaction(collect);
   }
 
   /**
@@ -640,7 +658,7 @@ export class PaymentsService {
       }
       if (channel === 'driver' && order.pickupInVanAt) {
         throw new BadRequestException(
-          'Gilamlar mashinada — avans uchun avval mashinadan qaytaring',
+          'Buyumlar mashinada — avans uchun avval mashinadan qaytaring',
         );
       }
 
@@ -695,30 +713,33 @@ export class PaymentsService {
         user,
       );
 
-      await this.activityLogService.log({
-        orderId: order.id,
-        activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
-        performedById: user.userId,
-        performedByRole: user.role,
-        metadata: {
-          amount: paid.toFixed(2),
-          paymentMethod:
-            tenderLines.length === 1
-              ? tenderLines[0].paymentMethod
-              : tenderLines.map((l) => l.paymentMethod).join('+'),
-          tender: tenderLines.map((l) => ({
-            method: l.paymentMethod,
-            amount: l.amount.toFixed(2),
-          })),
-          advance: true,
-          pendingHandover: true,
-          receiptUrl:
-            tenderLines.find((l) => l.receiptUrl)?.receiptUrl ?? null,
-          paymentId: payments[0]?.id,
-          paymentIds: payments.map((p) => p.id),
-          channel,
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount: paid.toFixed(2),
+            paymentMethod:
+              tenderLines.length === 1
+                ? tenderLines[0].paymentMethod
+                : tenderLines.map((l) => l.paymentMethod).join('+'),
+            tender: tenderLines.map((l) => ({
+              method: l.paymentMethod,
+              amount: l.amount.toFixed(2),
+            })),
+            advance: true,
+            pendingHandover: true,
+            receiptUrl:
+              tenderLines.find((l) => l.receiptUrl)?.receiptUrl ?? null,
+            paymentId: payments[0]?.id,
+            paymentIds: payments.map((p) => p.id),
+            channel,
+          },
         },
-      });
+        manager,
+      );
 
       const result = await manager.findOne(Order, {
         where: { id: orderId },
@@ -790,6 +811,8 @@ export class PaymentsService {
     orderId: string,
     dto: CollectPaymentDto,
     user: AuthUser,
+    /** Skaner isboti shu tranzaksiyada o'chadi (`OrderDeliveryService.collectAtCounter`). */
+    onHandedOver: (manager: EntityManager) => Promise<void>,
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const canDispatch = await this.companyPermissions.can(
@@ -830,6 +853,7 @@ export class PaymentsService {
           'Buyurtma hali mijozga topshirishga tayyor emas',
         );
       }
+      await onHandedOver(manager);
 
       const now = new Date();
       if (!order.workshopReleasedAt) {
@@ -1108,7 +1132,7 @@ export class PaymentsService {
     }
     if (payment.order?.pickupInVanAt) {
       throw new BadRequestException(
-        'Gilamlar mashinada — avans uchun avval mashinadan qaytaring',
+        'Buyumlar mashinada — avans uchun avval mashinadan qaytaring',
       );
     }
     return payment;
@@ -1183,21 +1207,24 @@ export class PaymentsService {
         }
       }
 
-      await this.activityLogService.log({
-        orderId: order.id,
-        activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
-        performedById: user.userId,
-        performedByRole: user.role,
-        metadata: {
-          amount: dto.amount.toFixed(2),
-          oldAmount: oldAmount.toFixed(2),
-          paymentMethod: dto.paymentMethod,
-          advance: true,
-          edited: true,
-          pendingHandover: true,
-          paymentId: payment.id,
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount: dto.amount.toFixed(2),
+            oldAmount: oldAmount.toFixed(2),
+            paymentMethod: dto.paymentMethod,
+            advance: true,
+            edited: true,
+            pendingHandover: true,
+            paymentId: payment.id,
+          },
         },
-      });
+        manager,
+      );
 
       const result = await manager.findOne(Order, {
         where: { id: order.id },
@@ -1395,18 +1422,21 @@ export class PaymentsService {
     await this.postPaymentToLedger(manager, payment, user?.userId);
 
     if (payment.type === PaymentType.ADVANCE) {
-      await this.activityLogService.log({
-        orderId: order.id,
-        activityType: OrderActivityType.PAYMENT_RECEIVED,
-        performedById: user?.userId ?? null,
-        performedByRole: user?.role ?? null,
-        metadata: {
-          amount: payment.amount,
-          paymentMethod: payment.paymentMethod,
-          advance: true,
-          legacyCredited: credited,
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PAYMENT_RECEIVED,
+          performedById: user?.userId ?? null,
+          performedByRole: user?.role ?? null,
+          metadata: {
+            amount: payment.amount,
+            paymentMethod: payment.paymentMethod,
+            advance: true,
+            legacyCredited: credited,
+          },
         },
-      });
+        manager,
+      );
       return;
     }
 
@@ -1419,17 +1449,20 @@ export class PaymentsService {
     });
 
     if (credited) {
-      await this.activityLogService.log({
-        orderId: order.id,
-        activityType: OrderActivityType.PAYMENT_RECEIVED,
-        performedById: user?.userId ?? null,
-        performedByRole: user?.role ?? null,
-        metadata: {
-          amount: payment.amount,
-          paymentMethod: payment.paymentMethod,
-          legacyCredited: true,
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PAYMENT_RECEIVED,
+          performedById: user?.userId ?? null,
+          performedByRole: user?.role ?? null,
+          metadata: {
+            amount: payment.amount,
+            paymentMethod: payment.paymentMethod,
+            legacyCredited: true,
+          },
         },
-      });
+        manager,
+      );
     }
 
     if (!otherPending) {
@@ -1559,28 +1592,31 @@ export class PaymentsService {
       await manager.save(payment);
       await this.applyConfirmedPayment(manager, payment, user);
 
-      await this.activityLogService.log({
-        orderId: payment.orderId,
-        activityType: OrderActivityType.PAYMENT_HANDOVER_CONFIRMED,
-        performedById: user.userId,
-        performedByRole: user.role,
-        metadata: {
-          amount: payment.amount,
-          paymentMethod: payment.paymentMethod,
-          paymentId: payment.id,
-          collectedById: payment.collectedById,
-          collectedByName: payment.collectedBy?.fullName ?? null,
-          collectedByRole: payment.collectedBy?.role ?? null,
-          // Eski kassa UI uchun fallback
-          driverId: payment.collectedById,
-          driverName: payment.collectedBy?.fullName ?? null,
-          advance: payment.type === PaymentType.ADVANCE,
-          partial: isPartial,
-          remainingAmount,
-          remainderPaymentId,
-          ...(isPartial ? { reason: partialNote } : {}),
+      await this.activityLogService.log(
+        {
+          orderId: payment.orderId,
+          activityType: OrderActivityType.PAYMENT_HANDOVER_CONFIRMED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount: payment.amount,
+            paymentMethod: payment.paymentMethod,
+            paymentId: payment.id,
+            collectedById: payment.collectedById,
+            collectedByName: payment.collectedBy?.fullName ?? null,
+            collectedByRole: payment.collectedBy?.role ?? null,
+            // Eski kassa UI uchun fallback
+            driverId: payment.collectedById,
+            driverName: payment.collectedBy?.fullName ?? null,
+            advance: payment.type === PaymentType.ADVANCE,
+            partial: isPartial,
+            remainingAmount,
+            remainderPaymentId,
+            ...(isPartial ? { reason: partialNote } : {}),
+          },
         },
-      });
+        manager,
+      );
 
       return manager.findOne(Payment, {
         where: { id: paymentId },
@@ -1865,24 +1901,27 @@ export class PaymentsService {
 
         await this.applyConfirmedPayment(manager, payment, user);
 
-        await this.activityLogService.log({
-          orderId: payment.orderId,
-          activityType: OrderActivityType.PAYMENT_HANDOVER_CONFIRMED,
-          performedById: user.userId,
-          performedByRole: user.role,
-          metadata: {
-            amount: payment.amount,
-            paymentMethod: payment.paymentMethod,
-            paymentId: payment.id,
-            collectedById: driverId,
-            collectedByName: payment.collectedBy?.fullName ?? null,
-            collectedByRole: payment.collectedBy?.role ?? null,
-            driverId,
-            driverName: payment.collectedBy?.fullName ?? null,
-            advance: payment.type === PaymentType.ADVANCE,
-            bulk: true,
+        await this.activityLogService.log(
+          {
+            orderId: payment.orderId,
+            activityType: OrderActivityType.PAYMENT_HANDOVER_CONFIRMED,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              amount: payment.amount,
+              paymentMethod: payment.paymentMethod,
+              paymentId: payment.id,
+              collectedById: driverId,
+              collectedByName: payment.collectedBy?.fullName ?? null,
+              collectedByRole: payment.collectedBy?.role ?? null,
+              driverId,
+              driverName: payment.collectedBy?.fullName ?? null,
+              advance: payment.type === PaymentType.ADVANCE,
+              bulk: true,
+            },
           },
-        });
+          manager,
+        );
 
         confirmed += 1;
         total += Number(payment.amount);
@@ -2127,18 +2166,21 @@ export class PaymentsService {
       ).toFixed(2);
       await manager.save(order);
 
-      await this.activityLogService.log({
-        orderId: order.id,
-        activityType: OrderActivityType.PAYMENT_REFUNDED,
-        performedById: user.userId,
-        performedByRole: user.role,
-        metadata: {
-          amount: refundAmount.toFixed(2),
-          paymentMethod: payment.paymentMethod,
-          partial: isPartial,
-          reason,
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PAYMENT_REFUNDED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount: refundAmount.toFixed(2),
+            paymentMethod: payment.paymentMethod,
+            partial: isPartial,
+            reason,
+          },
         },
-      });
+        manager,
+      );
 
       await this.audit.record(
         {
@@ -2311,16 +2353,19 @@ export class PaymentsService {
           );
           await this.postPaymentToLedger(manager, debtPayment, user.userId);
 
-          await this.activityLogService.log({
-            orderId: order.id,
-            activityType: OrderActivityType.DEBT_REPAID,
-            performedById: user.userId,
-            performedByRole: user.role,
-            metadata: {
-              amount: alloc.toFixed(2),
-              paymentMethod: line.paymentMethod,
+          await this.activityLogService.log(
+            {
+              orderId: order.id,
+              activityType: OrderActivityType.DEBT_REPAID,
+              performedById: user.userId,
+              performedByRole: user.role,
+              metadata: {
+                amount: alloc.toFixed(2),
+                paymentMethod: line.paymentMethod,
+              },
             },
-          });
+            manager,
+          );
 
           allocations.push({ orderId: order.id, amount: alloc.toFixed(2) });
           lineLeft -= alloc;
@@ -2511,16 +2556,19 @@ export class PaymentsService {
   ) {
     order.paidAmount = (Number(order.paidAmount) + paid).toFixed(2);
 
-    await this.activityLogService.log({
-      orderId: order.id,
-      activityType: OrderActivityType.PAYMENT_RECEIVED,
-      performedById: user?.userId ?? null,
-      performedByRole: user?.role ?? null,
-      metadata: {
-        amount: paid.toFixed(2),
-        paymentMethod: paymentMethod ?? null,
+    await this.activityLogService.log(
+      {
+        orderId: order.id,
+        activityType: OrderActivityType.PAYMENT_RECEIVED,
+        performedById: user?.userId ?? null,
+        performedByRole: user?.role ?? null,
+        metadata: {
+          amount: paid.toFixed(2),
+          paymentMethod: paymentMethod ?? null,
+        },
       },
-    });
+      manager,
+    );
 
     // Aralash to'lovda bir buyurtmaga bir nechta to'lov bo'ladi. Buyurtmani
     // faqat boshqa kutilayotgan (PENDING) to'lov qolmaganda — ya'ni oxirgi qism
@@ -2575,19 +2623,22 @@ export class PaymentsService {
     }
     await manager.save(order);
 
-    await this.activityLogService.log({
-      orderId: order.id,
-      activityType: OrderActivityType.ORDER_CLOSED,
-      performedById: user?.userId ?? null,
-      performedByRole: user?.role ?? null,
-      metadata: {
-        totalAmount: order.totalAmount,
-        paidAmount: order.paidAmount,
-        waivedAmount: order.waivedAmount,
-        debt: remaining > 0 ? remaining.toFixed(2) : '0',
-        debtDueAt: remaining > 0 ? (debtDueAt ?? null) : null,
+    await this.activityLogService.log(
+      {
+        orderId: order.id,
+        activityType: OrderActivityType.ORDER_CLOSED,
+        performedById: user?.userId ?? null,
+        performedByRole: user?.role ?? null,
+        metadata: {
+          totalAmount: order.totalAmount,
+          paidAmount: order.paidAmount,
+          waivedAmount: order.waivedAmount,
+          debt: remaining > 0 ? remaining.toFixed(2) : '0',
+          debtDueAt: remaining > 0 ? (debtDueAt ?? null) : null,
+        },
       },
-    });
+      manager,
+    );
 
     // Qarz balansi buyurtmalardan qayta hisoblanadi (yagona manba)
     await this.recomputeCustomerDebt(manager, order.customerId);
@@ -2801,7 +2852,7 @@ export class PaymentsService {
         }
         if (order.pickupInVanAt) {
           throw new BadRequestException(
-            'Gilamlar mashinada — avans uchun avval mashinadan qaytaring',
+            'Buyumlar mashinada — avans uchun avval mashinadan qaytaring',
           );
         }
       }

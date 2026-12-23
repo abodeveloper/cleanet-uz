@@ -38,6 +38,8 @@ No workspaces: each package installs separately with its own `package-lock.json`
 - Events: an `order_activity_logs` row and an `event_outbox` row are written in one
   transaction; consumers (notifications, quality call, sales conversion) run from
   the queue.
+- Writes are queued per order and per person (`SerialWritesInterceptor`), repeated
+  creates answer once — `docs/agents/orders/split-and-repeat.md`.
 - Money: the `ledger_entries` ledger (every cash row carries its cash place, `place_id`).
 
 ## External services

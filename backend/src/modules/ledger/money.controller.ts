@@ -1,4 +1,8 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+  OnePerRequest,
+  SerialWritesInterceptor,
+} from '../../common/concurrency/serial-writes.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -31,6 +35,7 @@ import { OwnerMoneyService } from './owner-money.service';
 @ApiBearerAuth()
 @Controller('money')
 @UseGuards(RolesGuard)
+@UseInterceptors(SerialWritesInterceptor)
 @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
 export class MoneyController {
   constructor(
@@ -67,6 +72,7 @@ export class MoneyController {
   }
 
   @Post('cards')
+  @OnePerRequest()
   @ApiOperation({ summary: 'Karta qo‘shish (rahbar)' })
   createCard(@Body() dto: SaveCardDto, @CurrentUser() user: AuthUser) {
     return this.money.saveCard(dto, user);
@@ -126,6 +132,7 @@ export class MoneyController {
   }
 
   @Post('bank')
+  @OnePerRequest()
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Bank hisobini qo‘shish (rahbar)' })
   addBank(@CurrentUser() user: AuthUser) {
@@ -133,6 +140,7 @@ export class MoneyController {
   }
 
   @Post('drawers')
+  @OnePerRequest()
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qo‘shimcha naqd kassa ochish (rahbar)' })
   createDrawer(@Body() dto: SaveCardDto, @CurrentUser() user: AuthUser) {
@@ -151,6 +159,7 @@ export class MoneyController {
   }
 
   @Post('owner')
+  @OnePerRequest()
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Rahbar pul oldi / kiritdi (foyda-zararga ta’sir qilmaydi)' })
   createOwnerMovement(@Body() dto: CreateOwnerMovementDto, @CurrentUser() user: AuthUser) {
@@ -169,6 +178,7 @@ export class MoneyController {
   }
 
   @Post('click-settlement')
+  @OnePerRequest()
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Click → bank tushumi (bankka tushgan summa + komissiya)' })
   settleClick(@Body() dto: ClickSettlementDto, @CurrentUser() user: AuthUser) {

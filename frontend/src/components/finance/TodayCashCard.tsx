@@ -105,7 +105,7 @@ export function TodayCashCard({
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold">{`${t('cashboxes.today.title')}: ${placeName}`}</p>
-            <p className="truncate text-sm text-muted-foreground">{status}</p>
+            <p className="text-sm text-muted-foreground">{status}</p>
           </div>
         </div>
         <p className="flex-1 text-lg font-bold tabular-nums sm:flex-none">{formatMoney(amount)}</p>

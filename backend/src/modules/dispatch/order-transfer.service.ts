@@ -315,7 +315,7 @@ export class OrderTransferService {
     }
     if (block === 'moving') {
       throw new BadRequestException(
-        'Gilam qo‘lingizda yoki mijozga yo‘l olgansiz — boshqaga faqat dispetcher beradi',
+        'Buyumlar qo‘lingizda yoki mijozga yo‘l olgansiz — boshqaga faqat dispetcher beradi',
       );
     }
   }

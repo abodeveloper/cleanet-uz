@@ -1023,7 +1023,7 @@ export function AccountStatementView({
                               <dt className="text-muted-foreground">
                                 {t('payroll.statement.dayNet')}
                               </dt>
-                              <dd className={cn('mt-0.5 truncate', hasNet ? netClass : 'text-muted-foreground')}>
+                              <dd className={cn('mt-0.5 break-words', hasNet ? netClass : 'text-muted-foreground')}>
                                 {hasNet ? netText : '—'}
                               </dd>
                             </div>
@@ -1031,7 +1031,7 @@ export function AccountStatementView({
                               <dt className="text-muted-foreground">
                                 {t('payroll.statement.dayEndLabel')}
                               </dt>
-                              <dd className="mt-0.5 truncate font-semibold tabular-nums text-foreground">
+                              <dd className="mt-0.5 break-words font-semibold tabular-nums text-foreground">
                                 {money(d.closing)}
                               </dd>
                             </div>
@@ -1367,7 +1367,7 @@ function MonthTile({
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'flex min-w-0 flex-col gap-2 rounded-xl border bg-card px-3 py-2.5 text-left transition-colors',
+        'flex min-w-0 flex-col gap-2 rounded-xl border bg-card px-2.5 py-2.5 text-left sm:px-3 transition-colors',
         strong ? 'border-primary/35 bg-primary/5' : 'border-border/60',
         onClick && 'hover:border-primary/40 hover:bg-primary/5',
         active && 'border-primary ring-1 ring-primary/40',
@@ -1385,8 +1385,9 @@ function MonthTile({
       </span>
       <span
         className={cn(
-          'truncate tabular-nums',
-          strong ? 'text-base font-bold text-primary' : 'text-sm font-semibold',
+          // Kesilmaydi: «−8 781 6…» — noto'g'ri raqam. Telefonda ixchamroq.
+          'break-words tabular-nums tracking-tight sm:tracking-normal',
+          strong ? 'text-sm font-bold text-primary sm:text-base' : 'text-sm font-semibold',
           tone === 'red' && 'text-red-600 dark:text-red-400',
         )}
       >

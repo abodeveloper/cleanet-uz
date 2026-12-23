@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   LABEL_CODE_ALPHABET,
   LABEL_CODE_LENGTH,
@@ -64,16 +66,25 @@ describe('buyum yorlig‘i qoidalari', () => {
     const now = new Date('2026-11-02T10:00:00Z');
     const at = '2026-11-02T09:50:00Z';
     const old = '2026-11-02T09:30:00Z';
-    expect(hasLabelProof({ labelProofs: { pack_start: at } }, 'pack_start', now)).toBe(true);
-    expect(hasLabelProof({ labelProofs: { wash_start: at } }, 'pack_start', now)).toBe(false);
-    expect(hasLabelProof({ labelProofs: { pack_start: old } }, 'pack_start', now)).toBe(false);
+    expect(hasLabelProof({ labelProofs: { pack_start: at } }, 'pack_start', 'umid', now)).toBe(true);
+    expect(hasLabelProof({ labelProofs: { wash_start: at } }, 'pack_start', 'umid', now)).toBe(false);
+    expect(hasLabelProof({ labelProofs: { pack_start: old } }, 'pack_start', 'umid', now)).toBe(false);
   });
 
   it('sex va haydovchi isboti bir-birini bosmaydi', () => {
     const now = new Date('2026-11-02T10:00:00Z');
     const item = { labelProofs: { dispatch: '2026-11-02T09:58:00Z', load: '2026-11-02T09:59:00Z' } };
-    expect(hasLabelProof(item, 'dispatch', now)).toBe(true);
-    expect(hasLabelProof(item, 'load', now)).toBe(true);
+    expect(hasLabelProof(item, 'dispatch', 'umid', now)).toBe(true);
+    expect(hasLabelProof(item, 'load', 'umid', now)).toBe(true);
+  });
+
+  it('buyum isboti skanerlaganning o‘ziniki, berishda esa hamma birga skanerlaydi', () => {
+    const now = new Date('2026-11-02T10:00:00Z');
+    const by = { at: '2026-11-02T09:58:00Z', by: 'aziz' };
+    const item = { labelProofs: { wash_start: by, dispatch: by } };
+    expect(hasLabelProof(item, 'wash_start', 'aziz', now)).toBe(true);
+    expect(hasLabelProof(item, 'wash_start', 'umid', now)).toBe(false);
+    expect(hasLabelProof(item, 'dispatch', 'umid', now)).toBe(true);
   });
 
   it('holat isbotni talab qiladi, yuvuvchi to‘g‘ridan-to‘g‘ri o‘tolmaydi', () => {
@@ -132,15 +143,16 @@ describe('bosqich skaneri — tekshiruv yozmaydi, bekor qilish bor', () => {
 
 describe('bosqich isboti — BIR MARTALIK', () => {
   // Isbot 15 daqiqa qayta ishlatilardi: amal bekor qilinib qayta bosilsa
-  // skanersiz o'tib ketardi (foydalanuvchi topgan).
-  it('amal o‘tgach isbot o‘chiriladi', () => {
-    const src = require('node:fs').readFileSync(
-      require('node:path').join(__dirname, 'order-label.service.ts'),
-      'utf8',
-    ) as string;
-    const item = src.slice(src.indexOf('async assertItemProof('), src.indexOf('async assertOrderProof('));
-    const order = src.slice(src.indexOf('async assertOrderProof('), src.indexOf('private async consumeProofs('));
-    expect(item).toContain('this.consumeProofs([item], step)');
-    expect(order).toContain('this.consumeProofs(labeled, step)');
-  });
+  // skanersiz o'tib ketardi (foydalanuvchi topgan). Endi tekshirgan amal uni
+  // o'zi, tranzaksiya oxirida o'chiradi — biri unutilsa shu yerda ko'rinadi.
+  it.each(['order-workshop.service.ts', 'order-delivery.service.ts'])(
+    '%s: har tekshiruvga bitta `consume`',
+    (file) => {
+      const src = readFileSync(join(__dirname, file), 'utf8');
+      const asserts = src.match(/labels\.assert(Item|Order|Release)Proof\(/g) ?? [];
+      const consumes = src.match(/labels\.consume\(/g) ?? [];
+      expect(asserts.length).toBeGreaterThan(0);
+      expect(consumes).toHaveLength(asserts.length);
+    },
+  );
 });
