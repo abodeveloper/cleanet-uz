@@ -36,7 +36,9 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   `<span>` for a screen reader. `action` is only for a control that needs its own row: the date
   range of a report. Rejected: every button in its own full row — it pushed the list down by two.
 - Back (owner picked it from four drawings, 2026-12-20): «← Xodimlar» in its own row ABOVE the
-  title, with the name of the page it returns to; 40 px tap area (`BackButton`). Below it the list
+  title, with the name of the page it returns to; 40 px tap area (`BackButton`), no fill
+  even on hover — a grey box stuck out of the page edge and touched the card below (owner,
+  2026-12-23); the text darkens and the arrow shifts instead. Below it the list
   page header unchanged: small green icon, title (`TitleRow`), description, «⋯» at the right. The
   same on desktop, on every inner page and form (`PageHeader` `back`, `DetailHeader`, the order
   page). The description says what the page holds, never the list name. Rejected: «←» in the title

@@ -32,6 +32,11 @@ export interface HeaderAction {
  * tanladi, 2026-12-20). Bosiladigan joyi 40 px — ilgarigi 20 px li yozuv
  * barmoqqa kichik edi. Sarlavha qatoriga QO'YMA: u yerda «←» ramka bilan ham,
  * ramkasiz ham belgiga yopishib, rahbarga yoqmagan.
+ *
+ * FONSIZ: `Button` ning kulrang foni sahifa chetidan chiqib, pastdagi kartaga
+ * yopishib turardi (rahbar, 2026-12-23: «bachkana»). Sichqoncha kelganda matn
+ * to'qlashadi va «←» sal suriladi; bosiladigan joy ko'rinmasdan kattaligicha
+ * qoladi, klaviatura halqasi esa faqat yozuvni o'raydi.
  */
 export function BackButton({
   to,
@@ -44,16 +49,20 @@ export function BackButton({
 }) {
   const { t } = useTranslation();
   return (
-    <Button
-      asChild
-      variant="ghost"
-      className="-ml-2.5 -mt-2 flex h-10 w-fit max-w-full justify-start gap-1.5 px-2.5 font-normal text-muted-foreground"
+    <Link
+      to={to}
+      onClick={onClick}
+      aria-label={`${t('common.actions.back')}: ${label}`}
+      className="group -ml-2.5 -mt-2 flex h-10 w-fit max-w-full items-center px-2.5 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground active:text-foreground"
     >
-      <Link to={to} onClick={onClick} aria-label={`${t('common.actions.back')}: ${label}`}>
-        <ArrowLeft className="size-4" />
+      <span className="flex min-w-0 items-center gap-1.5 rounded-sm group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-4 group-focus-visible:ring-offset-background">
+        <ArrowLeft
+          className="size-4 shrink-0 transition-transform group-hover:-translate-x-0.5 motion-reduce:transform-none"
+          aria-hidden
+        />
         <span className="truncate">{label}</span>
-      </Link>
-    </Button>
+      </span>
+    </Link>
   );
 }
 
