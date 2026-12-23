@@ -26,7 +26,7 @@ lead time reached the AI, so every «tezkor bormi?» was handed to the operator.
   express is really faster, auto-promise is on and the company washes in the workshop
   (on-site has no type — orders docs). Otherwise «operator aniqlaydi».
 - Express price (2026-12-01, owner): when the catalog has `Service.expressPricePerUnit`,
-  the service line reads «standart X · tezkor: Y» and `expressFactsText` points to it;
+  the service line reads «standart X · tezkor: Y» (prompt only) and `expressFactsText` points to it;
   `estimateTotal` uses it when the model sets `orderType` 'express' (the line says
   «(tezkor)»). No express price on any workshop service → the AI never names one
   (an empty column on a new field may mean «not entered», not «same price»). The AI
@@ -213,7 +213,7 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
   next lead (`store`). A customer who writes a number or comes from an ad is a lead. AI
   off or image only — immediately, as before.
 - **Payment LINK on Instagram** (no buttons): for intent `pay` the server appends «To'lash
-  № N · summa: <link>» (`CustomerBotAiReplyService.payLinks` → `payButtons` +
+  № N, summa: <link>» (`CustomerBotAiReplyService.payLinks` → `payButtons` +
   `resolvePayLink`, same rule as the bot, ≤ 3). The model writes no link (rejected).
 - **Phone correction is the SERVER's** (`phoneFromMessage`, `findUzPhones`): the last
   NOT-RETRACTED number («76 emas, 77» → 77; before, the first — the mistake — was taken);

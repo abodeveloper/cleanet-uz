@@ -48,7 +48,7 @@ are repeated as a pointer. Tokens: [auth-and-access](auth-and-access.md).
   «⋯» → a centered window (`RelativeSheet`): a «Botga xabar kelsin» SWITCH (not a tappable row),
   «Buyurtmalarini ko'rish», «Kuzatishni to'xtatish» — with several relatives each is managed in its own
   place. There is no separate «Oila a'zosi» section any more. On home, only when a relative's card is
-  open, one row «Zuhra buyurtmalari · O'zimnikiga qaytish» (`FamilyCardLine`).
+  open, one row «Zuhra buyurtmalari», «O'zimnikiga qaytish» (`FamilyCardLine`).
 - Wording: the customer is told «yaqin», NOT «oila a'zosi» (cabinet; bot: «👪 Yaqiningiz: …»), and
   NEVER «karta» (owner, 2026-11-26) — «buyurtmalari». Code names are historical (`Card*`).
 - On a relative's card: orders, debt, requests, payments, ratings — yes; name, number, address — no

@@ -108,8 +108,8 @@ describe('qo‘shimcha ishlar alohida hisoblanganda', () => {
     };
     const lines = customerWorkLines({ ...order, addonPricing } as never);
     expect(lines.map((l) => l.sum)).toEqual([18000, 10000]);
-    expect(lines[0].label).toContain('Yig‘ib olish · 18 m² ×');
-    expect(lines[1].label).toContain('Ilish · 2 dona ×');
+    expect(lines[0].label).toContain('Yig‘ib olish, 18 m² ×');
+    expect(lines[1].label).toContain('Ilish, 2 dona ×');
     expect(
       customerWorkLines({
         ...order,

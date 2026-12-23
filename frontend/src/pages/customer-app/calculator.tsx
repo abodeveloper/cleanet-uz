@@ -177,9 +177,8 @@ export function BasketCalculator({
             <div key={s.id} className="flex items-baseline justify-between gap-3 py-0.5 text-[13.5px]">
               <span className="min-w-0">
                 <b>{s.name}</b>
-                {s.unit !== 'kg' ? ` × ${pieces(s)}` : ''}
-                <span className="text-(--muted)">
-                  {' · '}
+                {s.unit !== 'kg' ? ` ×\u00a0${pieces(s)}` : ''}
+                <span className="block text-(--muted)">
                   {fmtNumber(qty(s))} {unitOf(s)} × {formatNumber(s.rate ?? 0)}
                 </span>
               </span>
@@ -188,7 +187,7 @@ export function BasketCalculator({
           ))}
           <div className="mt-2 flex items-baseline justify-between gap-3 border-t pt-2.5" style={{ borderColor: 'var(--line)' }}>
             <span className="text-[14px] font-semibold">{t('customerApp.calc.total')}</span>
-            <span className="text-[22px] font-extrabold tabular-nums text-(--accent)">≈ {money(t, total)}</span>
+            <span className="whitespace-nowrap text-[22px] font-extrabold tabular-nums text-(--accent)">≈ {money(t, total)}</span>
           </div>
         </div>
       ) : null}

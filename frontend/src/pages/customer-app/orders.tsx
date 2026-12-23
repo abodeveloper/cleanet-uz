@@ -9,6 +9,7 @@ import { hasStageScene } from './stage-scene';
 import { amountText, groupOrderItems, showLines, type ItemGroup } from './item-groups';
 import { StageSteps } from './home';
 import { cn } from '@/lib/utils';
+import { joinLabels } from '@/modules/text/join-text';
 import {
   CUSTOMER_APP_RATING_REASONS,
   customerAppApi,
@@ -319,8 +320,10 @@ function OrderScreenInner() {
     <div className={cn(data.canPay ? 'pb-36' : 'pb-12')}>
       <Hero className="pb-24">
         <p className="text-[13px] font-semibold text-white/75">
-          {t('customerApp.order.title', { number: data.orderNumber })}
-          {data.itemCount ? ` · ${t('customerApp.order.itemsShort', { count: data.itemCount })}` : ''}
+          {joinLabels([
+            t('customerApp.order.title', { number: data.orderNumber }),
+            data.itemCount ? t('customerApp.order.itemsShort', { count: data.itemCount }) : null,
+          ])}
         </p>
         <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight">{data.statusTitle}</h1>
         <p className="mt-1.5 text-[14px] leading-snug text-white/85">{data.statusHint}</p>
@@ -548,16 +551,16 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
           const lines = showLines(g);
           const single = g.lines[0];
           const total = g.amount != null ? t('customerApp.detail.amountTotal', { amount: `${amountText(g.amount)} ${unitText(g.unit)}` }) : null;
-          // Bitta qator: «3×4 m (12 m²) × 12 000 so'm/m² · har biri»; ko'p
+          // Bitta qator: «3×4 m (12 m²) × 12 000 so'm/m², har biri»; ko'p
           // qator: umumiy narx (bir xil bo'lsa) va jami maydon.
           const sub = g.terminal
             ? t(g.terminal === 'cancelled' ? 'customerApp.detail.itemCancelled' : 'customerApp.detail.itemLost')
             : lines
-              ? [g.sharedRate, total].filter(Boolean).join(' · ')
+              ? joinLabels([g.sharedRate, total])
               : g.unit === 'pc'
                 ? single?.rate
-                : [single?.measure, single?.rate].filter(Boolean).join(/\d/.test(single?.measure ?? '') ? ' × ' : ' · ') +
-                  (g.count > 1 ? ` · ${t('customerApp.detail.each')}` : '');
+                : [single?.measure, single?.rate].filter(Boolean).join(/\d/.test(single?.measure ?? '') ? ' × ' : ', ') +
+                  (g.count > 1 ? `, ${t('customerApp.detail.each')}` : '');
           return (
             <div key={i}>
               {i > 0 ? <Divider /> : null}
@@ -571,7 +574,7 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
                     <p className={cn('text-[15.5px] font-bold leading-snug', g.terminal && 'text-(--muted) line-through')}>
                       {g.name}
                       {g.count > 1 ? (
-                        <span className="font-semibold text-(--muted)"> · {t('customerApp.detail.pcs', { count: g.count })}</span>
+                        <span className="font-semibold text-(--muted)">, {t('customerApp.detail.pcs', { count: g.count })}</span>
                       ) : null}
                     </p>
                     {sub || g.sum > 0 ? (
@@ -592,7 +595,7 @@ export function ItemsCard({ t, order }: { t: T; order: CustomerAppOrderDetail })
                       <li key={`${l.measure}|${l.rate}`} className="flex items-baseline justify-between gap-3 text-[13.5px]">
                         <span className="min-w-0">
                           <span className="font-semibold tabular-nums">{t('customerApp.detail.pcs', { count: l.count })}</span>
-                          {l.label ? <span className="text-(--muted)"> · {l.label}</span> : null}
+                          {l.label ? <span className="text-(--muted)">, {l.label}</span> : null}
                           {/* Narx har xil bo'lsa — har qatorda o'z narxi (kichik, ostida). */}
                           {!g.sharedRate && l.rate ? (
                             <span className="block text-[12px] leading-snug text-(--muted)">{l.rate}</span>
@@ -996,8 +999,10 @@ export function CourierCard({ courier, orderNumber }: { courier: CustomerAppCour
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[12.5px] font-semibold text-(--muted)">
-          {orderNumber ? `${t('customerApp.order.title', { number: orderNumber })} · ` : ''}
-          {courier.kind === 'master' ? t('customerApp.courier.master') : t('customerApp.courier.driver')}
+          {joinLabels([
+            orderNumber ? t('customerApp.order.title', { number: orderNumber }) : null,
+            courier.kind === 'master' ? t('customerApp.courier.master') : t('customerApp.courier.driver'),
+          ])}
         </p>
         <p className="truncate text-[16px] font-bold">{courier.name}</p>
         <p className="text-[12.5px] text-(--muted)">
@@ -1086,7 +1091,7 @@ function ItemChips({
               style={chip(on)}
             >
               {n + 1}. {i.name}
-              {i.measure ? <span className="font-normal opacity-80"> · {i.measure}</span> : null}
+              {i.measure ? <span className="font-normal opacity-80">, {i.measure}</span> : null}
             </button>
           );
         })}

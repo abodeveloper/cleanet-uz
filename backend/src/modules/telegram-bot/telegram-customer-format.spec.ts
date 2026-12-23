@@ -51,7 +51,7 @@ describe('formatServiceCatalog', () => {
       }),
     ]);
     const [workshop, onSite] = text.split('Joyida yuvish');
-    expect(workshop).toContain('12 000 so‘m/m²</b> · tezkor: <b>18 000 so‘m/m²');
+    expect(workshop).toContain('12 000 so‘m/m²</b>, tezkor: <b>18 000 so‘m/m²');
     expect(onSite).not.toContain('tezkor');
   });
 

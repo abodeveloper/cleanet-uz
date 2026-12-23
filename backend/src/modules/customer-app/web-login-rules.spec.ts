@@ -64,12 +64,12 @@ describe('Kabinetga brauzerdan kirish — qoidalar', () => {
       deviceNameFromUa(
         'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit Safari/604.1',
       ),
-    ).toBe('Safari · iPhone');
+    ).toBe('Safari, iPhone');
     expect(
       deviceNameFromUa(
         'Mozilla/5.0 (Linux; Android 14) Chrome/120.0 Mobile Safari/537.36',
       ),
-    ).toBe('Chrome · Android');
+    ).toBe('Chrome, Android');
     expect(deviceNameFromUa('')).toBeNull();
   });
 });

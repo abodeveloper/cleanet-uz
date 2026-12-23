@@ -401,7 +401,7 @@ function AiText({ text, estimateLabel, stamp }: { text: string; estimateLabel: s
         b.kind === 'estimate' ? (
           <div key={i} className="rounded-[12px] px-3 py-2.5" style={{ background: 'var(--accent-soft)' }}>
             <p className="text-[12px] font-semibold text-(--muted)">
-              {estimateLabel} · {b.service}
+              {estimateLabel}: {b.service}
             </p>
             <p className="mt-0.5 text-[19px] font-extrabold tracking-tight" style={{ color: 'var(--accent)' }}>
               ≈ {b.total}

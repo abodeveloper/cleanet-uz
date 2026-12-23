@@ -17,7 +17,8 @@ import { offersExpress, priceOf, estimateOf, type OrderType } from './order-type
 import { overviewKey } from './orders';
 import { FriendGiftBanner, PromoBonusBanner, PromoCodeField } from './promo-box';
 import { promoDiscount, promoRejectionOf, type CheckedPromo } from './promo-rules';
-import { groupPrice, groupServices, variantLabel, type ServiceGroup } from './service-groups';
+import { groupPrice, groupServices, joinVariants, variantLabel, type ServiceGroup } from './service-groups';
+import { addressText } from '@/modules/customers/address-details';
 import { Retry, dayLabel, haptic, money, useApp, useBackButton } from './shared';
 import {
   Card,
@@ -475,7 +476,7 @@ export function NewOrderScreen() {
                     {many ? (
                       <>
                         <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-(--muted)">
-                          {on ? picked.map(variantLabel).join(' · ') : t('customerApp.prices.variants', { count: g.services.length })}
+                          {on ? joinVariants(picked.map(variantLabel)) : t('customerApp.prices.variants', { count: g.services.length })}
                         </span>
                         {low && !on ? (
                           <span className="mt-0.5 text-[12.5px] text-(--muted)">
@@ -959,7 +960,7 @@ function AddressChooser({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[14.5px] font-bold">{title}</span>
-          <span className="block text-[12.5px] leading-snug text-(--muted)">{sub}</span>
+          <span className="block text-[12.5px] leading-snug text-(--muted)">{addressText([sub])}</span>
         </span>
       </button>
     );

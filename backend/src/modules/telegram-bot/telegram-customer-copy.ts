@@ -60,7 +60,12 @@ const BUTTONS: Record<
   HELP: { emoji: '📖', uz: 'Yordam', ru: 'Помощь' },
   // Til tugmasi IKKALA tilda bir xil — noto'g'ri tilni tanlagan odam ham
   // uni topishi kerak.
-  LANGUAGE: { emoji: '🌐', uz: 'Til · Язык', ru: 'Til · Язык' },
+  LANGUAGE: {
+    emoji: '🌐',
+    uz: 'Til / Язык',
+    ru: 'Til / Язык',
+    aliases: ['Til · Язык'],
+  },
   CANCEL: { emoji: '↩️', uz: 'Bekor qilish', ru: 'Отмена' },
   SHARE_CONTACT: {
     emoji: '📱',
@@ -246,7 +251,7 @@ export const CUSTOMER_BOT_COMMANDS: Record<
     { command: 'hisob', description: 'Qarz va to‘lov' },
     { command: 'narxlar', description: 'Xizmatlar va narxlar' },
     { command: 'aloqa', description: 'Telefon, manzil, ish vaqti' },
-    { command: 'til', description: 'Tilni almashtirish · Язык' },
+    { command: 'til', description: 'Tilni almashtirish / Язык' },
     { command: 'yordam', description: 'Yordam' },
     { command: 'bekor', description: 'Joriy amalni bekor qilish' },
   ],
@@ -257,7 +262,7 @@ export const CUSTOMER_BOT_COMMANDS: Record<
     { command: 'hisob', description: 'Долг и оплата' },
     { command: 'narxlar', description: 'Услуги и цены' },
     { command: 'aloqa', description: 'Телефон, адрес, часы работы' },
-    { command: 'til', description: 'Сменить язык · Til' },
+    { command: 'til', description: 'Сменить язык / Til' },
     { command: 'yordam', description: 'Помощь' },
     { command: 'bekor', description: 'Отменить действие' },
   ],
@@ -300,7 +305,7 @@ export function savedAddressButtons(
   const titles = list.map((a) => savedAddressTitle(a));
   return list.map((a, i) => {
     const dup = titles.filter((t) => t === titles[i]).length > 1;
-    const text = dup ? `${titles[i]} · ${a.address.slice(0, 24)}` : titles[i];
+    const text = dup ? `${titles[i]}: ${a.address.slice(0, 24)}` : titles[i];
     return { id: a.id, text: `${icon(a.label)} ${text}`.slice(0, 60) };
   });
 }
@@ -351,7 +356,7 @@ const WEEKDAYS: Record<'uz' | 'ru', string[]> = {
   ru: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
 };
 
-/** «Du–Sha · 09:00–18:00»; uzilgan kunlar vergul bilan («Du, Chor, Ju»). */
+/** «Du–Sha 09:00–18:00»; uzilgan kunlar vergul bilan («Du, Chor, Ju»). */
 const WEEKDAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function hoursText(hours: CustomerBotHours): string {
@@ -365,7 +370,7 @@ export function hoursText(hours: CustomerBotHours): string {
       : contiguous && days.length > 2
         ? `${names[days[0] - 1]}–${names[days[days.length - 1] - 1]}`
         : days.map((d) => names[d - 1]).join(', ');
-  return `${dayPart} · ${clockText(hours.open)}–${clockText(hours.close)}`;
+  return `${dayPart} ${clockText(hours.open)}–${clockText(hours.close)}`;
 }
 
 /**
@@ -991,7 +996,7 @@ export const CUSTOMER_COPY = {
 
   // ─── Til ───
   languagePick: () =>
-    [head('Til · Язык'), 'Tilni tanlang · Выберите язык'].join('\n'),
+    [head('Til / Язык'), 'Tilni tanlang / Выберите язык'].join('\n'),
 
   languageSet: () => L('✅ Til: o‘zbekcha', '✅ Язык: русский'),
 
@@ -1668,7 +1673,7 @@ export const CUSTOMER_COPY = {
 
   /** Butun qoldiq bitta to'lovda — xodimning qismli havolasi almashtiriladi. */
   payAllBtn: (amount: string) =>
-    L(`Hammasini to‘lash · ${amount}`, `Оплатить всё · ${amount}`),
+    L(`Hammasini to‘lash: ${amount}`, `Оплатить всё: ${amount}`),
 
   /**
    * Xodim (haydovchi) Click havolasini botga yubordi. Tugma havolaning

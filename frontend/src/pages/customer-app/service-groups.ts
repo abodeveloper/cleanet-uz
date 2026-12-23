@@ -41,10 +41,15 @@ export function groupSizes(g: ServiceGroup): string[] {
   return sizes.length > 1 && new Set(g.services.map((s) => s.typeName)).size > 1 ? sizes : [];
 }
 
+/** Turning o'zida vergul bo'lsa («1 kishilik, qalin») — orasida nuqtali vergul, aks holda chalkashadi. */
+export function joinVariants(labels: string[]): string {
+  return labels.join(labels.some((l) => l.includes(',')) ? '; ' : ', ');
+}
+
 /** Kartadagi qisqa ro'yxat: o'lchamli buyumda faqat o'lchamlari. */
 export function groupSummary(g: ServiceGroup): string {
   const sizes = groupSizes(g);
-  return (sizes.length ? sizes : g.services.map(variantLabel)).join(' · ');
+  return joinVariants(sizes.length ? sizes : g.services.map(variantLabel));
 }
 
 /**

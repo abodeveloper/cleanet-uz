@@ -28,7 +28,7 @@ it('so‘rovdagi xizmatlar (miqdori bilan) va buyurtma manzili', async () => {
     addressText: 'Eski manzil',
   }).requestedFor('co', { id: 'o', serviceAddress: 'Chilonzor 9' });
   expect(r).toEqual({
-    services: ['Gilam yuvish · 2 ta', 'Ko‘rpa'],
+    services: ['Gilam yuvish: 2 ta', 'Ko‘rpa'],
     address: 'Chilonzor 9',
   });
 });

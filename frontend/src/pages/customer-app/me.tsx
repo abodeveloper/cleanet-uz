@@ -24,6 +24,7 @@ import {
 import { CodeSheet } from './code-login';
 import { localeName, useLanguagePicker } from './language';
 import { formatPhoneDisplay } from '@/lib/phone';
+import { addressText } from '@/modules/customers/address-details';
 import { CUSTOMER_FAMILY_ENABLED, customerAppApi, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { useCatalog } from './info';
@@ -60,9 +61,9 @@ function MeTabInner() {
   const { data: savedAddresses } = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses() });
   const addressSummary = savedAddresses?.length
     ? savedAddresses.length === 1
-      ? `${addressTitle(t, savedAddresses[0])} · ${savedAddresses[0].address}`
-      : savedAddresses.map((a) => addressTitle(t, a)).join(' · ')
-    : (data?.addresses?.[0]?.address ?? null);
+      ? `${addressTitle(t, savedAddresses[0])}: ${savedAddresses[0].address}`
+      : savedAddresses.map((a) => addressTitle(t, a)).join(', ')
+    : addressText([data?.addresses?.[0]?.address]) || null;
   const { data: payments } = useQuery({
     queryKey: ['customer-app', 'payments'],
     queryFn: () => customerAppApi.payments(),
@@ -527,7 +528,7 @@ function PaymentsScreenInner() {
                     subtitle={
                       <span className="block">
                         {t('customerApp.payments.forOrder', { number: p.orderNumber })}
-                        {' · '}
+                        {', '}
                         <span className="whitespace-nowrap">{dayLabel(p.at, locale)}</span>
                       </span>
                     }
@@ -606,7 +607,7 @@ function AddressesScreenInner() {
                       <IconBadge icon={Icon} tone={a.label === 'home' ? 'brand' : 'slate'} size={42} />
                       <span className="min-w-0 pt-0.5">
                         <span className="block text-[15.5px] font-extrabold leading-snug">{addressTitle(t, a)}</span>
-                        <span className="mt-0.5 block text-[13px] leading-snug text-(--muted)">{a.full}</span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-(--muted)">{addressText([a.full])}</span>
                       </span>
                     </button>
                     {family ? null : <button
@@ -652,7 +653,7 @@ function AddressesScreenInner() {
                   {i > 0 ? <Divider /> : null}
                   <Row
                     before={<IconBadge icon={MapPin} tone="slate" size={40} />}
-                    title={a.address}
+                    title={addressText([a.address])}
                     subtitle={a.kind === 'home' ? t('customerApp.addresses.home') : t('customerApp.addresses.previous')}
                   />
                 </div>

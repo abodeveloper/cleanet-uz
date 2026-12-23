@@ -16,12 +16,12 @@ describe('requestItemDetail', () => {
         },
         'sq_meter',
       ),
-    ).toBe('2 ta · 2×3; 1,5×2 m');
+    ).toBe('2 ta, 2×3; 1,5×2 m');
   });
   it('soni o‘lchamlardan ko‘p — soni saqlanadi', () => {
     expect(
       requestItemDetail({ count: 3, sizes: [{ w: 2, l: 3 }] }, 'sq_meter'),
-    ).toBe("3 ta · 2×3 m (2 tasi o'lchamsiz)");
+    ).toBe("3 ta, 2×3 m (2 tasi o'lchamsiz)");
   });
   it('kg', () => {
     expect(requestItemDetail({ count: 5 }, 'kg')).toBe('5 kg');

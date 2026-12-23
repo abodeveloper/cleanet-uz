@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { Briefcase, ChevronLeft, Home, Loader2, LocateFixed, MapPin, Plus, Search, X } from 'lucide-react';
 import { getBrowserGeolocation, getDefaultMapCenter, safeInvalidateMapSize } from '@/lib/map-utils';
 import { cn } from '@/lib/utils';
+import { ADDRESS_SEP } from '@/modules/customers/address-details';
 import {
   customerAppApi,
   type CustomerAppGeoHit,
@@ -514,9 +515,9 @@ function hitTitle(display: string): { title: string; sub: string } {
     .map((p) => p.trim())
     .filter((p) => p && !/^\d{5,6}$/.test(p) && !/^(o[‘'’`ʻ]?zbekiston|uzbekistan|узбекистан|ўзбекистон)$/i.test(p));
   if (/^\d+[\w/-]*$/.test(parts[0] ?? '') && parts[1]) {
-    return { title: `${parts[1]}, ${parts[0]}`, sub: parts.slice(2, 4).join(' · ') };
+    return { title: `${parts[1]}, ${parts[0]}`, sub: parts.slice(2, 4).join(', ') };
   }
-  return { title: parts[0] ?? display, sub: parts.slice(1, 3).join(' · ') };
+  return { title: parts[0] ?? display, sub: parts.slice(1, 3).join(', ') };
 }
 
 /**
@@ -538,6 +539,6 @@ export function fullAddressText(a: {
   ].filter(Boolean);
   return [a.address, parts.length ? parts.join(', ') : null, a.landmark ? `Mo‘ljal: ${a.landmark}` : null]
     .filter(Boolean)
-    .join(' · ')
+    .join(ADDRESS_SEP)
     .slice(0, 300);
 }

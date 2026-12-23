@@ -20,7 +20,7 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
 - Payment systems are chosen WHILE paying (owner, 2026-12-02: «to'lov qilayotgan jarayonida qanaqa
   narsalar borligini ko'rish yaxshiroq»): the screen has one «To'lash» button; it opens «Qanday
   to'laysiz?» — one row per system with its full-colour logo, the chosen one ticked, and the sheet's
-  own button «Click orqali to'lash · …» opens the link. The list comes from the server
+  own button «Click orqali to'lash: …» opens the link. The list comes from the server
   (`customerPayMethods`, field `payMethods`; an old server without it — straight to Click as before):
   `ready` can be chosen, `soon` (Payme — no company checkout yet) keeps its colours with a «Tez kunda»
   chip and cannot be chosen. A new system is added there, the app only draws it. Logos sit on a white

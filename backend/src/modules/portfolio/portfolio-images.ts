@@ -70,8 +70,8 @@ export async function buildCombinedPhoto(
       .jpeg({ quality: 82 })
       .toBuffer();
   const [left, right] = await Promise.all([
-    half(beforePath, 'OLDIN · ДО'),
-    half(afterPath, 'KEYIN · ПОСЛЕ'),
+    half(beforePath, 'OLDIN / ДО'),
+    half(afterPath, 'KEYIN / ПОСЛЕ'),
   ]);
   const gap = 8;
   const out = await sharp({

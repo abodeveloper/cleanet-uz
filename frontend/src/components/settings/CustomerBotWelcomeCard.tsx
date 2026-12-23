@@ -35,7 +35,7 @@ const FIXED: Record<
       ['🧺 Buyurtma berish'],
       ['📱 Raqamni ulashish'],
       ['💰 Narxlar', '📞 Aloqa'],
-      ['🌐 Til · Язык'],
+      ['🌐 Til / Язык'],
     ],
   },
   ru: {
@@ -46,7 +46,7 @@ const FIXED: Record<
       ['🧺 Оформить заказ'],
       ['📱 Отправить номер'],
       ['💰 Цены', '📞 Контакты'],
-      ['🌐 Til · Язык'],
+      ['🌐 Til / Язык'],
     ],
   },
 };

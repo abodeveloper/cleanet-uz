@@ -74,7 +74,7 @@ function priceLine(s: CatalogService, mode: OrderFulfillmentMode): string {
       : price;
   const tail =
     express !== price && express > 0
-      ? ` · ${esc(L('tezkor', 'срочно'))}: <b>${esc(formatUnitRate(express, s.unitType))}</b>`
+      ? `, ${esc(L('tezkor', 'срочно'))}: <b>${esc(formatUnitRate(express, s.unitType))}</b>`
       : '';
   return `${esc(catalogName(s))} — <b>${esc(formatUnitRate(price, s.unitType))}</b>${tail}`;
 }
@@ -116,9 +116,9 @@ export function formatServiceCatalog(
   } else {
     lines.push(
       '',
-      `<b>${esc(L('Olib ketib yuvish', 'Стирка в цехе'))}</b> · ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
+      `<b>${esc(L('Olib ketib yuvish', 'Стирка в цехе'))}</b>: ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
       card(workshop.map((s) => priceLine(s, OrderFulfillmentMode.WORKSHOP))),
-      `<b>${esc(L('Joyida yuvish', 'Стирка на месте'))}</b> · ${esc(L('yuvuvchi manzilingizga keladi', 'мойщик приедет к вам'))}`,
+      `<b>${esc(L('Joyida yuvish', 'Стирка на месте'))}</b>: ${esc(L('yuvuvchi manzilingizga keladi', 'мойщик приедет к вам'))}`,
       card(onSite.map((s) => priceLine(s, OrderFulfillmentMode.ON_SITE))),
     );
   }
@@ -167,7 +167,7 @@ export function formatCustomerAccount(input: {
 }): string {
   const lines: string[] = [
     head(L('Hisobim', 'Мой счёт')),
-    muted(`${input.fullName} · ${input.companyName}`),
+    muted(`${input.fullName}, ${input.companyName}`),
     '',
   ];
 
@@ -205,7 +205,7 @@ export function formatCustomerAccount(input: {
   if (open.length > 0) {
     if (debt > 0) lines.push('');
     lines.push(
-      `<b>${esc(L('Jarayonda', 'В работе'))}</b> · ${esc(L(`${open.length} ta buyurtma`, `заказов: ${open.length}`))}`,
+      `<b>${esc(L('Jarayonda', 'В работе'))}</b> (${esc(L(`${open.length} ta buyurtma`, `заказов: ${open.length}`))})`,
       card(
         open.map((o) => {
           const money =
@@ -214,7 +214,7 @@ export function formatCustomerAccount(input: {
               : o.remaining > 0.5
                 ? `${esc(L('to‘lanadi', 'к оплате'))}: <b>${esc(formatSom(o.remaining))}</b>`
                 : esc(L('to‘langan', 'оплачено'));
-          return `№ ${o.orderNumber} · ${esc(o.statusTitle)} — ${money}`;
+          return `№ ${o.orderNumber}: ${esc(o.statusTitle)} — ${money}`;
         }),
       ),
     );

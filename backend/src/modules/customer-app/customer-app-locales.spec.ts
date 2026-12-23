@@ -115,7 +115,7 @@ describe('Kabinet tillari', () => {
     ).toContain('any time');
     expect(
       formatCustomerEtaValue({ km: 3.5, minutes: 75, approx: false }, 'en'),
-    ).toBe('3.5 km · 1 h 15 min');
+    ).toBe('3.5 km, 1 h 15 min');
   });
 
   it('jadval matnlari inglizchada', () => {

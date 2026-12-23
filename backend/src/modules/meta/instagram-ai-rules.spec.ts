@@ -156,7 +156,7 @@ describe('AI bajarilmagan ishni «qildim» demaydi', () => {
 });
 
 describe('Instagram — to‘lov havolasi (tugma o‘rnida)', () => {
-  it('server havolani javob ostiga «№ N · summa» bilan qo‘shadi', () => {
+  it('server havolani javob ostiga «№ N, summa» bilan qo‘shadi', () => {
     const text = instagramReplyText(
       {
         answer: '№ 152 tayyor, to‘lashingiz mumkin.',
@@ -168,7 +168,7 @@ describe('Instagram — to‘lov havolasi (tugma o‘rnida)', () => {
       [{ orderNumber: 152, amount: 60000, url: 'https://my.click.uz/pay/x' }],
     );
     expect(text).toContain(
-      'To‘lash № 152 · 60 000 so‘m: https://my.click.uz/pay/x',
+      'To‘lash № 152, 60 000 so‘m: https://my.click.uz/pay/x',
     );
   });
 });

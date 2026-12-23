@@ -68,6 +68,7 @@ import { catalogUnitPrice, expressUnitPrice } from '../../common/utils/order-pri
 import { isSeparateAddons } from '../../common/utils/addon-pricing.util';
 import { isPiecePriced, localizedAddonName, optionalAddons, shownAddons } from '../../common/utils/service-addons.util';
 import { customerLeadDays } from '../../common/utils/promise-deadline.util';
+import { withoutDots } from '../../common/utils/without-dots.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
@@ -813,8 +814,8 @@ export class CustomerAppService {
               id: pending.id,
               createdAt: formatBusinessDate(pending.createdAt),
               services: (pending.services ?? []).map((s) => s.name),
-              // Miqdor bilan («Gilam yuvish · 2 ta · 3,4×5,2; 2×3 m») — bo'lmasa faqat nom.
-              items: (pending.services ?? []).map((s) => ({ name: s.name, detail: s.detail ?? null })),
+              // Miqdor bilan («Gilam yuvish», ostida «2 ta, 3,4×5,2; 2×3 m») — bo'lmasa faqat nom.
+              items: (pending.services ?? []).map((s) => ({ name: s.name, detail: withoutDots(s.detail ?? null) })),
               // Tahrir — operator hali bog'lanmagan bo'lsa (server ham shu sharti bilan).
               canEdit: CustomerBotRequestService.customerCanEdit(pending),
               draft: {
@@ -834,7 +835,7 @@ export class CustomerAppService {
               orderType: pending.orderType ?? null,
               when: requestWhenText(pending.preferredWhen),
               address:
-                pending.addressText ??
+                withoutDots(pending.addressText) ??
                 (pending.locationLat != null ? L('Xaritada belgilangan joy', 'Точка на карте', 'Pin on the map') : null),
               // Operator hozir ishlamasa — QACHON qo'ng'iroq qilishi (bot bilan bir matn).
               nextCall:
@@ -975,10 +976,10 @@ export class CustomerAppService {
         select: ['id', 'services', 'addressText'],
       });
     const services = (request?.services ?? []).map((s) =>
-      s.detail ? `${s.name} · ${s.detail}` : s.name,
+      s.detail ? `${s.name}: ${withoutDots(s.detail)}` : s.name,
     );
     const address = order.serviceAddress?.trim() || request?.addressText?.trim() || null;
-    return services.length || address ? { services, address } : null;
+    return services.length || address ? { services, address: withoutDots(address) } : null;
   }
 
   /** Narxlar va aloqa — bot «💰 Narxlar» / «📞 Aloqa» bilan bir manbadan. */
@@ -1390,7 +1391,7 @@ export class CustomerAppService {
           name: s.name,
           itemName: serviceItemName(s),
           detail:
-            [requestItemDetail(item, s.unitType), ...addons.map((a) => a.name)].filter(Boolean).join(' · ') || null,
+            [requestItemDetail(item, s.unitType), ...addons.map((a) => a.name)].filter(Boolean).join(', ') || null,
           ...(sizes.length ? { sizes } : {}),
           ...(item?.count ? { count: item.count } : {}),
           ...(addons.length ? { addons } : {}),
@@ -2043,7 +2044,7 @@ export function requestItemDetail(
     const pieces = Math.max(sizes.length, Math.round(item.count ?? 0));
     const unknown = pieces - sizes.length;
     const tail = unknown > 0 ? ` (${unknown} tasi o'lchamsiz)` : '';
-    return `${pieces} ta · ${sizes.map((s) => `${n(s.w)}×${n(s.l)}`).join('; ')} m${tail}`;
+    return `${pieces} ta, ${sizes.map((s) => `${n(s.w)}×${n(s.l)}`).join('; ')} m${tail}`;
   }
   if (item.count && item.count > 0) return `${item.count} ${unit === 'kg' ? 'kg' : 'ta'}`;
   return null;
