@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaOfFinding, buildAreas, firstActions, insightsHeadline } from './areas';
+import { areaOfFinding, buildAreas, canCompare, firstActions, insightsHeadline } from './areas';
 import type { InsightArea, InsightFinding, InsightsAreas, InsightsKpi, InsightSummary } from './types';
 
 const summary = (over: Partial<InsightSummary> = {}): InsightSummary => ({
@@ -85,7 +85,63 @@ describe('yo‘nalish holati', () => {
   });
 });
 
+describe('oldingi davr bo‘sh yoki chala', () => {
+  const withPrev = (firstActive: number | null, length = 30) => {
+    const k = kpi({ ordersCreated: 300 }, { ordersCreated: 20 });
+    k.previous.days = Array.from({ length }, (_, i) => ({
+      ordersCreated: firstActive != null && i >= firstActive ? 1 : 0,
+    })) as InsightsKpi['days'];
+    return k;
+  };
+
+  it('ish oldingi davrning birinchi uchdan birida boshlangan bo‘lsagina solishtiriladi', () => {
+    expect([null, 11, 10, 0].map((n) => canCompare(withPrev(n)))).toEqual([false, false, true, true]);
+    // Eski server kunlarni yubormaydi.
+    expect(canCompare(kpi())).toBe(true);
+  });
+
+  it('asossiz «yaxshi» va soxta o‘sish chiqmaydi', () => {
+    const late = areas({
+      staff: { cur: { people: 6, attendance: { late: 48, absent: 104 } }, prev: { people: 6, attendance: { late: 1, absent: 0 } } },
+    });
+    const cards = buildAreas(withPrev(25), late, []);
+    expect(cards.map((c) => c.state)).toEqual(['none', 'none', 'none', 'none', 'none', 'none']);
+    expect(cards.flatMap((c) => [...c.metrics, ...c.more]).every((m) => m.change?.value.pct == null)).toBe(true);
+    expect(cards[0]!.sentences).toEqual([{ key: 'sales.noPrev', params: { cur: 300 } }]);
+    // Kechikish umuman yo'q — solishtirmasdan ham yaxshi.
+    expect(card('staff', withPrev(25)).state).toBe('good');
+    // Ochiq muammo solishtirishga bog'liq emas.
+    expect(card('money', withPrev(25), areas(), [finding('debt', 'money', 'critical')]).state).toBe('bad');
+  });
+
+  it('bo‘sh korxonada «hammasi joyida» chiqmaydi', () => {
+    const none = { requests: 0, contacted: 0, converted: 0, lost: 0, medianFirstContactMin: null };
+    const idle = { people: 0, attendance: { late: 0, absent: 0 } };
+    const visits = { visits: 0, onTime: 0, late: 0 };
+    const k = kpi({ ordersCreated: 0, itemsWashed: 0, revenue: 0, expenses: 0 });
+    k.days = [];
+    k.previous.days = withPrev(null).previous.days;
+    const empty = areas({ leads: { cur: none, prev: none, slowest: null }, staff: { cur: idle, prev: idle }, delivery: { cur: visits, prev: visits } });
+    const cards = buildAreas(k, empty, []);
+    expect(cards.every((c) => c.state === 'none')).toBe(true);
+    expect(cards.find((c) => c.key === 'staff')!.sentences).toEqual([{ key: 'staff.none' }]);
+    expect(insightsHeadline(cards, [])).toEqual({ key: 'none' });
+    // Ish boshlangan, lekin solishtirishga hali erta.
+    expect(insightsHeadline(buildAreas(withPrev(25), areas(), []), [])).toEqual({ key: 'early' });
+  });
+
+  it('noldan oshgan kechikish — e’tibor', () => {
+    const at = (late: number) =>
+      card('staff', kpi(), areas({ staff: { cur: { people: 6, attendance: { late, absent: 0 } }, prev: { people: 6, attendance: { late: 0, absent: 0 } } } })).state;
+    expect([at(20), at(2)]).toEqual(['warn', 'good']);
+  });
+});
+
 describe('pul', () => {
+  it('zarar hech qachon «yaxshi» emas, kamaygan bo‘lsa ham', () => {
+    expect(card('money', kpi({ revenue: 1_000_000, expenses: 2_000_000 }, { revenue: 1_000_000, expenses: 9_000_000 })).state).toBe('warn');
+  });
+
   it('foyda — tushum, chiqim va kassa kamomadidan («Foyda va zarar» bilan bir xil)', () => {
     const c = card('money', kpi(), areas({ money: { shortage: { cur: 150_000, prev: 0 }, debt: 5 } }));
     expect(c.metrics.find((m) => m.key === 'profit')!.value.n).toBe(11_850_000);

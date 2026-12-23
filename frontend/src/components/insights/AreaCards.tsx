@@ -75,6 +75,8 @@ export function AreaCard({
   // Telefonda uchta summa yonma-yon sig'maydi: son o'rtasidan bo'linardi.
   const wide = area.key === 'money';
   const rows = wide ? [...area.metrics, ...area.more] : area.more;
+  // Hech bir qatorda belgi bo'lmasa joyi ham ajratilmaydi: son chetdan surilib qolardi.
+  const pills = rows.some((m) => m.change?.value.pct != null);
   const shown = all ? area.findings : area.findings.slice(0, SHOWN);
   return (
     <section
@@ -132,7 +134,7 @@ export function AreaCard({
               <dd className={cn('whitespace-nowrap font-semibold tabular-nums', area.metrics.includes(m) && 'text-[15px]')}>
                 {areaValueText(t, m.value)}
               </dd>
-              {m.change ? (
+              {m.change && pills ? (
                 <dd className="min-w-16 whitespace-nowrap text-right">
                   <Change metric={m} />
                 </dd>

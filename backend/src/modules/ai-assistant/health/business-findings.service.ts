@@ -19,12 +19,11 @@ import {
 import { BusinessHealthService } from './business-health.service';
 import {
   HEALTH_AREAS_BY_ROLE,
-  SEVERITY_ORDER,
   type HealthArea,
   type HealthFinding,
   type HealthSeverity,
 } from './business-health-rules';
-import { diffFindings } from './business-findings-rules';
+import { compareOpenFindings, diffFindings } from './business-findings-rules';
 import { BusinessStatsService } from '../analytics/business-stats.service';
 import {
   ANOMALY_METRICS,
@@ -195,11 +194,7 @@ export class BusinessFindingsService {
     });
     const views = rows.map((r) => this.view(r));
     if (status === 'open') {
-      views.sort(
-        (a, b) =>
-          SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
-          a.firstSeenAt.localeCompare(b.firstSeenAt),
-      );
+      views.sort(compareOpenFindings);
     }
     return views;
   }

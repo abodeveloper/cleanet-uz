@@ -167,7 +167,16 @@ web sets it — no mobile screen yet). Rebuilt by AREAS on 2026-12-23 (owner app
 - **Problems are the CURRENT state, numbers belong to the chosen period** — the headline card
   says so, because 7 / 30 / 90 changes the numbers and never the problems.
 - **State** (`buildAreas`): an open critical problem → «Muammo bor»; a warning, or a noticeably
-  worse watched number → «E'tibor kerak»; no data at all → «Ma'lumot kam», never «Yaxshi».
+  worse watched number → «E'tibor kerak»; no data at all → «Ma'lumot kam», never «Yaxshi». A loss
+  is never «Yaxshi», and neither is a number that has nothing to be compared with.
+  When half of the areas or more cannot be judged, the headline never says «Hammasi joyida».
+- **An empty or partial previous period is not compared** (`canCompare`: work must start within
+  its first third). The 90-day view of a new company used to say «oldingi 90 kun bilan
+  solishtirilgan» with nothing there (2026-12-23). Without it: no pills, no dashed line, and the
+  headline says why.
+- **Order of open problems is fixed** (`compareOpenFindings`): severity, age, then the ones somebody
+  is waiting on (pay, a late order). Findings of one analysis share the same time, so the
+  database used to pick the «first three» at random.
 - **A small change is neutral** (`metricChange`): under 5% or 2 points the pill is grey. Attendance
   counts also need a gap of 3 (`MIN_ATTENDANCE_GAP`): 1 → 2 late arrivals is chance. A change of
   300% and more reads «11 baravar», not «+1 000%».

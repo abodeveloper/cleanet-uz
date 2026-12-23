@@ -2183,6 +2183,8 @@ export const uzLatn = {
       listBad: 'Jiddiy muammo: {{list}}.',
       listWarn: 'E’tibor kerak: {{list}}.',
       listGood: 'Yaxshi: {{list}}.',
+      listNone: 'Baholash uchun ma’lumot kam: {{list}}.',
+      notCompared: 'Oldingi {{days}} kunda ma’lumot yo‘q yoki chala, shuning uchun raqamlar solishtirilmadi.',
       name: {
         sales: 'Savdo',
         leads: 'Murojaatlar',
@@ -2199,6 +2201,7 @@ export const uzLatn = {
       },
       head: {
         none: 'Xulosa uchun ma’lumot hali kam',
+        early: 'Ochiq muammo yo‘q, lekin baholash uchun ma’lumot hali kam',
         allGood: 'Hammasi joyida, ochiq muammo yo‘q',
         noProblems: 'Ochiq muammo yo‘q, lekin ayrim raqamlar pasaygan',
         up: 'Buyurtma ko‘paydi, lekin {{problems}}',
@@ -2240,6 +2243,7 @@ export const uzLatn = {
           byRevenue: 'Asosiy sabab: tushum kamaygan.',
         },
         staff: {
+          none: 'Bu davrda hech kim ishlamagan.',
           noAttendance: '{{people}} xodim ishladi. Davomat yuritilmayapti, shuning uchun kechikish va kelmagan kunlar ko‘rinmaydi.',
           fine: '{{people}} xodim ishladi, kechikish ham, sababsiz kelmagan kun ham yo‘q.',
           line: 'Xodimlar {{late}} marta kechikdi, sababsiz kelmagan kunlar {{absent}} ta.',
@@ -2297,6 +2301,7 @@ export const uzLatn = {
     trend: {
       title: 'Kunlik dinamika',
       subtitle: 'Shu davr o‘tgan teng davr bilan, oxirida — keyingi kunlar prognozi.',
+      subtitleAlone: 'Kunma-kun raqamlar, oxirida — keyingi kunlar prognozi.',
       current: 'Shu davr',
       previous: 'O‘tgan davr',
       forecast: 'Prognoz',

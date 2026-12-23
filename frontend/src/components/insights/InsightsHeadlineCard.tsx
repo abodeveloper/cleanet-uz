@@ -11,10 +11,13 @@ export function InsightsHeadlineCard({
   areas,
   findings,
   period,
+  compared,
 }: {
   areas: AreaCard[];
   findings: InsightFinding[];
   period: string;
+  /** Oldingi davrda ma'lumot yetarli bo'lib, raqamlar solishtirilganmi. */
+  compared: boolean;
 }) {
   const { t } = useTranslation();
   const head = insightsHeadline(areas, findings);
@@ -40,10 +43,10 @@ export function InsightsHeadlineCard({
       <div className="p-4 sm:p-5">
         <h2 className="max-w-[62ch] text-lg font-semibold leading-snug tracking-tight sm:text-xl">{title}</h2>
         <p className="mt-1.5 max-w-[90ch] text-sm text-foreground/80">
-          {[list('bad', 'listBad'), list('warn', 'listWarn'), list('good', 'listGood')].filter(Boolean).join(' ')}
+          {[list('bad', 'listBad'), list('warn', 'listWarn'), list('good', 'listGood'), list('none', 'listNone')].filter(Boolean).join(' ')}
         </p>
         <p className="mt-1.5 max-w-[90ch] text-[13px] text-muted-foreground">
-          {t('insights.verdict.sub', { days: period })} {t(`${K}.now`)}
+          {t(compared ? 'insights.verdict.sub' : `${K}.notCompared`, { days: period })} {t(`${K}.now`)}
         </p>
       </div>
       <nav className="grid grid-cols-2 border-t border-divider sm:grid-cols-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">

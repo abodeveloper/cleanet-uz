@@ -99,7 +99,47 @@ type Draft = Omit<AreaCard, 'key' | 'state' | 'findings' | 'href'> & {
   /** Shulardan biri sezilarli yomonlashsa — «E'tibor kerak». */
   watch: AreaMetric[];
   empty: boolean;
+  /** Solishtirmasdan ham ma'lum holat: zarar — e'tibor, kechikish yo'q — yaxshi. */
+  known?: 'warn' | 'good';
 };
+
+/**
+ * Oldingi davr bilan solishtirsa bo'ladimi: unda ish birinchi uchdan bir
+ * qismida boshlangan bo'lishi kerak. Yangi korxonada 90 kunlik davr «oldingi 90
+ * kun bilan solishtirilgan» derdi-yu, u yerda ma'lumot yo'q edi; chala davr esa
+ * «5 baravar o'sdi» degan yolg'on o'sish beradi (2026-12-23).
+ */
+export function canCompare({ previous: { days } }: Pick<InsightsKpi, 'previous'>): boolean {
+  // Eski server kunlarni yubormaydi — avvalgidek solishtiriladi.
+  if (!days?.length) return true;
+  const start = days.findIndex((d) => d.ordersCreated || d.ordersCompleted || d.itemsWashed || d.revenue);
+  return start >= 0 && start <= days.length / 3;
+}
+
+const NO_SUMMARY: InsightsKpi['summary'] = {
+  days: 0,
+  revenue: 0,
+  expenses: 0,
+  ordersCreated: 0,
+  ordersCompleted: 0,
+  avgCheck: null,
+  onTimePct: null,
+  leadHoursAvg: null,
+  rewashPct: null,
+  cancelPct: null,
+  returningPct: null,
+  newCustomers: 0,
+  areaWashed: 0,
+  itemsWashed: 0,
+};
+const NO_LEADS: InsightsAreas['leads']['prev'] = {
+  requests: 0,
+  contacted: 0,
+  converted: 0,
+  lost: 0,
+  medianFirstContactMin: null,
+};
+
 
 function sales({ summary: c, previous: { summary: p } }: InsightsKpi): Draft {
   const main = metric('ordersCreated', 'count', c.ordersCreated, p.ordersCreated, true, 'ordersCreated');
@@ -227,6 +267,7 @@ function moneyArea({ summary: c, previous: { summary: p } }: InsightsKpi, areas:
   return {
     watch: [main],
     empty,
+    known: cur < 0 ? 'warn' : undefined,
     sentences,
     metrics: [
       metric('revenue', 'money', rev, prevRev, true, 'revenue'),
@@ -240,13 +281,18 @@ function moneyArea({ summary: c, previous: { summary: p } }: InsightsKpi, areas:
   };
 }
 
-function staff({ staff: { cur: c, prev: p } }: InsightsAreas): Draft {
+function staff({ staff: { cur: c, prev: p } }: InsightsAreas, compare: boolean): Draft {
   const a = c.attendance;
+  // Hech kim ishlamagan davrda «kechikish yo'q» maqtov emas.
+  const idle = !c.people && !a?.late && !a?.absent;
   // Bir-ikki marta farq tasodif: foizi katta bo'lsa ham hukm chiqarilmaydi.
   const attendance = (key: string, kind: AreaValue['kind'], cur: number, prev: number | null): AreaMetric => {
     const m = metric(key, kind, cur, prev, false);
-    const few = prev != null && Math.abs(cur - prev) < MIN_ATTENDANCE_GAP;
-    return few && m.change ? { ...m, change: { ...m.change, value: { ...m.change.value, good: null } } } : m;
+    if (prev == null || !m.change) return m;
+    const good = (value: boolean | null) => ({ ...m, change: { ...m.change!, value: { ...m.change!.value, good: value } } });
+    if (Math.abs(cur - prev) < MIN_ATTENDANCE_GAP) return good(null);
+    // Noldan oshganda foiz yo'q, lekin yomonlashgani aniq.
+    return prev === 0 && compare ? good(false) : m;
   };
   const marks = a
     ? [
@@ -257,13 +303,17 @@ function staff({ staff: { cur: c, prev: p } }: InsightsAreas): Draft {
   return {
     watch: marks,
     // Davomat yuritilmasa «yaxshi» deyishga asos yo'q.
-    empty: !a,
+    empty: !a || idle,
+    // Oldin ham, hozir ham bir-ikkita bo'lsa foiz yo'q, lekin bu «ma'lumot kam» emas.
+    known: a && ((!a.late && !a.absent) || (compare && marks.every((m) => m.change?.value.good !== false))) ? 'good' : undefined,
     sentences: [
-      !a
-        ? { key: 'staff.noAttendance', params: { people: c.people } }
-        : !a.late && !a.absent
-          ? { key: 'staff.fine', params: { people: c.people } }
-          : { key: 'staff.line', params: { late: a.late, absent: a.absent } },
+      idle
+        ? { key: 'staff.none' }
+        : !a
+          ? { key: 'staff.noAttendance', params: { people: c.people } }
+          : !a.late && !a.absent
+            ? { key: 'staff.fine', params: { people: c.people } }
+            : { key: 'staff.line', params: { late: a.late, absent: a.absent } },
     ],
     metrics: [
       metric('people', 'people', c.people, p.people),
@@ -274,19 +324,30 @@ function staff({ staff: { cur: c, prev: p } }: InsightsAreas): Draft {
 }
 
 /** `areas.money` yo'q bo'lsa (menejer) «Pul» chizilmaydi. */
-export function buildAreas(kpi: InsightsKpi, areas: InsightsAreas, findings: InsightFinding[]): AreaCard[] {
+export function buildAreas(rawKpi: InsightsKpi, rawAreas: InsightsAreas, findings: InsightFinding[]): AreaCard[] {
+  const compare = canCompare(rawKpi);
+  const kpi = compare ? rawKpi : { ...rawKpi, previous: { ...rawKpi.previous, summary: NO_SUMMARY } };
+  const areas: InsightsAreas = compare
+    ? rawAreas
+    : {
+        ...rawAreas,
+        leads: { ...rawAreas.leads, prev: NO_LEADS },
+        delivery: { ...rawAreas.delivery, prev: { visits: 0, onTime: 0, late: 0 } },
+        staff: { ...rawAreas.staff, prev: { people: 0, attendance: null } },
+        money: rawAreas.money && { ...rawAreas.money, shortage: { ...rawAreas.money.shortage, prev: 0 } },
+      };
   const drafts: Record<InsightAreaKey, Draft | null> = {
     sales: sales(kpi),
     leads: leads(areas),
     workshop: workshop(kpi),
     delivery: delivery(areas),
     money: areas.money ? moneyArea(kpi, areas.money) : null,
-    staff: staff(areas),
+    staff: staff(areas, compare),
   };
   return INSIGHT_AREAS.flatMap((key): AreaCard[] => {
     const draft = drafts[key];
     if (!draft) return [];
-    const { watch, empty, ...card } = draft;
+    const { watch, empty, known, ...card } = draft;
     const own = findings.filter((f) => areaOfFinding(f) === key);
     const has = (s: InsightFinding['severity']) => own.some((f) => f.severity === s);
     // Ochiq ogohlantirishi bor yo'nalish hech qachon yashil emas.
@@ -296,9 +357,14 @@ export function buildAreas(kpi: InsightsKpi, areas: InsightsAreas, findings: Ins
         ? 'warn'
         : empty
           ? 'none'
-          : watch.some((m) => m.change?.value.good === false)
-            ? 'warn'
-            : 'good';
+          : known
+            ? known
+            : watch.some((m) => m.change?.value.good === false)
+              ? 'warn'
+              : // Solishtirishga narsa bo'lmasa «yaxshi» — asossiz gap.
+                watch.every((m) => m.change?.value.pct == null)
+                ? 'none'
+                : 'good';
     return [{ key, state, ...card, findings: own, href: HREF[key] }];
   });
 }
@@ -317,7 +383,7 @@ export function firstActions(findings: InsightFinding[], count = 3): InsightFind
 }
 
 export type InsightsHeadline =
-  | { key: 'none' | 'allGood' | 'noProblems' }
+  | { key: 'none' | 'early' | 'allGood' | 'noProblems' }
   /** `problems` — ko'pi bilan ikki yo'nalishning eng og'ir muammosi (`checkId`). */
   | { key: 'up' | 'down' | 'problems'; problems: string[] };
 
@@ -334,7 +400,9 @@ export function insightsHeadline(cards: AreaCard[], findings: InsightFinding[]):
   const problems = [...byArea.values()].slice(0, 2);
   if (!problems.length) {
     if (cards.every((c) => c.state === 'none')) return { key: 'none' };
-    return { key: cards.some((c) => c.state === 'warn') ? 'noProblems' : 'allGood' };
+    if (cards.some((c) => c.state === 'warn')) return { key: 'noProblems' };
+    // Ko'pi baholanmagan bo'lsa «hammasi joyida» deyishga asos yo'q.
+    return { key: cards.filter((c) => c.state === 'none').length * 2 >= cards.length ? 'early' : 'allGood' };
   }
   const trend = cards.find((c) => c.key === 'sales')?.metrics[0]?.change?.value.good;
   // Buyurtma kamaygani muammolar orasida bo'lsa ikki marta aytilmaydi.

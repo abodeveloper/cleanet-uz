@@ -46,6 +46,7 @@ export { workshopBriefText } from './workshop-brief';
 export {
   areaOfFinding,
   buildAreas,
+  canCompare,
   firstActions,
   INSIGHT_AREAS,
   insightsHeadline,
