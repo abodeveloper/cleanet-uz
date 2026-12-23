@@ -2,36 +2,42 @@ import { useState } from 'react';
 import { ScanLine } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { HintTooltip } from '@/components/common';
+import { CustomerQrFoundDialog } from '@/components/customers/CustomerQrScanButton';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { canAccessRoute } from '@/lib/role-access';
-import { useCompanyBranding } from '@/modules/companies';
-import { useLabelLookup } from '@/modules/item-labels';
+import { isCustomerQr, useScanCustomerQr, type CustomerQrScan } from '@/modules/bonus';
+import { isLabelCode, useLabelLookup } from '@/modules/item-labels';
 import { useAuthStore } from '@/stores/auth-store';
 import { CameraScanDialog } from './CameraScanDialog';
 import { ItemFoundDialog } from './ItemFoundDialog';
+import { useHeaderScans } from './use-header-scans';
 
 /**
  * Sarlavhada: yorliqni skanerlab buyum HOZIR qayerda ekanini ko'rish
- * (`ItemFoundDialog`), keyin buyum yoki buyurtma sahifasiga o'tish.
+ * (`ItemFoundDialog`), keyin buyum yoki buyurtma sahifasiga o'tish. Telefonda
+ * mijozning «Bonus» QR'ini ham shu tugma o'qiydi (`useHeaderScans`).
  */
 export function ItemScanButton() {
   const { t } = useTranslation();
-  const { data: branding } = useCompanyBranding();
+  const { label, merged } = useHeaderScans();
+  const customerScan = useScanCustomerQr();
   const lookup = useLabelLookup();
   const navigate = useNavigate();
   const role = useAuthStore((s) => s.user?.role);
   const toWorkshopPage = canAccessRoute(role, '/workshop/items') && !canAccessRoute(role, '/orders/:orderId/items/:itemId');
   const [open, setOpen] = useState(false);
   const [foundId, setFoundId] = useState<string | null>(null);
-  if (branding?.itemLabelsEnabled !== true) return null;
+  const [customer, setCustomer] = useState<CustomerQrScan | null>(null);
+  if (!label) return null;
+  const title = t(merged ? 'itemLabels.scanAny' : 'itemLabels.find');
   return (
     <>
-      <HintTooltip label={t('itemLabels.find')} side="bottom">
+      <HintTooltip label={title} side="bottom">
         <Button
           variant="ghost"
           size="icon"
-          aria-label={t('itemLabels.find')}
+          aria-label={title}
           onClick={() => setOpen(true)}
         >
           <ScanLine />
@@ -40,9 +46,16 @@ export function ItemScanButton() {
       <CameraScanDialog
         open={open}
         single
-        title={t('itemLabels.find')}
+        title={title}
+        {...(merged ? { accept: (code: string) => isLabelCode(code) || isCustomerQr(code), notOursKey: 'itemLabels.notOurCode' } : {})}
         onClose={() => setOpen(false)}
         onSubmit={async (code, method) => {
+          if (merged && isCustomerQr(code)) {
+            const result = await customerScan.mutateAsync(code);
+            setOpen(false);
+            setCustomer(result);
+            return;
+          }
           const found = await lookup.mutateAsync({ code, method });
           setOpen(false);
           // Tsex xodimi va operatorga to'liq ma'lumot yopiq: oyna «topilmadi» deb qolardi.
@@ -56,6 +69,14 @@ export function ItemScanButton() {
         onClose={() => setFoundId(null)}
         onScanAgain={() => {
           setFoundId(null);
+          setOpen(true);
+        }}
+      />
+      <CustomerQrFoundDialog
+        data={customer}
+        onClose={() => setCustomer(null)}
+        onScanAgain={() => {
+          setCustomer(null);
           setOpen(true);
         }}
       />

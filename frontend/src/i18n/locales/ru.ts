@@ -680,7 +680,6 @@ export const ru: TranslationSchema = {
     },
     logout: 'Выйти',
     settings: 'Настройки',
-    more: 'Ещё',
     collapseSidebar: 'Свернуть боковую панель',
     expandSidebar: 'Развернуть боковую панель',
     superAdmin: 'Super Admin',
@@ -2620,6 +2619,8 @@ export const ru: TranslationSchema = {
     cameraError: "Камера не открылась. Разрешите доступ к камере в браузере или введите код с этикетки вручную.",
     cameraLast: "Считано: {{code}}",
     notOurLabel: "Этот QR-код — не бирка предмета",
+    notOurCode: "Это не бирка вещи и не код клиента",
+    scanAny: "Сканировать код",
     cameraDone: "Готово",
     review: {
       question: "Это предмет у вас в руках?",

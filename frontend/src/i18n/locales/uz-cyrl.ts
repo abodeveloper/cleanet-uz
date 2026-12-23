@@ -680,7 +680,6 @@ export const uzCyrl: TranslationSchema = {
     },
     logout: 'Чиқиш',
     settings: 'Созламалар',
-    more: 'Бошқа',
     collapseSidebar: 'Менюни йиғиш',
     expandSidebar: 'Менюни ёйиш',
     superAdmin: 'Платформа бошқарувчиси',
@@ -2620,6 +2619,8 @@ export const uzCyrl: TranslationSchema = {
     cameraError: "Камера очилмади. Браузерда камерага рухсат беринг ёки ёрлиқдаги кодни қўлда киритинг.",
     cameraLast: "Ўқилди: {{code}}",
     notOurLabel: "Бу QR код буюм ёрлиғи эмас",
+    notOurCode: "Бу QR код буюм ёрлиғи ҳам, мижоз коди ҳам эмас",
+    scanAny: "Кодни сканерлаш",
     cameraDone: "Тайёр",
     review: {
       question: "Қўлингиздаги буюм шуми?",

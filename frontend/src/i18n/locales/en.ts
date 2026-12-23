@@ -680,7 +680,6 @@ export const en: TranslationSchema = {
     },
     logout: 'Log out',
     settings: 'Settings',
-    more: 'More',
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
     superAdmin: 'Super Admin',
@@ -2620,6 +2619,8 @@ export const en: TranslationSchema = {
     cameraError: "The camera didn't open. Allow camera access in the browser or type the code from the label.",
     cameraLast: "Read: {{code}}",
     notOurLabel: "This QR code is not an item label",
+    notOurCode: "This is neither an item label nor a customer code",
+    scanAny: "Scan a code",
     cameraDone: "Done",
     review: {
       question: "Is this the item in your hands?",

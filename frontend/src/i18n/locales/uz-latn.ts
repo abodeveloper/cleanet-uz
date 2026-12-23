@@ -678,7 +678,6 @@ export const uzLatn = {
     },
     logout: 'Chiqish',
     settings: 'Sozlamalar',
-    more: 'Boshqa',
     collapseSidebar: 'Menyuni yig‘ish',
     expandSidebar: 'Menyuni yoyish',
     superAdmin: 'Platforma boshqaruvchisi',
@@ -2618,6 +2617,8 @@ export const uzLatn = {
     cameraError: "Kamera ochilmadi. Brauzerda kameraga ruxsat bering yoki yorliqdagi kodni qo‘lda kiriting.",
     cameraLast: "O‘qildi: {{code}}",
     notOurLabel: "Bu QR kod buyum yorlig‘i emas",
+    notOurCode: "Bu QR kod buyum yorlig‘i ham, mijoz kodi ham emas",
+    scanAny: "Kodni skanerlash",
     cameraDone: "Tayyor",
     review: {
       question: "Qo‘lingizdagi buyum shumi?",

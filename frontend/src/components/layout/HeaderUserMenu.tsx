@@ -46,7 +46,7 @@ function UserMenuTrigger({
   return (
     <Button
       variant="ghost"
-      className={cn('gap-2 rounded-md pl-1.5 pr-2', className)}
+      className={cn('gap-2 rounded-md pl-1.5 pr-2 max-sm:px-0.5', className)}
       {...props}
     >
       <UserAvatar
