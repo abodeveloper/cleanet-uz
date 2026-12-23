@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { PromotionsService } from '../promotions/promotions.service';
 import { join } from 'path';
 import { DataSource, In } from 'typeorm';
@@ -398,6 +399,15 @@ describe('doira va holat — ikki o‘q', () => {
       expect(new Set(all).size).toBe(5);
       // Operator belgisi: o'zining javob kutayotgani (1) + mas'ulsiz kutayotgan (1).
       expect(res.counts.badge).toBe(2);
+      expect(res.counts.start).toEqual({ scope: 'mine', view: 'waiting' });
+      // Murojaati yo'q operator — hech kim olmagan mijozda ochiladi.
+      expect(
+        await service.inboxCountsForTenant(randomUUID(), UserRole.OPERATOR),
+      ).toMatchObject({
+        badge: 1,
+        unownedWaiting: 1,
+        start: { scope: 'unowned', view: 'waiting' },
+      });
       // Rahbar belgisi: butun korxona — kutayotgan 2 + vaqti kelgan 1.
       expect(
         (await service.inboxCountsForTenant(op.id, UserRole.COMPANY_ADMIN))

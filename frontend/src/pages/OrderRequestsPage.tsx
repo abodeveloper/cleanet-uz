@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -102,6 +102,7 @@ import {
   INBOX_VIEWS,
   useClaimOrderRequest,
   useInbox,
+  useInboxCounts,
   useInstagramThread,
   useOrderRequestAssignees,
   useMarkOrderRequestCalling,
@@ -158,6 +159,16 @@ type T = (k: string, p?: Record<string, string | number>) => string;
 export function OrderRequestsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
+  // Menyudan ochilganda (manzilda tanlov yo'q) server aytgan joyga BIR MARTA
+  // o'tiladi va tanlov manzilga yoziladi: keyin operator murojaatni olsa ham
+  // ro'yxat o'zi boshqa bo'limga sakramaydi.
+  const bare = params.size === 0;
+  const landing = useInboxCounts(bare);
+  const start = bare ? landing.data?.start : undefined;
+  useEffect(() => {
+    if (start) setParams({ scope: start.scope, view: start.view }, { replace: true });
+  }, [start, setParams]);
+  const landingPending = bare && (landing.isPending || Boolean(start));
   const rawView = params.get("view");
   // Eski havolalar: `view=mine` → «Meniki», `view=open` → «Ishlanmoqda».
   const view: InboxView =
@@ -214,7 +225,7 @@ export function OrderRequestsPage() {
   );
   // Oldingi tab/doiraning qatorlari yangi tab ostida ko'rsatilmaydi — skelet;
   // sonlar esa (doira, holat, kanal) yangisi kelguncha joyida turadi.
-  const listLoading = isLoading || isPlaceholderData;
+  const listLoading = isLoading || isPlaceholderData || landingPending;
   const items = listLoading ? [] : (data?.items ?? []);
   const counts = data?.counts;
   const [quickOpen, setQuickOpen] = useState(false);
@@ -362,7 +373,9 @@ export function OrderRequestsPage() {
                       )}
                     >
                       <Icon className="size-4" />
-                      <span className="hidden sm:inline">
+                      {/* Telefonda tanlangan bo'lim nomi ko'rinadi — uchta
+                          belgining o'zi «qayerdaman?» ga javob bermaydi. */}
+                      <span className={cn(!active && "hidden sm:inline")}>
                         {t(`${K}.scope.${sc}`)}
                       </span>
                       <span

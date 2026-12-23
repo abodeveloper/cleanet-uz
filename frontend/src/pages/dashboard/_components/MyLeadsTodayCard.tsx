@@ -19,8 +19,11 @@ export function MyLeadsTodayCard() {
   const { t } = useTranslation();
   const today = useMyLeadResults(TODAY).data?.kpi;
   const month = useMyLeadResults(MONTH).data?.kpi;
-  const { rows, now, isLoading } = useMyTodo();
+  const { rows, now, isLoading, unownedWaiting } = useMyTodo();
   const waiting = rows.filter((r) => r.kind !== 'later');
+  // O'zida ish yo'q, lekin hech kim olmagan mijoz kutyapti — «kutayotgan mijoz
+  // yo'q» deyish menyudagi songa zid edi (2026-12-23).
+  const free = !isLoading && !waiting.length && unownedWaiting > 0;
   const oldest = waiting[0];
   const since = oldest ? myTodoSince(oldest) : null;
   const facts = [
@@ -45,15 +48,17 @@ export function MyLeadsTodayCard() {
         </dl>
         <div className="grid divide-divider border-t border-divider max-lg:divide-y lg:grid-cols-2 lg:divide-x">
           <RowLink
-            to="/my-work"
+            to={free ? '/order-requests' : '/my-work'}
             icon={Phone}
-            urgent={waiting.length > 0}
+            urgent={waiting.length > 0 || free}
             title={
               isLoading
                 ? t('common.loadingData')
                 : waiting.length
                   ? t(`${K}.waiting`, { count: waiting.length })
-                  : t(`${K}.nobody`)
+                  : free
+                    ? t(`${K}.free`, { count: unownedWaiting })
+                    : t(`${K}.nobody`)
             }
             text={
               oldest && since
@@ -61,7 +66,9 @@ export function MyLeadsTodayCard() {
                     name: requestDisplayName(oldest.item, t),
                     time: formatDurationMinutes(Math.max(1, Math.round((now - new Date(since).getTime()) / 60_000)), t),
                   })
-                : null
+                : free
+                  ? t(`${K}.freeHint`)
+                  : null
             }
           />
           <RowLink

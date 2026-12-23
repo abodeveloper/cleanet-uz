@@ -11728,6 +11728,8 @@ export const ru: TranslationSchema = {
       reply: 'ваш первый ответ',
       waiting: 'Вас ждут клиенты: {{count}}',
       nobody: 'Вас никто не ждёт',
+      free: "Ждут ответа: {{count}}",
+      freeHint: "Их ещё никто не взял. Возьмите и ответьте.",
       oldest: 'Дольше всех ждёт {{name}}, {{time}}',
       month: 'В этом месяце из {{contacted}} ваших обращений стали заказом {{converted}}',
       monthEmpty: 'В этом месяце вы ещё не брали обращений',

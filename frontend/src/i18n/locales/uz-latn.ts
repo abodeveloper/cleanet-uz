@@ -11785,6 +11785,8 @@ export const uzLatn = {
       reply: 'birinchi javobingiz',
       waiting: '{{count}} kishi sizni kutyapti',
       nobody: 'Sizni kutayotgan mijoz yo‘q',
+      free: "{{count}} ta mijoz javob kutyapti",
+      freeHint: "Ularni hali hech kim olmagan. Olib, javob bering.",
       oldest: 'Eng uzog‘i {{name}}, {{time}}',
       month: 'Shu oyda gaplashgan {{contacted}} ta murojaatingizdan {{converted}} tasi buyurtma bo‘ldi',
       monthEmpty: 'Shu oyda hali murojaat olmagansiz',

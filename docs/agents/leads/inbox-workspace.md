@@ -49,8 +49,12 @@ Not in the menu: the call log (`/follow-ups/logs`, on the customer card), `/conv
 (2026-11-21, owner: "menda 8 ta bor, lekin qaysi bosqichda bilmayman".)
 `request-inbox.ts`; `GET /order-requests/inbox?view=&channel=&q=`, counts `…/inbox/counts`.
 
-- **Scope — whose** (`INBOX_SCOPES`): Meniki · Mas'ulsiz · Hammasi. Operator default «Meniki»;
-  owner/manager «Hammasi»; the «Mas'ul» filter only in «Hammasi».
+- **Where the page opens** (2026-12-23, `inboxStart`, `counts.start`): on the work the menu number
+  counts. Operator: own waiting, own due, then unowned waiting; owner/manager: «Hammasi». Applied once,
+  only when the URL has no choice, then written to the URL so the list does not jump while working.
+  Before, the operator always landed on «Meniki» and saw «no one is waiting» under a menu number of 4.
+- **Scope — whose** (`INBOX_SCOPES`): Meniki · Mas'ulsiz · Hammasi. Without work the operator gets
+  «Meniki», owner/manager «Hammasi»; the «Mas'ul» filter only in «Hammasi».
 - **View — what to do** (`INBOX_VIEWS`: `waiting`, `due`, `later`, `ai`, `working`, `closed`).
   Open views do NOT overlap (`inboxViewWhere`, precedence order); counts are inside the scope
   and add up to the scope count. Legacy `?view=mine|open` links still parse

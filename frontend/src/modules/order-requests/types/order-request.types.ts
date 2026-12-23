@@ -241,6 +241,10 @@ export type InboxCounts = {
   channels: Record<InboxChannel, number>;
   /** Menyu belgisi — rolga qarab (operatorga o'ziniki va mas'ulsiz). */
   badge: number;
+  /** Hech kim olmagan, javob kutayotganlar. */
+  unownedWaiting?: number;
+  /** Sahifa shu yerda ochiladi — belgi sanagan ish ko'rinadigan joy. */
+  start?: { scope: InboxScope; view: InboxView };
 };
 
 /** Ro'yxat qatori: oddiy murojaat + ro'yxat qo'shimchasi. */

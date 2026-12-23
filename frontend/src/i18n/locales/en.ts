@@ -11721,6 +11721,8 @@ export const en: TranslationSchema = {
       reply: 'your first reply',
       waiting: '{{count}} customers are waiting for you',
       nobody: 'Nobody is waiting for you',
+      free: "{{count}} customers are waiting for a reply",
+      freeHint: "Nobody has taken them yet. Take one and reply.",
       oldest: 'Longest: {{name}}, {{time}}',
       month: 'This month {{converted}} of your {{contacted}} inquiries became orders',
       monthEmpty: 'You have taken no inquiries this month yet',
