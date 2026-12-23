@@ -29,8 +29,12 @@ are paid from ONE balance, so everything about SMS lives in ONE section (mock-up
     AND SMS together (owner: «hammasini bir yerdan boshqaramiz, SMS'ga kirmagan taqdirida ham»): two channel
     cards (Telegram: bot connected, active customers in the bot `overview().telegram`, free; SMS: switch,
     sent / free left / not sent + «nega?», as `StatusTile`s), then «Qaysi xabar qayerga ketadi» — a table by
-    stage: name, a real sample text (`customerTopicSmsSamples`), and switches under column heads written
-    ONCE («Telegram · tekin», «SMS · ≈ price»; per-row framed pills were rejected); then who gets SMS,
+    stage (`AutoMessagesTable`, owner picked it 2026-12-23): when it goes, a real sample text
+    (`customerTopicSmsSamples`), Telegram, SMS, each in its OWN column. Before, name, timing and sample were
+    three grey lines in one cell («hamma narsa aralashib ketibdi»). A channel that does not work shows its
+    switches OFF with the reason in the column head; the saved choice is kept. The one sentence above the
+    table follows the channel state (`messageRoute`). Rejected: a card per stage, a list with folded samples,
+    per-row framed pills. Then who gets SMS,
     the SMS name, the Kabinet link. «Sozlamalar → Mijozlarga xabarlar» is gone; `?tab=sms` redirects here.
     The topics table is saved WHOLE by the server, so this page and «Xodimlarga xabarlar» refetch it and
     replace only their own topics. «Sozlamalar → Obuna» is subscription only.
