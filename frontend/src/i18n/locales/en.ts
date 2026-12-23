@@ -6044,7 +6044,7 @@ export const en: TranslationSchema = {
           attention: '{{count}} days need attention',
           allGood: 'Everything is in order',
           ok: '{{ok}} of {{total}} days closed with no difference',
-          totals: 'Total shortage for the period is {{shortage}}, of which {{penalized}} was recovered from staff.',
+          totals: 'Total shortage for the period is {{shortage}}; {{penalized}} was recovered from staff.',
         },
         fact: {
           shortage: 'Unresolved shortage: {{amount}} ({{count}} days)',
@@ -6175,6 +6175,7 @@ export const en: TranslationSchema = {
         listTitle: 'Explained later',
         remaining: 'Unexplained difference',
         penaltyHint: 'A penalty of {{amount}} was recorded for this day — if the shortage is explained, remember to cancel it in the employee account.',
+        penaltyLeft: 'A penalty of {{amount}} was recorded for this day and is still in force. If the shortage is gone, cancel it in the employee account.',
         open: 'Correct a closed day',
         kind: { expense: 'Expense', salary: 'Paid to an employee' },
         item: { expense: 'Expense', salary: 'Paid to employee', void: 'Wrong entry cancelled' },

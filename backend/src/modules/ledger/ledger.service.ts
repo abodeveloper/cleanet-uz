@@ -501,7 +501,7 @@ export class LedgerService {
   ): Promise<void> {
     const record = await this.closedRecordAt(manager, companyId, placeId, at);
     if (record?.closedAt) {
-      const day = businessDayKeyOf(at).split('-').reverse().join('.');
+      const day = String(record.businessDate).slice(0, 10).split('-').reverse().join('.');
       throw new BadRequestException(
         `${day} kuni bu kassa yopilgan (pul ${businessTime(record.closedAt)} da sanalgan) — ` +
           'unga oddiy tahrir bilan tegib bo‘lmaydi. «Kunlik yopish» sahifasida shu kunni ' +
@@ -510,7 +510,14 @@ export class LedgerService {
     }
   }
 
-  /** Shu kassaning `at` vaqtini o'z ichiga olgan YOPILGAN kuni (sanoqdan oldin bo'lsa). */
+  /**
+   * `at` vaqtidagi pulni O'Z ICHIGA OLGAN birinchi sanoq (yopilgan kun).
+   *
+   * Faqat `at` kunining o'zi emas: 21-kun sanoqdan keyin yoki umuman
+   * yopilmagan kunga yozilgan chiqim 22-kun yopilgan bo'lsa ham o'tib ketar va
+   * 22-kunda SANALGAN pulni jimgina kamaytirardi (2026-12-23: kassir 654 000
+   * sanab yopgan, ertasi kun 646 000 dan boshlandi).
+   */
   async closedRecordAt(
     manager: EntityManager,
     companyId: string,
@@ -524,7 +531,7 @@ export class LedgerService {
       .createQueryBuilder(CashCloseRecord, 'r')
       .select(['r.id', 'r.closedAt', 'r.businessDate', 'r.placeId'])
       .where('r.company_id = :companyId', { companyId })
-      .andWhere('r.business_date = :day', { day: businessDayKeyOf(at) })
+      .andWhere('r.business_date >= :day', { day: businessDayKeyOf(at) })
       .andWhere('r.closed_at IS NOT NULL')
       .andWhere('r.closed_at >= :at', { at })
       .andWhere(
@@ -533,6 +540,7 @@ export class LedgerService {
           : 'r.place_id = :placeId',
         { placeId },
       )
+      .orderBy('r.businessDate', 'ASC')
       .getOne();
   }
 

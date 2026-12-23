@@ -35,6 +35,7 @@ import {
   Not,
   Repository,
 } from 'typeorm';
+import { assertMoneyNotInFuture } from '../../common/utils/money-date.util';
 import { TenantService } from '../../common/services/tenant.service';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import {
@@ -753,6 +754,7 @@ export class PayrollService {
         : false;
 
     const now = dto.recordedAt ? new Date(dto.recordedAt) : new Date();
+    assertMoneyNotInFuture(now);
     await this.periodLock.assertOpen(now, 'bonus/jarima');
 
     // Buyumga bog'langan jarima — yo'qotish ISHIGA ham bog'lanadi, aks holda
@@ -1277,6 +1279,7 @@ export class PayrollService {
     await this.assertPaymentTypeAllowed(worker, dto.type);
 
     let paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
+    assertMoneyNotInFuture(paidAt);
     await this.periodLock.assertOpen(paidAt, "xodim to'lovi");
     // «Yopilgan kunni tuzatish» (kassa-model.md, 4-qoida): o'sha kuni berilib,
     // yozilmay qolgan pul — o'sha kassaga, sanoqdan oldingi vaqt bilan; daftarda
@@ -1498,6 +1501,7 @@ export class PayrollService {
       // Joriy va (o'zgarsa) yangi sana yopilgan kunga tushmasin.
       await this.periodLock.assertOpen(payment.paidAt, "xodim to'lovi");
       if (dto.paidAt !== undefined) {
+        assertMoneyNotInFuture(new Date(dto.paidAt));
         await this.periodLock.assertOpen(new Date(dto.paidAt), "xodim to'lovi");
       }
 

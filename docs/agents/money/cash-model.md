@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/ledger/**`, `backend/src/modules/expenses/**`, `backend/src/modules/payments/**`, `backend/src/modules/reports/cash-close*`, `backend/src/common/settings/company-readiness.ts`
 Guard specs: `backend/src/modules/ledger/cash-scenarios.int.spec.ts`, `backend/src/modules/ledger/cash-integrity.spec.ts`, `backend/src/modules/expenses/expense-model.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-23
 
 This file is the SINGLE source of the cash rules. Other money docs link here and
 never restate a rule. Status: IN FORCE (introduced 2026-10-06; 2026-10-07 added
@@ -75,7 +75,13 @@ explains the surplus. Drawer cash does not change; profit-and-loss stays right. 
 unwritten INCOME (surplus) has no correction — its reason is the mandatory note at closing
 (the drawer does not know where money came from and does not guess). Plain edit/delete does
 not touch a closed day and redirects to this action. The days chain stays intact; «reopen only the last day» («faqat oxirgi kunni qayta ochish») is now rarely needed.
-- `LedgerService.post` → `assertCashDayOpen` rejects a cash entry dated BEFORE the count and redirects to the correction.
+- `LedgerService.post` → `assertCashDayOpen` rejects a cash entry dated BEFORE a count and redirects to the correction.
+  «Before a count» means ANY later count of that place, not only the count of the entry's own day (`closedRecordAt`,
+  2026-12-23): an expense dated the 21st, after that day's count, used to pass while the 22nd was already closed, and the
+  counted 654 000 of the 22nd silently became 646 000. The correction goes to the first count that saw the money.
+- Money is not given in the future: an expense, an employee payment or a bonus dated later than now is refused
+  (`assertMoneyNotInFuture`, 10 minutes for clock differences) — it would not leave today's drawer and the close would
+  show a shortage without a reason.
 - A later-written expense/salary is linked to the close: `expenses.cash_close_id`,
   `employee_payments.cash_close_id` (derive: Cr `CASH_OVER_SHORT`, cash untouched, explains the shortage).
 - A wrong expense voided in a closed day gets `voided_close_id` (the cash row stays; the
@@ -151,6 +157,8 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts`.
 | 23 | A payment arrived in the drawer after the shift was counted | Accept is rejected — recount |
 | 24 | Owner: "who took and gave how much today?" («bugun kim qancha oldi va berdi?») | «Kunlik yopish» → «Kim qancha» table |
 | 25 | An order with a cash advance is split into two (2026-12-23) | The money does not move: the drawer, the day and the cashier stay the same, only the entry is divided between the two orders ([split-and-repeat.md](../orders/split-and-repeat.md)) |
+| 26 | An expense is dated into a day before a closed day, after that day's own count or on a day never closed (2026-12-23) | Refused, sent to «Yopilgan kunni tuzatish» of the closed day that counted the money. Money given after the LAST count is written as usual and lowers the next morning's balance |
+| 27 | A cashier closes tomorrow, or types an expense with tomorrow's date (2026-12-23) | Refused |
 
 **Through the AI assistant (2026-12-07).** An expense, a debt payment or a pay link proposed by AI
 is executed by the SAME service as the screen (`AssistantMoneyActionsService`), so every rule and

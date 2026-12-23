@@ -61,7 +61,7 @@ function StripRow({ progress: p }: { progress: IncentiveProgress }) {
       </span>
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-medium">{p.name}</span>
+          <span className="min-w-0 text-sm font-medium">{p.name}</span>
           <span
             className={cn(
               'shrink-0 text-sm font-semibold tabular-nums',
@@ -77,7 +77,8 @@ function StripRow({ progress: p }: { progress: IncentiveProgress }) {
             style={{ width: `${Math.max(2, g.ratio * 100)}%` }}
           />
         </div>
-        <p className="truncate text-[11px] text-muted-foreground">
+        {/* Kesilmaydi: gapning oxiri — «yana 4 m²» — eng kerakli qismi. */}
+        <p className="text-xs text-muted-foreground">
           {g.next != null
             ? t(g.team ? 'myToday.goalTeam' : 'myToday.goalSelf', {
                 done: formatNumber(g.done),

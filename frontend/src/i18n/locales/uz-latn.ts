@@ -6060,7 +6060,7 @@ export const uzLatn = {
           attention: '{{count}} ta kun diqqat talab qiladi',
           allGood: 'Hammasi joyida',
           ok: '{{total}} kundan {{ok}} tasi hisobga mos yopilgan',
-          totals: 'Shu davrda jami {{shortage}} kamomad chiqqan, shundan {{penalized}} xodimlardan undirilgan.',
+          totals: 'Shu davrda jami {{shortage}} kamomad chiqqan, xodimlardan {{penalized}} undirilgan.',
         },
         fact: {
           shortage: 'Hal qilinmagan kamomad: {{amount}} ({{count}} kun)',
@@ -6192,6 +6192,7 @@ export const uzLatn = {
         listTitle: 'Keyin izohlandi',
         remaining: 'Izohlanmagan farq',
         penaltyHint: 'Bu kun uchun {{amount}} jarima yozilgan — kamomad izohlangan bo‘lsa, uni xodim hisobidan bekor qilishni unutmang.',
+        penaltyLeft: 'Bu kun uchun {{amount}} jarima yozilgan va u hali kuchda. Kamomad qolmagan bo‘lsa, uni xodim hisobidan bekor qiling.',
         open: 'Yopilgan kunni tuzatish',
         kind: { expense: 'Chiqim', salary: 'Xodimga berilgan pul' },
         item: { expense: 'Chiqim', salary: 'Xodimga berildi', void: 'Xato yozuv bekor qilindi' },

@@ -8,6 +8,7 @@ import {
   nextTier,
   reachedTier,
   versionForDay,
+  splitWhole,
 } from './incentive-math';
 
 /**
@@ -269,7 +270,7 @@ describe('rag‘bat — manba guardlari', () => {
 
   it('bekor qilish — mukofot yozuvi bekor qilinadi, ikki tomonlama', () => {
     // Rag'bat sahifasidan: mukofot ham bekor (o'chmaydi, cancelled_at).
-    expect(svc).toMatch(/where: \{ companyId, incentiveAwardId: award\.id \}/);
+    expect(svc).toMatch(/where: \{ companyId, incentiveAwardId: input\.id \}/);
     expect(svc).toContain('adj.cancelledAt = cancelledAt;');
     // Hisobdan «Bekor qilish»: rag'bat ham bekor.
     expect(payroll).toMatch(
@@ -301,5 +302,25 @@ describe('rag‘bat — manba guardlari', () => {
   it('bugundan pasaytirish — faqat bugungi tuzatish', () => {
     expect(svc).toContain('isVersionReduction(');
     expect(svc).toMatch(/reduces && !correction/);
+  });
+});
+
+describe('jamoa mukofoti butun so‘mda bo‘linadi', () => {
+  it.each([
+    [100_000, [1, 1, 1], [33_334, 33_333, 33_333]],
+    [100_000, [216, 156, 24], [54_545, 39_394, 6_061]],
+    [100_000, [36, 24], [60_000, 40_000]],
+    [0, [1, 2], [0, 0]],
+  ])('%i → %j', (pot, weights, expected) => {
+    const parts = splitWhole(pot, weights);
+    expect(parts).toEqual(expected);
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(pot);
+  });
+
+  it('har qanday ulushda yig‘indi mukofotga teng', () => {
+    for (let n = 1; n < 40; n += 1) {
+      const weights = Array.from({ length: n }, (_, i) => 1 + ((i * 7.31) % 13));
+      expect(splitWhole(99_999, weights).reduce((a, b) => a + b, 0)).toBe(99_999);
+    }
   });
 });

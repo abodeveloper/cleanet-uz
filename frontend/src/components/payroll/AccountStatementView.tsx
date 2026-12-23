@@ -423,7 +423,8 @@ export function AccountStatementView({
                     rule: x.rule,
                     tier: formatNumber(x.tier),
                   })
-                : (row.note ?? ''),
+                : // 2026-12-23 gacha yozilgan izohlarda ajratuvchi « | » edi.
+                  (row.note ?? '').replaceAll(' | ', ', '),
             noteSummary: false,
             details: [],
           };

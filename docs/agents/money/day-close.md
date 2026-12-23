@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/reports/cash-close*.ts`, `backend/src/modules/reports/payment-source.ts`, `backend/src/common/services/period-lock.service.ts`, `backend/src/entities/cash-close-record.entity.ts`, `frontend/src/pages/finance/CashClosePage.tsx`, `frontend/src/modules/reports/close-day-verdict.ts`
 Guard specs: `backend/src/modules/reports/cash-close-shortage.spec.ts`, `backend/src/modules/ledger/cash-close-difference.spec.ts`, `frontend/src/modules/reports/close-day-verdict.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-23
 
 Day close = «Kunlik yopish» (`modules/reports/cash-close.service.ts`). The cash rules
 (closed-day correction, shift handover, shortage owner) are in [cash-model.md](cash-model.md);
@@ -47,6 +47,11 @@ closed the earlier one cannot be closed (`laterClosedDate`; `save()` and `reopen
 `canReopen` and `laterClosedDate`).
 A reopened day is counted AFRESH: `reopen()` clears the count (`counted_cash` = `null`, migration `1792490000000`) — otherwise the old
 count would be compared with the new books and show a false «surplus».
+- A day that has not come yet cannot be closed (`assertDayStarted`, 2026-12-23): closing tomorrow locked today, because
+  «a later day is closed». A date that is not in the calendar gets a clear refusal, not «Ichki server xatosi».
+- Closing and reopening one place wait for each other (`lockPlace`): the lock is per PLACE, not per day, because days are a chain.
+- Reopening does not cancel a penalty written for that day's shortage — that is the owner's decision. If the shortage is gone and the
+  penalty is still in force, the owner sees a warning on the day page (`penaltyLeft`, 2026-12-23).
 - Evidence for the chain rule: earlier any past day could be reopened and closed with another sum, so the «kun boshidagi pul» («money at the start of the day») of later closed days shifted and their differences became false — the owner noticed it himself.
 
 ## Staff-held money is SEPARATE
