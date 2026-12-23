@@ -3097,16 +3097,26 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     expect(line.doneToday).toEqual(board.doneToday);
     expect(line.oldest.wash_queue).toBe(board.oldest.wash_queue);
     expect(line.mine).toEqual(['wash_queue', 'pack_queue']);
+    // Bosh sahifadagi «sizni N ta … kutyapti» navbat sahifasidagi sondan.
+    expect(line.todo.find((x) => x.job === 'wash')?.count).toBe(
+      board.steps.wash_queue,
+    );
 
     // Buyurtma butun ko'rinadi, lekin faqat o'z buyumi uni kutyapti.
     const order = home.orders.find((o) => o.orderId === chair.orderId)!;
     const part = (id: string) => order.items.find((i) => i.itemId === id);
     expect(order.items).toHaveLength(2);
     expect(part(chair.id)).toMatchObject({ mine: 'todo', ready: false });
-    expect(part(carpet.id)).toMatchObject({ mine: null, step: 'wash_queue' });
+    expect(part(carpet.id)).toMatchObject({
+      mine: null,
+      step: 'wash_queue',
+      lineId: rotor,
+    });
 
     expect(home.team.map((m) => m.id)).not.toContain(NODIRA);
-    expect(home.team.find((m) => m.id === WASHER_ID)?.doing).toBeNull();
+    const mate = home.team.find((m) => m.id === WASHER_ID);
+    expect(mate?.jobs).toEqual([]);
+    expect(mate?.lineIds).toContain(soft);
 
     await items.update(chair.id, {
       itemStatus: S.WASHING,
@@ -3115,14 +3125,17 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
     });
     await items.update(carpet.id, { itemStatus: S.IN_STORAGE });
     const later = await mine();
-    expect(later.team.find((m) => m.id === WASHER_ID)?.doing).toEqual({
-      job: 'wash',
-      workName: null,
-      kindName: expect.any(String) as string,
-      shortId: chair.shortId,
-      lineName: 'Nozik',
-      count: 1,
-    });
+    expect(later.team.find((m) => m.id === WASHER_ID)?.jobs).toEqual([
+      {
+        lineId: soft,
+        job: 'wash',
+        workName: null,
+        kindName: expect.any(String) as string,
+        shortId: chair.shortId,
+        lineName: 'Nozik',
+        count: 1,
+      },
+    ]);
     const moved = later.orders.find((o) => o.orderId === chair.orderId)!;
     expect(moved.ready).toBe(1);
     expect(moved.items.map((i) => i.mine)).toEqual([null, null]);
@@ -4327,6 +4340,26 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
         'pack',
       ]);
       expect(own[0].waiting).toBeGreaterThan(0);
+      // «Asosiy»da har ish o'z kartasida: kutayotgani menyudagi son bilan bir xil.
+      const ops = new OperationsService(
+        ds.getRepository(Order),
+        ds.getRepository(OrderItem),
+        ds.getRepository(User),
+        new TenantService(),
+      );
+      const [main] = (await asUser(nodira, () => ops.getMyWorkshop(nodira)))
+        .lines;
+      const shake = main.works.find((w) => w.stepKey === 'work:chang qoqish');
+      expect(shake).toMatchObject({
+        beforeWash: true,
+        mine: true,
+        waiting: own[0].waiting,
+        active: own[0].active,
+      });
+      expect(shake?.kinds.length).toBeGreaterThan(0);
+      expect(main.todo.map((x) => [x.stepKey, x.count])).toEqual(
+        own.filter((x) => x.waiting).map((x) => [x.key, x.waiting]),
+      );
       // Dazmol Nodiraga biriktirilgan — boshqalarda bu bosqich yo'q.
       expect((await steps(vali)).map((x) => x.key)).toEqual([
         'work:tugma qadash',

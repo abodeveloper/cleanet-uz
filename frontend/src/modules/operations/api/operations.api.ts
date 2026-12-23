@@ -540,24 +540,27 @@ export type WorkshopReport = {
   refreshedAt: string;
 };
 
-/** Xodim bosh sahifasi: o'z bo'limlari. Narx, telefon va hamkasb vaqti serverdan kelmaydi. */
+/** Xodimning o'z bo'limlari: bosh sahifa va bo'limning «Asosiy»si. Narx, telefon va hamkasb vaqti serverdan kelmaydi. */
 export type MyWorkshopLine = {
   id: string;
   name: string | null;
   /** Shu xodimga berilgan bosqichlar. */
   mine: ItemStep[];
+  /** Aynan shu xodimni kutayotgan ishlar: «4 ta yuvish, 1 ta dazmol». */
+  todo: { job: SignalJob['job']; stepKey: string; workName: string | null; count: number }[];
   steps: Record<ItemStep, number>;
   oldest: Partial<Record<ItemStep, number>>;
   late: Partial<Record<ItemStep, number>>;
   drying: { soon: number; nextMinutes: number | null };
   doneToday: { wash: number; pack: number };
-  hasWork: boolean;
-  works: { name: string; stepKey: string }[];
+  works: { name: string; stepKey: string; beforeWash: boolean; mine: boolean; kinds: string[]; waiting: number; active: number }[];
   waiting: { job: SignalJob['job']; workName: string | null; kindName: string; count: number }[];
 };
 
 export type MyWorkshopItem = {
   itemId: string;
+  lineId: string;
+  lineName: string | null;
   kindName: string;
   itemKind: string | null;
   ready: boolean;
@@ -587,15 +590,18 @@ export type MyWorkshop = {
     id: string;
     name: string;
     avatarUrl: string | null;
-    /** `null` — hozir bo'sh. */
-    doing: {
+    /** Shu xodimning qaysi bo'limlarida hamkasb. */
+    lineIds: string[];
+    /** Bo'lim bo'yicha; bo'sh ro'yxat — hozir bo'sh. */
+    jobs: {
+      lineId: string;
       job: 'wash' | 'pack' | 'work';
       workName: string | null;
       kindName: string;
       shortId: string;
       lineName: string | null;
       count: number;
-    } | null;
+    }[];
   }[];
 };
 

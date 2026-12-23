@@ -125,9 +125,9 @@ export function ItemFoundDialog({
                     <span className="text-muted-foreground/70">№</span> {item.shortId}
                   </p>
                   {name || measure ? (
-                    <p className="mt-1.5 truncate text-sm text-muted-foreground">
+                    <p className="mt-1.5 flex flex-wrap gap-x-2 text-sm text-muted-foreground">
                       <span className="font-medium text-foreground">{name}</span>
-                      {measure ? <span className={name ? 'ml-2' : undefined}>{measure}</span> : null}
+                      {measure ? <span className="whitespace-nowrap">{measure}</span> : null}
                     </p>
                   ) : null}
                 </div>

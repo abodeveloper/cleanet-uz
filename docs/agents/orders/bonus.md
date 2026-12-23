@@ -127,7 +127,7 @@ The owner asked for «a separate place for bonuses» and «a QR to show». Built
   after an inline QR was built first: every loyalty app shows the code on tap.
 - **QR identifies, it does not pay.** The bonus still applies to the order by
   itself (decision above). The QR lets reception find the customer without
-  asking a phone number: staff header button `CustomerQrScanButton` (camera or
+  asking a phone number: staff header button `CustomerQrScanButton`, on phone joined with the label scanner (`useHeaderScans`) (camera or
   USB scanner, `CameraScanDialog` with `accept={isCustomerQr}`) → customer,
   bonus, waiting gift, open orders (`CustomerGiftsService.scan`, `GET
   /bonus/scan`, roles as in `CustomersController`). Rejected: «bonus only when

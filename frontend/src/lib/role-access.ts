@@ -703,7 +703,7 @@ const LINE_STEP_ICON = { wash: Droplets, pack: Package, work: Shirt } as const;
 const lineStepPath = (lineId: string, key: string) => `/workshop/line/${lineId}/${encodeURIComponent(key)}`;
 
 /**
- * Bo'lim sahifalari: ofisga «Asosiy», so'ng «Yuvish», «Qadoqlash». Qo'shimcha
+ * Bo'lim sahifalari: «Asosiy», so'ng «Yuvish», «Qadoqlash». Qo'shimcha
  * ish («Dazmol») ofis menyusida YO'Q — u bitta buyum turining ishi, menyuda
  * tursa bo'limdagi hamma buyumning bosqichidek o'qilardi; unga «Asosiy»dan
  * o'tiladi. Xodimda — ruxsati bori (egasi, 2026-12-15).
@@ -717,10 +717,8 @@ function workshopLinePages(line: NavLine, office: boolean): NavItem[] {
     count: step.waiting + step.active,
   }));
   // Bir nechta ish qiladigan xodim: qaysi ishdaligidan qat'i nazar qo'lidagisi.
-  if (!office) {
-    return steps.length > 1
-      ? [{ to: lineStepPath(line.id, 'hand'), labelKey: 'linePage.hand', icon: Hand, count: line.hand }, ...steps]
-      : steps;
+  if (!office && steps.length > 1) {
+    steps.unshift({ to: lineStepPath(line.id, 'hand'), labelKey: 'linePage.hand', icon: Hand, count: line.hand });
   }
   return [
     {
@@ -748,12 +746,11 @@ function officeLineItems(lines: NavLine[]): NavItem[] {
 }
 
 /**
- * Bitta bo'limda bitta ishi bor xodimda shu ishning o'zi turadi. Ishi ko'p bo'lsa
- * telefonning pastki panelida faqat bo'lim: «Qo'limda» bilan to'rtta band u yerga
- * sig'maydi, ular sahifa tepasidagi qatorda (maket `2026-12-20-sex-3`).
+ * Har bo'lim guruh bo'lib turadi, bitta ishi borida ham: «Asosiy» hammasida bor
+ * (egasi, 2026-12-23). Telefonning pastki panelida faqat bo'lim — ishlari sahifa
+ * tepasidagi qatorda (maket `2026-12-20-sex-3`).
  */
 function workerLineItems(lines: NavLine[]): NavEntry[] {
-  if (lines.length === 1 && lines[0]!.steps.length === 1) return workshopLinePages(lines[0]!, false);
   const title = (line: NavLine) => (line.id === 'all' ? { labelKey: 'nav.operations' } : lineTitle(line));
   return lines.map((line) => ({
     ...title(line),
@@ -823,7 +820,7 @@ function workshopNavGroup(
   }
   if (children.length === 0) return [];
   // Bo'limsiz korxonada xodimning o'z ishlari ham «Tsex» deb turadi (`workerLineItems`).
-  const own = !canAccessOperationsBoards(role) && flags?.workshopLines?.some((l) => l.id === 'all' && l.steps.length > 1);
+  const own = !canAccessOperationsBoards(role) && flags?.workshopLines?.some((l) => l.id === 'all');
   return [{ labelKey: own ? 'nav.workshopWhole' : 'nav.operations', icon: Factory, children }];
 }
 
