@@ -143,7 +143,7 @@ import {
 } from "@/components/settings/WorkRulesSections";
 import { ManagerPermissionsCard } from "@/components/settings/ManagerPermissionsCard";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
-import { ReadinessCard } from "@/components/readiness/ReadinessCard";
+import { ReadinessLine } from "@/components/readiness/ReadinessCard";
 import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
 import { CustomerContactCard } from "@/components/settings/CustomerContactCard";
 import { useSettingsSaveProblem } from "@/components/settings/settings-save-problem";
@@ -807,7 +807,7 @@ export function SettingsPage() {
       />
 
       {/* Sidebar badge'i shu yerga olib keladi — nima sozlanmagani ko'rinsin. */}
-      {isCompanyAdmin && !isPersonalTab && <ReadinessCard />}
+      {isCompanyAdmin && !isPersonalTab && <ReadinessLine />}
 
       <Tabs
         value={tab}

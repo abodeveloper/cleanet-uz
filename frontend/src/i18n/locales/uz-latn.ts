@@ -5662,17 +5662,34 @@ export const uzLatn = {
     loadFailedHint: 'Server kutilmagan javob qaytardi. Sahifani yangilang; takrorlansa, administratorga ayting.',
     retry: 'Qayta urinish',
     title: 'Ishga tayyorlik',
-    subtitle: 'Quyidagilar kiritilmaguncha ba’zi raqamlar noto‘g‘ri chiqadi',
-    subtitleBlocked: '{{count}} ta band sozlanmaguncha tizim o‘sha joyda ishni to‘xtatadi',
+    showOptional: 'Yana {{count}} ta qo‘shimcha imkoniyat',
+    noCashier: 'Kassir yo‘q',
     progress: '{{done}} / {{total}} tayyor',
-    showDone: 'Bajarilganlar ({{count}})',
-    level: {
-      blocker: 'ishni to‘xtatadi',
-      review: 'Ma’lumot yetishmaydi',
-      optional: 'Qo‘shimcha',
+    showDone: 'Tayyor bo‘lganlari ({{count}})',
+    summary: {
+      missing: '{{count}} ta narsa kiritilmagan. Shularsiz ba’zi raqamlar noto‘g‘ri chiqadi.',
+      blocked: '{{count}} ta narsa ishni to‘xtatib turibdi.',
+      both: '{{count}} ta narsa ishni to‘xtatib turibdi, yana {{missing}} ta narsa kiritilmagan.',
+    },
+    line: {
+      missing: '{{count}} ta narsa kiritilmagan',
+      blocked: '{{count}} ta narsa ishni to‘xtatib turibdi',
+      cashier: 'kassir yo‘q, ish to‘xtab turibdi',
+      services: 'narxli xizmat yo‘q, buyurtma ochilmaydi',
+      pay_plans: 'ish haqi belgilanmagan xodim ish boshlay olmaydi',
+      service_rates: 'tarifi yo‘q xizmatda ish boshlanmaydi',
+    },
+    why: {
+      cashier: 'Pul qabul qilib bo‘lmaydi: uni faqat kassir oladi va kassani u yopadi.',
+      services: 'Shu turdagi buyurtma ochilmaydi.',
+      pay_plans: 'Ish haqi belgilanmagan xodim ishni boshlay olmaydi.',
+      service_rates: 'Tarifi yo‘q xizmatda ish boshlanmaydi.',
     },
     actions: {
       open: 'Sozlash',
+      expand: 'Ko‘rsatish',
+      collapse: 'Yig‘ish',
+      addCashier: 'Kassir qo‘shish',
     },
     places: {
       cash_drawer: 'Asosiy kassa',
@@ -5693,8 +5710,9 @@ export const uzLatn = {
       services: 'Tarifsiz: {{list}}',
       more: '{{list}} va yana {{count}} ta',
       cashboxes: '{{count}} ta kassada kiritilmagan',
-      places: 'Kiritilmagan: {{list}}',
-      profile: 'Kiritilmagan: {{list}}',
+      places: '{{list}} uchun kiritilmagan',
+      profile: '{{list}} kiritilmagan',
+      and: 'va',
     },
     items: {
       services: {
@@ -5727,7 +5745,7 @@ export const uzLatn = {
       },
       workshop_location: {
         title: 'Tsex xaritadagi joyi',
-        hint: 'Haydovchi reysi tsexdan hisoblanadi, mijoz botida va mijozlar xaritasida tsex ko‘rinadi.',
+        hint: 'Haydovchi reysi tsexdan hisoblanadi.',
       },
       click: {
         title: 'Click onlayn to‘lov',
@@ -6536,6 +6554,7 @@ export const uzLatn = {
       description: '«{{place}}» da tizimni ishlata boshlagan paytda bo‘lgan pul. Bu daromad emas — hisob to‘g‘ri nuqtadan boshlanishi uchun kerak.',
       amount: 'Summa',
       hint: 'Keyin tuzatsangiz, eski yozuv bekor qilinib yangisi yoziladi. 0 kiritsangiz — olib tashlanadi.',
+      hintFirst: 'Kassada pul bo‘lmagan bo‘lsa, 0 so‘m deb saqlang.',
       toast: 'Boshlang‘ich qoldiq saqlandi',
     },
     title: 'Kassalar',

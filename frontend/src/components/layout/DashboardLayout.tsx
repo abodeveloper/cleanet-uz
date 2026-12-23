@@ -17,6 +17,7 @@ import {
   PanelLeft,
   Sparkles,
 } from 'lucide-react';
+import { useFocusTarget } from '@/hooks/useFocusTarget';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -598,6 +599,7 @@ function SidebarBody({
 }
 
 export function DashboardLayout() {
+  useFocusTarget();
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();

@@ -102,8 +102,14 @@ saving) sets the mark — «0 so'm» is a conscious decision too. Migration
 `1792460000000-CompanyReadiness` marks existing plans «configured» (a running company must not
 stop).
 
-**The owner checklist** (`GET /readiness`, owner only, READ-only; web dashboard and the top of
-«Sozlamalar», `ReadinessCard`, disappears when all is ready). Keys and levels live in
+**The owner checklist** (`GET /readiness`, owner only, READ-only; disappears when all is ready):
+the full list is on the web dashboard (`ReadinessCard`), the top of «Sozlamalar» has ONE line that
+opens it in place (`ReadinessLine`, owner approved the mockup 2026-12-23). The full card on every
+settings page was rejected: on a phone it was taller than the screen. A row says what is missing;
+only a blocker also says why; optional and finished items are folded. «Sozlash» leads to the exact
+place (`readinessHref`): `?focus=` scrolls to a field and marks it (`useFocusTarget`), `?add=` /
+`?opening=` open the dialog (`useUrlAction`) — before that the button on the company page reopened
+the same page, and the opening-money action was hidden in a menu of another page. Keys and levels live in
 `READINESS_KEYS` / `buildReadiness`; three levels:
 - `blocker` — the blocks above. `cashier` IS a blocker: only the cashier accepts money, so a company
   with no cashier has nobody to take driver money or office payments (see the cash model doc, rule

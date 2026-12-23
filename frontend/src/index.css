@@ -860,3 +860,15 @@ body {
     transform: scale(1.15);
   }
 }
+
+/* `?focus=` olib kelgan maydon (`useFocusTarget`) — bir necha soniya. */
+[data-focus-hit] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+/* Jadval qatorida chegara ko'rinmaydi — kataklar bo'yaladi. */
+tr[data-focus-hit] > td {
+  background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+}
