@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Link2, MessageSquare, MessagesSquare, Send, TriangleAlert, Type, Users, type LucideIcon } from 'lucide-react';
+import { Link2, MessageSquare, Send, TriangleAlert, Type, Users, type LucideIcon } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { formatMoney, formatNumber } from '@/lib/number-format';
+import { AutoMessagesTable, type AutoMessage } from './AutoMessagesTable';
+import { MESSAGE_STAGES, messageRoute, NAMED_MESSAGES, type MessageStageKey } from './auto-messages';
 import { KabinetLinkRow } from './KabinetLinkRow';
 import { ChoiceRow, InfoCallout, LoadingState, StatusTile, UnsavedChangesBar, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -28,16 +30,6 @@ const A = 'smsSection.auto';
 /** «Kirish kodlari» o'chiq bo'lsa yuboriladigan guruhlar (qolgan uchtasi doim yoqiq). */
 const GROUPS_WITHOUT_CODES = ['order', 'schedule', 'money'];
 const REASONS = ['opted_out', 'failed', 'no_balance', 'limit', 'not_configured'] as const;
-
-/**
- * Bosqichlar — rahbar xabarni buyurtma yo'lida qidiradi. Ro'yxatda yo'q yangi
- * mavzu oxirgi bosqichga tushadi (yo'qolmaydi).
- */
-const STAGES: { key: string; topics: string[] }[] = [
-  { key: 'pickup', topics: ['customer_pickup', 'customer_onsite_visit'] },
-  { key: 'delivery', topics: ['customer_delivery', 'customer_ready'] },
-  { key: 'money', topics: ['customer_debt', 'customer_status'] },
-];
 
 type Channel = 'telegram' | 'sms';
 type Prefs = Record<string, Partial<Record<Channel, boolean>>>;
@@ -131,17 +123,48 @@ export function CustomerMessagesTab() {
     appToast.success('notificationSettings.saved');
   };
 
-  const known = new Set(STAGES.flatMap((s) => s.topics));
-  const stages = STAGES.map((s) => ({
-    key: s.key,
-    topics: s.topics
-      .map((k) => customerTopics.find((tp) => tp.key === k))
-      .filter((tp): tp is NotificationTopicSetting => Boolean(tp)),
-  }));
-  const rest = customerTopics.filter((tp) => !known.has(tp.key));
-  if (rest.length) stages[stages.length - 1].topics.push(...rest);
   const toggle = (key: string, ch: Channel, v: boolean) =>
     setPrefs((p) => ({ ...p, [key]: { ...p[key], [ch]: v } }));
+  // Eski serverda `telegram` yo'q — bot holati noma'lum, ustun ishlaydi deb turadi.
+  const botOn = data.telegram?.botConnected ?? true;
+  const channel = (tp: NotificationTopicSetting, ch: Channel) =>
+    tp.channels.includes(ch)
+      ? { checked: prefs[tp.key]?.[ch] ?? true, onChange: (v: boolean) => toggle(tp.key, ch, v) }
+      : null;
+  const message = (tp: NotificationTopicSetting): AutoMessage => {
+    const named = NAMED_MESSAGES.includes(tp.key);
+    return {
+      key: tp.key,
+      title: t(named ? `${A}.messages.${tp.key}.title` : `notificationSettings.topics.${tp.key}`),
+      when: named ? t(`${A}.messages.${tp.key}.when`) : null,
+      sample: data.samples?.[tp.key],
+      telegram: channel(tp, 'telegram'),
+      sms: channel(tp, 'sms'),
+    };
+  };
+  const rest = customerTopics.filter((tp) => !NAMED_MESSAGES.includes(tp.key));
+  const stages: { key: MessageStageKey; messages: AutoMessage[] }[] = [
+    ...MESSAGE_STAGES.map((s, i) => ({
+      key: s.key,
+      messages: [
+        ...s.topics.flatMap((k) => customerTopics.filter((tp) => tp.key === k)),
+        ...(i === MESSAGE_STAGES.length - 1 ? rest : []),
+      ].map(message),
+    })).filter((s) => s.messages.length > 0),
+    {
+      key: 'login',
+      messages: [
+        {
+          key: 'codes',
+          title: t(`${A}.messages.codes.title`),
+          when: t(`${A}.messages.codes.when`),
+          note: t(`${A}.codeNote`),
+          telegram: { text: t(`${A}.telegram.always`) },
+          sms: { checked: codes, onChange: setCodes },
+        },
+      ],
+    },
+  ];
 
   // Sabab bor holatlar — gap kartalar ustida (o'chirgich ishlamaydi yoki SMS ketmaydi).
   const blockKey =
@@ -165,66 +188,13 @@ export function CustomerMessagesTab() {
       {/* Kanal holati — «Hisob» dagi kartalar bilan bir xil (`StatusTile`). */}
       <ChannelTiles data={data} on={on} blocked={blocked} onToggle={setEnabled} />
 
-      <Card>
-        <SectionHeader icon={MessagesSquare} title={t(`${A}.tableTitle`)} description={t(`${A}.tableHint`)} />
-        <CardContent className="pt-0">
-          {/* Kanal nomi va narxi ustun boshida BIR MARTA (owner 2026-12-06: har
-              qatordagi ramkali «Telegram tekin / SMS ≈ narx» tugmalari xunuk edi). */}
-          <div className="sticky top-0 z-10 grid grid-cols-2 items-end gap-3 border-b border-border/60 bg-card pb-2 pt-1 text-xs font-medium text-muted-foreground sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-            <span className="max-sm:hidden">{t(`${A}.colMessage`)}</span>
-            <span className="sm:text-center">
-              <span className="block text-foreground">Telegram</span>
-              {t(`${A}.telegram.free`)}
-            </span>
-            <span className="sm:text-center">
-              <span className="block text-foreground">SMS</span>
-              {price ? `≈ ${formatMoney(price)}` : ''}
-            </span>
-          </div>
-          {stages
-            .filter((s) => s.topics.length > 0)
-            .map((s) => (
-              <div key={s.key}>
-                <p className="pb-1.5 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t(`${A}.stages.${s.key}`)}
-                </p>
-                <ul className="divide-y divide-border/60">
-                  {s.topics.map((tp) => (
-                    <MessageRow
-                      key={tp.key}
-                      title={t(`notificationSettings.topics.${tp.key}`)}
-                      hint={t(`${M}.channels.topicHints.${tp.key}`)}
-                      sample={data.samples?.[tp.key]}
-                      telegram={
-                        tp.channels.includes('telegram')
-                          ? { checked: prefs[tp.key]?.telegram ?? true, onChange: (v) => toggle(tp.key, 'telegram', v) }
-                          : null
-                      }
-                      sms={
-                        tp.channels.includes('sms')
-                          ? { checked: prefs[tp.key]?.sms ?? true, disabled: !on, onChange: (v) => toggle(tp.key, 'sms', v) }
-                          : null
-                      }
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          <p className="pb-1.5 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t(`${A}.stages.login`)}
-          </p>
-          <ul>
-            <MessageRow
-              title={t(`${M}.channels.codes`)}
-              hint={t(`${M}.channels.codesHint`)}
-              telegram={null}
-              telegramNote={t(`${M}.channels.codesTelegram`)}
-              sms={{ checked: codes, disabled: !on, onChange: setCodes }}
-            />
-          </ul>
-          {!on && <p className="pt-3 text-xs text-muted-foreground">{t(`${M}.channels.smsOffHint`)}</p>}
-        </CardContent>
-      </Card>
+      <AutoMessagesTable
+        route={messageRoute(botOn, on, alsoTelegram)}
+        stages={stages}
+        telegramOn={botOn}
+        smsOn={on}
+        smsPrice={price ? `≈ ${formatMoney(price)}` : null}
+      />
 
       {on && (data.alsoTelegram !== undefined || data.smsName !== undefined) ? (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -387,61 +357,6 @@ function ChannelTiles({
         </Card>
       ) : null}
     </>
-  );
-}
-
-type Toggle = { checked: boolean; disabled?: boolean; onChange: (v: boolean) => void };
-
-/**
- * Bitta xabar: nomi, qachon ketadi, mijoz nima o'qiydi; ustunlarda ikki o'chirgich.
- * Telefonda matn to'liq enda, o'chirgichlar ostida o'z kanali nomi bilan: uch
- * ustun matnga 46px qoldirib, har so'zni alohida qatorga tushirardi.
- */
-function MessageRow({
-  title,
-  hint,
-  sample,
-  telegram,
-  telegramNote,
-  sms,
-}: {
-  title: string;
-  hint: string;
-  sample?: string;
-  telegram: Toggle | null;
-  telegramNote?: string;
-  sms: Toggle | null;
-}) {
-  return (
-    <li className="grid grid-cols-2 items-center gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-      <div className="min-w-0 max-sm:col-span-2">
-        <p className="text-sm font-medium">{title}</p>
-        <p className="text-xs text-muted-foreground">{hint}</p>
-        {sample ? (
-          <p className="mt-1 max-w-2xl text-xs italic leading-relaxed text-muted-foreground/90">«{sample}»</p>
-        ) : null}
-      </div>
-      <Cell name={title} channel="Telegram" toggle={telegram} empty={telegramNote ?? '—'} />
-      <Cell name={title} channel="SMS" toggle={sms} empty="—" />
-    </li>
-  );
-}
-
-function Cell({ name, channel, toggle, empty }: { name: string; channel: string; toggle: Toggle | null; empty: string }) {
-  return (
-    <div className="flex items-center gap-2 sm:justify-center">
-      <span className="text-xs font-medium text-muted-foreground sm:hidden">{channel}</span>
-      {toggle ? (
-        <Switch
-          checked={toggle.checked}
-          disabled={toggle.disabled}
-          aria-label={`${name} — ${channel}`}
-          onCheckedChange={toggle.onChange}
-        />
-      ) : (
-        <span className="text-xs text-muted-foreground sm:text-center">{empty}</span>
-      )}
-    </div>
   );
 }
 
