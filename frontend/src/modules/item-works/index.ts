@@ -36,6 +36,8 @@ export type ItemWork = WorkCard & {
   /** Odatdagidan uzoq turibdi — server qoidasi. */
   isStuck: boolean;
   usualMinutes?: number | null;
+  /** Shu ish haqi, xizmat birligiga — faqat xodimning o'ziga keladi. */
+  unitPay?: number;
   leg: 'before_wash' | 'after_wash';
   path?: ItemPathStep[];
   start?: ItemStart;
@@ -95,6 +97,8 @@ export type WorkshopLineView = {
 
 /** «Qo'limda» sahifasi bosqich emas — manzildagi kaliti. */
 export const HAND_STEP = 'hand';
+/** «Bo'lim haqida» — xodimga: nima yuviladi, qanday tartibda, qayerda, kim. */
+export const ABOUT_STEP = 'about';
 
 /** Bo'limlar (xodimga o'ziniki, ofisga hammasi): yon menyu va bo'lim sahifasi bitta javobdan. */
 export function useMyWorkshopLines(enabled = true) {

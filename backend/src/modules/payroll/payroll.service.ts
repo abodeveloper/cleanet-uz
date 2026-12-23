@@ -1,5 +1,13 @@
 import { hasWork, homeWorkPay } from '../../common/utils/item-works.util';
-import { serviceGroupKey } from '../../common/settings/service-catalog';
+import {
+  serviceBaseItemName,
+  serviceGroupKey,
+  serviceItemKind,
+} from '../../common/settings/service-catalog';
+import {
+  companyWashLines,
+  washLinesFor,
+} from '../../common/utils/workshop-worker';
 import {
   isWorkshopLeg,
   withAddonPay,
@@ -634,6 +642,18 @@ const WAGE_TYPE_NOT_ALLOWED: Record<WageType, string> = {
   [WageType.NONE]:
     "Bu lavozimda «faqat ish» yo'q — ish bo'yicha haq hisoblanmaydi",
 };
+
+/** Tarif qatoridagi xizmat: nomi, turi va bo'limi — ro'yxat shulardan guruhlanadi. */
+const rateServiceOf = (s: Service) => ({
+  serviceId: s.id,
+  serviceName: s.name,
+  unitType: s.unitType,
+  kindKey: serviceGroupKey(s),
+  kindName: serviceBaseItemName(s),
+  itemKind: serviceItemKind(s),
+  variantName: s.variantName?.trim() || null,
+  washLineId: s.washLineId ?? null,
+});
 
 @Injectable()
 export class PayrollService {
@@ -4052,7 +4072,35 @@ export class PayrollService {
       dualLabor: hasSecondJob(worker),
       workRates: await this.extraWorkRates(worker, plan),
       serviceRates: await this.resolveServiceRates(worker, resolved, plan),
+      rateLines: await this.rateLines(worker),
     };
+  }
+
+  /**
+   * Tarif ro'yxatini bo'limlarga ajratish uchun: bo'limlar va xodim qaysilarida
+   * yuvadi yoki qadoqlaydi. Boshqa bo'lim tarifi ham qoladi — yordamga o'tgan
+   * odam o'sha tarifda oladi.
+   */
+  private async rateLines(worker: User) {
+    if (!isWorkshopRole(worker.role)) return [];
+    const { manager } = this.serviceRepo;
+    const lines = await companyWashLines(manager, worker.companyId!);
+    if (!lines.length) return [];
+    const user = {
+      userId: worker.id,
+      role: worker.role,
+      companyId: worker.companyId,
+    } as AuthUser;
+    const seen = await Promise.all(
+      (['wash', 'pack'] as const).map((side) =>
+        washLinesFor(manager, user, side),
+      ),
+    );
+    return lines.map(({ id, name }) => ({
+      id,
+      name,
+      own: seen.some((ids) => !ids || ids.includes(id)),
+    }));
   }
 
   /** Xodimning qo'shimcha ishlari haqi — shartlar ekranida («Dazmol: Parda»). */
@@ -4233,9 +4281,7 @@ export class PayrollService {
           const rate = washOverride ?? companyWash;
           const packRate = packOverride ?? companyPack;
           return {
-            serviceId: s.id,
-            serviceName: s.name,
-            unitType: s.unitType,
+            ...rateServiceOf(s),
             rate,
             companyRate: companyWash,
             packRate,
@@ -4264,9 +4310,7 @@ export class PayrollService {
         const override = findServiceRateOverride(overrides, s.id, side, role);
         const rate = override ?? companyRate;
         return {
-          serviceId: s.id,
-          serviceName: s.name,
-          unitType: s.unitType,
+          ...rateServiceOf(s),
           rate,
           companyRate,
           overridden: override != null,

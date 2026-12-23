@@ -4,6 +4,8 @@ export * from './hooks';
 export * from './rewash';
 export * from './group-penalty-lines';
 export * from './compensation-plan-lines';
+export * from './item-pay';
+export * from './service-rate-groups';
 export * from './period-range';
 export * from './account-statement';
 export * from './period-summary';

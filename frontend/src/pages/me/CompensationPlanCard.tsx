@@ -13,9 +13,8 @@ import type { ReactNode } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { CompensationPlan } from '@/modules/payroll';
-import { formatMoney, formatNumber, cn } from '@/lib/utils';
+import { formatMoney, cn } from '@/lib/utils';
 import { useFormatDate, useTranslation } from '@/i18n';
-import { useLabels } from '@/i18n/useLabels';
 import {
   compensationPlanWorkItems,
   currentRateSince,
@@ -32,6 +31,7 @@ import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 import { BaseRateHistoryBlock } from '@/components/payroll/BaseRateHistoryBlock';
 import { WorkRateHistoryBlock } from '@/components/payroll/WorkRateHistoryBlock';
 import { UpcomingPlanChange } from '@/components/payroll/UpcomingPlanChange';
+import { ServiceRateList } from './ServiceRateList';
 
 const WORK_ICONS: Record<PlanWorkKind, LucideIcon> = {
   percent: Percent,
@@ -150,7 +150,6 @@ export function CompensationPlanCard({
 }) {
   const { t } = useTranslation();
   const { formatDateAbsolute } = useFormatDate();
-  const { serviceUnits } = useLabels();
 
   if (!plan) {
     return (
@@ -179,9 +178,7 @@ export function CompensationPlanCard({
   const workRatesOn =
     (r.workRatesEnabled ?? plan.workRatesEnabled) !== false;
   const workItems = compensationPlanWorkItems(plan, t);
-  const rates = workRatesOn ? (plan.serviceRates ?? []) : [];
   const role = plan.workerRole;
-  const inherits = plan.inheritRates !== false;
 
   const workOnly = r.wageType === 'none';
   const baseOnly = !workOnly && !workRatesOn;
@@ -438,92 +435,7 @@ export function CompensationPlanCard({
         <BaseRateHistoryBlock rows={baseRates} />
         <WorkRateHistoryBlock workerId={plan?.workerId} hideUpcoming />
 
-        {rates.length > 0 ? (
-          <div className="space-y-2.5 rounded-2xl bg-muted/25 px-3.5 py-3.5 ring-1 ring-border/40">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <Tags className="size-3.5" strokeWidth={1.75} />
-                </span>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t('myPay.serviceRatesTitle')}
-                </p>
-              </div>
-              <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground ring-1 ring-border/50">
-                {t('myPay.serviceRatesCount', { count: rates.length })}
-              </span>
-            </div>
-            <ul className="divide-y divide-border/40">
-              {rates.map((row) => {
-                const unit = serviceUnits[row.unitType] ?? row.unitType;
-                const differs =
-                  !inherits &&
-                  row.companyRate != null &&
-                  row.companyRate > 0 &&
-                  Math.abs(row.rate - row.companyRate) > 0.001;
-                const packDiffers =
-                  !inherits &&
-                  row.companyPackRate != null &&
-                  row.companyPackRate > 0 &&
-                  row.packRate != null &&
-                  Math.abs(row.packRate - row.companyPackRate) > 0.001;
-                const showPack =
-                  row.packRate != null || row.companyPackRate != null;
-                return (
-                  <li
-                    key={row.serviceId}
-                    className="flex flex-col gap-1.5 py-2.5 first:pt-1 last:pb-0.5 min-[400px]:flex-row min-[400px]:items-center min-[400px]:justify-between min-[400px]:gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="wrap-break-word text-sm font-medium text-foreground">
-                        {row.serviceName}
-                      </p>
-                      {differs ? (
-                        <p className="text-[11px] text-muted-foreground">
-                          {t('compensationPlan.companyRateHint', {
-                            rate: formatNumber(row.companyRate!),
-                            unit,
-                          })}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="min-w-0 tabular-nums min-[400px]:shrink-0 min-[400px]:text-right">
-                      <p className="text-sm font-semibold tracking-tight">
-                        {formatMoney(row.rate)}
-                        <span className="text-xs font-medium text-primary">
-                          {' '}
-                          / {unit}
-                        </span>
-                      </p>
-                      {showPack ? (
-                        <p className="text-[11px] text-muted-foreground">
-                          {t('compensationPlan.sidePack')}:{' '}
-                          <span className="font-medium text-foreground">
-                            {formatMoney(row.packRate ?? 0)}
-                          </span>
-                          <span className="font-medium text-primary">
-                            {' '}
-                            / {unit}
-                          </span>
-                          {packDiffers ? (
-                            <span className="ml-1 opacity-70">
-                              (
-                              {t('compensationPlan.companyRateHint', {
-                                rate: formatNumber(row.companyPackRate!),
-                                unit,
-                              })}
-                              )
-                            </span>
-                          ) : null}
-                        </p>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ) : null}
+        {workRatesOn ? <ServiceRateList plan={plan} /> : null}
       </CardContent>
     </Card>
   );

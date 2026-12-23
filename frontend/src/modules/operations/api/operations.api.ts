@@ -678,7 +678,28 @@ export type PlaceMapArea = {
 };
 export type WorkshopPlaceMap = { stages: { stage: ItemPlaceStage; areas: PlaceMapArea[] }[] };
 
+/** «Bo'lim haqida» (xodimga). Narx, haq va telefon yo'q. */
+export type WorkshopAboutStep = {
+  job: 'work' | 'wash' | 'dry' | 'pack';
+  workName: string | null;
+  when: 'usual' | 'asked' | null;
+  mine: boolean;
+  minutes: { from: number; to: number } | null;
+};
+type AboutJobs = { jobs: ('wash' | 'pack')[]; works: string[] };
+export type WorkshopAbout = {
+  id: string;
+  name: string | null;
+  kinds: { key: string; name: string; itemKind: string; sizes: string[]; types: string[]; path: WorkshopAboutStep[] }[];
+  /** Nomi `null` — «Umumiy» joy; bo'sh ro'yxat — joy so'ralmaydi. */
+  places: Record<PlaceStage, { name: string | null; optional: boolean }[]>;
+  me: AboutJobs;
+  people: ({ id: string; name: string; avatarUrl: string | null } & AboutJobs)[];
+};
+
 export const operationsApi = {
+  workshopAbout: (lineId: string) =>
+    api.get<WorkshopAbout>(`/operations/workshop/mine/${encodeURIComponent(lineId)}/about`).then((r) => r.data),
   workshopItems: () => api.get<WorkshopItems>('/operations/workshop/items').then((r) => r.data),
   workshopItem: (id: string) => api.get<WorkshopItemPage>(`/operations/workshop/items/${id}`).then((r) => r.data),
   workshopPlaces: () => api.get<WorkshopPlaceMap>('/operations/workshop/places').then((r) => r.data),

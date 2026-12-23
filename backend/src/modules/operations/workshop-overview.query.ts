@@ -51,7 +51,20 @@ export async function workshopCatalog(
 ) {
   const services = await manager.find(Service, {
     where: { companyId, isActive: true, archivedAt: IsNull() },
-    select: ['id', 'name', 'itemName', 'addons', 'washLineId', 'dryingMinutes'],
+    select: [
+      'id',
+      'name',
+      'itemName',
+      'itemKind',
+      'variantName',
+      'sizeName',
+      'typeName',
+      'fulfillmentScope',
+      'addons',
+      'washLineId',
+      'dryingMinutes',
+    ],
+    order: { name: 'ASC' },
   });
   return services.map((service) => ({
     service,

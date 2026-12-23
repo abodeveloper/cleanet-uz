@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Droplets, Hand, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
+import { Droplets, Hand, Info, LayoutDashboard, MapPinned, Package, Settings2, Shirt } from 'lucide-react';
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { queryKeys } from '@/api';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
@@ -11,8 +11,9 @@ import { useCenterCurrent } from '@/hooks/useCenterCurrent';
 import { useTranslation } from '@/i18n';
 import { canAccessOperationsBoards } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
-import { HAND_STEP, useMyWorkshopLines, workshopLinePath, type WorkshopLineStep, type WorkshopLineView } from '@/modules/item-works';
+import { ABOUT_STEP, HAND_STEP, useMyWorkshopLines, workshopLinePath, type WorkshopLineStep, type WorkshopLineView } from '@/modules/item-works';
 import { useAuthStore } from '@/stores/auth-store';
+import { AboutPage } from './workshop/line/AboutPage';
 import { HandStep } from './workshop/line/HandStep';
 import { LineOverview } from './workshop/line/LineOverview';
 import { OfficeBoard } from './workshop/line/OfficeBoard';
@@ -50,6 +51,7 @@ export function WorkshopLinePage() {
     return data.length ? <Navigate to={workshopLinePath(data[0]!.id)} replace /> : <EmptyState title={t('linePage.noLine')} />;
   }
   const known = data.map((l) => l.id);
+  if (!office && stepKey === ABOUT_STEP) return <AboutPage lineId={line.id} />;
   const hand = !office && hasHand(line);
   if (hand && stepKey === HAND_STEP) return <HandPage line={line} known={known} />;
   const step = line.steps.find((s) => s.key === stepKey);
@@ -143,12 +145,19 @@ function JobRow({ line, current }: { line: WorkshopLineView; current: string }) 
   );
 }
 
+const aboutLink = (line: WorkshopLineView, t: T) => ({
+  label: t('linePage.about.title'),
+  icon: Info,
+  outline: true,
+  to: workshopLinePath(line.id, ABOUT_STEP),
+});
+
 function HandPage({ line, known }: { line: WorkshopLineView; known: string[] }) {
   const { t } = useTranslation();
   const name = lineName(line, t);
   return (
     <div className="space-y-6">
-      <PageHeader title={t('linePage.hand')} description={pageIntro(name, t('linePage.intro.hand'), t)} icon={Hand} />
+      <PageHeader title={t('linePage.hand')} description={pageIntro(name, t('linePage.intro.hand'), t)} icon={Hand} primary={aboutLink(line, t)} />
       <JobRow line={line} current={HAND_STEP} />
       <HandStep line={line} known={known} />
     </div>
@@ -197,7 +206,9 @@ function StepPage({
         icon={ICON[step.kind]}
         primary={
           step.kind === 'work'
-            ? null
+            ? office
+              ? null
+              : aboutLink(line, t)
             : {
                 label: t('nav.workshopPlaces'),
                 icon: MapPinned,
@@ -205,6 +216,7 @@ function StepPage({
                 outline: true,
               }
         }
+        menu={office || step.kind === 'work' ? undefined : [aboutLink(line, t)]}
         help={
           step.kind === 'work'
             ? undefined

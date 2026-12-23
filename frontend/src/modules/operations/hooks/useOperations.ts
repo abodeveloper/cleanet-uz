@@ -59,6 +59,15 @@ export function useMyWorkshop() {
   });
 }
 
+/** Xodimning «Bo'lim haqida» sahifasi: sozlama kam o'zgaradi. */
+export function useWorkshopAbout(lineId: string) {
+  return useQuery({
+    queryKey: [KEY, 'workshop-about', lineId],
+    queryFn: () => operationsApi.workshopAbout(lineId),
+    staleTime: 5 * 60_000,
+  });
+}
+
 /** «Buyumlar» va «Joylar» bitta ro'yxatdan sanaydi: ikki sahifadagi son farq qilmasin. */
 export function useWorkshopItems() {
   return useQuery({

@@ -1,8 +1,8 @@
 # What a workshop worker starts first
 
-Applies to: `backend/src/common/utils/item-start.util.ts`, `backend/src/common/utils/item-start.query.ts`, `backend/src/common/utils/workshop-starts.query.ts`, `backend/src/modules/notifications/workshop-start-reminder.ts`, `frontend/src/pages/dashboard/_components/WorkTodayCard.tsx`, `backend/src/modules/orders/workshop-today.service.ts`, `frontend/src/pages/workshop/line/StartGroups.tsx`, `frontend/src/pages/dashboard/WorkshopWorkerDashboard.tsx`, `backend/src/modules/operations/workshop-mine.ts`
+Applies to: `backend/src/common/utils/item-start.util.ts`, `backend/src/common/utils/item-start.query.ts`, `backend/src/common/utils/workshop-starts.query.ts`, `backend/src/modules/notifications/workshop-start-reminder.ts`, `backend/src/modules/operations/workshop-about.ts`, `frontend/src/pages/workshop/line/AboutPage.tsx`, `frontend/src/pages/dashboard/_components/WorkTodayCard.tsx`, `backend/src/modules/orders/workshop-today.service.ts`, `frontend/src/pages/workshop/line/StartGroups.tsx`, `frontend/src/pages/dashboard/WorkshopWorkerDashboard.tsx`, `backend/src/modules/operations/workshop-mine.ts`
 Guard specs: `backend/src/common/utils/item-start.util.spec.ts`, `backend/src/modules/notifications/workshop-start-reminder.spec.ts`, `frontend/src/pages/tasks/start-reason.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («navbat «qachongacha boshlash kerak» tartibida», «xodim bosh sahifasi: …»), `frontend/src/pages/dashboard/_components/worker-home.spec.ts`
-Last verified: 2026-12-22
+Last verified: 2026-12-23
 
 Owner, 2026-12-22: phase 1 of the workshop plan (later: the manager's day page, places, analytics with a forecast).
 Who sees which queue: [wash-lines.md](wash-lines.md).
@@ -52,3 +52,23 @@ Owner, 2026-12-22: «bo‘limning ko‘rsatkichlari ularga ko‘rsatilmayabdi».
   only: the home card would then say 2 and the page it opens 0.
 - Rejected: two tabs (B: the line's state stayed one tap away and nobody would open it); a path with the person's place
   on it (C: unreadable with two lines or an extra work).
+
+## «Bo'lim haqida»: what a worker must know about their section
+
+Owner, 2026-12-23: does a person attached to a section know what is washed there and what
+they earn for it? The queue shows only today's items; the whole path was visible only on
+the owner's passport page.
+
+- Page: `AboutPage` at `/workshop/line/:lineId/about` (`ABOUT_STEP`), opened from the line
+  card on the home page and from the line page header. Worker only; the office uses the passport.
+- Source: `GET /operations/workshop/mine/:lineId/about` (`workshopAbout`), washer and packager
+  only. Kinds with sizes and types, the path with own steps in a blue frame, usual times
+  (`WorkshopPace`, drying from the catalogue), places, colleagues and their jobs. No price, pay
+  or phone. Who does what comes from the same rules as the queues (`workerStepsIn`, `workDoers`).
+- Rejected: opening `WashLinesController` to workers — its response also carries settings and
+  the staff of other sections.
+- A job card shows the pay for that item (`ItemPayRow`, `itemPayOf`): rate × measure × own
+  share, the same formula as the account. Hidden when work rates are off, when the rate is
+  not set («0 so'm» reads as a penalty), on a colleague's item and in history (the rate there
+  is frozen). An extra work brings its rate with the item (`unitPay`), because a fallback
+  worker is paid for it without a personal grant.

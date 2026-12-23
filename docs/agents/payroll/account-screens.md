@@ -85,6 +85,11 @@ save the account refreshes. Compact mobile text: `modules/payroll/pay-terms.ts`
 (`payTermsLines`, `payoutLine`). Guard: `pay-terms.spec.ts`.
 - Plan hint history: the note used to describe the role's general abilities and told a driver with no salary «asosiy maosh + foiz» («base salary + percent»). On mobile the big card is «tarjima qilinmaydi» («is not translated», see `mobile/AGENTS.md`): there a compact text from `modules/payroll/pay-terms.ts` (`payTermsLines`) is used.
 
+Service rates are grouped by section, own section open first, the others collapsed
+(`ServiceRateList`, `groupServiceRates`, `rateLines`; owner, 2026-12-23). One heading per item,
+types with equal rates share a row. A carpet washer used to look for one line among 39 in
+alphabetical order. Other sections are never dropped: a person who helps there is paid at them.
+
 The plan hint states the employee's ACTUAL condition (`CompensationPlanCard` →
 `roleHintKey`): a "work only" employee gets `roleHint*WorkOnly` («asosiy maosh yo'q;
 daromad faqat …»), not the role's general capability.
