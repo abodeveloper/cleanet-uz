@@ -30,7 +30,8 @@ export function WorkshopItemPage() {
     <div className="space-y-6">
       <div>
         <BackButton to="/workshop/items" label={t('workshopItems.title')} />
-        {item && !gone ? <Head item={item} /> : null}
+        {/* Pastida sarlavha emas, KARTA turadi — yozuv unga yopishmasin. */}
+        {item && !gone ? <div className="mt-1.5"><Head item={item} /></div> : null}
       </div>
       {item && !gone ? (
         <Body item={item} />
