@@ -20,6 +20,7 @@ import { businessTodayYmd } from '@/lib/resolve-date-range';
 import { useAiEnabled } from '@/modules/companies';
 import {
   buildAreas,
+  canCompare,
   useAcknowledgeFinding,
   useInsightFindings,
   useInsightsAreas,
@@ -103,8 +104,13 @@ export function InsightsPage() {
         </div>
       </Tabs>
 
-      {areas && findings.data ? (
-        <InsightsHeadlineCard areas={areas} findings={findings.data} period={period} />
+      {areas && kpi.data && findings.data ? (
+        <InsightsHeadlineCard
+          areas={areas}
+          findings={findings.data}
+          period={period}
+          compared={canCompare(kpi.data)}
+        />
       ) : failed.length ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-card)]">
           <p>{t('insights.areas.loadError')}</p>

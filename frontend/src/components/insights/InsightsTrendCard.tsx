@@ -27,6 +27,7 @@ import {
 } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
+  canCompare,
   TREND_FORECAST_DAYS,
   trendPoints,
   type ForecastRange,
@@ -68,14 +69,16 @@ export function InsightsTrendCard({
       ? formatMoney(n)
       : t('insights.forecast.orders', { count: formatNumber(n) });
 
+  // Bo'sh yoki chala oldingi davr nol chizig'i bo'lib ko'rinmasin.
+  const compared = !kpi || canCompare(kpi);
   const points = kpi
-    ? trendPoints(kpi.days, kpi.previous.days, active, today, fc)
+    ? trendPoints(kpi.days, compared ? kpi.previous.days : [], active, today, fc)
     : [];
 
   return (
     <ChartCard
       title={t('insights.trend.title')}
-      subtitle={t('insights.trend.subtitle')}
+      subtitle={t(compared ? 'insights.trend.subtitle' : 'insights.trend.subtitleAlone')}
     >
       {!kpi ? (
         <LoadingState kind="data" />
@@ -104,7 +107,7 @@ export function InsightsTrendCard({
             </div>
           )}
           <TrendChart points={points} money={money} fmt={fmt} />
-          <Legend hasForecast={!!fc} />
+          <Legend hasForecast={!!fc} hasPrevious={compared} />
           {forecast && (
             <ForecastStrip
               range7={fc?.week}
@@ -301,7 +304,7 @@ function TipRow({
   );
 }
 
-function Legend({ hasForecast }: { hasForecast: boolean }) {
+function Legend({ hasForecast, hasPrevious }: { hasForecast: boolean; hasPrevious: boolean }) {
   const { t } = useTranslation();
   const item = (swatch: React.ReactNode, label: string) => (
     <span className="inline-flex items-center gap-1.5">
@@ -318,7 +321,7 @@ function Legend({ hasForecast }: { hasForecast: boolean }) {
         />,
         t('insights.trend.current'),
       )}
-      {item(
+      {hasPrevious && item(
         <span
           className="h-0 w-4 border-t-2 border-dashed"
           style={{ borderColor: PREVIOUS }}

@@ -1,4 +1,8 @@
-import { diffFindings, needsAttention } from './business-findings-rules';
+import {
+  compareOpenFindings,
+  diffFindings,
+  needsAttention,
+} from './business-findings-rules';
 import type { HealthFinding } from './business-health-rules';
 
 const f = (
@@ -121,5 +125,37 @@ describe('topilmaning hayot sikli', () => {
     expect(needsAttention(f('a', 'info'), false)).toBe(false);
     expect(needsAttention(f('a', 'warning'), true)).toBe(false);
     expect(needsAttention(f('a', 'critical'), false)).toBe(true);
+  });
+});
+
+describe('ochiq muammolar tartibi', () => {
+  const at = (
+    checkId: string,
+    firstSeenAt = '2026-12-23',
+    severity: HealthFinding['severity'] = 'critical',
+  ) => ({ checkId, firstSeenAt, severity });
+
+  it('bir vaqtda topilganlar har safar bir xil: avval kimdir kutayotgani', () => {
+    const list = [
+      at('net_result'),
+      at('expense_growth'),
+      at('debt'),
+      at('overdue_open'),
+      at('payroll_overdue'),
+      at('rewash', '2026-12-01', 'warning'),
+      at('losses', '2026-12-20'),
+    ];
+    const ids = (x: typeof list) =>
+      [...x].sort(compareOpenFindings).map((f) => f.checkId);
+    expect(ids(list)).toEqual([
+      'losses',
+      'payroll_overdue',
+      'overdue_open',
+      'debt',
+      'expense_growth',
+      'net_result',
+      'rewash',
+    ]);
+    expect(ids([...list].reverse())).toEqual(ids(list));
   });
 });

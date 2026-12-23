@@ -85,3 +85,38 @@ export function needsAttention(
 ): boolean {
   return finding.severity !== 'info' && !acknowledged;
 }
+
+/** Hozir kimdir kutayotgan ishlar: xodim maoshini, mijoz buyurtmasini. */
+const WAITING_FIRST = [
+  'payroll_overdue',
+  'overdue_open',
+  'ready_idle',
+  'customer_queues',
+  'missed_callbacks',
+  'stuck_stage',
+  'cash_shortage',
+  'staff_cash',
+  'debt',
+];
+const waitingRank = (checkId: string) => {
+  const i = WAITING_FIRST.indexOf(checkId);
+  return i < 0 ? WAITING_FIRST.length : i;
+};
+
+/**
+ * Ochiq muammolar tartibi: jiddiyligi, keyin qachondan beri borligi. Bitta
+ * tahlilda topilganlarning vaqti AYNAN bir xil — u holda baza tasodifiy tartib
+ * berardi va «Birinchi navbatda»gi uchta ish har ochilishda almashardi
+ * (2026-12-23). Shuning uchun oxirgi mezon ham qat'iy.
+ */
+export function compareOpenFindings(
+  a: { severity: HealthSeverity; firstSeenAt: string; checkId: string },
+  b: { severity: HealthSeverity; firstSeenAt: string; checkId: string },
+): number {
+  return (
+    SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
+    a.firstSeenAt.localeCompare(b.firstSeenAt) ||
+    waitingRank(a.checkId) - waitingRank(b.checkId) ||
+    a.checkId.localeCompare(b.checkId)
+  );
+}

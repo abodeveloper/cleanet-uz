@@ -2185,6 +2185,8 @@ export const en: TranslationSchema = {
       listBad: 'Serious problems: {{list}}.',
       listWarn: 'Need attention: {{list}}.',
       listGood: 'Good: {{list}}.',
+      listNone: 'Not enough data to judge: {{list}}.',
+      notCompared: 'The previous {{days}} days have no data or only part of it, so the numbers are not compared.',
       name: {
         sales: 'Sales',
         leads: 'Inquiries',
@@ -2201,6 +2203,7 @@ export const en: TranslationSchema = {
       },
       head: {
         none: 'Not enough data for a conclusion yet',
+        early: 'No open problems, but there is still too little data to judge',
         allGood: 'All is well, there are no open problems',
         noProblems: 'No open problems, but some numbers got worse',
         up: 'Orders grew, but {{problems}}',
@@ -2242,6 +2245,7 @@ export const en: TranslationSchema = {
           byRevenue: 'The main reason: income dropped.',
         },
         staff: {
+          none: 'Nobody worked in this period.',
           noAttendance: '{{people}} people worked. Attendance is not tracked, so lateness and absences are not visible.',
           fine: '{{people}} people worked, with no lateness and no unexcused absences.',
           line: 'Staff were late {{late}} times, unexcused absent days: {{absent}}.',
@@ -2299,6 +2303,7 @@ export const en: TranslationSchema = {
     trend: {
       title: 'Daily trend',
       subtitle: 'This period against the same previous period, followed by a forecast for the coming days.',
+      subtitleAlone: 'Numbers day by day, followed by a forecast for the coming days.',
       current: 'This period',
       previous: 'Previous period',
       forecast: 'Forecast',
