@@ -1776,6 +1776,35 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
 
+  /** Xodim (haydovchi, operator…) AI yordamchi orqali yozgan bir gap. */
+  staffMessage: (opts: {
+    role: string;
+    name: string | null;
+    text: string;
+    orderNumber: number | null;
+  }) => {
+    const role =
+      opts.role === 'driver'
+        ? L('Haydovchi', 'Водитель')
+        : opts.role === 'on_site_washer'
+          ? L('Yuvuvchi', 'Мойщик')
+          : opts.role === 'operator'
+            ? L('Operator', 'Оператор')
+            : L('Xodimimiz', 'Наш сотрудник');
+    return [
+      head(L('Sizga xabar', 'Сообщение для вас')),
+      '',
+      card([
+        fact(role, opts.name ?? L('korxonadan', 'от компании')),
+        opts.orderNumber
+          ? fact(L('Buyurtma', 'Заказ'), `№ ${opts.orderNumber}`)
+          : '',
+      ]),
+      '',
+      esc(opts.text),
+    ].join('\n');
+  },
+
   payRequestBtn: () => L('💳 To‘lash', '💳 Оплатить'),
 
   /** Bosilganda amaldagi havola yo'q: to'langan yoki bekor/muddati o'tgan. */

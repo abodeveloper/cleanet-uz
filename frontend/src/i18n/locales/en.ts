@@ -18912,6 +18912,11 @@ export const en: TranslationSchema = {
         to: 'Goes to: {{names}}',
         done: 'Message sent: {{names}}',
       },
+      messageCustomer: {
+        title: "Message to the customer: {{name}}",
+        via: "It goes to the customer's Telegram from the company bot, with your name shown",
+        done: "Sent to the customer: {{name}}. The reply appears in the inbox",
+      },
       messageStaff: {
         title: 'Send a message to {{name}}',
         done: 'Message sent to {{name}}',

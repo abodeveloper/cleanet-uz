@@ -232,6 +232,18 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'message_customer';
+      params: {
+        customerId: string;
+        name: string;
+        text: string;
+        orderId?: string;
+        orderNumber?: number;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'tell_office';
       params: {
         topic: string;
@@ -401,6 +413,7 @@ export type AssistantActionResult =
       moved?: boolean;
     }
   | { ok: true; type: 'message_staff'; staffName: string }
+  | { ok: true; type: 'message_customer'; name: string }
   | { ok: true; type: 'tell_office'; names: string[] }
   | {
       ok: true;
@@ -725,6 +738,18 @@ export function actionCardText(
       ].filter((x): x is string => Boolean(x)),
     };
   }
+  if (a.type === 'message_customer') {
+    return {
+      title: t('assistant.actions.messageCustomer.title', { name: a.params.name }),
+      lines: [
+        `«${a.params.text}»`,
+        a.params.orderNumber
+          ? t('assistant.actions.remindMe.order', { n: a.params.orderNumber })
+          : null,
+        t('assistant.actions.messageCustomer.via'),
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
   if (a.type === 'message_staff') {
     return {
       title: t('assistant.actions.messageStaff.title', { name: a.params.staffName }),
@@ -955,6 +980,9 @@ export function actionResultText(
   }
   if (r.type === 'tell_office') {
     return t('assistant.actions.tellOffice.done', { names: r.names.join(', ') });
+  }
+  if (r.type === 'message_customer') {
+    return t('assistant.actions.messageCustomer.done', { name: r.name });
   }
   if (r.type === 'message_staff') {
     return t('assistant.actions.messageStaff.done', { name: r.staffName });

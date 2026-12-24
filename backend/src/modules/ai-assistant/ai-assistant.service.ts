@@ -8,6 +8,7 @@ import {
   directCommandOf,
 } from './actions/direct-command';
 import { withCardResults } from './actions/card-result';
+import { hasPronoun, withSubject } from './actions/pronoun-rules';
 import { withoutPhantomCard } from './actions/phantom-claim';
 import {
   NO_PROGRESS,
@@ -304,6 +305,9 @@ export class AiAssistantService {
       };
     }
 
+    // «Unga …», «uni …» — oldingi javobdagi yagona mijoz yoki buyurtma.
+    const command = await this.withDialogSubject(dto, lastTurn, user);
+
     // Kesh faqat mustaqil (suhbat davomi bo‘lmagan) savolga tegishli.
     const cacheKey = this.answerCache.buildKey({
       companyId: user.companyId ?? null,
@@ -316,8 +320,7 @@ export class AiAssistantService {
     // Amal so‘ralgan savol keshlanmaydi: tasdiq kartasi har safar yangi
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.
     const wantsAction =
-      isActionRequest(dto.message) ||
-      directCommandOf(dto.message, dialog) !== null;
+      isActionRequest(command) || directCommandOf(dto.message, dialog) !== null;
     const cached =
       history.length === 0 && !wantsAction
         ? this.answerCache.get(cacheKey)
@@ -368,7 +371,7 @@ export class AiAssistantService {
     // Aniq amal («№ 9 ni shoshilinch qil», «soat 18 da … eslat») ham shunday.
     const explicit =
       wantsAction && !directCommand
-        ? await this.actionService.proposeExplicit(dto.message, user, dialog)
+        ? await this.actionService.proposeExplicit(command, user, dialog)
         : null;
     if (limit && !directCommand && !explicit) throw limit as Error;
     // Bilim qidiruvi va korxona qoidalari bir-biriga bog‘liq emas — parallel.
@@ -1294,6 +1297,19 @@ ${dto.message.trim()}
     if (name.endsWith('.mp3')) return 'audio/mpeg';
     if (name.endsWith('.wav')) return 'audio/wav';
     return null;
+  }
+
+  private async withDialogSubject(
+    dto: { message: string },
+    last: { role: string; text: string; refs?: string[] } | undefined,
+    user: AuthUser,
+  ): Promise<string> {
+    if (last?.role !== 'assistant' || !hasPronoun(dto.message)) {
+      return dto.message;
+    }
+    const refs = [...(last.refs ?? []), ...(last.text.match(/№\s*\d+/g) ?? [])];
+    const subject = await this.contacts.subject(refs, user).catch(() => null);
+    return (subject && withSubject(dto.message, subject)) ?? dto.message;
   }
 
   private transcribeLocaleHint(locale?: string): string {

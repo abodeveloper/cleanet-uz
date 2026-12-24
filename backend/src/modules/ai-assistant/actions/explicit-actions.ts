@@ -207,7 +207,7 @@ export function parseStaffMessage(message: string): StaffMessageRequest | null {
 }
 
 const CALL =
-  /qongiroq\S*\s+(rejalashtir(?!il|gan)|qoy(?!il|gan)|belgila(?!n|gan))|rejalashtir(?!il|gan)\S*\s+qongiroq|запланируй\S*.{0,20}звон|schedule (a )?call/;
+  /qongiroq\S*\s+(rejalashtir(?!il|gan)|rejala(?:b|y|ng)?(?![a-z])|qoy(?!il|gan)|belgila(?!n|gan))|rejalashtir(?!il|gan)\S*\s+qongiroq|запланируй\S*.{0,20}звон|schedule (a )?call/;
 
 /** Qo'ng'iroq rejasi: vaqt (aytilgan bo'lsa); mijoz bazadan topiladi. */
 export function parseCallRequest(
@@ -219,7 +219,8 @@ export function parseCallRequest(
   const own = parseWhen(message, now);
   const { when, rest } = own.when ? own : parseWhen(latin, now);
   // Kun aytilib soat aytilmasa — qo'ng'iroqning odatdagi soati (10:00).
-  const said = /\d\s*:\s*\d|soat|(?<!\p{L})(в|at)\s*\d|ertalab|tush|kech/iu;
+  const said =
+    /\d\s*:\s*\d|soat|\d{1,2}\s*(?:da|larda)(?!\p{L})|(?<!\p{L})(в|at)\s*\d|ertalab|tush|kech/iu;
   return {
     ...(when?.time && said.test(latin) ? { time: when.time } : {}),
     ...(when?.dayOffset ? { dayOffset: when.dayOffset } : {}),

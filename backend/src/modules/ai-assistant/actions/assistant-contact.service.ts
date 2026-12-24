@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserRole } from '../../../common/enums';
@@ -6,7 +6,11 @@ import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { Order } from '../../../entities/order.entity';
 import { User } from '../../../entities/user.entity';
 import { ROLE_LABELS } from '../tools/role-labels';
-import { customerNavLink } from '../tools/assistant-nav-links';
+import {
+  FIELD_WRITERS,
+  StaffToCustomerService,
+} from '../../telegram-bot/staff-to-customer.service';
+import { customerNavLink, orderNavLink } from '../tools/assistant-nav-links';
 import type { AssistantNavLink } from '../tools/assistant-tool.types';
 import { foldText } from './action-text.util';
 import { phoneText } from './assistant-actions';
@@ -15,7 +19,7 @@ import {
   type FoundCustomer,
 } from './assistant-customer-finder.service';
 import { nameTokens, type NameToken } from './order-action-rules';
-import { parsePhoneAsk } from './phone-ask';
+import { parseAddressAsk, parsePhoneAsk, type PhoneAsk } from './phone-ask';
 
 /** Mijozlar ro'yxatini (`GET customers`) ko'radigan rollar — xuddi shu. */
 const SEES_PHONES: readonly UserRole[] = [
@@ -26,6 +30,36 @@ const SEES_PHONES: readonly UserRole[] = [
 ];
 const MAX = 5;
 
+type ContactAnswer = { text: string; links: AssistantNavLink[] };
+
+/** Oldingi javobda tilga olingan YAGONA buyurtma; ko'p bo'lsa taxmin yo'q. */
+function onlyOrder(refs: string[]): string | null {
+  const n = new Set(refs.flatMap((r) => /№\s*(\d+)/.exec(r)?.[1] ?? []));
+  return n.size === 1 ? [...n][0] : null;
+}
+
+const joined = (a: string | null, b: string | null): string =>
+  [a?.trim(), b?.trim()].filter(Boolean).join(', ');
+
+/** Buyurtma manzili; yozilmagan bo'lsa — mijoz kartasidagisi. */
+function orderAddress(orders: Order[]): ContactAnswer {
+  return {
+    text: orders
+      .slice(0, MAX)
+      .map((o) => {
+        const at =
+          joined(o.serviceAddress, o.serviceAddressDetails) ||
+          joined(
+            o.customer?.address ?? null,
+            o.customer?.addressDetails ?? null,
+          );
+        return `**№ ${o.orderNumber}**, ${o.customer?.fullName ?? 'mijoz'} — ${at || 'manzil yozilmagan'}`;
+      })
+      .join('\n\n'),
+    links: orders.slice(0, 3).map((o) => orderNavLink(o.id, o.orderNumber)),
+  };
+}
+
 /** Telefon so'ralganda — bazadan, modelsiz (`phone-ask.ts`). */
 @Injectable()
 export class AssistantContactService {
@@ -33,6 +67,8 @@ export class AssistantContactService {
     private readonly finder: AssistantCustomerFinderService,
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     @InjectRepository(User) private readonly users: Repository<User>,
+    @Inject(forwardRef(() => StaffToCustomerService))
+    private readonly toCustomer: StaffToCustomerService,
   ) {}
 
   /** `refs` — oldingi javobda tilga olinganlar: «telefonini ber» kimnikiligi. */
@@ -40,10 +76,14 @@ export class AssistantContactService {
     message: string,
     refs: string[],
     user: AuthUser,
-  ): Promise<{ text: string; links: AssistantNavLink[] } | null> {
-    if (!user.companyId || !SEES_PHONES.includes(user.role)) return null;
-    const ask = parsePhoneAsk(message);
+  ): Promise<ContactAnswer | null> {
+    if (!user.companyId) return null;
+    const ask = parseAddressAsk(message) ?? parsePhoneAsk(message);
     if (!ask) return null;
+    // Haydovchi va joyida yuvuvchi — faqat o'ziga tayinlangan buyurtmalarniki.
+    if (FIELD_WRITERS.includes(user.role)) return this.own(ask, refs, user);
+    if (!SEES_PHONES.includes(user.role)) return null;
+    if (ask.address) return this.addressAnswer(ask, refs, user.companyId);
     const companyId = user.companyId;
     let customers: FoundCustomer[] = [];
     if (ask.orderRef) customers = await this.ofOrder(ask.orderRef, companyId);
@@ -72,6 +112,94 @@ export class AssistantContactService {
       links: customers
         .slice(0, 3)
         .map((c) => customerNavLink(c.id, c.fullName)),
+    };
+  }
+
+  /** Suhbatdagi yagona mijoz — «unga ertaga 11 da qo'ng'iroq rejala». */
+  async subject(
+    refs: string[],
+    user: AuthUser,
+  ): Promise<{ person: string | null; order: string | null }> {
+    const order = onlyOrder(refs);
+    if (!user.companyId || !SEES_PHONES.includes(user.role)) {
+      return { person: null, order };
+    }
+    const [one] = await this.fromRefs(refs, user.companyId);
+    if (!one) return { person: null, order };
+    const same = await this.finder.byName(
+      nameTokens(one.fullName),
+      user.companyId,
+    );
+    return {
+      person: same.length === 1 ? one.fullName : one.phoneNumber,
+      order,
+    };
+  }
+
+  private async addressAnswer(
+    ask: PhoneAsk,
+    refs: string[],
+    companyId: string,
+  ): Promise<ContactAnswer | null> {
+    const ref = ask.orderRef ?? (ask.tokens.length ? null : onlyOrder(refs));
+    if (ref) {
+      const order = await this.orders.findOne({
+        where: { companyId, orderNumber: Number(ref) },
+        relations: ['customer'],
+      });
+      return order ? orderAddress([order]) : null;
+    }
+    const people = ask.tokens.length
+      ? await this.finder.byName(ask.tokens, companyId)
+      : await this.fromRefs(refs, companyId);
+    if (!people.length) return null;
+    return {
+      text: people
+        .slice(0, MAX)
+        .map(
+          (c) =>
+            `**${c.fullName}** — ${c.address?.trim() || 'manzil yozilmagan'}`,
+        )
+        .join('\n\n'),
+      links: people.slice(0, 3).map((c) => customerNavLink(c.id, c.fullName)),
+    };
+  }
+
+  private async own(
+    ask: PhoneAsk,
+    refs: string[],
+    user: AuthUser,
+  ): Promise<ContactAnswer | null> {
+    const numbers = ask.orderRef
+      ? [ask.orderRef]
+      : ask.tokens.length
+        ? []
+        : [onlyOrder(refs)].filter((n) => n !== null);
+    const mine = (await this.toCustomer.ownOrders(user)).filter((o) => {
+      if (!o.customer) return false;
+      if (numbers.length) return numbers.includes(String(o.orderNumber));
+      if (!ask.tokens.length) return false;
+      const words = foldText(o.customer.fullName).split(/[\s-]+/);
+      return ask.tokens.every((t) => t.variants.some((v) => words.includes(v)));
+    });
+    if (!mine.length) {
+      return ask.orderRef
+        ? {
+            text: `№ ${ask.orderRef} hozir sizga tayinlanmagan, shuning uchun mijoz ma’lumotini ko‘rsatib bo‘lmaydi. Kerak bo‘lsa, operatordan so‘rang.`,
+            links: [],
+          }
+        : null;
+    }
+    if (ask.address) return orderAddress(mine);
+    return {
+      text: mine
+        .slice(0, MAX)
+        .map(
+          (o) =>
+            `**${o.customer!.fullName}** (№ ${o.orderNumber}) — ${phoneText(o.customer!.phoneNumber ?? '')}`,
+        )
+        .join('\n\n'),
+      links: mine.slice(0, 3).map((o) => orderNavLink(o.id, o.orderNumber)),
     };
   }
 

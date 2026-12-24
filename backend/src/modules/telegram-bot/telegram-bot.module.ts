@@ -30,6 +30,7 @@ import { GeocodeService } from '../driver-tracking/geocode.service';
 import { TelegramApiService } from './telegram-api.service';
 import { TelegramBotService } from './telegram-bot.service';
 import { TelegramCustomerBotService } from './telegram-customer-bot.service';
+import { StaffToCustomerService } from './staff-to-customer.service';
 import { CustomerPayLinkService } from './customer-pay-link.service';
 import { CustomerPayLinkController } from './customer-pay-link.controller';
 import { Payment } from '../../entities/payment.entity';
@@ -93,6 +94,7 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
     TelegramChatController,
   ],
   providers: [
+    StaffToCustomerService,
     KabinetWebLoginService,
     KabinetAiChatService,
     CustomerProfileService,
@@ -114,6 +116,8 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
     TelegramChatService,
   ],
   exports: [
+    // AI yordamchi: «mijozga ayt, 10 daqiqada boraman».
+    StaffToCustomerService,
     // AI pul amallari: «to'lov havolasini yubor».
     CustomerPayLinkService,
     KabinetWebLoginService,

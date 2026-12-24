@@ -18980,6 +18980,11 @@ export const uzLatn = {
         to: 'Boradi: {{names}}',
         done: 'Xabar yuborildi: {{names}}',
       },
+      messageCustomer: {
+        title: "Mijozga xabar: {{name}}",
+        via: "Mijozning Telegram'iga korxona boti orqali boradi, ismingiz ko'rinadi",
+        done: "Mijozga yuborildi: {{name}}. Javobi «Murojaatlar» bo'limiga tushadi",
+      },
       messageStaff: {
         title: '{{name}} ga xabar yuborish',
         done: '{{name}} ga xabar yuborildi',

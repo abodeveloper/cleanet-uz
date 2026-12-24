@@ -1,7 +1,12 @@
 import { answerLocale } from '../llm/language-hint';
 import { asksActionResult } from './card-result';
 import { directCommandOf } from './direct-command';
-import { movedReminder } from './explicit-actions';
+import { parseWhen } from './action-when';
+import {
+  movedReminder,
+  parseCallRequest,
+  parseReminderRequest,
+} from './explicit-actions';
 import { withoutPhantomCard } from './phantom-claim';
 import { isActionRequest } from './assistant-actions';
 import { parseMetricWatch } from './metric-watch-rules';
@@ -131,5 +136,30 @@ describe('kartasiz javobda yolg‘on «bajardim» yo‘q', () => {
   it('ko‘rsatkich kuzatuvi — amal so‘rovi', () => {
     expect(isActionRequest('tushum 1 millionga yetsa ayt')).toBe(true);
     expect(isActionRequest('tushum qancha')).toBe(false);
+  });
+});
+
+describe('«ertaga 11 da» — «soat» so‘zisiz ham', () => {
+  const NOW = new Date('2026-12-25T08:00:00Z');
+  it.each([
+    ['ertaga 11 da', '11:00', 1],
+    ['indinga 15 da', '15:00', 2],
+    ['dushanba kuni 9 da', '09:00', 3],
+    ['ertaga 3 da', '15:00', 1],
+    ['ertaga 11 larda', '11:00', 1],
+  ])('«%s»', (text, time, dayOffset) => {
+    expect(parseWhen(text, NOW).when).toEqual({ time, dayOffset });
+  });
+  it('manzil va raqam vaqt emas', () => {
+    expect(parseWhen('Chilonzor 11 da turadi', NOW).when).toBeNull();
+    expect(parseWhen('№ 11 da dog‘ bor', NOW).when).toBeNull();
+  });
+  it('qo‘ng‘iroq va eslatma', () => {
+    expect(
+      parseCallRequest("Kamolaga ertaga 11 da qo'ng'iroq rejala", NOW),
+    ).toMatchObject({ time: '11:00', dayOffset: 1 });
+    expect(
+      parseReminderRequest('ertaga 10 da bankka borishni eslat', NOW),
+    ).toMatchObject({ time: '10:00', dayOffset: 1, note: 'bankka borish' });
   });
 });
