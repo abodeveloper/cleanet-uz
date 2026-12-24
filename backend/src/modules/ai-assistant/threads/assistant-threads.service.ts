@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  GoneException,
   Injectable,
   Logger,
   NotFoundException,
@@ -16,7 +17,9 @@ import {
   THREAD_UNDO_HOURS,
   cleanMessages,
   firstQuestionOf,
+  foldSql,
   likePattern,
+  snippetOf,
 } from './assistant-thread-rules';
 
 export type ThreadListItem = {
@@ -25,7 +28,15 @@ export type ThreadListItem = {
   firstQuestion: string;
   messageCount: number;
   updatedAt: string;
+  /** Qidiruvda: so'z suhbatning qayerida uchragani. */
+  snippet?: string | null;
 };
+
+/**
+ * Nom va o'chirish suhbatni «Bugun» ga ko'tarmasin: vaqt faqat yangi xabardan.
+ * TypeORM `update()` `updated_at` ni o'zi hozirga qo'yadi.
+ */
+const KEEP_TIME = { updatedAt: () => 'updated_at' };
 
 /**
  * Xodimning AI suhbatlari. Har amal faqat O'Z suhbatlari ustida
@@ -65,19 +76,50 @@ export class AssistantThreadsService {
       .orderBy('t.updated_at', 'DESC')
       .take(THREAD_LIST_LIMIT);
     if (q?.trim()) {
-      // Nom, birinchi savol va butun suhbat matni bo'yicha.
+      // Nom, birinchi savol va xabarlarning MATNI bo'yicha. Butun JSON bo'yicha
+      // qidirilganda «text», «user» kabi maydon nomlari hamma suhbatni topardi.
+      const like = (expr: string) => `${foldSql(expr)} ILIKE :p ESCAPE '\\'`;
       qb.andWhere(
-        "(t.title ILIKE :p ESCAPE '\\' OR t.first_question ILIKE :p ESCAPE '\\' OR t.messages::text ILIKE :p ESCAPE '\\')",
+        `(${like('t.title')} OR ${like('t.first_question')} OR EXISTS (
+          SELECT 1 FROM jsonb_array_elements(t.messages) m
+           WHERE ${like("m->>'text'")}))`,
         { p: likePattern(q) },
       );
     }
     const rows = await qb.getMany();
+    if (q?.trim()) return this.withSnippets(rows, q);
     return rows.map((r) => ({
       id: r.id,
       title: r.title,
       firstQuestion: r.firstQuestion,
       messageCount: r.messageCount,
       updatedAt: r.updatedAt.toISOString(),
+    }));
+  }
+
+  /** Har topilgan suhbatdan so'z uchragan birinchi xabarning bo'lagi. */
+  private async withSnippets(
+    rows: AssistantThread[],
+    q: string,
+  ): Promise<ThreadListItem[]> {
+    const hits: Array<{ id: string; text: string | null }> = rows.length
+      ? await this.repo.query(
+          `SELECT t.id, (
+             SELECT m->>'text' FROM jsonb_array_elements(t.messages) WITH ORDINALITY AS x(m, n)
+              WHERE ${foldSql("m->>'text'")} ILIKE $2 ESCAPE '\\'
+              ORDER BY n LIMIT 1) AS text
+             FROM assistant_threads t WHERE t.id = ANY($1::uuid[])`,
+          [rows.map((r) => r.id), likePattern(q)],
+        )
+      : [];
+    const byId = new Map(hits.map((h) => [h.id, h.text]));
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      firstQuestion: r.firstQuestion,
+      messageCount: r.messageCount,
+      updatedAt: r.updatedAt.toISOString(),
+      snippet: snippetOf(byId.get(r.id) ?? '', q),
     }));
   }
 
@@ -109,13 +151,24 @@ export class AssistantThreadsService {
     }
     const existing = await this.repo.findOne({
       where: { id },
-      select: ['id', 'userId', 'companyId'],
+      select: ['id', 'userId', 'companyId', 'deletedAt'],
     });
     if (
       existing &&
       (existing.userId !== user.userId || existing.companyId !== user.companyId)
     ) {
       throw new NotFoundException('Suhbat topilmadi');
+    }
+    // Boshqa qurilmadagi ESKI nusxa o'chirilgan suhbatni qaytarib qo'ymasin;
+    // o'chirilgandan KEYIN yozilgan bo'lsa — odam uni davom ettiryapti.
+    if (
+      existing?.deletedAt &&
+      !(
+        input.updatedAt &&
+        new Date(input.updatedAt).getTime() > existing.deletedAt.getTime()
+      )
+    ) {
+      throw new GoneException('Suhbat o‘chirilgan');
     }
     const row = await this.repo.save(
       this.repo.create({
@@ -143,7 +196,7 @@ export class AssistantThreadsService {
     const clean = title?.replace(/\s+/g, ' ').trim().slice(0, 120) || null;
     const res = await this.repo.update(
       { id, ...this.scope(user), deletedAt: IsNull() },
-      { title: clean },
+      { title: clean, ...KEEP_TIME },
     );
     if (!res.affected) throw new NotFoundException('Suhbat topilmadi');
     return { title: clean };
@@ -152,7 +205,7 @@ export class AssistantThreadsService {
   async remove(user: AuthUser, id: string) {
     await this.repo.update(
       { id, ...this.scope(user), deletedAt: IsNull() },
-      { deletedAt: new Date() },
+      { deletedAt: new Date(), ...KEEP_TIME },
     );
     return { ok: true };
   }
@@ -160,7 +213,7 @@ export class AssistantThreadsService {
   async restore(user: AuthUser, id: string) {
     const res = await this.repo.update(
       { id, ...this.scope(user), deletedAt: Not(IsNull()) },
-      { deletedAt: null },
+      { deletedAt: null, ...KEEP_TIME },
     );
     if (!res.affected)
       throw new NotFoundException('Suhbatni qaytarib bo‘lmadi');

@@ -1,17 +1,33 @@
 import { useState } from 'react';
-import { AlarmClock, Eye, Loader2, Trash2, TrendingUp, type LucideIcon } from 'lucide-react';
+import {
+  AlarmClock,
+  Eye,
+  Pencil,
+  Plus,
+  SquareArrowOutUpRight,
+  Trash2,
+  TrendingUp,
+  type LucideIcon,
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { HintTooltip } from '@/components/common';
+import { EmptyState } from '@/components/common';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { useFormatDate } from '@/i18n/useFormatDate';
-import { cn } from '@/lib/utils';
+import { appToast } from '@/lib/app-toast';
 import {
   ALERTS_MAX_OPEN,
+  alertHref,
   alertText,
   sortAlerts,
   type AssistantAlert,
 } from '@/modules/ai-assistant';
 import { alertsApi, useAssistantAlerts } from '@/modules/ai-assistant/alerts-api';
+import { statusOf } from '@/modules/ai-assistant/threads-api';
+import { AssistantListLoading, AssistantListRow, type RowAction } from './AssistantListRow';
+import { AssistantReminderDialog } from './AssistantReminderDialog';
 
 const KIND_ICON: Record<AssistantAlert['kind'], LucideIcon> = {
   reminder: AlarmClock,
@@ -19,92 +35,187 @@ const KIND_ICON: Record<AssistantAlert['kind'], LucideIcon> = {
   metric_watch: TrendingUp,
 };
 
+type Reminder = Extract<AssistantAlert, { kind: 'reminder' }>;
+
 /**
- * «Eslatmalar» — xodim AI orqali qo'ygan eslatma va kuzatuvlar (ChatGPT
- * «Tasks» naqshi): nima, qachon / qachongacha va bir bosishda o'chirish.
- * Ilgari ular hech qayerda ko'rinmasdi — faqat chatda yozib o'chirilardi.
+ * «Eslatmalar» — xodimning ochiq eslatma va kuzatuvlari: qo'shish, vaqtini
+ * surish, nimaga tegishli ekanini ochish, o'chirish. Kuzatuv faqat chatda
+ * qo'yiladi: uning sharti so'z bilan aytiladi («1 mln dan kam bo'lsa»).
  */
-export function AssistantAlertsList({ inSidebar }: { inSidebar: boolean }) {
+export function AssistantAlertsList({
+  inSidebar,
+  onNavigate,
+}: {
+  inSidebar: boolean;
+  /** Buyurtma ochilganda (telefonda panel yopiladi). */
+  onNavigate?: () => void;
+}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { alerts, loading, refresh } = useAssistantAlerts(true);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { alerts, loading, failed, refresh } = useAssistantAlerts(true);
+  /** Oyna: `new` — yangi, eslatma — tahrirlash. */
+  const [editing, setEditing] = useState<Reminder | 'new' | null>(null);
+  const [removing, setRemoving] = useState<AssistantAlert | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const remove = async (a: AssistantAlert) => {
-    setRemoving(a.id);
+    setBusy(true);
     try {
       await alertsApi.remove(a.kind, a.id);
       toast.success(t('assistant.alerts.removed'));
-    } catch {
-      // Allaqachon yuborilgan / tugagan — ro'yxat yangilanadi.
-      toast.message(t('assistant.alerts.gone'));
+    } catch (err) {
+      // «Tugagan» faqat server shunday desa: internet uzilganda ham shu
+      // aytilib, eslatma esa ro'yxatda qolardi.
+      if (statusOf(err) === 404) toast.message(t('assistant.alerts.gone'));
+      else appToast.error(t('assistant.alerts.removeFailed'));
     } finally {
+      setBusy(false);
       setRemoving(null);
       refresh();
     }
   };
 
-  if (loading) {
+  if (loading) return <AssistantListLoading rows={3} />;
+  if (failed) {
     return (
-      <div className="flex justify-center py-6">
-        <Loader2 className="size-4 animate-spin text-muted-foreground" />
-      </div>
+      <EmptyState
+        bare
+        scene={false}
+        icon={AlarmClock}
+        title={t('assistant.alerts.failed')}
+        description={t('assistant.historyFailedText')}
+        action={
+          <Button variant="outline" onClick={refresh}>
+            {t('assistant.retry')}
+          </Button>
+        }
+      />
     );
   }
 
   const list = sortAlerts(alerts ?? []);
-  if (list.length === 0) {
+  const full = list.length >= ALERTS_MAX_OPEN;
+  const addButton = (
+    <Button variant="outline" className="w-full" disabled={full} onClick={() => setEditing('new')}>
+      <Plus className="size-4" />
+      {t('assistant.alerts.add')}
+    </Button>
+  );
+
+  const row = (a: AssistantAlert) => {
+    const Icon = KIND_ICON[a.kind];
+    const { title, detail } = alertText(a, t, formatDateTime);
+    const href = alertHref(a);
+    const edit = a.kind === 'reminder' ? () => setEditing(a) : undefined;
+    const open = href
+      ? () => {
+          onNavigate?.();
+          navigate(href);
+        }
+      : undefined;
+    const actions: RowAction[] = [
+      ...(edit ? [{ label: t('assistant.alerts.edit'), icon: Pencil, onSelect: edit }] : []),
+      ...(open
+        ? [
+            {
+              label: t(
+                a.kind === 'reminder' && a.requestId
+                  ? 'assistant.alerts.openRequest'
+                  : 'assistant.alerts.openOrder',
+              ),
+              icon: SquareArrowOutUpRight,
+              onSelect: open,
+            },
+          ]
+        : []),
+      {
+        label: t('assistant.alerts.remove'),
+        icon: Trash2,
+        onSelect: () => setRemoving(a),
+        danger: true,
+      },
+    ];
     return (
-      <div className="rounded-lg border border-dashed border-border px-3 py-4 text-[13px] leading-relaxed text-muted-foreground">
-        <p className="font-medium text-foreground">{t('assistant.alerts.empty')}</p>
-        <p className="mt-1">{t('assistant.alerts.emptyHint')}</p>
-      </div>
+      <AssistantListRow
+        key={a.id}
+        inSidebar={inSidebar}
+        menuLabel={t('assistant.rowMenu', { title })}
+        actions={actions}
+        onOpen={edit ?? open}
+      >
+        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-sm leading-snug text-foreground">{title}</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+            {detail}
+          </span>
+        </span>
+      </AssistantListRow>
     );
-  }
+  };
+
+  const reminders = list.filter((a) => a.kind === 'reminder');
+  const watches = list.filter((a) => a.kind !== 'reminder');
 
   return (
-    <div className="space-y-2">
-      <p className={cn('text-[12px] text-muted-foreground', inSidebar && 'px-2')}>
-        {t('assistant.alerts.count', { n: list.length, max: ALERTS_MAX_OPEN })}
-      </p>
-      <ul className="space-y-1">
-        {list.map((a) => {
-          const Icon = KIND_ICON[a.kind];
-          const { title, detail } = alertText(a, t, formatDateTime);
-          return (
-            <li
-              key={a.id}
-              className={cn(
-                'group/row flex items-start gap-2.5 rounded-lg px-2 py-2',
-                inSidebar ? 'hover:bg-card/70' : 'hover:bg-muted/60',
-              )}
-            >
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                <Icon className="size-3.5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] leading-snug text-foreground">{title}</p>
-                <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{detail}</p>
-              </div>
-              <HintTooltip label={t('assistant.alerts.remove')}>
-                <button
-                  type="button"
-                  aria-label={t('assistant.alerts.remove')}
-                  disabled={removing === a.id}
-                  onClick={() => void remove(a)}
-                  className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                >
-                  {removing === a.id ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <Trash2 className="size-3.5" />
-                  )}
-                </button>
-              </HintTooltip>
-            </li>
-          );
+    <div className="space-y-4">
+      {list.length === 0 ? (
+        <EmptyState
+          bare
+          scene={false}
+          icon={AlarmClock}
+          title={t('assistant.alerts.empty')}
+          description={t('assistant.alerts.emptyHint')}
+          action={addButton}
+        />
+      ) : (
+        <>
+          <div className="space-y-2">
+            {addButton}
+            {full && (
+              <p className="px-1 text-[13px] leading-snug text-muted-foreground">
+                {t('assistant.alerts.limit', { max: ALERTS_MAX_OPEN })}
+              </p>
+            )}
+          </div>
+          {(
+            [
+              ['assistant.alerts.reminders', reminders],
+              ['assistant.alerts.watches', watches],
+            ] as const
+          ).map(([label, items]) =>
+            items.length ? (
+              <section key={label}>
+                <h3 className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
+                  {t(label)}
+                </h3>
+                <ul className="space-y-0.5">{items.map(row)}</ul>
+              </section>
+            ) : null,
+          )}
+        </>
+      )}
+
+      {editing && (
+        <AssistantReminderDialog
+          reminder={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={refresh}
+        />
+      )}
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(o) => !o && !busy && setRemoving(null)}
+        title={t('assistant.alerts.removeTitle')}
+        description={t('assistant.alerts.removeBody', {
+          title: removing ? alertText(removing, t, formatDateTime).title : '',
         })}
-      </ul>
+        confirmLabel={t('assistant.alerts.remove')}
+        confirmVariant="destructive"
+        isLoading={busy}
+        onConfirm={() => removing && void remove(removing)}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsDateString,
   IsIn,
   IsOptional,
   IsString,
@@ -158,4 +159,14 @@ export class AskAssistantDto {
   @ValidateNested({ each: true })
   @Type(() => AssistantPageDto)
   pages?: AssistantPageDto[];
+}
+
+/** Eslatma — ro'yxatdagi oynadan (qo'yish va tahrirlash). */
+export class SaveReminderDto {
+  @IsString()
+  @MaxLength(300)
+  text: string;
+
+  @IsDateString()
+  dueAt: string;
 }

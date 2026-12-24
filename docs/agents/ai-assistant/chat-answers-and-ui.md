@@ -128,6 +128,19 @@ dropped into the middle and pushed the rest 260–650 px down. Rules:
   `loaded: false` — fetched from the server on open); sync `use-thread-sync.ts` (a changed thread
   is PUT after 1.5 s, on list open and on window return). UI `AssistantHistoryPanel` (Bugun /
   Kecha / Oxirgi 7 kun / Oldinroq, rename, delete).
+- **A deleted chat stays deleted** (2026-12-24). A stale copy in another browser used to PUT it
+  back to life. The server answers 410 to a PUT older than the delete (a question written AFTER the
+  delete does revive it); the browser drops a chat it once synced (`syncedAt`) that the server no
+  longer lists, unless it has unsaved messages. Rename, delete and restore keep `updated_at`
+  (`KEEP_TIME`), otherwise a renamed chat jumped to «Bugun».
+- **The list replaces the chat** (2026-12-24): back arrow, title «Suhbatlar va eslatmalar», no
+  typing field — a question typed under the list went to a hidden chat; sending now closes the list.
+  Every row (`AssistantListRow`, shared with «Eslatmalar») has an always-visible «⋯». Rejected:
+  icons on hover (nobody knew delete existed). Time stands in the row, because titles repeat.
+  Deleting the open chat opens a new empty one, not some older chat.
+- Search looks in message TEXT, not in the raw JSON (the word «text» matched every chat), treats
+  all apostrophes alike (`foldSql`) and returns the place found (`snippetOf`).
+- Empty, loading and failed are three different states (`ThreadListState`).
 - Edit of the user's question (✏️, `AssistantUserMessage`) and regenerate the last answer (↻) cut
   the conversation after that question (`truncateFrom`) and re-send it.
 

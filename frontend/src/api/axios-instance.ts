@@ -152,6 +152,9 @@ api.interceptors.response.use(
         : Array.isArray(message)
           ? (message as string[]).join(', ')
           : "So'rov bajarilmadi";
-    return Promise.reject(new Error(localizeByCode(data?.code, raw)));
+    // `status` — «topilmadi» bilan tarmoq xatosini ajratish kerak bo'lgan joylar uchun.
+    return Promise.reject(
+      Object.assign(new Error(localizeByCode(data?.code, raw)), { status }),
+    );
   },
 );

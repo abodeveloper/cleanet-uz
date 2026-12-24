@@ -11,10 +11,19 @@ export const ALERTS_MAX_OPEN = 20;
 export type AlertKind = 'reminder' | 'order_watch' | 'metric_watch';
 
 export type AssistantAlert =
-  | { kind: 'reminder'; id: string; text: string; dueAt: string }
+  | {
+      kind: 'reminder';
+      id: string;
+      text: string;
+      dueAt: string;
+      orderId: string | null;
+      orderNumber: number | null;
+      requestId: string | null;
+    }
   | {
       kind: 'order_watch';
       id: string;
+      orderId: string;
       orderNumber: number;
       watchKind: 'stays' | 'changes';
       dueAt: string;
@@ -40,9 +49,14 @@ export function alertText(
   formatDateTime: (iso: string) => string,
 ): { title: string; detail: string } {
   if (a.kind === 'reminder') {
+    const when = formatDateTime(a.dueAt);
     return {
-      title: `«${a.text}»`,
-      detail: t('assistant.alerts.reminderAt', { when: formatDateTime(a.dueAt) }),
+      title: a.text,
+      detail: a.requestId
+        ? t('assistant.alerts.reminderRequest', { when })
+        : a.orderNumber
+          ? t('assistant.alerts.reminderOrder', { when, n: a.orderNumber })
+          : when,
     };
   }
   if (a.kind === 'order_watch') {
@@ -67,6 +81,13 @@ export function alertText(
         day: dayText(a.startsOn),
       });
   return { title: metricCondition(a, t), detail };
+}
+
+/** Eslatma yoki kuzatuv nimaga qo'yilgan bo'lsa — o'sha sahifa. */
+export function alertHref(a: AssistantAlert): string | null {
+  if (a.kind === 'metric_watch') return null;
+  if (a.kind === 'reminder' && a.requestId) return `/order-requests?id=${a.requestId}`;
+  return a.orderId ? `/orders/${a.orderId}` : null;
 }
 
 /** Eng yaqin ish birinchi: eslatma va bir martalik tekshiruv vaqti bo'yicha. */
