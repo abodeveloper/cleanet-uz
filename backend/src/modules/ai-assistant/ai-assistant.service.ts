@@ -1,5 +1,5 @@
 import { redactPii, spokenOrderToDigits } from './tools/assistant-message.util';
-import { matchesAny } from './actions/action-text.util';
+import { matchesAny, spokenPhoneToDigits } from './actions/action-text.util';
 import {
   askIdOf,
   askLang,
@@ -9,6 +9,7 @@ import {
 } from './actions/direct-command';
 import { withCardResults } from './actions/card-result';
 import { hasPronoun, withSubject } from './actions/pronoun-rules';
+import { parseCustomerMove } from './actions/schedule-rules';
 import { workReportAnswer } from './actions/work-report';
 import { withoutPhantomCard } from './actions/phantom-claim';
 import {
@@ -42,6 +43,7 @@ import {
 } from './llm/ai-tasks';
 import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
+import { calendarLine } from './llm/calendar-line';
 import { answerLocale, languageHint } from './llm/language-hint';
 import { AiUsageService } from './llm/ai-usage.service';
 import { worksWithoutModel } from './llm/ai-usage-rules';
@@ -180,6 +182,10 @@ const DIALOG_TURNS = 12;
 /** Ma'lumot savolida bilim bazasidan nechta bo'lim (qo'llanma savolida — hammasi). */
 const DATA_QUESTION_SECTIONS = 4;
 
+/** Oldingi ro'yxatga tegishli buyruq: «hammasini o'chir», «barchasini bekor qil». */
+const CLEAR_ALL_RE =
+  /^\s*(?:hammasini|barchasini|shularni|ularni|ҳаммасини|удали все|отмени все)(?:\s+(?:o[‘'`’ʻ]?chir|bekor qil|olib tashla|ўчир|бекор қил)\S*)?[\s.!]*$/iu;
+
 @Injectable()
 export class AiAssistantService {
   private readonly logger = new Logger(AiAssistantService.name);
@@ -222,7 +228,10 @@ export class AiAssistantService {
     signal?: AbortSignal,
   ) {
     // «O'n ikkinchi buyurtma» → «№ 12»: ovoz va diktovka raqamni so'z bilan beradi.
-    const dto = { ...said, message: spokenOrderToDigits(said.message) };
+    const dto = {
+      ...said,
+      message: spokenOrderToDigits(spokenPhoneToDigits(said.message)),
+    };
     const askStarted = Date.now();
     const config = await this.companyAi.resolveLlmConfig(user.companyId);
     if (!config) {
@@ -324,8 +333,11 @@ export class AiAssistantService {
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.
     const wantsAction =
       isActionRequest(command) || directCommandOf(dto.message, dialog) !== null;
+    // «Aziza shanba kuni kelinglar deyapti» — ko'chirsa bo'ladigan buyurtmasi
+    // bo'lsa karta; bo'lmasa oddiy gap (modelga «amal» deb aytilmaydi).
+    const maybeMove = !wantsAction && parseCustomerMove(command) !== null;
     const cached =
-      history.length === 0 && !wantsAction
+      history.length === 0 && !wantsAction && !maybeMove
         ? this.answerCache.get(cacheKey)
         : null;
     if (cached) {
@@ -373,7 +385,7 @@ export class AiAssistantService {
 
     // Aniq amal («№ 9 ni shoshilinch qil», «soat 18 da … eslat») ham shunday.
     const explicit =
-      wantsAction && !directCommand
+      (wantsAction || maybeMove) && !directCommand
         ? await this.actionService.proposeExplicit(command, user, dialog)
         : null;
     if (limit && !directCommand && !explicit) throw limit as Error;
@@ -449,7 +461,7 @@ export class AiAssistantService {
       // eski reja yo'li zaxira; kalit/kvota xatosida zaxira ham yiqiladi,
       // shuning uchun to'g'ridan-to'g'ri xatoga.
       let outcome: AnswerOutcome | null = null;
-      if (!wantsAction) {
+      if (!wantsAction && !explicit) {
         try {
           outcome = await this.answerWithTools(ctx);
         } catch (err) {
@@ -1054,7 +1066,9 @@ ${actions.map((a) => `- ${describeProposalUz(a)}`).join('\n')}
         : wantsAction && !actions.length
           ? '## Taklif qilingan amallar\nYo‘q — so‘ralgan amalni taklif qilib bo‘lmadi.\n\n'
           : ''
-    }## Xodim savoli
+    }${calendarLine(new Date())}
+
+## Xodim savoli
 ${dto.message.trim()}
 `.trim();
 
@@ -1307,6 +1321,14 @@ ${dto.message.trim()}
     last: { role: string; text: string; refs?: string[] } | undefined,
     user: AuthUser,
   ): Promise<string> {
+    // «Hammasini o'chir» — oldingi javob eslatmalar haqida bo'lsa, o'shalar.
+    if (
+      last?.role === 'assistant' &&
+      /eslatma|kuzatuv/i.test(last.text) &&
+      CLEAR_ALL_RE.test(dto.message)
+    ) {
+      return 'hamma eslatma va kuzatuvlarimni o‘chir';
+    }
     if (last?.role !== 'assistant' || !hasPronoun(dto.message)) {
       return dto.message;
     }

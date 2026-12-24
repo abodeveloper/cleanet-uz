@@ -90,10 +90,16 @@ function parse(message: string): CustomerMessageRequest | null {
 const RU =
   /^(?:пожалуйста,?\s+)?(?:сообщи|скажи|напиши|передай|отправь|предупреди)(?:те)?\s+(?:сообщение\s+)?клиент(?:у|а|ке)(?:\s+(?:по\s+)?(?:заказ[ау]\s+)?(?:№|#)\s*(\d{1,8}))?\s*[:,—-]?\s*(?:что\s+)?(.{2,})$/isu;
 
+/** «Message the customer of № 6: we arrive in 10 minutes». */
+const EN =
+  /^(?:please\s+)?(?:tell|message|write\s+to|text)\s+(?:the\s+)?(?:customer|client)(?:\s+(?:of|for)\s+(?:the\s+)?(?:order\s+)?(?:№|#)\s*(\d{1,8}))?\s*[:,—-]?\s*(?:that\s+)?(.{2,})$/isu;
+
 export function parseCustomerMessage(
   message: string,
 ): CustomerMessageRequest | null {
-  const ru = message.trim().endsWith('?') ? null : RU.exec(message.trim());
+  const ru = message.trim().endsWith('?')
+    ? null
+    : (RU.exec(message.trim()) ?? EN.exec(message.trim()));
   if (ru) {
     return {
       who: '',

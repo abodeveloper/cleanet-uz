@@ -19388,6 +19388,30 @@ export const en: TranslationSchema = {
           ask: 'Remind me at 15:00 to call ___',
           hint: 'The reminder comes only to you.',
         },
+        actionOrder: {
+          ask: "Create an order for ___: 2 carpets, tomorrow at 10",
+          hint: "Put the customer’s name or phone instead of ___. AI asks for what is missing, then shows a card.",
+        },
+        actionCustomer: {
+          ask: "Message the customer of № ___: we arrive in 10 minutes",
+          hint: "It goes to the customer’s Telegram from the company bot.",
+        },
+        actionGroup: {
+          ask: "Tell everyone: meeting tomorrow at 8",
+          hint: "“Tell drivers: …” goes to drivers only.",
+        },
+        actionComplaint: {
+          ask: "The customer of № ___ complains: the stain remains",
+          hint: "A complaint is opened; the owner and the manager are notified.",
+        },
+        actionOffice: {
+          ask: "My car broke down",
+          hint: "The message goes to the office; a card appears before sending.",
+        },
+        orderAddress: {
+          ask: "Where is the address of № ___",
+          hint: "Put the order number instead of ___. You can ask for the phone too.",
+        },
         actionMessage: {
           ask: 'Send ___ a message: please come in early today',
           hint: 'Replace ___ with the colleague\'s name; it goes to their app.',

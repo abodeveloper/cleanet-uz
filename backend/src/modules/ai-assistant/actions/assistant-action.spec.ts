@@ -707,7 +707,7 @@ describe('AI yordamchi amallari', () => {
       type: 'message_staff',
       params: {
         staffId: STAFF_ID,
-        text: 'Gilamni tez yuvsin',
+        text: 'Gilamni tez yuving',
         orderNumber: 452,
       },
     });
@@ -729,7 +729,7 @@ describe('AI yordamchi amallari', () => {
       type: 'assistant_staff_message',
       data: {
         msg: 'assistant_staff_message',
-        text: 'Gilamni tez yuvsin',
+        text: 'Gilamni tez yuving',
         orderNumber: 452,
       },
     });

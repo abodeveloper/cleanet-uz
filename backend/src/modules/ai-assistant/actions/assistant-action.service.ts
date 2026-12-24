@@ -110,6 +110,7 @@ import {
   movedReminder,
   parseReminderRequest,
   parseStaffMessage,
+  toYou,
   type ReminderRequest,
 } from './explicit-actions';
 import {
@@ -150,7 +151,13 @@ import {
   AssistantScheduleActionsService,
   LEG_ROLE,
 } from './assistant-schedule-actions.service';
-import { legOf, LEG_UZ, legWord, parseReschedule } from './schedule-rules';
+import {
+  legOf,
+  LEG_UZ,
+  legWord,
+  parseCustomerMove,
+  parseReschedule,
+} from './schedule-rules';
 import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
 import { AssistantReminderService } from './assistant-reminder.service';
 import {
@@ -973,6 +980,10 @@ ${message.trim()}
       !matchesAny(ASSIGN_DRIVER_INTENT, message)
         ? parseReschedule(message)
         : null;
+    if (!orderRef && !inner && allowed.includes('reschedule_order')) {
+      const r = await this.customerMove(message, user);
+      if (r) return r;
+    }
     if (move) {
       return allowed.includes('reschedule_order')
         ? this.schedule.propose(Number(orderRef), move, user, (type, params) =>
@@ -1022,6 +1033,14 @@ ${message.trim()}
       return null;
     const r = parseOfficeReport(message);
     if (!r || r.topic === 'message') return null;
+    // Javob bermagan mijoz bilan operatorning O'ZI ishlaydi: hamkasbiga xabar
+    // emas, qo'ng'iroq natijasi yoki rejasi kerak.
+    if (
+      r.topic === 'customer_absent' &&
+      [UserRole.OPERATOR, UserRole.MANAGER].includes(user.role)
+    ) {
+      return null;
+    }
     return (await this.proposeOffice(r, user)).proposals[0] ?? null;
   }
 
@@ -1250,6 +1269,40 @@ ${message.trim()}
       ? shiftDate(businessDateKey(new Date()), said.dayOffset)
       : modelDate;
     return resolveCallTime(date, new Date(), said?.time);
+  }
+
+  /** «Aziza shanba kuni kelinglar deyapti» — uning ko'chiriladigan buyurtmasi. */
+  private async customerMove(
+    message: string,
+    user: AuthUser,
+  ): Promise<ProposeOutcome | null> {
+    const req = parseCustomerMove(message);
+    if (!req) return null;
+    const people = await this.customersNamed(message, message, user);
+    if (people.length !== 1) return null;
+    const orders = (
+      await this.orderRepo.find({
+        where: { companyId: user.companyId!, customerId: people[0].id },
+        select: ['id', 'orderNumber', 'status', 'fulfillmentMode'],
+        order: { orderNumber: 'DESC' },
+        take: 20,
+      })
+    ).filter((o) => typeof legOf(o, null) === 'string');
+    if (!orders.length) return null;
+    if (orders.length > 1) {
+      return {
+        proposals: [],
+        rejected: [
+          `${people[0].fullName} da bir nechta buyurtma bor: ${orders.map((o) => `№\u00a0${o.orderNumber}`).join(', ')}. Raqami bilan yozing, masalan «№\u00a0${orders[0].orderNumber} ni shanba kuniga ko‘chir»`,
+        ],
+      };
+    }
+    return this.schedule.propose(
+      orders[0].orderNumber,
+      req,
+      user,
+      (type, params) => this.sign(user, type, params),
+    );
   }
 
   /** Bir gapni bir nechta xodimga — idoraga xabar va guruhga xabar. */
@@ -1944,7 +1997,7 @@ ${message.trim()}
       const staff = c.staff.find((s) => s.id === cleanText(d.staffId, 40));
       if (!staff)
         return 'Kimga yozish kerakligi aniqlanmadi — xodim ismini ayting';
-      const text = cleanText(d.note, 500);
+      const text = toYou(cleanText(d.note, 500));
       if (!text) return 'Xabar matni aytilmagan';
       const num = Number(cleanText(d.orderRef, 20).replace(/^[#№]\s*/, ''));
       const ref = num ? c.orders.find((o) => o.orderNumber === num) : undefined;

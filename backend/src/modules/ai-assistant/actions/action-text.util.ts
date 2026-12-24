@@ -15,13 +15,15 @@ const POLITE =
  * кетди» gapi umuman tanilmasdi.
  */
 export function foldText(text: string): string {
-  return toLatin(text.toLowerCase())
-    .replace(/[‘'`’ʻʼ´]/g, '')
-    // Og'zaki qisqartma: «obketing», «opkeldi», «oborvoring».
-    .replace(/(?<!\p{L})o[bp]\s?(ket|kel|chiq|bor(?!ot))/gu, 'olib $1')
-    .replace(/[\s\u00a0\u202f]+/g, ' ')
-    .replace(POLITE, '$1$2')
-    .trim();
+  return (
+    toLatin(text.toLowerCase())
+      .replace(/[‘'`’ʻʼ´]/g, '')
+      // Og'zaki qisqartma: «obketing», «opkeldi», «oborvoring».
+      .replace(/(?<!\p{L})o[bp]\s?(ket|kel|chiq|bor(?!ot))/gu, 'olib $1')
+      .replace(/[\s\u00a0\u202f]+/g, ' ')
+      .replace(POLITE, '$1$2')
+      .trim()
+  );
 }
 
 /** Ruscha buyruqlar asl yozuvda, o'zbekchasi `foldText` da — ikkalasi tekshiriladi. */
@@ -154,6 +156,67 @@ function readSpoken(
   // «85 ming» (so'zsiz son) — odatdagi yo'l (`parseMoneyAmounts`) o'qiydi.
   if (end < 0 || !words) return null;
   return { value: Math.round(total), next: end + 1 };
+}
+
+/** Ikki xonali: «to'qson bir», «qirq», «nol besh». */
+function readTwo(w: string[], i: number): [string, number] | null {
+  const a = w[i] === 'nol' ? 0 : DIGIT_WORDS[w[i]];
+  if (a === undefined) return null;
+  const b = DIGIT_WORDS[w[i + 1]];
+  if (a === 0 || a >= 10) {
+    return b !== undefined && b < 10
+      ? [String(a + b).padStart(2, '0'), i + 2]
+      : a >= 10
+        ? [String(a), i + 1]
+        : null;
+  }
+  return null;
+}
+
+/** Uch xonali: «yuz yigirma uch», «besh yuz oltmish», «yetti yuz». */
+function readThree(w: string[], i: number): [string, number] | null {
+  let n = 1;
+  if (w[i] !== 'yuz') {
+    n = DIGIT_WORDS[w[i]] ?? 0;
+    if (n < 1 || n > 9 || w[i + 1] !== 'yuz') return null;
+    i++;
+  }
+  i++;
+  let rest = 0;
+  const tens = DIGIT_WORDS[w[i]];
+  if (tens !== undefined && tens >= 10) {
+    rest = tens;
+    i++;
+  }
+  const unit = DIGIT_WORDS[w[i]];
+  if (unit !== undefined && unit < 10 && w[i + 1] !== 'yuz') {
+    rest += unit;
+    i++;
+  }
+  return [String(n * 100 + rest), i];
+}
+
+/**
+ * So'z bilan aytilgan TELEFON → raqam: «to'qson bir yuz yigirma uch qirq besh
+ * oltmish yetti» → «911234567». Ovozdan kelgan gapda raqam shunday turadi va
+ * AI «telefonini yozing» deb qayta so'rardi (2026-12-25). Faqat to'liq
+ * 2+3+2+2 ketma-ketlik; boshqa sonlar tegilmaydi. Gapning qolgani aynan.
+ */
+export function spokenPhoneToDigits(text: string): string {
+  const spans = [...text.matchAll(/[^\s,.;:-]+/g)];
+  const words = spans.map((m) => foldText(m[0]));
+  for (let i = 0; i < words.length; i++) {
+    const op = readTwo(words, i);
+    if (!op || !/^(9[0-9]|33|50|55|77|88|20|87)$/.test(op[0])) continue;
+    const a = readThree(words, op[1]);
+    const b = a && readTwo(words, a[1]);
+    const c = b && readTwo(words, b[1]);
+    if (!a || !b || !c) continue;
+    const from = spans[i].index;
+    const last = spans[c[1] - 1];
+    return `${text.slice(0, from)}${op[0]}${a[0]}${b[0]}${c[0]}${text.slice(last.index + last[0].length)}`;
+  }
+  return text;
 }
 
 const CYRILLIC = /[\u0400-\u04FF]/;
