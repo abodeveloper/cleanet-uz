@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import {
   OrderFulfillmentMode,
   OrderLifecycleStatus,
@@ -18,12 +18,20 @@ import type {
   AssistantActionResult,
   ChangeOrderParams,
   CloseComplaintParams,
+  OpenComplaintParams,
   ProposeOutcome,
 } from './assistant-actions';
 import type {
   ComplaintCloseRequest,
   OrderChangeRequest,
 } from './order-change-rules';
+
+import {
+  AssistantCustomerFinderService,
+  customerLabel,
+} from './assistant-customer-finder.service';
+import type { ComplaintOpenRequest } from './complaint-open-rules';
+import { nameTokens } from './order-action-rules';
 
 type Sign = (
   type: 'change_order' | 'close_complaint',
@@ -46,6 +54,7 @@ export class AssistantChangeActionsService {
     private readonly orders: OrdersService,
     private readonly promise: OrderPromiseService,
     private readonly complaints: QualityComplaintsService,
+    private readonly finder: AssistantCustomerFinderService,
   ) {}
 
   private find(where: { id?: string; orderNumber?: number }, user: AuthUser) {
@@ -209,6 +218,95 @@ export class AssistantChangeActionsService {
       ],
       rejected: [],
     };
+  }
+
+  /** Raqam aytilsa — o'sha; aks holda mijozning buyurtmasi (yagona bo'lsa). */
+  async proposeOpen(
+    r: ComplaintOpenRequest,
+    user: AuthUser,
+    sign: (p: OpenComplaintParams) => Promise<AssistantActionProposal>,
+  ): Promise<ProposeOutcome> {
+    let order: Order | null = null;
+    if (r.orderRef) {
+      order = await this.find({ orderNumber: Number(r.orderRef) }, user);
+      if (!order) return none(`№\u00a0${r.orderRef} buyurtma topilmadi`);
+    } else {
+      const people = r.phone
+        ? await this.finder.byPhone(r.phone, user.companyId!)
+        : await this.finder.byName(nameTokens(r.who), user.companyId!);
+      if (!people.length) {
+        return none(
+          'Qaysi buyurtma bo‘yicha? Raqamini yoki mijoz ismini yozing, masalan «№ 12 bo‘yicha shikoyat: dog‘i ketmagan»',
+        );
+      }
+      if (people.length > 1) {
+        return none(
+          `Bir nechta mijoz topildi: ${people.slice(0, 5).map(customerLabel).join(', ')}. Buyurtma raqami bilan yozing`,
+        );
+      }
+      const all = await this.orderRepo.find({
+        where: {
+          companyId: user.companyId!,
+          customerId: people[0].id,
+          status: Not(OrderLifecycleStatus.CANCELLED),
+        },
+        relations: { customer: true },
+        order: { orderNumber: 'DESC' },
+        take: 5,
+      });
+      // Hali olib kelinmagan buyurtmaning dog'i bo'lmaydi — kechikish bo'lishi mumkin.
+      const seen = all.filter((o) => o.status !== OrderLifecycleStatus.PENDING);
+      const orders = r.reason !== 'late' && seen.length ? seen : all;
+      if (!orders.length) {
+        return none(`${people[0].fullName} da buyurtma yo‘q`);
+      }
+      if (orders.length > 1) {
+        return none(
+          `${people[0].fullName} da bir nechta buyurtma bor: ${orders.map((o) => `№\u00a0${o.orderNumber}`).join(', ')}. Qaysi biri? Masalan «№\u00a0${orders[0].orderNumber} bo‘yicha shikoyat: …»`,
+        );
+      }
+      order = orders[0];
+    }
+    if (await this.openOf(order.id, user)) {
+      return none(
+        `№\u00a0${order.orderNumber} bo‘yicha ochiq shikoyat allaqachon bor («Baho va shikoyatlar» sahifasida)`,
+      );
+    }
+    return {
+      proposals: [
+        await sign({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          customerName: order.customer?.fullName ?? null,
+          reason: r.reason,
+          note: r.note,
+        }),
+      ],
+      rejected: [],
+    };
+  }
+
+  /** Ekrandagi «Shikoyatni qayd etish» ning o'zi — rahbarga xabar ham boradi. */
+  async confirmOpen(
+    p: OpenComplaintParams,
+    user: AuthUser,
+  ): Promise<AssistantActionResult> {
+    if (await this.openOf(p.orderId, user)) {
+      throw new BadRequestException(
+        'Bu buyurtma bo‘yicha shikoyat allaqachon ochilgan',
+      );
+    }
+    await this.complaints.openFromStaff(
+      {
+        orderId: p.orderId,
+        kind: 'manual',
+        reason: p.reason,
+        note: p.note,
+        itemIds: [],
+      },
+      user,
+    );
+    return { ok: true, type: 'open_complaint', orderNumber: p.orderNumber };
   }
 
   async confirmClose(

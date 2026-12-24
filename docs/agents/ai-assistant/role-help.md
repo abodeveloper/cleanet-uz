@@ -71,3 +71,5 @@ Owner asked to widen the assistant for every role overnight. What real questions
   the question went round in circles; now the card says the name is missing.
 - «Bugun kech 7 da» is 19:00; «divan yuvdirmoqchi uyida» is on-site; «bekor qil kerakmas» after a card stops the talk.
 - «Xuddi oldingidek» takes the items of the customer's last order (`lastItemsOf`), written in the note, not priced.
+- **Recording a complaint** (`open_complaint`, `parseComplaintOpen`): office roles; the order number or a customer with one
+  order, otherwise the card asks. It calls the screen's own `openFromStaff` (`manual`), so the owner is notified as usual.

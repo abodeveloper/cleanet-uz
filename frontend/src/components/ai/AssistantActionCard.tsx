@@ -10,6 +10,7 @@ import {
   Loader2,
   Megaphone,
   MessageSquare,
+  MessageSquareWarning,
   Send,
   NotebookPen,
   PhoneCall,
@@ -60,6 +61,7 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   reschedule_order: CalendarClock,
   change_order: CalendarClock,
   close_complaint: Check,
+  open_complaint: MessageSquareWarning,
   lead_outcome: PhoneCall,
   mark_absent: UserX,
   assign_lead: UserCheck,
@@ -139,7 +141,7 @@ export function AssistantActionCard({
       if (action.type === 'lead_outcome' || action.type === 'assign_lead') {
         void queryClient.invalidateQueries({ queryKey: ['order-requests'] });
       }
-      if (action.type === 'close_complaint') {
+      if (action.type === 'close_complaint' || action.type === 'open_complaint') {
         void queryClient.invalidateQueries({ queryKey: ['quality-complaints'] });
       }
       if (REFRESHES_MONEY.has(action.type)) {

@@ -18904,6 +18904,12 @@ export const ru: TranslationSchema = {
         done_callback: '{{name}}: звонок назначен',
         done_declined: '{{name}}: записан отказ',
       },
+      openComplaint: {
+        title: "Записать жалобу по заказу № {{n}}",
+        reason: "Причина: {{name}}",
+        goes: "Руководитель и менеджер получат уведомление",
+        done: "Жалоба по заказу № {{n}} записана",
+      },
       closeComplaint: {
         title: 'Закрыть жалобу по заказу № {{n}}',
         solution: 'Решение: {{name}}',
