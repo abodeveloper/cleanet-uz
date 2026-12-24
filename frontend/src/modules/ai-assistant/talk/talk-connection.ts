@@ -11,16 +11,33 @@ const DETACH_MS = 250;
 const OPEN_TIMEOUT_MS = 15_000;
 /** Google manzili ochiq — to‘liq yig‘ilgan nomzodlar shart emas, uzoq kutilmaydi. */
 const ICE_WAIT_MS = 400;
+/**
+ * Aloqa «uzilib turibdi» holatida shuncha kutiladi. Wi-Fi'dan mobil internetga
+ * o'tganda brauzer `failed` ni yarim daqiqadan keyin aytadi — shu payt ekranda
+ * «Tinglayapman» turib, odam bo'shliqqa gapirardi (2026-12-25).
+ */
+const DISCONNECTED_MS = 4_000;
 
 export type TalkLevels = { mic: number; voice: number };
 
-type TalkListeners = {
+/** Do'kon biladigan qism: Google ulanishi ham, zaxira zanjir ham shunday. */
+export interface TalkLink {
+  send(event: TalkEvent): void;
+  mute(muted: boolean): void;
+  levels(): TalkLevels;
+  resume(): void;
+  close(): void;
+}
+
+export type TalkListeners = {
   event: (e: TalkEvent) => void;
   /** Aloqa uzildi (biz yopmagan holda). */
   lost: () => void;
+  /** Brauzer ovozni o'zicha chiqarmadi — odam bosishi kerak (`resume`). */
+  blocked: (blocked: boolean) => void;
 };
 
-export class TalkConnection {
+export class TalkConnection implements TalkLink {
   private pc: RTCPeerConnection | null = null;
   private out: RTCDataChannel | null = null;
   private readonly audio = new Audio();
@@ -28,6 +45,9 @@ export class TalkConnection {
   private micMeter: AnalyserNode | null = null;
   private voiceMeter: AnalyserNode | null = null;
   private closed = false;
+  private wobble = 0;
+  /** Kanal yopiq paytda aytilgan gaplar — ulangach ketadi (`send`). */
+  private waiting: TalkEvent[] = [];
 
   private readonly mic: MediaStream;
   private readonly on: TalkListeners;
@@ -53,7 +73,7 @@ export class TalkConnection {
     pc.ontrack = (e) => {
       const stream = e.streams[0] ?? new MediaStream([e.track]);
       this.audio.srcObject = stream;
-      void this.audio.play().catch(() => undefined);
+      this.play();
       if (this.ctx) this.voiceMeter = this.meter(stream);
     };
     const channel = pc.createDataChannel('events');
@@ -66,7 +86,13 @@ export class TalkConnection {
     };
     pc.onconnectionstatechange = () => {
       if (this.pc !== pc || this.closed) return;
+      window.clearTimeout(this.wobble);
       if (pc.connectionState === 'failed') this.on.lost();
+      else if (pc.connectionState === 'disconnected') {
+        this.wobble = window.setTimeout(() => {
+          if (this.pc === pc && !this.closed) this.on.lost();
+        }, DISCONNECTED_MS);
+      }
     };
 
     await pc.setLocalDescription(await pc.createOffer());
@@ -87,10 +113,36 @@ export class TalkConnection {
     if (this.closed) return;
     await pc.setRemoteDescription({ type: 'answer', sdp: body.answer_sdp });
     await opened(channel);
+    const late = this.waiting;
+    this.waiting = [];
+    for (const event of late) this.send(event);
   }
 
+  /**
+   * Savol javobi (`function_result`) yo'qolmasin: ma'lumot olinayotganda aloqa
+   * bir lahza uzilsa, ilgari javob jimgina tashlanar va model abadiy kutardi.
+   */
   send(event: TalkEvent): void {
     if (this.out?.readyState === 'open') this.out.send(JSON.stringify(event));
+    else if (event.event_type === 'function_result' && !this.closed)
+      this.waiting.push(event);
+  }
+
+  /** Bosilganda chaqiriladi: brauzer ovozni faqat shunda ruxsat beradi. */
+  resume(): void {
+    void this.ctx?.resume().catch(() => undefined);
+    this.play();
+  }
+
+  private play(): void {
+    void this.audio.play().then(
+      () => this.on.blocked(false),
+      (err: unknown) => {
+        // Oqim almashganda `AbortError` keladi — bu taqiq emas.
+        if ((err as { name?: string })?.name === 'NotAllowedError' && !this.closed)
+          this.on.blocked(true);
+      },
+    );
   }
 
   mute(muted: boolean): void {
@@ -106,6 +158,8 @@ export class TalkConnection {
     if (this.closed) return;
     this.send({ event_type: 'interaction.complete' });
     this.closed = true;
+    this.waiting = [];
+    window.clearTimeout(this.wobble);
     for (const track of this.mic.getTracks()) track.stop();
     this.audio.pause();
     this.audio.srcObject = null;
@@ -126,6 +180,7 @@ export class TalkConnection {
     this.send({ event_type: 'interaction.disconnect' });
     this.pc = null;
     this.out = null;
+    window.clearTimeout(this.wobble);
     await new Promise((r) => window.setTimeout(r, DETACH_MS));
     old.close();
   }

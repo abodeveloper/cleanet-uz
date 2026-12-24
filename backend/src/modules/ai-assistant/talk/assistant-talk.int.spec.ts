@@ -1,3 +1,4 @@
+import { TalkQuotaError } from './gemini-live.client';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { UserRole } from '../../../common/enums';
@@ -41,6 +42,9 @@ const emitted: unknown[] = [];
 let opened = 0;
 let refuse = false;
 
+let engines: Record<string, unknown> = {};
+let liveKey = true;
+let quota: { until: number; daily: boolean } | null = null;
 beforeAll(async () => {
   const admin = new DataSource({
     type: 'postgres',
@@ -72,7 +76,11 @@ beforeAll(async () => {
         ...control,
       }),
     resolveLlmConfig: () =>
-      Promise.resolve({ keySource: 'platform', talk: { apiKey: 'k' } }),
+      Promise.resolve({
+        keySource: 'platform',
+        talk: liveKey ? { apiKey: 'k' } : null,
+        ...engines,
+      }),
   };
   const usage = new AiUsageService(
     ds.getRepository(AiUsageDay),
@@ -89,9 +97,11 @@ beforeAll(async () => {
   );
   const live = {
     open: () =>
-      refuse
-        ? Promise.reject(new LlmProviderError('429', 'quota'))
-        : Promise.resolve(`i${++opened}`),
+      quota
+        ? Promise.reject(new TalkQuotaError(quota))
+        : refuse
+          ? Promise.reject(new LlmProviderError('429', 'quota'))
+          : Promise.resolve(`i${++opened}`),
     token: () => Promise.resolve('auth_tokens/x'),
     remove: (_k: string, id: string) => {
       removed.push(id);
@@ -133,7 +143,7 @@ const spent = async () => {
 describe('ovozli suhbat hisobi', () => {
   it('daqiqa berilmagan korxonada yopiq', async () => {
     control.talkMinutes = 0;
-    expect(await talk.status(userOf(1))).toEqual({
+    expect(await talk.status(userOf(1))).toMatchObject({
       ready: false,
       secondsLeft: 0,
     });
@@ -156,7 +166,13 @@ describe('ovozli suhbat hisobi', () => {
     // Eskirgan (kichik) son kelsa — pul kamaymaydi va ikki marta yozilmaydi.
     await talk.beat(t.id, { usage: { ...usage, audioOut: 0 } }, me);
     expect(await spent()).toEqual({ usd: first, q: 0 });
-    expect(await talk.status(me)).toEqual({ ready: true, secondsLeft: 580 });
+    expect(await talk.status(me)).toEqual({
+      ready: true,
+      live: true,
+      steps: false,
+      secondsLeft: 580,
+      busyUntil: null,
+    });
   });
 
   it('parallel belgilar bir oraliqni ikki marta yozmaydi', async () => {
@@ -245,6 +261,41 @@ describe('ovozli suhbat hisobi', () => {
       { provider: 'gemini', model: 'gemini-live-1', reason: 'quota' },
     ]);
     expect(await ds.getRepository(AiTalkSession).count()).toBe(0);
+  });
+
+  it('Google kunlik chegarasi: vaqti aytiladi, qayta so‘ralmaydi, zaxira qoladi', async () => {
+    const me = userOf(6);
+    emitted.length = 0;
+    engines = { speech: {}, tts: {} };
+    quota = { until: Date.now() + 3600_000, daily: true };
+    await expect(talk.start({}, me)).rejects.toMatchObject({
+      status: 429,
+      response: { code: 'TALK_BUSY' },
+    });
+    quota = null;
+    const before = opened;
+    // Chegara ochilguncha Google'ga bormaydi — bekorga xato yig'ilmasin.
+    await expect(talk.start({}, me)).rejects.toMatchObject({ status: 429 });
+    expect(opened).toBe(before);
+    expect(emitted).toHaveLength(1);
+    const s = await talk.status(me);
+    expect(s).toMatchObject({ ready: true, live: false, steps: true });
+    expect(Date.parse(s.busyUntil!)).toBeGreaterThan(Date.now());
+    talk['paused'].clear();
+    expect(await talk.status(me)).toMatchObject({
+      live: true,
+      busyUntil: null,
+    });
+    // Jonli kalit umuman yo'q — faqat zaxira.
+    liveKey = false;
+    expect(await talk.status(me)).toMatchObject({
+      ready: true,
+      live: false,
+      steps: true,
+    });
+    engines = {};
+    expect(await talk.status(me)).toMatchObject({ ready: false });
+    liveKey = true;
   });
 
   it('tugatish: oxirgi oraliq ham yoziladi, sabab yo‘q', async () => {

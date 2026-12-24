@@ -3,6 +3,7 @@ import { Maximize2, Mic, MicOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { SoundBlocked } from './TalkSoundBlocked';
 import { useTalkLabel } from './use-talk-label';
 import { talkLevels, useAssistantTalkStore } from '@/stores/assistant-talk-store';
 
@@ -109,6 +110,7 @@ export function AssistantTalkBar() {
       aria-label={t('assistant.talk.title')}
       className="border-t border-border bg-card px-4 pb-4 pt-3.5"
     >
+      <SoundBlocked className="w-full justify-center" />
       <div className="mb-3 flex items-center gap-3">
         <TalkWave />
         <p

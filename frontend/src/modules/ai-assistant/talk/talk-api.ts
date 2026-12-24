@@ -3,7 +3,16 @@ import { useAuthStore } from '@/stores/auth-store';
 import type { AssistantTurn } from '../api';
 import type { TalkUsage } from './talk-events';
 
-export type TalkStatus = { ready: boolean; secondsLeft: number };
+export type TalkStatus = {
+  ready: boolean;
+  secondsLeft: number;
+  /** Google chegarasi tugagan — shu paytda ochiladi (ISO). */
+  busyUntil?: string | null;
+  /** Jonli suhbat bormi; yo'q bo'lsa — faqat zaxira zanjir. */
+  live?: boolean;
+  /** Zaxira zanjir (matnga aylantirish va o'qish) sozlangan. */
+  steps?: boolean;
+};
 export type TalkTicket = {
   id: string;
   interactionId: string;

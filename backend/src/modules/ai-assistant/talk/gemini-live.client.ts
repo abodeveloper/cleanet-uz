@@ -6,10 +6,21 @@ import {
   TALK_TOOL,
   talkInstruction,
   talkLanguage,
+  talkQuota,
 } from './talk-rules';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const TIMEOUT_MS = 15_000;
+
+/** Google chegarasi: qachon ochilishi ma'lum — odamga vaqti aytiladi. */
+export class TalkQuotaError extends LlmProviderError {
+  constructor(readonly limit: { until: number; daily: boolean }) {
+    super(
+      'Ovozli suhbat hozir band. Birozdan keyin qayta urinib ko‘ring.',
+      'quota',
+    );
+  }
+}
 
 /**
  * Google Live Interactions — faqat server qismi: suhbatni ochish va brauzerga
@@ -114,10 +125,7 @@ export class GeminiLiveClient {
       );
     }
     if (res.status === 429) {
-      throw new LlmProviderError(
-        'Ovozli suhbat hozir band. Birozdan keyin qayta urinib ko‘ring.',
-        'quota',
-      );
+      throw new TalkQuotaError(talkQuota(json.error?.message ?? ''));
     }
     throw new LlmProviderError(
       'Ovozli suhbat ochilmadi. Qayta urinib ko‘ring.',

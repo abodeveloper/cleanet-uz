@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { talkApi } from '@/modules/ai-assistant/talk/talk-api';
-import { TalkConnection } from '@/modules/ai-assistant/talk/talk-connection';
+import {
+  TalkConnection,
+  type TalkLink,
+  type TalkListeners,
+} from '@/modules/ai-assistant/talk/talk-connection';
+import { StepTalk, type StepPhrases } from '@/modules/ai-assistant/talk/step-talk';
 import {
   answered,
   newTalkMachine,
@@ -17,7 +22,12 @@ import { useAuthStore } from './auth-store';
 
 /** Nega tugadi — ekranda aytiladi (`user` — odam o'zi, aytilmaydi). */
 export type TalkEnd = 'user' | 'limit' | 'idle' | 'lost' | 'elsewhere' | 'mic';
-export type TalkStartError = 'micDenied' | 'failed' | { message: string };
+export type TalkStartError =
+  | 'micDenied'
+  | 'failed'
+  | { message: string }
+  /** Google chegarasi tugagan: qachon ochilishi (ISO). */
+  | { busyUntil: string | null };
 
 /** Yordamchining javobi: ekranga to'lig'i chiqqan, modelga qisqasi ketadi. */
 export type TalkAnswer =
@@ -43,10 +53,20 @@ type TalkState = {
   setView: (view: 'stage' | 'chat') => void;
   /** Suhbat boshlanganda chatdagi oxirgi xabar — undan keyingisi shu suhbatniki. */
   sinceId: string | null;
+  /** Brauzer ovozni to'sgan — ekranda «Ovozni yoqish» tugmasi. */
+  soundBlocked: boolean;
+  unblockSound: () => void;
   /** Oxirgi javobda ekranda grafik yoki tasdiq kartasi bor. */
   attachment: 'visual' | 'card' | null;
   ended: { why: TalkEnd; at: number } | null;
+  /** `steps` — Google Live yopiq, zaxira zanjir ishlayapti. */
+  engine: 'live' | 'steps';
+  /** Javobni bo'lib, yana gapirish (zaxira zanjirda ovoz bilan bo'linmaydi). */
+  interrupt: () => void;
   start: (input: {
+    /** Jonli suhbat ochiqmi; `steps` — zaxira gaplari, sozlanmagan bo'lsa `null`. */
+    live: boolean;
+    steps: StepPhrases | null;
     locale: string;
     voice?: string;
     history: AssistantTurn[];
@@ -58,7 +78,12 @@ type TalkState = {
 
 /** Hech kim gapirmasa — ochiq qolgan mikrofon pul va maxfiylik xavfi. */
 const IDLE_MS = 3 * 60_000;
-const RECONNECT_TRIES = 2;
+/** Tarmoq almashishi bir necha soniya oladi: 2 marta 0,4 s — yetmasdi. */
+/** Zaxira zanjirda vaqtni server o'lchamaydi (savol chegarasi ushlaydi). */
+const STEPS_MAX_MS = 30 * 60_000;
+/** Shu sabablarda zaxiraga o'tiladi; daqiqa yoki AI chegarasi tugaganda — yo'q. */
+const FALL_BACK = ['TALK_BUSY', 'TALK_UNAVAILABLE', 'TALK_NOT_CONFIGURED'];
+const RECONNECT_WAITS = [400, 1000, 2000, 4000, 8000];
 /** Server aytgan sabab → ekrandagi gap. */
 const END_OF = {
   limit: 'limit',
@@ -66,11 +91,44 @@ const END_OF = {
   closed: 'lost',
 } as const;
 
+/** Ichki sabab kodi ovozda o'qilmasin — model shu gapni aytadi. */
+const SPOKEN_ERROR: Record<string, string> = {
+  chat_closed: 'The answer could not be opened. Ask the person to try again.',
+  failed: 'The data could not be loaded. Ask the person to try again.',
+  empty_question: 'The question was not heard. Ask the person to repeat it.',
+};
+const codeOf = (err: unknown) =>
+  (err as { apiCode?: string } | null)?.apiCode;
+
+/**
+ * Suhbat paytida ekran o'chmasin: telefon qulflansa sahifa to'xtab, suhbat
+ * uzilardi. Qo'llamaydigan brauzerda — jim o'tiladi.
+ */
+const openMic = () =>
+  navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+
+type Lock = { release: () => Promise<void> };
+let awake: Lock | null = null;
+async function keepAwake() {
+  const api = (navigator as { wakeLock?: { request: (t: 'screen') => Promise<Lock> } }).wakeLock;
+  if (!api || document.visibilityState !== 'visible') return;
+  const lock = await api.request('screen').catch(() => null);
+  if (!lock) return;
+  if (session && !awake) awake = lock;
+  else void lock.release().catch(() => undefined);
+}
+function letSleep() {
+  void awake?.release().catch(() => undefined);
+  awake = null;
+}
+
 type Session = {
-  id: string;
-  interactionId: string;
+  /** Google suhbati; `null` — zaxira zanjir (serverda qator yo'q). */
+  live: { id: string; interactionId: string; link: TalkConnection } | null;
   auth: string | null;
-  link: TalkConnection;
+  link: TalkLink;
   machine: TalkMachine;
   usage: TalkUsage | null;
   heardAt: number;
@@ -98,7 +156,7 @@ export function bindTalkChat(next: AskBridge): () => void {
 export const talkLevels = () => session?.link.levels() ?? { mic: 0, voice: 0 };
 
 export const useAssistantTalkStore = create<TalkState>()((set, get) => {
-  const later = () => new Promise((r) => window.setTimeout(r, 400));
+  const later = (ms = 400) => new Promise((r) => window.setTimeout(r, ms));
 
   const askChat = async (question: string): Promise<TalkAnswer> => {
     // Panel ↔ sahifa almashayotganda chat bir lahza yo'q bo'ladi.
@@ -129,7 +187,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
               confirmation_on_screen: answer.card,
               chart_on_screen: answer.visual,
             }
-          : { error: answer.error },
+          : { error: SPOKEN_ERROR[answer.error] ?? answer.error },
       });
       s.heardAt = Date.now();
       s.machine = answered(s.machine);
@@ -147,35 +205,98 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
   };
 
   const reconnect = async (s: Session) => {
-    if (s.reconnecting || session !== s) return;
+    const live = s.live;
+    if (!live || s.reconnecting || session !== s) return;
     s.reconnecting = true;
     set({ status: 'connecting' });
-    for (let i = 0; i < RECONNECT_TRIES; i += 1) {
+    for (const wait of RECONNECT_WAITS) {
       try {
-        const { token } = await talkApi.reconnect(s.id);
+        const { token } = await talkApi.reconnect(live.id);
         if (session !== s) return;
-        await s.link.open(s.interactionId, token);
+        await live.link.open(live.interactionId, token);
         if (session !== s) return;
         s.reconnecting = false;
         set({ status: 'on' });
         return;
-      } catch {
+      } catch (err) {
         if (session !== s) return;
-        await later();
+        // Server «suhbat tugagan» dedi — qayta urinish foydasiz.
+        if (codeOf(err) === 'TALK_ENDED') break;
+        await later(wait);
+        if (session !== s) return;
       }
     }
     get().stop('lost');
   };
 
   const beat = async (s: Session) => {
+    if (!s.live) return;
     try {
-      const res = await talkApi.beat(s.id, s.usage);
+      const res = await talkApi.beat(s.live.id, s.usage);
       if (session !== s) return;
       if (res.ended) get().stop(END_OF[res.reason ?? 'closed']);
       else set({ endsAt: Date.now() + res.secondsLeft * 1000 });
     } catch {
       // Tarmoq uzilgan bo'lsa server o'zi yopadi, keyingi belgi buni aytadi.
     }
+  };
+
+  const listeners = (s: Session): TalkListeners => ({
+    event: (e) => {
+      if (session !== s) return;
+      const { next, effects } = reduceTalk(s.machine, e);
+      const moved = next !== s.machine;
+      s.machine = next;
+      if (moved) {
+        s.heardAt = Date.now();
+        set({ phase: next.phase, spoken: next.spoken, heard: next.heard });
+      }
+      for (const effect of effects) void apply(s, effect);
+    },
+    lost: () => void reconnect(s),
+    blocked: (soundBlocked) => {
+      if (session === s) set({ soundBlocked });
+    },
+  });
+
+  const newSession = (auth: string | null): Session => ({
+    live: null,
+    auth,
+    link: null as never,
+    machine: newTalkMachine(),
+    usage: null,
+    heardAt: Date.now(),
+    timers: [],
+    reconnecting: false,
+  });
+
+  const begin = (s: Session, engine: 'live' | 'steps', ms: number, beatSeconds: number) => {
+    const now = Date.now();
+    s.heardAt = now;
+    set({ status: 'on', engine, startedAt: now, endsAt: now + ms });
+    watch(s, beatSeconds);
+    void keepAwake();
+  };
+
+  /** Zaxira zanjir: shu ekran, shu tugmalar, faqat ovoz boshqa yo'ldan. */
+  const startSteps = (
+    mic: MediaStream,
+    input: { locale: string; voice?: string; steps: StepPhrases | null },
+    auth: string | null,
+  ) => {
+    const s = newSession(auth);
+    const link = new StepTalk(mic, listeners(s), {
+      locale: input.locale,
+      voice: input.voice,
+      phrases: input.steps!,
+    });
+    s.link = link;
+    session = s;
+    mic.getAudioTracks()[0]?.addEventListener('ended', () => {
+      if (session === s) get().stop('mic');
+    });
+    begin(s, 'steps', STEPS_MAX_MS, 60);
+    link.begin();
   };
 
   const watch = (s: Session, beatSeconds: number) => {
@@ -192,6 +313,11 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
   return {
     status: 'off',
     phase: 'listening',
+    engine: 'live',
+    interrupt: () => {
+      const link = session?.link;
+      if (link instanceof StepTalk) link.interrupt();
+    },
     muted: false,
     startedAt: 0,
     endsAt: 0,
@@ -200,6 +326,8 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
     view: 'stage',
     setView: (view) => set({ view }),
     sinceId: null,
+    soundBlocked: false,
+    unblockSound: () => session?.link.resume(),
     attachment: null,
     ended: null,
 
@@ -214,6 +342,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
         heard: '',
         view: 'stage',
         sinceId: input.sinceId,
+        soundBlocked: false,
         attachment: null,
         ended: null,
       });
@@ -230,19 +359,17 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
       try {
         // Avval ruxsat: rad etilsa serverda bo'sh suhbat ochilmasin.
         try {
-          mic = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true,
-            },
-          });
+          mic = await openMic();
         } catch {
           if (mine === run) set({ status: 'off' });
           return 'micDenied';
         }
         if (mine !== run) {
           drop();
+          return null;
+        }
+        if (!input.live) {
+          startSteps(mic, input, auth);
           return null;
         }
         const ticket = await talkApi.start({
@@ -255,57 +382,42 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
           drop();
           return null;
         }
-        const s: Session = {
-          id: ticket.id,
-          interactionId: ticket.interactionId,
-          auth,
-          link: null as never,
-          machine: newTalkMachine(),
-          usage: null,
-          heardAt: Date.now(),
-          timers: [],
-          reconnecting: false,
-        };
-        link = new TalkConnection(mic, {
-          event: (e) => {
-            if (session !== s) return;
-            const { next, effects } = reduceTalk(s.machine, e);
-            const moved = next !== s.machine;
-            s.machine = next;
-            if (moved) {
-              s.heardAt = Date.now();
-              set({
-                phase: next.phase,
-                spoken: next.spoken,
-                heard: next.heard,
-              });
-            }
-            for (const effect of effects) void apply(s, effect);
-          },
-          lost: () => void reconnect(s),
-        });
+        const s = newSession(auth);
+        link = new TalkConnection(mic, listeners(s));
         s.link = link;
+        s.live = { id: ticket.id, interactionId: ticket.interactionId, link };
         session = s;
         mic.getAudioTracks()[0]?.addEventListener('ended', () => {
           if (session === s) get().stop('mic');
         });
         await link.open(ticket.interactionId, ticket.token);
         if (mine !== run) return null; // `stop` allaqachon yopgan
-        const now = Date.now();
-        s.heardAt = now;
-        set({
-          status: 'on',
-          startedAt: now,
-          endsAt: now + ticket.secondsLeft * 1000,
-        });
-        watch(s, ticket.beatSeconds);
+        begin(s, 'live', ticket.secondsLeft * 1000, ticket.beatSeconds);
         return null;
       } catch (err) {
         if (mine !== run) return null;
-        run += 1;
         session = null;
-        drop();
+        const connect = err instanceof Error && err.message === 'talk_connect_failed';
+        if (input.steps && (connect || FALL_BACK.includes(codeOf(err) ?? ''))) {
+          drop();
+          // `drop` mikrofonni yopdi — ruxsat bor, yangisi darhol ochiladi.
+          const again = await openMic().catch(() => null);
+          if (mine !== run) {
+            again?.getTracks().forEach((t) => t.stop());
+            return null;
+          }
+          if (again) {
+            startSteps(again, input, auth);
+            return null;
+          }
+        } else drop();
+        run += 1;
         set({ status: 'off' });
+        if (codeOf(err) === 'TALK_BUSY')
+          return {
+            busyUntil:
+              (err as { body?: { busyUntil?: string } }).body?.busyUntil ?? null,
+          };
         const message = err instanceof Error ? err.message : '';
         return message && message !== 'talk_connect_failed'
           ? { message }
@@ -323,9 +435,10 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
         for (const x of pendingExchange(s.machine))
           if (x.type === 'exchange') bridge?.note(x.user, x.reply);
         s.link.close();
-        void talkApi.end(s.id, s.usage, talkApi.token() ?? s.auth);
+        if (s.live) void talkApi.end(s.live.id, s.usage, talkApi.token() ?? s.auth);
       }
-      set({ status: 'off', muted: false, ended: { why, at: Date.now() } });
+      letSleep();
+      set({ status: 'off', muted: false, soundBlocked: false, ended: { why, at: Date.now() } });
     },
 
     toggleMute: () => {
@@ -343,6 +456,13 @@ useAuthStore.subscribe((s, prev) => {
     useAssistantTalkStore.getState().stop();
 });
 if (typeof window !== 'undefined') {
+  // Boshqa ilovaga o'tilganda brauzer qulfni o'zi oladi — qaytganda tiklanadi.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !session) return;
+    letSleep();
+    void keepAwake();
+    session.link.resume();
+  });
   window.addEventListener('pagehide', () =>
     useAssistantTalkStore.getState().stop(),
   );

@@ -1,3 +1,4 @@
+import { TALK_MODEL } from '../talk/talk-rules';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -270,11 +271,7 @@ export class AiUsageService {
    * (`ownKeyFailure`) va rahbarga bildirishnoma (kuniga bir marta). Cleanet
    * kalitidagi xato o'zgarmaydi.
    */
-  ownKeyError(
-    err: unknown,
-    config: LlmConfig,
-    user: AuthUser,
-  ): unknown {
+  ownKeyError(err: unknown, config: LlmConfig, user: AuthUser): unknown {
     const reason = llmFailureReason(err);
     if (config.keySource !== 'own' || !reason) return err;
     const view = ownKeyFailure(reason, user.role === UserRole.COMPANY_ADMIN);
@@ -588,7 +585,8 @@ export class AiUsageService {
       try {
         await this.reminderRepo.insert({
           companyId: platformCompanyId,
-          reminderKey: `aiPlatformKey:${e.provider}:${e.reason}:${day}`,
+          // Ovoz chegarasi yozma AI ogohlantirishini shu kunga yutib yubormasin.
+          reminderKey: `aiPlatformKey:${e.provider}:${e.reason}${e.model === TALK_MODEL ? ':talk' : ''}:${day}`,
         });
       } catch {
         return false; // bugun allaqachon yuborilgan

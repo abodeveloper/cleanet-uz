@@ -130,6 +130,9 @@ export function reduceTalk(
       const { [str(e.transcript_id)]: _done, ...sources } = m.sources;
       return { next: { ...m, sources }, effects: [] };
     }
+    // Zaxira zanjir: gap matnga aylanyapti.
+    case 'steps.busy':
+      return { next: { ...m, phase: 'thinking' }, effects: [] };
     case 'output.audio.start':
       return { next: { ...m, phase: 'speaking' }, effects: [] };
     case 'output.audio.stop':
@@ -187,6 +190,8 @@ export function spokenAnswer(text: string): string {
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\*\*|`/g, '')
     .replace(/^\s*#+\s*/gm, '')
+    // Jadval ekranda: ustun chiziqlarini model ovozda o'qib yuborardi.
+    .replace(/(?:^[ \t]*\|.*(?:\n|$))+/gm, '(the table is on the screen)\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .slice(0, 2500);

@@ -2,6 +2,7 @@ import { Mic, MicOff, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAssistantTalkStore } from '@/stores/assistant-talk-store';
+import { SoundBlocked } from './TalkSoundBlocked';
 import { TalkSphere } from './TalkSphere';
 import { useTalkLabel } from './use-talk-label';
 
@@ -30,6 +31,7 @@ export function AssistantTalkPill({ onOpen }: { onOpen: () => void }) {
         'sm:left-auto sm:w-96 lg:bottom-6 lg:right-6',
       )}
     >
+      <SoundBlocked className="w-full justify-center" />
       {(spoken || attachment) && (
         <div className="mb-2.5 text-sm leading-snug">
           {spoken && <p className="line-clamp-3">{spoken}</p>}

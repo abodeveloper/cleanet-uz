@@ -128,5 +128,9 @@ describe('jonli suhbat hodisalari', () => {
     );
     expect(out).toBe('Tushum\n12 450 000 so‘m, Buyurtma № 5');
     expect(spokenAnswer('a'.repeat(9000))).toHaveLength(2500);
+    // Jadval ovozda o'qilmasin.
+    expect(spokenAnswer('Uchta.\n\n| № | Kun |\n|---|---|\n| 1 | 9 |\n\nOxiri.')).toBe(
+      'Uchta.\n\n(the table is on the screen)\n\nOxiri.',
+    );
   });
 });

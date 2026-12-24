@@ -154,7 +154,12 @@ api.interceptors.response.use(
           : "So'rov bajarilmadi";
     // `status` — «topilmadi» bilan tarmoq xatosini ajratish kerak bo'lgan joylar uchun.
     return Promise.reject(
-      Object.assign(new Error(localizeByCode(data?.code, raw)), { status }),
+      // `apiCode` va `body` — matn tarjima qilingan, qaror esa kod bo'yicha.
+      Object.assign(new Error(localizeByCode(data?.code, raw)), {
+        status,
+        apiCode: data?.code,
+        body: data,
+      }),
     );
   },
 );
