@@ -20,8 +20,11 @@ export const ANNOUNCEMENT_AUDIENCES: AnnouncementAudience[] = ['all', 'customers
 export const ANNOUNCEMENT_TITLE_MAX = 120;
 /** Rasm izohi Telegram'da 1024 belgi — sarlavha va muddat bilan sig'sin. */
 export const ANNOUNCEMENT_BODY_MAX = 800;
-/** Kabinetda bir vaqtda ko'pi bilan shuncha amaldagi e'lon. */
-export const ANNOUNCEMENT_KABINET_MAX = 10;
+/**
+ * Mijozga bir vaqtda yuboriladigan e'lonlar — faqat himoya chegarasi.
+ * Ilgari 10 edi: ortig'i mijozdan yo'qolar, rahbarda esa «Amalda» turardi.
+ */
+export const ANNOUNCEMENT_LIVE_MAX = 100;
 /**
  * Botga haftasiga (siljuvchi 7 kun) ko'pi bilan shuncha e'lon — ko'p
  * yuborilsa mijozlar botni bloklaydi va buyurtma xabarlari ham yetmay qoladi.
@@ -138,7 +141,11 @@ function escHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** Botdagi xabar matni (HTML): sarlavha, matn, muddat kartasi. ≤ 1024. */
+/**
+ * Botdagi xabar matni (HTML): sarlavha, matn, muddat kartasi. KESILMAYDI:
+ * Telegram 1024 ni tegsiz sanaydi va maydon chegaralari bunga sig'adi; tayyor
+ * HTML ni kesish esa tegni yarim qoldirib, xabarni hech kimga yubormasdi.
+ */
 export function botCaption(
   a: Pick<Announcement, 'title' | 'body' | 'endsAt'>,
   locale: 'uz' | 'ru',
@@ -149,7 +156,7 @@ export function botCaption(
     const label = locale === 'ru' ? 'Срок' : 'Muddat';
     parts.push(`<blockquote>${label}: <b>${escHtml(untilText(a.endsAt, locale))}</b></blockquote>`);
   }
-  return parts.join('\n\n').slice(0, 1024);
+  return parts.join('\n\n');
 }
 
 export type BotButton = {

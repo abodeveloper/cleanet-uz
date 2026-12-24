@@ -188,6 +188,9 @@ function AnnouncementRow({ a }: { a: Announcement }) {
         </div>
         <p className="text-sm text-muted-foreground">
           {period}
+          {a.promoStopped ? (
+            <span className="font-semibold text-foreground">{`, ${lowerFirst(t('announcements.promoStopped'))}`}</span>
+          ) : null}
           {left.key === 'daysLeft' || left.key === 'endsToday' ? (
             <>
               {', '}

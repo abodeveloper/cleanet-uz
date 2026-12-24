@@ -12,6 +12,7 @@ import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { Announcement, type AnnouncementAudience } from '../../entities/announcement.entity';
 import { Company } from '../../entities/company.entity';
 import { Service } from '../../entities/service.entity';
+import { stoppedPromoCheck } from '../promotions/promo-code-state';
 import { announcementUrlPrefix, saveAnnouncementPhoto } from './announcement-images';
 import {
   ANNOUNCEMENT_AUDIENCES,
@@ -78,7 +79,7 @@ export class AnnouncementsService {
 
   async list() {
     const companyId = this.tenant.requireCompanyId();
-    const [items, stats, bot] = await Promise.all([
+    const [items, stats, bot, promoStopped] = await Promise.all([
       this.repo.find({
         where: { companyId },
         relations: ['service'],
@@ -87,16 +88,20 @@ export class AnnouncementsService {
       }),
       this.stats(companyId),
       this.botReady(companyId),
+      stoppedPromoCheck(this.db, companyId),
     ]);
     const byId = new Map(stats.map((s) => [s.id, s]));
-    return { botReady: bot, items: items.map((a) => this.view(a, byId.get(a.id))) };
+    return { botReady: bot, items: items.map((a) => this.view(a, promoStopped, byId.get(a.id))) };
   }
 
   async get(id: string) {
     const companyId = this.tenant.requireCompanyId();
     const item = await this.find(companyId, id, true);
-    const [stats] = await this.stats(companyId, id);
-    return this.view(item, stats);
+    const [[stats], promoStopped] = await Promise.all([
+      this.stats(companyId, id),
+      stoppedPromoCheck(this.db, companyId),
+    ]);
+    return this.view(item, promoStopped, stats);
   }
 
   /**
@@ -127,7 +132,8 @@ export class AnnouncementsService {
     const companyId = this.tenant.requireCompanyId();
     const item = this.repo.create({ companyId, createdById: userId, botTotal: 0 });
     await this.apply(companyId, item, input, true);
-    return this.view(await this.repo.save(item));
+    const saved = await this.repo.save(item);
+    return this.get(saved.id);
   }
 
   async update(id: string, input: AnnouncementInput) {
@@ -191,6 +197,7 @@ export class AnnouncementsService {
     input: AnnouncementInput,
     isNew: boolean,
   ) {
+    const was = { startsAt: item.startsAt?.getTime(), endsAt: item.endsAt?.getTime() };
     if (input.title !== undefined || isNew) {
       const title = cleanText(input.title, ANNOUNCEMENT_TITLE_MAX);
       if (!title) throw new BadRequestException('Sarlavhani yozing');
@@ -213,7 +220,10 @@ export class AnnouncementsService {
     }
     if (input.startsAt !== undefined || isNew) item.startsAt = this.date(input.startsAt) ?? new Date();
     if (input.endsAt !== undefined || isNew) item.endsAt = this.date(input.endsAt);
-    if (item.endsAt && item.endsAt <= item.startsAt) {
+    // Muddat o'zgarmagan bo'lsa tekshirilmaydi: boshlanmasidan tugatilgan
+    // e'lonning matnini ham tuzatib bo'lsin.
+    const moved = item.startsAt.getTime() !== was.startsAt || item.endsAt?.getTime() !== was.endsAt;
+    if (moved && item.endsAt && item.endsAt <= item.startsAt) {
       throw new BadRequestException('Tugash vaqti boshlanishidan keyin bo‘lsin');
     }
     if (input.sendToBot !== undefined || input.botSendAt !== undefined) {
@@ -221,6 +231,13 @@ export class AnnouncementsService {
     } else if (item.botStatus === null && item.botSendAt && item.status === 'published') {
       // Qoralamada belgilangan yuborish e'lon qilinganda rejaga tushadi.
       await this.applyBot(companyId, item, { sendToBot: true, botSendAt: item.botSendAt.toISOString() });
+    } else if (item.botStatus === 'scheduled') {
+      // Botga tegilmagan so'rov ham rejani buzmasin: qoralamaga qaytsa reja
+      // niyatga aylanadi, muddat qisqarsa yuborish vaqti qayta tekshiriladi.
+      if (item.status !== 'published') item.botStatus = null;
+      else if (item.endsAt && item.botSendAt && item.botSendAt >= item.endsAt) {
+        throw new BadRequestException('Botga yuborish vaqti e’lon tugashidan oldin bo‘lsin');
+      }
     }
   }
 
@@ -267,8 +284,12 @@ export class AnnouncementsService {
     item.botStatus = 'scheduled';
   }
 
-  private view(a: Announcement, s?: StatsRow) {
+  private view(a: Announcement, promoStopped: (text: string) => boolean, s?: StatsRow) {
     const n = (v?: string) => Number(v ?? 0);
+    const phase = announcementPhase(a);
+    // Kodi ishlamaydigan e'lon mijozga ko'rinmaydi — rahbarda ham «Amalda» emas.
+    const stopped =
+      (phase === 'active' || phase === 'scheduled') && promoStopped(`${a.title} ${a.body}`);
     return {
       id: a.id,
       kind: a.kind,
@@ -280,7 +301,8 @@ export class AnnouncementsService {
       serviceId: a.serviceId,
       audience: a.audience,
       status: a.status,
-      phase: announcementPhase(a),
+      phase: stopped ? 'ended' : phase,
+      promoStopped: stopped,
       startsAt: a.startsAt,
       endsAt: a.endsAt,
       pinned: a.pinned,

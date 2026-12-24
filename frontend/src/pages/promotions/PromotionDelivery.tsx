@@ -7,7 +7,7 @@ import { useFormatDate, useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { canSendPromoSms } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
-import { useAnnouncements } from '@/modules/announcements';
+import { tashkentDateKey, useAnnouncements } from '@/modules/announcements';
 import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
 import { usePromoSmsCampaigns, usePromoSmsTemplates } from '@/modules/promo-sms';
 import type { Promotion } from '@/modules/promotions';
@@ -58,6 +58,8 @@ export function PromotionDelivery({ promotion: p }: { promotion: Promotion }) {
   const ann = isOwner && announcements.data ? announcementDelivery(code, announcements.data.items) : null;
   // «N / 3 tayyor» faqat hamma yo'l ko'ringanda — aks holda yo'q huquq «tayyor emas» bo'lib chiqardi.
   const loaded = sms && ann;
+  // E'lon aksiya bilan bir kunda tugasin — sana forma bilan birga boradi.
+  const until = p.endsAt ? `&until=${tashkentDateKey(p.endsAt)}` : '';
   const forNew = p.newCustomersOnly ? '&audience=prospects' : '';
   const smsDone = sms?.state === 'sent' || sms?.state === 'scheduled';
   const annDone = ann?.state === 'published';
@@ -131,7 +133,7 @@ export function PromotionDelivery({ promotion: p }: { promotion: Promotion }) {
       status: t(`${k}.annNone`),
       action: (
         <Button asChild variant="outline" size="sm">
-          <Link to={`/announcements/new?title=${encodeURIComponent(annTitle)}&body=${encodeURIComponent(share)}${forNew}`}>
+          <Link to={`/announcements/new?title=${encodeURIComponent(annTitle)}&body=${encodeURIComponent(share)}${forNew}${until}`}>
             {t(`${k}.annCreate`)}
           </Link>
         </Button>

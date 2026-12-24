@@ -1,9 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Announcement } from '../../entities/announcement.entity';
-import { activeAnnouncements } from '../announcements/announcement-queries';
+import { liveAnnouncementsFor } from '../announcements/announcement-queries';
 import {
   aiAnnouncementLine,
-  audienceFits,
 } from '../announcements/announcement-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThan, Not, Repository } from 'typeorm';
@@ -557,8 +556,6 @@ export class CustomerBotAiReplyService {
     companyId: string,
     customer: Customer | null,
   ): Promise<string[]> {
-    const items = await activeAnnouncements(this.announcementRepo, companyId);
-    if (items.length === 0) return [];
     const hasOrder = customer
       ? (await this.orderRepo.count({
           where: {
@@ -568,8 +565,8 @@ export class CustomerBotAiReplyService {
           },
         })) > 0
       : false;
+    const items = await liveAnnouncementsFor(this.announcementRepo, companyId, hasOrder);
     return items
-      .filter((a) => audienceFits(a.audience, hasOrder))
       .slice(0, 5)
       .map(aiAnnouncementLine);
   }

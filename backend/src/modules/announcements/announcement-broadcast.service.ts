@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import type { Announcement } from '../../entities/announcement.entity';
+import { stoppedPromoCheck } from '../promotions/promo-code-state';
 import { customerAppUrl } from '../companies/company-telegram.util';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import {
@@ -70,7 +71,10 @@ export class AnnouncementBroadcastService {
     }
   }
 
-  /** Vaqti kelgan e'lonni boshlash: holat va auditoriya surati — bitta tranzaksiyada. */
+  /**
+   * Vaqti kelgan e'lonni boshlash. Muddati o'tgani ham olinadi va `sendBatch`
+   * uni bekor qiladi — aks holda «Yuboriladi: …» holatida osilib qolardi.
+   */
   async startDue(): Promise<void> {
     const due = rowsOf<{ id: string; company_id: string; audience: Announcement['audience'] }>(
       await this.db.query(
@@ -79,7 +83,7 @@ export class AnnouncementBroadcastService {
           WHERE a.id IN (
             SELECT id FROM announcements
              WHERE bot_status = 'scheduled' AND status = 'published'
-               AND bot_send_at <= now() AND (ends_at IS NULL OR ends_at > now())
+               AND bot_send_at <= now()
              LIMIT 5
              FOR UPDATE SKIP LOCKED)
         RETURNING a.id, a.company_id, a.audience`,
@@ -126,6 +130,13 @@ export class AnnouncementBroadcastService {
       await this.finish(a.id, 'cancelled');
       return;
     }
+    // Yuborish ertalabga qolishi mumkin: muddati o'tgan yoki aksiyasi
+    // to'xtagan e'lon qolganlarga YUBORILMAYDI.
+    const over = a.ends_at !== null && new Date(a.ends_at) <= new Date();
+    if (over || (await stoppedPromoCheck(this.db, a.company_id))(`${a.title} ${a.body}`)) {
+      await this.finish(a.id, 'cancelled');
+      return;
+    }
     const batch = rowsOf<DeliveryRow>(
       await this.db.query(
         `UPDATE announcement_deliveries d
@@ -161,7 +172,7 @@ export class AnnouncementBroadcastService {
       button: a.button,
       serviceId: a.service_id,
     };
-    for (const d of batch) {
+    for (const [i, d] of batch.entries()) {
       const locale = locales.get(d.chat_id) === 'ru' ? 'ru' : 'uz';
       const result = await this.api.sendAnnouncement(d.chat_id, {
         photoPath,
@@ -179,15 +190,22 @@ export class AnnouncementBroadcastService {
           `UPDATE announcement_deliveries SET status = 'blocked', error = 'blocked' WHERE id = $1`,
           [d.id],
         );
-      } else if (result === 'failed' || d.attempts >= BOT_MAX_ATTEMPTS) {
+      } else if (result === 'failed' || (result === 'retry' && d.attempts >= BOT_MAX_ATTEMPTS)) {
         await this.db.query(
           `UPDATE announcement_deliveries SET status = 'failed', error = $2 WHERE id = $1`,
           [d.id, result],
         );
       } else {
-        // Qayta urinish: egallash vaqti bo'shatiladi, keyingi tikda.
-        await this.db.query(`UPDATE announcement_deliveries SET claimed_at = NULL WHERE id = $1`, [d.id]);
-        break; // tezlik chegarasi — bu tikda shu bot bilan to'xtaymiz
+        // To'xtaymiz: hali urinilmaganlar bo'shatiladi va urinishi sanalmaydi.
+        // Tezlik chegarasida (`slow`) shu mijoz ham — u aybdor emas; server
+        // xatosida esa u 2 daqiqadan keyin (`claimed_at`) qayta uriladi.
+        const untouched = batch.slice(result === 'slow' ? i : i + 1).map((x) => x.id);
+        await this.db.query(
+          `UPDATE announcement_deliveries SET claimed_at = NULL, attempts = attempts - 1
+            WHERE id = ANY($1::uuid[])`,
+          [untouched],
+        );
+        break;
       }
       await new Promise((r) => setTimeout(r, 60));
     }

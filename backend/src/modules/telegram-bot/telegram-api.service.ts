@@ -215,8 +215,8 @@ export class TelegramApiService {
 
   /**
    * E'lon — ommaviy yuborish uchun: natija TURI bilan qaytadi, chunki navbat
-   * bloklagan mijozni (403) qayta urmaydi, tezlik chegarasida (429) esa
-   * keyinroq qayta uradi. Rasm bo'lsa rasm + izoh, aks holda matn.
+   * bloklagan mijozni (403) qayta urmaydi, tezlik chegarasida (429 — `slow`)
+   * urinish sanalmaydi, server xatosida (`retry`) esa keyinroq qayta uradi. Rasm bo'lsa rasm + izoh, aks holda matn.
    */
   async sendAnnouncement(
     chatId: string,
@@ -226,7 +226,7 @@ export class TelegramApiService {
       replyMarkup: Record<string, unknown>;
       token: string;
     },
-  ): Promise<'sent' | 'blocked' | 'retry' | 'failed'> {
+  ): Promise<'sent' | 'blocked' | 'slow' | 'retry' | 'failed'> {
     const { token } = input;
     const cacheKey = input.photoPath ? `${token.slice(0, 12)}:${input.photoPath}` : null;
     const cached = cacheKey ? this.photoFileIds.get(cacheKey) : undefined;
@@ -282,7 +282,8 @@ export class TelegramApiService {
         return 'sent';
       }
       if (json.error_code === 403) return 'blocked';
-      if (json.error_code === 429 || (json.error_code ?? 0) >= 500) return 'retry';
+      if (json.error_code === 429) return 'slow';
+      if ((json.error_code ?? 0) >= 500) return 'retry';
       // Chat topilmadi (400 chat not found) — bloklangandek: qayta urinish befoyda.
       if (/chat not found|user is deactivated/i.test(json.description ?? '')) return 'blocked';
       this.logger.warn(`E'lon yuborilmadi: ${json.description}`);

@@ -19,6 +19,8 @@ export interface Announcement {
   audience: AnnouncementAudience;
   status: 'draft' | 'published';
   phase: AnnouncementPhase;
+  /** Matndagi kodning aksiyasi to'xtagan — mijozga ko'rinmaydi (`phase` = `ended`). */
+  promoStopped?: boolean;
   startsAt: string;
   endsAt: string | null;
   pinned: boolean;
