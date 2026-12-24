@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ChevronRight, Gift, TicketPercent, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { customerAppApi, type CustomerAppPromo, type CustomerAppPromoOffers } from '@/modules/customer-app';
+import { customerAppApi, type CustomerAppGift, type CustomerAppPromo, type CustomerAppPromoOffers } from '@/modules/customer-app';
+import { useBonusQuery } from './use-bonus';
 import { promoMinOrder, promoReward, type CheckedPromo } from './promo-rules';
 import { money, type T } from './shared';
 import { BottomSheet, IconBadge, PrimaryButton, SheetHeader } from './ui';
@@ -90,6 +91,8 @@ export function PromoCodeField({
   estimate: number;
 }) {
   const [open, setOpen] = useState(false);
+  // Xodim bergan shaxsiy kodlar: mijoz kodni eslab o'tirmaydi, bosib qo'llaydi.
+  const mine = (useBonusQuery().data?.gifts ?? []).filter((g) => g.code);
 
   if (value) {
     const min = promoMinOrder(value.promotion);
@@ -134,12 +137,15 @@ export function PromoCodeField({
       >
         <IconBadge icon={TicketPercent} size={36} />
         <span className="flex-1 text-[15px] font-semibold">{t('customerApp.newOrder.promo.title')}</span>
-        <span className="text-[13.5px] text-(--muted)">{t('customerApp.newOrder.promo.enter')}</span>
+        <span className="text-[13.5px] text-(--muted)">
+          {mine.length ? t('customerApp.newOrder.promo.have') : t('customerApp.newOrder.promo.enter')}
+        </span>
         <ChevronRight className="size-5 text-(--muted) opacity-60" />
       </button>
       {open ? (
         <PromoCodeSheet
           t={t}
+          mine={mine}
           onClose={() => setOpen(false)}
           onApplied={(next) => {
             onChange(next);
@@ -153,10 +159,12 @@ export function PromoCodeField({
 
 function PromoCodeSheet({
   t,
+  mine,
   onClose,
   onApplied,
 }: {
   t: T;
+  mine: CustomerAppGift[];
   onClose: () => void;
   onApplied: (next: CheckedPromo) => void;
 }) {
@@ -164,8 +172,8 @@ function PromoCodeSheet({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const apply = async () => {
-    const raw = code.trim().toUpperCase();
+  const apply = async (picked = code) => {
+    const raw = picked.trim().toUpperCase();
     if (!raw) return setError(t('customerApp.newOrder.promo.enterCode'));
     setBusy(true);
     setError(null);
@@ -183,6 +191,29 @@ function PromoCodeSheet({
   return (
     <BottomSheet onClose={onClose}>
       <SheetHeader title={t('customerApp.newOrder.promo.title')} icon={TicketPercent} onClose={onClose} />
+      {mine.length ? (
+        <div className="space-y-2 pt-2">
+          <p className="text-[13px] text-(--muted)">{t('customerApp.newOrder.promo.mine')}</p>
+          {mine.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setCode(g.code!);
+                void apply(g.code!);
+              }}
+              className="ca-press flex w-full items-center gap-3 rounded-[14px] bg-(--card-2) px-4 py-3 text-left"
+            >
+              <TicketPercent className="size-5 shrink-0" style={{ color: 'var(--success)' }} />
+              <span className="min-w-0 flex-1 break-all text-[15px] font-bold tracking-wide">{g.code}</span>
+              <span className="shrink-0 text-[13.5px] font-semibold tabular-nums" style={{ color: 'var(--success)' }}>
+                {g.rewardType === 'percent' ? `${g.rewardValue}%` : money(t, g.rewardValue)}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <form
         className="space-y-3 pt-2"
         onSubmit={(e) => {
@@ -193,7 +224,7 @@ function PromoCodeSheet({
         <div>
           <input
             value={code}
-            autoFocus
+            autoFocus={!mine.length}
             maxLength={32}
             autoCapitalize="characters"
             autoComplete="off"

@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import type { PromotionRejection } from '../promotions/promotion-rules';
 import { CustomerGift } from '../../entities/customer-gift.entity';
 import {
   OrderPromotion,
@@ -36,26 +37,32 @@ export function giftStatus(
     kind: string;
     revoked_at: Date | null;
     use_status: string | null;
-    expires_at: Date;
+    /** Bo'sh — muddatsiz. */
+    expires_at: Date | null;
   },
   now: Date,
 ): GiftStatus {
   if (r.kind === 'bonus') return 'bonus';
   if (r.revoked_at) return 'revoked';
   if (r.use_status) return r.use_status === 'completed' ? 'used' : 'in_order';
-  return new Date(r.expires_at).getTime() <= now.getTime()
+  return r.expires_at && new Date(r.expires_at).getTime() <= now.getTime()
     ? 'expired'
     : 'waiting';
 }
 
-/** Mijozning hali ishlatilmagan, muddati o'tmagan chegirma sovg'alari (tez tugaydigani birinchi). */
+/**
+ * Mijozning hali ishlatilmagan, muddati o'tmagan chegirma sovg'alari (tez
+ * tugaydigani birinchi, muddatsizi oxirida). `auto` — o'zi qo'llanadiganlari;
+ * `all` — shaxsiy promokodlar ham (Kabinetda ko'rsatish uchun).
+ */
 export async function availableGifts(
   m: EntityManager,
   companyId: string,
   customerId: string,
+  scope: 'auto' | 'all' = 'auto',
   now = new Date(),
 ): Promise<CustomerGift[]> {
-  return m
+  const qb = m
     .getRepository(CustomerGift)
     .createQueryBuilder('g')
     .where('g.companyId = :companyId AND g.customerId = :customerId', {
@@ -63,10 +70,12 @@ export async function availableGifts(
       customerId,
     })
     .andWhere("g.kind = 'discount' AND g.revokedAt IS NULL")
-    .andWhere('g.expiresAt > :now', { now })
+    .andWhere('(g.expiresAt IS NULL OR g.expiresAt > :now)', { now })
     .andWhere(`NOT ${GIFT_USED_SQL}`)
-    .orderBy('g.expiresAt', 'ASC')
-    .getMany();
+    .orderBy('g.expiresAt', 'ASC', 'NULLS LAST')
+    .addOrderBy('g.createdAt', 'ASC');
+  if (scope === 'auto') qb.andWhere('g.code IS NULL');
+  return qb.getMany();
 }
 
 /**
@@ -90,7 +99,9 @@ export async function applyGiftToOrder(
   const repo = m.getRepository(OrderPromotion);
   const existing = await repo
     .createQueryBuilder('op')
-    .where('op.orderId = :id AND op.giftId IS NOT NULL', { id: order.id })
+    // Shaxsiy promokod qatori sanalmaydi: ikkalasi ham nomzod, kattasi yutadi.
+    .innerJoin('op.gift', 'og', 'og.code IS NULL')
+    .where('op.orderId = :id', { id: order.id })
     .getMany();
   if (existing.some((r) => !r.removedAt)) return [];
   const removed = new Set(existing.map((r) => r.giftId));
@@ -112,4 +123,49 @@ export async function applyGiftToOrder(
     }),
   );
   return ['gift'];
+}
+
+/** Shaxsiy promokod (`customer_gifts.code`). `lock` — bog'lashda: ikki buyurtma bitta kodni olmasin. */
+export function findGiftByCode(
+  m: EntityManager,
+  companyId: string,
+  /** `normalizePromoCode` dan o'tgan. */
+  code: string,
+  lock: boolean,
+): Promise<CustomerGift | null> {
+  const qb = m
+    .getRepository(CustomerGift)
+    .createQueryBuilder('g')
+    .where('g.companyId = :companyId AND g.code = :code', { companyId, code });
+  if (lock) qb.setLock('pessimistic_write');
+  return qb.getOne();
+}
+
+/**
+ * Shaxsiy promokod shu mijozga hozir yaraydimi. Ishlatilgani — oddiy sovg'a
+ * bilan bir qoida (`GIFT_USED_SQL`): bekor qilingan buyurtma kodni qaytaradi.
+ */
+export async function giftCodeRejection(
+  m: EntityManager,
+  gift: CustomerGift,
+  order: { id: string | null; customerId: string | null },
+  now = new Date(),
+): Promise<PromotionRejection | null> {
+  if (!order.customerId || gift.customerId !== order.customerId) {
+    return 'other_customer';
+  }
+  if (gift.revokedAt) return 'inactive';
+  if (gift.expiresAt && gift.expiresAt.getTime() <= now.getTime()) {
+    return 'expired';
+  }
+  const [used] = await m.query<unknown[]>(
+    `SELECT 1 FROM order_promotions op JOIN orders o ON o.id = op.order_id
+      WHERE op.gift_id = $1 AND op.removed_at IS NULL
+        AND ($2::uuid IS NULL OR o.id <> $2::uuid)
+        AND o.status <> 'cancelled'
+        AND NOT (o.status = 'completed' AND NOT op.wins)
+      LIMIT 1`,
+    [gift.id, order.id],
+  );
+  return used ? 'customer_limit' : null;
 }

@@ -14,6 +14,7 @@ import type {
 } from './dto/promotions.dto';
 import { DateRangePeriod } from '../../common/dto/date-range-query.dto';
 import { resolveDateRange } from '../../common/utils/date-range.util';
+import { findGiftByCode } from '../bonus/order-gift';
 import {
   normalizePromoCode,
   PROMO_SMS_ATTRIBUTION_SQL,
@@ -387,6 +388,16 @@ export class PromotionsAdminService {
     });
     if (other && other.id !== selfId) {
       throw new ConflictException('Bu kod boshqa aksiyada band');
+    }
+    // Shaxsiy promokod bilan bir xil bo'lsa, mijoz o'z sovg'asi o'rniga aksiyani olardi.
+    const gift = await findGiftByCode(
+      this.repo.manager,
+      companyId,
+      code,
+      false,
+    );
+    if (gift) {
+      throw new ConflictException('Bu kod bitta mijozga shaxsiy berilgan');
     }
   }
 

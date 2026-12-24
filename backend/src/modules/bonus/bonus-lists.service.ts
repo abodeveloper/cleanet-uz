@@ -145,7 +145,8 @@ export class BonusListsService {
         giver: string | null;
         giver_role: string | null;
         created_at: Date;
-        expires_at: Date;
+        code: string | null;
+        expires_at: Date | null;
         revoked_at: Date | null;
         use_status: string | null;
         use_order: number | null;
@@ -154,7 +155,7 @@ export class BonusListsService {
     >(
       `SELECT g.id, g.customer_id,
               CASE WHEN c.name_unknown THEN NULL ELSE c.full_name END AS customer_name,
-              g.kind, g.reward_type, g.reward_value, g.reason, g.note,
+              g.kind, g.code, g.reward_type, g.reward_value, g.reason, g.note,
               u.full_name AS giver, u.role AS giver_role,
               g.created_at, g.expires_at, g.revoked_at,
               gu.status AS use_status, gu.order_number AS use_order,
@@ -174,6 +175,7 @@ export class BonusListsService {
         customerId: r.customer_id,
         customerName: r.customer_name,
         kind: r.kind,
+        code: r.code,
         rewardType: r.reward_type,
         rewardValue: Number(r.reward_value),
         reason: r.reason,

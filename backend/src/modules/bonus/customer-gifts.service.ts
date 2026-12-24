@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -18,8 +19,11 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { bonusArrivedNotice, giftDiscountNotice } from './bonus-notices';
 import { bonusExpiresAt } from './bonus-rules';
 import { BonusService } from './bonus.service';
-import type { GiveGiftDto } from './dto/bonus.dto';
+import type { GiftCodeQueryDto, GiveGiftDto } from './dto/bonus.dto';
+import { normalizePromoCode } from '../promotions/promotion-rules';
+import { giftCodeCandidates } from './gift-code';
 import {
+  GIFT_DEFAULT_TERM,
   giftExpiresAt,
   giftInputError,
   type GiftInput,
@@ -43,7 +47,10 @@ export interface CustomerGiftRow {
   reason: GiftReason;
   rewardType: 'percent' | 'amount';
   rewardValue: number;
-  expiresAt: string;
+  /** Shaxsiy promokod; bo'sh — o'zi qo'llanadi. */
+  code: string | null;
+  /** Bo'sh — muddatsiz. */
+  expiresAt: string | null;
   createdAt: string;
   note: string | null;
   givenByName: string | null;
@@ -108,13 +115,28 @@ export class CustomerGiftsService {
               kind: 'discount',
               rewardType: dto.rewardType ?? 'percent',
               rewardValue: dto.value,
-              validDays: dto.validDays ?? 30,
+              term: dto.noExpiry
+                ? null
+                : dto.validMonths != null
+                  ? { months: dto.validMonths }
+                  : dto.validDays != null
+                    ? { days: dto.validDays }
+                    : GIFT_DEFAULT_TERM,
             };
       const error = giftInputError(input, {
         maxPercent: program.maxPayPercent,
         bonusEnabled: program.enabled,
       });
       if (error) throw new BadRequestException(error);
+      // Kod mijozga ko'rsatilgani bilan bir xil saqlanadi; oraliqda band
+      // bo'lib qolsa boshqasini jimgina bermaymiz — oyna yangisini so'raydi.
+      const code =
+        dto.kind === 'discount' && dto.code
+          ? normalizePromoCode(dto.code)
+          : null;
+      if (code && (await this.takenCodes(m, companyId, [code])).size) {
+        throw new ConflictException('Bu promokod band — oynani qayta oching');
+      }
       if (dto.orderId) {
         const [own] = await m.query<unknown[]>(
           `SELECT 1 FROM orders WHERE id = $1 AND company_id = $2 AND customer_id = $3`,
@@ -128,7 +150,7 @@ export class CustomerGiftsService {
       };
       const repo = m.getRepository(CustomerGift);
       let lotId: string | null = null;
-      let expiresAt: Date;
+      let expiresAt: Date | null;
       if (input.kind === 'bonus') {
         // Lot izohi bo'sh: u Kabinetda mijozga ko'rinadi, ichki sabab esa yo'q.
         lotId = await this.bonus.grant(m, {
@@ -146,13 +168,14 @@ export class CustomerGiftsService {
           notify ? JSON.stringify(notified) : null,
         ]);
       } else {
-        expiresAt = giftExpiresAt(now, input.validDays);
+        expiresAt = giftExpiresAt(now, input.term);
       }
       const gift = await repo.save(
         repo.create({
           companyId,
           customerId,
           kind: input.kind,
+          code,
           bonusLotId: lotId,
           reason: dto.reason,
           rewardType: input.kind === 'bonus' ? 'amount' : input.rewardType,
@@ -214,7 +237,7 @@ export class CustomerGiftsService {
             amount: Number(g.rewardValue),
             balance,
             usedIn: await lotUses(this.dataSource.manager, r.lotId),
-            expiresAt: g.expiresAt,
+            expiresAt: g.expiresAt!,
           }),
         );
       } else {
@@ -227,6 +250,7 @@ export class CustomerGiftsService {
               reason: g.reason,
               rewardType: g.rewardType,
               rewardValue: Number(g.rewardValue),
+              code: g.code,
               expiresAt: g.expiresAt,
             },
           }),
@@ -255,6 +279,7 @@ export class CustomerGiftsService {
         giftKind: g.kind,
         giftRewardType: g.rewardType,
         giftValue: Number(g.rewardValue),
+        ...(g.code ? { giftCode: g.code } : {}),
         giftReason: g.reason,
         ...(g.note ? { note: g.note } : {}),
       },
@@ -267,6 +292,47 @@ export class CustomerGiftsService {
         actor.userId,
       );
     }
+  }
+
+  /** Shu mijozga bo'sh kod: «DILNOZA20», band bo'lsa keyingisi. */
+  async suggestCode(
+    customerId: string,
+    q: GiftCodeQueryDto,
+  ): Promise<{ code: string }> {
+    const companyId = this.tenantService.requireCompanyId();
+    const m = this.dataSource.manager;
+    const [customer] = await m.query<
+      { full_name: string; name_unknown: boolean }[]
+    >(
+      `SELECT full_name, name_unknown FROM customers
+        WHERE id = $1 AND company_id = $2`,
+      [customerId, companyId],
+    );
+    if (!customer) throw new NotFoundException('Mijoz topilmadi');
+    const list = giftCodeCandidates(
+      customer.name_unknown ? null : customer.full_name,
+      q.rewardType,
+      q.value,
+    );
+    const taken = await this.takenCodes(m, companyId, list);
+    const code = list.find((c) => !taken.has(c));
+    if (!code) throw new ConflictException('Bo‘sh promokod topilmadi');
+    return { code };
+  }
+
+  /** Aksiya kodlari VA shaxsiy promokodlar — ikkalasi bitta maydonga yoziladi. */
+  private async takenCodes(
+    m: EntityManager,
+    companyId: string,
+    codes: string[],
+  ): Promise<Set<string>> {
+    const rows = await m.query<{ code: string }[]>(
+      `SELECT code FROM promotions WHERE company_id = $1 AND code = ANY($2)
+       UNION
+       SELECT code FROM customer_gifts WHERE company_id = $1 AND code = ANY($2)`,
+      [companyId, codes],
+    );
+    return new Set(rows.map((r) => r.code));
   }
 
   /** Xato bilan berilgan chegirmani qaytarib olish — buyurtmada turmagan bo'lsa. */
@@ -416,7 +482,8 @@ export class CustomerGiftsService {
         reason: GiftReason;
         reward_type: 'percent' | 'amount';
         reward_value: string;
-        expires_at: Date;
+        code: string | null;
+        expires_at: Date | null;
         created_at: Date;
         note: string | null;
         giver: string | null;
@@ -427,7 +494,7 @@ export class CustomerGiftsService {
         use_order: number | null;
       }[]
     >(
-      `SELECT g.id, g.kind, g.bonus_lot_id, g.reason, g.reward_type, g.reward_value, g.expires_at,
+      `SELECT g.id, g.kind, g.bonus_lot_id, g.reason, g.reward_type, g.reward_value, g.code, g.expires_at,
               g.created_at, g.note, u.full_name AS giver, fo.order_number AS for_order,
               g.revoked_at, g.notified, gu.status AS use_status, gu.order_number AS use_order
          FROM customer_gifts g
@@ -445,7 +512,8 @@ export class CustomerGiftsService {
       reason: r.reason,
       rewardType: r.reward_type,
       rewardValue: Number(r.reward_value),
-      expiresAt: new Date(r.expires_at).toISOString(),
+      code: r.code,
+      expiresAt: r.expires_at ? new Date(r.expires_at).toISOString() : null,
       createdAt: new Date(r.created_at).toISOString(),
       note: r.note,
       givenByName: r.giver,

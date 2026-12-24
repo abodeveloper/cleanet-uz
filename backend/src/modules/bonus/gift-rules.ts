@@ -27,14 +27,23 @@ export const GIFT_LIMITS = {
   amountMax: 500_000,
   daysMin: 7,
   daysMax: 365,
+  monthsMax: 12,
 } as const;
+
+/**
+ * Chegirma qancha yashaydi: kalendar oyi (`months`), kun (eski ochiq turgan
+ * sahifalar) yoki `null` — muddatsiz. Standart 6 oy: gilam yiliga 1–2 marta
+ * yuviladi, ilgarigi 1 oy bilan sovg'a ishlatilmay kuyardi (2026-12-24).
+ */
+export type GiftTerm = { months: number } | { days: number } | null;
+export const GIFT_DEFAULT_TERM: GiftTerm = { months: 6 };
 
 export type GiftInput =
   | {
       kind: 'discount';
       rewardType: GiftRewardType;
       rewardValue: number;
-      validDays: number;
+      term: GiftTerm;
     }
   | { kind: 'bonus'; amount: number };
 
@@ -63,27 +72,51 @@ export function giftInputError(
   } else if (v < GIFT_LIMITS.amountMin || v > GIFT_LIMITS.amountMax) {
     return `Chegirma ${GIFT_LIMITS.amountMin}–${GIFT_LIMITS.amountMax} so‘m bo‘lishi kerak`;
   }
-  if (
-    !Number.isInteger(input.validDays) ||
-    input.validDays < GIFT_LIMITS.daysMin ||
-    input.validDays > GIFT_LIMITS.daysMax
+  const term = input.term;
+  if (term && 'months' in term) {
+    if (
+      !Number.isInteger(term.months) ||
+      term.months < 1 ||
+      term.months > GIFT_LIMITS.monthsMax
+    ) {
+      return `Muddat 1–${GIFT_LIMITS.monthsMax} oy`;
+    }
+  } else if (
+    term &&
+    (!Number.isInteger(term.days) ||
+      term.days < GIFT_LIMITS.daysMin ||
+      term.days > GIFT_LIMITS.daysMax)
   ) {
     return `Muddat ${GIFT_LIMITS.daysMin}–${GIFT_LIMITS.daysMax} kun`;
   }
   return null;
 }
 
-/** Tugash payti: Toshkent kunining oxiri (23:59), `days` kundan keyin. */
-export function giftExpiresAt(from: Date, days: number): Date {
+/**
+ * Tugash payti: Toshkent kunining oxiri (23:59). Oy — kalendar oyi:
+ * 24-dekabr + 6 oy → 24-iyun; 31-avgust + 6 oy → fevralning oxirgi kuni.
+ * Ekrandagi sana ham shu qoidada (`giftUntil`, frontend `gift-draft.ts`).
+ */
+export function giftExpiresAt(from: Date, term: GiftTerm): Date | null {
+  if (!term) return null;
   const local = new Date(from.getTime() + 5 * 3600_000);
-  const end = Date.UTC(
-    local.getUTCFullYear(),
-    local.getUTCMonth(),
-    local.getUTCDate() + days,
-    23,
-    59,
-    59,
-  );
+  const y = local.getUTCFullYear();
+  const m = local.getUTCMonth();
+  const d = local.getUTCDate();
+  const end =
+    'days' in term
+      ? Date.UTC(y, m, d + term.days, 23, 59, 59)
+      : Date.UTC(
+          y,
+          m + term.months,
+          Math.min(
+            d,
+            new Date(Date.UTC(y, m + term.months + 1, 0)).getUTCDate(),
+          ),
+          23,
+          59,
+          59,
+        );
   return new Date(end - 5 * 3600_000);
 }
 

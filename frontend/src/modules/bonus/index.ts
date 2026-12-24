@@ -58,7 +58,10 @@ export type CustomerGiftRow = {
   reason: GiftReason;
   rewardType: 'percent' | 'amount';
   rewardValue: number;
-  expiresAt: string;
+  /** Shaxsiy promokod — mijoz o'zi yozadi; `null` — keyingi buyurtmaga o'zi tushadi. */
+  code: string | null;
+  /** `null` — muddatsiz. */
+  expiresAt: string | null;
   createdAt: string;
   note: string | null;
   givenByName: string | null;
@@ -86,7 +89,10 @@ export type GiveGiftInput = {
   reason: GiftReason;
   rewardType?: 'percent' | 'amount';
   value: number;
-  validDays?: number;
+  validMonths?: number;
+  noExpiry?: boolean;
+  /** Shaxsiy promokod (`giftCode`). */
+  code?: string;
   orderId?: string;
   note?: string;
   notify: boolean;
@@ -166,21 +172,36 @@ export type BonusCustomerRow = {
 /** Xodim bergan sovg'a — hamma mijozlar bo'yicha (`GET /bonus/gifts`). */
 export type GivenGiftRow = Pick<
   CustomerGiftRow,
-  'id' | 'kind' | 'rewardType' | 'rewardValue' | 'reason' | 'note' | 'givenByName' | 'createdAt' | 'status' | 'usedOrderNumber'
+  'id' | 'kind' | 'code' | 'rewardType' | 'rewardValue' | 'reason' | 'note' | 'givenByName' | 'createdAt' | 'status' | 'usedOrderNumber'
 > & { customerId: string; customerName: string | null; givenByRole: string | null };
 
 type Page<T> = { data: T[]; meta: { total: number; page: number; hasNextPage: boolean } };
 
-/** «Keyingi buyurtmaga 20% chegirma» / «Bonus 50 000 so'm»; pul formati tashqaridan (UI import yo'q). */
+/** «Keyingi buyurtmaga 20% chegirma» / «DILNOZA20 promokodi, 20% chegirma» / «Bonus 50 000 so'm»; pul formati tashqaridan (UI import yo'q). */
 export function giftTitle(
-  g: Pick<CustomerGiftRow, 'kind' | 'rewardType' | 'rewardValue'>,
+  g: Pick<CustomerGiftRow, 'kind' | 'code' | 'rewardType' | 'rewardValue'>,
   t: (key: string, params?: Record<string, string | number>) => string,
   money: (value: number) => string,
 ): string {
   if (g.kind === 'bonus') return t('bonus.gift.bonusRow', { value: money(g.rewardValue) });
+  if (g.code) {
+    return t(`bonus.gift.${g.rewardType === 'percent' ? 'codePercent' : 'codeAmount'}`, {
+      code: g.code,
+      value: g.rewardType === 'percent' ? g.rewardValue : money(g.rewardValue),
+    });
+  }
   return g.rewardType === 'percent'
     ? t('bonus.gift.discountPercent', { value: g.rewardValue })
     : t('bonus.gift.discountAmount', { value: money(g.rewardValue) });
+}
+
+/** «24 iyun 2027 gacha» yoki «muddatsiz». */
+export function giftUntilText(
+  expiresAt: string | null,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  date: (iso: string) => string,
+): string {
+  return expiresAt ? t('bonus.gift.until', { date: date(expiresAt) }) : t('bonus.gift.noEnd');
 }
 
 export const bonusApi = {
@@ -193,6 +214,10 @@ export const bonusApi = {
       .then((r) => r.data),
   gifts: (page: number) => api.get<Page<GivenGiftRow>>('/bonus/gifts', { params: { page } }).then((r) => r.data),
   customer: (id: string) => api.get<CustomerBonus>(`/bonus/customers/${id}`).then((r) => r.data),
+  giftCode: (id: string, rewardType: 'percent' | 'amount', value: number) =>
+    api
+      .get<{ code: string }>(`/bonus/customers/${id}/gift-code`, { params: { rewardType, value } })
+      .then((r) => r.data.code),
   give: (id: string, input: GiveGiftInput) =>
     api.post<CustomerBonus>(`/bonus/customers/${id}/gifts`, input).then((r) => r.data),
   scan: (code: string) => api.get<CustomerQrScan>('/bonus/scan', { params: { code } }).then((r) => r.data),
@@ -256,6 +281,15 @@ export function useCustomerBonus(customerId: string | undefined) {
     queryKey: keys.customer(customerId ?? ''),
     queryFn: () => bonusApi.customer(customerId!),
     enabled: !!customerId,
+  });
+}
+
+/** Bo'sh shaxsiy promokod — berishdan oldin ko'rinadi va AYNAN o'zi yuboriladi. */
+export function useGiftCode(customerId: string, rewardType: 'percent' | 'amount', value: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['bonus', 'gift-code', customerId, rewardType, value] as const,
+    queryFn: () => bonusApi.giftCode(customerId, rewardType, value),
+    enabled,
   });
 }
 

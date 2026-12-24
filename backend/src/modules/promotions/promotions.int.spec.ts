@@ -143,6 +143,7 @@ it('kod katta-kichik harfsiz topiladi, summa narx hisobiga tushadi', async () =>
   expect(await attach(o.id, ' bahor20 ')).toEqual({
     ok: true,
     promotionId: expect.any(String),
+    giftId: null,
   });
   const rule = await loadOrderPromoRule(ds.manager, o.id);
   expect(computeOrderTotals(200_000, {}, rule).promoDeduction).toBe(40_000);

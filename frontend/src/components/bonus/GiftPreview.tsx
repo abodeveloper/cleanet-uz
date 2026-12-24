@@ -1,7 +1,7 @@
 import { BellOff, MessageCircle, Smartphone } from 'lucide-react';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
-import { giftBonusSplit, giftIsPercent, giftValue, type CustomerBonus, type GiftDraft } from '@/modules/bonus';
+import { giftBonusSplit, giftIsPercent, giftUntilText, giftValue, type CustomerBonus, type GiftDraft } from '@/modules/bonus';
 
 const K = 'bonus.gift.preview';
 
@@ -10,17 +10,35 @@ const K = 'bonus.gift.preview';
  * matni bilan bir xil (`bonus-notices.ts`: `giftDiscountNotice`,
  * `bonusArrivedNotice`). U yerda matn o'zgarsa, bu yer ham.
  */
-export function GiftPreview({ draft: d, data, until }: { draft: GiftDraft; data: CustomerBonus; until: string }) {
+export function GiftPreview({
+  draft: d,
+  data,
+  until,
+  code,
+}: {
+  draft: GiftDraft;
+  data: CustomerBonus;
+  /** `null` — muddatsiz. */
+  until: string | null;
+  code?: string;
+}) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
   const amount = giftValue(d);
   const value = !amount ? '…' : giftIsPercent(d) ? `${amount}%` : formatMoney(amount);
-  const date = t('bonus.gift.until', { date: formatDate(until) });
+  const date = giftUntilText(until, t, formatDate);
   const tone = d.reason === 'loyal' ? 'thanks' : d.reason && d.reason !== 'other' ? 'apology' : 'gift';
 
   let facts: Array<[string, string]>;
   let note: string;
-  if (d.kind === 'discount') {
+  if (d.kind === 'code') {
+    facts = [
+      [t(`${K}.code`), code ?? '…'],
+      [t(`${K}.off`), value],
+      [t(`${K}.valid`), date],
+    ];
+    note = t(`${K}.codeNote`);
+  } else if (d.kind === 'discount') {
     facts = [
       [t(`${K}.nextOrder`), t(`${K}.discount`, { value })],
       [t(`${K}.valid`), date],

@@ -5,6 +5,7 @@ import {
   giftDraftError,
   giftInput,
   giftPercentPresets,
+  giftUntil,
   type GiftDraft,
 } from './gift-draft';
 
@@ -13,7 +14,7 @@ const draft: GiftDraft = {
   kind: 'discount',
   rewardType: 'percent',
   value: '20',
-  days: 30,
+  term: 6,
   orderId: '',
   note: '',
   notify: true,
@@ -46,11 +47,30 @@ describe("sovg'a oynasi qoidalari", () => {
       reason: 'loyal',
       rewardType: undefined,
       value: 20000,
-      validDays: undefined,
+      code: undefined,
+      validMonths: undefined,
+      noExpiry: undefined,
       orderId: undefined,
       note: undefined,
       notify: true,
     });
+  });
+
+  it("shaxsiy promokod — kodi bor chegirma; muddatsizi alohida belgi bilan", () => {
+    expect(giftInput({ ...draft, reason: 'loyal', kind: 'code' }, 'DILNOZA20')).toMatchObject({
+      kind: 'discount',
+      code: 'DILNOZA20',
+      rewardType: 'percent',
+      validMonths: 6,
+    });
+    const auto = giftInput({ ...draft, reason: 'loyal', term: 0 }, 'DILNOZA20');
+    expect(auto).toMatchObject({ code: undefined, validMonths: undefined, noExpiry: true });
+  });
+
+  it('muddat server bilan bir kunga tushadi (`gift-rules.spec`)', () => {
+    expect(giftUntil(6, Date.parse('2026-12-24T07:00:00Z'))).toBe('2027-06-24T18:59:59.000Z');
+    expect(giftUntil(6, Date.parse('2026-08-31T07:00:00Z'))).toBe('2027-02-28T18:59:59.000Z');
+    expect(giftUntil(0, Date.now())).toBeNull();
   });
 
   it('bonus avval ochiq buyurtmaga, qolgani balansga', () => {

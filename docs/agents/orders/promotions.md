@@ -61,6 +61,9 @@ bonus that won. Rejected: hooking a
 - The minimum order amount is checked on the FINAL (measured) subtotal — carpets are
   measured in the workshop.
 
+- A typed code may also be a customer's PERSONAL code (`customer_gifts.code`, 2026-12-24): same
+  field, same endpoints, rules in [bonus.md](bonus.md). A promotion cannot take such a code.
+
 ## Limits and races
 
 The total limit cannot be a unique index. `attachByCode` locks the promotion row

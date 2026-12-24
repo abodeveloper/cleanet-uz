@@ -12,6 +12,8 @@ export type PromotionRejection =
   | 'limit_reached'
   | 'customer_limit'
   | 'not_new_customer'
+  /** Shaxsiy promokod boshqa mijozniki — faqat xodimga aytiladi. */
+  | 'other_customer'
   | 'order_closed'
   | 'already_applied';
 
@@ -141,6 +143,7 @@ export const PROMOTION_REJECTION_TEXT: Record<PromotionRejection, string> = {
   limit_reached: 'Aksiya limiti tugagan',
   customer_limit: 'Bu mijoz aksiyadan allaqachon foydalangan',
   not_new_customer: 'Aksiya faqat yangi mijozlar uchun',
+  other_customer: 'Bu promokod boshqa mijozga berilgan',
   order_closed: 'Yopilgan yoki bekor qilingan buyurtmaga aksiya qo‘shilmaydi',
   already_applied: 'Buyurtmada aksiya bor — avval uni olib tashlang',
 };

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarClock, QrCode, UserRound } from 'lucide-react';
 import { BonusTile } from '@/components/bonus/BonusTile';
+import { giftLook } from '@/components/bonus/bonus-look';
 import { HintTooltip } from '@/components/common';
 import { CameraScanDialog } from '@/components/item-labels/CameraScanDialog';
 import { useHeaderScans } from '@/components/item-labels/use-header-scans';
@@ -19,7 +20,7 @@ import {
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { formatMoney } from '@/lib/number-format';
-import { isCustomerQr, useScanCustomerQr, type CustomerQrScan } from '@/modules/bonus';
+import { giftTitle, giftUntilText, isCustomerQr, useScanCustomerQr, type CustomerQrScan } from '@/modules/bonus';
 
 const K = 'bonus.scan';
 
@@ -116,11 +117,11 @@ export function CustomerQrFoundDialog({
                 </div>
                 {data.gifts.map((g) => (
                   <div key={g.id} className="flex items-center gap-3 border-t pt-3 text-sm">
-                    <BonusTile kind="discount" size="sm" />
+                    <BonusTile kind={giftLook(g)} size="sm" />
                     <p className="min-w-0">
                       {t(`${K}.gift`, {
-                        value: g.rewardType === 'percent' ? `${g.rewardValue}%` : formatMoney(g.rewardValue),
-                        date: formatDate(g.expiresAt),
+                        gift: giftTitle(g, t, formatMoney),
+                        until: giftUntilText(g.expiresAt, t, formatDate),
                       })}
                     </p>
                   </div>

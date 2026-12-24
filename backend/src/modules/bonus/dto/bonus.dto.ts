@@ -11,6 +11,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { BONUS_LIMITS } from '../../../common/settings/bonus-program';
 import {
   GIFT_REASONS,
@@ -18,6 +19,7 @@ import {
   type GiftReason,
   type GiftRewardType,
 } from '../gift-rules';
+import { PROMO_CODE_PATTERN } from '../../promotions/dto/promotions.dto';
 
 const L = BONUS_LIMITS;
 
@@ -79,7 +81,25 @@ export class GiveGiftDto {
   @Min(1)
   value: number;
 
-  /** Chegirma necha kun amal qiladi (bonus — dastur muddati). */
+  /** Chegirma necha kalendar oy amal qiladi; berilmasa 6 oy (bonus — dastur muddati). */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsInt()
+  validMonths?: number;
+
+  /** Muddatsiz chegirma. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  noExpiry?: boolean;
+
+  /** Shaxsiy promokod (`gift-code` taklif qilgani) — chegirma o'zi qo'llanmaydi. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @Matches(PROMO_CODE_PATTERN)
+  code?: string;
+
+  /** Eski ochiq sahifalar kunda yuboradi — yangi ekran `validMonths`. */
   @ApiProperty({ required: false })
   @IsOptional()
   @IsInt()
@@ -102,6 +122,19 @@ export class GiveGiftDto {
   @IsOptional()
   @IsBoolean()
   notify?: boolean;
+}
+
+/** Shaxsiy promokod taklifi — oynada berishdan OLDIN ko'rinadi. */
+export class GiftCodeQueryDto {
+  @ApiProperty({ enum: GIFT_REWARD_TYPES })
+  @IsIn(GIFT_REWARD_TYPES)
+  rewardType: GiftRewardType;
+
+  @ApiProperty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  value: number;
 }
 
 export class CustomerAppBonusUseDto {

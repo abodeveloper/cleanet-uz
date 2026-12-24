@@ -10,7 +10,7 @@ describe('mijozga sovg‘a qoidalari', () => {
           kind: 'discount',
           rewardType: 'percent',
           rewardValue: v,
-          validDays: 30,
+          term: { days: 30 },
         },
         ctx,
       );
@@ -27,7 +27,7 @@ describe('mijozga sovg‘a qoidalari', () => {
           kind: 'discount',
           rewardType: 'amount',
           rewardValue: 999,
-          validDays: 30,
+          term: { days: 30 },
         },
         ctx,
       ),
@@ -38,7 +38,7 @@ describe('mijozga sovg‘a qoidalari', () => {
           kind: 'discount',
           rewardType: 'amount',
           rewardValue: 20_000,
-          validDays: 3,
+          term: { days: 3 },
         },
         ctx,
       ),
@@ -55,8 +55,22 @@ describe('mijozga sovg‘a qoidalari', () => {
   it('muddat — Toshkent kunining oxirigacha', () => {
     // 3-dekabr 12:00 Toshkent + 30 kun → 2-yanvar 23:59:59 Toshkent.
     expect(
-      giftExpiresAt(new Date('2026-12-03T07:00:00Z'), 30).toISOString(),
+      giftExpiresAt(new Date('2026-12-03T07:00:00Z'), {
+        days: 30,
+      })?.toISOString(),
     ).toBe('2027-01-02T18:59:59.000Z');
+    // Kalendar oyi; 31-avgust + 6 oy — fevralning oxirgi kuni.
+    expect(
+      giftExpiresAt(new Date('2026-12-24T07:00:00Z'), {
+        months: 6,
+      })?.toISOString(),
+    ).toBe('2027-06-24T18:59:59.000Z');
+    expect(
+      giftExpiresAt(new Date('2026-08-31T07:00:00Z'), {
+        months: 6,
+      })?.toISOString(),
+    ).toBe('2027-02-28T18:59:59.000Z');
+    expect(giftExpiresAt(new Date(), null)).toBeNull();
   });
 
   it('mijozga sabab aytilmaydi — faqat ohang', () => {

@@ -429,7 +429,10 @@ export type CustomerAppGift = {
   id: string;
   rewardType: 'percent' | 'amount';
   rewardValue: number;
-  expiresAt: string;
+  /** Shaxsiy promokod; `null` — keyingi buyurtmaga o'zi qo'llanadi. */
+  code: string | null;
+  /** `null` — muddatsiz. */
+  expiresAt: string | null;
 };
 
 export type CustomerAppBonus =

@@ -10,6 +10,7 @@ import {
   Promotion,
   type PromotionChannel,
 } from '../../entities/promotion.entity';
+import { findGiftByCode, giftCodeRejection } from '../bonus/order-gift';
 import {
   checkPromotionEligible,
   normalizePromoCode,
@@ -18,10 +19,18 @@ import {
 } from './promotion-rules';
 
 export type AttachPromoResult =
-  { ok: true; promotionId: string } | { ok: false; reason: PromotionRejection };
+  /** `promotionId` bo'sh — shaxsiy promokod (`giftId`). */
+  | { ok: true; promotionId: string | null; giftId: string | null }
+  | { ok: false; reason: PromotionRejection };
+
+/** Kod nima beradi — aksiya ham, shaxsiy promokod ham shu ko'rinishda. */
+export type PromoOffer = Pick<
+  Promotion,
+  'code' | 'rewardType' | 'rewardValue' | 'maxDiscount' | 'minOrderAmount'
+>;
 
 export type CheckPromoResult =
-  | { ok: true; promotion: Promotion }
+  | { ok: true; promotion: PromoOffer }
   | { ok: false; reason: PromotionRejection };
 
 /** Aksiya bog'lanadigan buyurtma holatlari — yopilgan/bekor qilinganga emas. */
@@ -68,28 +77,43 @@ export class PromotionsService {
       input.code,
       true,
     );
-    if (!promotion) return { ok: false, reason: 'not_found' };
+    // Aksiyada yo'q — mijozning shaxsiy promokodi bo'lishi mumkin.
+    const gift = promotion
+      ? null
+      : await findGiftByCode(
+          manager,
+          input.companyId,
+          normalizePromoCode(input.code),
+          true,
+        );
+    if (!promotion && !gift) return { ok: false, reason: 'not_found' };
     const order = await this.openOrder(manager, input.companyId, input.orderId);
     if (!order) return { ok: false, reason: 'order_closed' };
     // Bitta buyurtmada bitta promokod (kanal bonusi bilan birga turishi mumkin).
     const codeRows = await manager
       .getRepository(OrderPromotion)
       .createQueryBuilder('op')
-      .innerJoin('op.promotion', 'p')
+      .leftJoin('op.promotion', 'p')
+      .leftJoin('op.gift', 'g')
       .where('op.orderId = :id', { id: order.id })
       .andWhere('op.removedAt IS NULL')
-      .andWhere("p.kind = 'code'")
+      .andWhere("(p.kind = 'code' OR g.code IS NOT NULL)")
       .getCount();
     if (codeRows > 0) return { ok: false, reason: 'already_applied' };
 
-    const reason = await this.check(manager, promotion, order, input.now);
+    const target = promotion
+      ? { promotionId: promotion.id, giftId: null }
+      : { promotionId: null, giftId: gift!.id };
+    const reason = promotion
+      ? await this.check(manager, promotion, order, input.now)
+      : await giftCodeRejection(manager, gift!, order, input.now);
     if (reason) return { ok: false, reason };
-    await this.attach(manager, promotion, order, {
+    await this.attach(manager, target, order, {
       source: input.source,
       codeEntered: normalizePromoCode(input.code),
       actorId: input.actorId,
     });
-    return { ok: true, promotionId: promotion.id };
+    return { ok: true, ...target };
   }
 
   /**
@@ -110,11 +134,16 @@ export class PromotionsService {
       true,
     );
     if (!promotion) return null;
-    await this.attach(manager, promotion, order, {
-      source: input.via,
-      codeEntered: null,
-      actorId: null,
-    });
+    await this.attach(
+      manager,
+      { promotionId: promotion.id, giftId: null },
+      order,
+      {
+        source: input.via,
+        codeEntered: null,
+        actorId: null,
+      },
+    );
     return promotion.id;
   }
 
@@ -132,13 +161,50 @@ export class PromotionsService {
       input.code,
       false,
     );
-    if (!promotion) return { ok: false, reason: 'not_found' };
+    if (!promotion) return this.checkGiftCode(manager, input);
     const reason = await this.check(manager, promotion, {
       id: null,
       companyId: input.companyId,
       customerId: input.customerId,
     });
     return reason ? { ok: false, reason } : { ok: true, promotion };
+  }
+
+  /**
+   * Shaxsiy promokodni MIJOZ kiritdi. Birovning kodi unga «topilmadi»: kod
+   * bor-yo'qligi begonaga aytilmaydi (xodimga esa sababi aytiladi — `attachByCode`).
+   */
+  private async checkGiftCode(
+    manager: EntityManager,
+    input: { companyId: string; customerId: string | null; code: string },
+  ): Promise<CheckPromoResult> {
+    const gift = await findGiftByCode(
+      manager,
+      input.companyId,
+      normalizePromoCode(input.code),
+      false,
+    );
+    if (!gift) return { ok: false, reason: 'not_found' };
+    const reason = await giftCodeRejection(manager, gift, {
+      id: null,
+      customerId: input.customerId,
+    });
+    if (reason) {
+      return {
+        ok: false,
+        reason: reason === 'other_customer' ? 'not_found' : reason,
+      };
+    }
+    return {
+      ok: true,
+      promotion: {
+        code: gift.code,
+        rewardType: gift.rewardType,
+        rewardValue: gift.rewardValue,
+        maxDiscount: null,
+        minOrderAmount: null,
+      },
+    };
   }
 
   /** Buyurtma hali yo'q: mijozga shu kanaldan kutilayotgan bonus (ko'rsatish uchun). */
@@ -331,7 +397,8 @@ export class PromotionsService {
 
   private async attach(
     manager: EntityManager,
-    promotion: Promotion,
+    /** Bittasi to'la: aksiya yoki shaxsiy promokod. */
+    target: { promotionId: string | null; giftId: string | null },
     order: OrderRef & { id: string },
     meta: {
       source: OrderPromotionSource;
@@ -343,12 +410,15 @@ export class PromotionsService {
     // Olib tashlangan eski qator bo'lsa — qayta ishlatiladi
     // (`UQ_order_promotions_order_promotion`).
     const previous = await repo.findOne({
-      where: { orderId: order.id, promotionId: promotion.id },
+      where: target.promotionId
+        ? { orderId: order.id, promotionId: target.promotionId }
+        : { orderId: order.id, giftId: target.giftId! },
     });
     const values = {
       companyId: order.companyId,
       orderId: order.id,
-      promotionId: promotion.id,
+      promotionId: target.promotionId,
+      giftId: target.giftId,
       customerId: order.customerId ?? null,
       source: meta.source,
       codeEntered: meta.codeEntered,

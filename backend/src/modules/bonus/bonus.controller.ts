@@ -24,6 +24,7 @@ import { BonusListsService } from './bonus-lists.service';
 import { BonusService } from './bonus.service';
 import { CustomerGiftsService } from './customer-gifts.service';
 import {
+  GiftCodeQueryDto,
   GiveGiftDto,
   ScanCustomerQrDto,
   UpdateBonusProgramDto,
@@ -108,6 +109,16 @@ export class BonusController {
   @ApiOperation({ summary: 'Mijoz bonusi, sovg‘alari va aksiyalari' })
   customer(@Param('id', ParseUUIDPipe) id: string) {
     return this.gifts.view(id);
+  }
+
+  @Get('customers/:id/gift-code')
+  @RequiresAction(COMPANY_ACTIONS.CUSTOMER_GIFT)
+  @ApiOperation({ summary: 'Shaxsiy promokod uchun bo‘sh kod' })
+  giftCode(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: GiftCodeQueryDto,
+  ) {
+    return this.gifts.suggestCode(id, query);
   }
 
   @Post('customers/:id/gifts')

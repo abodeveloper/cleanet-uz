@@ -694,12 +694,14 @@ export class CustomerAppController {
         this.bonusService.manager,
         ctx.companyId,
         ctx.customerId,
+        'all',
       )
     ).map((g) => ({
       id: g.id,
       rewardType: g.rewardType,
       rewardValue: Number(g.rewardValue),
-      expiresAt: g.expiresAt.toISOString(),
+      code: g.code,
+      expiresAt: g.expiresAt?.toISOString() ?? null,
     }));
     const program = await this.bonusService.program(ctx.companyId);
     if (!program.enabled) return { program: null, gifts };

@@ -10,6 +10,7 @@ import {
   MessageCircleQuestion,
   Percent,
   RefreshCw,
+  TicketCheck,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { formatMoney } from '@/lib/number-format';
@@ -45,8 +47,11 @@ import {
   giftIsPercent,
   giftPercentPresets,
   giftTitle,
+  giftUntil,
+  giftUntilText,
   giftValue,
   useCustomerBonus,
+  useGiftCode,
   useGiveGift,
   type CustomerBonus,
   type GiftDraft,
@@ -98,6 +103,8 @@ export function GiveGiftDialog({ customer, onClose }: { customer?: GiftCustomer;
   );
 }
 
+const valueError = (d: GiftDraft, max: number) => giftDraftError({ ...d, reason: 'other' }, max) !== null;
+
 type FormProps = { customer: GiftCustomer; onChange?: () => void; onClose: () => void };
 
 /** Chegara va balans kelmaguncha forma ochilmaydi — tayyor qiymat chegaradan oshib qolmasin. */
@@ -133,7 +140,7 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
     kind: 'discount',
     rewardType: 'percent',
     value: giftDefaultPercent(max),
-    days: 30,
+    term: 6,
     orderId: '',
     note: '',
     notify: true,
@@ -155,14 +162,25 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
   const percent = giftIsPercent(d);
   const amount = giftValue(d);
   const presets = percent ? giftPercentPresets(max) : GIFT_AMOUNT_PRESETS;
-  const until = d.kind === 'bonus' ? data.bonusUntil : new Date(now + d.days * 86_400_000).toISOString();
-  const waiting = d.kind === 'discount' ? data.gifts.find((g) => g.status === 'waiting') : undefined;
+  const until = d.kind === 'bonus' ? data.bonusUntil : giftUntil(d.term, now);
+  // Yozilayotgan har raqamda so'ramaydi; eski qiymatning kodi ko'rinib qolmaydi.
+  const settled = useDebouncedValue(amount);
+  const wantsCode = d.kind === 'code' && amount > 0 && !valueError(d, max);
+  const codeQuery = useGiftCode(customer.id, d.rewardType, settled, wantsCode && settled === amount);
+  const code = wantsCode && settled === amount ? codeQuery.data : undefined;
+  const waiting = d.kind === 'bonus' ? undefined : data.gifts.find((g) => g.status === 'waiting');
+  // Ikkalasi ham o'zi tushsa — navbatma-navbat; biri promokod bo'lsa bitta buyurtmada kattasi yutadi.
+  const waitingKey = d.kind === 'discount' && !waiting?.code ? 'waitingText' : 'waitingBigger';
   const errorText = (field: GiftField) =>
     error?.field === field ? (
       <p className="text-sm font-medium text-destructive" role="alert">
         {t(`${K}.errors.${error.key}`, { percent: max })}
       </p>
     ) : null;
+
+  /** Chegirma ↔ promokod: miqdor o'sha qoladi, faqat bonusdan qaytganda tiklanadi. */
+  const pickDiscount = (kind: 'discount' | 'code') =>
+    set(d.kind === 'bonus' ? { kind, rewardType: 'percent', value: giftDefaultPercent(max) } : { kind });
 
   const submit = () => {
     const wrong = giftDraftError(d, max);
@@ -171,7 +189,8 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
       document.getElementById(`gift-${wrong?.field}`)?.scrollIntoView({ block: 'nearest' });
       return;
     }
-    give.mutate(giftInput({ ...d, reason: d.reason }), {
+    if (d.kind === 'code' && !code) return;
+    give.mutate(giftInput({ ...d, reason: d.reason }, code), {
       onSuccess: () => {
         appToast.success(`${K}.given`, { name: customer.name });
         onClose();
@@ -197,13 +216,20 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
             </Field>
 
             <Field icon={Gift} label={t(`${K}.dialog.what`)}>
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t(`${K}.dialog.what`)}>
+              <div className="grid gap-2" role="radiogroup" aria-label={t(`${K}.dialog.what`)}>
                 <KindOption
                   kind="discount"
                   on={d.kind === 'discount'}
                   title={t(`${K}.dialog.kindDiscount`)}
                   hint={t(`${K}.dialog.kindDiscountHint`)}
-                  onClick={() => set({ kind: 'discount', rewardType: 'percent', value: giftDefaultPercent(max) })}
+                  onClick={() => pickDiscount('discount')}
+                />
+                <KindOption
+                  kind="code"
+                  on={d.kind === 'code'}
+                  title={t(`${K}.dialog.kindCode`)}
+                  hint={t(`${K}.dialog.kindCodeHint`)}
+                  onClick={() => pickDiscount('code')}
                 />
                 <KindOption
                   kind="manual"
@@ -216,9 +242,9 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
               </div>
               {waiting ? (
                 <InfoCallout tone="warning" title={t(`${K}.dialog.waitingTitle`)}>
-                  {t(`${K}.dialog.waitingText`, {
+                  {t(`${K}.dialog.${waitingKey}`, {
                     gift: giftTitle(waiting, t, formatMoney),
-                    date: formatDate(waiting.expiresAt),
+                    until: giftUntilText(waiting.expiresAt, t, formatDate),
                   })}
                 </InfoCallout>
               ) : null}
@@ -226,7 +252,7 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
 
             <Field id="gift-value" icon={percent ? Percent : Banknote} label={t(`${K}.dialog.value`)}>
               <div className="flex flex-wrap items-center gap-2">
-                {d.kind === 'discount' ? (
+                {d.kind !== 'bonus' ? (
                   <div className="inline-flex h-10 rounded-lg border border-border p-0.5" role="group">
                     {(['percent', 'amount'] as const).map((type) => (
                       <button
@@ -284,17 +310,35 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
                 (percent ? <Hint>{t(`${K}.dialog.percentMax`, { percent: max })}</Hint> : null)}
             </Field>
 
+            {d.kind === 'code' ? (
+              <Field icon={TicketCheck} label={t(`${K}.dialog.code`)}>
+                {codeQuery.isError ? (
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <p className="text-destructive">{t(`${K}.dialog.loadFailed`)}</p>
+                    <Button size="sm" variant="outline" onClick={() => void codeQuery.refetch()}>
+                      {t('promotions.loadFailed.retry')}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xl font-bold tracking-wide">{code ?? '…'}</p>
+                )}
+                <Hint>{t(`${K}.dialog.codeHint`)}</Hint>
+              </Field>
+            ) : null}
+
             <Field icon={CalendarClock} label={t(`${K}.dialog.term`)}>
-              {d.kind === 'discount' ? (
+              {d.kind !== 'bonus' ? (
                 <div className="flex flex-wrap gap-2">
                   {GIFT_TERMS.map((n) => (
-                    <Chip key={n} on={d.days === n} onClick={() => set({ days: n })}>
+                    <Chip key={n} on={d.term === n} onClick={() => set({ term: n })}>
                       {t(`${K}.dialog.terms.${n}`)}
                     </Chip>
                   ))}
                 </div>
               ) : null}
-              <p className="text-sm">{t(`${K}.dialog.until`, { date: formatDate(until) })}</p>
+              <p className="text-sm">
+                {until ? t(`${K}.dialog.until`, { date: formatDate(until) }) : t(`${K}.dialog.forever`)}
+              </p>
               {d.kind === 'bonus' ? <Hint>{t(`${K}.dialog.bonusFinal`)}</Hint> : null}
             </Field>
 
@@ -309,7 +353,7 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
                       <SelectItem value={NO_ORDER}>{t(`${K}.dialog.noOrder`)}</SelectItem>
                       {orders.data.map((o) => (
                         <SelectItem key={o.id} value={o.id}>
-                          № {o.orderNumber}, {formatDate(o.createdAt)}, {formatMoney(Number(o.totalAmount))}
+                          {`№\u00a0${o.orderNumber}`}, {formatDate(o.createdAt)}, {formatMoney(Number(o.totalAmount))}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -327,7 +371,7 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
           </div>
 
           <aside className="min-w-0 space-y-4 md:sticky md:top-0 md:self-start">
-            <GiftPreview draft={d} data={data} until={until} />
+            <GiftPreview draft={d} data={data} until={until} code={code} />
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm">
               <Bell className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1">
@@ -352,7 +396,7 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
         <Button variant="outline" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
-        <Button onClick={submit} disabled={give.isPending}>
+        <Button onClick={submit} disabled={give.isPending || (d.kind === 'code' && Boolean(d.reason) && !valueError(d, max) && !code)}>
           <Gift className="size-4" />
           {t(`${K}.dialog.submit`)}
         </Button>
@@ -440,7 +484,7 @@ function KindOption({
   hint,
   onClick,
 }: {
-  kind: 'discount' | 'manual';
+  kind: 'discount' | 'code' | 'manual';
   on: boolean;
   disabled?: boolean;
   title: string;
@@ -455,7 +499,7 @@ function KindOption({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+        'flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
         on ? 'border-emerald-500 ring-1 ring-emerald-500 dark:border-emerald-500/60 dark:ring-emerald-500/60' : 'border-border hover:bg-muted/40',
       )}
     >

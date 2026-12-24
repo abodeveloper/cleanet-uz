@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Gift } from 'lucide-react';
 import { BonusTile } from '@/components/bonus/BonusTile';
-import { GIFT_REASON_ICON } from '@/components/bonus/bonus-look';
+import { GIFT_REASON_ICON, giftLook } from '@/components/bonus/bonus-look';
 import { LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -100,7 +100,7 @@ function GiftRow({ gift: g }: { gift: GivenGiftRow }) {
       >
         <span className="min-w-0 break-words font-medium">{g.customerName ?? t('customers.unknownName')}</span>
         <span className="flex min-w-0 items-center gap-2">
-          <BonusTile kind={g.kind === 'bonus' ? 'manual' : 'discount'} size="sm" />
+          <BonusTile kind={giftLook(g)} size="sm" />
           <span className="min-w-0">{giftTitle(g, t, formatMoney)}</span>
         </span>
         <span className="min-w-0">
