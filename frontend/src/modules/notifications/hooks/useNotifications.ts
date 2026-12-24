@@ -101,8 +101,10 @@ export function useUpdateCustomerSms() {
       smsName?: string;
     }) =>
       notificationsApi.updateCustomerSms(data),
-    onSuccess: (data) => {
+    onSuccess: (data, sent) => {
       queryClient.setQueryData(queryKeys.notifications.customerSms, data);
+      // Xabarnoma matnlari shu nom bilan boshlanadi — ularning holati ham o'zgaradi.
+      if (sent.smsName !== undefined) void queryClient.invalidateQueries({ queryKey: ['promo-sms'] });
     },
   });
 }

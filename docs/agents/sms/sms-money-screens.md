@@ -96,6 +96,26 @@ Checked on request («mexanizmda xatolik bordir»). The balance was right, the v
   the month even after a top-up. Now «empty» = the balance cannot pay one SMS; the missed ones are a separate
   sentence. `checkCompanies` also ignores refusals older than the last top-up.
 
+## SMS name editing (2026-12-24)
+
+«Xabarnomalar → Matnlar» → «O'zgartirish» opens `SmsNameDialog` in place (owner only, like the endpoint).
+Before that it linked to «Avtomatik xabarlar», where the name card shows only while order SMS are ON; a
+company with them off landed on a page with nothing to edit (owner's complaint). Announcements need the
+name regardless of that switch. The dialog says how many approved texts must go through Eskiz again.
+`SmsNameField` / `smsNameOk` are shared with «Avtomatik xabarlar». Rejected: showing the name card there
+while SMS are off, since the owner would still be sent to another page to edit what they see here.
+
+## Text dialog (`TemplateDialog`, 2026-12-24)
+
+- One «Mijozga shunday boradi» preview (the server's `composePromoSms` form) replaced four scattered grey
+  notes. Problems come first, one per row with a fix beside it («Raqamni qo'shish»); passed checks sit in
+  one line below. «Qoidalar» and the phone setting open in a new tab, since leaving lost the typed text.
+- SMS parts are counted by `sms-text.ts`, a copy of the server's `smsPlain` / `smsSegments`. Before that
+  Cyrillic or emoji text showed «1 SMS» while the server billed 2–3 or refused it. Change both together.
+- The deadline is asked only when the text makes an offer (%, chegirma, aksiya); a price is not a phone.
+- Picking a sample keeps the owner's own text («Yozgan matnimni qaytarish»). Rejected: a confirm dialog on
+  every sample, which would slow down browsing them.
+
 ## Manager access (2026-12-07)
 
 The «Xabarnomalar» page (`/promo-sms`) is guarded by the configurable action
