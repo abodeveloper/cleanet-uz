@@ -77,6 +77,8 @@ export function NewOrderScreen() {
       void customerAppApi.announcementSeen(fromAnnouncement, true);
     }
   }, [fromAnnouncement]);
+  // Maqola ostidagi «Buyurtma berish» — murojaatga qaysi maqola ekani yoziladi.
+  const fromArticle = params.get('art');
   const { data: overview } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
@@ -295,6 +297,7 @@ export function NewOrderScreen() {
           ...(fromAnnouncement && /^[0-9a-f-]{36}$/i.test(fromAnnouncement)
             ? { announcementId: fromAnnouncement }
             : {}),
+          ...(fromArticle && /^[0-9a-f-]{36}$/i.test(fromArticle) ? { articleId: fromArticle } : {}),
           ...(askPromo && promoSms ? { promoSms: true } : {}),
           ...(promoOn && promo ? { promoCode: promo.code } : {}),
         });

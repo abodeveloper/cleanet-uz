@@ -68,6 +68,8 @@ export interface OrderRequest {
   via?: 'bot' | 'app' | 'ai' | null;
   /** E'londan ochilgan formadan yuborilgan — qaysi e'lon (nomi nusxa). */
   announcement?: { id: string; title: string } | null;
+  /** Maqola ostidagi formadan yuborilgan. */
+  article?: { id: string; title: string } | null;
   /** Mijoz so'rovni yuborgan payt (eskisida yo'q — `createdAt`). */
   submittedAt?: string | null;
   /** «Murojaatlar» ning qaysi bo'limida (faqat bitta murojaat javobida). */

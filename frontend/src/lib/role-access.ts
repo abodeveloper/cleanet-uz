@@ -6,6 +6,7 @@ import type {
 } from '@/modules/companies/action-permissions';
 import { canDoAction as checkAction } from '@/modules/companies/action-permissions';
 import {
+  BookOpen,
   ArrowDownUp,
   CalendarX2,
   Droplets,
@@ -627,6 +628,8 @@ function marketingNavItems(
     items.push(
       // E'lonlar — korxona nomidan mijozlarga ommaviy xabar, faqat rahbar.
       { to: '/announcements', labelKey: 'nav.announcements', icon: Megaphone },
+      // Maqolalar — muddatsiz foydali maslahat; e'londan alohida (owner 2026-12-24).
+      { to: '/articles', labelKey: 'nav.articles', icon: BookOpen },
       // «SMS» — ochiladigan menyu, uch sahifa BIRGA (owner 2026-12-06), hammasi
       // bitta SMS hisobidan. Rejected: bitta qator + sahifada tablar
       // (tugmalar qayerda turishi chalkashdi).
@@ -1599,6 +1602,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
   if (pathname.startsWith('/announcements')) return role === 'company_admin';
+  if (pathname.startsWith('/articles')) return role === 'company_admin';
   if (pathname.startsWith('/promo-sms')) {
     return canSendPromoSms(role, perms, allowedActions);
   }

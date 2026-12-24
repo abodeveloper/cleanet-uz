@@ -59,6 +59,8 @@ const ReportsRatingsPage = lazyPage(() => import('@/pages/reports/ReportsRatings
 const ReportsWorkforcePage = lazyPage(() => import('@/pages/reports/ReportsWorkforcePage').then((m) => m.ReportsWorkforcePage));
 const ReportsWorkerDetailPage = lazyPage(() => import('@/pages/reports/ReportsWorkerDetailPage').then((m) => m.ReportsWorkerDetailPage));
 const MarketingPage = lazyPage(() => import('@/pages/reports/MarketingPage').then((m) => m.MarketingPage));
+const ArticlesPage = lazyPage(() => import('@/pages/articles/ArticlesPage').then((m) => m.ArticlesPage));
+const ArticleFormPage = lazyPage(() => import('@/pages/articles/ArticleFormPage').then((m) => m.ArticleFormPage));
 const AnnouncementsPage = lazyPage(() => import('@/pages/announcements/AnnouncementsPage').then((m) => m.AnnouncementsPage));
 const AnnouncementFormPage = lazyPage(() => import('@/pages/announcements/AnnouncementFormPage').then((m) => m.AnnouncementFormPage));
 const AnnouncementViewPage = lazyPage(() => import('@/pages/announcements/AnnouncementViewPage').then((m) => m.AnnouncementViewPage));
@@ -601,6 +603,9 @@ const ROUTES = createRoutesFromElements(
           path="promotions/:id/edit"
           element={<GuardedPage path="/promotions" element={<PromotionFormPage />} />}
         />
+        <Route path="articles" element={<GuardedPage path="/articles" element={<ArticlesPage />} />} />
+        <Route path="articles/new" element={<GuardedPage path="/articles" element={<ArticleFormPage />} />} />
+        <Route path="articles/:id" element={<GuardedPage path="/articles" element={<ArticleFormPage />} />} />
         <Route
           path="announcements"
           element={<GuardedPage path="/announcements" element={<AnnouncementsPage />} />}

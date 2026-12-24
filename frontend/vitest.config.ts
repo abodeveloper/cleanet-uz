@@ -19,5 +19,8 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.spec.ts'],
     setupFiles: ['src/i18n/load-all-locales.ts'],
+    // Qo'riqchi testlar butun `src` ni o'qiydi. Serverda (2 yadro) sayt yig'ilayotganda
+    // backend ham yig'iladi — standart 5 soniyaga sig'may, deploy yiqilardi (2026-12-24).
+    testTimeout: 30_000,
   },
 });

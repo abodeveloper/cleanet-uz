@@ -27,6 +27,8 @@ import { CustomerAppLoginService } from './customer-app-login.service';
 import { CustomerAppSessionsService } from './customer-app-sessions.service';
 import { CustomerAppAnnouncementsService } from './customer-app-announcements.service';
 import { Announcement } from '../../entities/announcement.entity';
+import { Article } from '../../entities/article.entity';
+import { CustomerAppArticlesService } from './customer-app-articles.service';
 import { PromotionsModule } from '../promotions/promotions.module';
 
 @Module({
@@ -46,11 +48,11 @@ import { PromotionsModule } from '../promotions/promotions.module';
     PromotionsModule,
     // Bonus balansi va «Kabinetga kirgani uchun» sovg'asi.
     BonusModule,
-    TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress, CustomerAppCode, CustomerAppSession, Announcement]),
+    TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress, CustomerAppCode, CustomerAppSession, Announcement, Article]),
   ],
   controllers: [CustomerAppController],
   // Yo'l taxmini — botdagi «yo'lga chiqdi» xabari bilan BIR hisob. Modullar
   // import qilinmaydi (tsikl bo'lmasin) — ikkala servis ham mustaqil.
-  providers: [CustomerAppService, CustomerAppAnnouncementsService, CustomerAppLoginService, CustomerAppSessionsService, CustomerEtaService, RoutingService, CustomerFeedService],
+  providers: [CustomerAppService, CustomerAppAnnouncementsService, CustomerAppArticlesService, CustomerAppLoginService, CustomerAppSessionsService, CustomerEtaService, RoutingService, CustomerFeedService],
 })
 export class CustomerAppModule {}

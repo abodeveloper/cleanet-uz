@@ -187,6 +187,8 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     // Mijoz boti AI'si (`CustomerBotAiModule`) — bir xil provayder va sarf hisobi.
     LlmClient,
     AiUsageService,
+    // «AI yozib bersin» (maqola) — hisob va chegara shu yerda.
+    SystemTextService,
   ],
 })
 export class AiAssistantModule {}

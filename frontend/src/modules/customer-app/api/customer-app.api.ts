@@ -3,6 +3,8 @@ import type {
   CustomerAppAiChat,
   CustomerAppAiTurn,
   CustomerAppAnnouncement,
+  CustomerAppArticle,
+  CustomerAppArticleCard,
   CustomerAppCatalog,
   CustomerAppLocale,
   CustomerAppPayResult,
@@ -179,6 +181,16 @@ export const customerAppApi = {
     client
       .get<CustomerAppAnnouncement>(`/customer-app/announcements/${id}`, { params: { lang } })
       .then((r) => r.data),
+
+  /** Foydali maslahatlar — eski serverda yo'q (404 → bo'sh). */
+  articles: (lang: CustomerAppLocale) =>
+    client.get<CustomerAppArticleCard[]>('/customer-app/articles', { params: { lang } }).then((r) => r.data),
+
+  article: (id: string, lang: CustomerAppLocale) =>
+    client.get<CustomerAppArticle>(`/customer-app/articles/${id}`, { params: { lang } }).then((r) => r.data),
+
+  articleSeen: (id: string) =>
+    client.post<{ ok: true }>(`/customer-app/articles/${id}/seen`).then((r) => r.data),
 
   /** Ko'rdi / tugmani bosdi — e'lon natijasi (mehmon sanalmaydi). Xatosi e'tiborsiz. */
   announcementSeen: (id: string, click = false) =>

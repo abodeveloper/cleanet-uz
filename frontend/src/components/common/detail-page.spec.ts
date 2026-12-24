@@ -12,6 +12,7 @@ const SRC = join(__dirname, '../..');
 const DETAIL_PAGES = [
   'pages/announcements/AnnouncementViewPage.tsx',
   'pages/announcements/AnnouncementFormPage.tsx',
+  'pages/articles/ArticleFormPage.tsx',
   'pages/LossCaseDetailPage.tsx',
   'components/incentives/IncentiveRuleDetail.tsx',
   'pages/finance/CashboxDetailPage.tsx',

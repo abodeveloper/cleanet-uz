@@ -229,6 +229,7 @@ const PAGES: PageDef[] = [
     label: "E'lonlar",
     roles: [UserRole.COMPANY_ADMIN],
   },
+  { href: '/articles', label: 'Maqolalar', roles: [UserRole.COMPANY_ADMIN] },
   // «Marketing → SMS» — ochiladigan menyu, uch sahifa.
   { href: '/sms', label: 'SMS → Hisob', roles: [UserRole.COMPANY_ADMIN] },
   {
@@ -421,6 +422,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/reports/customers': '/customer-results',
   '/customer-results': '/customer-results',
   '/announcements': '/announcements',
+  '/articles': '/articles',
   '/promo-sms': '/promo-sms',
   '/promotions': '/promotions',
   '/finance/closed-days': '/finance/closed-days',

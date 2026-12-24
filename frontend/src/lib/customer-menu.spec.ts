@@ -41,6 +41,7 @@ describe('mijozlar bilan ish — menyudagi joyi', () => {
       '/reports/marketing',
       '/promotions',
       '/announcements',
+      '/articles',
       'nav.sms',
     ]);
     expect(section('manager', 'marketing', [])).toEqual(['/reports/marketing']);

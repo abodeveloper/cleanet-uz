@@ -24,6 +24,8 @@ export async function liveAnnouncementsFor(
   const base = {
     companyId,
     status: 'published' as const,
+    // Maqolaning bot xabari e'lon emas — maqola o'z bo'limida turadi.
+    articleId: IsNull(),
     startsAt: LessThanOrEqual(now),
     audience: In(ANNOUNCEMENT_AUDIENCES.filter((a) => audienceFits(a, hasOrder))),
   };
