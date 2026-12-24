@@ -985,6 +985,13 @@ export class Company {
   aiDailyUserLimit: number | null;
 
   /**
+   * AI bilan ovozli suhbat: bir kishiga kunlik daqiqa — super admin beradi.
+   * 0 — korxonada o'chiq (standart: suhbat daqiqasiga pul turadi).
+   */
+  @Column({ name: 'ai_talk_minutes', type: 'int', default: 0 })
+  aiTalkMinutes: number;
+
+  /**
    * Rol bo'yicha kunlik savol chegarasi — korxona rahbari sozlaydi.
    * Faqat defaultdan FARQ qiladiganlar (`sanitizeAiRoleLimits`).
    */

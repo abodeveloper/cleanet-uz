@@ -35,6 +35,8 @@ export type LlmConfig = {
   embed: AiEngine | null;
   speech: AiEngine | null;
   tts: AiEngine | null;
+  /** Jonli ovozli suhbat — faqat Gemini kaliti bilan; yo'q bo'lsa o'chiq. */
+  talk?: { apiKey: string } | null;
   /**
    * `platform` — Cleanet kaliti; `own` — korxona o‘z kaliti.
    * Oylik $ chegarasi faqat platformada; o‘z kalitida o‘chiriladi.

@@ -86,6 +86,30 @@ Madina/Sardor picker. Azure is not a chat `LlmProvider`. Keys: `azure_speech_api
 `POST /ai/assistant/speak`, `GET /ai/assistant/voice-options`, migration `1797900000000-AzureSpeech`.
 Rules: `docs/agents/ai-assistant/providers-keys-pricing.md`.
 
+## Live voice talk: Gemini Live is only the voice
+
+### Context
+The owner asked (2026-12-24) for a ChatGPT-like voice conversation in Uzbek. The existing voice parts are a
+dictaphone: record, transcribe, send, press to listen.
+
+### Decision
+2026-12-24 (owner, after a localhost trial): `gemini-live-1` over WebRTC straight from the browser. It has one
+tool, the existing assistant, so data, permissions and actions stay ours. Off by default, minutes per person
+per company.
+
+### Rejected alternatives
+- OpenAI Realtime — Uzbek is not on its supported language list.
+- Own chain (STT → assistant → TTS) — a clear pause before every answer, interruption built by hand; stays
+  the fallback if Live quality disappoints.
+- Azure Voice Live — has Madina/Sardor, but costs more and still needs its own model.
+- LiveKit or Pipecat — they only carry the audio and need an extra server; reconsider for phone calls.
+- Audio through our server — a real kill switch, but adds delay and a media service.
+- `@google/genai` in the browser — one POST and one data channel do not justify a dependency.
+
+### Consequences
+`ai_talk_sessions`, `companies.ai_talk_minutes`, migration `1799000000000-AiTalk`, `ai/assistant/talk`.
+Rules: `docs/agents/ai-assistant/voice-talk.md`.
+
 ## The model picks tools itself, and a data question must call a tool first
 
 ### Context

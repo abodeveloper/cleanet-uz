@@ -60,6 +60,7 @@ export const companiesApi = {
       aiEnabled?: boolean;
       aiMonthlyUsd?: number | null;
       aiDailyUserLimit?: number | null;
+      aiTalkMinutes?: number;
     },
   ) => api.patch<Company>(`/companies/${id}`, data).then((r) => r.data),
 

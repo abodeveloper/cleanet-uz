@@ -16,6 +16,7 @@ Money actions exist since 2026-12-07, off by default per company — rules in
 | File | Read when |
 |---|---|
 | `providers-keys-pricing.md` | New provider/model/price, embedding or voice, key storage, platform AI tab |
+| `voice-talk.md` | Live voice talk («Suhbat»): Gemini Live, minutes, cost, floating bar |
 | `usage-limits.md` | Limits, usage accounting, $ budget, AI switch, own-key failure, `AI_LIMIT` UI |
 | `analytics-insights.md` | Daily stats, findings lifecycle, forecast, anomaly, weekly brief, morning message, Insights page |
 | `health-checks.md` | New or changed `business_health` check, thresholds, finding text |

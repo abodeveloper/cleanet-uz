@@ -667,6 +667,7 @@ export class PlatformSettingsService {
       embed: engines.embed,
       speech: engines.speech,
       tts: engines.tts,
+      talk: keys.gemini ? { apiKey: keys.gemini } : null,
       keySource: 'platform',
     };
   }

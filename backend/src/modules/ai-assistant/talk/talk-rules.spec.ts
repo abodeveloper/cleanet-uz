@@ -1,0 +1,74 @@
+import {
+  TALK_BEAT_SECONDS,
+  TALK_LOST_SECONDS,
+  TALK_SESSION_MAX_SECONDS,
+  talkCostUsd,
+  talkInstruction,
+  talkLanguage,
+  talkSecondsLeft,
+  talkSeed,
+  talkSessionLeft,
+  talkVoice,
+} from './talk-rules';
+
+describe('ovozli suhbat qoidalari', () => {
+  it('orqa fondagi varaq (daqiqada bitta belgi) yo‘qolgan sanalmaydi', () => {
+    expect(TALK_LOST_SECONDS).toBeGreaterThan(60 + TALK_BEAT_SECONDS);
+  });
+
+  it('narx: har tur tokeni o‘z narxida', () => {
+    // 10 daqiqa: 0.75 + 0.30 + 0.45... — 1 mln matn kirish = $0.75
+    expect(
+      talkCostUsd(
+        { textIn: 100_000, audioIn: 20_000, textOut: 5_000, audioOut: 6_000 },
+        600,
+      ),
+    ).toBeCloseTo(0.075 + 0.06 + 0.0225 + 0.072, 6);
+  });
+
+  it('brauzer kam yoki xato ko‘p aytsa — vaqt bo‘yicha chegaralanadi', () => {
+    expect(talkCostUsd(null, 60)).toBeCloseTo(0.012, 6);
+    expect(talkCostUsd({ audioOut: 99_000_000 }, 60)).toBeCloseTo(0.12, 6);
+    expect(talkCostUsd({ audioOut: -5, textIn: NaN }, 60)).toBeCloseTo(
+      0.012,
+      6,
+    );
+    expect(talkCostUsd(null, 0)).toBe(0);
+  });
+
+  it('qolgan vaqt: kunlik chegara va bitta suhbat uzog‘idan kichigi', () => {
+    expect(talkSecondsLeft(10, 540)).toBe(60);
+    expect(talkSecondsLeft(10, 900)).toBe(0);
+    expect(talkSessionLeft(60, 0)).toBe(60);
+    expect(talkSessionLeft(99_999, 100)).toBe(TALK_SESSION_MAX_SECONDS - 100);
+    expect(talkSessionLeft(99_999, TALK_SESSION_MAX_SECONDS + 5)).toBe(0);
+  });
+
+  it('til va ovoz: notanish qiymat — o‘zbekcha va standart ovoz', () => {
+    expect(talkLanguage('uz-cyrl').code).toBe('uz');
+    expect(talkLanguage('ru').code).toBe('ru');
+    expect(talkLanguage('de').code).toBe('uz');
+    expect(talkVoice('Puck')).toBe('Puck');
+    expect(talkVoice('uz-UZ-MadinaNeural')).toBe('Kore');
+  });
+
+  it('oldingi suhbat: oxirgi 6 tasi, qisqartirilgan; bo‘sh — yuborilmaydi', () => {
+    expect(talkSeed([])).toBeNull();
+    const seed = talkSeed(
+      Array.from({ length: 9 }, (_, i) => ({
+        role: 'user' as const,
+        text: `s${i} ${'x'.repeat(900)}`,
+      })),
+    )!;
+    expect(seed).not.toContain('s2 ');
+    expect(seed).toContain('s8 ');
+    expect(seed.length).toBeLessThan(3000);
+  });
+
+  it('ko‘rsatma: raqam faqat yordamchidan, amal faqat ekranda', () => {
+    const text = talkInstruction('uz-latn');
+    expect(text).toContain('ask_cleanet');
+    expect(text).toMatch(/Never state a number/);
+    expect(text).toMatch(/cannot perform or confirm/);
+  });
+});

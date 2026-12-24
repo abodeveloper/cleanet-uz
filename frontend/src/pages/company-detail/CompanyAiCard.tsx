@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  AudioLines,
   type LucideIcon,
   MessagesSquare,
   RotateCcw,
@@ -31,6 +32,7 @@ export function CompanyAiCard({
   planMonthlyUsd = null,
   dailyUser,
   planDailyUser = null,
+  talkMinutes = 0,
   ownKey = false,
   className,
 }: {
@@ -45,6 +47,8 @@ export function CompanyAiCard({
   dailyUser: number | null;
   /** Tarifning kunlik maksimumi; alohida bo'sh bo'lsa shu ishlaydi. */
   planDailyUser?: number | null;
+  /** Ovozli suhbat: bir kishiga kunlik daqiqa; 0 — o'chiq. */
+  talkMinutes?: number;
   /** Korxona o'z kalitini ishlatadi — ikkala chegara ham ishlamaydi. */
   ownKey?: boolean;
 }) {
@@ -121,6 +125,22 @@ export function CompanyAiCard({
             }
           />
         </div>
+        {/* O'z kalitida ham ishlaydi: daqiqani baribir Cleanet beradi. */}
+        <div className={cn("grid gap-4", !enabled && "opacity-60")}>
+          <LimitTile
+            icon={AudioLines}
+            title={t("companies.ai.talkTitle")}
+            hint={t("companies.ai.talkHint")}
+            own={talkMinutes > 0 ? talkMinutes : null}
+            common={0}
+            zeroText={t("companies.ai.talkOff")}
+            format={(n) => t("companies.ai.talkValue", { count: String(n) })}
+            pending={save.isPending}
+            onSave={(value, done) =>
+              save.mutate({ aiTalkMinutes: value ?? 0 }, { onSuccess: done })
+            }
+          />
+        </div>
       </CardContent>
     </Card>
   );
@@ -137,6 +157,7 @@ export function LimitTile({
   own,
   common,
   commonFromPlan = false,
+  zeroText,
   format,
   prefix,
   suffix,
@@ -151,6 +172,8 @@ export function LimitTile({
   common: number | null;
   /** `common` tarifdan keladi (platformadan emas) — belgi va matn shunga mos. */
   commonFromPlan?: boolean;
+  /** 0 nimani bildiradi (odatda «cheklanmagan»). */
+  zeroText?: string;
   format: (n: number) => string;
   prefix?: string;
   suffix?: string;
@@ -170,7 +193,8 @@ export function LimitTile({
       (!decimals && !Number.isInteger(parsed)));
   const changed = draft != null && parsed !== own;
 
-  const text = (n: number) => (n > 0 ? format(n) : t("companies.ai.unlimited"));
+  const text = (n: number) =>
+    n > 0 ? format(n) : (zeroText ?? t("companies.ai.unlimited"));
   const effective = own ?? common;
   const isOwn = own != null;
 
@@ -183,7 +207,7 @@ export function LimitTile({
           </span>
           <h3 className="text-sm font-semibold">{title}</h3>
         </div>
-        <Badge variant={isOwn ? "info" : "muted"}>
+        {!zeroText && <Badge variant={isOwn ? "info" : "muted"}>
           {t(
             isOwn
               ? "companies.ai.ownBadge"
@@ -191,7 +215,7 @@ export function LimitTile({
                 ? "companies.ai.planBadge"
                 : "companies.ai.commonBadge",
           )}
-        </Badge>
+        </Badge>}
       </div>
 
       <p className="text-2xl font-semibold tabular-nums tracking-tight">
@@ -214,7 +238,9 @@ export function LimitTile({
             )}
             value={value}
             placeholder={
-              common != null
+              zeroText && common === 0
+                ? zeroText
+                : common != null
                 ? t(
                     commonFromPlan
                       ? "companies.ai.placeholderPlan"
@@ -248,7 +274,7 @@ export function LimitTile({
 
       <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
 
-      {isOwn && (
+      {isOwn && !zeroText && (
         <button
           type="button"
           className="mt-auto inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"

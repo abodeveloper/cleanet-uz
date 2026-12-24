@@ -1,5 +1,5 @@
 import type { FormEvent, KeyboardEvent, ReactNode, RefObject } from "react";
-import { ArrowUp, Loader2, Mic, Square, X } from "lucide-react";
+import { ArrowUp, AudioLines, Loader2, Mic, Square, X } from "lucide-react";
 import { useTranslation } from "@/i18n";
 import {
   formatVoiceElapsed,
@@ -21,6 +21,8 @@ type Props = {
   supported: boolean;
   onToggleVoice: () => void;
   onCancelVoice: () => void;
+  /** Jonli ovozli suhbat; berilmasa tugma yo'q (korxonada yoqilmagan). */
+  onTalk?: () => void;
   minHeight: number;
   maxHeight: number;
   /**
@@ -86,6 +88,7 @@ export function AssistantDictationComposer({
   supported,
   onToggleVoice,
   onCancelVoice,
+  onTalk,
   minHeight,
   maxHeight,
 }: Props) {
@@ -260,6 +263,22 @@ export function AssistantDictationComposer({
                 onClick={() => void onToggleVoice()}
               >
                 <Mic className="size-4" />
+              </button>
+            ) : null}
+            {onTalk && !hasText && !asking && !transcribing ? (
+              <button
+                type="button"
+                disabled={blocked}
+                className={cn(
+                  "flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium",
+                  "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-40",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                )}
+                title={t("assistant.talk.startHint")}
+                onClick={onTalk}
+              >
+                <AudioLines className="size-4" />
+                {t("assistant.talk.start")}
               </button>
             ) : null}
             </div>

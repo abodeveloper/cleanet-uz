@@ -92,6 +92,7 @@ export function useSetCompanyAiControl(id: string) {
       aiEnabled?: boolean;
       aiMonthlyUsd?: number | null;
       aiDailyUserLimit?: number | null;
+      aiTalkMinutes?: number;
     }) =>
       companiesApi.setAiControl(id, data),
     'toast.companies.aiUpdated',

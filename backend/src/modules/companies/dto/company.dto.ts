@@ -163,6 +163,15 @@ export class UpdateCompanyDto {
   @Max(100000)
   aiDailyUserLimit?: number | null;
 
+  /** Ovozli suhbat: bir kishiga kunlik daqiqa; 0 yoki `null` — o'chiq. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(600)
+  aiTalkMinutes?: number | null;
+
   /** Super admin: korxona mijozlarga SMS yubora oladimi. */
   @ApiPropertyOptional()
   @IsOptional()

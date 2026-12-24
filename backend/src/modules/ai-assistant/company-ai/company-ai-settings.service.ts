@@ -102,6 +102,8 @@ export type CompanyAiControl = {
   dailyUser: number | null;
   dailyUserSource: LimitSource;
   roleLimits: Record<AiLimitedRole, number>;
+  /** Ovozli suhbat: bir kishiga kunlik daqiqa; 0 — korxonada o'chiq. */
+  talkMinutes: number;
 };
 
 export type CompanyAiSettingsView = {
@@ -384,6 +386,7 @@ export class CompanyAiSettingsService {
         'aiMonthlyUsd',
         'aiDailyUserLimit',
         'aiRoleLimits',
+        'aiTalkMinutes',
       ],
     });
     const plan = await this.features.limits(companyId);
@@ -403,6 +406,7 @@ export class CompanyAiSettingsService {
       dailyUser: daily.value,
       dailyUserSource: daily.source,
       roleLimits: resolveAiRoleLimits(row?.aiRoleLimits),
+      talkMinutes: row?.aiTalkMinutes ?? 0,
     };
   }
 

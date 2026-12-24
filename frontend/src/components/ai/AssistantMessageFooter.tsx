@@ -15,6 +15,7 @@ import { useTranslation } from '@/i18n';
 import { aiAssistantApi } from '@/modules/ai-assistant/api';
 import { useAssistantSpeak } from '@/modules/ai-assistant/use-assistant-speak';
 import { cn } from '@/lib/utils';
+import { useAssistantTalkStore } from '@/stores/assistant-talk-store';
 import {
   useAssistantUiStore,
   type AssistantChatMessage,
@@ -69,6 +70,8 @@ export function AssistantMessageFooter({
   const iconButton =
     'flex size-7 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground';
 
+  // Suhbat paytida o'qib berish ham, u ham bitta karnayda gapirib qolardi.
+  const talking = useAssistantTalkStore((s) => s.status !== 'off');
   const speaking = speak.phase === 'playing' || speak.phase === 'loading';
 
   return (
@@ -117,7 +120,7 @@ export function AssistantMessageFooter({
                     ? 'assistant.voice.speakStop'
                     : 'assistant.voice.speak',
                 )}
-                disabled={busy}
+                disabled={busy || talking}
                 onClick={() => {
                   speak.clearError();
                   speak.toggle(message.text);

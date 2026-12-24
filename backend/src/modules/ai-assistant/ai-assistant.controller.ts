@@ -34,6 +34,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { ASSISTANT_ROLES } from './assistant-roles';
 import { AiAssistantService } from './ai-assistant.service';
 import {
   AskAssistantDto,
@@ -51,17 +52,6 @@ import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AiUsageService } from './llm/ai-usage.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
 
-const ASSISTANT_ROLES = [
-  UserRole.SUPER_ADMIN,
-  UserRole.COMPANY_ADMIN,
-  UserRole.MANAGER,
-  UserRole.OPERATOR,
-  UserRole.CASHIER,
-  UserRole.DRIVER,
-  UserRole.WASHER,
-  UserRole.PACKAGER,
-  UserRole.ON_SITE_WASHER,
-] as const;
 
 @ApiTags('AI yordamchi')
 @ApiBearerAuth()

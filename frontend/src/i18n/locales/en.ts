@@ -2,6 +2,10 @@ import type { TranslationSchema } from './uz-latn';
 
 export const en: TranslationSchema = {
   aiErrors: {
+    TALK_UNAVAILABLE: "Voice talk could not be opened right now. Type your question or try again a little later.",
+    TALK_LIMIT: "Today's voice talk time is used up. Type your question; voice talk opens again tomorrow.",
+    TALK_NOT_CONFIGURED: "Voice talk is not available yet. Type your question.",
+    TALK_ENDED: "This talk has ended. Start a new one.",
     auth: "AI provider key is invalid or lacks permission. Check the key and save again.",
     quota: "AI provider quota or limit exceeded. Top up billing or create a new key.",
     model: "AI model not found. Check the model name in settings.",
@@ -252,6 +256,7 @@ export const en: TranslationSchema = {
       metric: {
         distance: "Distance",
         moving: "On the road",
+        elsewhere: "The talk was opened in another window, so it ended here.",
         idle: "Engine on, standing",
         idleSub: "vehicle not moving — fuel wasted",
         issues: "Violations",
@@ -13602,6 +13607,10 @@ export const en: TranslationSchema = {
       dailyHint: 'How many questions one person in this company can ask per day — the owner too. Empty — the plan value (or the default if the plan has none), 0 — unlimited.',
       dailyValue: '{{count}} questions',
       dailyUnit: '',
+      talkTitle: "Voice talk",
+      talkHint: "Each employee, the owner included, can talk to the AI by voice for this many minutes a day. Empty or 0 hides the “Talk” button. The cost goes into the monthly AI budget, about $0.15–0.30 per 10 minutes.",
+      talkOff: "Off",
+      talkValue: "{{count}} min per day",
     },
     demo: {
       badge: "Demo",
@@ -18777,6 +18786,31 @@ export const en: TranslationSchema = {
     table: {
       excel: 'Download Excel',
       exportTitle: 'AI assistant answer',
+    },
+    talk: {
+      title: "Voice talk",
+      start: "Talk",
+      startHint: "Speak instead of typing",
+      connecting: "Connecting…",
+      listening: "Listening",
+      thinking: "Checking",
+      speaking: "Speaking",
+      muted: "Microphone is off",
+      mic: "Microphone",
+      micOn: "Turn microphone on",
+      micOff: "Turn microphone off",
+      stop: "End",
+      lastMinute: "{{time}} left",
+      openChat: "Open chat",
+      openVisual: "Open chart",
+      openCard: "Open to confirm",
+      failed: "Could not start the voice talk. Check your internet and try again.",
+      end: {
+        limit: "Voice talk time is over. Continue by typing.",
+        idle: "The talk ended after 3 minutes of silence.",
+        lost: "The connection dropped and the talk ended. You can start again.",
+        mic: "The microphone disconnected, so the talk ended.",
+      },
     },
     voice: {
       start: 'Voice question',

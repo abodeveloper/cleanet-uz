@@ -24,6 +24,8 @@ Providers and prices: [`providers-keys-pricing.md`](providers-keys-pricing.md).
   - weekly brief and the wash line brief (`SystemTextService`): `recordSystem`, `user_id` = `AI_SYSTEM_USER_ID`; in a month with the budget
     spent the brief does not call the model (`budgetExhausted`);
   - voice (Gemini STT) and the plan calls of a failed answer: `recordSide`;
+  - live voice talk: `recordTalk`, the only model traffic that does not pass `LlmClient` (audio goes
+    browser ↔ Google) — [`voice-talk.md`](voice-talk.md);
   - search (embedding): the API returns no tokens, so it is an estimate
     (`estimateEmbedTokens`, 3 characters ≈ 1 token), counted SEPARATELY (`embedTokens`) with
     the `gemini-embedding-001` price (Gemini family). The shared knowledge-base index

@@ -25,6 +25,7 @@ export type CompanyAiLimits = {
   planMonthlyUsd: number | null;
   dailyUser: number | null;
   planDailyUser: number | null;
+  talkMinutes: number;
   ownKey: boolean;
 };
 
@@ -136,6 +137,7 @@ export function CompanyLimitsSection({
                 planMonthlyUsd={ai.planMonthlyUsd}
                 dailyUser={ai.dailyUser}
                 planDailyUser={ai.planDailyUser}
+                talkMinutes={ai.talkMinutes}
                 ownKey={ai.ownKey}
               />
             )}

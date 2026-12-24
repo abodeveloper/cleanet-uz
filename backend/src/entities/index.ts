@@ -55,6 +55,7 @@ export { FinancialAuditLog } from './financial-audit-log.entity';
 export { SecurityAuditLog } from './security-audit-log.entity';
 export { DomainAuditLog } from './domain-audit-log.entity';
 export { AiAssistantLog } from './ai-assistant-log.entity';
+export { AiTalkSession } from './ai-talk-session.entity';
 export { AiUsageDay } from './ai-usage-day.entity';
 export { BusinessDayStat } from './business-day-stat.entity';
 export { BusinessFinding } from './business-finding.entity';

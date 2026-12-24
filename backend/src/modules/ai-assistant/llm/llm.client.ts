@@ -39,7 +39,7 @@ export class LlmClient {
    * Aks holda hamma korxonada AI jim to'xtaydi: xodim «AI javob bermadi»
    * ko'radi, kalitni tuzata oladigan odam esa bilmaydi (2026-12-07 tahlil).
    * `other` (tarmoq, 5xx) — o'tkinchi, signal yo'q. O'z kaliti — rahbarga,
-   * `AiAssistantService.ownKeyError` da. Xato o'zgarmay qaytadi.
+   * `AiUsageService.ownKeyError` da. Xato o'zgarmay qaytadi.
    */
   private watch<T>(input: LlmGenerateInput, run: () => Promise<T>): Promise<T> {
     return run().catch((err: unknown) => {

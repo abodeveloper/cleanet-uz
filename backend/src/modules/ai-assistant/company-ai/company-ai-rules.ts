@@ -88,6 +88,7 @@ export function buildOwnLlmConfig(
     embed: ownEngine('embed', provider, keys, models, regions),
     speech: ownEngine('speech', provider, keys, models, regions),
     tts: ownEngine('tts', provider, keys, models, regions),
+    talk: keys.gemini ? { apiKey: keys.gemini } : null,
     keySource: 'own',
   };
 }

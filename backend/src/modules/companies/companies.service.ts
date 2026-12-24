@@ -326,6 +326,7 @@ export class CompaniesService {
       aiMonthlyUsd: company.aiMonthlyUsd,
       aiDailyUserLimit: company.aiDailyUserLimit,
       aiRoleLimits: company.aiRoleLimits,
+      aiTalkMinutes: company.aiTalkMinutes,
       smsAllowed: company.smsAllowed,
       smsMonthlyLimit: company.smsMonthlyLimit,
       smsBilling: company.smsBilling,
@@ -1806,6 +1807,7 @@ export class CompaniesService {
         // Tarif qiymati: alohida bo'sh bo'lsa shu ishlaydi (`inheritLimit`).
         aiPlanMonthlyUsd: (await this.features.limits(companyId)).aiMonthlyUsd,
         aiDailyUserLimit: company.aiDailyUserLimit,
+        aiTalkMinutes: company.aiTalkMinutes,
         aiPlanDailyUserLimit: (await this.features.limits(companyId))
           .aiDailyUserLimit,
         // O'z kalitida Cleanet chegaralari ishlamaydi — kartada aytiladi.
@@ -2442,6 +2444,9 @@ export class CompaniesService {
     }
     if (dto.aiDailyUserLimit !== undefined) {
       company.aiDailyUserLimit = dto.aiDailyUserLimit;
+    }
+    if (dto.aiTalkMinutes !== undefined) {
+      company.aiTalkMinutes = dto.aiTalkMinutes ?? 0;
     }
     if (dto.smsAllowed !== undefined) {
       company.smsAllowed = dto.smsAllowed;

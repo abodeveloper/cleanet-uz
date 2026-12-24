@@ -104,6 +104,7 @@ export interface CompanyOverview {
     aiPlanDailyUserLimit?: number | null;
     /** Korxonaga alohida kunlik maksimum; `null` — umumiy. */
     aiDailyUserLimit?: number | null;
+    aiTalkMinutes?: number;
     /** Korxona o'z AI kalitini ishlatadi — Cleanet chegaralari ishlamaydi. */
     aiOwnKey?: boolean;
   };
