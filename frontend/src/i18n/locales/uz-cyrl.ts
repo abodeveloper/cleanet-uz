@@ -18846,6 +18846,11 @@ export const uzCyrl: TranslationSchema = {
       exportTitle: 'AI ёрдамчи жавоби',
     },
     talk: {
+      chat: "Чат",
+      openStage: "Шар экранини очиш",
+      startTitle: "Овозда гаплашамизми?",
+      startText: "Саволингизни айтинг, жавобини айтиб бераман.",
+      startButton: "Суҳбатни бошлаш",
       title: "Овозли суҳбат",
       start: "Суҳбат",
       startHint: "Ёзмасдан, овозда гаплашиш",

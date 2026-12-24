@@ -28,6 +28,8 @@ export type TalkMachine = {
   phase: TalkPhase;
   /** Hozir aytilayotgan (yoki oxirgi) gap — suzuvchi panelda ko'rinadi. */
   spoken: string;
+  /** Odamning shu navbatdagi gapi (Google gap tugagach beradi). */
+  heard: string;
   turn: Turn;
   /** Javobi hali qaytmagan chaqiruvlar. */
   waiting: number;
@@ -39,6 +41,7 @@ const emptyTurn = (): Turn => ({ user: '', reply: '', called: false });
 export const newTalkMachine = (): TalkMachine => ({
   phase: 'listening',
   spoken: '',
+  heard: '',
   turn: emptyTurn(),
   waiting: 0,
   sources: {},
@@ -99,7 +102,7 @@ export function reduceTalk(
       }
       // Odam yangi gap boshladi — oldingi navbat yakunlandi.
       return {
-        next: { ...m, sources, turn: emptyTurn(), phase: resting(m) },
+        next: { ...m, sources, heard: '', turn: emptyTurn(), phase: resting(m) },
         effects: pendingExchange(m),
       };
     }
@@ -118,6 +121,7 @@ export function reduceTalk(
           ...m,
           turn,
           spoken: source === 'model' ? m.spoken + text : m.spoken,
+          heard: source === 'user' ? m.heard + text : m.heard,
         },
         effects: [],
       };

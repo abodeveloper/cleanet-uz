@@ -69,6 +69,8 @@ import {
 } from "@/lib/assistant-examples";
 import { AiAssistantHelpPanel } from "@/components/ai/AiAssistantHelpPanel";
 import { AssistantTalkBar } from "@/components/ai/AssistantTalkBar";
+import { AssistantTalkStage } from "@/components/ai/AssistantTalkStage";
+import { AssistantTalkStart, TalkStartButton } from "@/components/ai/AssistantTalkStart";
 import { AssistantTalkPill } from "@/components/ai/AssistantTalkPill";
 import {
   TALK_STATUS_KEY,
@@ -500,6 +502,10 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   // ── Ovozli suhbat ──────────────────────────────────────────────────────
   const queryClient = useQueryClient();
   const talking = useAssistantTalkStore((s) => s.status !== "off");
+  const talkStage = useAssistantTalkStore(
+    (s) => s.status !== "off" && s.view === "stage",
+  );
+  const talkSince = useAssistantTalkStore((s) => s.sinceId);
   const talkEnded = useAssistantTalkStore((s) => s.ended);
   const talkStatus = useTalkStatus(open);
 
@@ -542,6 +548,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     const error = await useAssistantTalkStore.getState().start({
       locale,
       voice: savedTtsVoice() ?? undefined,
+      sinceId: messages.at(-1)?.id ?? null,
       history: historyOf(messages).map((m) => ({
         ...m,
         text: m.text.slice(0, 2000),
@@ -630,8 +637,33 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
 
   // Ko'p ishlatiladigani tashqarida, qolgani «⋯» ichida: olti ikonka yonma-yon
   // turganda nom kesilib, qaysi biri nima ekani bilinmasdi (2026-12-18).
+  /** Bo'sh chatda suhbat taklifi — faqat yoqilgan korxonada. */
+  const talkIntro =
+    !!talkStatus?.ready && !talking && messages.length === 0 && !historyOpen;
+  /** Mint fon: sarlavha va yozish maydoni ham shu fonda turadi. */
+  const introSurface =
+    talkIntro && "talk-surface [&_form]:bg-transparent [&_.talk-clear]:border-transparent";
+
+  /** Shu suhbatda berilgan oxirgi javob; yangi savol ketgan bo'lsa — hali yo'q. */
+  const lastMessage = messages.at(-1);
+  const talkAnswer =
+    lastMessage?.role === "assistant" &&
+    lastMessage.id !== talkSince &&
+    // Yordamchisiz aytilgan gap («Qaysi mijozga?») yozuvda allaqachon turibdi.
+    (lastMessage.meta || lastMessage.isError)
+      ? lastMessage
+      : null;
+  const talkScreen = (
+    <AssistantTalkStage
+      answer={talkAnswer}
+      onAsk={onAnswerAsk}
+      onNavigate={onAnswerNavigate}
+      onClose={isPage ? undefined : closeChat}
+    />
+  );
+
   const chatHeader = (
-    <div className="flex h-13 items-center gap-1 border-b border-border pl-4 pr-2">
+    <div className="talk-clear flex h-13 items-center gap-1 border-b border-border pl-4 pr-2">
       <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
       <p className="ml-1 min-w-0 flex-1 truncate text-sm font-semibold">
         {t("assistant.title")}
@@ -744,6 +776,17 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         <>
           {messages.length === 0 && (
             <div className="flex min-h-full flex-col justify-center gap-6 py-4">
+              {talkIntro ? (
+                <AssistantTalkStart
+                  prompts={starters.slice(0, 3).map((id) =>
+                    t(
+                      `assistant.help.examples.${id}.ask` as "assistant.help.examples.pageHow.ask",
+                    ),
+                  )}
+                  onPick={fillDraft}
+                />
+              ) : (
+              <>
               <div className="flex flex-col items-center text-center">
                 <span className="flex size-11 items-center justify-center rounded-lg bg-primary/12 text-primary">
                   <Sparkles className="size-5" />
@@ -773,6 +816,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                   );
                 })}
               </div>
+              </>
+              )}
               <div className="flex flex-wrap items-center justify-center gap-1">
                 <Button
                   type="button"
@@ -797,7 +842,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                   </Button>
                 )}
               </div>
-              {voice.supported && (
+              {voice.supported && !talkIntro && (
                 <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
                   <Mic className="size-3.5 shrink-0" />
                   {t("assistant.voice.hint")}
@@ -902,8 +947,14 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     <AssistantTalkBar />
   ) : (
     <>
+    {talkIntro && (
+      <TalkStartButton
+        onStart={() => void startTalk()}
+        disabled={!!blockInfo}
+      />
+    )}
     <AssistantDictationComposer
-      onTalk={talkStatus?.ready ? () => void startTalk() : undefined}
+      onTalk={talkStatus?.ready && !talkIntro ? () => void startTalk() : undefined}
       inputRef={inputRef}
       value={input}
       onChange={setInput}
@@ -994,8 +1045,11 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           </div>
         </aside>
 
-        <section className="flex min-w-0 flex-1 flex-col bg-card">
-          <div className="flex h-13 items-center gap-2 border-b border-border px-4">
+        {talkStage ? (
+          <section className="flex min-w-0 flex-1 flex-col">{talkScreen}</section>
+        ) : (
+        <section className={cn("flex min-w-0 flex-1 flex-col bg-card", introSurface)}>
+          <div className="talk-clear flex h-13 items-center gap-2 border-b border-border px-4">
             {/* Telefonda suhbatlar — tugma bilan (chap ustun yo'q). */}
             <Button
               type="button"
@@ -1040,6 +1094,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           {chatArea}
           <div className="mx-auto w-full max-w-3xl shrink-0">{chatComposer}</div>
         </section>
+        )}
         {helpPanel}
       </div>
     );
@@ -1052,12 +1107,17 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           open={open}
           onOpenChange={(next) => (next ? openChat() : closeChat())}
           title={t("assistant.title")}
-          header={chatHeader}
-          footer={chatComposer}
-          className="h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)]"
+          header={talkStage ? undefined : chatHeader}
+          footer={talkStage ? undefined : chatComposer}
+          className={cn(
+            "h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)]",
+            talkStage && "talk-surface",
+            introSurface,
+            talkIntro && "[&>div:last-of-type]:border-transparent [&>div:last-of-type]:bg-transparent",
+          )}
           bodyClassName="flex flex-col overflow-hidden p-0 pb-0"
         >
-          {chatArea}
+          {talkStage ? talkScreen : chatArea}
         </MobileBottomSheet>
       ) : (
         open && (
@@ -1068,11 +1128,18 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
               "fixed bottom-0 right-0 top-16 z-40 flex max-w-full flex-col overflow-hidden border-l border-border bg-card",
               // Yonida joy yetmasa sahifa ustida turadi — soya shuni bildiradi.
               !dock.docked && "shadow-xl",
+              introSurface,
             )}
           >
-            {chatHeader}
-            {chatArea}
-            <div className="shrink-0">{chatComposer}</div>
+            {talkStage ? (
+              talkScreen
+            ) : (
+              <>
+                {chatHeader}
+                {chatArea}
+                <div className="shrink-0">{chatComposer}</div>
+              </>
+            )}
           </aside>
         )
       )}

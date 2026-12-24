@@ -18880,6 +18880,11 @@ export const uzLatn = {
       exportTitle: 'AI yordamchi javobi',
     },
     talk: {
+      chat: "Chat",
+      openStage: "Shar ekranini ochish",
+      startTitle: "Ovozda gaplashamizmi?",
+      startText: "Savolingizni ayting, javobini aytib beraman.",
+      startButton: "Suhbatni boshlash",
       title: "Ovozli suhbat",
       start: "Suhbat",
       startHint: "Yozmasdan, ovozda gaplashish",
