@@ -13,6 +13,7 @@ describe('mijoz rasmi → bir gapli tavsif', () => {
       'Qizil gilam, … yozilgan',
     );
     expect(photoNote(' … ')).toBeNull();
+    expect(photoNote('Rasmda bitta gilam')).toBe('bitta gilam');
   });
   it('tavsif mijozning so‘zi emas — o‘lcham tekshiruviga kirmaydi', () => {
     const text = photoChatText('3 ga 4 yozuvli gilam', 'shu qancha turadi?');

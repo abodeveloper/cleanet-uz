@@ -40,6 +40,7 @@ let aiInbox: InstagramInboxService;
 const deliver = jest.fn();
 const ask = jest.fn();
 const hear = jest.fn();
+const look = jest.fn();
 const sendText = jest.fn();
 const senderAction = jest.fn().mockResolvedValue(undefined);
 /** Fon taymerisiz agent — inbox testlarida AI ishlamaydi. */
@@ -230,7 +231,7 @@ beforeAll(async () => {
       }),
       companyPhone: async () => '+998901234567',
     } as never,
-    { ask, hear } as never,
+    { ask, hear, look } as never,
     requests,
     { sendText, senderAction } as never,
     { openValue: (v: string | null) => v } as never,
@@ -526,10 +527,31 @@ describe('Instagram AI agenti', () => {
     expect(fresh.customerPhone).toBeNull();
   });
 
+  it('rasm: tavsifi yozishmaga tushadi, AI javob beradi; tavsifdagi raqam biriktirilmaydi', async () => {
+    look.mockResolvedValue('Qizil gilam, 90 765 43 21 yozilgan');
+    ask.mockResolvedValue(reply('Rasmni ko‘rdim. O‘lchami qancha?'));
+    sendText.mockResolvedValue('ph-1');
+    await aiInbox.handleWebhook(
+      webhook('m1', {
+        media: { type: 'image', url: 'https://lookaside.fbsbx.com/a' },
+      }),
+    );
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    expect(ask.mock.calls.at(-1)![0].question).toMatch(/^🖼 Rasmda: «Qizil/);
+    const inbound = await ds
+      .getRepository(InstagramMessage)
+      .findOneOrFail({ where: { mid: 'm1' } });
+    expect(inbound.text).toMatch(/^🖼 Rasmda: «Qizil/);
+    const [fresh] = await allRequests();
+    expect(fresh.customerPhone).toBeNull();
+  });
+
   it.each(['audio', 'image'])(
     'suhbat o‘rtasida %s, AI tushunmadi — operatorga xabar va mijozga javob (oldin ikkalasi ham jim edi)',
     async (type) => {
       hear.mockResolvedValue(null);
+      look.mockResolvedValue(null);
       ask.mockResolvedValue(reply('Nechta gilam?'));
       sendText.mockResolvedValueOnce('p-1').mockResolvedValueOnce('p-2');
       await aiInbox.handleWebhook(webhook('m1', { text: 'Narxi qancha?' }));

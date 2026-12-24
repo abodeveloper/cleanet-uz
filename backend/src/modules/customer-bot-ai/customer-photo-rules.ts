@@ -21,6 +21,8 @@ export function photoNote(raw: string): string | null {
     .replace(/\s+/g, ' ')
     .replace(/["«»]/g, '')
     .trim()
+    // «🖼 Rasmda: «Rasmda …»» takrori bo'lmasin.
+    .replace(/^rasmda[\s:,]+/i, '')
     // Uzun raqam (telefon, karta) hech qachon tavsifga kirmasin.
     .replace(/\d[\d\s-]{4,}\d/g, '…')
     .slice(0, 160);
