@@ -4,8 +4,8 @@ import { Order } from './order.entity';
 
 /**
  * AI yordamchi orqali qo'yilgan SHAXSIY eslatma — «menga soat 15:00 da
- * eslat: Sardorga qo'ng'iroq qilish». Xabar FAQAT qo'ygan odamga, bir marta
- * (`sent_at` atomar to'ldiriladi). Buyurtma ixtiyoriy — bosilganda ochiladi.
+ * eslat: Sardorga qo'ng'iroq qilish». Xabar `user_id` ga: o'ziga yoki
+ * (`created_by_id` bilan) hamkasbiga. Bir martaligi `sent_at` bilan yopiladi. Buyurtma ixtiyoriy — bosilganda ochiladi.
  */
 @Entity('assistant_reminders')
 @Index('IDX_assistant_reminders_due', ['sentAt', 'dueAt'])
@@ -32,6 +32,18 @@ export class AssistantReminder extends BaseTenantEntity {
 
   @Column({ name: 'due_at', type: 'timestamptz' })
   dueAt: Date;
+
+  /** Takror (`REMINDER_REPEATS`); bo'sh — bir marta. Takrorda `sent_at` bo'sh qoladi, `due_at` suriladi. */
+  @Column({ type: 'varchar', length: 12, nullable: true })
+  repeat: string | null;
+
+  /** Oylik takrorning sanasi: 31 — qisqa oyda oxirgi kun, keyingi oyda yana 31. */
+  @Column({ name: 'repeat_day', type: 'smallint', nullable: true })
+  repeatDay: number | null;
+
+  /** Hamkasbga qo'yilgan bo'lsa — qo'ygan odam; bo'sh — o'ziga qo'ygan. */
+  @Column({ name: 'created_by_id', type: 'uuid', nullable: true })
+  createdById: string | null;
 
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt: Date | null;

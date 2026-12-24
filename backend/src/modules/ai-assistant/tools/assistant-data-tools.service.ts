@@ -5,6 +5,7 @@ import { AssistantReminderService } from '../actions/assistant-reminder.service'
 import { AssistantWatchService } from '../actions/assistant-watch.service';
 import { AssistantMetricWatchService } from '../actions/assistant-metric-watch.service';
 import { tashkentWhen } from '../actions/assistant-actions';
+import { REACH_UZ, REPEAT_UZ } from '../actions/reminder-rules';
 import { METRIC_LABEL_UZ } from '../actions/metric-watch-rules';
 import { resolveToolRange, type ToolRange } from './assistant-period';
 import { formatWorkerStats } from './assistant-work-format';
@@ -1056,13 +1057,22 @@ export class AssistantDataToolsService {
     }
     const lines = ['Ochiq eslatma va kuzatuvlar (faqat shu xodimniki):'];
     for (const r of rem) {
-      lines.push(`- Eslatma: «${r.text}» — ${tashkentWhen(r.dueAt)}`);
+      const whose = r.forName
+        ? ` (${r.forName} ga qo‘yganman)`
+        : r.fromName
+          ? ` (menga ${r.fromName} qo‘ygan)`
+          : '';
+      lines.push(
+        `- Eslatma: «${r.text}»${whose} — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, keyingisi ` : ''}${tashkentWhen(r.dueAt)}`,
+      );
     }
     for (const w of watches) {
       lines.push(
-        w.kind === 'changes'
-          ? `- № ${w.orderNumber} holati o‘zgarsa xabar (${tashkentWhen(w.dueAt)} gacha)`
-          : `- № ${w.orderNumber} ${tashkentWhen(w.dueAt)} da hamon shu holatda bo‘lsa xabar`,
+        w.kind === 'reaches' && w.target
+          ? `- № ${w.orderNumber} ${REACH_UZ[w.target]} xabar (${tashkentWhen(w.dueAt)} gacha)`
+          : w.kind === 'changes'
+            ? `- № ${w.orderNumber} holati o‘zgarsa xabar (${tashkentWhen(w.dueAt)} gacha)`
+            : `- № ${w.orderNumber} ${tashkentWhen(w.dueAt)} da hamon shu holatda bo‘lsa xabar`,
       );
     }
     for (const m of metrics) {

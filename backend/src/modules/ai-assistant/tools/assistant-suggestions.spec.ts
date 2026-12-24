@@ -56,11 +56,12 @@ describe('belgisiz [[…]] qatorlar (DeepSeek shakli)', () => {
 });
 
 describe('qila olmaydigan amal taklifi tashlanadi', () => {
-  it('eslatmani surish, buyurtmani yopish — yo‘q; mavjud amallar qoladi', () => {
+  it('buyurtmani yopish — yo‘q; mavjud amallar qoladi', () => {
     const { suggestions } = splitSuggestions(
       'Javob.\n[[savollar]]\nEslatmani 30 daqiqaga sur\nBuyurtmani yop\n#9 ni shoshilinch qil\nEslatmani bekor qil',
     );
     expect(suggestions).toEqual([
+      'Eslatmani 30 daqiqaga sur',
       '#9 ni shoshilinch qil',
       'Eslatmani bekor qil',
     ]);

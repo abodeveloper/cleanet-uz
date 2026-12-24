@@ -156,11 +156,11 @@ describe('eslatma ro‘yxatdan', () => {
     });
   });
 
-  it('bo‘sh matn, o‘tgan vaqt va 30 kundan uzoq — rad', async () => {
+  it('bo‘sh matn, o‘tgan vaqt va bir yildan uzoq — rad', async () => {
     for (const bad of [
       { text: '  ', dueAt: at(30) },
       { text: 'x', dueAt: at(-1) },
-      { text: 'x', dueAt: at(31 * 1440) },
+      { text: 'x', dueAt: at(367 * 1440) },
       { text: 'x', dueAt: 'buzuq' },
     ])
       await expect(alerts.addReminder(bad, me)).rejects.toMatchObject({

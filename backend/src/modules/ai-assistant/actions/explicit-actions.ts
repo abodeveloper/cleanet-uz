@@ -2,6 +2,11 @@ import { toLatin } from '../../driver-tracking/geo-place-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import { foldText, matchesAny, parseAnyScript } from './action-text.util';
 import { parseWhen } from './action-when';
+import {
+  daysToMonthDay,
+  parseRepeat,
+  type ReminderRepeat,
+} from './reminder-rules';
 
 /**
  * ANIQ so'rovni MODELSIZ o'qish: eslatma, izoh, xodimga xabar, qo'ng'iroq.
@@ -19,7 +24,19 @@ export type ReminderRequest = {
   dayOffset?: number;
   /** Bo'sh — nimani eslatish aytilmagan. */
   note: string;
+  repeat?: ReminderRepeat;
+  repeatDay?: number;
+  /** «Har 2 soatda» — bunday takror yo'q, sababi aytiladi. */
+  unsupportedRepeat?: boolean;
+  /**
+   * «Umidga ertaga 9 da eslat: hisobot topshirsin». FAQAT ism «eslat» ga
+   * tutash kelganda: «Sardorga qo'ng'iroq qilishni eslat» — o'ziga eslatma.
+   */
+  person?: { name: string; note: string; strict: boolean };
 };
+
+const PERSON =
+  /^\s*([^\d#№:]{2,40}?)\s*(?:ga|ka|qa)\s+(?:eslatma qo.?y\p{L}*|eslat\p{L}*(?:\s+qo.?y\p{L}*)?)\s*([:,—-]?)\s*(.+)$/isu;
 
 /** «30 daqiqadan keyin …», «25-dekabr soat 10 da …», «dushanba kuni … eslat». */
 export function parseReminderRequest(
@@ -28,10 +45,43 @@ export function parseReminderRequest(
 ): ReminderRequest | null {
   return parseAnyScript(
     message.trim(),
-    (text) => {
+    (text): ReminderRequest | null => {
       if (!REMIND.test(text.toLowerCase())) return null;
-      const { when, rest } = parseWhen(text, now);
+      const spoken = parseRepeat(text);
+      const parsed = parseWhen(spoken.rest, now);
+      const { rest } = parsed;
+      // «Har kuni kassani tekshirishni eslat» — soat aytilmasa 09:00.
+      let when = parsed.when ?? (spoken.repeat ? { time: '09:00' } : null);
+      if (spoken.unsupported) return { note: '', unsupportedRepeat: true };
       if (!when) return null;
+      if (spoken.repeat && when.minutes != null) return null;
+      if (spoken.repeatDay && when.time) {
+        when = {
+          time: when.time,
+          dayOffset: daysToMonthDay(spoken.repeatDay, when.time, now),
+        };
+      }
+      // «Har dushanba soat 18 da» dushanba ertalab aytilsa — bugundan.
+      if (
+        spoken.repeat === 'weekly' &&
+        when.dayOffset === 7 &&
+        when.time! >
+          new Date(now.getTime() + 5 * 3_600_000).toISOString().slice(11, 16)
+      ) {
+        when = { time: when.time };
+      }
+      const who = PERSON.exec(rest);
+      const person =
+        who && !/^(men|biz|oz\S*|o.z\S*)$/i.test(who[1].trim())
+          ? {
+              name: who[1].trim(),
+              note: who[3]
+                .replace(/\s+/g, ' ')
+                .replace(/[\s.!]+$/, '')
+                .trim(),
+              strict: who[2] === ':',
+            }
+          : null;
       const note = rest
         .replace(REMIND_WORDS, ' ')
         .replace(/(?<!\p{L})(?:menga|mening|мне)(?!\p{L})/giu, ' ')
@@ -40,9 +90,21 @@ export function parseReminderRequest(
         .trim()
         // «hisobot topshirishni eslat» → «hisobot topshirish».
         .replace(/(ish|moq)ni$/, '$1');
-      return { ...when, note: note.length >= 3 ? note : '' };
+      return {
+        ...when,
+        note: note.length >= 3 ? note : '',
+        ...(spoken.repeat ? { repeat: spoken.repeat } : {}),
+        ...(spoken.repeatDay ? { repeatDay: spoken.repeatDay } : {}),
+        ...(person && person.note.length >= 3 ? { person } : {}),
+      };
     },
-    (r, back) => ({ ...r, note: back(r.note) }),
+    (r, back) => ({
+      ...r,
+      note: back(r.note),
+      ...(r.person
+        ? { person: { ...r.person, note: back(r.person.note) } }
+        : {}),
+    }),
   );
 }
 

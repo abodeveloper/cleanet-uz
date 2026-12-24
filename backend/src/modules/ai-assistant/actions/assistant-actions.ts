@@ -9,6 +9,14 @@ import {
   UserRole,
 } from '../../../common/enums';
 import { foldText } from './action-text.util';
+import {
+  isMoveRequest,
+  parseReach,
+  REACH_UZ,
+  REPEAT_UZ,
+  type ReachTarget,
+  type ReminderRepeat,
+} from './reminder-rules';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import {
   METRIC_LABEL_UZ,
@@ -75,12 +83,18 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
   ],
   // «Rejalashtirilgan qo‘ng‘iroqlar» bilan bir xil rollar.
   schedule_call: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
-  // Kuzatuv hech narsani o'zgartirmaydi — buyurtmalarni kuzatadigan rollar.
+  // Kuzatuv hech narsani o'zgartirmaydi — buyurtmani ko'radigan har xodim
+  // (2026-12-24): haydovchi «№ 12 tayyor bo'lganda ayt» deydi. Ko'rish doirasi
+  // (joyida / tsex) `validate` da.
   watch_order: [
     UserRole.COMPANY_ADMIN,
     UserRole.MANAGER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
+    UserRole.DRIVER,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
   ],
   // Olib kelish haydovchisini tayinlash — ekrandagi PATCH /orders/:id/driver.
   assign_driver: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
@@ -148,9 +162,13 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
   cancel_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
 };
 
-/** Eslatma: kamida 1 daqiqa keyin, ko'pi bilan 30 kun oldinga. */
+/**
+ * Eslatma: kamida 1 daqiqa keyin, ko'pi bilan bir yil oldinga (sug'urta,
+ * soliq, shartnoma). Ilgari 30 kun edi — oylik takrorning birinchisi ham
+ * sig'masdi.
+ */
 export const REMIND_MIN_MINUTES = 1;
-export const REMIND_MAX_DAYS = 30;
+export const REMIND_MAX_DAYS = 366;
 
 /**
  * Kuzatuv muddati. Eng qisqasi 5 daqiqa: gilam bir daqiqada bosqichdan
@@ -161,6 +179,8 @@ export const WATCH_MAX_MINUTES = 7 * 24 * 60;
 export const WATCH_DEFAULT_MINUTES = 30;
 /** «Holati o'zgarsa» kuzatuvi shuncha kundan keyin o'zi tugaydi. */
 export const WATCH_CHANGES_DAYS = 7;
+/** «Tayyor bo'lganda» — buyurtma bir necha hafta turishi mumkin. */
+export const WATCH_REACHES_DAYS = 60;
 
 /** Bir taklifda ko‘pi bilan shuncha mijoz — ko‘prog‘i alohida ko‘rib chiqilsin. */
 export const SCHEDULE_CALL_MAX = 10;
@@ -204,6 +224,10 @@ const TELL_ME = /(menga|bizga)\s+ayt(ib)?\S*(\s+ber\S*)?/g;
 export function isActionRequest(message: string): boolean {
   const folded = foldText(message).replace(TELL_ME, ' ');
   const lower = message.toLowerCase().replace(TELL_ME, ' ');
+  // «№ 12 tayyor bo'lganda menga ayt» — `TELL_ME` uni savol deb olib tashlardi.
+  if (isMoveRequest(message) || (/\d/.test(message) && parseReach(message))) {
+    return true;
+  }
   return [
     ACTION_QUESTION,
     URGENT_INTENT,
@@ -231,8 +255,9 @@ export type ScheduleCallParams = {
 export type WatchOrderParams = {
   orderId: string;
   orderNumber: number;
-  /** `stays` — N daqiqadan keyin ham shu holatda bo'lsa; `changes` — holati o'zgarsa. */
-  kind: 'stays' | 'changes';
+  /** `stays` — N daqiqadan keyin ham shu holatda; `changes` — o'zgarsa; `reaches` — `target` ga yetganda. */
+  kind: 'stays' | 'changes' | 'reaches';
+  target?: ReachTarget;
   minutes: number;
   /** So'ralgan muddat chegaradan tashqarida bo'lsa — asl qiymat (kartada aytiladi). */
   requestedMinutes?: number;
@@ -255,8 +280,15 @@ export type AddOrderNoteParams = {
 
 export type RemindMeParams = {
   text: string;
-  /** ISO vaqt. */
+  /** ISO vaqt; takrorda — birinchisi. */
   dueAt: string;
+  repeat?: ReminderRepeat;
+  repeatDay?: number;
+  /** Hamkasbga — kimga (`message_staff` rollari). */
+  forId?: string;
+  forName?: string;
+  /** Bor eslatmani surish: yangi vaqt `dueAt` da. */
+  moveId?: string;
   orderId?: string;
   orderNumber?: number;
 };
@@ -298,7 +330,7 @@ export type StopMetricWatchParams = {
   orderWatches?: Array<{
     id: string;
     orderNumber: number;
-    kind: 'stays' | 'changes';
+    kind: 'stays' | 'changes' | 'reaches';
   }>;
 };
 
@@ -490,7 +522,8 @@ export type AssistantActionResult =
       ok: true;
       type: 'watch_order';
       orderNumber: number;
-      kind: 'stays' | 'changes';
+      kind: 'stays' | 'changes' | 'reaches';
+      target?: ReachTarget;
       dueAt: string;
       /** Ro'yxatdagi id — kartadan darhol bekor qilish uchun. */
       alertId?: string;
@@ -502,7 +535,15 @@ export type AssistantActionResult =
       driverName: string;
     }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
-  | { ok: true; type: 'remind_me'; dueAt: string; alertId?: string }
+  | {
+      ok: true;
+      type: 'remind_me';
+      dueAt: string;
+      alertId?: string;
+      repeat?: ReminderRepeat;
+      forName?: string;
+      moved?: boolean;
+    }
   | { ok: true; type: 'message_staff'; staffName: string }
   | {
       ok: true;
@@ -586,7 +627,9 @@ export function describeResultUz(r: AssistantActionResult): string {
     case 'add_order_note':
       return `№ ${r.orderNumber} izohiga yozildi`;
     case 'remind_me':
-      return `Eslatma qo‘yildi — ${tashkentWhen(r.dueAt)}`;
+      return r.moved
+        ? `Eslatma surildi — ${tashkentWhen(r.dueAt)}`
+        : `${r.forName ? `${r.forName} uchun eslatma` : 'Eslatma'} qo‘yildi — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, birinchisi ` : ''}${tashkentWhen(r.dueAt)}`;
     case 'message_staff':
       return `${r.staffName} ga xabar yuborildi`;
     case 'watch_metric':
@@ -612,6 +655,11 @@ export type RawActionDraft = {
   time?: unknown;
   /** Xabar oluvchi xodim (ro'yxatdan). */
   staffId?: unknown;
+  // Faqat server qo'yadi (`reminder-rules.ts`), modelnikidan tozalanadi.
+  repeat?: ReminderRepeat;
+  repeatDay?: number;
+  forStaffId?: string;
+  target?: ReachTarget;
 };
 
 /**
@@ -620,10 +668,13 @@ export type RawActionDraft = {
  * Chegara: 5 daqiqa … 7 kun (`requested` — chegaradan tashqari asl qiymat).
  */
 export function parseWatchRequest(message: string): {
-  kind: 'stays' | 'changes';
+  kind: 'stays' | 'changes' | 'reaches';
+  target?: ReachTarget;
   minutes: number;
   requested?: number;
 } {
+  const target = parseReach(message);
+  if (target) return { kind: 'reaches', target, ...clampWatchMinutes(null) };
   const text = `${message.toLowerCase()} ${foldText(message)}`;
   const kind = /o[‘'`’]?zgar|uzgar|keyingi bosqich|измени|перейд|change/.test(
     text,
@@ -812,7 +863,10 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     return `№ ${a.params.orderNumber} buyurtma izohiga qo‘shish: «${a.params.note}»`;
   }
   if (a.type === 'remind_me') {
-    return `Xodimning o‘ziga eslatma — ${tashkentWhen(a.params.dueAt)} (Toshkent vaqti, AYNAN shunday ayting): «${a.params.text}»`;
+    const p = a.params;
+    const when = `${p.repeat ? `${REPEAT_UZ[p.repeat]}, birinchisi ` : ''}${tashkentWhen(p.dueAt)} (Toshkent vaqti, AYNAN shunday ayting)`;
+    if (p.moveId) return `Eslatmani surish: «${p.text}» — ${when}`;
+    return `${p.forName ? `${p.forName} uchun eslatma` : 'Xodimning o‘ziga eslatma'} — ${when}: «${p.text}»`;
   }
   if (a.type === 'message_staff') {
     return `${a.params.staffName} ga ichki xabar: «${a.params.text}»`;
@@ -891,9 +945,11 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   }
   const p = a.params;
   const base =
-    p.kind === 'changes'
-      ? `№ ${p.orderNumber} holati o‘zgarsa xabar berish (${WATCH_CHANGES_DAYS} kungacha kuzatiladi)`
-      : `№ ${p.orderNumber} ${p.minutes} daqiqadan keyin ham shu holatda bo‘lsa xabar berish`;
+    p.kind === 'reaches' && p.target
+      ? `№ ${p.orderNumber} ${REACH_UZ[p.target]} xabar berish (${WATCH_REACHES_DAYS} kungacha kuzatiladi)`
+      : p.kind === 'changes'
+        ? `№ ${p.orderNumber} holati o‘zgarsa xabar berish (${WATCH_CHANGES_DAYS} kungacha kuzatiladi)`
+        : `№ ${p.orderNumber} ${p.minutes} daqiqadan keyin ham shu holatda bo‘lsa xabar berish`;
   return p.requestedMinutes
     ? `${base} — so‘ralgan ${p.requestedMinutes} daqiqa chegaradan tashqarida (${WATCH_MIN_MINUTES} daqiqa … ${WATCH_MAX_MINUTES / 1440} kun), shuni ayting`
     : base;

@@ -829,19 +829,22 @@ describe('AI yordamchi amallari', () => {
       resolveReminderTime({ time: '09:00', date: '2026-11-13' }, now),
     ).toBeNull();
     expect(resolveReminderTime({ minutes: 0 }, now)).toBeNull();
-    expect(resolveReminderTime({ minutes: 60 * 24 * 31 }, now)).toBeNull();
+    expect(resolveReminderTime({ minutes: 60 * 24 * 367 }, now)).toBeNull();
     expect(resolveReminderTime({ time: '25:00' }, now)).toBeNull();
     expect(resolveReminderTime({}, now)).toBeNull();
   });
 
   it('yuvuvchi va haydovchiga faqat O‘ZIGA eslatma; pul amali faqat ofisda, qarz — faqat kassir', () => {
-    // Shaxsiy eslatma hech kimga va hech narsaga tegmaydi — boshqa amal yo'q.
+    // Shaxsiy eslatma hech kimga va hech narsaga tegmaydi — boshqa amal yo'q
+    // (buyurtma kuzatuvi ham hech narsani o'zgartirmaydi).
     // + o'z eslatma/kuzatuvini o'chirish.
     expect(actionsForRole(UserRole.WASHER)).toEqual([
+      'watch_order',
       'remind_me',
       'stop_metric_watch',
     ]);
     expect(actionsForRole(UserRole.DRIVER)).toEqual([
+      'watch_order',
       'remind_me',
       'stop_metric_watch',
     ]);

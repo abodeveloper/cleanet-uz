@@ -40,7 +40,7 @@ const NUM_WORDS: Record<string, number> = {
 };
 const NUM = `\\d{1,4}|bir|ikki|uch|to[‘'\`’]?rt|besh|olti|yetti|sakkiz|to[‘'\`’]?qqiz|o[‘'\`’]?n|yigirma|o[‘'\`’]?ttiz|qirq|ellik`;
 const UNIT =
-  'daqiqa|minut|min|soat|kun|hafta|минут|мин|час|дн|день|недел|hour|minute|day|week';
+  'daqiqa|minut|min|soat|kun|hafta|oy|yil|минут|мин|час|дн|день|недел|месяц|год|hour|minute|day|week|month|year';
 
 const REL_UZ = u(
   `${L}(${NUM})\\s*(${UNIT})\\p{L}*\\s*(?:keyin|so[‘'\`’]?ng|o[‘'\`’]?t(?:ib|gach)|later)${R}`,
@@ -127,7 +127,11 @@ const unitMinutes = (unit: string): number =>
       ? 1440
       : /hafta|недел|week/.test(unit)
         ? 7 * 1440
-        : 1;
+        : /oy|месяц|month/.test(unit)
+          ? 30 * 1440
+          : /yil|год|year/.test(unit)
+            ? 365 * 1440
+            : 1;
 
 const numberOf = (raw: string | undefined): number => {
   if (!raw) return 1;

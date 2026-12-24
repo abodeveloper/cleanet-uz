@@ -95,7 +95,9 @@ export function AssistantAlertsList({
   }
 
   const list = sortAlerts(alerts ?? []);
-  const full = list.length >= ALERTS_MAX_OPEN;
+  // Hamkasb qo'ygani chegaraga kirmaydi (server ham shunday sanaydi).
+  const full =
+    list.filter((a) => !(a.kind === 'reminder' && a.fromName)).length >= ALERTS_MAX_OPEN;
   const addButton = (
     <Button variant="outline" className="w-full" disabled={full} onClick={() => setEditing('new')}>
       <Plus className="size-4" />
@@ -107,7 +109,9 @@ export function AssistantAlertsList({
     const Icon = KIND_ICON[a.kind];
     const { title, detail } = alertText(a, t, formatDateTime);
     const href = alertHref(a);
-    const edit = a.kind === 'reminder' ? () => setEditing(a) : undefined;
+    // Hamkasb qo'yganini faqat o'sha hamkasb o'zgartiradi — tugma aldamasin.
+    const foreign = a.kind === 'reminder' && !!a.fromName;
+    const edit = a.kind === 'reminder' && !foreign ? () => setEditing(a) : undefined;
     const open = href
       ? () => {
           onNavigate?.();
@@ -129,12 +133,16 @@ export function AssistantAlertsList({
             },
           ]
         : []),
-      {
-        label: t('assistant.alerts.remove'),
-        icon: Trash2,
-        onSelect: () => setRemoving(a),
-        danger: true,
-      },
+      ...(foreign
+        ? []
+        : [
+            {
+              label: t('assistant.alerts.remove'),
+              icon: Trash2,
+              onSelect: () => setRemoving(a),
+              danger: true,
+            },
+          ]),
     ];
     return (
       <AssistantListRow

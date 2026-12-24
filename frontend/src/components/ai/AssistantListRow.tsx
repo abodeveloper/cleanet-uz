@@ -67,31 +67,34 @@ export function AssistantListRow({
       ) : (
         <div className={body}>{children}</div>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={menuLabel}
-            // Bir qatorli qatorda foni hamma tomondan teng (4px) ichkarida;
-            // `after` — barmoq uchun bosish joyi shu chetgacha.
-            className="relative m-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-foreground/8 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 after:absolute after:-inset-1 data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
-          >
-            <Ellipsis className="size-4" aria-hidden />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          {actions.map(({ label, icon: Icon, onSelect, danger }) => (
-            <DropdownMenuItem
-              key={label}
-              onSelect={onSelect}
-              className={danger ? 'text-destructive focus:text-destructive' : undefined}
+      {/* Hamkasb qo'ygan eslatmada amal bo'lmasligi mumkin — bo'sh menyu ochilmasin. */}
+      {actions.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={menuLabel}
+              // Bir qatorli qatorda foni hamma tomondan teng (4px) ichkarida;
+              // `after` — barmoq uchun bosish joyi shu chetgacha.
+              className="relative m-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-foreground/8 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 after:absolute after:-inset-1 data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
             >
-              <Icon />
-              {label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+              <Ellipsis className="size-4" aria-hidden />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            {actions.map(({ label, icon: Icon, onSelect, danger }) => (
+              <DropdownMenuItem
+                key={label}
+                onSelect={onSelect}
+                className={danger ? 'text-destructive focus:text-destructive' : undefined}
+              >
+                <Icon />
+                {label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </li>
   );
 }
