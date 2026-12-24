@@ -20,7 +20,15 @@ COPY frontend ./frontend
 WORKDIR /app/frontend
 # OpenUI (@openuidev) o'rnatishda PostHog'ga statistika yuboradi — o'chiq.
 ENV OPENUI_TELEMETRY_DISABLED=1
-RUN npm ci
+# npm tarmoq uzilganda IXTIYORIY paketni jimgina tashlab ketadi va xato bermaydi
+# (npm/cli#4828). Vite'ning `@rolldown/binding-linux-*` qismi shunday tushib qolib,
+# deploy ikki marta yiqilgan (2026-12-24): chala qatlam keshda qolsa, qayta ishga
+# tushirish ham yordam bermaydi. Shuning uchun tub qismlar shu qadamning O'ZIDA
+# yuklab ko'riladi: yetishmasa qayta o'rnatiladi, baribir bo'lmasa qatlam keshlanmaydi.
+RUN for i in 1 2 3; do \
+      npm ci && node -e "Promise.all(['vite', '@tailwindcss/vite', 'vitest/node'].map((m) => import(m))).catch((e) => { console.error(e.message); process.exit(1); })" && exit 0; \
+      echo "npm ci chala tugadi ($i-urinish)"; sleep 5; \
+    done; exit 1
 
 # VITE_API_URL berilmaydi — SPA `/api` ni ishlatadi, uni Caddy backendga uzatadi.
 RUN npm run build
