@@ -2,10 +2,13 @@ import { answerLocale } from '../llm/language-hint';
 import { asksActionResult } from './card-result';
 import { directCommandOf } from './direct-command';
 import { parseWhen } from './action-when';
+import { extractUzPhone, spokenPhoneToDigits } from './action-text.util';
+import { parseCustomerMove } from './schedule-rules';
 import {
   movedReminder,
   parseCallRequest,
   parseReminderRequest,
+  toYou,
 } from './explicit-actions';
 import { parseOfficeReport } from './office-report-rules';
 import { parseReportRequest } from './report-rules';
@@ -186,4 +189,55 @@ describe('hisobot qaysi davrniki', () => {
 it('«mashinada benzin tugadi» — idoraga xabar', () => {
   expect(parseOfficeReport('mashinada benzin tugadi')?.topic).toBe('vehicle');
   expect(parseOfficeReport('benzinga 150 ming ketdi')).toBeNull();
+});
+
+describe('so‘z bilan aytilgan telefon', () => {
+  it.each([
+    ["to'qson bir yuz yigirma uch qirq besh oltmish yetti", '911234567'],
+    [
+      'to‘qson yetti yetti yuz yetmish yetti o‘n ikki o‘ttiz to‘rt',
+      '977771234',
+    ],
+    ['ellik besh besh yuz nol besh yigirma', '555000520'],
+    ['тўқсон уч беш юз йигирма икки етмиш олти қирқ', '935227640'],
+  ])('«%s»', (said, digits) => {
+    const text = spokenPhoneToDigits(`${said} raqamidan 3 ta gilam`);
+    expect(text).toBe(`${digits} raqamidan 3 ta gilam`);
+    expect(extractUzPhone(text)).not.toBeNull();
+  });
+  it.each([
+    'ikki yuz ellik ming berdim',
+    'yigirma beshta gilam',
+    'soat o‘n birda',
+    'to‘qson besh ming',
+  ])('«%s» tegilmaydi', (said) => expect(spokenPhoneToDigits(said)).toBe(said));
+});
+
+describe('mijoz vaqtni o‘zgartirdi', () => {
+  const NOW = new Date('2026-12-25T06:00:00Z');
+  it('kun aytilgan', () => {
+    expect(
+      parseCustomerMove(
+        'Aziza Olimova telefon qildi ertaga emas shanba kuni kelinglar deyapti',
+        NOW,
+      )?.window?.at.toISOString(),
+    ).toBe('2026-12-25T19:00:00.000Z');
+    expect(
+      parseCustomerMove('Kamola ertaga soat 15 da olib kelinglar dedi', NOW)
+        ?.window,
+    ).toMatchObject({ kind: 'exact' });
+  });
+  it.each([
+    'Aziza qachon kelasizlar dedi',
+    'Kamola keyinroq qo‘ng‘iroq qiling dedi',
+    'Umid ertaga kelmaydi dedi',
+  ])('«%s» — yo‘q', (said) => expect(parseCustomerMove(said, NOW)).toBeNull());
+});
+
+it('ko‘plik buyruq xodimga to‘g‘ri yetadi', () => {
+  expect(toYou('ertaga erta kelishsin')).toBe('ertaga erta keling');
+  expect(toYou('mashinani yuvib qo‘yishsin')).toBe('mashinani yuvib qo‘ying');
+  expect(toYou('ertaga erta kelsin')).toBe('ertaga erta keling');
+  expect(toYou('gilam tushsin')).toBe('gilam tushing');
+  expect(toYou('tayyor bo‘lsin')).toBe('tayyor bo‘lsin');
 });

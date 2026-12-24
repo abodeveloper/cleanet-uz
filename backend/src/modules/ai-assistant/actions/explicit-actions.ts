@@ -180,9 +180,10 @@ export type StaffMessageRequest = {
  */
 export const toYou = (text: string): string =>
   text.replace(
-    /(?<!\p{L})(\p{L}{2,}?)sin(lar)?([\s.!]*)$/iu,
-    (all, stem: string, _p: string, end: string) =>
-      /^bo[‘'`’]?l$/i.test(stem)
+    // «Kelishsin», «qo'yishsin» — ko'plik: «keling», «qo'ying».
+    /(?<!\p{L})([\p{L}‘'`’ʻ]{2,}?)(ish(?=sin))?sin(lar)?([\s.!]*)$/iu,
+    (all, stem: string, _many: string, _p: string, end: string) =>
+      /^bo[‘'`’ʻ]?l$/i.test(stem)
         ? all
         : `${stem}${/[aeiou]$/i.test(stem) ? 'ng' : 'ing'}${end}`,
   );

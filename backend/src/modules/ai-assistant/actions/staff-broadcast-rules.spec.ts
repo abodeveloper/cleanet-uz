@@ -12,7 +12,7 @@ describe('hamma xodimga birdan xabar', () => {
     [
       'haydovchilarga ayt mashinani yuvib qo‘yishsin',
       'driver',
-      'Mashinani yuvib qo‘yishing',
+      'Mashinani yuvib qo‘ying',
     ],
     [
       'yuvuvchilarga № 6 ni birinchi yuvinglar deb ayt',

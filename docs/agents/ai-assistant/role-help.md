@@ -75,3 +75,12 @@ Owner asked to widen the assistant for every role overnight. What real questions
   order, otherwise the card asks. It calls the screen's own `openFromStaff` (`manual`), so the owner is notified as usual.
 - **Help examples** («Nima so'rash mumkin?») for these actions must be understood by the server in all four languages:
   guard `help-examples.spec.ts` reads the locale files. The four starters on the empty chat are the owner's choice.
+
+## Sixth test: long sentences as if dictated
+- A phone said in words («to'qson bir yuz yigirma uch qirq besh oltmish yetti») becomes digits before anything else
+  (`spokenPhoneToDigits`, only the full 2+3+2+2 shape).
+- **«Aziza shanba kuni soat 11 da kelinglar deyapti»** — a card moves her only movable order (`parseCustomerMove`); no such
+  order → an ordinary question, the model is not told that an action failed.
+- The model gets today's, tomorrow's and the day after's dates (`calendarLine`); before, it called «indinga» tomorrow.
+- «Hammasini o'chir» after the reminder list clears the reminders. An operator is not offered to message the operators
+  about a customer who does not answer.

@@ -74,6 +74,34 @@ export function parseReschedule(
   return { window: r.window, past: r.past, leg: legWord(message) };
 }
 
+/**
+ * Mijozning gapi: «Aziza telefon qildi, ertaga emas shanba kuni kelinglar
+ * deyapti». «Ko'chir» so'zi yo'q, lekin ma'nosi shu. Vaqt aniq aytilgan bo'lsin.
+ */
+export function parseCustomerMove(
+  message: string,
+  now = new Date(),
+): RescheduleRequest | null {
+  const folded = foldText(message);
+  if (
+    NOT_THIS.test(folded) ||
+    !/(?<!\p{L})(deyapti|dedi|deb ayt\S*|sorayapti|soradi|iltimos qil\S*)(?!\p{L})/u.test(
+      folded,
+    ) ||
+    !/(?<!\p{L})(kel|bor|olib ket|olib kel|kochir)(ing|inglar|sin|ishsin|aylik|ishimizni|ishni)?(?!\p{L})/u.test(
+      folded,
+    )
+  ) {
+    return null;
+  }
+  const r = readEither(message, (text) =>
+    parseWindow(text.replace(ORDER_REF, ' '), now),
+  );
+  return r.window && r.daySaid !== false
+    ? { window: r.window, past: r.past, leg: null }
+    : null;
+}
+
 const S = OrderLifecycleStatus;
 const BEFORE_PICKUP: string[] = [S.PENDING, S.IN_TRANSIT];
 const READY: string[] = [
