@@ -1,3 +1,4 @@
+import { parseApproval } from './approval-rules';
 import { AssistantLeadActionsService } from './assistant-lead-actions.service';
 import { parseLeadOutcome } from './lead-outcome-rules';
 import { AssistantChangeActionsService } from './assistant-change-actions.service';
@@ -73,6 +74,7 @@ import {
   type ChangeOrderParams,
   type CloseComplaintParams,
   type LeadOutcomeParams,
+  type DecideRequestParams,
   isMoneyAction,
 } from './assistant-actions';
 import { AssistantMoneyActionsService } from './assistant-money-actions.service';
@@ -173,7 +175,8 @@ type ActionParams =
   | RescheduleOrderParams
   | ChangeOrderParams
   | CloseComplaintParams
-  | LeadOutcomeParams;
+  | LeadOutcomeParams
+  | DecideRequestParams;
 
 type Candidates = {
   orders: Array<{ id: string; orderNumber: number }>;
@@ -749,6 +752,14 @@ ${message.trim()}
         orderRef,
         user,
       );
+    }
+    const approval = inner ? null : parseApproval(message);
+    if (approval) {
+      return allowed.includes('decide_request')
+        ? this.money.proposeDecision(message, approval, user, (type, params) =>
+            this.sign(user, type, params),
+          )
+        : none('Chiqim va kechishni tasdiqlash huquqi sizda yo‘q');
     }
     const outcome =
       orderRef || inner || isQuestionLike(message)
@@ -1656,7 +1667,11 @@ ${message.trim()}
     if (isMoneyAction(p.type)) {
       return this.money.confirm(
         p.type,
-        p.params as RecordExpenseParams | ReceiveDebtParams | SendPayLinkParams,
+        p.params as
+          | RecordExpenseParams
+          | ReceiveDebtParams
+          | SendPayLinkParams
+          | DecideRequestParams,
         user,
       );
     }

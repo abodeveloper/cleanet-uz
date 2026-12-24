@@ -29,19 +29,17 @@ function make(over: {
         Promise.resolve((over.can ?? []).includes(a)),
     } as never,
     {
-      list: () =>
+      listDecidable: () =>
         Promise.resolve(
-          page(
-            [
-              {
-                amount: '50000.00',
+          (over.can ?? []).includes('expense_approve')
+            ? Array.from({ length: 7 }, () => ({
+                amount: 50000,
                 category: 'fuel',
-                createdByName: 'Bekzod',
+                byName: 'Bekzod',
+                note: null,
                 spentAt: new Date(),
-              },
-            ],
-            7,
-          ),
+              }))
+            : [],
         ),
     } as never,
     { findPendingRequests: () => Promise.resolve(over.waivers ?? []) } as never,

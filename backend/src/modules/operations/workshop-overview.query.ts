@@ -144,7 +144,7 @@ export const openItemsOf = async (
   manager: EntityManager,
   companyId: string,
   orderIds: string[],
-) =>
+): Promise<OrderItem[]> =>
   orderIds.length
     ? manager.find(OrderItem, {
         where: {

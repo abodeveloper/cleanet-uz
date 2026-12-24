@@ -28,6 +28,7 @@ export type AssistantExampleId =
   | 'actionReschedule'
   | 'actionDeadline'
   | 'actionLead'
+  | 'actionApprove'
   | 'pendingMine'
   | 'readyCalls'
   | 'whoDoes'
@@ -91,6 +92,7 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'actionReschedule', group: 'actions' },
   { id: 'actionDeadline', group: 'actions' },
   { id: 'actionLead', group: 'actions' },
+  { id: 'actionApprove', group: 'actions' },
   { id: 'actionReport', group: 'actions' },
   { id: 'actionMyReport', group: 'actions' },
   { id: 'watchOrder', group: 'watch' },
@@ -178,6 +180,8 @@ function groupsForRole(role: UserRole | undefined): Set<AssistantExampleGroupId>
 function exampleAllowed(id: AssistantExampleId, role: UserRole | undefined): boolean {
   // Ishlar ro‘yxati (`my_tasks`) — faqat dala va tsex xodimida, ofisda soni bor.
   if (id === 'myTasks') return !!role && FIELD_ROLES.includes(role);
+  // Huquqi sozlanadi; aniq qarori borlar — rahbar va kassir.
+  if (id === 'actionApprove') return role === 'company_admin' || role === 'cashier';
   if (id === 'pendingMine') {
     return !!role && ['company_admin', 'manager', 'operator', 'cashier'].includes(role);
   }

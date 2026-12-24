@@ -73,7 +73,7 @@ export type OpenLead = {
 };
 
 /** Qo'shimchalar: «Kamolaga», «Sardorning», «Alidan». */
-const SUFFIX = /^(ga|ka|ni|ning|dan|da|la|lar|xon|jon|aka|opa)*$/;
+export const NAME_SUFFIX = /^(ga|ka|ni|ning|dan|da|la|lar|xon|jon|aka|opa)*$/;
 const digits = (v: string | null) => (v ?? '').replace(/\D/g, '').slice(-9);
 
 /**
@@ -109,11 +109,13 @@ export function matchLeads<T extends OpenLead>(
       .split(/[^\p{L}]+/u)
       .filter((w) => w.length >= 3);
     const score = words.filter((w) =>
-      said.some((s) => s.startsWith(w) && SUFFIX.test(s.slice(w.length))),
+      said.some((s) => s.startsWith(w) && NAME_SUFFIX.test(s.slice(w.length))),
     ).length;
     const stranger = named.some(
       (s) =>
-        !words.some((w) => s.startsWith(w) && SUFFIX.test(s.slice(w.length))),
+        !words.some(
+          (w) => s.startsWith(w) && NAME_SUFFIX.test(s.slice(w.length)),
+        ),
     );
     if (!score || stranger || score < best) continue;
     if (score > best) hits = [];

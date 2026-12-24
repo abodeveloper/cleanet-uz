@@ -31,6 +31,7 @@ import {
   ASSISTANT_ACTION_ROLES,
   type AssistantActionProposal,
   type AssistantActionResult,
+  type DecideRequestParams,
   type MoneyActionType,
   type ProposeOutcome,
   type ReceiveDebtParams,
@@ -39,6 +40,8 @@ import {
 } from './assistant-actions';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import { extractUzPhone, stripPhones } from './action-text.util';
+import type { ApprovalRequest } from './approval-rules';
+import { AssistantApprovalActionsService } from './assistant-approval-actions.service';
 import { AssistantActionUseService } from './assistant-action-use.service';
 import {
   AssistantCustomerFinderService,
@@ -83,7 +86,29 @@ export class AssistantMoneyActionsService {
     private readonly payLinks: CustomerPayLinkService,
     private readonly finder: AssistantCustomerFinderService,
     private readonly uses: AssistantActionUseService,
+    private readonly approvals: AssistantApprovalActionsService,
   ) {}
+
+  /** Bor so'rovga qaror — boshqa pul amallari bilan bitta o'chirgich ostida. */
+  async proposeDecision(
+    message: string,
+    req: ApprovalRequest,
+    user: AuthUser,
+    sign: (
+      type: 'decide_request',
+      params: DecideRequestParams,
+    ) => Promise<AssistantActionProposal>,
+  ): Promise<ProposeOutcome> {
+    if (!(await this.enabled(user.companyId!))) {
+      return {
+        proposals: [],
+        rejected: [
+          'AI orqali pul amallari o‘chiq — rahbar «Sozlamalar → AI yordamchi» da yoqadi. Hozircha tegishli sahifada hal qiling',
+        ],
+      };
+    }
+    return this.approvals.propose(message, req, user, sign);
+  }
 
   async propose(
     cmd: DirectCommand,
@@ -243,7 +268,11 @@ export class AssistantMoneyActionsService {
 
   async confirm(
     type: MoneyActionType,
-    params: RecordExpenseParams | ReceiveDebtParams | SendPayLinkParams,
+    params:
+      | RecordExpenseParams
+      | ReceiveDebtParams
+      | SendPayLinkParams
+      | DecideRequestParams,
     user: AuthUser,
   ): Promise<AssistantActionResult> {
     const companyId = user.companyId!;
@@ -255,7 +284,14 @@ export class AssistantMoneyActionsService {
       throw new ForbiddenException(CASH_RECEIVER_MESSAGE);
     }
     return this.uses.once(params.jti, type, user, () =>
-      this.run(type, params, user),
+      type === 'decide_request'
+        ? this.approvals.run(params as DecideRequestParams, user)
+        : this.run(
+            type,
+            params as
+              RecordExpenseParams | ReceiveDebtParams | SendPayLinkParams,
+            user,
+          ),
     );
   }
 
@@ -339,8 +375,7 @@ export class AssistantMoneyActionsService {
           pick
             .slice(0, 5)
             .map(
-              (c) =>
-                `${customerLabel(c)}, qarzi ${fmt(Number(c.debtBalance))}`,
+              (c) => `${customerLabel(c)}, qarzi ${fmt(Number(c.debtBalance))}`,
             ),
         );
   }

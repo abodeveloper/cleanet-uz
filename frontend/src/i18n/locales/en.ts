@@ -14114,8 +14114,8 @@ export const en: TranslationSchema = {
         title: "Money actions through AI",
         description: "When staff tell the AI «85 000 went on fuel», an expense card appears and is recorded once they confirm.",
         toggle: "Let the AI propose money entries",
-        toggleHint: "Recording expenses, receiving debt payments (cashier only) and sending payment links.",
-        ruleCard: "The amount comes only from the employee's own words; each card runs once.",
+        toggleHint: "Recording expenses, receiving debt payments (cashier only), sending payment links, approving or rejecting waiting expenses and write-offs.",
+        ruleCard: "The amount comes only from the employee's own words or from the waiting request; each card runs once.",
         ruleCash: "Cash rules are the same as on screen: if a non-cashier writes it, the expense leaves the drawer after «Money given».",
         ruleNever: "Salary, refunds, closing the day and drawer transfers are never done through AI."
       },
@@ -18795,6 +18795,24 @@ export const en: TranslationSchema = {
         done_standard: 'Order № {{n}} is now standard',
         doneDeadline: 'Ready-by date of order № {{n}} changed',
       },
+      decideRequest: {
+        title_expense_yes: 'Approve the {{amount}} expense',
+        title_expense_no: 'Reject the {{amount}} expense',
+        title_waiver_yes: 'Approve the {{amount}} write-off',
+        title_waiver_no: 'Reject the {{amount}} write-off',
+        order: 'Order: № {{n}}',
+        who: 'Requested by: {{name}}',
+        category: 'Type: {{name}}',
+        note: 'Note: {{text}}',
+        reason: 'Reason for rejecting: {{text}}',
+        fromCash: 'Recorded as cash handed out from the drawer',
+        waived: 'This money will not be taken from the customer',
+        penalty: '{{amount}} will be charged to the employee',
+        done_expense_yes: 'Expense of {{amount}} approved',
+        done_expense_no: 'Expense of {{amount}} rejected',
+        done_waiver_yes: 'Write-off of {{amount}} approved',
+        done_waiver_no: 'Write-off of {{amount}} rejected',
+      },
       leadOutcome: {
         title_no_answer: 'Request result: no answer',
         title_callback: 'Request result: call back',
@@ -19333,6 +19351,10 @@ export const en: TranslationSchema = {
         actionLead: {
           ask: 'Kamola did not answer',
           hint: 'Use the customer’s name or phone. “Asked to call back tomorrow at 11” works too.',
+        },
+        actionApprove: {
+          ask: 'Approve Bekzod’s fuel expense',
+          hint: 'To reject, write the reason after a colon: “… reject: no receipt”.',
         },
         actionReport: {
           ask: 'Send me the day results every day at 19:00',

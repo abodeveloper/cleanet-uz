@@ -75,6 +75,19 @@ const FIELD_ROLES: UserRole[] = [
   UserRole.ON_SITE_WASHER,
 ];
 
+/** Kassadan berilishini kutayotgan chiqim. Tur ANIQ: tursiz ro'yxat build tartibiga qarab `never` bo'lib yiqilardi. */
+type CashAckRow = {
+  id: string;
+  amount: string;
+  category: ExpenseCategory;
+  note: string | null;
+  spentAt: Date;
+  sourcePlaceId: string | null;
+  createdById: string | null;
+  createdByName: string | null;
+  canAck: boolean;
+};
+
 @Injectable()
 export class ExpensesService {
   constructor(
@@ -1116,7 +1129,63 @@ export class ExpensesService {
   }
 
   /** Menga kelgan «kassadan berilishi kutilmoqda» chiqimlar (men pulni ushlab turaman). */
-  async listCashAcks(user: AuthUser) {
+  /**
+   * AYNAN shu odam qaror bera oladigan kutayotgan chiqimlar — `review` bilan
+   * bir qoida: korxona pulini uni USHLAB TURGAN odam (`cashAck`), cho'ntak
+   * chiqimini `EXPENSE_APPROVE` huquqi bori. Faqat o'qiydi.
+   */
+  async listDecidable(user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const [mayReview, cash] = await Promise.all([
+      this.permissions.can(
+        companyId,
+        user.userId,
+        user.role,
+        COMPANY_ACTIONS.EXPENSE_APPROVE,
+      ),
+      user.role === UserRole.COMPANY_ADMIN || user.role === UserRole.CASHIER
+        ? this.listCashAcks(user)
+        : Promise.resolve<CashAckRow[]>([]),
+    ]);
+    const pocket: Expense[] = mayReview
+      ? await this.expenseRepo.find({
+          where: {
+            companyId,
+            status: ExpenseStatus.PENDING,
+            paidBy: ExpensePaidBy.EMPLOYEE,
+          },
+          relations: ['createdBy'],
+          order: { spentAt: 'ASC' },
+          take: 100,
+        })
+      : [];
+    return [
+      ...cash
+        .filter((e) => e.canAck)
+        .map((e) => ({
+          id: e.id,
+          amount: Number(e.amount),
+          category: e.category as string,
+          note: e.note,
+          spentAt: e.spentAt,
+          byId: e.createdById,
+          byName: e.createdByName,
+          fromCash: true,
+        })),
+      ...pocket.map((e) => ({
+        id: e.id,
+        amount: Number(e.amount),
+        category: e.category as string,
+        note: e.note,
+        spentAt: e.spentAt,
+        byId: e.createdById,
+        byName: e.createdBy?.fullName ?? null,
+        fromCash: false,
+      })),
+    ];
+  }
+
+  async listCashAcks(user: AuthUser): Promise<CashAckRow[]> {
     const companyId = this.tenantService.requireCompanyId();
     const manager = this.dataSource.manager;
     const rows = await this.expenseRepo.find({
@@ -1129,7 +1198,7 @@ export class ExpensesService {
       order: { spentAt: 'ASC' },
       take: 100,
     });
-    const out = [];
+    const out: CashAckRow[] = [];
     for (const e of rows) {
       const placeId =
         e.sourcePlaceId ?? (await this.ledgerService.actorCashPlace(manager, companyId, e.createdById));
@@ -1144,6 +1213,7 @@ export class ExpensesService {
         note: e.note,
         spentAt: e.spentAt,
         sourcePlaceId: placeId,
+        createdById: e.createdById,
         createdByName: e.createdBy?.fullName ?? null,
         canAck,
       });

@@ -14180,8 +14180,8 @@ export const uzLatn = {
         title: "AI orqali pul amallari",
         description: "Xodim AI'ga «85 000 benzinga ketdi» deb yozsa — chiqim kartasi chiqadi, tasdiqlasa yoziladi.",
         toggle: "AI pul yozuvlarini taklif qilsin",
-        toggleHint: "Chiqim yozish, qarz to‘lovini qabul qilish (faqat kassir) va to‘lov havolasini yuborish.",
-        ruleCard: "Summa faqat xodimning o‘z so‘zidan olinadi; har karta bir marta bajariladi.",
+        toggleHint: "Chiqim yozish, qarz to‘lovini qabul qilish (faqat kassir), to‘lov havolasini yuborish, kutayotgan chiqim va kechishni tasdiqlash yoki rad etish.",
+        ruleCard: "Summa faqat xodimning o‘z so‘zidan yoki kutayotgan so‘rovdan olinadi; har karta bir marta bajariladi.",
         ruleCash: "Kassa qoidalari ekrandagidek: kassir yozmasa, chiqim kassir «Pul berildi» ni bosgach ayiriladi.",
         ruleNever: "Maosh, pulni qaytarish, kunni yopish va kassalar o‘tkazmasi AI orqali qilinmaydi."
       },
@@ -18863,6 +18863,24 @@ export const uzLatn = {
         done_standard: '№ {{n}} endi standart',
         doneDeadline: '№ {{n}} muddati o‘zgardi',
       },
+      decideRequest: {
+        title_expense_yes: '{{amount}} chiqimni tasdiqlash',
+        title_expense_no: '{{amount}} chiqimni rad etish',
+        title_waiver_yes: '{{amount}} kechishni tasdiqlash',
+        title_waiver_no: '{{amount}} kechishni rad etish',
+        order: 'Buyurtma: № {{n}}',
+        who: 'So‘ragan: {{name}}',
+        category: 'Turi: {{name}}',
+        note: 'Izohi: {{text}}',
+        reason: 'Rad etish sababi: {{text}}',
+        fromCash: 'Pul kassadan berilgan deb yoziladi',
+        waived: 'Bu pul mijozdan olinmaydi',
+        penalty: '{{amount}} xodim hisobidan ushlanadi',
+        done_expense_yes: '{{amount}} chiqim tasdiqlandi',
+        done_expense_no: '{{amount}} chiqim rad etildi',
+        done_waiver_yes: '{{amount}} kechish tasdiqlandi',
+        done_waiver_no: '{{amount}} kechish rad etildi',
+      },
       leadOutcome: {
         title_no_answer: 'Murojaat natijasi: javob bermadi',
         title_callback: 'Murojaat natijasi: qayta qo‘ng‘iroq',
@@ -19401,6 +19419,10 @@ export const uzLatn = {
         actionLead: {
           ask: 'Kamola javob bermadi',
           hint: 'Ism o‘rniga mijoz ismini yoki telefonini yozing. «Ertaga soat 11 da qayta qo‘ng‘iroq qil dedi» ham bo‘ladi.',
+        },
+        actionApprove: {
+          ask: 'Bekzodning benzin chiqimini tasdiqla',
+          hint: 'Rad etish uchun sababini ikki nuqtadan keyin yozing: «… rad et: chek yo‘q».',
         },
         actionReport: {
           ask: 'Har kuni soat 19 da bugungi natijani yubor',

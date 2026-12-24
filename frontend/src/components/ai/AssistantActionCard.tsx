@@ -56,6 +56,7 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   change_order: CalendarClock,
   close_complaint: Check,
   lead_outcome: PhoneCall,
+  decide_request: ReceiptText,
   add_order_note: NotebookPen,
   remind_me: AlarmClock,
   message_staff: MessageSquare,
@@ -77,6 +78,7 @@ const REFRESHES_MONEY: ReadonlySet<Card['type']> = new Set([
   'cancel_order',
   // Tur o'zgarsa buyurtma summasi ham o'zgaradi.
   'change_order',
+  'decide_request',
 ]);
 const MONEY_KEYS = [
   queryKeys.customers.all,
