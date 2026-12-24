@@ -39,7 +39,7 @@ describe('mijozlar bilan ish — menyudagi joyi', () => {
   it('«Marketing» — rahbarda hammasi, menejer va operatorda ruxsat borlari', () => {
     expect(section('company_admin', 'marketing', OWNER)).toEqual([
       '/reports/marketing',
-      '/promotions',
+      'nav.promoGroup',
       '/announcements',
       '/articles',
       'nav.sms',
@@ -47,11 +47,11 @@ describe('mijozlar bilan ish — menyudagi joyi', () => {
     expect(section('manager', 'marketing', [])).toEqual(['/reports/marketing']);
     expect(section('manager', 'marketing', OWNER)).toEqual([
       '/reports/marketing',
-      '/promotions',
+      'nav.promoGroup',
       '/promo-sms',
     ]);
     expect(section('operator', 'marketing', [])).toEqual([]);
-    expect(section('operator', 'marketing', ['promotions_manage'])).toEqual(['/promotions']);
+    expect(section('operator', 'marketing', ['promotions_manage'])).toEqual(['nav.promoGroup']);
   });
 
   it('operator — ishi oldinda va guruhsiz, o‘z hisobi oxirida', () => {

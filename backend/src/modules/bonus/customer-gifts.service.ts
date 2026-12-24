@@ -26,7 +26,12 @@ import {
   type GiftReason,
 } from './gift-rules';
 import { readCustomerQr } from './customer-qr';
-import { GIFT_USED_SQL } from './order-gift';
+import {
+  GIFT_USED_SQL,
+  GIFT_USE_SQL,
+  giftStatus,
+  type GiftStatus,
+} from './order-gift';
 
 /** Mijoz sahifasidagi «Sovg'alar» qatori (xodim ko'rinishi). */
 export interface CustomerGiftRow {
@@ -43,7 +48,7 @@ export interface CustomerGiftRow {
   givenByName: string | null;
   forOrderNumber: number | null;
   /** `waiting` — keyingi buyurtmani kutmoqda; `in_order` — ochiq buyurtmada turibdi. */
-  status: 'waiting' | 'in_order' | 'used' | 'expired' | 'revoked' | 'bonus';
+  status: GiftStatus;
   usedOrderNumber: number | null;
   notified: CustomerGift['notified'];
 }
@@ -410,14 +415,7 @@ export class CustomerGiftsService {
          FROM customer_gifts g
          LEFT JOIN users u ON u.id = g.given_by_id
          LEFT JOIN orders fo ON fo.id = g.order_id
-         LEFT JOIN LATERAL (
-           SELECT o.status, o.order_number FROM order_promotions op
-             JOIN orders o ON o.id = op.order_id
-            WHERE op.gift_id = g.id AND op.removed_at IS NULL
-              AND o.status <> 'cancelled'
-              AND NOT (o.status = 'completed' AND NOT op.wins)
-            ORDER BY op.created_at DESC LIMIT 1
-         ) gu ON true
+         ${GIFT_USE_SQL}
         WHERE g.company_id = $1 AND g.customer_id = $2
         ORDER BY g.created_at DESC LIMIT 100`,
       [companyId, customerId],
@@ -434,18 +432,7 @@ export class CustomerGiftsService {
       note: r.note,
       givenByName: r.giver,
       forOrderNumber: r.for_order == null ? null : Number(r.for_order),
-      status:
-        r.kind === 'bonus'
-          ? 'bonus'
-          : r.revoked_at
-            ? 'revoked'
-            : r.use_status === 'completed'
-              ? 'used'
-              : r.use_status
-                ? 'in_order'
-                : new Date(r.expires_at).getTime() <= now.getTime()
-                  ? 'expired'
-                  : 'waiting',
+      status: giftStatus(r, now),
       usedOrderNumber: r.use_order == null ? null : Number(r.use_order),
       notified: r.notified,
     }));

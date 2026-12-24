@@ -70,7 +70,8 @@ const SmsAutoPage = lazyPage(() => import('@/pages/sms/SmsAutoPage').then((m) =>
 const PromotionsPage = lazyPage(() => import('@/pages/promotions/PromotionsPage').then((m) => m.PromotionsPage));
 const PromotionFormPage = lazyPage(() => import('@/pages/promotions/PromotionFormPage').then((m) => m.PromotionFormPage));
 const PromotionPage = lazyPage(() => import('@/pages/promotions/PromotionPage').then((m) => m.PromotionPage));
-const BonusProgramPage = lazyPage(() => import('@/pages/promotions/BonusProgramPage').then((m) => m.BonusProgramPage));
+const BonusPage = lazyPage(() => import('@/pages/promotions/BonusPage').then((m) => m.BonusPage));
+const BonusRulesPage = lazyPage(() => import('@/pages/promotions/BonusRulesPage').then((m) => m.BonusRulesPage));
 const PromoSmsNewPage = lazyPage(() => import('@/pages/promo-sms/PromoSmsNewPage').then((m) => m.PromoSmsNewPage));
 const PromoSmsReportPage = lazyPage(() => import('@/pages/promo-sms/PromoSmsReportPage').then((m) => m.PromoSmsReportPage));
 const InstagramCallbackPage = lazyPage(() => import('@/pages/InstagramCallbackPage').then((m) => m.InstagramCallbackPage));
@@ -589,7 +590,11 @@ const ROUTES = createRoutesFromElements(
         />
         <Route
           path="promotions/bonus"
-          element={<GuardedPage path="/promotions" element={<BonusProgramPage />} />}
+          element={<GuardedPage path="/promotions" element={<BonusPage />} />}
+        />
+        <Route
+          path="promotions/bonus/rules"
+          element={<GuardedPage path="/promotions" element={<BonusRulesPage />} />}
         />
         <Route
           path="promotions/new"

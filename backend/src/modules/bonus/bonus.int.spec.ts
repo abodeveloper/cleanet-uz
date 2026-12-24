@@ -5,6 +5,7 @@ import { BonusLot } from '../../entities/bonus-lot.entity';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
+import { BonusListsService } from './bonus-lists.service';
 import { BonusService } from './bonus.service';
 import { BonusSweepService } from './bonus-sweep.service';
 import type { NotificationsService } from '../notifications/notifications.service';
@@ -480,5 +481,145 @@ describe('bonus (Postgres)', () => {
       expect(await settle(after, 100_000)).toBe(0);
       expect(await settle(before, 100_000)).toBe(20_000);
     });
+  });
+
+  it('«Bonus» sahifasi: shu oy hisobi, mijozlar ro‘yxati va qidiruv', async () => {
+    const OTHER = '77777777-2222-4777-8777-777777777777';
+    await ds
+      .getRepository(Company)
+      .save(ds.getRepository(Company).create({ id: OTHER, name: 'Boshqa' }));
+    const tenant = {
+      requireCompanyId: () => OTHER,
+    } as unknown as TenantService;
+    const own = new BonusService(
+      ds.getRepository(BonusLot),
+      ds.getRepository(Company),
+      ds.getRepository(Customer),
+      tenant,
+    );
+    const lists = new BonusListsService(ds, tenant);
+    // 1-dekabr 02:00 Toshkent = 30-noyabr 21:00 UTC — shu oyga kiradi.
+    const NOW = new Date('2026-12-24T07:00:00Z');
+    const people = ds.getRepository(Customer);
+    const person = (fullName: string, phoneNumber: string) =>
+      people.save(people.create({ companyId: OTHER, fullName, phoneNumber }));
+    const lot = (
+      customerId: string,
+      kind: string,
+      amount: number,
+      remaining: number,
+      createdAt: string,
+      expiresAt: string,
+    ) =>
+      ds
+        .query<{ id: string }[]>(
+          `INSERT INTO bonus_lots (company_id, customer_id, kind, amount, remaining, created_at, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7) RETURNING id`,
+          [OTHER, customerId, kind, amount, remaining, createdAt, expiresAt],
+        )
+        .then((r) => r[0].id);
+    const a = await person('Dilnoza Karimova', '+998901234567');
+    const b = await person('Sardor Rahimov', '+998935551212');
+    const c = await person('Yongan Bonus', '+998935550000');
+    await lot(
+      a.id,
+      'cashback',
+      30_000,
+      30_000,
+      '2026-11-30T21:00:00Z',
+      '2027-11-30T21:00:00Z',
+    );
+    await lot(
+      a.id,
+      'kabinet',
+      20_000,
+      12_000,
+      '2026-01-05T07:00:00Z',
+      '2027-01-05T07:00:00Z',
+    );
+    const bl = await lot(
+      b.id,
+      'manual',
+      50_000,
+      20_000,
+      '2026-12-10T07:00:00Z',
+      '2027-12-10T07:00:00Z',
+    );
+    await lot(
+      c.id,
+      'birthday',
+      10_000,
+      10_000,
+      '2026-01-02T07:00:00Z',
+      '2026-12-05T07:00:00Z',
+    );
+    const spend = async (
+      status: string,
+      amount: number,
+      completedAt?: string,
+    ) => {
+      const o = await ds.getRepository(Order).save(
+        ds.getRepository(Order).create({
+          companyId: OTHER,
+          orderNumber: orderSeq++,
+          customerId: b.id,
+          status,
+          totalAmount: '100000.00',
+          completedAt: completedAt ? new Date(completedAt) : null,
+        } as Partial<Order>),
+      );
+      await ds.query(
+        `INSERT INTO bonus_redemptions (company_id, customer_id, order_id, lot_id, amount)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [OTHER, b.id, o.id, bl, amount],
+      );
+    };
+    await spend('completed', 10_000, '2026-12-12T07:00:00Z');
+    await spend('pending', 15_000);
+    await spend('completed', 5_000, '2026-11-12T07:00:00Z');
+    await spend('cancelled', 7_000);
+
+    expect(await own.summary(NOW)).toEqual({
+      outstanding: 62_000,
+      customers: 2,
+      grantedThisMonth: 80_000,
+      grantedByKind: { cashback: 30_000, manual: 50_000 },
+      spentThisMonth: { amount: 25_000, orders: 2 },
+      burnedThisMonth: 10_000,
+      expiringSoon: { amount: 12_000, customers: 1 },
+    });
+
+    const all = await lists.customers({ page: 1, limit: 1 }, NOW);
+    expect(all.meta).toMatchObject({ total: 2, hasNextPage: true });
+    expect(all.data[0]).toMatchObject({
+      customerId: a.id,
+      balance: 42_000,
+      lastKind: 'cashback',
+      nextExpiry: { amount: 12_000, at: '2027-01-05T07:00:00.000Z' },
+    });
+    const find = async (search: string) =>
+      (await lists.customers({ search }, NOW)).data.map((r) => r.customerId);
+    expect(await find('sardor')).toEqual([b.id]);
+    expect(await find('90 123 45')).toEqual([a.id]);
+    expect(await find('yongan')).toEqual([]);
+
+    await ds.query(
+      `INSERT INTO customer_gifts (company_id, customer_id, kind, reason, reward_type, reward_value, expires_at)
+       VALUES ($1, $2, 'discount', 'late', 'percent', 20, $3), ($1, $2, 'bonus', 'loyal', 'amount', 50000, $3)`,
+      [OTHER, b.id, '2027-01-24T07:00:00Z'],
+    );
+    const gifts = await lists.gifts({}, NOW);
+    expect(gifts.meta.total).toBe(2);
+    expect(gifts.data.map((g) => g.status).sort()).toEqual([
+      'bonus',
+      'waiting',
+    ]);
+    expect(
+      (
+        await new BonusListsService(ds, {
+          requireCompanyId: () => COMPANY,
+        } as unknown as TenantService).gifts({}, NOW)
+      ).meta.total,
+    ).toBe(0);
   });
 });

@@ -1,13 +1,9 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { Banknote, Coins, Plus, ShoppingBag, TicketPercent } from 'lucide-react';
+import { Banknote, Plus, ShoppingBag, TicketPercent } from 'lucide-react';
 import { FactColumn, LoadingState, PageHeader } from '@/components/common';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
-import { cn } from '@/lib/utils';
-import { useBonusProgram, useBonusSummary } from '@/modules/bonus';
 import { usePromotionReport, usePromotions, type PromotionReport } from '@/modules/promotions';
 import { EndedPromotions } from './EndedPromotions';
 import { LoadFailed } from './LoadFailed';
@@ -18,7 +14,7 @@ import { PromotionTemplatePicker } from './PromotionTemplatePicker';
 
 /**
  * «Aksiyalar» (rahbar A variantni tanladi, 2026-12-24): tepada bitta karta — bu
- * oy buyurtma, berilgan chegirma, bonus dasturi; keyin ishlayotgan va rejadagi
+ * oy buyurtma va berilgan chegirma; keyin ishlayotgan va rejadagi
  * aksiyalar kupon kartalarda; tugaganlari jami natijasi bilan jadvalda.
  * Kartada BITTA davr: ishlayotganida bu oy, tugaganida jami (2026-12-03 qarori:
  * ikkalasi yonma-yon bir-biriga zid ko'rinardi).
@@ -50,16 +46,13 @@ export function PromotionsPage() {
         <LoadFailed onRetry={() => void list.refetch()} busy={list.isFetching} />
       ) : rows.length === 0 ? (
         // Bo'sh ro'yxat — bitta tugma emas, darhol tayyor aksiyalar.
-        <>
-          <div className="space-y-3">
-            <div>
-              <h2 className="text-base font-semibold">{t('promotions.empty.title')}</h2>
-              <p className="text-sm text-muted-foreground">{t('promotions.templates.hint')}</p>
-            </div>
-            <PromotionTemplatePicker promotions={rows} />
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-base font-semibold">{t('promotions.empty.title')}</h2>
+            <p className="text-sm text-muted-foreground">{t('promotions.templates.hint')}</p>
           </div>
-          <Overview report={undefined} />
-        </>
+          <PromotionTemplatePicker promotions={rows} />
+        </div>
       ) : (
         <>
           <Overview report={report.data} />
@@ -97,68 +90,36 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 /**
- * Tepa karta: bu oygi natija va bonus dasturi. Tushum faqat server yuborsa
- * (rahbar va menejer) — boshqa rolda «0» deb yolg'on aytilmaydi. Bonus o'chiq
- * bo'lsa nima berishi bir gapda.
+ * Tepa karta: bu oygi natija. Tushum faqat server yuborsa (rahbar va menejer) —
+ * boshqa rolda «0» deb yolg'on aytilmaydi. Bonus — o'z sahifasida
+ * (`/promotions/bonus`, rahbar 2026-12-24).
  */
 function Overview({ report }: { report: PromotionReport | undefined }) {
   const { t } = useTranslation();
-  const program = useBonusProgram();
-  const on = !!program.data?.enabled;
-  const summary = useBonusSummary(on);
   const k = 'promotions.overview';
   const m = report?.totals;
-  if (!m && !program.data) return null;
-  const columns = (m ? 2 : 0) + (program.data ? 1 : 0);
+  if (!m) return null;
   return (
     <Card className="@container overflow-hidden py-0">
-      <div
-        className={cn(
-          'divide-y divide-border/60 @4xl:grid @4xl:divide-x @4xl:divide-y-0',
-          columns === 3 ? '@4xl:grid-cols-3' : columns === 2 ? '@4xl:grid-cols-2' : null,
-        )}
-      >
-        {m ? (
-          <>
-            <FactColumn
-              icon={ShoppingBag}
-              label={t(`${k}.orders`)}
-              value={t('promotions.list.orders', { count: formatNumber(m.orders) })}
-              hint={
-                !m.orders
-                  ? null
-                  : m.newCustomers
-                    ? t(`${k}.newSome`, { count: formatNumber(m.newCustomers) })
-                    : t(`${k}.newNone`)
-              }
-            />
-            <FactColumn
-              icon={Banknote}
-              label={t(`${k}.discount`)}
-              value={formatMoney(m.discount)}
-              hint={m.orders && m.revenue != null ? t(`${k}.revenue`, { amount: formatMoney(m.revenue) }) : null}
-            />
-          </>
-        ) : null}
-        {program.data ? (
-          <FactColumn
-            icon={Coins}
-            label={on ? t(`${k}.bonusOn`) : t('bonus.program.title')}
-            value={on ? (summary.data ? formatMoney(summary.data.outstanding) : '…') : t('bonus.program.stateOff')}
-            hint={
-              on
-                ? summary.data
-                  ? t(`${k}.bonusHint`, { count: formatNumber(summary.data.customers) })
-                  : null
-                : t(`${k}.bonusOff`)
-            }
-            action={
-              <Button asChild variant="outline" size="sm">
-                <Link to="/promotions/bonus">{t('promotions.attention.open')}</Link>
-              </Button>
-            }
-          />
-        ) : null}
+      <div className="divide-y divide-border/60 @2xl:grid @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0">
+        <FactColumn
+          icon={ShoppingBag}
+          label={t(`${k}.orders`)}
+          value={t('promotions.list.orders', { count: formatNumber(m.orders) })}
+          hint={
+            !m.orders
+              ? null
+              : m.newCustomers
+                ? t(`${k}.newSome`, { count: formatNumber(m.newCustomers) })
+                : t(`${k}.newNone`)
+          }
+        />
+        <FactColumn
+          icon={Banknote}
+          label={t(`${k}.discount`)}
+          value={formatMoney(m.discount)}
+          hint={m.orders && m.revenue != null ? t(`${k}.revenue`, { amount: formatMoney(m.revenue) }) : null}
+        />
       </div>
     </Card>
   );

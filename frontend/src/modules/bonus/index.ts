@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
 import { appToast } from '@/lib/app-toast';
 
@@ -128,12 +128,62 @@ export type CustomerQrScan = {
   }[];
 };
 
-export type BonusSummary = { outstanding: number; customers: number; grantedThisMonth: number };
+/** «Bonus» sahifasi tepasi (server `BonusService.summary`). */
+export type BonusSummary = {
+  outstanding: number;
+  customers: number;
+  grantedThisMonth: number;
+  grantedByKind: Partial<Record<BonusKind, number>>;
+  /** Shu oy yakunlangan va hali ochiq buyurtmalarda. */
+  spentThisMonth: { amount: number; orders: number };
+  burnedThisMonth: number;
+  /** `BONUS_EXPIRING_DAYS` kun ichida yonadigani. */
+  expiringSoon: { amount: number; customers: number };
+};
+
+/** Server bilan bir xil: «30 kunda muddati tugaydi». */
+export const BONUS_EXPIRING_DAYS = 30;
+
+/** Kimda qancha bonus bor (`GET /bonus/customers`). */
+export type BonusCustomerRow = {
+  customerId: string;
+  name: string | null;
+  phone: string;
+  balance: number;
+  lastKind: BonusKind;
+  lastAt: string;
+  nextExpiry: { amount: number; at: string };
+};
+
+/** Xodim bergan sovg'a — hamma mijozlar bo'yicha (`GET /bonus/gifts`). */
+export type GivenGiftRow = Pick<
+  CustomerGiftRow,
+  'id' | 'kind' | 'rewardType' | 'rewardValue' | 'reason' | 'note' | 'givenByName' | 'createdAt' | 'status' | 'usedOrderNumber'
+> & { customerId: string; customerName: string | null; givenByRole: string | null };
+
+type Page<T> = { data: T[]; meta: { total: number; page: number; hasNextPage: boolean } };
+
+/** «Keyingi buyurtmaga 20% chegirma» / «Bonus 50 000 so'm»; pul formati tashqaridan (UI import yo'q). */
+export function giftTitle(
+  g: Pick<CustomerGiftRow, 'kind' | 'rewardType' | 'rewardValue'>,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  money: (value: number) => string,
+): string {
+  if (g.kind === 'bonus') return t('bonus.gift.bonusRow', { value: money(g.rewardValue) });
+  return g.rewardType === 'percent'
+    ? t('bonus.gift.discountPercent', { value: g.rewardValue })
+    : t('bonus.gift.discountAmount', { value: money(g.rewardValue) });
+}
 
 export const bonusApi = {
   program: () => api.get<BonusProgram>('/bonus/program').then((r) => r.data),
   updateProgram: (p: BonusProgramInput) => api.put<BonusProgram>('/bonus/program', p).then((r) => r.data),
   summary: () => api.get<BonusSummary>('/bonus/summary').then((r) => r.data),
+  customers: (search: string, page: number) =>
+    api
+      .get<Page<BonusCustomerRow>>('/bonus/customers', { params: { page, ...(search ? { search } : {}) } })
+      .then((r) => r.data),
+  gifts: (page: number) => api.get<Page<GivenGiftRow>>('/bonus/gifts', { params: { page } }).then((r) => r.data),
   customer: (id: string) => api.get<CustomerBonus>(`/bonus/customers/${id}`).then((r) => r.data),
   give: (id: string, input: GiveGiftInput) =>
     api.post<CustomerBonus>(`/bonus/customers/${id}/gifts`, input).then((r) => r.data),
@@ -145,6 +195,8 @@ const keys = {
   all: ['bonus'] as const,
   program: ['bonus', 'program'] as const,
   summary: ['bonus', 'summary'] as const,
+  customers: (search: string) => ['bonus', 'customers', search] as const,
+  gifts: ['bonus', 'gifts'] as const,
   customer: (id: string) => ['bonus', 'customer', id] as const,
 };
 
@@ -154,6 +206,27 @@ export function useBonusProgram(enabled = true) {
 
 export function useBonusSummary(enabled = true) {
   return useQuery({ queryKey: keys.summary, queryFn: bonusApi.summary, enabled });
+}
+
+const nextPage = <T,>(last: Page<T>) => (last.meta.hasNextPage ? last.meta.page + 1 : undefined);
+
+export function useBonusCustomers(search: string) {
+  return useInfiniteQuery({
+    queryKey: keys.customers(search),
+    queryFn: ({ pageParam }) => bonusApi.customers(search, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: nextPage,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useGivenGifts() {
+  return useInfiniteQuery({
+    queryKey: keys.gifts,
+    queryFn: ({ pageParam }) => bonusApi.gifts(pageParam),
+    initialPageParam: 1,
+    getNextPageParam: nextPage,
+  });
 }
 
 export function useUpdateBonusProgram() {
@@ -184,7 +257,7 @@ export function useGiveGift(customerId: string) {
     mutationFn: (input: GiveGiftInput) => bonusApi.give(customerId, input),
     onSuccess: (view) => {
       qc.setQueryData(keys.customer(customerId), view);
-      void qc.invalidateQueries({ queryKey: keys.summary });
+      void qc.invalidateQueries({ queryKey: keys.all });
     },
     onError: appToast.fromError,
   });
@@ -194,7 +267,10 @@ export function useRevokeGift(customerId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: bonusApi.revoke,
-    onSuccess: (view) => qc.setQueryData(keys.customer(customerId), view),
+    onSuccess: (view) => {
+      qc.setQueryData(keys.customer(customerId), view);
+      void qc.invalidateQueries({ queryKey: keys.gifts });
+    },
     onError: appToast.fromError,
   });
 }

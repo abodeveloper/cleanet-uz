@@ -622,7 +622,16 @@ function marketingNavItems(
   }
   // Aksiyalar — sozlanadigan huquq (`promotions_manage`, default rahbar).
   if (canManagePromotions(role, perms, allowedActions)) {
-    items.push({ to: '/promotions', labelKey: 'nav.promotions', icon: TicketPercent });
+    // Ikki sahifa BIRGA, «SMS» kabi ochiladigan menyu (rahbar 2026-12-24): bonus
+    // ilgari «Aksiyalar» ichidagi kichik tugma orqali ochilardi, topilmasdi.
+    items.push({
+      labelKey: 'nav.promoGroup',
+      icon: TicketPercent,
+      children: [
+        { to: '/promotions', labelKey: 'nav.promotions', icon: TicketPercent, excludeActivePaths: ['/promotions/bonus'] },
+        { to: '/promotions/bonus', labelKey: 'nav.bonus', icon: Coins },
+      ],
+    });
   }
   if (role === 'company_admin') {
     items.push(
