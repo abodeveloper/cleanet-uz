@@ -256,7 +256,6 @@ export const en: TranslationSchema = {
       metric: {
         distance: "Distance",
         moving: "On the road",
-        elsewhere: "The talk was opened in another window, so it ended here.",
         idle: "Engine on, standing",
         idleSub: "vehicle not moving — fuel wasted",
         issues: "Violations",
@@ -18806,6 +18805,7 @@ export const en: TranslationSchema = {
       openCard: "Open to confirm",
       failed: "Could not start the voice talk. Check your internet and try again.",
       end: {
+        elsewhere: "The talk was opened in another window, so it ended here.",
         limit: "Voice talk time is over. Continue by typing.",
         idle: "The talk ended after 3 minutes of silence.",
         lost: "The connection dropped and the talk ended. You can start again.",

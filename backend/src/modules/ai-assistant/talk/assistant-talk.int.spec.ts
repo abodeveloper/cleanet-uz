@@ -193,6 +193,7 @@ describe('ovozli suhbat hisobi', () => {
     expect(b.secondsLeft).toBe(560);
     expect((await rowOf(a.id)).endedAt).not.toBeNull();
     expect((await spent()).usd).toBeCloseTo(0.008, 5);
+    expect(await talk.beat(a.id, {}, me)).toMatchObject({ reason: 'replaced' });
   });
 
   it('jim qolgani yopiladi, uzoq uzilish vaqt bo‘lib yozilmaydi', async () => {
@@ -204,6 +205,10 @@ describe('ovozli suhbat hisobi', () => {
     expect(await talk.sweep()).toBe(1);
     expect((await rowOf(lost.id)).seconds).toBe(150);
     expect((await rowOf(alive.id)).endedAt).toBeNull();
+    // Telefon qulflangan edi — «boshqa oynada ochildi» deyilmaydi.
+    expect(await talk.beat(lost.id, {}, me)).toMatchObject({
+      reason: 'closed',
+    });
   });
 
   it('birovning suhbatiga belgi yuborib bo‘lmaydi', async () => {

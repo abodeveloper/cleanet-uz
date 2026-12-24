@@ -47,8 +47,11 @@ export type TalkTicket = {
 };
 export type TalkBeat = {
   ended: boolean;
-  /** Nega tugadi: `limit` — daqiqa yoki hisob, `closed` — boshqa joyda yopilgan. */
-  reason: 'limit' | 'closed' | null;
+  /**
+   * Nega tugadi: `limit` — daqiqa yoki hisob; `replaced` — boshqa oynada yangisi
+   * ochilgan; `closed` — uzoq jim qolib yopilgan (telefon qulflangan).
+   */
+  reason: 'limit' | 'replaced' | 'closed' | null;
   secondsLeft: number;
 };
 
@@ -172,7 +175,12 @@ export class AssistantTalkService {
         return { left, end: dto.end === true || left <= 0 };
       },
     );
-    if (!state) return { ended: true, reason: 'closed', secondsLeft: 0 };
+    if (!state) {
+      const reason = (await this.replaced(id, personOf(user)))
+        ? 'replaced'
+        : 'closed';
+      return { ended: true, reason, secondsLeft: 0 };
+    }
     if (state.ended) await this.forget(state.row, user.companyId);
     return {
       ended: state.ended,
@@ -322,6 +330,19 @@ export class AssistantTalkService {
       );
     }
     return result;
+  }
+
+  /** Shu suhbatdan keyin o'sha odam yangisini ochganmi. */
+  private async replaced(id: string, user: Person): Promise<boolean> {
+    const rows = await this.dataSource.query<unknown[]>(
+      `SELECT 1 FROM ai_talk_sessions old
+         JOIN ai_talk_sessions fresh
+           ON fresh.company_id = old.company_id AND fresh.user_id = old.user_id
+          AND fresh.started_at > old.started_at
+        WHERE old.id = $1 AND old.company_id = $2 AND old.user_id = $3 LIMIT 1`,
+      [id, user.companyId, user.userId],
+    );
+    return rows.length > 0;
   }
 
   private async usedToday(m: EntityManager, user: Person): Promise<number> {

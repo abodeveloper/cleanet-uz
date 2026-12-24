@@ -52,6 +52,12 @@ type TalkState = {
 /** Hech kim gapirmasa — ochiq qolgan mikrofon pul va maxfiylik xavfi. */
 const IDLE_MS = 3 * 60_000;
 const RECONNECT_TRIES = 2;
+/** Server aytgan sabab → ekrandagi gap. */
+const END_OF = {
+  limit: 'limit',
+  replaced: 'elsewhere',
+  closed: 'lost',
+} as const;
 
 type Session = {
   id: string;
@@ -158,7 +164,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
     try {
       const res = await talkApi.beat(s.id, s.usage);
       if (session !== s) return;
-      if (res.ended) get().stop(res.reason === 'limit' ? 'limit' : 'elsewhere');
+      if (res.ended) get().stop(END_OF[res.reason ?? 'closed']);
       else set({ endsAt: Date.now() + res.secondsLeft * 1000 });
     } catch {
       // Tarmoq uzilgan bo'lsa server o'zi yopadi, keyingi belgi buni aytadi.

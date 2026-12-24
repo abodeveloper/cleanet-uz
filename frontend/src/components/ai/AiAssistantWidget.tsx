@@ -74,6 +74,7 @@ import {
   TALK_STATUS_KEY,
   useTalkStatus,
 } from "@/modules/ai-assistant/talk/use-talk-status";
+import { historyOf } from "@/modules/ai-assistant/ask-history";
 import { savedTtsVoice } from "@/modules/ai-assistant/tts-voice";
 import {
   bindTalkChat,
@@ -115,24 +116,6 @@ function syncComposerHeight(el: HTMLTextAreaElement | null) {
   el.style.height = `${next}px`;
   el.style.overflowY =
     el.scrollHeight > COMPOSER_MAX_HEIGHT ? "auto" : "hidden";
-}
-
-/** Modelga beriladigan suhbat: xatosiz, oxirgi xabarlar. */
-function historyOf(messages: AssistantChatMessage[]) {
-  return (
-    messages
-      .filter((m) => !m.isError && m.text.trim())
-      // Buyurtma suhbati (kim → ism → tafsilot → tuzatish) shuncha xabar bo'ladi.
-      .slice(-12)
-      .map((m) => ({
-        role: m.role,
-        text: m.text,
-        // Javobda tilga olingan buyurtma/mijozlar — «ularga…» savoli uchun.
-        ...(m.links?.length
-          ? { refs: m.links.slice(0, 10).map((l) => l.label.slice(0, 60)) }
-          : {}),
-      }))
-  );
 }
 
 type WidgetMode = "floating" | "page";
@@ -385,6 +368,17 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   ): Promise<TalkAnswer | undefined> => {
     const message = text.trim();
     if (!message || (asking && !byVoice)) return;
+    // HAR savol shu yerda belgilanadi: tugma bilan ketgani ustiga ovozdagisi
+    // tushsa, avvalgisi to'xtatiladi — ikki javob bir-birining holatini buzmasin.
+    const job = deliver(message);
+    inflight.current = job;
+    try {
+      return await job;
+    } finally {
+      if (inflight.current === job) inflight.current = null;
+    }
+  };
+  const deliver = async (message: string): Promise<TalkAnswer> => {
 
     const state = useAssistantUiStore.getState();
     const prior =
@@ -516,13 +510,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       stopRef.current?.abort();
       await inflight.current.catch(() => undefined);
     }
-    const job = send(question.slice(0, 1000), true);
-    inflight.current = job;
-    try {
-      return (await job) ?? { ok: false, error: "empty_question" };
-    } finally {
-      if (inflight.current === job) inflight.current = null;
-    }
+    return (
+      (await send(question.slice(0, 1000), true)) ?? {
+        ok: false,
+        error: "empty_question",
+      }
+    );
   };
   const noteFromTalk = (question: string, reply: string) => {
     appendMessage({ role: "user", text: question });

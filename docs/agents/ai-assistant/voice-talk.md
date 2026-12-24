@@ -18,6 +18,9 @@ Why Gemini Live and not the alternatives:
 - Google sends its events on a data channel that GOOGLE opens (`ondatachannel`), not on ours.
 - Every `function_call` gets exactly ONE `function_result`, also when the person interrupts,
   the limit is reached or the chat is closed; otherwise the model waits forever.
+- An interrupted question must not stay UNANSWERED in the history: the model then answers it
+  instead of the new one (4 of 4 real runs, 2026-12-24). `historyOf` puts `STOPPED_NOTE` there;
+  the same rule covers «To'xtatish» in the text chat.
 - The connection lives in `assistant-talk-store`, outside React: closing the panel or changing
   page does not end the talk. The open chat registers itself with `bindTalkChat`.
 - Thinking level is `minimal`: `low` answered in about 11 s, `minimal` in 3–4 s.

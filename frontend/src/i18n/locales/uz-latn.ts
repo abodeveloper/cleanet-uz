@@ -254,7 +254,6 @@ export const uzLatn = {
       metric: {
         distance: "Yurgan",
         moving: "Yo'lda",
-        elsewhere: "Suhbat boshqa oynada ochilgani uchun bu yerda tugadi.",
         idle: "Dvigatel yoniq turdi",
         idleSub: "mashina joyida — yoqilg‘i bekorga ketgan",
         issues: "Qoida buzilishi",
@@ -18874,6 +18873,7 @@ export const uzLatn = {
       openCard: "Tasdiqlash uchun ochish",
       failed: "Ovozli suhbatga ulanib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.",
       end: {
+        elsewhere: "Suhbat boshqa oynada ochilgani uchun bu yerda tugadi.",
         limit: "Ovozli suhbat vaqti tugadi. Savolingizni yozib davom ettiring.",
         idle: "3 daqiqa jim turilgani uchun suhbat tugatildi.",
         lost: "Aloqa uzildi, suhbat tugadi. Qayta boshlashingiz mumkin.",

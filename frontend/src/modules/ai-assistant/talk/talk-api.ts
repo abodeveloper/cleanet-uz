@@ -13,7 +13,7 @@ export type TalkTicket = {
 };
 export type TalkBeat = {
   ended: boolean;
-  reason: 'limit' | 'closed' | null;
+  reason: 'limit' | 'replaced' | 'closed' | null;
   secondsLeft: number;
 };
 

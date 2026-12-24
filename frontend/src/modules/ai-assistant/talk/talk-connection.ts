@@ -6,6 +6,8 @@ import type { TalkEvent } from './talk-events';
  * kerak emas. Kalit bu yerda yo'q: server bergan qisqa token bilan ulanadi.
  */
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+/** «Ajraldim» xabari kanaldan chiqib ulgurishi uchun. */
+const DETACH_MS = 250;
 const OPEN_TIMEOUT_MS = 15_000;
 /** Google manzili ochiq — to‘liq yig‘ilgan nomzodlar shart emas, uzoq kutilmaydi. */
 const ICE_WAIT_MS = 400;
@@ -43,7 +45,8 @@ export class TalkConnection {
   }
 
   async open(interactionId: string, token: string): Promise<void> {
-    this.dropPeer();
+    await this.dropPeer();
+    if (this.closed) return;
     const pc = new RTCPeerConnection();
     this.pc = pc;
     for (const track of this.mic.getAudioTracks()) pc.addTrack(track, this.mic);
@@ -112,11 +115,19 @@ export class TalkConnection {
     window.setTimeout(() => pc?.close(), 250);
   }
 
-  private dropPeer(): void {
+  /**
+   * Eski ulanish avval AJRATILADI: Google bitta suhbatga bitta mijozni qabul
+   * qiladi va shusiz yangisini «another client is already connected» deb rad
+   * etadi. Suhbatning o'zi tirik qoladi (`complete` emas, `disconnect`).
+   */
+  private async dropPeer(): Promise<void> {
     const old = this.pc;
+    if (!old) return;
+    this.send({ event_type: 'interaction.disconnect' });
     this.pc = null;
     this.out = null;
-    old?.close();
+    await new Promise((r) => window.setTimeout(r, DETACH_MS));
+    old.close();
   }
 
   private meter(stream: MediaStream): AnalyserNode {
