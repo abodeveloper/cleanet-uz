@@ -113,6 +113,10 @@ browser login: [../sms/kabinet-web-login](../sms/kabinet-web-login.md); family:
   a badge.
 - Consent belongs to the PERSON: kept on a number change (promo consent belongs to the number); NOT moved
   on a merge (the kept card asks again).
+- **Version 2 (2026-12-25, owner: «matnni qo'y»):** the policy says that messages and voice sent to the automatic
+  assistant go to an AI service (for example Google), possibly abroad, and that the voice itself is not stored. Everyone
+  is asked once more. Open: a lawyer's review; the bot and Instagram ask for no consent before the AI answers; phone CALL
+  recordings are stored and the policy does not mention them yet.
 - **Policy page** `/tg/<company>/privacy` (`GET customer-app/privacy`, open to a guest): text in code,
   `privacy-policy-text.ts`, with the COMPANY's name and phone (the company owns the data, Cleanet only
   stores it). A text change bumps the version → everyone is asked again. The same-day rewording (2026-12-01, owner: say «aksiyalar haqida xabarnoma», not «SMS»;

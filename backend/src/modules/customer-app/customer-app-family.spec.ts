@@ -1,3 +1,4 @@
+import { PRIVACY_POLICY_VERSION } from './privacy-consent';
 import {
   ForbiddenException,
   NotFoundException,
@@ -33,7 +34,7 @@ describe('Kabinet: oila a‘zosi kartasi', () => {
       }) => (where.id === 'self' && where.telegramChatId === '42' ? 1 : 0),
       // Shaxsiy ma'lumot roziligi — `self` uchun bor (`consented` o'chirsa yo'q).
       findOne: async ({ where }: { where: { id: string } }) =>
-        where.id === 'self' ? { id: 'self', pdConsentVersion: consented ? 1 : null } : null,
+        where.id === 'self' ? { id: 'self', pdConsentVersion: consented ? PRIVACY_POLICY_VERSION : null } : null,
     },
     family: {
       canFollow: async (_co: string, self: string, id: string) =>
