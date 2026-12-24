@@ -393,6 +393,9 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   my_vehicle: ['/tasks'],
   calls_report: ['/follow-ups/telephony'],
   staff_list: ['/users'],
+  day_plan: ['/operations/logistics'],
+  cash_day: ['/finance/closed-days', '/finance/cash-close'],
+  ads_report: ['/reports/marketing'],
 };
 
 const PREFIX_TO_HREF: Record<string, string> = {

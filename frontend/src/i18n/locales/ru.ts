@@ -17819,6 +17819,56 @@ export const ru: TranslationSchema = {
         who: 'Сотрудник, поставивший напоминание',
         when: 'Когда наступает время, указанное AI-помощнику («напомни мне в 15:00 …»)',
       },
+      assistant_report_day_result: {
+        text: 'Отчёт от AI: итог дня',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_plan_today: {
+        text: 'Отчёт от AI: план на сегодня',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_plan_tomorrow: {
+        text: 'Отчёт от AI: план на завтра',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_late_orders: {
+        text: 'Отчёт от AI: просроченные заказы',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_debtors: {
+        text: 'Отчёт от AI: должники',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_staff_cash: {
+        text: 'Отчёт от AI: деньги у сотрудников',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_attendance: {
+        text: 'Отчёт от AI: посещаемость',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_requests: {
+        text: 'Отчёт от AI: обращения',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_my_tasks: {
+        text: 'Отчёт от AI: мои задачи',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_my_pay: {
+        text: 'Отчёт от AI: мой счёт',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
       assistant_reminder_from: {
         text: 'Напоминание от коллеги',
         who: 'Сотрудник, которому поставили напоминание',
@@ -18478,6 +18528,16 @@ export const ru: TranslationSchema = {
     assistant_watch_stays: { title: 'Заказ № {{n}} всё ещё: {{stage}}', body: 'Прошло {{remaining}}, статус не изменился · Клиент: {{customer}} · Ваше наблюдение' },
     assistant_watch_changed: { title: 'Заказ № {{n}}: {{toStage}}', body: 'Прежний статус: {{stage}} · Клиент: {{customer}} · Ваше наблюдение' },
     assistant_reminder: { title: 'Напоминание: {{text}}', body: 'Заказ № {{n}} · Ваше напоминание' },
+    assistant_report_day_result: { title: 'Итог дня: новых заказов {{created}}', body: 'Закрыто: {{closed}} · Выручка: {{revenueSum}} сум · Расход: {{expenseSum}} сум' },
+    assistant_report_plan_today: { title: 'План на сегодня: адресов {{count}}', body: 'Забрать: {{pickups}} · Доставить: {{deliveries}} · Стирка на месте: {{visits}}' },
+    assistant_report_plan_tomorrow: { title: 'План на завтра: адресов {{count}}', body: 'Забрать: {{pickups}} · Доставить: {{deliveries}} · Стирка на месте: {{visits}}' },
+    assistant_report_late_orders: { title: 'Просроченные заказы: {{count}}', body: 'В первую очередь: {{numbers}}' },
+    assistant_report_debtors: { title: 'Должники: {{count}}', body: 'Общий долг: {{debtSum}} сум · Просрочено: {{lateCount}}' },
+    assistant_report_staff_cash: { title: 'Не сдано сотрудниками: {{cashSum}} сум', body: 'Сотрудников: {{count}}' },
+    assistant_report_attendance: { title: 'Посещаемость: пришли {{arrived}}', body: 'Опоздали: {{lateCount}} · Не пришли: {{absent}}' },
+    assistant_report_requests: { title: 'Открытые обращения: {{count}}', body: 'Сделать сейчас: {{due}}' },
+    assistant_report_my_tasks: { title: 'Ваши задачи: {{count}}', body: 'Забрать: {{pickups}} · Доставить: {{deliveries}}' },
+    assistant_report_my_pay: { title: 'Остаток на вашем счёте: {{balanceSum}} сум', body: 'Выдано за период: {{paidSum}} сум · Следующая выплата: {{nextDay}}' },
     assistant_reminder_from: { title: 'Напоминание: {{text}}', body: 'Заказ № {{n}} · Поставил(а): {{actor}}' },
     assistant_staff_message: { title: '{{actor}} отправил(а) сообщение', body: '«{{text}}» · Заказ № {{n}}' },
     assistant_metric_below_money: { title: '{{metric}}: {{value}} сум — меньше {{threshold}} сум', body: 'На {{at}} сегодня · Наблюдение по вашему запросу' },
@@ -18709,6 +18769,9 @@ export const ru: TranslationSchema = {
         done: 'Добавлено в комментарий № {{n}}',
       },
       remindMe: {
+        titleReport: 'Присылать отчёт: {{when}}',
+        reportLive: 'Цифры будут на момент отправки',
+        doneReport: 'Отчёт настроен, первый: {{when}}',
         moveAll: 'Следующие тоже перенесутся на это время',
         titleFor: 'Напоминание для {{name}}: {{when}}',
         titleMove: 'Перенести напоминание: {{when}}',
@@ -18974,6 +19037,19 @@ export const ru: TranslationSchema = {
       textLabel: 'О чём напомнить?',
       textPlaceholder: 'Например: позвонить Сардору',
       whenLabel: 'Когда?',
+      reportRow: 'Отчёт: {{name}}',
+      report: {
+        day_result: 'Итог дня',
+        plan_today: 'План на сегодня',
+        plan_tomorrow: 'План на завтра',
+        late_orders: 'Просроченные заказы',
+        debtors: 'Должники',
+        staff_cash: 'Деньги у сотрудников',
+        attendance: 'Посещаемость',
+        requests: 'Обращения',
+        my_tasks: 'Мои задачи',
+        my_pay: 'Мой счёт',
+      },
       repeatLabel: 'Повторять?',
       repeat: {
         once: 'Один раз',
@@ -19166,6 +19242,14 @@ export const ru: TranslationSchema = {
         customerByPhone: {
           ask: 'Кто клиент +998 ___ и есть ли долг?',
           hint: 'Вместо ___ напишите телефон; в ответе только ***4567.',
+        },
+        actionReport: {
+          ask: 'Присылай каждый день в 19:00 итог дня',
+          hint: 'Цифры берутся в этот момент и приходят сообщением.',
+        },
+        actionMyReport: {
+          ask: 'Присылай каждый день в 8:00 мои задачи',
+          hint: 'Сообщение скажет, сколько у вас задач.',
         },
         myTasks: {
           ask: 'Какие задачи у меня сейчас?',

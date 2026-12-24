@@ -14,6 +14,7 @@ import {
   AssistantReminderService,
   type OpenReminder,
 } from './assistant-reminder.service';
+import { isReportKind } from './report-rules';
 import type { ReachTarget, ReminderRepeat } from './reminder-rules';
 import { AssistantWatchService } from './assistant-watch.service';
 import type { MetricDirection, MetricKey } from './metric-watch-rules';
@@ -150,6 +151,7 @@ export class AssistantAlertsService {
         dueAt,
         orderId: row.orderId,
         requestId: row.requestId,
+        report: isReportKind(row.report) ? row.report : null,
       },
       user,
     );

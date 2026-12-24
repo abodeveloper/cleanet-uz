@@ -147,6 +147,7 @@ describe('AI yordamchi amallari', () => {
     llm as never,
     customers as never,
   );
+  const reports = { build: jest.fn().mockResolvedValue({}) };
   const service = new AssistantActionService(
     config as never,
     new JwtService({}),
@@ -159,6 +160,7 @@ describe('AI yordamchi amallari', () => {
     reminders as never,
     metricWatches as never,
     alerts as never,
+    reports as never,
     notifications as never,
     money as never,
     orderActions as never,

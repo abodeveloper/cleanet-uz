@@ -67,6 +67,7 @@ const TOOL_AREA: Record<string, DataArea> = {
   complaints_open: 'customers',
   promotions_report: 'customers',
   calls_report: 'customers',
+  ads_report: 'customers',
   sms_account: 'customers',
 
   finance_summary: 'money',
@@ -82,6 +83,7 @@ const TOOL_AREA: Record<string, DataArea> = {
   my_pay: 'money',
   my_rates: 'money',
   my_expenses: 'money',
+  cash_day: 'money',
   payroll_balances: 'money',
 
   staff_performance: 'staff',
@@ -97,6 +99,7 @@ const TOOL_AREA: Record<string, DataArea> = {
   vehicle_lookup: 'logistics',
   vehicle_day: 'logistics',
   my_vehicle: 'logistics',
+  day_plan: 'logistics',
 };
 
 /**

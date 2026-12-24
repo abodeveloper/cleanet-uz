@@ -692,6 +692,31 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
+    name: 'day_plan',
+    description:
+      'BIR KUNNING REJASI: shu kunga kelishilgan olib kelish, yetkazish va joyiga borishlar — nechta, qaysi buyurtma, soati, ' +
+      'haydovchisi, qaysi biri hali hech kimga berilmagan. params.workDate YYYY-MM-DD (bo‘sh — bugun; ERTANGI kun ham bo‘ladi). ' +
+      '«Ertaga nechta yetkazish bor», «bugun kimga borish kerak», «dushanbaga nima reja» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
+    name: 'cash_day',
+    description:
+      'KASSA YOPILISHI bir kun bo‘yicha: qaysi kassa yopilgan, kim yopgan, sanalgan pul, farq va sababi; oxirgi 7 kunda ' +
+      'yopilmay qolganlari. params.workDate (bo‘sh — bugun). «Bugun kassa yopildimi», «kecha kassada farq chiqdimi» savollariga. ' +
+      'Bir oylik farqlar — cash_close_history; hozirgi qoldiq — cashboxes_summary.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
+  },
+  {
+    name: 'ads_report',
+    description:
+      'REKLAMALAR natijasi: har reklama (Instagram, Telegram …) nechta murojaat va buyurtma olib keldi, tushumi, sarflangan pul, ' +
+      'bitta buyurtma narxi; reklamasiz kelganlar bilan solishtirish. «Qaysi reklama foyda beryapti», «reklamaga qancha ketdi» ' +
+      'savollariga. Promokod va bonus — promotions_report; kanallar bo‘yicha murojaat — lead_results.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    defaultPeriod: DateRangePeriod.LAST30,
+  },
+  {
     name: 'my_alerts',
     description:
       'Xodimning O‘ZI AI orqali qo‘ygan, hali ochiq ESLATMALAR va KUZATUVLAR (buyurtma kuzatuvi, ' +

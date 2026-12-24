@@ -20,5 +20,7 @@ import { MarketingService } from './marketing.service';
   ],
   controllers: [MarketingController],
   providers: [MarketingService],
+  // AI: «qaysi reklama foyda beryapti» (`ads_report`).
+  exports: [MarketingService],
 })
 export class MarketingModule {}

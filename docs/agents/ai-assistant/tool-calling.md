@@ -142,7 +142,9 @@ pages, so chat and page say the same number.
   `OWN_QUESTIONS` makes a tool mandatory (`needsLiveData`) and is the fallback without a model.
 
 `tools/assistant-team-tools.service.ts` (`isTeamTool`): `order_items` (what is inside an order: size,
-stage, place, who washed), `calls_report` (telephony counts), `staff_list`. `staff_list` reads the
+stage, place, who washed), `calls_report` (telephony counts), `staff_list`, `day_plan` (agreed pickups,
+deliveries and visits of one day, future days too; the same query feeds the «plan» reports), `cash_day`
+(was the cash closed, by whom, difference), `ads_report` (campaign results). `staff_list` reads the
 repository, NOT `UsersService`: importing `UsersModule` closes a cycle through `TelegramBotModule`
 and the server does not start. Guard for any such cycle: `backend/src/app-module-imports.spec.ts`.
 

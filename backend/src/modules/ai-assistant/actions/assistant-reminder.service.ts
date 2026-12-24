@@ -17,6 +17,11 @@ import { NotificationCategory, UserRole } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { AssistantReminder } from '../../../entities/assistant-reminder.entity';
 import { NotificationsService } from '../../notifications/notifications.service';
+import {
+  AssistantReportService,
+  ReportUnavailable,
+} from './assistant-report.service';
+import { isReportKind, type ReportKind } from './report-rules';
 import type { RoutedNotification } from '../../notifications/notification.types';
 
 type DueRow = {
@@ -32,6 +37,8 @@ type DueRow = {
   /** Hamkasb qo'ygan bo'lsa. */
   author_name: string | null;
   author_role: UserRole | null;
+  report: string | null;
+  user_role: UserRole;
   attendance_rules: Parameters<typeof workCalendarOf>[0];
 };
 
@@ -44,6 +51,8 @@ export type OpenReminder = {
   orderNumber: number | null;
   requestId: string | null;
   repeat: ReminderRepeat | null;
+  /** Matn emas, raqam yuboriladi. */
+  report: ReportKind | null;
   /** Men hamkasbimga qo'yganman — kimga. */
   forName: string | null;
   /** Menga hamkasbim qo'ygan — kim (tahrir faqat unda, o'chirish — ikkalasida). */
@@ -82,12 +91,14 @@ export class AssistantReminderService {
     @InjectRepository(AssistantReminder)
     private readonly repo: Repository<AssistantReminder>,
     private readonly notifications: NotificationsService,
+    private readonly reports: AssistantReportService,
   ) {}
 
   async create(
     input: ReminderWrite & {
       orderId?: string | null;
       requestId?: string | null;
+      report?: ReportKind | null;
       /** Hamkasbga; bo'sh — o'ziga. */
       forUserId?: string;
     },
@@ -104,6 +115,7 @@ export class AssistantReminderService {
         text: input.text.slice(0, 300),
         orderId: input.orderId ?? null,
         requestId: input.requestId ?? null,
+        report: input.report ?? null,
         ...repeatColumns({ ...input, repeat: input.repeat ?? null }),
         dueAt: input.dueAt,
         sentAt: null,
@@ -153,6 +165,7 @@ export class AssistantReminderService {
       orderNumber: r.order?.orderNumber ?? null,
       requestId: r.requestId,
       repeat: r.repeat as ReminderRepeat | null,
+      report: isReportKind(r.report) ? r.report : null,
       forName:
         r.createdById === user.userId ? (names.get(r.userId) ?? null) : null,
       fromName:
@@ -238,10 +251,13 @@ export class AssistantReminderService {
   async copyOf(
     id: string,
     user: AuthUser,
-  ): Promise<Pick<AssistantReminder, 'text' | 'orderId' | 'requestId'> | null> {
+  ): Promise<Pick<
+    AssistantReminder,
+    'text' | 'orderId' | 'requestId' | 'report'
+  > | null> {
     return this.repo.findOne({
       where: { id, userId: user.userId, companyId: user.companyId! },
-      select: ['id', 'text', 'orderId', 'requestId'],
+      select: ['id', 'text', 'orderId', 'requestId', 'report'],
     });
   }
 
@@ -271,7 +287,8 @@ export class AssistantReminderService {
            ORDER BY q.due_at
            LIMIT 200
            FOR UPDATE SKIP LOCKED)
-      RETURNING r.id, r.company_id, r.user_id, r.text, r.order_id, r.request_id, r.repeat,
+      RETURNING r.id, r.company_id, r.user_id, r.text, r.order_id, r.request_id, r.repeat, r.report,
+        (SELECT u.role FROM users u WHERE u.id = r.user_id) AS user_role,
         (SELECT u.full_name FROM users u WHERE u.id = r.created_by_id) AS author_name,
         (SELECT u.role FROM users u WHERE u.id = r.created_by_id) AS author_role,
         (SELECT c.attendance_rules FROM companies c WHERE c.id = r.company_id) AS attendance_rules,
@@ -300,7 +317,48 @@ export class AssistantReminderService {
     }
   }
 
+  /**
+   * Raqamli xabar: raqam SHU paytda olinadi. Huquqi endi yo'q yoki ma'lumot
+   * yo'q bo'lsa (davomat o'chirilgan) — jim: har kuni «ma'lumot yo'q» shovqin.
+   */
+  private async notifyReport(row: DueRow, kind: ReportKind): Promise<void> {
+    try {
+      const r = await this.reports.build(kind, {
+        sub: row.user_id,
+        userId: row.user_id,
+        companyId: row.company_id,
+        role: row.user_role,
+        fullName: '',
+      });
+      await this.notifications.deliver(
+        row.company_id,
+        [
+          {
+            recipientId: row.user_id,
+            category: NotificationCategory.SYSTEM,
+            type: 'assistant_reminder',
+            title: r.title,
+            body: r.body,
+            data: {
+              msg: `assistant_report_${kind}`,
+              ...r.data,
+              // `reminderId` yo'q: hisobotni «yana eslat» ning ma'nosi yo'q.
+              url: r.url,
+              ...(row.repeat ? { alertKind: 'reminder', alertId: row.id } : {}),
+            },
+          },
+        ],
+        [],
+        null,
+      );
+    } catch (err) {
+      if (err instanceof ReportUnavailable) return;
+      this.logger.error(`Hisobot yuborilmadi (${row.id})`, err as Error);
+    }
+  }
+
   private async notify(row: DueRow): Promise<void> {
+    if (isReportKind(row.report)) return this.notifyReport(row, row.report);
     const n = row.order_number;
     const by = row.author_name
       ? `${row.author_role ? `${ROLE_LABELS[row.author_role] ?? ''} ` : ''}${row.author_name} qo‘ygan eslatma`.trim()

@@ -307,6 +307,17 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'assistant_reminder',
   // Hamkasb qo'ygan eslatma
   'assistant_reminder_from',
+  // AI yuboradigan hisobot (`REPORT_KINDS`)
+  'assistant_report_day_result',
+  'assistant_report_plan_today',
+  'assistant_report_plan_tomorrow',
+  'assistant_report_late_orders',
+  'assistant_report_debtors',
+  'assistant_report_staff_cash',
+  'assistant_report_attendance',
+  'assistant_report_requests',
+  'assistant_report_my_tasks',
+  'assistant_report_my_pay',
   'assistant_staff_message',
   // Ko'rsatkich kuzatuvi (valyuta so'zi faqat shablonda — pul va son alohida)
   'assistant_metric_below_money',

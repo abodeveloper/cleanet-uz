@@ -262,6 +262,25 @@ unnoticed. Guards: `actions/reminder-rules.spec.ts`, `actions/assistant-reminder
   later stages included, because a company without a warehouse skips some. A cancelled order also
   notifies: the awaited stage will never come. Different stages of one order are separate watches.
 
+## Reports that arrive by themselves (2026-12-24)
+
+«har kuni soat 19 da bugungi tushumni yubor»: `assistant_reminders.report` holds a `REPORT_KINDS` key;
+rules in `actions/report-rules.ts`, numbers in `AssistantReportService`. Same row, list, card, repeat,
+postpone and stop button as a reminder.
+
+- **Numbers are read at the moment of sending, without the model**, from the screen services.
+  Rejected: letting the model write the message — a paid call per person per day and it may invent a
+  number nobody checks. The list of kinds is closed; an unknown subject is refused with the list of
+  what this person can get.
+- **The role is checked twice:** at the proposal and at sending, with the CURRENT role from the
+  database (`REPORT_ROLES`). Money in the day result goes to the owner only (`HEALTH_AREAS_BY_ROLE`).
+- The proposal builds the report once: if it cannot exist (attendance is off) the reason is said
+  instead of a card. At sending `ReportUnavailable` is silent.
+- A plain question («bugungi tushumni ayt») is not a report: a repeat, or a time together with
+  «yubor», is required. A condition («1 mln dan kam bo'lsa ayt») stays a metric watch.
+- Messages are `assistant_report_*` templates in the four locales; sums come raw and are grouped in
+  `render-notification.ts`.
+
 ## Own reminders and watches: view and delete (2026-11-15)
 
 Two places: the «Eslatmalar» list (below) and the chat: tool `my_alerts` («qanday eslatmalarim bor?», every employee) and

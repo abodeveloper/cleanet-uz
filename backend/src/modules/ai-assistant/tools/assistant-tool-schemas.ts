@@ -169,6 +169,8 @@ const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   promotions_report: ['period'],
   order_items: ['orderRef'],
   staff_list: ['staffSearch'],
+  day_plan: ['workDate'],
+  cash_day: ['workDate'],
   audit_search: ['auditArea', 'staffSearch', 'period', 'dateFrom', 'dateTo'],
 };
 

@@ -305,6 +305,12 @@ ${message.trim()}
 
     const rules: Array<[RegExp, AssistantDataToolName[]]> = [
       ...OWN_QUESTIONS,
+      [
+        /(bugun|ertaga|indinga)\S*.{0,30}(olib k|yetkaz|reja|bor(ish|amiz))|ertangi reja/,
+        ['day_plan'],
+      ],
+      [/kassa\S*.{0,20}(yopil|yopdi)|kassada farq/, ['cash_day']],
+      [/reklama/, ['ads_report']],
       [VEHICLE_LIVE_QUESTION, ['vehicle_lookup']],
       [NEAREST_DRIVER_QUESTION, ['nearest_free_drivers']],
       [DRIVERS_LIVE_QUESTION, ['drivers_live']],

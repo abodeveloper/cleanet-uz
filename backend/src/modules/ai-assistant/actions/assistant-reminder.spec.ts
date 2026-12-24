@@ -19,6 +19,7 @@ describe('shaxsiy eslatma', () => {
       db as never,
       {} as never,
       notifications as never,
+      {} as never,
     );
     return { svc, notifications };
   };

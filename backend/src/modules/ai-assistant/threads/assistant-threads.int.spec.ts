@@ -59,6 +59,7 @@ beforeAll(async () => {
       ds,
       ds.getRepository(AssistantReminder),
       {} as never,
+      {} as never,
     ),
     none as never,
     none as never,

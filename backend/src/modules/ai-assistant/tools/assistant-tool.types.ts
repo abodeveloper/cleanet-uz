@@ -83,7 +83,10 @@ export type AssistantDataToolName =
   | 'my_vehicle'
   | 'order_items'
   | 'calls_report'
-  | 'staff_list';
+  | 'staff_list'
+  | 'day_plan'
+  | 'cash_day'
+  | 'ads_report';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;

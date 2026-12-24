@@ -17811,6 +17811,56 @@ export const en: TranslationSchema = {
         who: 'The employee who set the reminder',
         when: 'When the time asked of the AI assistant («remind me at 15:00 …») comes',
       },
+      assistant_report_day_result: {
+        text: 'Report sent by AI: day result',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_plan_today: {
+        text: 'Report sent by AI: plan for today',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_plan_tomorrow: {
+        text: 'Report sent by AI: plan for tomorrow',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_late_orders: {
+        text: 'Report sent by AI: late orders',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_debtors: {
+        text: 'Report sent by AI: debtors',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_staff_cash: {
+        text: 'Report sent by AI: cash held by staff',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_attendance: {
+        text: 'Report sent by AI: attendance',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_requests: {
+        text: 'Report sent by AI: requests',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_my_tasks: {
+        text: 'Report sent by AI: my jobs',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_my_pay: {
+        text: 'Report sent by AI: my balance',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
       assistant_reminder_from: {
         text: 'Reminder from a colleague',
         who: 'The employee the reminder was set for',
@@ -18470,6 +18520,16 @@ export const en: TranslationSchema = {
     assistant_watch_stays: { title: 'Order № {{n}} still: {{stage}}', body: '{{remaining}} passed, status unchanged · Customer: {{customer}} · Your watch' },
     assistant_watch_changed: { title: 'Order № {{n}}: {{toStage}}', body: 'Previous status: {{stage}} · Customer: {{customer}} · Your watch' },
     assistant_reminder: { title: 'Reminder: {{text}}', body: 'Order № {{n}} · Your reminder' },
+    assistant_report_day_result: { title: 'Today: {{created}} new orders', body: 'Closed: {{closed}} · Revenue: {{revenueSum}} sum · Expenses: {{expenseSum}} sum' },
+    assistant_report_plan_today: { title: 'Plan for today: {{count}} addresses', body: 'Pickups: {{pickups}} · Deliveries: {{deliveries}} · On-site washes: {{visits}}' },
+    assistant_report_plan_tomorrow: { title: 'Plan for tomorrow: {{count}} addresses', body: 'Pickups: {{pickups}} · Deliveries: {{deliveries}} · On-site washes: {{visits}}' },
+    assistant_report_late_orders: { title: 'Late orders: {{count}}', body: 'First in line: {{numbers}}' },
+    assistant_report_debtors: { title: 'Debtors: {{count}} customers', body: 'Total debt: {{debtSum}} sum · Overdue: {{lateCount}}' },
+    assistant_report_staff_cash: { title: 'Cash not handed over by staff: {{cashSum}} sum', body: 'Staff: {{count}}' },
+    assistant_report_attendance: { title: 'Attendance: {{arrived}} arrived', body: 'Late: {{lateCount}} · Absent: {{absent}}' },
+    assistant_report_requests: { title: 'Open requests: {{count}}', body: 'To do now: {{due}}' },
+    assistant_report_my_tasks: { title: 'Your jobs: {{count}}', body: 'Pickups: {{pickups}} · Deliveries: {{deliveries}}' },
+    assistant_report_my_pay: { title: 'Your balance: {{balanceSum}} sum', body: 'Paid in this period: {{paidSum}} sum · Next payday: {{nextDay}}' },
     assistant_reminder_from: { title: 'Reminder: {{text}}', body: 'Order № {{n}} · Reminder from {{actor}}' },
     assistant_staff_message: { title: '{{actor}} sent a message', body: '“{{text}}” · Order № {{n}}' },
     assistant_metric_below_money: { title: '{{metric}}: {{value}} UZS — below {{threshold}} UZS', body: 'As of {{at}} today · Watch you requested' },
@@ -18701,6 +18761,9 @@ export const en: TranslationSchema = {
         done: 'Added to order № {{n}} note',
       },
       remindMe: {
+        titleReport: 'Send a report: {{when}}',
+        reportLive: 'The numbers are taken at the moment of sending',
+        doneReport: 'Report is set, the first one: {{when}}',
         moveAll: 'The following ones move to this time too',
         titleFor: 'Reminder for {{name}}: {{when}}',
         titleMove: 'Move reminder: {{when}}',
@@ -18966,6 +19029,19 @@ export const en: TranslationSchema = {
       textLabel: 'What should I remind you about?',
       textPlaceholder: 'For example: call Sardor',
       whenLabel: 'When?',
+      reportRow: 'Report: {{name}}',
+      report: {
+        day_result: 'Day result',
+        plan_today: 'Plan for today',
+        plan_tomorrow: 'Plan for tomorrow',
+        late_orders: 'Late orders',
+        debtors: 'Debtors',
+        staff_cash: 'Cash held by staff',
+        attendance: 'Attendance',
+        requests: 'Requests',
+        my_tasks: 'My jobs',
+        my_pay: 'My balance',
+      },
       repeatLabel: 'Repeat?',
       repeat: {
         once: 'Once',
@@ -19158,6 +19234,14 @@ export const en: TranslationSchema = {
         customerByPhone: {
           ask: 'Who is the customer at +998 ___, and do they have debt?',
           hint: 'Replace ___ with the phone; the answer shows only ***4567.',
+        },
+        actionReport: {
+          ask: 'Send me the day results every day at 19:00',
+          hint: 'The numbers are taken at that moment and arrive as a message.',
+        },
+        actionMyReport: {
+          ask: 'Send me my jobs every day at 8:00',
+          hint: 'A message tells you how many jobs you have.',
         },
         myTasks: {
           ask: 'What jobs do I have right now?',

@@ -17879,6 +17879,56 @@ export const uzLatn = {
         who: 'Eslatmani qo‘ygan xodimning o‘zi',
         when: 'AI yordamchiga «menga soat 15:00 da eslat: …» deyilgan va vaqti kelganda',
       },
+      assistant_report_day_result: {
+        text: 'AI yuboradigan hisobot: kunlik natija',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_plan_today: {
+        text: 'AI yuboradigan hisobot: bugungi reja',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_plan_tomorrow: {
+        text: 'AI yuboradigan hisobot: ertangi reja',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_late_orders: {
+        text: 'AI yuboradigan hisobot: kechikkan buyurtmalar',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_debtors: {
+        text: 'AI yuboradigan hisobot: qarzdorlar',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_staff_cash: {
+        text: 'AI yuboradigan hisobot: xodimlar qo‘lidagi pul',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_attendance: {
+        text: 'AI yuboradigan hisobot: davomat',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_requests: {
+        text: 'AI yuboradigan hisobot: murojaatlar',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_my_tasks: {
+        text: 'AI yuboradigan hisobot: mening ishlarim',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_my_pay: {
+        text: 'AI yuboradigan hisobot: mening hisobim',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
       assistant_reminder_from: {
         text: 'Hamkasb qo‘ygan eslatma',
         who: 'Eslatma kimga qo‘yilgan bo‘lsa — o‘sha xodim',
@@ -18538,6 +18588,16 @@ export const uzLatn = {
     assistant_watch_stays: { title: 'Buyurtma № {{n}} hali ham: {{stage}}', body: '{{remaining}} o‘tdi, holati o‘zgarmadi · Mijoz: {{customer}} · Siz so‘ragan kuzatuv' },
     assistant_watch_changed: { title: 'Buyurtma № {{n}}: {{toStage}}', body: 'Avvalgi holati: {{stage}} · Mijoz: {{customer}} · Siz so‘ragan kuzatuv' },
     assistant_reminder: { title: 'Eslatma: {{text}}', body: 'Buyurtma № {{n}} · Siz qo‘ygan eslatma' },
+    assistant_report_day_result: { title: 'Bugungi natija: {{created}} ta yangi buyurtma', body: 'Yopilgan: {{closed}} ta · Tushum: {{revenueSum}} so‘m · Chiqim: {{expenseSum}} so‘m' },
+    assistant_report_plan_today: { title: 'Bugungi reja: {{count}} ta manzil', body: 'Olib kelish: {{pickups}} ta · Yetkazish: {{deliveries}} ta · Joyida yuvish: {{visits}} ta' },
+    assistant_report_plan_tomorrow: { title: 'Ertangi reja: {{count}} ta manzil', body: 'Olib kelish: {{pickups}} ta · Yetkazish: {{deliveries}} ta · Joyida yuvish: {{visits}} ta' },
+    assistant_report_late_orders: { title: 'Kechikkan buyurtmalar: {{count}} ta', body: 'Birinchi navbatda: {{numbers}}' },
+    assistant_report_debtors: { title: 'Qarzdorlar: {{count}} ta mijoz', body: 'Jami qarz: {{debtSum}} so‘m · Muddati o‘tgan: {{lateCount}} ta' },
+    assistant_report_staff_cash: { title: 'Xodimlar qo‘lida topshirilmagan pul: {{cashSum}} so‘m', body: 'Xodimlar soni: {{count}} ta' },
+    assistant_report_attendance: { title: 'Davomat: {{arrived}} kishi keldi', body: 'Kechikkan: {{lateCount}} kishi · Kelmagan: {{absent}} kishi' },
+    assistant_report_requests: { title: 'Ochiq murojaatlar: {{count}} ta', body: 'Hozir qilinadigani: {{due}} ta' },
+    assistant_report_my_tasks: { title: 'Sizdagi ishlar: {{count}} ta', body: 'Olib kelish: {{pickups}} ta · Yetkazish: {{deliveries}} ta' },
+    assistant_report_my_pay: { title: 'Hisobingizdagi qoldiq: {{balanceSum}} so‘m', body: 'Shu davrda berilgan: {{paidSum}} so‘m · Keyingi to‘lov kuni: {{nextDay}}' },
     assistant_reminder_from: { title: 'Eslatma: {{text}}', body: 'Buyurtma № {{n}} · {{actor}} qo‘ygan eslatma' },
     assistant_staff_message: { title: '{{actor}} xabar yubordi', body: '«{{text}}» · Buyurtma № {{n}}' },
     assistant_metric_below_money: { title: '{{metric}}: {{value}} so‘m — {{threshold}} so‘mdan kam', body: 'Bugun {{at}} holatiga · Siz so‘ragan kuzatuv' },
@@ -18769,6 +18829,9 @@ export const uzLatn = {
         done: '№ {{n}} izohiga qo‘shildi',
       },
       remindMe: {
+        titleReport: 'Hisobot yuborish: {{when}}',
+        reportLive: 'Raqam yuborilgan paytdagi bo‘ladi',
+        doneReport: 'Hisobot qo‘yildi, birinchisi {{when}}',
         moveAll: 'Keyingilari ham shu vaqtga o‘tadi',
         titleFor: '{{name}} uchun eslatma: {{when}}',
         titleMove: 'Eslatmani surish: {{when}}',
@@ -19034,6 +19097,19 @@ export const uzLatn = {
       textLabel: 'Nimani eslatay?',
       textPlaceholder: 'Masalan: Sardorga qo‘ng‘iroq qilish',
       whenLabel: 'Qachon?',
+      reportRow: 'Hisobot: {{name}}',
+      report: {
+        day_result: 'Kunlik natija',
+        plan_today: 'Bugungi reja',
+        plan_tomorrow: 'Ertangi reja',
+        late_orders: 'Kechikkan buyurtmalar',
+        debtors: 'Qarzdorlar',
+        staff_cash: 'Xodimlar qo‘lidagi pul',
+        attendance: 'Davomat',
+        requests: 'Murojaatlar',
+        my_tasks: 'Mening ishlarim',
+        my_pay: 'Mening hisobim',
+      },
       repeatLabel: 'Takrorlansinmi?',
       repeat: {
         once: 'Bir marta',
@@ -19226,6 +19302,14 @@ export const uzLatn = {
         customerByPhone: {
           ask: '+998 ___ raqamli mijoz kim, qarzi bormi?',
           hint: '___ o‘rniga telefonni yozing; javobda faqat ***4567 ko‘rinadi.',
+        },
+        actionReport: {
+          ask: 'Har kuni soat 19 da bugungi natijani yubor',
+          hint: 'Raqam shu paytda olinadi va xabar bo‘lib keladi.',
+        },
+        actionMyReport: {
+          ask: 'Har kuni soat 8 da ishlarimni yubor',
+          hint: 'Sizda nechta ish borligi xabar bo‘lib keladi.',
         },
         myTasks: {
           ask: 'Hozir qaysi ishlarim bor?',

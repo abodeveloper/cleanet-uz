@@ -70,6 +70,8 @@ import { ReadinessModule } from '../readiness/readiness.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { ServicesModule } from '../services/services.module';
 import { IncentivesModule } from '../incentives/incentives.module';
+import { MarketingModule } from '../marketing/marketing.module';
+import { AssistantReportService } from './actions/assistant-report.service';
 import { TelephonyModule } from '../telephony/telephony.module';
 import { AssistantOwnToolsService } from './tools/assistant-own-tools.service';
 import { AssistantTeamToolsService } from './tools/assistant-team-tools.service';
@@ -115,6 +117,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     ServicesModule,
     IncentivesModule,
     TelephonyModule,
+    MarketingModule,
     SmsModule,
     SmsBalanceModule,
     PromotionsModule,
@@ -188,6 +191,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantWatchService,
     AssistantAlertsService,
     AssistantReminderService,
+    AssistantReportService,
     AssistantMetricWatchService,
     AssistantThreadsService,
     AssistantTalkService,

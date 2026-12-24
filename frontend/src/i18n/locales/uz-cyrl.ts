@@ -17845,6 +17845,56 @@ export const uzCyrl: TranslationSchema = {
         who: 'Эслатмани қўйган ходимнинг ўзи',
         when: 'AI ёрдамчига «менга соат 15:00 да эслат: …» дейилган ва вақти келганда',
       },
+      assistant_report_day_result: {
+        text: 'AI юборадиган ҳисобот: кунлик натижа',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_plan_today: {
+        text: 'AI юборадиган ҳисобот: бугунги режа',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_plan_tomorrow: {
+        text: 'AI юборадиган ҳисобот: эртанги режа',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_late_orders: {
+        text: 'AI юборадиган ҳисобот: кечиккан буюртмалар',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_debtors: {
+        text: 'AI юборадиган ҳисобот: қарздорлар',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_staff_cash: {
+        text: 'AI юборадиган ҳисобот: ходимлар қўлидаги пул',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_attendance: {
+        text: 'AI юборадиган ҳисобот: давомат',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_requests: {
+        text: 'AI юборадиган ҳисобот: мурожаатлар',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_my_tasks: {
+        text: 'AI юборадиган ҳисобот: менинг ишларим',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_my_pay: {
+        text: 'AI юборадиган ҳисобот: менинг ҳисобим',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
       assistant_reminder_from: {
         text: 'Ҳамкасб қўйган эслатма',
         who: 'Эслатма кимга қўйилган бўлса — ўша ходим',
@@ -18504,6 +18554,16 @@ export const uzCyrl: TranslationSchema = {
     assistant_watch_stays: { title: 'Буюртма № {{n}} ҳали ҳам: {{stage}}', body: '{{remaining}} ўтди, ҳолати ўзгармади · Мижоз: {{customer}} · Сиз сўраган кузатув' },
     assistant_watch_changed: { title: 'Буюртма № {{n}}: {{toStage}}', body: 'Аввалги ҳолати: {{stage}} · Мижоз: {{customer}} · Сиз сўраган кузатув' },
     assistant_reminder: { title: 'Эслатма: {{text}}', body: 'Буюртма № {{n}} · Сиз қўйган эслатма' },
+    assistant_report_day_result: { title: 'Бугунги натижа: {{created}} та янги буюртма', body: 'Ёпилган: {{closed}} та · Тушум: {{revenueSum}} сўм · Чиқим: {{expenseSum}} сўм' },
+    assistant_report_plan_today: { title: 'Бугунги режа: {{count}} та манзил', body: 'Олиб келиш: {{pickups}} та · Етказиш: {{deliveries}} та · Жойида ювиш: {{visits}} та' },
+    assistant_report_plan_tomorrow: { title: 'Эртанги режа: {{count}} та манзил', body: 'Олиб келиш: {{pickups}} та · Етказиш: {{deliveries}} та · Жойида ювиш: {{visits}} та' },
+    assistant_report_late_orders: { title: 'Кечиккан буюртмалар: {{count}} та', body: 'Биринчи навбатда: {{numbers}}' },
+    assistant_report_debtors: { title: 'Қарздорлар: {{count}} та мижоз', body: 'Жами қарз: {{debtSum}} сўм · Муддати ўтган: {{lateCount}} та' },
+    assistant_report_staff_cash: { title: 'Ходимлар қўлида топширилмаган пул: {{cashSum}} сўм', body: 'Ходимлар сони: {{count}} та' },
+    assistant_report_attendance: { title: 'Давомат: {{arrived}} киши келди', body: 'Кечиккан: {{lateCount}} киши · Келмаган: {{absent}} киши' },
+    assistant_report_requests: { title: 'Очиқ мурожаатлар: {{count}} та', body: 'Ҳозир қилинадигани: {{due}} та' },
+    assistant_report_my_tasks: { title: 'Сиздаги ишлар: {{count}} та', body: 'Олиб келиш: {{pickups}} та · Етказиш: {{deliveries}} та' },
+    assistant_report_my_pay: { title: 'Ҳисобингиздаги қолдиқ: {{balanceSum}} сўм', body: 'Шу даврда берилган: {{paidSum}} сўм · Кейинги тўлов куни: {{nextDay}}' },
     assistant_reminder_from: { title: 'Эслатма: {{text}}', body: 'Буюртма № {{n}} · {{actor}} қўйган эслатма' },
     assistant_staff_message: { title: '{{actor}} хабар юборди', body: '«{{text}}» · Буюртма № {{n}}' },
     assistant_metric_below_money: { title: '{{metric}}: {{value}} сўм — {{threshold}} сўмдан кам', body: 'Бугун {{at}} ҳолатига · Сиз сўраган кузатув' },
@@ -18735,6 +18795,9 @@ export const uzCyrl: TranslationSchema = {
         done: '№ {{n}} изоҳига қўшилди',
       },
       remindMe: {
+        titleReport: 'Ҳисобот юбориш: {{when}}',
+        reportLive: 'Рақам юборилган пайтдаги бўлади',
+        doneReport: 'Ҳисобот қўйилди, биринчиси {{when}}',
         moveAll: 'Кейингилари ҳам шу вақтга ўтади',
         titleFor: '{{name}} учун эслатма: {{when}}',
         titleMove: 'Эслатмани суриш: {{when}}',
@@ -19000,6 +19063,19 @@ export const uzCyrl: TranslationSchema = {
       textLabel: 'Нимани эслатай?',
       textPlaceholder: 'Масалан: Сардорга қўнғироқ қилиш',
       whenLabel: 'Қачон?',
+      reportRow: 'Ҳисобот: {{name}}',
+      report: {
+        day_result: 'Кунлик натижа',
+        plan_today: 'Бугунги режа',
+        plan_tomorrow: 'Эртанги режа',
+        late_orders: 'Кечиккан буюртмалар',
+        debtors: 'Қарздорлар',
+        staff_cash: 'Ходимлар қўлидаги пул',
+        attendance: 'Давомат',
+        requests: 'Мурожаатлар',
+        my_tasks: 'Менинг ишларим',
+        my_pay: 'Менинг ҳисобим',
+      },
       repeatLabel: 'Такрорлансинми?',
       repeat: {
         once: 'Бир марта',
@@ -19192,6 +19268,14 @@ export const uzCyrl: TranslationSchema = {
         customerByPhone: {
           ask: '+998 ___ рақамли мижоз ким, қарзи борми?',
           hint: '___ ўрнига телефонни ёзинг; жавобда фақат ***4567 кўринади.',
+        },
+        actionReport: {
+          ask: 'Ҳар куни соат 19 да бугунги натижани юбор',
+          hint: 'Рақам шу пайтда олинади ва хабар бўлиб келади.',
+        },
+        actionMyReport: {
+          ask: 'Ҳар куни соат 8 да ишларимни юбор',
+          hint: 'Сизда нечта иш борлиги хабар бўлиб келади.',
         },
         myTasks: {
           ask: 'Ҳозир қайси ишларим бор?',
