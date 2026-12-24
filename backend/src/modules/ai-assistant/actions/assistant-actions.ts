@@ -8,7 +8,7 @@ import {
   ExpenseCategory,
   UserRole,
 } from '../../../common/enums';
-import { foldText } from './action-text.util';
+import { foldText, isQuestionLike } from './action-text.util';
 import {
   isMoveRequest,
   parseReach,
@@ -18,6 +18,7 @@ import {
   type ReminderRepeat,
 } from './reminder-rules';
 import { parseReportRequest, REPORT_UZ, type ReportKind } from './report-rules';
+import { LEG_UZ, parseReschedule, type OrderLeg } from './schedule-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import {
@@ -56,6 +57,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'send_pay_link',
   'create_order_draft',
   'cancel_order',
+  'reschedule_order',
 ] as const;
 
 /** Pul amallari — rahbar o'chirgichi, bir martalik karta, modelsiz summa. */
@@ -160,6 +162,12 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.MANAGER,
     UserRole.OPERATOR,
   ],
+  // Vaqtni ko'chirish — ekrandagi `admin-details` va `delivery-driver` rollari.
+  reschedule_order: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+  ],
   // Buyurtmani bekor qilish — ekrandagi `POST :id/cancel` rollari bilan bir xil.
   cancel_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
 };
@@ -209,7 +217,7 @@ export const WATCH_INTENT =
 
 /** Haydovchi biriktirish — raqam + niyat aniq bo‘lsa model shart emas. */
 export const ASSIGN_DRIVER_INTENT =
-  /biriktir(?!il|gan)|tayinla(?!n|gan)|haydovchi\S*\s+(\S+\s+){0,3}(qo[‘'`’]?y|ber|yubor)(ing|gin|ib ber)?(?![\p{L}‘'`’])|assign(ing)? (a )?driver|назнач\S*.{0,30}водител/iu;
+  /biriktir(?!il|gan)|tayinla(?!n|gan)|haydovchi\S*\s+(\S+\s+){0,3}(qo[‘'`’]?y|ber|yubor)(ing|gin|ib ber)?(?![\p{L}‘'`’])|(yetkazish|olib kelish|olib ketish)\S*\s+(\S+\s+){0,2}\S+(ga|ka|qa)\s+(ber|topshir)(?!il|gan)|[#№]\s*\d+\s*(ni|buyurtmani)\s+(\S+\s+)?\S+(ga|ka|qa)\s+(ber|topshir)(?!il|gan)|assign(ing)? (a )?driver|назнач\S*.{0,30}водител/iu;
 
 /**
  * Amal so‘ralgan savol. Faqat shunda taklif bosqichi ishlaydi: oddiy savolga
@@ -230,7 +238,9 @@ export function isActionRequest(message: string): boolean {
   if (
     parseReportRequest(message) !== null ||
     isMoveRequest(message) ||
-    (extractOrderRef(message) && parseReach(message))
+    (extractOrderRef(message) &&
+      (parseReach(message) ||
+        (parseReschedule(message) && !isQuestionLike(message))))
   ) {
     return true;
   }
@@ -276,6 +286,18 @@ export type AssignDriverParams = {
   orderNumber: number;
   driverId: string;
   driverName: string;
+  /** Qaysi bosqichga; yo'q — olib kelish (eski karta). */
+  leg?: OrderLeg;
+};
+
+export type RescheduleOrderParams = {
+  orderId: string;
+  orderNumber: number;
+  customerName: string | null;
+  leg: OrderLeg;
+  window: { at: string; end: string | null; kind: TimeWindowKind };
+  /** Hozirgi kelishuv; `null` — vaqti yo'q edi. */
+  before: RescheduleOrderParams['window'] | null;
 };
 
 export type AddOrderNoteParams = {
@@ -464,6 +486,12 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'reschedule_order';
+      params: RescheduleOrderParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'add_order_note';
       params: AddOrderNoteParams;
       expiresAt: string;
@@ -541,6 +569,13 @@ export type AssistantActionResult =
       type: 'assign_driver';
       orderNumber: number;
       driverName: string;
+    }
+  | {
+      ok: true;
+      type: 'reschedule_order';
+      orderNumber: number;
+      leg: OrderLeg;
+      window: RescheduleOrderParams['window'];
     }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
   | {
@@ -633,6 +668,8 @@ export function describeResultUz(r: AssistantActionResult): string {
       return `№ ${r.orderNumber} kuzatuvga olindi`;
     case 'assign_driver':
       return `№ ${r.orderNumber} ga ${r.driverName} biriktirildi`;
+    case 'reschedule_order':
+      return `№ ${r.orderNumber} ${LEG_UZ[r.leg]} vaqti: ${windowUz(r.window)}`;
     case 'add_order_note':
       return `№ ${r.orderNumber} izohiga yozildi`;
     case 'remind_me':
@@ -845,6 +882,17 @@ export function tashkentWhen(iso: string, now = new Date()): string {
   return `${t.getUTCDate()}-${months[t.getUTCMonth()]} ${hm}`;
 }
 
+/** Kelishilgan vaqt — ekrandagi so'zlar bilan («Ertaga, 14:00–17:00»). */
+function windowUz(w: RescheduleOrderParams['window']): string {
+  return (
+    timeWindowLabel({
+      at: new Date(w.at),
+      end: w.end ? new Date(w.end) : null,
+      kind: w.kind,
+    }) ?? ''
+  );
+}
+
 /** «85 000 so'm» — modelga AYNAN shu ko'rinishda (u raqamni qayta yozmasin). */
 function som(n: number): string {
   return `${Math.round(n)
@@ -866,7 +914,11 @@ export function describeProposalUz(a: AssistantActionProposal): string {
       .join(', ')}) — ${tashkentWhen(a.params.scheduledAt)}`;
   }
   if (a.type === 'assign_driver') {
-    return `№ ${a.params.orderNumber} buyurtmaga haydovchi biriktirish: ${a.params.driverName}`;
+    return `№ ${a.params.orderNumber} ${LEG_UZ[a.params.leg ?? 'pickup']}iga biriktirish: ${a.params.driverName}`;
+  }
+  if (a.type === 'reschedule_order') {
+    const p = a.params;
+    return `№ ${p.orderNumber}${p.customerName ? ` (${p.customerName})` : ''} ${LEG_UZ[p.leg]} vaqti: ${p.before ? windowUz(p.before) : 'belgilanmagan'} → ${windowUz(p.window)}. Mijozga va biriktirilgan xodimga xabar boradi`;
   }
   if (a.type === 'add_order_note') {
     return `№ ${a.params.orderNumber} buyurtma izohiga qo‘shish: «${a.params.note}»`;

@@ -11,6 +11,7 @@ import { Repository } from 'typeorm';
 import { getJwtSecret } from '../../../config/jwt.config';
 import {
   OrderFulfillmentMode,
+  OrderLogisticsMode,
   OrderLifecycleStatus,
 } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
@@ -23,7 +24,6 @@ import { CompanyPermissionsService } from '../../../common/services/company-perm
 import { Order } from '../../../entities/order.entity';
 import { FollowUpsService } from '../../follow-ups/follow-ups.service';
 import { OrdersService } from '../../orders/orders.service';
-import { OrderIntakeService } from '../../orders/order-intake.service';
 import { AssistantWatchService } from './assistant-watch.service';
 import type { GeminiTurn } from '../gemini.client';
 import { LlmClient } from '../llm/llm.client';
@@ -65,6 +65,7 @@ import {
   type SendPayLinkParams,
   type CreateOrderDraftParams,
   type CancelOrderParams,
+  type RescheduleOrderParams,
   isMoneyAction,
 } from './assistant-actions';
 import { AssistantMoneyActionsService } from './assistant-money-actions.service';
@@ -89,7 +90,7 @@ import {
   customerLabel,
 } from './assistant-customer-finder.service';
 import { nameTokens } from './order-action-rules';
-import { parseWhen } from './action-when';
+import { parseWhen, readEither } from './action-when';
 import {
   hasReached,
   isMoveRequest,
@@ -107,6 +108,11 @@ import {
   REPORT_UZ,
   type ReportRequest,
 } from './report-rules';
+import {
+  AssistantScheduleActionsService,
+  LEG_ROLE,
+} from './assistant-schedule-actions.service';
+import { legOf, LEG_UZ, legWord, parseReschedule } from './schedule-rules';
 import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
 import { AssistantReminderService } from './assistant-reminder.service';
 import {
@@ -156,7 +162,8 @@ type ActionParams =
   | ReceiveDebtParams
   | SendPayLinkParams
   | CreateOrderDraftParams
-  | CancelOrderParams;
+  | CancelOrderParams
+  | RescheduleOrderParams;
 
 type Candidates = {
   orders: Array<{ id: string; orderNumber: number }>;
@@ -188,6 +195,7 @@ const ASSISTANT_MANAGER_GATE: Partial<
   add_order_note: [COMPANY_ACTIONS.MANAGER_ORDERS],
   // To'lov havolasi — ekrandagi `click/checkout` bilan bir menejer huquqi.
   send_pay_link: [COMPANY_ACTIONS.MANAGER_ORDERS],
+  reschedule_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
   // Buyurtma ochish — `POST /orders` to'sig'i VA qabul oynasiniki
   // (`operator-call`): AI yangi mijozni ham shu yo'ldan ochadi.
   create_order_draft: [
@@ -222,7 +230,6 @@ export class AssistantActionService {
     private readonly llm: LlmClient,
     private readonly permissions: CompanyPermissionsService,
     private readonly orders: OrdersService,
-    private readonly intake: OrderIntakeService,
     private readonly followUps: FollowUpsService,
     private readonly watches: AssistantWatchService,
     private readonly reminders: AssistantReminderService,
@@ -232,6 +239,7 @@ export class AssistantActionService {
     private readonly notifications: NotificationsService,
     private readonly money: AssistantMoneyActionsService,
     private readonly orderActions: AssistantOrderActionsService,
+    private readonly schedule: AssistantScheduleActionsService,
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly customerFinder: AssistantCustomerFinderService,
@@ -299,6 +307,7 @@ export class AssistantActionService {
         t !== 'stop_metric_watch' &&
         t !== 'create_order_draft' &&
         t !== 'cancel_order' &&
+        t !== 'reschedule_order' &&
         !isMoneyAction(t),
     );
     if (allowed.length === 0) return none();
@@ -626,7 +635,17 @@ ${message.trim()}
       });
     }
     if (ref && matchesAny(ASSIGN_DRIVER_INTENT, message)) {
-      const driver = await this.namedDriver(message, user.companyId);
+      const order = await this.orderRepo.findOne({
+        where: { orderNumber: Number(ref), companyId: user.companyId },
+        select: ['id', 'fulfillmentMode'],
+      });
+      const driver = await this.namedDriver(
+        message,
+        user.companyId,
+        order?.fulfillmentMode === OrderFulfillmentMode.ON_SITE
+          ? LEG_ROLE.visit
+          : LEG_ROLE.pickup,
+      );
       if (!driver) return null;
       candidates.drivers.push(driver);
       return one({ type: 'assign_driver', orderRef: ref, driverId: driver.id });
@@ -712,6 +731,21 @@ ${message.trim()}
         orderRef,
         user,
       );
+    }
+    // «№ 12 ni ertaga soat 15 ga ko'chir» — sana xodimning o'z so'zidan.
+    const move =
+      orderRef &&
+      !inner &&
+      !isQuestionLike(message) &&
+      !matchesAny(ASSIGN_DRIVER_INTENT, message)
+        ? parseReschedule(message)
+        : null;
+    if (move) {
+      return allowed.includes('reschedule_order')
+        ? this.schedule.propose(Number(orderRef), move, user, (type, params) =>
+            this.sign(user, type, params),
+          )
+        : none('Sizda buyurtma vaqtini o‘zgartirish huquqi yo‘q');
     }
     const metricReq = orderRef || inner ? null : parseMetricWatch(message);
     if (!metricReq) return null;
@@ -848,9 +882,7 @@ ${message.trim()}
       ? new Date(new Date(target.dueAt).getTime() + shift * 60_000)
       : null;
     if (!dueAt) {
-      const when =
-        parseWhen(message.toLowerCase()).when ??
-        parseWhen(foldText(message)).when;
+      const { when } = readEither(message, (text) => parseWhen(text));
       dueAt = when
         ? resolveReminderTime({
             minutes: when.minutes,
@@ -942,11 +974,12 @@ ${message.trim()}
   private async namedDriver(
     message: string,
     companyId: string,
+    role: UserRole,
   ): Promise<{ id: string; name: string } | null> {
     const tokens = nameTokens(message);
     if (tokens.length === 0) return null;
     const drivers = await this.userRepo.find({
-      where: { companyId, role: UserRole.DRIVER, isActive: true },
+      where: { companyId, role, isActive: true },
       select: ['id', 'fullName'],
     });
     const hits = drivers.filter((d) => {
@@ -1377,19 +1410,42 @@ ${message.trim()}
       }
       const order = await this.orderRepo.findOne({
         where: { id: ref.id, companyId: user.companyId! },
-        select: ['id', 'orderNumber', 'status', 'fulfillmentMode', 'driverId'],
+        select: [
+          'id',
+          'orderNumber',
+          'status',
+          'fulfillmentMode',
+          'driverId',
+          'deliveryDriverId',
+          'onSiteWasherId',
+          'pickupMode',
+          'deliveryMode',
+        ],
       });
       if (!order) return `№ ${num} buyurtma topilmadi`;
-      if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
-        return `№ ${num} — joyida yuvish, unda olib kelish haydovchisi yo‘q`;
+      const leg = legOf(order, legWord(message));
+      if (typeof leg !== 'string') {
+        return `№ ${num} ga biriktirib bo‘lmaydi: ${leg.reason}`;
       }
-      if (
-        order.status === OrderLifecycleStatus.COMPLETED ||
-        order.status === OrderLifecycleStatus.CANCELLED
-      ) {
-        return `№ ${num} yopilgan yoki bekor qilingan`;
+      const role = await this.userRepo.findOne({
+        where: { id: driver.id, companyId: user.companyId!, isActive: true },
+        select: ['id', 'role'],
+      });
+      if (role?.role !== LEG_ROLE[leg]) {
+        return leg === 'visit'
+          ? `№ ${num} — joyida yuvish, unga joyida yuvuvchi biriktiriladi`
+          : `${driver.name} haydovchi emas`;
       }
-      if (order.driverId === driver.id) {
+      const mode = leg === 'pickup' ? order.pickupMode : order.deliveryMode;
+      if (leg !== 'visit' && mode === OrderLogisticsMode.CUSTOMER) {
+        return `№ ${num} ${LEG_UZ[leg]}ini mijozning o‘zi qiladi, haydovchi biriktirilmaydi`;
+      }
+      const holder = {
+        pickup: order.driverId,
+        delivery: order.deliveryDriverId,
+        visit: order.onSiteWasherId,
+      }[leg];
+      if (holder === driver.id) {
         return `№ ${num} allaqachon ${driver.name} ga biriktirilgan`;
       }
       return this.sign(user, 'assign_driver', {
@@ -1397,6 +1453,7 @@ ${message.trim()}
         orderNumber: order.orderNumber,
         driverId: driver.id,
         driverName: driver.name,
+        leg,
       });
     }
 
@@ -1598,17 +1655,17 @@ ${message.trim()}
 
     if (p.type === 'assign_driver') {
       const params = p.params as AssignDriverParams;
-      await this.intake.assignDriver(
-        params.orderId,
-        { driverId: params.driverId },
-        user,
-      );
+      await this.schedule.assign(params, user);
       return {
         ok: true,
         type: 'assign_driver',
         orderNumber: params.orderNumber,
         driverName: params.driverName,
       };
+    }
+
+    if (p.type === 'reschedule_order') {
+      return this.schedule.confirm(p.params as RescheduleOrderParams, user);
     }
 
     if (p.type === 'add_order_note') {

@@ -81,6 +81,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'delivery_assigned_express',
   'delivery_assigned_urgent',
   'delivery_rescheduled',
+  'pickup_rescheduled',
+  'on_site_rescheduled',
   'delivery_completed',
   'onsite_completed',
   'returned_from_delivery',

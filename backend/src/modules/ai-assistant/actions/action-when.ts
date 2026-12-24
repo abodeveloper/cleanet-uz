@@ -1,3 +1,4 @@
+import { foldText } from './action-text.util';
 import type { TimeWindowKind } from '../../../common/utils/time-window.util';
 
 /**
@@ -263,6 +264,25 @@ export function parseWhen(
     when: time ? { time, ...(dayOffset ? { dayOffset } : {}) } : null,
     rest: r.rest(),
   };
+}
+
+/**
+ * O'zbekcha vaqt `foldText` da, ruscha va inglizcha asl yozuvda o'qiladi.
+ * Ko'proq so'zni TUSHUNGAN o'qish olinadi: birinchisi olinganda «завтра в
+ * 15:00» dan faqat soat qolib, buyurtma BUGUNGA ko'chardi (2026-12-24).
+ */
+export function readEither<T extends { rest: string }>(
+  message: string,
+  read: (text: string) => T,
+): T {
+  const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  const [folded, lower] = [foldText(message), message.toLowerCase()].map(
+    (text) => {
+      const r = read(text);
+      return { r, understood: words(text) - words(r.rest) };
+    },
+  );
+  return lower.understood > folded.understood ? lower.r : folded.r;
 }
 
 // ─── Kelishilgan ORALIQ (olib ketish, tashrif) ─────────────────────────────

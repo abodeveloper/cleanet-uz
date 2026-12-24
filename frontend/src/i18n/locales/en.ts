@@ -17556,6 +17556,16 @@ export const en: TranslationSchema = {
         who: 'Assigned driver',
         when: 'When the operator schedules delivery of a ready order',
       },
+      pickup_rescheduled: {
+        text: 'Pickup time changed',
+        who: 'Assigned driver',
+        when: 'When the operator changes the pickup time',
+      },
+      on_site_rescheduled: {
+        text: 'Visit time changed',
+        who: 'Assigned on-site washer',
+        when: 'When the operator changes the visit time',
+      },
       delivery_rescheduled: {
         text: 'Delivery time has changed',
         who: 'Assigned driver',
@@ -18419,6 +18429,8 @@ export const en: TranslationSchema = {
     delivery_assigned: { title: 'Delivery assigned to you — № {{n}}', body: 'Time: {{when}}' },
     delivery_assigned_express: { title: '⚡ Express delivery assigned to you — № {{n}}', body: 'Time: {{when}} · Go sooner.' },
     delivery_assigned_urgent: { title: 'Urgent delivery assigned to you — № {{n}}', body: 'Time: {{when}} · Deliver this first.' },
+    pickup_rescheduled: { title: 'Pickup time changed — № {{n}}', body: 'New time: {{when}}' },
+    on_site_rescheduled: { title: 'Visit time changed — № {{n}}', body: 'New time: {{when}}' },
     delivery_rescheduled: { title: 'Delivery time changed — № {{n}}', body: 'New time: {{when}}' },
     delivery_completed: { title: 'Order delivered — № {{n}}' },
     returned_from_delivery: { title: 'Order returned from delivery — № {{n}}', body: 'Needs rescheduling.' },
@@ -18751,9 +18763,22 @@ export const en: TranslationSchema = {
         done: 'Order № {{n}} marked urgent',
       },
       assignDriver: {
-        title: 'Assign a driver to order № {{n}}',
-        driver: 'Driver: {{name}}',
+        title: 'Assign staff to order № {{n}}',
+        pickup: 'Pickup: {{name}}',
+        delivery: 'Delivery: {{name}}',
+        visit: 'On-site wash: {{name}}',
         done: 'Order № {{n}} — {{name}} assigned',
+      },
+      reschedule: {
+        told: 'The customer and the assigned employee will be notified',
+        title_pickup: 'Change the pickup time of order № {{n}}',
+        title_delivery: 'Change the delivery time of order № {{n}}',
+        title_visit: 'Change the visit time of order № {{n}}',
+        customer: 'Customer: {{name}}',
+        new: 'New time: {{when}}',
+        old: 'Current time: {{when}}',
+        none: 'No time is set now',
+        done: 'Order № {{n}} time changed: {{when}}',
       },
       addOrderNote: {
         title: 'Add to order № {{n}} note',
@@ -19234,6 +19259,10 @@ export const en: TranslationSchema = {
         customerByPhone: {
           ask: 'Who is the customer at +998 ___, and do they have debt?',
           hint: 'Replace ___ with the phone; the answer shows only ***4567.',
+        },
+        actionReschedule: {
+          ask: 'Move order № ___ to tomorrow 15:00',
+          hint: 'Put the order number instead of ___.',
         },
         actionReport: {
           ask: 'Send me the day results every day at 19:00',

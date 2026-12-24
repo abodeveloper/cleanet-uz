@@ -156,6 +156,8 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   // Yetkazish
   delivery_driver_assigned: Truck,
   delivery_rescheduled: CalendarClock,
+  pickup_rescheduled: CalendarClock,
+  on_site_rescheduled: CalendarClock,
   delivery_reminder: AlarmClock,
   delivery_completed: CircleCheck,
   returned_from_delivery: Undo2,

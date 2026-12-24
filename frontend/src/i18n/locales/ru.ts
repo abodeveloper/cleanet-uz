@@ -17564,6 +17564,16 @@ export const ru: TranslationSchema = {
         who: 'Назначенный водитель',
         when: 'Когда оператор запланировал доставку готового заказа',
       },
+      pickup_rescheduled: {
+        text: 'Время забора изменено',
+        who: 'Назначенный водитель',
+        when: 'Когда оператор изменил время забора',
+      },
+      on_site_rescheduled: {
+        text: 'Время визита изменено',
+        who: 'Назначенный мойщик на месте',
+        when: 'Когда оператор изменил время визита',
+      },
       delivery_rescheduled: {
         text: 'Время доставки изменилось',
         who: 'Назначенный водитель',
@@ -18427,6 +18437,8 @@ export const ru: TranslationSchema = {
     delivery_assigned: { title: 'Вам назначена доставка заказа — № {{n}}', body: 'Время: {{when}}' },
     delivery_assigned_express: { title: '⚡ Вам назначена экспресс-доставка — № {{n}}', body: 'Время: {{when}} · Поторопитесь.' },
     delivery_assigned_urgent: { title: 'Вам назначена срочная доставка — № {{n}}', body: 'Время: {{when}} · Доставьте в первую очередь.' },
+    pickup_rescheduled: { title: 'Время забора изменено — № {{n}}', body: 'Новое время: {{when}}' },
+    on_site_rescheduled: { title: 'Время визита изменено — № {{n}}', body: 'Новое время: {{when}}' },
     delivery_rescheduled: { title: 'Время доставки изменено — № {{n}}', body: 'Новое время: {{when}}' },
     delivery_completed: { title: 'Заказ доставлен — № {{n}}' },
     returned_from_delivery: { title: 'Заказ вернулся с доставки — № {{n}}', body: 'Нужно перепланировать.' },
@@ -18759,9 +18771,22 @@ export const ru: TranslationSchema = {
         done: 'Заказ № {{n}} отмечен срочным',
       },
       assignDriver: {
-        title: 'Назначить водителя на заказ № {{n}}',
-        driver: 'Водитель: {{name}}',
+        title: 'Назначить сотрудника на заказ № {{n}}',
+        pickup: 'Забрать: {{name}}',
+        delivery: 'Доставить: {{name}}',
+        visit: 'Стирка на месте: {{name}}',
         done: 'Заказ № {{n}} — назначен {{name}}',
+      },
+      reschedule: {
+        told: 'Клиенту и назначенному сотруднику придёт сообщение',
+        title_pickup: 'Изменить время забора заказа № {{n}}',
+        title_delivery: 'Изменить время доставки заказа № {{n}}',
+        title_visit: 'Изменить время визита по заказу № {{n}}',
+        customer: 'Клиент: {{name}}',
+        new: 'Новое время: {{when}}',
+        old: 'Сейчас: {{when}}',
+        none: 'Сейчас время не назначено',
+        done: 'Время заказа № {{n}} изменено: {{when}}',
       },
       addOrderNote: {
         title: 'Добавить в комментарий заказа № {{n}}',
@@ -19242,6 +19267,10 @@ export const ru: TranslationSchema = {
         customerByPhone: {
           ask: 'Кто клиент +998 ___ и есть ли долг?',
           hint: 'Вместо ___ напишите телефон; в ответе только ***4567.',
+        },
+        actionReschedule: {
+          ask: 'Перенеси заказ № ___ на завтра в 15:00',
+          hint: 'Вместо ___ укажите номер заказа.',
         },
         actionReport: {
           ask: 'Присылай каждый день в 19:00 итог дня',

@@ -17624,6 +17624,16 @@ export const uzLatn = {
         who: 'Tayinlangan haydovchi',
         when: 'Operator buyurtma tayyor bo‘lgach yetkazishni rejalashtirganda',
       },
+      pickup_rescheduled: {
+        text: 'Olib kelish vaqti o‘zgardi',
+        who: 'Tayinlangan haydovchi',
+        when: 'Operator olib kelish vaqtini o‘zgartirganda',
+      },
+      on_site_rescheduled: {
+        text: 'Tashrif vaqti o‘zgardi',
+        who: 'Tayinlangan joyida yuvuvchi',
+        when: 'Operator tashrif vaqtini o‘zgartirganda',
+      },
       delivery_rescheduled: {
         text: 'Yetkazish vaqti o\'zgardi',
         who: 'Tayinlangan haydovchi',
@@ -18487,6 +18497,8 @@ export const uzLatn = {
     delivery_assigned: { title: 'Sizga buyurtmani yetkazish tayinlandi — № {{n}}', body: 'Vaqt: {{when}}' },
     delivery_assigned_express: { title: '⚡ Sizga tezkor yetkazish tayinlandi — № {{n}}', body: 'Vaqt: {{when}} · Tezroq boring.' },
     delivery_assigned_urgent: { title: 'Sizga shoshilinch yetkazish tayinlandi — № {{n}}', body: 'Vaqt: {{when}} · Birinchi navbatda yetkazing.' },
+    pickup_rescheduled: { title: 'Olib kelish vaqti o‘zgardi — № {{n}}', body: 'Yangi vaqt: {{when}}' },
+    on_site_rescheduled: { title: 'Tashrif vaqti o‘zgardi — № {{n}}', body: 'Yangi vaqt: {{when}}' },
     delivery_rescheduled: { title: 'Yetkazish vaqti o\'zgardi — № {{n}}', body: 'Yangi vaqt: {{when}}' },
     delivery_completed: { title: 'Buyurtma yetkazildi — № {{n}}' },
     returned_from_delivery: { title: 'Buyurtma yetkazishdan qaytdi — № {{n}}', body: 'Qayta rejalashtirish kerak.' },
@@ -18819,9 +18831,22 @@ export const uzLatn = {
         done: '№ {{n}} shoshilinch qilindi',
       },
       assignDriver: {
-        title: '№ {{n}} buyurtmaga haydovchi biriktirish',
-        driver: 'Haydovchi: {{name}}',
+        title: '№ {{n}} buyurtmaga xodim biriktirish',
+        pickup: 'Olib kelishga: {{name}}',
+        delivery: 'Yetkazishga: {{name}}',
+        visit: 'Joyida yuvishga: {{name}}',
         done: '№ {{n}} — {{name}} biriktirildi',
+      },
+      reschedule: {
+        told: 'Mijozga va biriktirilgan xodimga xabar boradi',
+        title_pickup: '№ {{n}} olib kelish vaqtini o‘zgartirish',
+        title_delivery: '№ {{n}} yetkazish vaqtini o‘zgartirish',
+        title_visit: '№ {{n}} tashrif vaqtini o‘zgartirish',
+        customer: 'Mijoz: {{name}}',
+        new: 'Yangi vaqt: {{when}}',
+        old: 'Hozirgi vaqt: {{when}}',
+        none: 'Hozir vaqti belgilanmagan',
+        done: '№ {{n}} vaqti o‘zgardi: {{when}}',
       },
       addOrderNote: {
         title: '№ {{n}} buyurtma izohiga qo‘shish',
@@ -19302,6 +19327,10 @@ export const uzLatn = {
         customerByPhone: {
           ask: '+998 ___ raqamli mijoz kim, qarzi bormi?',
           hint: '___ o‘rniga telefonni yozing; javobda faqat ***4567 ko‘rinadi.',
+        },
+        actionReschedule: {
+          ask: '№ ___ ni ertaga soat 15 ga ko‘chir',
+          hint: '___ o‘rniga buyurtma raqamini yozing.',
         },
         actionReport: {
           ask: 'Har kuni soat 19 da bugungi natijani yubor',

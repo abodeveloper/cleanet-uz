@@ -17590,6 +17590,16 @@ export const uzCyrl: TranslationSchema = {
         who: 'Тайинланган ҳайдовчи',
         when: 'Оператор буюртма тайёр бўлгач етказишни режалаштирганда',
       },
+      pickup_rescheduled: {
+        text: 'Олиб келиш вақти ўзгарди',
+        who: 'Тайинланган ҳайдовчи',
+        when: 'Оператор олиб келиш вақтини ўзгартирганда',
+      },
+      on_site_rescheduled: {
+        text: 'Ташриф вақти ўзгарди',
+        who: 'Тайинланган жойида ювувчи',
+        when: 'Оператор ташриф вақтини ўзгартирганда',
+      },
       delivery_rescheduled: {
         text: 'Етказиш вақти ўзгарди',
         who: 'Тайинланган ҳайдовчи',
@@ -18453,6 +18463,8 @@ export const uzCyrl: TranslationSchema = {
     delivery_assigned: { title: 'Сизга буюртмани етказиш тайинланди — № {{n}}', body: 'Вақт: {{when}}' },
     delivery_assigned_express: { title: '⚡ Сизга тезкор етказиш тайинланди — № {{n}}', body: 'Вақт: {{when}} · Тезроқ боринг.' },
     delivery_assigned_urgent: { title: 'Сизга шошилинч етказиш тайинланди — № {{n}}', body: 'Вақт: {{when}} · Биринчи навбатда етказинг.' },
+    pickup_rescheduled: { title: 'Олиб келиш вақти ўзгарди — № {{n}}', body: 'Янги вақт: {{when}}' },
+    on_site_rescheduled: { title: 'Ташриф вақти ўзгарди — № {{n}}', body: 'Янги вақт: {{when}}' },
     delivery_rescheduled: { title: 'Етказиш вақти ўзгарди — № {{n}}', body: 'Янги вақт: {{when}}' },
     delivery_completed: { title: 'Буюртма етказилди — № {{n}}' },
     returned_from_delivery: { title: 'Буюртма етказишдан қайтди — № {{n}}', body: 'Қайта режалаштириш керак.' },
@@ -18785,9 +18797,22 @@ export const uzCyrl: TranslationSchema = {
         done: '№ {{n}} шошилинч қилинди',
       },
       assignDriver: {
-        title: '№ {{n}} буюртмага ҳайдовчи бириктириш',
-        driver: 'Ҳайдовчи: {{name}}',
+        title: '№ {{n}} буюртмага ходим бириктириш',
+        pickup: 'Олиб келишга: {{name}}',
+        delivery: 'Етказишга: {{name}}',
+        visit: 'Жойида ювишга: {{name}}',
         done: '№ {{n}} — {{name}} бириктирилди',
+      },
+      reschedule: {
+        told: 'Мижозга ва бириктирилган ходимга хабар боради',
+        title_pickup: '№ {{n}} олиб келиш вақтини ўзгартириш',
+        title_delivery: '№ {{n}} етказиш вақтини ўзгартириш',
+        title_visit: '№ {{n}} ташриф вақтини ўзгартириш',
+        customer: 'Мижоз: {{name}}',
+        new: 'Янги вақт: {{when}}',
+        old: 'Ҳозирги вақт: {{when}}',
+        none: 'Ҳозир вақти белгиланмаган',
+        done: '№ {{n}} вақти ўзгарди: {{when}}',
       },
       addOrderNote: {
         title: '№ {{n}} буюртма изоҳига қўшиш',
@@ -19268,6 +19293,10 @@ export const uzCyrl: TranslationSchema = {
         customerByPhone: {
           ask: '+998 ___ рақамли мижоз ким, қарзи борми?',
           hint: '___ ўрнига телефонни ёзинг; жавобда фақат ***4567 кўринади.',
+        },
+        actionReschedule: {
+          ask: '№ ___ ни эртага соат 15 га кўчир',
+          hint: '___ ўрнига буюртма рақамини ёзинг.',
         },
         actionReport: {
           ask: 'Ҳар куни соат 19 да бугунги натижани юбор',
