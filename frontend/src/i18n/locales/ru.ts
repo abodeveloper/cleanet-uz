@@ -18821,6 +18821,21 @@ export const ru: TranslationSchema = {
         done_waiver_yes: 'Списание {{amount}} подтверждено',
         done_waiver_no: 'Списание {{amount}} отклонено',
       },
+      markAbsent: {
+        title: 'Отметить: {{name}} не вышел(а)',
+        day: 'День: {{day}}',
+        reason: 'Причина: {{reason}}',
+        sick: 'Болеет',
+        leave: 'Отпросился(лась)',
+        unexcused: 'Без причины',
+        told: 'Сотруднику придёт сообщение',
+        done: '{{name}}: отсутствие записано',
+      },
+      assignLead: {
+        title: 'Передать обращение: {{name}}',
+        from: 'Сейчас у: {{name}}',
+        done: 'Обращение {{name}} передано: {{staff}}',
+      },
       leadOutcome: {
         title_no_answer: 'Результат обращения: не ответил',
         title_callback: 'Результат обращения: перезвонить',
@@ -19363,6 +19378,10 @@ export const ru: TranslationSchema = {
         actionApprove: {
           ask: 'Подтверди расход Бекзода на бензин',
           hint: 'Чтобы отклонить, напишите причину после двоеточия: «… отклони: нет чека».',
+        },
+        actionAbsent: {
+          ask: 'Умид сегодня не придёт, болеет',
+          hint: 'Нужна причина: болеет, отпросился или без причины.',
         },
         actionReport: {
           ask: 'Присылай каждый день в 19:00 итог дня',

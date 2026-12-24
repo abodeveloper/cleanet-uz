@@ -182,6 +182,7 @@ describe('AI yordamchi amallari', () => {
       complaints as never,
     ),
     {} as never,
+    {} as never,
     orderRepo as never,
     userRepo as never,
     new AssistantCustomerFinderService(customerRepo as never),

@@ -1,3 +1,5 @@
+import type { AttendanceAbsenceKind } from '../../../common/settings/attendance-rules';
+import { isLeadAssign, parseAbsence } from './staff-day-rules';
 import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
 import { parseApproval } from './approval-rules';
 import type { OrderRequestDeclineReason } from '../../../entities/customer-order-request.entity';
@@ -72,6 +74,8 @@ export const ASSISTANT_ACTION_TYPES = [
   'close_complaint',
   'lead_outcome',
   'decide_request',
+  'mark_absent',
+  'assign_lead',
 ] as const;
 
 /** Pul amallari — rahbar o'chirgichi, bir martalik karta, modelsiz summa. */
@@ -195,6 +199,10 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.OPERATOR,
     UserRole.CASHIER,
   ],
+  // «Kelmadi» — `PUT attendance/records` rollari.
+  mark_absent: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  // Murojaatni berish — `POST order-requests/:id/assign` rollari.
+  assign_lead: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Qo'ng'iroq natijasi — `POST order-requests/:id/outcome` rollari.
   lead_outcome: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Buyurtmani bekor qilish — ekrandagi `POST :id/cancel` rollari bilan bir xil.
@@ -268,6 +276,8 @@ export function isActionRequest(message: string): boolean {
     parseReportRequest(message) !== null ||
     isMoveRequest(message) ||
     parseApproval(message) !== null ||
+    parseAbsence(message) !== null ||
+    isLeadAssign(message) ||
     (parseLeadOutcome(message) !== null && !isQuestionLike(message)) ||
     (extractOrderRef(message) &&
       (parseReach(message) ||
@@ -380,6 +390,24 @@ export type DecideRequestParams = {
   reason: string | null;
   /** Korxona puli: tasdiq — «pul kassadan berildi» degani. */
   fromCash: boolean;
+};
+
+export type MarkAbsentParams = {
+  staffId: string;
+  staffName: string;
+  /** YYYY-MM-DD */
+  workDate: string;
+  kind: AttendanceAbsenceKind;
+  note: string;
+};
+
+export type AssignLeadParams = {
+  requestId: string;
+  name: string;
+  staffId: string;
+  staffName: string;
+  /** Hozir kimda; `null` — hech kimda. */
+  fromName: string | null;
 };
 
 export type AddOrderNoteParams = {
@@ -598,6 +626,18 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'mark_absent';
+      params: MarkAbsentParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'assign_lead';
+      params: AssignLeadParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'add_order_note';
       params: AddOrderNoteParams;
       expiresAt: string;
@@ -701,6 +741,13 @@ export type AssistantActionResult =
     }
   | {
       ok: true;
+      type: 'mark_absent';
+      staffName: string;
+      kind: AttendanceAbsenceKind;
+    }
+  | { ok: true; type: 'assign_lead'; name: string; staffName: string }
+  | {
+      ok: true;
       type: 'lead_outcome';
       result: LeadOutcomeParams['result'];
       name: string;
@@ -770,6 +817,11 @@ export function proposalTextUz(a: AssistantActionProposal): string {
   return text;
 }
 
+const ABSENCE_UZ: Record<AttendanceAbsenceKind, string> = {
+  sick: 'kasal',
+  leave: 'javob olgan',
+  unexcused: 'sababsiz',
+};
 const ORDER_TYPE_WORD = { standard: 'standart', express: 'tezkor' } as const;
 const COMPLAINT_SOLUTION_UZ: Record<ComplaintSolution, string> = {
   rewash: 'bepul qayta yuvish',
@@ -813,6 +865,10 @@ export function describeResultUz(r: AssistantActionResult): string {
         : `№ ${r.orderNumber} tayyor bo‘lish muddati: ${tashkentWhen(r.deadline!)}`;
     case 'decide_request':
       return `${som(r.amount)}lik ${r.kind === 'expense' ? 'chiqim' : 'kechish so‘rovi'} ${r.accept ? 'tasdiqlandi' : 'rad etildi'}`;
+    case 'mark_absent':
+      return `${r.staffName}: kelmadi deb yozildi (${ABSENCE_UZ[r.kind]})`;
+    case 'assign_lead':
+      return `${r.name} murojaati ${r.staffName} ga berildi`;
     case 'lead_outcome':
       return r.result === 'callback'
         ? `${r.name}: ${tashkentWhen(r.callbackAt!)} ga qayta qo‘ng‘iroq belgilandi`
@@ -1097,6 +1153,14 @@ export function describeProposalUz(a: AssistantActionProposal): string {
           : ''
       : `, sababi: «${p.reason}»${p.kind === 'waiver' ? `. ${som(p.amount)} ${p.who ?? 'xodim'} hisobidan ushlanadi` : ''}`;
     return `${what}ni ${p.accept ? 'tasdiqlash' : 'rad etish'}: ${som(p.amount)} (${about})${effect}`;
+  }
+  if (a.type === 'mark_absent') {
+    const p = a.params;
+    return `${p.staffName} ${p.workDate.split('-').reverse().join('.')} kuni kelmadi deb yozish, sababi: ${ABSENCE_UZ[p.kind]}. Xodimga xabar boradi`;
+  }
+  if (a.type === 'assign_lead') {
+    const p = a.params;
+    return `${p.name} murojaatini ${p.staffName} ga berish${p.fromName ? ` (hozir ${p.fromName} da)` : ''}`;
   }
   if (a.type === 'lead_outcome') {
     const p = a.params;

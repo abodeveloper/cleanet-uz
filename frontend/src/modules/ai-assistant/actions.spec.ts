@@ -48,6 +48,16 @@ describe('AI yordamchi tasdiq kartasi', () => {
         },
         { ...base, type: 'assign_driver', params: { ...order, driverId: 'd', driverName: 'B', leg } },
       ]),
+      ...(['sick', 'leave', 'unexcused'] as const).map((kind) => ({
+        ...base,
+        type: 'mark_absent',
+        params: { staffName: 'Umid', workDate: '2026-12-25', kind, note: 'x' },
+      })),
+      ...[null, 'Jasur'].map((fromName) => ({
+        ...base,
+        type: 'assign_lead',
+        params: { requestId: 'r', name: 'Kamola', staffName: 'Umid', fromName },
+      })),
       ...(['expense', 'waiver'] as const).flatMap((kind) =>
         [true, false].map((accept) => ({
           ...base,
@@ -117,6 +127,8 @@ describe('AI yordamchi tasdiq kartasi', () => {
           { ok: true, type: 'decide_request', kind: 'expense', accept: false, amount: 5000 },
           { ok: true, type: 'decide_request', kind: 'waiver', accept: true, amount: 5000 },
           { ok: true, type: 'decide_request', kind: 'waiver', accept: false, amount: 5000 },
+          { ok: true, type: 'mark_absent', staffName: 'U', kind: 'sick' },
+          { ok: true, type: 'assign_lead', name: 'K', staffName: 'U' },
           { ok: true, type: 'lead_outcome', result: 'no_answer', name: 'K' },
           { ok: true, type: 'lead_outcome', result: 'callback', name: 'K' },
           { ok: true, type: 'lead_outcome', result: 'declined', name: 'K' },

@@ -47,6 +47,8 @@ they differ.
 | `close_complaint` | owner, manager | manager: `MANAGER_CUSTOMERS`; `QualityComplaintsService.resolve` |
 | `lead_outcome` | owner, manager, operator | manager: `MANAGER_CUSTOMERS`; `OrderRequestsService.outcome`; see «Call results» |
 | `decide_request` | owner, manager, operator, cashier | money switch; who may decide WHICH request comes from the pending list itself; see «Deciding expenses and write-offs» |
+| `mark_absent` | owner, manager | manager: `MANAGER_ATTENDANCE`; `AttendanceService.upsertManual` |
+| `assign_lead` | owner, manager, operator | manager: `MANAGER_CUSTOMERS`; an operator gives only their own or a free request |
 | `add_order_note` | owner, manager, operator | manager: `MANAGER_ORDERS`; via `updateOrderByAdmin` («Buyurtmani tuzatish» roles) |
 | `remind_me` | every staff role | for oneself; for a colleague only the `message_staff` roles, checked again on execution |
 | `message_staff` | owner, manager, operator, cashier | office roles only |
@@ -267,6 +269,17 @@ Rules in `actions/order-change-rules.ts`, execution in `AssistantChangeActionsSe
 - The card says what the screen does silently: a type change reprices catalog-price items, and a new
   deadline is NOT sent to the customer.
 - A complaint is never closed with a guessed solution: not said → asked; «asossiz» needs a note.
+
+## Absence and handing over a request (2026-12-25)
+
+«Umid bugun kelmaydi, kasal», «Kamola murojaatini Jasurga ber». Rules in `actions/staff-day-rules.ts`,
+names in `actions/people-in-text.ts`.
+
+- Absence is refused when a check-in exists, at proposal AND confirmation: `upsertManual` would erase the
+  arrival time. Today or yesterday only; the reason is asked, never guessed (it changes pay and reports).
+- «Mijoz kelmadi» names no employee → an ordinary question, no card.
+- Rejected: changing a customer's address from chat — the map pin stays at the old place and the driver
+  follows the pin.
 
 ## Deciding expenses and write-offs (owner 2026-12-25: «roziman»)
 

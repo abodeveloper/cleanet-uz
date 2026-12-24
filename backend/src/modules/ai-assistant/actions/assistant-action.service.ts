@@ -1,4 +1,6 @@
 import { parseApproval } from './approval-rules';
+import { AssistantAttendanceActionsService } from './assistant-attendance-actions.service';
+import { isLeadAssign, parseAbsence } from './staff-day-rules';
 import { AssistantLeadActionsService } from './assistant-lead-actions.service';
 import { parseLeadOutcome } from './lead-outcome-rules';
 import { AssistantChangeActionsService } from './assistant-change-actions.service';
@@ -74,6 +76,8 @@ import {
   type ChangeOrderParams,
   type CloseComplaintParams,
   type LeadOutcomeParams,
+  type MarkAbsentParams,
+  type AssignLeadParams,
   type DecideRequestParams,
   isMoneyAction,
 } from './assistant-actions';
@@ -176,7 +180,9 @@ type ActionParams =
   | ChangeOrderParams
   | CloseComplaintParams
   | LeadOutcomeParams
-  | DecideRequestParams;
+  | DecideRequestParams
+  | MarkAbsentParams
+  | AssignLeadParams;
 
 type Candidates = {
   orders: Array<{ id: string; orderNumber: number }>;
@@ -212,6 +218,8 @@ const ASSISTANT_MANAGER_GATE: Partial<
   change_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
   close_complaint: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   lead_outcome: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
+  assign_lead: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
+  mark_absent: [COMPANY_ACTIONS.MANAGER_ATTENDANCE],
   // Buyurtma ochish — `POST /orders` to'sig'i VA qabul oynasiniki
   // (`operator-call`): AI yangi mijozni ham shu yo'ldan ochadi.
   create_order_draft: [
@@ -258,6 +266,7 @@ export class AssistantActionService {
     private readonly schedule: AssistantScheduleActionsService,
     private readonly changes: AssistantChangeActionsService,
     private readonly leads: AssistantLeadActionsService,
+    private readonly days: AssistantAttendanceActionsService,
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly customerFinder: AssistantCustomerFinderService,
@@ -329,6 +338,8 @@ export class AssistantActionService {
         t !== 'change_order' &&
         t !== 'close_complaint' &&
         t !== 'lead_outcome' &&
+        t !== 'mark_absent' &&
+        t !== 'assign_lead' &&
         !isMoneyAction(t),
     );
     if (allowed.length === 0) return none();
@@ -760,6 +771,27 @@ ${message.trim()}
             this.sign(user, type, params),
           )
         : none('Chiqim va kechishni tasdiqlash huquqi sizda yo‘q');
+    }
+    if (!orderRef && !inner && isLeadAssign(message)) {
+      return allowed.includes('assign_lead')
+        ? this.leads.proposeAssign(message, user, (type, params) =>
+            this.sign(user, type, params),
+          )
+        : none('Murojaatni berish huquqi sizda yo‘q');
+    }
+    const absence = orderRef || inner ? null : parseAbsence(message);
+    if (absence && ASSISTANT_ACTION_ROLES.mark_absent.includes(user.role)) {
+      const r = await this.days.propose(
+        message,
+        absence,
+        user,
+        (type, params) => this.sign(user, type, params),
+      );
+      if (r) {
+        return allowed.includes('mark_absent')
+          ? r
+          : none('Davomatni yozish huquqi sizda yo‘q');
+      }
     }
     const outcome =
       orderRef || inner || isQuestionLike(message)
@@ -1732,6 +1764,12 @@ ${message.trim()}
       return this.schedule.confirm(p.params as RescheduleOrderParams, user);
     }
 
+    if (p.type === 'mark_absent') {
+      return this.days.confirm(p.params as MarkAbsentParams, user);
+    }
+    if (p.type === 'assign_lead') {
+      return this.leads.confirmAssign(p.params as AssignLeadParams, user);
+    }
     if (p.type === 'lead_outcome') {
       return this.leads.confirm(p.params as LeadOutcomeParams, user);
     }

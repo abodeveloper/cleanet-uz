@@ -18881,6 +18881,21 @@ export const uzLatn = {
         done_waiver_yes: '{{amount}} kechish tasdiqlandi',
         done_waiver_no: '{{amount}} kechish rad etildi',
       },
+      markAbsent: {
+        title: '{{name}} kelmadi deb yozish',
+        day: 'Kun: {{day}}',
+        reason: 'Sababi: {{reason}}',
+        sick: 'Kasal',
+        leave: 'Javob olgan',
+        unexcused: 'Sababsiz',
+        told: 'Xodimga xabar boradi',
+        done: '{{name}}: kelmadi deb yozildi',
+      },
+      assignLead: {
+        title: 'Murojaatni {{name}} ga berish',
+        from: 'Hozir kimda: {{name}}',
+        done: '{{name}} murojaati {{staff}} ga berildi',
+      },
       leadOutcome: {
         title_no_answer: 'Murojaat natijasi: javob bermadi',
         title_callback: 'Murojaat natijasi: qayta qo‘ng‘iroq',
@@ -19423,6 +19438,10 @@ export const uzLatn = {
         actionApprove: {
           ask: 'Bekzodning benzin chiqimini tasdiqla',
           hint: 'Rad etish uchun sababini ikki nuqtadan keyin yozing: «… rad et: chek yo‘q».',
+        },
+        actionAbsent: {
+          ask: 'Umid bugun kelmaydi, kasal',
+          hint: 'Sababi aytilishi kerak: kasal, javob olgan yoki sababsiz.',
         },
         actionReport: {
           ask: 'Har kuni soat 19 da bugungi natijani yubor',

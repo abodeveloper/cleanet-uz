@@ -1,7 +1,7 @@
 import { ExpenseCategory } from '../../../common/enums';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import { foldText, isQuestionLike, stripPhones } from './action-text.util';
-import { NAME_SUFFIX } from './lead-outcome-rules';
+import { nameHits, peopleIn, wordsOf } from './people-in-text';
 import { expenseCategoryOf, parseMoneyAmounts } from './money-action-rules';
 
 /**
@@ -68,13 +68,6 @@ export type PendingRequest = {
   orderNumber?: number | null;
 };
 
-const wordsOf = (text: string) => foldText(text).split(/[^\p{L}\d]+/u);
-const says = (said: string[], name: string | null) =>
-  wordsOf(name ?? '')
-    .filter((w) => w.length >= 3)
-    .filter((w) =>
-      said.some((s) => s.startsWith(w) && NAME_SUFFIX.test(s.slice(w.length))),
-    ).length;
 /** «…ning» bo'lsa ham odam emas. */
 const NOT_PERSON =
   /^(haydovchi|yuvuvchi|qadoqlovchi|xodim|operator|menejer|kassir|buyurtma|mijoz|korxona|bugun|kecha)/;
@@ -92,12 +85,8 @@ export function matchPending<T extends PendingRequest>(
 ): T[] {
   const head = message.split(/:(?!\d)/)[0];
   const said = wordsOf(head);
-  const scored = staff
-    .map((p) => ({ id: p.id, n: says(said, p.name) }))
-    .filter((p) => p.n > 0);
-  const top = Math.max(0, ...scored.map((p) => p.n));
-  const people = new Set(scored.filter((p) => p.n === top).map((p) => p.id));
-  const known = (w: string) => staff.some((p) => says([w], p.name) > 0);
+  const people = new Set(peopleIn(said, staff).map((p) => p.id));
+  const known = (w: string) => staff.some((p) => nameHits([w], p.name) > 0);
   const stranger = said.some(
     (w) =>
       (/(ov|ev|yev|ova|eva|yeva)(ga|ni|ning|dan)?$/.test(w) ||
