@@ -22,6 +22,8 @@ export const REPORT_KINDS = [
   'staff_cash',
   'attendance',
   'requests',
+  'approvals',
+  'ready_orders',
   'my_tasks',
   'my_pay',
 ] as const;
@@ -45,6 +47,8 @@ export const REPORT_ROLES: Record<ReportKind, UserRole[]> = {
   staff_cash: [COMPANY_ADMIN, CASHIER],
   attendance: [COMPANY_ADMIN, MANAGER],
   requests: [COMPANY_ADMIN, MANAGER, OPERATOR],
+  approvals: [COMPANY_ADMIN, MANAGER, OPERATOR, CASHIER],
+  ready_orders: [COMPANY_ADMIN, MANAGER, OPERATOR],
   my_tasks: FIELD,
   my_pay: [...FIELD, MANAGER, OPERATOR, CASHIER],
 };
@@ -58,6 +62,8 @@ export const REPORT_UZ: Record<ReportKind, string> = {
   staff_cash: 'xodimlar qo‘lidagi pul',
   attendance: 'davomat',
   requests: 'murojaatlar',
+  approvals: 'qaror kutayotgan ishlar',
+  ready_orders: 'tayyor buyurtmalar',
   my_tasks: 'mening ishlarim',
   my_pay: 'mening hisobim',
 };
@@ -82,6 +88,8 @@ const KIND_WORDS: Array<[RegExp, ReportKind]> = [
     'attendance',
   ],
   [/ertangi|завтрашн|tomorrow.?s/u, 'plan_tomorrow'],
+  [/tasdiq|qaror kut|подтвержд|согласован|approval/u, 'approvals'],
+  [/tayyor (buyurtma|bolgan)|готовые заказ|ready orders/u, 'ready_orders'],
   [
     /(haydovchi|xodim)\S* qolidagi|topshirilmagan pul|деньги у (водител|сотрудник)/u,
     'staff_cash',

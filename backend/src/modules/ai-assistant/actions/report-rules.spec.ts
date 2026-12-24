@@ -88,6 +88,15 @@ describe('o‘zi keladigan hisobot', () => {
     expect(parse(q)).toBeNull();
   });
 
+  it.each([
+    ['har kuni soat 18 da tasdiq kutayotganlarni yubor', 'approvals'],
+    ['har kuni soat 9 da tayyor buyurtmalarni yubor', 'ready_orders'],
+    ['ҳар куни соат 9 да тайёр буюртмаларни юбор', 'ready_orders'],
+    ['присылай каждый день в 9:00 готовые заказы', 'ready_orders'],
+  ])('«%s» — %s', (q, kind) => {
+    expect(parse(q)?.report).toBe(kind);
+  });
+
   it('pul hisobotlari faqat pulni ko‘radigan rolda', () => {
     expect(reportsForRole(UserRole.WASHER)).toEqual(['my_tasks', 'my_pay']);
     for (const k of ['debtors', 'staff_cash'] as const) {

@@ -86,7 +86,12 @@ export type AssistantDataToolName =
   | 'staff_list'
   | 'day_plan'
   | 'cash_day'
-  | 'ads_report';
+  | 'ads_report'
+  | 'approvals_pending'
+  | 'ready_orders'
+  | 'workshop_now'
+  | 'customer_bonus'
+  | 'staff_penalties';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;

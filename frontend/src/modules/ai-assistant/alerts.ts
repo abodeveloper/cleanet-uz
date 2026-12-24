@@ -32,6 +32,8 @@ export type ReportKind =
   | 'staff_cash'
   | 'attendance'
   | 'requests'
+  | 'approvals'
+  | 'ready_orders'
   | 'my_tasks'
   | 'my_pay';
 

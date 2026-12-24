@@ -396,6 +396,12 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   day_plan: ['/operations/logistics'],
   cash_day: ['/finance/closed-days', '/finance/cash-close'],
   ads_report: ['/reports/marketing'],
+  // Sahifalar natijaning o'zidan: faqat haqiqatan kutayotgani bor joy.
+  approvals_pending: [],
+  ready_orders: ['/ready-orders'],
+  workshop_now: ['/workshop/overview'],
+  customer_bonus: ['/customers'],
+  staff_penalties: ['/payroll/accounts'],
 };
 
 const PREFIX_TO_HREF: Record<string, string> = {

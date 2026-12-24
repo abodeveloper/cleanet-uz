@@ -32,6 +32,6 @@ import { BonusSweepService } from './bonus-sweep.service';
     BonusSweepService,
     CustomerGiftsService,
   ],
-  exports: [BonusService],
+  exports: [BonusService, CustomerGiftsService],
 })
 export class BonusModule {}

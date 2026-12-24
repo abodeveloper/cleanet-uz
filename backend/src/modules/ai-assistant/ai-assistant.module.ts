@@ -74,6 +74,7 @@ import { MarketingModule } from '../marketing/marketing.module';
 import { AssistantReportService } from './actions/assistant-report.service';
 import { TelephonyModule } from '../telephony/telephony.module';
 import { AssistantOwnToolsService } from './tools/assistant-own-tools.service';
+import { AssistantDeskToolsService } from './tools/assistant-desk-tools.service';
 import { AssistantTeamToolsService } from './tools/assistant-team-tools.service';
 import { JwtModule } from '@nestjs/jwt';
 import { Order } from '../../entities/order.entity';
@@ -185,6 +186,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantMarketingToolsService,
     AssistantOwnToolsService,
     AssistantTeamToolsService,
+    AssistantDeskToolsService,
     AssistantToolPlannerService,
     BusinessHealthService,
     BusinessInsightsService,

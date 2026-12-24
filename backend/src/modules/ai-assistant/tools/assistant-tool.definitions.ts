@@ -717,6 +717,58 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     defaultPeriod: DateRangePeriod.LAST30,
   },
   {
+    name: 'approvals_pending',
+    description:
+      'MENDAN QAROR KUTAYOTGAN ISHLAR, hammasi bitta javobda: chiqim tasdig‘i, kechish so‘rovlari, kassaga qabul qilinmagan ' +
+      'to‘lovlar, kassalararo o‘tkazma, shubhali davomat, mashina so‘rovi, haydovchi qaytarmoqchi bo‘lgan buyurtma. ' +
+      '«Mendan nima kutilyapti», «nimani tasdiqlashim kerak», «kutayotgan so‘rovlar bormi» savollariga. ' +
+      'Faqat so‘ragan xodim huquqi yetadiganlari chiqadi.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+    ],
+  },
+  {
+    name: 'ready_orders',
+    description:
+      'TAYYOR BUYURTMALAR: qadoqlangan, lekin mijoz bilan yetkazish vaqti hali kelishilmaganlar (kimga qo‘ng‘iroq qilish kerak, ' +
+      'necha kundan beri tayyor, olinadigan pul), vaqti kelishilganlar soni. «Nima tayyor», «kimga tayyor deb aytish kerak», ' +
+      '«yetkazib bersak bo‘ladigan buyurtmalar» savollariga. Ma’lum kun rejasi — day_plan.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
+    name: 'workshop_now',
+    description:
+      'TSEXDA HOZIR KIM NIMA QILYAPTI: har xodim qo‘lidagi buyum va qachondan beri, navbat, quriyotgan va tayyor buyumlar soni. ' +
+      '«Kim nima yuvyapti», «Umid hozir nima qilyapti», «hozir kim band» savollariga. Nega sekinligi — workshop_analysis; ' +
+      'faqat sonlar — ops_counts.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
+    name: 'customer_bonus',
+    description:
+      'BITTA MIJOZNING BONUSI: hozirgi qoldiq, qachon yonadi, qaysi buyurtmada ishlatgan, sovg‘alari. params.customerSearch ' +
+      'majburiy (ism yoki telefon). «Karimovaning bonusi qancha», «mijoz bonusdan foydalana oladimi» savollariga. ' +
+      'Hamma mijozlardagi bonus jami — promotions_report.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+    ],
+  },
+  {
+    name: 'staff_penalties',
+    description:
+      'XODIMLARGA YOZILGAN JARIMALAR: kimga, qancha, nega, qaysi buyurtma uchun; xodim bo‘yicha jami. params: period yoki ' +
+      'dateFrom/dateTo (odatiy — shu oy), staffSearch ixtiyoriy. «Kimga jarima yozildi», «Umid nega jarima oldi» savollariga. ' +
+      'Xodimning O‘Z jarimasi — my_pay.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER],
+    defaultPeriod: DateRangePeriod.THIS_MONTH,
+  },
+  {
     name: 'my_alerts',
     description:
       'Xodimning O‘ZI AI orqali qo‘ygan, hali ochiq ESLATMALAR va KUZATUVLAR (buyurtma kuzatuvi, ' +

@@ -311,6 +311,19 @@ ${message.trim()}
       ],
       [/kassa\S*.{0,20}(yopil|yopdi)|kassada farq/, ['cash_day']],
       [/reklama/, ['ads_report']],
+      [
+        /(tasdiq|qaror|ruxsat)\S*.{0,20}(kut|kerak|bormi)|mendan nima|tasdiqlashim/,
+        ['approvals_pending'],
+      ],
+      [
+        /tayyor (buyurtma|bol(gan|ib))|nima(lar)? tayyor|qaysi\S* tayyor|kimga tayyor/,
+        ['ready_orders'],
+      ],
+      [
+        /kim(lar)? (hozir )?(nima (qil|yuv)|band)|hozir (kim|nima) (nima )?(qil|yuv|ishla)|nima qilyapti/,
+        ['workshop_now'],
+      ],
+      [/jarima/, ['staff_penalties']],
       [VEHICLE_LIVE_QUESTION, ['vehicle_lookup']],
       [NEAREST_DRIVER_QUESTION, ['nearest_free_drivers']],
       [DRIVERS_LIVE_QUESTION, ['drivers_live']],

@@ -68,6 +68,11 @@
     { "q": "Bugun kassaga kim qancha pul topshirdi?", "anyTools": ["cash_handovers"] },
     { "q": "Bu oy kimga qancha maosh berildi?", "anyTools": ["salary_paid"] },
     { "q": "Oxirgi oyda kim necha marta kechikdi?", "anyTools": ["attendance_period"] },
-    { "q": "Bugun kim qancha safar qildi?", "anyTools": ["trips_summary"] }
+    { "q": "Bugun kim qancha safar qildi?", "anyTools": ["trips_summary"] },
+    { "q": "Mendan nima tasdiq kutyapti?", "anyTools": ["approvals_pending"] },
+    { "q": "Qaysi buyurtmalar tayyor, kimga qo'ng'iroq qilish kerak?", "anyTools": ["ready_orders"] },
+    { "q": "Tsexda hozir kim nima qilyapti?", "anyTools": ["workshop_now"] },
+    { "q": "Sardor Rahimovning bonusi qancha?", "anyTools": ["customer_bonus"] },
+    { "q": "Bu oy kimga nega jarima yozildi?", "anyTools": ["staff_penalties"] }
   ]
 }

@@ -318,6 +318,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'assistant_report_staff_cash',
   'assistant_report_attendance',
   'assistant_report_requests',
+  'assistant_report_approvals',
+  'assistant_report_ready_orders',
   'assistant_report_my_tasks',
   'assistant_report_my_pay',
   'assistant_staff_message',
