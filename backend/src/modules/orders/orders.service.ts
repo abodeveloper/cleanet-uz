@@ -235,7 +235,11 @@ export class OrdersService {
       );
     }
     const companyId = this.tenantService.requireCompanyId();
-    await this.orderRepo.delete({ id, companyId });
+    await this.dataSource.transaction(async (manager) => {
+      // Buyurtma ushlab turgan bonus mijozga qaytadi (bekor qilishdagi kabi).
+      await releaseOrderBonus(manager, id);
+      await manager.delete(Order, { id, companyId });
+    });
     return { success: true };
   }
 
@@ -267,7 +271,7 @@ export class OrdersService {
     // shart, aks holda pul "osilib" qoladi (kassa/defter nomuvofiq bo'ladi).
     if (Number(order.paidAmount) > 0.001) {
       throw new BadRequestException(
-        "Bu buyurtma uchun pul olingan. Avval kassir pulni mijozga qaytarsin, so‘ng bekor qiling",
+        'Bu buyurtma uchun pul olingan. Avval kassir pulni mijozga qaytarsin, so‘ng bekor qiling',
       );
     }
 

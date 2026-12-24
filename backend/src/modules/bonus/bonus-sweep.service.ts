@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
-import { normalizeBonusProgram } from '../../common/settings/bonus-program';
+import {
+  cashbackOn,
+  normalizeBonusProgram,
+} from '../../common/settings/bonus-program';
 import type { RoutedOutbound } from '../notifications/notification.types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { bonusArrivedNotice, bonusExpiringNotice } from './bonus-notices';
@@ -19,14 +22,15 @@ const tashkentHour = (d: Date) => (d.getUTCHours() + 5) % 24;
  * ikki marta ishlasa ham bonus bir marta tushadi. Hodisa ilmog'i emas —
  * buyurtma yakunlanadigan yo'l ko'p (`ReferralRewardsService` bilan bir sabab).
  *
- * - Keshbek: yakunlangan buyurtmaning PUL bilan to'langan qismidan
- *   (`total_amount` — aksiya va bonus allaqachon ayrilgan). Faqat dastur
- *   yoqilgandan keyin yakunlanganlarga.
+ * - Keshbek: yakunlangan buyurtmaning haqiqatan TO'LANGAN qismidan
+ *   (`paid_amount`, kechilgani va ortiqchasi kirmaydi). Qarz keyin to'lansa
+ *   — farqidan yana (`base_amount`: qaysi summadan yozib bo'lingan). Faqat
+ *   keshbek ishlay boshlagandan (`cashbackSince`) keyin yakunlanganlarga.
  * - Tug'ilgan kun: Toshkent sanasi bo'yicha, yiliga bir marta. Sana kamida
  *   30 kun oldin kiritilgan bo'lishi shart — «bugun tug'ilganman» deb yozib
  *   darhol sovg'a olinmasin.
- * - Bekor qilingan buyurtma ushlab turgan bonus mijozga qaytadi (bekor
- *   qilishning har yo'li `releaseOrderBonus` ni chaqirmasa ham).
+ * - Bekor qilingan yoki O'CHIRILGAN buyurtma ushlab turgan bonus mijozga
+ *   qaytadi (har yo'l `releaseOrderBonus` ni chaqirmasa ham).
  * - Mijozga xabar (bot + Kabinet): tug'ilgan kun bonusi tushdi; bonus
  *   7 kunda yonadi (lotga bir marta — `expiry_notified_at`). Ikkalasi faqat
  *   kunduzi: tug'ilgan kun sovg'asi ham 9:00 dan keyin beriladi. Keshbekka
@@ -52,13 +56,21 @@ export class BonusSweepService {
     now = new Date(),
   ): Promise<{ cashback: number; birthday: number; expiring: number }> {
     const q = this.dataSource.manager;
+    // Bitta so'rovda: o'chirish va qaytarish orasida uzilsa bonus yo'qolmasin.
+    // Lot bo'yicha YIG'INDI — bir lotdan ikki buyurtma olgan bo'lishi mumkin,
+    // `UPDATE … FROM` esa bir lotga faqat bitta qatorni qo'shadi.
     await q.query(`
-      UPDATE bonus_lots l SET remaining = l.remaining + r.amount, updated_at = now()
-        FROM bonus_redemptions r JOIN orders o ON o.id = r.order_id
-       WHERE o.status = 'cancelled' AND l.id = r.lot_id`);
-    await q.query(`
-      DELETE FROM bonus_redemptions r USING orders o
-       WHERE o.id = r.order_id AND o.status = 'cancelled'`);
+      WITH freed AS (
+        DELETE FROM bonus_redemptions r
+         WHERE NOT EXISTS (SELECT 1 FROM orders o
+                            WHERE o.id = r.order_id AND o.status <> 'cancelled')
+        RETURNING r.lot_id, r.amount
+      ), back AS (
+        SELECT lot_id, SUM(amount) AS amount FROM freed GROUP BY lot_id
+      )
+      UPDATE bonus_lots l
+         SET remaining = LEAST(l.amount, l.remaining + back.amount), updated_at = now()
+        FROM back WHERE back.lot_id = l.id`);
 
     const companies: { id: string; bonus_program: unknown }[] = await q.query(
       `SELECT id, bonus_program FROM companies
@@ -71,24 +83,42 @@ export class BonusSweepService {
     for (const c of companies) {
       const p = normalizeBonusProgram(c.bonus_program);
       if (!p.enabled) continue;
-      if (p.cashbackPercent > 0 && p.enabledAt) {
+      if (cashbackOn(p) && p.cashbackSince) {
         const rows: { customer_id: string }[] = await q.query(
           `INSERT INTO bonus_lots
-             (company_id, customer_id, kind, amount, remaining, expires_at, dedupe_key, order_id)
-           SELECT o.company_id, o.customer_id, 'cashback', x.amt, x.amt,
-                  o.completed_at + make_interval(months => $3::int),
-                  'cashback:' || o.id, o.id
+             (company_id, customer_id, kind, amount, remaining, expires_at,
+              dedupe_key, order_id, base_amount)
+           SELECT o.company_id, o.customer_id, 'cashback', x.amt, x.amt, $3,
+                  -- Birinchisi — buyurtma kaliti; qarz to'langach qo'shimchasi
+                  -- to'langan summa bilan: ikki sweep bir vaqtda yozmaydi.
+                  'cashback:' || o.id ||
+                    CASE WHEN g.lots > 0 THEN ':' || ROUND(p.paid) ELSE '' END,
+                  o.id, p.paid - g.base
              FROM orders o
              CROSS JOIN LATERAL (
-               SELECT FLOOR(GREATEST(o.total_amount - o.waived_amount, 0) * $2::numeric / 100) AS amt
+               SELECT LEAST(o.paid_amount, GREATEST(o.total_amount - o.waived_amount, 0)) AS paid
+             ) p
+             CROSS JOIN LATERAL (
+               SELECT COUNT(*) AS lots, COALESCE(SUM(l.base_amount), 0) AS base,
+                      COALESCE(BOOL_OR(l.base_amount IS NULL), false) AS whole
+                 FROM bonus_lots l
+                WHERE l.order_id = o.id AND l.kind = 'cashback'
+             ) g
+             CROSS JOIN LATERAL (
+               SELECT FLOOR((p.paid - g.base) * $2::numeric / 100) AS amt
              ) x
             WHERE o.company_id = $1 AND o.status = 'completed'
-              AND o.customer_id IS NOT NULL
+              AND o.customer_id IS NOT NULL AND NOT g.whole
               AND o.completed_at >= $4 AND x.amt >= 1
            ON CONFLICT (company_id, customer_id, dedupe_key)
              WHERE dedupe_key IS NOT NULL DO NOTHING
            RETURNING id, customer_id`,
-          [c.id, p.cashbackPercent, p.validMonths, p.enabledAt],
+          [
+            c.id,
+            p.cashbackPercent,
+            bonusExpiresAt(now, p.validMonths),
+            p.cashbackSince,
+          ],
         );
         cashback += rows.length;
         await this.applyToOpenOrders(c.id, rows, now);

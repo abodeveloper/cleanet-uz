@@ -52,7 +52,7 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
             <span className="truncate">
               {current.gift ? t('orderDetail.promo.giftName') : current.name}
               {current.code ? (
-                <span className="ml-1.5 font-mono text-xs text-muted-foreground">{current.code}</span>
+                <span className="ml-1.5 text-xs font-medium tracking-wide text-muted-foreground">{current.code}</span>
               ) : null}
               <span className="ml-1.5 text-muted-foreground">{promotionRewardText(current, t, formatMoney)}</span>
             </span>
@@ -76,7 +76,7 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
             maxLength={32}
             placeholder="BAHOR20"
             aria-invalid={Boolean(error)}
-            className="font-mono uppercase"
+            className="uppercase tracking-wide"
             onChange={(e) => {
               setError(null);
               setCode(e.target.value.toUpperCase());

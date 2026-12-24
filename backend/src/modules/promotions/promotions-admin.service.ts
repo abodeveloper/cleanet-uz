@@ -25,7 +25,8 @@ import {
 export interface PromotionStats {
   /**
    * Aksiya QO'LLANGAN buyurtmalar (`wins`; bekor qilinganlar va bo'linma
-   * bolalarisiz). Kattaroq chegirmaga yutqazgan nomzod bu yerga kirmaydi.
+   * bolalarisiz). Kattaroq chegirmaga yutqazgan nomzod va taklif qilganning
+   * mukofoti bu yerga kirmaydi.
    */
   orders: number;
   /** Shulardan yopilgani — «ishlatildi». */
@@ -92,6 +93,14 @@ export interface PromotionReportRow extends PromotionReportNumbers {
   sources: { operator: number; bot: number; app: number; sms: number };
   /** Nomzod bo'lgan, lekin boshqa chegirma kattaroq chiqqan buyurtmalar. */
   lost: number;
+  /** Buyurtma eng kam summaga yetmagani uchun qo'llanmagan. */
+  belowMin: number;
+  /**
+   * «Do'st tavsiyasi»: taklif qilganlar mukofotini ishlatgan buyurtmalar.
+   * `orders` ga KIRMAYDI — bu eski mijozning buyurtmasi, uni aksiya olib
+   * kelmagan. Chegirma puli esa `discount` da bor (u ham aksiya xarajati).
+   */
+  rewards: number;
 }
 
 export interface PromotionReport {
@@ -122,6 +131,8 @@ export interface PromotionOrderRow {
   customerName: string | null;
   /** Mijozning birinchi buyurtmasi — hisobotdagi «yangi mijoz» qoidasi. */
   newCustomer: boolean;
+  /** Taklif qilganning mukofoti (hisobotda `orders` ga kirmaydi). */
+  referrerReward: boolean;
 }
 
 export interface PromotionOrdersResult {
@@ -422,7 +433,10 @@ export class PromotionsAdminService {
     const base = `WITH r AS (
       SELECT op.promotion_id, op.source, op.wins,
              op.split_from_order_id IS NOT NULL AS split,
+             op.referral_role IS NOT DISTINCT FROM 'referrer' AS reward,
              o.id AS order_id, o.status, o.total_amount, o.promo_discount_amount,
+             op.referral_role IS DISTINCT FROM 'referrer'
+               AND o.subtotal_amount < COALESCE(p.min_order_amount, 0) AS below_min,
              ${PROMO_SMS_ATTRIBUTION_SQL} AS via_sms,
              NOT EXISTS (
                SELECT 1 FROM orders o2
@@ -433,6 +447,7 @@ export class PromotionsAdminService {
                   AND o2.created_at < o.created_at) AS first_order
         FROM order_promotions op
         JOIN orders o ON o.id = op.order_id
+        LEFT JOIN promotions p ON p.id = op.promotion_id
        WHERE op.company_id = $1 AND op.removed_at IS NULL
          -- Xodim sovg'asi ham shu jadvalda, lekin u aksiya emas.
          AND op.promotion_id IS NOT NULL
@@ -447,11 +462,11 @@ export class PromotionsAdminService {
       revenue: string;
     };
     const numbers = `
-      COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split)::int AS orders,
-      COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split AND first_order)::int AS new_customers,
+      COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split AND NOT reward)::int AS orders,
+      COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split AND NOT reward AND first_order)::int AS new_customers,
       COALESCE(SUM(promo_discount_amount) FILTER (WHERE wins), 0) AS discount,
       COALESCE(SUM(promo_discount_amount) FILTER (WHERE wins AND status = 'completed'), 0) AS discount_completed,
-      COALESCE(SUM(total_amount) FILTER (WHERE wins AND status = 'completed'), 0) AS revenue`;
+      COALESCE(SUM(total_amount) FILTER (WHERE wins AND NOT reward AND status = 'completed'), 0) AS revenue`;
     const [rows, [total]] = await Promise.all([
       this.repo.manager.query<
         (Raw & {
@@ -461,14 +476,18 @@ export class PromotionsAdminService {
           app: number;
           sms: number;
           lost: number;
+          below_min: number;
+          rewards: number;
         })[]
       >(
         `${base} SELECT promotion_id, ${numbers},
-           COUNT(*) FILTER (WHERE wins AND NOT split AND source = 'operator')::int AS operator,
-           COUNT(*) FILTER (WHERE wins AND NOT split AND source = 'bot')::int AS bot,
-           COUNT(*) FILTER (WHERE wins AND NOT split AND source = 'app')::int AS app,
-           COUNT(*) FILTER (WHERE wins AND NOT split AND via_sms)::int AS sms,
-           COUNT(*) FILTER (WHERE NOT wins AND NOT split)::int AS lost
+           COUNT(*) FILTER (WHERE wins AND NOT split AND NOT reward AND source = 'operator')::int AS operator,
+           COUNT(*) FILTER (WHERE wins AND NOT split AND NOT reward AND source = 'bot')::int AS bot,
+           COUNT(*) FILTER (WHERE wins AND NOT split AND NOT reward AND source = 'app')::int AS app,
+           COUNT(*) FILTER (WHERE wins AND NOT split AND NOT reward AND via_sms)::int AS sms,
+           COUNT(*) FILTER (WHERE NOT wins AND NOT split AND NOT reward AND NOT below_min)::int AS lost,
+           COUNT(*) FILTER (WHERE NOT wins AND NOT split AND below_min)::int AS below_min,
+           COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split AND reward)::int AS rewards
           FROM r GROUP BY promotion_id`,
         params,
       ),
@@ -494,6 +513,8 @@ export class PromotionsAdminService {
         ...nums(x),
         sources: { operator: x.operator, bot: x.bot, app: x.app, sms: x.sms },
         lost: x.lost,
+        belowMin: x.below_min,
+        rewards: x.rewards,
       })),
     };
   }
@@ -521,6 +542,7 @@ export class PromotionsAdminService {
         customer_id: string;
         customer_name: string | null;
         first_order: boolean;
+        referrer_reward: boolean;
         via_sms: boolean;
         total: number;
       }[]
@@ -536,6 +558,7 @@ export class PromotionsAdminService {
                    AND o2.status <> 'cancelled'
                    AND o2.parent_order_id IS NULL
                    AND o2.created_at < o.created_at) AS first_order,
+              op.referral_role IS NOT DISTINCT FROM 'referrer' AS referrer_reward,
               ${PROMO_SMS_ATTRIBUTION_SQL} AS via_sms,
               COUNT(*) OVER ()::int AS total
          FROM order_promotions op
@@ -562,7 +585,8 @@ export class PromotionsAdminService {
         discount: Number(r.discount) || 0,
         customerId: r.customer_id,
         customerName: r.customer_name,
-        newCustomer: r.first_order,
+        newCustomer: r.first_order && !r.referrer_reward,
+        referrerReward: r.referrer_reward,
       })),
     };
   }
@@ -582,8 +606,10 @@ export class PromotionsAdminService {
       }[]
     >(
       `SELECT op.promotion_id,
-              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL AND op.wins)::int AS orders,
               COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL AND op.wins
+                                 AND op.referral_role IS DISTINCT FROM 'referrer')::int AS orders,
+              COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL AND op.wins
+                                 AND op.referral_role IS DISTINCT FROM 'referrer'
                                  AND o.status = 'completed')::int AS completed,
               COALESCE(SUM(o.promo_discount_amount) FILTER (WHERE op.wins), 0) AS discount_given,
               COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL

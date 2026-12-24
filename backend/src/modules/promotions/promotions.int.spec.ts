@@ -644,6 +644,75 @@ describe('hisob xatolari (2026-12-24)', () => {
     });
   });
 
+  it('taklif qilganning mukofoti «olib kelgan» buyurtma emas; Telegram’siz ham xabar ketadi', async () => {
+    const p = await referral({});
+    const referrer = await customer('+998901000341');
+    const code = await referralCodeFor(ds.manager, COMPANY, referrer.id);
+    const first = await friendOrder(code, '+998901000342');
+    await ds.query(
+      `UPDATE orders SET status = 'completed', promo_discount_amount = 20000 WHERE id = $1`,
+      [first.order.id],
+    );
+    const deliver = jest.fn().mockResolvedValue(undefined);
+    await new ReferralRewardsService(ds, { deliver } as never).sweep();
+    const [, , outbound] = deliver.mock.calls[0] as [
+      string,
+      unknown[],
+      { to: string; meta: { feed: { customerId: string } } }[],
+    ];
+    expect(outbound).toHaveLength(1);
+    expect(outbound[0].to).toBe('');
+    expect(outbound[0].meta.feed.customerId).toBe(referrer.id);
+
+    const own = await order(referrer.id, {
+      promoDiscountAmount: '30000.00',
+    } as Partial<Order>);
+    expect(await apply(own, referrer.id, 'x')).toEqual(['referral:reward']);
+    const row = (await admin().report('all', true)).rows[0];
+    expect(row).toMatchObject({
+      promotionId: p.id,
+      orders: 1,
+      newCustomers: 1,
+      discount: 50000,
+      rewards: 1,
+      lost: 0,
+      sources: { operator: 0, bot: 1, app: 0, sms: 0 },
+    });
+    expect((await admin().get(p.id)).stats.orders).toBe(1);
+    const list = (await admin().orders(p.id)).orders;
+    expect(list.map((o) => o.referrerReward).sort()).toEqual([false, true]);
+  });
+
+  it('do‘st buyurtmasi o‘chirilsa taklif qaytadan kutadi', async () => {
+    await referral({});
+    const referrer = await customer('+998901000343');
+    const code = await referralCodeFor(ds.manager, COMPANY, referrer.id);
+    const first = await friendOrder(code, '+998901000344');
+    await ds.query(`DELETE FROM orders WHERE id = $1`, [first.order.id]);
+    await sweep();
+    const [r] = await ds.query<{ status: string }[]>(
+      `SELECT status FROM referrals WHERE referrer_id = $1`,
+      [referrer.id],
+    );
+    expect(r.status).toBe('visited');
+  });
+
+  it('eng kam summaga yetmagan buyurtma «boshqasi kattaroq» deb sanalmaydi', async () => {
+    const p = await promotion({ minOrderAmount: '500000' });
+    const c = await customer('+998901000345');
+    const o = await order(c.id);
+    await ds.query(
+      `INSERT INTO order_promotions (company_id, order_id, promotion_id, customer_id, source, wins)
+       VALUES ($1, $2, $3, $4, 'operator', false)`,
+      [COMPANY, o.id, p.id, c.id],
+    );
+    expect((await admin().report('all', true)).rows[0]).toMatchObject({
+      orders: 0,
+      lost: 0,
+      belowMin: 1,
+    });
+  });
+
   it('oylik jamiga xodim sovg‘asi kirmaydi; yopilgan buyurtmalardagi chegirma alohida', async () => {
     const p = await promotion({ perCustomerLimit: null });
     const add = async (phone: string, status: string, giftId?: string) => {

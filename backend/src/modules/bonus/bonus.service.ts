@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import {
+  cashbackOn,
   normalizeBonusProgram,
   type BonusProgram,
 } from '../../common/settings/bonus-program';
@@ -84,7 +85,7 @@ export class BonusService {
   }
 
   async updateProgram(
-    next: Omit<BonusProgram, 'enabledAt'>,
+    next: Omit<BonusProgram, 'enabledAt' | 'cashbackSince'>,
     now = new Date(),
   ): Promise<BonusProgram> {
     const companyId = this.tenantService.requireCompanyId();
@@ -93,6 +94,10 @@ export class BonusService {
       ...next,
       enabledAt:
         next.enabled && !prev.enabled ? now.toISOString() : prev.enabledAt,
+      cashbackSince:
+        cashbackOn(next) && !cashbackOn(prev)
+          ? now.toISOString()
+          : prev.cashbackSince,
     });
     await this.companyRepo.update({ id: companyId }, { bonusProgram: program });
     return program;

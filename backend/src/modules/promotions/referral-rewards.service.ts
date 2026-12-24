@@ -52,14 +52,14 @@ export class ReferralRewardsService {
     const q = this.dataSource.manager;
     // Do'st buyurtmasi bekor qilindi yoki do'st chegirmasi olib tashlandi —
     // taklif qaytadan kutadi (keyingi birinchi buyurtmasi hisoblanadi).
+    // O'chirilgan buyurtma ham shu yerga kiradi: uning qatori umuman yo'q.
     await q.query(`
       UPDATE referrals r SET status = 'visited', friend_order_id = NULL, updated_at = now()
-        FROM orders o
-       WHERE r.status = 'ordered' AND o.id = r.friend_order_id
-         AND (o.status = 'cancelled' OR NOT EXISTS (
-               SELECT 1 FROM order_promotions op
-                WHERE op.order_id = o.id AND op.referral_id = r.id
-                  AND op.referral_role = 'friend' AND op.removed_at IS NULL))`);
+       WHERE r.status = 'ordered' AND NOT EXISTS (
+               SELECT 1 FROM orders o JOIN order_promotions op ON op.order_id = o.id
+                WHERE o.id = r.friend_order_id AND o.status <> 'cancelled'
+                  AND op.referral_id = r.id
+                  AND op.referral_role = 'friend' AND op.removed_at IS NULL)`);
     const [rows] = await q.query<[Rewarded[], number]>(`
       UPDATE referrals r
          SET status = 'rewarded',
@@ -149,20 +149,20 @@ export class ReferralRewardsService {
       note: { uz: uz.note, ru: ru.note },
       dedupeKey: `referral:${r.id}:rewarded`,
     };
+    // Telegram'siz mijozga ham yuboriladi (`to` bo'sh): xabar Kabinet
+    // «Xabarlar»iga yoziladi — `bonus-notices.ts` bilan bir qoida.
     await this.notifications.deliver(
       r.company_id,
       [],
-      referrer.telegram_chat_id
-        ? [
-            {
-              channel: NotificationChannel.TELEGRAM,
-              topic: 'customer_status',
-              to: referrer.telegram_chat_id,
-              text: uz.text,
-              meta: { audience: 'customer', textRu: ru.text, feed },
-            },
-          ]
-        : [],
+      [
+        {
+          channel: NotificationChannel.TELEGRAM,
+          topic: 'customer_status',
+          to: referrer.telegram_chat_id ?? '',
+          text: uz.text,
+          meta: { audience: 'customer', textRu: ru.text, feed },
+        },
+      ],
     );
   }
 }

@@ -13,6 +13,11 @@ import { redeemableBonus, takeFromLots } from './bonus-rules';
  *
  * Istisno — YAKUNLANGAN buyurtma: undagi bonus qotadi. Aks holda yopilgandan
  * keyin lot muddati o'tib, bonus «yo'qolib», mijozda qarz paydo bo'lardi.
+ *
+ * Mijozga aytilgan summa O'SMAYDI (2026-12-24):
+ * - dastur o'chirilsa, buyurtma olib bo'lgan bonusini saqlaydi (yangi olmaydi);
+ * - lot muddati buyurtma OCHILGAN kunga qaraladi: eslatma «yonishidan oldin
+ *   buyurtma bersangiz, o'zi ishlatiladi» deydi, gilam esa keyin o'lchanadi.
  */
 export interface OrderBonusInput {
   id: string;
@@ -46,24 +51,27 @@ export async function settleOrderBonus(
     [order.companyId],
   );
   const program = normalizeBonusProgram(company?.bonus_program);
-  if (!program.enabled) return 0;
+  if (!program.enabled && heldSum <= 0) return 0;
 
   // Mijoz lotlari QULFLANADI: ikki buyurtma bir vaqtda bitta bonusni olmasin.
   const lots: { id: string; remaining: string; expires_at: Date }[] =
     await m.query(
       `SELECT id, remaining, expires_at FROM bonus_lots
         WHERE company_id = $1 AND customer_id = $2
-          AND remaining > 0 AND expires_at > $3
+          AND remaining > 0
+          AND expires_at > LEAST($3::timestamptz,
+                (SELECT created_at::timestamptz FROM orders WHERE id = $4))
         ORDER BY expires_at
         FOR UPDATE`,
-      [order.companyId, order.customerId, now],
+      [order.companyId, order.customerId, now, order.id],
     );
   const views = lots.map((l) => ({
     id: l.id,
     remaining: Number(l.remaining),
     expiresAt: new Date(l.expires_at),
   }));
-  const available = views.reduce((s, l) => s + l.remaining, 0);
+  const balance = views.reduce((s, l) => s + l.remaining, 0);
+  const available = program.enabled ? balance : Math.min(balance, heldSum);
   const want = redeemableBonus({
     available,
     total,
@@ -72,7 +80,8 @@ export async function settleOrderBonus(
   });
   if (want <= 0) return 0;
   let used = 0;
-  for (const take of takeFromLots(views, want, now)) {
+  // Muddat yuqoridagi so'rovda tekshirilgan (buyurtma ochilgan kunga).
+  for (const take of takeFromLots(views, want, new Date(0))) {
     await m.query(
       `UPDATE bonus_lots SET remaining = remaining - $2, updated_at = now() WHERE id = $1`,
       [take.lotId, take.amount],

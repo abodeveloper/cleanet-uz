@@ -1645,7 +1645,10 @@ export class NotificationRouterService {
         // 2026-12-03). Lotni `BonusSweepService` keyinroq yozadi, summa esa
         // o'sha formula bilan shu yerda hisoblanadi (`cashbackPreview`).
         const cashback = order.customerId
-          ? await this.cashbackPreview(companyId, total - waived)
+          ? await this.cashbackPreview(
+              companyId,
+              Math.min(paid, total - waived),
+            )
           : 0;
         await this.notifyCustomer(
           result,
@@ -3285,7 +3288,8 @@ export class NotificationRouterService {
 
   /**
    * Yakunlangan buyurtmaga tushadigan keshbek — `BonusSweepService` bilan
-   * BIR formula: pul bilan to'langan qismdan foiz, pastga yaxlitlab. Dastur
+   * BIR formula: haqiqatan to'langan puldan foiz, pastga yaxlitlab (qarz
+   * qismi to'langanda sweep farqini qo'shadi). Dastur
    * o'chiq yoki foiz 0 — 0.
    */
   private async cashbackPreview(

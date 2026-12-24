@@ -116,6 +116,30 @@ it('birlashtirish: izlar ko‘chadi, bo‘sh maydon to‘ladi, ortiqcha karta o�
   expect(record).toHaveBeenCalledWith(expect.objectContaining({ note: 'merge' }));
 });
 
+it('birlashtirish: do‘st mukofoti va havola kodi yangi kartaga o‘tadi', async () => {
+  const target = await person({ fullName: 'Karim', phoneNumber: '+998904440001' });
+  const source = await person({
+    fullName: 'Karim aka',
+    phoneNumber: '+998904440002',
+    referralCode: 'KARIM2',
+  });
+  const friend = await person({ fullName: 'Do‘st', phoneNumber: '+998904440003' });
+  const add = (chat: string, friendId: string, status: string) =>
+    ds.query(
+      `INSERT INTO referrals (company_id, referrer_id, friend_chat_id, friend_customer_id, status)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [COMPANY, source.id, chat, friendId, status],
+    );
+  await add('m-1', friend.id, 'rewarded');
+  // Ikkala karta bir odam ekan — o'zini o'zi taklif qilgani o'chadi.
+  await add('m-2', target.id, 'visited');
+  await service.merge(target.id, source.id, 'boss');
+  const rows = await ds.query(`SELECT referrer_id, friend_chat_id FROM referrals`);
+  expect(rows).toEqual([{ referrer_id: target.id, friend_chat_id: 'm-1' }]);
+  const t = await ds.getRepository(Customer).findOneByOrFail({ id: target.id });
+  expect(t.referralCode).toBe('KARIM2');
+});
+
 it('ikki xil Telegram — rad, hech narsa o‘zgarmaydi', async () => {
   const a = await person({ fullName: 'A', phoneNumber: '+998903330001', telegramChatId: 'c-1' });
   const b = await person({ fullName: 'B', phoneNumber: '+998903330002', telegramChatId: 'c-2' });
