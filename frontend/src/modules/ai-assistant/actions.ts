@@ -244,6 +244,12 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'message_group';
+      params: { group: string; count: number; text: string };
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'tell_office';
       params: {
         topic: string;
@@ -414,6 +420,7 @@ export type AssistantActionResult =
     }
   | { ok: true; type: 'message_staff'; staffName: string }
   | { ok: true; type: 'message_customer'; name: string }
+  | { ok: true; type: 'message_group'; group: string; count: number }
   | { ok: true; type: 'tell_office'; names: string[] }
   | {
       ok: true;
@@ -738,6 +745,15 @@ export function actionCardText(
       ].filter((x): x is string => Boolean(x)),
     };
   }
+  if (a.type === 'message_group') {
+    return {
+      title: t('assistant.actions.messageGroup.title', {
+        name: t(`assistant.actions.messageGroup.who.${a.params.group}`),
+        count: a.params.count,
+      }),
+      lines: [`«${a.params.text}»`],
+    };
+  }
   if (a.type === 'message_customer') {
     return {
       title: t('assistant.actions.messageCustomer.title', { name: a.params.name }),
@@ -980,6 +996,12 @@ export function actionResultText(
   }
   if (r.type === 'tell_office') {
     return t('assistant.actions.tellOffice.done', { names: r.names.join(', ') });
+  }
+  if (r.type === 'message_group') {
+    return t('assistant.actions.messageGroup.done', {
+      name: t(`assistant.actions.messageGroup.who.${r.group}`),
+      count: r.count,
+    });
   }
   if (r.type === 'message_customer') {
     return t('assistant.actions.messageCustomer.done', { name: r.name });

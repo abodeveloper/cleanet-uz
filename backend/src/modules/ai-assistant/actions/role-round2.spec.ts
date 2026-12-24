@@ -7,6 +7,8 @@ import {
   parseCallRequest,
   parseReminderRequest,
 } from './explicit-actions';
+import { parseOfficeReport } from './office-report-rules';
+import { parseReportRequest } from './report-rules';
 import { withoutPhantomCard } from './phantom-claim';
 import { isActionRequest } from './assistant-actions';
 import { parseMetricWatch } from './metric-watch-rules';
@@ -120,6 +122,8 @@ describe('kartasiz javobda yolg‘on «bajardim» yo‘q', () => {
     'Eslatmani ertaga 10 ga qo‘ydim.',
     '№ 6 vaqtini 13:00 ga o‘zgartirdim.',
     'Umidga xabar yubordim.',
+    'Yo‘lga chiqqaningiz belgilandi — endi keyingi manzil ko‘rinadi.',
+    'Xabaringiz rahbarga yuborildi.',
   ])('«%s» — rost emas', (text) => {
     expect(withoutPhantomCard(text, 'uz-latn')).toMatch(
       /hech narsa bajarilmadi/,
@@ -130,6 +134,8 @@ describe('kartasiz javobda yolg‘on «bajardim» yo‘q', () => {
     'Umid ishni boshladi, № 6 yuvilmoqda.',
     'Kassir «Pul berildi» ni bosgach chiqim o‘tadi.',
     'Bekzod vaqtni o‘zgartirdi.',
+    '№ 3 buyurtma 18-dekabrda qadoqlangan, muddati yozildi.',
+    'Oxirgi to‘lov 12-dekabrda qayd etildi.',
   ])('«%s» tegilmaydi', (text) => {
     expect(withoutPhantomCard(text, 'uz-latn')).toBe(text);
   });
@@ -162,4 +168,22 @@ describe('«ertaga 11 da» — «soat» so‘zisiz ham', () => {
       parseReminderRequest('ertaga 10 da bankka borishni eslat', NOW),
     ).toMatchObject({ time: '10:00', dayOffset: 1, note: 'bankka borish' });
   });
+});
+
+describe('hisobot qaysi davrniki', () => {
+  const NOW = new Date('2026-12-25T08:00:00Z');
+  it.each([
+    ['har dushanba ertalab menga hisobot yubor', 'week_result'],
+    ['har oyning 1-sanasida natijani yubor', 'month_result'],
+    ['har kuni soat 9 da tushumni yubor', 'yesterday_result'],
+    ['har kuni soat 19 da tushumni yubor', 'day_result'],
+    ['har dushanba qarzdorlarni yubor', 'debtors'],
+  ])('«%s» — %s', (text, report) => {
+    expect(parseReportRequest(text, NOW)?.report).toBe(report);
+  });
+});
+
+it('«mashinada benzin tugadi» — idoraga xabar', () => {
+  expect(parseOfficeReport('mashinada benzin tugadi')?.topic).toBe('vehicle');
+  expect(parseOfficeReport('benzinga 150 ming ketdi')).toBeNull();
 });

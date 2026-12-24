@@ -17918,6 +17918,21 @@ export const uzLatn = {
         who: 'Hisobotni so‘ragan xodimning o‘zi',
         when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
       },
+      assistant_report_yesterday_result: {
+        text: 'AI yuboradigan hisobot: kechagi natija',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_week_result: {
+        text: 'AI yuboradigan hisobot: o‘tgan 7 kun natijasi',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_month_result: {
+        text: 'AI yuboradigan hisobot: o‘tgan oy natijasi',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
       assistant_report_plan_today: {
         text: 'AI yuboradigan hisobot: bugungi reja',
         who: 'Hisobotni so‘ragan xodimning o‘zi',
@@ -18636,6 +18651,9 @@ export const uzLatn = {
     assistant_watch_paid: { title: 'Buyurtma № {{n}} to‘liq to‘landi', body: 'Mijoz: {{customer}} · Siz so‘ragan kuzatuv' },
     assistant_reminder: { title: 'Eslatma: {{text}}', body: 'Buyurtma № {{n}} · Siz qo‘ygan eslatma' },
     assistant_report_day_result: { title: 'Bugungi natija: {{created}} ta yangi buyurtma', body: 'Yopilgan: {{closed}} ta · Tushum: {{revenueSum}} so‘m · Chiqim: {{expenseSum}} so‘m' },
+    assistant_report_yesterday_result: { title: 'Kechagi natija: {{created}} ta yangi buyurtma', body: 'Yopilgan: {{closed}} ta · Tushum: {{revenueSum}} so‘m · Chiqim: {{expenseSum}} so‘m' },
+    assistant_report_week_result: { title: 'O‘tgan 7 kun natijasi: {{created}} ta yangi buyurtma', body: 'Yopilgan: {{closed}} ta · Tushum: {{revenueSum}} so‘m · Chiqim: {{expenseSum}} so‘m' },
+    assistant_report_month_result: { title: 'O‘tgan oy natijasi: {{created}} ta yangi buyurtma', body: 'Yopilgan: {{closed}} ta · Tushum: {{revenueSum}} so‘m · Chiqim: {{expenseSum}} so‘m' },
     assistant_report_plan_today: { title: 'Bugungi reja: {{count}} ta manzil', body: 'Olib kelish: {{pickups}} ta · Yetkazish: {{deliveries}} ta · Joyida yuvish: {{visits}} ta' },
     assistant_report_plan_tomorrow: { title: 'Ertangi reja: {{count}} ta manzil', body: 'Olib kelish: {{pickups}} ta · Yetkazish: {{deliveries}} ta · Joyida yuvish: {{visits}} ta' },
     assistant_report_late_orders: { title: 'Kechikkan buyurtmalar: {{count}} ta', body: 'Birinchi navbatda: {{numbers}}' },
@@ -18985,6 +19003,20 @@ export const uzLatn = {
         via: "Mijozning Telegram'iga korxona boti orqali boradi, ismingiz ko'rinadi",
         done: "Mijozga yuborildi: {{name}}. Javobi «Murojaatlar» bo'limiga tushadi",
       },
+      messageGroup: {
+        title: 'Xabar: {{name}}, {{count}} kishi',
+        done: 'Xabar yuborildi: {{name}}, {{count}} kishi',
+        who: {
+          all: 'hamma xodimlar',
+          driver: 'haydovchilar',
+          washer: 'yuvuvchilar',
+          packager: 'qadoqlovchilar',
+          operator: 'operatorlar',
+          cashier: 'kassirlar',
+          manager: 'menejerlar',
+          on_site_washer: 'joyida yuvuvchilar',
+        },
+      },
       messageStaff: {
         title: '{{name}} ga xabar yuborish',
         done: '{{name}} ga xabar yuborildi',
@@ -19253,6 +19285,9 @@ export const uzLatn = {
       reportRow: 'Hisobot: {{name}}',
       report: {
         day_result: 'Kunlik natija',
+        yesterday_result: 'Kechagi natija',
+        week_result: 'O‘tgan 7 kun natijasi',
+        month_result: 'O‘tgan oy natijasi',
         plan_today: 'Bugungi reja',
         plan_tomorrow: 'Ertangi reja',
         late_orders: 'Kechikkan buyurtmalar',

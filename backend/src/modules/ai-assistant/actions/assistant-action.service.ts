@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { parseApproval } from './approval-rules';
 import { AssistantAttendanceActionsService } from './assistant-attendance-actions.service';
 import { isLeadAssign, parseAbsence } from './staff-day-rules';
@@ -14,7 +15,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import {
   officeRoles,
   parseOfficeReport,
@@ -58,6 +59,7 @@ import {
   type AssistantActionType,
   type MarkUrgentParams,
   type MessageCustomerParams,
+  type MessageGroupParams,
   type MessageStaffParams,
   type TellOfficeParams,
   type StopMetricWatchParams,
@@ -91,7 +93,13 @@ import {
 import { AssistantMoneyActionsService } from './assistant-money-actions.service';
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
 import { AssistantCustomerMessageService } from './assistant-customer-message.service';
+import { AssistantActionUseService } from './assistant-action-use.service';
 import { parseCustomerMessage } from './customer-message-rules';
+import {
+  parseStaffBroadcast,
+  type StaffBroadcast,
+  type StaffGroup,
+} from './staff-broadcast-rules';
 import { directCommandOf } from './direct-command';
 import {
   isSingleRequest,
@@ -185,6 +193,7 @@ type ActionParams =
   | RemindMeParams
   | MessageStaffParams
   | MessageCustomerParams
+  | MessageGroupParams
   | TellOfficeParams
   | WatchMetricParams
   | StopMetricWatchParams
@@ -289,6 +298,7 @@ export class AssistantActionService {
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly customerFinder: AssistantCustomerFinderService,
     private readonly customerMessages: AssistantCustomerMessageService,
+    private readonly uses: AssistantActionUseService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
   }
@@ -807,6 +817,8 @@ ${message.trim()}
     allowed: AssistantActionType[],
     user: AuthUser,
   ): Promise<ProposeOutcome | null> {
+    const toAll = parseStaffBroadcast(message);
+    if (toAll) return this.toGroup(toAll, allowed, user);
     const none = (reason: string): ProposeOutcome => ({
       proposals: [],
       rejected: [reason],
@@ -1218,6 +1230,80 @@ ${message.trim()}
       ? shiftDate(businessDateKey(new Date()), said.dayOffset)
       : modelDate;
     return resolveCallTime(date, new Date(), said?.time);
+  }
+
+  /** Bir gapni bir nechta xodimga — idoraga xabar va guruhga xabar. */
+  private async deliverStaffMessage(
+    people: { id: string }[],
+    m: { text: string; orderId?: string; orderNumber?: number },
+    user: AuthUser,
+  ): Promise<void> {
+    const sender = await this.userRepo.findOne({
+      where: { id: user.userId },
+      select: ['id', 'fullName', 'role'],
+    });
+    const actorName = sender?.fullName ?? 'Xodim';
+    const actorRole = sender?.role ?? user.role;
+    const n = m.orderNumber;
+    await this.notifications.deliver(
+      user.companyId!,
+      people.map((u) => ({
+        recipientId: u.id,
+        category: NotificationCategory.SYSTEM,
+        type: 'assistant_staff_message',
+        title: `${ROLE_LABELS[actorRole] ?? actorRole} ${actorName} xabar yubordi`,
+        body: n ? `${m.text} · Buyurtma № ${n}` : m.text,
+        data: {
+          msg: 'assistant_staff_message',
+          text: m.text,
+          actorRole,
+          actorName,
+          ...(m.orderId && n
+            ? {
+                orderId: m.orderId,
+                orderNumber: n,
+                url: `/orders/${m.orderId}`,
+              }
+            : {}),
+        },
+      })),
+      [],
+      null,
+    );
+  }
+
+  /** Guruhdagi faol xodimlar, o'zidan tashqari. */
+  private groupPeople(group: StaffGroup, user: AuthUser) {
+    return this.userRepo.find({
+      where: {
+        companyId: user.companyId!,
+        isActive: true,
+        id: Not(user.userId),
+        ...(group === 'all' ? {} : { role: group }),
+      },
+      select: ['id'],
+    });
+  }
+
+  private async toGroup(
+    r: StaffBroadcast,
+    allowed: AssistantActionType[],
+    user: AuthUser,
+  ): Promise<ProposeOutcome> {
+    const no = (reason: string) => ({ proposals: [], rejected: [reason] });
+    if (!allowed.includes('message_group')) {
+      return no(
+        'Hamma xodimga birdan xabar yuborishni rahbar, menejer yoki operator qiladi',
+      );
+    }
+    const { length: count } = await this.groupPeople(r.group, user);
+    if (!count) return no('Bunday faol xodim topilmadi');
+    const card = await this.sign(user, 'message_group', {
+      jti: randomUUID(),
+      ...r,
+      count,
+    });
+    return { proposals: [card], rejected: [] };
   }
 
   private async planCall(
@@ -2083,6 +2169,26 @@ ${message.trim()}
       };
     }
 
+    if (p.type === 'message_group') {
+      const params = p.params as MessageGroupParams;
+      return this.uses.once(params.jti, 'message_group', user, async () => {
+        const people = await this.groupPeople(params.group, user);
+        if (!people.length) {
+          throw new BadRequestException('Bunday faol xodim topilmadi');
+        }
+        await this.deliverStaffMessage(people, params, user);
+        return {
+          result: {
+            ok: true as const,
+            type: 'message_group' as const,
+            group: params.group,
+            count: people.length,
+          },
+          refId: params.group,
+        };
+      });
+    }
+
     if (p.type === 'message_customer') {
       return this.customerMessages.confirm(
         p.params as MessageCustomerParams,
@@ -2149,38 +2255,7 @@ ${message.trim()}
           'Xabarni oladigan rahbar yoki menejer topilmadi',
         );
       }
-      const sender = await this.userRepo.findOne({
-        where: { id: user.userId },
-        select: ['id', 'fullName', 'role'],
-      });
-      const actorName = sender?.fullName ?? 'Xodim';
-      const actorRole = sender?.role ?? user.role;
-      const n = params.orderNumber;
-      await this.notifications.deliver(
-        user.companyId,
-        people.map((u) => ({
-          recipientId: u.id,
-          category: NotificationCategory.SYSTEM,
-          type: 'assistant_staff_message',
-          title: `${ROLE_LABELS[actorRole] ?? actorRole} ${actorName} xabar yubordi`,
-          body: n ? `${params.text} · Buyurtma № ${n}` : params.text,
-          data: {
-            msg: 'assistant_staff_message',
-            text: params.text,
-            actorRole,
-            actorName,
-            ...(params.orderId && n
-              ? {
-                  orderId: params.orderId,
-                  orderNumber: n,
-                  url: `/orders/${params.orderId}`,
-                }
-              : {}),
-          },
-        })),
-        [],
-        null,
-      );
+      await this.deliverStaffMessage(people, params, user);
       return {
         ok: true,
         type: 'tell_office',

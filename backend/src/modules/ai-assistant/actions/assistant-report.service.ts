@@ -73,6 +73,26 @@ export class AssistantReportService {
     switch (kind) {
       case 'day_result':
         return this.dayResult(user, today);
+      case 'yesterday_result': {
+        const day = shiftDay(today, -1);
+        return this.periodResult(user, day, day, 'Kechagi natija');
+      }
+      case 'week_result':
+        return this.periodResult(
+          user,
+          shiftDay(today, -7),
+          shiftDay(today, -1),
+          'O‘tgan 7 kun natijasi',
+        );
+      case 'month_result': {
+        const last = shiftDay(`${today.slice(0, 7)}-01`, -1);
+        return this.periodResult(
+          user,
+          `${last.slice(0, 7)}-01`,
+          last,
+          'O‘tgan oy natijasi',
+        );
+      }
       case 'plan_today':
         return this.plan(user, today, 'Bugungi reja');
       case 'plan_tomorrow':
@@ -114,6 +134,39 @@ export class AssistantReportService {
         created: d.ordersCreated,
         closed: d.ordersCompleted,
         ...(money ? { revenueSum: d.revenue, expenseSum: d.expenses } : {}),
+      },
+      url: '/insights',
+    };
+  }
+
+  /** Tugagan davr — kunlik qatorlar yig'indisi, bugun kirmaydi. */
+  private async periodResult(
+    user: AuthUser,
+    from: string,
+    to: string,
+    name: string,
+  ): Promise<BuiltReport> {
+    const days = await this.stats.range(user.companyId!, from, to);
+    if (!days.length)
+      throw new ReportUnavailable('Bu davr raqamlari hali yo‘q');
+    const sum = (pick: (d: (typeof days)[number]) => number) =>
+      days.reduce((n, d) => n + Number(pick(d) ?? 0), 0);
+    const created = sum((d) => d.ordersCreated);
+    const closed = sum((d) => d.ordersCompleted);
+    const money = (HEALTH_AREAS_BY_ROLE[user.role] ?? []).includes('money');
+    const revenue = sum((d) => d.revenue);
+    const expenses = sum((d) => d.expenses);
+    return {
+      title: `${name}: ${created} ta yangi buyurtma`,
+      body: parts(
+        `Yopilgan: ${closed} ta`,
+        money && `Tushum: ${formatSom(revenue)}`,
+        money && `Chiqim: ${formatSom(expenses)}`,
+      ),
+      data: {
+        created,
+        closed,
+        ...(money ? { revenueSum: revenue, expenseSum: expenses } : {}),
       },
       url: '/insights',
     };

@@ -26,6 +26,9 @@ export type ReachTarget =
 /** Backend `REPORT_KINDS`: matn emas, raqam yuboriladi. */
 export type ReportKind =
   | 'day_result'
+  | 'yesterday_result'
+  | 'week_result'
+  | 'month_result'
   | 'plan_today'
   | 'plan_tomorrow'
   | 'late_orders'

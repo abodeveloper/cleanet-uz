@@ -17858,6 +17858,21 @@ export const ru: TranslationSchema = {
         who: 'Сотрудник, который попросил отчёт',
         when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
       },
+      assistant_report_yesterday_result: {
+        text: 'Отчёт от AI: итоги за вчера',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_week_result: {
+        text: 'Отчёт от AI: итоги за 7 дней',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_month_result: {
+        text: 'Отчёт от AI: итоги за прошлый месяц',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
       assistant_report_plan_today: {
         text: 'Отчёт от AI: план на сегодня',
         who: 'Сотрудник, который попросил отчёт',
@@ -18576,6 +18591,9 @@ export const ru: TranslationSchema = {
     assistant_watch_paid: { title: 'Заказ № {{n}} полностью оплачен', body: 'Клиент: {{customer}} · Ваше наблюдение' },
     assistant_reminder: { title: 'Напоминание: {{text}}', body: 'Заказ № {{n}} · Ваше напоминание' },
     assistant_report_day_result: { title: 'Итог дня: новых заказов {{created}}', body: 'Закрыто: {{closed}} · Выручка: {{revenueSum}} сум · Расход: {{expenseSum}} сум' },
+    assistant_report_yesterday_result: { title: 'Итоги за вчера: новых заказов {{created}}', body: 'Закрыто: {{closed}} · Выручка: {{revenueSum}} сум · Расход: {{expenseSum}} сум' },
+    assistant_report_week_result: { title: 'Итоги за 7 дней: новых заказов {{created}}', body: 'Закрыто: {{closed}} · Выручка: {{revenueSum}} сум · Расход: {{expenseSum}} сум' },
+    assistant_report_month_result: { title: 'Итоги за прошлый месяц: новых заказов {{created}}', body: 'Закрыто: {{closed}} · Выручка: {{revenueSum}} сум · Расход: {{expenseSum}} сум' },
     assistant_report_plan_today: { title: 'План на сегодня: адресов {{count}}', body: 'Забрать: {{pickups}} · Доставить: {{deliveries}} · Стирка на месте: {{visits}}' },
     assistant_report_plan_tomorrow: { title: 'План на завтра: адресов {{count}}', body: 'Забрать: {{pickups}} · Доставить: {{deliveries}} · Стирка на месте: {{visits}}' },
     assistant_report_late_orders: { title: 'Просроченные заказы: {{count}}', body: 'В первую очередь: {{numbers}}' },
@@ -18925,6 +18943,20 @@ export const ru: TranslationSchema = {
         via: "Придёт клиенту в Telegram от бота компании, ваше имя будет видно",
         done: "Отправлено клиенту: {{name}}. Ответ появится в разделе «Обращения»",
       },
+      messageGroup: {
+        title: 'Сообщение: {{name}}, {{count}} чел.',
+        done: 'Сообщение отправлено: {{name}}, {{count}} чел.',
+        who: {
+          all: 'все сотрудники',
+          driver: 'водители',
+          washer: 'мойщики',
+          packager: 'упаковщики',
+          operator: 'операторы',
+          cashier: 'кассиры',
+          manager: 'менеджеры',
+          on_site_washer: 'выездные мойщики',
+        },
+      },
       messageStaff: {
         title: 'Отправить сообщение: {{name}}',
         done: 'Сообщение отправлено: {{name}}',
@@ -19193,6 +19225,9 @@ export const ru: TranslationSchema = {
       reportRow: 'Отчёт: {{name}}',
       report: {
         day_result: 'Итог дня',
+        yesterday_result: 'Итоги за вчера',
+        week_result: 'Итоги за 7 дней',
+        month_result: 'Итоги за прошлый месяц',
         plan_today: 'План на сегодня',
         plan_tomorrow: 'План на завтра',
         late_orders: 'Просроченные заказы',

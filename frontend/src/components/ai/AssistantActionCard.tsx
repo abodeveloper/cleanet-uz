@@ -68,6 +68,7 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   remind_me: AlarmClock,
   message_staff: MessageSquare,
   message_customer: Send,
+  message_group: MessageSquare,
   tell_office: Megaphone,
   watch_metric: TrendingUp,
   stop_metric_watch: BellOff,

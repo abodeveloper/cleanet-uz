@@ -55,3 +55,13 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - **An address** is answered from the database without a model, like a phone (`parseAddressAsk`): personal data stays
   here. Driver and on-site washer get the phone and the address only of their own current orders; workshop staff — neither.
 - A ready order counts its stage from `readyAt` when there is no journal row (one order showed «6 kun» and «10 kun»).
+
+## Fourth role test, the same night
+- **A message to all staff or one position** (`message_group`, `parseStaffBroadcast`): owner, manager, operator; the card
+  shows how many people get it, the receivers are read again on confirm, one-time. The AI used to send people to the
+  announcements page, which is for customers.
+- **Work is told, not done** («yo'lga chiqdim», «№ 8 ni tsexga topshirdim»): `workReportAnswer` names the page and the
+  button without a model. Rejected: doing it from the chat — those steps ask for a photo, a place or money on screen.
+- **A report's period follows its time** (`periodOf`): evening — today, morning — yesterday, weekly — the last 7 days,
+  monthly — last month. «Har dushanba ertalab» used to send the zeros of the day that had just begun.
+- `day_plan` for a driver and on-site washer shows only their own stops.

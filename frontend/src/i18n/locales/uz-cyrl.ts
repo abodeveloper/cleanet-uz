@@ -17884,6 +17884,21 @@ export const uzCyrl: TranslationSchema = {
         who: 'Ҳисоботни сўраган ходимнинг ўзи',
         when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
       },
+      assistant_report_yesterday_result: {
+        text: 'AI юборадиган ҳисобот: кечаги натижа',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_week_result: {
+        text: 'AI юборадиган ҳисобот: ўтган 7 кун натижаси',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_month_result: {
+        text: 'AI юборадиган ҳисобот: ўтган ой натижаси',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
       assistant_report_plan_today: {
         text: 'AI юборадиган ҳисобот: бугунги режа',
         who: 'Ҳисоботни сўраган ходимнинг ўзи',
@@ -18602,6 +18617,9 @@ export const uzCyrl: TranslationSchema = {
     assistant_watch_paid: { title: 'Буюртма № {{n}} тўлиқ тўланди', body: 'Мижоз: {{customer}} · Сиз сўраган кузатув' },
     assistant_reminder: { title: 'Эслатма: {{text}}', body: 'Буюртма № {{n}} · Сиз қўйган эслатма' },
     assistant_report_day_result: { title: 'Бугунги натижа: {{created}} та янги буюртма', body: 'Ёпилган: {{closed}} та · Тушум: {{revenueSum}} сўм · Чиқим: {{expenseSum}} сўм' },
+    assistant_report_yesterday_result: { title: 'Кечаги натижа: {{created}} та янги буюртма', body: 'Ёпилган: {{closed}} та · Тушум: {{revenueSum}} сўм · Чиқим: {{expenseSum}} сўм' },
+    assistant_report_week_result: { title: 'Ўтган 7 кун натижаси: {{created}} та янги буюртма', body: 'Ёпилган: {{closed}} та · Тушум: {{revenueSum}} сўм · Чиқим: {{expenseSum}} сўм' },
+    assistant_report_month_result: { title: 'Ўтган ой натижаси: {{created}} та янги буюртма', body: 'Ёпилган: {{closed}} та · Тушум: {{revenueSum}} сўм · Чиқим: {{expenseSum}} сўм' },
     assistant_report_plan_today: { title: 'Бугунги режа: {{count}} та манзил', body: 'Олиб келиш: {{pickups}} та · Етказиш: {{deliveries}} та · Жойида ювиш: {{visits}} та' },
     assistant_report_plan_tomorrow: { title: 'Эртанги режа: {{count}} та манзил', body: 'Олиб келиш: {{pickups}} та · Етказиш: {{deliveries}} та · Жойида ювиш: {{visits}} та' },
     assistant_report_late_orders: { title: 'Кечиккан буюртмалар: {{count}} та', body: 'Биринчи навбатда: {{numbers}}' },
@@ -18951,6 +18969,20 @@ export const uzCyrl: TranslationSchema = {
         via: "Мижознинг Telegram'ига корхона боти орқали боради, исмингиз кўринади",
         done: "Мижозга юборилди: {{name}}. Жавоби «Мурожаатлар» бўлимига тушади",
       },
+      messageGroup: {
+        title: 'Хабар: {{name}}, {{count}} киши',
+        done: 'Хабар юборилди: {{name}}, {{count}} киши',
+        who: {
+          all: 'ҳамма ходимлар',
+          driver: 'ҳайдовчилар',
+          washer: 'ювувчилар',
+          packager: 'қадоқловчилар',
+          operator: 'операторлар',
+          cashier: 'кассирлар',
+          manager: 'менежерлар',
+          on_site_washer: 'жойида ювувчилар',
+        },
+      },
       messageStaff: {
         title: '{{name}} га хабар юбориш',
         done: '{{name}} га хабар юборилди',
@@ -19219,6 +19251,9 @@ export const uzCyrl: TranslationSchema = {
       reportRow: 'Ҳисобот: {{name}}',
       report: {
         day_result: 'Кунлик натижа',
+        yesterday_result: 'Кечаги натижа',
+        week_result: 'Ўтган 7 кун натижаси',
+        month_result: 'Ўтган ой натижаси',
         plan_today: 'Бугунги режа',
         plan_tomorrow: 'Эртанги режа',
         late_orders: 'Кечиккан буюртмалар',

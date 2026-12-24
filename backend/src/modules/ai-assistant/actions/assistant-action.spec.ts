@@ -84,6 +84,7 @@ describe('AI yordamchi amallari', () => {
   const userRepo = {
     createQueryBuilder: () => userQb,
     findOne: jest.fn(),
+    find: jest.fn(() => Promise.resolve([] as { id: string }[])),
   };
   const order = {
     id: ORDER_ID,
@@ -1249,6 +1250,21 @@ describe('AI yordamchi amallari', () => {
       '30 daqiqadan keyin eslat',
     ])('noaniq yoki bir nechta ish modelga qoladi: %s', async (q) => {
       expect(await explicit(q)).toBeNull();
+    });
+
+    it('hammaga xabar: kartada son, haydovchiga ruxsat yo‘q', async () => {
+      userRepo.find.mockResolvedValueOnce([{ id: 'a' }, { id: 'b' }] as never);
+      const r = await explicit('hammaga ayt: ertaga soat 8 da yig‘ilish');
+      expect(r?.proposals[0]).toMatchObject({
+        type: 'message_group',
+        params: { group: 'all', count: 2, text: 'Ertaga soat 8 da yig‘ilish' },
+      });
+      const no = await explicit('hammaga ayt: ertaga yig‘ilish', {
+        ...admin,
+        role: UserRole.DRIVER,
+      });
+      expect(no?.proposals).toEqual([]);
+      expect(no?.rejected[0]).toMatch(/rahbar, menejer yoki operator/);
     });
 
     it('«mijozga ayt» — mijozga xabar yo‘li, xodim qidirilmaydi', async () => {

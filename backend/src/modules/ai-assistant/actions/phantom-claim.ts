@@ -11,6 +11,8 @@ const PHANTOM = new RegExp(
     `(karta|taklif)(si|ngiz|i)?\\s+(tayyor|chiqdi|chiqardim|tayyorladim)`,
     `«?bajarish»?[^.!?\\n]{0,25}\\s(bosing|bossangiz)`,
     `(eslatma|kuzatuv|xabar|vaqt|qo${A}ng${A}iroq|haydovchi|buyurtma|izoh|muddat)\\S*[^.!?\\n]*\\s(qo${A}ydim|yubordim|o${A}zgartirdim|belgiladim|biriktirdim|rejalashtirdim|ochdim|yozib qo${A}ydim|ko${A}chirdim)(?!\\p{L})`,
+    // «Yo'lga chiqqaningiz belgilandi» — AI hech narsa belgilamaydi.
+    `\\p{L}+(ingiz|gizni?|ganingiz)\\s+(\\S+\\s+){0,3}(belgilandi|yozildi|qayd etildi|saqlandi|yuborildi|o${A}zgartirildi|qo${A}yildi)(?!\\p{L})`,
     '(нажмите|нажми)[^.!?\\n]*(выполнить|карточк|кнопк[уи] ниже)|карточка (готова|ниже)|(напоминание|сообщение|наблюдение)[^.!?\\n]*(поставил|отправил|создал)(?!\\p{L})',
     'пастдаги[^.!?\\n]*(карта|бажариш)[^.!?\\n]*босинг|карта(си)?\\s+(тайёр|чиқди)',
     "(press|click|tap)[^.!?\\n]*(do it|card below|button below)|card is ready|i(\\u2019|')?ve (set|sent|scheduled|assigned)",

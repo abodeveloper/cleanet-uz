@@ -65,6 +65,8 @@ describe('mijozga xabar — xodimning o‘z so‘zlari', () => {
   it.each([
     'mijozga nima deb yozay?',
     'mijozga ayt',
+    '№ 5 manziliga Yunusobod 3 deb yozib qo‘y',
+    'haydovchilarga ayt ertaga erta kelsin',
     '№ 6 ga izoh yoz: eshik kodi 12',
     'menga ayt tushum qancha',
     'tushum 1 millionga yetsa ayt',
