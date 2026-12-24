@@ -384,6 +384,15 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   services_catalog: ['/services'],
   incentives_progress: ['/incentives'],
   my_staff_cash: ['/my-cash'],
+  my_tasks: ['/tasks', '/workshop/wash', '/workshop/pack'],
+  my_pay: ['/my-account'],
+  my_rates: ['/my-account'],
+  my_attendance: ['/attendance'],
+  my_rewash: ['/my-work'],
+  my_expenses: ['/finance/expenses'],
+  my_vehicle: ['/tasks'],
+  calls_report: ['/follow-ups/telephony'],
+  staff_list: ['/users'],
 };
 
 const PREFIX_TO_HREF: Record<string, string> = {
@@ -462,8 +471,14 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/rewash': '/rewash',
 };
 
-function pageByHref(href: string): PageDef | undefined {
-  return PAGES.find((p) => p.href === href);
+/**
+ * Bitta manzil ikki rolda ikki nomda bo'lishi mumkin (`/tasks`: haydovchida
+ * «Hozir», joyida yuvuvchida «Mening vazifalarim») — avval shu rolniki.
+ * Ilgari doim birinchisi olinib, joyida yuvuvchi o'z sahifasini ko'rmasdi.
+ */
+function pageByHref(href: string, role: UserRole): PageDef | undefined {
+  const pages = PAGES.filter((p) => p.href === href);
+  return pages.find((p) => p.roles.includes(role)) ?? pages[0];
 }
 
 export function canOpenAssistantHref(role: UserRole, href: string): boolean {
@@ -480,13 +495,13 @@ export function canOpenAssistantHref(role: UserRole, href: string): boolean {
   if (path.startsWith('/my-cash')) {
     return role === UserRole.DRIVER || role === UserRole.ON_SITE_WASHER;
   }
-  const page = pageByHref(path);
+  const page = pageByHref(path, role);
   if (page) return page.roles.includes(role);
   const prefix = Object.keys(PREFIX_TO_HREF)
     .filter((p) => p !== '/' && path.startsWith(p))
     .sort((a, b) => b.length - a.length)[0];
   if (prefix) {
-    const mapped = pageByHref(PREFIX_TO_HREF[prefix]);
+    const mapped = pageByHref(PREFIX_TO_HREF[prefix], role);
     return mapped ? mapped.roles.includes(role) : false;
   }
   return (
@@ -578,8 +593,8 @@ export function customerNavLink(id: string, name: string): AssistantNavLink {
   };
 }
 
-function pageLink(href: string): AssistantNavLink | null {
-  const page = pageByHref(href);
+function pageLink(href: string, role: UserRole): AssistantNavLink | null {
+  const page = pageByHref(href, role);
   if (!page) return null;
   return { href: page.href, label: page.label, kind: 'page' };
 }
@@ -616,7 +631,7 @@ export function collectAssistantLinks(opts: {
     if (!result.ok) continue;
     if (result.links?.length) collected.push(...result.links);
     for (const href of TOOL_PAGES[result.name] ?? []) {
-      const link = pageLink(href);
+      const link = pageLink(href, role);
       if (link) collected.push(link);
     }
   }

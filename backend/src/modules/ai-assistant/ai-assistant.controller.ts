@@ -42,6 +42,7 @@ import {
   AssistantFeedbackDto,
   ConfirmAssistantActionDto,
   SaveReminderDto,
+  SnoozeReminderDto,
   SpeakAssistantDto,
 } from './dto/ask-assistant.dto';
 import {
@@ -309,6 +310,19 @@ export class AiAssistantController {
   ) {
     await this.alerts.updateReminder(id, dto, user);
     return { ok: true };
+  }
+
+  /** Kelgan eslatmani keyinroq yana eslatish — faqat o'ziga kelgani. */
+  @Post('alerts/reminder/:id/snooze')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Eslatmani keyinga surish' })
+  async snoozeReminder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SnoozeReminderDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return { dueAt: await this.alerts.snooze(id, dto.minutes, user) };
   }
 
   /** O'chirish — faqat o'ziniki (servis `user_id` bilan cheklaydi). */

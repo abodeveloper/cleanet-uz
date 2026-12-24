@@ -14,6 +14,7 @@ import {
   AssistantReminderService,
   type OpenReminder,
 } from './assistant-reminder.service';
+import type { ReachTarget, ReminderRepeat } from './reminder-rules';
 import { AssistantWatchService } from './assistant-watch.service';
 import type { MetricDirection, MetricKey } from './metric-watch-rules';
 
@@ -30,7 +31,8 @@ export type AssistantAlertItem =
       id: string;
       orderId: string;
       orderNumber: number;
-      watchKind: 'stays' | 'changes';
+      watchKind: 'stays' | 'changes' | 'reaches';
+      target: ReachTarget | null;
       dueAt: string;
     }
   | {
@@ -51,12 +53,17 @@ export function alertsLimitReason(open: number): string | null {
     : null;
 }
 
-export type ReminderInput = { text: string; dueAt: string };
+export type ReminderInput = {
+  text: string;
+  dueAt: string;
+  /** `null` — bir marta; berilmasa tahrirda o'zgarmaydi. */
+  repeat?: ReminderRepeat | null;
+};
 
 export function checkReminder(
   input: ReminderInput,
   now = new Date(),
-): { text: string; dueAt: Date } {
+): { text: string; dueAt: Date; repeat?: ReminderRepeat | null } {
   const text = cleanText(input.text, 300);
   if (!text) throw new BadRequestException('Eslatma matnini yozing');
   const dueAt = new Date(input.dueAt);
@@ -70,7 +77,11 @@ export function checkReminder(
       `Eslatma ko‘pi bilan ${REMIND_MAX_DAYS} kun oldinga qo‘yiladi`,
     );
   }
-  return { text, dueAt };
+  return {
+    text,
+    dueAt,
+    ...(input.repeat !== undefined ? { repeat: input.repeat } : {}),
+  };
 }
 
 /**
@@ -100,6 +111,7 @@ export class AssistantAlertsService {
         orderId: w.orderId,
         orderNumber: w.orderNumber,
         watchKind: w.kind,
+        target: w.target,
         dueAt: w.dueAt,
       })),
       ...metrics.map((m) => ({ kind: 'metric_watch' as const, ...m })),
@@ -107,7 +119,10 @@ export class AssistantAlertsService {
   }
 
   async countOpen(user: AuthUser): Promise<number> {
-    return (await this.list(user)).length;
+    // Hamkasbi qo'ygani odamning o'z chegarasini egallamaydi.
+    return (await this.list(user)).filter(
+      (a) => !(a.kind === 'reminder' && a.fromName),
+    ).length;
   }
 
   /** Limitdan oshsa — tushunarli xato (tasdiq paytida ham tekshiriladi). */
@@ -123,6 +138,24 @@ export class AssistantAlertsService {
     await this.reminders.create(clean, user);
   }
 
+  /** «1 soatdan keyin yana eslat» — kelgan xabarning tugmasi. */
+  async snooze(id: string, minutes: number, user: AuthUser): Promise<string> {
+    const row = await this.reminders.copyOf(id, user);
+    if (!row) throw new NotFoundException('Eslatma topilmadi');
+    await this.assertCanAdd(user);
+    const dueAt = new Date(Date.now() + minutes * 60_000);
+    await this.reminders.create(
+      {
+        text: row.text,
+        dueAt,
+        orderId: row.orderId,
+        requestId: row.requestId,
+      },
+      user,
+    );
+    return dueAt.toISOString();
+  }
+
   async updateReminder(
     id: string,
     input: ReminderInput,
@@ -130,7 +163,7 @@ export class AssistantAlertsService {
   ): Promise<void> {
     if ((await this.reminders.update(id, checkReminder(input), user)) === 0) {
       throw new NotFoundException(
-        'Eslatma topilmadi (allaqachon yuborilgan bo‘lishi mumkin)',
+        'Eslatma topilmadi (allaqachon yuborilgan yoki uni hamkasbingiz qo‘ygan)',
       );
     }
   }

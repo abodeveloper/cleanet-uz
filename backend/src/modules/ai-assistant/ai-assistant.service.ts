@@ -902,10 +902,9 @@ ${
     birinchi shaxsda: «Kim sabab?», «Ularga qo‘ng‘iroq rejala»). Faqat siz javob bera oladigan
     savollar — shu javobni davom ettiradigan. Salomlashuv yoki tushunilmagan savolda yozmang.
     Amal taklif qilsangiz — FAQAT siz qila oladigan amallar: shoshilinch qilish yoki olib tashlash,
-    qo‘ng‘iroq rejalash, buyurtma izohi, eslatma qo‘yish, xodimga xabar, buyurtma yoki ko‘rsatkich
+    qo‘ng‘iroq rejalash, buyurtma izohi, eslatma qo‘yish (takroriy ham) va surish, xodimga xabar, buyurtma yoki ko‘rsatkich
     kuzatuvi, eslatma/kuzatuvni o‘chirish, yangi buyurtma ochish («yangi buyurtma och»), buyurtmani
-    bekor qilish («№ 12 ni bekor qil»). Eslatmani SURISH, buyurtmani yopish — YO‘Q
-    (eslatma vaqtini xodim o‘zi «Eslatmalar» ro‘yxatida o‘zgartiradi).
+    bekor qilish («№ 12 ni bekor qil»). Buyurtmani yopish — YO‘Q.
     Pul amalini (chiqim, qarz to‘lovi, to‘lov havolasi) o‘zingiz taklif qilmang, lekin «qila olmayman»
     ham demang: xodim o‘zi yozsa («85 000 benzinga ketdi») tasdiq kartasi chiqadi (rahbar yoqqan bo‘lsa).
     Eslatma va kuzatuvlar ro‘yxati shu oynaning o‘zida: tepadagi soat belgisi → «Eslatmalar».

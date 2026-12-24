@@ -8,7 +8,8 @@ import {
 import type { AlertKind } from "@/modules/ai-assistant";
 import { useNavigate } from "react-router-dom";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { Bell, BellOff, CheckCheck, Loader2 } from "lucide-react";
+import { AlarmClock, Bell, BellOff, CheckCheck, Loader2 } from "lucide-react";
+import { appToast } from "@/lib/app-toast";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useFormatDate } from "@/i18n/useFormatDate";
@@ -69,10 +70,15 @@ function AlertStopButton({ kind, id }: { kind: AlertKind; id: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  // Takrorlanadigan eslatmada «Kuzatuvni to'xtatish» tushunarsiz bo'lardi.
+  const repeat = kind === "reminder";
+  const done = repeat
+    ? "assistant.alerts.repeatStopped"
+    : "assistant.alerts.stopped";
   if (state === "done") {
     return (
       <span className="text-xs font-medium text-muted-foreground">
-        {t("assistant.alerts.stopped")}
+        {t(done)}
       </span>
     );
   }
@@ -86,7 +92,7 @@ function AlertStopButton({ kind, id }: { kind: AlertKind; id: string }) {
         setState("busy");
         try {
           await alertsApi.remove(kind, id);
-          toast.success(t("assistant.alerts.stopped"));
+          toast.success(t(done));
         } catch {
           toast.message(t("assistant.alerts.gone"));
         }
@@ -95,7 +101,45 @@ function AlertStopButton({ kind, id }: { kind: AlertKind; id: string }) {
       }}
     >
       <BellOff className="size-3.5" />
-      {t("assistant.alerts.stop")}
+      {t(repeat ? "assistant.alerts.stopRepeat" : "assistant.alerts.stop")}
+    </Button>
+  );
+}
+
+/** «1 soatdan keyin yana eslat» — kelgan eslatmani yozib o'tirmasdan surish. */
+const SNOOZE_MINUTES = 60;
+function SnoozeButton({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const qc = useQueryClient();
+  const [until, setUntil] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (until) {
+    return (
+      <span className="text-xs font-medium text-muted-foreground">
+        {t("assistant.alerts.snoozed", { when: formatDateTime(until) })}
+      </span>
+    );
+  }
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-7 px-2.5 text-xs"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          setUntil((await alertsApi.snooze(id, SNOOZE_MINUTES)).dueAt);
+          void qc.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
+        } catch (err) {
+          appToast.fromError(err);
+        }
+        setBusy(false);
+      }}
+    >
+      <AlarmClock className="size-3.5" />
+      {t("assistant.alerts.snooze")}
     </Button>
   );
 }
@@ -130,6 +174,11 @@ function NotificationRow({
     typeof alertKind === "string" &&
     ALERT_KINDS_SET.has(alertKind) &&
     typeof alertId === "string";
+  const reminderId = notification.data?.reminderId;
+  const snoozable =
+    notification.type === "assistant_reminder" &&
+    typeof reminderId === "string";
+  const hasButtons = stoppable || snoozable;
 
   const row = (
     <button
@@ -139,7 +188,7 @@ function NotificationRow({
         "group flex w-full items-start gap-3 px-4 py-3 text-left transition-colors focus-visible:bg-muted/60 focus-visible:outline-none",
         // Tugmali qatorda hover butun blokda (pastdagi tugma bilan birga).
         // O'qilmagani fon bilan emas, QALIN sarlavha va nuqta bilan ajraladi.
-        !stoppable && "hover:bg-muted/60",
+        !hasButtons && "hover:bg-muted/60",
       )}
     >
       <span
@@ -188,15 +237,18 @@ function NotificationRow({
       )}
     </button>
   );
-  if (!stoppable) return row;
+  if (!hasButtons) return row;
   return (
     <div
       className="transition-colors hover:bg-muted/60"
     >
       {row}
       {/* Tugma qator TUGMASI ichida bo'la olmaydi — alohida, matn chizig'ida. */}
-      <div className="-mt-1 pb-2.5 pl-15 pr-4">
-        <AlertStopButton kind={alertKind as AlertKind} id={alertId} />
+      <div className="-mt-1 flex flex-wrap items-center gap-2 pb-2.5 pl-15 pr-4">
+        {snoozable && <SnoozeButton id={reminderId} />}
+        {stoppable && (
+          <AlertStopButton kind={alertKind as AlertKind} id={alertId} />
+        )}
       </div>
     </div>
   );

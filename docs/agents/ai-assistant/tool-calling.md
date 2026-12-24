@@ -123,6 +123,36 @@ screen services:
 Missed calls have no tool of their own: they are requests, so `order_requests_queue` says how many
 each open request has. Rejected: a separate count — it would differ from the «Murojaatlar» page.
 
+### Own tools: every employee about THEMSELVES (2026-12-24)
+
+`tools/assistant-own-tools.service.ts` (`isOwnTool`), texts in `tools/assistant-own-format.ts`. Before
+this a washer or driver could only hear HOW MANY tasks they had. `my_tasks`, `my_pay`, `my_rates`,
+`my_attendance`, `my_rewash`, `my_expenses`, `my_vehicle` read the services of the employee's own
+pages, so chat and page say the same number.
+
+- **Identity comes only from the token** (`user.userId`). The schema has no name or id parameter:
+  the model cannot ask for a colleague's pay. The role list equals the endpoint's `@Roles`.
+- **An off state is a sentence** («Korxonada davomat yuritilmaydi»), never a zero: «kechikish 0»
+  would be a lie the model repeats.
+- **Address: only the area goes to the model** (`areaOnly` drops house, flat, entrance; `cleanNote`
+  drops phone numbers). The exact place is one tap away on the order page. Rejected: the full address
+  — the owner allowed names to reach the model, nobody decided about home addresses.
+- **No seeding.** `getStatement` settles old reimbursements in a transaction, so it runs only when the
+  model asks. `DriverRouteService.get` is not used at all: it may re-order the driver's route.
+  `OWN_QUESTIONS` makes a tool mandatory (`needsLiveData`) and is the fallback without a model.
+
+`tools/assistant-team-tools.service.ts` (`isTeamTool`): `order_items` (what is inside an order: size,
+stage, place, who washed), `calls_report` (telephony counts), `staff_list`. `staff_list` reads the
+repository, NOT `UsersService`: importing `UsersModule` closes a cycle through `TelegramBotModule`
+and the server does not start. Guard for any such cycle: `backend/src/app-module-imports.spec.ts`.
+
+`orders_search` is open to field roles too: the «Buyurtmalar» page already is,
+and `findAll` keeps the same scope (on-site / workshop). A washer and a packager get the list without
+sums. `company_settings` stays with the office: it lists who holds which right.
+
+`npm run ai:eval` logs in as the owner, so own tools are guarded by
+`tools/assistant-own-tools.spec.ts` instead.
+
 ## Drill-down: from finding to CAUSE
 
 `AiAssistantService.drillDown`, `AssistantToolPlannerService.followUp`. On an analysis or «nega?»

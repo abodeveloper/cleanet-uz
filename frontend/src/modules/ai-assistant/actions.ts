@@ -2,6 +2,7 @@ import {
   describeTimeWindow,
   type TimeWindowKind,
 } from '@/modules/orders/utils/time-window';
+import type { ReachTarget, ReminderRepeat } from './alerts';
 import { formatNumber } from '@/lib/number-format';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 
@@ -85,7 +86,8 @@ export type AssistantActionProposal =
       params: {
         orderId: string;
         orderNumber: number;
-        kind: 'stays' | 'changes';
+        kind: 'stays' | 'changes' | 'reaches';
+        target?: ReachTarget;
         minutes: number;
         /** So'ralgan muddat chegaradan tashqarida bo'lsa — asl qiymat. */
         requestedMinutes?: number;
@@ -113,7 +115,17 @@ export type AssistantActionProposal =
   | {
       token: string;
       type: 'remind_me';
-      params: { text: string; dueAt: string; orderId?: string; orderNumber?: number };
+      params: {
+        text: string;
+        dueAt: string;
+        orderId?: string;
+        orderNumber?: number;
+        repeat?: ReminderRepeat;
+        /** Hamkasbga qo'yilsa — kimga. */
+        forName?: string;
+        /** Bor eslatmani surish. */
+        moveId?: string;
+      };
       expiresAt: string;
     }
   | {
@@ -233,7 +245,8 @@ export type AssistantActionResult =
       ok: true;
       type: 'watch_order';
       orderNumber: number;
-      kind: 'stays' | 'changes';
+      kind: 'stays' | 'changes' | 'reaches';
+      target?: ReachTarget;
       dueAt: string;
       /** Ro'yxatdagi id — kartadan darhol bekor qilish uchun. */
       alertId?: string;
@@ -245,7 +258,15 @@ export type AssistantActionResult =
       driverName: string;
     }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
-  | { ok: true; type: 'remind_me'; dueAt: string; alertId?: string }
+  | {
+      ok: true;
+      type: 'remind_me';
+      dueAt: string;
+      alertId?: string;
+      repeat?: ReminderRepeat;
+      forName?: string;
+      moved?: boolean;
+    }
   | { ok: true; type: 'message_staff'; staffName: string }
   | {
       ok: true;
@@ -365,7 +386,9 @@ export function actionCardText(
     const duration = formatRemaining(p.minutes, t);
     return {
       title:
-        p.kind === 'changes'
+        p.kind === 'reaches' && p.target
+          ? t(`assistant.alerts.reach.${p.target}`, { n: p.orderNumber })
+          : p.kind === 'changes'
           ? t('assistant.actions.watchOrder.titleChanges', { n: p.orderNumber })
           : t('assistant.actions.watchOrder.titleStays', { n: p.orderNumber, duration }),
       lines: [
@@ -391,14 +414,26 @@ export function actionCardText(
     };
   }
   if (a.type === 'remind_me') {
+    const p = a.params;
+    const when = formatDateTime(p.dueAt);
     return {
-      title: t('assistant.actions.remindMe.title', { when: formatDateTime(a.params.dueAt) }),
+      title: p.moveId
+        ? t('assistant.actions.remindMe.titleMove', { when })
+        : p.forName
+          ? t('assistant.actions.remindMe.titleFor', { name: p.forName, when })
+          : t('assistant.actions.remindMe.title', { when }),
       lines: [
-        `«${a.params.text}»`,
-        a.params.orderNumber
-          ? t('assistant.actions.remindMe.order', { n: a.params.orderNumber })
+        `«${p.text}»`,
+        p.repeat
+          ? t('assistant.actions.remindMe.repeats', {
+              repeat: t(`assistant.alerts.repeat.${p.repeat}`).toLocaleLowerCase(),
+            })
           : null,
-        t('assistant.actions.remindMe.onlyYou'),
+        p.moveId && p.repeat ? t('assistant.actions.remindMe.moveAll') : null,
+        p.orderNumber ? t('assistant.actions.remindMe.order', { n: p.orderNumber }) : null,
+        p.forName
+          ? t('assistant.actions.remindMe.onlyThem', { name: p.forName })
+          : t('assistant.actions.remindMe.onlyYou'),
       ].filter((x): x is string => Boolean(x)),
     };
   }
@@ -563,6 +598,9 @@ export function actionResultText(
       : t('assistant.actions.markUrgent.done', { n: r.orderNumber });
   }
   if (r.type === 'watch_order') {
+    if (r.kind === 'reaches') {
+      return t('assistant.actions.watchOrder.doneReaches', { until: formatDateTime(r.dueAt) });
+    }
     return r.kind === 'changes'
       ? t('assistant.actions.watchOrder.doneChanges', {
           n: r.orderNumber,
@@ -583,7 +621,11 @@ export function actionResultText(
     return t('assistant.actions.addOrderNote.done', { n: r.orderNumber });
   }
   if (r.type === 'remind_me') {
-    return t('assistant.actions.remindMe.done', { when: formatDateTime(r.dueAt) });
+    const when = formatDateTime(r.dueAt);
+    if (r.moved) return t('assistant.actions.remindMe.doneMove', { when });
+    return r.forName
+      ? t('assistant.actions.remindMe.doneFor', { name: r.forName, when })
+      : t('assistant.actions.remindMe.done', { when });
   }
   if (r.type === 'message_staff') {
     return t('assistant.actions.messageStaff.done', { name: r.staffName });

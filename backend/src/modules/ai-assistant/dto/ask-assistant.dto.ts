@@ -4,15 +4,22 @@ import {
   IsBoolean,
   IsDateString,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  REMINDER_REPEATS,
+  type ReminderRepeat,
+} from '../actions/reminder-rules';
 import { ASSISTANT_PAGES_MAX } from '../tools/assistant-nav-links';
 
 export class AssistantTurnDto {
@@ -169,4 +176,16 @@ export class SaveReminderDto {
 
   @IsDateString()
   dueAt: string;
+
+  /** `null` — bir marta. Berilmasa (eski mijoz) takror o'zgarmaydi. */
+  @IsOptional()
+  @IsIn(REMINDER_REPEATS)
+  repeat?: ReminderRepeat | null;
+}
+
+export class SnoozeReminderDto {
+  @IsInt()
+  @Min(5)
+  @Max(24 * 60)
+  minutes: number;
 }

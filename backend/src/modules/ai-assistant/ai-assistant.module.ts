@@ -70,6 +70,9 @@ import { ReadinessModule } from '../readiness/readiness.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { ServicesModule } from '../services/services.module';
 import { IncentivesModule } from '../incentives/incentives.module';
+import { TelephonyModule } from '../telephony/telephony.module';
+import { AssistantOwnToolsService } from './tools/assistant-own-tools.service';
+import { AssistantTeamToolsService } from './tools/assistant-team-tools.service';
 import { JwtModule } from '@nestjs/jwt';
 import { Order } from '../../entities/order.entity';
 import { AssistantActionService } from './actions/assistant-action.service';
@@ -111,6 +114,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     SubscriptionsModule,
     ServicesModule,
     IncentivesModule,
+    TelephonyModule,
     SmsModule,
     SmsBalanceModule,
     PromotionsModule,
@@ -174,6 +178,8 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantDataToolsService,
     AssistantExploreToolsService,
     AssistantMarketingToolsService,
+    AssistantOwnToolsService,
+    AssistantTeamToolsService,
     AssistantToolPlannerService,
     BusinessHealthService,
     BusinessInsightsService,

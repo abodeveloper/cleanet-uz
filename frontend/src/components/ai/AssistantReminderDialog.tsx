@@ -11,14 +11,22 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from '@/lib/format-date';
+import { REMINDER_REPEATS, type ReminderRepeat } from '@/modules/ai-assistant/alerts';
 import { alertsApi } from '@/modules/ai-assistant/alerts-api';
 
 /** Server bilan bir xil (`REMIND_MAX_DAYS`). */
-const MAX_DAYS = 30;
+const MAX_DAYS = 366;
 const DAY = 86_400_000;
 const localIn = (ms: number) => toDatetimeLocalValue(new Date(Date.now() + ms).toISOString());
 
@@ -35,13 +43,14 @@ export function AssistantReminderDialog({
   onSaved,
 }: {
   /** Tahrirlanayotgani; `null` — yangi. */
-  reminder: { id: string; text: string; dueAt: string } | null;
+  reminder: { id: string; text: string; dueAt: string; repeat?: ReminderRepeat | null } | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
   const [text, setText] = useState(reminder?.text ?? '');
   const [when, setWhen] = useState(toDatetimeLocalValue(reminder?.dueAt));
+  const [repeat, setRepeat] = useState<ReminderRepeat | 'once'>(reminder?.repeat ?? 'once');
   const [problem, setProblem] = useState<'past' | 'tooFar' | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -58,7 +67,7 @@ export function AssistantReminderDialog({
     if (ahead > MAX_DAYS * DAY) return setProblem('tooFar');
     setSaving(true);
     try {
-      const input = { text: text.trim(), dueAt };
+      const input = { text: text.trim(), dueAt, repeat: repeat === 'once' ? null : repeat };
       await (reminder ? alertsApi.updateReminder(reminder.id, input) : alertsApi.addReminder(input));
       appToast.success('assistant.alerts.saved');
       onSaved();
@@ -127,6 +136,21 @@ export function AssistantReminderDialog({
                   </Button>
                 ))}
               </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="reminder-repeat">{t('assistant.alerts.repeatLabel')}</Label>
+              <Select value={repeat} onValueChange={(v) => setRepeat(v as typeof repeat)}>
+                <SelectTrigger id="reminder-repeat" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(['once', ...REMINDER_REPEATS] as const).map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {t(`assistant.alerts.repeat.${r}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </DialogBody>
           <DialogFooter>

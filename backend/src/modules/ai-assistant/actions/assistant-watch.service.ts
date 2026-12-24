@@ -14,7 +14,8 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import type { RoutedNotification } from '../../notifications/notification.types';
 import { hoursText } from '../health/business-health-rules';
 import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
-import { WATCH_CHANGES_DAYS } from './assistant-actions';
+import { WATCH_CHANGES_DAYS, WATCH_REACHES_DAYS } from './assistant-actions';
+import { REACH_STATUSES, type ReachTarget } from './reminder-rules';
 
 type DueRow = {
   id: string;
@@ -28,6 +29,8 @@ type DueRow = {
   order_number: number;
   status: string;
   customer_name: string | null;
+  /** `reaches`: kutilgan bosqich keldi yoki buyurtma bekor qilindi. */
+  reached: boolean;
 };
 
 /**
@@ -52,7 +55,12 @@ export class AssistantWatchService {
   ) {}
 
   async create(
-    input: { orderId: string; kind: AssistantWatchKind; minutes: number },
+    input: {
+      orderId: string;
+      kind: AssistantWatchKind;
+      minutes: number;
+      target?: ReachTarget;
+    },
     user: AuthUser,
   ): Promise<{ dueAt: Date; id: string }> {
     const order = await this.orderRepo.findOne({
@@ -60,16 +68,28 @@ export class AssistantWatchService {
       select: ['id', 'status'],
     });
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
-    // Bir odamda bitta buyurtmaga bitta ochiq kuzatuv — yangisi eskisini almashtiradi.
+    // Bir xil kuzatuvning yangisi eskisini almashtiradi. «Tayyor bo'lganda» va
+    // «yetkazilganda» esa ikki xil savol — ikkalasi ham qoladi (2026-12-24).
     await this.repo.update(
-      { userId: user.userId, orderId: order.id, resolvedAt: IsNull() },
+      {
+        userId: user.userId,
+        orderId: order.id,
+        resolvedAt: IsNull(),
+        ...(input.kind === 'reaches'
+          ? { kind: 'reaches' as const, targetStatus: input.target ?? IsNull() }
+          : { kind: In(['stays', 'changes']) }),
+      },
       { resolvedAt: new Date(), outcome: 'replaced' },
     );
     const dueAt = new Date(
       Date.now() +
         (input.kind === 'stays'
           ? input.minutes * 60_000
-          : WATCH_CHANGES_DAYS * 24 * 3600_000),
+          : (input.kind === 'reaches'
+              ? WATCH_REACHES_DAYS
+              : WATCH_CHANGES_DAYS) *
+            24 *
+            3600_000),
     );
     const row = await this.repo.save(
       this.repo.create({
@@ -79,6 +99,7 @@ export class AssistantWatchService {
         kind: input.kind,
         // Kuzatuv TASDIQ paytidagi holatdan — taklif va tasdiq orasida o'zgargan bo'lishi mumkin.
         statusSnapshot: order.status,
+        targetStatus: input.target ?? null,
         dueAt,
         resolvedAt: null,
         outcome: null,
@@ -94,6 +115,7 @@ export class AssistantWatchService {
       orderId: string;
       orderNumber: number;
       kind: AssistantWatchKind;
+      target: ReachTarget | null;
       dueAt: string;
     }>
   > {
@@ -112,6 +134,7 @@ export class AssistantWatchService {
       orderId: r.orderId,
       orderNumber: r.order?.orderNumber ?? 0,
       kind: r.kind,
+      target: r.targetStatus as ReachTarget | null,
       dueAt: r.dueAt.toISOString(),
     }));
   }
@@ -146,18 +169,29 @@ export class AssistantWatchService {
       `SELECT w.id, w.company_id, w.user_id, w.order_id, w.kind, w.status_snapshot,
               EXTRACT(EPOCH FROM (now() - w.created_at)) / 60 AS elapsed_min,
               o.order_number, o.status::text AS status,
-              c.full_name AS customer_name
+              c.full_name AS customer_name,
+              (o.status::text = 'cancelled'
+                OR COALESCE(($1::jsonb -> w.target_status) @> to_jsonb(o.status::text), false)) AS reached
          FROM assistant_watches w JOIN orders o ON o.id = w.order_id
          LEFT JOIN customers c ON c.id = o.customer_id
         WHERE w.resolved_at IS NULL
           AND (w.due_at <= now()
-               OR (w.kind = 'changes' AND o.status::text <> w.status_snapshot))
+               OR (w.kind = 'changes' AND o.status::text <> w.status_snapshot)
+               -- Bekor qilingan buyurtma kutilgan bosqichga endi yetmaydi — aytiladi.
+               OR (w.kind = 'reaches' AND (o.status::text = 'cancelled'
+                   OR ($1::jsonb -> w.target_status) @> to_jsonb(o.status::text))))
         ORDER BY w.due_at
         LIMIT 200`,
+      [JSON.stringify(REACH_STATUSES)],
     );
     for (const row of rows) {
       const changed = row.status !== row.status_snapshot;
-      const fire = row.kind === 'stays' ? !changed : changed;
+      const fire =
+        row.kind === 'stays'
+          ? !changed
+          : row.kind === 'reaches'
+            ? row.reached
+            : changed;
       const outcome: AssistantWatchOutcome = fire
         ? 'fired'
         : row.kind === 'stays'

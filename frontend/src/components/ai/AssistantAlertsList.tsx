@@ -95,7 +95,9 @@ export function AssistantAlertsList({
   }
 
   const list = sortAlerts(alerts ?? []);
-  const full = list.length >= ALERTS_MAX_OPEN;
+  // Hamkasb qo'ygani chegaraga kirmaydi (server ham shunday sanaydi).
+  const full =
+    list.filter((a) => !(a.kind === 'reminder' && a.fromName)).length >= ALERTS_MAX_OPEN;
   const addButton = (
     <Button variant="outline" className="w-full" disabled={full} onClick={() => setEditing('new')}>
       <Plus className="size-4" />
@@ -107,7 +109,8 @@ export function AssistantAlertsList({
     const Icon = KIND_ICON[a.kind];
     const { title, detail } = alertText(a, t, formatDateTime);
     const href = alertHref(a);
-    const edit = a.kind === 'reminder' ? () => setEditing(a) : undefined;
+    // Hamkasb qo'yganini o'chirish mumkin, matnini esa faqat o'sha o'zgartiradi.
+    const edit = a.kind === 'reminder' && !a.fromName ? () => setEditing(a) : undefined;
     const open = href
       ? () => {
           onNavigate?.();

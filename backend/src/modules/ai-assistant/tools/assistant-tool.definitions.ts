@@ -2,6 +2,20 @@ import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 import { UserRole } from '../../../common/enums';
 import type { AssistantToolDefinition } from './assistant-tool.types';
 
+const FIELD_ROLES: UserRole[] = [
+  UserRole.DRIVER,
+  UserRole.WASHER,
+  UserRole.PACKAGER,
+  UserRole.ON_SITE_WASHER,
+];
+/** Maoshi hisoblanadigan har xodim — `payroll/me/*` bilan bir ro'yxat (rahbar yo'q). */
+const PAID_STAFF: UserRole[] = [
+  ...FIELD_ROLES,
+  UserRole.OPERATOR,
+  UserRole.MANAGER,
+  UserRole.CASHIER,
+];
+
 /** Rol bo‘yicha ruxsat etilgan ma'lumot tool'lari. */
 export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
@@ -509,6 +523,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       UserRole.MANAGER,
       UserRole.OPERATOR,
       UserRole.CASHIER,
+      ...FIELD_ROLES,
     ],
   },
   {
@@ -597,6 +612,83 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'SHIKOYATLAR: hal qilinmaganlari (buyurtma, mijoz, sabab, mas’ul, qachondan beri) va davr sabablari. ' +
       'params: period yoki dateFrom/dateTo (odatiy 30 kun). «Ochiq shikoyatlar», «kim norozi», ' +
       '«nimadan shikoyat qilishyapti» savollariga. Baholar ulushi — quality_stats.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  },
+  {
+    name: 'my_tasks',
+    description:
+      'Xodimning O‘Z ISHLARI RO‘YXATI: haydovchi va joyida yuvuvchiga — qaysi buyurtma, qaysi hudud, soat nechada; ' +
+      'yuvuvchi va qadoqlovchiga — qo‘lidagi va navbatda uni kutayotgan buyumlar. «Hozir nima qilay», «keyingi qayerga ' +
+      'boraman», «bugungi ishlarim», «navbatimda nima bor» savollariga. Faqat SONI kerak bo‘lsa — tasks_summary.',
+    allowedRoles: FIELD_ROLES,
+  },
+  {
+    name: 'my_pay',
+    description:
+      'Xodimning O‘Z HISOBI: hozirgi qoldiq, davrda ishlab topgani, mukofot va jarima, qo‘lga berilgan pul (avans, oylik), ' +
+      'hali yopilmagan ish puli, keyingi to‘lov kuni. «Qancha oyligim bor», «avans oldimmi», «maoshim qachon beriladi», ' +
+      '«nega jarima yozildi» savollariga. params.period: thisMonth yoki lastMonth. Ish soni — my_work_stats; tarif — my_rates.',
+    allowedRoles: PAID_STAFF,
+  },
+  {
+    name: 'my_rates',
+    description:
+      'Xodimning O‘Z TARIFI: oylik yoki kunlik maoshi, har xizmat uchun m²/dona haqi, haydovchi va operator foizi. ' +
+      '«1 m² gilam uchun qancha olaman», «necha foiz olaman», «maosh shartim qanday» savollariga.',
+    allowedRoles: PAID_STAFF,
+  },
+  {
+    name: 'my_attendance',
+    description:
+      'Xodimning O‘Z DAVOMATI: ish vaqti, bugun kelgani belgilanganmi, kechikish va kelmagan kunlari. ' +
+      '«Bu oy necha marta kechikdim», «ishim soat nechada», «nechi kun ishladim» savollariga. Hamma xodim — attendance_period.',
+    allowedRoles: PAID_STAFF,
+    defaultPeriod: DateRangePeriod.THIS_MONTH,
+  },
+  {
+    name: 'my_rewash',
+    description:
+      'Xodimga QAYTGAN ishlar: qaysi buyum, sababi, jarima va bepul limit. «Nega ishim qaytdi», «qayta yuvish jarimam ' +
+      'qancha» savollariga. params.period: thisMonth yoki lastMonth. Tsexdagi umumiy navbat — rewash_open.',
+    allowedRoles: [UserRole.WASHER, UserRole.PACKAGER, UserRole.ON_SITE_WASHER],
+  },
+  {
+    name: 'my_expenses',
+    description:
+      'Xodim O‘ZI yozgan chiqimlar: summa, holati (tasdiq kutmoqda, rad etilgan), o‘z pulidan to‘lagani qaytarilganmi. ' +
+      '«Benzin pulim qaytdimi», «chiqimim tasdiqlandimi» savollariga.',
+    allowedRoles: FIELD_ROLES,
+    defaultPeriod: DateRangePeriod.LAST30,
+  },
+  {
+    name: 'my_vehicle',
+    description:
+      'Haydovchining O‘ZI: hozir qaysi mashina unga biriktirilgan va safari qaysi holatda (yo‘lda, to‘xtagan, qaytyapti). ' +
+      '«Qaysi mashinadaman», «safarim boshlanganmi» savollariga.',
+    allowedRoles: [UserRole.DRIVER],
+  },
+  {
+    name: 'order_items',
+    description:
+      'Buyurtma ICHIDAGI BUYUMLAR: nechta, turi, o‘lchami, har birining holati, joyi (qabul, quritish, javon), kim yuvgan va ' +
+      'qadoqlagan, buyurtma izohi. params.orderRef majburiy. «№ 12 da nechta gilam», «o‘lchami qancha», «gilam qaysi javonda» ' +
+      'savollariga. Summa, to‘lov va umumiy holat — order_lookup.',
+    allowedRoles: [...PAID_STAFF, UserRole.COMPANY_ADMIN],
+  },
+  {
+    name: 'calls_report',
+    description:
+      'TELEFON QO‘NG‘IROQLARI soni: kelgan, javob berilgan, javobsiz, biz qilgan; oxirgi javobsizlar. ' +
+      '«Bugun nechta qo‘ng‘iroq bo‘ldi», «nechtasiga javob berilmadi» savollariga (odatiy — bugun). ' +
+      'Hali hal qilinmagan javobsizlar — order_requests_queue; rejalashtirilgan qo‘ng‘iroqlar — follow_ups_queue.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+    defaultPeriod: DateRangePeriod.TODAY,
+  },
+  {
+    name: 'staff_list',
+    description:
+      'XODIMLAR RO‘YXATI: kim qaysi lavozimda ishlaydi, nechta. «Nechta yuvuvchimiz bor», «haydovchilar kimlar» ' +
+      'savollariga. params.staffSearch ixtiyoriy. Bitta xodim natijasi — staff_detail; bugun kim keldi — attendance_today.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {

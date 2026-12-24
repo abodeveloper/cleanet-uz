@@ -80,6 +80,11 @@ describe('savol turi: qo‘llanma, jonli ma’lumot, amal', () => {
     ['№ 9 ni kim shoshilinch qilgan?', false],
     ['shoshilinch buyurtmalar ro‘yxati', false],
     ['xodimlarga xabar yuborilganmi', false],
+    // Raqam bor, lekin buyurtma raqami emas — hisobot savoli.
+    ['скажи, сколько заказов готово за 7 дней', false],
+    ['oxirgi 7 kunda nechta buyurtma tayyor bo‘lganini ayt', false],
+    ['№ 12 tayyor bo‘lganda ayt', true],
+    ['сообщи, когда заказ 12 будет готов', true],
   ])('amal so‘rovi: %s → %s', (q, yes) => {
     expect(isActionRequest(q)).toBe(yes);
   });

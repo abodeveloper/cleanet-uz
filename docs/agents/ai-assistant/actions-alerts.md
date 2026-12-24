@@ -40,10 +40,10 @@ they differ.
 |---|---|---|
 | `mark_urgent` | owner, manager, operator, cashier | real right = company setting `ORDER_MARK_URGENT`, checked at proposal AND execution; `clear: true` removes urgency |
 | `schedule_call` | owner, manager, operator | manager: `MANAGER_CUSTOMERS`; ≤ 10 customers (`SCHEDULE_CALL_MAX`) |
-| `watch_order` | owner, manager, operator, cashier | watch changes nothing |
+| `watch_order` | every staff role (since 2026-12-24) | watch changes nothing; a field role watches only orders it can open (`roleSeesOrder`) |
 | `assign_driver` | owner, manager, operator | manager: `MANAGER_ORDERS`; same as the screen's `PATCH /orders/:id/driver`; pickup driver |
 | `add_order_note` | owner, manager, operator | manager: `MANAGER_ORDERS`; via `updateOrderByAdmin` («Buyurtmani tuzatish» roles) |
-| `remind_me` | every staff role | personal, touches nobody |
+| `remind_me` | every staff role | for oneself; for a colleague only the `message_staff` roles, checked again on execution |
 | `message_staff` | owner, manager, operator, cashier | office roles only |
 | `watch_metric` | owner, manager | money metrics only for those who see money (`roleSeesMetric`) |
 | `stop_metric_watch` | every staff role | name is historical; stops only the user's OWN items |
@@ -208,7 +208,7 @@ with the quota. Anything unclear returns `null` and goes the usual way. Parsers 
 - Type and duration come from the employee's OWN words (`parseWatchRequest`); «o'tsa» is
   deliberately not «o'zgarsa» («30 daqiqa o'tsa ham…» is `stays`).
 - Message `assistant_watch`, topic `assistant_watch`, ONLY to the requester and WITHOUT `watch` level
-  — it is their own request, a personal setting must not mute it. One open watch per person per
+  — it is their own request, a personal setting must not mute it. One open watch of a kind per person per
   order (a new one → `replaced`).
 - **Elapsed time is computed in the database:** `created_at` has no time zone; read in JS it came
   out 5 hours too many in Tashkent.
@@ -219,8 +219,8 @@ with the quota. Anything unclear returns `null` and goes the usual way. Parsers 
   line at the END of the order note (old text is kept, ≤ 2000) through `updateOrderByAdmin` — same
   journal. Not proposed for a closed order.
 - `remind_me` (EVERY staff role, washer and driver too): «30 daqiqadan keyin / soat 15:00 da eslat».
-  Time by `resolveReminderTime` (minutes or Tashkent hour; a past hour → tomorrow; 1 minute … 30
-  days, otherwise the card states the REASON). The employee's OWN words win over the model's
+  Time by `resolveReminderTime` (minutes or Tashkent hour; a past hour → tomorrow; 1 minute …
+  `REMIND_MAX_DAYS`, otherwise the card states the REASON). The employee's OWN words win over the model's
   («ertaga»/«indinga» too — `dayOffset`): DeepSeek wrote «soat 18:00 da» as `minutes: 0` and the
   reminder was rejected. The prompt gets ready Tashkent text, not UTC ISO (`tashkentWhen` — «bugun 12:19»). «Bajarish» (`actions/confirm`) is open to EVERY staff role — the action role is checked in
   the service (it was 4 roles and a driver could not confirm a reminder). Table
@@ -236,6 +236,32 @@ with the quota. Anything unclear returns `null` and goes the usual way. Parsers 
   in a live test on 2026-11-15 the plan model returned 429 and the AI lied «eslatma o'rnata olmayman».
 - Both new message types sit in topic `assistant_watch`. Guard: `assistant-reminder.spec.ts`.
 
+## Repeating reminders, reminders for a colleague, «when it is ready» (2026-12-24)
+
+Owner: «turli xil eslatmalarni qayta ishlab notification bera olishi kerak». Pure rules in
+`actions/reminder-rules.ts`, no model: a model turning «har dushanba» into a one-off would go
+unnoticed. Guards: `actions/reminder-rules.spec.ts`, `actions/assistant-reminder.int.spec.ts`.
+
+- **Repeat** (`REMINDER_REPEATS`: every day, every working day, every week, every month). The row stays
+  open; the claiming `UPDATE` moves `due_at` itself (`NEXT_DUE_SQL`), so two processes cannot send
+  twice and a stopped server sends one message, not a pile. Monthly keeps the said date in
+  `repeat_day` (31 → 28 February → 31 March). A working-day repeat is silent on days off
+  (`isWorkingDate`). «Har 2 soatda» is refused with the reason, never set as a one-off.
+- **No expiry.** Rejected: ending after 30 days like a metric watch — «har oyning 5-sida» would die
+  after one message. It stops by the button in the message, the list, chat, or when the person (or
+  the colleague who set it) is no longer active.
+- **For a colleague** («Umidga ertaga 9 da eslat: …»): only when the name stands right before «eslat»;
+  «Sardorga qo'ng'iroq qilishni eslat» is a reminder for oneself. `user_id` receives it,
+  `created_by_id` set it. Both see it; only the author edits it, and it counts towards the author's
+  `ALERTS_MAX_OPEN`. The receiver may delete it: otherwise a colleague's daily repeat could not be
+  stopped by the person who gets it.
+- **Postpone**: «eslatmani 1 soatga sur» (`proposeMove`: one open reminder, or one matched by a word of
+  its text, otherwise it asks). For a repeating one the whole series moves, and the card says so.
+  A delivered reminder has «1 soatdan keyin yana eslat» (`POST …/alerts/reminder/:id/snooze`).
+- **`reaches` watch** («№ 12 tayyor bo'lganda ayt»): `REACH_STATUSES` lists what counts as reached,
+  later stages included, because a company without a warehouse skips some. A cancelled order also
+  notifies: the awaited stage will never come. Different stages of one order are separate watches.
+
 ## Own reminders and watches: view and delete (2026-11-15)
 
 Two places: the «Eslatmalar» list (below) and the chat: tool `my_alerts` («qanday eslatmalarim bor?», every employee) and
@@ -245,8 +271,7 @@ the delete action (historical name `stop_metric_watch`, params `watches` + `remi
 - What gets deleted comes from the words, WITHOUT the model (`ALERT_STOP_INTENT`, `proposeStop`):
   an order number → that watch; a metric name → that metric; «eslatma» → reminders only;
   «kuzatuv» → watches only. A request with a time («soat 10 da #12 ni bekor qilishni eslat») is a
-  NEW reminder, not a delete. The AI does not POSTPONE a reminder;
-  the employee changes its text and time in the list.
+  NEW reminder, not a delete.
 - Removing urgency is `mark_urgent` + `clear: true` (`URGENT_CLEAR_INTENT`; only the server sets
   `clear`, the model's is dropped); execution is the screen's `setUrgent(isUrgent: false)`.
 - Home-page summary income/earnings only for owner and cashier (same rule as `canAccessFinance`) —
@@ -271,7 +296,7 @@ the delete action (historical name `stop_metric_watch`, params `watches` + `remi
   (`data.alertKind/alertId`, `AlertStopButton` in `NotificationBell.tsx`).
 - At most `ALERTS_MAX_OPEN` (20) open per employee — a reason in the proposal, `assertCanAdd` on
   confirmation. A «har kuni» watch ending after 30 days sends `assistant_metric_ended` (it used to
-  stop silently). Durations unchanged: reminder up to 30 days, order watch 5 minutes … 7 days,
+  stop silently). Durations: reminder up to `REMIND_MAX_DAYS`, order watch 5 minutes … 7 days,
   metric watch once or 30 days.
 - **Message text: the NEW state goes in the TITLE** (`assistant_watch_changed`: «Buyurtma #16: Sexga qabul kutmoqda», body «Avvalgi holati: … · Mijoz: …»; the old «#1 holati o'zgardi» hid the main
   fact — where it moved — in the body). A reminder's title is the text itself («Eslatma: …»). The

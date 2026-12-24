@@ -9,7 +9,7 @@ import { Order } from './order.entity';
  * Xabar FAQAT so'ragan odamga (`user_id`). Ochiq kuzatuv — `resolved_at`
  * bo'sh; bir odamda bitta buyurtmaga bittasi (yangisi eskisini yopadi).
  */
-export type AssistantWatchKind = 'stays' | 'changes';
+export type AssistantWatchKind = 'stays' | 'changes' | 'reaches';
 export type AssistantWatchOutcome =
   'fired' | 'passed' | 'replaced' | 'expired' | 'cancelled';
 
@@ -32,6 +32,15 @@ export class AssistantWatch extends BaseTenantEntity {
   /** Kuzatuv boshlangandagi buyurtma holati — shu bilan solishtiriladi. */
   @Column({ name: 'status_snapshot', type: 'varchar', length: 32 })
   statusSnapshot: string;
+
+  /** `reaches`: kutilayotgan bosqich (`REACH_STATUSES` kaliti). */
+  @Column({
+    name: 'target_status',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  targetStatus: string | null;
 
   /** `stays`: shu vaqtda tekshiriladi; `changes`: kuzatuv tugash muddati. */
   @Column({ name: 'due_at', type: 'timestamptz' })

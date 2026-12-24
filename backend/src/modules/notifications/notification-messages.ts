@@ -305,6 +305,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'assistant_watch_stays',
   'assistant_watch_changed',
   'assistant_reminder',
+  // Hamkasb qo'ygan eslatma
+  'assistant_reminder_from',
   'assistant_staff_message',
   // Ko'rsatkich kuzatuvi (valyuta so'zi faqat shablonda — pul va son alohida)
   'assistant_metric_below_money',

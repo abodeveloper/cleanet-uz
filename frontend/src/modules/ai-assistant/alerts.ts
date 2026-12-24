@@ -10,6 +10,18 @@ export const ALERTS_MAX_OPEN = 20;
 /** Backend `ALERT_KINDS` bilan bir xil. */
 export type AlertKind = 'reminder' | 'order_watch' | 'metric_watch';
 
+/** Backend `REMINDER_REPEATS` bilan bir xil. */
+export const REMINDER_REPEATS = ['daily', 'workdays', 'weekly', 'monthly'] as const;
+export type ReminderRepeat = (typeof REMINDER_REPEATS)[number];
+
+/** Backend `ReachTarget`: kuzatuv kutayotgan bosqich. */
+export type ReachTarget =
+  | 'pending_intake'
+  | 'washed'
+  | 'packaged'
+  | 'out_for_delivery'
+  | 'completed';
+
 export type AssistantAlert =
   | {
       kind: 'reminder';
@@ -19,13 +31,19 @@ export type AssistantAlert =
       orderId: string | null;
       orderNumber: number | null;
       requestId: string | null;
+      repeat?: ReminderRepeat | null;
+      /** Men hamkasbimga qo'yganman — kimga. */
+      forName?: string | null;
+      /** Menga hamkasbim qo'ygan: tahrir faqat unda. */
+      fromName?: string | null;
     }
   | {
       kind: 'order_watch';
       id: string;
       orderId: string;
       orderNumber: number;
-      watchKind: 'stays' | 'changes';
+      watchKind: 'stays' | 'changes' | 'reaches';
+      target?: ReachTarget | null;
       dueAt: string;
     }
   | {
@@ -49,17 +67,33 @@ export function alertText(
   formatDateTime: (iso: string) => string,
 ): { title: string; detail: string } {
   if (a.kind === 'reminder') {
-    const when = formatDateTime(a.dueAt);
-    return {
-      title: a.text,
-      detail: a.requestId
-        ? t('assistant.alerts.reminderRequest', { when })
-        : a.orderNumber
-          ? t('assistant.alerts.reminderOrder', { when, n: a.orderNumber })
-          : when,
-    };
+    const at = formatDateTime(a.dueAt);
+    const when = a.repeat
+      ? t('assistant.alerts.repeatNext', {
+          // Gap o'rtasida — kichik harf («Ertaga 18:00, har kuni»).
+          repeat: t(`assistant.alerts.repeat.${a.repeat}`).toLocaleLowerCase(),
+          when: at,
+        })
+      : at;
+    const about = a.requestId
+      ? t('assistant.alerts.reminderRequest', { when })
+      : a.orderNumber
+        ? t('assistant.alerts.reminderOrder', { when, n: a.orderNumber })
+        : when;
+    const who = a.forName
+      ? t('assistant.alerts.forWho', { name: a.forName })
+      : a.fromName
+        ? t('assistant.alerts.fromWho', { name: a.fromName })
+        : null;
+    return { title: a.text, detail: who ? `${about}, ${who}` : about };
   }
   if (a.kind === 'order_watch') {
+    if (a.watchKind === 'reaches' && a.target) {
+      return {
+        title: t(`assistant.alerts.reach.${a.target}`, { n: a.orderNumber }),
+        detail: t('assistant.alerts.orderUntil', { until: formatDateTime(a.dueAt) }),
+      };
+    }
     return a.watchKind === 'changes'
       ? {
           title: t('assistant.alerts.orderChanges', { n: a.orderNumber }),

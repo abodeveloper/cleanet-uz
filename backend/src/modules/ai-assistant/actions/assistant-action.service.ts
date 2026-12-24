@@ -89,6 +89,15 @@ import {
   customerLabel,
 } from './assistant-customer-finder.service';
 import { nameTokens } from './order-action-rules';
+import { parseWhen } from './action-when';
+import {
+  hasReached,
+  isMoveRequest,
+  isReachTarget,
+  moveMinutes,
+  parseReach,
+} from './reminder-rules';
+import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
 import { AssistantReminderService } from './assistant-reminder.service';
 import {
   AssistantAlertsService,
@@ -181,6 +190,16 @@ const ASSISTANT_MANAGER_GATE: Partial<
 
 /** Qo'ng'iroq so'rovidagi buyruq so'zlari — ism emas. */
 const CALL_WORDS = /^(qongiroq|rejalashtir|belgila|qil|запланируй|звон)/;
+
+/** `OrderSupportService.resolveOrdersFulfillmentFilter` bilan bir qoida. */
+function roleSeesOrder(role: UserRole, mode: OrderFulfillmentMode): boolean {
+  if (role === UserRole.ON_SITE_WASHER) {
+    return mode === OrderFulfillmentMode.ON_SITE;
+  }
+  return [UserRole.DRIVER, UserRole.WASHER, UserRole.PACKAGER].includes(role)
+    ? mode === OrderFulfillmentMode.WORKSHOP
+    : true;
+}
 
 @Injectable()
 export class AssistantActionService {
@@ -343,6 +362,10 @@ ${message.trim()}
         ? (data.actions as RawActionDraft[]).map((d) => ({
             ...d,
             clear: undefined,
+            repeat: undefined,
+            repeatDay: undefined,
+            forStaffId: undefined,
+            target: undefined,
           }))
         : [];
     } catch (err) {
@@ -390,8 +413,11 @@ ${message.trim()}
     // «№ 151 30 daqiqa tursa xabar ber» — kuzatuv ham aniq so'rovdan modelsiz.
     // Tur va muddat har doim xodimning O'Z so'zidan (model «yarim soat» ni
     // noto'g'ri o'qishi mumkin, regex esa tekshirilgan).
+    // «Tayyor bo'lganda eslat» — vaqt emas, bosqich: `WATCH_INTENT` siz ham.
+    const reach = parseReminderRequest(message) ? null : parseReach(message);
     const watchAsked =
-      matchesAny(WATCH_INTENT, message) && allowed.includes('watch_order');
+      (matchesAny(WATCH_INTENT, message) || (!!reach && !!ref)) &&
+      allowed.includes('watch_order');
     if (watchAsked && ref && /^\d+$/.test(ref)) {
       const w = parseWatchRequest(message);
       drafts = [
@@ -399,6 +425,7 @@ ${message.trim()}
           type: 'watch_order',
           orderRef: ref,
           watchKind: w.kind,
+          target: w.target,
           // Asl so'ralgan qiymat — `validate` chegaralaydi va kartada aytadi.
           minutes: w.requested ?? w.minutes,
         },
@@ -456,12 +483,16 @@ ${message.trim()}
         // 18:00 da» ni `minutes: 0` qilib yozgan va eslatma rad etilgan
         // (2026-11-15). Matnni model yaxshiroq ifodalagan bo'lsa — o'shani.
         const fromModel = drafts.find((d) => d.type === 'remind_me');
+        const who = this.reminderPerson(r, allowed, candidates);
+        if (typeof who === 'string') return none(who);
         const parsed = this.reminderDraft(
           r,
-          (typeof fromModel?.note === 'string' && fromModel.note) ||
+          who?.note ||
+            (typeof fromModel?.note === 'string' && fromModel.note) ||
             r.note ||
             'Eslatma',
           fromModel?.orderRef ?? ref,
+          who?.id,
         );
         drafts = [...drafts.filter((d) => d.type !== 'remind_me'), parsed];
       }
@@ -544,6 +575,9 @@ ${message.trim()}
     // mumkin («Umidga ayt: № 9 ni shoshilinch qilsin»).
     const reminder = parseReminderRequest(message);
     if (reminder) {
+      const who = this.reminderPerson(reminder, allowed, candidates);
+      if (typeof who === 'string') return none(who);
+      if (who) return one(this.reminderDraft(reminder, who.note, ref, who.id));
       // Nimani eslatish aytilmagan («yarim soatdan keyin eslat») — suhbatdan
       // bilinadi, matnni model yozadi.
       return reminder.note
@@ -570,12 +604,13 @@ ${message.trim()}
     if (ref && this.urgentAsked(message)) {
       return one({ type: 'mark_urgent', orderRef: ref });
     }
-    if (ref && matchesAny(WATCH_INTENT, message)) {
+    if (ref && (matchesAny(WATCH_INTENT, message) || parseReach(message))) {
       const w = parseWatchRequest(message);
       return one({
         type: 'watch_order',
         orderRef: ref,
         watchKind: w.kind,
+        target: w.target,
         minutes: w.requested ?? w.minutes,
       });
     }
@@ -641,6 +676,14 @@ ${message.trim()}
         'Sizda buyurtmani shoshilinchga olish huquqi yo‘q (rahbar «Sozlamalar → Ish qoidalari» da beradi)',
       );
     }
+    if (parseReminderRequest(message)?.unsupportedRepeat) {
+      return none(
+        'Takror faqat har kuni, har ish kuni, har hafta yoki har oy bo‘ladi (masalan «har kuni soat 10 da … eslat»). Kun ichida bir necha marta kerak bo‘lsa — har soatga alohida eslatma qo‘ying',
+      );
+    }
+    if (!inner && isMoveRequest(message) && allowed.includes('remind_me')) {
+      return this.proposeMove(message, user);
+    }
     const orderRef = this.orderNumberOf(message);
     if (
       (matchesAny(ALERT_STOP_INTENT, message) ||
@@ -663,14 +706,114 @@ ${message.trim()}
     return this.proposeMetric(metricReq, user);
   }
 
+  /**
+   * «Umidga ertaga 9 da eslat: …» — kimga. `null` — o'ziga; matn — sabab
+   * (ikki nuqta bilan aniq aytilgan, lekin bunday xodim yoki huquq yo'q).
+   */
+  private reminderPerson(
+    r: ReminderRequest,
+    allowed: AssistantActionType[],
+    c: Candidates,
+  ): { id: string; note: string } | string | null {
+    if (!r.person) return null;
+    if (!allowed.includes('message_staff')) {
+      return r.person.strict
+        ? 'Boshqa xodimga eslatmani faqat ofis xodimi qo‘ya oladi — o‘zingizga eslatma qo‘yishingiz mumkin'
+        : null;
+    }
+    const id = this.pickStaffId(r.person.name, c.staff);
+    if (id) return { id, note: r.person.note };
+    return r.person.strict
+      ? `«${r.person.name}» ismli faol xodim topilmadi`
+      : null;
+  }
+
+  /** «Eslatmani 1 soatga sur», «hisobot eslatmasini ertaga soat 10 ga sur». */
+  private async proposeMove(
+    message: string,
+    user: AuthUser,
+  ): Promise<ProposeOutcome> {
+    const none = (reason: string): ProposeOutcome => ({
+      proposals: [],
+      rejected: [reason],
+    });
+    const open = (await this.reminders.listOpen(user)).filter(
+      (r) => !r.fromName,
+    );
+    if (open.length === 0) return none('Sizda ochiq eslatma yo‘q');
+    const words = (t: string) =>
+      foldText(t)
+        .split(/[^\p{L}\d]+/u)
+        .filter((w) => w.length >= 4)
+        .map((w) => w.slice(0, 5));
+    const said = words(message).filter(
+      (w) => !/^(eslat|soat|daqiq|ertag|kechi|keyin)/.test(w),
+    );
+    const named = open.filter((r) =>
+      words(r.text).some((w) => said.includes(w)),
+    );
+    const hits = named.length ? named : open;
+    if (hits.length > 1) {
+      return none(
+        `Qaysi eslatmani surish aniq emas: ${hits
+          .slice(0, 5)
+          .map((r) => `«${r.text}» (${tashkentWhen(r.dueAt)})`)
+          .join(', ')}. Matnidan bir so‘z qo‘shib yozing`,
+      );
+    }
+    const target = hits[0];
+    const shift = moveMinutes(message);
+    let dueAt: Date | null = shift
+      ? new Date(new Date(target.dueAt).getTime() + shift * 60_000)
+      : null;
+    if (!dueAt) {
+      const when =
+        parseWhen(message.toLowerCase()).when ??
+        parseWhen(foldText(message)).when;
+      dueAt = when
+        ? resolveReminderTime({
+            minutes: when.minutes,
+            time: when.time,
+            ...(when.dayOffset
+              ? { date: shiftDate(businessDateKey(new Date()), when.dayOffset) }
+              : {}),
+          })
+        : null;
+    }
+    if (!dueAt || dueAt.getTime() <= Date.now()) {
+      return none(
+        'Qachonga surish aytilmagan (masalan «eslatmani 1 soatga sur» yoki «eslatmani ertaga soat 10 ga sur»)',
+      );
+    }
+    return {
+      proposals: [
+        await this.sign(user, 'remind_me', {
+          text: target.text,
+          dueAt: dueAt.toISOString(),
+          moveId: target.id,
+          ...(target.repeat ? { repeat: target.repeat } : {}),
+          ...(target.forName ? { forName: target.forName } : {}),
+          ...(target.orderId && target.orderNumber
+            ? { orderId: target.orderId, orderNumber: target.orderNumber }
+            : {}),
+        }),
+      ],
+      rejected: [],
+    };
+  }
+
   private reminderDraft(
     r: ReminderRequest,
     note: string,
     ref: unknown,
+    forStaffId?: string,
   ): RawActionDraft {
     return {
       type: 'remind_me',
       note,
+      ...(r.repeat ? { repeat: r.repeat } : {}),
+      ...(r.repeatDay ? { repeatDay: r.repeatDay } : {}),
+      ...(forStaffId ? { forStaffId } : {}),
       ...(r.minutes != null
         ? { minutes: r.minutes }
         : {
@@ -1102,16 +1245,28 @@ ${message.trim()}
       if (!ref) return `№ ${num || '?'} buyurtma topilmadi`;
       const order = await this.orderRepo.findOne({
         where: { id: ref.id, companyId: user.companyId! },
-        select: ['id', 'orderNumber', 'status'],
+        select: ['id', 'orderNumber', 'status', 'fulfillmentMode'],
       });
-      if (!order) return `№ ${num} buyurtma topilmadi`;
+      // Dala xodimi faqat o'z turidagi buyurtmani ko'radi — sahifadagi qoida.
+      if (!order || !roleSeesOrder(user.role, order.fulfillmentMode)) {
+        return `№ ${num} buyurtma topilmadi`;
+      }
       if (
         order.status === OrderLifecycleStatus.COMPLETED ||
         order.status === OrderLifecycleStatus.CANCELLED
       ) {
         return `№ ${num} yopilgan yoki bekor qilingan — kuzatadigan narsa yo‘q`;
       }
-      const kind = d.watchKind === 'changes' ? 'changes' : 'stays';
+      const target =
+        d.watchKind === 'reaches' && isReachTarget(d.target) ? d.target : null;
+      if (target && hasReached(target, order.status)) {
+        return `№ ${num} allaqachon shu bosqichdan o‘tgan, hozir: ${ORDER_STAGE_LABEL_UZ[order.status] ?? order.status}`;
+      }
+      const kind = target
+        ? 'reaches'
+        : d.watchKind === 'changes'
+          ? 'changes'
+          : 'stays';
       const { minutes, requested } = clampWatchMinutes(
         typeof d.minutes === 'number' ? d.minutes : null,
       );
@@ -1119,6 +1274,7 @@ ${message.trim()}
         orderId: order.id,
         orderNumber: order.orderNumber,
         kind,
+        ...(target ? { target } : {}),
         minutes,
         stage: order.status,
         ...(requested && kind === 'stays'
@@ -1194,12 +1350,18 @@ ${message.trim()}
       if (!text) return 'Nimani eslatish kerakligi aytilmagan';
       const dueAt = resolveReminderTime(d);
       if (!dueAt) {
-        return 'Eslatma vaqti aniq emas (masalan «soat 15:00 da» yoki «30 daqiqadan keyin», 30 kungacha)';
+        return 'Eslatma vaqti aniq emas (masalan «soat 15:00 da», «30 daqiqadan keyin» yoki «har dushanba soat 9 da», bir yilgacha)';
       }
       // Bir xil eslatma 10 daqiqa ichida ikkinchi marta qo'yilmaydi —
       // savol qayta yuborilsa (↻, ikki bosish) ikkita xabar kelardi.
+      const person = d.forStaffId
+        ? c.staff.find((x) => x.id === d.forStaffId)
+        : undefined;
+      if (d.forStaffId && !person) return 'Xodim topilmadi';
       const same = (await this.reminders.listOpen(user)).find(
         (r) =>
+          !r.fromName &&
+          Boolean(r.forName) === Boolean(person) &&
           r.text.trim().toLowerCase() === text.toLowerCase() &&
           Math.abs(new Date(r.dueAt).getTime() - dueAt.getTime()) <=
             10 * 60_000,
@@ -1212,6 +1374,15 @@ ${message.trim()}
       return this.sign(user, 'remind_me', {
         text,
         dueAt: dueAt.toISOString(),
+        ...(d.repeat ? { repeat: d.repeat } : {}),
+        ...(d.repeatDay ? { repeatDay: d.repeatDay } : {}),
+        ...(person
+          ? {
+              forId: person.id,
+              // Ro'yxatdagi «(Yuvuvchi)» gap ichida ortiqcha.
+              forName: person.name.replace(/ \([^)]*\)$/, ''),
+            }
+          : {}),
         ...(ref ? { orderId: ref.id, orderNumber: ref.orderNumber } : {}),
       });
     }
@@ -1324,7 +1495,12 @@ ${message.trim()}
       const params = p.params as WatchOrderParams;
       await this.alerts.assertCanAdd(user);
       const { dueAt, id } = await this.watches.create(
-        { orderId: params.orderId, kind: params.kind, minutes: params.minutes },
+        {
+          orderId: params.orderId,
+          kind: params.kind,
+          minutes: params.minutes,
+          target: params.target,
+        },
         user,
       );
       return {
@@ -1332,6 +1508,7 @@ ${message.trim()}
         type: 'watch_order',
         orderNumber: params.orderNumber,
         kind: params.kind,
+        ...(params.target ? { target: params.target } : {}),
         dueAt: dueAt.toISOString(),
         alertId: id,
       };
@@ -1385,9 +1562,46 @@ ${message.trim()}
           'Eslatma vaqti o‘tib ketdi — qayta so‘rang',
         );
       }
+      if (params.moveId) {
+        await this.alerts.updateReminder(
+          params.moveId,
+          { text: params.text, dueAt: params.dueAt },
+          user,
+        );
+        return {
+          ok: true,
+          type: 'remind_me',
+          dueAt: params.dueAt,
+          moved: true,
+        };
+      }
       await this.alerts.assertCanAdd(user);
+      if (params.forId) {
+        // Rol va oluvchi taklifdan keyin o'zgargan bo'lishi mumkin.
+        if (!ASSISTANT_ACTION_ROLES.message_staff.includes(user.role)) {
+          throw new ForbiddenException('Bu amalga ruxsat yo‘q');
+        }
+        const active = await this.userRepo.findOne({
+          where: {
+            id: params.forId,
+            companyId: user.companyId,
+            isActive: true,
+          },
+          select: ['id'],
+        });
+        if (!active) {
+          throw new BadRequestException('Xodim topilmadi yoki faol emas');
+        }
+      }
       const created = await this.reminders.create(
-        { text: params.text, dueAt, orderId: params.orderId ?? null },
+        {
+          text: params.text,
+          dueAt,
+          orderId: params.orderId ?? null,
+          repeat: params.repeat ?? null,
+          repeatDay: params.repeatDay ?? null,
+          forUserId: params.forId,
+        },
         user,
       );
       return {
@@ -1395,6 +1609,8 @@ ${message.trim()}
         type: 'remind_me',
         dueAt: params.dueAt,
         alertId: created.id,
+        ...(params.repeat ? { repeat: params.repeat } : {}),
+        ...(params.forName ? { forName: params.forName } : {}),
       };
     }
 

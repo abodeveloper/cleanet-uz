@@ -136,6 +136,8 @@ describe('AssistantDataToolsService', () => {
     businessForecast as never,
     explore,
     { run: jest.fn() } as never,
+    { run: jest.fn() } as never,
+    { run: jest.fn() } as never,
     alertReminders as never,
     alertOrderWatches as never,
     alertMetricWatches as never,
