@@ -11,12 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import {
-  IsArray,
-  IsBoolean,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { IsArray, IsBoolean, IsString, MaxLength } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -179,6 +174,14 @@ export class InstagramController {
     @Body() dto: InstagramAiModeDto,
   ) {
     return this.threads.setAiMode(id, dto.active);
+  }
+
+  @Post('order-requests/:id/instagram/ai-draft')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'AI javob qoralamasi (mijozga yuborilmaydi)' })
+  draft(@Param('id', ParseUUIDPipe) id: string) {
+    return this.threads.draft(id);
   }
 
   @Post('order-requests/:id/instagram')

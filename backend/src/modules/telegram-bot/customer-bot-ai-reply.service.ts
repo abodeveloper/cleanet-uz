@@ -57,6 +57,7 @@ import {
   offersWorkshop,
   orderRemaining,
 } from './telegram-customer-format';
+import type { LlmTurn } from '../ai-assistant/llm/llm.types';
 import {
   PAYABLE_STATUSES,
   TelegramCustomerFlowService,
@@ -137,6 +138,11 @@ export type KabinetAiReply = {
   question: string;
   readAt: Date;
 };
+
+/** Operator so'ragan matn; bo'lmasa sababi — ekranda tilga o'giriladi. */
+export type OperatorDraft =
+  | { text: string; reason: null }
+  | { text: null; reason: 'off' | 'answered' | 'limit' | 'failed' };
 
 /** Javobsiz xabar qolmagan (navbatdagi aylana) — model chaqirilmadi. */
 export type AiNothing = 'nothing';
@@ -510,6 +516,86 @@ export class CustomerBotAiReplyService {
       customer: facts.customer
         ? { ...facts.customer, hasOpenRequest: false }
         : null,
+    };
+  }
+
+  /**
+   * Operator so'ragan QORALAMA: AI bilgan narx, buyurtma va suhbat bo'yicha
+   * matn yozadi, yuborish — operatorning o'zi. Mijozga ham, murojaatga ham
+   * hech narsa tegmaydi. Matn manbai har kanalda o'ziniki, qoida bitta.
+   */
+  async operatorDraft(input: {
+    companyId: string;
+    chatId: string;
+    customer: Customer | null;
+    /** Instagram o'z yozishmasini beradi; bo'lmasa — bot suhbati. */
+    talk?: {
+      pending: string;
+      history: LlmTurn[];
+      customerText: string;
+      pastChat: string[];
+      channel: 'instagram';
+      phone: string | null;
+    };
+  }): Promise<OperatorDraft> {
+    if (!input.talk && !(await this.flow.aiChatOn(input.companyId))) {
+      return { text: null, reason: 'off' };
+    }
+    const [memory, past] = input.talk
+      ? [input.talk, input.talk.pastChat]
+      : await Promise.all([
+          this.chat.aiMemory(input.companyId, input.chatId),
+          this.chat.pastChat(input.companyId, input.chatId),
+        ]);
+    const question = cleanQuestion(memory?.pending ?? '');
+    if (question.length < 2) return { text: null, reason: 'answered' };
+    const facts = await this.facts(
+      input.companyId,
+      input.chatId,
+      input.customer,
+    );
+    if (!facts) return { text: null, reason: 'failed' };
+    const answer = await this.bridge.ask({
+      companyId: input.companyId,
+      chatId: input.chatId,
+      customerId: input.customer?.id ?? null,
+      question,
+      facts: {
+        ...facts,
+        draft: true,
+        ...(input.talk
+          ? {
+              channel: input.talk.channel,
+              customerPhoneKnown: !!input.talk.phone,
+              customerPhone: input.talk.phone,
+            }
+          : {}),
+        continuing: !!memory?.history.length,
+        pastChat: past.length ? past : undefined,
+        // Suhbat ochiq murojaatda ketyapti — «so'rovingiz bor» deyilmasin.
+        customer: facts.customer
+          ? { ...facts.customer, hasOpenRequest: false }
+          : null,
+      },
+      history: memory?.history,
+      customerText: memory?.customerText,
+    });
+    if (answer === 'limit') return { text: null, reason: 'limit' };
+    if (!answer) return { text: null, reason: 'failed' };
+    const ui = answer.lang === 'ru' ? 'ru' : 'uz';
+    const e = answer.estimate;
+    return {
+      text: [
+        answer.answer,
+        ...(e
+          ? [
+              '',
+              `${e.serviceName} — ${ui === 'ru' ? 'примерно' : 'taxminan'} ${estimateTotalText(e, ui)}`,
+              estimateCalc(e, ui),
+            ]
+          : []),
+      ].join('\n'),
+      reason: null,
     };
   }
 

@@ -1,14 +1,16 @@
-import { useState } from "react";
-import { BookmarkPlus, Lock, PhoneCall, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BookmarkPlus, Loader2, Lock, PhoneCall, Send, Sparkles } from "lucide-react";
 import { QuickRepliesDialog } from "@/components/order-requests/QuickRepliesDialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/i18n";
+import { appToast } from "@/lib/app-toast";
 import { toTelHref } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import {
   useQuickReplies,
   useQuickReplyVars,
+  type AiDraft,
   type QuickReply,
 } from "@/modules/order-requests";
 import {
@@ -64,6 +66,7 @@ export function ChatComposer({
   quick,
   replyMaxLength = 3500,
   placeholder,
+  aiDraft,
   children,
 }: {
   mode: "reply" | "note";
@@ -85,6 +88,11 @@ export function ChatComposer({
   quick?: { name: string | null; lastCustomerText: string | null };
   replyMaxLength?: number;
   placeholder?: string;
+  /**
+   * «AI javob yozsin»: matn maydonga tushadi, operator tuzatib o'zi yuboradi.
+   * Berilmasa (AI o'chiq yoki o'zi javob beryapti) — tugma yo'q.
+   */
+  aiDraft?: () => Promise<AiDraft>;
   /** Maydon ustida qo'shimcha. */
   children?: React.ReactNode;
 }) {
@@ -99,6 +107,34 @@ export function ChatComposer({
   const [uses, setUses] = useState(readUses);
   const [saveDraft, setSaveDraft] = useState<string | null>(null);
   const quickOn = !!quick && !note;
+  const [drafting, setDrafting] = useState(false);
+  // AI yozgan matn o'zgarmaguncha — «tekshiring» eslatmasi turadi.
+  const [drafted, setDrafted] = useState<string | null>(null);
+  // «[vaqtni yozing]» to'ldirilmay mijozga ketib qolmasin.
+  const blankLeft = !note && drafted != null && /\[[^\]\n]{2,60}\]/.test(text);
+  const latest = useRef(text);
+  useEffect(() => {
+    latest.current = text;
+  }, [text]);
+  const writeDraft = async () => {
+    if (!aiDraft) return;
+    setDrafting(true);
+    try {
+      const r = await aiDraft();
+      if (r.text == null) {
+        appToast.error(t(`orderRequests.aiDraft.reason.${r.reason ?? "failed"}`));
+        return;
+      }
+      // Kutish paytida operator o'zi yoza boshlagan bo'lsa — ustidan yozilmaydi.
+      if (latest.current.trim()) return;
+      onText(r.text);
+      setDrafted(r.text);
+    } catch (err) {
+      appToast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDrafting(false);
+    }
+  };
   const items = quickOn ? sortByUse(quickAll ?? [], uses) : [];
   const slash = quickOn && text.startsWith("/");
   const slashMatches = slash ? searchQuickReplies(items, text.slice(1)) : [];
@@ -214,7 +250,7 @@ export function ChatComposer({
               </div>
             ) : null}
             <Textarea
-              rows={2}
+              rows={!note && drafted != null && text ? 6 : 2}
               value={text}
               maxLength={note ? 2000 : replyMaxLength}
               onChange={(e) => onText(e.target.value)}
@@ -226,7 +262,7 @@ export function ChatComposer({
                     if (slashMatches[0]) pick(slashMatches[0]);
                     return;
                   }
-                  onSubmit();
+                  if (!blankLeft) onSubmit();
                 }
                 if (e.key === "Escape" && slash) onText("");
               }}
@@ -243,7 +279,28 @@ export function ChatComposer({
               )}
             />
           </div>
+          {blankLeft || (!note && drafted != null && drafted === text) ? (
+            <p className="px-1 text-xs text-muted-foreground">
+              {t(blankLeft ? "orderRequests.aiDraft.fill" : "orderRequests.aiDraft.check")}
+            </p>
+          ) : null}
           <div className="flex items-center justify-end gap-1">
+            {aiDraft && !note && !loading && !text.trim() ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mr-auto"
+                disabled={drafting}
+                onClick={() => void writeDraft()}
+              >
+                {drafting ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Sparkles className="size-4 text-primary" />
+                )}
+                {t(drafting ? "orderRequests.aiDraft.writing" : "orderRequests.aiDraft.write")}
+              </Button>
+            ) : null}
             {quickOn && canSaveQuick && text.trim() && !slash ? (
               <Button
                 size="sm"
@@ -258,7 +315,7 @@ export function ChatComposer({
             <Button
               size="sm"
               onClick={onSubmit}
-              disabled={!text.trim() || busy || slash || (!note && loading)}
+              disabled={!text.trim() || busy || slash || blankLeft || (!note && loading)}
             >
               <Send className="size-4" />
               {note

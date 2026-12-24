@@ -1972,6 +1972,18 @@ export const en: TranslationSchema = {
       yes: "Yes, same person",
       no: "No, someone else",
     },
+    aiDraft: {
+      write: "Let AI write a reply",
+      writing: "Writing…",
+      check: "Written by AI. Check it, correct it if needed, then send it yourself.",
+      fill: "AI left what it does not know in brackets. Fill it in or delete it, then send.",
+      reason: {
+        off: "AI is not turned on for customer chats",
+        answered: "The customer has no unanswered messages",
+        limit: "Today's AI limit is used up, write the reply yourself",
+        failed: "AI could not write a reply. Try again or write it yourself",
+      },
+    },
     media: {
       openPhoto: "Open the photo full size",
       photo: "Photo from the customer",

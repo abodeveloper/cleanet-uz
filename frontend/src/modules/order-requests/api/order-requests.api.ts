@@ -6,6 +6,7 @@ import type {
   InboxBoard,
   OrderRequestReminder,
   OrderRequestDuplicate,
+  AiDraft,
   TelegramThread,
   InboxChannel,
   InboxCounts,
@@ -169,6 +170,9 @@ export const orderRequestsApi = {
     api
       .get<Blob>(`/order-requests/${id}/telegram/media/${messageId}`, { responseType: 'blob' })
       .then((r) => r.data),
+
+  aiDraft: (id: string, channel: 'telegram' | 'instagram') =>
+    api.post<AiDraft>(`/order-requests/${id}/${channel}/ai-draft`).then((r) => r.data),
 
   telegramSend: (id: string, text: string) =>
     api

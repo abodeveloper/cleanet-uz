@@ -346,6 +346,13 @@ export function useTelegramMedia(id: string, messageId: string, enabled: boolean
   });
 }
 
+/** «AI javob yozsin» — matn maydonga tushadi, hech narsa yuborilmaydi. */
+export function useAiDraft(channel: 'telegram' | 'instagram') {
+  return useMutation({
+    mutationFn: (id: string) => orderRequestsApi.aiDraft(id, channel),
+  });
+}
+
 export function useSendTelegramMessage() {
   return useInvalidating((vars: { id: string; text: string }) =>
     orderRequestsApi.telegramSend(vars.id, vars.text),

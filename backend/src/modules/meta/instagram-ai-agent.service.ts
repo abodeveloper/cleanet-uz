@@ -652,6 +652,34 @@ export class InstagramAiAgentService {
     };
   }
 
+  /** Operator so'ragan qoralama — bot bilan bir qoida (`operatorDraft`). */
+  async draft(request: CustomerOrderRequest) {
+    if (!(await this.enabled(request.companyId))) {
+      return { text: null, reason: 'off' as const };
+    }
+    const { pending } = await this.pendingOf(request.id);
+    const memory = await this.conversationMemory(request);
+    const customer = request.customerId
+      ? await this.customers.findOne({
+          where: { id: request.customerId, companyId: request.companyId },
+        })
+      : null;
+    return this.replies.operatorDraft({
+      companyId: request.companyId,
+      chatId: chatIdOf(request.instagramAccountId!, request.instagramSenderId!),
+      customer,
+      talk: {
+        ...memory,
+        channel: 'instagram',
+        phone: customer?.phoneNumber ?? request.customerPhone ?? null,
+        pending: pending
+          .map((r) => withoutVoiceMark(r.text?.trim() ?? ''))
+          .filter(Boolean)
+          .join('\n'),
+      },
+    });
+  }
+
   private async lastOutText(requestId: string): Promise<string | null> {
     const row = await this.messages.findOne({
       where: { requestId, direction: 'out' },

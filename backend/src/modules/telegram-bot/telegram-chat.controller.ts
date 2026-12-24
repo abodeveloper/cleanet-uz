@@ -19,6 +19,7 @@ import { ActionPermissionGuard } from '../../common/guards/action-permission.gua
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
 import {
   TELEGRAM_REPLY_MAX,
   TelegramChatService,
@@ -43,7 +44,10 @@ class TelegramAiModeDto {
 @Controller('order-requests')
 @UseGuards(RolesGuard, ActionPermissionGuard)
 export class TelegramChatController {
-  constructor(private readonly chat: TelegramChatService) {}
+  constructor(
+    private readonly chat: TelegramChatService,
+    private readonly ai: CustomerBotAiReplyService,
+  ) {}
 
   @Get(':id/telegram')
   @Roles(...HANDLERS)
@@ -70,6 +74,14 @@ export class TelegramChatController {
       disposition: f.disposition,
       length: f.body.length,
     });
+  }
+
+  @Post(':id/telegram/ai-draft')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'AI javob qoralamasi (mijozga yuborilmaydi)' })
+  async draft(@Param('id', ParseUUIDPipe) id: string) {
+    return this.ai.operatorDraft(await this.chat.openChat(id));
   }
 
   @Post(':id/telegram')

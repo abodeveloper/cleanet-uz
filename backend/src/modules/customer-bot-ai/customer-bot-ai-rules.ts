@@ -229,6 +229,8 @@ export type CustomerBotAiFacts = {
   locale: 'uz' | 'ru';
   /** Yo'q — Telegram (eski chaqiruvlar). */
   channel?: CustomerAiChannel;
+  /** Javobni operator o'qib, o'z nomidan yuboradi (`OPERATOR_DRAFT_RULES`). */
+  draft?: boolean;
   /**
    * Instagram: murojaatda mijoz telefoni bormi. Yo'q bo'lsa AI tafsilotdan
    * keyin raqam so'raydi — operator faqat raqam bilan qo'ng'iroq qiladi.
@@ -1089,6 +1091,20 @@ function hasExpressInfo(
 }
 
 /**
+ * Operator suhbatni o'zi olib boryapti va AI'dan tayyor matn so'radi
+ * (2026-12-25). Oddiy qoidalar «operator aniqlab beradi» deydi — bu yerda esa
+ * yozayotgan odamning O'ZI operator. Eng oxirida turadi: oldingi qoidadan ustun.
+ */
+const OPERATOR_DRAFT_RULES = [
+  '',
+  "MUHIM — BU QORALAMA. Uni OPERATOR (odam) o'qib, tuzatib, O'Z NOMIDAN yuboradi. Yuqoridagi qoidalardan farqi:",
+  "- Operator haqida uchinchi shaxsda gapirmang: «operator aniqlab beradi», «operatorga yetkazdim», «operatorimiz qo'ng'iroq qiladi» — TAQIQLANGAN. O'rniga birinchi shaxs: «hozir aniqlab, yozaman», «o'zim qo'ng'iroq qilaman».",
+  "- MA'LUMOT da yo'q narsani (vaqt, sana, chegirma, sabab) to'qimang: o'rniga to'ldiriladigan joy qoldiring — [vaqtni yozing], [narxni yozing].",
+  "- O'zingizni AI yoki yordamchi deb tanishtirmang, bot tugmasi, karta yoki bo'lim nomini tilga olmang.",
+  "- Faqat mijozga yuboriladigan matn, 1–3 gap. intent — 'answer'.",
+];
+
+/**
  * NARX — bitta qoida, aniq tartib bilan. Rahbar (2026-12-01, jonli bot):
  * «narx qanday?» ga AI qaysi buyum ekanini aytmay «1 m² uchun 12 000»,
  * keyin tariflar, keyin sexda/joyida deb uch xil farqni aralashtirib
@@ -1211,6 +1227,7 @@ export function systemPrompt(
     '<<<',
     factsText(f),
     '>>>',
+    ...(f.draft ? OPERATOR_DRAFT_RULES : []),
   ].join('\n');
 }
 

@@ -337,6 +337,12 @@ export type ChatMediaView = {
   tooBig: boolean;
 };
 
+/** AI yozgan qoralama; bo'lmasa — sababi. */
+export type AiDraft = {
+  text: string | null;
+  reason: 'off' | 'answered' | 'limit' | 'failed' | null;
+};
+
 /** Botdagi yozishma (`GET /order-requests/:id/telegram`). */
 export type TelegramThread = {
   /** Korxona boti bor va murojaat ochiq — operator javob yoza oladi. */
