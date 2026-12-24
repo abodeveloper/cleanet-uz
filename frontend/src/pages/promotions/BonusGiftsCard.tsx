@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Gift, HandCoins, TicketPercent, Users } from 'lucide-react';
+import { Gift } from 'lucide-react';
+import { BonusTile } from '@/components/bonus/BonusTile';
+import { GIFT_REASON_ICON } from '@/components/bonus/bonus-look';
 import { LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -31,7 +33,7 @@ const STATUS: Record<GivenGiftRow['status'], string> = {
  * Xodimlar kimga, nima va nima uchun sovg'a bergani — hammasi bir joyda.
  * Ilgari buni faqat har mijozning o'z sahifasidan bilish mumkin edi.
  */
-export function BonusGiftsCard() {
+export function BonusGiftsCard({ onGive }: { onGive?: () => void }) {
   const { t } = useTranslation();
   const list = useGivenGifts();
   const rows = list.data?.pages.flatMap((p) => p.data) ?? [];
@@ -54,12 +56,12 @@ export function BonusGiftsCard() {
           title={t(`${K}.giftsNone`)}
           text={t(`${K}.giftsEmpty`)}
           action={
-            <Button asChild variant="outline" size="sm">
-              <Link to="/customers">
-                <Users className="size-4" />
-                {t(`${K}.openCustomers`)}
-              </Link>
-            </Button>
+            onGive ? (
+              <Button variant="outline" size="sm" onClick={onGive}>
+                <Gift className="size-4" />
+                {t('bonus.gift.give')}
+              </Button>
+            ) : null
           }
         />
       ) : (
@@ -86,7 +88,7 @@ export function BonusGiftsCard() {
 function GiftRow({ gift: g }: { gift: GivenGiftRow }) {
   const { t } = useTranslation();
   const { day } = usePromotionText();
-  const Icon = g.kind === 'bonus' ? HandCoins : TicketPercent;
+  const Reason = GIFT_REASON_ICON[g.reason];
   return (
     <li>
       <Link
@@ -97,12 +99,15 @@ function GiftRow({ gift: g }: { gift: GivenGiftRow }) {
         )}
       >
         <span className="min-w-0 break-words font-medium">{g.customerName ?? t('customers.unknownName')}</span>
-        <span className="flex min-w-0 items-start gap-2">
-          <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="flex min-w-0 items-center gap-2">
+          <BonusTile kind={g.kind === 'bonus' ? 'manual' : 'discount'} size="sm" />
           <span className="min-w-0">{giftTitle(g, t, formatMoney)}</span>
         </span>
         <span className="min-w-0">
-          <span className="block text-muted-foreground">{t(`bonus.gift.reason.${g.reason}`)}</span>
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            <Reason className="size-4 shrink-0" aria-hidden />
+            {t(`bonus.gift.reason.${g.reason}`)}
+          </span>
           {g.note ? <span className="block break-words text-muted-foreground">{t('bonus.gift.noteShort', { note: g.note })}</span> : null}
         </span>
         <span className="min-w-0">

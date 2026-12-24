@@ -242,6 +242,42 @@ describe('mijozga sovg‘a (Postgres)', () => {
     expect(await availableGifts(ds.manager, COMPANY, c.id)).toHaveLength(0);
   });
 
+  it('ochiq buyurtmasi bor mijozga bonus: oyna ham, xabar ham pul qayerga ketganini aytadi', async () => {
+    const c = await customer(null);
+    const o = await order(c.id); // 200 000, chegara 30% = 60 000
+    const before = await gifts.view(c.id);
+    expect(before.hasTelegram).toBe(false);
+    expect(before.openOrders).toEqual([
+      { orderNumber: o.orderNumber, amount: 60_000 },
+    ]);
+    expect(new Date(before.bonusUntil).getTime()).toBeGreaterThan(Date.now());
+
+    const part = await gifts.give(
+      c.id,
+      { kind: 'bonus', reason: 'late', value: 40_000 },
+      owner,
+    );
+    expect(part.available).toBe(0);
+    expect(part.openOrders).toEqual([
+      { orderNumber: o.orderNumber, amount: 20_000 },
+    ]);
+    const first = deliver.mock.calls[0][2][0].text as string;
+    expect(first).toContain(`${o.orderNumber} buyurtmangizga ishlatildi`);
+    expect(first).not.toContain('Balans');
+    expect(first).not.toContain('eyingi buyurtmada');
+
+    const rest = await gifts.give(
+      c.id,
+      { kind: 'bonus', reason: 'late', value: 50_000 },
+      owner,
+    );
+    expect(rest.available).toBe(30_000);
+    expect(rest.openOrders).toEqual([]);
+    const second = deliver.mock.calls[1][2][0].text as string;
+    expect(second).toContain('Balans');
+    expect(second).toContain('Qolgani keyingi buyurtmada');
+  });
+
   it('qaytarib olish: buyurtmada turgan bo‘lsa yo‘q; bo‘lmasa — keyingi buyurtmaga tushmaydi', async () => {
     const c = await customer();
     const v = await gifts.give(

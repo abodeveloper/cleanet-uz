@@ -9,7 +9,7 @@ import type { RoutedOutbound } from '../notifications/notification.types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { bonusArrivedNotice, bonusExpiringNotice } from './bonus-notices';
 import { bonusExpiresAt } from './bonus-rules';
-import { applyBonusToOpenOrders } from './order-bonus';
+import { applyBonusToOpenOrders, lotUses } from './order-bonus';
 
 /** Yonishidan necha kun oldin eslatiladi. */
 const EXPIRY_NOTICE_DAYS = 7;
@@ -245,6 +245,7 @@ export class BonusSweepService {
           kind: 'birthday',
           amount: Number(l.amount),
           balance: await this.balanceOf(p.id, now),
+          usedIn: await lotUses(this.dataSource.manager, l.id),
           expiresAt: new Date(l.expires_at),
         }),
       );

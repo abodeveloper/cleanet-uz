@@ -484,6 +484,7 @@ export function CustomerDetailPage() {
       <CustomerGiftsCard
         customerId={customer.id}
         customerName={customer.fullName}
+        customerPhone={customer.phoneNumber}
         canGive={canGiveCustomerGift(role, allowedActions)}
         isOwner={role === 'company_admin'}
       />

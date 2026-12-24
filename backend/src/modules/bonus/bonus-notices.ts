@@ -8,6 +8,7 @@ import {
   formatSom,
 } from '../telegram-bot/telegram-order-format';
 import { giftHeadline, type GiftReason } from './gift-rules';
+import type { LotUse } from './order-bonus';
 
 /**
  * Mijozga sovg'a / bonus xabari — bot va Kabinet «Xabarlar» (bepul).
@@ -116,7 +117,12 @@ export function giftDiscountNotice(input: {
 
 export type BonusNoticeKind = 'gift' | 'birthday';
 
-/** Bonus tushdi (xodim sovg'asi yoki tug'ilgan kun). */
+/**
+ * Bonus tushdi (xodim sovg'asi yoki tug'ilgan kun). Ochiq buyurtmasi bor
+ * mijozda bonus DARHOL o'shanga ketadi (`applyBonusToOpenOrders`) — xabar
+ * shuni aytadi. Ilgari «Balans: 0 so'm, keyingi buyurtmada ishlatiladi»
+ * derdi: mijoz bonusini yo'q deb o'ylardi.
+ */
 export function bonusArrivedNotice(input: {
   companyName: string | null;
   customer: NoticeCustomer;
@@ -125,36 +131,57 @@ export function bonusArrivedNotice(input: {
   reason?: GiftReason;
   amount: number;
   balance: number;
+  /** Shu bonusdan ochiq buyurtmalarga ketgani. */
+  usedIn: LotUse[];
   expiresAt: Date;
 }): RoutedOutbound {
+  const { usedIn } = input;
+  // Hammasi buyurtmaga ketgan bo'lsa balans va muddat aytilmaydi — yonadigan narsa yo'q.
+  const left = input.balance > 0 || !usedIn.length;
   return outbound(
     input.companyName,
     input.customer,
     input.kind === 'birthday' ? '🎂' : '🎁',
-    (lang) => ({
-      title:
-        input.kind === 'birthday'
-          ? lang === 'uz'
-            ? 'Tug‘ilgan kuningiz bilan!'
-            : 'С днём рождения!'
-          : giftHeadline(input.reason ?? 'other', lang),
-      facts:
-        lang === 'uz'
-          ? [
-              ['Sizga bonus', formatSom(input.amount)],
-              ['Balans', formatSom(input.balance)],
-              ['Amal qiladi', until(input.expiresAt, lang)],
-            ]
-          : [
-              ['Вам бонус', formatSom(input.amount)],
-              ['Баланс', formatSom(input.balance)],
-              ['Действует', until(input.expiresAt, lang)],
-            ],
-      note:
-        lang === 'uz'
-          ? 'Keyingi buyurtmada o‘zi ishlatiladi.'
-          : 'Спишется автоматически при следующем заказе.',
-    }),
+    (lang) => {
+      const L = (uz: string, ru: string) => (lang === 'uz' ? uz : ru);
+      const facts: [string, string][] = [
+        [L('Sizga bonus', 'Вам бонус'), formatSom(input.amount)],
+        ...usedIn.map((u): [string, string] => [
+          L(
+            `№\u00a0${u.orderNumber} buyurtmangizga ishlatildi`,
+            `Списано на заказ №\u00a0${u.orderNumber}`,
+          ),
+          formatSom(u.amount),
+        ]),
+      ];
+      if (left) {
+        facts.push(
+          [L('Balans', 'Баланс'), formatSom(input.balance)],
+          [L('Amal qiladi', 'Действует'), until(input.expiresAt, lang)],
+        );
+      }
+      return {
+        title:
+          input.kind === 'birthday'
+            ? L('Tug‘ilgan kuningiz bilan!', 'С днём рождения!')
+            : giftHeadline(input.reason ?? 'other', lang),
+        facts,
+        note: !usedIn.length
+          ? L(
+              'Keyingi buyurtmada o‘zi ishlatiladi.',
+              'Спишется автоматически при следующем заказе.',
+            )
+          : left
+            ? L(
+                'Qolgani keyingi buyurtmada o‘zi ishlatiladi.',
+                'Остаток спишется автоматически при следующем заказе.',
+              )
+            : L(
+                'Buyurtma uchun shuncha kam to‘laysiz.',
+                'За заказ вы заплатите на эту сумму меньше.',
+              ),
+      };
+    },
     `bonus:${input.lotId}`,
   );
 }

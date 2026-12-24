@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, Clock, Coins, Flame, Gift, Power, Settings2, ShoppingBag, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
 import { BONUS_LOOK } from '@/components/bonus/bonus-look';
 import { BonusTile } from '@/components/bonus/BonusTile';
+import { GiveGiftDialog } from '@/components/bonus/GiveGiftDialog';
 import { LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
+import { canGiveCustomerGift } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
 import {
   BONUS_EXPIRING_DAYS,
@@ -16,6 +19,7 @@ import {
   type BonusProgram,
   type BonusSummary,
 } from '@/modules/bonus';
+import { useCompanyAllowedActions } from '@/modules/companies/hooks/useCompanyBranding';
 import { useAuthStore } from '@/stores/auth-store';
 import { BonusCustomersCard } from './BonusCustomersCard';
 import { BonusGiftsCard } from './BonusGiftsCard';
@@ -35,7 +39,12 @@ const RULES_PATH = '/promotions/bonus/rules';
  */
 export function BonusPage() {
   const { t } = useTranslation();
-  const isOwner = useAuthStore((s) => s.user?.role) === 'company_admin';
+  const role = useAuthStore((s) => s.user?.role);
+  const allowedActions = useCompanyAllowedActions();
+  const isOwner = role === 'company_admin';
+  // Sahifa — aksiya huquqi bilan, sovg'a — alohida «Mijozga sovg'a berish» huquqi bilan.
+  const canGive = canGiveCustomerGift(role, allowedActions);
+  const [giving, setGiving] = useState(false);
   const program = useBonusProgram();
   const summary = useBonusSummary();
   const p = program.data;
@@ -43,7 +52,21 @@ export function BonusPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader icon={Coins} title={t(`${K}.title`)} description={t(`${K}.description`)} />
+      <PageHeader
+        icon={Coins}
+        title={t(`${K}.title`)}
+        description={t(`${K}.description`)}
+        primary={
+          canGive
+            ? {
+                label: t('bonus.gift.give'),
+                shortLabel: t('bonus.gift.giveShort'),
+                icon: Gift,
+                onClick: () => setGiving(true),
+              }
+            : null
+        }
+      />
       {!p || !s ? (
         program.isLoading || summary.isLoading ? (
           <LoadingState />
@@ -66,9 +89,10 @@ export function BonusPage() {
           </div>
           <RulesCard program={p} canEdit={isOwner} />
           <BonusCustomersCard />
-          <BonusGiftsCard />
+          <BonusGiftsCard onGive={canGive ? () => setGiving(true) : undefined} />
         </>
       )}
+      {giving ? <GiveGiftDialog onClose={() => setGiving(false)} /> : null}
     </div>
   );
 }
