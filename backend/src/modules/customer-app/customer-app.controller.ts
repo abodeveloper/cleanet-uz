@@ -19,8 +19,13 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
+import { CUSTOMER_VOICE_MAX_BYTES } from '../customer-bot-ai/customer-voice-rules';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import {
@@ -602,6 +607,28 @@ export class CustomerAppController {
       await this.app.resolve(auth),
       dto.text,
       requestLocale(dto.lang),
+    );
+  }
+
+  @Post('ai/voice')
+  @Throttle({ default: { ttl: 60_000, limit: 6 } })
+  @ApiOperation({ summary: 'Kabinet mikrofoni: ovoz → matn (fayl saqlanmaydi)' })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('audio', {
+      storage: memoryStorage(),
+      limits: { fileSize: CUSTOMER_VOICE_MAX_BYTES, files: 1 },
+    }),
+  )
+  async aiVoice(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Headers('authorization') auth?: string,
+    @Query('lang') lang?: string,
+  ) {
+    return this.app.aiChatVoice(
+      await this.app.resolve(auth),
+      file,
+      requestLocale(lang),
     );
   }
 

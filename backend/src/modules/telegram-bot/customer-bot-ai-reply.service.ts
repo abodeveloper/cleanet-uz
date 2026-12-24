@@ -245,6 +245,27 @@ export class CustomerBotAiReplyService {
     }
   }
 
+  /**
+   * Kabinetdagi mikrofon: ovoz MATNGA aylanadi, xolos — mijoz uni yozish
+   * maydonida ko'rib, tuzatib, o'zi yuboradi (`kabinetAnswer`).
+   */
+  async hearKabinet(input: {
+    companyId: string;
+    chatId: string;
+    customerId: string;
+    audio: Buffer;
+    mimeType: string;
+    locale: 'uz' | 'ru';
+  }): Promise<string | null> {
+    if (!(await this.flow.aiChatOn(input.companyId))) return null;
+    const { audio, ...rest } = input;
+    return this.bridge.hear({
+      ...rest,
+      channel: 'kabinet',
+      load: () => Promise.resolve(audio),
+    });
+  }
+
   private keepTyping(chatId: string): ReturnType<typeof setInterval> {
     const send = () => void this.api.sendTyping(chatId).catch(() => undefined);
     send();

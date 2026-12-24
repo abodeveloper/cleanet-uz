@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUp, Package, Phone, ShoppingBag, Sparkles, Tag, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Check, Loader2, Mic, Package, Phone, ShoppingBag, Sparkles, Tag, Wallet, X, type LucideIcon } from 'lucide-react';
 import {
   customerAppApi,
   type CustomerAppAiAction,
@@ -10,6 +10,7 @@ import {
   type CustomerAppAiOrderDraft,
 } from '@/modules/customer-app';
 import { cn } from '@/lib/utils';
+import { formatVoiceElapsed, useVoiceRecorder } from '@/lib/use-voice-recorder';
 import { putCalcDraft } from './calc-draft';
 import { addonsToForm, estimateToForm } from './ai-draft';
 import { NO_WAIT, aiChatKey, aiWaitKey, useAiChat, useAiWait, withQuestion, type AiWait } from './ai-chat';
@@ -74,6 +75,18 @@ export function AskScreen() {
   useEffect(() => {
     if (guest || !web || data?.enabled === false) go('contact');
   }, [guest, web, data?.enabled, go]);
+
+  // Mikrofon yubormaydi — matn yozish maydoniga tushadi: noto'g'ri
+  // eshitilgan o'lchamni mijoz ko'rib tuzatadi.
+  const voice = useVoiceRecorder(
+    (blob) => customerAppApi.aiVoice(blob, locale),
+    (said) => {
+      setWait({ failed: '' });
+      setTyped((now) => [now.trim(), said].filter(Boolean).join(' ').slice(0, 1000));
+    },
+  );
+  const recording = voice.phase === 'recording';
+  const hearing = voice.phase === 'transcribing';
 
   const count = (data?.messages.length ?? 0) + (pending ? 1 : 0) + (notice ? 1 : 0);
   useEffect(() => {
@@ -301,10 +314,29 @@ export function AskScreen() {
             void send(text);
           }}
         >
+          {voice.error ? (
+            <p role="alert" className="mx-auto mb-2 max-w-lg rounded-[14px] px-3.5 py-2 text-center text-[13px] leading-snug text-(--muted)" style={{ background: 'var(--card-2)' }}>
+              {t(voice.error === 'micDenied' ? 'customerApp.chat.voice.denied' : 'customerApp.chat.voice.failed')}
+            </p>
+          ) : null}
           <div className="mx-auto flex max-w-lg items-end gap-2 rounded-[18px] bg-(--card) p-2" style={{ boxShadow: '0 16px 36px -14px rgba(11,60,100,.4), 0 0 0 1px var(--line)' }}>
+            {recording || hearing ? (
+              <VoiceRow
+                levels={voice.levels}
+                elapsed={formatVoiceElapsed(voice.elapsedMs)}
+                label={t(recording ? 'customerApp.chat.voice.listening' : 'customerApp.chat.voice.working')}
+                cancelLabel={t('customerApp.chat.voice.cancel')}
+                doneLabel={t('customerApp.chat.voice.done')}
+                hearing={hearing}
+                onCancel={() => void voice.cancel()}
+                onDone={() => void voice.stopAndTranscribe()}
+              />
+            ) : (
+              <>
             <textarea
               value={text}
               onChange={(e) => {
+                voice.clearError();
                 setTyped(e.target.value.slice(0, 1000));
                 if (failed) setWait({ failed: '' });
               }}
@@ -319,6 +351,20 @@ export function AskScreen() {
               aria-label={t('customerApp.chat.placeholder')}
               className="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-[15px] outline-none placeholder:text-(--muted)"
             />
+            {voice.supported && !text.trim() && !pending ? (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(webApp, 'tap');
+                  void voice.start();
+                }}
+                aria-label={t('customerApp.chat.voice.start')}
+                className="ca-press flex size-10 shrink-0 items-center justify-center rounded-[12px]"
+                style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+              >
+                <Mic className="size-5" />
+              </button>
+            ) : (
             <button
               type="submit"
               disabled={!text.trim() || !!pending}
@@ -328,10 +374,72 @@ export function AskScreen() {
             >
               <ArrowUp className="size-5" strokeWidth={2.6} />
             </button>
+            )}
+              </>
+            )}
           </div>
         </form>
       </ScreenPortal>
     </div>
+  );
+}
+
+/** Yozish maydoni o'rnida: bekor qilish, ovoz to'lqini va «Tayyor». */
+function VoiceRow({
+  levels,
+  elapsed,
+  label,
+  cancelLabel,
+  doneLabel,
+  hearing,
+  onCancel,
+  onDone,
+}: {
+  levels: number[];
+  elapsed: string;
+  label: string;
+  cancelLabel: string;
+  doneLabel: string;
+  hearing: boolean;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  return (
+    <>
+      {hearing ? null : (
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label={cancelLabel}
+          className="ca-press flex size-10 shrink-0 items-center justify-center rounded-[12px] text-(--muted)"
+        >
+          <X className="size-5" />
+        </button>
+      )}
+      <div className={cn('flex h-10 min-w-0 flex-1 items-center gap-2.5', hearing && 'pl-2')} role="status">
+        <span className="shrink-0 text-[14px] font-semibold">{label}</span>
+        {hearing ? null : (
+          <>
+            <span aria-hidden className="flex h-6 min-w-0 flex-1 items-center gap-[3px] overflow-hidden">
+              {levels.map((v, i) => (
+                <span key={i} className="w-[3px] shrink-0 rounded-full" style={{ height: `${Math.round(v * 100)}%`, background: 'var(--accent)' }} />
+              ))}
+            </span>
+            <span className="shrink-0 text-[13px] tabular-nums text-(--muted)">{elapsed}</span>
+          </>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onDone}
+        disabled={hearing}
+        aria-label={doneLabel}
+        className="ca-press flex size-10 shrink-0 items-center justify-center rounded-[12px] text-white disabled:opacity-60"
+        style={{ background: 'var(--accent)' }}
+      >
+        {hearing ? <Loader2 className="size-5 animate-spin" /> : <Check className="size-5" strokeWidth={2.6} />}
+      </button>
+    </>
   );
 }
 

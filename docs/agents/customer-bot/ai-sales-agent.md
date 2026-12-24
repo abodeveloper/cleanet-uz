@@ -258,6 +258,12 @@ operator with «write it as text», though many customers never type.
   and `handlesAlone` suppressed the operator notice. Now `forwardMedia`: «Operator kerak» + `holdingMessage`.
   Stickers and shared posts are not a question (`hasRealMedia`).
 
+### Kabinet microphone (2026-12-25)
+- `AskScreen` shows a microphone while the field is empty; the recording becomes TEXT in the field
+  (`KabinetAiChatService.voice`), the customer reads, corrects and sends it himself. Rejected: sending at once — here,
+  unlike a messenger, the text can be corrected first. Same limits and key as the bot; nothing is stored.
+- One recorder for staff and customers: `useVoiceRecorder`; only the transcribe call differs.
+
 ## Unheard voice, photo, video, file in Telegram = «person needed» (`mediaKindOf`, 2026-11-30)
 - Before, a text-less message got «Buni tushuna olmadim»: not saved, no lead, no
   operator — the customer who sent a carpet photo or a voice question vanished.

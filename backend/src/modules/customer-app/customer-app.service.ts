@@ -1,3 +1,4 @@
+import { browserAudioMime } from '../customer-bot-ai/customer-voice-rules';
 import { KabinetAiChatService } from '../telegram-bot/kabinet-ai-chat.service';
 import { kabinetChatId } from '../customer-bot-ai/customer-bot-ai-rules';
 import { normalizeBonusProgram } from '../../common/settings/bonus-program';
@@ -540,6 +541,27 @@ export class CustomerAppService {
   async aiChatStatus(ctx: CustomerAppContext) {
     if (!ctx.sessionId) return { enabled: false, messages: [] };
     return this.aiChat.status(ctx.companyId, ctx.selfId);
+  }
+
+  async aiChatVoice(
+    ctx: CustomerAppContext,
+    file: { buffer: Buffer; mimetype: string } | undefined,
+    lang: AppLocale,
+  ) {
+    if (!ctx.sessionId) {
+      throw new ForbiddenException('Savolni botga yozing');
+    }
+    const mimeType = browserAudioMime(file?.mimetype);
+    if (!file?.buffer?.length || !mimeType) {
+      throw new BadRequestException('Ovoz yozuvi yuborilmadi');
+    }
+    return this.aiChat.voice({
+      companyId: ctx.companyId,
+      customerId: ctx.selfId,
+      audio: file.buffer,
+      mimeType,
+      locale: lang === 'ru' ? 'ru' : 'uz',
+    });
   }
 
   async aiChatAsk(ctx: CustomerAppContext, text: string, lang: AppLocale) {
