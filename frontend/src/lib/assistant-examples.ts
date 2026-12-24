@@ -198,6 +198,7 @@ export type AssistantStarterKind =
 
 export type AssistantStarter = { kind: AssistantStarterKind; example: AssistantExampleId };
 
+/** Hamma rolda buyurtma holati: qarzdorlar misoli rad etildi (egasi, 2026-12-24). */
 const FIND: AssistantStarter = { kind: 'find', example: 'orderWhere' };
 const URGENT: AssistantStarter = { kind: 'act', example: 'actionUrgent' };
 const REMIND: AssistantStarter = { kind: 'remind', example: 'actionRemind' };
@@ -209,13 +210,13 @@ const REMIND: AssistantStarter = { kind: 'remind', example: 'actionRemind' };
 export function getAssistantStarters(role: UserRole | undefined): AssistantStarter[] {
   switch (role) {
     case 'company_admin':
-      return [{ kind: 'analyse', example: 'analysisWeak' }, { kind: 'find', example: 'topDebt' }, URGENT, REMIND];
+      return [{ kind: 'analyse', example: 'analysisWeak' }, FIND, URGENT, REMIND];
     case 'manager':
-      return [{ kind: 'analyse', example: 'analysisWeak' }, { kind: 'find', example: 'lateDelivery' }, URGENT, REMIND];
+      return [{ kind: 'analyse', example: 'analysisWeak' }, FIND, URGENT, REMIND];
     case 'operator':
       return [{ kind: 'status', example: 'todayFloor' }, FIND, URGENT, REMIND];
     case 'cashier':
-      return [{ kind: 'cash', example: 'todayCash' }, { kind: 'find', example: 'topDebt' }, URGENT, REMIND];
+      return [{ kind: 'cash', example: 'todayCash' }, FIND, URGENT, REMIND];
     case 'driver':
     case 'washer':
     case 'packager':
