@@ -5,6 +5,7 @@ import {
   talkCostUsd,
   talkInstruction,
   talkLanguage,
+  talkQuota,
   talkSecondsLeft,
   talkSeed,
   talkSessionLeft,
@@ -42,6 +43,21 @@ describe('ovozli suhbat qoidalari', () => {
     expect(talkSessionLeft(60, 0)).toBe(60);
     expect(talkSessionLeft(99_999, 100)).toBe(TALK_SESSION_MAX_SECONDS - 100);
     expect(talkSessionLeft(99_999, TALK_SESSION_MAX_SECONDS + 5)).toBe(0);
+  });
+
+  it('Google chegarasi: qachon ochilishi va kunlikmi', () => {
+    const now = 1_000_000;
+    expect(
+      talkQuota(
+        'Rate limit exceeded for model gemini-live-1 (limit: 20 requests per day on Free Tier). Please retry in 11h45m9s or upgrade',
+        now,
+      ),
+    ).toEqual({ until: now + (11 * 3600 + 45 * 60 + 9) * 1000, daily: true });
+    expect(talkQuota('Please retry in 12.5s', now)).toEqual({
+      until: now + 60_000,
+      daily: false,
+    });
+    expect(talkQuota('', now).until).toBe(now + 60_000);
   });
 
   it('til va ovoz: notanish qiymat — o‘zbekcha va standart ovoz', () => {

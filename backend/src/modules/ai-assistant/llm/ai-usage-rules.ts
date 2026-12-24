@@ -1,3 +1,4 @@
+import { TALK_MODEL } from '../talk/talk-rules';
 import { UserRole } from '../../../common/enums';
 
 /**
@@ -247,6 +248,14 @@ export function platformKeyFailureText(
     return {
       title: `Cleanet AI kaliti ishlamayapti — ${name}`,
       body: `${name} kalitni rad etdi: u noto‘g‘ri yoki o‘chirilgan. ${stopped} Yangi kalitni «Sozlamalar → AI» da kiriting.`,
+    };
+  }
+  // Suhbat modeli alohida chegarada: yozma AI ishlayveradi (2026-12-25 da
+  // «AI yordamchi javob bermaydi» deb yolg'on xabar ketgan).
+  if (reason === 'quota' && model === TALK_MODEL) {
+    return {
+      title: 'Ovozli suhbat chegarasi tugadi',
+      body: 'Google ovozli suhbatlar sonini chekladi: bepul tarifda butun platformaga kuniga 20 ta. Yozma AI yordamchi va botlar ishlayapti. Chegarani olish uchun Google AI Studio da shu kalit loyihasiga to‘lov (billing) ulang.',
     };
   }
   if (reason === 'quota') {

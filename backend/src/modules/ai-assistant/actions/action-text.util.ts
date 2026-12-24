@@ -52,7 +52,7 @@ export function isQuestionLike(text: string): boolean {
   return matchesAny(QUESTION, text);
 }
 
-const DIGIT_WORDS: Record<string, number> = {
+export const DIGIT_WORDS: Record<string, number> = {
   bir: 1,
   ikki: 2,
   uch: 3,

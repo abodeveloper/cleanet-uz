@@ -1,8 +1,8 @@
 # Voice talk («Suhbat») — live conversation with the assistant
 
-Applies to: `backend/src/modules/ai-assistant/talk/**`, `backend/src/entities/ai-talk-session.entity.ts`, `frontend/src/modules/ai-assistant/talk/**`, `frontend/src/stores/assistant-talk-store.ts`, `frontend/src/components/ai/AssistantTalkBar.tsx`, `frontend/src/components/ai/AssistantTalkPill.tsx`, `frontend/src/components/ai/AssistantTalkStage.tsx`, `frontend/src/components/ai/TalkSphere.tsx`
-Guard specs: `backend/src/modules/ai-assistant/talk/talk-rules.spec.ts`, `backend/src/modules/ai-assistant/talk/assistant-talk.int.spec.ts` (run it yourself), `frontend/src/modules/ai-assistant/talk/talk-events.spec.ts`, `frontend/src/modules/ai-assistant/talk/lead-number.spec.ts`
-Last verified: 2026-12-24
+Applies to: `backend/src/modules/ai-assistant/talk/**`, `backend/src/entities/ai-talk-session.entity.ts`, `frontend/src/modules/ai-assistant/talk/**`, `frontend/src/stores/assistant-talk-store.ts`, `frontend/src/components/ai/AssistantTalkBar.tsx`, `frontend/src/components/ai/AssistantTalkPill.tsx`, `frontend/src/components/ai/AssistantTalkStage.tsx`, `frontend/src/components/ai/TalkSphere.tsx`, `frontend/src/components/ai/TalkSoundBlocked.tsx`
+Guard specs: `backend/src/modules/ai-assistant/talk/talk-rules.spec.ts`, `backend/src/modules/ai-assistant/talk/assistant-talk.int.spec.ts` (run it yourself), `frontend/src/modules/ai-assistant/talk/talk-events.spec.ts`, `frontend/src/modules/ai-assistant/talk/lead-number.spec.ts`, `frontend/src/modules/ai-assistant/talk/step-talk.spec.ts`
+Last verified: 2026-12-25
 
 Why Gemini Live and not the alternatives:
 [ADR 0005](../../decisions/0005-ai-assistant.md#live-voice-talk-gemini-live-is-only-the-voice).
@@ -23,7 +23,30 @@ Why Gemini Live and not the alternatives:
   the same rule covers «To'xtatish» in the text chat.
 - The connection lives in `assistant-talk-store`, outside React: closing the panel or changing
   page does not end the talk. The open chat registers itself with `bindTalkChat`.
+- **An answer is never dropped** (2026-12-25): while the data loads the link may blink; `TalkConnection.send`
+  keeps a `function_result` until the channel is open again. It used to vanish and the model waited forever.
+- **A dead link is noticed in 4 s** (`DISCONNECTED_MS`): the browser says `failed` only after about half a
+  minute and the screen kept saying «Tinglayapman». Reconnect waits grow (`RECONNECT_WAITS`): a move from
+  Wi-Fi to mobile data takes seconds.
+- Blocked sound shows «Ovozni yoqish» (`TalkSoundBlocked`); the screen stays on during a talk (wake lock).
+- An order number said in words becomes «№ 12» twice: the live model is told to, and the server does it for
+  every question (`spokenOrderToDigits`). «Birinchi buyurtmasi» is left alone: that is a position.
 - Thinking level is `minimal`: `low` answered in about 11 s, `minimal` in 3–4 s.
+
+## Fallback chain (2026-12-25)
+
+Google Live can be closed: on the free tier the WHOLE project gets 20 talks a day. `StepTalk` then runs speech →
+text → assistant → voice in the same screen. It emits Google's own events, so the store and the screen are the
+same; `engine: 'steps'` only adds the hint and «To'xtatib, yana gapirish».
+
+- `status` returns `live`, `steps` and `busyUntil`. After a 429 the key is paused until the time Google named
+  (`talkQuota`); pressing again does not call Google.
+- Falls back on `TALK_BUSY`, `TALK_UNAVAILABLE`, `TALK_NOT_CONFIGURED` and a failed connection; NOT when the
+  person's minutes or the AI limit are used up.
+- `createVad` adapts to steady workshop noise. Only the first conclusion is spoken (`stepSpeech`).
+- Slower than live: about 25 s per question on the free Gemini keys (measured once), against 3-4 s.
+- Rejected: speaking the answer while it is still being written: the tool loop may discard a draft, and a wrong
+  number said aloud cannot be taken back.
 
 ## Screen (owner, 2026-12-24)
 
@@ -64,4 +87,4 @@ Why Gemini Live and not the alternatives:
 
 ## Not verified
 
-Safari and iOS, workshop noise, more than two people talking at once.
+Reconnect after a real network change, Safari and iOS, workshop noise, more than two people talking at once.

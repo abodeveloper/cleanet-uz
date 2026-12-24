@@ -14,7 +14,10 @@ import {
   type AiPlatformKeyFailedEvent,
 } from '../../../common/events/ai-key.event';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
-import { businessDateKey } from '../../../common/utils/business-time.util';
+import {
+  businessDateKey,
+  businessDateTimeLabel,
+} from '../../../common/utils/business-time.util';
 import { AiTalkSession } from '../../../entities/ai-talk-session.entity';
 import {
   AiDisabledException,
@@ -24,7 +27,7 @@ import { AiUsageService } from '../llm/ai-usage.service';
 import { llmFailureReason } from '../llm/llm-errors';
 import type { LlmConfig } from '../llm/llm.types';
 import type { StartTalkDto, TalkBeatDto } from './dto';
-import { GeminiLiveClient } from './gemini-live.client';
+import { GeminiLiveClient, TalkQuotaError } from './gemini-live.client';
 import {
   TALK_BEAT_SECONDS,
   TALK_LOST_SECONDS,
@@ -37,7 +40,16 @@ import {
   type TalkUsage,
 } from './talk-rules';
 
-export type TalkStatus = { ready: boolean; secondsLeft: number };
+export type TalkStatus = {
+  ready: boolean;
+  /** Jonli suhbat hozir ochiladi; aks holda — zaxira zanjir (`steps`). */
+  live: boolean;
+  /** Matnga aylantirish va o'qish sozlangan: gap → matn → javob → ovoz. */
+  steps: boolean;
+  secondsLeft: number;
+  /** Google chegarasi tugagan — shu paytda yana ochiladi (ISO). */
+  busyUntil: string | null;
+};
 export type TalkTicket = {
   id: string;
   interactionId: string;
@@ -91,26 +103,56 @@ export class AssistantTalkService {
 
   /** Tugma ko'rinsinmi: korxonaga daqiqa berilgan, kalit bor, AI yoqiq. */
   async status(user: AuthUser): Promise<TalkStatus> {
-    const off = { ready: false, secondsLeft: 0 };
+    const off: TalkStatus = {
+      ready: false,
+      live: false,
+      steps: false,
+      secondsLeft: 0,
+      busyUntil: null,
+    };
     if (!user.companyId) return off;
     const { talkMinutes } = await this.companyAi.control(user.companyId);
     if (talkMinutes <= 0) return off;
     const config = await this.companyAi
       .resolveLlmConfig(user.companyId)
       .catch(() => null);
-    if (!config?.talk) return off;
+    const steps = !!config?.speech && !!config.tts;
+    if (!config || (!config.talk && !steps)) return off;
+    const busy = config.talk ? this.pausedUntil(config.talk.apiKey) : null;
     return {
       ready: true,
+      live: !!config.talk && !busy,
+      steps,
       secondsLeft: talkSecondsLeft(
         talkMinutes,
         await this.usedToday(this.dataSource.manager, personOf(user)),
       ),
+      busyUntil: busy?.toISOString() ?? null,
     };
+  }
+
+  /**
+   * Chegarasi tugagan kalit → qachongacha. Xotirada: qayta ishga tushsa bitta
+   * ortiqcha so'rov ketadi, xolos.
+   */
+  private readonly paused = new Map<
+    string,
+    { until: number; daily: boolean }
+  >();
+
+  private pausedUntil(apiKey: string): Date | null {
+    const p = this.paused.get(apiKey);
+    if (!p) return null;
+    if (p.until > Date.now()) return new Date(p.until);
+    this.paused.delete(apiKey);
+    return null;
   }
 
   async start(dto: StartTalkDto, user: AuthUser): Promise<TalkTicket> {
     await this.usage.assertWithinLimits(user);
     const { config, minutes } = await this.require(user);
+    const busy = this.pausedUntil(config.talk!.apiKey);
+    if (busy) throw this.busyError(busy);
     // Bir odam — bitta suhbat: oldingisi (boshqa varaq, uzilib qolgani) yopiladi.
     await this.closeOpen(personOf(user));
     const left = talkSessionLeft(
@@ -410,16 +452,17 @@ export class AssistantTalkService {
     config: LlmConfig,
     user: AuthUser,
   ): unknown {
+    if (err instanceof TalkQuotaError && config.talk) {
+      this.paused.set(config.talk.apiKey, err.limit);
+      if (config.keySource !== 'own') this.tellPlatform('quota');
+      return this.busyError(new Date(err.limit.until));
+    }
     if (config.keySource === 'own') {
       return this.usage.ownKeyError(err, config, user);
     }
     const reason = llmFailureReason(err);
     if (reason && reason !== 'other') {
-      this.events.emit(AI_PLATFORM_KEY_FAILED_EVENT, {
-        provider: 'gemini',
-        model: TALK_MODEL,
-        reason,
-      } satisfies AiPlatformKeyFailedEvent);
+      this.tellPlatform(reason);
     }
     return new HttpException(
       {
@@ -428,6 +471,25 @@ export class AssistantTalkService {
         code: 'TALK_UNAVAILABLE',
       },
       HttpStatus.SERVICE_UNAVAILABLE,
+    );
+  }
+
+  private tellPlatform(reason: AiPlatformKeyFailedEvent['reason']) {
+    this.events.emit(AI_PLATFORM_KEY_FAILED_EVENT, {
+      provider: 'gemini',
+      model: TALK_MODEL,
+      reason,
+    } satisfies AiPlatformKeyFailedEvent);
+  }
+
+  private busyError(until: Date) {
+    return new HttpException(
+      {
+        message: `Ovozli suhbatlarning hozirgi chegarasi tugadi, ${businessDateTimeLabel(until)} da yana ochiladi. Savolingizni yozing yoki mikrofon tugmasini bosib ayting.`,
+        code: 'TALK_BUSY',
+        busyUntil: until.toISOString(),
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
     );
   }
 

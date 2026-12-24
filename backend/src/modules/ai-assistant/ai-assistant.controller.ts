@@ -177,7 +177,8 @@ export class AiAssistantController {
   }
 
   @Post('transcribe')
-  @Throttle({ default: { ttl: 60_000, limit: 12 } })
+  // Bitta tsex bitta IP dan chiqadi, zaxira suhbatda har gap bitta so'rov.
+  @Throttle({ default: { ttl: 60_000, limit: 40 } })
   @Roles(...ASSISTANT_ROLES)
   @ApiOperation({ summary: 'Ovoz yozuvini matnga aylantirish (mikrofon)' })
   @ApiConsumes('multipart/form-data')
@@ -206,7 +207,8 @@ export class AiAssistantController {
   }
 
   @Post('speak')
-  @Throttle({ default: { ttl: 60_000, limit: 12 } })
+  // Bitta tsex bitta IP dan chiqadi, zaxira suhbatda har gap bitta so'rov.
+  @Throttle({ default: { ttl: 60_000, limit: 40 } })
   @Roles(...ASSISTANT_ROLES)
   @ApiOperation({ summary: 'Matnni ovozga aylantirish (TTS, tugma)' })
   async speak(

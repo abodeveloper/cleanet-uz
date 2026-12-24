@@ -1,3 +1,4 @@
+import { formatDateTimeShort } from "@/lib/format-date";
 import {
   useCallback,
   useEffect,
@@ -543,7 +544,16 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       appToast.error(t("aiErrors.TALK_LIMIT"));
       return;
     }
+    const steps = talkStatus?.steps
+      ? {
+          card: t("assistant.talk.say.card"),
+          more: t("assistant.talk.say.more"),
+          failed: t("assistant.talk.say.failed"),
+        }
+      : null;
     const error = await useAssistantTalkStore.getState().start({
+      live: talkStatus?.live !== false || !steps,
+      steps,
       locale,
       voice: savedTtsVoice() ?? undefined,
       sinceId: messages.at(-1)?.id ?? null,
@@ -555,6 +565,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     if (!error) return;
     if (error === "micDenied") appToast.error(t("assistant.voice.micDenied"));
     else if (error === "failed") appToast.error(t("assistant.talk.failed"));
+    else if ("busyUntil" in error)
+      appToast.error(
+        error.busyUntil
+          ? t("assistant.talk.busyUntil", { when: formatDateTimeShort(error.busyUntil, locale) })
+          : t("aiErrors.TALK_BUSY"),
+      );
     // Juda tez-tez bosilgan — inglizcha texnik matn ko'rinmasin.
     else if (/throttl/i.test(error.message)) appToast.error(t("aiErrors.TALK_UNAVAILABLE"));
     else appToast.error(error.message);

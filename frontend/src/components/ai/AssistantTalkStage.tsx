@@ -9,6 +9,7 @@ import { AssistantActionCard } from './AssistantActionCard';
 import { AssistantMessageBody } from './AssistantMessageBody';
 import { TalkClock } from './AssistantTalkBar';
 import { RichUiSlot } from './rich-ui/RichUiSlot';
+import { SoundBlocked } from './TalkSoundBlocked';
 import { TalkSphere } from './TalkSphere';
 import { useTalkLabel } from './use-talk-label';
 
@@ -35,6 +36,9 @@ export function AssistantTalkStage({ answer, onAsk, onNavigate, onClose }: Props
   const toggleMute = useAssistantTalkStore((s) => s.toggleMute);
   const stop = useAssistantTalkStore((s) => s.stop);
   const setView = useAssistantTalkStore((s) => s.setView);
+  const steps = useAssistantTalkStore((s) => s.engine === 'steps');
+  const interrupt = useAssistantTalkStore((s) => s.interrupt);
+  const connecting = useAssistantTalkStore((s) => s.status === 'connecting');
   const caption = phase === 'speaking' || !heard ? spoken : heard;
 
   return (
@@ -71,6 +75,7 @@ export function AssistantTalkStage({ answer, onAsk, onNavigate, onClose }: Props
           )}
         >
           <TalkSphere size={answer ? 184 : 280} className={answer ? '-my-3' : undefined} />
+          <SoundBlocked />
           <p
             role="status"
             className="rounded-full bg-foreground px-4 py-1.5 text-sm font-semibold text-background dark:bg-white/15 dark:text-foreground"
@@ -88,6 +93,21 @@ export function AssistantTalkStage({ answer, onAsk, onNavigate, onClose }: Props
             >
               {caption}
             </p>
+          )}
+          {/* Birinchi gap hali aytilmagan: nima deyish mumkinligi — bitta namuna. */}
+          {!caption && !answer && !connecting && (
+            <p className="mt-3 max-w-xs text-balance text-[15px] leading-snug text-muted-foreground">
+              {t(steps ? 'assistant.talk.stepsHint' : 'assistant.talk.example')}
+            </p>
+          )}
+          {steps && phase === 'speaking' && (
+            <button
+              type="button"
+              onClick={interrupt}
+              className="mt-2 min-h-11 rounded-full px-4 text-sm font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t('assistant.talk.interrupt')}
+            </button>
           )}
         </div>
         {answer && (

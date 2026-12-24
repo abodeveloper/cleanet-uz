@@ -1,3 +1,4 @@
+import { spokenOrderToDigits } from './tools/assistant-message.util';
 import { matchesAny } from './actions/action-text.util';
 import {
   askLang,
@@ -204,12 +205,14 @@ export class AiAssistantService {
   }
 
   private async answer(
-    dto: AskAssistantDto,
+    said: AskAssistantDto,
     user: AuthUser,
     progress: AssistantProgress,
     answerStream: AssistantAnswerStream | undefined,
     signal?: AbortSignal,
   ) {
+    // «O'n ikkinchi buyurtma» → «№ 12»: ovoz va diktovka raqamni so'z bilan beradi.
+    const dto = { ...said, message: spokenOrderToDigits(said.message) };
     const askStarted = Date.now();
     const config = await this.companyAi.resolveLlmConfig(user.companyId);
     if (!config) {
