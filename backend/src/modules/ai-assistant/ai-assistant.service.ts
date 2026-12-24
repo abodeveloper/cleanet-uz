@@ -9,6 +9,7 @@ import {
 } from './actions/direct-command';
 import { withCardResults } from './actions/card-result';
 import { hasPronoun, withSubject } from './actions/pronoun-rules';
+import { movedReminder } from './actions/explicit-actions';
 import { parseCustomerMove } from './actions/schedule-rules';
 import { workReportAnswer } from './actions/work-report';
 import { withoutPhantomCard } from './actions/phantom-claim';
@@ -291,7 +292,16 @@ export class AiAssistantService {
       )
       .catch(() => null)
       // «Yo'lga chiqdim» — AI belgilay olmaydi, tugmasi aytiladi.
-      .then((c) => c ?? workReportAnswer(dto.message, user.role, locale));
+      .then(
+        (c) =>
+          c ??
+          workReportAnswer(
+            dto.message,
+            user.role,
+            locale,
+            resolveAvailablePages(user.role, dto.pages),
+          ),
+      );
     if (contact) {
       const logId = await this.logs.logAsk({
         user,
@@ -335,7 +345,11 @@ export class AiAssistantService {
       isActionRequest(command) || directCommandOf(dto.message, dialog) !== null;
     // «Aziza shanba kuni kelinglar deyapti» — ko'chirsa bo'ladigan buyurtmasi
     // bo'lsa karta; bo'lmasa oddiy gap (modelga «amal» deb aytilmaydi).
-    const maybeMove = !wantsAction && parseCustomerMove(command) !== null;
+    // «Нет, в 11» — hozirgina chiqqan eslatma kartasining vaqti.
+    const maybeMove =
+      !wantsAction &&
+      (parseCustomerMove(command) !== null ||
+        movedReminder(command, dialog) !== null);
     const cached =
       history.length === 0 && !wantsAction && !maybeMove
         ? this.answerCache.get(cacheKey)

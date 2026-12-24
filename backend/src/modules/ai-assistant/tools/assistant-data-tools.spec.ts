@@ -141,6 +141,11 @@ describe('AssistantDataToolsService', () => {
     alertReminders as never,
     alertOrderWatches as never,
     alertMetricWatches as never,
+    { build: jest.fn() } as never,
+    { run: jest.fn() } as never,
+    // Ism yozuvi: sinovda bazadagidek deb olinadi.
+    { spelling: (q: string) => Promise.resolve(q) } as never,
+    { query: () => Promise.resolve([]) } as never,
   );
 
   const adminUser: AuthUser = {

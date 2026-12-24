@@ -5,6 +5,7 @@ import { Customer } from '../../../entities/customer.entity';
 import { findCustomersByPhone } from '../../telegram-bot/telegram-customer-lookup';
 import { uzPhoneLocalDigits } from '../../telegram-bot/telegram.types';
 import { foldText } from './action-text.util';
+import { fixSpelling, isNamePart } from './name-spelling';
 import type { NameToken } from './order-action-rules';
 
 export type FoundCustomer = Pick<
@@ -63,14 +64,29 @@ export class AssistantCustomerFinderService {
     companyId: string,
   ): Promise<FoundCustomer[]> {
     if (tokens.length === 0) return [];
+    const all = await this.all(companyId);
+    const exact = this.match(all, tokens, (t, words) =>
+      t.variants.some((v) => words.has(v)),
+    );
+    // Boshqa yozuvdagi ism («Кодиров» — «Qodirov») — faqat aniq topilmasa.
+    return exact.length
+      ? exact
+      : this.match(all, tokens, (t, _w, c) => isNamePart(t.text, c.fullName));
+  }
+
+  private match(
+    all: FoundCustomer[],
+    tokens: NameToken[],
+    same: (t: NameToken, words: Set<string>, c: FoundCustomer) => boolean,
+  ): FoundCustomer[] {
     let best = 0;
     let hits: FoundCustomer[] = [];
-    for (const c of await this.all(companyId)) {
+    for (const c of all) {
       const words = new Set(foldText(c.fullName).split(/[\s-]+/));
       let score = 0;
       let wrong = false;
       for (const t of tokens) {
-        if (t.variants.some((v) => words.has(v))) score++;
+        if (same(t, words, c)) score++;
         else if (t.surname) wrong = true;
       }
       if (score === 0 || wrong || score < best) continue;
@@ -79,6 +95,19 @@ export class AssistantCustomerFinderService {
       hits.push(c);
     }
     return hits;
+  }
+
+  /** Tool qidiruvi uchun: ism bazadagi yozuvda (SQL `ILIKE` kirillni bilmaydi). */
+  async spelling(search: string, companyId: string): Promise<string> {
+    if (!/\p{L}{3}/u.test(search)) return search;
+    const names = await this.customers.find({
+      where: { companyId },
+      select: ['id', 'fullName'],
+    });
+    return fixSpelling(
+      search,
+      names.map((c) => c.fullName),
+    );
   }
 
   /** Yozuv farqi (kirill, apostrof) SQL'da emas, `foldText` da — bitta qoida. */

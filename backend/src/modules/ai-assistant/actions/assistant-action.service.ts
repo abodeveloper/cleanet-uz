@@ -95,6 +95,7 @@ import { AssistantMoneyActionsService } from './assistant-money-actions.service'
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
 import { AssistantCustomerMessageService } from './assistant-customer-message.service';
 import { AssistantActionUseService } from './assistant-action-use.service';
+import { fixSpelling } from './name-spelling';
 import { parseComplaintOpen } from './complaint-open-rules';
 import { parseCustomerMessage } from './customer-message-rules';
 import {
@@ -1572,7 +1573,13 @@ ${message.trim()}
     name: string,
     staff: Array<{ id: string; name: string }>,
   ): string | null {
-    const words = foldText(name)
+    // «Умиду», «Кодиров» — bazadagi yozuvga keltiriladi.
+    const words = foldText(
+      fixSpelling(
+        name,
+        staff.map((s) => s.name),
+      ),
+    )
       .split(/\s+/)
       .filter((w) => w.length >= 3);
     if (words.length === 0) return null;

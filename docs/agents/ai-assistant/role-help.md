@@ -84,3 +84,10 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - The model gets today's, tomorrow's and the day after's dates (`calendarLine`); before, it called «indinga» tomorrow.
 - «Hammasini o'chir» after the reminder list clears the reminders. An operator is not offered to message the operators
   about a customer who does not answer.
+
+## Staff who work in Russian (seventh test)
+- **Names in the database's spelling** (`fixSpelling`): «Камола», «заказ Сардора», «Умид Кодиров» found nobody because the
+  names are stored in Latin. Every tool search, the customer finder and the staff picker go through it; an exact match
+  wins, Russian case endings are cut only for Cyrillic words («Kamola» is never «Kamol»).
+- «Новый заказ», «нет, в 11» after a reminder card, «Клиент Азиза просит приехать в субботу в 11», «Я выехал» work like
+  the Uzbek ones; buttons are named as on that person's screen (`WORK_BUTTONS`, guard `help-examples.spec.ts`).

@@ -133,6 +133,10 @@ import {
 } from '../analytics/insight-texts';
 import { HEALTH_AREAS_BY_ROLE } from '../health/business-health-rules';
 import { resolveDateRange } from '../../../common/utils/date-range.util';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { AssistantCustomerFinderService } from '../actions/assistant-customer-finder.service';
+import { fixSpelling } from '../actions/name-spelling';
 import { businessDateKey } from '../../../common/utils/business-time.util';
 import { formatSom } from '../../../common/utils/money.util';
 import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
@@ -226,6 +230,8 @@ export class AssistantDataToolsService {
     private readonly metricWatches: AssistantMetricWatchService,
     private readonly workshopBrief: WorkshopBriefService,
     private readonly desk: AssistantDeskToolsService,
+    private readonly finder: AssistantCustomerFinderService,
+    @InjectDataSource() private readonly nameDb: DataSource,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -279,7 +285,10 @@ export class AssistantDataToolsService {
       }
 
       try {
-        const payload = await this.executeOne(user, call);
+        const payload = await this.executeOne(
+          user,
+          await this.spelled(user.companyId, call),
+        );
         results.push({
           name: call.name,
           ok: true,
@@ -301,6 +310,43 @@ export class AssistantDataToolsService {
       }
     }
     return results;
+  }
+
+  /** Ism qidiruvi bazadagi yozuvda: «Камола» — «Kamola», «Кодиров» — «Qodirov». */
+  private async spelled(
+    companyId: string,
+    call: AssistantToolCall,
+  ): Promise<AssistantToolCall> {
+    const { customerSearch, staffSearch } = call.params ?? {};
+    if (!customerSearch && !staffSearch) return call;
+    const staff = staffSearch
+      ? await this.nameDb.query<{ full_name: string }[]>(
+          'SELECT full_name FROM users WHERE company_id = $1',
+          [companyId],
+        )
+      : [];
+    return {
+      ...call,
+      params: {
+        ...call.params,
+        ...(customerSearch
+          ? {
+              customerSearch: await this.finder.spelling(
+                customerSearch,
+                companyId,
+              ),
+            }
+          : {}),
+        ...(staffSearch
+          ? {
+              staffSearch: fixSpelling(
+                staffSearch,
+                staff.map((u) => u.full_name),
+              ),
+            }
+          : {}),
+      },
+    };
   }
 
   formatResultsForPrompt(results: AssistantToolResult[]): string {
