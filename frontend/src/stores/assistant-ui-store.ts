@@ -1,3 +1,4 @@
+import { withReplacedCards } from '@/modules/ai-assistant/actions';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AssistantActionCard } from '@/modules/ai-assistant/actions';
@@ -277,7 +278,7 @@ export const useAssistantUiStore = create<AssistantUiState>()(
             ...active,
             updatedAt: Date.now(),
             messages: [
-              ...active.messages,
+              ...withReplacedCards(active.messages, message.actions),
               { ...message, id: message.id || newId() },
             ].slice(-MAX_MESSAGES),
             loaded: true,

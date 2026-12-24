@@ -51,9 +51,11 @@ import {
   allPhones,
   brokenPhoneOf,
   detailsFromModel,
+  fixMissing,
   isSkipAnswer,
+  sameDay,
   isYes,
-  lostNumbers,
+  lostParts,
   mergeDetails,
   ruleDetails,
   unknownFields,
@@ -94,6 +96,9 @@ const WHO_ASKS: ReadonlySet<AskId> = new Set([
   'create_phone',
   'create_name',
 ]);
+/** Karta chiqqandan keyingi gaplar: rozilik, tuzatish, tuzatish qiymati. */
+const afterCard = (id: AskId): boolean =>
+  id === 'create_ready' || id.startsWith('create_fix');
 const FRESH_ORDER_MS = 60 * 60_000;
 
 /** Bitta so'rovda model ko'pi bilan BIR marta chaqiriladi. */
@@ -175,11 +180,19 @@ export class AssistantOrderActionsService {
           (a) =>
             WHO_ASKS.has(a.ask) ||
             // Tuzatish: «raqami 90 111 22 33 ekan».
-            (a.ask === 'create_ready' && allPhones(a.text).length > 0),
+            (afterCard(a.ask) && allPhones(a.text).length > 0),
         )
         .map((a) => a.text),
     ];
     const parts = memo(() => this.extract(cmd, llm));
+
+    // Nimasi noto'g'ri ekani aytilgan, qanchaga — yo'q: bitta aniq savol.
+    const missing = last && afterCard(last.ask) ? fixMissing(last.text) : null;
+    if (missing) {
+      return ask({
+        id: missing === 'any' ? 'create_fix' : `create_fix_${missing}`,
+      });
+    }
 
     const phones = whoTexts.map(allPhones);
     const phoneTurn = phones.filter((p) => p.length).pop();
@@ -236,7 +249,7 @@ export class AssistantOrderActionsService {
     }
 
     // Karta bosilgandan keyin yozilgan «vaqti 15:00» IKKINCHI buyurtma ochmasin.
-    if (last?.ask === 'create_ready' && customer) {
+    if (last && afterCard(last.ask) && customer) {
       const fresh = await this.openedWithin(
         customer.id,
         companyId,
@@ -317,6 +330,10 @@ export class AssistantOrderActionsService {
       customerId: customer?.id ?? null,
       customerName,
       phoneTail: phoneTail(customer?.phoneNumber ?? phone),
+      // Kartada TO'LIQ raqam: xodim to'g'ri mijozligini shundan tekshiradi.
+      ...((customer?.phoneNumber ?? phone)
+        ? { fullPhone: (customer?.phoneNumber ?? phone)! }
+        : {}),
       newCustomer: !customer,
       ...(needsName && phone ? { phone } : {}),
       ...(customer?.nameUnknown && saidName ? { setName: true } : {}),
@@ -364,6 +381,7 @@ export class AssistantOrderActionsService {
         ? { saidName }
         : {}),
       ...(customer ? await this.openOrderOf(customer.id, companyId) : {}),
+      ...(last && afterCard(last.ask) ? { replaces: true } : {}),
       issuedAt: Date.now(),
     };
     return {
@@ -431,7 +449,11 @@ export class AssistantOrderActionsService {
     ];
     const ruled = chunks.map((c) =>
       ruleDetails(c.text, {
-        placeAsked: c.ask === 'create_details' || c.ask === 'create_name',
+        placeAsked:
+          c.ask === 'create_details' ||
+          c.ask === 'create_name' ||
+          c.ask === 'create_fix_address',
+        timeAsked: c.ask === 'create_time' || c.ask === 'create_fix_time',
         skipWords,
       }),
     );
@@ -448,11 +470,18 @@ export class AssistantOrderActionsService {
       // Savolga berilgan javobdagi vaqt aniqroq: oxirgi aytilgani amal qiladi.
       const answered = mergeDetails(ruled.slice(1));
       if (answered.window) {
-        details = { ...details, window: answered.window, windowPast: false };
+        // Kun aytilmagan tuzatish («13:00 ga o'zgartir») — birinchi aytilgan kunda.
+        const before = ruled[0].window ?? details.window;
+        details = {
+          ...details,
+          window: sameDay(answered, before),
+          windowPast: false,
+        };
       }
       const source = chunks
         .map((c, i) => ({
           text: withoutPhones(c.text).replace(/\s+/g, ' ').trim(),
+          moved: ruled.slice(i + 1).some((later) => later.address !== null),
           // Keyin tuzatilgan manzil yoki son «yo'qolgan» emas — almashtirilgan.
           replaced: ruled
             .slice(i + 1)
@@ -466,14 +495,16 @@ export class AssistantOrderActionsService {
           ({ text: t }) =>
             !isSkipAnswer(t) && !isYes(t) && !/^\D*\d{4}\D*$/.test(t),
         );
-      const lost = source
-        .filter(({ text, replaced }) =>
-          lostNumbers(text, {
+      const lost = source.flatMap(({ text, replaced, moved }) =>
+        lostParts(
+          text,
+          {
             ...details,
             name: [name, ...replaced].filter(Boolean).join(' '),
-          }),
-        )
-        .map(({ text }) => text);
+          },
+          moved,
+        ),
+      );
       if (lost.length) {
         details = {
           ...details,

@@ -18954,6 +18954,8 @@ export const ru: TranslationSchema = {
         skipped: 'У {{count}} уже есть запланированный звонок.',
       },
       createOrderDraft: {
+        fullPhone: 'Телефон: {{phone}}',
+        replaced: 'Исправленная карточка ниже',
         title: 'Новый заказ для {{name}}',
         phone: 'Телефон на …{{tail}}',
         newCustomer: 'Будет добавлен новый клиент: {{phone}}',

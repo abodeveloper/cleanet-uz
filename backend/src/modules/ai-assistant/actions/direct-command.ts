@@ -16,10 +16,12 @@ import {
   WATCH_INTENT,
 } from './assistant-actions';
 import { isMoneyCommand, parseMoneyAmounts } from './money-action-rules';
+import { parseWindow } from './action-when';
 import { parseMetricWatch } from './metric-watch-rules';
 import {
   isOrderCorrection,
   isSkipAnswer,
+  fixRequestOf,
   isYes,
   unknownFields,
 } from './order-intake-rules';
@@ -49,6 +51,10 @@ export const ASK_IDS = [
   'create_details',
   'create_time',
   'create_ready',
+  'create_fix_time',
+  'create_fix_address',
+  'create_fix_phone',
+  'create_fix',
   'stopped',
   'cancel_order',
   'cancel_reason',
@@ -65,6 +71,30 @@ const ASK_TEXT: Record<AskId, Record<AskLang, string>> = {
     cyrl: 'Хўп, тўхтатдим. Тасдиқланмаган карта ҳеч нарса ёзмайди.',
     ru: 'Хорошо, остановился. Неподтверждённая карточка ничего не записывает.',
     en: 'OK, stopped. A card you did not confirm records nothing.',
+  },
+  create_fix: {
+    uz: 'Nimasini va qanday o‘zgartiramiz? Masalan: «vaqti 13:00», «manzili Chilonzor 5» yoki «raqami 90 123 45 67».',
+    cyrl: 'Нимасини ва қандай ўзгартирамиз? Масалан: «вақти 13:00», «манзили Чилонзор 5» ёки «рақами 90 123 45 67».',
+    ru: 'Что и как изменить? Например: «время 13:00», «адрес Чиланзар 5» или «номер 90 123 45 67».',
+    en: 'What should change, and to what? For example: “time 13:00”, “address Chilonzor 5” or “phone 90 123 45 67”.',
+  },
+  create_fix_time: {
+    uz: 'Qaysi vaqtga o‘zgartiramiz? Masalan: «13:00» yoki «ertaga tushdan keyin».',
+    cyrl: 'Қайси вақтга ўзгартирамиз? Масалан: «13:00» ёки «эртага тушдан кейин».',
+    ru: 'На какое время изменить? Например: «13:00» или «завтра после обеда».',
+    en: 'What is the new time? For example: “13:00” or “tomorrow afternoon”.',
+  },
+  create_fix_address: {
+    uz: 'Yangi manzil qanday? Tuman, ko‘cha yoki mo‘ljalni yozing.',
+    cyrl: 'Янги манзил қандай? Туман, кўча ёки мўлжални ёзинг.',
+    ru: 'Какой новый адрес? Напишите район, улицу или ориентир.',
+    en: 'What is the new address? Type the district, street or a landmark.',
+  },
+  create_fix_phone: {
+    uz: 'To‘g‘ri telefon raqamini yozing — 9 ta raqam, masalan 90 123 45 67.',
+    cyrl: 'Тўғри телефон рақамини ёзинг — 9 та рақам, масалан 90 123 45 67.',
+    ru: 'Напишите верный номер — 9 цифр, например 90 123 45 67.',
+    en: 'Type the correct phone number — 9 digits, for example 90 123 45 67.',
   },
   create_customer: {
     uz: 'Kimga buyurtma ochamiz? Mijozning telefon raqamini yoki ism-familiyasini yozing.',
@@ -369,7 +399,8 @@ function answers(ask: AskId, text: string): boolean {
     !(
       (ask === 'create_details' ||
         ask === 'create_time' ||
-        ask === 'create_ready') &&
+        ask === 'create_ready' ||
+        ask.startsWith('create_fix')) &&
       /^(yoq|нет|no)(?![a-zа-я])(?!\s*,?\s*(kerak|bekor))/.test(foldText(text))
     )
   )
@@ -405,8 +436,24 @@ function answers(ask: AskId, text: string): boolean {
       return (
         isYes(text) ||
         isSkipAnswer(text) ||
+        fixRequestOf(text) !== null ||
         (!isQuestionLike(text) && !isOtherWork(text) && isOrderCorrection(text))
       );
+    case 'create_fix':
+      return (
+        fixRequestOf(text) !== null ||
+        (!isQuestionLike(text) && !isOtherWork(text) && !asksReport(text))
+      );
+    case 'create_fix_time':
+      return (
+        parseWindow(foldText(text), new Date(), true).window !== null ||
+        isOrderCorrection(text) ||
+        fixRequestOf(text) !== null
+      );
+    case 'create_fix_address':
+      return !isQuestionLike(text) && !asksReport(text);
+    case 'create_fix_phone':
+      return /\d{3}/.test(text);
     case 'stopped':
       return false;
     case 'cancel_reason':

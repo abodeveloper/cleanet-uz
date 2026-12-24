@@ -18980,6 +18980,8 @@ export const uzCyrl: TranslationSchema = {
         skipped: '{{count}} тасида аллақачон режалаштирилган қўнғироқ бор.',
       },
       createOrderDraft: {
+        fullPhone: 'Телефон: {{phone}}',
+        replaced: 'Тузатилган карта пастда',
         title: '{{name}} учун янги буюртма',
         phone: 'Телефон охири: …{{tail}}',
         newCustomer: 'Янги мижоз қўшилади: {{phone}}',

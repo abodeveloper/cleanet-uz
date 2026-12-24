@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
+import { withReplacedCards,
   actionCardText,
   actionResultText,
   isActionExpired,
@@ -429,7 +429,7 @@ describe('AI pul amallari kartasi', () => {
       fmt,
     );
     expect(fresh.lines.slice(0, 2)).toEqual([
-      'Yangi mijoz qo‘shiladi: +998901235666',
+      'Yangi mijoz qo‘shiladi: +998 90 123 56 66',
       'Joyida yuvish',
     ]);
     const old = actionCardText(
@@ -441,5 +441,32 @@ describe('AI pul amallari kartasi', () => {
       fmt,
     );
     expect(old.lines[0]).toBe('Gilam ×2');
+  });
+});
+
+describe('tuzatilgan buyurtma kartasi (owner 2026-12-25)', () => {
+  const card = (extra: object, state?: string) =>
+    ({
+      token: Math.random().toString(),
+      type: 'create_order_draft',
+      expiresAt: '',
+      state,
+      params: { jti: 'j', customerId: 'c', customerName: 'Aziz', fullPhone: '+998935227640', ...extra },
+    }) as never;
+
+  it('eski karta yopiladi, bajarilgani tegilmaydi', () => {
+    const old = [{ actions: [card({}, 'done')] }, { actions: [card({})] }];
+    const next = withReplacedCards(old, [card({ replaces: true })]) as Array<{ actions: Array<{ state?: string }> }>;
+    expect(next.map((m) => m.actions[0].state)).toEqual(['done', 'replaced']);
+  });
+
+  it('yangi (boshqa) buyurtma eski kartani yopmaydi', () => {
+    const old = [{ actions: [card({})] }];
+    expect(withReplacedCards(old, [card({})])).toBe(old);
+  });
+
+  it('telefon to‘liq ko‘rinadi', () => {
+    const { lines } = actionCardText(card({}), (k, p) => `${k} ${p?.phone ?? ''}`, (x) => x);
+    expect(lines.join('\n')).toContain('+998 93 522 76 40');
   });
 });
