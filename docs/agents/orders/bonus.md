@@ -57,6 +57,8 @@ so the menu got an expandable «Aksiya va bonus» with two pages, like «SMS».
   taken the bonus out of the balance (`BonusService.summary`).
 - Settings live on their own page, `BonusRulesPage` (`/promotions/bonus/rules`, owner only),
   opened by «O'zgartirish» in the rules card.
+- One icon and color per bonus source and rule everywhere (`BONUS_LOOK`; owner 2026-12-24:
+  «icon bilan boyit»). Color stays inside the icon tile, rows are never tinted.
 - Everything reads with `PROMOTIONS_MANAGE`. A gift's state is one rule for this page and the
   customer card (`giftStatus`).
 - Rejected: a card per rule (very long on a phone) and tabs (settings and gifts out of sight).

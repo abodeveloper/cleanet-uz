@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Clock, Coins, Settings2 } from 'lucide-react';
+import { CalendarDays, Clock, Coins, Flame, Gift, Power, Settings2, ShoppingBag, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
+import { BONUS_LOOK } from '@/components/bonus/bonus-look';
+import { BonusTile } from '@/components/bonus/BonusTile';
 import { LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -78,7 +80,10 @@ function BalanceCard({ summary: s, on, canTurnOn }: { summary: BonusSummary; on:
   return (
     <Card className="flex flex-col gap-0 p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-muted-foreground">{t('bonus.program.outstanding')}</span>
+        <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          <Wallet className="size-4 shrink-0" aria-hidden />
+          {t('bonus.program.outstanding')}
+        </span>
         <span
           className={cn(
             'rounded-full px-2.5 py-0.5 text-xs font-medium',
@@ -99,7 +104,10 @@ function BalanceCard({ summary: s, on, canTurnOn }: { summary: BonusSummary; on:
           <p className="min-w-0 flex-1 basis-48 text-sm">{t(`${K}.offHint`)}</p>
           {canTurnOn ? (
             <Button asChild size="sm">
-              <Link to={RULES_PATH}>{t(`${K}.turnOn`)}</Link>
+              <Link to={RULES_PATH}>
+                <Power className="size-4" />
+                {t(`${K}.turnOn`)}
+              </Link>
             </Button>
           ) : null}
         </div>
@@ -136,12 +144,16 @@ function MonthCard({ summary: s }: { summary: BonusSummary }) {
   const spent = s.spentThisMonth;
   return (
     <Card className="gap-0 p-5 sm:p-6">
-      <h2 className="text-base font-semibold">{t(`${K}.month`)}</h2>
+      <h2 className="flex items-center gap-2.5 text-base font-semibold">
+        <CalendarDays className="size-5 shrink-0 text-primary" aria-hidden />
+        {t(`${K}.month`)}
+      </h2>
       <dl className="mt-3 space-y-2">
-        <Line label={t(`${K}.granted`)} value={formatMoney(s.grantedThisMonth)} />
+        <Line icon={Gift} label={t(`${K}.granted`)} value={formatMoney(s.grantedThisMonth)} />
         {KIND_ORDER.filter((x) => s.grantedByKind[x]).map((x) => (
           <Line
             key={x}
+            icon={BONUS_LOOK[x].icon}
             sub
             label={x === 'manual' ? t(`${K}.staffGift`) : t(`bonus.kind.${x}`)}
             value={formatMoney(s.grantedByKind[x]!)}
@@ -149,21 +161,37 @@ function MonthCard({ summary: s }: { summary: BonusSummary }) {
         ))}
         <div className="border-t pt-2">
           <Line
+            icon={ShoppingBag}
             label={spent.orders ? t(`${K}.spent`, { count: formatNumber(spent.orders) }) : t(`${K}.spentNone`)}
             value={formatMoney(spent.amount)}
             tone={spent.amount ? 'text-emerald-700 dark:text-emerald-400' : undefined}
           />
         </div>
-        <Line label={t(`${K}.burned`)} value={formatMoney(s.burnedThisMonth)} />
+        <Line icon={Flame} label={t(`${K}.burned`)} value={formatMoney(s.burnedThisMonth)} />
       </dl>
     </Card>
   );
 }
 
-function Line({ label, value, sub, tone }: { label: string; value: string; sub?: boolean; tone?: string }) {
+function Line({
+  icon: Icon,
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  sub?: boolean;
+  tone?: string;
+}) {
   return (
-    <div className={cn('flex items-baseline justify-between gap-3', sub ? 'pl-4 text-sm text-muted-foreground' : 'text-[15px]')}>
-      <dt className="min-w-0">{label}</dt>
+    <div className={cn('flex items-start justify-between gap-3 leading-snug', sub ? 'pl-6 text-sm text-muted-foreground' : 'text-[15px]')}>
+      <dt className="flex min-w-0 items-start gap-2">
+        <Icon className={cn('mt-px size-4 shrink-0', tone ?? 'text-muted-foreground')} aria-hidden />
+        <span className="min-w-0">{label}</span>
+      </dt>
       <dd className={cn('shrink-0 tabular-nums', !sub && 'font-semibold', tone)}>{value}</dd>
     </div>
   );
@@ -172,16 +200,17 @@ function Line({ label, value, sub, tone }: { label: string; value: string; sub?:
 function RulesCard({ program: p, canEdit }: { program: BonusProgram; canEdit: boolean }) {
   const { t } = useTranslation();
   const none = t(`${K}.ruleNone`);
-  const rules: Array<[string, string]> = [
-    [t('bonus.kind.cashback'), p.cashbackPercent ? `${p.cashbackPercent}%` : none],
-    [t(`${K}.ruleMaxPay`), `${p.maxPayPercent}%`],
-    [t('bonus.program.valid'), t(`${K}.months`, { count: p.validMonths })],
-    [t(`${K}.ruleKabinet`), p.kabinetGift ? formatMoney(p.kabinetGift) : none],
-    [t('bonus.kind.birthday'), p.birthdayGift ? formatMoney(p.birthdayGift) : none],
+  const rules: Array<[keyof typeof BONUS_LOOK, string, string]> = [
+    ['cashback', t('bonus.kind.cashback'), p.cashbackPercent ? `${p.cashbackPercent}%` : none],
+    ['maxPay', t('bonus.program.maxPay'), t(`${K}.upTo`, { percent: p.maxPayPercent })],
+    ['valid', t('bonus.program.valid'), t(`${K}.months`, { count: p.validMonths })],
+    ['kabinet', t(`${K}.ruleKabinet`), p.kabinetGift ? formatMoney(p.kabinetGift) : none],
+    ['birthday', t('bonus.kind.birthday'), p.birthdayGift ? formatMoney(p.birthdayGift) : none],
   ];
   return (
     <Card className="@container gap-0 py-0">
       <BonusSectionHead
+        icon={SlidersHorizontal}
         title={t(`${K}.rules`)}
         action={
           canEdit ? (
@@ -194,11 +223,14 @@ function RulesCard({ program: p, canEdit }: { program: BonusProgram; canEdit: bo
           ) : null
         }
       />
-      <dl className={cn('grid grid-cols-2 gap-x-6 gap-y-4 px-5 pb-5 @4xl:grid-cols-5', !p.enabled && 'opacity-60')}>
-        {rules.map(([label, value]) => (
-          <div key={label} className="flex min-w-0 flex-col justify-between">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{value}</dd>
+      <dl className={cn('grid gap-x-6 gap-y-4 px-5 pb-5 @md:grid-cols-2 @4xl:grid-cols-5', !p.enabled && 'opacity-60')}>
+        {rules.map(([kind, label, value]) => (
+          <div key={kind} className="flex min-w-0 items-start gap-3">
+            <BonusTile kind={kind} />
+            <div className="min-w-0">
+              <dt className="text-sm leading-snug text-muted-foreground">{label}</dt>
+              <dd className="mt-0.5 text-lg font-semibold leading-tight tabular-nums">{value}</dd>
+            </div>
           </div>
         ))}
       </dl>

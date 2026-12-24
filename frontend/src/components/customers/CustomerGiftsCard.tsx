@@ -2,8 +2,9 @@ import { joinSentences } from '@/modules/text/join-text';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Cake, Coins, Gift, HandCoins, Receipt, TicketPercent, Users, type LucideIcon } from 'lucide-react';
+import { Gift, HandCoins, Receipt, TicketPercent, Users, type LucideIcon } from 'lucide-react';
 import { api } from '@/api';
+import { BONUS_LOOK } from '@/components/bonus/bonus-look';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -27,7 +28,6 @@ import {
   useCustomerBonus,
   useGiveGift,
   useRevokeGift,
-  type BonusKind,
   type CustomerBonus,
   type CustomerGiftRow,
   type GiftReason,
@@ -37,14 +37,6 @@ const K = 'bonus.gift';
 const REASONS: GiftReason[] = ['unhappy', 'late', 'damaged', 'loyal', 'other'];
 const TERMS = [14, 30, 90] as const;
 const AMOUNT = { min: 1_000, max: 500_000 } as const;
-
-const BONUS_ICON: Record<BonusKind, LucideIcon> = {
-  kabinet: Gift,
-  birthday: Cake,
-  manual: HandCoins,
-  cashback: Coins,
-  referral: Users,
-};
 
 /**
  * Mijoz sahifasi «Sovg'alar» (rahbar maketni 2026-12-03 tasdiqladi; qoida —
@@ -239,7 +231,7 @@ function historyRows(d: CustomerBonus, t: TFn, formatDate: (v: string) => string
       .map((h) => ({
         key: `l${h.id}`,
         at: h.createdAt,
-        icon: BONUS_ICON[h.kind],
+        icon: BONUS_LOOK[h.kind].icon,
         tone: 'green' as const,
         title: h.kind === 'manual' && h.note ? h.note : t(`bonus.kind.${h.kind}`),
         sub: h.burned > 0 ? t(`${K}.burned`, { amount: formatMoney(h.burned) }) : formatDate(h.createdAt),

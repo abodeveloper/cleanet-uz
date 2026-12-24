@@ -162,17 +162,22 @@ mechanism. `PromotionsPage`, top to bottom:
 `PromotionFormPage`, in order:
 1. «Nomi va kodi»: the name is visible and required. The code says as it is typed whether it
    is free or taken, and by which promotion. A taken code gets two readable suggestions
-   (`codeSuggestions`: QISH20 → QISH25, QISH2026). For a bonus this step picks the channel,
+   (`codeSuggestions`: QISH20 → QISH2026; when the number is the discount itself no other
+   percent is offered, since 2026-12-24 — SALOM20 on a 15% promotion promises 20%). A code
+   whose number differs from the percent gets a warning (`codePercentMismatch`). For a bonus this step picks the channel,
    and for a referral it sets the referrer's reward. Rejected: silently adding «-2»
    (QISH20-2), which is awkward to say and to type in SMS.
 2. «Mijoz nima oladi»: first percent or amount, then only that type's quick buttons. A percent
    gets «Bitta buyurtmaga ko'pi bilan». Rejected: eight mixed amount and percent buttons.
-3. «Muddat va cheklovlar»: always open. Total limit, per-customer limit (code only) and minimum
-   order. Rejected: hiding the name and limits under «Qo'shimcha shartlar».
+3. «Muddat va cheklovlar»: always open. Total limit, per-customer limit (code only), minimum
+   order and «Faqat yangi mijozlarga». «1 oy» is a calendar month. Rejected: hiding the name and limits under «Qo'shimcha shartlar».
 4. «Mijoz qanday ko'radi»: the customer tiles take the kind color, the staff tile stays grey.
 - A step number turns into a green ✓ when the step is filled, and the current one is blue.
 - The sticky bar shows the summary and «Eng ko'p xarajat» (`promotionMaxSpend` = limit × the
   most per order, plus the referrer reward). Without a limit or cap it says «chegarasiz».
+- A ready-made card says when the same promotion is already running. First-order and referral
+  cards then open it (a second first-order one silently replaces the first); a code card still
+  opens the form. Locked fields are grey with a lock (2026-12-24).
 - Saving goes to the promotion page. Editing comes back to it too.
 
 ## After creation (part 4, owner approved the mockup 2026-12-03)

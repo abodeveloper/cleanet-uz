@@ -17,8 +17,13 @@ export type PromotionTemplateId = (typeof PROMOTION_TEMPLATE_IDS)[number];
 /** Kim uchun — kartadagi kichik yorliq. */
 export type PromotionAudience = 'new' | 'all' | 'old';
 
-/** Muddat tugmalari — kunda; `none` — muddatsiz, `custom` — sana tanlanadi. */
-export const PROMOTION_DURATIONS = { week: 7, twoWeeks: 14, month: 30, threeMonths: 90 } as const;
+/** Muddat tugmalari — kun va oyda; `none` — muddatsiz, `custom` — sana tanlanadi. */
+export const PROMOTION_DURATIONS = {
+  week: { days: 7, months: 0 },
+  twoWeeks: { days: 14, months: 0 },
+  month: { days: 0, months: 1 },
+  threeMonths: { days: 0, months: 3 },
+} as const;
 export type PromotionDuration = keyof typeof PROMOTION_DURATIONS | 'none' | 'custom';
 
 export type PromotionDraft = {
@@ -113,22 +118,25 @@ export function promotionTemplates(now: Date): PromotionTemplate[] {
 export const PROMO_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
 
 /**
- * Band kod uchun o'qilishi oson takliflar: QISH20 → QISH25, QISH2026
- * (rahbar 2026-12-03 chizmani ma'qulladi). Rejected: oxiriga «-2» qo'shish
+ * Band kod uchun o'qilishi oson takliflar: QISH20 → QISH2026, QISH2027
+ * (rahbar 2026-12-03 chizmani ma'qulladi). Koddagi son chegirma foizi bo'lsa u
+ * o'zgartirilmaydi: 20% li aksiyaga QISH25 taklif qilinsa mijoz 25% kutardi. Rejected: oxiriga «-2» qo'shish
  * (QISH20-2) — mijozga aytish va SMS'da yozish noqulay, xato kiritiladi.
  */
-export function codeSuggestions(code: string, taken: Iterable<string>, now: Date, count = 2): string[] {
+export function codeSuggestions(code: string, taken: Iterable<string>, now: Date, percent: number | null = null, count = 2): string[] {
   const used = new Set([...taken].map((c) => c.toUpperCase()));
   const up = code.trim().toUpperCase();
   const m = up.match(/^(.*?)(\d+)$/);
   const base = (m ? m[1] : up).replace(/[-_]+$/, '');
   const n = m ? Number(m[2]) : null;
   const year = new Date(now.getTime() + 5 * 3_600_000).getUTCFullYear();
+  const step = n != null && n !== percent;
   const candidates = [
-    n != null ? `${base}${n + 5}` : null,
+    step ? `${base}${n + 5}` : null,
     `${base}${year}`,
-    n != null ? `${base}${n + 10}` : null,
-    `${base}${String(year).slice(2)}`,
+    step ? `${base}${n + 10}` : null,
+    // «SALOM26» ham 26% bo'lib o'qiladi — faqat kodda foiz bo'lmaganda.
+    percent == null ? `${base}${String(year).slice(2)}` : null,
     `${base}${year + 1}`,
   ];
   const out: string[] = [];
@@ -140,16 +148,38 @@ export function codeSuggestions(code: string, taken: Iterable<string>, now: Date
 }
 
 /**
+ * Kod oxiridagi son foizga o'xshaydi-yu, chegirmaga mos emas: «SALOM15», lekin
+ * 20%. Yil (4 xona) va so'mli chegirma tekshirilmaydi. Faqat ogohlantirish.
+ */
+export function codePercentMismatch(code: string, rewardType: PromotionRewardType, rewardValue: string): number | null {
+  const m = code.trim().match(/\D(\d{1,2})$/);
+  const value = Number(rewardValue);
+  if (!m || rewardType !== 'percent' || !(value > 0)) return null;
+  const n = Number(m[1]);
+  return n >= 5 && n !== value ? n : null;
+}
+
+/**
  * Muddat tugmasi → oxirgi kun (Toshkent kalendar kuni, shu kun ham kiradi).
  * `startKey` — kelajakdagi boshlanish kuni: «1 hafta» o'shandan sanaladi, aks
- * holda aksiya boshlanmasdan tugab qolardi.
+ * holda aksiya boshlanmasdan tugab qolardi. «1 oy» — KALENDAR oyi (24-dekabr →
+ * 23-yanvar): 30 kun deb sanalsa 22-yanvarda tugardi.
  */
 export function durationEndKey(duration: PromotionDuration, now: Date, startKey = ''): string | null {
   if (duration === 'none' || duration === 'custom') return null;
   const today = new Date(now.getTime() + 5 * 3_600_000).toISOString().slice(0, 10);
   const from = Date.parse(startKey > today ? startKey : today);
-  const end = new Date(from + (PROMOTION_DURATIONS[duration] - 1) * 86_400_000);
-  return end.toISOString().slice(0, 10);
+  const { days, months } = PROMOTION_DURATIONS[duration];
+  const start = new Date(from);
+  if (months) {
+    const day = start.getUTCDate();
+    start.setUTCDate(1);
+    start.setUTCMonth(start.getUTCMonth() + months);
+    // 31-yanvar + 1 oy → fevral oxiri (mart emas).
+    const last = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+    start.setUTCDate(Math.min(day, last));
+  }
+  return new Date(start.getTime() + (days - 1) * 86_400_000).toISOString().slice(0, 10);
 }
 
 /** Tez tanlash summalari / foizlari — «Boshqa» qo'lda kiritishni ochadi. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeSuggestions, durationEndKey, promotionMaxSpend, promotionTemplates, seasonOf } from './promotion-templates';
+import { codePercentMismatch, codeSuggestions, durationEndKey, promotionMaxSpend, promotionTemplates, seasonOf } from './promotion-templates';
 
 describe('promotion templates', () => {
   it('fasl Toshkent vaqti bilan: 30-noyabr 20:00 UTC — allaqachon dekabr (qish)', () => {
@@ -23,6 +23,15 @@ describe('promotion templates', () => {
     expect(codeSuggestions('QISH20', ['QISH20', 'QISH25'], now)).toEqual(['QISH2026', 'QISH30']);
     // Raqamsiz kod — yil qo'shiladi.
     expect(codeSuggestions('SALOM', ['SALOM'], now)).toEqual(['SALOM2026', 'SALOM26']);
+    // Koddagi son foizning o'zi — boshqa foiz va'da qilinmaydi.
+    expect(codeSuggestions('SALOM15', ['SALOM15'], now, 15)).toEqual(['SALOM2026', 'SALOM2027']);
+  });
+
+  it('kod va chegirma foizi mos emasligi aytiladi', () => {
+    expect(codePercentMismatch('SALOM15', 'percent', '20')).toBe(15);
+    expect(codePercentMismatch('SALOM15', 'percent', '15')).toBeNull();
+    expect(codePercentMismatch('SALOM2026', 'percent', '15')).toBeNull();
+    expect(codePercentMismatch('SALOM15', 'amount', '20000')).toBeNull();
   });
 
   it('«1 hafta» — bugun bilan 7 kun, oxirgi kun ham kiradi', () => {
@@ -48,5 +57,9 @@ describe('durationEndKey', () => {
     expect(durationEndKey('week', now, '2027-01-05')).toBe('2027-01-11');
     expect(durationEndKey('week', now, '2026-12-01')).toBe('2026-12-30');
     expect(durationEndKey('none', now, '2027-01-05')).toBeNull();
+    // Oy — kalendar bo'yicha, 30 kun emas.
+    expect(durationEndKey('month', now)).toBe('2027-01-23');
+    expect(durationEndKey('threeMonths', now)).toBe('2027-03-23');
+    expect(durationEndKey('month', now, '2027-01-31')).toBe('2027-02-27');
   });
 });
