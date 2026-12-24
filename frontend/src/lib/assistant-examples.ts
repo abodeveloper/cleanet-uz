@@ -14,6 +14,10 @@ export type AssistantExampleId =
   | 'customerByPhone'
   | 'myQueue'
   | 'myMonth'
+  | 'myTasks'
+  | 'myPayday'
+  | 'myRate'
+  | 'myLate'
   | 'monthOverview'
   | 'customerQuality'
   | 'analysisWeak'
@@ -60,8 +64,12 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'orderWhyLate', group: 'lookup' },
   { id: 'customerByName', group: 'lookup' },
   { id: 'customerByPhone', group: 'lookup' },
+  { id: 'myTasks', group: 'myWork' },
   { id: 'myQueue', group: 'myWork' },
   { id: 'myMonth', group: 'myWork' },
+  { id: 'myPayday', group: 'myWork' },
+  { id: 'myRate', group: 'myWork' },
+  { id: 'myLate', group: 'myWork' },
   { id: 'monthOverview', group: 'reports' },
   { id: 'customerQuality', group: 'reports' },
   { id: 'analysisWeak', group: 'analysis' },
@@ -124,6 +132,7 @@ const CUSTOMER_LOOKUP_ROLES: UserRole[] = [
   'operator',
   'cashier',
 ];
+const FIELD_ROLES: UserRole[] = ['driver', 'washer', 'packager', 'on_site_washer'];
 const MY_WORK_ROLES: UserRole[] = [
   'driver',
   'washer',
@@ -151,6 +160,9 @@ function groupsForRole(role: UserRole | undefined): Set<AssistantExampleGroupId>
 }
 
 function exampleAllowed(id: AssistantExampleId, role: UserRole | undefined): boolean {
+  // Ishlar ro‘yxati (`my_tasks`) — faqat dala va tsex xodimida, ofisda soni bor.
+  if (id === 'myTasks') return !!role && FIELD_ROLES.includes(role);
+  if (id === 'myQueue') return !role || !FIELD_ROLES.includes(role);
   if (id === 'customerByName' || id === 'customerByPhone') {
     return !!role && CUSTOMER_LOOKUP_ROLES.includes(role);
   }
@@ -221,7 +233,7 @@ export function getAssistantStarters(role: UserRole | undefined): AssistantStart
     case 'washer':
     case 'packager':
     case 'on_site_washer':
-      return [{ kind: 'myWork', example: 'myQueue' }, { kind: 'myPay', example: 'myMonth' }, FIND, REMIND];
+      return [{ kind: 'myWork', example: 'myTasks' }, { kind: 'myPay', example: 'myPayday' }, FIND, REMIND];
     default:
       return [{ kind: 'page', example: 'pageHow' }, { kind: 'role', example: 'roleHow' }];
   }

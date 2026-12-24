@@ -19191,6 +19191,22 @@ export const uzLatn = {
           ask: '+998 ___ raqamli mijoz kim, qarzi bormi?',
           hint: '___ o‘rniga telefonni yozing; javobda faqat ***4567 ko‘rinadi.',
         },
+        myTasks: {
+          ask: 'Hozir qaysi ishlarim bor?',
+          hint: 'Qaysi buyurtma, qayerda va qachongacha.',
+        },
+        myPayday: {
+          ask: 'Maoshim qachon beriladi?',
+          hint: '«Hisobim» sahifasidagi raqamlar.',
+        },
+        myRate: {
+          ask: 'Bajargan ishim uchun qancha haq olaman?',
+          hint: 'Faqat sizning tarifingiz.',
+        },
+        myLate: {
+          ask: 'Bu oy necha marta kechikdim?',
+          hint: 'Davomat yuritilsa ko‘rinadi.',
+        },
         myQueue: {
           ask: 'Hozir nechta ishim bor, bugun nechtasini tugatdim?',
           hint: 'Faqat sizning navbatingiz.',

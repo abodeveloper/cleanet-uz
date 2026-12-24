@@ -96,6 +96,7 @@ import { RoutingService } from '../driver-tracking/routing.service';
   exports: [
     OrdersService,
     DriverRouteService,
+    DriverTripService,
     OrderStopRouteService,
     OrderOnSiteService,
     OrderQueryService,

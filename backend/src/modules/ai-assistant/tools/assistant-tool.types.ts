@@ -73,7 +73,17 @@ export type AssistantDataToolName =
   | 'my_alerts'
   | 'sms_account'
   | 'promotions_report'
-  | 'complaints_open';
+  | 'complaints_open'
+  | 'my_tasks'
+  | 'my_pay'
+  | 'my_rates'
+  | 'my_attendance'
+  | 'my_rewash'
+  | 'my_expenses'
+  | 'my_vehicle'
+  | 'order_items'
+  | 'calls_report'
+  | 'staff_list';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;

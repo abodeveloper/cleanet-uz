@@ -18,6 +18,7 @@ import {
   toolsForRole,
 } from './assistant-tool.definitions';
 import { matchesAny } from '../actions/action-text.util';
+import { OWN_QUESTIONS } from './assistant-own-questions';
 import {
   extractOrderRef,
   extractPhoneQuery,
@@ -303,6 +304,7 @@ ${message.trim()}
     const allowed = new Set(toolsForRole(role).map((t) => t.name));
 
     const rules: Array<[RegExp, AssistantDataToolName[]]> = [
+      ...OWN_QUESTIONS,
       [VEHICLE_LIVE_QUESTION, ['vehicle_lookup']],
       [NEAREST_DRIVER_QUESTION, ['nearest_free_drivers']],
       [DRIVERS_LIVE_QUESTION, ['drivers_live']],

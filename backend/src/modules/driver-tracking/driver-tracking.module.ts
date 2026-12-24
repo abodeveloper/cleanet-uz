@@ -41,6 +41,6 @@ import { VehicleHandoverRequest } from '../../entities/vehicle-handover-request.
   imports: [TypeOrmModule.forFeature([DriverLocationPoint, User, Vehicle, VehicleLocationPoint, VehicleAssignment, VehicleTracker, VehicleEvent, NotificationReminder, Company, VehicleDayStat, VehicleEngineCommand, OrderVisit, VehicleZone, VehicleZoneState, VehicleHandoverRequest, GeoPlace, GeoSearchCache]), OrdersModule, NotificationsModule, PlatformSettingsModule],
   controllers: [DriverTrackingController, VehiclesController, VehicleTrackingWebhookController, GeoController],
   providers: [DriverTrackingService, VehicleTrackingService, VehicleNotifier, VehicleReportService, DriverTrackingScheduler, TraccarCommandClient, VehicleEngineService, OrderVisitService, VehicleZoneService, VehicleAssignmentService, GeoPlaceService, GeocodeService, RoutingService],
-  exports: [DriverTrackingService, VehicleTrackingService, GeoPlaceService, GeocodeService],
+  exports: [DriverTrackingService, VehicleTrackingService, VehicleAssignmentService, GeoPlaceService, GeocodeService],
 })
 export class DriverTrackingModule {}

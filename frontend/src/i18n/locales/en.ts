@@ -19123,6 +19123,22 @@ export const en: TranslationSchema = {
           ask: 'Who is the customer at +998 ___, and do they have debt?',
           hint: 'Replace ___ with the phone; the answer shows only ***4567.',
         },
+        myTasks: {
+          ask: 'What jobs do I have right now?',
+          hint: 'Which order, where, and by when.',
+        },
+        myPayday: {
+          ask: 'When will I be paid, and how much?',
+          hint: 'Same numbers as on your account page.',
+        },
+        myRate: {
+          ask: 'How much am I paid for the work I do?',
+          hint: 'Only your own rates.',
+        },
+        myLate: {
+          ask: 'How many times was I late this month?',
+          hint: 'Shown if attendance is tracked.',
+        },
         myQueue: {
           ask: 'How many tasks do I have now, and how many did I finish today?',
           hint: 'Only your queue.',

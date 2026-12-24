@@ -167,6 +167,8 @@ const TOOL_PARAMS: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   staff_detail: ['staffSearch', 'period', 'dateFrom', 'dateTo'],
   complaints_open: ['period', 'dateFrom', 'dateTo'],
   promotions_report: ['period'],
+  order_items: ['orderRef'],
+  staff_list: ['staffSearch'],
   audit_search: ['auditArea', 'staffSearch', 'period', 'dateFrom', 'dateTo'],
 };
 
@@ -179,6 +181,7 @@ const REQUIRED: Partial<Record<AssistantDataToolName, ParamKey[]>> = {
   customer_history: ['customerSearch'],
   order_timeline: ['orderRef'],
   staff_detail: ['staffSearch'],
+  order_items: ['orderRef'],
   vehicle_day: ['plateSearch'],
 };
 

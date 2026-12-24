@@ -24,6 +24,14 @@ import {
   isMarketingTool,
 } from './assistant-marketing-tools.service';
 import {
+  AssistantOwnToolsService,
+  isOwnTool,
+} from './assistant-own-tools.service';
+import {
+  AssistantTeamToolsService,
+  isTeamTool,
+} from './assistant-team-tools.service';
+import {
   AssistantExploreToolsService,
   isExploreTool,
 } from './assistant-explore-tools.service';
@@ -182,6 +190,8 @@ export class AssistantDataToolsService {
     private readonly businessForecast: BusinessForecastService,
     private readonly explore: AssistantExploreToolsService,
     private readonly marketing: AssistantMarketingToolsService,
+    private readonly own: AssistantOwnToolsService,
+    private readonly team: AssistantTeamToolsService,
     private readonly reminders: AssistantReminderService,
     private readonly orderWatches: AssistantWatchService,
     private readonly metricWatches: AssistantMetricWatchService,
@@ -396,6 +406,8 @@ export class AssistantDataToolsService {
   }> {
     if (isExploreTool(call.name)) return this.explore.run(user, call);
     if (isMarketingTool(call.name)) return this.marketing.run(user, call);
+    if (isOwnTool(call.name)) return this.own.run(user, call);
+    if (isTeamTool(call.name)) return this.team.run(user, call);
     switch (call.name) {
       case 'dashboard_summary':
         return {

@@ -90,6 +90,8 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
     PayrollService,
     PayRateChangeService,
     PayReadinessService,
+    // AI: xodim o'ziga qaytgan ishlarni so'raydi (`my_rewash`).
+    RewashOverviewService,
     RewashPenaltyModule,
   ],
 })

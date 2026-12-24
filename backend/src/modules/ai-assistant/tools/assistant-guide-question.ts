@@ -1,4 +1,5 @@
 import { matchesAny } from '../actions/action-text.util';
+import { isOwnQuestion } from './assistant-own-questions';
 
 /**
  * QO'LLANMA savoli — «Kechish nima degani?», «Qaytgan buyurtmalarni qayerda
@@ -111,7 +112,9 @@ export function isGuideOnlyQuestion(message: string): boolean {
  */
 export function needsLiveData(message: string): boolean {
   return (
-    (matchesAny(DATA, message) || matchesAny(WEAK_DATA, message)) &&
+    (matchesAny(DATA, message) ||
+      matchesAny(WEAK_DATA, message) ||
+      isOwnQuestion(message)) &&
     !isGuideOnlyQuestion(message)
   );
 }
