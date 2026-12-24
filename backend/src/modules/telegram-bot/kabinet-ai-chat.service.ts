@@ -4,6 +4,7 @@ import { MoreThan, Repository } from 'typeorm';
 import type { Customer } from '../../entities/customer.entity';
 import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity';
 import {
+  saysPassedOn,
   cleanQuestion,
   kabinetChatId,
   leadNeedOf,
@@ -134,7 +135,9 @@ export class KabinetAiChatService {
   }): Promise<{ text: string | null }> {
     const { companyId, customerId } = input;
     const chatId = kabinetChatId(customerId);
-    return { text: await this.replies.hearKabinet({ ...input, chatId, companyId }) };
+    return {
+      text: await this.replies.hearKabinet({ ...input, chatId, companyId }),
+    };
   }
 
   async ask(input: {
@@ -207,7 +210,10 @@ export class KabinetAiChatService {
       if (requestId) await this.markKabinet(requestId);
     }
     if (requestId && reply && typeof reply === 'object') {
-      if (reply.intent === 'order' && reply.hadOpenRequest) {
+      if (
+        reply.hadOpenRequest &&
+        (reply.intent === 'order' || saysPassedOn(reply.text))
+      ) {
         void this.chat
           .notifyOperator(companyId, requestId, reply.question)
           .catch(() => undefined);
