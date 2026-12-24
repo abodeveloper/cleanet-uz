@@ -1452,20 +1452,43 @@ ${message.trim()}
       if (!ref) return `№ ${num || '?'} buyurtma topilmadi`;
       const order = await this.orderRepo.findOne({
         where: { id: ref.id, companyId: user.companyId! },
-        select: ['id', 'orderNumber', 'status', 'fulfillmentMode'],
+        select: [
+          'id',
+          'orderNumber',
+          'status',
+          'fulfillmentMode',
+          'totalAmount',
+          'paidAmount',
+          'waivedAmount',
+        ],
       });
       // Dala xodimi faqat o'z turidagi buyurtmani ko'radi — sahifadagi qoida.
       if (!order || !roleSeesOrder(user.role, order.fulfillmentMode)) {
         return `№ ${num} buyurtma topilmadi`;
       }
+      const target =
+        d.watchKind === 'reaches' && isReachTarget(d.target) ? d.target : null;
+      if (target === 'paid') {
+        // Tsex xodimiga buyurtma summasi ko'rsatilmaydi.
+        if (user.role === UserRole.WASHER || user.role === UserRole.PACKAGER) {
+          return 'Buyurtma to‘lovini kuzatish sizga ochiq emas';
+        }
+        const total = Number(order.totalAmount);
+        if (
+          total > 0 &&
+          Number(order.paidAmount) + Number(order.waivedAmount) >= total
+        ) {
+          return `№ ${num} allaqachon to‘liq to‘langan`;
+        }
+      }
       if (
-        order.status === OrderLifecycleStatus.COMPLETED ||
+        // Yopilgan, lekin qarzi qolgan buyurtmaning to'lovi kutiladi.
+        (order.status === OrderLifecycleStatus.COMPLETED &&
+          target !== 'paid') ||
         order.status === OrderLifecycleStatus.CANCELLED
       ) {
         return `№ ${num} yopilgan yoki bekor qilingan — kuzatadigan narsa yo‘q`;
       }
-      const target =
-        d.watchKind === 'reaches' && isReachTarget(d.target) ? d.target : null;
       if (target && hasReached(target, order.status)) {
         return `№ ${num} allaqachon shu bosqichdan o‘tgan, hozir: ${ORDER_STAGE_LABEL_UZ[order.status] ?? order.status}`;
       }

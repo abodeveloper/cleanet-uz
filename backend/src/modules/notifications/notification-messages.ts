@@ -306,6 +306,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   // Xodim AI yordamchidan so'ragan buyurtma kuzatuvi
   'assistant_watch_stays',
   'assistant_watch_changed',
+  'assistant_watch_paid',
   'assistant_reminder',
   // Hamkasb qo'ygan eslatma
   'assistant_reminder_from',

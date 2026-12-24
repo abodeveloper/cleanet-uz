@@ -20,7 +20,8 @@ export type ReachTarget =
   | 'washed'
   | 'packaged'
   | 'out_for_delivery'
-  | 'completed';
+  | 'completed'
+  | 'paid';
 
 /** Backend `REPORT_KINDS`: matn emas, raqam yuboriladi. */
 export type ReportKind =

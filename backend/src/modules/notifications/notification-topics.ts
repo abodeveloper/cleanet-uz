@@ -1488,6 +1488,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'AI yordamchiga «#151 holati o‘zgarsa xabar ber» deyilgan bo‘lsa (7 kungacha)',
       },
       {
+        id: 'assistant_watch_paid',
+        text: 'Kuzatilayotgan buyurtma to‘liq to‘landi',
+        who: 'Kuzatuvni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «№ 151 to‘lansa ayt» deyilgan bo‘lsa (60 kungacha)',
+      },
+      {
         id: 'assistant_reminder',
         text: 'Shaxsiy eslatma',
         who: 'Eslatmani qo‘ygan xodimning o‘zi',

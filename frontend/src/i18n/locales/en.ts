@@ -17816,6 +17816,11 @@ export const en: TranslationSchema = {
         who: 'The employee who asked for the watch',
         when: 'The AI assistant was asked “notify me when № 151 changes” (up to 7 days)',
       },
+      assistant_watch_paid: {
+        text: 'A watched order was fully paid',
+        who: 'The employee who asked for the watch',
+        when: 'The AI assistant was asked “tell me when № 151 is paid” (up to 60 days)',
+      },
       assistant_reminder: {
         text: 'Personal reminder',
         who: 'The employee who set the reminder',
@@ -18541,6 +18546,7 @@ export const en: TranslationSchema = {
     ai_own_key_failed_model: { title: 'Your own AI key’s model wasn’t found', body: 'The model name in settings is wrong · Staff can’t use the AI assistant · Fix the model name in «Settings → AI assistant»' },
     assistant_watch_stays: { title: 'Order № {{n}} still: {{stage}}', body: '{{remaining}} passed, status unchanged · Customer: {{customer}} · Your watch' },
     assistant_watch_changed: { title: 'Order № {{n}}: {{toStage}}', body: 'Previous status: {{stage}} · Customer: {{customer}} · Your watch' },
+    assistant_watch_paid: { title: 'Order № {{n}} is fully paid', body: 'Customer: {{customer}} · Your watch' },
     assistant_reminder: { title: 'Reminder: {{text}}', body: 'Order № {{n}} · Your reminder' },
     assistant_report_day_result: { title: 'Today: {{created}} new orders', body: 'Closed: {{closed}} · Revenue: {{revenueSum}} sum · Expenses: {{expenseSum}} sum' },
     assistant_report_plan_today: { title: 'Plan for today: {{count}} addresses', body: 'Pickups: {{pickups}} · Deliveries: {{deliveries}} · On-site washes: {{visits}}' },
@@ -19171,6 +19177,7 @@ export const en: TranslationSchema = {
         packaged: 'Tell me when № {{n}} is ready',
         out_for_delivery: 'Tell me when № {{n}} leaves for the customer',
         completed: 'Tell me when № {{n}} is handed to the customer',
+        paid: 'Tell me when № {{n}} is fully paid',
       },
       tomorrow9: 'Tomorrow 9:00 AM',
       past: 'That time has passed, pick a later one.',
@@ -19374,6 +19381,10 @@ export const en: TranslationSchema = {
         actionAbsent: {
           ask: 'Umid is not coming today, sick',
           hint: 'A reason is needed: sick, on leave or unexcused.',
+        },
+        watchPaid: {
+          ask: 'Tell me when № ___ is paid',
+          hint: 'Write the order number instead of ___.',
         },
         actionReport: {
           ask: 'Send me the day results every day at 19:00',

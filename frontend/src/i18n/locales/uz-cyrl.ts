@@ -17850,6 +17850,11 @@ export const uzCyrl: TranslationSchema = {
         who: 'Кузатувни сўраган ходимнинг ўзи',
         when: 'AI ёрдамчига «№ 151 ҳолати ўзгарса хабар бер» дейилган бўлса (7 кунгача)',
       },
+      assistant_watch_paid: {
+        text: 'Кузатилаётган буюртма тўлиқ тўланди',
+        who: 'Кузатувни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «№ 151 тўланса айт» дейилган бўлса (60 кунгача)',
+      },
       assistant_reminder: {
         text: 'Шахсий эслатма',
         who: 'Эслатмани қўйган ходимнинг ўзи',
@@ -18575,6 +18580,7 @@ export const uzCyrl: TranslationSchema = {
     ai_own_key_failed_model: { title: 'Ўз AI калитингиздаги модел топилмади', body: 'Созламадаги модел номи нотўғри · Ходимлар AI ёрдамчидан фойдалана олмаяпти · Модел номини «Созламалар → AI ёрдамчи» да тузатинг' },
     assistant_watch_stays: { title: 'Буюртма № {{n}} ҳали ҳам: {{stage}}', body: '{{remaining}} ўтди, ҳолати ўзгармади · Мижоз: {{customer}} · Сиз сўраган кузатув' },
     assistant_watch_changed: { title: 'Буюртма № {{n}}: {{toStage}}', body: 'Аввалги ҳолати: {{stage}} · Мижоз: {{customer}} · Сиз сўраган кузатув' },
+    assistant_watch_paid: { title: 'Буюртма № {{n}} тўлиқ тўланди', body: 'Мижоз: {{customer}} · Сиз сўраган кузатув' },
     assistant_reminder: { title: 'Эслатма: {{text}}', body: 'Буюртма № {{n}} · Сиз қўйган эслатма' },
     assistant_report_day_result: { title: 'Бугунги натижа: {{created}} та янги буюртма', body: 'Ёпилган: {{closed}} та · Тушум: {{revenueSum}} сўм · Чиқим: {{expenseSum}} сўм' },
     assistant_report_plan_today: { title: 'Бугунги режа: {{count}} та манзил', body: 'Олиб келиш: {{pickups}} та · Етказиш: {{deliveries}} та · Жойида ювиш: {{visits}} та' },
@@ -19205,6 +19211,7 @@ export const uzCyrl: TranslationSchema = {
         packaged: '№ {{n}} тайёр бўлганда хабар',
         out_for_delivery: '№ {{n}} мижозга йўлга чиққанда хабар',
         completed: '№ {{n}} мижозга топширилганда хабар',
+        paid: '№ {{n}} тўлиқ тўланганда хабар',
       },
       tomorrow9: 'Эртага 09:00',
       past: 'Бу вақт ўтиб кетган, кейинги вақтни танланг.',
@@ -19408,6 +19415,10 @@ export const uzCyrl: TranslationSchema = {
         actionAbsent: {
           ask: 'Умид бугун келмайди, касал',
           hint: 'Сабаби айтилиши керак: касал, жавоб олган ёки сабабсиз.',
+        },
+        watchPaid: {
+          ask: '№ ___ тўланса менга айт',
+          hint: '___ ўрнига буюртма рақамини ёзинг.',
         },
         actionReport: {
           ask: 'Ҳар куни соат 19 да бугунги натижани юбор',

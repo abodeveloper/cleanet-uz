@@ -36,6 +36,7 @@ export type AssistantExampleId =
   | 'actionReport'
   | 'actionMyReport'
   | 'watchOrder'
+  | 'watchPaid'
   | 'watchMetric';
 
 export type AssistantExampleGroupId =
@@ -98,6 +99,7 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'actionReport', group: 'actions' },
   { id: 'actionMyReport', group: 'actions' },
   { id: 'watchOrder', group: 'watch' },
+  { id: 'watchPaid', group: 'watch' },
   { id: 'watchMetric', group: 'watch' },
 ];
 
