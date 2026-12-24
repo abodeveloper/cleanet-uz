@@ -140,10 +140,10 @@ export function formatMyPay(v: PayView, today: string): string {
     )
     .slice(0, 5);
   return [
-    'Mening hisobim («Hisobim» sahifasi bilan bir hisob):',
+    'Savol bergan xodimning hisobi («Hisobim» sahifasi bilan bir hisob):',
     v.balance >= 0
-      ? `- Hozirgi qoldiq: ${som(v.balance)} (korxona menga berishi kerak)`
-      : `- Hozirgi qoldiq: ${som(-v.balance)} ortiqcha olganman (keyingi ish haqidan ushlanadi)`,
+      ? `- Hozirgi qoldiq: ${som(v.balance)} (korxona sizga berishi kerak)`
+      : `- Hozirgi qoldiq: ${som(-v.balance)} ortiqcha olgansiz (keyingi ish haqidan ushlanadi)`,
     `- Davr ${v.period.from ?? 'boshidan'} — ${to}: ish uchun ${som(t.earned)}, asosiy maosh ${som(t.salary)}, mukofot ${som(t.bonus - t.cancelledBonus)}, jarima ${som(t.penalty - t.cancelledPenalty)}, qo‘lga berilgan ${som(t.paid)}`,
     payouts.length
       ? `- Shu davrda berilgan pul: ${payouts.join('; ')}`
@@ -153,7 +153,7 @@ export function formatMyPay(v: PayView, today: string): string {
       ? `- Kutilmoqda (qilingan, buyurtmasi hali yopilmagan ish, taxminiy, qoldiqqa kirmagan): ${som(v.pendingWork.total)}, ${v.pendingWork.orders.length} ta buyurtma`
       : '',
     v.reimbursable > 0
-      ? `- O‘z pulimdan to‘lagan, hali qaytarilmagan xarajat: ${som(v.reimbursable)}`
+      ? `- O‘z pulingizdan to‘lagan, hali qaytarilmagan xarajat: ${som(v.reimbursable)}`
       : '',
     next
       ? `- Keyingi to‘lov kuni: ${next}${rhythm && RHYTHM_UZ[rhythm] ? ` (${RHYTHM_UZ[rhythm]})` : ''}`
@@ -199,7 +199,7 @@ export function formatMyRates(v: RatesView): string {
         : r.dailyRate > 0
           ? `kunlik maosh ${som(r.dailyRate)}${r.wageType === 'daily' ? ' (ishlagan kun uchun)' : ''}`
           : 'kunlik maosh, summasi hali belgilanmagan';
-  const lines = [`Mening ish haqi shartlarim: ${base}.`];
+  const lines = [`Sizning ish haqi shartlaringiz: ${base}.`];
   if (!r.workRatesEnabled) {
     lines.push('Bajarilgan ish uchun alohida haq yozilmaydi.');
     return lines.join('\n');
@@ -310,7 +310,7 @@ export type AttendanceView = {
 };
 
 const TODAY_UZ: Record<string, string> = {
-  present: 'ishdaman, kelgani belgilangan',
+  present: 'ishdasiz, kelgani belgilangan',
   left: 'kelgani va ketgani belgilangan',
   absent: 'kelgani belgilanmagan',
   not_yet: 'hali belgilanmagan',
@@ -322,16 +322,16 @@ const TODAY_UZ: Record<string, string> = {
 export function formatMyAttendance(v: AttendanceView, label: string): string {
   if (!v.me.tracked) {
     return v.me.enabled
-      ? 'Mening davomatim yuritilmaydi (rahbar meni davomat hisobiga qo‘shmagan). Kechikish yoki kelmagan kunlar haqida ma’lumot yo‘q.'
+      ? 'Sizning davomatingiz yuritilmaydi (rahbar sizni davomat hisobiga qo‘shmagan). Kechikish yoki kelmagan kunlar haqida ma’lumot yo‘q.'
       : 'Korxonada davomat yuritilmaydi. Kechikish yoki kelmagan kunlar haqida ma’lumot yo‘q.';
   }
   const { schedule: s, day } = v.me;
   const came = hm(day.record?.checkInAt);
   const left = hm(day.record?.checkOutAt);
   const lines = [
-    'Mening davomatim («Davomat» sahifasi bilan bir hisob):',
-    `- Ish vaqtim: ${clock(s.workStart)}–${clock(s.workEnd)}, ${s.graceMinutes} daqiqagacha kechikish hisoblanmaydi; ish kunlarim: ${s.workDays.map((d) => WEEKDAY_UZ[d] ?? d).join(', ')}`,
-    `- Bugun: ${TODAY_UZ[day.state] ?? day.state}${came ? `, keldim ${came}` : ''}${left ? `, ketdim ${left}` : ''}${day.late ? `, ${minutesText(day.record?.lateMinutes ?? 0)} kechikdim` : ''}`,
+    'Savol bergan xodimning davomati («Davomat» sahifasi bilan bir hisob):',
+    `- Ish vaqtingiz: ${clock(s.workStart)}–${clock(s.workEnd)}, ${s.graceMinutes} daqiqagacha kechikish hisoblanmaydi; ish kunlaringiz: ${s.workDays.map((d) => WEEKDAY_UZ[d] ?? d).join(', ')}`,
+    `- Bugun: ${TODAY_UZ[day.state] ?? day.state}${came ? `, keldingiz ${came}` : ''}${left ? `, ketdingiz ${left}` : ''}${day.late ? `, ${minutesText(day.record?.lateMinutes ?? 0)} kechikdingiz` : ''}`,
   ];
   if (!v.history) return lines.join('\n');
   const t = v.history.totals;
@@ -341,13 +341,13 @@ export function formatMyAttendance(v: AttendanceView, label: string): string {
   const late = v.history.days.filter((d) => d.late).slice(-6);
   if (late.length)
     lines.push(
-      `- Kechikkan kunlarim: ${late.map((d) => `${d.workDate} (${minutesText(d.record?.lateMinutes ?? 0)})`).join(', ')}`,
+      `- Kechikkan kunlaringiz: ${late.map((d) => `${d.workDate} (${minutesText(d.record?.lateMinutes ?? 0)})`).join(', ')}`,
     );
   const absent = v.history.days
     .filter((d) => d.state === 'absent')
     .slice(-6)
     .map((d) => d.workDate);
-  if (absent.length) lines.push(`- Kelmagan kunlarim: ${absent.join(', ')}`);
+  if (absent.length) lines.push(`- Kelmagan kunlaringiz: ${absent.join(', ')}`);
   if (t.missingCheckout)
     lines.push(`- Ketgani belgilanmagan kunlar: ${t.missingCheckout}`);
   return lines.join('\n');

@@ -283,7 +283,8 @@ describe('AssistantDataToolsService', () => {
     ]);
     expect(results[0].ok).toBe(true);
     expect(results[0].summary).toContain('№\u00a0452');
-    expect(results[0].summary).toContain('washing');
+    expect(results[0].summary).toContain('Holat: yuvilmoqda');
+    expect(results[0].summary).not.toMatch(/workshop|standard|express|washing/);
     expect(results[0].links?.some((l) => l.href === '/orders/ord-1')).toBe(
       true,
     );

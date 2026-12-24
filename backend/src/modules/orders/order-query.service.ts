@@ -3417,7 +3417,10 @@ export class OrderQueryService {
       Number(order.totalAmount) - Number(order.paidAmount),
     );
 
-    const delay = this.buildAssistantDelayContext(order);
+    const delay = this.buildAssistantDelayContext(
+      order,
+      await this.statusEnteredAt(companyId, order),
+    );
 
     return {
       id: order.id,
@@ -3521,8 +3524,25 @@ export class OrderQueryService {
 
   /** Buyurtma kechikish konteksti (AI tahlil uchun). */
 
+  /** Buyurtma HOZIRGI holatiga qachon o'tgan (jurnaldan); yozuv bo'lmasa null. */
+  private async statusEnteredAt(
+    companyId: string,
+    order: Order,
+  ): Promise<Date | null> {
+    const rows: { at: Date }[] = await this.dataSource.query(
+      `SELECT created_at AS at FROM order_activity_logs
+        WHERE company_id = $1 AND order_id = $2
+          AND activity_type = 'order_status_changed'
+          AND to_status::text = $3
+          AND from_status::text IS DISTINCT FROM to_status::text
+        ORDER BY created_at DESC LIMIT 1`,
+      [companyId, order.id, order.status],
+    );
+    return rows[0] ? new Date(rows[0].at) : null;
+  }
+
   /** Buyurtma kechikish konteksti (AI tahlil uchun). */
-  buildAssistantDelayContext(order: Order) {
+  buildAssistantDelayContext(order: Order, enteredAt: Date | null = null) {
     const hints: string[] = [];
     let stageStart: Date | null = null;
     const status = order.status;
@@ -3581,14 +3601,19 @@ export class OrderQueryService {
       hints.push('Rejalashtirilgan yetkazish vaqti o‘tib ketgan.');
     }
 
+    // Jurnaldagi vaqt aniq; ustunlardan taxmin faqat yozuvsiz buyurtmaga.
+    // Taxmin tsexdagi buyurtmani olib kelingan kundan sanardi: qabulni 3 kun
+    // kutgan buyurtmaga AI «navbatda 12 kun» der edi (aslida 9 kun).
+    if (
+      enteredAt &&
+      status !== OrderLifecycleStatus.COMPLETED &&
+      status !== OrderLifecycleStatus.CANCELLED
+    ) {
+      stageStart = enteredAt;
+    }
     const stageElapsedMinutes = stageStart
       ? elapsedMinutesSince(stageStart)
       : null;
-    if (stageElapsedMinutes != null && stageElapsedMinutes >= 360) {
-      hints.push(
-        `Joriy bosqichda taxminan ${Math.round(stageElapsedMinutes / 60)} soat o‘tgan.`,
-      );
-    }
 
     if (status !== OrderLifecycleStatus.COMPLETED) {
       if (order.isUrgent) {

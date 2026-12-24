@@ -14,7 +14,7 @@ export function formatWorkerStats(
   opts: { title?: string; showPay?: boolean } = {},
 ): string {
   const lines = [
-    `${opts.title ?? 'Mening ish statistikam'} (davr: ${period}):`,
+    `${opts.title ?? 'Savol bergan xodimning ish statistikasi'} (davr: ${period}):`,
     `- Bajarilgan ish (KPI): ${w.workCount}`,
     `- Faol kunlar: ${w.activeDays}`,
     `- Kuniga o‘rtacha: ${w.avgPerDay}`,

@@ -26,6 +26,7 @@ import {
 } from './assistant-marketing-tools.service';
 import {
   AssistantOwnToolsService,
+  EXPENSE_STATUS_UZ,
   isOwnTool,
 } from './assistant-own-tools.service';
 import {
@@ -144,6 +145,27 @@ type VehicleView = Awaited<ReturnType<VehicleTrackingService['list']>>[number];
  * ko'chirardi («summa 0.00 so‘m»).
  */
 /** Holat kodi → o'zbekcha nom (grafik yorlig'i). */
+/** Kod emas, so'z: model «Rejim: full», «salary» ni javobga shundayligicha ko'chirardi. */
+const ORDER_MODE_UZ: Record<string, string> = {
+  workshop: 'olib ketib, tsexda yuvish',
+  on_site: 'joyida yuvish',
+};
+const ORDER_TYPE_UZ: Record<string, string> = {
+  standard: 'oddiy muddat',
+  express: 'tezkor',
+};
+const SUBSCRIPTION_STATUS_UZ: Record<string, string> = {
+  trial: 'sinov muddati',
+  active: 'faol',
+  suspended: 'to‘xtatilgan',
+  cancelled: 'bekor qilingan',
+};
+const SUBSCRIPTION_MODE_UZ: Record<string, string> = {
+  full: 'hamma imkoniyat ochiq',
+  read_only: 'faqat ko‘rish mumkin, yozish yopiq',
+  blocked: 'kirish yopiq',
+};
+
 const statusLabelUz = (status: string) =>
   ORDER_STAGE_LABEL_UZ[status] ?? status;
 
@@ -1161,8 +1183,8 @@ export class AssistantDataToolsService {
       `- O‘rtacha chek: ${k.avgCheck} so‘m`,
       `- Yangi mijozlar: ${k.newCustomers}`,
       `- Qarz: ${k.debt} so‘m, undirilmagan: ${k.unpaid} so‘m`,
-      `- Ochiq WIP: ${k.wipOpen}`,
-      `- Express ulushi: ${k.expressShare}%`,
+      `- Jarayondagi ish: ${k.wipOpen}`,
+      `- Tezkor ulushi: ${k.expressShare}%`,
       topSvc ? `- Top xizmatlar: ${topSvc}` : null,
       topWrk ? `- Top xodimlar (haq): ${topWrk}` : null,
     ]
@@ -1176,7 +1198,10 @@ export class AssistantDataToolsService {
   ) {
     const statusLine = (r.statusCounts ?? [])
       .slice(0, 8)
-      .map((s: { status: string; count: number }) => `${s.status}: ${s.count}`)
+      .map(
+        (s: { status: string; count: number }) =>
+          `${statusLabelUz(s.status)}: ${s.count}`,
+      )
       .join(', ');
 
     return [
@@ -1186,7 +1211,7 @@ export class AssistantDataToolsService {
       `- Rewash foizi: ${r.rewash.rate}% (${r.rewash.returned}/${r.rewash.counted + r.rewash.returned})`,
       `- Yetkazilgan: ${r.delivery.deliveredCount}, o‘z vaqtida: ${r.delivery.onTimeRate ?? '—'}%`,
       `- O‘rtacha yetkazish vaqti: ${r.delivery.avgLeadTimeHours} soat`,
-      `- Ochiq WIP: ${r.wipOpen}`,
+      `- Jarayondagi ish: ${r.wipOpen}`,
       statusLine ? `- Holat bo‘yicha: ${statusLine}` : null,
       `- Bosqich vaqtlari (soat): qabul ${r.stages.pickupLag}, yuvish ${r.stages.wash}, qadoq ${r.stages.package}, yetkazish ${r.stages.delivery}`,
     ]
@@ -1241,10 +1266,10 @@ export class AssistantDataToolsService {
   ) {
     const lines = [
       `Buyurtma № ${o.orderNumber}:`,
-      `- Holat: ${o.status}`,
+      `- Holat: ${statusLabelUz(o.status)}`,
       // Joyida yuvishda tur yo'q — «turi: null» deb yozsak model uni
       // haqiqiy qiymatdek o'qib, javobda takrorlab yuborardi.
-      `- Rejim: ${o.fulfillmentMode}${o.orderType ? `, turi: ${o.orderType}` : ''}${
+      `- Ish turi: ${ORDER_MODE_UZ[o.fulfillmentMode] ?? o.fulfillmentMode}${o.orderType ? `, ${ORDER_TYPE_UZ[o.orderType] ?? o.orderType}` : ''}${
         o.isUrgent ? ' (SHOSHILINCH)' : ''
       }`,
       `- Mijoz: ${this.safeText(o.customerName)}`,
@@ -1412,7 +1437,10 @@ export class AssistantDataToolsService {
   ) {
     const cats = (s.byCategory ?? [])
       .slice(0, 5)
-      .map((c) => `${c.category}: ${c.total}`)
+      .map(
+        (c) =>
+          `${EXPENSE_CATEGORY_LABEL_UZ[c.category] ?? c.category}: ${c.total}`,
+      )
       .join('; ');
     return [
       'Chiqimlar jamlanmasi:',
@@ -1436,7 +1464,7 @@ export class AssistantDataToolsService {
       0,
     );
     const lines = [
-      `Chiqimlar (davr: ${period}${status ? `, holat: ${status}` : ''}):`,
+      `Chiqimlar (davr: ${period}${status ? `, holat: ${EXPENSE_STATUS_UZ[status] ?? status}` : ''}):`,
       `- Ko‘rsatilgan: ${rows.length} / jami ${result.meta?.total ?? rows.length} ta`,
       `- Ko‘rsatilganlar summasi: ${totalAmt.toFixed(2)} so‘m`,
     ];
@@ -1449,7 +1477,7 @@ export class AssistantDataToolsService {
       };
       const note = row.note ? ` — ${this.safeText(row.note, 40)}` : '';
       lines.push(
-        `- ${row.amount} so‘m (${this.safeText(row.category, 40)}, ${row.status})${note}`,
+        `- ${row.amount} so‘m (${EXPENSE_CATEGORY_LABEL_UZ[row.category] ?? this.safeText(row.category, 40)}, ${EXPENSE_STATUS_UZ[row.status] ?? row.status})${note}`,
       );
     }
     return lines.join('\n');
@@ -1493,14 +1521,17 @@ export class AssistantDataToolsService {
     p: Awaited<ReturnType<OrderQueryService['getPendingOrdersSummary']>>,
   ) {
     const statusLine = (p.byStatus ?? [])
-      .map((s: { status: string; count: number }) => `${s.status}: ${s.count}`)
+      .map(
+        (s: { status: string; count: number }) =>
+          `${statusLabelUz(s.status)}: ${s.count}`,
+      )
       .join(', ');
     return [
       'Ochiq buyurtmalar (yopilmagan):',
       `- Jami ochiq: ${p.totalOpen}`,
       `- Kechikkan yetkazish (vaqt o‘tgan): ${p.lateDelivery}`,
       `- 7+ kun ochiq: ${p.staleOver7Days}`,
-      `- Express ochiq: ${p.expressOpen}`,
+      `- Tezkor ochiq: ${p.expressOpen}`,
       statusLine ? `- Holat bo‘yicha: ${statusLine}` : null,
     ]
       .filter(Boolean)
@@ -2072,7 +2103,7 @@ export class AssistantDataToolsService {
           ? `${Math.abs(s.daysLeft)} kun o‘tgan`
           : `${s.daysLeft} kun qoldi`;
     return [
-      `Obuna: holat ${s.status}, rejim ${s.mode}, ogohlantirish ${s.severity}.`,
+      `Obuna: ${SUBSCRIPTION_STATUS_UZ[s.status] ?? s.status}; ${SUBSCRIPTION_MODE_UZ[s.mode] ?? s.mode}.`,
       `- Tugash: ${s.expiresAt ? this.fmtDate(s.expiresAt) : '—'} (${days})`,
       s.message ? `- Izoh: ${this.safeText(s.message, 200)}` : null,
       s.monthlyFee ? `- Oylik to‘lov: ${formatSom(s.monthlyFee)}` : null,

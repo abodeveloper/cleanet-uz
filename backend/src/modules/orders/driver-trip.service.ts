@@ -13,6 +13,7 @@ import {
   TRIP_PAUSE_REASONS,
   TRIP_PAUSE_TOTAL_MAX_MINUTES,
   tripMode,
+  type TripState,
 } from './trip-rules';
 import {
   closeEmptyTrip,
@@ -41,7 +42,19 @@ export class DriverTripService {
   /** Ekran uchun: safar holati, to'xtash va qolgan vaqt. */
   async current(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    const state = await loadOrInferTripState(this.dataSource.manager, companyId, user.userId);
+    return this.view(await loadOrInferTripState(this.dataSource.manager, companyId, user.userId));
+  }
+
+  /**
+   * Faqat O'QISH — AI savoli uchun. `current` yozuvsiz safarni tiklaydi va
+   * kechagisini yopadi: «qaysi mashinadaman?» degan savol safar ochib yuborardi.
+   */
+  async peek(user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.view(await loadTripState(this.dataSource.manager, companyId, user.userId));
+  }
+
+  private view(state: TripState | null) {
     if (!state) return { mode: 'plan' as const, trip: null };
     return {
       mode: tripMode(state),
