@@ -153,6 +153,16 @@ scrolls, not the page. The panel stays for quick questions.
 question is about stay visible; on a narrower screen the panel lies over the page. «Kattalashtirish»
 (`expanded`, remembered) makes it wider. Not full screen on purpose. Rejected: the floating window,
 which covered the right table columns. On a phone it is a bottom sheet.
+
+Empty chat (owner, 2026-12-24, picked from drawings): `AssistantStart` is the same with or
+without voice talk: the robot (`AssistantRobot`), a greeting by first name, up to four kinds of
+work with one example each (`getAssistantStarters`, by role) and «Nima so‘rash mumkin?».
+- No time word («Bugun…») in the greeting: the chat is opened many times a day.
+- Rejected: a drop mascot (childish), a human operator (reads as a real person on the line),
+  today's numbers (they already live on the home page and in the menu).
+- The question about the open page is no longer on this screen (this replaces the 2026-12-20
+  rule); it is the first example in the help panel.
+
 Header: new chat, threads, «⋯» (help, separate page, expand), close — six icons in a row cut the name.
 On the confirmation card the WAITING
 state stands out and a resolved one is quiet (see [`actions-alerts.md`](actions-alerts.md)).

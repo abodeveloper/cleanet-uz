@@ -18613,7 +18613,23 @@ export const en: TranslationSchema = {
     incentive_goal_reached: { title: 'Target hit: {{threshold}} {{unit}}', body: '{{rule}} · {{period}} · So far: +{{amount}} UZS · Credited after the period ends' },
   },
   assistant: {
-    emptyTitle: 'How can I help?',
+    start: {
+      title: '{{name}}, how can I help you?',
+      titleNoName: 'How can I help you?',
+      text: 'Ask a question or give me a task.',
+      kinds: {
+        analyse: 'Analyse',
+        status: 'Right now',
+        cash: 'Cash',
+        find: 'Find information',
+        act: 'Get something done',
+        remind: 'Set a reminder',
+        myWork: 'My work',
+        myPay: 'My pay',
+        page: 'About this page',
+        role: 'My role',
+      },
+    },
     more: 'More actions',
     expand: 'Expand',
     collapse: 'Collapse',
@@ -18820,9 +18836,6 @@ export const en: TranslationSchema = {
     talk: {
       chat: "Chat",
       openStage: "Open the voice screen",
-      startTitle: "Shall we talk?",
-      startText: "Ask out loud and I will answer by voice.",
-      startButton: "Start talking",
       title: "Voice talk",
       start: "Talk",
       startHint: "Speak instead of typing",
@@ -18856,7 +18869,6 @@ export const en: TranslationSchema = {
       transcribing: 'Converting to text…',
       tapToFinish: 'Tap the mic again when finished — text will appear in the field.',
       holdHint: 'Hold, speak, then release',
-      hint: 'Use the mic in the field — speak, review the text, then send.',
       micDenied: 'Microphone permission denied. Enable it in browser settings.',
       tooShort: 'Recording too short. Try again.',
       empty: 'No speech detected. Please try again.',
@@ -18903,7 +18915,6 @@ export const en: TranslationSchema = {
     },
     newChat: 'New chat',
     history: 'Chats',
-    historyOpen: 'View previous chats',
     historyHint: 'Last 30 days — the same on all your devices.',
     historySearch: 'Search chats',
     historyNoMatch: 'Nothing found.',
@@ -19019,7 +19030,7 @@ export const en: TranslationSchema = {
           hint: 'A forecast from past weeks — with a range.',
         },
         actionUrgent: {
-          ask: 'Mark № ___ urgent — the customer leaves tomorrow',
+          ask: 'Mark order № ___ urgent',
           hint: 'Replace ___ with the order number; a confirmation card appears.',
         },
         actionRemind: {
@@ -19063,7 +19074,7 @@ export const en: TranslationSchema = {
           hint: 'Cash, Click and card separately.',
         },
         topDebt: {
-          ask: 'Who are the largest debtors, and how much is overdue?',
+          ask: 'Who are the largest debtors?',
           hint: 'First customers to collect from.',
         },
         orderWhere: {

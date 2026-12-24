@@ -10,13 +10,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
-  ArrowUpRight,
   Gauge,
   CircleHelp,
   Ellipsis,
   History,
   Maximize2,
-  Mic,
   Minimize2,
   PanelLeft,
   Sparkles,
@@ -63,14 +61,11 @@ import {
   type AssistantThread,
 } from "@/stores/assistant-ui-store";
 import { useAuthStore } from "@/stores/auth-store";
-import {
-  getAssistantStarters,
-  PROMPT_FILL_TOKEN,
-} from "@/lib/assistant-examples";
+import { PROMPT_FILL_TOKEN } from "@/lib/assistant-examples";
 import { AiAssistantHelpPanel } from "@/components/ai/AiAssistantHelpPanel";
 import { AssistantTalkBar } from "@/components/ai/AssistantTalkBar";
 import { AssistantTalkStage } from "@/components/ai/AssistantTalkStage";
-import { AssistantTalkStart, TalkStartButton } from "@/components/ai/AssistantTalkStart";
+import { AssistantStart } from "@/components/ai/AssistantStart";
 import { AssistantTalkPill } from "@/components/ai/AssistantTalkPill";
 import {
   TALK_STATUS_KEY,
@@ -189,13 +184,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     () => threads?.find((t) => t.id === activeId)?.messages ?? [],
     [threads, activeId],
   );
-  const historyThreads: AssistantThread[] = useMemo(
-    () =>
-      (threads ?? [])
-        .filter(threadHasContent)
-        .sort((a, b) => b.updatedAt - a.updatedAt),
-    [threads],
-  );
   const { loadThread } = useAssistantThreadSync(open && threadReady);
   const { quota, refresh: refreshQuota } = useAssistantQuota(open);
   const hint = quota ? quotaHint(quota) : null;
@@ -294,13 +282,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       setHistoryOpen(false);
     }
   }
-
-  // Oynada birinchi savol — ochiq turgan sahifa haqida: sahifalardagi
-  // «Sahifa haqida» tugmasi o'rniga (egasi, 2026-12-20).
-  const roleStarters = getAssistantStarters(userRole);
-  const starters = isPage
-    ? roleStarters
-    : (["pageHow", ...roleStarters.filter((id) => id !== "pageHow")] as const);
 
   const resizeComposer = useCallback(() => {
     syncComposerHeight(inputRef.current);
@@ -635,15 +616,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, draftTick]);
 
-  // Ko'p ishlatiladigani tashqarida, qolgani «⋯» ichida: olti ikonka yonma-yon
-  // turganda nom kesilib, qaysi biri nima ekani bilinmasdi (2026-12-18).
-  /** Bo'sh chatda suhbat taklifi — faqat yoqilgan korxonada. */
-  const talkIntro =
-    !!talkStatus?.ready && !talking && messages.length === 0 && !historyOpen;
-  /** Mint fon: sarlavha va yozish maydoni ham shu fonda turadi. */
-  const introSurface =
-    talkIntro && "talk-surface [&_form]:bg-transparent [&_.talk-clear]:border-transparent";
-
   /** Shu suhbatda berilgan oxirgi javob; yangi savol ketgan bo'lsa — hali yo'q. */
   const lastMessage = messages.at(-1);
   const talkAnswer =
@@ -662,8 +634,10 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     />
   );
 
+  // Ko'p ishlatiladigani tashqarida, qolgani «⋯» ichida: olti ikonka yonma-yon
+  // turganda nom kesilib, qaysi biri nima ekani bilinmasdi (2026-12-18).
   const chatHeader = (
-    <div className="talk-clear flex h-13 items-center gap-1 border-b border-border pl-4 pr-2">
+    <div className="flex h-13 items-center gap-1 border-b border-border pl-4 pr-2">
       <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
       <p className="ml-1 min-w-0 flex-1 truncate text-sm font-semibold">
         {t("assistant.title")}
@@ -775,80 +749,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       ) : (
         <>
           {messages.length === 0 && (
-            <div className="flex min-h-full flex-col justify-center gap-6 py-4">
-              {talkIntro ? (
-                <AssistantTalkStart
-                  prompts={starters.slice(0, 3).map((id) =>
-                    t(
-                      `assistant.help.examples.${id}.ask` as "assistant.help.examples.pageHow.ask",
-                    ),
-                  )}
-                  onPick={fillDraft}
-                />
-              ) : (
-              <>
-              <div className="flex flex-col items-center text-center">
-                <span className="flex size-11 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                  <Sparkles className="size-5" />
-                </span>
-                <p className="mt-3 text-base font-semibold text-foreground">
-                  {t("assistant.emptyTitle")}
-                </p>
-                <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
-                  {t("assistant.welcome")}
-                </p>
-              </div>
-              <div className="flex flex-col gap-2">
-                {starters.map((id) => {
-                  const prompt = t(
-                    `assistant.help.examples.${id}.ask` as "assistant.help.examples.pageHow.ask",
-                  );
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => fillDraft(prompt)}
-                      className="group/starter flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left text-sm leading-snug text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="min-w-0 flex-1">{prompt}</span>
-                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground group-hover/starter:text-foreground" />
-                    </button>
-                  );
-                })}
-              </div>
-              </>
-              )}
-              <div className="flex flex-wrap items-center justify-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setHelpOpen(true)}
-                >
-                  <CircleHelp />
-                  {t("assistant.help.open")}
-                </Button>
-                {historyThreads.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setHistoryOpen(true)}
-                    // Sahifada kompyuterda suhbatlar chap ustunda turibdi.
-                    className={cn(isPage && "lg:hidden")}
-                  >
-                    <History />
-                    {t("assistant.historyOpen")}
-                  </Button>
-                )}
-              </div>
-              {voice.supported && !talkIntro && (
-                <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-                  <Mic className="size-3.5 shrink-0" />
-                  {t("assistant.voice.hint")}
-                </p>
-              )}
-            </div>
+            <AssistantStart
+              role={userRole}
+              name={user?.fullName}
+              onPick={fillDraft}
+              onHelp={() => setHelpOpen(true)}
+            />
           )}
 
           {/*
@@ -946,15 +852,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const chatComposer = talking ? (
     <AssistantTalkBar />
   ) : (
-    <>
-    {talkIntro && (
-      <TalkStartButton
-        onStart={() => void startTalk()}
-        disabled={!!blockInfo}
-      />
-    )}
     <AssistantDictationComposer
-      onTalk={talkStatus?.ready && !talkIntro ? () => void startTalk() : undefined}
+      onTalk={talkStatus?.ready ? () => void startTalk() : undefined}
       inputRef={inputRef}
       value={input}
       onChange={setInput}
@@ -995,7 +894,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       minHeight={COMPOSER_MIN_HEIGHT}
       maxHeight={COMPOSER_MAX_HEIGHT}
     />
-    </>
   );
 
   const helpPanel = (
@@ -1048,8 +946,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         {talkStage ? (
           <section className="flex min-w-0 flex-1 flex-col">{talkScreen}</section>
         ) : (
-        <section className={cn("flex min-w-0 flex-1 flex-col bg-card", introSurface)}>
-          <div className="talk-clear flex h-13 items-center gap-2 border-b border-border px-4">
+        <section className="flex min-w-0 flex-1 flex-col bg-card">
+          <div className="flex h-13 items-center gap-2 border-b border-border px-4">
             {/* Telefonda suhbatlar — tugma bilan (chap ustun yo'q). */}
             <Button
               type="button"
@@ -1112,8 +1010,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           className={cn(
             "h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)]",
             talkStage && "talk-surface",
-            introSurface,
-            talkIntro && "[&>div:last-of-type]:border-transparent [&>div:last-of-type]:bg-transparent",
           )}
           bodyClassName="flex flex-col overflow-hidden p-0 pb-0"
         >
@@ -1128,7 +1024,6 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
               "fixed bottom-0 right-0 top-16 z-40 flex max-w-full flex-col overflow-hidden border-l border-border bg-card",
               // Yonida joy yetmasa sahifa ustida turadi — soya shuni bildiradi.
               !dock.docked && "shadow-xl",
-              introSurface,
             )}
           >
             {talkStage ? (

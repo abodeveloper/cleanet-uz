@@ -18681,7 +18681,23 @@ export const uzLatn = {
     incentive_goal_reached: { title: 'Rejangizga yetdingiz: {{threshold}} {{unit}}', body: '{{rule}} · {{period}} · Hozircha: +{{amount}} so‘m · Davr tugagach hisobingizga tushadi' },
   },
   assistant: {
-    emptyTitle: 'Nima bilan yordam beray?',
+    start: {
+      title: '{{name}}, sizga qanday yordam beray?',
+      titleNoName: 'Sizga qanday yordam beray?',
+      text: 'Savol bering yoki ish buyuring.',
+      kinds: {
+        analyse: 'Tahlil qilish',
+        status: 'Hozirgi holat',
+        cash: 'Kassa',
+        find: 'Ma’lumot topish',
+        act: 'Ish bajarish',
+        remind: 'Eslatib qo‘yish',
+        myWork: 'Mening ishim',
+        myPay: 'Ish haqim',
+        page: 'Sahifa haqida',
+        role: 'Mening vazifam',
+      },
+    },
     more: 'Boshqa amallar',
     expand: 'Kattalashtirish',
     collapse: 'Kichraytirish',
@@ -18888,9 +18904,6 @@ export const uzLatn = {
     talk: {
       chat: "Chat",
       openStage: "Shar ekranini ochish",
-      startTitle: "Ovozda gaplashamizmi?",
-      startText: "Savolingizni ayting, javobini aytib beraman.",
-      startButton: "Suhbatni boshlash",
       title: "Ovozli suhbat",
       start: "Suhbat",
       startHint: "Yozmasdan, ovozda gaplashish",
@@ -18924,7 +18937,6 @@ export const uzLatn = {
       transcribing: 'Matnga aylanmoqda…',
       tapToFinish: 'Tugagach mikrofonni yana bosing — matn maydonga tushadi.',
       holdHint: 'Ushlab turing, gapiring, qo‘yib yuboring',
-      hint: 'Maydon yonidagi mikrofon — gapiring, keyin matnni tekshirib yuboring.',
       micDenied: 'Mikrofon ruxsati berilmadi. Brauzer sozlamasidan yoqing.',
       tooShort: 'Juda qisqa yozuv. Qayta gapiring.',
       empty: 'Nutq aniqlanmadi. Qayta urinib ko‘ring.',
@@ -18971,7 +18983,6 @@ export const uzLatn = {
     },
     newChat: 'Yangi suhbat',
     history: 'Suhbatlar',
-    historyOpen: 'Eski suhbatlarni ko‘rish',
     historyHint: 'Oxirgi 30 kun — hamma qurilmangizda bir xil.',
     historySearch: 'Suhbatlardan qidirish',
     historyNoMatch: 'Hech narsa topilmadi.',
@@ -19088,11 +19099,11 @@ export const uzLatn = {
           hint: 'O‘tgan haftalar asosida taxmin — oraliq bilan.',
         },
         actionUrgent: {
-          ask: '№ ___ ni shoshilinch qil — mijoz ertaga ketadi',
+          ask: '№ ___ buyurtmani shoshilinch qil',
           hint: '___ o‘rniga buyurtma raqamini yozing; tasdiqlash kartasi chiqadi.',
         },
         actionRemind: {
-          ask: 'Soat 15:00 da ___ ga qo‘ng‘iroq qilishni eslat',
+          ask: 'Soat 15 da ___ ga qo‘ng‘iroqni eslat',
           hint: 'Vaqti kelganda eslatma faqat sizga keladi.',
         },
         actionMessage: {
@@ -19132,7 +19143,7 @@ export const uzLatn = {
           hint: 'Naqd, Click va karta bo‘yicha alohida.',
         },
         topDebt: {
-          ask: 'Eng katta qarzdorlar kim, muddati o‘tganlari qancha?',
+          ask: 'Eng katta qarzdorlar kim?',
           hint: 'Undirish uchun birinchi navbatdagi mijozlar.',
         },
         orderWhere: {

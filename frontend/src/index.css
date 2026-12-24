@@ -138,6 +138,49 @@
   background: radial-gradient(circle at 50% 32%, #0c5a3b 0%, #0a3d33 36%, #0b2a2b 72%, #0c2325 100%);
 }
 
+/* AI yordamchi roboti: bir marta qo'l silkitadi, keyin faqat ko'z yumadi. */
+.robot-arm {
+  transform-origin: 134px 130px;
+}
+
+.robot-eyes {
+  transform-origin: 100px 64px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .robot-arm {
+    animation: robot-wave 1.8s ease-in-out 0.4s 1;
+  }
+
+  .robot-eyes {
+    animation: robot-blink 5.5s linear 3s infinite;
+  }
+}
+
+@keyframes robot-wave {
+  20%,
+  60% {
+    transform: rotate(13deg);
+  }
+
+  40%,
+  80% {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes robot-blink {
+  0%,
+  96%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  98% {
+    transform: scaleY(0.1);
+  }
+}
+
 .login-core {
   background: radial-gradient(circle at 36% 26%, #8dffb0 0%, #1fdc5a 38%, #0a9c43 78%, #056a35 100%);
   box-shadow:

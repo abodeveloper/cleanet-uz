@@ -16,8 +16,6 @@ const shape = (k: number, t: number) =>
 
 type Props = {
   size: number;
-  /** Suhbat boshlanmagan — tinch halqalar. */
-  idle?: boolean;
   className?: string;
 };
 
@@ -26,12 +24,12 @@ type Props = {
  * nurlar cho'ziladi. Harakat HAQIQIY ovoz balandligidan — odam eshitilayotganini
  * shundan biladi. Kadrlar React'siz chiziladi.
  */
-export function TalkSphere({ size, idle = false, className }: Props) {
+export function TalkSphere({ size, className }: Props) {
   const rings = useRef<SVGGElement>(null);
   const rays = useRef<SVGGElement>(null);
   const status = useAssistantTalkStore((s) => s.status);
   const phase = useAssistantTalkStore((s) => s.phase);
-  const active = !idle && status === 'on';
+  const active = status === 'on';
   const speaking = active && phase === 'speaking';
   const listening = active && phase === 'listening';
   const calm = !speaking && !listening;
