@@ -33,6 +33,8 @@ export function mediaKindOf(m: TgMessage): TgMediaKind | null {
  */
 const VOICE_MARK = '🎤 ';
 export const voiceChatText = (heard: string): string => VOICE_MARK + heard;
+export const isVoiceText = (text: string): boolean =>
+  text.startsWith(VOICE_MARK);
 export const withoutVoiceMark = (text: string): string =>
   text.startsWith(VOICE_MARK) ? text.slice(VOICE_MARK.length) : text;
 

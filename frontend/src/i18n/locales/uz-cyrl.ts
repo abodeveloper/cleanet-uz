@@ -1968,7 +1968,7 @@ export const uzCyrl: TranslationSchema = {
       placeholder: 'Жавоб ёзинг…',
       send: 'Юбориш',
       windowClosed: 'Мижознинг охирги хабаридан {{hours}} соат ўтди — Instagram жавобга рухсат бермайди. Мижоз яна ёзса жавоб берасиз.',
-      attachment: 'Илова (расм ёки файл)',
+      attachment: 'Илова (расм, овоз ёки файл)',
       phoneLabel: 'Телефон рақами (мижоз ёзган бўлса)',
       phoneSave: 'Сақлаш',
       phoneSaved: 'Рақам сақланди — одам мижозлар базасига қўшилди',

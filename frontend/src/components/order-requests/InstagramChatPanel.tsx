@@ -4,6 +4,7 @@ import {
   Check,
   CheckCheck,
   Image as ImageIcon,
+  Paperclip,
   Lock,
   MessageSquareOff,
   PhoneCall,
@@ -287,6 +288,19 @@ export function InstagramChatPanel({
                             alt=""
                             className="mt-1 max-h-40 rounded-lg object-cover"
                           />
+                        </a>
+                      ) : a.url ? (
+                        // Ovoz va video ham ochilsin: AI ovozni matnga
+                        // aylantirsa ham operator aslini eshita olsin.
+                        <a
+                          key={k}
+                          href={a.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex min-h-9 items-center gap-1 text-xs underline underline-offset-2 opacity-80"
+                        >
+                          <Paperclip className="size-3.5" />
+                          {t("orderRequests.instagram.attachment")}
                         </a>
                       ) : (
                         <p

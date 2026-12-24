@@ -1968,7 +1968,7 @@ export const en: TranslationSchema = {
       placeholder: 'Write a reply…',
       send: 'Send',
       windowClosed: '{{hours}} hours have passed since the customer\'s last message — Instagram doesn\'t allow a reply. You can reply when they write again.',
-      attachment: 'Attachment (photo or file)',
+      attachment: 'Attachment (photo, voice or file)',
       phoneLabel: 'Phone number (if the customer shared it)',
       phoneSave: 'Save',
       phoneSaved: 'Number saved — the person was added to customers',
