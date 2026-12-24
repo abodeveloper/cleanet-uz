@@ -2,7 +2,7 @@ import { Mic, MicOff, X } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAssistantTalkStore } from '@/stores/assistant-talk-store';
-import { TalkWave } from './AssistantTalkBar';
+import { TalkSphere } from './TalkSphere';
 import { useTalkLabel } from './use-talk-label';
 
 const round =
@@ -55,7 +55,7 @@ export function AssistantTalkPill({ onOpen }: { onOpen: () => void }) {
           aria-label={t('assistant.talk.openChat')}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          <TalkWave bars={9} />
+          <TalkSphere size={56} className="-m-1" />
           <span role="status" className="min-w-0 truncate text-[15px] font-semibold">
             {label}
           </span>

@@ -18820,6 +18820,11 @@ export const ru: TranslationSchema = {
       exportTitle: 'Ответ AI-помощника',
     },
     talk: {
+      chat: "Чат",
+      openStage: "Открыть экран с шаром",
+      startTitle: "Поговорим голосом?",
+      startText: "Задайте вопрос вслух, я отвечу голосом.",
+      startButton: "Начать разговор",
       title: "Голосовой разговор",
       start: "Разговор",
       startHint: "Говорить голосом, не печатая",

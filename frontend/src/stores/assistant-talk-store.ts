@@ -37,6 +37,12 @@ type TalkState = {
   /** Suhbat shu paytda (ms) tugaydi — server aytgan qoldiqdan. */
   endsAt: number;
   spoken: string;
+  heard: string;
+  /** Ekran: shar yoki yozma chat (pastida ovoz paneli). */
+  view: 'stage' | 'chat';
+  setView: (view: 'stage' | 'chat') => void;
+  /** Suhbat boshlanganda chatdagi oxirgi xabar — undan keyingisi shu suhbatniki. */
+  sinceId: string | null;
   /** Oxirgi javobda ekranda grafik yoki tasdiq kartasi bor. */
   attachment: 'visual' | 'card' | null;
   ended: { why: TalkEnd; at: number } | null;
@@ -44,6 +50,7 @@ type TalkState = {
     locale: string;
     voice?: string;
     history: AssistantTurn[];
+    sinceId: string | null;
   }) => Promise<TalkStartError | null>;
   stop: (why?: TalkEnd) => void;
   toggleMute: () => void;
@@ -189,6 +196,10 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
     startedAt: 0,
     endsAt: 0,
     spoken: '',
+    heard: '',
+    view: 'stage',
+    setView: (view) => set({ view }),
+    sinceId: null,
     attachment: null,
     ended: null,
 
@@ -200,6 +211,9 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
         phase: 'listening',
         muted: false,
         spoken: '',
+        heard: '',
+        view: 'stage',
+        sinceId: input.sinceId,
         attachment: null,
         ended: null,
       });
@@ -231,7 +245,11 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
           drop();
           return null;
         }
-        const ticket = await talkApi.start(input);
+        const ticket = await talkApi.start({
+          locale: input.locale,
+          voice: input.voice,
+          history: input.history,
+        });
         ticketId = ticket.id;
         if (mine !== run) {
           drop();
@@ -256,7 +274,11 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
             s.machine = next;
             if (moved) {
               s.heardAt = Date.now();
-              set({ phase: next.phase, spoken: next.spoken });
+              set({
+                phase: next.phase,
+                spoken: next.spoken,
+                heard: next.heard,
+              });
             }
             for (const effect of effects) void apply(s, effect);
           },
