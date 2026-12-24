@@ -278,6 +278,13 @@ operator with «write it as text», though many customers never type.
   `file_id` is kept (`chatMediaOf`), the bytes come from Telegram on request — no storage, no migration. HTML/SVG are
   download-only (`mediaHeaders`). Over 20 MB — «Telegram'ning o'zida oching». Stickers stay «tushunmadim».
 
+## Notes next to the question (`dialogNote`, 2026-12-25)
+- Real-model talks: the AI re-asked a size already given («3×4, to'g'rimi?»), listed the same benefits at every price
+  objection, and at 03:36 said «bugun kech bo'ldi». A short note beside the question is followed better than one more
+  general rule: known sizes, a REPEATED price objection, night with the working day still ahead.
+- The same estimate is not shown twice: `estimateSaid` ignores the apostrophe kind («so‘m» on screen, «so'm» in the
+  calculation) — before, the check never matched.
+
 ## Consecutive messages — ONE reply (`aiBusy` / `aiAgain`)
 - Per chat, in PROCESS MEMORY (a single server). A message that arrives while a reply is
   being prepared goes to the conversation; then ONE reply to all (unanswered messages
