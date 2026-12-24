@@ -1,3 +1,4 @@
+import { OrdersListQueryDto } from '../../orders/dto/orders-list-query.dto';
 import { WorkshopBriefService } from '../health/workshop-brief.service';
 import { placeLabelUz } from '../../ledger/money-transfer-notification';
 import { summarizeLeadResults } from './assistant-lead-results';
@@ -529,6 +530,14 @@ export class AssistantDataToolsService {
           limit: 5,
           search,
         });
+        // «Qarzi qancha» — yopilgan buyurtma qarzi yo'q bo'lsa ham ochiq
+        // buyurtmada to'lanmagan pul bo'ladi: «mijoz topilmadi» deyilardi.
+        if (!result.data?.length) {
+          return this.unpaidOpenOrders(
+            search,
+            extractPhoneQuery(search) ? maskPhone(search) : search,
+          );
+        }
         return {
           summary: this.summarizeDebtorsTop(
             result,
@@ -1301,6 +1310,21 @@ export class AssistantDataToolsService {
       null,
     );
     if (deliveryWhen) lines.push(`- Yetkazish vaqti: ${deliveryWhen}`);
+    if (o.onSiteScheduledAt && !o.completedAt) {
+      lines.push(`- Tashrif vaqti: ${this.fmtDate(o.onSiteScheduledAt)}`);
+    }
+    // «Qachon tayyor bo'ladi?» — ilgari muddat berilmasdi va AI bazada turgan
+    // sanani «ko'rsatilmagan» derdi (2026-12-25).
+    if (!o.readyAt && !o.completedAt && !o.cancelledAt) {
+      const late = o.promisedAt ? Date.now() - o.promisedAt.getTime() : 0;
+      lines.push(
+        o.promisedAt
+          ? `- Tayyor bo‘lish muddati: ${this.fmtDate(o.promisedAt)}${late > 0 ? ` — O‘TIB KETGAN (${hoursText(late / 3_600_000)} oldin). Mijozga bu sanani va’da qilib aytmang: uzr so‘rab, yangi vaqtni tsex bilan aniqlang` : ''}`
+          : '- Tayyor bo‘lish muddati belgilanmagan',
+      );
+    } else if (o.readyAt && !o.completedAt && !o.cancelledAt) {
+      lines.push(`- Tayyor bo‘lgan: ${this.fmtDate(o.readyAt)}`);
+    }
     if (o.deliveredAt)
       lines.push(`- Yetkazilgan: ${this.fmtDate(o.deliveredAt)}`);
     if (o.completedAt) lines.push(`- Yopilgan: ${this.fmtDate(o.completedAt)}`);
@@ -1326,6 +1350,50 @@ export class AssistantDataToolsService {
       );
     }
     return lines.join('\n');
+  }
+
+  private async unpaidOpenOrders(
+    search: string,
+    shown: string,
+  ): Promise<{ summary: string; links?: AssistantNavLink[] }> {
+    const list = await this.orderQuery.findAll(
+      Object.assign(new OrdersListQueryDto(), {
+        page: 1,
+        limit: 5,
+        search,
+        open: true,
+      }),
+    );
+    const rows = (
+      list.data as Array<{
+        id: string;
+        orderNumber: number;
+        status: string;
+        totalAmount: string;
+        paidAmount: string;
+        waivedAmount: string;
+        customer?: { fullName?: string } | null;
+      }>
+    ).map((o) => ({
+      ...o,
+      due:
+        Number(o.totalAmount) - Number(o.paidAmount) - Number(o.waivedAmount),
+    }));
+    if (!rows.length) {
+      return {
+        summary: `Qarz qidiruv («${this.safeText(shown, 40)}»): yopilgan buyurtmalar qarzi ham, ochiq buyurtmasi ham topilmadi.`,
+      };
+    }
+    return {
+      summary: [
+        `«${this.safeText(shown, 40)}» — yopilgan buyurtmalar bo‘yicha QARZI YO‘Q. Ochiq buyurtmalaridagi to‘lanmagan summa (bu hali qarz emas, buyurtma sahifasida qabul qilinadi):`,
+        ...rows.map(
+          (o) =>
+            `- № ${o.orderNumber}, ${this.safeText(o.customer?.fullName, 30)}: ${o.due > 0 ? `${o.due.toFixed(2)} so‘m` : 'to‘langan'}, holat: ${statusLabelUz(o.status)}`,
+        ),
+      ].join('\n'),
+      links: rows.slice(0, 3).map((o) => orderNavLink(o.id, o.orderNumber)),
+    };
   }
 
   private summarizeDebtorsSummary(

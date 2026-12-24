@@ -145,7 +145,9 @@ describe('AssistantMarketingToolsService', () => {
     const r = await service.run(user(UserRole.OPERATOR), {
       name: 'promotions_report',
     });
-    expect(r.summary).toContain('huquqi yo‘q');
+    // Amaldagi shart mijozga aytiladi, natija raqamlari — yo'q.
+    expect(r.summary).toContain('mijozga aytish mumkin');
+    expect(r.summary).toContain('ochiq emas');
     expect(report).not.toHaveBeenCalled();
   });
 

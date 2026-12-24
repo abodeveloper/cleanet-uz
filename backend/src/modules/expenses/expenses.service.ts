@@ -68,7 +68,7 @@ import {
   UpdateExpenseDto,
 } from './dto/expense.dto';
 
-const FIELD_ROLES: UserRole[] = [
+export const FIELD_ROLES: UserRole[] = [
   UserRole.DRIVER,
   UserRole.WASHER,
   UserRole.PACKAGER,

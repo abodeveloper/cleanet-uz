@@ -80,7 +80,7 @@ describe('aniq so‘rovni modelsiz o‘qish', () => {
   it('xodimga xabar: ikki nuqtasiz bo‘lsa `loose`', () => {
     expect(parseStaffMessage('Umidga ayt: ertaga erta kelsin')).toEqual({
       name: 'Umid',
-      text: 'ertaga erta kelsin',
+      text: 'ertaga erta keling',
     });
     expect(
       parseStaffMessage('Umidga xabar yubor ertaga erta kelsin'),

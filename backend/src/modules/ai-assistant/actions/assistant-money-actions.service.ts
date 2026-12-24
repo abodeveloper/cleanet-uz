@@ -19,7 +19,10 @@ import { Customer } from '../../../entities/customer.entity';
 import { Order } from '../../../entities/order.entity';
 import { CompanyClickService } from '../../click/company-click.service';
 import { companyHasCustomerBot } from '../../companies/company-telegram.util';
-import { ExpensesService } from '../../expenses/expenses.service';
+import {
+  ExpensesService,
+  FIELD_ROLES,
+} from '../../expenses/expenses.service';
 import {
   CASH_RECEIVER_MESSAGE,
   isCashReceiver,
@@ -193,7 +196,9 @@ export class AssistantMoneyActionsService {
         amount,
         category: req.category,
         note: req.note,
-        pocket: req.pocket,
+        // Dala xodimida kassa yo'q — servis baribir o'z puli deb yozadi;
+        // kartada ham shunday ko'rinsin.
+        pocket: req.pocket || FIELD_ROLES.includes(user.role),
         holds: preview === 'approved',
       };
       return { proposals: [await sign(type, params)], rejected: [] };

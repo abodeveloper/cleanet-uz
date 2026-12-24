@@ -4,6 +4,7 @@ import { UserRole } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../../common/permissions/action-permissions';
 import { CompanyPermissionsService } from '../../../common/services/company-permissions.service';
+import { businessDateKey } from '../../../common/utils/business-time.util';
 import { formatSom } from '../../../common/utils/money.util';
 import { BonusService } from '../../bonus/bonus.service';
 import { QualityComplaintsService } from '../../follow-ups/quality-complaints.service';
@@ -245,10 +246,7 @@ export class AssistantMarketingToolsService {
       COMPANY_ACTIONS.PROMOTIONS_MANAGE,
     );
     if (!allowed) {
-      return {
-        summary:
-          'Bu xodimda aksiyalarni ko‘rish huquqi yo‘q — rahbar «Sozlamalar → Ish qoidalari» da beradi. Raqam aytilmaydi.',
-      };
+      return this.activePromotions();
     }
     const period = reportPeriod(call.params?.period);
     // Tushum — sahifadagi kabi faqat rahbar va menejerga.
@@ -286,6 +284,40 @@ export class AssistantMarketingToolsService {
           ? `Bonus dasturi yoqilgan (keshbek ${program.cashbackPercent}%, buyurtmaning ko‘pi bilan ${program.maxPayPercent}% i). Mijozlarda turgan bonus: ${formatSom(bonus.outstanding)}, ${bonus.customers} ta mijozda; shu oy berilgan ${formatSom(bonus.grantedThisMonth)}.`
           : 'Bonus dasturi o‘chirilgan.',
       ].join('\n'),
+    };
+  }
+
+  /**
+   * Natijalar (raqam) huquq bilan, lekin AMALDAGI shart mijozga aytiladigan
+   * gap: operator «aksiyangiz bormi?» ga javobsiz qolardi (2026-12-25).
+   */
+  private async activePromotions(): Promise<ToolPayload> {
+    const now = (await this.promotions.list()).filter(
+      (p) => p.status === 'active',
+    );
+    const rows = now.slice(0, MAX_ROWS).map((p) => {
+      const reward =
+        p.rewardType === 'percent'
+          ? `${Number(p.rewardValue)}% chegirma`
+          : `${formatSom(Number(p.rewardValue))} chegirma`;
+      return [
+        `- «${clean(p.name)}»: ${reward}`,
+        p.code ? `kod ${clean(p.code, 32)}` : null,
+        p.minOrderAmount
+          ? `buyurtma ${formatSom(Number(p.minOrderAmount))} dan`
+          : null,
+        p.newCustomersOnly ? 'faqat yangi mijozga' : null,
+        p.endsAt
+          ? `${businessDateKey(new Date(p.endsAt)).split('-').reverse().join('.')} gacha`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(', ');
+    });
+    return {
+      summary: rows.length
+        ? `Hozir amalda ${now.length} ta aksiya (mijozga aytish mumkin):\n${rows.join('\n')}\nNatijalar (nechta buyurtma, qancha chegirma) bu xodimga ochiq emas — so‘rasa shuni ayting.`
+        : 'Hozir amaldagi aksiya yo‘q.',
     };
   }
 
