@@ -288,6 +288,11 @@ operator with «write it as text», though many customers never type.
 - Real-model talks: the AI re-asked a size already given («3×4, to'g'rimi?»), listed the same benefits at every price
   objection, and at 03:36 said «bugun kech bo'ldi». A short note beside the question is followed better than one more
   general rule: known sizes, a REPEATED price objection, night with the working day still ahead.
+- «Rahmat» while the prepared request is not sent: the AI reminds to send it instead of «ertaga olib ketamiz».
+- **Language and script** (`detectReplyLang` with the talk's previous language): «Чилонзор 5» stays Uzbek Cyrillic (it was
+  read as Russian and the customer got no reply), «privet skolko stoit» is Russian. Server-added lines follow the script
+  (`inScript`). `orderComment` drops bare questions («necha kunda tayyor»).
+- Pickup and delivery have no separate fee in the system; an addon such as «Yig'ib olish» is not one.
 - The same estimate is not shown twice: `estimateSaid` ignores the apostrophe kind («so‘m» on screen, «so'm» in the
   calculation) — before, the check never matched.
 
