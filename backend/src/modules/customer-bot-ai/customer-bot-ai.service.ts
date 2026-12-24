@@ -31,6 +31,7 @@ import {
   fallbackReplyLang,
   historyAnswerText,
   judgeCustomerAnswer,
+  openRequestNoted,
   retryInstruction,
   systemPrompt,
 } from './customer-bot-ai-rules';
@@ -266,6 +267,20 @@ export class CustomerBotAiService implements OnModuleInit {
           CUSTOMER_AI_TOTAL_BUDGET_MS - (Date.now() - startedAt) >=
             CUSTOMER_AI_RETRY_MIN_MS;
         if (!canRetry) {
+          const noted =
+            judged.reject === 'claim'
+              ? openRequestNoted(result.data ?? {}, q.facts, replyLang)
+              : null;
+          if (noted) {
+            await this.log(
+              q,
+              'answered',
+              noted.answer,
+              noted.intent,
+              `template: ${detail}`,
+            );
+            return { ...noted, lang: replyLang };
+          }
           await this.log(
             q,
             'rejected',

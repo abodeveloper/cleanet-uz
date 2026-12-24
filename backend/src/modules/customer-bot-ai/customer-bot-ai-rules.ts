@@ -20,6 +20,12 @@ import {
   sameAddonName,
   type ServiceAddon,
 } from '../../common/utils/service-addons.util';
+import {
+  estimateOptionsText,
+  isGuessedVariant,
+  mentionedSqmService,
+  sizesFromText,
+} from './estimate-options';
 import { numbersIn } from '../ai-assistant/analytics/weekly-brief-rules';
 
 /** Model qaytaradigan niyat — tugma shundan tanlanadi. */
@@ -150,6 +156,8 @@ export type CustomerAiOrder = {
    * `null` — aytiladigan vaqt yo'q (taxmin qilinmaydi).
    */
   schedule?: string | null;
+  /** `schedule` vaqti o'tib ketgan — AI uni kelajak deb aytmasin. */
+  late?: boolean;
   /** Tezkor buyurtma (`OrderType.EXPRESS`) — mijoz kartasida ham ko'rinadi. */
   express?: boolean;
   /** Shoshilinch — navbatda birinchi (`is_urgent`); mijoz kartasida ham bor. */
@@ -570,7 +578,9 @@ export function factsText(f: CustomerBotAiFacts): string {
     if (f.customer.openOrders.length === 0) {
       lines.push("Ochiq buyurtma: yo'q");
     } else {
-      lines.push('Ochiq buyurtmalar:');
+      lines.push(
+        "Ochiq BUYURTMALAR (bular so'rov emas — yangi buyurtma so'roviga to'sqinlik qilmaydi):",
+      );
       for (const o of f.customer.openOrders) {
         const pay =
           o.remaining <= 0
@@ -579,7 +589,7 @@ export function factsText(f: CustomerBotAiFacts): string {
               ? `hozircha: ${fmt(o.remaining)} so'm (summa hali yakuniy emas — buyum o'lchanmoqda, to'lov keyin)`
               : `to'lanadi: ${fmt(o.remaining)} so'm${f.canPayOnline ? (ig ? ' — onlayn to‘lash mumkin (intent pay, to‘lov havolasini tizim javob ostiga qo‘shadi — havolani o‘zingiz yozmang)' : ' — onlayn to‘lash mumkin (intent pay, tugma chiqadi)') : ''}`;
         lines.push(
-          `- № ${o.orderNumber}${o.express ? ' (tezkor)' : ''}${o.urgent ? ' (shoshilinch — navbatda birinchi)' : ''} — ${o.status} · buyumlar: ${o.itemCount} ta · ${pay}${o.schedule ? ` · ${o.schedule}` : ''}`,
+          `- № ${o.orderNumber}${o.express ? ' (tezkor)' : ''}${o.urgent ? ' (shoshilinch — navbatda birinchi)' : ''} — ${o.status} · buyumlar: ${o.itemCount} ta · ${pay}${o.schedule ? ` · ${o.schedule}` : ''}${o.late ? " — BU VAQT O'TIB KETGAN" : ''}`,
         );
       }
     }
@@ -795,7 +805,7 @@ export function customerAiSchema(
         type: 'STRING',
         enum: [...serviceIds, 'none'],
         description:
-          "Mijoz o'lcham aytib narx so'rasa — xizmat id; aks holda 'none'.",
+          "Mijoz o'lcham aytgan bo'lsa — xizmat id (turi aytilmagan bo'lsa — shu buyumning istalgan bir turi); aks holda 'none'.",
       },
       widthM: { type: 'NUMBER', description: 'Eni, metr; yo‘q — 0' },
       lengthM: { type: 'NUMBER', description: 'Bo‘yi, metr; yo‘q — 0' },
@@ -1092,7 +1102,7 @@ function priceRules(f: CustomerBotAiFacts): string[] {
     "  • HAR narx yonida XIZMAT NOMI bo'lsin («• Gilam yuvish — 1 m² uchun … so'm»). Nomsiz «1 m² uchun … so'm» YOZMANG — mijoz nimaning narxi ekanini bilmay qoladi.",
     "  • Mijoz buyumni AYTMAGAN bo'lsa («narx qanday?», «qancha turadi?») va XIZMATLAR da bir nechta xizmat bo'lsa — har xizmat ALOHIDA qatorda, nomi va asosiy (standart) narxi bilan, ko'pi bilan 6 qator, so'ng bitta savol: «Nimani yuvdirmoqchisiz?». Bu javobda tarif ham, olib ketib/joyida farqi ham TUSHUNTIRILMAYDI — avval buyumni bilib oling.",
     "  • Mijoz buyumni aytgan bo'lsa — faqat o'sha xizmat, nomi bilan. Bir javobda ko'pi bilan BITTA yangi tushuncha (tarif YOKI olib ketib/joyida); mijoz so'ramagan farqni o'zingizdan qo'shmang.",
-    "  • Narxni faqat katalogdagi birlik narxi bilan ayting. Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring (har xil o'lchamlar — sizes, har biri alohida), summani tizim o'zi qo'shadi. Bir marta ayting: aniq summa buyum o'lchangandan keyin chiqadi (mijoz o'lcham aytgan bo'lsa yozmang — tizim taxmin qo'shadi).",
+    "  • Narxni faqat katalogdagi birlik narxi bilan ayting. Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring (har xil o'lchamlar — sizes, har biri alohida), summani tizim o'zi qo'shadi. Buyumning katalogda bir nechta turi bo'lib («Gilam yuvish (Oddiy)», «(Jun)»…) mijoz TURINI AYTMAGAN bo'lsa ham o'lchamlarni to'ldiring va estimateServiceId ga shu buyumning istalgan bir turini qo'ying: tizim HAR TUR bo'yicha jami summani javob ostiga o'zi yozadi — turlarning narxini sanamang, turni o'zingiz tanlab aytmang, faqat qaysi turi ekanini so'rang. Bir marta ayting: aniq summa buyum o'lchangandan keyin chiqadi (mijoz o'lcham aytgan bo'lsa yozmang — tizim taxmin qo'shadi).",
     '  • Narxni gap ichiga tiqib, vergul bilan sanab chiqmang.',
   ];
   if (tariffs) {
@@ -1177,6 +1187,7 @@ export function systemPrompt(
           "- TEZKOR so'ralsa («shoshilinch», «tezroq kerak», «срочно») — «Tezkor xizmat» qatoridagidek: operator aniqlaydi (intent operator); muddat yoki narx o'ylab topmang.",
         ]),
     "- XIZMAT savoli (buyurtmam qayerda, qachon tayyor, qancha to'layman, to'lamoqchiman) — bu SOTUV emas: aniq javob bering va ishni shu yerda hal qiling, yangi buyurtma taklif qilib bosmang. Holat so'ralsa — buyurtma raqami, holati va vaqtini MA'LUMOT dan ayting (intent orders). To'lamoqchi bo'lsa — qaysi buyurtma va qancha qolganini ayting, onlayn to'lash mumkin bo'lsa intent pay (to'lash tugmasi o'zi chiqadi); summa hali yakuniy bo'lmasa — nega (buyum o'lchanmoqda) va qachon to'lash mumkinligini ayting; onlayn to'lov yo'q bo'lsa — naqd yoki operator orqali. Ochiq buyurtmasi YO'Q bo'lsa — shuni oddiy ayting («Hozir sizda ochiq buyurtma yo'q»); boshqa raqam bilan bergan bo'lishi mumkinligini aytib, operator aniqlashini taklif qiling (intent operator). Buyurtma raqamini so'ramang — boshqa buyurtmalarni ko'ra olmaysiz.",
+    "- Buyurtma vaqti yonida «BU VAQT O'TIB KETGAN» yozilgan bo'lsa — biz KECHIKYAPMIZ: o'sha sanani kelajakdagi vaqt deb AYTMANG. Uzr so'rang, hozirgi holatini ayting, yangi vaqtni operator aniqlab bog'lanishini ayting (intent operator). Kechikish sababini o'ylab topmang.",
     "- Ichki atamalarni aytmang: «tizimda qayd etilgansiz», «yangi mijoz», «MA'LUMOT», «intent», «status» — mijoz tilida, oddiy gapiring.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
     ...salesStyleRules(f),
@@ -1307,6 +1318,17 @@ function normText(s: string): string {
 }
 
 /**
+ * Manzilni solishtirish — tinish belgisiz: mijoz «Chilonzor 7-mavze 12-uy»
+ * yozadi, model esa vergul qo'yadi va manzil kartadan tushib qolardi, javobda
+ * esa «qo'shdim» deyilardi (jonli sinov, 2026-12-25).
+ */
+const looseText = (s: string) =>
+  normText(s)
+    .replace(/[.,;:()\-–—]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
  * Buyurtma qoralamasi — model taklifi, lekin har maydon TEKSHIRILADI:
  * xizmat katalogda va o'sha turda bo'lsin; «bugun/ertaga» mijozning o'z
  * so'zida bo'lsin; manzil mijoz yozgan matnning ichida bo'lsin (model
@@ -1374,7 +1396,7 @@ export function judgeOrderPrefill(
   const addressText =
     addr.length >= 5 &&
     addr.length <= 200 &&
-    normText(customerText).includes(normText(addr))
+    looseText(customerText).includes(looseText(addr))
       ? addr
       : null;
   // TAYYORLIK: istakning o'zi karta emas. Mijoz ochiq so'ragan bo'lsin
@@ -1401,9 +1423,18 @@ export function judgeOrderPrefill(
     offersWorkshop &&
     EXPRESS_WORD_RE.test(customerText);
   const comment = orderComment(customerText);
+  // «Oddiy» ni mijoz aytmagan — turi operatorda aniqlanadi (izohda gapi bor).
+  const said = serviceIds.filter(
+    (id) =>
+      !isGuessedVariant(
+        facts.services.find((s) => s.id === id)!,
+        facts.services,
+        customerText,
+      ),
+  );
   return {
     mode,
-    serviceIds,
+    serviceIds: said,
     when,
     addressText,
     comment: express
@@ -1416,7 +1447,7 @@ export function judgeOrderPrefill(
   function addonPicks() {
     const names = groundedAddonNames(raw, facts.services, customerText);
     return facts.services
-      .filter((s) => serviceIds.includes(s.id))
+      .filter((s) => said.includes(s.id))
       .flatMap((s) =>
         offeredAddons(s)
           .filter((a) => names.includes(a.name))
@@ -1560,7 +1591,11 @@ export function estimateTotal(
     return {
       serviceId: s!.id,
       serviceName: [
-        express ? `${s!.name} (tezkor)` : s!.name,
+        express
+          ? `${s!.name} (tezkor)`
+          : raw.orderType === 'express' && !onSite
+            ? `${s!.name} (standart narxda)`
+            : s!.name,
         ...addons.map((a) => a.name),
       ].join(' + '),
       unitType: s!.unitType,
@@ -1638,6 +1673,7 @@ export type CustomerAiRejectReason =
   | 'claim'
   | 'assurance'
   | 'open_request'
+  | 'no_request'
   | 'unnamed_price';
 
 export type CustomerAiJudgement =
@@ -1779,7 +1815,7 @@ export function derivedCustomerNumbers(customerText: string): string[] {
 /**
  * Javob YOZUVI kutilganiga mosmi: rus va o'zbek kirili — asosan kirill,
  * o'zbek lotini — asosan lotin. Til (rus ↔ o'zbek kirill) model ishi,
- * bu yerda faqat aniq xato — boshqa yozuv — ushlanadi.
+ * aralashtirilsa — faqat harflaridan aniq bo'lsa ushlanadi.
  */
 function scriptMatches(answer: string, lang: ReplyLang): boolean {
   // Bitta so'z ichida ikki yozuv («tumanда») — model xatosi, jonli sinovda
@@ -1788,7 +1824,14 @@ function scriptMatches(answer: string, lang: ReplyLang): boolean {
   const cyr = (answer.match(/[а-яёўқғҳ]/gi) ?? []).length;
   const lat = (answer.match(/[a-z]/gi) ?? []).length;
   if (cyr + lat < 8) return true;
-  return lang === 'uz-latn' ? lat >= cyr : cyr >= lat;
+  if (lang === 'uz-latn') return lat >= cyr;
+  // Rus mijozga o'zbek kirillida javob ketgan (jonli sinov, 2026-12-25) —
+  // faqat ANIQ belgi: bir tilning harfi bor, ikkinchisiniki yo'q.
+  const uz = UZ_CYRL_LETTERS.test(answer);
+  const ru = RU_LETTERS.test(answer);
+  if (lang === 'ru' && uz && !ru) return false;
+  if (lang === 'uz-cyrl' && ru && !uz) return false;
+  return cyr >= lat;
 }
 
 /** Javobda maydon bo'lib turgan sonlar: «12 m²», «7,5 м²», «12 kv.m». */
@@ -1893,24 +1936,93 @@ export function judgeCustomerAnswer(
   ) {
     return { reject: 'open_request', detail: answer.slice(0, 200) };
   }
+  // Ochiq BUYURTMANI so'rov deb o'ylab, yangisini rad etadi — ostida esa karta
+  // chiqadi (jonli sinov, 2026-12-25). Instagram'da murojaat doim ochiq.
+  if (
+    facts.channel !== 'instagram' &&
+    !facts.customer?.hasOpenRequest &&
+    (HAS_REQUEST_RE.test(answer) || (!!order && PASSED_ON_RE.test(answer)))
+  ) {
+    return { reject: 'no_request', detail: answer.slice(0, 200) };
+  }
   // Karta chiqmaydi-yu, matn «tayyorladim, tekshirib yuboring» desa — yolg'on.
   if (!order && intent === 'order' && PREPARED_RE.test(answer)) {
     return { reject: 'order_text', detail: answer.slice(0, 200) };
   }
+  const priced = priceOf(raw, facts, question, customerText, priorAnswers, {
+    answer,
+    ru: replyLang === 'ru',
+  });
   return {
     reply: {
-      answer,
-      intent,
-      estimate: notRepeated(
-        groundedEstimate(
-          estimateTotal(raw, facts.services, customerText),
-          customerText,
-          question,
-        ),
-        priorAnswers,
-      ),
+      answer: priced.options ? `${answer}\n\n${priced.options}` : answer,
+      // Narx aytildi — keyingi qadam buyurtma: «Buyurtma berish» tugmasi va
+      // murojaat (`leadNeedOf`). Ochiq so'rovi bor mijozda o'zgarmaydi.
+      intent:
+        priced.options &&
+        intent === 'answer' &&
+        facts.orderingEnabled &&
+        !facts.customer?.hasOpenRequest
+          ? 'order'
+          : intent,
+      estimate: priced.estimate,
       order,
     },
+  };
+}
+
+/**
+ * Narx hisobi: mijoz turini aytgan (yoki turi bitta) — bitta summa; aytmagan —
+ * har tur bo'yicha (`estimate-options.ts`). Bir xil hisob takrorlanmaydi.
+ */
+function priceOf(
+  raw: RawCustomerAiReply,
+  facts: CustomerBotAiFacts,
+  question: string,
+  customerText: string,
+  priorAnswers: string,
+  o: { answer: string; ru: boolean },
+): { estimate: CustomerAiEstimate | null; options: string | null } {
+  const { services } = facts;
+  const total = (r: RawCustomerAiReply) =>
+    groundedEstimate(
+      estimateTotal(r, services, customerText),
+      customerText,
+      question,
+    );
+  const byId = (id: unknown) => services.find((s) => s.id === id) ?? null;
+  let service = byId(raw.estimateServiceId);
+  let e = total(raw);
+  if (!e && customerSizes(question).length) {
+    // Model hisobni bo'sh qoldirgan — mijoz esa o'lchamni hozir aytdi.
+    service ??= mentionedSqmService(services, customerText);
+    const sizes = sizesFromText(question);
+    if (service?.unitType === 'sq_meter' && sizes) {
+      e = total({ ...raw, estimateServiceId: service.id, sizes });
+    }
+  }
+  if (!e || !service) return { estimate: null, options: null };
+  if (
+    e.unitType !== 'sq_meter' ||
+    groundedAddonNames(raw, services, customerText).length ||
+    !isGuessedVariant(service, services, customerText)
+  ) {
+    return { estimate: notRepeated(e, priorAnswers), options: null };
+  }
+  const locale = o.ru ? 'ru' : 'uz';
+  const area = estimateCalc(e, locale).split(` × ${fmt(e.unitPrice)}`)[0];
+  if (priorAnswers.includes(`${area} — `)) {
+    return { estimate: null, options: null };
+  }
+  return {
+    estimate: null,
+    options: estimateOptionsText(e, service, services, {
+      locale,
+      area,
+      express: raw.orderType === 'express',
+      money: fmt,
+      note: !/o['‘’`]?lchan|замер|ўлчан/i.test(o.answer),
+    }),
   };
 }
 
@@ -2006,6 +2118,11 @@ function withoutStatusNames(answer: string, facts: CustomerBotAiFacts): string {
 
 const OPEN_REQUEST_RESEND_RE =
   /«Yuborish»|«Отправить»|yuboring\b|yuborsangiz|qayta\s+yubor|юборинг|юборсангиз|отправьте|отправите/i;
+
+const HAS_REQUEST_RE =
+  /ochiq\s+so['‘’`]?rov\w*\s+(bor|mavjud)|yangi(si|\s+so['‘’`]?rov)\w*\s+ochmay|очиқ\s+сўров[а-яёўқғҳ]*\s+бор|янгисини\s+очмай|уже\s+есть\s+(открыт[а-яё]*\s+)?заявк|нов(ую|ой)\s+(заявку\s+)?не\s+(откры|созда)/i;
+const PASSED_ON_RE =
+  /operatorga\s+(yetkazdim|yubordim)|операторга\s+(етказдим|юбордим)|передал[аи]?\s+оператору/i;
 
 const PREPARED_RE =
   /tayyorla(dim|b\s*qo|nd)|tekshirib\s*yubor|тайёрла(дим|нд)|текшириб\s*юбор|подготов|проверьте\s+и\s+отправ/i;
@@ -2112,6 +2229,9 @@ export function retryInstruction(
   if (reject === 'open_request') {
     return `${head} Mijozda ochiq so'rov BOR — yangisi ochilmaydi, karta va «Yuborish» tugmasi YO'Q: «yuboring» demang, savol bermang. Qo'shimcha ma'lumotni «operatorga yetkazdim, qo'ng'iroqda hisobga oladi» deng; qachon qo'ng'iroq qilishini MA'LUMOT dagi holat va ish vaqtidan ayting.]`;
   }
+  if (reject === 'no_request') {
+    return `${head} Mijozda ochiq SO'ROV YO'Q — bor bo'lsa ham bu BUYURTMA, u yangi so'rovga to'sqinlik qilmaydi. «Ochiq so'rovingiz bor», «yangisini ochmaymiz», «operatorga yetkazdim» DEMANG. Tafsilot yetarli bo'lsa — «So'rovingizni tayyorladim — tekshirib yuboring».]`;
+  }
   if (reject === 'unnamed_price') {
     return `${head} Narx bor, lekin QAYSI xizmatning narxi ekani yo'q. Har narx yonida xizmat nomini yozing («• Gilam yuvish — 1 m² uchun … so'm»); mijoz buyumni aytmagan bo'lsa — xizmatlar ro'yxati va «Nimani yuvdirmoqchisiz?».]`;
   }
@@ -2119,6 +2239,27 @@ export function retryInstruction(
     return `${head} Havola yozmang — tugmalarni tizim qo'yadi. Havolasiz qayta yozing.]`;
   }
   return `${head} Javob bo'sh — mijozga qisqa javob yozing.]`;
+}
+
+/**
+ * Ochiq so'rovi bor mijoz o'zgarish aytdi («manzil o'zgardi»), model esa ikki
+ * marta ham «o'zgartirdim» dedi: mijozga «javob bera olmadim» emas, ROST gap —
+ * xabarni bot shu niyat bilan (`order`) operatorga yetkazadi.
+ */
+export function openRequestNoted(
+  raw: RawCustomerAiReply,
+  facts: CustomerBotAiFacts,
+  lang: ReplyLang,
+): CustomerAiReply | null {
+  if (!facts.customer?.hasOpenRequest || raw.intent !== 'order') return null;
+  const answer = {
+    'uz-latn':
+      'Tushunarli. Aytganingizni operatorga yetkazdim — u qo‘ng‘iroq qilganda hisobga oladi.',
+    'uz-cyrl':
+      'Тушунарли. Айтганингизни операторга етказдим — у қўнғироқ қилганда ҳисобга олади.',
+    ru: 'Понятно. Передал это оператору — он учтёт, когда позвонит вам.',
+  }[lang];
+  return { answer, intent: 'order', estimate: null, order: null };
 }
 
 /** Qayta yozdirishga arziydigan sabablar — hammasi model xatosi. */
@@ -2132,6 +2273,7 @@ export const CUSTOMER_AI_RETRYABLE: readonly CustomerAiRejectReason[] = [
   'claim',
   'assurance',
   'open_request',
+  'no_request',
   'unnamed_price',
 ];
 

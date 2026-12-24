@@ -522,6 +522,33 @@ export function customerScheduleFact(
   return null;
 }
 
+/**
+ * `customerScheduleFact` ko'rsatgan vaqt o'tib ketganmi — tartibi bilan BIR
+ * (tashrif → olib ketish → yetkazish → tayyor muddati). Kartadagi matn
+ * o'zgarmaydi, faqat AI bilishi kerak: «17-dekabr tayyor bo'ladi» 25-dekabrda
+ * aytilgan (jonli sinov, 2026-12-25).
+ */
+export function customerScheduleLate(order: Order, now = new Date()): boolean {
+  if (order.status === OrderLifecycleStatus.COMPLETED) return false;
+  const past = (d: Date | null | undefined) =>
+    !!d && new Date(d).getTime() < now.getTime();
+  const onSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+  if (onSite && order.onSiteScheduledAt) return past(order.onSiteScheduledAt);
+  const deadline = (leg: 'pickup' | 'delivery') =>
+    windowDeadline(orderWindow(order, leg));
+  const pickup =
+    !onSite &&
+    order.pickupMode !== OrderLogisticsMode.CUSTOMER &&
+    !order.pickedUpAt &&
+    !order.pickupInVanAt
+      ? deadline('pickup')
+      : null;
+  if (pickup) return past(pickup);
+  const delivery = deadline('delivery');
+  if (delivery) return past(delivery);
+  return !order.readyAt && past(order.promisedAt);
+}
+
 function scheduleLine(order: Order): string | null {
   const f = customerScheduleFact(order);
   return f ? fact(f[0], f[1]) : null;

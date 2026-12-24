@@ -319,6 +319,9 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
+/** Parallel bo'laklar bir-birining suhbatini o'chirmasin. */
+const RUN = `__eval_${process.pid}_`;
+
 function arg(name: string): string | null {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? (process.argv[i + 1] ?? null) : null;
@@ -396,7 +399,7 @@ async function main() {
       const bridge = app.get(CustomerBotAiBridge);
       for (const [n, sc] of SCENARIOS.entries()) {
         if (only && !only.split(',').includes(sc.name)) continue;
-        const chatId = `__eval_ig_${Date.now()}_${n}`;
+        const chatId = `${RUN}ig_${Date.now()}_${n}`;
         const customer = sc.linked ? customers[sc.linked] : null;
         log(
           `\n━━━ [Instagram] ${sc.name} ${customer ? '(mijoz)' : '(yangi odam)'}`,
@@ -479,7 +482,7 @@ async function main() {
     for (const [n, sc] of SCENARIOS.entries()) {
       if (arg('channel') === 'instagram') break;
       if (only && !only.split(',').includes(sc.name)) continue;
-      const chatId = `__eval_${Date.now()}_${n}`;
+      const chatId = `${RUN}${Date.now()}_${n}`;
       if (sc.linked && !customers[sc.linked]) {
         log(`\n━━━ ${sc.name} — o'tkazib yuborildi (mos mijoz yo'q)`);
         continue;
@@ -544,13 +547,16 @@ async function main() {
     }
   } finally {
     await ds.query(
-      `DELETE FROM customer_bot_ai_messages WHERE chat_id LIKE '__eval_%'`,
+      `DELETE FROM customer_bot_ai_messages WHERE chat_id LIKE $1`,
+      [`${RUN}%`],
     );
     await ds.query(
-      `DELETE FROM telegram_chat_messages WHERE chat_id LIKE '__eval_%'`,
+      `DELETE FROM telegram_chat_messages WHERE chat_id LIKE $1`,
+      [`${RUN}%`],
     );
     await ds.query(
-      `DELETE FROM customer_order_requests WHERE chat_id LIKE '__eval_%'`,
+      `DELETE FROM customer_order_requests WHERE chat_id LIKE $1`,
+      [`${RUN}%`],
     );
     await app.close();
   }
