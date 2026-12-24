@@ -17,6 +17,7 @@ import {
 import { AssistantActionUseService } from './assistant-action-use.service';
 import { AssistantActionService } from './assistant-action.service';
 import { AssistantCustomerFinderService } from './assistant-customer-finder.service';
+import { AssistantScheduleActionsService } from './assistant-schedule-actions.service';
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
 import {
   isActionRequest,
@@ -38,6 +39,8 @@ describe('AI yordamchi amallari', () => {
     cancelOrder: jest.fn(),
   };
   const intake = { assignDriver: jest.fn() };
+  const delivery = { assignDeliveryDriver: jest.fn() };
+  const onSite = { assignOnSiteWasher: jest.fn() };
   const followUps = {
     scheduleSalesCall: jest.fn(),
     handleOperatorCall: jest.fn(),
@@ -154,7 +157,6 @@ describe('AI yordamchi amallari', () => {
     llm as never,
     permissions as never,
     orders as never,
-    intake as never,
     followUps as never,
     watches as never,
     reminders as never,
@@ -164,6 +166,13 @@ describe('AI yordamchi amallari', () => {
     notifications as never,
     money as never,
     orderActions as never,
+    new AssistantScheduleActionsService(
+      orderRepo as never,
+      orders as never,
+      intake as never,
+      delivery as never,
+      onSite as never,
+    ),
     orderRepo as never,
     userRepo as never,
     new AssistantCustomerFinderService(customerRepo as never),
@@ -1084,6 +1093,10 @@ describe('AI yordamchi amallari', () => {
   it('haydovchi biriktirish: nearest_free kandidatidan modelsiz karta', async () => {
     const DRIVER_ID = '44444444-4444-4444-4444-444444444444';
     llm.generateJson.mockRejectedValue(new Error('429 quota'));
+    userRepo.findOne.mockResolvedValue({
+      id: DRIVER_ID,
+      role: UserRole.DRIVER,
+    });
     qb.getMany.mockResolvedValue([{ id: ORDER_ID, orderNumber: 452 }]);
     orderRepo.findOne.mockResolvedValue({
       ...order,
@@ -1119,6 +1132,52 @@ describe('AI yordamchi amallari', () => {
       { driverId: DRIVER_ID },
       admin,
     );
+  });
+
+  it('tayyor buyurtmada haydovchi YETKAZISHGA, joyida yuvishda — yuvuvchi', async () => {
+    const WHO = '44444444-4444-4444-4444-444444444444';
+    llm.generateJson.mockRejectedValue(new Error('429 quota'));
+    qb.getMany.mockResolvedValue([{ id: ORDER_ID, orderNumber: 452 }]);
+    const run = async (o: object, role: UserRole) => {
+      orderRepo.findOne.mockResolvedValue({ ...order, ...o });
+      userRepo.findOne.mockResolvedValue({ id: WHO, role });
+      const { proposals, rejected } = await service.propose({
+        message: '#452 ga Alini biriktir',
+        user: admin,
+        llm: {} as never,
+        history: [],
+        toolResults: [
+          {
+            name: 'nearest_free_drivers',
+            ok: true,
+            summary: '',
+            drivers: [{ id: WHO, name: 'Ali' }],
+          },
+        ],
+      });
+      if (proposals[0]) await service.confirm(proposals[0].token, admin);
+      return rejected[0];
+    };
+    await run({ status: OrderLifecycleStatus.IN_STORAGE }, UserRole.DRIVER);
+    expect(delivery.assignDeliveryDriver).toHaveBeenCalledWith(
+      ORDER_ID,
+      { deliveryDriverId: WHO },
+      admin,
+    );
+    const visit = {
+      status: OrderLifecycleStatus.PENDING,
+      fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+    };
+    expect(await run(visit, UserRole.DRIVER)).toContain('joyida yuvuvchi');
+    await run(visit, UserRole.ON_SITE_WASHER);
+    expect(onSite.assignOnSiteWasher).toHaveBeenCalledWith(
+      ORDER_ID,
+      { onSiteWasherId: WHO },
+      admin,
+    );
+    expect(
+      await run({ status: OrderLifecycleStatus.WASHING }, UserRole.DRIVER),
+    ).toContain('hali tayyor emas');
   });
 
   describe('aniq so‘rov — modelsiz (`proposeExplicit`)', () => {

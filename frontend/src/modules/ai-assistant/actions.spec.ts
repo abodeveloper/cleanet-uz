@@ -7,6 +7,7 @@ import {
   isActionExpired,
   type AssistantActionProposal,
 } from './actions';
+import { REMINDER_REPEATS } from './alerts';
 import { uzLatn } from '@/i18n/locales/uz-latn';
 
 const t = (key: string, params?: Record<string, string | number>) => {
@@ -32,6 +33,41 @@ const urgent: AssistantActionProposal = {
  * tugma bosilganda (`confirmAction`) bajariladi.
  */
 describe('AI yordamchi tasdiq kartasi', () => {
+  // Tarjima kaliti noto'g'ri bo'limga tushsa `check:i18n` jim qoladi, ekranda esa kod chiqadi.
+  it('vaqt, haydovchi, hisobot va eslatma kartalarida xom kalit chiqmaydi', () => {
+    const window = { at: '2026-12-26T10:00:00Z', end: null, kind: 'exact' as const };
+    const base = { token: 'x', expiresAt: '2099-01-01T00:00:00Z' };
+    const order = { orderId: 'o', orderNumber: 12 };
+    const due = { text: 'Kassa', dueAt: window.at };
+    const cards = [
+      ...(['pickup', 'delivery', 'visit'] as const).flatMap((leg) => [
+        {
+          ...base,
+          type: 'reschedule_order',
+          params: { ...order, customerName: 'Ali', leg, window, before: leg === 'visit' ? null : window },
+        },
+        { ...base, type: 'assign_driver', params: { ...order, driverId: 'd', driverName: 'B', leg } },
+      ]),
+      ...REMINDER_REPEATS.map((repeat) => ({
+        ...base,
+        type: 'remind_me',
+        params: { ...due, repeat, moveId: 'm' },
+      })),
+      { ...base, type: 'remind_me', params: { ...due, forName: 'Umid' } },
+      { ...base, type: 'remind_me', params: { ...due, report: 'day_result' } },
+      {
+        ...base,
+        type: 'watch_order',
+        params: { ...order, kind: 'reaches', target: 'packaged', minutes: 30, stage: 'washing' },
+      },
+    ] as AssistantActionProposal[];
+    const text = cards.flatMap((c) => {
+      const { title, lines } = actionCardText(c, t, (x) => x);
+      return [title, ...lines];
+    });
+    expect(text.filter((x) => /[a-z]\.[a-z]+[._]/i.test(x))).toEqual([]);
+  });
+
   it('shoshilinch kartasi raqam va sabab bilan', () => {
     expect(actionCardText(urgent, t, (s) => s)).toEqual({
       title: '№\u00a0452 buyurtmani shoshilinch qilish',

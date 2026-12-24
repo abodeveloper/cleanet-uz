@@ -22,7 +22,8 @@ Money actions exist since 2026-12-07, off by default per company — rules in
 | `health-checks.md` | New or changed `business_health` check, thresholds, finding text |
 | `tool-calling.md` | New tool, prompt/model change, question-type detection, eval, drill-down |
 | `chat-answers-and-ui.md` | Tables, charts, OpenUI block, streaming, threads, error notices, `/assistant` page |
-| `actions-alerts.md` | New AI action, watches, reminders, metric watches, «Eslatmalar» list |
+| `actions-alerts.md` | New AI action, moving an order's time, watches, metric watches |
+| `reminders-reports.md` | Repeating reminders, reports by schedule, reminder for a colleague, «Eslatmalar» list |
 
 Short path-scoped reminder that Claude Code loads on its own: `.claude/rules/ai-knowledge.md`.
 Codex does not load it — read it when you touch enums, routes or sidebar items.

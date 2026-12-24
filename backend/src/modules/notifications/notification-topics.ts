@@ -552,6 +552,18 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Operator yetkazish vaqtini o'zgartirganda",
       },
       {
+        id: 'pickup_rescheduled',
+        text: "Olib kelish vaqti o'zgardi",
+        who: 'Tayinlangan haydovchi',
+        when: "Operator olib kelish vaqtini o'zgartirganda",
+      },
+      {
+        id: 'on_site_rescheduled',
+        text: "Tashrif vaqti o'zgardi",
+        who: 'Tayinlangan joyida yuvuvchi',
+        when: "Operator tashrif vaqtini o'zgartirganda",
+      },
+      {
         id: 'delivery_reminder',
         text: 'Yetkazish vaqti yaqinlashdi (qancha qolgani bilan)',
         who: 'Haydovchi va operator',
@@ -1770,6 +1782,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
 
   delivery_driver_assigned: 'delivery',
   delivery_rescheduled: 'delivery',
+  pickup_rescheduled: 'delivery',
+  on_site_rescheduled: 'delivery',
   delivery_reminder: 'delivery',
   delivery_completed: 'delivery',
   returned_from_delivery: 'delivery',

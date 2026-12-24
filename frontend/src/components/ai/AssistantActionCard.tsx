@@ -51,6 +51,7 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   watch_order: Eye,
   schedule_call: CalendarClock,
   assign_driver: Truck,
+  reschedule_order: CalendarClock,
   add_order_note: NotebookPen,
   remind_me: AlarmClock,
   message_staff: MessageSquare,

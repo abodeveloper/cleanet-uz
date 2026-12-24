@@ -65,6 +65,8 @@ const TYPE_EMOJI: Record<string, string> = {
   // Yetkazish
   delivery_driver_assigned: '🚚',
   delivery_rescheduled: '📅',
+  pickup_rescheduled: '📅',
+  on_site_rescheduled: '📅',
   delivery_reminder: '⏰',
   delivery_completed: '✅',
   returned_from_delivery: '↩️',

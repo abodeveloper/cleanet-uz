@@ -54,6 +54,14 @@ describe('o‘zi keladigan hisobot', () => {
       { report: 'day_result', repeat: 'daily', time: '19:00' },
     ],
     [
+      'пришли завтра в 8:00 мои задачи',
+      { report: 'my_tasks', time: '08:00', dayOffset: 1 },
+    ],
+    [
+      'эртага 8:00 да ишларимни юбор',
+      { report: 'my_tasks', time: '08:00', dayOffset: 1 },
+    ],
+    [
       'ertaga soat 8 da ishlarimni yubor',
       { report: 'my_tasks', time: '08:00', dayOffset: 1 },
     ],

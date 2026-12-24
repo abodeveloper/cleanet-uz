@@ -1018,6 +1018,26 @@ export class NotificationRouterService {
           : formatOrderWindow(order, 'pickup');
         if (!when) break;
         const first = changed.from == null || changed.from === '';
+        // Boradigan odam ham bilsin: yetkazishda xabar bor edi, olib kelish va
+        // tashrifda yo'q — haydovchi eski vaqtga borardi (2026-12-24).
+        const goes = onSite ? order.onSiteWasherId : order.driverId;
+        if (goes && goes !== event.performedById) {
+          const msg = onSite ? 'on_site_rescheduled' : 'pickup_rescheduled';
+          this.add(result, goes, {
+            category: NotificationCategory.TASK,
+            type: msg,
+            title: `${onSite ? 'Tashrif' : 'Olib kelish'} vaqti o'zgardi — № ${n}`,
+            body: facts(`Yangi vaqt: ${when}`, `O'zgartirgan: ${who}`),
+            data: data(msg, {
+              scheduledAt:
+                (onSite
+                  ? order.onSiteScheduledAt
+                  : order.pickupScheduledAt
+                )?.toISOString() ?? null,
+              ...(onSite ? {} : windowWire(orderWindow(order, 'pickup'))),
+            }),
+          });
+        }
         await this.notifyCustomer(
           result,
           order,

@@ -1,6 +1,6 @@
 import { UserRole } from '../../../common/enums';
 import { foldText } from './action-text.util';
-import { parseWhen, type SpokenWhen } from './action-when';
+import { parseWhen, readEither, type SpokenWhen } from './action-when';
 import {
   daysToMonthDay,
   parseRepeat,
@@ -133,13 +133,9 @@ export function parseReportRequest(
     const spoken = parseRepeat(text);
     // «Ertangi rejani» dagi «ertangi» — mavzu, vaqt emas.
     const rest = spoken.rest.replace(/ertangi\S*|завтрашн\S*/giu, ' ');
-    return { spoken, when: parseWhen(rest, now).when };
+    return { spoken, ...parseWhen(rest, now) };
   };
-  const reads = [read(folded), read(lower)];
-  const { spoken, when } =
-    reads.find((r) => r.spoken.repeat || r.spoken.unsupported) ??
-    reads.find((r) => r.when) ??
-    reads[0];
+  const { spoken, when } = readEither(message, read);
   const report = KIND_WORDS.find(([re]) => has(re))?.[1] ?? null;
   if (spoken.unsupported) {
     return report ? { report, unsupportedRepeat: true } : null;

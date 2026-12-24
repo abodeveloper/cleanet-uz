@@ -15,6 +15,10 @@ import { formatRemaining } from '@/modules/notifications/lib/notification-format
  * (ekrandagi bilan bir xil huquq va jurnal). Matn shu yerda — UI faqat
  * uslub qo‘yadi, aks holda web va mobil kartasi boshqacha gapirardi.
  */
+/** Backend `OrderLeg`: ish qaysi bosqichga tegishli. */
+export type OrderLeg = 'pickup' | 'delivery' | 'visit';
+type AgreedWindow = { at: string; end: string | null; kind: TimeWindowKind };
+
 export type AssistantActionProposal =
   | {
       token: string;
@@ -103,6 +107,7 @@ export type AssistantActionProposal =
         orderNumber: number;
         driverId: string;
         driverName: string;
+        leg?: OrderLeg;
       };
       expiresAt: string;
     }
@@ -110,6 +115,19 @@ export type AssistantActionProposal =
       token: string;
       type: 'add_order_note';
       params: { orderId: string; orderNumber: number; note: string };
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'reschedule_order';
+      params: {
+        orderId: string;
+        orderNumber: number;
+        customerName: string | null;
+        leg: OrderLeg;
+        window: AgreedWindow;
+        before: AgreedWindow | null;
+      };
       expiresAt: string;
     }
   | {
@@ -257,6 +275,13 @@ export type AssistantActionResult =
       type: 'assign_driver';
       orderNumber: number;
       driverName: string;
+    }
+  | {
+      ok: true;
+      type: 'reschedule_order';
+      orderNumber: number;
+      leg: OrderLeg;
+      window: AgreedWindow;
     }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
   | {
@@ -406,7 +431,26 @@ export function actionCardText(
   if (a.type === 'assign_driver') {
     return {
       title: t('assistant.actions.assignDriver.title', { n: a.params.orderNumber }),
-      lines: [t('assistant.actions.assignDriver.driver', { name: a.params.driverName })],
+      lines: [
+        t(`assistant.actions.assignDriver.${a.params.leg ?? 'pickup'}`, {
+          name: a.params.driverName,
+        }),
+      ],
+    };
+  }
+  if (a.type === 'reschedule_order') {
+    const p = a.params;
+    const k = 'assistant.actions.reschedule';
+    return {
+      title: t(`${k}.title_${p.leg}`, { n: p.orderNumber }),
+      lines: [
+        p.customerName ? t(`${k}.customer`, { name: p.customerName }) : null,
+        t(`${k}.new`, { when: describeTimeWindow(t, p.window) ?? '' }),
+        p.before
+          ? t(`${k}.old`, { when: describeTimeWindow(t, p.before) ?? '' })
+          : t(`${k}.none`),
+        t(`${k}.told`),
+      ].filter((x): x is string => Boolean(x)),
     };
   }
   if (a.type === 'add_order_note') {
@@ -615,6 +659,12 @@ export function actionResultText(
           n: r.orderNumber,
           when: formatDateTime(r.dueAt),
         });
+  }
+  if (r.type === 'reschedule_order') {
+    return t('assistant.actions.reschedule.done', {
+      n: r.orderNumber,
+      when: describeTimeWindow(t, r.window) ?? '',
+    });
   }
   if (r.type === 'assign_driver') {
     return t('assistant.actions.assignDriver.done', {

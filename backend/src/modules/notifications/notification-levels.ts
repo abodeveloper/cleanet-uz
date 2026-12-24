@@ -101,6 +101,8 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   on_site_completed: 'routine',
   delivery_driver_assigned: 'routine',
   delivery_rescheduled: 'routine',
+  pickup_rescheduled: 'routine',
+  on_site_rescheduled: 'routine',
   delivery_completed: 'routine',
   dispatch_staff_handed: 'routine',
   dispatch_driver_received: 'routine',
