@@ -65,3 +65,11 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - **A report's period follows its time** (`periodOf`): evening — today, morning — yesterday, weekly — the last 7 days,
   monthly — last month. «Har dushanba ertalab» used to send the zeros of the day that had just begun.
 - `day_plan` for a driver and on-site washer shows only their own stops.
+
+## Order talk (fifth test, the same night)
+- «Yangi zakaz» alone starts the talk. The name is asked ONCE: an address written instead of it used to be ignored and
+  the question went round in circles; now the card says the name is missing.
+- «Bugun kech 7 da» is 19:00; «divan yuvdirmoqchi uyida» is on-site; «bekor qil kerakmas» after a card stops the talk.
+- «Xuddi oldingidek» takes the items of the customer's last order (`lastItemsOf`), written in the note, not priced.
+- **Recording a complaint** (`open_complaint`, `parseComplaintOpen`): office roles; the order number or a customer with one
+  order, otherwise the card asks. It calls the screen's own `openFromStaff` (`manual`), so the owner is notified as usual.

@@ -37,6 +37,8 @@ import {
 } from './office-report-rules';
 import { LEG_UZ, parseReschedule, type OrderLeg } from './schedule-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
+import type { RatingReason } from '../../../common/settings/customer-bot';
+import { parseComplaintOpen } from './complaint-open-rules';
 import { isCustomerMessage } from './customer-message-rules';
 import {
   GROUP_UZ,
@@ -87,6 +89,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'reschedule_order',
   'change_order',
   'close_complaint',
+  'open_complaint',
   'lead_outcome',
   'decide_request',
   'mark_absent',
@@ -227,6 +230,8 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
   change_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Shikoyatni yopish — `POST quality-complaints/:id/resolve` rollari.
   close_complaint: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  // «Shikoyatni qayd etish» — faqat ofis (`staffOrder`, `manual`).
+  open_complaint: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Chiqim va kechishga qaror. Kim nimani hal qilishi — so'rovlar ro'yxatining
   // o'zida (`EXPENSE_APPROVE`, pulni ushlab turgan odam, rahbar yoki kassir).
   decide_request: [
@@ -315,6 +320,7 @@ export function isActionRequest(message: string): boolean {
     parseApproval(message) !== null ||
     parseMetricWatch(message) !== null ||
     isCustomerMessage(message) ||
+    parseComplaintOpen(message) !== null ||
     parseStaffBroadcast(message) !== null ||
     parseAbsence(message) !== null ||
     isLeadAssign(message) ||
@@ -490,6 +496,24 @@ export type MessageGroupParams = {
   /** Karta chiqqan paytdagi son; oluvchilar bosilganda qayta olinadi. */
   count: number;
   text: string;
+};
+
+export type OpenComplaintParams = {
+  orderId: string;
+  orderNumber: number;
+  customerName: string | null;
+  reason: RatingReason;
+  note: string;
+};
+
+/** `RATING_REASONS` nomlari — modelga ichki kod ko'rinmasin. */
+export const COMPLAINT_REASON_UZ: Record<RatingReason, string> = {
+  late: 'kechikish',
+  stain: 'dog‘ yoki hid ketmagan',
+  damaged: 'shikastlangan',
+  service: 'xizmat va muomala',
+  price: 'narx',
+  other: 'boshqa',
 };
 
 export type MessageStaffParams = {
@@ -687,6 +711,12 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'open_complaint';
+      params: OpenComplaintParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'lead_outcome';
       params: LeadOutcomeParams;
       expiresAt: string;
@@ -823,6 +853,7 @@ export type AssistantActionResult =
       orderType?: 'standard' | 'express';
     }
   | { ok: true; type: 'close_complaint'; orderNumber: number }
+  | { ok: true; type: 'open_complaint'; orderNumber: number }
   | {
       ok: true;
       type: 'decide_request';
@@ -981,6 +1012,8 @@ export function describeResultUz(r: AssistantActionResult): string {
         : r.result === 'declined'
           ? `${r.name}: voz kechdi deb yozildi`
           : `${r.name}: javob bermadi deb yozildi`;
+    case 'open_complaint':
+      return `№ ${r.orderNumber} bo‘yicha shikoyat qayd etildi`;
     case 'close_complaint':
       return `№ ${r.orderNumber} shikoyati yopildi`;
     case 'add_order_note':
@@ -1285,6 +1318,9 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     return p.result === 'declined'
       ? `${p.name} murojaatini yopish: voz kechdi, sababi: ${DECLINE_REASON_UZ[p.declineReason!]}${told}`
       : `${p.name} murojaati: javob bermadi, ${p.attempt}-urinish${p.closes ? '. Bu oxirgi urinish, murojaat yopiladi' : ''}${told}`;
+  }
+  if (a.type === 'open_complaint') {
+    return `Shikoyatni qayd etish: № ${a.params.orderNumber}${a.params.customerName ? ` (${a.params.customerName})` : ''}, sababi «${COMPLAINT_REASON_UZ[a.params.reason]}», izoh «${a.params.note}»`;
   }
   if (a.type === 'close_complaint') {
     const p = a.params;

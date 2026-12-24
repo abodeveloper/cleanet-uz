@@ -79,6 +79,13 @@ const RULES: Array<[RegExp, string | ((...m: string[]) => string)]> = [
       return n ? `soat ${n} ` : _m;
     },
   ],
+  // «Bugun kech 7 da», «kech soat 8 larda» — kechqurun.
+  [
+    u(
+      `${L}(?:kech|oqshom|shom)(?=\\s+(?:soat\\s*)?\\d{1,2}(?::\\d{2})?\\s*(?:da|larda|lar|ga)${R})`,
+    ),
+    'kechqurun',
+  ],
   // «Tushda 1 da», «kechki 7 larda» — kun qismidan keyingi son ham soat.
   [
     u(`${L}(${PART_WORD})\\s+(\\d{1,2})(?=\\s*(?:da|larda|lar|ga)${R})`),

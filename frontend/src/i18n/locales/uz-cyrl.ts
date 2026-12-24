@@ -18930,6 +18930,12 @@ export const uzCyrl: TranslationSchema = {
         done_callback: '{{name}}: қайта қўнғироқ белгиланди',
         done_declined: '{{name}}: воз кечди деб ёзилди',
       },
+      openComplaint: {
+        title: "№ {{n}} бўйича шикоятни қайд этиш",
+        reason: "Сабаби: {{name}}",
+        goes: "Раҳбар ва менежерга хабар боради",
+        done: "№ {{n}} бўйича шикоят қайд этилди",
+      },
       closeComplaint: {
         title: '№ {{n}} шикоятини ёпиш',
         solution: 'Ечими: {{name}}',

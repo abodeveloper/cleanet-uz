@@ -18896,6 +18896,12 @@ export const en: TranslationSchema = {
         done_callback: '{{name}}: call back scheduled',
         done_declined: '{{name}}: marked as declined',
       },
+      openComplaint: {
+        title: "Record a complaint about order № {{n}}",
+        reason: "Reason: {{name}}",
+        goes: "The owner and the manager will be notified",
+        done: "The complaint about order № {{n}} is recorded",
+      },
       closeComplaint: {
         title: 'Close the complaint on order № {{n}}',
         solution: 'Solution: {{name}}',
