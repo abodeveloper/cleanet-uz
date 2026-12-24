@@ -799,11 +799,17 @@ ${message.trim()}
         : parseLeadOutcome(message);
     // Haydovchi yoki kassirning «mijoz javob bermadi» gapi — murojaat natijasi emas.
     if (outcome && ASSISTANT_ACTION_ROLES.lead_outcome.includes(user.role)) {
-      return allowed.includes('lead_outcome')
-        ? this.leads.propose(message, outcome, user, (type, params) =>
-            this.sign(user, type, params),
-          )
-        : none('Murojaat natijasini yozish huquqi sizda yo‘q');
+      const r = await this.leads.propose(
+        message,
+        outcome,
+        user,
+        (type, params) => this.sign(user, type, params),
+      );
+      if (r) {
+        return allowed.includes('lead_outcome')
+          ? r
+          : none('Murojaat natijasini yozish huquqi sizda yo‘q');
+      }
     }
     if (orderRef && !inner && !isQuestionLike(message)) {
       const sign = (

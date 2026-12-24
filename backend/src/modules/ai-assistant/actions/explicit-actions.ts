@@ -14,9 +14,9 @@ import {
  * xodimning O'Z so'zidan — DeepSeek «soat 18:00 da» ni `minutes: 0` qilib
  * yozgan edi. Tushunarsiz bo'lsa `null` — model qaroriga qoladi. Sof.
  */
-const REMIND = /eslat(?!ma)|eslatma qo.?y|yodimga sol|напомни|remind/;
+const REMIND = /eslat(?!ma)|eslatma qo.?y|(yodimga|esimga) sol|напомни|remind/;
 const REMIND_WORDS =
-  /(?:ni ham|ni)?\s*(?:eslatma qo.?y\p{L}*|eslat\p{L}*|yodimga sol\p{L}*|напомни\p{L}*(?:\s+мне)?|remind me(?: to)?)/giu;
+  /(?:ni ham|ni)?\s*(?:eslatma qo.?y\p{L}*|eslat\p{L}*|(?:yodimga|esimga) sol\p{L}*|напомни\p{L}*(?:\s+мне)?|remind me(?: to)?)/giu;
 
 export type ReminderRequest = {
   minutes?: number;
@@ -142,7 +142,7 @@ export function parseStaffMessage(message: string): StaffMessageRequest | null {
     message.trim(),
     (text) => {
       const m =
-        /^([^\d#№:]{2,60}?)\s*(?:ga|ka|qa)\s+(?:xabar\s+(?:yubor|yoz)|ayt|yoz)(?:ib qo.?y|ing|gin)?(?!\p{L})\s*([:,—-]?)\s*(.+)$/isu.exec(
+        /^([^\d#№:]{2,60}?)\s*(?:ga|ka|qa)\s+(?:xabar\s+(?:yubor|yoz)|yozib\s+yubor|ayt|yoz)(?:ib qo.?y|ing|gin)?(?!\p{L})\s*([:,—-]?)\s*(.+)$/isu.exec(
           text,
         );
       if (!m) return null;

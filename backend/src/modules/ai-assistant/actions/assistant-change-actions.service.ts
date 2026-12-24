@@ -107,12 +107,19 @@ export class AssistantChangeActionsService {
       };
     }
     if (req.past) return none('Bu muddat o‘tib ketgan yoki bunday sana yo‘q');
-    if (!req.window) {
+    if (req.addDays && !order.promisedAt) {
+      return none(
+        `№\u00a0${num} da hozir muddat yo‘q, sanani ayting (masalan «№\u00a0${num} muddatini 28-dekabrga sur»)`,
+      );
+    }
+    if (!req.window && !req.addDays) {
       return none(
         `Yangi muddat aytilmagan (masalan «№\u00a0${num} muddatini 28-dekabrga sur»)`,
       );
     }
-    const at = await this.deadlineOf(req.window, user.companyId!);
+    const at = req.window
+      ? await this.deadlineOf(req.window, user.companyId!)
+      : new Date(order.promisedAt!.getTime() + req.addDays! * 86_400_000);
     if (at <= new Date()) return none('Bu muddat o‘tib ketgan');
     if (order.promisedAt && order.promisedAt.getTime() === at.getTime()) {
       return none(`№\u00a0${num} muddati allaqachon shunday`);

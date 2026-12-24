@@ -1,6 +1,14 @@
 import { toLatin } from '../../driver-tracking/geo-place-rules';
 
 /**
+ * Hurmat shakli — buyruqning o'zi: «tasdiqlang», «qiling», «belgilangizlar».
+ * Regexlar «qilingan», «belgilangan» ni rad etish uchun «n» ni taqiqlaydi va
+ * odobli buyruq ham shu bilan birga tushib qolardi (2026-12-25).
+ */
+const POLITE =
+  /(?<!\p{L})(?:(tasdiqla|belgila|tayinla|tashla|qaytarma|rejala|boshla|tekshirma)ng|((?:rejalashtir|biriktir|topshir|aylantir|ozgartir|uzaytir|kechiktir|ogohlantir|kochir|otkaz|qaytar|bildir|yubor|jonat|eslat|korsat|qoldir|qoy|yop|yoz|och|ayt|ber|qil|sur|et))ing)(?:iz)?(?:lar)?(?!\p{L})/gu;
+
+/**
  * Amal buyruqlarini tanish uchun bitta matn ko'rinishi: kichik harf, kirill →
  * lotin, apostroflarsiz («to‘ladi», «to'ladi», «тўлади» → «toladi»). Ilgari
  * har regex o'zicha yozilgan va kirillcha yozgan xodimning «85 минг бензинга
@@ -10,6 +18,7 @@ export function foldText(text: string): string {
   return toLatin(text.toLowerCase())
     .replace(/[‘'`’ʻʼ´]/g, '')
     .replace(/[\s\u00a0\u202f]+/g, ' ')
+    .replace(POLITE, '$1$2')
     .trim();
 }
 
@@ -37,7 +46,7 @@ export function stripPhones(text: string, mark = ' '): string {
  * «oshdimi», «bormi»; ism («Karimi») tegilmaydi.
  */
 const QUESTION =
-  /(?<![a-zа-я])(qanday|qanaqa|qayer\S*|qayoq\S*|nega|nimaga|nima|kim|kimga|kimni|kimda|kimlar|kimning|qaysi\S*|qancha\S*|nechta\S*|necha|qachon|korsat\S*|royxat\S*|hisobot\S*|tahlil\S*|solishtir\S*|как|где|почему|зачем|кто|кому|сколько|какие|какой|когда|покажи|список|отч[её]т|how|why|where|who|when|which|what|show|list|report)(?![a-zа-я])|(dimi|ganmi|yaptimi|adimi|ydimi|bormi|yoqmi|mumkinmi)(?![a-z])/;
+  /(?<![a-zа-я])(qanday|qanaqa|qayer\S*|qayoq\S*|nega|nimaga|nima|kim|kimga|kimni|kimda|kimlar|kimning|qaysi\S*|qancha\S*|nechta\S*|necha|qachon|korsat\S*|royxat\S*|hisobot\S*|tahlil\S*|solishtir\S*|как|где|почему|зачем|кто|кому|сколько|какие|какой|когда|покажи|список|отч[её]т|how|why|where|who|when|which|what|show|list|report)(?![a-zа-я])|что делать|как быть|(dimi|ganmi|yaptimi|adimi|ydimi|bormi|yoqmi|mumkinmi)(?![a-z])/;
 
 export function isQuestionLike(text: string): boolean {
   return matchesAny(QUESTION, text);

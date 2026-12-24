@@ -221,11 +221,11 @@ export function hasReached(target: ReachTarget, status: string): boolean {
   return (REACH_STATUSES[target] as string[]).includes(status);
 }
 
-const WHEN_UZ = '(?:sa|ganda|gach|gandan)';
+const WHEN_UZ = '(?:sa|ganda|gach|gandan|(?:i)?shi\\s+bilan)';
 const REACH_WORDS: Array<[RegExp, ReachTarget]> = [
   [
     re(
-      `(?:puli?|qarzi?|tolovi?|hisobi?)?\\s*(?:toliq\\s+)?tola(?:n|b\\s+bolin)${WHEN_UZ}|(?:pulini?|qarzini?|qarz)\\s+(?:toliq\\s+)?(?:tola|ber|yop|uz)${WHEN_UZ}|оплат(?:ят|ит|ил)|погас(?:ят|ит)|(?:is|gets)\\s+paid`,
+      `(?:puli?|qarzi?|tolovi?|hisobi?)?\\s*(?:toliq\\s+)?tola(?:n|b\\s+bolin)${WHEN_UZ}|(?:pulini?|qarzini?|qarz)\\s+(?:toliq\\s+)?(?:tola|ber|yop|uz)${WHEN_UZ}|pul\\p{L}*\\s+(?:tush|kel)${WHEN_UZ}|tolov\\p{L}*\\s+(?:qil|qilin|tush|kel)${WHEN_UZ}|оплат(?:ят|ит|ил)|погас(?:ят|ит)|(?:is|gets)\\s+paid`,
     ),
     'paid',
   ],

@@ -10,6 +10,8 @@ import { ORDER_REF } from './schedule-rules';
 export type OrderChangeRequest =
   | {
       kind: 'deadline';
+      /** «3 kunga uzaytir» — hozirgi muddatga qo'shiladi. */
+      addDays?: number;
       window: SpokenWindow | null;
       past: boolean;
     }
@@ -21,14 +23,15 @@ const has = (message: string, re: RegExp) =>
 /** «Eslatma», «izoh» ichidagi gap — matn; «qarz muddati» — buyurtmaniki emas. */
 const NOT_THIS =
   /eslat|izoh|qarz|tolov|obuna|xabar (yubor|yoz)|напомн|долг|remind|debt/u;
-const DEADLINE = /muddat|tayyor bolish (kun|sana|vaqt)|срок|deadline|due date/u;
+const DEADLINE =
+  /muddat|(?<!\p{L})srok|tayyor bolish (kun|sana|vaqt)|срок|deadline|due date/u;
 const CHANGE =
   /kochir|(?<!\p{L})sur(ib|ing|gin)?(?!\p{L})|ozgartir|uzaytir|belgila|(?<!\p{L})(qoy|qil|otkaz)|перенес|измени|продли|поставь|move|change|extend|set/u;
 /** «Tezkor qilingan» — xabar, «tezkor qil» — buyruq. */
 const TO_EXPRESS =
-  /tezkor(ga|ka)?\s+(qil(?!gan|in)|otkaz(?!il|gan)|aylantir(?!il|gan)|belgila(?!n|gan))|(сделай|переведи|поставь).{0,30}(экспресс|срочн\S* тариф)|make .{0,20}express/u;
+  /(tezkor|ekspress|express)(ga|ka)?\s+(bolsin|ozgartir(?!il|gan)|qil(?!gan|in)|otkaz(?!il|gan)|aylantir(?!il|gan)|belgila(?!n|gan))|(сделай|переведи|поставь).{0,30}(экспресс|срочн\S* тариф)|make .{0,20}express/u;
 const TO_STANDARD =
-  /(standart|oddiy)(ga|ka)?\s+(qil(?!gan|in)|otkaz(?!il|gan)|aylantir(?!il|gan)|qaytar(?!il|gan)|belgila(?!n|gan))|tezkor(likni|ni|dan)\s+(olib tashla|bekor|chiqar)|(сделай|переведи|верни).{0,30}(стандарт|обычн)|make .{0,20}standard/u;
+  /(standart|oddiy)(ga|ka)?\s+(bolsin|ozgartir(?!il|gan)|qil(?!gan|in)|otkaz(?!il|gan)|aylantir(?!il|gan)|qaytar(?!il|gan)|belgila(?!n|gan))|tezkor(likni|ni|dan)\s+(olib tashla|bekor|chiqar)|(сделай|переведи|верни).{0,30}(стандарт|обычн)|make .{0,20}standard/u;
 
 export function parseOrderChange(
   message: string,
@@ -38,6 +41,16 @@ export function parseOrderChange(
   if (has(message, TO_STANDARD)) return { kind: 'type', to: 'standard' };
   if (has(message, TO_EXPRESS)) return { kind: 'type', to: 'express' };
   if (!has(message, DEADLINE) || !has(message, CHANGE)) return null;
+  const more =
+    /(?<![\p{L}\d])(\d{1,2}|bir|ikki|uch|tort|besh|yetti|on)\s*kun(ga)?\s+(uzaytir|sur|kechiktir|kochir|qosh)/u.exec(
+      foldText(message),
+    );
+  if (more) {
+    const days =
+      Number(more[1]) ||
+      { bir: 1, ikki: 2, uch: 3, tort: 4, besh: 5, yetti: 7, on: 10 }[more[1]]!;
+    return { kind: 'deadline', addDays: days, window: null, past: false };
+  }
   const r = readEither(message, (text) =>
     parseWindow(
       text

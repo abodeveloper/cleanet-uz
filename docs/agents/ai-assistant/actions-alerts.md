@@ -26,6 +26,9 @@ permission, order state) and returns a confirmation card with a SIGNED token. «
 - Card text is ONE for web and mobile (`frontend/src/modules/ai-assistant/actions.ts`); the web
   card state is kept in thread history. The WAITING card stands out and a resolved one is quiet
   (when both were the same green, you could not tell which one awaits a click).
+- **Spoken phrases** (`actions/spoken-phrases.spec.ts`, 2026-12-25): real wordings per action plus questions
+  that must NOT become an action. A new action adds its phrases there. Polite forms («tasdiqlang») are
+  reduced to the plain verb in `foldText`, once for every action.
 - **New action:** type and roles in `assistant-actions.ts` (`ASSISTANT_ACTION_TYPES`,
   `ASSISTANT_ACTION_ROLES`), validation `validate`, execution `confirm`, card text in four locales
   (`assistant.actions.*`).

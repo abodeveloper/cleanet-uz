@@ -15,11 +15,11 @@ export type LeadOutcomeRequest =
 const NOT_THIS =
   /eslat|izoh|xabar (yubor|yoz)|shikoyat|haydovchi|напомн|жалоб|remind/u;
 const NO_ANSWER =
-  /javob ber(ma|may)|(telefon|gosak|trubka)\S*\s+(kotarma|olma)|kotarma(di|yapti)|telefoni ochirilgan|не (отвеча|ответил|бер[её]т|взял)|недоступ|did ?n[o']?t answer|no answer/u;
+  /javob ber(ma|may)|(telefon|goshak|trubka)\S*\s+(kotarma|olma)|chiqolma|chiqa olma|tushib bolma|boglana? ?olma|boglanib bolma|aloqaga chiqma|telefoni ochiq|не дозвон|kotarma(di|yapti)|telefoni ochirilgan|не (отвеча|ответил|бер[её]т|взял)|недоступ|did ?n[o']?t answer|no answer/u;
 const DECLINED =
-  /voz kech|rad et(di|yapti)|kerak emas (ekan|dedi)|xohlama(di|yapti)|fikridan qayt|отказал|передумал|не нужно|declined|refused/u;
+  /voz kech|rad et(di|yapti)|kerak emas (ekan|dedi)|(xohlama|olma|berma)(di|yapti|yman)(?= de)|xohlama(di|yapti)|fikridan qayt|отказал|передумал|не нужно|declined|refused/u;
 const CALL_BACK =
-  /qayta (qongiroq|telefon|aloqa)|keyinroq|(qongiroq|telefon) qil|перезвон|позвон|call (me )?back|call (him|her) back/u;
+  /qayta (qongiroq|telefon|aloqa)|keyinroq|(qongiroq|telefon|tel) qil|gaplashamiz|gaplashaylik|перезвон|позвон|call (me )?back|call (him|her) back/u;
 /**
  * Odam bilan GAPLASHILGANI aytilishi shart: natija «gaplashildi» deb sanaladi.
  * «Kamolaga ertaga qo'ng'iroq qo'y» — reja, natija emas (`schedule_call`).

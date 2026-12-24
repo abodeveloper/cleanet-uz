@@ -21,8 +21,10 @@ export const LEG_UZ: Record<OrderLeg, string> = {
 const MOVE =
   /kochir|(?<!\p{L})sur(ib|ing|gin)?(?!\p{L})|vaqti(ni)?\S*.{0,40}(ozgartir|belgila|qoy|otkaz|qil)|qayta (rejala|belgila)|перенес|перенести|измени\S* время|reschedule|(?<!\p{L})move/u;
 /** Vaqt aytilsa kifoya: «№ 12 ni ertaga soat 15 ga o'tkaz». */
-const SOFT = /(?<!\p{L})(otkaz|belgila|qoy|rejala)|назнач|поставь/u;
-const NOT_THIS = /eslat|izoh|shoshilinch|qongiroq|напомн|звон|remind|call/u;
+const SOFT =
+  /(?<!\p{L})(otkaz|belgila|qoy|rejala|qoldir|borilsin|borsin|kelsin|keling)|назнач|поставь/u;
+const NOT_THIS =
+  /muddat|(?<!\p{L})srok|eslat|izoh|shoshilinch|qongiroq|напомн|звон|remind|call/u;
 
 const PICKUP = /olib (kel|ket)|забор|забрать|pick ?up/u;
 const DELIVERY = /yetkaz|достав|deliver/u;
