@@ -17,6 +17,8 @@ import { ExpensesService } from '../../expenses/expenses.service';
 import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
 import { OperationsService } from '../../operations/operations.service';
 import { DriverTripService } from '../../orders/driver-trip.service';
+import { ReportsService } from '../../reports/reports.service';
+import { DECLINE_REASON_UZ } from '../health/lead-health-rules';
 import { OrderQueryService } from '../../orders/order-query.service';
 import type { DriverTasksQueryDto } from '../../orders/dto/driver-tasks-query.dto';
 import { PayrollService } from '../../payroll/payroll.service';
@@ -51,6 +53,7 @@ export const OWN_TOOL_NAMES = [
   'my_rewash',
   'my_expenses',
   'my_vehicle',
+  'my_leads',
 ] as const satisfies readonly AssistantDataToolName[];
 export type OwnToolName = (typeof OWN_TOOL_NAMES)[number];
 
@@ -135,6 +138,7 @@ export class AssistantOwnToolsService {
     private readonly expenses: ExpensesService,
     private readonly trips: DriverTripService,
     private readonly assignments: VehicleAssignmentService,
+    private readonly reports: ReportsService,
   ) {}
 
   run(user: AuthUser, call: AssistantToolCall): Promise<ToolPayload> {
@@ -153,6 +157,8 @@ export class AssistantOwnToolsService {
         return this.myExpenses(user, call.params);
       case 'my_vehicle':
         return this.myVehicle(user);
+      case 'my_leads':
+        return this.myLeads(user, call.params);
     }
   }
 
@@ -464,6 +470,48 @@ export class AssistantOwnToolsService {
           }${e.rejectReason ? `, rad sababi: ${cleanNote(e.rejectReason, 60)}` : ''}`;
         }),
         total > page.data.length ? `(yana ${total - page.data.length} ta)` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    };
+  }
+
+  /** «Natijalarim» sahifasi bilan bir hisob — hamkasb ismi berilmaydi. */
+  private async myLeads(
+    user: AuthUser,
+    params?: AssistantToolParams,
+  ): Promise<ToolPayload> {
+    const range = resolveToolRange(params, DateRangePeriod.LAST30);
+    const r = await this.reports.getMyLeadResults(user.userId, range.query);
+    const { kpi: k, previous: p, team } = r;
+    if (!k.took && !k.contacted && !k.missedCallbacks) {
+      return {
+        summary: `Sizning murojaatlaringiz (davr: ${range.label}): bironta ham yo‘q.`,
+      };
+    }
+    const rate = (won: number, all: number) =>
+      all ? ` (${Math.round((won / all) * 100)}%)` : '';
+    return {
+      summary: [
+        `Sizning murojaatlaringiz (davr: ${range.label}):`,
+        `- Olgansiz: ${k.took} ta; gaplashgansiz: ${k.contacted}; buyurtma bo‘ldi: ${k.converted}${rate(k.converted, k.contacted)}, shu buyurtmalar summasi ${som(k.revenue)}.`,
+        `- Undan oldingi teng davrda: gaplashgansiz ${p.contacted}, buyurtma ${p.converted}${rate(p.converted, p.contacted)}.`,
+        k.medianFirstContactMin != null
+          ? `- Odatdagi birinchi javobingiz: ${minutesText(k.medianFirstContactMin)}${team?.medianFirstContactMin != null ? `, jamoada ${minutesText(team.medianFirstContactMin)}` : ''}.`
+          : '',
+        k.slowReplies ? `- Kech javob berilgan: ${k.slowReplies} ta.` : '',
+        k.missedCallbacks
+          ? `- O‘tkazib yuborilgan qayta qo‘ng‘iroq: ${k.missedCallbacks} ta.`
+          : '- O‘tkazib yuborilgan qayta qo‘ng‘iroq yo‘q.',
+        r.declineReasons.length
+          ? `- Voz kechish sabablari: ${r.declineReasons
+              .slice(0, 4)
+              .map(
+                (d) =>
+                  `${(DECLINE_REASON_UZ as Record<string, string>)[d.reason] ?? 'boshqa'} ${d.count}`,
+              )
+              .join(', ')}.`
+          : '',
       ]
         .filter(Boolean)
         .join('\n'),

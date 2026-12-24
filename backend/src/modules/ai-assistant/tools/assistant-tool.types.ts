@@ -92,6 +92,7 @@ export type AssistantDataToolName =
   | 'workshop_now'
   | 'customer_bonus'
   | 'staff_penalties'
+  | 'my_leads'
   | 'sms_campaigns'
   | 'announcements_report';
 

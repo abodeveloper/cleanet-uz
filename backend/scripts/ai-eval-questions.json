@@ -72,6 +72,7 @@
     { "q": "Mendan nima tasdiq kutyapti?", "anyTools": ["approvals_pending"] },
     { "q": "Qaysi buyurtmalar tayyor, kimga qo'ng'iroq qilish kerak?", "anyTools": ["ready_orders"] },
     { "q": "Tsexda hozir kim nima qilyapti?", "anyTools": ["workshop_now"] },
+    { "q": "To'shak yuvish qancha turadi?", "anyTools": ["services_catalog"] },
     { "q": "Oxirgi SMS reklamam natija berdimi?", "anyTools": ["sms_campaigns"] },
     { "q": "E'lonimni nechta kishi ko'rdi?", "anyTools": ["announcements_report"] },
     { "q": "Sardor Rahimovning bonusi qancha?", "anyTools": ["customer_bonus"] },

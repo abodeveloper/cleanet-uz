@@ -350,7 +350,7 @@ ${message.trim()}
       [/sifat.*(baho|natija|norozi)|mamnunlik|norozi/, ['quality_stats']],
       [/hozir.*qayta yuv|qayta yuvishda nechta|ochiq qayta/, ['rewash_open']],
       [/obuna|bloklan|trial|subscription/, ['subscription_status']],
-      [/xizmat.*narx|katalog|gilam yuvish narx/, ['services_catalog']],
+      [/xizmat.*narx|katalog|(yuvish|gilam|korpa|toshak|parda|adyol|yostiq|divan)\S*.{0,20}(narx|qancha (tur|bol))|сколько стоит|прайс/, ['services_catalog']],
       [/rag.?bat|bonus|maqsadga yaqin|incentive/, ['incentives_progress']],
       [/menda qancha|mening pulim|mening naqd|ochiq jarim/, ['my_staff_cash']],
       [/ombor|javonda|omborga qo/, ['warehouse_counts']],

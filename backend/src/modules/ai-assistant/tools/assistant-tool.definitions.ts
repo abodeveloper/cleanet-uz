@@ -477,10 +477,17 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'services_catalog',
     description:
-      'Xizmatlar KATALOGI: nom, narx, birlik, faol/nofaol. ' +
-      '«Gilam yuvish narxi», «qaysi xizmatlar bor» savollariga. ' +
-      'Tushum/ulush hisoboti — services_report.',
-    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+      'NARXLAR ro‘yxati: hamma faol xizmat, buyum turi bo‘yicha — oddiy, tezkor va joyida yuvish narxi, qo‘shimcha ishlar narxi. ' +
+      '«Gilam yuvish narxi», «to‘shak qancha turadi», «3×4 gilam qancha bo‘ladi», «qaysi xizmatlar bor» savollariga. ' +
+      'Tushum/ulush hisoboti — services_report; xodimning o‘z haqi — my_rates.',
+    // Dala va tsex xodimi ham: buyurtma oynasida shu narxlarni ko'radi
+    // (`GET /orders/form-data`), haydovchidan mijoz eshikda so'raydi.
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      ...FIELD_ROLES,
+    ],
   },
   {
     name: 'incentives_progress',
@@ -682,6 +689,15 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'Haydovchining O‘ZI: hozir qaysi mashina unga biriktirilgan va safari qaysi holatda (yo‘lda, to‘xtagan, qaytyapti). ' +
       '«Qaysi mashinadaman», «safarim boshlanganmi» savollariga.',
     allowedRoles: [UserRole.DRIVER],
+  },
+  {
+    name: 'my_leads',
+    description:
+      'Operator yoki menejerning O‘Z MUROJAATLARI natijasi: nechtasini olgan, nechta odam bilan gaplashgan, nechtasi buyurtma ' +
+      'bo‘lgan, javob tezligi, o‘tkazib yuborgan qayta qo‘ng‘iroqlari, jamoa o‘rtachasi. «Nechta murojaatim buyurtma bo‘ldi», ' +
+      '«natijam qanday» savollariga. Hamma operatorlar — lead_results.',
+    allowedRoles: [UserRole.OPERATOR, UserRole.MANAGER],
+    defaultPeriod: DateRangePeriod.LAST30,
   },
   {
     name: 'order_items',
