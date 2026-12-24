@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   useAssistantUiStore,
   type AssistantChatMessage,
   type AssistantThread,
 } from '@/stores/assistant-ui-store';
-import { threadsApi } from './threads-api';
+import { statusOf, threadsApi } from './threads-api';
 
 /** O'zgarishdan keyin shuncha kutib saqlanadi (ketma-ket o'zgarishlar bitta so'rov). */
 const SAVE_DELAY_MS = 1500;
+
+/** Server ro'yxatining chegarasi (`THREAD_LIST_LIMIT`) — to'la kelsa davomi bor. */
+const SERVER_LIST_LIMIT = 100;
+
+export type ThreadListState = 'loading' | 'ready' | 'failed';
 
 const signature = (t: AssistantThread) => JSON.stringify(t.messages);
 
@@ -21,6 +26,8 @@ export function useAssistantThreadSync(enabled: boolean) {
   const timers = useRef(new Map<string, number>());
   const mergeRemote = useAssistantUiStore((s) => s.mergeRemote);
   const setThreadMessages = useAssistantUiStore((s) => s.setThreadMessages);
+  /** Ro'yxat serverdan keldimi: bo'sh ro'yxat va xato ajralib tursin. */
+  const [listState, setListState] = useState<ThreadListState>('loading');
 
   const flush = useCallback((id: string) => {
     const thread = useAssistantUiStore
@@ -32,14 +39,31 @@ export function useAssistantThreadSync(enabled: boolean) {
     const sig = signature(thread);
     if (saved.current.get(id) === sig) return;
     saved.current.set(id, sig);
-    threadsApi.save(id, thread.messages, thread.updatedAt).catch(() => {
-      // Keyingi o'zgarishda qayta urinadi.
-      saved.current.delete(id);
-    });
+    const { updatedAt } = thread;
+    const store = useAssistantUiStore.getState();
+    threadsApi.save(id, thread.messages, updatedAt).then(
+      () => store.markSynced(id, updatedAt),
+      (err: unknown) => {
+        // Boshqa qurilmada o'chirilgan — bu yerdagi eski nusxa ham ketadi.
+        if (statusOf(err) === 410) {
+          store.markSynced(id, updatedAt);
+          store.mergeRemote([], [id]);
+          return;
+        }
+        // Keyingi o'zgarishda qayta urinadi.
+        saved.current.delete(id);
+      },
+    );
   }, []);
 
   /** Ro'yxat serverdan (qidiruvsiz) — ochilganda va oynaga qaytganda. */
   const refreshList = useCallback(async () => {
+    // So'rovdan OLDIN serverda bo'lganlari: shu orada saqlangan yangi suhbat
+    // «ro'yxatda yo'q» deb o'chib ketmasin.
+    const known = useAssistantUiStore
+      .getState()
+      .threads.filter((t) => t.syncedAt)
+      .map((t) => t.id);
     try {
       const items = await threadsApi.list();
       const local = useAssistantUiStore.getState().threads;
@@ -50,8 +74,14 @@ export function useAssistantThreadSync(enabled: boolean) {
           saved.current.set(t.id, signature(t));
         }
       }
-      mergeRemote(items);
+      const ids = new Set(items.map((it) => it.id));
+      mergeRemote(
+        items,
+        items.length < SERVER_LIST_LIMIT ? known.filter((id) => !ids.has(id)) : [],
+      );
+      setListState('ready');
     } catch {
+      setListState((s) => (s === 'ready' ? s : 'failed'));
       /* oflayn — keshdagi ro'yxat qoladi */
     }
   }, [mergeRemote]);
@@ -69,7 +99,7 @@ export function useAssistantThreadSync(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    void refreshList();
+    queueMicrotask(() => void refreshList());
     const onFocus = () => void refreshList();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
@@ -108,5 +138,5 @@ export function useAssistantThreadSync(enabled: boolean) {
     };
   }, [flush]);
 
-  return { refreshList, loadThread };
+  return { refreshList, loadThread, listState };
 }

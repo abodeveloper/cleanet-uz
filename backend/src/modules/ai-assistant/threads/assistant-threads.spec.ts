@@ -4,6 +4,7 @@ import {
   cleanMessages,
   firstQuestionOf,
   likePattern,
+  snippetOf,
 } from './assistant-thread-rules';
 import { AssistantThreadsService } from './assistant-threads.service';
 
@@ -36,6 +37,20 @@ describe('AI suhbatlarini saqlash', () => {
     expect(likePattern('50%_a')).toBe('%50\\%\\_a%');
   });
 
+  it('topilgan joy: so‘z atrofi, belgilash alomatlarisiz, tutuq belgisi farqsiz', () => {
+    expect(likePattern('to‘liq')).toBe("%to'liq%");
+    expect(snippetOf('**Tushum** — to‘liq tahlil', "TO'LIQ")).toBe(
+      'Tushum — to‘liq tahlil',
+    );
+    const long = snippetOf(
+      `${'a '.repeat(60)}kassa${' b'.repeat(80)}`,
+      'kassa',
+    );
+    expect(long).toMatch(/^….*kassa.*…$/);
+    expect(long!.length).toBeLessThan(115);
+    expect(snippetOf('boshqa gap', 'kassa')).toBeNull();
+  });
+
   it('boshqa xodimning suhbatini id bilan bosib bo‘lmaydi', async () => {
     const repo = {
       findOne: jest
@@ -60,7 +75,8 @@ describe('AI suhbatlarini saqlash', () => {
     await svc.rename(user, 't1', '  Kassa   savollari ');
     expect(repo.update).toHaveBeenCalledWith(
       expect.objectContaining({ id: 't1', userId: 'u1', companyId: 'c1' }),
-      { title: 'Kassa savollari' },
+      // Nom o'zgarishi suhbatni «Bugun» ga ko'tarmaydi.
+      { title: 'Kassa savollari', updatedAt: expect.any(Function) },
     );
     await svc.remove(user, 't1');
     expect(repo.update.mock.calls[1][0]).toMatchObject({

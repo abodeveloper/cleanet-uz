@@ -121,7 +121,7 @@ describe('AI yordamchi tasdiq kartasi', () => {
       t,
       (x) => x,
     );
-    expect(card.title).toBe('Xabar berish: Bugungi tushum 1 000 000 so‘mdan kam bo‘lsa');
+    expect(card.title).toBe('Xabar berish: Bugungi tushum 1\u00a0000\u00a0000 so‘mdan kam bo‘lsa');
     expect(card.lines[0]).toBe('Tekshiriladi: har kuni 20:00 da, 30 kun');
     expect(card.lines[1]).toBe('Hozir: 640 000 so‘m');
     const stop = actionCardText(

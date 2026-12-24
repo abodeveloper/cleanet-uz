@@ -238,14 +238,15 @@ with the quota. Anything unclear returns `null` and goes the usual way. Parsers 
 
 ## Own reminders and watches: view and delete (2026-11-15)
 
-They are on NO page — chat only: tool `my_alerts` («qanday eslatmalarim bor?», every employee) and
+Two places: the «Eslatmalar» list (below) and the chat: tool `my_alerts` («qanday eslatmalarim bor?», every employee) and
 the delete action (historical name `stop_metric_watch`, params `watches` + `reminders` +
 `orderWatches`; own items only).
 
 - What gets deleted comes from the words, WITHOUT the model (`ALERT_STOP_INTENT`, `proposeStop`):
   an order number → that watch; a metric name → that metric; «eslatma» → reminders only;
   «kuzatuv» → watches only. A request with a time («soat 10 da #12 ni bekor qilishni eslat») is a
-  NEW reminder, not a delete. A reminder cannot be POSTPONED (cancel and create a new one).
+  NEW reminder, not a delete. The AI does not POSTPONE a reminder;
+  the employee changes its text and time in the list.
 - Removing urgency is `mark_urgent` + `clear: true` (`URGENT_CLEAR_INTENT`; only the server sets
   `clear`, the model's is dropped); execution is the screen's `setUrgent(isUrgent: false)`.
 - Home-page summary income/earnings only for owner and cashier (same rule as `canAccessFinance`) —
@@ -259,6 +260,12 @@ the delete action (historical name `stop_metric_watch`, params `watches` + `remi
   check, until when, delete in one click. API `GET /ai/assistant/alerts`,
   `DELETE /ai/assistant/alerts/:kind/:id` (`AssistantAlertsService`, own items only); pure text
   `modules/ai-assistant/alerts.ts` (`alertText`).
+- **Add and edit a reminder in the list** (2026-12-24): `POST /ai/assistant/alerts/reminder`,
+  `PATCH …/alerts/reminder/:id` (`checkReminder`: same limits as in chat; own and unsent only),
+  dialog `AssistantReminderDialog`. It works without the model, so it does not use up questions.
+  Watches are still created only in chat: their condition is said in words. The row says what it is
+  about and opens it (`alertHref`: order or lead). Delete asks for confirmation, like a chat.
+  «Allaqachon tugagan» is said only on a 404; a load error is not shown as an empty list.
 - After execution a confirmation card has «Bekor qilish» (the result carries `alertId` →
   `actionUndoOf`, the card gets `undo`); a «har kuni» metric message has «Kuzatuvni to'xtatish»
   (`data.alertKind/alertId`, `AlertStopButton` in `NotificationBell.tsx`).

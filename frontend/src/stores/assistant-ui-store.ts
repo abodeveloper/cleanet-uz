@@ -52,6 +52,11 @@ export type AssistantThread = {
   messageCount?: number;
   /** `false` — faqat ro'yxat ma'lumoti, xabarlar ochilganda serverdan. */
   loaded?: boolean;
+  /**
+   * Serverda oxirgi marta ko'rilgan (yoki saqlangan) holatning vaqti. Bor-u
+   * server ro'yxatida yo'q — suhbat boshqa qurilmada o'chirilgan.
+   */
+  syncedAt?: number;
 };
 
 /** Server bilan bir xil: suhbat 30 kun saqlanadi. */
@@ -112,7 +117,11 @@ type AssistantUiState = {
       messageCount: number;
       updatedAt: string;
     }>,
+    /** Serverda endi yo'q suhbatlar — keshdan ham ketadi. */
+    gone?: string[],
   ) => void;
+  /** Suhbat serverga saqlandi. */
+  markSynced: (id: string, updatedAt: number) => void;
   /** Serverdan yuklangan suhbat xabarlari. */
   setThreadMessages: (
     id: string,
@@ -333,16 +342,27 @@ export const useAssistantUiStore = create<AssistantUiState>()(
               : thread,
           ),
         })),
-      mergeRemote: (items) =>
+      markSynced: (id, updatedAt) =>
+        set((s) => ({
+          threads: (s.threads ?? []).map((t) =>
+            t.id === id ? { ...t, syncedAt: updatedAt } : t,
+          ),
+        })),
+      mergeRemote: (items, gone = []) =>
         set((s) => {
           const ownerKey = s.ownerKey || '';
           const byId = new Map((s.threads ?? []).map((t) => [t.id, t]));
+          for (const id of gone) {
+            const t = byId.get(id);
+            // Saqlashga ulgurmagan yangi xabari bor — qoladi va saqlanadi.
+            if (t && (t.syncedAt ?? 0) >= t.updatedAt) byId.delete(id);
+          }
           for (const it of items) {
             const local = byId.get(it.id);
             const remoteAt = new Date(it.updatedAt).getTime();
             if (local && local.loaded !== false && local.updatedAt >= remoteAt) {
               // Brauzerdagi yangiroq — faqat nomni olamiz.
-              byId.set(it.id, { ...local, title: it.title });
+              byId.set(it.id, { ...local, title: it.title, syncedAt: remoteAt });
               continue;
             }
             byId.set(it.id, {
@@ -355,9 +375,13 @@ export const useAssistantUiStore = create<AssistantUiState>()(
               messageCount: it.messageCount,
               // Boshqa qurilmada o'zgargan — ochilganda qayta yuklanadi.
               loaded: false,
+              syncedAt: remoteAt,
             });
           }
-          return { threads: pruneThreads([...byId.values()], ownerKey) };
+          const threads = pruneThreads([...byId.values()], ownerKey);
+          if (!s.activeId || byId.has(s.activeId)) return { threads };
+          const fresh = makeThread(ownerKey);
+          return { activeId: fresh.id, threads: [fresh, ...threads] };
         }),
       setThreadMessages: (id, messages, title) =>
         set((s) => ({
@@ -414,15 +438,15 @@ export const useAssistantUiStore = create<AssistantUiState>()(
           if (s.activeId !== id) {
             return { threads: pruneThreads(threads, ownerKey) };
           }
-          const withMsgs = threads.filter(threadHasContent);
-          if (withMsgs[0]) {
-            return {
-              activeId: withMsgs[0].id,
-              threads: pruneThreads(threads, ownerKey),
-            };
-          }
+          // Yangi bo'sh suhbat: ilgari o'rniga boshqa eski suhbat ochilib qolardi.
           const fresh = makeThread(ownerKey);
-          return { activeId: fresh.id, threads: [fresh] };
+          return {
+            activeId: fresh.id,
+            threads: pruneThreads(
+              [fresh, ...threads.filter(threadHasContent)],
+              ownerKey,
+            ),
+          };
         }),
       clearAll: () =>
         set({

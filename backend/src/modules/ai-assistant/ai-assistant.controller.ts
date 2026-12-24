@@ -13,6 +13,7 @@ import {
   Logger,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Res,
@@ -40,6 +41,7 @@ import {
   AskAssistantDto,
   AssistantFeedbackDto,
   ConfirmAssistantActionDto,
+  SaveReminderDto,
   SpeakAssistantDto,
 } from './dto/ask-assistant.dto';
 import {
@@ -51,7 +53,6 @@ import { AssistantActionService } from './actions/assistant-action.service';
 import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AiUsageService } from './llm/ai-usage.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
-
 
 @ApiTags('AI yordamchi')
 @ApiBearerAuth()
@@ -283,6 +284,31 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'Mening eslatma va kuzatuvlarim' })
   listAlerts(@CurrentUser() user: AuthUser) {
     return this.alerts.list(user);
+  }
+
+  @Post('alerts/reminder')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'O‘ziga eslatma qo‘yish (ro‘yxatdan)' })
+  async addReminder(
+    @Body() dto: SaveReminderDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.alerts.addReminder(dto, user);
+    return { ok: true };
+  }
+
+  /** Matn va vaqt — faqat o'ziniki, hali yuborilmagani. */
+  @Patch('alerts/reminder/:id')
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Eslatmani tahrirlash' })
+  async updateReminder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SaveReminderDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.alerts.updateReminder(id, dto, user);
+    return { ok: true };
   }
 
   /** O'chirish — faqat o'ziniki (servis `user_id` bilan cheklaydi). */

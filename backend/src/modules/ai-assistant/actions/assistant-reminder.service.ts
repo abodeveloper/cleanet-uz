@@ -19,6 +19,16 @@ type DueRow = {
   customer: string | null;
 };
 
+export type OpenReminder = {
+  id: string;
+  text: string;
+  dueAt: string;
+  /** Nimaga qo'yilgan — ro'yxatdan o'sha joy ochiladi. */
+  orderId: string | null;
+  orderNumber: number | null;
+  requestId: string | null;
+};
+
 /**
  * Shaxsiy eslatma (`remind_me`): tasdiqdan keyin yoziladi, har daqiqa
  * vaqti kelganlari yuboriladi. Har eslatma BIR MARTA — `sent_at` atomar
@@ -54,15 +64,14 @@ export class AssistantReminderService {
   }
 
   /** Xodimning hali yuborilmagan eslatmalari (eng yaqini birinchi). */
-  async listOpen(
-    user: AuthUser,
-  ): Promise<Array<{ id: string; text: string; dueAt: string }>> {
+  async listOpen(user: AuthUser): Promise<OpenReminder[]> {
     const rows = await this.repo.find({
       where: {
         userId: user.userId,
         companyId: user.companyId!,
         sentAt: IsNull(),
       },
+      relations: { order: true },
       order: { dueAt: 'ASC' },
       take: 20,
     });
@@ -70,7 +79,31 @@ export class AssistantReminderService {
       id: r.id,
       text: r.text,
       dueAt: r.dueAt.toISOString(),
+      orderId: r.orderId,
+      orderNumber: r.order?.orderNumber ?? null,
+      requestId: r.requestId,
     }));
+  }
+
+  /**
+   * Matn va vaqtni o'zgartirish — faqat o'z, hali yuborilmagan eslatmasi
+   * (`sent_at IS NULL` sharti yuborish bilan bir vaqtda kelganini ham to'sadi).
+   */
+  async update(
+    id: string,
+    input: { text: string; dueAt: Date },
+    user: AuthUser,
+  ): Promise<number> {
+    const res = await this.repo.update(
+      {
+        id,
+        userId: user.userId,
+        companyId: user.companyId!,
+        sentAt: IsNull(),
+      },
+      { text: input.text, dueAt: input.dueAt },
+    );
+    return res.affected ?? 0;
   }
 
   /** Bekor qilish — faqat o'z, hali yuborilmagan eslatmalari. */

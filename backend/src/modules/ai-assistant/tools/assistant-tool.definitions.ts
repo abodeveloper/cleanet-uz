@@ -604,7 +604,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Xodimning O‘ZI AI orqali qo‘ygan, hali ochiq ESLATMALAR va KUZATUVLAR (buyurtma kuzatuvi, ' +
       'ko‘rsatkich kuzatuvi): nima, qachon. «Qanday eslatmalarim bor», «nimani kuzatyapman», ' +
-      '«kuzatuvlarim» savollariga. Ular hech qaysi sahifada ko‘rinmaydi — faqat shu yerda.',
+      '«kuzatuvlarim» savollariga. Shu ro‘yxat AI oynasida ham bor: tepadagi soat belgisi → «Eslatmalar».',
     allowedRoles: [
       UserRole.COMPANY_ADMIN,
       UserRole.MANAGER,

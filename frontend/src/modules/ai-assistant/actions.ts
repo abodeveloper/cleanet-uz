@@ -630,7 +630,8 @@ export function metricCondition(
   const key = `${w.direction}${money ? 'Money' : 'Count'}`;
   return t(`assistant.actions.watchMetric.cond.${key}`, {
     metric: t(`assistant.actions.watchMetric.metric.${w.metric}`),
-    threshold: formatNumber(w.threshold),
+    // Son qator oxirida ikkiga bo'linmasin («1 / 000 000»).
+    threshold: formatNumber(w.threshold).replace(/\s/g, '\u00a0'),
   });
 }
 

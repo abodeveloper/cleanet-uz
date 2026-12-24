@@ -1059,7 +1059,7 @@ export class AssistantDataToolsService {
       );
     }
     lines.push(
-      'O‘chirish — chatda «eslatmani bekor qil» / «kuzatuvni to‘xtat» (tasdiq kartasi chiqadi).',
+      'O‘chirish — chatda «eslatmani bekor qil» / «kuzatuvni to‘xtat» (tasdiq kartasi chiqadi) yoki «Eslatmalar» ro‘yxatida. Eslatma matni va vaqti ham o‘sha ro‘yxatda o‘zgartiriladi.',
     );
     return lines.join('\n');
   }

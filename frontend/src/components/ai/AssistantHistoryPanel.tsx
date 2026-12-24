@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil, Search, Trash2, X } from "lucide-react";
+import { Loader2, MessageSquareText, Pencil, Search, SearchX, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,13 +12,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { HintTooltip } from "@/components/common";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/common";
+import {
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
+} from "@/components/common/segment-tabs";
 import { useTranslation } from "@/i18n";
+import { formatDayMonth, formatTimeOfDay } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import {
   threadsApi,
   type RemoteThreadItem,
 } from "@/modules/ai-assistant/threads-api";
+import type { ThreadListState } from "@/modules/ai-assistant/use-thread-sync";
 import { useAssistantAlerts } from "@/modules/ai-assistant/alerts-api";
 import {
   threadHasContent,
@@ -27,6 +36,7 @@ import {
   type AssistantThread,
 } from "@/stores/assistant-ui-store";
 import { AssistantAlertsList } from "./AssistantAlertsList";
+import { AssistantListLoading, AssistantListRow } from "./AssistantListRow";
 
 type Props = {
   threads: AssistantThread[];
@@ -35,6 +45,11 @@ type Props = {
   openingId: string | null;
   /** Chap ustunda (sahifa) — sarlavhasiz, ustun fonida. */
   variant?: "panel" | "sidebar";
+  /** Serverdagi ro'yxat: bo'sh ro'yxat bilan xato adashtirilmasin. */
+  listState: ThreadListState;
+  onReload: () => void;
+  /** Eslatmadan boshqa sahifa ochilganda. */
+  onNavigate?: () => void;
   onOpen: (id: string) => void;
   onRename: (thread: AssistantThread, title: string | null) => void;
   onDelete: (thread: AssistantThread) => void;
@@ -68,17 +83,27 @@ export function AssistantHistoryPanel({
   onOpen,
   onRename,
   onDelete,
+  listState,
+  onReload,
+  onNavigate,
   variant = "panel",
 }: Props) {
   const inSidebar = variant === "sidebar";
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const sideTab = useAssistantUiStore((s) => s.sideTab);
   const setSideTab = useAssistantUiStore((s) => s.setSideTab);
   // Son tabda doim ko'rinsin — ro'yxat ochilmagan bo'lsa ham.
   const alertCount = useAssistantAlerts(true).alerts?.length ?? 0;
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<RemoteThreadItem[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  const q = query.trim();
+  /** Oxirgi javob; `items: null` — qidirib bo'lmadi. */
+  const [found, setFound] = useState<{
+    q: string;
+    items: RemoteThreadItem[] | null;
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  /** Shu so'z bo'yicha javob hali kelmagan. */
+  const searching = !!q && found?.q !== q;
   // Nom va o'chirish — OYNADA (qator ichidagi tahrir va tasdiqsiz o'chirish
   // xato bosishga ochiq edi).
   const [renaming, setRenaming] = useState<AssistantThread | null>(null);
@@ -87,29 +112,34 @@ export function AssistantHistoryPanel({
 
   // Qidiruv serverda — boshqa qurilmadagi va brauzerda yo'q suhbatlar ham.
   useEffect(() => {
-    const q = query.trim();
     if (!q) return;
     let alive = true;
     const timer = window.setTimeout(() => {
-      setSearching(true);
-      threadsApi
-        .list(q)
-        .then((items) => alive && setFound(items))
-        .catch(() => alive && setFound([]))
-        .finally(() => alive && setSearching(false));
+      threadsApi.list(q).then(
+        (items) => alive && setFound({ q, items }),
+        () => alive && setFound({ q, items: null }),
+      );
     }, 300);
     return () => {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [q, attempt]);
 
+  const snippets = useMemo(
+    () => new Map((found?.items ?? []).map((f) => [f.id, f.snippet])),
+    [found],
+  );
   const visible = useMemo(() => {
     const list = threads.filter(threadHasContent);
-    if (!query.trim() || !found) return list;
-    const ids = new Set(found.map((f) => f.id));
-    return list.filter((th) => ids.has(th.id));
-  }, [threads, query, found]);
+    return q ? list.filter((th) => snippets.has(th.id)) : list;
+  }, [threads, q, snippets]);
+  /** Birinchi javobgacha va xatoda eski ro'yxat «natija» bo'lib turmasin. */
+  const searchFailed = !!q && !searching && found?.items === null;
+  const waiting = q
+    ? searching && !visible.length
+    : listState === "loading" && !visible.length;
+  const failed = q ? searchFailed : listState === "failed" && !visible.length;
 
   const grouped = useMemo(
     () =>
@@ -133,87 +163,56 @@ export function AssistantHistoryPanel({
     if (th && next && next !== threadTitle(th)) onRename(th, next);
   };
 
+  // Chap ustun tor: kirillcha yozuv va son chetiga tegib turardi.
+  const tabClass = cn(segmentTabsTrigger, inSidebar && "gap-1.5 px-1.5 sm:px-1.5");
   const tabs = (
-    <div
-      role="tablist"
-      className={cn(
-        "flex gap-1 rounded-lg p-0.5",
-        inSidebar ? "bg-muted/70" : "bg-muted",
-      )}
+    <Tabs
+      value={sideTab}
+      onValueChange={(v) => setSideTab(v as typeof sideTab)}
+      className={cn(segmentTabsShell, "sm:w-full")}
     >
-      {(["chats", "alerts"] as const).map((tab) => (
-        <button
-          key={tab}
-          type="button"
-          role="tab"
-          aria-selected={sideTab === tab}
-          onClick={() => setSideTab(tab)}
-          className={cn(
-            "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium transition-colors",
-            // Tanlangani chegarali: qorong'i rejimda karta va ro'yxat foni
-            // deyarli bir xil, faqat soya bilan ajralmasdi.
-            sideTab === tab
-              ? "bg-card text-foreground shadow-sm ring-1 ring-border"
-              : "text-muted-foreground hover:text-foreground",
+      <TabsList className={segmentTabsList}>
+        <TabsTrigger value="chats" className={tabClass}>
+          {t("assistant.alerts.tabChats")}
+        </TabsTrigger>
+        <TabsTrigger value="alerts" className={tabClass}>
+          {t("assistant.alerts.tab")}
+          {alertCount > 0 && (
+            <span className={segmentTabsCountBadge}>{alertCount}</span>
           )}
-        >
-          {t(
-            tab === "chats"
-              ? "assistant.alerts.tabChats"
-              : "assistant.alerts.tab",
-          )}
-          {tab === "alerts" && alertCount > 0 && (
-            <span className="rounded-full bg-primary/15 px-1.5 text-[11px] font-semibold text-primary">
-              {alertCount}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 
   if (sideTab === "alerts") {
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         {tabs}
-        <AssistantAlertsList inSidebar={inSidebar} />
+        <AssistantAlertsList inSidebar={inSidebar} onNavigate={onNavigate} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {tabs}
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">
-          {t("assistant.history")}
-        </h3>
-        <p className="text-[12px] text-muted-foreground">
-          {t("assistant.historyHint")}
-        </p>
-      </div>
-
       <label className="flex items-center gap-2 rounded-md border border-input bg-card px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
         <Search className="size-4 shrink-0 text-muted-foreground" />
         <input
           value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (!e.target.value.trim()) setFound(null);
-          }}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder={t("assistant.historySearch")}
-          className="h-9 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted-foreground"
+          aria-label={t("assistant.historySearch")}
+          className="h-10 min-w-0 flex-1 bg-transparent text-base md:text-sm outline-none placeholder:text-muted-foreground"
         />
         {searching ? (
           <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
         ) : query ? (
           <button
             type="button"
-            aria-label={t("assistant.close")}
-            onClick={() => {
-              setQuery("");
-              setFound(null);
-            }}
+            aria-label={t("common.dateFilter.clear")}
+            onClick={() => setQuery("")}
             className="rounded-md p-0.5 text-muted-foreground hover:text-foreground"
           >
             <X className="size-4" />
@@ -221,80 +220,110 @@ export function AssistantHistoryPanel({
         ) : null}
       </label>
 
-      {grouped.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-3 py-4 text-[13px] leading-relaxed text-muted-foreground">
-          {query.trim()
-            ? t("assistant.historyNoMatch")
-            : t("assistant.historyEmpty")}
-        </p>
+      {waiting ? (
+        <AssistantListLoading />
+      ) : failed ? (
+        <EmptyState
+          bare
+          scene={false}
+          icon={MessageSquareText}
+          title={t("assistant.historyFailed")}
+          description={t("assistant.historyFailedText")}
+          action={
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!q) return onReload();
+                setFound(null);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              {t("assistant.retry")}
+            </Button>
+          }
+        />
+      ) : grouped.length === 0 ? (
+        <EmptyState
+          bare
+          scene={false}
+          icon={q ? SearchX : MessageSquareText}
+          title={t(q ? "assistant.historyNoMatch" : "assistant.historyEmpty")}
+          description={
+            q
+              ? t("assistant.historyNoMatchText", { q })
+              : t("assistant.historyEmptyText")
+          }
+        />
       ) : (
-        grouped.map(({ g, items }) => (
-          <section key={g}>
-            <p className="mb-1 px-2 text-xs font-medium text-muted-foreground">
-              {t(
-                `assistant.historyGroups.${g}` as "assistant.historyGroups.today",
-              )}
-            </p>
-            <ul className="space-y-0.5">
-              {items.map((th) => {
-                const active = th.id === activeId;
-                return (
-                  <li key={th.id}>
-                    {
-                      <div
-                        className={cn(
-                          "group/row flex items-center gap-1 rounded-md pr-1 transition-colors",
-                          // Tanlangani ustun fonidan aniq ajralsin (oq + soya),
-                          // kulrang ustida kulrang qo'shilib ketardi.
-                          active
-                            ? "bg-card font-medium shadow-sm ring-1 ring-border/70"
-                            : inSidebar
-                              ? "hover:bg-card/70"
-                              : "hover:bg-muted/60",
-                        )}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => onOpen(th.id)}
-                          className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
-                        >
-                          <span className="min-w-0 flex-1 truncate text-[14px] text-foreground">
-                            {threadTitle(th) || t("assistant.untitled")}
-                          </span>
-                          {openingId === th.id && (
-                            <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+        <>
+          {grouped.map(({ g, items }) => (
+            <section key={g}>
+              <h3 className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
+                {t(
+                  `assistant.historyGroups.${g}` as "assistant.historyGroups.today",
+                )}
+              </h3>
+              <ul className="space-y-0.5">
+                {items.map((th) => {
+                  const active = th.id === activeId;
+                  const title = threadTitle(th) || t("assistant.untitled");
+                  const snippet = q ? snippets.get(th.id) : null;
+                  return (
+                    <AssistantListRow
+                      key={th.id}
+                      active={active}
+                      inSidebar={inSidebar}
+                      menuLabel={t("assistant.rowMenu", { title })}
+                      onOpen={() => onOpen(th.id)}
+                      actions={[
+                        {
+                          label: t("assistant.rename"),
+                          icon: Pencil,
+                          onSelect: () => startRename(th),
+                        },
+                        {
+                          label: t("assistant.deleteChat"),
+                          icon: Trash2,
+                          onSelect: () => setDeleting(th),
+                          danger: true,
+                        },
+                      ]}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            "line-clamp-2 break-words text-sm leading-snug text-foreground",
+                            active && "font-medium",
                           )}
-                        </button>
-                        <div className="flex shrink-0 items-center opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:focus-within:opacity-100">
-                          <HintTooltip label={t("assistant.rename")}>
-                            <button
-                              type="button"
-                              aria-label={t("assistant.rename")}
-                              onClick={() => startRename(th)}
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                            >
-                              <Pencil className="size-3.5" />
-                            </button>
-                          </HintTooltip>
-                          <HintTooltip label={t("assistant.deleteChat")}>
-                            <button
-                              type="button"
-                              aria-label={t("assistant.deleteChat")}
-                              onClick={() => setDeleting(th)}
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </HintTooltip>
-                        </div>
-                      </div>
-                    }
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))
+                        >
+                          {title}
+                        </span>
+                        {snippet && snippet !== title && (
+                          <span className="mt-0.5 line-clamp-2 break-words text-[13px] leading-snug text-muted-foreground">
+                            {snippet}
+                          </span>
+                        )}
+                      </span>
+                      {openingId === th.id ? (
+                        <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" />
+                      ) : (
+                        // Bir xil nomli suhbatlar vaqtidan ajraladi.
+                        <span className="mt-0.5 shrink-0 text-xs tabular-nums text-muted-foreground">
+                          {g === "today" || g === "yesterday"
+                            ? formatTimeOfDay(th.updatedAt, locale)
+                            : formatDayMonth(th.updatedAt, locale)}
+                        </span>
+                      )}
+                    </AssistantListRow>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+          <p className="px-2.5 text-[13px] leading-snug text-muted-foreground">
+            {t("assistant.historyHint")}
+          </p>
+        </>
       )}
 
       <Dialog open={!!renaming} onOpenChange={(o) => !o && setRenaming(null)}>
@@ -344,7 +373,7 @@ export function AssistantHistoryPanel({
             ? threadTitle(deleting) || t("assistant.untitled")
             : "",
         })}
-        confirmLabel={t("common.actions.delete")}
+        confirmLabel={t("assistant.deleteChat")}
         confirmVariant="destructive"
         onConfirm={() => {
           if (deleting) onDelete(deleting);

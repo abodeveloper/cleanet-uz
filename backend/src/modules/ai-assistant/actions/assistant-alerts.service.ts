@@ -5,7 +5,15 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { AssistantMetricWatchService } from './assistant-metric-watch.service';
-import { AssistantReminderService } from './assistant-reminder.service';
+import {
+  cleanText,
+  REMIND_MAX_DAYS,
+  REMIND_MIN_MINUTES,
+} from './assistant-actions';
+import {
+  AssistantReminderService,
+  type OpenReminder,
+} from './assistant-reminder.service';
 import { AssistantWatchService } from './assistant-watch.service';
 import type { MetricDirection, MetricKey } from './metric-watch-rules';
 
@@ -16,10 +24,11 @@ export const ALERT_KINDS = ['reminder', 'order_watch', 'metric_watch'] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export type AssistantAlertItem =
-  | { kind: 'reminder'; id: string; text: string; dueAt: string }
+  | ({ kind: 'reminder' } & OpenReminder)
   | {
       kind: 'order_watch';
       id: string;
+      orderId: string;
       orderNumber: number;
       watchKind: 'stays' | 'changes';
       dueAt: string;
@@ -40,6 +49,28 @@ export function alertsLimitReason(open: number): string | null {
   return open >= ALERTS_MAX_OPEN
     ? `Sizda ${open} ta ochiq eslatma va kuzatuv bor (ko‘pi bilan ${ALERTS_MAX_OPEN}) — avval keraksizlarini o‘chiring («Eslatmalar» ro‘yxatida yoki «eslatmani bekor qil»)`
     : null;
+}
+
+export type ReminderInput = { text: string; dueAt: string };
+
+export function checkReminder(
+  input: ReminderInput,
+  now = new Date(),
+): { text: string; dueAt: Date } {
+  const text = cleanText(input.text, 300);
+  if (!text) throw new BadRequestException('Eslatma matnini yozing');
+  const dueAt = new Date(input.dueAt);
+  const ahead = dueAt.getTime() - now.getTime();
+  if (Number.isNaN(ahead)) throw new BadRequestException('Vaqt noto‘g‘ri');
+  if (ahead < REMIND_MIN_MINUTES * 60_000) {
+    throw new BadRequestException('Vaqt o‘tib ketgan, keyingi vaqtni tanlang');
+  }
+  if (ahead > REMIND_MAX_DAYS * 86_400_000) {
+    throw new BadRequestException(
+      `Eslatma ko‘pi bilan ${REMIND_MAX_DAYS} kun oldinga qo‘yiladi`,
+    );
+  }
+  return { text, dueAt };
 }
 
 /**
@@ -66,6 +97,7 @@ export class AssistantAlertsService {
       ...orders.map((w) => ({
         kind: 'order_watch' as const,
         id: w.id,
+        orderId: w.orderId,
         orderNumber: w.orderNumber,
         watchKind: w.kind,
         dueAt: w.dueAt,
@@ -82,6 +114,25 @@ export class AssistantAlertsService {
   async assertCanAdd(user: AuthUser): Promise<void> {
     const reason = alertsLimitReason(await this.countOpen(user));
     if (reason) throw new BadRequestException(reason);
+  }
+
+  /** Ro'yxatdan qo'yilgan eslatma — chatdagi bilan bir xil chegaralar. */
+  async addReminder(input: ReminderInput, user: AuthUser): Promise<void> {
+    const clean = checkReminder(input);
+    await this.assertCanAdd(user);
+    await this.reminders.create(clean, user);
+  }
+
+  async updateReminder(
+    id: string,
+    input: ReminderInput,
+    user: AuthUser,
+  ): Promise<void> {
+    if ((await this.reminders.update(id, checkReminder(input), user)) === 0) {
+      throw new NotFoundException(
+        'Eslatma topilmadi (allaqachon yuborilgan bo‘lishi mumkin)',
+      );
+    }
   }
 
   async remove(kind: AlertKind, id: string, user: AuthUser): Promise<void> {

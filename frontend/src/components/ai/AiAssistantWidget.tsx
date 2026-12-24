@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
+  ArrowLeft,
   Gauge,
   CircleHelp,
   Ellipsis,
@@ -184,7 +185,9 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     () => threads?.find((t) => t.id === activeId)?.messages ?? [],
     [threads, activeId],
   );
-  const { loadThread } = useAssistantThreadSync(open && threadReady);
+  const { loadThread, refreshList, listState } = useAssistantThreadSync(
+    open && threadReady,
+  );
   const { quota, refresh: refreshQuota } = useAssistantQuota(open);
   const hint = quota ? quotaHint(quota) : null;
   /** Tugagan — yuborishdan OLDIN aytiladi (server baribir rad etardi). */
@@ -238,15 +241,25 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   };
 
   /** O'chirish — darhol, lekin toast'da «Qaytarish» (server 24 soat saqlaydi). */
-  const deleteFromHistory = (thread: AssistantThread) => {
+  const deleteFromHistory = async (thread: AssistantThread) => {
+    // Shu suhbatda tayyorlanayotgan javob endi kerak emas.
+    if (live?.threadId === thread.id) stopRef.current?.abort();
     removeThread(thread.id);
-    void threadsApi.remove(thread.id).catch(() => undefined);
+    try {
+      await threadsApi.remove(thread.id);
+    } catch {
+      restoreThread(thread);
+      appToast.error(t("assistant.deleteFailed"));
+      return;
+    }
     toast(t("assistant.deleted"), {
       action: {
         label: t("assistant.undo"),
         onClick: () => {
-          restoreThread(thread);
-          void threadsApi.restore(thread.id).catch(() => undefined);
+          threadsApi.restore(thread.id).then(
+            () => restoreThread(thread),
+            () => appToast.error(t("assistant.undoFailed")),
+          );
         },
       },
     });
@@ -264,7 +277,9 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     hydrateForUser(user.id, user.companyId);
   }, [threadReady, user?.id, user?.companyId, hydrateForUser]);
 
-  const chatShown = open && messages.length > 0 && !historyOpen;
+  /** Ro'yxat chat O'RNIDA; `/assistant` da kompyuterda u chap ustunda turadi. */
+  const listShown = historyOpen && !(isPage && !isMobile);
+  const chatShown = open && messages.length > 0 && !listShown;
   const { listRef, contentRef, onScroll, away, jump, pin, toTop } =
     useStickToBottom(chatShown);
   // Suhbat ochilganda — oxiridan; bo'sh suhbat va ro'yxat — BOSHIDAN: telefonda
@@ -370,6 +385,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
 
     appendMessage({ role: "user", text: message });
     setInput("");
+    // Ro'yxat ochiq bo'lsa savol va javob uning ortida qolib ketardi.
+    setHistoryOpen(false);
     pin();
     const id = crypto.randomUUID();
     const threadId = useAssistantUiStore.getState().activeId;
@@ -637,10 +654,29 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   // Ko'p ishlatiladigani tashqarida, qolgani «⋯» ichida: olti ikonka yonma-yon
   // turganda nom kesilib, qaysi biri nima ekani bilinmasdi (2026-12-18).
   const chatHeader = (
-    <div className="flex h-13 items-center gap-1 border-b border-border pl-4 pr-2">
-      <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+    <div
+      className={cn(
+        "flex h-13 items-center gap-1 border-b border-border pr-2",
+        listShown ? "pl-2" : "pl-4",
+      )}
+    >
+      {listShown ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 shrink-0"
+          onClick={() => setHistoryOpen(false)}
+          aria-label={t("assistant.backToChat")}
+          title={t("assistant.backToChat")}
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+      ) : (
+        <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+      )}
       <p className="ml-1 min-w-0 flex-1 truncate text-sm font-semibold">
-        {t("assistant.title")}
+        {t(listShown ? "assistant.listTitle" : "assistant.title")}
       </p>
       <Button
         type="button"
@@ -657,18 +693,16 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       >
         <SquarePen className="size-4" />
       </Button>
+      {!listShown && (
+        <>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className={cn(
-          "size-8 shrink-0",
-          historyOpen && "bg-muted text-foreground",
-        )}
-        onClick={() => setHistoryOpen((v) => !v)}
-        aria-label={t("assistant.history")}
-        aria-pressed={historyOpen}
-        title={t("assistant.history")}
+        className="size-8 shrink-0"
+        onClick={() => setHistoryOpen(true)}
+        aria-label={t("assistant.listTitle")}
+        title={t("assistant.listTitle")}
       >
         <History className="size-4" />
       </Button>
@@ -709,6 +743,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+        </>
+      )}
       <Button
         type="button"
         variant="ghost"
@@ -734,17 +770,20 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         ref={contentRef}
         className={cn(
           isPage && "mx-auto w-full max-w-3xl",
-          messages.length === 0 && !historyOpen && "h-full",
+          messages.length === 0 && !listShown && "h-full",
         )}
       >
-      {historyOpen ? (
+      {listShown ? (
         <AssistantHistoryPanel
+          listState={listState}
+          onReload={() => void refreshList()}
+          onNavigate={onAnswerNavigate}
           threads={threads ?? []}
           activeId={activeId}
           openingId={openingId}
           onOpen={(id) => void openFromHistory(id)}
           onRename={renameFromHistory}
-          onDelete={deleteFromHistory}
+          onDelete={(thread) => void deleteFromHistory(thread)}
         />
       ) : (
         <>
@@ -835,7 +874,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   const chatArea = (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {chatBody}
-      {away && !historyOpen && (
+      {away && !listShown && (
         <button
           type="button"
           onClick={pin}
@@ -849,9 +888,10 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   );
 
 
+  // Ro'yxatda yozish maydoni yo'q: qaysi suhbatga yozilayotgani ko'rinmasdi.
   const chatComposer = talking ? (
     <AssistantTalkBar />
-  ) : (
+  ) : listShown ? null : (
     <AssistantDictationComposer
       onTalk={talkStatus?.ready ? () => void startTalk() : undefined}
       inputRef={inputRef}
@@ -933,12 +973,14 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
             <AssistantHistoryPanel
               variant="sidebar"
+              listState={listState}
+              onReload={() => void refreshList()}
               threads={threads ?? []}
               activeId={activeId}
               openingId={openingId}
               onOpen={(id) => void openFromHistory(id)}
               onRename={renameFromHistory}
-              onDelete={deleteFromHistory}
+              onDelete={(thread) => void deleteFromHistory(thread)}
             />
           </div>
         </aside>
@@ -958,7 +1000,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
                 historyOpen && "bg-muted text-foreground",
               )}
               onClick={() => setHistoryOpen((v) => !v)}
-              aria-label={t("assistant.history")}
+              aria-label={t("assistant.listTitle")}
             >
               <PanelLeft className="size-4" />
             </Button>

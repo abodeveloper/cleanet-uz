@@ -91,6 +91,7 @@ export class AssistantWatchService {
   async listOpen(user: AuthUser): Promise<
     Array<{
       id: string;
+      orderId: string;
       orderNumber: number;
       kind: AssistantWatchKind;
       dueAt: string;
@@ -108,6 +109,7 @@ export class AssistantWatchService {
     });
     return rows.map((r) => ({
       id: r.id,
+      orderId: r.orderId,
       orderNumber: r.order?.orderNumber ?? 0,
       kind: r.kind,
       dueAt: r.dueAt.toISOString(),

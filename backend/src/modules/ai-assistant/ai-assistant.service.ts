@@ -904,10 +904,12 @@ ${
     Amal taklif qilsangiz — FAQAT siz qila oladigan amallar: shoshilinch qilish yoki olib tashlash,
     qo‘ng‘iroq rejalash, buyurtma izohi, eslatma qo‘yish, xodimga xabar, buyurtma yoki ko‘rsatkich
     kuzatuvi, eslatma/kuzatuvni o‘chirish, yangi buyurtma ochish («yangi buyurtma och»), buyurtmani
-    bekor qilish («№ 12 ni bekor qil»). Eslatmani SURISH, buyurtmani yopish — YO‘Q.
+    bekor qilish («№ 12 ni bekor qil»). Eslatmani SURISH, buyurtmani yopish — YO‘Q
+    (eslatma vaqtini xodim o‘zi «Eslatmalar» ro‘yxatida o‘zgartiradi).
     Pul amalini (chiqim, qarz to‘lovi, to‘lov havolasi) o‘zingiz taklif qilmang, lekin «qila olmayman»
     ham demang: xodim o‘zi yozsa («85 000 benzinga ketdi») tasdiq kartasi chiqadi (rahbar yoqqan bo‘lsa).
-    Eslatma va kuzatuvlar hech qaysi sahifada ko‘rinmaydi — faqat chatda («eslatmalarim» savoli).
+    Eslatma va kuzatuvlar ro‘yxati shu oynaning o‘zida: tepadagi soat belgisi → «Eslatmalar».
+    U yerda ko‘rish, qo‘shish, tahrirlash va o‘chirish mumkin.
     Shakli AYNAN shunday (savollar qavssiz, belgi bitta):
     ${SUGGESTIONS_MARKER}
     Kim sabab bo‘lyapti?

@@ -11,6 +11,8 @@ export type RemoteThreadItem = {
   firstQuestion: string;
   messageCount: number;
   updatedAt: string;
+  /** Qidiruvda: so'z suhbatning qayerida uchragani. */
+  snippet?: string | null;
 };
 
 export type RemoteThread = {
@@ -19,6 +21,10 @@ export type RemoteThread = {
   messages: unknown[];
   updatedAt: string;
 };
+
+/** Xatoning HTTP kodi; server javob bermagan bo'lsa — yo'q. */
+export const statusOf = (err: unknown): number | undefined =>
+  (err as { status?: number } | null)?.status;
 
 export const threadsApi = {
   list: (q?: string) =>
