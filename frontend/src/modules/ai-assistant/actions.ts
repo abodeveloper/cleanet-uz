@@ -141,6 +141,22 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'decide_request';
+      params: {
+        kind: 'expense' | 'waiver';
+        accept: boolean;
+        amount: number;
+        who: string | null;
+        category: string | null;
+        orderNumber: number | null;
+        note: string | null;
+        reason: string | null;
+        fromCash: boolean;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'lead_outcome';
       params: {
         requestId: string;
@@ -328,6 +344,7 @@ export type AssistantActionResult =
       orderType?: 'standard' | 'express';
     }
   | { ok: true; type: 'close_complaint'; orderNumber: number }
+  | { ok: true; type: 'decide_request'; kind: 'expense' | 'waiver'; accept: boolean; amount: number }
   | {
       ok: true;
       type: 'lead_outcome';
@@ -525,6 +542,28 @@ export function actionCardText(
         p.before ? t(`${k}.old`, { when: formatDateTime(p.before) }) : t(`${k}.none`),
         t(`${k}.quiet`),
       ],
+    };
+  }
+  if (a.type === 'decide_request') {
+    const p = a.params;
+    const k = 'assistant.actions.decideRequest';
+    const side = p.accept ? 'yes' : 'no';
+    return {
+      title: t(`${k}.title_${p.kind}_${side}`, { amount: som(p.amount) }),
+      lines: [
+        p.orderNumber ? t(`${k}.order`, { n: p.orderNumber }) : null,
+        p.who ? t(`${k}.who`, { name: p.who }) : null,
+        p.category ? t(`${k}.category`, { name: t(`expenses.categories.${p.category}`) }) : null,
+        p.note ? t(`${k}.note`, { text: p.note }) : null,
+        p.reason ? t(`${k}.reason`, { text: p.reason }) : null,
+        p.accept && p.fromCash ? t(`${k}.fromCash`) : null,
+        p.kind === 'waiver'
+          ? t(p.accept ? `${k}.waived` : `${k}.penalty`, {
+              amount: som(p.amount),
+              name: p.who ?? '',
+            })
+          : null,
+      ].filter((x): x is string => Boolean(x)),
     };
   }
   if (a.type === 'lead_outcome') {
@@ -770,6 +809,11 @@ export function actionResultText(
     return r.change === 'type'
       ? t(`${k}.done_${r.orderType ?? 'standard'}`, { n: r.orderNumber })
       : t(`${k}.doneDeadline`, { n: r.orderNumber });
+  }
+  if (r.type === 'decide_request') {
+    return t(`assistant.actions.decideRequest.done_${r.kind}_${r.accept ? 'yes' : 'no'}`, {
+      amount: som(r.amount),
+    });
   }
   if (r.type === 'lead_outcome') {
     return t(`assistant.actions.leadOutcome.done_${r.result}`, { name: r.name });

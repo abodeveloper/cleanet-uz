@@ -34,7 +34,9 @@ describe('narxlar ro‘yxati', () => {
       }),
     ]);
     expect(text).toContain('61 ta');
-    expect(text).toMatch(/Yostiq: 9\s000 so['‘]m \/ dona/);
+    expect(text).toMatch(
+      /Yostiq \(faqat tsexda, joyida yuvilmaydi\): 9\s000 so['‘]m \/ dona/,
+    );
     expect(text.split('\n')).toHaveLength(23);
   });
 

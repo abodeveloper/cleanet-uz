@@ -69,7 +69,10 @@ export function priceListText(all: PriceRow[]): string {
             `${clean(a.name, 24)} ${formatSom(Number(a.price))}`,
           ]),
       );
-      return `- ${name}: ${list.map(price).join('; ')}${addons.size ? `. Qo‘shimcha ish: ${[...addons.values()].join(', ')}` : ''}`;
+      const onlyWorkshop = list.every(
+        (s) => s.fulfillmentScope === ServiceFulfillmentScope.WORKSHOP,
+      );
+      return `- ${name}${onlyWorkshop ? ' (faqat tsexda, joyida yuvilmaydi)' : ''}: ${list.map(price).join('; ')}${addons.size ? `. Qo‘shimcha ish: ${[...addons.values()].join(', ')}` : ''}`;
     }),
     'Yakuniy summa o‘lchangandan keyin chiqadi. Tezkor narxi yozilmagan turda tezkor uchun ham oddiy narx.',
   ].join('\n');

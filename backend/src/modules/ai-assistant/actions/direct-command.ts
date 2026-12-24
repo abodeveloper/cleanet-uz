@@ -1,3 +1,4 @@
+import { parseApproval } from './approval-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import type { GeminiTurn } from '../gemini.client';
 import {
@@ -299,6 +300,8 @@ const OTHER_ACTION =
   /eslat|yodimga sol|izoh(iga|ga)|izoh\s+(qosh|yoz)|xabar\s+(yubor|yoz)|yozib qoy|(ga|ka|qa)\s+ayt(?![a-z])|biriktir|tayinla|rejalashtir/;
 
 function baseKind(message: string): DirectCommandKind | null {
+  // «85 ming benzin chiqimini tasdiqla» — bor so'rovga qaror, YANGI chiqim emas.
+  if (parseApproval(message)) return null;
   const lower = message.toLowerCase();
   // «… buyurtma och, izohiga yoz: it bor» — izoh shu YANGI buyurtmaniki.
   const other = OTHER_ACTION.exec(foldText(stripPhones(message)));

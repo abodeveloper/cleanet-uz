@@ -878,6 +878,8 @@ describe('AI yordamchi amallari', () => {
       'record_expense',
       'receive_debt',
       'send_pay_link',
+      // Kim nimani hal qilishi — so'rovlar ro'yxatining o'zida.
+      'decide_request',
     ]);
     expect(actionsForRole(UserRole.OPERATOR)).toContain('assign_driver');
     // Pulni faqat kassir qabul qiladi (0-qoida).

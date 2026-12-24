@@ -46,6 +46,7 @@ they differ.
 | `change_order` | owner, manager, operator | manager: `MANAGER_ORDERS`; ready-by date or express/standard; see «Deadline, type and complaints» |
 | `close_complaint` | owner, manager | manager: `MANAGER_CUSTOMERS`; `QualityComplaintsService.resolve` |
 | `lead_outcome` | owner, manager, operator | manager: `MANAGER_CUSTOMERS`; `OrderRequestsService.outcome`; see «Call results» |
+| `decide_request` | owner, manager, operator, cashier | money switch; who may decide WHICH request comes from the pending list itself; see «Deciding expenses and write-offs» |
 | `add_order_note` | owner, manager, operator | manager: `MANAGER_ORDERS`; via `updateOrderByAdmin` («Buyurtmani tuzatish» roles) |
 | `remind_me` | every staff role | for oneself; for a colleague only the `message_staff` roles, checked again on execution |
 | `message_staff` | owner, manager, operator, cashier | office roles only |
@@ -93,7 +94,7 @@ they differ.
   (rule 2 — a non-cashier's expense waits for «Pul berildi»), `PaymentsService.repayDebt`
   (cashier, not above the debt, oldest orders first), Click checkout + `CustomerPayLinkService.send`.
   Salary is refused (`ExpenseCategory.SALARY`); card/transfer debt payments go to the cashier screen.
-- **Never through AI:** salary payout, refunds, day close, drawer transfers, waiver approval,
+- **Never through AI:** salary payout, refunds, day close, drawer transfers,
   voiding entries, pay settings.
 
 ## Direct commands: money and orders (2026-12-22)
@@ -266,7 +267,23 @@ Rules in `actions/order-change-rules.ts`, execution in `AssistantChangeActionsSe
 - The card says what the screen does silently: a type change reprices catalog-price items, and a new
   deadline is NOT sent to the customer.
 - A complaint is never closed with a guessed solution: not said → asked; «asossiz» needs a note.
-- Not built: approving expenses and write-offs from the chat — money, needs the owner's decision.
+
+## Deciding expenses and write-offs (owner 2026-12-25: «roziman»)
+
+«Bekzodning benzin chiqimini tasdiqla», «№ 12 kechishini rad et: mijoz pul beraman degan». A money action
+(`MONEY_ACTION_TYPES`): the same owner switch, one card — one execution. Rules in
+`actions/approval-rules.ts`, work in `AssistantApprovalActionsService`.
+
+- **The right is the list.** `ExpensesService.listDecidable` returns only what THIS person may decide:
+  company cash — whoever holds it (cash rule 2), pocket money — `EXPENSE_APPROVE`; write-offs — owner and
+  cashier. The list is read again on confirmation, with the amount. `approvals_pending` counts from it too.
+- The sentence only says WHICH request; amount and person come from the database. Another person named →
+  nothing is chosen even if a single request is waiting.
+- «Hammasini tasdiqla» is refused: one card per request. Rejecting needs a reason after a colon.
+- The card states the effect: company cash counts as handed out; a rejected write-off is charged to the
+  employee as a penalty.
+- Checked in `baseKind` before money commands: «85 ming benzin chiqimini tasdiqla» used to read as a NEW
+  expense.
 
 ## Call results (2026-12-25)
 

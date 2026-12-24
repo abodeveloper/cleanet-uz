@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
-import { ExpenseStatus, UserRole } from '../../../common/enums';
+import { UserRole } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../../common/permissions/action-permissions';
 import { CompanyPermissionsService } from '../../../common/services/company-permissions.service';
@@ -150,17 +150,15 @@ export class AssistantDeskToolsService {
     const owner = user.role === UserRole.COMPANY_ADMIN;
     const manager = user.role === UserRole.MANAGER;
     const holdsMoney = owner || user.role === UserRole.CASHIER;
-    const [mayExpense, mayAttendance, mayVehicle, mayReturn] =
-      await Promise.all([
-        can(COMPANY_ACTIONS.EXPENSE_APPROVE),
-        owner || (manager && can(COMPANY_ACTIONS.MANAGER_ATTENDANCE)),
-        can(COMPANY_ACTIONS.VEHICLE_MANAGE),
-        owner ||
-          user.role === UserRole.OPERATOR ||
-          (manager && can(COMPANY_ACTIONS.MANAGER_ORDERS)),
-      ]);
+    const [mayAttendance, mayVehicle, mayReturn] = await Promise.all([
+      owner || (manager && can(COMPANY_ACTIONS.MANAGER_ATTENDANCE)),
+      can(COMPANY_ACTIONS.VEHICLE_MANAGE),
+      owner ||
+        user.role === UserRole.OPERATOR ||
+        (manager && can(COMPANY_ACTIONS.MANAGER_ORDERS)),
+    ]);
     const groups = await Promise.all([
-      mayExpense ? this.pendingExpenses(user) : null,
+      this.pendingExpenses(user),
       holdsMoney ? this.pendingWaivers() : null,
       holdsMoney ? this.pendingHandovers(companyId) : null,
       holdsMoney ? this.pendingTransfers(user) : null,
@@ -171,36 +169,20 @@ export class AssistantDeskToolsService {
     return groups.filter((g): g is PendingGroup => !!g && g.count > 0);
   }
 
+  /** Faqat SHU odam hal qila oladigani: kassadagi pulni uni ushlab turgan odam. */
   private async pendingExpenses(user: AuthUser): Promise<PendingGroup> {
-    const [page, total] = await Promise.all([
-      this.expenses.list(
-        { page: 1, limit: ROWS_MAX, status: ExpenseStatus.PENDING },
-        user,
-      ),
-      this.db.query<{ sum: string }[]>(
-        `SELECT COALESCE(SUM(amount), 0) AS sum FROM expenses
-          WHERE company_id = $1 AND status = 'pending'`,
-        [user.companyId],
-      ),
-    ]);
-    const rows = page.data as unknown as Array<{
-      amount: string | number;
-      category: string;
-      note?: string | null;
-      createdByName?: string | null;
-      createdBy?: { fullName?: string } | null;
-      createdAt?: Date | string;
-      spentAt: Date | string;
-    }>;
+    const all = await this.expenses.listDecidable(user);
     return {
       key: 'expenses',
       title: 'Chiqim tasdig‘i',
-      count: page.meta.total,
-      sum: Number(total[0]?.sum ?? 0),
-      rows: rows.map(
-        (e) =>
-          `${formatSom(Number(e.amount))}, ${EXPENSE_CATEGORY_LABEL_UZ[e.category] ?? 'boshqa'}, yozgan: ${clean(e.createdByName ?? e.createdBy?.fullName, 30) || 'noma’lum'}, ${ago(e.createdAt ?? e.spentAt)}${e.note ? `, izoh: ${cleanNote(e.note, 60)}` : ''}`,
-      ),
+      count: all.length,
+      sum: all.reduce((s, e) => s + e.amount, 0),
+      rows: all
+        .slice(0, ROWS_MAX)
+        .map(
+          (e) =>
+            `${formatSom(e.amount)}, ${EXPENSE_CATEGORY_LABEL_UZ[e.category] ?? 'boshqa'}, yozgan: ${clean(e.byName, 30) || 'noma’lum'}, ${ago(e.spentAt)}${e.note ? `, izoh: ${cleanNote(e.note, 60)}` : ''}`,
+        ),
     };
   }
 

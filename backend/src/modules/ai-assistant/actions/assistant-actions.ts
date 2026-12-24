@@ -1,3 +1,5 @@
+import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
+import { parseApproval } from './approval-rules';
 import type { OrderRequestDeclineReason } from '../../../entities/customer-order-request.entity';
 import { DECLINE_REASON_UZ } from '../health/lead-health-rules';
 import { parseLeadOutcome } from './lead-outcome-rules';
@@ -69,6 +71,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'change_order',
   'close_complaint',
   'lead_outcome',
+  'decide_request',
 ] as const;
 
 /** Pul amallari — rahbar o'chirgichi, bir martalik karta, modelsiz summa. */
@@ -76,6 +79,7 @@ export const MONEY_ACTION_TYPES = [
   'record_expense',
   'receive_debt',
   'send_pay_link',
+  'decide_request',
 ] as const satisfies readonly AssistantActionType[];
 export type MoneyActionType = (typeof MONEY_ACTION_TYPES)[number];
 
@@ -183,6 +187,14 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
   change_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Shikoyatni yopish — `POST quality-complaints/:id/resolve` rollari.
   close_complaint: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  // Chiqim va kechishga qaror. Kim nimani hal qilishi — so'rovlar ro'yxatining
+  // o'zida (`EXPENSE_APPROVE`, pulni ushlab turgan odam, rahbar yoki kassir).
+  decide_request: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  ],
   // Qo'ng'iroq natijasi — `POST order-requests/:id/outcome` rollari.
   lead_outcome: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Buyurtmani bekor qilish — ekrandagi `POST :id/cancel` rollari bilan bir xil.
@@ -255,6 +267,7 @@ export function isActionRequest(message: string): boolean {
   if (
     parseReportRequest(message) !== null ||
     isMoveRequest(message) ||
+    parseApproval(message) !== null ||
     (parseLeadOutcome(message) !== null && !isQuestionLike(message)) ||
     (extractOrderRef(message) &&
       (parseReach(message) ||
@@ -350,6 +363,23 @@ export type LeadOutcomeParams = {
   closes?: boolean;
   /** Mijozga botdan xabar ketadi. */
   tells?: boolean;
+};
+
+export type DecideRequestParams = {
+  jti: string;
+  kind: 'expense' | 'waiver';
+  id: string;
+  accept: boolean;
+  amount: number;
+  who: string | null;
+  category: string | null;
+  orderNumber: number | null;
+  /** So'ragan odamning izohi yoki sababi. */
+  note: string | null;
+  /** Rad etish sababi. */
+  reason: string | null;
+  /** Korxona puli: tasdiq — «pul kassadan berildi» degani. */
+  fromCash: boolean;
 };
 
 export type AddOrderNoteParams = {
@@ -562,6 +592,12 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'decide_request';
+      params: DecideRequestParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'add_order_note';
       params: AddOrderNoteParams;
       expiresAt: string;
@@ -656,6 +692,13 @@ export type AssistantActionResult =
       orderType?: 'standard' | 'express';
     }
   | { ok: true; type: 'close_complaint'; orderNumber: number }
+  | {
+      ok: true;
+      type: 'decide_request';
+      kind: DecideRequestParams['kind'];
+      accept: boolean;
+      amount: number;
+    }
   | {
       ok: true;
       type: 'lead_outcome';
@@ -768,6 +811,8 @@ export function describeResultUz(r: AssistantActionResult): string {
       return r.change === 'type'
         ? `№ ${r.orderNumber} endi ${ORDER_TYPE_WORD[r.orderType!]}`
         : `№ ${r.orderNumber} tayyor bo‘lish muddati: ${tashkentWhen(r.deadline!)}`;
+    case 'decide_request':
+      return `${som(r.amount)}lik ${r.kind === 'expense' ? 'chiqim' : 'kechish so‘rovi'} ${r.accept ? 'tasdiqlandi' : 'rad etildi'}`;
     case 'lead_outcome':
       return r.result === 'callback'
         ? `${r.name}: ${tashkentWhen(r.callbackAt!)} ga qayta qo‘ng‘iroq belgilandi`
@@ -1032,6 +1077,26 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     return p.change === 'type'
       ? `${who} ni ${ORDER_TYPE_WORD[p.orderType]} qilish. Katalog narxidagi buyumlar shu tur narxiga o‘tadi. Muddat qayta hisoblanadi (qo‘lda belgilangani o‘zgarmaydi)`
       : `${who} tayyor bo‘lish muddati: ${p.before ? tashkentWhen(p.before) : 'belgilanmagan'} → ${tashkentWhen(p.deadline)}. Mijozga xabar bormaydi`;
+  }
+  if (a.type === 'decide_request') {
+    const p = a.params;
+    const what = p.kind === 'expense' ? 'Chiqim' : 'Kechish so‘rovi';
+    const about = [
+      p.orderNumber ? `№ ${p.orderNumber}` : null,
+      p.who,
+      p.category ? EXPENSE_CATEGORY_LABEL_UZ[p.category] : null,
+      p.note ? `izohi: «${p.note}»` : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const effect = p.accept
+      ? p.kind === 'waiver'
+        ? '. Bu pul mijozdan olinmaydi'
+        : p.fromCash
+          ? '. Pul kassadan berilgan deb yoziladi'
+          : ''
+      : `, sababi: «${p.reason}»${p.kind === 'waiver' ? `. ${som(p.amount)} ${p.who ?? 'xodim'} hisobidan ushlanadi` : ''}`;
+    return `${what}ni ${p.accept ? 'tasdiqlash' : 'rad etish'}: ${som(p.amount)} (${about})${effect}`;
   }
   if (a.type === 'lead_outcome') {
     const p = a.params;
