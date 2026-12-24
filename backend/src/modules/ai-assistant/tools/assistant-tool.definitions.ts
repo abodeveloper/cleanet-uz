@@ -801,6 +801,13 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     defaultPeriod: DateRangePeriod.THIS_MONTH,
   },
   {
+    name: 'orders_by_month',
+    description:
+      'OYLAR BO‘YICHA buyurtmalar (oxirgi 12 oy): har oyda nechta ochilgan, shundan yopilgan va bekor bo‘lgan, yangi mijozlar. ' +
+      '«Oylar bo‘yicha ko‘rsat», «qaysi oyda eng ko‘p buyurtma», «bu yil har oy nechta bo‘ldi», «mavsum qachon» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  {
     name: 'my_recent_actions',
     description:
       'Savol bergan xodim AI kartasi orqali oxirgi 24 soatda TASDIQLAB BAJARGAN amallar (buyurtma ochish, bekor qilish, chiqim, ' +

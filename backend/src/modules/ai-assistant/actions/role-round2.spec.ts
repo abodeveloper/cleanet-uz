@@ -1,0 +1,135 @@
+import { answerLocale } from '../llm/language-hint';
+import { asksActionResult } from './card-result';
+import { directCommandOf } from './direct-command';
+import { movedReminder } from './explicit-actions';
+import { withoutPhantomCard } from './phantom-claim';
+import { isActionRequest } from './assistant-actions';
+import { parseMetricWatch } from './metric-watch-rules';
+import { moneyKindOf } from './money-action-rules';
+
+/** Ikkinchi rol sinovi (2026-12-25): haqiqiy gaplar noto'g'ri tushunilgan. */
+describe('operator mijoz gapini aytib beradi — buyurtma', () => {
+  it.each([
+    'odam telefon qildi 3 ta gilam ertaga tushgacha obketing dedi',
+    'bitta ayol zakaz berdi 2 ta ko‘rpa',
+    'mijoz gilamini olib ketishimizni so‘rayapti',
+    'gilamini opketinglar ekan',
+    "qo'ng'iroq bo'ldi 5 ta gilam olib keting deyapti",
+  ])('«%s»', (text) => {
+    expect(directCommandOf(text)?.kind).toBe('create_order');
+  });
+  it.each([
+    'mijoz gilamini obkeldi',
+    'Sardor kecha zakaz berdi',
+    'Kamola gilamimni qachon olib kelasiz dedi',
+    '№ 6 gilamini kim obketdi',
+  ])('«%s» — buyurtma emas', (text) => {
+    expect(directCommandOf(text)).toBeNull();
+  });
+});
+
+describe('mayda xarid — chiqim', () => {
+  it.each(['qog‘oz va ruchka 45 ming', 'lampochka 30 ming', 'usta 200 ming'])(
+    '«%s»',
+    (text) => expect(moneyKindOf(text)).toBe('expense'),
+  );
+  it.each([
+    'Kamola 50 ming',
+    'qog‘oz qancha turadi 45 mingmi?',
+    'Bekzod 300 ming olib keldi',
+    'gilam narxi 45 ming',
+  ])('«%s» — yo‘q', (text) => expect(moneyKindOf(text)).not.toBe('expense'));
+});
+
+it('«1 millionga yetsa ayt» — kuzatuv; «yetmasa» — kam', () => {
+  expect(parseMetricWatch('tushum 1 millionga yetsa ayt')).toMatchObject({
+    metric: 'revenue',
+    direction: 'above',
+    threshold: 1_000_000,
+  });
+  expect(
+    parseMetricWatch('bugungi tushum 1 mln ga yetmasa xabar ber')?.direction,
+  ).toBe('below');
+});
+
+describe('eslatma kartasining vaqtini tuzatish', () => {
+  const NOW = new Date('2026-12-25T08:00:00Z');
+  const h = [
+    { role: 'user', text: "menga ertaga soat 9 da soliq to'lashni eslat" },
+    { role: 'assistant', text: 'Kartani tekshiring — …' },
+  ];
+  it.each([
+    ["yo'q 10 da eslat", '10:00'],
+    ['soat 11 da', '11:00'],
+    ['15:30 ga o‘zgartir', '15:30'],
+  ])('«%s» — matn va kun oldingidan', (text, time) => {
+    expect(movedReminder(text, h, NOW)).toMatchObject({
+      time,
+      dayOffset: 1,
+      note: expect.stringMatching(/soliq/),
+    });
+  });
+  it('yangi kun aytilsa — o‘sha', () => {
+    expect(movedReminder('indinga soat 10 da', h, NOW)?.dayOffset).toBe(2);
+  });
+  it('to‘liq yangi eslatma yoki boshqa savol tegilmaydi', () => {
+    expect(
+      movedReminder('ertaga soat 10 da bankka borishni eslat', h, NOW),
+    ).toBeNull();
+    expect(movedReminder('tushum qancha', h, NOW)).toBeNull();
+    expect(movedReminder('soat 11 da', [], NOW)).toBeNull();
+  });
+});
+
+it('hisobot savoli «yaratildimi?» emas', () => {
+  for (const q of [
+    'bu yil jami nechta buyurtma bo‘ldi',
+    'kechagi qo‘ng‘iroqlardan nechtasi buyurtma bo‘ldi',
+    'qaysi buyurtma yaratildi kecha',
+  ]) {
+    expect(asksActionResult(q)).toBe(false);
+  }
+  expect(asksActionResult('buyurtma bo‘ldimi')).toBe(true);
+});
+
+it('javob tili savol yozuvidan, lotinda — interfeysniki', () => {
+  expect(answerLocale('Сколько заказов опаздывает', 'uz-latn')).toBe('ru');
+  expect(answerLocale('кто виноват', 'uz-latn')).toBe('ru');
+  expect(answerLocale('Энг яхши мижозларим ким', 'uz-latn')).toBe('uz-cyrl');
+  expect(answerLocale('Bugun tushum qancha', 'ru')).toBe('ru');
+  expect(answerLocale('Bugun tushum qancha', 'uz-latn')).toBe('uz-latn');
+  expect(answerLocale('№ 6 OK', 'uz-latn')).toBe('uz-latn');
+});
+
+describe('kartasiz javobda yolg‘on «bajardim» yo‘q', () => {
+  it('«pastdagi Bajarish ni bosing» olib tashlanadi, qolgani saqlanadi', () => {
+    const t = withoutPhantomCard(
+      'Kuzatuv qo‘yish uchun taklif tayyor: 1 000 000 so‘m.\n- Bugungi tushum 0 so‘m.\n- Tasdiqlash uchun pastdagi «Bajarish» tugmasini bosing.',
+      'uz-latn',
+    );
+    expect(t).toMatch(/^Karta chiqmadi/);
+    expect(t).toContain('- Bugungi tushum 0 so‘m.');
+    expect(t).not.toMatch(/bosing\.$/);
+  });
+  it.each([
+    'Eslatmani ertaga 10 ga qo‘ydim.',
+    '№ 6 vaqtini 13:00 ga o‘zgartirdim.',
+    'Umidga xabar yubordim.',
+  ])('«%s» — rost emas', (text) => {
+    expect(withoutPhantomCard(text, 'uz-latn')).toMatch(
+      /hech narsa bajarilmadi/,
+    );
+  });
+  it.each([
+    'Shu shaklda yozsangiz, tasdiq kartasi chiqadi — «Bajarish» tugmasini bosasiz.',
+    'Umid ishni boshladi, № 6 yuvilmoqda.',
+    'Kassir «Pul berildi» ni bosgach chiqim o‘tadi.',
+    'Bekzod vaqtni o‘zgartirdi.',
+  ])('«%s» tegilmaydi', (text) => {
+    expect(withoutPhantomCard(text, 'uz-latn')).toBe(text);
+  });
+  it('ko‘rsatkich kuzatuvi — amal so‘rovi', () => {
+    expect(isActionRequest('tushum 1 millionga yetsa ayt')).toBe(true);
+    expect(isActionRequest('tushum qancha')).toBe(false);
+  });
+});

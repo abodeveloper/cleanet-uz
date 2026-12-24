@@ -1,12 +1,14 @@
 import { redactPii, spokenOrderToDigits } from './tools/assistant-message.util';
 import { matchesAny } from './actions/action-text.util';
-import { askIdOf,
+import {
+  askIdOf,
   askLang,
   askSuggestions,
   askText,
   directCommandOf,
 } from './actions/direct-command';
 import { withCardResults } from './actions/card-result';
+import { withoutPhantomCard } from './actions/phantom-claim';
 import {
   NO_PROGRESS,
   type AssistantAnswerStream,
@@ -38,7 +40,7 @@ import {
 } from './llm/ai-tasks';
 import { LlmClient } from './llm/llm.client';
 import type { LlmConfig } from './llm/llm.types';
-import { languageHint } from './llm/language-hint';
+import { answerLocale, languageHint } from './llm/language-hint';
 import { AiUsageService } from './llm/ai-usage.service';
 import { worksWithoutModel } from './llm/ai-usage-rules';
 import {
@@ -228,7 +230,12 @@ export class AiAssistantService {
       );
     }
 
-    const locale = (dto.locale || 'uz-latn').toLowerCase();
+    // Javob tili — SAVOL yozuvidan: «Сколько заказов» deb so'ragan rahbarga
+    // interfeys o'zbekcha bo'lsa ham ruscha (rol sinovi, 2026-12-25).
+    const locale = answerLocale(
+      dto.message,
+      (dto.locale || 'uz-latn').toLowerCase(),
+    );
     // Buyurtma suhbati (kim → ism → tafsilot → tuzatish) to'rt-besh savol
     // bo'ladi: zanjir boshidagi buyruq kesilib qolmasin (`directCommandOf`).
     const dialog = (dto.history ?? [])
@@ -361,7 +368,7 @@ export class AiAssistantService {
     // Aniq amal («№ 9 ni shoshilinch qil», «soat 18 da … eslat») ham shunday.
     const explicit =
       wantsAction && !directCommand
-        ? await this.actionService.proposeExplicit(dto.message, user)
+        ? await this.actionService.proposeExplicit(dto.message, user, dialog)
         : null;
     if (limit && !directCommand && !explicit) throw limit as Error;
     // Bilim qidiruvi va korxona qoidalari bir-biriga bog‘liq emas — parallel.
@@ -392,7 +399,9 @@ export class AiAssistantService {
     // oldindan biladi, aks holda «o'zingiz rahbarga ayting» derdi.
     const officeCard = wantsAction
       ? null
-      : await this.actionService.officeCard(dto.message, user).catch(() => null);
+      : await this.actionService
+          .officeCard(dto.message, user)
+          .catch(() => null);
     const ctx: AnswerContext = {
       dto,
       user,
@@ -451,6 +460,9 @@ export class AiAssistantService {
       // To'xtatilgan javob SAVOL sanalmaydi (xodim javob olmadi) — sarf esa
       // pastdagi `recordSide` bilan oylik hisobga yoziladi.
       if (signal?.aborted) throw new ToolLoopAbortedError();
+      if (officeCard && !outcome.actions?.length) {
+        outcome.actions = [officeCard];
+      }
       // Vizual blok (```openui) matndan ajratiladi va SERVERDA tekshiriladi:
       // har raqam tool natijasida bo'lishi shart, aks holda element tashlanadi.
       const rich = extractRichUi(outcome.text);
@@ -478,15 +490,20 @@ export class AiAssistantService {
       // Blok model yozgan JOYDA; yozmagan bo'lsa (faqat server grafigi) — matn
       // oxirida. Bloki tekshiruvdan o'tmay o'rniga server grafigi qo'yilganda
       // ham o'sha joyda: ekranda unga joy allaqachon ajratilgan.
-      const { text: answer, uiAt } = placed;
+      const { text: rawAnswer } = placed;
+      // Karta yo'q-u «pastdagi tugmani bosing», «eslatma qo'ydim» — yolg'on.
+      const answer =
+        outcome.actions?.length ||
+        outcome.model === 'template' ||
+        isGuideOnlyQuestion(dto.message)
+          ? rawAnswer
+          : withoutPhantomCard(rawAnswer, locale);
+      // Matn o'zgarsa blok joyi ham siljiydi — blok oxiriga tushadi.
+      const uiAt = answer === rawAnswer ? placed.uiAt : answer.length;
       // Savolning tayyor javoblari («Bilmayman», «Ertaga kun davomida»).
       const suggestions = outcome.suggestions?.length
         ? outcome.suggestions
         : suggestionsFor(split.suggestions.map(humanizeCodes), user.role);
-
-      if (officeCard && !outcome.actions?.length) {
-        outcome.actions = [officeCard];
-      }
 
       const dataToolNames = outcome.toolResults
         .filter((r) => r.ok)

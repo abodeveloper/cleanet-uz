@@ -87,7 +87,7 @@ const METRIC_PATTERNS: Array<[MetricKey, RegExp]> = [
 const BELOW =
   /kam\b|kamroq|kam bo|past\b|pastroq|tushib ket|tushsa|oshmasa|yetmasa|yetmay|меньше|ниже|не достигн|below|less than|under\b|fewer/;
 const ABOVE =
-  /ko[‘'`’]?p\b|ko[‘'`’]?proq|oshsa|oshib ket|ortiq|ortsa|yuqori|dan baland|больше|выше|превыс|above|more than|over\b|exceed/;
+  /ko[‘'`’]?p\b|ko[‘'`’]?proq|oshsa|yetsa|yetganda|yetib bor|oshib ket|ortiq|ortsa|yuqori|dan baland|больше|выше|превыс|above|more than|over\b|exceed/;
 const DAILY =
   /har kun|har kuni|kunda bir|kundalik|ежедневн|каждый день|every day|daily/;
 

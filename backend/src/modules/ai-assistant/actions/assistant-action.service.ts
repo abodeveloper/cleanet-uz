@@ -94,6 +94,7 @@ import {
   isSingleRequest,
   parseCallRequest,
   parseNoteRequest,
+  movedReminder,
   parseReminderRequest,
   parseStaffMessage,
   type ReminderRequest,
@@ -109,7 +110,12 @@ import {
   customerLabel,
 } from './assistant-customer-finder.service';
 import { nameTokens } from './order-action-rules';
-import { parseWhen, readEither } from './action-when';
+import {
+  parseWhen,
+  readEither,
+  resolveCallAt,
+  type SpokenWhen,
+} from './action-when';
 import {
   hasReached,
   isMoveRequest,
@@ -608,9 +614,25 @@ ${message.trim()}
   async proposeExplicit(
     message: string,
     user: AuthUser,
+    history: GeminiTurn[] = [],
   ): Promise<ProposeOutcome | null> {
     if (!user.companyId || !isSingleRequest(message)) return null;
     const allowed = await this.allowedActions(user);
+    const moved = movedReminder(message, history);
+    if (moved && allowed.includes('remind_me')) {
+      const r = await this.validate(
+        { ...this.reminderDraft(moved, moved.note, null), replaces: true },
+        allowed,
+        { orders: [], customers: [], drivers: [], staff: [] },
+        message,
+        user,
+      );
+      if (r) {
+        return typeof r === 'string'
+          ? { proposals: [], rejected: [r] }
+          : { proposals: [r], rejected: [] };
+      }
+    }
     const ruled = await this.ruleBased(message, allowed, user);
     if (ruled) return ruled;
 
@@ -846,6 +868,16 @@ ${message.trim()}
         (type, params) => this.sign(user, type, params),
       );
       if (r) {
+        // Ochiq murojaati yo'q, lekin bazadagi mijoz «indinga qayta tel qiling»
+        // degan — bu qo'ng'iroq rejasi (ilgari «topilmadi» deb to'xtardi).
+        const plan =
+          !r.proposals.length &&
+          outcome.result === 'callback' &&
+          outcome.when &&
+          allowed.includes('schedule_call')
+            ? await this.planCall(message, outcome.when, user)
+            : null;
+        if (plan) return { proposals: [plan], rejected: [] };
         return allowed.includes('lead_outcome')
           ? r
           : none('Murojaat natijasini yozish huquqi sizda yo‘q');
@@ -1155,6 +1187,21 @@ ${message.trim()}
       ? shiftDate(businessDateKey(new Date()), said.dayOffset)
       : modelDate;
     return resolveCallTime(date, new Date(), said?.time);
+  }
+
+  private async planCall(
+    message: string,
+    when: SpokenWhen,
+    user: AuthUser,
+  ): Promise<AssistantActionProposal | null> {
+    const found = await this.customersNamed(message, message, user);
+    const at = resolveCallAt(when);
+    if (found.length !== 1 || !at) return null;
+    return this.sign(user, 'schedule_call', {
+      customers: [{ id: found[0].id, name: found[0].fullName }],
+      scheduledAt: at.toISOString(),
+      note: message.replace(/\s+/g, ' ').trim().slice(0, 300),
+    });
   }
 
   private customersNamed(message: string, rest: string, user: AuthUser) {
@@ -1744,6 +1791,7 @@ ${message.trim()}
         dueAt: dueAt.toISOString(),
         ...(d.repeat ? { repeat: d.repeat } : {}),
         ...(d.repeatDay ? { repeatDay: d.repeatDay } : {}),
+        ...(d.replaces ? { replaces: true } : {}),
         ...(person
           ? {
               forId: person.id,

@@ -25,3 +25,16 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - **Suggestions** the role cannot do, or fake reports («topshirdim»), are dropped (`suggestionsFor`).
 - «Umidga ayt … tugatsin» reaches Umid as «tugating» (`toYou`).
 - Assigning without a name lists the names; an on-site order says that a washer, not a driver, is assigned.
+
+## Second role test, the same night (47 sloppy, mixed-language questions)
+- **An operator retells a phone call** («odam telefon qildi 3 ta gilam ertaga obketing dedi») is a new order; before, the
+  model collected the address and said «yozildi» with no card. `foldText` opens «obket/opkel», `ORDER_CAME` and
+  `PICKUP_WANTED` cover «bitta ayol zakaz berdi», «olib ketishimizni so'rayapti».
+- **«… keyinroq dedi, indinga qayta tel qil»** about a customer with no open lead → a call is scheduled (`planCall`).
+- **A card that is not there.** The model said «pastdagi «Bajarish» ni bosing» or «eslatma qo'ydim» without a card.
+  `withoutPhantomCard` removes such sentences on the server and says that nothing was done. Conditional sentences stay.
+- **«Yo'q, 10 da eslat»** right after a reminder card moves the time (`movedReminder`), the old card closes.
+- Small purchases without a verb («qog'oz va ruchka 45 ming») are an expense; «1 millionga yetsa ayt» is a metric watch.
+- **Answer language** follows the script of the question (`answerLocale`): Russian or Uzbek Cyrillic; Latin text keeps the
+  interface language.
+- `orders_by_month` — orders of the last 12 months; «nechta buyurtma bo'ldi» no longer triggers `my_recent_actions`.

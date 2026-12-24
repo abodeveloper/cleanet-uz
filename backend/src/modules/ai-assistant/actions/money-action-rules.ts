@@ -65,6 +65,10 @@ const CUSTOMER_PAID =
 const NOT_SPENDING =
   /narx|tushum|foyda|limit|chegara|reja|oshsa|bolsa|gilam|buyurtma|mijoz|цен|выручк|клиент/;
 
+/** Do'kondan olinadigan mayda narsa — summa bilan yozilsa, bu xarid. */
+const SMALL_BUY =
+  /(?<![a-z])(qogoz|ruchka|paket|skotch|lampochka|perchatka|qolqop|xalat|kley|yelim|shlang|chotka|latta|salfetka|choy|shakar|non(?![a-z])|kabel|zamok|qulf|filtr|balon|shina|stiker|yorliq|kartrij|internet|telefon puli|usta(ga)?|santexnik|yuk tash|moy(ga)?|kanselyar)/;
+
 /** Kirill va apostrof farqisiz tekshiruv (`foldText`) + ruscha asl matn. */
 function has(re: RegExp, text: string): boolean {
   return re.test(foldText(text)) || re.test(text.toLowerCase());
@@ -92,6 +96,16 @@ export function moneyKindOf(text: string): MoneyActionKind | null {
   // «benzin 85 ming», «svetga 300 ming berdim» — fe'lsiz yoki «berdim» bilan:
   // turi ANIQ bo'lsa chiqim. Oylik «berdim» siz tushum haqida ham bo'lishi
   // mumkin («oylik tushum 5 mln») — shuning uchun u alohida.
+  // «Qog'oz va ruchka 45 ming» — mayda xarid, turi «Boshqa».
+  if (
+    has(SMALL_BUY, text) &&
+    !has(NOT_SPENDING, text) &&
+    !text.trim().endsWith('?') &&
+    text.trim().split(/\s+/).length <= 8 &&
+    parseMoneyAmounts(text).length === 1
+  ) {
+    return 'expense';
+  }
   const paid = has(/berdi(m|k)(?![a-z])|oldi(m|k)(?![a-z])|olindi/, text);
   const known =
     category !== ExpenseCategory.OTHER &&
