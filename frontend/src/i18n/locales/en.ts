@@ -18781,6 +18781,29 @@ export const en: TranslationSchema = {
         visit: 'On-site wash: {{name}}',
         done: 'Order № {{n}} — {{name}} assigned',
       },
+      changeOrder: {
+        title_express: 'Make order № {{n}} express',
+        title_standard: 'Make order № {{n}} standard',
+        titleDeadline: 'Change the ready-by date of order № {{n}}',
+        new: 'New date: {{when}}',
+        old: 'Current date: {{when}}',
+        none: 'No date is set now',
+        quiet: 'The customer is not notified, tell them yourself if needed',
+        reprice: 'Items at catalog price move to the new type’s price',
+        redate: 'A date not set by hand is recalculated',
+        done_express: 'Order № {{n}} is now express',
+        done_standard: 'Order № {{n}} is now standard',
+        doneDeadline: 'Ready-by date of order № {{n}} changed',
+      },
+      closeComplaint: {
+        title: 'Close the complaint on order № {{n}}',
+        solution: 'Solution: {{name}}',
+        rewash: 'Free rewash',
+        discount: 'Discount or write-off',
+        apology: 'Apologised, customer agreed',
+        unfounded: 'Unfounded',
+        done: 'Complaint on order № {{n}} closed',
+      },
       reschedule: {
         told: 'The customer and the assigned employee will be notified',
         title_pickup: 'Change the pickup time of order № {{n}}',
@@ -19277,6 +19300,22 @@ export const en: TranslationSchema = {
         actionReschedule: {
           ask: 'Move order № ___ to tomorrow 15:00',
           hint: 'Put the order number instead of ___.',
+        },
+        actionDeadline: {
+          ask: 'Move the deadline of order № ___ to 28 December',
+          hint: 'Write the order number instead of ___.',
+        },
+        pendingMine: {
+          ask: 'What is waiting for my approval?',
+          hint: 'Expenses, write-offs, cash handovers and other requests in one place.',
+        },
+        readyCalls: {
+          ask: 'Which orders are ready, who should I call?',
+          hint: 'Customers with no agreed time and the amount to collect.',
+        },
+        whoDoes: {
+          ask: 'Who is doing what in the workshop now?',
+          hint: 'What each employee is working on and since when.',
         },
         actionReport: {
           ask: 'Send me the day results every day at 19:00',

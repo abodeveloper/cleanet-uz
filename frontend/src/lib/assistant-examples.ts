@@ -26,6 +26,10 @@ export type AssistantExampleId =
   | 'actionRemind'
   | 'actionMessage'
   | 'actionReschedule'
+  | 'actionDeadline'
+  | 'pendingMine'
+  | 'readyCalls'
+  | 'whoDoes'
   | 'actionReport'
   | 'actionMyReport'
   | 'watchOrder'
@@ -60,6 +64,9 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'roleHow', group: 'guide' },
   { id: 'todayFloor', group: 'floor' },
   { id: 'lateDelivery', group: 'floor' },
+  { id: 'pendingMine', group: 'floor' },
+  { id: 'readyCalls', group: 'floor' },
+  { id: 'whoDoes', group: 'floor' },
   { id: 'pendingExpense', group: 'money' },
   { id: 'todayCash', group: 'money' },
   { id: 'topDebt', group: 'money' },
@@ -81,6 +88,7 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'actionRemind', group: 'actions' },
   { id: 'actionMessage', group: 'actions' },
   { id: 'actionReschedule', group: 'actions' },
+  { id: 'actionDeadline', group: 'actions' },
   { id: 'actionReport', group: 'actions' },
   { id: 'actionMyReport', group: 'actions' },
   { id: 'watchOrder', group: 'watch' },
@@ -168,7 +176,10 @@ function groupsForRole(role: UserRole | undefined): Set<AssistantExampleGroupId>
 function exampleAllowed(id: AssistantExampleId, role: UserRole | undefined): boolean {
   // Ishlar ro‘yxati (`my_tasks`) — faqat dala va tsex xodimida, ofisda soni bor.
   if (id === 'myTasks') return !!role && FIELD_ROLES.includes(role);
-  if (id === 'actionReschedule') {
+  if (id === 'pendingMine') {
+    return !!role && ['company_admin', 'manager', 'operator', 'cashier'].includes(role);
+  }
+  if (['actionReschedule', 'actionDeadline', 'readyCalls', 'whoDoes'].includes(id)) {
     return role === 'company_admin' || role === 'manager' || role === 'operator';
   }
   if (id === 'actionReport') return !!role && ANALYSIS_ROLES.includes(role);

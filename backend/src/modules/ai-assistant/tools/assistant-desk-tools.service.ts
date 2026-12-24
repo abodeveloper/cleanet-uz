@@ -70,14 +70,18 @@ const ago = (at: Date | string) => {
 };
 
 /** Har guruhning ekrani — javob ostidagi tugma va hisobot xabari shu yerga olib boradi. */
-const PAGES: Record<PendingGroup['key'], { label: string; href: string }> = {
-  expenses: { label: 'Chiqim', href: '/finance/expenses' },
-  waivers: { label: 'Kechishlar', href: '/finance/waivers' },
-  handovers: { label: 'To‘lov qabul qilish', href: '/cash-handover' },
-  transfers: { label: 'Kassalar', href: '/finance/cashboxes' },
-  attendance: { label: 'Davomat', href: '/attendance' },
-  vehicles: { label: 'Mashinalar', href: '/vehicles' },
-  returns: { label: 'Logistika', href: '/operations/logistics' },
+const PAGES: Record<PendingGroup['key'], AssistantNavLink> = {
+  expenses: { kind: 'page', label: 'Chiqim', href: '/finance/expenses' },
+  waivers: { kind: 'page', label: 'Kechishlar', href: '/finance/waivers' },
+  handovers: {
+    kind: 'page',
+    label: 'To‘lov qabul qilish',
+    href: '/cash-handover',
+  },
+  transfers: { kind: 'page', label: 'Kassalar', href: '/finance/cashboxes' },
+  attendance: { kind: 'page', label: 'Davomat', href: '/attendance' },
+  vehicles: { kind: 'page', label: 'Mashinalar', href: '/vehicles' },
+  returns: { kind: 'page', label: 'Logistika', href: '/operations/logistics' },
 };
 export const pendingPage = (key: PendingGroup['key']) => PAGES[key].href;
 

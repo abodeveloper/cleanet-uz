@@ -18849,6 +18849,29 @@ export const uzLatn = {
         visit: 'Joyida yuvishga: {{name}}',
         done: '№ {{n}} — {{name}} biriktirildi',
       },
+      changeOrder: {
+        title_express: '№ {{n}} buyurtmani tezkor qilish',
+        title_standard: '№ {{n}} buyurtmani standart qilish',
+        titleDeadline: '№ {{n}} tayyor bo‘lish muddatini o‘zgartirish',
+        new: 'Yangi muddat: {{when}}',
+        old: 'Hozirgi muddat: {{when}}',
+        none: 'Hozir muddat belgilanmagan',
+        quiet: 'Mijozga xabar bormaydi, kerak bo‘lsa o‘zingiz ayting',
+        reprice: 'Katalog narxidagi buyumlar yangi tur narxiga o‘tadi',
+        redate: 'Qo‘lda belgilanmagan muddat qayta hisoblanadi',
+        done_express: '№ {{n}} endi tezkor',
+        done_standard: '№ {{n}} endi standart',
+        doneDeadline: '№ {{n}} muddati o‘zgardi',
+      },
+      closeComplaint: {
+        title: '№ {{n}} shikoyatini yopish',
+        solution: 'Yechimi: {{name}}',
+        rewash: 'Bepul qayta yuvish',
+        discount: 'Chegirma yoki kechish',
+        apology: 'Uzr so‘raldi, mijoz rozi',
+        unfounded: 'Asossiz',
+        done: '№ {{n}} shikoyati yopildi',
+      },
       reschedule: {
         told: 'Mijozga va biriktirilgan xodimga xabar boradi',
         title_pickup: '№ {{n}} olib kelish vaqtini o‘zgartirish',
@@ -19345,6 +19368,22 @@ export const uzLatn = {
         actionReschedule: {
           ask: '№ ___ ni ertaga soat 15 ga ko‘chir',
           hint: '___ o‘rniga buyurtma raqamini yozing.',
+        },
+        actionDeadline: {
+          ask: '№ ___ muddatini 28-dekabrga sur',
+          hint: '___ o‘rniga buyurtma raqamini yozing.',
+        },
+        pendingMine: {
+          ask: 'Mendan nima tasdiq kutyapti?',
+          hint: 'Chiqim, kechish, pul qabul qilish va boshqa so‘rovlar bitta joyda.',
+        },
+        readyCalls: {
+          ask: 'Qaysi buyurtmalar tayyor, kimga qo‘ng‘iroq qilay?',
+          hint: 'Vaqti kelishilmagan mijozlar va olinadigan pul.',
+        },
+        whoDoes: {
+          ask: 'Tsexda hozir kim nima qilyapti?',
+          hint: 'Har xodim qo‘lidagi buyum va qachondan beri.',
         },
         actionReport: {
           ask: 'Har kuni soat 19 da bugungi natijani yubor',

@@ -164,6 +164,17 @@ Rules from the real-model run (2026-12-24), for every tool text:
 - Time in the current stage comes from the activity log (`statusEnteredAt`); the column guess only
   covers orders without a log row.
 
+### Desk tools: what waits, what is ready, who does what (2026-12-24)
+
+`tools/assistant-desk-tools.service.ts` (`isDeskTool`): `approvals_pending`, `ready_orders`,
+`workshop_now`, `customer_bonus`, `staff_penalties`.
+
+- `approvals_pending` gates EVERY group by its own screen's right (`pendingGroups`); the button under the
+  answer leads only to pages that really have something waiting. The report kinds `approvals` and
+  `ready_orders` use the same count.
+- Handovers are counted with SQL: `findPendingHandovers` repairs legacy rows on the way, and a question
+  must not write.
+
 ## Drill-down: from finding to CAUSE
 
 `AiAssistantService.drillDown`, `AssistantToolPlannerService.followUp`. On an analysis or «nega?»

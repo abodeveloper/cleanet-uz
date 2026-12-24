@@ -52,6 +52,8 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   schedule_call: CalendarClock,
   assign_driver: Truck,
   reschedule_order: CalendarClock,
+  change_order: CalendarClock,
+  close_complaint: Check,
   add_order_note: NotebookPen,
   remind_me: AlarmClock,
   message_staff: MessageSquare,
@@ -71,6 +73,8 @@ const REFRESHES_MONEY: ReadonlySet<Card['type']> = new Set([
   'send_pay_link',
   'create_order_draft',
   'cancel_order',
+  // Tur o'zgarsa buyurtma summasi ham o'zgaradi.
+  'change_order',
 ]);
 const MONEY_KEYS = [
   queryKeys.customers.all,
@@ -113,6 +117,9 @@ export function AssistantActionCard({
       // Ro'yxatlar yangi holatni ko'rsatsin (shoshilinch belgisi, qo'ng'iroqlar navbati).
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      if (action.type === 'close_complaint') {
+        void queryClient.invalidateQueries({ queryKey: ['quality-complaints'] });
+      }
       if (REFRESHES_MONEY.has(action.type)) {
         for (const key of MONEY_KEYS) {
           void queryClient.invalidateQueries({ queryKey: key });

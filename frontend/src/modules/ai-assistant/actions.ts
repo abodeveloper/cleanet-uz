@@ -132,6 +132,27 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'change_order';
+      params: { orderId: string; orderNumber: number; customerName: string | null } & (
+        | { change: 'deadline'; deadline: string; before: string | null }
+        | { change: 'type'; orderType: 'standard' | 'express' }
+      );
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'close_complaint';
+      params: {
+        complaintId: string;
+        orderNumber: number;
+        customerName: string | null;
+        resolution: 'rewash' | 'discount' | 'apology' | 'unfounded';
+        note: string | null;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'remind_me';
       params: {
         text: string;
@@ -283,6 +304,15 @@ export type AssistantActionResult =
       leg: OrderLeg;
       window: AgreedWindow;
     }
+  | {
+      ok: true;
+      type: 'change_order';
+      orderNumber: number;
+      change: 'deadline' | 'type';
+      deadline?: string;
+      orderType?: 'standard' | 'express';
+    }
+  | { ok: true; type: 'close_complaint'; orderNumber: number }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
   | {
       ok: true;
@@ -450,6 +480,42 @@ export function actionCardText(
           ? t(`${k}.old`, { when: describeTimeWindow(t, p.before) ?? '' })
           : t(`${k}.none`),
         t(`${k}.told`),
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
+  if (a.type === 'change_order') {
+    const p = a.params;
+    const k = 'assistant.actions.changeOrder';
+    const customer = p.customerName
+      ? [t('assistant.actions.reschedule.customer', { name: p.customerName })]
+      : [];
+    if (p.change === 'type') {
+      return {
+        title: t(`${k}.title_${p.orderType}`, { n: p.orderNumber }),
+        lines: [...customer, t(`${k}.reprice`), t(`${k}.redate`)],
+      };
+    }
+    return {
+      title: t(`${k}.titleDeadline`, { n: p.orderNumber }),
+      lines: [
+        ...customer,
+        t(`${k}.new`, { when: formatDateTime(p.deadline) }),
+        p.before ? t(`${k}.old`, { when: formatDateTime(p.before) }) : t(`${k}.none`),
+        t(`${k}.quiet`),
+      ],
+    };
+  }
+  if (a.type === 'close_complaint') {
+    const p = a.params;
+    const k = 'assistant.actions.closeComplaint';
+    return {
+      title: t(`${k}.title`, { n: p.orderNumber }),
+      lines: [
+        p.customerName
+          ? t('assistant.actions.reschedule.customer', { name: p.customerName })
+          : null,
+        t(`${k}.solution`, { name: t(`${k}.${p.resolution}`) }),
+        p.note ? `«${p.note}»` : null,
       ].filter((x): x is string => Boolean(x)),
     };
   }
@@ -659,6 +725,15 @@ export function actionResultText(
           n: r.orderNumber,
           when: formatDateTime(r.dueAt),
         });
+  }
+  if (r.type === 'change_order') {
+    const k = 'assistant.actions.changeOrder';
+    return r.change === 'type'
+      ? t(`${k}.done_${r.orderType ?? 'standard'}`, { n: r.orderNumber })
+      : t(`${k}.doneDeadline`, { n: r.orderNumber });
+  }
+  if (r.type === 'close_complaint') {
+    return t('assistant.actions.closeComplaint.done', { n: r.orderNumber });
   }
   if (r.type === 'reschedule_order') {
     return t('assistant.actions.reschedule.done', {

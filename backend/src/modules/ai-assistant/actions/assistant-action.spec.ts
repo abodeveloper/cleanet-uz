@@ -17,6 +17,7 @@ import {
 import { AssistantActionUseService } from './assistant-action-use.service';
 import { AssistantActionService } from './assistant-action.service';
 import { AssistantCustomerFinderService } from './assistant-customer-finder.service';
+import { AssistantChangeActionsService } from './assistant-change-actions.service';
 import { AssistantScheduleActionsService } from './assistant-schedule-actions.service';
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
 import {
@@ -41,6 +42,7 @@ describe('AI yordamchi amallari', () => {
   const intake = { assignDriver: jest.fn() };
   const delivery = { assignDeliveryDriver: jest.fn() };
   const onSite = { assignOnSiteWasher: jest.fn() };
+  const complaints = { resolve: jest.fn() };
   const followUps = {
     scheduleSalesCall: jest.fn(),
     handleOperatorCall: jest.fn(),
@@ -172,6 +174,12 @@ describe('AI yordamchi amallari', () => {
       intake as never,
       delivery as never,
       onSite as never,
+    ),
+    new AssistantChangeActionsService(
+      orderRepo as never,
+      orders as never,
+      { rules: () => Promise.resolve({ promiseHour: 18 }) } as never,
+      complaints as never,
     ),
     orderRepo as never,
     userRepo as never,
