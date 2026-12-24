@@ -171,11 +171,10 @@ QOIDALAR:
 
     const priorContext = this.formatHistory(history);
     const userText = `
-${calendarLine(new Date())}
-
 Mavjud tool'lar:
 ${toolList}
 ${priorContext ? `\nOldingi suhbat (kontekst):\n${priorContext}\n` : ''}
+${calendarLine(new Date())}
 Xodim savoli:
 ${message.trim()}
 `.trim();
