@@ -214,6 +214,7 @@ export type AssistantActionProposal =
         report?: ReportKind;
         /** Bor eslatmani surish. */
         moveId?: string;
+        replaces?: boolean;
       };
       expiresAt: string;
     }
@@ -224,6 +225,20 @@ export type AssistantActionProposal =
         staffId: string;
         staffName: string;
         text: string;
+        orderId?: string;
+        orderNumber?: number;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'tell_office';
+      params: {
+        topic: string;
+        to: string;
+        text: string;
+        /** Kimga boradi — xodim bosishdan oldin ko'radi. */
+        names: string[];
         orderId?: string;
         orderNumber?: number;
       };
@@ -386,6 +401,7 @@ export type AssistantActionResult =
       moved?: boolean;
     }
   | { ok: true; type: 'message_staff'; staffName: string }
+  | { ok: true; type: 'tell_office'; names: string[] }
   | {
       ok: true;
       type: 'watch_metric';
@@ -428,9 +444,10 @@ export function withReplacedCards<M extends { actions?: AssistantActionCard[] }>
   messages: M[],
   next: AssistantActionCard[] | undefined,
 ): M[] {
-  if (!next?.some((a) => a.type === 'create_order_draft' && a.params.replaces)) return messages;
+  const type = next?.find((a) => 'replaces' in a.params && a.params.replaces)?.type;
+  if (!type) return messages;
   const open = (a: AssistantActionCard) =>
-    a.type === 'create_order_draft' && (!a.state || a.state === 'pending' || a.state === 'failed');
+    a.type === type && (!a.state || a.state === 'pending' || a.state === 'failed');
   const at = messages.findLastIndex((m) => m.actions?.some(open));
   return messages.map((m, i) =>
     i === at
@@ -696,6 +713,18 @@ export function actionCardText(
       ].filter((x): x is string => Boolean(x)),
     };
   }
+  if (a.type === 'tell_office') {
+    return {
+      title: t('assistant.actions.tellOffice.title'),
+      lines: [
+        `«${a.params.text}»`,
+        a.params.orderNumber
+          ? t('assistant.actions.remindMe.order', { n: a.params.orderNumber })
+          : null,
+        t('assistant.actions.tellOffice.to', { names: a.params.names.join(', ') }),
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
   if (a.type === 'message_staff') {
     return {
       title: t('assistant.actions.messageStaff.title', { name: a.params.staffName }),
@@ -923,6 +952,9 @@ export function actionResultText(
     return r.forName
       ? t('assistant.actions.remindMe.doneFor', { name: r.forName, when })
       : t('assistant.actions.remindMe.done', { when });
+  }
+  if (r.type === 'tell_office') {
+    return t('assistant.actions.tellOffice.done', { names: r.names.join(', ') });
   }
   if (r.type === 'message_staff') {
     return t('assistant.actions.messageStaff.done', { name: r.staffName });

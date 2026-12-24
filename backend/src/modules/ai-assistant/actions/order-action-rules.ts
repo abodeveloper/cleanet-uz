@@ -43,9 +43,11 @@ const CREATE_NOT =
 const WANTS_WASH =
   /(?:gilam|palos|korpa|parda|adyol|kreslo|divan)\S*\s+(?:\S+\s+){0,2}(?:ber|topshir|yubor|tozalat)moqchi\S*|yuvdir(?:moqchi|ish|sin|ar\s+ekan|adigan|ishi)\S*|yuv(?:ish|ib\s+berish)\S*\s+kerak|yuvib\s+ber(?:sin|ish)\S*/;
 const PICKUP_WANTED =
-  /(?:gilam|palos|korpa|parda|adyol)\S*\s+(?:\S+\s+){0,3}olib\s+ket(?:ish\s+kerak|sin|ing)/;
+  /(?:gilam|palos|korpa|parda|adyol)\S*\s+(?:\S+\s+){0,4}olib\s+ket(?:ish\s+kerak|ish\S*\s+(?:sora|ayt|kerak)\S*|sin|ing)/;
 const ORDER_CAME = new RegExp(
-  `${ORDER}\\s+(?:kerak(?!\\s+emas)|yozib\\s+(?:qoy|ber)\\S*|qilib\\s+ber\\S*)(?![a-z])|yangi\\s+${ORDER}\\s+(?:bor|keldi|tushdi)(?![a-z])|${ORDER}\\s+(?:bermoqchi|qilmoqchi|bermoqda|berar\\s+ekan)`,
+  `${ORDER}\\s+(?:kerak(?!\\s+emas)|yozib\\s+(?:qoy|ber)\\S*|qilib\\s+ber\\S*)(?![a-z])|yangi\\s+${ORDER}\\s+(?:bor|keldi|tushdi)(?![a-z])|${ORDER}\\s+(?:bermoqchi|qilmoqchi|bermoqda|berar\\s+ekan)` +
+    // «Bitta ayol zakaz berdi» — hozir kelgan odam; «Sardor kecha zakaz berdi» emas.
+    `|(?:bir|bitta|yangi)\\s+(?:odam|ayol|kishi|mijoz|erkak|qiz|bola|klient)\\S*\\s+(?:\\S+\\s+){0,2}${ORDER}\\s+(?:berdi|qildi|beryapti)(?![a-z])`,
 );
 const WANTS_WASH_RU =
   /(?:хочет|хотят|просит|нужно|надо)\s+(?:\S+\s+){0,3}(?:почистить|постирать|помыть|забрать)\s+(?:\S+\s+){0,2}(?:ков[её]?р|палас|одеял|штор)/;

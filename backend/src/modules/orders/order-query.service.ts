@@ -3438,6 +3438,13 @@ export class OrderQueryService {
       driverName: order.driver?.fullName ?? null,
       deliveryDriverName: order.deliveryDriver?.fullName ?? null,
       createdAt: order.createdAt?.toISOString?.() ?? order.createdAt,
+      promisedAt: order.promisedAt ?? null,
+      readyAt: order.readyAt ?? null,
+      onSiteScheduledAt: order.onSiteScheduledAt ?? null,
+      // Ilgari yo'q edi: AI olib ketish vaqtini hech qachon ko'rmasdi.
+      pickupScheduledAt: order.pickupScheduledAt ?? null,
+      pickupWindowEnd: order.pickupWindowEnd ?? null,
+      pickupWindowKind: order.pickupWindowKind ?? null,
       pickedUpAt: order.pickedUpAt?.toISOString?.() ?? order.pickedUpAt,
       deliveredAt: order.deliveredAt?.toISOString?.() ?? order.deliveredAt,
       completedAt: order.completedAt?.toISOString?.() ?? order.completedAt,

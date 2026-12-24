@@ -55,6 +55,7 @@ they differ.
 | `add_order_note` | owner, manager, operator | manager: `MANAGER_ORDERS`; via `updateOrderByAdmin` («Buyurtmani tuzatish» roles) |
 | `remind_me` | every staff role | for oneself; for a colleague only the `message_staff` roles, checked again on execution |
 | `message_staff` | owner, manager, operator, cashier | office roles only |
+| `tell_office` | everyone but the owner | a problem goes to managers and the owner (a customer problem — to operators first); recipients are shown on the card |
 | `watch_metric` | owner, manager | money metrics only for those who see money (`roleSeesMetric`) |
 | `stop_metric_watch` | every staff role | name is historical; stops only the user's OWN items |
 | `record_expense` | owner, manager, operator, cashier | money (below); `ExpensesService.create` |

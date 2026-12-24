@@ -35,6 +35,44 @@ export type ReminderRequest = {
   person?: { name: string; note: string; strict: boolean };
 };
 
+/**
+ * «Yo'q, 10 da eslat» — hozirgina chiqqan eslatma kartasining VAQTI tuzatildi.
+ * Matni va kuni oldingi gapdan. Ilgari AI «qaysi vaqt?» deb qayta so'rardi.
+ */
+export function movedReminder(
+  message: string,
+  history: Array<{ role: string; text: string }>,
+  now = new Date(),
+): ReminderRequest | null {
+  const before = history[history.length - 2];
+  if (!before || before.role !== 'user' || message.split(/\s+/).length > 7) {
+    return null;
+  }
+  const own = parseReminderRequest(message, now);
+  if (own?.note || own?.repeat || own?.unsupportedRepeat) return null;
+  const prev = parseReminderRequest(before.text, now);
+  if (!prev?.note || prev.person) return null;
+  const said = message.replace(
+    /(?<![\d:])(\d{1,2})(?=\s*(?:da|larda|ga)(?!\p{L}))/u,
+    (h, _n, at: number, all: string) =>
+      /soat\s*$/i.test(all.slice(0, at)) ? h : `soat ${h}`,
+  );
+  const { when } = parseWhen(said, now);
+  if (!when) return null;
+  const named =
+    /ertaga|bugun|indin|shanba|juma|\d\s*-?\s*(yan|fev|mar|apr|may|iyu|avg|sen|okt|noy|dek)/i;
+  return {
+    ...prev,
+    ...(when.minutes != null
+      ? { minutes: when.minutes, time: undefined, dayOffset: undefined }
+      : {
+          minutes: undefined,
+          time: when.time,
+          dayOffset: named.test(message) ? when.dayOffset : prev.dayOffset,
+        }),
+  };
+}
+
 const PERSON =
   /^\s*([^\d#№:]{2,40}?)\s*(?:ga|ka|qa)\s+(?:eslatma qo.?y\p{L}*|eslat\p{L}*(?:\s+qo.?y\p{L}*)?)\s*([:,—-]?)\s*(.+)$/isu;
 
@@ -136,6 +174,19 @@ export type StaffMessageRequest = {
   loose?: boolean;
 };
 
+/**
+ * «Umidga ayt № 6 ni tugatsin» — Umidga «tugating» deb boradi: xodim o'zi
+ * haqida uchinchi shaxsda o'qimasin. «Tayyor bo'lsin» — ish haqida, tegilmaydi.
+ */
+export const toYou = (text: string): string =>
+  text.replace(
+    /(?<!\p{L})(\p{L}{2,}?)sin(lar)?([\s.!]*)$/iu,
+    (all, stem: string, _p: string, end: string) =>
+      /^bo[‘'`’]?l$/i.test(stem)
+        ? all
+        : `${stem}${/[aeiou]$/i.test(stem) ? 'ng' : 'ing'}${end}`,
+  );
+
 /** «Umid Qodirovga xabar yubor: …», «Umidga ayt ertaga erta kelsin». */
 export function parseStaffMessage(message: string): StaffMessageRequest | null {
   return parseAnyScript(
@@ -149,7 +200,7 @@ export function parseStaffMessage(message: string): StaffMessageRequest | null {
       const name = m[1].trim();
       const body = m[3].trim();
       if (body.length < 2 || /izoh|^(men|biz)$/i.test(name)) return null;
-      return { name, text: body, ...(m[2] ? {} : { loose: true }) };
+      return { name, text: toYou(body), ...(m[2] ? {} : { loose: true }) };
     },
     (r, back) => ({ ...r, name: r.name, text: back(r.text) }),
   );

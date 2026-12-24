@@ -27,6 +27,10 @@ export function asksActionResult(message: string): boolean {
   // Uzun xabarda bu so'zlar boshqa gap ichida keladi.
   return (
     foldText(message).split(' ').length <= 10 &&
+    // «Nechta buyurtma bo'ldi» — hisobot, natija emas.
+    !/(?<![a-z])(necha|nechta|nechtasi|qancha|kim|qaysi|oylar|sutka)|сколько|how many/.test(
+      foldText(message),
+    ) &&
     matchesAny(RESULT_QUESTION, message)
   );
 }

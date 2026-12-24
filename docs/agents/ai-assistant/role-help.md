@@ -1,0 +1,40 @@
+# AI assistant: help per role
+
+Applies to: `backend/src/modules/ai-assistant/actions/office-report-rules.ts`, `backend/src/modules/ai-assistant/actions/phone-ask.ts`, `backend/src/modules/ai-assistant/actions/assistant-contact.service.ts`, `backend/src/modules/ai-assistant/actions/suggestion-roles.ts`
+Guard specs: `backend/src/modules/ai-assistant/actions/office-report-rules.spec.ts`
+Last verified: 2026-12-25
+
+Read before changing what the assistant does for a driver, washer, packager, on-site washer, operator or cashier: problem
+reports to the office, phone numbers, suggestion buttons.
+
+## Role test of 2026-12-25 (59 real questions, eight roles)
+Owner asked to widen the assistant for every role overnight. What real questions showed, and the fix:
+- **«Mashinam buzildi», «mijoz uyida yo'q», «kela olmayman», «shampun tugadi»** got advice only; the office never knew.
+  `parseOfficeReport` → card `tell_office` UNDER the normal answer (`officeCard`); the model is told about the card in
+  advance. «Rahbarga ayt: …» is the card at once. A conditional («buzilsa nima qilaman») is a question, no card.
+  Rejected: sending without the button; letting field staff write to any colleague.
+- **Expense by a driver / washer** was refused although the screen lets every role write one. Now allowed; it is always
+  their own money awaiting approval (`FIELD_ROLES`, the service rule is unchanged).
+- **«Telefonini ber»** got the last four digits, because phones never go to the model. `AssistantContactService` answers from
+  the database without the model (roles of `GET customers`); the assistant's turns are redacted before they return to
+  the provider.
+- **«Qachon tayyor bo'ladi?»** — `order_lookup` had no promised date and no pickup window at all; it now has both, with a
+  «passed» mark.
+- **Debt of a customer without closed debt** — unpaid sums of open orders instead of «not found».
+- **An operator without `promotions_manage`** sees the promotions in force (what a customer may be told), never the results.
+- **Suggestions** the role cannot do, or fake reports («topshirdim»), are dropped (`suggestionsFor`).
+- «Umidga ayt … tugatsin» reaches Umid as «tugating» (`toYou`).
+- Assigning without a name lists the names; an on-site order says that a washer, not a driver, is assigned.
+
+## Second role test, the same night (47 sloppy, mixed-language questions)
+- **An operator retells a phone call** («odam telefon qildi 3 ta gilam ertaga obketing dedi») is a new order; before, the
+  model collected the address and said «yozildi» with no card. `foldText` opens «obket/opkel», `ORDER_CAME` and
+  `PICKUP_WANTED` cover «bitta ayol zakaz berdi», «olib ketishimizni so'rayapti».
+- **«… keyinroq dedi, indinga qayta tel qil»** about a customer with no open lead → a call is scheduled (`planCall`).
+- **A card that is not there.** The model said «pastdagi «Bajarish» ni bosing» or «eslatma qo'ydim» without a card.
+  `withoutPhantomCard` removes such sentences on the server and says that nothing was done. Conditional sentences stay.
+- **«Yo'q, 10 da eslat»** right after a reminder card moves the time (`movedReminder`), the old card closes.
+- Small purchases without a verb («qog'oz va ruchka 45 ming») are an expense; «1 millionga yetsa ayt» is a metric watch.
+- **Answer language** follows the script of the question (`answerLocale`): Russian or Uzbek Cyrillic; Latin text keeps the
+  interface language.
+- `orders_by_month` — orders of the last 12 months; «nechta buyurtma bo'ldi» no longer triggers `my_recent_actions`.

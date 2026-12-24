@@ -17,6 +17,8 @@ const POLITE =
 export function foldText(text: string): string {
   return toLatin(text.toLowerCase())
     .replace(/[‘'`’ʻʼ´]/g, '')
+    // Og'zaki qisqartma: «obketing», «opkeldi», «oborvoring».
+    .replace(/(?<!\p{L})o[bp]\s?(ket|kel|chiq|bor(?!ot))/gu, 'olib $1')
     .replace(/[\s\u00a0\u202f]+/g, ' ')
     .replace(POLITE, '$1$2')
     .trim();
