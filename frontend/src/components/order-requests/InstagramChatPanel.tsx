@@ -23,6 +23,7 @@ import { toTelHref } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import {
   useAddOrderRequestNote,
+  useAiDraft,
   useAttachOrderRequestPhone,
   useInstagramAiMode,
   useMarkOrderRequestCalling,
@@ -60,6 +61,7 @@ export function InstagramChatPanel({
   const { data: thread, isLoading } = useInstagramThread(request.id);
   const send = useSendInstagramMessage();
   const aiMode = useInstagramAiMode();
+  const draft = useAiDraft("instagram");
   const markCalling = useMarkOrderRequestCalling();
   const attachPhone = useAttachOrderRequestPhone();
   const [text, setText] = useState("");
@@ -378,6 +380,11 @@ export function InstagramChatPanel({
             onText={setText}
             onSubmit={() => void submit()}
             busy={send.isPending || addNote.isPending}
+            aiDraft={
+              thread?.canReply && thread.aiAvailable && !thread.aiActive
+                ? () => draft.mutateAsync(request.id)
+                : undefined
+            }
             quick={{
               name: request.customer.unknown ? null : request.customer.fullName || null,
               lastCustomerText:

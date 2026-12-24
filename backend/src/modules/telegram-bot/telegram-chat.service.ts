@@ -421,6 +421,19 @@ export class TelegramChatService {
     return request;
   }
 
+  /** AI qoralamasi uchun: ochiq bot suhbati va uning mijozi. */
+  async openChat(id: string) {
+    const { companyId, chatId } = await this.requestOf(id);
+    const request = await this.requests.findOne({
+      where: { id, companyId },
+      relations: ['customer'],
+    });
+    if (request?.status !== 'pending') {
+      throw new BadRequestException('Murojaat yopilgan');
+    }
+    return { companyId, chatId: chatId!, customer: request.customer ?? null };
+  }
+
   /** Suhbat va AI holati (ekran). */
   async thread(id: string) {
     const request = await this.requestOf(id);

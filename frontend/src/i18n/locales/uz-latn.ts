@@ -1970,6 +1970,18 @@ export const uzLatn = {
       yes: "Ha, shu odam",
       no: "Yo'q, boshqa odam",
     },
+    aiDraft: {
+      write: "AI javob yozsin",
+      writing: "Yozyapti…",
+      check: "AI yozgan matn. Tekshirib, kerak bo'lsa tuzatib, o'zingiz yuborasiz.",
+      fill: "AI bilmagan joyini qavsda qoldirdi. Uni to'ldiring yoki o'chiring, keyin yuborasiz.",
+      reason: {
+        off: "AI yordamchi mijoz suhbati uchun yoqilmagan",
+        answered: "Mijozning javobsiz xabari yo'q",
+        limit: "Bugungi AI chegarasi tugadi, javobni o'zingiz yozing",
+        failed: "AI javob yoza olmadi. Qayta urinib ko'ring yoki o'zingiz yozing",
+      },
+    },
     media: {
       openPhoto: "Rasmni katta ochish",
       photo: "Mijoz yuborgan rasm",
