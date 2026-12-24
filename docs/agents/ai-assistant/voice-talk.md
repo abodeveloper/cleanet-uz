@@ -34,7 +34,10 @@ Why Gemini Live and not the alternatives:
   the person, rays = Cleanet), the state is always a WORD (`useTalkLabel`), then the spoken text
   and the answer card. «Chat» opens the written chat with `AssistantTalkBar` below it.
 - Chat closed: `AssistantTalkPill` floats over any page and the talk goes on.
-- Empty chat of a company with talk switched on: `AssistantTalkStart`; the typing field stays.
+- The talk is an EXTRA, so the empty chat never advertises it (owner, 2026-12-24). A start screen
+  with the sphere, «Ovozda gaplashamizmi?» and a big green button was live for a day and
+  rejected. The only entry is the quiet «Suhbat» button in the typing field; the word stays
+  because the icon alone is mistaken for the dictation microphone. Green there is for «send».
 - A number is shown big only when the first sentence has exactly ONE bold number (`leadNumber`);
   with two the screen would have to guess which one matters.
 - A confirmation card comes first in the answer card, so its button is visible on a phone.

@@ -183,20 +183,45 @@ export function getAssistantExampleGroups(role: UserRole | undefined) {
 /** Namuna matndagi to‘ldirish belgisi — inputga tushganda tanlanadi. */
 export const PROMPT_FILL_TOKEN = '___';
 
-/** Bo‘sh chat uchun rolga mos savollar (soxta ID/telefon yo‘q). */
-export function getAssistantStarters(role: UserRole | undefined): AssistantExampleId[] {
-  if (!role || role === 'super_admin') return ['pageHow', 'roleHow'];
-  if (role === 'company_admin') return ['analysisWeak', 'todayFloor', 'topDebt'];
-  if (role === 'cashier') return ['todayCash', 'pendingExpense', 'topDebt'];
-  if (role === 'manager') return ['analysisWeak', 'todayFloor', 'lateDelivery'];
-  if (role === 'operator') return ['todayFloor', 'lateDelivery', 'pageHow'];
-  if (
-    role === 'driver' ||
-    role === 'washer' ||
-    role === 'packager' ||
-    role === 'on_site_washer'
-  ) {
-    return ['myQueue', 'myMonth', 'pageHow'];
+/** Bo‘sh chatdagi ish turi: AI nima qila olishi + bitta namuna. */
+export type AssistantStarterKind =
+  | 'analyse'
+  | 'status'
+  | 'cash'
+  | 'find'
+  | 'act'
+  | 'remind'
+  | 'myWork'
+  | 'myPay'
+  | 'page'
+  | 'role';
+
+export type AssistantStarter = { kind: AssistantStarterKind; example: AssistantExampleId };
+
+const FIND: AssistantStarter = { kind: 'find', example: 'orderWhere' };
+const URGENT: AssistantStarter = { kind: 'act', example: 'actionUrgent' };
+const REMIND: AssistantStarter = { kind: 'remind', example: 'actionRemind' };
+
+/**
+ * Bo‘sh chat: har rolga to‘rttagacha ish turi (egasi tanlagan maket, 2026-12-24).
+ * Namuna shu rolga «Nima so‘rash mumkin?» da ham ko‘rinadigan bo‘lishi shart.
+ */
+export function getAssistantStarters(role: UserRole | undefined): AssistantStarter[] {
+  switch (role) {
+    case 'company_admin':
+      return [{ kind: 'analyse', example: 'analysisWeak' }, { kind: 'find', example: 'topDebt' }, URGENT, REMIND];
+    case 'manager':
+      return [{ kind: 'analyse', example: 'analysisWeak' }, { kind: 'find', example: 'lateDelivery' }, URGENT, REMIND];
+    case 'operator':
+      return [{ kind: 'status', example: 'todayFloor' }, FIND, URGENT, REMIND];
+    case 'cashier':
+      return [{ kind: 'cash', example: 'todayCash' }, { kind: 'find', example: 'topDebt' }, URGENT, REMIND];
+    case 'driver':
+    case 'washer':
+    case 'packager':
+    case 'on_site_washer':
+      return [{ kind: 'myWork', example: 'myQueue' }, { kind: 'myPay', example: 'myMonth' }, FIND, REMIND];
+    default:
+      return [{ kind: 'page', example: 'pageHow' }, { kind: 'role', example: 'roleHow' }];
   }
-  return ['pageHow', 'roleHow'];
 }

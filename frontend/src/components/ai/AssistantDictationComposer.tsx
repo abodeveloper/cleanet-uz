@@ -271,7 +271,8 @@ export function AssistantDictationComposer({
                 disabled={blocked}
                 className={cn(
                   "flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium",
-                  "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-40",
+                  // Ovoz — qo'shimcha imkoniyat: yashil faqat «Yuborish» da (egasi, 2026-12-24).
+                  "bg-foreground/8 text-foreground hover:bg-foreground/14 disabled:opacity-40",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
                 title={t("assistant.talk.startHint")}
