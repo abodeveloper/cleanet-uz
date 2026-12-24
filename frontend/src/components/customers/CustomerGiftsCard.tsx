@@ -11,6 +11,7 @@ import { appToast } from '@/lib/app-toast';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
+  BONUS_EXPIRING_DAYS,
   giftTitle,
   giftUntilText,
   useCustomerBonus,
@@ -48,12 +49,15 @@ export function CustomerGiftsCard({
   const { data: d } = useCustomerBonus(customerId);
   const revoke = useRevokeGift(customerId);
   const [open, setOpen] = useState(false);
+  const [now] = useState(() => Date.now());
   const [all, setAll] = useState(false);
   const [taking, setTaking] = useState<CustomerGiftRow | null>(null);
   if (!d) return null;
 
   const pending = d.gifts.filter((g) => g.status === 'waiting' || g.status === 'in_order');
   const history = historyRows(d, t, formatDate);
+  // Bir yildan keyingi sana ogohlantirish emas — «Bonus» sahifasi bilan bir chegara.
+  const soon = !!d.nextExpiry && Date.parse(d.nextExpiry.at) - now <= BONUS_EXPIRING_DAYS * 86_400_000;
   const hasBonus = d.enabled || d.available > 0;
   if (!canGive && !pending.length && !history.length && !hasBonus) return null;
   const shown = all ? history : history.slice(0, 5);
@@ -80,7 +84,7 @@ export function CustomerGiftsCard({
             {!hasBonus && !pending.length ? t(`${K}.none`) : null}
           </p>
           {d.nextExpiry ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
+            <p className={cn('text-xs', soon ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
               {t('bonus.customer.expires', { amount: formatMoney(d.nextExpiry.amount), date: formatDate(d.nextExpiry.at) })}
             </p>
           ) : null}

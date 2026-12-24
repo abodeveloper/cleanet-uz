@@ -88,6 +88,8 @@ export async function applyGiftToOrder(
   m: EntityManager,
   order: { id: string; companyId: string; customerId: string | null },
   source: OrderPromotionSource,
+  /** Faqat shu sovg'a (`moveGiftToOpenOrder`); berilmasa — eng tez tugaydigani. */
+  onlyGiftId?: string,
 ): Promise<string[]> {
   if (!order.customerId) return [];
   // Bo'linma buyurtma — sovg'a ota-buyurtmada (`freezePromoForSplit`).
@@ -105,9 +107,15 @@ export async function applyGiftToOrder(
     .getMany();
   if (existing.some((r) => !r.removedAt)) return [];
   const removed = new Set(existing.map((r) => r.giftId));
+  // Qulf: bir mijozga bir paytda ochilgan ikki buyurtma bitta sovg'ani olmasin.
+  await m.query(
+    `SELECT 1 FROM customer_gifts
+      WHERE company_id = $1 AND customer_id = $2 ORDER BY id FOR UPDATE`,
+    [order.companyId, order.customerId],
+  );
   const gift = (
     await availableGifts(m, order.companyId, order.customerId)
-  ).find((g) => !removed.has(g.id));
+  ).find((g) => !removed.has(g.id) && (!onlyGiftId || g.id === onlyGiftId));
   if (!gift) return [];
   await repo.save(
     repo.create({
@@ -123,6 +131,54 @@ export async function applyGiftToOrder(
     }),
   );
   return ['gift'];
+}
+
+/** Buyurtmada turgan, o'zi qo'llanadigan sovg'a (shaxsiy kod emas). */
+export async function autoGiftOfOrder(
+  m: EntityManager,
+  orderId: string,
+): Promise<string | null> {
+  const [row] = await m.query<{ gift_id: string }[]>(
+    `SELECT op.gift_id FROM order_promotions op
+       JOIN customer_gifts g ON g.id = op.gift_id AND g.code IS NULL
+      WHERE op.order_id = $1 AND op.removed_at IS NULL LIMIT 1`,
+    [orderId],
+  );
+  return row?.gift_id ?? null;
+}
+
+/**
+ * Operator xato buyurtma o'rniga yangisini ochib, KEYIN eskisini bekor qilsa,
+ * sovg'a eskisida turgan edi va yangisiga tushmasdi: mijoz va'da qilingan
+ * chegirmani olmasdi. Qaytgan sovg'a undan keyin ochilgan, hali pul
+ * olinmagan birinchi buyurtmaga o'tadi. O'sha buyurtma id'sini qaytaradi —
+ * summani chaqirgan joy qayta hisoblaydi. Bekor qilingan buyurtma holati
+ * yozilgandan KEYIN chaqiriladi. Rejected: har ochiq buyurtmaga — sovg'adan
+ * oldin ochilgani «keyingi buyurtma» emas.
+ */
+export async function moveGiftToOpenOrder(
+  m: EntityManager,
+  from: { companyId: string; customerId: string; createdAt: Date },
+  giftId: string,
+): Promise<string | null> {
+  const rows = await m.query<{ id: string }[]>(
+    `SELECT id FROM orders
+      WHERE company_id = $1 AND customer_id = $2 AND created_at > $3
+        AND status NOT IN ('completed', 'cancelled')
+        AND parent_order_id IS NULL AND COALESCE(paid_amount, 0) = 0
+      ORDER BY created_at`,
+    [from.companyId, from.customerId, from.createdAt],
+  );
+  for (const { id } of rows) {
+    const added = await applyGiftToOrder(
+      m,
+      { id, companyId: from.companyId, customerId: from.customerId },
+      'operator',
+      giftId,
+    );
+    if (added.length) return id;
+  }
+  return null;
 }
 
 /** Shaxsiy promokod (`customer_gifts.code`). `lock` — bog'lashda: ikki buyurtma bitta kodni olmasin. */

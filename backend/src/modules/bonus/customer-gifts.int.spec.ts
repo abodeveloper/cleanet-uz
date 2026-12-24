@@ -18,7 +18,12 @@ import { PromotionsService } from '../promotions/promotions.service';
 import { BonusService } from './bonus.service';
 import { CustomerGiftsService } from './customer-gifts.service';
 import { customerQrCode, QR_STEP_MS } from './customer-qr';
-import { applyGiftToOrder, availableGifts } from './order-gift';
+import {
+  applyGiftToOrder,
+  autoGiftOfOrder,
+  availableGifts,
+  moveGiftToOpenOrder,
+} from './order-gift';
 
 /**
  * Xodim sovg'asi bazada: keyingi buyurtmaga bir marta qo'shiladi, bekor
@@ -279,6 +284,53 @@ describe('mijozga sovg‘a (Postgres)', () => {
     expect(second).toContain('Qolgani keyingi buyurtmada');
   });
 
+  it('yangi buyurtma ochilib, KEYIN eskisi bekor qilinsa — sovg‘a yangisiga o‘tadi', async () => {
+    const c = await customer();
+    const before = await order(c.id); // sovg'adan oldin ochilgan — «keyingi» emas
+    const give = { kind: 'discount', reason: 'late', value: 10 } as const;
+    await gifts.give(c.id, { ...give, rewardType: 'percent' }, owner);
+    const old = await order(c.id);
+    await attach(old);
+    const paid = await order(c.id, { paidAmount: '50000.00' });
+    const next = await order(c.id);
+    expect(await attach(next)).toEqual([]);
+    // Shu orada berilgan boshqa sovg'a — uniki emas, o'z navbatini kutadi.
+    await gifts.give(
+      c.id,
+      { ...give, rewardType: 'percent', value: 25 },
+      owner,
+    );
+    const giftId = await autoGiftOfOrder(ds.manager, old.id);
+    await ds
+      .getRepository(Order)
+      .update({ id: old.id }, { status: 'cancelled' } as Partial<Order>);
+    const moved = await ds.transaction((m) =>
+      moveGiftToOpenOrder(
+        m,
+        { companyId: COMPANY, customerId: c.id, createdAt: old.createdAt },
+        giftId!,
+      ),
+    );
+    expect(moved).toBe(next.id);
+    expect(await autoGiftOfOrder(ds.manager, next.id)).toBe(giftId);
+    for (const o of [before, paid]) {
+      expect(await autoGiftOfOrder(ds.manager, o.id)).toBeNull();
+    }
+    expect(await availableGifts(ds.manager, COMPANY, c.id)).toHaveLength(1);
+  });
+
+  it('bir paytda ochilgan ikki buyurtma bitta sovg‘ani ikki marta olmaydi', async () => {
+    const c = await customer();
+    await gifts.give(
+      c.id,
+      { kind: 'discount', reason: 'late', rewardType: 'percent', value: 10 },
+      owner,
+    );
+    const [a, b] = [await order(c.id), await order(c.id)];
+    const got = await Promise.all([attach(a), attach(b)]);
+    expect(got.flat()).toEqual(['gift']);
+  });
+
   describe('shaxsiy promokod', () => {
     const promo = new PromotionsService();
     const enter = (o: Order, code: string) =>
@@ -364,6 +416,26 @@ describe('mijozga sovg‘a (Postgres)', () => {
       });
       expect((await gifts.view(c.id)).gifts[0].status).toBe('waiting');
       expect(await enter(o2, code)).toMatchObject({ ok: true });
+    });
+
+    it('ikki xodim bir paytda bir xil kod bersa — ikkinchisi tushunarli javob oladi', async () => {
+      const [a, b] = [await customer(), await customer()];
+      const give = (id: string) =>
+        gifts.give(
+          id,
+          {
+            kind: 'discount',
+            reason: 'loyal',
+            rewardType: 'percent',
+            value: 20,
+            code: 'POYGA20',
+          },
+          owner,
+        );
+      const res = await Promise.allSettled([give(a.id), give(b.id)]);
+      const failed = res.filter((r) => r.status === 'rejected');
+      expect(failed).toHaveLength(1);
+      expect(String(failed[0].reason)).toContain('band');
     });
 
     it('birovga ishlamaydi: xodimga sababi, mijozga «topilmadi»', async () => {

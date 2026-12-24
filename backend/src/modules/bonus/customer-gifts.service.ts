@@ -72,6 +72,10 @@ export interface CustomerPromoUseRow {
   at: string;
 }
 
+/** Ikki xodim bir paytda bir xil kodni berganda ham shu javob. */
+const CODE_TAKEN =
+  'Bu promokod hozirgina band bo‘ldi. Yangi kodni ko‘rib, qayta bosing';
+
 /**
  * Xodim mijozga sovg'a beradi (rahbar 2026-12-03, `docs/agents/orders/bonus.md`):
  * keyingi buyurtmaga chegirma yoki bonus. Kim bera oladi — sozlanadigan
@@ -135,7 +139,7 @@ export class CustomerGiftsService {
           ? normalizePromoCode(dto.code)
           : null;
       if (code && (await this.takenCodes(m, companyId, [code])).size) {
-        throw new ConflictException('Bu promokod band — oynani qayta oching');
+        throw new ConflictException(CODE_TAKEN);
       }
       if (dto.orderId) {
         const [own] = await m.query<unknown[]>(
@@ -170,25 +174,31 @@ export class CustomerGiftsService {
       } else {
         expiresAt = giftExpiresAt(now, input.term);
       }
-      const gift = await repo.save(
-        repo.create({
-          companyId,
-          customerId,
-          kind: input.kind,
-          code,
-          bonusLotId: lotId,
-          reason: dto.reason,
-          rewardType: input.kind === 'bonus' ? 'amount' : input.rewardType,
-          rewardValue: String(
-            input.kind === 'bonus' ? input.amount : input.rewardValue,
-          ),
-          expiresAt,
-          orderId: dto.orderId ?? null,
-          note: dto.note?.trim() || null,
-          givenById: actor.userId,
-          notified: notify ? notified : null,
-        }),
-      );
+      const row = repo.create({
+        companyId,
+        customerId,
+        kind: input.kind,
+        code,
+        bonusLotId: lotId,
+        reason: dto.reason,
+        rewardType: input.kind === 'bonus' ? 'amount' : input.rewardType,
+        rewardValue: String(
+          input.kind === 'bonus' ? input.amount : input.rewardValue,
+        ),
+        expiresAt,
+        orderId: dto.orderId ?? null,
+        note: dto.note?.trim() || null,
+        givenById: actor.userId,
+        notified: notify ? notified : null,
+      });
+      // Ikki xodim bir paytda bir xil kodni berdi — yuqoridagi tekshiruvdan
+      // ikkalasi ham o'tadi, bazaning yagonalik qoidasi ikkinchisini to'xtatadi.
+      const gift = await repo.save(row).catch((err: unknown) => {
+        if (code && (err as { code?: string }).code === '23505') {
+          throw new ConflictException(CODE_TAKEN);
+        }
+        throw err;
+      });
       return { gift, customer, lotId };
     });
 

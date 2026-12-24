@@ -8,6 +8,15 @@ import { Retry, dayLabel, farDayLabel, haptic, money, useApp, useBackButton, typ
 import { useBonusQuery } from './use-bonus';
 import { BottomSheet, Divider, Hero, IconBadge, Reveal, Row, ScreenSkeleton, SheetHeader, type IconTone } from './ui';
 
+/**
+ * Bir yildan keyingi sana ogohlantirish emas. 30 kun — xodim ekranidagi
+ * `BONUS_EXPIRING_DAYS` bilan bir xil; `modules/bonus` xodim API'sini tortib
+ * keladi, Kabinet esa yengil qolishi kerak.
+ */
+const EXPIRING_DAYS = 30;
+const expiryColor = (at: string) =>
+  Date.parse(at) - Date.now() <= EXPIRING_DAYS * 86_400_000 ? 'var(--warning)' : 'var(--muted)';
+
 type Bonus = Extract<CustomerAppBonus, { available: number }>;
 type Kind = Bonus['history'][number]['kind'];
 
@@ -57,7 +66,7 @@ export function BonusSection() {
             </span>
             <span
               className="block text-[12.5px]"
-              style={b.nextExpiry ? { color: 'var(--warning)' } : { color: 'var(--muted)' }}
+              style={{ color: b.nextExpiry ? expiryColor(b.nextExpiry.at) : 'var(--muted)' }}
             >
               {sub}
             </span>
@@ -226,7 +235,7 @@ export function BonusScreen() {
                 {money(t, b.available)}
               </p>
               {b.nextExpiry ? (
-                <p className="text-[13px]" style={{ color: 'var(--warning)' }}>
+                <p className="text-[13px]" style={{ color: expiryColor(b.nextExpiry.at) }}>
                   {t('customerApp.bonus.expires', { amount: money(t, b.nextExpiry.amount), date: farDayLabel(b.nextExpiry.at, locale) })}
                 </p>
               ) : null}
@@ -350,7 +359,7 @@ function History({ data }: { data: Bonus }) {
           <div key={r.key} className="flex items-center gap-3 border-t border-(--line) py-2.5">
             <IconBadge icon={r.icon} tone={r.tone} size={34} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14.5px]">{r.title}</span>
+              <span className="block break-words text-[14.5px]">{r.title}</span>
               <span className="block text-[12.5px] text-(--muted)">{r.sub}</span>
             </span>
             <span

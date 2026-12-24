@@ -301,7 +301,11 @@ export function useGiveGift(customerId: string) {
       qc.setQueryData(keys.customer(customerId), view);
       void qc.invalidateQueries({ queryKey: keys.all });
     },
-    onError: appToast.fromError,
+    onError: (err) => {
+      appToast.fromError(err);
+      // Kod oraliqda band bo'lgan bo'lishi mumkin — oyna yangisini ko'rsatsin.
+      void qc.invalidateQueries({ queryKey: ['bonus', 'gift-code', customerId] });
+    },
   });
 }
 
