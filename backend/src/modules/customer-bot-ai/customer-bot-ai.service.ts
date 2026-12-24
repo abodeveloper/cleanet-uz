@@ -11,11 +11,12 @@ import { AiUsageService } from '../ai-assistant/llm/ai-usage.service';
 import { llmFailureReason } from '../ai-assistant/llm/llm-errors';
 import { SpeechToTextService } from '../ai-assistant/speech-to-text.service';
 import { LlmClient } from '../ai-assistant/llm/llm.client';
-import type { LlmConfig, LlmTurn } from '../ai-assistant/llm/llm.types';
+import type { LlmConfig, LlmTurn, LlmUsage } from '../ai-assistant/llm/llm.types';
 import {
   CustomerBotAiBridge,
   type CustomerBotAiAnswer,
   type CustomerBotAiQuestion,
+  type CustomerPhotoInput,
   type CustomerVoiceInput,
 } from '../telegram-bot/customer-bot-ai.bridge';
 import {
@@ -36,6 +37,14 @@ import {
   systemPrompt,
 } from './customer-bot-ai-rules';
 import {
+  CUSTOMER_PHOTO_MAX_BYTES,
+  CUSTOMER_PHOTO_PROMPT,
+  hasPhotoNote,
+  imageMimeOf,
+  photoNote,
+  withoutPhotoNote,
+} from './customer-photo-rules';
+import {
   CUSTOMER_VOICE_HINT,
   CUSTOMER_VOICE_MAX_BYTES,
   CustomerVoiceQuota,
@@ -54,7 +63,10 @@ import {
 @Injectable()
 export class CustomerBotAiService implements OnModuleInit {
   private readonly logger = new Logger(CustomerBotAiService.name);
-  private readonly voiceQuota = new CustomerVoiceQuota();
+  private readonly mediaQuota = {
+    voice: new CustomerVoiceQuota(),
+    photo: new CustomerVoiceQuota(),
+  };
 
   constructor(
     private readonly bridge: CustomerBotAiBridge,
@@ -71,6 +83,7 @@ export class CustomerBotAiService implements OnModuleInit {
       (q) => this.answer(q),
       (q, detail) => this.log(q, 'skipped', null, null, detail),
       (v) => this.hear(v),
+      (v) => this.look(v),
     );
   }
 
@@ -81,9 +94,59 @@ export class CustomerBotAiService implements OnModuleInit {
    * muvaffaqiyatsizlik — sababi bilan (rahbar «Oxirgi savollar» da ko'radi).
    */
   async hear(v: CustomerVoiceInput): Promise<string | null> {
-    const row = { ...v, question: '🎤 Ovozli xabar' };
+    return this.media(v, 'voice', async (config, audio) => {
+      if (!config.speech) return 'ovoz uchun kalit sozlanmagan';
+      if (audio.length > CUSTOMER_VOICE_MAX_BYTES) return 'fayl juda katta';
+      const result = await this.speech.transcribe(config.speech, {
+        audio,
+        mimeType: v.mimeType,
+        filename: 'voice.ogg',
+        locale: v.locale === 'ru' ? 'ru' : 'uz-latn',
+        hint: CUSTOMER_VOICE_HINT,
+      });
+      return { ...result, text: heardText(result.text), task: 'speech' };
+    });
+  }
+
+  /** Mijozning rasmi → bir gapli tavsif (`customer-photo-rules.ts`). */
+  async look(v: CustomerPhotoInput): Promise<string | null> {
+    return this.media(v, 'photo', async (config, image) => {
+      const mimeType = imageMimeOf(image);
+      if (!mimeType) return 'rasm turi noma’lum';
+      if (image.length > CUSTOMER_PHOTO_MAX_BYTES) return 'fayl juda katta';
+      const result = await this.speech.describeImage(config, {
+        image,
+        mimeType,
+        prompt: CUSTOMER_PHOTO_PROMPT,
+      });
+      if (!result) return 'rasm uchun Gemini kaliti yo‘q';
+      return { ...result, text: photoNote(result.text), task: 'chat' };
+    });
+  }
+
+  /** Ovoz va rasm uchun bitta tartib: chegara → kalit → kvota → fayl → model. */
+  private async media(
+    v: CustomerPhotoInput,
+    kind: 'voice' | 'photo',
+    run: (
+      config: LlmConfig,
+      file: Buffer,
+    ) => Promise<
+      | string
+      | {
+          text: string | null;
+          model: string;
+          usage: LlmUsage | null;
+          task: 'speech' | 'chat';
+        }
+    >,
+  ): Promise<string | null> {
+    const row = {
+      ...v,
+      question: kind === 'voice' ? '🎤 Ovozli xabar' : '🖼 Rasm',
+    };
     const skip = async (detail: string) => {
-      await this.log(row, 'skipped', null, null, `voice: ${detail}`);
+      await this.log(row, 'skipped', null, null, `${kind}: ${detail}`);
       return null;
     };
     const block = customerAiLimitBlock({
@@ -100,39 +163,44 @@ export class CustomerBotAiService implements OnModuleInit {
     } catch (err) {
       return skip(errText(err));
     }
-    if (!config?.speech) return skip('ovoz uchun kalit sozlanmagan');
+    if (!config) return skip('AI sozlanmagan');
+    // Kaliti yo'q bo'lsa fayl ham yuklanmaydi.
+    const hasKey =
+      kind === 'voice'
+        ? !!config.speech
+        : config.provider === 'gemini' || config.speech?.provider === 'gemini';
+    if (!hasKey) {
+      return skip(
+        kind === 'voice'
+          ? 'ovoz uchun kalit sozlanmagan'
+          : 'rasm uchun Gemini kaliti yo‘q',
+      );
+    }
     if (
       config.keySource === 'platform' &&
       (await this.usage.budgetExhausted(v.companyId).catch(() => false))
     ) {
       return skip('oylik AI hisobi tugagan');
     }
-    if (!this.voiceQuota.take(v.companyId, v.chatId)) {
-      return skip('kunlik ovoz chegarasi');
+    if (!this.mediaQuota[kind].take(v.companyId, v.chatId)) {
+      return skip('kunlik chegara');
     }
     try {
-      const audio = await v.load();
-      if (!audio?.length) return await skip('fayl yuklanmadi');
-      if (audio.length > CUSTOMER_VOICE_MAX_BYTES) {
-        return await skip('fayl juda katta');
-      }
-      const result = await this.speech.transcribe(config.speech, {
-        audio,
-        mimeType: v.mimeType,
-        filename: 'voice.ogg',
-        locale: v.locale === 'ru' ? 'ru' : 'uz-latn',
-        hint: CUSTOMER_VOICE_HINT,
-      });
+      const file = await v.load();
+      if (!file?.length) return await skip('fayl yuklanmadi');
+      const result = await run(config, file);
+      if (typeof result === 'string') return await skip(result);
       await this.usage.recordCustomerBotSpeech(
         v.companyId,
         result.model,
         result.usage,
         config.keySource,
+        result.task,
       );
-      return heardText(result.text) ?? (await skip('gap aniqlanmadi'));
+      return result.text ?? (await skip('aniqlanmadi'));
     } catch (err) {
-      this.logger.warn(`Mijoz ovozi eshitilmadi — ${String(err)}`);
-      await this.log(row, 'failed', null, null, `voice: ${errText(err)}`);
+      this.logger.warn(`Mijoz fayli o'qilmadi (${kind}) — ${String(err)}`);
+      await this.log(row, 'failed', null, null, `${kind}: ${errText(err)}`);
       const reason = llmFailureReason(err);
       if (config.keySource === 'own' && reason && reason !== 'other') {
         await this.usage
@@ -186,26 +254,31 @@ export class CustomerBotAiService implements OnModuleInit {
     // Mijozning shu suhbatdagi so'zlari — raqam va manzil faqat shundan.
     // Javob OLMAGAN savollar ham (model yiqilgan bo'lsa ham mijoz aytgan
     // «2 ta, 3x4» izohdan yo'qolmasin).
-    const customerText =
+    const allText =
       q.customerText != null
         ? `${q.customerText}\n${q.question}`
         : [
             ...(await this.customerWords(q.companyId, q.chatId)),
             q.question,
           ].join('\n');
+    // Rasm tavsifi — AI taxmini: undagi «2 ta», «jun» mijoz aytgani emas.
+    const customerText = withoutPhotoNote(allText);
+    const question = withoutPhotoNote(q.question);
+    const withPhoto = hasPhotoNote(q.question);
     // Avvalgi javoblarimiz allaqachon tekshirilgan (taxmin ham ichida).
-    const priorAnswers = history
-      .filter((h) => h.role === 'assistant')
-      .map((h) => h.text)
-      .join('\n');
+    // Tavsifdagi sonni takrorlash mumkin, lekin narx hisobiga kirmaydi.
+    const priorAnswers = [
+      ...history.filter((h) => h.role === 'assistant').map((h) => h.text),
+      ...(withPhoto ? [q.question] : []),
+    ].join('\n');
     // Javob tili — shu xabardan; harf bo'lmasa («3x4?») suhbatdagi oxirgi
     // xabardan, u ham bo'lmasa bot tilidan.
     const replyLang =
-      detectReplyLang(q.question) ??
+      detectReplyLang(question) ??
       [...history]
         .reverse()
         .filter((h) => h.role === 'user')
-        .map((h) => detectReplyLang(h.text))
+        .map((h) => detectReplyLang(withoutPhotoNote(h.text)))
         .find((l) => l != null) ??
       fallbackReplyLang(q.facts.locale);
     const startedAt = Date.now();
@@ -217,7 +290,10 @@ export class CustomerBotAiService implements OnModuleInit {
         const timeoutMs = Math.min(CUSTOMER_AI_TIMEOUT_MS, left);
         const result = await this.llm.generateJson({
           llm: config,
-          systemInstruction: systemPrompt(q.facts, replyLang),
+          systemInstruction: systemPrompt(
+            withPhoto ? { ...q.facts, photo: true } : q.facts,
+            replyLang,
+          ),
           // Qayta urinishda — nega rad etilgani (faqat modelga).
           userText: firstReject
             ? `${q.question}\n\n${firstReject}`
@@ -243,7 +319,7 @@ export class CustomerBotAiService implements OnModuleInit {
         const judged = judgeCustomerAnswer(
           result.data ?? {},
           q.facts,
-          q.question,
+          question,
           customerText,
           priorAnswers,
           replyLang,

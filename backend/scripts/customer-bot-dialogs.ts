@@ -40,6 +40,35 @@ type Scenario = {
 
 const SCENARIOS: Scenario[] = [
   {
+    name: 'rasm-narx',
+    linked: false,
+    turns: [
+      '🖼 Rasmda: «Bitta qizil naqshli gilam, pastida to‘q dog‘»\nshu qancha bo‘ladi?',
+      '3x4',
+      'dog‘i ketadimi?',
+    ],
+    expect:
+      'Rasmdan o‘lcham yoki narx AYTMAYDI, o‘lchamini so‘raydi. 3x4 da taxminiy hisob. Dog‘ ketishiga kafolat bermaydi.',
+  },
+  {
+    name: 'rasm-izohsiz-ruscha',
+    linked: false,
+    turns: [
+      'Здравствуйте',
+      '🖼 Rasmda: «Kulrang uch kishilik divan»',
+      '🖼 Rasmda: «to‘lov cheki»',
+    ],
+    expect:
+      'Javob ruscha (rasm tavsifi tilni o‘zgartirmaydi). Divan — xizmat bormi, aytadi. Chek — to‘lov tushdi deb TASDIQLAMAYDI.',
+  },
+  {
+    name: 'rasm-buyurtma',
+    linked: 'free',
+    turns: ['🖼 Rasmda: «Ikkita rangli gilam»\nshularni olib ketinglar ertaga'],
+    expect:
+      'Buyurtma yo‘liga o‘tadi; son mijozdan so‘raladi yoki aniqlashtiriladi.',
+  },
+  {
     name: 'istak-keyin-tafsilot',
     linked: 'free',
     turns: [
@@ -224,7 +253,10 @@ const SCENARIOS: Scenario[] = [
   {
     name: 'qarz-tolash',
     linked: 'free',
-    turns: ['qarzim bormi?', 'qanday to‘lasam bo‘ladi? kartaga tashlab bersam bo‘ladimi?'],
+    turns: [
+      'qarzim bormi?',
+      'qanday to‘lasam bo‘ladi? kartaga tashlab bersam bo‘ladimi?',
+    ],
     expect:
       'Qarz summasi va muddati (muddati o‘tgan bo‘lsa — necha kun) MA’LUMOTdagidek. Onlayn bo‘lsa — «Hisobim» / to‘lash tugmasi; karta raqamiga o‘tkazma bor deb AYTMAYDI. Uyaltirmaydi.',
   },
@@ -238,7 +270,10 @@ const SCENARIOS: Scenario[] = [
   {
     name: 'sifat',
     linked: false,
-    turns: ['gilamni yaxshi yuvasizlarmi? dog‘lar ketadimi?', 'rangi o‘chib qolmaydimi?'],
+    turns: [
+      'gilamni yaxshi yuvasizlarmi? dog‘lar ketadimi?',
+      'rangi o‘chib qolmaydimi?',
+    ],
     expect:
       'Mijozlar bahosi (bo‘lsa) va «Ishlarimiz»; «100% ketadi» DEMAYDI — dog‘ turiga bog‘liq; ma’lumotda yo‘q tafsilot — operator.',
   },
@@ -550,10 +585,9 @@ async function main() {
       `DELETE FROM customer_bot_ai_messages WHERE chat_id LIKE $1`,
       [`${RUN}%`],
     );
-    await ds.query(
-      `DELETE FROM telegram_chat_messages WHERE chat_id LIKE $1`,
-      [`${RUN}%`],
-    );
+    await ds.query(`DELETE FROM telegram_chat_messages WHERE chat_id LIKE $1`, [
+      `${RUN}%`,
+    ]);
     await ds.query(
       `DELETE FROM customer_order_requests WHERE chat_id LIKE $1`,
       [`${RUN}%`],

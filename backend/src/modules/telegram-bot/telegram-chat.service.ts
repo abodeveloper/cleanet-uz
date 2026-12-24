@@ -1,4 +1,11 @@
+import {
+  mediaHeaders,
+  mediaOfExtra,
+  TG_FILE_MAX,
+  type ChatMedia,
+} from './telegram-media-view';
 import { isKabinetChat } from '../customer-bot-ai/customer-bot-ai-rules';
+import { withoutPhotoNote } from '../customer-bot-ai/customer-photo-rules';
 import { withoutVoiceMark } from './telegram-media';
 import {
   BadRequestException,
@@ -84,6 +91,8 @@ export class TelegramChatService {
     chatId: string;
     text: string;
     customer: Customer | null;
+    /** Rasm, ovoz, video — operator ochishi uchun (`file_id`). */
+    media?: ChatMedia | null;
   }): Promise<{ requestId: string | null; operatorHandles: boolean }> {
     const request = await this.openRequest(input.companyId, input.chatId);
     await this.messages.save(
@@ -94,6 +103,7 @@ export class TelegramChatService {
         text: input.text.slice(0, 4000),
         sentAt: new Date(),
         requestId: request?.id ?? null,
+        extra: input.media ? { media: input.media } : null,
       }),
     );
     if (!request) return { requestId: null, operatorHandles: false };
@@ -174,7 +184,9 @@ export class TelegramChatService {
         requestId: request.id,
         direction: 'out',
         byAi: false,
-        ...(request.aiResumedAt ? { sentAt: MoreThan(request.aiResumedAt) } : {}),
+        ...(request.aiResumedAt
+          ? { sentAt: MoreThan(request.aiResumedAt) }
+          : {}),
       },
     });
     return n > 0;
@@ -192,7 +204,10 @@ export class TelegramChatService {
   ): Promise<boolean> {
     const bucket = Math.floor(Date.now() / (NOTIFY_EVERY_MINUTES * 60_000));
     try {
-      await this.reminders.insert({ companyId, reminderKey: `tgMsg:${requestId}:${bucket}` });
+      await this.reminders.insert({
+        companyId,
+        reminderKey: `tgMsg:${requestId}:${bucket}`,
+      });
     } catch {
       return false;
     }
@@ -202,7 +217,10 @@ export class TelegramChatService {
     });
     if (!request) return false;
     // Mas'ul bor — faqat unga (`forLead` — murojaat xabarlari uchun bitta qoida).
-    const { doers: to } = await this.recipients.forLead(companyId, request.ownerId);
+    const { doers: to } = await this.recipients.forLead(
+      companyId,
+      request.ownerId,
+    );
     const customer = request.customer?.fullName ?? request.customerName ?? null;
     const short = text.slice(0, 140);
     const base = {
@@ -228,7 +246,9 @@ export class TelegramChatService {
         null,
       );
     } catch (err) {
-      this.logger.warn(`Telegram xabari bildirishnomasi ketmadi: ${String(err)}`);
+      this.logger.warn(
+        `Telegram xabari bildirishnomasi ketmadi: ${String(err)}`,
+      );
     }
     return true;
   }
@@ -277,7 +297,10 @@ export class TelegramChatService {
       take: PAST_CHAT_LINES * 3,
     });
     return pastChatText(
-      rows.map((r) => ({ ...r, text: withoutVoiceMark(r.text) })),
+      rows.map((r) => ({
+        ...r,
+        text: withoutPhotoNote(withoutVoiceMark(r.text)),
+      })),
     );
   }
 
@@ -317,9 +340,13 @@ export class TelegramChatService {
         relations: ['customer'],
       });
       if (!request) return true;
-      const { doers } = await this.recipients.forLead(companyId, request.ownerId);
+      const { doers } = await this.recipients.forLead(
+        companyId,
+        request.ownerId,
+      );
       if (!doers.length) return true;
-      const customer = request.customer?.fullName ?? request.customerName ?? null;
+      const customer =
+        request.customer?.fullName ?? request.customerName ?? null;
       const short = question.slice(0, 140);
       const reasonUz =
         reason === 'operator'
@@ -389,7 +416,8 @@ export class TelegramChatService {
   private async requestOf(id: string) {
     const companyId = this.tenant.requireCompanyId();
     const request = await this.requests.findOne({ where: { id, companyId } });
-    if (!request?.chatId) throw new NotFoundException('Telegram murojaati topilmadi');
+    if (!request?.chatId)
+      throw new NotFoundException('Telegram murojaati topilmadi');
     return request;
   }
 
@@ -403,20 +431,32 @@ export class TelegramChatService {
     });
     const company = await this.companies.findOne({
       where: { id: request.companyId },
-      select: ['id', 'telegramBotToken', 'telegramBotUsername', 'aiEnabled', 'customerBotSettings'],
+      select: [
+        'id',
+        'telegramBotToken',
+        'telegramBotUsername',
+        'aiEnabled',
+        'customerBotSettings',
+      ],
     });
     const aiAvailable =
       company?.aiEnabled !== false &&
-      !!(company?.customerBotSettings as { ai?: { enabled?: boolean } } | null)?.ai?.enabled;
+      !!(company?.customerBotSettings as { ai?: { enabled?: boolean } } | null)
+        ?.ai?.enabled;
     // Brauzerdagi Kabinet suhbati — Telegram'ga yuborib bo'lmaydi, operator
     // qo'ng'iroq qiladi (`KabinetAiChatService`).
     const kabinet = isKabinetChat(request.chatId);
     return {
       canReply:
-        !kabinet && companyHasCustomerBot(company) && request.status === 'pending',
+        !kabinet &&
+        companyHasCustomerBot(company) &&
+        request.status === 'pending',
       kabinet,
       aiAvailable,
-      aiActive: aiAvailable && request.status === 'pending' && !(await this.operatorHandles(request)),
+      aiActive:
+        aiAvailable &&
+        request.status === 'pending' &&
+        !(await this.operatorHandles(request)),
       messages: rows.map((m) => ({
         id: m.id,
         direction: m.direction,
@@ -424,8 +464,48 @@ export class TelegramChatService {
         sentAt: m.sentAt.toISOString(),
         byAi: m.byAi,
         sentById: m.sentById,
+        media: publicMedia(m),
       })),
     };
+  }
+
+  /**
+   * Mijoz yuborgan rasm / ovoz / video — Telegram'dan shu zahoti olinadi.
+   * Faqat shu murojaat suhbatidagi xabar: begona korxona yoki boshqa chatning
+   * fayli id bilan ochilmaydi.
+   */
+  async media(id: string, messageId: string) {
+    const request = await this.requestOf(id);
+    const row = await this.messages.findOne({
+      where: {
+        id: messageId,
+        companyId: request.companyId,
+        chatId: request.chatId!,
+        direction: 'in',
+      },
+    });
+    const media = mediaOfExtra(row?.extra ?? null);
+    if (!media) throw new NotFoundException('Fayl topilmadi');
+    if (media.tooBig) {
+      throw new BadRequestException(
+        'Fayl 20 MB dan katta — uni Telegram’ning o‘zida oching',
+      );
+    }
+    const company = await this.companies.findOne({
+      where: { id: request.companyId },
+      select: ['id', 'telegramBotToken', 'telegramBotUsername'],
+    });
+    const token = company?.telegramBotToken?.trim();
+    if (!token) {
+      throw new BadRequestException('Korxona boti ulanmagan — fayl ochilmaydi');
+    }
+    const body = await fetchTelegramFile(token, media.fileId);
+    if (!body) {
+      throw new NotFoundException(
+        'Fayl Telegram’dan olinmadi — birozdan keyin qayta urinib ko‘ring',
+      );
+    }
+    return { body, ...mediaHeaders(media) };
   }
 
   /** Operator Cleanet'dan javob yozadi — korxona boti orqali. */
@@ -433,10 +513,13 @@ export class TelegramChatService {
     const text = rawText?.trim() ?? '';
     if (!text) throw new BadRequestException('Xabar bo‘sh');
     if (text.length > TELEGRAM_REPLY_MAX) {
-      throw new BadRequestException(`Xabar juda uzun (${TELEGRAM_REPLY_MAX} belgigacha)`);
+      throw new BadRequestException(
+        `Xabar juda uzun (${TELEGRAM_REPLY_MAX} belgigacha)`,
+      );
     }
     const request = await this.requestOf(id);
-    if (request.status !== 'pending') throw new BadRequestException('Murojaat yopilgan');
+    if (request.status !== 'pending')
+      throw new BadRequestException('Murojaat yopilgan');
     if (isKabinetChat(request.chatId)) {
       throw new BadRequestException(
         'Mijoz Kabinetdan (brauzer) yozgan — Telegram orqali javob yetib bormaydi. Qo‘ng‘iroq qiling.',
@@ -447,7 +530,9 @@ export class TelegramChatService {
       select: ['id', 'telegramBotToken', 'telegramBotUsername'],
     });
     if (!companyHasCustomerBot(company)) {
-      throw new BadRequestException('Korxona boti ulanmagan — «Sozlamalar → Mijoz boti»');
+      throw new BadRequestException(
+        'Korxona boti ulanmagan — «Sozlamalar → Mijoz boti»',
+      );
     }
     const res = await fetch(
       `https://api.telegram.org/bot${company!.telegramBotToken!.trim()}/sendMessage`,
@@ -459,8 +544,12 @@ export class TelegramChatService {
       },
     ).catch(() => null);
     if (!res?.ok) {
-      const body = (await res?.json().catch(() => null)) as { description?: string } | null;
-      const blocked = /blocked|deactivated|chat not found/i.test(body?.description ?? '');
+      const body = (await res?.json().catch(() => null)) as {
+        description?: string;
+      } | null;
+      const blocked = /blocked|deactivated|chat not found/i.test(
+        body?.description ?? '',
+      );
       throw new BadRequestException(
         blocked
           ? 'Mijoz botni to‘xtatgan — Telegram xabar yetkazmaydi. Qo‘ng‘iroq qiling.'
@@ -489,7 +578,11 @@ export class TelegramChatService {
         ...(request.ownerId ? {} : { ownerId: userId, ownerAt: now }),
         ...(request.firstContactAt
           ? {}
-          : { firstContactAt: now, firstContactById: userId, handledById: userId }),
+          : {
+              firstContactAt: now,
+              firstContactById: userId,
+              handledById: userId,
+            }),
       },
     );
     return this.thread(request.id);
@@ -498,7 +591,8 @@ export class TelegramChatService {
   /** «AI'ni to'xtatish» (`active: false`) yoki «AI'ga qaytarish». */
   async setAiMode(id: string, active: boolean) {
     const request = await this.requestOf(id);
-    if (request.status !== 'pending') throw new BadRequestException('Murojaat yopilgan');
+    if (request.status !== 'pending')
+      throw new BadRequestException('Murojaat yopilgan');
     const now = new Date();
     await this.requests.update(
       { id: request.id },
@@ -523,4 +617,40 @@ export function htmlToText(html: string): string {
     .replace(/&amp;/g, '&')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/** Ekranga faqat turi va hajmi — `file_id` ko'rsatilmaydi. */
+function publicMedia(m: TelegramChatMessage) {
+  const media = m.direction === 'in' ? mediaOfExtra(m.extra) : null;
+  return media
+    ? { kind: media.kind, name: media.name, tooBig: !!media.tooBig }
+    : null;
+}
+
+/** `getFile` → fayl. Token xato matniga va jurnalga tushmaydi. */
+async function fetchTelegramFile(
+  token: string,
+  fileId: string,
+): Promise<Buffer | null> {
+  try {
+    const signal = AbortSignal.timeout(20_000);
+    const meta = (await fetch(
+      `https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`,
+      { signal },
+    ).then((r) => r.json())) as { result?: { file_path?: string } };
+    const path = meta.result?.file_path;
+    if (!path) return null;
+    const res = await fetch(
+      `https://api.telegram.org/file/bot${token}/${path}`,
+      {
+        signal,
+      },
+    );
+    if (!res.ok || Number(res.headers.get('content-length')) > TG_FILE_MAX) {
+      return null;
+    }
+    return Buffer.from(await res.arrayBuffer());
+  } catch {
+    return null;
+  }
 }

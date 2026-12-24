@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Lock, PhoneCall, PhoneMissed, Sparkles, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
+import { ChatMedia } from '@/components/order-requests/ChatMedia';
 import { ChatComposer } from '@/components/order-requests/ChatComposer';
 import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -14,6 +15,7 @@ import {
   useSendTelegramMessage,
   useTelegramAiMode,
   useTelegramThread,
+  type ChatMediaView,
   type OrderRequest,
 } from '@/modules/order-requests';
 import { isKabinetChatRequest } from '@/modules/order-requests/utils/request-text';
@@ -23,7 +25,7 @@ const K = 'orderRequests.inbox';
 type Entry =
   | { kind: 'opened'; at: string }
   | { kind: 'missed'; at: string; count: number }
-  | { kind: 'in'; at: string; text: string }
+  | { kind: 'in'; at: string; text: string; media?: { id: string; view: ChatMediaView } }
   | { kind: 'out'; at: string; text: string; ai: boolean }
   | { kind: 'aiFailed'; at: string }
   | { kind: 'attempt'; at: string; by: string | null; result: 'no_answer' | 'callback' | 'call_in' }
@@ -74,7 +76,12 @@ export function RequestTimelinePanel({
     ...(thread?.messages ?? []).map(
       (m): Entry =>
         m.direction === 'in'
-          ? { kind: 'in', at: m.sentAt, text: m.text }
+          ? {
+              kind: 'in',
+              at: m.sentAt,
+              text: m.text,
+              media: m.media ? { id: m.id, view: m.media } : undefined,
+            }
           : { kind: 'out', at: m.sentAt, text: m.text, ai: m.byAi },
     ),
     ...(oldChat ?? []).flatMap((m): Entry[] => [
@@ -165,7 +172,19 @@ export function RequestTimelinePanel({
                 </p>
               ) : null}
               {e.kind === 'in' ? (
-                <Bubble side="in" time={time}>
+                <Bubble
+                  side="in"
+                  time={time}
+                  media={
+                    e.media ? (
+                      <ChatMedia
+                        requestId={request.id}
+                        messageId={e.media.id}
+                        media={e.media.view}
+                      />
+                    ) : null
+                  }
+                >
                   {e.text}
                 </Bubble>
               ) : e.kind === 'out' ? (
@@ -258,10 +277,12 @@ export function RequestTimelinePanel({
 function Bubble({
   side,
   time,
+  media,
   children,
 }: {
   side: 'in' | 'ai' | 'operator';
   time: string;
+  media?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -276,6 +297,7 @@ function Bubble({
             : 'justify-self-end rounded-br-sm bg-primary text-primary-foreground',
       )}
     >
+      {media}
       <p className="whitespace-pre-wrap break-words">{children}</p>
       <p
         className={cn(

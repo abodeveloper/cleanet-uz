@@ -12,9 +12,9 @@ import type { TgMessage } from './telegram.types';
  * oddiy savoldek javob oladi (`TelegramCustomerBotService.hearVoice`); faqat
  * eshitib bo'lmasa quyidagi yo'lga tushadi.
  *
- * Fayl Cleanet'ga SAQLANMAYDI (rad etilgan variant — saqlash, migratsiya va
- * pleyer kerak; alohida ish). Shuning uchun matn operatorga halol aytadi:
- * bu yerda eshitib / ko'rib bo'lmaydi — qo'ng'iroq qilish yoki matn so'rash.
+ * Fayl Cleanet'ga SAQLANMAYDI, lekin operator uni yozishmada ochadi: `file_id`
+ * qatorda qoladi va so'ralganda Telegram'dan olinadi (`telegram-media-view.ts`,
+ * 2026-12-25; ilgari operatorga «bu yerda ko'rinmaydi» deyilardi).
  * Stiker bu yerda yo'q: u savol emas, «tushunmadim» qolaveradi.
  */
 export type TgMediaKind = 'voice' | 'photo' | 'video' | 'document';
@@ -42,10 +42,10 @@ export const withoutVoiceMark = (text: string): string =>
 export type VoiceMiss = 'off' | 'long' | 'failed';
 
 const STAFF_TEXT: Record<TgMediaKind, string> = {
-  voice: "🎤 Mijoz ovozli xabar yubordi — bu yerda eshitib bo'lmaydi",
-  photo: "🖼 Mijoz rasm yubordi — bu yerda ko'rinmaydi",
-  video: "🎬 Mijoz video yubordi — bu yerda ko'rinmaydi",
-  document: "📎 Mijoz fayl yubordi — bu yerda ochib bo'lmaydi",
+  voice: '🎤 Mijoz ovozli xabar yubordi',
+  photo: '🖼 Mijoz rasm yubordi',
+  video: '🎬 Mijoz video yubordi',
+  document: '📎 Mijoz fayl yubordi',
 };
 
 /**

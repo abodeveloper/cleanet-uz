@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
   Post,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -17,7 +19,10 @@ import { ActionPermissionGuard } from '../../common/guards/action-permission.gua
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
-import { TELEGRAM_REPLY_MAX, TelegramChatService } from './telegram-chat.service';
+import {
+  TELEGRAM_REPLY_MAX,
+  TelegramChatService,
+} from './telegram-chat.service';
 
 /** Murojaat bilan ishlaydiganlar — «Murojaatlar» sahifasi bilan bir xil. */
 const HANDLERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN];
@@ -47,6 +52,26 @@ export class TelegramChatController {
     return this.chat.thread(id);
   }
 
+  @Get(':id/telegram/media/:messageId')
+  @Roles(...HANDLERS)
+  @ApiOperation({
+    summary: 'Mijoz yuborgan rasm, ovoz yoki video (saqlanmaydi)',
+  })
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Content-Security-Policy', "default-src 'none'; sandbox")
+  @Header('Cache-Control', 'private, max-age=3600')
+  async media(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+  ): Promise<StreamableFile> {
+    const f = await this.chat.media(id, messageId);
+    return new StreamableFile(f.body, {
+      type: f.type,
+      disposition: f.disposition,
+      length: f.body.length,
+    });
+  }
+
   @Post(':id/telegram')
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
@@ -62,8 +87,13 @@ export class TelegramChatController {
   @Post(':id/telegram/ai')
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(...HANDLERS)
-  @ApiOperation({ summary: 'Telegram suhbatida AI ni to‘xtatish yoki qaytarish' })
-  setAiMode(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TelegramAiModeDto) {
+  @ApiOperation({
+    summary: 'Telegram suhbatida AI ni to‘xtatish yoki qaytarish',
+  })
+  setAiMode(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TelegramAiModeDto,
+  ) {
     return this.chat.setAiMode(id, dto.active);
   }
 }

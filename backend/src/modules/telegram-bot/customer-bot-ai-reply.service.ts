@@ -246,6 +246,31 @@ export class CustomerBotAiReplyService {
     }
   }
 
+  /** Rasm tavsifi (`customer-photo-rules.ts`); AI o'chiq yoki ko'rmasa `null`. */
+  async lookPhoto(input: {
+    companyId: string;
+    chatId: string;
+    customerId: string | null;
+    fileId: string;
+  }): Promise<string | null> {
+    if (!(await this.flow.aiChatOn(input.companyId))) return null;
+    const typing = this.keepTyping(input.chatId);
+    try {
+      return await this.bridge.look({
+        companyId: input.companyId,
+        chatId: input.chatId,
+        customerId: input.customerId,
+        channel: 'telegram',
+        load: async () => {
+          const path = await this.api.getFilePath(input.fileId);
+          return path ? this.api.downloadFile(path) : null;
+        },
+      });
+    } finally {
+      clearInterval(typing);
+    }
+  }
+
   /**
    * Kabinetdagi mikrofon: ovoz MATNGA aylanadi, xolos — mijoz uni yozish
    * maydonida ko'rib, tuzatib, o'zi yuboradi (`kabinetAnswer`).
