@@ -309,7 +309,7 @@ function GiftForm({ customer, data, onChange, onClose }: FormProps & { data: Cus
                       <SelectItem value={NO_ORDER}>{t(`${K}.dialog.noOrder`)}</SelectItem>
                       {orders.data.map((o) => (
                         <SelectItem key={o.id} value={o.id}>
-                          № {o.orderNumber}, {formatDate(o.createdAt)}, {formatMoney(Number(o.totalAmount))}
+                          № {o.orderNumber}, {formatDate(o.createdAt)}, {formatMoney(Number(o.totalAmount))}
                         </SelectItem>
                       ))}
                     </SelectContent>

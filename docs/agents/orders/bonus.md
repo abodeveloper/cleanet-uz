@@ -186,5 +186,8 @@ The owner asked for «a separate place for bonuses» and «a QR to show». Built
 - Driver scanning the QR at the door (not needed while the bonus applies by itself).
 
 - «Sovg'a SMS'lari» group on the promo SMS path (consent, promo tariff) — next PR.
+- A company whose customer bot was removed: a customer with an old chat id gets neither the
+  bot message nor the Kabinet row (`TelegramChannel` returns before the feed), yet
+  `hasTelegram` and `notified.telegram` say yes.
 - Giving a gift from a quality complaint or a loss case page.
 - Moving the referral reward from a discount promotion to a bonus lot.
