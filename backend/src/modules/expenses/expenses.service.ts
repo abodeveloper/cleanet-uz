@@ -75,6 +75,19 @@ const FIELD_ROLES: UserRole[] = [
   UserRole.ON_SITE_WASHER,
 ];
 
+/** Kassadan berilishini kutayotgan chiqim. Tur ANIQ: tursiz ro'yxat build tartibiga qarab `never` bo'lib yiqilardi. */
+type CashAckRow = {
+  id: string;
+  amount: string;
+  category: ExpenseCategory;
+  note: string | null;
+  spentAt: Date;
+  sourcePlaceId: string | null;
+  createdById: string | null;
+  createdByName: string | null;
+  canAck: boolean;
+};
+
 @Injectable()
 export class ExpensesService {
   constructor(
@@ -1132,9 +1145,9 @@ export class ExpensesService {
       ),
       user.role === UserRole.COMPANY_ADMIN || user.role === UserRole.CASHIER
         ? this.listCashAcks(user)
-        : [],
+        : Promise.resolve<CashAckRow[]>([]),
     ]);
-    const pocket = mayReview
+    const pocket: Expense[] = mayReview
       ? await this.expenseRepo.find({
           where: {
             companyId,
@@ -1172,7 +1185,7 @@ export class ExpensesService {
     ];
   }
 
-  async listCashAcks(user: AuthUser) {
+  async listCashAcks(user: AuthUser): Promise<CashAckRow[]> {
     const companyId = this.tenantService.requireCompanyId();
     const manager = this.dataSource.manager;
     const rows = await this.expenseRepo.find({
@@ -1185,7 +1198,7 @@ export class ExpensesService {
       order: { spentAt: 'ASC' },
       take: 100,
     });
-    const out = [];
+    const out: CashAckRow[] = [];
     for (const e of rows) {
       const placeId =
         e.sourcePlaceId ?? (await this.ledgerService.actorCashPlace(manager, companyId, e.createdById));
