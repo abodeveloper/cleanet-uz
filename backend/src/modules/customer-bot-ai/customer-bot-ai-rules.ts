@@ -12,6 +12,7 @@
  *    (`acceptCustomerAnswer`), aks holda shablon javob;
  *  - tugmani model emas, server qo'yadi (`intent` → mavjud oqim).
  */
+import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
 import { withoutPhotoNote } from './customer-photo-rules';
 import { withoutDots } from '../../common/utils/without-dots.util';
 import {
@@ -913,18 +914,52 @@ const RU_WORDS = new Set(
   ),
 );
 
-export function detectReplyLang(text: string): ReplyLang | null {
+/** Lotin harfida ruscha: «privet skolko stoit chistka kovra». */
+const RU_LATIN_STRONG =
+  /(?<![a-z])(skolko|zdravstvu\S*|spasibo|po[zj]h?alu[jy]?sta|mo[jz]h?no|mo[jz]h?ete|privet|kogda|nu[jz]h?no|xochu|hochu)(?![a-z])/i;
+
+/**
+ * Javob tili. `prev` — suhbatda oldin aniqlangan til: «Чилонзор 5» da na
+ * ўқғҳ, na tanish so'z bor va u ruscha sanalardi — kirillda yozayotgan mijoz
+ * ikki marta rad etilgan javob o'rniga jimlik olardi (jonli sinov, 2026-12-25).
+ */
+export function detectReplyLang(
+  text: string,
+  prev: ReplyLang | null = null,
+): ReplyLang | null {
   const cyr = (text.match(/[а-яёўқғҳ]/gi) ?? []).length;
   const lat = (text.match(/[a-z]/gi) ?? []).length;
   if (cyr + lat < 2) return null;
-  if (lat > cyr) return 'uz-latn';
+  if (lat > cyr) {
+    if (RU_LATIN_STRONG.test(text)) return 'ru';
+    // «3 na 4», «a zavtra» — ruscha suhbat lotinda davom etmoqda.
+    return prev === 'ru' &&
+      /(?<![a-z])(na|zavtra|segodnya|kover|kovra|zabrat|adres|da|net)(?![a-z])/i.test(
+        text,
+      )
+      ? 'ru'
+      : 'uz-latn';
+  }
   if (UZ_CYRL_LETTERS.test(text)) return 'uz-cyrl';
   if (RU_LETTERS.test(text)) return 'ru';
   const words = text.toLowerCase().split(/[^а-яёўқғҳ]+/);
   const uz = words.filter((w) => UZ_CYRL_WORDS.has(w)).length;
   const ru = words.filter((w) => RU_WORDS.has(w)).length;
+  if (uz === 0 && ru === 0 && prev === 'uz-cyrl') return prev;
   return uz > ru ? 'uz-cyrl' : 'ru';
 }
+
+/**
+ * Server qo'shgan qatorlar (hisob, izoh) javob YOZUVIDA: kirillda yozgan
+ * mijozga lotincha hisob chiqardi. HTML belgilari tegilmaydi.
+ */
+export const inScript = (text: string, lang: ReplyLang | undefined): string =>
+  lang === 'uz-cyrl'
+    ? text
+        .split(/(<[^>]+>|&\w+;)/)
+        .map((p, i) => (i % 2 ? p : toCyrillic(p)))
+        .join('')
+    : text;
 
 /** Bot tilidan zaxira (xabarda harf yo'q: «3x4?»). */
 export function fallbackReplyLang(locale: 'uz' | 'ru'): ReplyLang {
@@ -1044,7 +1079,7 @@ export function addonFactLines(services: CustomerAiService[]): string[] {
     ...(rows.size
       ? [
           '',
-          "QO'SHIMCHA XIZMATLAR (ixtiyoriy, faqat olib ketib yuvganda; narxi yuvish narxiga QO'SHILADI):",
+          "QO'SHIMCHA XIZMATLAR (ixtiyoriy, mijoz O'ZI so'rasa; faqat olib ketib yuvganda; narxi yuvish narxiga QO'SHILADI). Bular buyum bilan qilinadigan qo'shimcha ish, OLIB KETISH yoki YETKAZISH HAQI EMAS:",
           ...list(rows),
         ]
       : []),
@@ -1199,6 +1234,7 @@ export function systemPrompt(
             : "- BOT, KABINET (mini ilova), tugma, «qanday qilaman?» savoli — «BOT VA KABINETDA QANDAY QILINADI» blokidan 1–3 qisqa qadam, tugma nomi bilan. U yerda yo'q funksiya yoki tugmani o'ylab topmang; ishlamayapti desa — operator (intent operator).",
         ]),
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
+    "- «Olib ketish / yetkazish pullikmi?» — alohida olib ketish yoki yetkazish haqi YO'Q: to'lanadigani yuvish narxi va mijoz o'zi tanlagan qo'shimcha xizmat. Uzoq tuman yoki boshqa shahar bo'lsa — «manzilni operator aniqlab beradi». KORXONA O'ZI HAQIDA yoki SAVOL-JAVOBLAR da boshqacha yozilgan bo'lsa — o'sha.",
     "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «olib ketib yuvish» — buyumni uyingizdan OLIB KETAMIZ, o‘zimizda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Tsexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Bu farqni faqat mijoz so'rasa, buyurtma paytida yoki u joyidan olib bo'lmaydigan buyumni (divan, kreslo) aytsa tushuntiring — narx savoliga javobga o'zingizdan qo'shmang. Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
     ...(hasExpressInfo(f)
       ? [
@@ -1508,13 +1544,25 @@ const EXPRESS_WORD_RE =
  */
 const GREETING_RE =
   /^\s*(assalom\w*|salom\w*|va\s*alaykum\w*|ассалом\w*|салом\w*|здравствуйте|привет|добрый\s+\S+)(\s+\S+)?\s*[.!]*\s*$/i;
+/** Faqat so'rovchi gap: narx, muddat, «yuvasizlarmi». */
+const JUST_ASKS_RE =
+  /\?\s*$|(?<!\p{L})(?:qancha|necha|qachon|qanday|qanaqa|narx\p{L}*|канча|қанча|неча|качон|қачон|сколько|когда|как)(?!\p{L})|\p{L}+(?:mi|misiz\p{L}*|mikan|larmi|ми|мисиз\p{L}*)\s*$|^(?:rahmat|раҳмат|рахмат|спасибо)/iu;
+/** Raqam, kun, manzil yoki holat bor — savol bo'lsa ham foydali. */
+const HAS_FACT_RE =
+  /\d|(?<!\p{L})(?:bugun|ertaga|indin|ertalab|kechqurun|shanba|juma|manzil|uyda|dog|yirt|hid|бугун|эртага|манзил|сегодня|завтра|адрес|пятн)/iu;
 export function orderComment(customerText: string): string | null {
-  const parts = customerText
+  const said = customerText
     .split('\n')
     .map((s) => s.trim())
     .filter(
       (s) => s.length > 1 && !GREETING_RE.test(s) && !ORDER_YES_RE.test(s),
     );
+  // «Necha kunda tayyor», «gilam yuvasizlarmi» — operatorga ma'lumot emas.
+  // Hammasi savol bo'lsa — borini qoldiramiz.
+  const facts = said.filter(
+    (s) => !JUST_ASKS_RE.test(s) || HAS_FACT_RE.test(s),
+  );
+  const parts = facts.length ? facts : said;
   // Har xabar — alohida gap; mijoz «?» yoki «!» bilan tugatgan bo'lsa nuqta qo'shilmaydi.
   const text = parts
     .map((p, i) =>
@@ -1998,7 +2046,7 @@ export function judgeCustomerAnswer(
   return {
     reply: {
       answer: priced.options
-        ? `${withoutPriceList(answer)}\n\n${priced.options}`
+        ? `${withoutPriceList(answer)}\n\n${inScript(priced.options, replyLang ?? undefined)}`
         : answer,
       // Narx aytildi — keyingi qadam buyurtma: «Buyurtma berish» tugmasi va
       // murojaat (`leadNeedOf`). Ochiq so'rovi bor mijozda o'zgarmaydi.
@@ -2055,7 +2103,7 @@ function priceOf(
   }
   const locale = o.ru ? 'ru' : 'uz';
   const area = estimateCalc(e, locale).split(` × ${fmt(e.unitPrice)}`)[0];
-  if (priorAnswers.includes(`${area} — `)) {
+  if ([area, toCyrillic(area)].some((a) => priorAnswers.includes(`${a} — `))) {
     return { estimate: null, options: null };
   }
   return {
@@ -2148,9 +2196,8 @@ export function estimateSaid(text: string, e: CustomerAiEstimate): boolean {
   const flat = (s: string) =>
     s.replace(/[‘’ʻʼ`´]/g, "'").replace(/[\u00a0\u202f]/g, ' ');
   const said = flat(text);
-  return (['uz', 'ru'] as const).some((l) =>
-    said.includes(flat(estimateCalc(e, l))),
-  );
+  const calcs = (['uz', 'ru'] as const).map((l) => estimateCalc(e, l));
+  return [...calcs, toCyrillic(calcs[0])].some((c) => said.includes(flat(c)));
 }
 
 /**
@@ -2366,6 +2413,10 @@ const RU_WEEKDAYS = [
   'суббота',
 ];
 
+const THANKS_RE =
+  /^\s*(?:(?:katta\s+|ok\s+|xo['‘’`]?p\s+)?rahmat|раҳмат|рахмат|спасибо|bo['‘’`]?ldi|xayr|хайр|xo['‘’`]?p(?:\s+mayli)?)\S*(?:\s+\S+)?\s*[.!)]*\s*$/iu;
+const DRAFTED_RE =
+  /tayyorla|tekshirib|so['‘’`]rov\S* (?:qo['‘’`]sh|tayyor)|тайёрла|текшириб|подготов|проверьте/iu;
 const PRICE_OBJECTION_RE =
   /qimmat|arzon(?!i\s+qaysi)|boshqa joyda|chegirma|tushir|қиммат|арзон|дорого|дешевле|скидк/iu;
 
@@ -2377,7 +2428,7 @@ const PRICE_OBJECTION_RE =
 export function dialogNote(
   question: string,
   history: Array<{ role: string; text: string }>,
-  facts?: Pick<CustomerBotAiFacts, 'canToday' | 'now'>,
+  facts?: Pick<CustomerBotAiFacts, 'canToday' | 'now' | 'channel' | 'customer'>,
 ): string | null {
   const before = history
     .filter((h) => h.role === 'user')
@@ -2405,6 +2456,22 @@ export function dialogNote(
   ) {
     notes.push(
       "hozir TUN, bugungi ish kuni hali oldinda — «bugun kech bo'ldi» demang: operator ish vaqti boshlanganda qo'ng'iroq qilib, bugungi vaqtni kelishadi",
+    );
+  }
+  // «Rahmat» — mijoz ketmoqda, kartadagi so'rov esa yuborilmagan: AI «ertaga
+  // olib ketamiz» desa, mijoz kutib qoladi.
+  if (
+    THANKS_RE.test(question) &&
+    facts?.channel !== 'instagram' &&
+    facts?.customer &&
+    !facts.customer.hasOpenRequest &&
+    history
+      .filter((h) => h.role === 'assistant')
+      .slice(-4)
+      .some((h) => DRAFTED_RE.test(h.text))
+  ) {
+    notes.push(
+      "so'rov tayyor, lekin mijoz uni hali YUBORMAGAN — «olib ketamiz», «kutamiz» demang: tepadagi so'rovni tekshirib yuborishini eslating",
     );
   }
   return notes.length ? `[Eslatma: ${notes.join('; ')}.]` : null;

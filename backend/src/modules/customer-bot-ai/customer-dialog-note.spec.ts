@@ -1,5 +1,8 @@
 import {
+  detectReplyLang,
   dialogNote,
+  inScript,
+  orderComment,
   estimateCalc,
   estimateSaid,
   tashkentNowText,
@@ -26,6 +29,25 @@ describe('suhbat eslatmalari', () => {
     expect(
       dialogNote('boshqa joyda 10 ming', [user('juda qimmat ekan')]),
     ).toMatch(/TAKRORLANDI/);
+  });
+  it('«rahmat», so‘rov esa yuborilmagan — eslatiladi', () => {
+    const h = [
+      { role: 'assistant', text: 'So‘rov tayyorladim — tekshirib yuboring.' },
+    ];
+    const customer = { hasOpenRequest: false } as never;
+    expect(dialogNote('rahmat', h, { customer })).toMatch(/YUBORMAGAN/);
+    expect(dialogNote('xo‘p mayli', h, { customer })).toMatch(/YUBORMAGAN/);
+    // Yuborgan, Instagram yoki qoralama bo'lmagan — eslatma yo'q.
+    expect(
+      dialogNote('rahmat', h, { customer: { hasOpenRequest: true } as never }),
+    ).toBeNull();
+    expect(
+      dialogNote('rahmat', h, { customer, channel: 'instagram' }),
+    ).toBeNull();
+    expect(dialogNote('rahmat', [], { customer })).toBeNull();
+    expect(
+      dialogNote('rahmat, manzilim Chilonzor 5', h, { customer }),
+    ).toBeNull();
   });
   it('hisob apostrof farqsiz taniladi', () => {
     const e = {
@@ -58,5 +80,39 @@ describe('suhbat eslatmalari', () => {
     expect(tashkentNowText(new Date('2026-12-25T04:00:00Z'), 'uz')).toMatch(
       /09:00$/,
     );
+  });
+});
+
+describe('til va yozuv', () => {
+  it('kirilldagi qisqa javob suhbat tilida qoladi', () => {
+    expect(detectReplyLang('Чилонзор 5', 'uz-cyrl')).toBe('uz-cyrl');
+    expect(detectReplyLang('сколько стоит', 'uz-cyrl')).toBe('ru');
+    expect(detectReplyLang('Чилонзор 5', 'ru')).toBe('ru');
+  });
+  it('lotindagi ruscha — ruscha, o‘zbekcha gap — o‘zbekcha', () => {
+    expect(detectReplyLang('privet skolko stoit chistka kovra')).toBe('ru');
+    expect(detectReplyLang('3 na 4', 'ru')).toBe('ru');
+    expect(detectReplyLang('a zavtra zabrat mojete', 'ru')).toBe('ru');
+    expect(detectReplyLang('3 na 4', 'uz-latn')).toBe('uz-latn');
+    expect(detectReplyLang('rahmat gilam qancha', 'ru')).toBe('uz-latn');
+  });
+  it('server qo‘shgan hisob ham kirillda, HTML buzilmaydi', () => {
+    expect(inScript('<b>Gilam yuvish</b> — 180 000 so‘m', 'uz-cyrl')).toBe(
+      '<b>Гилам ювиш</b> — 180 000 сўм',
+    );
+    expect(inScript('Gilam', 'uz-latn')).toBe('Gilam');
+  });
+});
+
+describe('operatorga izoh', () => {
+  it('quruq savollar tashlanadi, ma’lumoti bori qoladi', () => {
+    expect(
+      orderComment(
+        'gilam yuvasizlarmi\njunidan 2x3\nnecha kunda tayyor\nertaga olib ketasizlarmi?\nkechqurun 6 dan keyin\nrahmat',
+      ),
+    ).toBe('junidan 2x3. ertaga olib ketasizlarmi? kechqurun 6 dan keyin');
+  });
+  it('hammasi savol bo‘lsa — bori qoladi', () => {
+    expect(orderComment('gilam yuvasizlarmi')).toBe('gilam yuvasizlarmi');
   });
 });
