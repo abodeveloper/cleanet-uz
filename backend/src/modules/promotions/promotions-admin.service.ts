@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { TenantService } from '../../common/services/tenant.service';
 import { Promotion } from '../../entities/promotion.entity';
 import type {
@@ -32,7 +32,10 @@ export interface PromotionStats {
   completed: number;
   /** Amalda berilgan chegirma jami (faqat qo'llangan qatorlardan). */
   discountGiven: number;
-  /** Limitni band qilgani — `PromotionsService.usage` bilan bir qoida. */
+  /**
+   * Limitni band qilgani — `PromotionsService.usage` bilan bir qoida; «Do'st
+   * tavsiyasi»da faqat do'stlar (`activeReferralProgram`).
+   */
   used: number;
   /** Bog'langan buyurtmalar (yutqazganlari ham) — qoida qulfi uchun. */
   attached: number;
@@ -69,6 +72,12 @@ export interface PromotionReportNumbers {
   newCustomers: number;
   /** Amalda berilgan chegirma. */
   discount: number;
+  /**
+   * Shundan yopilgan buyurtmalardagisi. Tushum faqat yopilganlardan
+   * sanaladi — «har 100 so'm chegirmaga …» nisbati ham shu qismga bo'linadi,
+   * aks holda ochiq buyurtmalar aksiyani zararli ko'rsatardi.
+   */
+  discountCompleted: number;
   /**
    * Yopilgan buyurtmalar tushumi. Faqat rahbar va menejerga — boshqa rolda
    * `null` (operator ham aksiyani boshqarishi mumkin, korxona tushumi esa
@@ -128,6 +137,10 @@ const LOCKED_AFTER_USE = [
   'rewardValue',
   'maxDiscount',
   'minOrderAmount',
+  // Do'sti buyurtma bergan mijozga «30 000, 90 kun» deb aytilgan: mukofot
+  // do'stning buyurtmasi yakunlanganda shu maydonlardan yoziladi.
+  'referrerRewardAmount',
+  'referrerValidDays',
 ] as const;
 
 const toNum = (v: number | null | undefined) =>
@@ -214,7 +227,7 @@ export class PromotionsAdminService {
     }
     await this.assertCodeFree(companyId, entity.code, null);
     await this.assertOneReferral(entity);
-    const saved = await this.repo.save(entity);
+    const saved = await this.saveUnique(entity);
     return this.get(saved.id);
   }
 
@@ -230,12 +243,11 @@ export class PromotionsAdminService {
       const touched = LOCKED_AFTER_USE.filter((k) => dto[k] !== undefined);
       const changed = touched.filter((k) => {
         const next =
-          k === 'code' && dto.code
-            ? normalizePromoCode(dto.code)
-            : typeof dto[k] === 'number'
-              ? dto[k].toFixed(2)
-              : dto[k];
-        return next !== p[k];
+          k === 'code' && dto.code ? normalizePromoCode(dto.code) : dto[k];
+        // Summa bazadan matn («30000.00»), kun soni — son bo'lib keladi.
+        return typeof next === 'number'
+          ? p[k] == null || Number(p[k]) !== next
+          : next !== p[k];
       });
       if (changed.length) {
         throw new BadRequestException(
@@ -285,8 +297,23 @@ export class PromotionsAdminService {
     this.assertShape(p);
     await this.assertCodeFree(companyId, p.code, p.id);
     await this.assertOneReferral(p);
-    await this.repo.save(p);
+    await this.saveUnique(p);
     return this.get(p.id);
+  }
+
+  /**
+   * `assertCodeFree` bilan saqlash orasida boshqasi shu kodni olishi mumkin
+   * (tugma ikki marta bosildi) — indeks xatosi o'rniga tushunarli javob.
+   */
+  private async saveUnique(p: Promotion): Promise<Promotion> {
+    try {
+      return await this.repo.save(p);
+    } catch (err) {
+      if ((err as { code?: string })?.code === '23505') {
+        throw new ConflictException('Bu kod boshqa aksiyada band');
+      }
+      throw err;
+    }
   }
 
   private assertShape(p: Promotion) {
@@ -314,11 +341,23 @@ export class PromotionsAdminService {
    * biri ishlashini mijoz ham, xodim ham bilmasdi.
    */
   private async assertOneReferral(p: Promotion) {
-    if (p.kind !== 'referral' || !p.isActive) return;
+    const now = new Date();
+    const ended = (x: Promotion) => x.endsAt != null && x.endsAt <= now;
+    if (p.kind !== 'referral' || !p.isActive || ended(p)) return;
+    // Muddati o'tgani `isActive` bo'lib qoladi — u yangisini to'smaydi.
+    const base = {
+      companyId: p.companyId,
+      kind: 'referral' as const,
+      isActive: true,
+      ...(p.id ? { id: Not(p.id) } : {}),
+    };
     const other = await this.repo.findOne({
-      where: { companyId: p.companyId, kind: 'referral', isActive: true },
+      where: [
+        { ...base, endsAt: IsNull() },
+        { ...base, endsAt: MoreThan(now) },
+      ],
     });
-    if (other && other.id !== p.id) {
+    if (other) {
       throw new ConflictException(
         `«${other.name}» allaqachon faol — avval uni to‘xtating`,
       );
@@ -395,6 +434,8 @@ export class PromotionsAdminService {
         FROM order_promotions op
         JOIN orders o ON o.id = op.order_id
        WHERE op.company_id = $1 AND op.removed_at IS NULL
+         -- Xodim sovg'asi ham shu jadvalda, lekin u aksiya emas.
+         AND op.promotion_id IS NOT NULL
          AND o.status <> 'cancelled'
          AND o.created_at >= $2 AND o.created_at <= $3)`;
     const params = [companyId, range.from, range.to];
@@ -402,12 +443,14 @@ export class PromotionsAdminService {
       orders: number;
       new_customers: number;
       discount: string;
+      discount_completed: string;
       revenue: string;
     };
     const numbers = `
       COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split)::int AS orders,
       COUNT(DISTINCT order_id) FILTER (WHERE wins AND NOT split AND first_order)::int AS new_customers,
       COALESCE(SUM(promo_discount_amount) FILTER (WHERE wins), 0) AS discount,
+      COALESCE(SUM(promo_discount_amount) FILTER (WHERE wins AND status = 'completed'), 0) AS discount_completed,
       COALESCE(SUM(total_amount) FILTER (WHERE wins AND status = 'completed'), 0) AS revenue`;
     const [rows, [total]] = await Promise.all([
       this.repo.manager.query<
@@ -438,6 +481,7 @@ export class PromotionsAdminService {
       orders: x?.orders ?? 0,
       newCustomers: x?.new_customers ?? 0,
       discount: Number(x?.discount) || 0,
+      discountCompleted: Number(x?.discount_completed) || 0,
       revenue: seesRevenue ? Number(x?.revenue) || 0 : null,
     });
     return {
@@ -543,6 +587,7 @@ export class PromotionsAdminService {
                                  AND o.status = 'completed')::int AS completed,
               COALESCE(SUM(o.promo_discount_amount) FILTER (WHERE op.wins), 0) AS discount_given,
               COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL
+                                 AND op.referral_role IS DISTINCT FROM 'referrer'
                                  AND (op.wins OR o.status <> 'completed'))::int AS used,
               COUNT(*) FILTER (WHERE op.split_from_order_id IS NULL)::int AS attached,
               MAX(o.created_at) FILTER (WHERE op.split_from_order_id IS NULL AND op.wins) AS last_used_at

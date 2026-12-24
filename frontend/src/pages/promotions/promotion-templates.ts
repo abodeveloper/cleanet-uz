@@ -139,10 +139,16 @@ export function codeSuggestions(code: string, taken: Iterable<string>, now: Date
   return out;
 }
 
-/** Muddat tugmasi → oxirgi kun (Toshkent kalendar kuni, shu kun ham kiradi). */
-export function durationEndKey(duration: PromotionDuration, now: Date): string | null {
+/**
+ * Muddat tugmasi → oxirgi kun (Toshkent kalendar kuni, shu kun ham kiradi).
+ * `startKey` — kelajakdagi boshlanish kuni: «1 hafta» o'shandan sanaladi, aks
+ * holda aksiya boshlanmasdan tugab qolardi.
+ */
+export function durationEndKey(duration: PromotionDuration, now: Date, startKey = ''): string | null {
   if (duration === 'none' || duration === 'custom') return null;
-  const end = new Date(now.getTime() + 5 * 3_600_000 + (PROMOTION_DURATIONS[duration] - 1) * 86_400_000);
+  const today = new Date(now.getTime() + 5 * 3_600_000).toISOString().slice(0, 10);
+  const from = Date.parse(startKey > today ? startKey : today);
+  const end = new Date(from + (PROMOTION_DURATIONS[duration] - 1) * 86_400_000);
   return end.toISOString().slice(0, 10);
 }
 

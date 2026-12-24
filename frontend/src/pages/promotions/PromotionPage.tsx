@@ -28,6 +28,7 @@ import {
   type PromotionReportPeriod,
   type PromotionReportRow,
 } from '@/modules/promotions';
+import { LoadFailed } from './LoadFailed';
 import { PromotionDelivery } from './PromotionDelivery';
 import { KIND_LOOK, LIVE_STATUSES, STATUS_PILL } from './promotion-look';
 import { channelKey } from './promotion-templates';
@@ -48,7 +49,10 @@ export function PromotionPage() {
   const { id } = useParams();
   const { t } = useTranslation();
   const promotion = usePromotion(id);
-  const [period, setPeriod] = useState<PromotionReportPeriod>('thisMonth');
+  const [picked, setPicked] = useState<PromotionReportPeriod | null>(null);
+  // Tugagan aksiyaning «bu oy»i doim bo'sh — unda darhol jami natija ochiladi.
+  const finished = !!promotion.data && !LIVE_STATUSES.has(promotion.data.status);
+  const period = picked ?? (finished ? 'all' : 'thisMonth');
   const report = usePromotionReport(period);
   const orders = usePromotionOrders(id);
   const toggle = useTogglePromotion();
@@ -56,9 +60,14 @@ export function PromotionPage() {
   if (promotion.isLoading) return <LoadingState />;
   const p = promotion.data;
   if (!p) {
+    const missing = (promotion.error as { response?: { status?: number } } | null)?.response?.status === 404;
     return (
       <div className="space-y-5 pb-10">
-        <DetailHeader back={{ to: '/promotions', label: t('promotions.title') }} title={t('promotions.page.notFound')} />
+        <DetailHeader
+          back={{ to: '/promotions', label: t('promotions.title') }}
+          title={missing ? t('promotions.page.notFound') : t('promotions.title')}
+        />
+        {missing ? null : <LoadFailed onRetry={() => void promotion.refetch()} busy={promotion.isFetching} />}
       </div>
     );
   }
@@ -88,14 +97,17 @@ export function PromotionPage() {
         description={<RewardLine promotion={p} />}
         actions={
           <>
-            <Button
-              variant="outline"
-              disabled={toggle.isPending}
-              onClick={() => toggle.mutate({ id: p.id, isActive: canResume })}
-            >
-              {canResume ? <Play className="size-4" /> : <Pause className="size-4" />}
-              {canResume ? t('promotions.page.resume') : t('promotions.page.pause')}
-            </Button>
+            {/* Muddati tugagani o'zi to'xtagan — tugma bosilsa ham hech narsa o'zgarmasdi. */}
+            {p.status === 'ended' ? null : (
+              <Button
+                variant="outline"
+                disabled={toggle.isPending}
+                onClick={() => toggle.mutate({ id: p.id, isActive: canResume })}
+              >
+                {canResume ? <Play className="size-4" /> : <Pause className="size-4" />}
+                {canResume ? t('promotions.page.resume') : t('promotions.page.pause')}
+              </Button>
+            )}
             <Button asChild>
               <Link to={`/promotions/${p.id}/edit`}>
                 <Pencil className="size-4" />
@@ -109,7 +121,7 @@ export function PromotionPage() {
       {/* Kodni hech kim bilmasa aksiya ishlamaydi — ishlayotgan kodli aksiyada ish ro'yxati tepada. */}
       {p.kind === 'code' && live ? <PromotionDelivery promotion={p} /> : null}
 
-      <ResultCard row={row} period={period} onPeriod={setPeriod} loading={report.isLoading} />
+      <ResultCard row={row} period={period} onPeriod={setPicked} loading={report.isLoading} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <SourcesCard promotion={p} row={row} />
@@ -175,8 +187,9 @@ function ResultCard({
       ? t('promotions.report.verdict.newSome', { count: row.newCustomers })
       : t('promotions.report.verdict.newNone');
     verdict = `${t(`${k}.verdict`, { period: when, count: orders })}, ${fresh}.`;
-    if (row?.revenue && row.discount > 0) {
-      verdict += ` ${t(`${k}.perHundred`, { amount: formatMoney(Math.round((row.revenue / row.discount) * 100)) })}`;
+    // Ikkalasi ham faqat yopilgan buyurtmalardan — tushum ochiqlaridan hali yo'q.
+    if (row?.revenue && row.discountCompleted > 0) {
+      verdict += ` ${t(`${k}.perHundred`, { amount: formatMoney(Math.round((row.revenue / row.discountCompleted) * 100)) })}`;
     }
   }
 
@@ -443,9 +456,9 @@ function OrderRow({ row: r }: { row: PromotionOrderRow }) {
         <div className="hidden items-center gap-4 sm:flex">
           <span className="w-16 shrink-0">{number}</span>
           <span className="flex min-w-0 flex-1">{customer}</span>
-          <span className="shrink-0 text-sm text-muted-foreground">{when}</span>
+          <span className="w-64 shrink-0 truncate text-sm text-muted-foreground">{when}</span>
           <span className="w-36 shrink-0 text-right">{discount}</span>
-          <span className="shrink-0">{status}</span>
+          <span className="flex w-36 shrink-0 justify-end">{status}</span>
         </div>
       </Link>
     </li>

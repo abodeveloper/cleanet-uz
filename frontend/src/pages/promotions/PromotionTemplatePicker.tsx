@@ -23,7 +23,7 @@ const ICONS: Record<PromotionTemplateId, typeof TicketPercent> = {
  */
 export function PromotionTemplatePicker({ promotions }: { promotions: Promotion[] }) {
   const { t } = useTranslation();
-  const activeReferral = promotions.find((p) => p.kind === 'referral' && p.isActive);
+  const activeReferral = promotions.find((p) => p.kind === 'referral' && p.isActive && p.status !== 'ended');
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {promotionTemplates(new Date()).map((tpl) => {

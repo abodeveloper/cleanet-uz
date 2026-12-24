@@ -16,6 +16,13 @@ import {
 } from './order-promo-rule';
 import { PromotionsAdminService } from './promotions-admin.service';
 import { PromotionsService } from './promotions.service';
+import { ReferralRewardsService } from './referral-rewards.service';
+import {
+  activeReferralProgram,
+  applyReferralToOrder,
+  recordReferralVisit,
+  referralCodeFor,
+} from './referral-rule';
 
 /**
  * Aksiya bazada: limit poygasi (`FOR UPDATE`), bekor qilingan buyurtma limitni
@@ -368,6 +375,7 @@ describe('«Aksiyalar» sahifasi (PromotionsAdminService)', () => {
       orders: 2,
       newCustomers: 1,
       discount: 80000,
+      discountCompleted: 40000,
       revenue: 160000,
     });
     const code = r.rows.find((x) => x.promotionId === p.id)!;
@@ -470,5 +478,200 @@ describe('«Aksiyalar» sahifasi (PromotionsAdminService)', () => {
     });
     // «N kundan beri ishlatilmadi» ogohlantirishi shu sanadan.
     expect(paused.stats.lastUsedAt?.getTime()).toBe(o.createdAt.getTime());
+  });
+});
+
+describe('hisob xatolari (2026-12-24)', () => {
+  const ACTOR = '00000000-0000-4000-8000-000000000001';
+  const admin = () =>
+    new PromotionsAdminService(ds.getRepository(Promotion), {
+      requireCompanyId: () => COMPANY,
+    } as never);
+  const referral = (over: Record<string, unknown> = {}) =>
+    admin().create(
+      {
+        name: 'Do‘st tavsiyasi',
+        kind: 'referral',
+        rewardType: 'amount',
+        rewardValue: 20000,
+        referrerRewardAmount: 30000,
+        ...over,
+      } as never,
+      ACTOR,
+    );
+  const apply = (o: Order, customerId: string, chatId: string) =>
+    ds.transaction((m) =>
+      applyReferralToOrder(
+        m,
+        { id: o.id, companyId: COMPANY, customerId },
+        { chatIds: [chatId], source: 'bot' },
+      ),
+    );
+  const sweep = () =>
+    new ReferralRewardsService(ds, {
+      deliver: () => Promise.resolve(),
+    } as never).sweep();
+  /** Do'st havola bilan kelib birinchi buyurtmasini berdi. */
+  const friendOrder = async (code: string, phone: string) => {
+    const c = await customer(phone);
+    const invite = await recordReferralVisit(ds.manager, {
+      companyId: COMPANY,
+      code,
+      chatId: phone,
+    });
+    const o = await order(c.id);
+    return { invite, order: o, added: await apply(o, c.id, phone) };
+  };
+
+  beforeEach(async () => {
+    await ds.query('DELETE FROM order_promotions');
+    await ds.query('DELETE FROM referrals');
+    await ds.query('DELETE FROM promotions');
+  });
+
+  it('«Do‘st tavsiyasi» jami limitda to‘xtaydi; taklif qilganning mukofoti limitni yemaydi va qoladi', async () => {
+    const p = await referral({ totalLimit: 2 });
+    const referrer = await customer('+998901000301');
+    const code = await referralCodeFor(ds.manager, COMPANY, referrer.id);
+    const first = await friendOrder(code, '+998901000302');
+    expect(first.added).toEqual(['referral:friend']);
+    await ds.query(`UPDATE orders SET status = 'completed' WHERE id = $1`, [
+      first.order.id,
+    ]);
+    expect(await sweep()).toBe(1);
+    // Mukofot ishlatildi — limitda baribir bitta do'st.
+    const own = await order(referrer.id);
+    expect(await apply(own, referrer.id, 'x')).toEqual(['referral:reward']);
+    expect(await admin().get(p.id)).toMatchObject({
+      status: 'active',
+      stats: { used: 1 },
+    });
+
+    expect((await friendOrder(code, '+998901000303')).added).toEqual([
+      'referral:friend',
+    ]);
+    expect(await admin().get(p.id)).toMatchObject({
+      status: 'limit_reached',
+      stats: { used: 2 },
+    });
+    // Limit tugadi: bot va'da bermaydi, buyurtmaga ham qo'shilmaydi.
+    expect(await activeReferralProgram(ds.manager, COMPANY)).toBeNull();
+    expect(await friendOrder(code, '+998901000304')).toMatchObject({
+      invite: null,
+      added: [],
+    });
+  });
+
+  it('oxirgi o‘ringa ikki do‘st bir paytda — faqat bittasi oladi', async () => {
+    await referral({ totalLimit: 1 });
+    const referrer = await customer('+998901000311');
+    const code = await referralCodeFor(ds.manager, COMPANY, referrer.id);
+    const pair = await Promise.all(
+      ['+998901000312', '+998901000313'].map(async (phone) => {
+        const c = await customer(phone);
+        await recordReferralVisit(ds.manager, {
+          companyId: COMPANY,
+          code,
+          chatId: phone,
+        });
+        return { c, phone, o: await order(c.id) };
+      }),
+    );
+    const added = await Promise.all(
+      pair.map(({ c, phone, o }) => apply(o, c.id, phone)),
+    );
+    expect(added.flat()).toEqual(['referral:friend']);
+  });
+
+  it('muddati tugagan «Do‘st tavsiyasi» yangisini to‘smaydi, faoli to‘sadi', async () => {
+    const old = await referral();
+    await expect(referral({ name: 'Ikkinchi' })).rejects.toThrow(
+      'allaqachon faol',
+    );
+    await ds.query(
+      `UPDATE promotions SET ends_at = now() - interval '1 day' WHERE id = $1`,
+      [old.id],
+    );
+    await referral({ name: 'Yangi' });
+    // Eskisini uzaytirish — endi u ikkinchi bo'lardi.
+    await expect(admin().update(old.id, { endsAt: null })).rejects.toThrow(
+      '«Yangi» allaqachon faol',
+    );
+  });
+
+  it('do‘st buyurtma bergach mukofot summasi va kuni qulflanadi', async () => {
+    const p = await referral();
+    const referrer = await customer('+998901000321');
+    const code = await referralCodeFor(ds.manager, COMPANY, referrer.id);
+    await admin().update(p.id, { referrerRewardAmount: 35000 });
+    await friendOrder(code, '+998901000322');
+    for (const dto of [
+      { referrerRewardAmount: 5000 },
+      { referrerValidDays: 7 },
+    ]) {
+      await expect(admin().update(p.id, dto)).rejects.toThrow(
+        'o‘zgartirib bo‘lmaydi',
+      );
+    }
+    // O'zgarmagan qiymat bilan saqlash — ruxsat.
+    await admin().update(p.id, {
+      name: 'Tavsiya',
+      referrerRewardAmount: 35000,
+      referrerValidDays: 90,
+    });
+  });
+
+  it('oylik jamiga xodim sovg‘asi kirmaydi; yopilgan buyurtmalardagi chegirma alohida', async () => {
+    const p = await promotion({ perCustomerLimit: null });
+    const add = async (phone: string, status: string, giftId?: string) => {
+      const c = await customer(phone);
+      const o = await order(c.id, {
+        status,
+        totalAmount: '180000.00',
+        promoDiscountAmount: '20000.00',
+      } as Partial<Order>);
+      await ds.query(
+        `INSERT INTO order_promotions (company_id, order_id, promotion_id, gift_id, customer_id, source, wins)
+         VALUES ($1, $2, $3, $4, $5, 'operator', true)`,
+        [COMPANY, o.id, giftId ? null : p.id, giftId ?? null, c.id],
+      );
+    };
+    await add('+998901000331', 'completed');
+    await add('+998901000332', 'pending');
+    const guest = await customer('+998901000333');
+    const [gift] = await ds.query<{ id: string }[]>(
+      `INSERT INTO customer_gifts (company_id, customer_id, kind, reason, reward_type, reward_value, expires_at)
+       VALUES ($1, $2, 'discount', 'unhappy', 'amount', 50000, now() + interval '30 days') RETURNING id`,
+      [COMPANY, guest.id],
+    );
+    await add('+998901000334', 'completed', gift.id);
+    const r = await admin().report('all', true);
+    const want = {
+      orders: 2,
+      discount: 40000,
+      discountCompleted: 20000,
+      revenue: 180000,
+    };
+    expect(r.totals).toMatchObject(want);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({ promotionId: p.id, ...want });
+  });
+
+  it('bir xil kod bir paytda ikki marta — ikkinchisi tushunarli javob oladi', async () => {
+    const make = () =>
+      admin().create(
+        {
+          name: 'Bir',
+          kind: 'code',
+          code: 'BIR10',
+          rewardType: 'percent',
+          rewardValue: 10,
+        },
+        ACTOR,
+      );
+    const res = await Promise.allSettled([make(), make()]);
+    const failed = res.filter((x) => x.status === 'rejected');
+    expect(failed).toHaveLength(1);
+    expect(String(failed[0].reason)).toContain('Bu kod boshqa aksiyada band');
   });
 });

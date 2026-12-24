@@ -65,7 +65,10 @@ export function PromoSmsNewPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(params.get('template'));
   const template = approved.find((x) => x.id === picked) ?? (approved.length === 1 ? approved[0] : undefined);
-  const [audience, setAudience] = useState<PromoAudience>({ kind: 'all' });
+  const [audience, setAudience] = useState<PromoAudience>(() => ({
+    // Aksiya sahifasi «faqat yangi mijozlarga» kodi uchun guruhni o'zi aytadi.
+    kind: params.get('audience') === 'prospects' ? 'prospects' : 'all',
+  }));
   // «Hozir» yarim daqiqada bir yangilanadi — forma ochiq turganda tanlangan soat o'tib ketishi mumkin.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

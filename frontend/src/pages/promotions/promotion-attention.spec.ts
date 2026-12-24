@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Promotion } from '@/modules/promotions';
-import { promotionAttention } from './promotion-attention';
+import { promotionWarning, sortLivePromotions } from './promotion-attention';
 
 const NOW = new Date('2026-12-03T07:00:00Z'); // Toshkent: 3-dekabr 12:00
 
@@ -31,41 +31,46 @@ function promo(over: Partial<Omit<Promotion, 'stats'>> & { stats?: Partial<Promo
   };
 }
 
-describe('promotionAttention', () => {
+const none = { endsInDays: null, limitLeft: null, unused: null };
+
+describe('promotionWarning', () => {
   it('tugash Toshkent KUNI bilan: 5-dekabr 23:59 — 2 kun qoldi', () => {
-    const p = promo({ endsAt: '2026-12-05T18:59:00Z' });
-    expect(promotionAttention([p], NOW)).toEqual([{ kind: 'ending', promotion: p, daysLeft: 2 }]);
+    expect(promotionWarning(promo({ endsAt: '2026-12-05T18:59:00Z' }), NOW)).toEqual({ ...none, endsInDays: 2 });
   });
 
   it('bugun tugaydigani ham, 4 kundan keyingisi yo‘q', () => {
-    const today = promo({ id: 'a', endsAt: '2026-12-03T18:59:00Z' });
-    const later = promo({ id: 'b', endsAt: '2026-12-07T18:59:00Z' });
-    expect(promotionAttention([today, later], NOW).map((x) => x.promotion.id)).toEqual(['a']);
+    expect(promotionWarning(promo({ endsAt: '2026-12-03T18:59:00Z' }), NOW)?.endsInDays).toBe(0);
+    expect(promotionWarning(promo({ endsAt: '2026-12-07T18:59:00Z' }), NOW)).toBeNull();
   });
 
   it('kod 2 haftadan ko‘p ishlatilmasa — «hech qachon» va «… dan beri» farqlanadi', () => {
-    const never = promo({ id: 'n', createdAt: '2026-11-10T00:00:00Z' });
-    const stale = promo({ id: 's', createdAt: '2026-10-01T00:00:00Z', stats: { lastUsedAt: '2026-11-18T00:00:00Z' } });
-    const fresh = promo({ id: 'f', createdAt: '2026-10-01T00:00:00Z', stats: { lastUsedAt: '2026-11-25T00:00:00Z' } });
-    expect(promotionAttention([never, stale, fresh], NOW)).toEqual([
-      { kind: 'unused', promotion: never, weeks: 3, never: true },
-      { kind: 'unused', promotion: stale, weeks: 2, never: false },
-    ]);
+    const old = { createdAt: '2026-10-01T00:00:00Z' };
+    expect(promotionWarning(promo({ createdAt: '2026-11-10T00:00:00Z' }), NOW)?.unused).toEqual({ weeks: 3, never: true });
+    expect(promotionWarning(promo({ ...old, stats: { lastUsedAt: '2026-11-18T00:00:00Z' } }), NOW)?.unused).toEqual({ weeks: 2, never: false });
+    expect(promotionWarning(promo({ ...old, stats: { lastUsedAt: '2026-11-25T00:00:00Z' } }), NOW)).toBeNull();
   });
 
   it('kech boshlanadigan aksiya boshlanish kunidan sanaladi', () => {
-    const p = promo({ createdAt: '2026-10-01T00:00:00Z', startsAt: '2026-11-25T00:00:00Z' });
-    expect(promotionAttention([p], NOW)).toEqual([]);
+    expect(promotionWarning(promo({ createdAt: '2026-10-01T00:00:00Z', startsAt: '2026-11-25T00:00:00Z' }), NOW)).toBeNull();
   });
 
   it('bonus va tavsiya «ishlatilmadi» demaydi — ular mijozga o‘zi ko‘rinadi', () => {
-    const p = promo({ kind: 'channel', code: null, createdAt: '2026-09-01T00:00:00Z' });
-    expect(promotionAttention([p], NOW)).toEqual([]);
+    expect(promotionWarning(promo({ kind: 'channel', code: null, createdAt: '2026-09-01T00:00:00Z' }), NOW)).toBeNull();
   });
 
-  it('limitning 80% i band — qolgani aytiladi; faol bo‘lmagan aksiya jim', () => {
-    const near = promo({ id: 'l', totalLimit: 10, stats: { used: 8, orders: 8, lastUsedAt: '2026-12-02T00:00:00Z' } });
-    const paused = promo({ id: 'x', status: 'paused', endsAt: '2026-12-04T18:59:00Z' });
-    expect(promotionAttention([near, paused], NOW)).toEqual([{ kind: 'limitNear', promotion: near, left: 2 }]);
+  it('muddat va limit birga tugasa — BITTA ogohlantirish; faol bo‘lmagan aksiya jim', () => {
+    const both = promo({ endsAt: '2026-12-04T18:59:00Z', totalLimit: 10, stats: { used: 8, orders: 8, lastUsedAt: '2026-12-02T00:00:00Z' } });
+    expect(promotionWarning(both, NOW)).toEqual({ ...none, endsInDays: 1, limitLeft: 2 });
+    expect(promotionWarning({ ...both, status: 'paused' }, NOW)).toBeNull();
+  });
+
+  it('ish talab qilgani oldin, boshlanmagani oxirida', () => {
+    const list = [
+      promo({ id: 'later', status: 'scheduled' }),
+      promo({ id: 'ok' }),
+      promo({ id: 'unused', createdAt: '2026-10-01T00:00:00Z' }),
+      promo({ id: 'ending', endsAt: '2026-12-04T18:59:00Z' }),
+    ];
+    expect(sortLivePromotions(list, NOW).map((p) => p.id)).toEqual(['ending', 'unused', 'ok', 'later']);
   });
 });

@@ -23,6 +23,7 @@ import {
   type PromotionInput,
   type PromotionKind,
 } from '@/modules/promotions';
+import { LoadFailed } from './LoadFailed';
 import { PromotionDelivery } from './PromotionDelivery';
 import { PromotionPreview } from './PromotionPreview';
 import { PromotionTemplatePicker } from './PromotionTemplatePicker';
@@ -52,6 +53,8 @@ const dayStart = (d: string) => (d ? tashkentIso(d, '00:00') : null);
 const dayEnd = (d: string) => (d ? tashkentIso(d, '23:59') : null);
 const toDay = (iso: string | null) => (iso ? tashkentDateKey(iso) : '');
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
+/** Faqat 1 dan boshlanadigan son: «0 ta buyurtma» server uchun xato, bo'sh — cheksiz. */
+const countOnly = (v: string) => v.replace(/\D/g, '').replace(/^0+/, '');
 
 type FormState = PromotionDraft & { name: string; startsAt: string; endsAt: string; isActive: boolean };
 type StepState = 'done' | 'current' | 'todo';
@@ -93,7 +96,9 @@ export function PromotionFormPage() {
 
   if (id) {
     if (existing.isLoading || list.isLoading) return <LoadingState />;
-    return <PromotionForm key={existing.data?.id ?? 'missing'} id={id} existing={existing.data} all={list.data ?? []} />;
+    // Yuklanmagan aksiya uchun bo'sh forma ochilsa, «Saqlash» uni ustidan yozardi.
+    if (!existing.data) return <LoadFailed onRetry={() => void existing.refetch()} busy={existing.isFetching} />;
+    return <PromotionForm key={existing.data.id} id={id} existing={existing.data} all={list.data ?? []} />;
   }
   if (list.isLoading) return <LoadingState />;
   const promotions = list.data ?? [];
@@ -152,7 +157,10 @@ function PromotionForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Promotion | null>(null);
-  const locked = Boolean(p && p.stats.orders > 0);
+  // Server qoidasi bilan bir xil (`LOCKED_AFTER_USE`): boshqa chegirmaga
+  // yutqazgan nomzod ham qulflaydi.
+  const usedOn = p ? (p.stats.attached ?? p.stats.orders) : 0;
+  const locked = usedOn > 0;
   const referral = form.kind === 'referral';
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -162,7 +170,7 @@ function PromotionForm({
 
   if (created) return <CreatedCard promotion={created} />;
 
-  const endKey = form.duration === 'custom' ? form.endsAt : durationEndKey(form.duration, new Date()) ?? '';
+  const endKey = form.duration === 'custom' ? form.endsAt : (durationEndKey(form.duration, new Date(), form.startsAt) ?? '');
 
   // Kod bandmi — o'zidan boshqa aksiyalar orasida (server ham rad etadi).
   const others = all.filter((x) => x.id !== id && x.code);
@@ -220,6 +228,8 @@ function PromotionForm({
     // Qulflangan maydonlar yuborilmaydi — server ham o'zgarishni rad etadi.
     if (locked) {
       delete input.code;
+      delete input.referrerRewardAmount;
+      delete input.referrerValidDays;
       const { rewardType: _a, rewardValue: _b, maxDiscount: _c, minOrderAmount: _d, ...rest } = input;
       return save.mutate({ id, input: rest as PromotionInput }, { onSuccess: () => navigate(`/promotions/${id}`) });
     }
@@ -276,7 +286,7 @@ function PromotionForm({
       />
 
       {locked ? (
-        <InfoCallout icon={Lock}>{t('promotions.form.lockedHint', { count: p!.stats.orders })}</InfoCallout>
+        <InfoCallout icon={Lock}>{t('promotions.form.lockedHint', { count: usedOn })}</InfoCallout>
       ) : null}
 
       <Step n={1} state={stepState(0)} title={identityTitle}>
@@ -347,11 +357,12 @@ function PromotionForm({
           </Field>
         ) : (
           <Field label={t('promotions.form.stepReferrer')} hint={t('promotions.form.referrerHint')}>
-            <AmountChips value={form.referrerRewardAmount} onChange={(v) => set('referrerRewardAmount', v)} />
+            <AmountChips value={form.referrerRewardAmount} disabled={locked} onChange={(v) => set('referrerRewardAmount', v)} />
             <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
               <span className="text-muted-foreground">{t('promotions.form.referrerDays')}</span>
               <Chips
                 value={form.referrerValidDays}
+                disabled={locked}
                 onChange={(v) => set('referrerValidDays', v)}
                 options={['30', '60', '90', '180'].map((d) => ({ value: d, label: t('promotions.form.daysCount', { days: d }) }))}
               />
@@ -397,7 +408,7 @@ function PromotionForm({
               inputMode="numeric"
               value={form.totalLimit}
               placeholder={t('promotions.form.unlimited')}
-              onChange={(e) => set('totalLimit', e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => set('totalLimit', countOnly(e.target.value))}
             />
           </Field>
           {form.kind === 'code' ? (
@@ -406,7 +417,7 @@ function PromotionForm({
                 inputMode="numeric"
                 value={form.perCustomerLimit}
                 placeholder={t('promotions.form.unlimited')}
-                onChange={(e) => set('perCustomerLimit', e.target.value.replace(/\D/g, ''))}
+                onChange={(e) => set('perCustomerLimit', countOnly(e.target.value))}
               />
             </Field>
           ) : null}
@@ -455,12 +466,12 @@ function PromotionForm({
             <div className="flex w-full gap-2 sm:w-auto">
               <Button
                 variant="outline"
-                className="flex-1 sm:flex-none"
+                className="min-w-0 flex-1 px-3 sm:flex-none sm:px-4"
                 onClick={() => navigate(id ? `/promotions/${id}` : '/promotions')}
               >
                 {t('common.actions.cancel')}
               </Button>
-              <Button className="flex-1 sm:flex-none" onClick={submit} disabled={save.isPending}>
+              <Button className="min-w-0 flex-1 px-3 sm:flex-none sm:px-4" onClick={submit} disabled={save.isPending}>
                 {id ? t('common.actions.save') : t('promotions.form.create')}
               </Button>
             </div>
@@ -624,7 +635,7 @@ function RewardPicker({
   );
 }
 
-function AmountChips({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function AmountChips({ value, disabled, onChange }: { value: string; disabled?: boolean; onChange: (v: string) => void }) {
   const { t } = useTranslation();
   const isPreset = AMOUNT_PRESETS.includes(Number(value));
   const [custom, setCustom] = useState(!isPreset && Boolean(value));
@@ -635,6 +646,7 @@ function AmountChips({ value, onChange }: { value: string; onChange: (v: string)
           <ChipButton
             key={v}
             on={!custom && Number(value) === v}
+            disabled={disabled}
             onClick={() => {
               setCustom(false);
               onChange(String(v));
@@ -643,11 +655,11 @@ function AmountChips({ value, onChange }: { value: string; onChange: (v: string)
             {formatMoney(v)}
           </ChipButton>
         ))}
-        <ChipButton on={custom} dashed onClick={() => setCustom(true)}>
+        <ChipButton on={custom} dashed disabled={disabled} onClick={() => setCustom(true)}>
           {t('promotions.form.other')}
         </ChipButton>
       </div>
-      {custom ? <MoneyInput className="max-w-xs" value={value} onChange={onChange} /> : null}
+      {custom ? <MoneyInput className="max-w-xs" disabled={disabled} value={value} onChange={onChange} /> : null}
     </>
   );
 }

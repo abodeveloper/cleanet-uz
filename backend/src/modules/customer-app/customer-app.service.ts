@@ -1336,11 +1336,11 @@ export class CustomerAppService {
       }),
     ]);
     const bot = companyBotDeepLink(company?.telegramBotUsername);
-    if (!program || !bot) return { program: null };
-    const [code, summary] = await Promise.all([
-      referralCodeFor(m, ctx.companyId, ctx.customerId),
-      referrerSummary(m, ctx.companyId, ctx.customerId),
-    ]);
+    const summary = await referrerSummary(m, ctx.companyId, ctx.customerId);
+    // Dastur to'xtagan yoki limiti tugagan — taklif yo'q, lekin ishlab
+    // topilgan mukofot keyingi buyurtmada baribir qo'llanadi: ko'rinib tursin.
+    if (!program || !bot) return { program: null, reward: summary.reward };
+    const code = await referralCodeFor(m, ctx.companyId, ctx.customerId);
     return {
       program: {
         friend: promoView(program),

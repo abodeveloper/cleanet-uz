@@ -49,6 +49,8 @@ export type Promotion = {
     discountGiven: number;
     /** Limitni band qilgani (server `PromotionsService.usage` qoidasi). */
     used?: number;
+    /** Bog'langan buyurtmalar (qo'llanmagani ham) — qoida shundan keyin qulf. */
+    attached?: number;
     /** Oxirgi qo'llangan buyurtma ochilgan vaqt; hech qachon — `null`. */
     lastUsedAt?: string | null;
   };
@@ -115,6 +117,8 @@ export type PromotionReportNumbers = {
   orders: number;
   newCustomers: number;
   discount: number;
+  /** Shundan yopilgan buyurtmalardagisi — tushum bilan solishtirish uchun. */
+  discountCompleted: number;
   /** Faqat rahbar va menejerga — boshqa rolda server `null` yuboradi. */
   revenue: number | null;
 };
