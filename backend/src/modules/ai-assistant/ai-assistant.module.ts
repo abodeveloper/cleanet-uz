@@ -84,6 +84,7 @@ import { AssistantActionUseService } from './actions/assistant-action-use.servic
 import { AssistantCustomerFinderService } from './actions/assistant-customer-finder.service';
 import { AssistantOrderActionsService } from './actions/assistant-order-actions.service';
 import { AssistantApprovalActionsService } from './actions/assistant-approval-actions.service';
+import { AssistantAttendanceActionsService } from './actions/assistant-attendance-actions.service';
 import { AssistantLeadActionsService } from './actions/assistant-lead-actions.service';
 import { AssistantChangeActionsService } from './actions/assistant-change-actions.service';
 import { AssistantScheduleActionsService } from './actions/assistant-schedule-actions.service';
@@ -166,6 +167,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantScheduleActionsService,
     AssistantChangeActionsService,
     AssistantLeadActionsService,
+    AssistantAttendanceActionsService,
     AssistantApprovalActionsService,
     AssistantCustomerFinderService,
     AssistantActionUseService,

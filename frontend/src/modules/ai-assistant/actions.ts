@@ -157,6 +157,23 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'mark_absent';
+      params: {
+        staffName: string;
+        workDate: string;
+        kind: 'sick' | 'leave' | 'unexcused';
+        note: string;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'assign_lead';
+      params: { requestId: string; name: string; staffName: string; fromName: string | null };
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'lead_outcome';
       params: {
         requestId: string;
@@ -345,6 +362,8 @@ export type AssistantActionResult =
     }
   | { ok: true; type: 'close_complaint'; orderNumber: number }
   | { ok: true; type: 'decide_request'; kind: 'expense' | 'waiver'; accept: boolean; amount: number }
+  | { ok: true; type: 'mark_absent'; staffName: string; kind: 'sick' | 'leave' | 'unexcused' }
+  | { ok: true; type: 'assign_lead'; name: string; staffName: string }
   | {
       ok: true;
       type: 'lead_outcome';
@@ -563,6 +582,29 @@ export function actionCardText(
               name: p.who ?? '',
             })
           : null,
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
+  if (a.type === 'mark_absent') {
+    const p = a.params;
+    const k = 'assistant.actions.markAbsent';
+    return {
+      title: t(`${k}.title`, { name: p.staffName }),
+      lines: [
+        t(`${k}.day`, { day: p.workDate.split('-').reverse().join('.') }),
+        t(`${k}.reason`, { reason: t(`${k}.${p.kind}`) }),
+        t(`${k}.told`),
+      ],
+    };
+  }
+  if (a.type === 'assign_lead') {
+    const p = a.params;
+    const k = 'assistant.actions.assignLead';
+    return {
+      title: t(`${k}.title`, { name: p.staffName }),
+      lines: [
+        t('assistant.actions.reschedule.customer', { name: p.name }),
+        p.fromName ? t(`${k}.from`, { name: p.fromName }) : null,
       ].filter((x): x is string => Boolean(x)),
     };
   }
@@ -814,6 +856,12 @@ export function actionResultText(
     return t(`assistant.actions.decideRequest.done_${r.kind}_${r.accept ? 'yes' : 'no'}`, {
       amount: som(r.amount),
     });
+  }
+  if (r.type === 'mark_absent') {
+    return t('assistant.actions.markAbsent.done', { name: r.staffName });
+  }
+  if (r.type === 'assign_lead') {
+    return t('assistant.actions.assignLead.done', { name: r.name, staff: r.staffName });
   }
   if (r.type === 'lead_outcome') {
     return t(`assistant.actions.leadOutcome.done_${r.result}`, { name: r.name });

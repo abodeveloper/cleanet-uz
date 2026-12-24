@@ -18813,6 +18813,21 @@ export const en: TranslationSchema = {
         done_waiver_yes: 'Write-off of {{amount}} approved',
         done_waiver_no: 'Write-off of {{amount}} rejected',
       },
+      markAbsent: {
+        title: 'Mark {{name}} as absent',
+        day: 'Day: {{day}}',
+        reason: 'Reason: {{reason}}',
+        sick: 'Sick',
+        leave: 'On leave',
+        unexcused: 'Unexcused',
+        told: 'The employee will be notified',
+        done: '{{name}}: absence recorded',
+      },
+      assignLead: {
+        title: 'Give the request to {{name}}',
+        from: 'Now with: {{name}}',
+        done: 'The request from {{name}} was given to {{staff}}',
+      },
       leadOutcome: {
         title_no_answer: 'Request result: no answer',
         title_callback: 'Request result: call back',
@@ -19355,6 +19370,10 @@ export const en: TranslationSchema = {
         actionApprove: {
           ask: 'Approve Bekzod’s fuel expense',
           hint: 'To reject, write the reason after a colon: “… reject: no receipt”.',
+        },
+        actionAbsent: {
+          ask: 'Umid is not coming today, sick',
+          hint: 'A reason is needed: sick, on leave or unexcused.',
         },
         actionReport: {
           ask: 'Send me the day results every day at 19:00',

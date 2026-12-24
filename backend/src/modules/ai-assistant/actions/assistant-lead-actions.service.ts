@@ -8,9 +8,12 @@ import {
   ORDER_REQUEST_MAX_ATTEMPTS,
 } from '../../../entities/customer-order-request.entity';
 import { OrderRequestsService } from '../../order-requests/order-requests.service';
+import { UserRole } from '../../../common/enums';
+import { parseLeadAssign } from './staff-day-rules';
 import { AssistantActionUseService } from './assistant-action-use.service';
 import { resolveCallAt } from './action-when';
 import type {
+  AssignLeadParams,
   AssistantActionProposal,
   AssistantActionResult,
   LeadOutcomeParams,
@@ -22,6 +25,11 @@ const none = (reason: string): ProposeOutcome => ({
   proposals: [],
   rejected: [reason],
 });
+
+const leadLabel = (l: { name: string | null; phone: string | null }) =>
+  [l.name, l.phone ? `…${l.phone.replace(/\D/g, '').slice(-4)}` : null]
+    .filter(Boolean)
+    .join(' ');
 
 /** Qo'ng'iroq natijasi — «Murojaatlar» dagi tugmalarning o'zi (`outcome`). */
 @Injectable()
@@ -46,6 +54,7 @@ export class AssistantLeadActionsService {
       phone: r.customerPhone ?? r.customer?.phoneNumber ?? null,
       attempts: r.attempts ?? 0,
       hasBot: Boolean(r.chatId),
+      ownerId: r.ownerId ?? null,
     }));
   }
 
@@ -64,20 +73,16 @@ export class AssistantLeadActionsService {
         'Ochiq murojaatlar orasida bunday odam topilmadi. Ismini to‘liq yoki telefon raqamini yozing',
       );
     }
-    const label = (l: (typeof found)[number]) =>
-      [l.name, l.phone ? `…${l.phone.replace(/\D/g, '').slice(-4)}` : null]
-        .filter(Boolean)
-        .join(' ');
     if (found.length > 1) {
       return none(
-        `Bir nechta ochiq murojaat mos keldi: ${found.slice(0, 5).map(label).join(', ')}. Telefonining oxirgi 4 raqamini ham yozing`,
+        `Bir nechta ochiq murojaat mos keldi: ${found.slice(0, 5).map(leadLabel).join(', ')}. Telefonining oxirgi 4 raqamini ham yozing`,
       );
     }
     const lead = found[0];
     const base = {
       jti: randomUUID(),
       requestId: lead.id,
-      name: label(lead),
+      name: leadLabel(lead),
     };
     if (req.result === 'callback') {
       const at = req.when ? resolveCallAt(req.when) : null;
@@ -126,6 +131,89 @@ export class AssistantLeadActionsService {
         }),
       ],
       rejected: [],
+    };
+  }
+
+  /** «Kamola murojaatini Jasurga ber» — ekrandagi «Boshqa xodimga berish». */
+  async proposeAssign(
+    message: string,
+    user: AuthUser,
+    sign: (
+      type: 'assign_lead',
+      params: AssignLeadParams,
+    ) => Promise<AssistantActionProposal>,
+  ): Promise<ProposeOutcome> {
+    const staff = (await this.requests.assignees()).map((u) => ({
+      id: u.id,
+      name: u.fullName,
+    }));
+    const req = parseLeadAssign(message, staff);
+    const to =
+      req?.to === 'me' ? staff.filter((s) => s.id === user.userId) : req?.to;
+    if (!req || !to?.length) {
+      return none(
+        `Murojaatni kimga berish aniq emas. Olishi mumkin bo‘lganlar: ${staff
+          .slice(0, 8)
+          .map((s) => s.name)
+          .join(', ')}`,
+      );
+    }
+    if (to.length > 1) {
+      return none(
+        `Bir nechta xodim mos keldi: ${to.map((s) => s.name).join(', ')}. Familiyasini ham yozing`,
+      );
+    }
+    const found = matchLeads(req.rest, await this.open(user.companyId!));
+    if (!found.length) {
+      return none(
+        'Ochiq murojaatlar orasida bunday odam topilmadi. Mijoz ismini to‘liq yoki telefon raqamini yozing',
+      );
+    }
+    if (found.length > 1) {
+      return none(
+        `Bir nechta ochiq murojaat mos keldi: ${found.slice(0, 5).map(leadLabel).join(', ')}. Telefonining oxirgi 4 raqamini ham yozing`,
+      );
+    }
+    const lead = found[0];
+    if (lead.ownerId === to[0].id) {
+      return none(`Bu murojaat allaqachon ${to[0].name} da`);
+    }
+    if (
+      user.role === UserRole.OPERATOR &&
+      lead.ownerId &&
+      lead.ownerId !== user.userId
+    ) {
+      return none('Bu murojaat boshqa xodimda, uni rahbar yoki menejer beradi');
+    }
+    return {
+      proposals: [
+        await sign('assign_lead', {
+          requestId: lead.id,
+          name: leadLabel(lead),
+          staffId: to[0].id,
+          staffName: to[0].name,
+          fromName: staff.find((s) => s.id === lead.ownerId)?.name ?? null,
+        }),
+      ],
+      rejected: [],
+    };
+  }
+
+  async confirmAssign(
+    p: AssignLeadParams,
+    user: AuthUser,
+  ): Promise<AssistantActionResult> {
+    await this.requests.assignLead(
+      p.requestId,
+      p.staffId,
+      user,
+      user.role !== UserRole.OPERATOR,
+    );
+    return {
+      ok: true,
+      type: 'assign_lead',
+      name: p.name,
+      staffName: p.staffName,
     };
   }
 

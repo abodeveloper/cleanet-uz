@@ -18847,6 +18847,21 @@ export const uzCyrl: TranslationSchema = {
         done_waiver_yes: '{{amount}} кечиш тасдиқланди',
         done_waiver_no: '{{amount}} кечиш рад этилди',
       },
+      markAbsent: {
+        title: '{{name}} келмади деб ёзиш',
+        day: 'Кун: {{day}}',
+        reason: 'Сабаби: {{reason}}',
+        sick: 'Касал',
+        leave: 'Жавоб олган',
+        unexcused: 'Сабабсиз',
+        told: 'Ходимга хабар боради',
+        done: '{{name}}: келмади деб ёзилди',
+      },
+      assignLead: {
+        title: 'Мурожаатни {{name}} га бериш',
+        from: 'Ҳозир кимда: {{name}}',
+        done: '{{name}} мурожаати {{staff}} га берилди',
+      },
       leadOutcome: {
         title_no_answer: 'Мурожаат натижаси: жавоб бермади',
         title_callback: 'Мурожаат натижаси: қайта қўнғироқ',
@@ -19389,6 +19404,10 @@ export const uzCyrl: TranslationSchema = {
         actionApprove: {
           ask: 'Бекзоднинг бензин чиқимини тасдиқла',
           hint: 'Рад этиш учун сабабини икки нуқтадан кейин ёзинг: «… рад эт: чек йўқ».',
+        },
+        actionAbsent: {
+          ask: 'Умид бугун келмайди, касал',
+          hint: 'Сабаби айтилиши керак: касал, жавоб олган ёки сабабсиз.',
         },
         actionReport: {
           ask: 'Ҳар куни соат 19 да бугунги натижани юбор',
