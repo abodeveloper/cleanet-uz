@@ -154,6 +154,15 @@ export class InstagramThreadService {
     return this.thread(request.id);
   }
 
+  /** AI qoralamasi — mijozga yuborilmaydi, operator tuzatib yuboradi. */
+  async draft(requestId: string) {
+    const request = await this.instagramRequest(requestId);
+    if (request.status !== 'pending') {
+      throw new BadRequestException('Murojaat yopilgan');
+    }
+    return this.agent.draft(request);
+  }
+
   async send(requestId: string, rawText: string, userId: string) {
     const text = rawText?.trim() ?? '';
     if (!text) throw new BadRequestException('Xabar bo‘sh');

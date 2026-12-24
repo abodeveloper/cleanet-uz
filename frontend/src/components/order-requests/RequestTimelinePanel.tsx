@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { RequestCardEntry } from '@/components/order-requests/RequestCardEntry';
 import {
   useAddOrderRequestNote,
+  useAiDraft,
   useBotChat,
   useOrderRequestNotes,
   useSendTelegramMessage,
@@ -58,6 +59,7 @@ export function RequestTimelinePanel({
   const addNote = useAddOrderRequestNote();
   const send = useSendTelegramMessage();
   const aiMode = useTelegramAiMode();
+  const draft = useAiDraft('telegram');
   const canReply = !!thread?.canReply;
   const [mode, setMode] = useState<'reply' | 'note'>('reply');
   const replying = canReply && mode === 'reply';
@@ -258,6 +260,11 @@ export function RequestTimelinePanel({
           onText={setText}
           onSubmit={() => void submit()}
           busy={addNote.isPending || send.isPending}
+          aiDraft={
+            canReply && thread?.aiAvailable && !thread.aiActive
+              ? () => draft.mutateAsync(request.id)
+              : undefined
+          }
           quick={
             replying
               ? {

@@ -335,7 +335,8 @@ export class CustomerBotAiService implements OnModuleInit {
           await this.log(
             q,
             'answered',
-            historyAnswerText(judged.reply, replyLang === 'ru' ? 'ru' : 'uz'),
+            // Rahbar jurnalda mijozga ketgan javob deb o'ylamasin.
+            `${q.facts.draft ? '(Operator uchun qoralama) ' : ''}${historyAnswerText(judged.reply, replyLang === 'ru' ? 'ru' : 'uz')}`,
             judged.reply.intent,
             firstReject ? `retried: ${firstRejectDetail}` : null,
           );
