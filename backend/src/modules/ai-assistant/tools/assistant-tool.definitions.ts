@@ -562,7 +562,6 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       UserRole.MANAGER,
       UserRole.OPERATOR,
       UserRole.CASHIER,
-      ...FIELD_ROLES,
     ],
   },
   {

@@ -948,8 +948,7 @@ ${message.trim()}
       orderRef && /^\d+$/.test(orderRef) ? Number(orderRef) : null;
 
     let watches = metricOpen;
-    // Hamkasbi qo'yganini o'zi o'chira olmaydi — kartaga ham chiqmaydi.
-    let reminders = reminderOpen.filter((r) => !r.fromName);
+    let reminders = reminderOpen;
     let orderWatches = orderOpen;
     if (orderNum) {
       watches = [];

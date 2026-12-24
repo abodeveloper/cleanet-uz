@@ -213,7 +213,7 @@ describe('takrorlanadigan eslatma', () => {
 });
 
 describe('hamkasbga eslatma', () => {
-  it('ikkalasi ko‘radi, faqat qo‘ygan odam o‘zgartiradi, chegara unga sanaladi', async () => {
+  it('ikkalasi ko‘radi, matnini faqat qo‘ygan odam o‘zgartiradi, chegara unga sanaladi', async () => {
     const { id } = await reminders.create(
       { text: 'Hisobot', dueAt: later(60), forUserId: washer.userId },
       boss,
@@ -226,7 +226,6 @@ describe('hamkasbga eslatma', () => {
     ]);
     expect(await alerts.countOpen(washer)).toBe(0);
     expect(await alerts.countOpen(boss)).toBe(1);
-    await expect(alerts.remove('reminder', id, washer)).rejects.toThrow();
     await expect(
       alerts.updateReminder(
         id,
@@ -257,6 +256,32 @@ describe('hamkasbga eslatma', () => {
     expect(
       (await reminders.listOpen(washer)).filter((r) => !r.fromName),
     ).toMatchObject([{ text: 'Hisobot', repeat: null }]);
+  });
+
+  it('oluvchi hamkasbining takrorini o‘zi to‘xtatadi, begona — yo‘q', async () => {
+    const make = () =>
+      reminders.create(
+        {
+          text: 'X',
+          dueAt: later(5),
+          repeat: 'daily',
+          forUserId: washer.userId,
+        },
+        boss,
+      );
+    const { id } = await make();
+    const stranger = {
+      ...washer,
+      userId: '99999999-8888-4888-8888-888888888801',
+    };
+    await expect(alerts.remove('reminder', id, stranger)).rejects.toThrow();
+    await setDue(id, `now() - interval '1 minute'`);
+    await reminders.sendDue();
+    const [[, [n]]] = deliver.mock.calls as [string, [{ data: object }]][];
+    expect(n.data).toMatchObject({ alertKind: 'reminder', alertId: id });
+    await alerts.remove('reminder', id, washer);
+    expect(await reminders.listOpen(boss)).toEqual([]);
+    await alerts.remove('reminder', (await make()).id, boss);
   });
 
   it('ishdan ketgan odam qo‘ygan takror to‘xtaydi', async () => {

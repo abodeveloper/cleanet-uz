@@ -34,7 +34,7 @@ export type AssistantAlert =
       repeat?: ReminderRepeat | null;
       /** Men hamkasbimga qo'yganman — kimga. */
       forName?: string | null;
-      /** Menga hamkasbim qo'ygan: tahrir va o'chirish faqat unda. */
+      /** Menga hamkasbim qo'ygan: tahrir faqat unda. */
       fromName?: string | null;
     }
   | {

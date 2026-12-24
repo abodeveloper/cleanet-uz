@@ -18735,6 +18735,7 @@ export const uzCyrl: TranslationSchema = {
         done: '№ {{n}} изоҳига қўшилди',
       },
       remindMe: {
+        moveAll: 'Кейингилари ҳам шу вақтга ўтади',
         titleFor: '{{name}} учун эслатма: {{when}}',
         titleMove: 'Эслатмани суриш: {{when}}',
         repeats: 'Такрорланади: {{repeat}}',

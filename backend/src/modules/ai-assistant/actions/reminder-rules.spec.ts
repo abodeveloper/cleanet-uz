@@ -141,7 +141,7 @@ describe('eslatmani surish', () => {
     ['отложи напоминание на 2 часа', 120],
     ['eslatmani ertaga soat 10 ga sur', null],
   ])('«%s» → %s', (q, min) => {
-    if (!q.startsWith('отложи')) expect(isMoveRequest(q)).toBe(true);
+    expect(isMoveRequest(q)).toBe(true);
     expect(moveMinutes(q)).toBe(min);
   });
 

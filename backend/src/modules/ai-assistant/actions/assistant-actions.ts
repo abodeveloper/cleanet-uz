@@ -17,6 +17,7 @@ import {
   type ReachTarget,
   type ReminderRepeat,
 } from './reminder-rules';
+import { extractOrderRef } from '../tools/assistant-message.util';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import {
   METRIC_LABEL_UZ,
@@ -225,7 +226,10 @@ export function isActionRequest(message: string): boolean {
   const folded = foldText(message).replace(TELL_ME, ' ');
   const lower = message.toLowerCase().replace(TELL_ME, ' ');
   // «№ 12 tayyor bo'lganda menga ayt» — `TELL_ME` uni savol deb olib tashlardi.
-  if (isMoveRequest(message) || (/\d/.test(message) && parseReach(message))) {
+  if (
+    isMoveRequest(message) ||
+    (extractOrderRef(message) && parseReach(message))
+  ) {
     return true;
   }
   return [

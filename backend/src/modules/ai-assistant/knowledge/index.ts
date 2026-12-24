@@ -1573,7 +1573,7 @@ Nima BUYURISH mumkin (tasdiq kartasi chiqadi, huquqqa qarab):
 - Eslatma: «25-dekabr soat 10 da soliq to‘lashni eslat», «ertaga ertalab …», «30 daqiqadan keyin …» (bir yilgacha)
 - Takroriy eslatma: «har kuni soat 18 da kassani yopishni eslat», «har dushanba soat 9 da …», «har oyning 5-sida …», «har ish kuni …»
 - Eslatmani surish: «eslatmani 1 soatga sur», «hisobot eslatmasini ertaga soat 10 ga sur»; kelgan eslatma xabarida «1 soatdan keyin yana eslat» tugmasi bor
-- Hamkasbga eslatma (rahbar, menejer, operator, kassir): «Umidga ertaga soat 9 da eslat: hisobot topshirsin» — o‘zgartirish va o‘chirish faqat qo‘ygan odamda
+- Hamkasbga eslatma (rahbar, menejer, operator, kassir): «Umidga ertaga soat 9 da eslat: hisobot topshirsin» — matnini faqat qo‘ygan odam o‘zgartiradi, o‘chirishni oluvchi ham qila oladi
 - Buyurtma bosqichga yetganda (hamma xodim): «№ 9 tayyor bo‘lganda ayt», «№ 9 yetkazilganda xabar ber»
 - Buyurtma: «Kamolaga buyurtma och», «№ 9 ni shoshilinch qil», «№ 9 izohiga yoz: …», «№ 9 ga Bekzodni biriktir», «№ 9 ni bekor qil»
 - Xodimga xabar: «Umidga ayt: ertaga erta kelsin»; mijozga qo‘ng‘iroq rejasi: «Kamolaga ertaga soat 11 ga qo‘ng‘iroq qo‘y»

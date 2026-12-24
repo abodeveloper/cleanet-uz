@@ -252,8 +252,9 @@ unnoticed. Guards: `actions/reminder-rules.spec.ts`, `actions/assistant-reminder
   the colleague who set it) is no longer active.
 - **For a colleague** («Umidga ertaga 9 da eslat: …»): only when the name stands right before «eslat»;
   «Sardorga qo'ng'iroq qilishni eslat» is a reminder for oneself. `user_id` receives it,
-  `created_by_id` set it. Both see it; only the author edits or deletes it, and it counts towards the
-  author's `ALERTS_MAX_OPEN`.
+  `created_by_id` set it. Both see it; only the author edits it, and it counts towards the author's
+  `ALERTS_MAX_OPEN`. The receiver may delete it: otherwise a colleague's daily repeat could not be
+  stopped by the person who gets it.
 - **Postpone**: «eslatmani 1 soatga sur» (`proposeMove`: one open reminder, or one matched by a word of
   its text, otherwise it asks). For a repeating one the whole series moves, and the card says so.
   A delivered reminder has «1 soatdan keyin yana eslat» (`POST …/alerts/reminder/:id/snooze`).

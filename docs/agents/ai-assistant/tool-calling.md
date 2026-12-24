@@ -146,6 +146,10 @@ stage, place, who washed), `calls_report` (telephony counts), `staff_list`. `sta
 repository, NOT `UsersService`: importing `UsersModule` closes a cycle through `TelegramBotModule`
 and the server does not start. Guard for any such cycle: `backend/src/app-module-imports.spec.ts`.
 
+`orders_search` is open to field roles too: the «Buyurtmalar» page already is,
+and `findAll` keeps the same scope (on-site / workshop). A washer and a packager get the list without
+sums. `company_settings` stays with the office: it lists who holds which right.
+
 `npm run ai:eval` logs in as the owner, so own tools are guarded by
 `tools/assistant-own-tools.spec.ts` instead.
 

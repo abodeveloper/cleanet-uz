@@ -18769,6 +18769,7 @@ export const uzLatn = {
         done: '№ {{n}} izohiga qo‘shildi',
       },
       remindMe: {
+        moveAll: 'Keyingilari ham shu vaqtga o‘tadi',
         titleFor: '{{name}} uchun eslatma: {{when}}',
         titleMove: 'Eslatmani surish: {{when}}',
         repeats: 'Takrorlanadi: {{repeat}}',

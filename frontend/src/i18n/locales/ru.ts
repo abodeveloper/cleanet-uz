@@ -18709,6 +18709,7 @@ export const ru: TranslationSchema = {
         done: 'Добавлено в комментарий № {{n}}',
       },
       remindMe: {
+        moveAll: 'Следующие тоже перенесутся на это время',
         titleFor: 'Напоминание для {{name}}: {{when}}',
         titleMove: 'Перенести напоминание: {{when}}',
         repeats: 'Повтор: {{repeat}}',

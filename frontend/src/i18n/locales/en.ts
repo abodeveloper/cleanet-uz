@@ -18701,6 +18701,7 @@ export const en: TranslationSchema = {
         done: 'Added to order № {{n}} note',
       },
       remindMe: {
+        moveAll: 'The following ones move to this time too',
         titleFor: 'Reminder for {{name}}: {{when}}',
         titleMove: 'Move reminder: {{when}}',
         repeats: 'Repeats: {{repeat}}',

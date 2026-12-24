@@ -278,7 +278,7 @@ export class AssistantExploreToolsService {
   run(user: AuthUser, call: AssistantToolCall): Promise<ToolPayload> {
     switch (call.name as ExploreToolName) {
       case 'orders_search':
-        return this.ordersSearch(call);
+        return this.ordersSearch(user, call);
       case 'customer_history':
         return this.customerHistory(call);
       case 'order_timeline':
@@ -293,7 +293,13 @@ export class AssistantExploreToolsService {
   }
 
   /** «Buyurtmalar» ro'yxatining o'zi — filtrlar bilan. */
-  private async ordersSearch(call: AssistantToolCall): Promise<ToolPayload> {
+  private async ordersSearch(
+    user: AuthUser,
+    call: AssistantToolCall,
+  ): Promise<ToolPayload> {
+    // Tsex xodimining ishiga summa kerak emas: ro'yxat unga pulsiz beriladi.
+    const seesMoney =
+      user.role !== UserRole.WASHER && user.role !== UserRole.PACKAGER;
     const p = call.params ?? {};
     const query: OrdersListQueryDto = Object.assign(new OrdersListQueryDto(), {
       page: 1,
@@ -373,8 +379,8 @@ export class AssistantExploreToolsService {
         `- № ${o.orderNumber}`,
         clean(o.customer?.fullName, 30) || 'mijozsiz',
         `holat: ${o.status}`,
-        `summa ${money(o.totalAmount)}`,
-        due > 0 ? `qoldiq ${money(due)}` : null,
+        seesMoney ? `summa ${money(o.totalAmount)}` : null,
+        seesMoney && due > 0 ? `qoldiq ${money(due)}` : null,
         o.isUrgent ? 'SHOSHILINCH' : null,
         o.orderType === OrderType.EXPRESS ? 'tezkor' : null,
         o.promisedAt ? `muddat ${shortStamp(o.promisedAt)}` : null,

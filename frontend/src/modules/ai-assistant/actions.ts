@@ -429,6 +429,7 @@ export function actionCardText(
               repeat: t(`assistant.alerts.repeat.${p.repeat}`).toLocaleLowerCase(),
             })
           : null,
+        p.moveId && p.repeat ? t('assistant.actions.remindMe.moveAll') : null,
         p.orderNumber ? t('assistant.actions.remindMe.order', { n: p.orderNumber }) : null,
         p.forName
           ? t('assistant.actions.remindMe.onlyThem', { name: p.forName })

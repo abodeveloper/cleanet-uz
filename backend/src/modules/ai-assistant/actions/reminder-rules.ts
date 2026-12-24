@@ -138,9 +138,10 @@ export const NEXT_DUE_SQL = (() => {
 
 // ─── Eslatmani surish ─────────────────────────────────────────────────────
 
-const MOVE = re(
-  `(?:eslatma\\p{L}*|напомин\\p{L}*|reminder).{0,60}(?:${L}sur(?:ib|gin|ing|)${R}|kechiktir|keyinga|ko.?chir|отлож|перенес|postpone|snooze|move)`,
-);
+const NOUN = 'eslatma\\p{L}*|напомин\\p{L}*|reminder';
+const VERB = `${L}sur(?:ib|gin|ing|)${R}|kechiktir|keyinga|ko.?chir|отлож|перенес|postpone|snooze|move`;
+/** O'zbekchada ot oldin, ruscha va inglizchada fe'l oldin turadi. */
+const MOVE = re(`(?:${NOUN}).{0,60}(?:${VERB})|(?:${VERB}).{0,40}(?:${NOUN})`);
 const SHIFT = re(
   `${L}(yarim|bir|\\d{1,3})\\s*(soat|daqiqa|minut|kun)(?:ga|dan)?${R}|на\\s+(\\d{1,3})?\\s*(час|минут|д(?:ень|н))\\p{L}*`,
 );

@@ -46,7 +46,7 @@ export type OpenReminder = {
   repeat: ReminderRepeat | null;
   /** Men hamkasbimga qo'yganman — kimga. */
   forName: string | null;
-  /** Menga hamkasbim qo'ygan — kim (o'chirish va tahrir faqat unda). */
+  /** Menga hamkasbim qo'ygan — kim (tahrir faqat unda, o'chirish — ikkalasida). */
   fromName: string | null;
 };
 
@@ -123,7 +123,7 @@ export class AssistantReminderService {
 
   /**
    * Ochiq eslatmalar (eng yaqini birinchi): o'zi qo'yganlari va unga
-   * hamkasbi qo'ygani (`fromName` — faqat ko'rish).
+   * hamkasbi qo'ygani (`fromName`).
    */
   async listOpen(user: AuthUser): Promise<OpenReminder[]> {
     const rows = await this.repo.find({
@@ -209,12 +209,24 @@ export class AssistantReminderService {
     return res.affected ?? 0;
   }
 
-  /** Bekor qilish — faqat o'zi qo'ygan, hali yuborilmagani. */
+  /**
+   * O'chirish — o'zi qo'ygani yoki O'ZIGA qo'yilgani. Oluvchi ham to'xtata
+   * oladi: aks holda hamkasbining «har kuni» eslatmasi har kuni kelaverardi
+   * va uni to'xtatish yo'li bo'lmasdi. Matnini esa faqat muallif o'zgartiradi.
+   */
   async cancel(ids: string[], user: AuthUser): Promise<number> {
     if (ids.length === 0) return 0;
+    const open = {
+      id: In(ids),
+      companyId: user.companyId!,
+      sentAt: IsNull(),
+    };
     let n = 0;
-    for (const where of this.mine(user)) {
-      n += (await this.repo.delete({ ...where, id: In(ids) })).affected ?? 0;
+    for (const whose of [
+      { userId: user.userId },
+      { createdById: user.userId },
+    ]) {
+      n += (await this.repo.delete({ ...open, ...whose })).affected ?? 0;
     }
     return n;
   }
@@ -310,10 +322,8 @@ export class AssistantReminderService {
         ...(row.author_name
           ? { actorName: row.author_name, actorRole: row.author_role }
           : {}),
-        // Takrorni xabarning o'zidan to'xtatish — faqat o'zi qo'ygan bo'lsa.
-        ...(row.repeat && !row.author_name
-          ? { alertKind: 'reminder', alertId: row.id }
-          : {}),
+        // Takrorni xabarning o'zidan to'xtatish.
+        ...(row.repeat ? { alertKind: 'reminder', alertId: row.id } : {}),
         ...(row.request_id
           ? {
               requestId: row.request_id,

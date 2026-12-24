@@ -109,9 +109,8 @@ export function AssistantAlertsList({
     const Icon = KIND_ICON[a.kind];
     const { title, detail } = alertText(a, t, formatDateTime);
     const href = alertHref(a);
-    // Hamkasb qo'yganini faqat o'sha hamkasb o'zgartiradi — tugma aldamasin.
-    const foreign = a.kind === 'reminder' && !!a.fromName;
-    const edit = a.kind === 'reminder' && !foreign ? () => setEditing(a) : undefined;
+    // Hamkasb qo'yganini o'chirish mumkin, matnini esa faqat o'sha o'zgartiradi.
+    const edit = a.kind === 'reminder' && !a.fromName ? () => setEditing(a) : undefined;
     const open = href
       ? () => {
           onNavigate?.();
@@ -133,16 +132,12 @@ export function AssistantAlertsList({
             },
           ]
         : []),
-      ...(foreign
-        ? []
-        : [
-            {
-              label: t('assistant.alerts.remove'),
-              icon: Trash2,
-              onSelect: () => setRemoving(a),
-              danger: true,
-            },
-          ]),
+      {
+        label: t('assistant.alerts.remove'),
+        icon: Trash2,
+        onSelect: () => setRemoving(a),
+        danger: true,
+      },
     ];
     return (
       <AssistantListRow
