@@ -27,6 +27,9 @@ import {
   CUSTOMER_AI_HISTORY_TURNS,
   CUSTOMER_AI_LOG_DAYS,
   CUSTOMER_AI_RETRYABLE,
+  CUSTOMER_AI_SALVAGEABLE,
+  withoutBadSentences,
+  type RawCustomerAiReply,
   CUSTOMER_AI_RETRY_MIN_MS,
   CUSTOMER_AI_TIMEOUT_MS,
   CUSTOMER_AI_TOTAL_BUDGET_MS,
@@ -325,15 +328,18 @@ export class CustomerBotAiService implements OnModuleInit {
           result.usage,
           config.keySource,
         );
-        const judged = judgeCustomerAnswer(
-          result.data ?? {},
-          q.facts,
-          question,
-          customerText,
-          priorAnswers,
-          replyLang,
-          attempt === 0,
-        );
+        const raw: RawCustomerAiReply = result.data ?? {};
+        const judge = (r: RawCustomerAiReply) =>
+          judgeCustomerAnswer(
+            r,
+            q.facts,
+            question,
+            customerText,
+            priorAnswers,
+            replyLang,
+            attempt === 0,
+          );
+        const judged = judge(raw);
         if ('reply' in judged) {
           await this.log(
             q,
@@ -353,6 +359,23 @@ export class CustomerBotAiService implements OnModuleInit {
           CUSTOMER_AI_TOTAL_BUDGET_MS - (Date.now() - startedAt) >=
             CUSTOMER_AI_RETRY_MIN_MS;
         if (!canRetry) {
+          const saved =
+            typeof raw.answer === 'string' &&
+            CUSTOMER_AI_SALVAGEABLE.includes(judged.reject)
+              ? withoutBadSentences(raw.answer, judged.reject, (answer) =>
+                  judge({ ...raw, answer }),
+                )
+              : null;
+          if (saved && 'reply' in saved) {
+            await this.log(
+              q,
+              'answered',
+              historyAnswerText(saved.reply, replyLang === 'ru' ? 'ru' : 'uz'),
+              saved.reply.intent,
+              `trimmed: ${detail}`,
+            );
+            return { ...saved.reply, lang: replyLang };
+          }
           const noted =
             judged.reject === 'claim'
               ? openRequestNoted(result.data ?? {}, q.facts, replyLang)
