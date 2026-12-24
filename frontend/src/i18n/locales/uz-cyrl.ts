@@ -18829,6 +18829,19 @@ export const uzCyrl: TranslationSchema = {
         done_standard: '№ {{n}} энди стандарт',
         doneDeadline: '№ {{n}} муддати ўзгарди',
       },
+      leadOutcome: {
+        title_no_answer: 'Мурожаат натижаси: жавоб бермади',
+        title_callback: 'Мурожаат натижаси: қайта қўнғироқ',
+        title_declined: 'Мурожаатни ёпиш: воз кечди',
+        when: 'Қайта қўнғироқ: {{when}}',
+        reason: 'Сабаби: {{reason}}',
+        attempt: '{{n}}-уриниш',
+        closes: 'Бу охирги уриниш, мурожаат ёпилади',
+        tells: 'Мижозга ботдан хабар боради',
+        done_no_answer: '{{name}}: жавоб бермади деб ёзилди',
+        done_callback: '{{name}}: қайта қўнғироқ белгиланди',
+        done_declined: '{{name}}: воз кечди деб ёзилди',
+      },
       closeComplaint: {
         title: '№ {{n}} шикоятини ёпиш',
         solution: 'Ечими: {{name}}',
@@ -19350,6 +19363,10 @@ export const uzCyrl: TranslationSchema = {
         whoDoes: {
           ask: 'Цехда ҳозир ким нима қиляпти?',
           hint: 'Ҳар ходим қўлидаги буюм ва қачондан бери.',
+        },
+        actionLead: {
+          ask: 'Камола жавоб бермади',
+          hint: 'Исм ўрнига мижоз исмини ёки телефонини ёзинг. «Эртага соат 11 да қайта қўнғироқ қил деди» ҳам бўлади.',
         },
         actionReport: {
           ask: 'Ҳар куни соат 19 да бугунги натижани юбор',

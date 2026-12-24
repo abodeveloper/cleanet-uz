@@ -18803,6 +18803,19 @@ export const ru: TranslationSchema = {
         done_standard: 'Заказ № {{n}} теперь стандартный',
         doneDeadline: 'Срок заказа № {{n}} изменён',
       },
+      leadOutcome: {
+        title_no_answer: 'Результат обращения: не ответил',
+        title_callback: 'Результат обращения: перезвонить',
+        title_declined: 'Закрыть обращение: отказ',
+        when: 'Перезвонить: {{when}}',
+        reason: 'Причина: {{reason}}',
+        attempt: 'Попытка {{n}}',
+        closes: 'Это последняя попытка, обращение закроется',
+        tells: 'Клиент получит сообщение от бота',
+        done_no_answer: '{{name}}: записано, что не ответил',
+        done_callback: '{{name}}: звонок назначен',
+        done_declined: '{{name}}: записан отказ',
+      },
       closeComplaint: {
         title: 'Закрыть жалобу по заказу № {{n}}',
         solution: 'Решение: {{name}}',
@@ -19324,6 +19337,10 @@ export const ru: TranslationSchema = {
         whoDoes: {
           ask: 'Кто что сейчас делает в цехе?',
           hint: 'Что в работе у каждого сотрудника и как давно.',
+        },
+        actionLead: {
+          ask: 'Камола не ответила',
+          hint: 'Вместо имени укажите имя или телефон клиента. Можно и «просил перезвонить завтра в 11».',
         },
         actionReport: {
           ask: 'Присылай каждый день в 19:00 итог дня',

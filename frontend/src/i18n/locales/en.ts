@@ -18795,6 +18795,19 @@ export const en: TranslationSchema = {
         done_standard: 'Order № {{n}} is now standard',
         doneDeadline: 'Ready-by date of order № {{n}} changed',
       },
+      leadOutcome: {
+        title_no_answer: 'Request result: no answer',
+        title_callback: 'Request result: call back',
+        title_declined: 'Close the request: declined',
+        when: 'Call back: {{when}}',
+        reason: 'Reason: {{reason}}',
+        attempt: 'Attempt {{n}}',
+        closes: 'This is the last attempt, the request will close',
+        tells: 'The customer gets a bot message',
+        done_no_answer: '{{name}}: marked as no answer',
+        done_callback: '{{name}}: call back scheduled',
+        done_declined: '{{name}}: marked as declined',
+      },
       closeComplaint: {
         title: 'Close the complaint on order № {{n}}',
         solution: 'Solution: {{name}}',
@@ -19316,6 +19329,10 @@ export const en: TranslationSchema = {
         whoDoes: {
           ask: 'Who is doing what in the workshop now?',
           hint: 'What each employee is working on and since when.',
+        },
+        actionLead: {
+          ask: 'Kamola did not answer',
+          hint: 'Use the customer’s name or phone. “Asked to call back tomorrow at 11” works too.',
         },
         actionReport: {
           ask: 'Send me the day results every day at 19:00',

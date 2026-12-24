@@ -48,6 +48,15 @@ describe('AI yordamchi tasdiq kartasi', () => {
         },
         { ...base, type: 'assign_driver', params: { ...order, driverId: 'd', driverName: 'B', leg } },
       ]),
+      ...[
+        { result: 'no_answer', attempt: 3, closes: true, tells: true },
+        { result: 'callback', callbackAt: window.at },
+        { result: 'declined', declineReason: 'price', tells: true },
+      ].map((p) => ({
+        ...base,
+        type: 'lead_outcome',
+        params: { requestId: 'r', name: 'Kamola', ...p },
+      })),
       ...(['standard', 'express'] as const).map((orderType) => ({
         ...base,
         type: 'change_order',
@@ -87,6 +96,9 @@ describe('AI yordamchi tasdiq kartasi', () => {
           { ok: true, type: 'change_order', orderNumber: 1, change: 'type', orderType: 'standard' },
           { ok: true, type: 'change_order', orderNumber: 1, change: 'deadline', deadline: window.at },
           { ok: true, type: 'close_complaint', orderNumber: 1 },
+          { ok: true, type: 'lead_outcome', result: 'no_answer', name: 'K' },
+          { ok: true, type: 'lead_outcome', result: 'callback', name: 'K' },
+          { ok: true, type: 'lead_outcome', result: 'declined', name: 'K' },
         ] as const
       ).map((r) => actionResultText(r, t)),
     );

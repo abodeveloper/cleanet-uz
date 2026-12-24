@@ -45,6 +45,7 @@ they differ.
 | `reschedule_order` | owner, manager, operator | manager: `MANAGER_ORDERS`; time of the pickup, delivery or visit; see «Moving the time» |
 | `change_order` | owner, manager, operator | manager: `MANAGER_ORDERS`; ready-by date or express/standard; see «Deadline, type and complaints» |
 | `close_complaint` | owner, manager | manager: `MANAGER_CUSTOMERS`; `QualityComplaintsService.resolve` |
+| `lead_outcome` | owner, manager, operator | manager: `MANAGER_CUSTOMERS`; `OrderRequestsService.outcome`; see «Call results» |
 | `add_order_note` | owner, manager, operator | manager: `MANAGER_ORDERS`; via `updateOrderByAdmin` («Buyurtmani tuzatish» roles) |
 | `remind_me` | every staff role | for oneself; for a colleague only the `message_staff` roles, checked again on execution |
 | `message_staff` | owner, manager, operator, cashier | office roles only |
@@ -266,6 +267,20 @@ Rules in `actions/order-change-rules.ts`, execution in `AssistantChangeActionsSe
   deadline is NOT sent to the customer.
 - A complaint is never closed with a guessed solution: not said → asked; «asossiz» needs a note.
 - Not built: approving expenses and write-offs from the chat — money, needs the owner's decision.
+
+## Call results (2026-12-25)
+
+«Kamola javob bermadi», «ertaga soat 11 da qayta qo'ng'iroq qil dedi», «voz kechdi, qimmat ekan».
+Rules in `actions/lead-outcome-rules.ts`, execution in `AssistantLeadActionsService`. No model: the result
+goes into the operator's own numbers.
+
+- The person is matched only among OPEN requests (`matchLeads`). A surname that does not match means
+  ANOTHER person: on the database copy «Kamola Saidova» (already closed) was written to «Kamola Nazarova».
+  Several matches → the last 4 digits are asked.
+- «Qayta qo'ng'iroq» counts as a conversation, so the words must say so («dedi», «so'radi»). «Kamolaga
+  ertaga qo'ng'iroq qo'y» stays a plan (`schedule_call`).
+- The card names the attempt number; if a colleague logged one meanwhile, the card is refused, otherwise
+  a click could close the request unexpectedly. One card, one execution (`AssistantActionUseService`).
 
 ## Stage E — METRIC watch (2026-11-14)
 

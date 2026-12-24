@@ -1,3 +1,5 @@
+import { AssistantLeadActionsService } from './assistant-lead-actions.service';
+import { parseLeadOutcome } from './lead-outcome-rules';
 import { AssistantChangeActionsService } from './assistant-change-actions.service';
 import { parseComplaintClose, parseOrderChange } from './order-change-rules';
 import {
@@ -70,6 +72,7 @@ import {
   type RescheduleOrderParams,
   type ChangeOrderParams,
   type CloseComplaintParams,
+  type LeadOutcomeParams,
   isMoneyAction,
 } from './assistant-actions';
 import { AssistantMoneyActionsService } from './assistant-money-actions.service';
@@ -169,7 +172,8 @@ type ActionParams =
   | CancelOrderParams
   | RescheduleOrderParams
   | ChangeOrderParams
-  | CloseComplaintParams;
+  | CloseComplaintParams
+  | LeadOutcomeParams;
 
 type Candidates = {
   orders: Array<{ id: string; orderNumber: number }>;
@@ -204,6 +208,7 @@ const ASSISTANT_MANAGER_GATE: Partial<
   reschedule_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
   change_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
   close_complaint: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
+  lead_outcome: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   // Buyurtma ochish — `POST /orders` to'sig'i VA qabul oynasiniki
   // (`operator-call`): AI yangi mijozni ham shu yo'ldan ochadi.
   create_order_draft: [
@@ -249,6 +254,7 @@ export class AssistantActionService {
     private readonly orderActions: AssistantOrderActionsService,
     private readonly schedule: AssistantScheduleActionsService,
     private readonly changes: AssistantChangeActionsService,
+    private readonly leads: AssistantLeadActionsService,
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly customerFinder: AssistantCustomerFinderService,
@@ -319,6 +325,7 @@ export class AssistantActionService {
         t !== 'reschedule_order' &&
         t !== 'change_order' &&
         t !== 'close_complaint' &&
+        t !== 'lead_outcome' &&
         !isMoneyAction(t),
     );
     if (allowed.length === 0) return none();
@@ -742,6 +749,18 @@ ${message.trim()}
         orderRef,
         user,
       );
+    }
+    const outcome =
+      orderRef || inner || isQuestionLike(message)
+        ? null
+        : parseLeadOutcome(message);
+    // Haydovchi yoki kassirning «mijoz javob bermadi» gapi — murojaat natijasi emas.
+    if (outcome && ASSISTANT_ACTION_ROLES.lead_outcome.includes(user.role)) {
+      return allowed.includes('lead_outcome')
+        ? this.leads.propose(message, outcome, user, (type, params) =>
+            this.sign(user, type, params),
+          )
+        : none('Murojaat natijasini yozish huquqi sizda yo‘q');
     }
     if (orderRef && !inner && !isQuestionLike(message)) {
       const sign = (
@@ -1698,6 +1717,9 @@ ${message.trim()}
       return this.schedule.confirm(p.params as RescheduleOrderParams, user);
     }
 
+    if (p.type === 'lead_outcome') {
+      return this.leads.confirm(p.params as LeadOutcomeParams, user);
+    }
     if (p.type === 'change_order') {
       return this.changes.confirmChange(p.params as ChangeOrderParams, user);
     }

@@ -18863,6 +18863,19 @@ export const uzLatn = {
         done_standard: '№ {{n}} endi standart',
         doneDeadline: '№ {{n}} muddati o‘zgardi',
       },
+      leadOutcome: {
+        title_no_answer: 'Murojaat natijasi: javob bermadi',
+        title_callback: 'Murojaat natijasi: qayta qo‘ng‘iroq',
+        title_declined: 'Murojaatni yopish: voz kechdi',
+        when: 'Qayta qo‘ng‘iroq: {{when}}',
+        reason: 'Sababi: {{reason}}',
+        attempt: '{{n}}-urinish',
+        closes: 'Bu oxirgi urinish, murojaat yopiladi',
+        tells: 'Mijozga botdan xabar boradi',
+        done_no_answer: '{{name}}: javob bermadi deb yozildi',
+        done_callback: '{{name}}: qayta qo‘ng‘iroq belgilandi',
+        done_declined: '{{name}}: voz kechdi deb yozildi',
+      },
       closeComplaint: {
         title: '№ {{n}} shikoyatini yopish',
         solution: 'Yechimi: {{name}}',
@@ -19384,6 +19397,10 @@ export const uzLatn = {
         whoDoes: {
           ask: 'Tsexda hozir kim nima qilyapti?',
           hint: 'Har xodim qo‘lidagi buyum va qachondan beri.',
+        },
+        actionLead: {
+          ask: 'Kamola javob bermadi',
+          hint: 'Ism o‘rniga mijoz ismini yoki telefonini yozing. «Ertaga soat 11 da qayta qo‘ng‘iroq qil dedi» ham bo‘ladi.',
         },
         actionReport: {
           ask: 'Har kuni soat 19 da bugungi natijani yubor',

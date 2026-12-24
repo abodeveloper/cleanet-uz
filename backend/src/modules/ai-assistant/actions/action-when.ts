@@ -495,3 +495,16 @@ export function parseWindow(
     return wholeDay(day.offset ?? 0);
   return none();
 }
+
+/** Aytilgan paytning lahzasi (Toshkent); faqat kun aytilsa — 10:00. O'tgani — `null`. */
+export function resolveCallAt(w: SpokenWhen, now = new Date()): Date | null {
+  if (w.minutes != null) return new Date(now.getTime() + w.minutes * 60_000);
+  const [h, m] = (w.time ?? '10:00').split(':').map(Number);
+  const at = (offset: number) =>
+    new Date(
+      today(now).getTime() + offset * DAY_MS + (h * 60 + m - 300) * 60_000,
+    );
+  const said = at(w.dayOffset ?? 0);
+  if (said > now) return said;
+  return w.dayOffset == null ? at(1) : null;
+}
