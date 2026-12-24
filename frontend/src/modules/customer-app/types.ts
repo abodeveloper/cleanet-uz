@@ -451,6 +451,9 @@ export type CustomerAppBonus =
         remaining: number;
         expiresAt: string;
         burned: number;
+        /** Buyurtma puli qaytarilgani uchun qaytib olingani. */
+        reclaimed: number;
+        reclaimedAt: string | null;
         note: string | null;
         createdAt: string;
       }[];

@@ -42,8 +42,8 @@ export function CustomerFormFields({ excludeCustomerId }: CustomerFormFieldsProp
       <FormSelect<CreateCustomerFormData>
         name="segment"
         label={t('customers.fields.segment')}
-        hint={t(`customerSegment.${segment}Hint`)}
-        options={buildCustomerSegmentOptions(t)}
+        hint={t(`customerSegment.${segment || 'none'}Hint`)}
+        options={buildCustomerSegmentOptions(t, { withNone: true })}
       />
       <FormSelect<CreateCustomerFormData>
         name="source"

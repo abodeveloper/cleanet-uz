@@ -48,10 +48,11 @@ export class CreateCustomerDto {
   @MaxLength(255)
   addressDetails?: string;
 
-  @ApiPropertyOptional({ enum: CustomerSegment })
+  /** `null` — profil tanlanmagan. */
+  @ApiPropertyOptional({ enum: CustomerSegment, nullable: true })
   @IsOptional()
   @IsEnum(CustomerSegment)
-  segment?: CustomerSegment;
+  segment?: CustomerSegment | null;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -147,10 +148,11 @@ export class UpdateCustomerDto {
   @MaxLength(255)
   addressDetails?: string;
 
-  @ApiPropertyOptional({ enum: CustomerSegment })
+  /** `null` — profil tanlanmagan. */
+  @ApiPropertyOptional({ enum: CustomerSegment, nullable: true })
   @IsOptional()
   @IsEnum(CustomerSegment)
-  segment?: CustomerSegment;
+  segment?: CustomerSegment | null;
 
   @ApiPropertyOptional({ enum: CustomerSource })
   @IsOptional()

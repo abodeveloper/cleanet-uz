@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
-import { Cake, Check, ChevronRight, Coins, Copy, Gift, HandCoins, QrCode, Receipt, TicketPercent, Users } from 'lucide-react';
+import { Cake, Check, ChevronRight, Coins, Copy, Gift, HandCoins, QrCode, Receipt, TicketPercent, Undo2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppBonus, type CustomerAppGift } from '@/modules/customer-app';
 import { Retry, dayLabel, farDayLabel, haptic, money, useApp, useBackButton, type T } from './shared';
@@ -340,6 +340,18 @@ function History({ data }: { data: Bonus }) {
       amount: `+${money(t, h.amount)}`,
       plus: true,
     })),
+    ...data.history
+      .filter((h) => h.reclaimed > 0)
+      .map((h) => ({
+        key: `r${h.id}`,
+        at: h.reclaimedAt ?? h.createdAt,
+        icon: Undo2,
+        tone: 'slate' as IconTone,
+        title: t('customerApp.bonus.reclaimed'),
+        sub: `${t('customerApp.bonus.reclaimedWhy')}, ${dayLabel(h.reclaimedAt ?? h.createdAt, locale)}`,
+        amount: `−${money(t, h.reclaimed)}`,
+        plus: false,
+      })),
     ...data.spent.map((s) => ({
       key: `o${s.orderNumber}`,
       at: s.at,

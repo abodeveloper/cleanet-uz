@@ -9,6 +9,7 @@ import type { RoutedOutbound } from '../notifications/notification.types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { bonusArrivedNotice, bonusExpiringNotice } from './bonus-notices';
 import { bonusExpiresAt } from './bonus-rules';
+import { ordersToReclaim, reclaimCashback } from './cashback-reclaim';
 import { applyBonusToOpenOrders, lotUses } from './order-bonus';
 
 /** Yonishidan necha kun oldin eslatiladi. */
@@ -69,8 +70,19 @@ export class BonusSweepService {
         SELECT lot_id, SUM(amount) AS amount FROM freed GROUP BY lot_id
       )
       UPDATE bonus_lots l
-         SET remaining = LEAST(l.amount, l.remaining + back.amount), updated_at = now()
+         SET remaining = LEAST(l.amount - l.reclaimed, l.remaining + back.amount), updated_at = now()
         FROM back WHERE back.lot_id = l.id`);
+
+    // Puli qaytarilgan buyurtma keshbeki: kassir qaytarganda darhol olinadi,
+    // bu — to'lov boshqa yo'l bilan kamaygani (chek rad etildi) va bonusi
+    // ochiq buyurtmadan keyin bo'shagani uchun. Dastur o'chiq bo'lsa ham.
+    for (const orderId of await ordersToReclaim(q, now)) {
+      await this.dataSource
+        .transaction((m) => reclaimCashback(m, orderId, { now }))
+        .catch((err) =>
+          this.logger.warn(`Keshbekni qaytarish: ${String(err)}`),
+        );
+    }
 
     const companies: { id: string; bonus_program: unknown }[] = await q.query(
       `SELECT id, bonus_program FROM companies

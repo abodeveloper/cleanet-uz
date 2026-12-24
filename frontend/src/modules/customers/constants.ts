@@ -31,7 +31,8 @@ export const DEFAULT_CUSTOMER_FORM_VALUES = {
   locationLat: undefined as number | undefined,
   locationLng: undefined as number | undefined,
   locationSource: undefined as FormPinSource | undefined,
-  segment: 'narx' as CustomerSegment,
+  // Tanlanmagan (2026-12-24): «Arzon narx qidiruvchi» hammaga o'zi yozilardi.
+  segment: '' as CustomerSegment | '',
   // Standartsiz (2026-11-20): «Instagram» o'zi tanlanib marketingni buzardi.
   source: '' as CustomerSource | '',
   sourceNote: '',
@@ -46,7 +47,7 @@ export function customerToFormValues(customer: {
   locationLat?: string | number | null;
   locationLng?: string | number | null;
   locationSource?: string | null;
-  segment: CustomerSegment;
+  segment: CustomerSegment | null;
   source: CustomerSource;
   sourceNote?: string | null;
 }) {
@@ -69,7 +70,7 @@ export function customerToFormValues(customer: {
     locationLng: Number.isFinite(lng) ? lng : undefined,
     // Taxminiy nuqta formada ham taxminiy ko'rinsin — operator tasdiqlaydi.
     locationSource: Number.isFinite(lat) ? formPinSource(customer.locationSource) : undefined,
-    segment: customer.segment,
+    segment: customer.segment ?? ('' as const),
     source: customer.source,
     sourceNote: customer.sourceNote ?? '',
   };

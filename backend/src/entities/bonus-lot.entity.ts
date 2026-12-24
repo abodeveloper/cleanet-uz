@@ -56,6 +56,16 @@ export class BonusLot extends BaseTenantEntity {
   })
   baseAmount: string | null;
 
+  /**
+   * Buyurtma puli qaytarilgani uchun qaytarib olingan keshbek
+   * (`cashback-reclaim.ts`). Ishlatilgani = `amount − remaining − reclaimed`.
+   */
+  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  reclaimed: string;
+
+  @Column({ name: 'reclaimed_at', type: 'timestamptz', nullable: true })
+  reclaimedAt: Date | null;
+
   /** Qo'lda berilganda — sabab (mijozga ham ko'rinadi). */
   @Column({ type: 'varchar', length: 200, nullable: true })
   note: string | null;

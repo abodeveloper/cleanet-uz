@@ -58,12 +58,13 @@ export class Customer extends BaseTenantEntity {
   })
   addressDetails: string | null;
 
+  /** Mijoz profili — faqat xodim tanlaydi; bo'sh = tanlanmagan (2026-12-24). */
   @Column({
     type: 'enum',
     enum: CustomerSegment,
-    default: CustomerSegment.NARX,
+    nullable: true,
   })
-  segment: CustomerSegment;
+  segment: CustomerSegment | null;
 
   @Column({
     type: 'enum',

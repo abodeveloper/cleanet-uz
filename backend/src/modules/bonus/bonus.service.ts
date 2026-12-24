@@ -34,6 +34,9 @@ export interface BonusHistoryRow {
   expiresAt: string;
   /** Muddati o'tib yonib ketgan qism (0 — yonmagan). */
   burned: number;
+  /** Buyurtma puli qaytarilgani uchun qaytib olingani. */
+  reclaimed: number;
+  reclaimedAt: string | null;
   note: string | null;
   createdAt: string;
 }
@@ -241,6 +244,8 @@ export class BonusService {
           remaining: Number(l.remaining),
           expiresAt: l.expiresAt.toISOString(),
           burned: expired ? Number(l.remaining) : 0,
+          reclaimed: Number(l.reclaimed),
+          reclaimedAt: l.reclaimedAt?.toISOString() ?? null,
           note: l.note,
           createdAt: l.createdAt.toISOString(),
         };
@@ -378,7 +383,7 @@ export class BonusService {
         [companyId, now, monthStart, soon],
       ),
       this.lotRepo.query<{ kind: BonusKind; amount: string }[]>(
-        `SELECT kind, SUM(amount) AS amount FROM bonus_lots
+        `SELECT kind, SUM(amount - reclaimed) AS amount FROM bonus_lots
           WHERE company_id = $1
             -- created_at mintaqasiz ustun: solishtirish baza vaqtida bo'lsin.
             AND created_at::timestamptz >= $2::timestamptz

@@ -245,6 +245,19 @@ function historyRows(d: CustomerBonus, t: TFn, formatDate: (v: string) => string
         amount: `+${formatMoney(h.amount)}`,
         plus: true,
       })),
+    // Puli qaytarilgan buyurtma keshbeki — asl qatori ham qoladi.
+    ...d.history
+      .filter((h) => h.reclaimed > 0)
+      .map((h) => ({
+        key: `r${h.id}`,
+        at: h.reclaimedAt ?? h.createdAt,
+        icon: Undo2,
+        tile: PLAIN,
+        title: t(`${K}.reclaimed`),
+        sub: `${t(`${K}.reclaimedWhy`)}, ${formatDate(h.reclaimedAt ?? h.createdAt)}`,
+        amount: `−${formatMoney(h.reclaimed)}`,
+        plus: false,
+      })),
     ...d.spent.map((s) => ({
       key: `s${s.orderNumber}`,
       at: s.at,

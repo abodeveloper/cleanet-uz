@@ -2762,6 +2762,7 @@ export class NotificationRouterService {
       case OrderActivityType.PAYMENT_REFUNDED: {
         const amount = this.metaNum(event, 'amount');
         if (!amount || amount <= 0) break;
+        const cashbackBack = this.metaNum(event, 'cashbackBack') ?? 0;
         await this.notifyCustomer(
           result,
           order,
@@ -2778,6 +2779,14 @@ export class NotificationRouterService {
             },
             facts: this.customerFacts(() => [
               [L('Qaytarildi', 'Возвращено'), formatSomL(amount)],
+              ...(cashbackBack > 0
+                ? [
+                    [
+                      L('Keshbek bekor qilindi', 'Кешбэк отменён'),
+                      `−${formatSomL(cashbackBack)}`,
+                    ] as [string, string],
+                  ]
+                : []),
             ]),
           },
         );

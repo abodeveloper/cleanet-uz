@@ -86,6 +86,15 @@ so the menu got an expandable «Aksiya va bonus» with two pages, like «SMS».
   on old lots, which were credited in full and get nothing more). The «yakunlandi» card
   shows the same part (`cashbackPreview`). Rejected: nothing until the debt is closed —
   a customer who paid most of the order would see no cashback at all.
+- **A refund takes its cashback back** (owner 2026-12-24, `cashback-reclaim.ts`). At once in
+  `PaymentsService.refundPayment`; any other way the paid sum drops is caught by
+  `BonusSweepService` (`ordersToReclaim`). Only the UNSPENT part: what already lowered another
+  order's price stays (the price told does not go up). The untaken part keeps its
+  `base_amount`, so paying again does not credit twice, and it is taken later if it comes back
+  from a cancelled order. `amount` never changes: `bonus_lots.reclaimed` + `reclaimed_at`, spent
+  = `amount − remaining − reclaimed`. The customer sees both rows and the refund message names
+  the sum. Old lots (no `base_amount`) are touched only by a refund. Rejected: a negative lot —
+  the balance could go below zero.
 - Cashback starts only for orders completed after `cashbackSince`: the moment the program
   is on AND the percent is above 0. `enabledAt` was not enough — a program switched on with
   0% and given a percent months later rained cashback on every order in between.
@@ -217,6 +226,5 @@ The owner asked for «a separate place for bonuses» and «a QR to show». Built
 - A company whose customer bot was removed: a customer with an old chat id gets neither the
   bot message nor the Kabinet row (`TelegramChannel` returns before the feed), yet
   `hasTelegram` and `notified.telegram` say yes.
-- Cashback stays with the customer when the cashier refunds the order (owner to decide).
 - Giving a gift from a quality complaint or a loss case page.
 - Moving the referral reward from a discount promotion to a bonus lot.

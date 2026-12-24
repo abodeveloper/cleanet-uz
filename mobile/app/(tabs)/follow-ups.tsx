@@ -611,7 +611,7 @@ function QualityFollowUpCard({
               {phone ?? '—'}
             </Text>
             <View className="flex-row flex-wrap gap-1.5 pt-0.5">
-              {item.customer.segment !== 'sifat' ? (
+              {item.customer.segment && item.customer.segment !== 'sifat' ? (
                 <Badge
                   label={t(`customerSegment.${item.customer.segment}`)}
                 />

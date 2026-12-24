@@ -11,7 +11,7 @@ export interface Customer {
   locationLng: string | null;
   /** Nuqta manbasi (`pin-source.ts`); `search` — taxminiy. */
   locationSource?: string | null;
-  segment: CustomerSegment;
+  segment: CustomerSegment | null;
   source: CustomerSource;
   sourceNote: string | null;
   debtBalance: string;

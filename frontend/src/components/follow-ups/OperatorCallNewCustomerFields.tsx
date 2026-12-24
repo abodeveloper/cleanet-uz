@@ -47,8 +47,8 @@ export function OperatorCallNewCustomerFields() {
         <FormSelect<OperatorCallFormData>
           name="segment"
           label={t('customers.fields.segment')}
-          hint={t(`customerSegment.${segment}Hint`)}
-          options={buildCustomerSegmentOptions(t)}
+          hint={t(`customerSegment.${segment || 'none'}Hint`)}
+          options={buildCustomerSegmentOptions(t, { withNone: true })}
         />
         <FormSelect<OperatorCallFormData>
           name="source"

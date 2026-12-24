@@ -225,7 +225,7 @@ export default function CustomerDetailScreen() {
                 {customer.fullName}
               </Text>
               <View className="flex-row flex-wrap gap-2">
-                <Badge label={t(`customerSegment.${customer.segment}`)} />
+                {customer.segment ? <Badge label={t(`customerSegment.${customer.segment}`)} /> : null}
                 {customer.isBlacklisted ? (
                   <Badge label={t('customers.blacklist.label')} tone="destructive" />
                 ) : null}
@@ -352,7 +352,7 @@ export default function CustomerDetailScreen() {
             ) : null}
             <StatRow
               label={t('customers.fields.segment')}
-              value={t(`customerSegment.${customer.segment}`)}
+              value={t(`customerSegment.${customer.segment ?? 'none'}`)}
             />
             <StatRow
               label={t('customers.fields.source')}
@@ -687,7 +687,7 @@ function EditCustomerSheet({
   const [phoneNumber, setPhoneNumber] = useState(customer.phoneNumber);
   const [phoneNumber2, setPhoneNumber2] = useState(customer.phoneNumber2 ?? '');
   const [address, setAddress] = useState(customer.address ?? '');
-  const [segment, setSegment] = useState<string>(customer.segment);
+  const [segment, setSegment] = useState<string>(customer.segment ?? '');
   const [source, setSource] = useState<string>(customer.source);
   const [sourceNote, setSourceNote] = useState(customer.sourceNote ?? '');
 
@@ -726,7 +726,7 @@ function EditCustomerSheet({
         label={t('customers.fields.segment')}
         value={segment}
         onChange={setSegment}
-        options={buildCustomerSegmentOptions(t)}
+        options={buildCustomerSegmentOptions(t, { withNone: true })}
       />
       <Select
         label={t('customers.fields.source')}

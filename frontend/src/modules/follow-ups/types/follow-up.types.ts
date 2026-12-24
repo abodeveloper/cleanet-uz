@@ -33,7 +33,7 @@ export type FollowUpQueueItem = {
     phoneNumber: string;
     phoneNumber2: string | null;
     address: string | null;
-    segment: CustomerSegment;
+    segment: CustomerSegment | null;
   } | null;
   operator: { id: string; fullName: string } | null;
   order: {
@@ -88,7 +88,7 @@ export type FollowUpHistoryItem = {
     id: string;
     fullName: string;
     phoneNumber: string;
-    segment: CustomerSegment;
+    segment: CustomerSegment | null;
   } | null;
   operator: { id: string; fullName: string } | null;
   order: {
@@ -219,7 +219,7 @@ export type PhoneCheckCustomer = {
   phoneNumber: string;
   phoneNumber2: string | null;
   address: string | null;
-  segment: CustomerSegment;
+  segment: CustomerSegment | null;
   source: string;
   sourceNote: string | null;
 };

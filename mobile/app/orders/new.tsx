@@ -154,7 +154,7 @@ export default function CreateOrderScreen() {
         fullName: customer.fullName,
         phoneNumber2: customer.phoneNumber2 ?? '',
         address: customer.address ?? '',
-        segment: customer.segment as OperatorCallFormData['segment'],
+        segment: (customer.segment ?? '') as OperatorCallFormData['segment'],
         source: customer.source as OperatorCallFormData['source'],
         sourceNote: customer.sourceNote ?? '',
       }));
@@ -310,9 +310,11 @@ export default function CreateOrderScreen() {
                   <Text variant="subheading">
                     {phoneCheck.customer.fullName}
                   </Text>
-                  <Badge
-                    label={t(`customerSegment.${phoneCheck.customer.segment}`)}
-                  />
+                  {phoneCheck.customer.segment ? (
+                    <Badge
+                      label={t(`customerSegment.${phoneCheck.customer.segment}`)}
+                    />
+                  ) : null}
                 </View>
                 <Text variant="caption" tone="muted">
                   {formatPhoneDisplay(phoneCheck.customer.phoneNumber)}
@@ -393,8 +395,8 @@ export default function CreateOrderScreen() {
                 onChange={(segment) =>
                   patch({ segment: segment as OperatorCallFormData['segment'] })
                 }
-                hint={t(`customerSegment.${form.segment}Hint`)}
-                options={buildCustomerSegmentOptions(t)}
+                hint={t(`customerSegment.${form.segment || 'none'}Hint`)}
+                options={buildCustomerSegmentOptions(t, { withNone: true })}
               />
               <Select
                 label={t('customers.fields.source')}

@@ -654,7 +654,7 @@ export class CustomersService {
         fullName: string;
         phoneNumber: string;
         address: string | null;
-        segment: CustomerSegment;
+        segment: CustomerSegment | null;
         debtBalance: string;
         lat: string;
         lng: string;
@@ -1112,7 +1112,7 @@ export class CustomersService {
       phoneNumber2: this.normalizeOptionalPhone(dto.phoneNumber2),
       address: dto.address ?? null,
       addressDetails: dto.addressDetails?.trim() || null,
-      segment: dto.segment ?? CustomerSegment.NARX,
+      segment: dto.segment ?? null,
       source: dto.source,
       sourceNote: this.normalizeSourceNote(dto.source, dto.sourceNote),
       isBlacklisted: dto.isBlacklisted ?? false,
