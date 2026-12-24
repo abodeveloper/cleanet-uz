@@ -801,6 +801,19 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     defaultPeriod: DateRangePeriod.THIS_MONTH,
   },
   {
+    name: 'my_recent_actions',
+    description:
+      'Savol bergan xodim AI kartasi orqali oxirgi 24 soatda TASDIQLAB BAJARGAN amallar (buyurtma ochish, bekor qilish, chiqim, ' +
+      'to‘lov, murojaat natijasi) va korxonada eng OXIRGI OCHILGAN buyurtmalar: raqami, mijoz, holati, qachon. «Buyurtma ' +
+      'yaratildimi», «hozir ochgan buyurtmam qani», «saqlandimi», «oxirgi buyurtma raqami» savollariga.',
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+    ],
+  },
+  {
     name: 'my_alerts',
     description:
       'Xodimning O‘ZI AI orqali qo‘ygan, hali ochiq ESLATMALAR va KUZATUVLAR (buyurtma kuzatuvi, ' +

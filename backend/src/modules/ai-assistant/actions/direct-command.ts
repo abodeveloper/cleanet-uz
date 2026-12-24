@@ -1,4 +1,5 @@
 import { parseApproval } from './approval-rules';
+import { asksActionResult } from './card-result';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import type { GeminiTurn } from '../gemini.client';
 import {
@@ -442,6 +443,9 @@ export function directCommandOf(
       context: contextOf(message, history),
     };
   }
+
+  // Natija savoli buyurtma suhbatining davomi emas — yangi karta ochilmasin.
+  if (asksActionResult(message)) return null;
 
   const lastTurn = history[history.length - 1];
   const open =

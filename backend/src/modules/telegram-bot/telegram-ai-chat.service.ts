@@ -17,6 +17,7 @@ import {
   type AssistantTurnDto,
 } from '../ai-assistant/dto/ask-assistant.dto';
 import { TelegramApiService } from './telegram-api.service';
+import type { CardResult } from '../ai-assistant/actions/card-result';
 import { TelegramSessionService } from './telegram-session.service';
 
 export const AI_CHAT_SESSION = 'ai_action_pending';
@@ -31,6 +32,21 @@ type ChatPayload = {
   actions?: PendingAction[];
   history?: AssistantTurnDto[];
 };
+
+/**
+ * Tugma natijasi suhbat xotirasiga: «yaratildimi?» desa AI «hali
+ * tasdiqlanmagan» demasin (2026-12-25). Tugmalar faqat oxirgi javobniki (`nonce`).
+ */
+function withCards(
+  history: AssistantTurnDto[] | undefined,
+  next: (c: CardResult, index: number) => CardResult,
+): AssistantTurnDto[] | undefined {
+  return history?.map((t, n) =>
+    n === history.length - 1 && t.cards
+      ? { ...t, cards: t.cards.map(next) }
+      : t,
+  );
+}
 
 /**
  * Xodim botidagi AI suhbati: savol, ovoz, amalni tasdiqlash. Har chaqiruv
@@ -78,7 +94,19 @@ export class TelegramAiChatService {
         ...dto.history,
         { role: 'user' as const, text: dto.message },
         ...(answer
-          ? [{ role: 'assistant' as const, text: answer.slice(0, 600) }]
+          ? [
+              {
+                role: 'assistant' as const,
+                text: answer.slice(0, 600),
+                ...(proposals.length
+                  ? {
+                      cards: proposals
+                        .slice(0, 5)
+                        .map(() => ({ state: 'pending' as const })),
+                    }
+                  : {}),
+              },
+            ]
           : []),
       ].slice(-HISTORY_TURNS),
     });
@@ -147,7 +175,9 @@ export class TelegramAiChatService {
     }
     if (op === 'x') {
       await this.sessions.set(chatId, AI_CHAT_SESSION, {
-        history: payload.history,
+        history: withCards(payload.history, (c) =>
+          c.state === 'pending' ? { state: 'cancelled' } : c,
+        ),
       });
       await this.say(chatId, 'Bekor qilindi — hech narsa yozilmadi.');
       return;
@@ -175,6 +205,9 @@ export class TelegramAiChatService {
     await this.sessions.set(chatId, AI_CHAT_SESSION, {
       ...payload,
       actions: payload.actions?.map((a, k) => (k === i ? null : a)),
+      history: withCards(payload.history, (c, k) =>
+        k === i ? { state: 'done', text: done.slice(0, 300) } : c,
+      ),
     });
     await this.say(chatId, `✅ ${done}`);
   }

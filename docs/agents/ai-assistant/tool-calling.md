@@ -206,3 +206,18 @@ quota), so it is not part of `npm test`, and it is on AGENTS.md's «needs permis
 it when the prompt, a tool description or the model changes and compare the percent. Quota/key
 errors are not counted. On a free quota use `npm run ai:eval -- --delay 20` (a pause between
 questions).
+
+## «Was it created?» — the answer comes from the database (owner, 2026-12-25)
+The owner created an order by voice, pressed «Bajarish», asked «Buyurtma yaratildimi?» and was told it was not found.
+Three causes, all fixed:
+- The pressed card lived only on the screen. Now every history turn carries its cards (`AssistantTurnDto.cards`), web
+  and the staff Telegram bot alike; `withCardResults` writes the result into the text. A finished card stands at the
+  START, so `askIdOf` no longer recognises the turn and the order dialog is closed (before, «ha» or «manzili …» after
+  a created order prepared a SECOND order card).
+- «Yaratildimi?», «tasdiqladim», «bajardingmi» were read as the next step of the open order dialog and produced
+  another card. `asksActionResult` stops that in `directCommandOf`.
+- No tool knew «what was just created». `my_recent_actions` reads `assistant_action_uses` (24 h, this person) and the
+  newest orders; `seedCalls` runs it for every result question, so the model cannot answer from memory — an old open
+  page that sends no cards still gets the truth.
+- Voice: the fallback chain says the result aloud (`tellTalk`); the Google Live model is told to always ask
+  `ask_cleanet`. Not done: pushing the result into the Live talk — the event shape is not documented.

@@ -153,6 +153,9 @@ export function bindTalkChat(next: AskBridge): () => void {
   };
 }
 
+/** Suhbat paytida karta bosildi — natijasi ovozda ham aytilsin. */
+export const tellTalk = (text: string) => session?.link.tell?.(text);
+
 export const talkLevels = () => session?.link.levels() ?? { mic: 0, voice: 0 };
 
 export const useAssistantTalkStore = create<TalkState>()((set, get) => {

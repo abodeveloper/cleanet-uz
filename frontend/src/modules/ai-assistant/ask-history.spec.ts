@@ -35,4 +35,15 @@ describe('modelga beriladigan suhbat', () => {
     expect(out).toHaveLength(12);
     expect(out[0]).toEqual({ role: 'user', text: 's8', refs: ['Buyurtma № 8'] });
   });
+
+  it('karta bosilgani AI ga boradi: «yaratildimi?» shundan javob oladi', () => {
+    const turn = (actions: Parameters<typeof historyOf>[0][0]['actions']) =>
+      historyOf([{ role: 'assistant', text: 'Karta tayyor', actions }])[0].cards;
+    expect(turn([{ state: 'done', note: 'Buyurtma № 45 ochildi' }])).toEqual([
+      { state: 'done', text: 'Buyurtma № 45 ochildi' },
+    ]);
+    expect(turn([{}])).toEqual([{ state: 'pending' }]);
+    expect(turn([{ state: 'running' }])).toEqual([{ state: 'pending' }]);
+    expect(turn(undefined)).toBeUndefined();
+  });
 });

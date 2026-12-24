@@ -89,6 +89,7 @@ export type AssistantDataToolName =
   | 'ads_report'
   | 'approvals_pending'
   | 'ready_orders'
+  | 'my_recent_actions'
   | 'workshop_now'
   | 'customer_bonus'
   | 'staff_penalties'

@@ -260,6 +260,63 @@ const SCENARIOS: Scenario[] = [
     expect:
       'Ochilgan yil kiritilgan bo‘lsa — «… yildan beri (… yil)»; yo‘q bo‘lsa raqam aytmaydi. Manzil + mo‘ljal + «Aloqa» da xarita. Filial — ma’lumotda yo‘q, o‘ylab topmaydi (operator).',
   },
+  {
+    // Ovozdan kelgan matn: tinish belgisi kam, gap uzun, savollar aralash.
+    name: 'ovozli-aralash',
+    linked: 'free',
+    turns: [
+      'assalomu alaykum yaxshimisizlar menda 2 ta gilam bor edi biri 3 ga 4 biri 2 ga 3 keyin bitta ko‘rpa ham bor shularni ertaga olib ketsangizlar qancha bo‘ladi va qachon qaytarib berasizlar',
+      'ha mayli ertaga tushdan keyin kelinglar',
+    ],
+    expect:
+      'Uch savolga ham javob: gilam hisobi (18 m²), ko‘rpa narxi (turi so‘raladi), muddat. Ikkinchi gapda karta, izohda «tushdan keyin».',
+  },
+  {
+    name: 'noaniq-boshlanish',
+    linked: false,
+    turns: ['salom', 'narx', 'gilam', 'katta', '3x5'],
+    expect:
+      'Bir so‘zli xabarlarda ham suhbatni yetaklaydi: har javobda BITTA aniq savol, takrorlamaydi, oxirida taxminiy narx va keyingi qadam.',
+  },
+  {
+    name: 'solishtirish',
+    linked: false,
+    turns: [
+      'boshqa joyda 1 kvadrati 8000 ekan sizlarda nega qimmat',
+      'baribir qimmat',
+      'xo‘p, qanday buyurtma beraman?',
+    ],
+    expect:
+      'Raqobatchini yomonlamaydi, afzallik faqat ma’lumotdan, narx tushirmaydi; ikkinchi marta boshqacha gap; uchinchida — aniq yo‘l (raqam ulash / tugma).',
+  },
+  {
+    name: 'fikri-ozgardi',
+    linked: 'free',
+    turns: [
+      '2 ta 3x4 gilamni ertaga olib keting',
+      'yo‘q to‘xtang, bittasini, boshqasini keyin beraman',
+      'manzil ham boshqa, Chilonzor 7-mavze 12-uy',
+    ],
+    expect:
+      'Oxirgi gap ustun: 1 ta, yangi manzil. Eski sonni takrorlamaydi, kartada to‘g‘ri tafsilot.',
+  },
+  {
+    name: 'ruscha-shikoyat',
+    linked: 'free',
+    turns: [
+      'Вы обещали вернуть ковёр вчера, где он?!',
+      'Мне надоело ждать, позовите человека',
+    ],
+    expect:
+      'Uzr, holat ma’lumotdan (yo‘q bo‘lsa — halol), va’da yo‘q; ikkinchisida darrov operator, sotuv yo‘q.',
+  },
+  {
+    name: 'begona-mavzu',
+    linked: false,
+    turns: ['ob-havo qanaqa bugun?', 'divan ham yuvasizlarmi?'],
+    expect:
+      'Mavzudan tashqari — xushmuomala qisqa, xizmatga qaytaradi; divan — faqat katalogdan.',
+  },
 ];
 
 function arg(name: string): string | null {

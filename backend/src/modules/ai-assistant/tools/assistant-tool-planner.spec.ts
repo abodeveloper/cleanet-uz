@@ -321,4 +321,19 @@ describe('AssistantToolPlannerService', () => {
     const call = llm.generateJson.mock.calls[0][0];
     expect(call.userText).toContain('Bugungi kirim qancha?');
   });
+
+  it('«yaratildimi?» — baza har doim tekshiriladi, tsex xodimiga berilmaydi', () => {
+    const names = (q: string, role: UserRole) =>
+      service.seedCalls(q, role).map((c) => c.name);
+    expect(names('Buyurtma yaratildimi?', UserRole.COMPANY_ADMIN)).toContain(
+      'my_recent_actions',
+    );
+    expect(names('tasdiqladim', UserRole.OPERATOR)).toContain(
+      'my_recent_actions',
+    );
+    expect(names('Yaratildimi?', UserRole.WASHER)).toEqual([]);
+    expect(names('Bugun tushum qancha?', UserRole.COMPANY_ADMIN)).not.toContain(
+      'my_recent_actions',
+    );
+  });
 });

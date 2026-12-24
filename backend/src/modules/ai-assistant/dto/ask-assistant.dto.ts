@@ -20,7 +20,21 @@ import {
   REMINDER_REPEATS,
   type ReminderRepeat,
 } from '../actions/reminder-rules';
+import { CARD_STATES, type CardState } from '../actions/card-result';
 import { ASSISTANT_PAGES_MAX } from '../tools/assistant-nav-links';
+
+/** Javobdagi tasdiq kartasi nima bo'ldi — bosildimi, bekor qilindimi. */
+export class AssistantCardResultDto {
+  @ApiProperty({ enum: CARD_STATES })
+  @IsIn(CARD_STATES)
+  state: CardState;
+
+  @ApiPropertyOptional({ description: 'Natija matni: «Buyurtma № 45 ochildi»' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  text?: string;
+}
 
 export class AssistantTurnDto {
   @ApiProperty({ enum: ['user', 'assistant'] })
@@ -44,6 +58,17 @@ export class AssistantTurnDto {
   @IsString({ each: true })
   @MaxLength(60, { each: true })
   refs?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Shu javobdagi tasdiq kartalarining holati',
+    type: [AssistantCardResultDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => AssistantCardResultDto)
+  cards?: AssistantCardResultDto[];
 }
 
 export class AssistantFeedbackDto {

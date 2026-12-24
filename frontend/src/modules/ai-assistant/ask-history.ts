@@ -1,3 +1,4 @@
+import type { AssistantActionState } from './actions';
 import type { AssistantTurn } from './api';
 
 /** Suhbat xabarining modelga kerak qismi (do'kondagi xabar shu shaklga mos). */
@@ -7,6 +8,7 @@ type Turn = {
   isError?: boolean;
   stopped?: boolean;
   links?: Array<{ label: string }>;
+  actions?: Array<{ state?: AssistantActionState; note?: string }>;
 };
 
 /**
@@ -32,6 +34,17 @@ export function historyOf(messages: Turn[]): AssistantTurn[] {
         // Javobda tilga olingan buyurtma/mijozlar — «ularga…» savoli uchun.
         ...(m.links?.length
           ? { refs: m.links.slice(0, 10).map((l) => l.label.slice(0, 60)) }
+          : {}),
+        // Tugma bosilgani faqat ekranda ko'rinardi: «buyurtma yaratildimi?»
+        // desa AI «hali tasdiqlanmagan» deb o'ylardi (owner, 2026-12-25).
+        ...(m.actions?.length
+          ? {
+              cards: m.actions.slice(0, 5).map((a) => ({
+                // «Bajarilmoqda» — natija hali noma'lum.
+                state: !a.state || a.state === 'running' ? ('pending' as const) : a.state,
+                ...(a.note ? { text: a.note.slice(0, 300) } : {}),
+              })),
+            }
           : {}),
       }))
   );
