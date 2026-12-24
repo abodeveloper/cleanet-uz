@@ -25,7 +25,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { PROMO_CODE_PATTERN } from '../promotions/dto/promotions.dto';
 import { normalizePromoCode } from '../promotions/promotion-rules';
-import { PromotionsService } from '../promotions/promotions.service';
+import { PromotionsService, type PromoOffer } from '../promotions/promotions.service';
 import {
   REFERRAL_START_PREFIX,
   activeReferralProgram,
@@ -225,7 +225,7 @@ export type CustomerAppPromoView = {
   minOrderAmount: string | null;
 };
 
-function promoView(p: Promotion): CustomerAppPromoView {
+function promoView(p: PromoOffer): CustomerAppPromoView {
   return {
     code: p.code,
     rewardType: p.rewardType,

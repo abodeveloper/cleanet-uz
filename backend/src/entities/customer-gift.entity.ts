@@ -20,6 +20,10 @@ export interface GiftNotified {
  */
 @Entity('customer_gifts')
 @Index('IDX_customer_gifts_customer', ['companyId', 'customerId', 'createdAt'])
+@Index('UQ_customer_gifts_company_code', ['companyId', 'code'], {
+  unique: true,
+  where: '"code" IS NOT NULL',
+})
 export class CustomerGift extends BaseTenantEntity {
   @Column({ name: 'customer_id', type: 'uuid' })
   customerId: string;
@@ -33,6 +37,16 @@ export class CustomerGift extends BaseTenantEntity {
   @Column({ type: 'varchar', length: 16, default: 'discount' })
   kind: 'discount' | 'bonus';
 
+  /**
+   * SHAXSIY PROMOKOD (rahbar 2026-12-24): chegirma o'zi qo'llanmaydi — mijoz
+   * kodni xohlagan buyurtmasida yozadi yoki operatorga aytadi. Faqat shu
+   * mijozga, bir marta. Bo'sh — oddiy sovg'a, keyingi buyurtmaga o'zi tushadi.
+   * `promotions` qatori EMAS: u yerda aksiyalar ro'yxati va hisoboti bor,
+   * bitta odamning kodi ularni to'ldirib yuborardi.
+   */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  code: string | null;
+
   @Column({ name: 'bonus_lot_id', type: 'uuid', nullable: true })
   bonusLotId: string | null;
 
@@ -45,8 +59,9 @@ export class CustomerGift extends BaseTenantEntity {
   @Column({ name: 'reward_value', type: 'decimal', precision: 12, scale: 2 })
   rewardValue: string;
 
-  @Column({ name: 'expires_at', type: 'timestamptz' })
-  expiresAt: Date;
+  /** Bo'sh — muddatsiz. */
+  @Column({ name: 'expires_at', type: 'timestamptz', nullable: true })
+  expiresAt: Date | null;
 
   /** Qaysi buyurtma sabab bo'lgan (ixtiyoriy). */
   @Column({ name: 'order_id', type: 'uuid', nullable: true })

@@ -432,6 +432,11 @@ export function useRenderNotification() {
       params.gift =
         data.giftKind === 'bonus'
           ? t('notif.fmt.gift.bonus', { value: formatNumber(String(v)) })
+          : typeof data.giftCode === 'string'
+            ? t('notif.fmt.gift.code', {
+                code: data.giftCode,
+                value: data.giftRewardType === 'percent' ? `${v}%` : t('notif.fmt.money', { amount: formatNumber(String(v)) }),
+              })
           : data.giftRewardType === 'percent'
             ? t('notif.fmt.gift.percent', { value: v })
             : t('notif.fmt.gift.amount', { value: formatNumber(String(v)) });

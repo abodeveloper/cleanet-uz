@@ -1829,7 +1829,7 @@ export class OrdersService {
 
     await this.dataSource.transaction(async (manager) => {
       const before = order.totalAmount;
-      const promotionId = await this.attachPromoOrThrow(manager, {
+      const target = await this.attachPromoOrThrow(manager, {
         companyId,
         orderId,
         code,
@@ -1850,7 +1850,7 @@ export class OrdersService {
               promoCode: { from: null, to: normalizePromoCode(code) },
               totalAmount: { from: before, to: updated.totalAmount },
             },
-            promotionId,
+            ...target,
             note: null,
           },
         },
@@ -2076,7 +2076,7 @@ export class OrdersService {
       code: string;
       actorId: string;
     },
-  ): Promise<string> {
+  ): Promise<{ promotionId: string | null; giftId: string | null }> {
     const result = await this.promotions.attachByCode(manager, {
       ...input,
       source: 'operator',
@@ -2088,7 +2088,7 @@ export class OrdersService {
         reason: result.reason,
       });
     }
-    return result.promotionId;
+    return { promotionId: result.promotionId, giftId: result.giftId };
   }
 
   /**

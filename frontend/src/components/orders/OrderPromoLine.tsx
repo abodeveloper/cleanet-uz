@@ -24,7 +24,9 @@ export function OrderPromoLine({
   const applied = p.appliedAmount > 0.009;
   const reward = promotionRewardText(p, t, formatMoney);
   const label = p.gift
-    ? t('orderDetail.promo.giftLine', { reward })
+    ? p.code
+      ? t('orderDetail.promo.giftCodeLine', { code: p.code, reward })
+      : t('orderDetail.promo.giftLine', { reward })
     : p.code
       ? t('orderDetail.promo.lineCode', { name: p.name, code: p.code, reward })
       : t('orderDetail.promo.line', { name: p.name, reward });

@@ -14,6 +14,7 @@ import {
   loadOrderPromoRows,
   toPromoRule,
 } from '../promotions/order-promo-rule';
+import { PromotionsService } from '../promotions/promotions.service';
 import { BonusService } from './bonus.service';
 import { CustomerGiftsService } from './customer-gifts.service';
 import { customerQrCode, QR_STEP_MS } from './customer-qr';
@@ -276,6 +277,170 @@ describe('mijozga sovg‘a (Postgres)', () => {
     const second = deliver.mock.calls[1][2][0].text as string;
     expect(second).toContain('Balans');
     expect(second).toContain('Qolgani keyingi buyurtmada');
+  });
+
+  describe('shaxsiy promokod', () => {
+    const promo = new PromotionsService();
+    const enter = (o: Order, code: string) =>
+      ds.transaction((m) =>
+        promo.attachByCode(m, {
+          companyId: COMPANY,
+          orderId: o.id,
+          code,
+          source: 'operator',
+          actorId: null,
+        }),
+      );
+    const check = (customerId: string | null, code: string) =>
+      promo.checkCodeForCustomer(ds.manager, {
+        companyId: COMPANY,
+        customerId,
+        code,
+      });
+    const giveCode = async (customerId: string, extra = {}) => {
+      const { code } = await gifts.suggestCode(customerId, {
+        rewardType: 'percent',
+        value: 20,
+      });
+      await gifts.give(
+        customerId,
+        {
+          kind: 'discount',
+          reason: 'loyal',
+          rewardType: 'percent',
+          value: 20,
+          code,
+          ...extra,
+        },
+        owner,
+      );
+      return code;
+    };
+
+    it('o‘zi qo‘llanmaydi; egasi yozsa ishlaydi, bir marta; bekor bo‘lsa qaytadi', async () => {
+      const c = await customer();
+      const code = await giveCode(c.id);
+      const text = deliver.mock.calls[0][2][0].text as string;
+      expect(text).toContain(code);
+      expect(text).toContain('bir marta');
+      expect(text).not.toContain('o‘zi qo‘llanadi');
+
+      const o = await order(c.id);
+      expect(await attach(o)).toEqual([]);
+      expect(await check(c.id, code)).toMatchObject({
+        ok: true,
+        promotion: { code, rewardType: 'percent' },
+      });
+      expect(await enter(o, code.toLowerCase())).toMatchObject({
+        ok: true,
+        promotionId: null,
+      });
+      const [row] = await loadOrderPromoRows(ds.manager, o.id);
+      expect(toPromoRule(row)).toMatchObject({ rewardValue: 20 });
+      expect((await gifts.view(c.id)).gifts[0]).toMatchObject({
+        code,
+        status: 'in_order',
+      });
+      expect(await enter(o, code)).toEqual({
+        ok: false,
+        reason: 'already_applied',
+      });
+      const o2 = await order(c.id);
+      expect(await enter(o2, code)).toEqual({
+        ok: false,
+        reason: 'customer_limit',
+      });
+      await ds
+        .getRepository(Order)
+        .update({ id: o.id }, { status: 'cancelled' } as Partial<Order>);
+      expect(await enter(o2, code)).toMatchObject({ ok: true });
+      // Buyurtmadan olib tashlansa — mijozda qoladi va o'sha joyga qayta yoziladi.
+      const [mine] = (await gifts.view(c.id)).gifts;
+      await promo.remove(ds.manager, {
+        companyId: COMPANY,
+        orderId: o2.id,
+        actorId: OWNER,
+        giftId: mine.id,
+      });
+      expect((await gifts.view(c.id)).gifts[0].status).toBe('waiting');
+      expect(await enter(o2, code)).toMatchObject({ ok: true });
+    });
+
+    it('birovga ishlamaydi: xodimga sababi, mijozga «topilmadi»', async () => {
+      const a = await customer();
+      const b = await customer();
+      const code = await giveCode(a.id);
+      expect(await enter(await order(b.id), code)).toEqual({
+        ok: false,
+        reason: 'other_customer',
+      });
+      for (const who of [b.id, null]) {
+        expect(await check(who, code)).toEqual({
+          ok: false,
+          reason: 'not_found',
+        });
+      }
+    });
+
+    it('muddatsiz, muddati o‘tgan va qaytarib olingan kod', async () => {
+      const c = await customer();
+      const forever = await giveCode(c.id, { noExpiry: true });
+      const [g] = (await gifts.view(c.id)).gifts;
+      expect(g).toMatchObject({ expiresAt: null, status: 'waiting' });
+      expect(await check(c.id, forever)).toMatchObject({ ok: true });
+      await gifts.revoke(g.id, owner);
+      expect(await check(c.id, forever)).toEqual({
+        ok: false,
+        reason: 'inactive',
+      });
+      // Ikkinchi sovg'aning kodi boshqa — eskisi tarixda band.
+      const second = await giveCode(c.id);
+      expect(second).not.toBe(forever);
+      await ds.query(
+        `UPDATE customer_gifts SET expires_at = now() - interval '1 day' WHERE code = $1`,
+        [second],
+      );
+      expect(await check(c.id, second)).toEqual({
+        ok: false,
+        reason: 'expired',
+      });
+      await expect(
+        gifts.give(
+          c.id,
+          { kind: 'discount', reason: 'loyal', value: 20, code: second },
+          owner,
+        ),
+      ).rejects.toThrow('band');
+    });
+
+    it('o‘zi qo‘llanadigan sovg‘a bilan birga: ikkalasi nomzod, muddatsizi oxirida', async () => {
+      const c = await customer();
+      const code = await giveCode(c.id);
+      const auto = (extra: object) =>
+        gifts.give(
+          c.id,
+          {
+            kind: 'discount',
+            reason: 'late',
+            rewardType: 'percent',
+            value: 10,
+            ...extra,
+          },
+          owner,
+        );
+      await auto({ noExpiry: true });
+      await auto({ validMonths: 1 });
+      const list = await availableGifts(ds.manager, COMPANY, c.id);
+      expect(list.map((x) => x.expiresAt === null)).toEqual([false, true]);
+      expect(
+        await availableGifts(ds.manager, COMPANY, c.id, 'all'),
+      ).toHaveLength(3);
+      const o = await order(c.id);
+      expect(await enter(o, code)).toMatchObject({ ok: true });
+      expect(await attach(o)).toEqual(['gift']);
+      expect(await attach(o)).toEqual([]);
+      expect(await loadOrderPromoRows(ds.manager, o.id)).toHaveLength(2);
+    });
   });
 
   it('qaytarib olish: buyurtmada turgan bo‘lsa yo‘q; bo‘lmasa — keyingi buyurtmaga tushmaydi', async () => {

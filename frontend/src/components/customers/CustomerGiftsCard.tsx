@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BellOff, Check, Gift, Receipt, Smartphone, TicketPercent, Undo2, Users, type LucideIcon } from 'lucide-react';
-import { BONUS_LOOK, GIFT_REASON_ICON } from '@/components/bonus/bonus-look';
+import { BellOff, Check, Copy, Gift, Receipt, Smartphone, TicketPercent, Undo2, Users, type LucideIcon } from 'lucide-react';
+import { BONUS_LOOK, GIFT_REASON_ICON, giftLook } from '@/components/bonus/bonus-look';
 import { GiveGiftDialog } from '@/components/bonus/GiveGiftDialog';
 import { ConfirmDialog } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
   giftTitle,
+  giftUntilText,
   useCustomerBonus,
   useRevokeGift,
   type CustomerBonus,
@@ -99,7 +100,7 @@ export function CustomerGiftsCard({
             {pending.map((g) => (
               // Telefonda tugma matn OSTIDA: yonida qolsa sovg'a nomi to'rt qatorga bo'linardi.
               <li key={g.id} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 py-2.5 sm:flex-nowrap">
-                <RowIcon {...BONUS_LOOK.discount} />
+                <RowIcon {...BONUS_LOOK[giftLook(g)]} />
                 <div className="min-w-0 flex-1 basis-[calc(100%-2.75rem)] sm:basis-0">
                   <p className="text-sm">
                     {giftTitle(g, t, formatMoney)}
@@ -109,7 +110,7 @@ export function CustomerGiftsCard({
                     {joinSentences([
                       g.forOrderNumber ? t(`${K}.forOrder`, { number: g.forOrderNumber }) : null,
                       [g.givenByName, formatDate(g.createdAt)].filter(Boolean).join(', '),
-                      t(`${K}.until`, { date: formatDate(g.expiresAt) }),
+                      g.expiresAt ? giftUntilText(g.expiresAt, t, formatDate) : t(`${K}.dialog.terms.0`),
                     ])}
                   </p>
                   {g.status === 'in_order' && g.usedOrderNumber ? (
@@ -120,11 +121,12 @@ export function CustomerGiftsCard({
                   {g.note ? <p className="text-xs text-muted-foreground">{t(`${K}.noteShort`, { note: g.note })}</p> : null}
                   <Notified notified={g.notified} />
                 </div>
+                {g.code && g.status === 'waiting' ? <CopyCode code={g.code} /> : null}
                 {canGive && g.status === 'waiting' ? (
                   <Button
                     variant="outline"
                     size="sm"
-                    className="max-sm:ml-11"
+                    className={cn(!g.code && 'max-sm:ml-11')}
                     onClick={() => setTaking(g)}
                   >
                     <Undo2 className="size-4" />
@@ -254,7 +256,7 @@ function historyRows(d: CustomerBonus, t: TFn, formatDate: (v: string) => string
       .map((g) => ({
         key: `g${g.id}`,
         at: g.createdAt,
-        ...BONUS_LOOK[g.kind === 'bonus' ? 'manual' : 'discount'],
+        ...BONUS_LOOK[giftLook(g)],
         title: giftTitle(g, t, formatMoney),
         reason: g.reason,
         sub: joinSentences([
@@ -291,6 +293,27 @@ function RowIcon({ icon: Icon, tile }: { icon: LucideIcon; tile: string }) {
     <span className={cn('mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg', tile)}>
       <Icon className="size-4" aria-hidden />
     </span>
+  );
+}
+
+/** Mijoz kodni yo'qotsa xodim qayta aytadi yoki yuboradi. */
+function CopyCode({ code }: { code: string }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="max-sm:ml-11"
+      onClick={() => {
+        navigator.clipboard.writeText(code).then(
+          () => appToast.success('promotions.delivery.copied'),
+          () => appToast.error(t('promotions.delivery.copyFailed')),
+        );
+      }}
+    >
+      <Copy className="size-4" />
+      {t('promotions.delivery.copy')}
+    </Button>
   );
 }
 

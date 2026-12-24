@@ -21,7 +21,7 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
   // Kod va kanal bonusi ikkalasi bo'lishi mumkin — har biri o'z qatorida.
   // Kod — bitta: kod qatori bo'lsa maydon yashiriladi (server ham rad etadi).
   const rows = [...(order.promotion ? [order.promotion] : []), ...(order.otherPromotions ?? [])];
-  const hasCode = rows.some((p) => p.kind === 'code');
+  const hasCode = rows.some((p) => p.kind === 'code' || (p.gift && p.code));
 
   const submit = () => {
     const value = code.trim();
@@ -50,7 +50,7 @@ export function OrderPromoCodeBox({ order }: { order: OrderDetail }) {
           <span className="flex min-w-0 items-center gap-2">
             <TicketPercent className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">
-              {current.gift ? t('orderDetail.promo.giftName') : current.name}
+              {current.gift ? t(`orderDetail.promo.${current.code ? 'giftCodeName' : 'giftName'}`) : current.name}
               {current.code ? (
                 <span className="ml-1.5 text-xs font-medium tracking-wide text-muted-foreground">{current.code}</span>
               ) : null}

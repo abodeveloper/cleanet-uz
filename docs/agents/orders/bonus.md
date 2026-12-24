@@ -1,7 +1,7 @@
 # Customer bonus: balance, cashback, gifts
 
 Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusPage.tsx`, `frontend/src/pages/promotions/BonusRulesPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/bonus/GiveGiftDialog.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
-Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`, `backend/src/modules/bonus/customer-qr.spec.ts`
+Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/gift-code.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`, `backend/src/modules/bonus/customer-qr.spec.ts`
 Last verified: 2026-12-24
 
 UI terms: «Bonus» = a customer's so'm balance (`BonusLot` rows); «Bonus dasturi» =
@@ -105,7 +105,7 @@ damaged) and staff soften it with something for the NEXT order. Mockup approved
 («quravering»).
 
 - Two kinds (`CustomerGift.kind`): `discount` — a one-off percent or amount off the
-  next order, valid 2 weeks / 1 month / 3 months; `bonus` — so'm onto the balance
+  next order (or a personal promo code, below); `bonus` — so'm onto the balance
   (only when the program is on; the lot is a normal `manual` lot, the gift row is
   only the «who / why» trace — a lot note is shown to the customer, the internal
   reason is not).
@@ -117,6 +117,24 @@ damaged) and staff soften it with something for the NEXT order. Mockup approved
   the larger wins (`pickPromoCandidate`); bonus still applies on top; a split
   freezes its share like a promo; staff pay base stays pre-promo. Rejected: a
   separate order column — «larger wins» and split logic would live twice.
+- **Term: 1, 3, 6 months, 1 year or no end date; 6 months is preset** (owner 2026-12-24:
+  «nega muddatsiz yo'q?»). Carpets are washed 1–2 times a year, so the old 1–3 months
+  burned before the next order. Calendar months (`giftExpiresAt`, mirrored by `giftUntil`
+  in the web). No end date = `expires_at` NULL. Rejected as the preset: no end date —
+  promises pile up and nothing brings the customer back.
+- **Personal promo code** (owner 2026-12-24, picked from three): a `discount` with
+  `customer_gifts.code`. It is NOT applied by itself: the customer types it on the order they
+  choose (Kabinet, bot) or tells the operator. Works only for that customer, once.
+  - One door: `PromotionsService.attachByCode` / `checkCodeForCustomer` look in `promotions`
+    first, then `findGiftByCode`; rules in `giftCodeRejection`. A wrong customer sees
+    «topilmadi», staff see `other_customer`.
+  - The text is name + discount (`giftCodeCandidates`: DILNOZA20, DILNOZA20MING), shown in the
+    dialog BEFORE giving and sent back, so the message carries the same code. Codes are unique
+    across promotions and gifts (`takenCodes`, `assertCodeFree`).
+  - One typed code per order; an automatic gift may sit next to it, the larger wins.
+  - Kabinet shows the code with a copy button and offers it in the order form.
+  - Rejected: a `promotions` row per customer (fills the promotions list and reports), a code
+    anyone can use (leaks to strangers), random letters (hard to say on the phone).
 - «Used» comes from order state (`GIFT_USED_SQL`, same rule as promo limits): a
   cancelled order, a removed row or a losing candidate gives the gift back. Staff
   removing it from an order keeps it for the next one. An unused discount can be

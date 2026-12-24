@@ -1357,6 +1357,7 @@ export const CUSTOMER_COPY = {
   promoRejectedReason: (reason: PromotionRejection) => {
     switch (reason) {
       case 'not_found':
+      case 'other_customer':
         return L('Bunday promokod topilmadi.', 'Такой промокод не найден.');
       case 'not_started':
         return L('Bu promokod hali boshlanmagan.', 'Этот промокод ещё не действует.');

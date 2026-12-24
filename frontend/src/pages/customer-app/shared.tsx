@@ -177,6 +177,16 @@ export function dayLabel(iso: string, locale: CustomerAppLocale): string {
   return `${d.getUTCDate()}-${(locale === 'uz-cyrl' ? UZ_CYRL_MONTHS : UZ_MONTHS)[d.getUTCMonth()]}`;
 }
 
+/** Uzoq sana: boshqa yil bo'lsa yili bilan — 12 oylik bonus «24-dekabr» deb bugunga o'xshab qolmasin. */
+export function farDayLabel(iso: string, locale: CustomerAppLocale, now = Date.now()): string {
+  const year = (ms: number) => new Date(ms + 5 * 3_600_000).getUTCFullYear();
+  const y = year(Date.parse(iso));
+  const day = dayLabel(iso, locale);
+  if (y === year(now)) return day;
+  if (locale === 'ru' || locale === 'en') return `${day} ${y}`;
+  return locale === 'uz-cyrl' ? `${y}-йил ${day}` : `${y}-yil ${day}`;
+}
+
 /** «19-noyabr, 14:05» — sana va Toshkent soati. */
 export function dateTimeLabel(iso: string, locale: CustomerAppLocale): string {
   const d = new Date(new Date(iso).getTime() + 5 * 3_600_000);

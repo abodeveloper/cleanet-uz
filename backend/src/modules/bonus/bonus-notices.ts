@@ -66,12 +66,20 @@ function outbound(
   };
 }
 
-const until = (d: Date, lang: Lang) => {
+const until = (d: Date | null, lang: Lang) => {
+  if (!d) return lang === 'uz' ? 'muddatsiz' : 'бессрочно';
   const day = formatBusinessDay(d) ?? '—';
-  return lang === 'uz' ? `${day} gacha` : `до ${day}`;
+  // Yil faqat boshqa yilda aytiladi: 12 oylik bonus «24-dekabr gacha» deb
+  // borardi va berilgan kuniyoq «bugun tugaydi»ga o'xshardi (2026-12-24).
+  const year = (x: Date) =>
+    new Date(x.getTime() + 5 * 3600_000).getUTCFullYear();
+  const y = year(d) === year(new Date()) ? null : year(d);
+  return lang === 'uz'
+    ? `${y ? `${y}-yil ` : ''}${day} gacha`
+    : `до ${day}${y ? ` ${y} года` : ''}`;
 };
 
-/** Keyingi buyurtmaga chegirma berildi. */
+/** Keyingi buyurtmaga chegirma yoki shaxsiy promokod berildi. */
 export function giftDiscountNotice(input: {
   companyName: string | null;
   customer: NoticeCustomer;
@@ -80,7 +88,9 @@ export function giftDiscountNotice(input: {
     reason: GiftReason;
     rewardType: 'percent' | 'amount';
     rewardValue: number;
-    expiresAt: Date;
+    /** Shaxsiy promokod — chegirma o'zi qo'llanmaydi. */
+    code: string | null;
+    expiresAt: Date | null;
   };
 }): RoutedOutbound {
   const g = input.gift;
@@ -93,6 +103,21 @@ export function giftDiscountNotice(input: {
         g.rewardType === 'percent'
           ? `${g.rewardValue}%`
           : formatSom(g.rewardValue);
+      const L = (uz: string, ru: string) => (lang === 'uz' ? uz : ru);
+      if (g.code) {
+        return {
+          title: giftHeadline(g.reason, lang),
+          facts: [
+            [L('Promokodingiz', 'Ваш промокод'), g.code],
+            [L('Chegirma', 'Скидка'), value],
+            [L('Amal qiladi', 'Действует'), until(g.expiresAt, lang)],
+          ],
+          note: L(
+            'Xohlagan buyurtmangizda kodni yozing yoki operatorga ayting. Faqat siz uchun, bir marta.',
+            'Введите код в любом заказе или назовите оператору. Только для вас, один раз.',
+          ),
+        };
+      }
       return {
         title: giftHeadline(g.reason, lang),
         facts:

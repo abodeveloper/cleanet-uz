@@ -19,6 +19,8 @@ export type PromotionRejection =
   | 'limit_reached'
   | 'customer_limit'
   | 'not_new_customer'
+  /** Shaxsiy promokod boshqa mijozniki. */
+  | 'other_customer'
   | 'order_closed'
   | 'already_applied';
 

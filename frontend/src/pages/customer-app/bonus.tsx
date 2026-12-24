@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
-import { Cake, ChevronRight, Coins, Gift, HandCoins, QrCode, Receipt, TicketPercent, Users } from 'lucide-react';
+import { Cake, Check, ChevronRight, Coins, Copy, Gift, HandCoins, QrCode, Receipt, TicketPercent, Users } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppBonus, type CustomerAppGift } from '@/modules/customer-app';
-import { Retry, dayLabel, haptic, money, useApp, useBackButton, type T } from './shared';
+import { Retry, dayLabel, farDayLabel, haptic, money, useApp, useBackButton, type T } from './shared';
+import { useBonusQuery } from './use-bonus';
 import { BottomSheet, Divider, Hero, IconBadge, Reveal, Row, ScreenSkeleton, SheetHeader, type IconTone } from './ui';
 
 type Bonus = Extract<CustomerAppBonus, { available: number }>;
@@ -30,13 +32,13 @@ export function BonusSection() {
   if (!data) return null;
   // Xodim bergan chegirma — bonus dasturi o'chiq bo'lsa ham ko'rinadi.
   const gifts = data.gifts?.length ? <GiftCards gifts={data.gifts} /> : null;
-  if (!data.program) return gifts;
+  if (!data.program) return gifts ? <div className="space-y-3">{gifts}</div> : null;
   const b = data as Bonus;
   const sub = b.nextExpiry
-    ? t('customerApp.bonus.expires', { amount: money(t, b.nextExpiry.amount), date: dayLabel(b.nextExpiry.at, locale) })
+    ? t('customerApp.bonus.expires', { amount: money(t, b.nextExpiry.amount), date: farDayLabel(b.nextExpiry.at, locale) })
     : t('customerApp.bonus.cap', { percent: b.program.maxPayPercent });
   return (
-    <>
+    <div className="space-y-3">
       {gifts}
       <div className="flex w-full items-stretch gap-2 rounded-[16px] bg-(--card) p-2 shadow-(--shadow)">
         <button
@@ -64,7 +66,7 @@ export function BonusSection() {
         </button>
         <QrButton compact available={b.available} />
       </div>
-    </>
+    </div>
   );
 }
 
@@ -112,6 +114,8 @@ function QrButton({ available, compact = false }: { available: number; compact?:
 /**
  * «Sizga sovg'a» — xodim bergan chegirma (masalan, noqulaylik uchun uzr).
  * Sabab mijozga aytilmaydi; faqat nima, qachongacha va «o'zi qo'llanadi».
+ * Shaxsiy promokodda — kodning o'zi va nusxalash: xabarni yo'qotgan mijoz
+ * kodni shu yerdan topadi.
  */
 function GiftCards({ gifts }: { gifts: CustomerAppGift[] }) {
   const { t, locale } = useApp();
@@ -121,19 +125,50 @@ function GiftCards({ gifts }: { gifts: CustomerAppGift[] }) {
         <div key={g.id} className="flex w-full items-center gap-3 rounded-[16px] bg-(--card) p-4 shadow-(--shadow)">
           <IconBadge icon={TicketPercent} tone="green" size={44} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[12.5px] text-(--muted)">{t('customerApp.bonus.giftTitle')}</span>
-            <span className="block text-[20px] font-bold leading-tight tabular-nums" style={{ color: 'var(--success)' }}>
+            <span className="block text-[12.5px] text-(--muted)">
+              {t(`customerApp.bonus.${g.code ? 'giftCodeTitle' : 'giftTitle'}`)}
+            </span>
+            {g.code ? <span className="block break-all text-[19px] font-extrabold leading-tight tracking-wide">{g.code}</span> : null}
+            <span
+              className={cn('block font-bold leading-tight tabular-nums', g.code ? 'pt-0.5 text-[15px]' : 'text-[20px]')}
+              style={{ color: 'var(--success)' }}
+            >
               {g.rewardType === 'percent'
                 ? t('customerApp.bonus.giftPercent', { value: g.rewardValue })
                 : t('customerApp.bonus.giftAmount', { amount: money(t, g.rewardValue) })}
             </span>
-            <span className="block text-[12.5px]" style={{ color: 'var(--warning)' }}>
-              {t('customerApp.bonus.giftUntil', { date: dayLabel(g.expiresAt, locale) })}
+            <span className="block pt-0.5 text-[12.5px] leading-snug text-(--muted)">
+              {t(`customerApp.bonus.${g.code ? (g.expiresAt ? 'codeUntil' : 'codeForever') : g.expiresAt ? 'giftUntil' : 'giftForever'}`, {
+                date: g.expiresAt ? farDayLabel(g.expiresAt, locale) : '',
+              })}
             </span>
           </span>
+          {g.code ? <CopyCode code={g.code} /> : null}
         </div>
       ))}
     </>
+  );
+}
+
+function CopyCode({ code }: { code: string }) {
+  const { t, webApp } = useApp();
+  const [done, setDone] = useState(false);
+  const Icon = done ? Check : Copy;
+  return (
+    <button
+      type="button"
+      aria-label={t(`customerApp.bonus.${done ? 'codeCopied' : 'codeCopy'}`)}
+      className="ca-press grid size-11 shrink-0 place-items-center rounded-[12px] bg-(--card-2) text-(--muted)"
+      onClick={() => {
+        haptic(webApp, 'tap');
+        void navigator.clipboard?.writeText(code).then(
+          () => setDone(true),
+          () => undefined,
+        );
+      }}
+    >
+      <Icon className="size-5" style={done ? { color: 'var(--success)' } : undefined} />
+    </button>
   );
 }
 
@@ -161,10 +196,6 @@ export function BonusRow() {
       />
     </>
   );
-}
-
-function useBonusQuery() {
-  return useQuery({ queryKey: ['customer-app', 'bonus'], queryFn: customerAppApi.bonus, staleTime: 60_000 });
 }
 
 /**
@@ -196,7 +227,7 @@ export function BonusScreen() {
               </p>
               {b.nextExpiry ? (
                 <p className="text-[13px]" style={{ color: 'var(--warning)' }}>
-                  {t('customerApp.bonus.expires', { amount: money(t, b.nextExpiry.amount), date: dayLabel(b.nextExpiry.at, locale) })}
+                  {t('customerApp.bonus.expires', { amount: money(t, b.nextExpiry.amount), date: farDayLabel(b.nextExpiry.at, locale) })}
                 </p>
               ) : null}
               <p className="pt-2 text-[13px] leading-snug text-(--muted)">

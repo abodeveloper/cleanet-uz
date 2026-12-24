@@ -126,8 +126,7 @@ export async function freezePromoForSplit(
       Number(parent.subtotalAmount) || 0,
       rows,
       orderDiscountBase(parent),
-    )?.row ??
-    rows[0];
+    )?.row ?? rows[0];
   const losers = rows.filter((r) => r.id !== winner.id).map((r) => r.id);
   if (losers.length) {
     await repo.update({ id: In(losers) }, { removedAt: new Date() });
@@ -289,7 +288,8 @@ export async function loadOrderPromoViews(
       return {
         promotionId: null,
         name: '',
-        code: null,
+        /** Shaxsiy promokod; o'zi qo'llanadigan sovg'ada bo'sh. */
+        code: g.code,
         kind: 'gift',
         // Bo'lingan buyurtmada ulush qotirilgan — summa bo'lib ko'rinadi.
         rewardType: row.fixedAmount ? 'amount' : g.rewardType,
