@@ -54,7 +54,18 @@ function parse(message: string): CustomerMessageRequest | null {
     return null;
   }
   // «№ 6 ga izoh yoz», «savatga yoz» — mijozga xabar emas.
-  if (/izoh|eslat|kassa|xodim|hamma/i.test(head) || /^izoh/i.test(text)) {
+  // «№ 5 manziliga … deb yozib qo'y» — buyurtma maydoni, odam emas.
+  if (
+    /(?<!\p{L})(manzil|adres|telefon|raqam|nomer|ism|vaqt|muddat|narx|summa|sana|savat|qog)\p{L}*$/iu.test(
+      head,
+    )
+  ) {
+    return null;
+  }
+  if (
+    /izoh|eslat|kassa|xodim|ishchi|hamma|barcha/i.test(head) ||
+    /^izoh/i.test(text)
+  ) {
     return null;
   }
   const orderRef = extractOrderRef(head);

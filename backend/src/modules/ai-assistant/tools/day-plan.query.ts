@@ -20,6 +20,7 @@ export type PlanRow = {
   customer: string | null;
   address: string | null;
   staff: string | null;
+  staff_id: string | null;
 };
 
 const leg = (o: {
@@ -34,7 +35,7 @@ const leg = (o: {
   SELECT o.id, o.order_number, '${o.leg}' AS leg, ${o.at} AS at,
          ${o.end} AS window_end, ${o.kind} AS window_kind, ${o.done} AS done,
          c.full_name AS customer, COALESCE(o.service_address, c.address) AS address,
-         u.full_name AS staff
+         u.full_name AS staff, u.id AS staff_id
     FROM orders o
     LEFT JOIN customers c ON c.id = o.customer_id
     LEFT JOIN users u ON u.id = ${o.staff}

@@ -38,6 +38,11 @@ import {
 import { LEG_UZ, parseReschedule, type OrderLeg } from './schedule-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import { isCustomerMessage } from './customer-message-rules';
+import {
+  GROUP_UZ,
+  parseStaffBroadcast,
+  type StaffGroup,
+} from './staff-broadcast-rules';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import {
   parseMetricWatch,
@@ -70,6 +75,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'remind_me',
   'message_staff',
   'message_customer',
+  'message_group',
   'tell_office',
   'watch_metric',
   'stop_metric_watch',
@@ -159,6 +165,8 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.DRIVER,
     UserRole.ON_SITE_WASHER,
   ],
+  // Hamma xodimga yoki bir lavozimga birdan.
+  message_group: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Muammoni idoraga aytish — hamma xodim (rahbarning o'zidan boshqa): dala
   // xodimi hamkasbiga yoza olmaydi, lekin idora doim bilishi kerak.
   tell_office: Object.values(UserRole).filter(
@@ -307,6 +315,7 @@ export function isActionRequest(message: string): boolean {
     parseApproval(message) !== null ||
     parseMetricWatch(message) !== null ||
     isCustomerMessage(message) ||
+    parseStaffBroadcast(message) !== null ||
     parseAbsence(message) !== null ||
     isLeadAssign(message) ||
     (parseLeadOutcome(message) !== null && !isQuestionLike(message)) ||
@@ -473,6 +482,14 @@ export type MessageCustomerParams = {
   text: string;
   orderId?: string;
   orderNumber?: number;
+};
+
+export type MessageGroupParams = {
+  jti: string;
+  group: StaffGroup;
+  /** Karta chiqqan paytdagi son; oluvchilar bosilganda qayta olinadi. */
+  count: number;
+  text: string;
 };
 
 export type MessageStaffParams = {
@@ -718,6 +735,12 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'message_group';
+      params: MessageGroupParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'tell_office';
       params: TellOfficeParams;
       expiresAt: string;
@@ -834,6 +857,7 @@ export type AssistantActionResult =
     }
   | { ok: true; type: 'message_staff'; staffName: string }
   | { ok: true; type: 'message_customer'; name: string }
+  | { ok: true; type: 'message_group'; group: StaffGroup; count: number }
   | { ok: true; type: 'tell_office'; names: string[] }
   | {
       ok: true;
@@ -965,6 +989,8 @@ export function describeResultUz(r: AssistantActionResult): string {
       return r.moved
         ? `Eslatma surildi — ${tashkentWhen(r.dueAt)}`
         : `${r.report ? `Hisobot «${REPORT_UZ[r.report]}»` : r.forName ? `${r.forName} uchun eslatma` : 'Eslatma'} qo‘yildi — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, birinchisi ` : ''}${tashkentWhen(r.dueAt)}`;
+    case 'message_group':
+      return `Xabar yuborildi: ${GROUP_UZ[r.group]}, ${r.count} kishi`;
     case 'message_customer':
       return `Mijozga yuborildi: ${r.name}`;
     case 'message_staff':
@@ -1278,6 +1304,9 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   }
   if (a.type === 'tell_office') {
     return `Idoraga xabar (${a.params.names.join(', ')}): «${a.params.text}»`;
+  }
+  if (a.type === 'message_group') {
+    return `Ichki xabar: ${GROUP_UZ[a.params.group]}, ${a.params.count} kishi: «${a.params.text}»`;
   }
   if (a.type === 'message_customer') {
     const n = a.params.orderNumber;

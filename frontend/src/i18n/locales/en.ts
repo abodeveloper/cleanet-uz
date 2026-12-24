@@ -17850,6 +17850,21 @@ export const en: TranslationSchema = {
         who: 'The employee who asked for the report',
         when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
       },
+      assistant_report_yesterday_result: {
+        text: 'Report sent by AI: yesterday’s results',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_week_result: {
+        text: 'Report sent by AI: results for the last 7 days',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_month_result: {
+        text: 'Report sent by AI: results for last month',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
       assistant_report_plan_today: {
         text: 'Report sent by AI: plan for today',
         who: 'The employee who asked for the report',
@@ -18568,6 +18583,9 @@ export const en: TranslationSchema = {
     assistant_watch_paid: { title: 'Order № {{n}} is fully paid', body: 'Customer: {{customer}} · Your watch' },
     assistant_reminder: { title: 'Reminder: {{text}}', body: 'Order № {{n}} · Your reminder' },
     assistant_report_day_result: { title: 'Today: {{created}} new orders', body: 'Closed: {{closed}} · Revenue: {{revenueSum}} sum · Expenses: {{expenseSum}} sum' },
+    assistant_report_yesterday_result: { title: 'Yesterday’s results: {{created}} new orders', body: 'Closed: {{closed}} · Revenue: {{revenueSum}} sum · Expenses: {{expenseSum}} sum' },
+    assistant_report_week_result: { title: 'Results for the last 7 days: {{created}} new orders', body: 'Closed: {{closed}} · Revenue: {{revenueSum}} sum · Expenses: {{expenseSum}} sum' },
+    assistant_report_month_result: { title: 'Results for last month: {{created}} new orders', body: 'Closed: {{closed}} · Revenue: {{revenueSum}} sum · Expenses: {{expenseSum}} sum' },
     assistant_report_plan_today: { title: 'Plan for today: {{count}} addresses', body: 'Pickups: {{pickups}} · Deliveries: {{deliveries}} · On-site washes: {{visits}}' },
     assistant_report_plan_tomorrow: { title: 'Plan for tomorrow: {{count}} addresses', body: 'Pickups: {{pickups}} · Deliveries: {{deliveries}} · On-site washes: {{visits}}' },
     assistant_report_late_orders: { title: 'Late orders: {{count}}', body: 'First in line: {{numbers}}' },
@@ -18917,6 +18935,20 @@ export const en: TranslationSchema = {
         via: "It goes to the customer's Telegram from the company bot, with your name shown",
         done: "Sent to the customer: {{name}}. The reply appears in the inbox",
       },
+      messageGroup: {
+        title: 'Message: {{name}}, {{count}} people',
+        done: 'Message sent: {{name}}, {{count}} people',
+        who: {
+          all: 'all staff',
+          driver: 'drivers',
+          washer: 'washers',
+          packager: 'packers',
+          operator: 'operators',
+          cashier: 'cashiers',
+          manager: 'managers',
+          on_site_washer: 'on-site washers',
+        },
+      },
       messageStaff: {
         title: 'Send a message to {{name}}',
         done: 'Message sent to {{name}}',
@@ -19185,6 +19217,9 @@ export const en: TranslationSchema = {
       reportRow: 'Report: {{name}}',
       report: {
         day_result: 'Day result',
+        yesterday_result: 'Yesterday’s results',
+        week_result: 'Results for the last 7 days',
+        month_result: 'Results for last month',
         plan_today: 'Plan for today',
         plan_tomorrow: 'Plan for tomorrow',
         late_orders: 'Late orders',

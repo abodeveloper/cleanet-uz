@@ -15,6 +15,9 @@ import {
  */
 export const REPORT_KINDS = [
   'day_result',
+  'yesterday_result',
+  'week_result',
+  'month_result',
   'plan_today',
   'plan_tomorrow',
   'late_orders',
@@ -40,6 +43,9 @@ const FIELD = [
 /** Shu raqamni ekranda ham ko'radigan rollar; yuborishda QAYTA tekshiriladi. */
 export const REPORT_ROLES: Record<ReportKind, UserRole[]> = {
   day_result: [COMPANY_ADMIN, MANAGER],
+  yesterday_result: [COMPANY_ADMIN, MANAGER],
+  week_result: [COMPANY_ADMIN, MANAGER],
+  month_result: [COMPANY_ADMIN, MANAGER],
   plan_today: [COMPANY_ADMIN, MANAGER, OPERATOR],
   plan_tomorrow: [COMPANY_ADMIN, MANAGER, OPERATOR],
   late_orders: [COMPANY_ADMIN, MANAGER, OPERATOR],
@@ -55,6 +61,9 @@ export const REPORT_ROLES: Record<ReportKind, UserRole[]> = {
 
 export const REPORT_UZ: Record<ReportKind, string> = {
   day_result: 'kunlik natija',
+  yesterday_result: 'kechagi natija',
+  week_result: 'o‘tgan 7 kun natijasi',
+  month_result: 'o‘tgan oy natijasi',
   plan_today: 'bugungi reja',
   plan_tomorrow: 'ertangi reja',
   late_orders: 'kechikkan buyurtmalar',
@@ -106,6 +115,23 @@ const KIND_WORDS: Array<[RegExp, ReportKind]> = [
     'day_result',
   ],
 ];
+
+/**
+ * Natija QAYSI davrniki — yuborish paytidan. «Har dushanba ertalab hisobot»
+ * dushanba soat 9 dagi SHU kun natijasini, ya'ni deyarli nolni yuborardi
+ * (rol sinovi, 2026-12-25). Ertalab — kechagi, haftada bir — o'tgan 7 kun,
+ * oyda bir — o'tgan oy; kechqurungi kunlik — bugungi.
+ */
+function periodOf(
+  report: ReportKind | null,
+  repeat: ReminderRepeat | undefined,
+  time: string | undefined,
+): ReportKind | null {
+  if (report !== 'day_result') return report;
+  if (repeat === 'weekly') return 'week_result';
+  if (repeat === 'monthly') return 'month_result';
+  return repeat && time && time < '12:00' ? 'yesterday_result' : report;
+}
 
 const SEND =
   /(?<!\p{L})(yubor|jonat|tashla)|пришли|присыла|отправ|(?<!\p{L})send/u;
@@ -161,7 +187,7 @@ export function parseReportRequest(
   }
   return {
     ...at,
-    report,
+    report: periodOf(report, spoken.repeat ?? undefined, at.time),
     ...(spoken.repeat ? { repeat: spoken.repeat } : {}),
     ...(spoken.repeatDay ? { repeatDay: spoken.repeatDay } : {}),
   };

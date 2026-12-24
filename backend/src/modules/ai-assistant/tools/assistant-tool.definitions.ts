@@ -729,7 +729,14 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'BIR KUNNING REJASI: shu kunga kelishilgan olib kelish, yetkazish va joyiga borishlar — nechta, qaysi buyurtma, soati, ' +
       'haydovchisi, qaysi biri hali hech kimga berilmagan. params.workDate YYYY-MM-DD (bo‘sh — bugun; ERTANGI kun ham bo‘ladi). ' +
       '«Ertaga nechta yetkazish bor», «bugun kimga borish kerak», «dushanbaga nima reja» savollariga.',
-    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+    allowedRoles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      // Faqat O'ZINING rejasi (`dayPlan`).
+      UserRole.DRIVER,
+      UserRole.ON_SITE_WASHER,
+    ],
   },
   {
     name: 'cash_day',
