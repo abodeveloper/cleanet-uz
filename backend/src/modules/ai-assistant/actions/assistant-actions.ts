@@ -238,7 +238,7 @@ export const ACTION_TOKEN_TTL_SEC = 15 * 60;
 /** Shoshilinch qilish so‘rovi — buyurtma raqami bilan birga bo‘lsa model shart emas. */
 /** «#9 ni shoshilinchdan olib tashla», «shoshilinchlikni bekor qil». */
 export const URGENT_CLEAR_INTENT =
-  /shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|kerak emas|o[‘'`’]?chir)|(снять|убрать|отменить|сними|убери|отмени) срочн|срочност\S* (снять|убрать|отменить)|(unmark|remove) urgent/;
+  /endi shoshilinch emas|shoshilinch\S*.{0,25}(olib tashla|chiqar|bekor|yech|kerak emas|o[‘'`’]?chir)|(снять|убрать|отменить|сними|убери|отмени) срочн|срочност\S* (снять|убрать|отменить)|(unmark|remove) urgent/;
 
 /**
  * Faqat BUYRUQ («shoshilinch qil»), xabar emas: «qilgan», «qilingan» — savol.
@@ -246,7 +246,7 @@ export const URGENT_CLEAR_INTENT =
  * «buyurtma raqami aytilmagan» deb javob berilardi (2026-12-22).
  */
 export const URGENT_INTENT =
-  /shoshilinch(ga|ka)?\s+(qil(?!gan|ingan|in|di)|ol(?!gan|ingan|di)|o[‘'`’]?tkaz(?!il|gan)|utkaz(?!il|gan)|qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan)|aylantir(?!il|gan))|(сделай|сделать|отметь|пометь|поставь|переведи).{0,40}срочн|mark (it )?urgent|make .{0,20}urgent/;
+  /shoshilinch bo[‘'`’]?lsin|birinchi navbatga (qo[‘'`’]?y|ol)(?!il|gan|in)|shoshilinch(ga|ka)?\s+(qil(?!gan|ingan|in|di)|ol(?!gan|ingan|di)|o[‘'`’]?tkaz(?!il|gan)|utkaz(?!il|gan)|qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan)|aylantir(?!il|gan))|(сделай|сделать|отметь|пометь|поставь|переведи).{0,40}срочн|mark (it )?urgent|make .{0,20}urgent/;
 
 /** «… bo'lsa xabar ber» — kuzatuv so'rovi (raqam bilan birga bo'lsa model shart emas). */
 export const WATCH_INTENT =
@@ -254,7 +254,7 @@ export const WATCH_INTENT =
 
 /** Haydovchi biriktirish — raqam + niyat aniq bo‘lsa model shart emas. */
 export const ASSIGN_DRIVER_INTENT =
-  /biriktir(?!il|gan)|tayinla(?!n|gan)|haydovchi\S*\s+(\S+\s+){0,3}(qo[‘'`’]?y|ber|yubor)(ing|gin|ib ber)?(?![\p{L}‘'`’])|(yetkazish|olib kelish|olib ketish)\S*\s+(\S+\s+){0,2}\S+(ga|ka|qa)\s+(ber|topshir)(?!il|gan)|[#№]\s*\d+\s*(ni|buyurtmani)\s+(\S+\s+)?\S+(ga|ka|qa)\s+(ber|topshir)(?!il|gan)|assign(ing)? (a )?driver|назнач\S*.{0,30}водител/iu;
+  /biriktir(?!il|gan)|tayinla(?!n|gan)|haydovchi\S*\s+(\S+\s+){0,3}(qo[‘'`’]?y|ber|yubor)(ing|gin|ib ber)?(?![\p{L}‘'`’])|(yetkazish|olib kelish|olib ketish)\S*\s+(\S+\s+){0,2}\S+(ga|ka|qa)\s+(ber|topshir)(?!il|gan)|[#№]\s*\d+\s*(ni|buyurtmani)\s+(\S+\s+)?\S+(ga|ka|qa)\s+(ber|topshir)(?!il|gan)|[#№]\s*\d+\s*(ga|buyurtmaga)\s+(\S+\s+)?\S+\s+borsin|assign(ing)? (a )?driver|назнач\S*.{0,30}водител/iu;
 
 /**
  * Amal so‘ralgan savol. Faqat shunda taklif bosqichi ishlaydi: oddiy savolga
@@ -262,7 +262,7 @@ export const ASSIGN_DRIVER_INTENT =
  * Tekshirish — `isActionRequest` (kirillcha ham).
  */
 const ACTION_QUESTION =
-  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat(?!ma)|yodimga sol|xabar yubor(?!il|gan)|xabar yoz(?!il|gan)|yozib qo[‘'`’]?y|(ga|ka|qa) ayt(ib qo[‘'`’]?y)?(?![a-z])|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|qo[‘'`’]?ng[‘'`’]?iroq(ni|lar)? (qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan))|eslatma qo[‘'`’]?y(?!il|gan)|rejalashtir(?!il|gan)|запланируй|запланировать|schedule (a )?call|remind me/;
+  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat(?!ma)|(yodimga|esimga) sol|xabar yubor(?!il|gan)|xabar yoz(?!il|gan)|yozib yubor(?!il|gan)|yozib qo[‘'`’]?y|(ga|ka|qa) ayt(ib qo[‘'`’]?y)?(?![a-z])|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|qo[‘'`’]?ng[‘'`’]?iroq(ni|lar)? (qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan))|eslatma qo[‘'`’]?y(?!il|gan)|rejalashtir(?!il|gan)|запланируй|запланировать|schedule (a )?call|remind me/;
 
 /** «Qarzdorlarni menga ayt» — ma'lumot so'rovi, xodimga xabar emas. */
 const TELL_ME = /(menga|bizga)\s+ayt(ib)?\S*(\s+ber\S*)?/g;

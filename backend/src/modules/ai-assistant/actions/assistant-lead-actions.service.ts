@@ -8,6 +8,8 @@ import {
   ORDER_REQUEST_MAX_ATTEMPTS,
 } from '../../../entities/customer-order-request.entity';
 import { OrderRequestsService } from '../../order-requests/order-requests.service';
+import { extractUzPhone } from './action-text.util';
+import { peopleIn, wordsOf } from './people-in-text';
 import { UserRole } from '../../../common/enums';
 import { parseLeadAssign } from './staff-day-rules';
 import { AssistantActionUseService } from './assistant-action-use.service';
@@ -66,8 +68,16 @@ export class AssistantLeadActionsService {
       type: 'lead_outcome',
       params: LeadOutcomeParams,
     ) => Promise<AssistantActionProposal>,
-  ): Promise<ProposeOutcome> {
+  ): Promise<ProposeOutcome | null> {
     const found = matchLeads(message, await this.open(user.companyId!));
+    // «Umid javob bermayapti» — hamkasb haqida: murojaat natijasi emas.
+    if (!found.length && !extractUzPhone(message)) {
+      const staff = await this.db.query<{ id: string; name: string }[]>(
+        `SELECT id, full_name AS name FROM users WHERE company_id = $1 AND is_active`,
+        [user.companyId],
+      );
+      if (peopleIn(wordsOf(message), staff).length) return null;
+    }
     if (!found.length) {
       return none(
         'Ochiq murojaatlar orasida bunday odam topilmadi. Ismini to‘liq yoki telefon raqamini yozing',

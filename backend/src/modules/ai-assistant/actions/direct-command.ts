@@ -297,7 +297,7 @@ function contextOf(
 
 /** Boshqa amalga tegishli gap — ichidagi summa yoki «buyurtma och» matn, buyruq emas. */
 const OTHER_ACTION =
-  /eslat|yodimga sol|izoh(iga|ga)|izoh\s+(qosh|yoz)|xabar\s+(yubor|yoz)|yozib qoy|(ga|ka|qa)\s+ayt(?![a-z])|biriktir|tayinla|rejalashtir/;
+  /eslat|(yodimga|esimga) sol|izoh(iga|ga)|izoh\s+(qosh|yoz)|xabar\s+(yubor|yoz)|yozib qoy|(ga|ka|qa)\s+ayt(?![a-z])|biriktir|tayinla|rejalashtir/;
 
 function baseKind(message: string): DirectCommandKind | null {
   // «85 ming benzin chiqimini tasdiqla» — bor so'rovga qaror, YANGI chiqim emas.
@@ -333,7 +333,7 @@ function baseKind(message: string): DirectCommandKind | null {
 /** Javob o'rniga boshqa ish so'ralgan: «№ 9 ni shoshilinch qil», «eslat». */
 const isOtherWork = (text: string): boolean =>
   extractOrderRef(stripPhones(text)) !== null ||
-  /eslat|yodimga sol|biriktir|tayinla|(ga|ka|qa)\s+ayt(?![a-z])/.test(
+  /eslat|(yodimga|esimga) sol|biriktir|tayinla|(ga|ka|qa)\s+ayt(?![a-z])/.test(
     foldText(text),
   ) ||
   /напомни|remind/.test(text.toLowerCase());

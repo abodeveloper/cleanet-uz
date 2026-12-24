@@ -24,9 +24,9 @@ export type ApprovalRequest = {
 const REJECT =
   /rad (et|qil)(?!il|gan|di|ish)|tasdiqlama(?!gan|di)|отклони(?!л|ть)|откажи|(?<!\p{L})reject(?!ed)/u;
 const ACCEPT =
-  /tasdiqla(?!n|gan|sh|di|ma|b ber)|tasdiqlab (qoy|ber)|подтверди(?!л|ть)|одобри(?!л|ть)|(?<!\p{L})approve(?!d)/u;
+  /tasdiqla(?!n|gan|sh|di|ma|b ber)|tasdiqlab (qoy|ber)|tasdiqlayman|ruxsat ber(?!il|gan|di|ma)|подтверди(?!л|ть)|одобри(?!л|ть)|(?<!\p{L})approve(?!d)/u;
 const WAIVER = /kechish|kechilgan|kechir|списан|waiver|write.?off/u;
-const EXPENSE = /chiqim|xarajat|harajat|sarf|расход|expense/u;
+const EXPENSE = /chiqim|xarajat|harajat|sarf|rasxod|pulini|расход|expense/u;
 const ALL = /(?<!\p{L})hamma|barcha|все(?!м)|всё|(?<!\p{L})all(?!\p{L})/u;
 const NOT_THIS = /eslat|izoh(ga|iga)|xabar (yubor|yoz)|напомн|remind/u;
 

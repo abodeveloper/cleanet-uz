@@ -11,7 +11,7 @@ export type AbsenceRequest = {
 };
 
 const ABSENT =
-  /kelma(di|ydi|yapti|s ekan|gan)|ishga chiqma(di|ydi)|не (приш[её]л|прид[её]т|вышел|выйдет|вышла|пришла)|(?<!\p{L})absent|won.?t come|didn.?t come/u;
+  /kelma(di|ydi|yapti|s ekan|gan)|(ishga|bugun|kecha) chiqma(di|ydi)|kel(a olma|olma)|(bugun|kecha|ishda) yoq|не (приш[её]л|прид[её]т|вышел|выйдет|вышла|пришла)|(?<!\p{L})absent|won.?t come|didn.?t come/u;
 const WRITE = /deb (yoz|belgila)|yozib qoy|belgilab qoy|отметь|запиши|mark/u;
 const KINDS: Array<[RegExp, AttendanceAbsenceKind]> = [
   [/sababsiz|ogohlantirma|без причин|прогул|unexcused/u, 'unexcused'],
@@ -49,9 +49,9 @@ export type LeadAssign = {
   rest: string;
 };
 
-const LEAD = /murojaat|обращени|заявк|(?<!\p{L})(lead|request)/u;
+const LEAD = /murojaat|zayavka|обращени|заявк|(?<!\p{L})(lead|request)/u;
 const GIVE =
-  /(?<!\p{L})(ber|topshir|otkaz|biriktir|tayinla)(?!il|gan|di|ish|ma)|передай|назначь|assign|(?<!\p{L})give/u;
+  /(?<!\p{L})(ber|topshir|otkaz)ilsin|(?<!\p{L})(ber|topshir|otkaz|biriktir|tayinla)(?!il|gan|di|ish|ma)|передай|назначь|assign|(?<!\p{L})give/u;
 
 /** «… Jasurga ber»: kimga ekani — «-ga» qo'shimchali xodim ismi. */
 export function parseLeadAssign(

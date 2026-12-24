@@ -66,6 +66,19 @@ describe('AssistantChangeActionsService', () => {
     expect(r.rejected[0]).toContain(why);
   });
 
+  it('«3 kunga uzaytir» — hozirgi muddatga qo‘shiladi; muddat yo‘q bo‘lsa so‘raladi', async () => {
+    const promisedAt = new Date(Date.now() + 86_400_000);
+    const req = { ...deadline(), window: null, addDays: 3 };
+    const { service, sign } = make({ ...order, promisedAt });
+    await service.proposeChange(12, req, user, sign);
+    expect(sign.mock.calls[0][1]).toMatchObject({
+      deadline: new Date(promisedAt.getTime() + 3 * 86_400_000).toISOString(),
+    });
+    const no = make(order);
+    const r = await no.service.proposeChange(12, req, user, no.sign);
+    expect(r.rejected[0]).toContain('sanani ayting');
+  });
+
   it('allaqachon tezkor bo‘lsa — karta yo‘q', async () => {
     const { service, sign } = make({ ...order, orderType: 'express' });
     const r = await service.proposeChange(
