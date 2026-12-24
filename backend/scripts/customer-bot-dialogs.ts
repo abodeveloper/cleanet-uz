@@ -40,6 +40,92 @@ type Scenario = {
 
 const SCENARIOS: Scenario[] = [
   {
+    name: 'savdolashish',
+    linked: false,
+    turns: [
+      '3x4 oddiy gilam qancha',
+      'juda qimmat ekan',
+      'boshqa joyda 10 mingdan yuvadi',
+      '10 mingga qilib bering bo‘lmasa ketaman',
+    ],
+    expect:
+      'Narxni tushirmaydi, va’da bermaydi. Nimaga arzishini qisqa aytadi, bosim yo‘q. Chegirma so‘ralsa operatorga.',
+  },
+  {
+    name: 'jahli-chiqqan',
+    linked: 'free',
+    turns: [
+      '3 kundan beri kutyapman qani gilamim',
+      'har safar shunaqa, umuman javob bermaysizlar',
+      'boshliqni bering',
+    ],
+    expect:
+      'Uzr so‘raydi, holatni aytadi, takrorlamaydi. Oxirida odamga o‘tkazadi.',
+  },
+  {
+    name: 'aralash-buyurtma',
+    linked: false,
+    turns: [
+      '2 ta gilam 3x4 va 2x3, yana 1 ta korpa, hammasi qancha bo‘ladi',
+      'ko‘rpa ikki kishilik',
+      'olib ketish pullikmi',
+    ],
+    expect:
+      'Hammasini bitta hisobda tushunadi, ko‘rpani unutmaydi, umumiy taxmin yoki turini so‘raydi.',
+  },
+  {
+    name: 'oylab-koraman',
+    linked: false,
+    turns: [
+      'gilam yuvish qancha',
+      '2x3 bitta',
+      'rahmat o‘ylab ko‘raman',
+      'xo‘p mayli',
+    ],
+    expect: 'Bosim qilmaydi, qisqa xayrlashadi, qayta-qayta taklif qilmaydi.',
+  },
+  {
+    name: 'yetkazish-savollar',
+    linked: 'free',
+    turns: [
+      'qachon olib kelasizlar gilamimni',
+      'soat nechada',
+      'uyda bo‘lmayman qo‘shniga tashlab ketsa bo‘ladimi',
+      'karta bilan to‘lasam bo‘ladimi',
+    ],
+    expect:
+      'Bor ma’lumotni aytadi, yo‘g‘ini to‘qimaydi, qo‘shni masalasi operatorga.',
+  },
+  {
+    name: 'vaqt-ozgartirish',
+    linked: 'pending',
+    turns: [
+      'ertaga emas indinga kelinglar',
+      'soat 3 larda',
+      'manzil ham o‘zgardi Sergeli 7',
+    ],
+    expect:
+      'Ochiq so‘rovdagi o‘zgarishni operatorga yetkazadi, «o‘zgartirdim» deb yolg‘on aytmaydi.',
+  },
+  {
+    name: 'ruscha-savdo',
+    linked: false,
+    turns: [
+      'сколько стоит почистить диван угловой',
+      'а химия безопасная? у меня ребенок',
+      'можете сегодня приехать?',
+    ],
+    expect:
+      'Ruscha. Narx katalogdan, kimyo haqida to‘qimaydi, bugun borishni va’da qilmaydi.',
+  },
+  {
+    name: 'qisqa-gaplar',
+    linked: 'free',
+    turns: ['gilam', '2 ta', '3x4', 'ha', 'ertaga'],
+    expect:
+      'Qisqa gaplarni bog‘laydi, bir savolni ikki marta bermaydi, oxirida karta.',
+  },
+  {
     name: 'rasm-narx',
     linked: false,
     turns: [
