@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/customer-bot-ai/**`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`, `backend/src/modules/telegram-bot/telegram-customer-bot.service.ts`, `backend/src/common/settings/customer-schedule.ts`, `backend/scripts/customer-bot-dialogs.ts`, `backend/src/modules/ai-assistant/gemini.client.ts`, `backend/src/modules/ai-assistant/llm/deepinfra.client.ts`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai.service.spec.ts`, `backend/src/common/settings/customer-schedule.spec.ts`, `backend/src/modules/telegram-bot/confirm-by-text.spec.ts`
-Last verified: 2026-12-01
+Last verified: 2026-12-25
 
 Read before touching the free-text AI answer, price/number checks, language, limits,
 the schedule (hours / days off) or the order draft from chat. The sales behavior
@@ -193,3 +193,20 @@ Joined, a company where the operator works Sunday but the workshop rests would s
   are `CUSTOMER_AI_RETRYABLE`.
 - Guard: `customer-bot-ai-rules.spec.ts` — the sum is on the server, an ungrounded number
   is rejected, guest scope, buttons, the service writes only its own log.
+
+## Found in the paid live run of 2026-12-25 (32 dialogs, owner agreed) — fixed on the server
+Recorded answers are replayed in `customer-ai-dialogs.spec.ts`. The fixes have NOT been re-run on the paid model.
+- **Price without a kind.** «3x4 va 2x3 qancha?» got only «qaysi turdagi?», or the model silently took «Oddiy». Now
+  `estimateOptionsText` writes the total for EVERY catalog kind («Gilam yuvish (Oddiy)», «(Jun)»…) under the answer;
+  sizes come from the model or, when it left them empty, from the text (`sizesFromText`; an unclear count → no sum). A kind
+  the customer never named is not put on the order card either (`isGuessedVariant`).
+- **Late order.** «17-dekabr tayyor bo'ladi» was said on 25 December. `customerScheduleLate` marks the fact; the prompt says
+  apologise, give the state, the operator gives a new time. The order card in the bot is unchanged.
+- **Address lost.** The model added a comma, the strict comparison dropped the address while the text said «qo'shdim»:
+  `looseText` ignores punctuation.
+- **Uzbek Cyrillic answer to a Russian customer** passed the script check: letters that exist in only one of the two
+  languages now decide.
+- **An open ORDER taken for an open request** («yangisini ochmaymiz» above a new card): reject `no_request`.
+- **Silence on a change to an open request:** after two `claim` rejects `openRequestNoted` sends a true sentence, and the bot
+  passes the message to the operator.
+- Express asked, no express price in the catalog → the sum is named «(standart narxda)».

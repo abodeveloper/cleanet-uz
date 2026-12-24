@@ -1,5 +1,8 @@
 import { foldText } from '../ai-assistant/actions/action-text.util';
-import type { CustomerAiEstimate, CustomerAiService } from './customer-bot-ai-rules';
+import type {
+  CustomerAiEstimate,
+  CustomerAiService,
+} from './customer-bot-ai-rules';
 
 /**
  * Bitta buyumning katalogdagi TURLARI: «Gilam yuvish (Oddiy)», «… (Jun)».
@@ -96,7 +99,9 @@ export function sizesFromText(
   text: string,
 ): Array<{ widthM: number; lengthM: number; count: number }> | null {
   const rows = [
-    ...text.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:[x×хX*]|ga)\s*(\d+(?:[.,]\d+)?)/gi),
+    ...text.matchAll(
+      /(\d+(?:[.,]\d+)?)\s*(?:[x×хX*]|ga)\s*(\d+(?:[.,]\d+)?)/gi,
+    ),
   ].map((m) => ({
     widthM: Number(m[1].replace(',', '.')),
     lengthM: Number(m[2].replace(',', '.')),
@@ -142,7 +147,11 @@ export function estimateOptionsText(
       name: variantOf(s.name)!,
       total: Math.round(
         e.quantity *
-          (express ? s.expressPrice! : s.workshop ? s.price : (s.onSitePrice ?? 0)),
+          (express
+            ? s.expressPrice!
+            : s.workshop
+              ? s.price
+              : (s.onSitePrice ?? 0)),
       ),
     }))
     .filter((r) => r.total > 0)
