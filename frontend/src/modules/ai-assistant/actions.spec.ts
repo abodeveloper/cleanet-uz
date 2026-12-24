@@ -48,6 +48,21 @@ describe('AI yordamchi tasdiq kartasi', () => {
         },
         { ...base, type: 'assign_driver', params: { ...order, driverId: 'd', driverName: 'B', leg } },
       ]),
+      ...(['standard', 'express'] as const).map((orderType) => ({
+        ...base,
+        type: 'change_order',
+        params: { ...order, customerName: 'Ali', change: 'type', orderType },
+      })),
+      ...[null, window.at].map((before) => ({
+        ...base,
+        type: 'change_order',
+        params: { ...order, customerName: null, change: 'deadline', deadline: window.at, before },
+      })),
+      ...(['rewash', 'discount', 'apology', 'unfounded'] as const).map((resolution) => ({
+        ...base,
+        type: 'close_complaint',
+        params: { ...order, complaintId: 'k', customerName: 'Ali', resolution, note: 'izoh' },
+      })),
       ...REMINDER_REPEATS.map((repeat) => ({
         ...base,
         type: 'remind_me',
@@ -65,6 +80,16 @@ describe('AI yordamchi tasdiq kartasi', () => {
       const { title, lines } = actionCardText(c, t, (x) => x);
       return [title, ...lines];
     });
+    text.push(
+      ...(
+        [
+          { ok: true, type: 'change_order', orderNumber: 1, change: 'type', orderType: 'express' },
+          { ok: true, type: 'change_order', orderNumber: 1, change: 'type', orderType: 'standard' },
+          { ok: true, type: 'change_order', orderNumber: 1, change: 'deadline', deadline: window.at },
+          { ok: true, type: 'close_complaint', orderNumber: 1 },
+        ] as const
+      ).map((r) => actionResultText(r, t)),
+    );
     expect(text.filter((x) => /[a-z]\.[a-z]+[._]/i.test(x))).toEqual([]);
   });
 

@@ -1,3 +1,5 @@
+import { AssistantChangeActionsService } from './assistant-change-actions.service';
+import { parseComplaintClose, parseOrderChange } from './order-change-rules';
 import {
   BadRequestException,
   ForbiddenException,
@@ -66,6 +68,8 @@ import {
   type CreateOrderDraftParams,
   type CancelOrderParams,
   type RescheduleOrderParams,
+  type ChangeOrderParams,
+  type CloseComplaintParams,
   isMoneyAction,
 } from './assistant-actions';
 import { AssistantMoneyActionsService } from './assistant-money-actions.service';
@@ -163,7 +167,9 @@ type ActionParams =
   | SendPayLinkParams
   | CreateOrderDraftParams
   | CancelOrderParams
-  | RescheduleOrderParams;
+  | RescheduleOrderParams
+  | ChangeOrderParams
+  | CloseComplaintParams;
 
 type Candidates = {
   orders: Array<{ id: string; orderNumber: number }>;
@@ -196,6 +202,8 @@ const ASSISTANT_MANAGER_GATE: Partial<
   // To'lov havolasi — ekrandagi `click/checkout` bilan bir menejer huquqi.
   send_pay_link: [COMPANY_ACTIONS.MANAGER_ORDERS],
   reschedule_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
+  change_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
+  close_complaint: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   // Buyurtma ochish — `POST /orders` to'sig'i VA qabul oynasiniki
   // (`operator-call`): AI yangi mijozni ham shu yo'ldan ochadi.
   create_order_draft: [
@@ -240,6 +248,7 @@ export class AssistantActionService {
     private readonly money: AssistantMoneyActionsService,
     private readonly orderActions: AssistantOrderActionsService,
     private readonly schedule: AssistantScheduleActionsService,
+    private readonly changes: AssistantChangeActionsService,
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly customerFinder: AssistantCustomerFinderService,
@@ -308,6 +317,8 @@ export class AssistantActionService {
         t !== 'create_order_draft' &&
         t !== 'cancel_order' &&
         t !== 'reschedule_order' &&
+        t !== 'change_order' &&
+        t !== 'close_complaint' &&
         !isMoneyAction(t),
     );
     if (allowed.length === 0) return none();
@@ -731,6 +742,25 @@ ${message.trim()}
         orderRef,
         user,
       );
+    }
+    if (orderRef && !inner && !isQuestionLike(message)) {
+      const sign = (
+        type: 'change_order' | 'close_complaint',
+        params: ChangeOrderParams | CloseComplaintParams,
+      ) => this.sign(user, type, params);
+      const close = parseComplaintClose(message);
+      if (close) {
+        return allowed.includes('close_complaint')
+          ? this.changes.proposeClose(Number(orderRef), close, user, sign)
+          : none('Shikoyatni yopish huquqi sizda yo‘q');
+      }
+      // Ko'chirishdan OLDIN: «muddatini ertaga ko'chir» — yetkazish vaqti emas.
+      const change = parseOrderChange(message);
+      if (change) {
+        return allowed.includes('change_order')
+          ? this.changes.proposeChange(Number(orderRef), change, user, sign)
+          : none('Sizda buyurtmani o‘zgartirish huquqi yo‘q');
+      }
     }
     // «№ 12 ni ertaga soat 15 ga ko'chir» — sana xodimning o'z so'zidan.
     const move =
@@ -1666,6 +1696,13 @@ ${message.trim()}
 
     if (p.type === 'reschedule_order') {
       return this.schedule.confirm(p.params as RescheduleOrderParams, user);
+    }
+
+    if (p.type === 'change_order') {
+      return this.changes.confirmChange(p.params as ChangeOrderParams, user);
+    }
+    if (p.type === 'close_complaint') {
+      return this.changes.confirmClose(p.params as CloseComplaintParams, user);
     }
 
     if (p.type === 'add_order_note') {

@@ -17895,6 +17895,16 @@ export const uzCyrl: TranslationSchema = {
         who: 'Ҳисоботни сўраган ходимнинг ўзи',
         when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
       },
+      assistant_report_approvals: {
+        text: 'AI юборадиган ҳисобот: қарор кутаётган ишлар',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
+      assistant_report_ready_orders: {
+        text: 'AI юборадиган ҳисобот: тайёр буюртмалар',
+        who: 'Ҳисоботни сўраган ходимнинг ўзи',
+        when: 'AI ёрдамчига «ҳар куни соат 19 да … юбор» дейилган ва вақти келганда',
+      },
       assistant_report_my_tasks: {
         text: 'AI юборадиган ҳисобот: менинг ишларим',
         who: 'Ҳисоботни сўраган ходимнинг ўзи',
@@ -18574,6 +18584,8 @@ export const uzCyrl: TranslationSchema = {
     assistant_report_staff_cash: { title: 'Ходимлар қўлида топширилмаган пул: {{cashSum}} сўм', body: 'Ходимлар сони: {{count}} та' },
     assistant_report_attendance: { title: 'Давомат: {{arrived}} киши келди', body: 'Кечиккан: {{lateCount}} киши · Келмаган: {{absent}} киши' },
     assistant_report_requests: { title: 'Очиқ мурожаатлар: {{count}} та', body: 'Ҳозир қилинадигани: {{due}} та' },
+    assistant_report_approvals: { title: 'Қарорингизни кутаётган ишлар: {{count}} та', body: 'Пул бўйича: {{moneyCount}} та · Бошқалари: {{otherCount}} та' },
+    assistant_report_ready_orders: { title: 'Тайёр, вақти келишилмаган буюртмалар: {{count}} та', body: 'Вақти келишилган: {{scheduled}} та' },
     assistant_report_my_tasks: { title: 'Сиздаги ишлар: {{count}} та', body: 'Олиб келиш: {{pickups}} та · Етказиш: {{deliveries}} та' },
     assistant_report_my_pay: { title: 'Ҳисобингиздаги қолдиқ: {{balanceSum}} сўм', body: 'Шу даврда берилган: {{paidSum}} сўм · Кейинги тўлов куни: {{nextDay}}' },
     assistant_reminder_from: { title: 'Эслатма: {{text}}', body: 'Буюртма № {{n}} · {{actor}} қўйган эслатма' },
@@ -18802,6 +18814,29 @@ export const uzCyrl: TranslationSchema = {
         delivery: 'Етказишга: {{name}}',
         visit: 'Жойида ювишга: {{name}}',
         done: '№ {{n}} — {{name}} бириктирилди',
+      },
+      changeOrder: {
+        title_express: '№ {{n}} буюртмани тезкор қилиш',
+        title_standard: '№ {{n}} буюртмани стандарт қилиш',
+        titleDeadline: '№ {{n}} тайёр бўлиш муддатини ўзгартириш',
+        new: 'Янги муддат: {{when}}',
+        old: 'Ҳозирги муддат: {{when}}',
+        none: 'Ҳозир муддат белгиланмаган',
+        quiet: 'Мижозга хабар бормайди, керак бўлса ўзингиз айтинг',
+        reprice: 'Каталог нархидаги буюмлар янги тур нархига ўтади',
+        redate: 'Қўлда белгиланмаган муддат қайта ҳисобланади',
+        done_express: '№ {{n}} энди тезкор',
+        done_standard: '№ {{n}} энди стандарт',
+        doneDeadline: '№ {{n}} муддати ўзгарди',
+      },
+      closeComplaint: {
+        title: '№ {{n}} шикоятини ёпиш',
+        solution: 'Ечими: {{name}}',
+        rewash: 'Бепул қайта ювиш',
+        discount: 'Чегирма ёки кечиш',
+        apology: 'Узр сўралди, мижоз рози',
+        unfounded: 'Асоссиз',
+        done: '№ {{n}} шикояти ёпилди',
       },
       reschedule: {
         told: 'Мижозга ва бириктирилган ходимга хабар боради',
@@ -19098,6 +19133,8 @@ export const uzCyrl: TranslationSchema = {
         staff_cash: 'Ходимлар қўлидаги пул',
         attendance: 'Давомат',
         requests: 'Мурожаатлар',
+        approvals: 'Қарор кутаётган ишлар',
+        ready_orders: 'Тайёр буюртмалар',
         my_tasks: 'Менинг ишларим',
         my_pay: 'Менинг ҳисобим',
       },
@@ -19297,6 +19334,22 @@ export const uzCyrl: TranslationSchema = {
         actionReschedule: {
           ask: '№ ___ ни эртага соат 15 га кўчир',
           hint: '___ ўрнига буюртма рақамини ёзинг.',
+        },
+        actionDeadline: {
+          ask: '№ ___ муддатини 28-декабрга сур',
+          hint: '___ ўрнига буюртма рақамини ёзинг.',
+        },
+        pendingMine: {
+          ask: 'Мендан нима тасдиқ кутяпти?',
+          hint: 'Чиқим, кечиш, пул қабул қилиш ва бошқа сўровлар битта жойда.',
+        },
+        readyCalls: {
+          ask: 'Қайси буюртмалар тайёр, кимга қўнғироқ қилай?',
+          hint: 'Вақти келишилмаган мижозлар ва олинадиган пул.',
+        },
+        whoDoes: {
+          ask: 'Цехда ҳозир ким нима қиляпти?',
+          hint: 'Ҳар ходим қўлидаги буюм ва қачондан бери.',
         },
         actionReport: {
           ask: 'Ҳар куни соат 19 да бугунги натижани юбор',

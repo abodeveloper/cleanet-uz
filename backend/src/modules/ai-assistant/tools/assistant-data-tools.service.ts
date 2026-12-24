@@ -25,6 +25,10 @@ import {
   isMarketingTool,
 } from './assistant-marketing-tools.service';
 import {
+  AssistantDeskToolsService,
+  isDeskTool,
+} from './assistant-desk-tools.service';
+import {
   AssistantOwnToolsService,
   EXPENSE_STATUS_UZ,
   isOwnTool,
@@ -219,6 +223,7 @@ export class AssistantDataToolsService {
     private readonly orderWatches: AssistantWatchService,
     private readonly metricWatches: AssistantMetricWatchService,
     private readonly workshopBrief: WorkshopBriefService,
+    private readonly desk: AssistantDeskToolsService,
   ) {}
 
   /** Foydalanuvchi roli va korxona kontekstida tool'larni bajaradi. */
@@ -431,6 +436,7 @@ export class AssistantDataToolsService {
     if (isMarketingTool(call.name)) return this.marketing.run(user, call);
     if (isOwnTool(call.name)) return this.own.run(user, call);
     if (isTeamTool(call.name)) return this.team.run(user, call);
+    if (isDeskTool(call.name)) return this.desk.run(user, call);
     switch (call.name) {
       case 'dashboard_summary':
         return {

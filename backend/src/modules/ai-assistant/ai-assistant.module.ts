@@ -74,6 +74,7 @@ import { MarketingModule } from '../marketing/marketing.module';
 import { AssistantReportService } from './actions/assistant-report.service';
 import { TelephonyModule } from '../telephony/telephony.module';
 import { AssistantOwnToolsService } from './tools/assistant-own-tools.service';
+import { AssistantDeskToolsService } from './tools/assistant-desk-tools.service';
 import { AssistantTeamToolsService } from './tools/assistant-team-tools.service';
 import { JwtModule } from '@nestjs/jwt';
 import { Order } from '../../entities/order.entity';
@@ -81,6 +82,7 @@ import { AssistantActionService } from './actions/assistant-action.service';
 import { AssistantActionUseService } from './actions/assistant-action-use.service';
 import { AssistantCustomerFinderService } from './actions/assistant-customer-finder.service';
 import { AssistantOrderActionsService } from './actions/assistant-order-actions.service';
+import { AssistantChangeActionsService } from './actions/assistant-change-actions.service';
 import { AssistantScheduleActionsService } from './actions/assistant-schedule-actions.service';
 import { AssistantWatchService } from './actions/assistant-watch.service';
 import { AssistantAlertsService } from './actions/assistant-alerts.service';
@@ -158,6 +160,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantMoneyActionsService,
     AssistantOrderActionsService,
     AssistantScheduleActionsService,
+    AssistantChangeActionsService,
     AssistantCustomerFinderService,
     AssistantActionUseService,
     AiAssistantService,
@@ -185,6 +188,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantMarketingToolsService,
     AssistantOwnToolsService,
     AssistantTeamToolsService,
+    AssistantDeskToolsService,
     AssistantToolPlannerService,
     BusinessHealthService,
     BusinessInsightsService,

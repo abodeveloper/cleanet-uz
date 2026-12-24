@@ -17929,6 +17929,16 @@ export const uzLatn = {
         who: 'Hisobotni so‘ragan xodimning o‘zi',
         when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
       },
+      assistant_report_approvals: {
+        text: 'AI yuboradigan hisobot: qaror kutayotgan ishlar',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
+      assistant_report_ready_orders: {
+        text: 'AI yuboradigan hisobot: tayyor buyurtmalar',
+        who: 'Hisobotni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «har kuni soat 19 da … yubor» deyilgan va vaqti kelganda',
+      },
       assistant_report_my_tasks: {
         text: 'AI yuboradigan hisobot: mening ishlarim',
         who: 'Hisobotni so‘ragan xodimning o‘zi',
@@ -18608,6 +18618,8 @@ export const uzLatn = {
     assistant_report_staff_cash: { title: 'Xodimlar qo‘lida topshirilmagan pul: {{cashSum}} so‘m', body: 'Xodimlar soni: {{count}} ta' },
     assistant_report_attendance: { title: 'Davomat: {{arrived}} kishi keldi', body: 'Kechikkan: {{lateCount}} kishi · Kelmagan: {{absent}} kishi' },
     assistant_report_requests: { title: 'Ochiq murojaatlar: {{count}} ta', body: 'Hozir qilinadigani: {{due}} ta' },
+    assistant_report_approvals: { title: 'Qaroringizni kutayotgan ishlar: {{count}} ta', body: 'Pul bo‘yicha: {{moneyCount}} ta · Boshqalari: {{otherCount}} ta' },
+    assistant_report_ready_orders: { title: 'Tayyor, vaqti kelishilmagan buyurtmalar: {{count}} ta', body: 'Vaqti kelishilgan: {{scheduled}} ta' },
     assistant_report_my_tasks: { title: 'Sizdagi ishlar: {{count}} ta', body: 'Olib kelish: {{pickups}} ta · Yetkazish: {{deliveries}} ta' },
     assistant_report_my_pay: { title: 'Hisobingizdagi qoldiq: {{balanceSum}} so‘m', body: 'Shu davrda berilgan: {{paidSum}} so‘m · Keyingi to‘lov kuni: {{nextDay}}' },
     assistant_reminder_from: { title: 'Eslatma: {{text}}', body: 'Buyurtma № {{n}} · {{actor}} qo‘ygan eslatma' },
@@ -18836,6 +18848,29 @@ export const uzLatn = {
         delivery: 'Yetkazishga: {{name}}',
         visit: 'Joyida yuvishga: {{name}}',
         done: '№ {{n}} — {{name}} biriktirildi',
+      },
+      changeOrder: {
+        title_express: '№ {{n}} buyurtmani tezkor qilish',
+        title_standard: '№ {{n}} buyurtmani standart qilish',
+        titleDeadline: '№ {{n}} tayyor bo‘lish muddatini o‘zgartirish',
+        new: 'Yangi muddat: {{when}}',
+        old: 'Hozirgi muddat: {{when}}',
+        none: 'Hozir muddat belgilanmagan',
+        quiet: 'Mijozga xabar bormaydi, kerak bo‘lsa o‘zingiz ayting',
+        reprice: 'Katalog narxidagi buyumlar yangi tur narxiga o‘tadi',
+        redate: 'Qo‘lda belgilanmagan muddat qayta hisoblanadi',
+        done_express: '№ {{n}} endi tezkor',
+        done_standard: '№ {{n}} endi standart',
+        doneDeadline: '№ {{n}} muddati o‘zgardi',
+      },
+      closeComplaint: {
+        title: '№ {{n}} shikoyatini yopish',
+        solution: 'Yechimi: {{name}}',
+        rewash: 'Bepul qayta yuvish',
+        discount: 'Chegirma yoki kechish',
+        apology: 'Uzr so‘raldi, mijoz rozi',
+        unfounded: 'Asossiz',
+        done: '№ {{n}} shikoyati yopildi',
       },
       reschedule: {
         told: 'Mijozga va biriktirilgan xodimga xabar boradi',
@@ -19132,6 +19167,8 @@ export const uzLatn = {
         staff_cash: 'Xodimlar qo‘lidagi pul',
         attendance: 'Davomat',
         requests: 'Murojaatlar',
+        approvals: 'Qaror kutayotgan ishlar',
+        ready_orders: 'Tayyor buyurtmalar',
         my_tasks: 'Mening ishlarim',
         my_pay: 'Mening hisobim',
       },
@@ -19331,6 +19368,22 @@ export const uzLatn = {
         actionReschedule: {
           ask: '№ ___ ni ertaga soat 15 ga ko‘chir',
           hint: '___ o‘rniga buyurtma raqamini yozing.',
+        },
+        actionDeadline: {
+          ask: '№ ___ muddatini 28-dekabrga sur',
+          hint: '___ o‘rniga buyurtma raqamini yozing.',
+        },
+        pendingMine: {
+          ask: 'Mendan nima tasdiq kutyapti?',
+          hint: 'Chiqim, kechish, pul qabul qilish va boshqa so‘rovlar bitta joyda.',
+        },
+        readyCalls: {
+          ask: 'Qaysi buyurtmalar tayyor, kimga qo‘ng‘iroq qilay?',
+          hint: 'Vaqti kelishilmagan mijozlar va olinadigan pul.',
+        },
+        whoDoes: {
+          ask: 'Tsexda hozir kim nima qilyapti?',
+          hint: 'Har xodim qo‘lidagi buyum va qachondan beri.',
         },
         actionReport: {
           ask: 'Har kuni soat 19 da bugungi natijani yubor',

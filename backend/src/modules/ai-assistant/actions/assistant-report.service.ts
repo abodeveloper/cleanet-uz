@@ -17,6 +17,10 @@ import { PayrollService } from '../../payroll/payroll.service';
 import { shiftDay } from '../analytics/business-stats-rules';
 import { BusinessStatsService } from '../analytics/business-stats.service';
 import { HEALTH_AREAS_BY_ROLE } from '../health/business-health-rules';
+import {
+  AssistantDeskToolsService,
+  pendingPage,
+} from '../tools/assistant-desk-tools.service';
 import { loadDayPlan, planCounts } from '../tools/day-plan.query';
 import { REPORT_ROLES, type ReportKind } from './report-rules';
 
@@ -51,6 +55,7 @@ export class AssistantReportService {
     private readonly requests: OrderRequestsService,
     private readonly operations: OperationsService,
     private readonly payroll: PayrollService,
+    private readonly desk: AssistantDeskToolsService,
   ) {}
 
   build(kind: ReportKind, user: AuthUser): Promise<BuiltReport> {
@@ -82,6 +87,10 @@ export class AssistantReportService {
         return this.attendanceToday(user);
       case 'requests':
         return this.openRequests();
+      case 'approvals':
+        return this.approvals(user);
+      case 'ready_orders':
+        return this.readyOrders(user);
       case 'my_tasks':
         return this.myTasks(user);
       case 'my_pay':
@@ -202,6 +211,35 @@ export class AssistantReportService {
       body: `Hozir qilinadigani: ${c.due} ta`,
       data: { count: c.open, due: c.due },
       url: '/order-requests',
+    };
+  }
+
+  /** Yuboriladigan son — «Mendan nima kutilyapti?» javobi bilan bir xil. */
+  private async approvals(user: AuthUser): Promise<BuiltReport> {
+    const groups = await this.desk.pendingGroups(user);
+    const count = groups.reduce((s, g) => s + g.count, 0);
+    const money = groups
+      .filter((g) => g.sum != null)
+      .reduce((s, g) => s + g.count, 0);
+    const first = groups[0]?.key;
+    return {
+      title: `Qaroringizni kutayotgan ishlar: ${count} ta`,
+      body: parts(
+        `Pul bo‘yicha: ${money} ta`,
+        `Boshqalari: ${count - money} ta`,
+      ),
+      data: { count, moneyCount: money, otherCount: count - money },
+      url: first ? pendingPage(first) : '/',
+    };
+  }
+
+  private async readyOrders(user: AuthUser): Promise<BuiltReport> {
+    const c = await this.orderQuery.getOperatorReadyCounts(user);
+    return {
+      title: `Tayyor, vaqti kelishilmagan buyurtmalar: ${c.unscheduled} ta`,
+      body: `Vaqti kelishilgan: ${c.scheduled} ta`,
+      data: { count: c.unscheduled, scheduled: c.scheduled },
+      url: '/ready-orders',
     };
   }
 

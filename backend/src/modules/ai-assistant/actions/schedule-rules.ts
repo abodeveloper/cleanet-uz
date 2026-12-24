@@ -36,7 +36,7 @@ export function legWord(message: string): 'pickup' | 'delivery' | null {
 }
 
 /** Buyurtma raqami vaqt deb o'qilmasin: «№ 12 ga», «12-buyurtmani». */
-const REF =
+export const ORDER_REF =
   /(?:buyurtma|заказ\S*|order)?\s*[#№]\s*\d+\s*(?:-?\s*buyurtma\S*|ning|ni|ga)?|\d+\s*-?\s*(?:chi|raqamli)?\s*(?:buyurtma\S*|заказ\S*)|(?:buyurtma\S*|заказ\S*|order)\s*\d+\s*(?:ning|ni|ga)?/giu;
 
 export type RescheduleRequest = {
@@ -59,7 +59,7 @@ export function parseReschedule(
   const read = (text: string) =>
     parseWindow(
       text
-        .replace(REF, ' ')
+        .replace(ORDER_REF, ' ')
         // «Ertaga 15 ga», «15:30 ga» — ko'chirishda soat «ga» bilan aytiladi.
         .replace(
           /(?<![\d:.])(?:soat\s*)?(\d{1,2}(?::\d{2})?)\s*(?:ga|lar\s*ga)(?!\p{L})/gu,

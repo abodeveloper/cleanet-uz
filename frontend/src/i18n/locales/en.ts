@@ -17861,6 +17861,16 @@ export const en: TranslationSchema = {
         who: 'The employee who asked for the report',
         when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
       },
+      assistant_report_approvals: {
+        text: 'Report sent by AI: waiting for a decision',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
+      assistant_report_ready_orders: {
+        text: 'Report sent by AI: ready orders',
+        who: 'The employee who asked for the report',
+        when: 'When the AI assistant was told “send … every day at 19:00” and the time has come',
+      },
       assistant_report_my_tasks: {
         text: 'Report sent by AI: my jobs',
         who: 'The employee who asked for the report',
@@ -18540,6 +18550,8 @@ export const en: TranslationSchema = {
     assistant_report_staff_cash: { title: 'Cash not handed over by staff: {{cashSum}} sum', body: 'Staff: {{count}}' },
     assistant_report_attendance: { title: 'Attendance: {{arrived}} arrived', body: 'Late: {{lateCount}} · Absent: {{absent}}' },
     assistant_report_requests: { title: 'Open requests: {{count}}', body: 'To do now: {{due}}' },
+    assistant_report_approvals: { title: 'Waiting for your decision: {{count}}', body: 'Money: {{moneyCount}} · Other: {{otherCount}}' },
+    assistant_report_ready_orders: { title: 'Ready, no delivery time agreed: {{count}}', body: 'Time agreed: {{scheduled}}' },
     assistant_report_my_tasks: { title: 'Your jobs: {{count}}', body: 'Pickups: {{pickups}} · Deliveries: {{deliveries}}' },
     assistant_report_my_pay: { title: 'Your balance: {{balanceSum}} sum', body: 'Paid in this period: {{paidSum}} sum · Next payday: {{nextDay}}' },
     assistant_reminder_from: { title: 'Reminder: {{text}}', body: 'Order № {{n}} · Reminder from {{actor}}' },
@@ -18768,6 +18780,29 @@ export const en: TranslationSchema = {
         delivery: 'Delivery: {{name}}',
         visit: 'On-site wash: {{name}}',
         done: 'Order № {{n}} — {{name}} assigned',
+      },
+      changeOrder: {
+        title_express: 'Make order № {{n}} express',
+        title_standard: 'Make order № {{n}} standard',
+        titleDeadline: 'Change the ready-by date of order № {{n}}',
+        new: 'New date: {{when}}',
+        old: 'Current date: {{when}}',
+        none: 'No date is set now',
+        quiet: 'The customer is not notified, tell them yourself if needed',
+        reprice: 'Items at catalog price move to the new type’s price',
+        redate: 'A date not set by hand is recalculated',
+        done_express: 'Order № {{n}} is now express',
+        done_standard: 'Order № {{n}} is now standard',
+        doneDeadline: 'Ready-by date of order № {{n}} changed',
+      },
+      closeComplaint: {
+        title: 'Close the complaint on order № {{n}}',
+        solution: 'Solution: {{name}}',
+        rewash: 'Free rewash',
+        discount: 'Discount or write-off',
+        apology: 'Apologised, customer agreed',
+        unfounded: 'Unfounded',
+        done: 'Complaint on order № {{n}} closed',
       },
       reschedule: {
         told: 'The customer and the assigned employee will be notified',
@@ -19064,6 +19099,8 @@ export const en: TranslationSchema = {
         staff_cash: 'Cash held by staff',
         attendance: 'Attendance',
         requests: 'Requests',
+        approvals: 'Waiting for a decision',
+        ready_orders: 'Ready orders',
         my_tasks: 'My jobs',
         my_pay: 'My balance',
       },
@@ -19263,6 +19300,22 @@ export const en: TranslationSchema = {
         actionReschedule: {
           ask: 'Move order № ___ to tomorrow 15:00',
           hint: 'Put the order number instead of ___.',
+        },
+        actionDeadline: {
+          ask: 'Move the deadline of order № ___ to 28 December',
+          hint: 'Write the order number instead of ___.',
+        },
+        pendingMine: {
+          ask: 'What is waiting for my approval?',
+          hint: 'Expenses, write-offs, cash handovers and other requests in one place.',
+        },
+        readyCalls: {
+          ask: 'Which orders are ready, who should I call?',
+          hint: 'Customers with no agreed time and the amount to collect.',
+        },
+        whoDoes: {
+          ask: 'Who is doing what in the workshop now?',
+          hint: 'What each employee is working on and since when.',
         },
         actionReport: {
           ask: 'Send me the day results every day at 19:00',

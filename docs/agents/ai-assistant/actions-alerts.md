@@ -43,6 +43,8 @@ they differ.
 | `watch_order` | every staff role (since 2026-12-24) | watch changes nothing; a field role watches only orders it can open (`roleSeesOrder`) |
 | `assign_driver` | owner, manager, operator | manager: `MANAGER_ORDERS`; the stage decides the service: pickup, delivery (once packed) or on-site washer |
 | `reschedule_order` | owner, manager, operator | manager: `MANAGER_ORDERS`; time of the pickup, delivery or visit; see «Moving the time» |
+| `change_order` | owner, manager, operator | manager: `MANAGER_ORDERS`; ready-by date or express/standard; see «Deadline, type and complaints» |
+| `close_complaint` | owner, manager | manager: `MANAGER_CUSTOMERS`; `QualityComplaintsService.resolve` |
 | `add_order_note` | owner, manager, operator | manager: `MANAGER_ORDERS`; via `updateOrderByAdmin` («Buyurtmani tuzatish» roles) |
 | `remind_me` | every staff role | for oneself; for a colleague only the `message_staff` roles, checked again on execution |
 | `message_staff` | owner, manager, operator, cashier | office roles only |
@@ -250,6 +252,20 @@ with the quota. Anything unclear returns `null` and goes the usual way. Parsers 
   reason. The stage is checked again on confirmation.
 - **`readEither`** reads a message in both scripts and keeps the reading that understood MORE words.
   Taking the first that found a time turned «завтра в 15:00» into today 15:00.
+
+## Deadline, type and complaints (2026-12-24)
+
+«№ 12 muddatini 28-dekabrga sur», «№ 12 ni tezkor qil», «№ 5 shikoyatini yop: qayta yuvib berdik».
+Rules in `actions/order-change-rules.ts`, execution in `AssistantChangeActionsService` through
+`updateOrderByAdmin` and `QualityComplaintsService.resolve`. No model.
+
+- Checked BEFORE `parseReschedule`: «muddatini ertaga ko'chir» is the ready-by date, not a delivery time.
+- Only a day said → the company's ready-by hour (`OrderPromiseService.rules`). A ready order and an
+  on-site order are refused with the reason.
+- The card says what the screen does silently: a type change reprices catalog-price items, and a new
+  deadline is NOT sent to the customer.
+- A complaint is never closed with a guessed solution: not said → asked; «asossiz» needs a note.
+- Not built: approving expenses and write-offs from the chat — money, needs the owner's decision.
 
 ## Stage E — METRIC watch (2026-11-14)
 

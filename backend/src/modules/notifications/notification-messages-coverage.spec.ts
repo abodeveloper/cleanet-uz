@@ -95,6 +95,9 @@ const SAMPLE: Record<string, string> = {
   arrived: '11',
   absent: '1',
   due: '5',
+  moneyCount: '4',
+  otherCount: '2',
+  scheduled: '7',
   // Tsex xodimiga bugungi ish (`workshop_start_today`).
   item: 'gilam 431-1, Rotor qabuli, A qator',
   line: 'Rotor',

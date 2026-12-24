@@ -1,4 +1,9 @@
 import {
+  parseComplaintClose,
+  parseOrderChange,
+  type ComplaintSolution,
+} from './order-change-rules';
+import {
   timeWindowLabel,
   type TimeWindowKind,
 } from '../../../common/utils/time-window.util';
@@ -58,6 +63,8 @@ export const ASSISTANT_ACTION_TYPES = [
   'create_order_draft',
   'cancel_order',
   'reschedule_order',
+  'change_order',
+  'close_complaint',
 ] as const;
 
 /** Pul amallari — rahbar o'chirgichi, bir martalik karta, modelsiz summa. */
@@ -168,6 +175,10 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.MANAGER,
     UserRole.OPERATOR,
   ],
+  // Muddat va tur — «Buyurtmani tuzatish» (`PATCH :id/admin-details`) rollari.
+  change_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+  // Shikoyatni yopish — `POST quality-complaints/:id/resolve` rollari.
+  close_complaint: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   // Buyurtmani bekor qilish — ekrandagi `POST :id/cancel` rollari bilan bir xil.
   cancel_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
 };
@@ -240,7 +251,10 @@ export function isActionRequest(message: string): boolean {
     isMoveRequest(message) ||
     (extractOrderRef(message) &&
       (parseReach(message) ||
-        (parseReschedule(message) && !isQuestionLike(message))))
+        (!isQuestionLike(message) &&
+          (parseReschedule(message) ||
+            parseOrderChange(message) ||
+            parseComplaintClose(message)))))
   ) {
     return true;
   }
@@ -298,6 +312,23 @@ export type RescheduleOrderParams = {
   window: { at: string; end: string | null; kind: TimeWindowKind };
   /** Hozirgi kelishuv; `null` — vaqti yo'q edi. */
   before: RescheduleOrderParams['window'] | null;
+};
+
+export type ChangeOrderParams = {
+  orderId: string;
+  orderNumber: number;
+  customerName: string | null;
+} & (
+  | { change: 'deadline'; deadline: string; before: string | null }
+  | { change: 'type'; orderType: 'standard' | 'express' }
+);
+
+export type CloseComplaintParams = {
+  complaintId: string;
+  orderNumber: number;
+  customerName: string | null;
+  resolution: ComplaintSolution;
+  note: string | null;
 };
 
 export type AddOrderNoteParams = {
@@ -492,6 +523,18 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'change_order';
+      params: ChangeOrderParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
+      type: 'close_complaint';
+      params: CloseComplaintParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'add_order_note';
       params: AddOrderNoteParams;
       expiresAt: string;
@@ -577,6 +620,15 @@ export type AssistantActionResult =
       leg: OrderLeg;
       window: RescheduleOrderParams['window'];
     }
+  | {
+      ok: true;
+      type: 'change_order';
+      orderNumber: number;
+      change: 'deadline' | 'type';
+      deadline?: string;
+      orderType?: 'standard' | 'express';
+    }
+  | { ok: true; type: 'close_complaint'; orderNumber: number }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
   | {
       ok: true;
@@ -641,6 +693,14 @@ export function proposalTextUz(a: AssistantActionProposal): string {
   return text;
 }
 
+const ORDER_TYPE_WORD = { standard: 'standart', express: 'tezkor' } as const;
+const COMPLAINT_SOLUTION_UZ: Record<ComplaintSolution, string> = {
+  rewash: 'bepul qayta yuvish',
+  discount: 'chegirma yoki kechish',
+  apology: 'uzr so‘raldi, mijoz rozi',
+  unfounded: 'asossiz',
+};
+
 /** Bajarilgan amal — bitta gap (Telegram; ilovada matn frontendda). */
 export function describeResultUz(r: AssistantActionResult): string {
   switch (r.type) {
@@ -670,6 +730,12 @@ export function describeResultUz(r: AssistantActionResult): string {
       return `№ ${r.orderNumber} ga ${r.driverName} biriktirildi`;
     case 'reschedule_order':
       return `№ ${r.orderNumber} ${LEG_UZ[r.leg]} vaqti: ${windowUz(r.window)}`;
+    case 'change_order':
+      return r.change === 'type'
+        ? `№ ${r.orderNumber} endi ${ORDER_TYPE_WORD[r.orderType!]}`
+        : `№ ${r.orderNumber} tayyor bo‘lish muddati: ${tashkentWhen(r.deadline!)}`;
+    case 'close_complaint':
+      return `№ ${r.orderNumber} shikoyati yopildi`;
     case 'add_order_note':
       return `№ ${r.orderNumber} izohiga yozildi`;
     case 'remind_me':
@@ -919,6 +985,17 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'reschedule_order') {
     const p = a.params;
     return `№ ${p.orderNumber}${p.customerName ? ` (${p.customerName})` : ''} ${LEG_UZ[p.leg]} vaqti: ${p.before ? windowUz(p.before) : 'belgilanmagan'} → ${windowUz(p.window)}. Mijozga va biriktirilgan xodimga xabar boradi`;
+  }
+  if (a.type === 'change_order') {
+    const p = a.params;
+    const who = `№ ${p.orderNumber}${p.customerName ? ` (${p.customerName})` : ''}`;
+    return p.change === 'type'
+      ? `${who} ni ${ORDER_TYPE_WORD[p.orderType]} qilish. Katalog narxidagi buyumlar shu tur narxiga o‘tadi. Muddat qayta hisoblanadi (qo‘lda belgilangani o‘zgarmaydi)`
+      : `${who} tayyor bo‘lish muddati: ${p.before ? tashkentWhen(p.before) : 'belgilanmagan'} → ${tashkentWhen(p.deadline)}. Mijozga xabar bormaydi`;
+  }
+  if (a.type === 'close_complaint') {
+    const p = a.params;
+    return `№ ${p.orderNumber}${p.customerName ? ` (${p.customerName})` : ''} shikoyatini yopish, yechimi: ${COMPLAINT_SOLUTION_UZ[p.resolution]}${p.note ? `, izoh: «${p.note}»` : ''}`;
   }
   if (a.type === 'add_order_note') {
     return `№ ${a.params.orderNumber} buyurtma izohiga qo‘shish: «${a.params.note}»`;

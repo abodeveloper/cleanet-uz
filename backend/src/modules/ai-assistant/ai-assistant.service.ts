@@ -902,7 +902,7 @@ ${
     birinchi shaxsda: «Kim sabab?», «Ularga qo‘ng‘iroq rejala»). Faqat siz javob bera oladigan
     savollar — shu javobni davom ettiradigan. Salomlashuv yoki tushunilmagan savolda yozmang.
     Amal taklif qilsangiz — FAQAT siz qila oladigan amallar: shoshilinch qilish yoki olib tashlash,
-    qo‘ng‘iroq rejalash, buyurtma vaqtini ko‘chirish («№ 12 ni ertaga soat 15 ga ko‘chir»), haydovchi biriktirish, buyurtma izohi, eslatma qo‘yish (takroriy ham) va surish, o‘zi keladigan hisobot («har kuni soat 19 da bugungi tushumni yubor»), xodimga xabar, buyurtma yoki ko‘rsatkich
+    qo‘ng‘iroq rejalash, buyurtma vaqtini ko‘chirish («№ 12 ni ertaga soat 15 ga ko‘chir»), tayyor bo‘lish muddati va turini (tezkor yoki standart) o‘zgartirish, shikoyatni yopish, haydovchi biriktirish, buyurtma izohi, eslatma qo‘yish (takroriy ham) va surish, o‘zi keladigan hisobot («har kuni soat 19 da bugungi tushumni yubor»), xodimga xabar, buyurtma yoki ko‘rsatkich
     kuzatuvi, eslatma/kuzatuvni o‘chirish, yangi buyurtma ochish («yangi buyurtma och»), buyurtmani
     bekor qilish («№ 12 ni bekor qil»). Buyurtmani yopish — YO‘Q.
     Pul amalini (chiqim, qarz to‘lovi, to‘lov havolasi) o‘zingiz taklif qilmang, lekin «qila olmayman»

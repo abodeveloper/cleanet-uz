@@ -17869,6 +17869,16 @@ export const ru: TranslationSchema = {
         who: 'Сотрудник, который попросил отчёт',
         when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
       },
+      assistant_report_approvals: {
+        text: 'Отчёт от AI: что ждёт решения',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
+      assistant_report_ready_orders: {
+        text: 'Отчёт от AI: готовые заказы',
+        who: 'Сотрудник, который попросил отчёт',
+        when: 'Когда AI-помощника попросили «присылай каждый день в 19:00 …» и время наступило',
+      },
       assistant_report_my_tasks: {
         text: 'Отчёт от AI: мои задачи',
         who: 'Сотрудник, который попросил отчёт',
@@ -18548,6 +18558,8 @@ export const ru: TranslationSchema = {
     assistant_report_staff_cash: { title: 'Не сдано сотрудниками: {{cashSum}} сум', body: 'Сотрудников: {{count}}' },
     assistant_report_attendance: { title: 'Посещаемость: пришли {{arrived}}', body: 'Опоздали: {{lateCount}} · Не пришли: {{absent}}' },
     assistant_report_requests: { title: 'Открытые обращения: {{count}}', body: 'Сделать сейчас: {{due}}' },
+    assistant_report_approvals: { title: 'Ждут вашего решения: {{count}}', body: 'По деньгам: {{moneyCount}} · Остальное: {{otherCount}}' },
+    assistant_report_ready_orders: { title: 'Готовы, время не согласовано: {{count}}', body: 'Время согласовано: {{scheduled}}' },
     assistant_report_my_tasks: { title: 'Ваши задачи: {{count}}', body: 'Забрать: {{pickups}} · Доставить: {{deliveries}}' },
     assistant_report_my_pay: { title: 'Остаток на вашем счёте: {{balanceSum}} сум', body: 'Выдано за период: {{paidSum}} сум · Следующая выплата: {{nextDay}}' },
     assistant_reminder_from: { title: 'Напоминание: {{text}}', body: 'Заказ № {{n}} · Поставил(а): {{actor}}' },
@@ -18776,6 +18788,29 @@ export const ru: TranslationSchema = {
         delivery: 'Доставить: {{name}}',
         visit: 'Стирка на месте: {{name}}',
         done: 'Заказ № {{n}} — назначен {{name}}',
+      },
+      changeOrder: {
+        title_express: 'Сделать заказ № {{n}} экспрессом',
+        title_standard: 'Сделать заказ № {{n}} стандартным',
+        titleDeadline: 'Изменить срок готовности заказа № {{n}}',
+        new: 'Новый срок: {{when}}',
+        old: 'Сейчас: {{when}}',
+        none: 'Срок сейчас не указан',
+        quiet: 'Клиент не получит сообщение, при необходимости скажите ему сами',
+        reprice: 'Изделия с ценой из каталога перейдут на цену нового типа',
+        redate: 'Срок, не заданный вручную, пересчитается',
+        done_express: 'Заказ № {{n}} теперь экспресс',
+        done_standard: 'Заказ № {{n}} теперь стандартный',
+        doneDeadline: 'Срок заказа № {{n}} изменён',
+      },
+      closeComplaint: {
+        title: 'Закрыть жалобу по заказу № {{n}}',
+        solution: 'Решение: {{name}}',
+        rewash: 'Бесплатная повторная чистка',
+        discount: 'Скидка или списание',
+        apology: 'Извинились, клиент согласен',
+        unfounded: 'Необоснованная',
+        done: 'Жалоба по заказу № {{n}} закрыта',
       },
       reschedule: {
         told: 'Клиенту и назначенному сотруднику придёт сообщение',
@@ -19072,6 +19107,8 @@ export const ru: TranslationSchema = {
         staff_cash: 'Деньги у сотрудников',
         attendance: 'Посещаемость',
         requests: 'Обращения',
+        approvals: 'Ждёт решения',
+        ready_orders: 'Готовые заказы',
         my_tasks: 'Мои задачи',
         my_pay: 'Мой счёт',
       },
@@ -19271,6 +19308,22 @@ export const ru: TranslationSchema = {
         actionReschedule: {
           ask: 'Перенеси заказ № ___ на завтра в 15:00',
           hint: 'Вместо ___ укажите номер заказа.',
+        },
+        actionDeadline: {
+          ask: 'Перенеси срок заказа № ___ на 28 декабря',
+          hint: 'Впишите номер заказа вместо ___.',
+        },
+        pendingMine: {
+          ask: 'Что ждёт моего подтверждения?',
+          hint: 'Расходы, списания, приём денег и другие запросы в одном месте.',
+        },
+        readyCalls: {
+          ask: 'Какие заказы готовы, кому позвонить?',
+          hint: 'Клиенты без согласованного времени и сумма к получению.',
+        },
+        whoDoes: {
+          ask: 'Кто что сейчас делает в цехе?',
+          hint: 'Что в работе у каждого сотрудника и как давно.',
         },
         actionReport: {
           ask: 'Присылай каждый день в 19:00 итог дня',
