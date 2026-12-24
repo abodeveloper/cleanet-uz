@@ -385,7 +385,7 @@ const asksReport = (text: string): boolean =>
  * («kerak emas dedi» — sababning o'zi).
  */
 const STOP =
-  /^(?:(?:yoq|mayli|xop|нет|no)[\s,]+)?(?:bekor(?:\s+qil\S*)?|kerak\s*emas|kerakmas|toxta\S*|shart\s+emas|qoy(?:aver)?|(?:keyin(?:roq)?|hozir\s+emas)(?:\s+(?:och|yarat|qil)\S*)?|отмен\S*|не\s+(?:надо|нужно)|стоп|потом|cancel|stop|never\s*mind)[\s.!]*$/;
+  /^(?:(?:yoq|mayli|xop|нет|no)[\s,]+)?(?:bekor(?:\s+qil\S*)?(?:[\s,]+(?:kerak\s*emas|kerakmas))?|(?:kerak\s*emas|kerakmas)(?:[\s,]+bekor(?:\s+qil\S*)?)?|toxta\S*|shart\s+emas|qoy(?:aver)?|(?:keyin(?:roq)?|hozir\s+emas)(?:\s+(?:och|yarat|qil)\S*)?|отмен\S*|не\s+(?:надо|нужно)|стоп|потом|cancel|stop|never\s*mind)[\s.!]*$/;
 
 /** Savolga javobga o'xshaydimi — aks holda xodim mavzuni almashtirgan. */
 function answers(ask: AskId, text: string): boolean {

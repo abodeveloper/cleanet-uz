@@ -60,8 +60,14 @@ const NOT_NEW =
   /tayyor|qarz|tola(?:di|gan|mag)|tolov|yetkaz|yuvil(?:di|gan)|qaytar|topshir|berib\s+yubor|qayer|holat|narx|gotov/;
 
 /** Gapning qaysi bo'lagida buyurtma ochish so'ralgan; yo'q bo'lsa `-1`. */
+/** Xabarning O'ZI shu: «yangi zakaz», «yangi buyurtma bor». */
+const JUST_NEW = new RegExp(
+  `^(?:yana\\s+)?(?:bitta\\s+)?yangi\\s+${ORDER}(?:\\s+(?:bor|kerak|keldi|tushdi|ochamiz|yozamiz))?$`,
+);
+
 export function createOrderAt(message: string): number {
   const t = foldText(stripPhones(message));
+  if (JUST_NEW.test(t.replace(/[\s.!:]+$/, ''))) return 0;
   const raw = message.toLowerCase();
   const m = CREATE_UZ.exec(t) ?? ORDER_CAME.exec(t);
   if (m) return m.index;
@@ -335,6 +341,13 @@ export function nameAnswerOf(message: string): string | null {
   return text.slice(0, 100);
 }
 
+/** «Xuddi oldingidek», «avvalgisiday», «как в прошлый раз». */
+export const asksSameAsLast = (message: string): boolean =>
+  matchesAny(
+    /(oldingi|avvalgi|otgan safargi|otgan galgi)\S*(dek|day)(?![a-z])|как (в )?прошл|same as (last|before)/,
+    message,
+  );
+
 /** Hamma aytilgan gap tartib bilan: keyingisi oldingisini tuzatadi. */
 export function parseCreateOrder(said: string[]): CreateOrderRequest {
   const out: CreateOrderRequest = {
@@ -345,7 +358,7 @@ export function parseCreateOrder(said: string[]): CreateOrderRequest {
   for (const message of said) {
     if (
       matchesAny(
-        /joyida(?!n)|uyi(?:da|ga borib|ga kelib) yuv|на дому|на месте|on.?site/,
+        /joyida(?!n)|uyi(?:da|ga borib|ga kelib) yuv|yuv\S* (?:uyida|joyida|uyga kelib)(?![a-z])|на дому|на месте|on.?site/,
         message,
       )
     ) {
