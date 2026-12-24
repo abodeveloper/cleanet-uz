@@ -81,6 +81,7 @@ describe('xodimning o‘zi haqidagi tool’lar', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     const user = { userId: 'men', role: UserRole.WASHER } as AuthUser;
     await expect(

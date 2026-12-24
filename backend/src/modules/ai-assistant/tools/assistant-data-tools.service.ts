@@ -24,6 +24,7 @@ import {
   AssistantMarketingToolsService,
   isMarketingTool,
 } from './assistant-marketing-tools.service';
+import { priceListText } from './assistant-price-list';
 import {
   AssistantDeskToolsService,
   isDeskTool,
@@ -936,12 +937,7 @@ export class AssistantDataToolsService {
         return { summary: this.summarizeSubscription(status) };
       }
       case 'services_catalog': {
-        const result = await this.servicesCatalog.findAll({
-          page: 1,
-          limit: 20,
-          isActive: 'true',
-        });
-        return { summary: this.summarizeServicesCatalog(result) };
+        return { summary: priceListText(await this.servicesCatalog.catalog()) };
       }
       case 'incentives_progress': {
         const rows = await this.incentives.progress(user);
@@ -2116,21 +2112,6 @@ export class AssistantDataToolsService {
     ]
       .filter(Boolean)
       .join('\n');
-  }
-
-  private summarizeServicesCatalog(
-    result: Awaited<ReturnType<ServicesService['findAll']>>,
-  ): string {
-    const rows = (result.data ?? []).slice(0, 15);
-    if (rows.length === 0) return 'Faol xizmat topilmadi.';
-    const lines = rows.map((svc) => {
-      const price = formatSom(String(svc.pricePerUnit ?? 0));
-      return `- ${this.safeText(svc.name, 36)}: ${price} / ${svc.unitType}${svc.isActive === false ? ' (nofaol)' : ''}`;
-    });
-    return [
-      `Xizmatlar katalogi (faol, ${result.meta?.total ?? rows.length} ta):`,
-      ...lines,
-    ].join('\n');
   }
 
   private summarizeIncentives(

@@ -167,6 +167,12 @@ Rules from the real-model run (2026-12-24), for every tool text:
 - Time in the current stage comes from the activity log (`statusEnteredAt`); the column guess only
   covers orders without a log row.
 
+`my_leads` (operator, manager) is «Natijalarim» (`getMyLeadResults`): the team only as an average, no names.
+
+`services_catalog` is open to field roles since 2026-12-25: `GET /orders/form-data` already shows them the
+same prices, and a customer asks the driver at the door. `tools/assistant-price-list.ts` groups by item, so
+the WHOLE list fits. Rejected: the old first-15-rows cut — a company with 42 services got «no such service».
+
 ### Desk tools: what waits, what is ready, who does what (2026-12-24)
 
 `tools/assistant-desk-tools.service.ts` (`isDeskTool`): `approvals_pending`, `ready_orders`,

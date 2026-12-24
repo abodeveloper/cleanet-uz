@@ -18,6 +18,7 @@ export const OWN_QUESTIONS: Array<[RegExp, AssistantDataToolName[]]> = [
     /kechik(dim|ganman|ishlarim)|davomatim|ishim soat|soat nechada ish|necha kun ishladim|kelmagan kunlarim|я опоздал|my attendance/,
     ['my_attendance'],
   ],
+  [/murojaat(lar)?im|qongiroqlarim|мои обращени|my leads/, ['my_leads']],
   [/ishim(ni)? qayt|menga qaytgan|qayta yuvish jarima/, ['my_rewash']],
   [/(benzin|chiqim|xarajat)\S* (pulim|im)|chiqimim|xarajatim/, ['my_expenses']],
   [/qaysi mashina(da|m)|mashinam|safarim/, ['my_vehicle']],
