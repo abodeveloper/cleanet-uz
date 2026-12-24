@@ -34,14 +34,19 @@ describe('SerialWritesInterceptor — korxona navbati', () => {
     );
 
   it('bir korxonada navbat, boshqa korxona kutmaydi', async () => {
-    const started: Record<string, number> = {};
-    const mark = (k: string) => () => (started[k] = Date.now());
+    // Soat emas, TARTIB: yuklama ostida 15 ms chegarasi yolg'on yiqilardi.
+    const log: string[] = [];
+    const run = (user: string, company: string, k: string) =>
+      press(user, company, () => log.push(`${k} boshlandi`)).then(() =>
+        log.push(`${k} tugadi`),
+      );
     await Promise.all([
-      press('a', 'c1', mark('first')),
-      press('b', 'c1', mark('second')),
-      press('z', 'c2', mark('other')),
+      run('a', 'c1', 'birinchi'),
+      run('b', 'c1', 'ikkinchi'),
+      run('z', 'c2', 'boshqa'),
     ]);
-    expect(started.second - started.first).toBeGreaterThanOrEqual(15);
-    expect(started.other - started.first).toBeLessThan(15);
+    const at = (x: string) => log.indexOf(x);
+    expect(at('ikkinchi boshlandi')).toBeGreaterThan(at('birinchi tugadi'));
+    expect(at('boshqa boshlandi')).toBeLessThan(at('birinchi tugadi'));
   });
 });

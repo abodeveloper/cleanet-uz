@@ -65,6 +65,7 @@ import { getBotLocale, withBotLocale } from './telegram-locale';
 import {
   customerOrderStatus,
   customerScheduleFact,
+  customerScheduleLate,
 } from './telegram-order-format';
 import {
   closedReasonText,
@@ -793,6 +794,7 @@ export class CustomerBotAiReplyService {
         }),
         // Bot kartasidagi vaqt bilan BIR manba — AI boshqa vaqt aytmasin.
         schedule: scheduleText(o),
+        late: customerScheduleLate(o),
         // «Hisobim» dagi to'lov tugmasi bilan BIR qoida.
         payable: PAYABLE_STATUSES.includes(o.status),
         express: o.orderType === OrderType.EXPRESS,
