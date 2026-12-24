@@ -75,6 +75,7 @@ function setup(answer: string) {
       record: () => Promise.resolve(0),
       recordSide: () => Promise.resolve(0),
     } as never,
+    {} as never,
   );
   return service;
 }

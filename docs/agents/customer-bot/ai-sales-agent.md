@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-learning.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`, `backend/src/modules/telegram-bot/kabinet-ai-chat.service.ts`, `frontend/src/pages/customer-app/ask.tsx`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`
-Last verified: 2026-12-07
+Last verified: 2026-12-25
 
 Read before touching «Operator kerak», the lead (request) rule for AI chats, chat
 memory, consecutive messages or the Instagram AI agent. Facts, price checks and limits
@@ -223,7 +223,30 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
   `afterStore`) — also when an operator took the lead or the AI is silent; before, only
   when the AI answered.
 
-## Voice, photo, video, file in Telegram = «person needed» (`mediaKindOf`, 2026-11-30)
+## A Telegram voice message is heard and answered (`hearVoice`, 2026-12-25)
+Owner: «mijoz bilan gaplashish … hammasini yaxshila». Before, a voice message always went to the
+operator with «write it as text», though many customers never type.
+- `CustomerBotAiReplyService.hearVoice` → `CustomerBotAiBridge.hear` → `CustomerBotAiService.hear` →
+  `SpeechToTextService` (the staff dictation path; same provider and key). The text then goes the ordinary
+  free-text way: lead, `leadNeedOf`, estimate, draft card.
+- **Order matters:** length and size (`CUSTOMER_VOICE_MAX_SECONDS`) → daily question limits, key, monthly $ →
+  `CustomerVoiceQuota` (taken BEFORE the download, so a burst cannot pass it) → download → model. The
+  quota lives in process memory; counting log rows was rejected: a row is written after the money is spent.
+- **Transcribed BEFORE `chat.inbound`** — the AI reads the question from the conversation (`aiMemory`). The line is
+  stored with `voiceChatText` («🎤 …»: staff see it was heard, not typed); memory strips the mark.
+- **The customer sees what was heard** (`CUSTOMER_COPY.voiceHeard`) before the answer: a misheard size becomes a
+  server price, so they must be able to correct it.
+- **A heard text never reaches buttons, `confirmByText`, the flow steps or phone linking** — a misheard «ha» must not
+  send an order. Rejected: treating a voice «ha» as «Yuborish».
+- Numbers: `CUSTOMER_VOICE_HINT` asks for digits, `spokenSizesToDigits` fixes the rest («uchga to'rt» → «3 ga 4») —
+  `groundedEstimate` looks for digits in the customer's words.
+- Operator handles the chat → the operator gets the text, the AI stays silent. Not heard (AI off, too long, provider
+  error, noise) → the «person needed» path below with the honest reason (`VoiceMiss`); the owner sees it as
+  `voice: …` in «Oxirgi savollar».
+- The audio goes to the speech provider and is NOT stored. Only `voice` — a sent `audio` file or `video_note`
+  is still «person needed». Instagram voice and photos are not heard / seen yet.
+
+## Unheard voice, photo, video, file in Telegram = «person needed» (`mediaKindOf`, 2026-11-30)
 - Before, a text-less message got «Buni tushuna olmadim»: not saved, no lead, no
   operator — the customer who sent a carpet photo or a voice question vanished.
 - Now (`TelegramCustomerBotService.forwardMedia`): a line goes to the conversation

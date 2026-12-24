@@ -26,6 +26,7 @@ import { AiAssistantService } from './ai-assistant.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
 import { AssistantAnswerCacheService } from './assistant-answer-cache.service';
 import { AzureSpeechClient } from './azure-speech.client';
+import { SpeechToTextService } from './speech-to-text.service';
 import { EmbeddingClient } from './embedding.client';
 import { GeminiClient } from './gemini.client';
 import { AnthropicClient } from './llm/anthropic.client';
@@ -177,6 +178,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantAnswerCacheService,
     GeminiClient,
     AzureSpeechClient,
+    SpeechToTextService,
     EmbeddingClient,
     AnthropicClient,
     DeepInfraClient,
@@ -219,6 +221,8 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     // Mijoz boti AI'si (`CustomerBotAiModule`) — bir xil provayder va sarf hisobi.
     LlmClient,
     AiUsageService,
+    // Mijozning ovozli xabari (bot) — xodim diktovkasi bilan bir yo'l.
+    SpeechToTextService,
     // «AI yozib bersin» (maqola) — hisob va chegara shu yerda.
     SystemTextService,
   ],

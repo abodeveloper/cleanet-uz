@@ -93,6 +93,7 @@ export class TelegramApiService {
     try {
       const res = await fetch(
         `https://api.telegram.org/file/bot${token}/${telegramFilePath}`,
+        { signal: AbortSignal.timeout(20_000) },
       );
       if (!res.ok) return null;
       return Buffer.from(await res.arrayBuffer());

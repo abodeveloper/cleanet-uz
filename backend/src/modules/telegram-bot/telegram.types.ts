@@ -31,8 +31,14 @@ export interface TgMessage {
   text?: string;
   contact?: TgContact;
   location?: TgLocation;
-  /** Media — faqat bor-yo'qligi kerak (`mediaKindOf`); fayl yuklanmaydi. */
-  voice?: unknown;
+  /** Ovozli xabar — mijoz AI'si eshitadi (`customer-voice-rules.ts`). */
+  voice?: {
+    file_id?: string;
+    duration?: number;
+    mime_type?: string;
+    file_size?: number;
+  };
+  /** Qolgan media — faqat bor-yo'qligi kerak (`mediaKindOf`); yuklanmaydi. */
   audio?: unknown;
   video_note?: unknown;
   photo?: unknown[];

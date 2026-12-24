@@ -26,7 +26,7 @@ import type { PromotionRejection } from '../promotions/promotion-rules';
 import { formatSom } from './telegram-order-format';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { getBotLocale, L, getAppLocale } from './telegram-locale';
-import type { TgMediaKind } from './telegram-media';
+import type { TgMediaKind, VoiceMiss } from './telegram-media';
 
 // ─── Tugmalar ──────────────────────────────────────────────────────────
 
@@ -701,7 +701,9 @@ export const CUSTOMER_COPY = {
     ].join('\n\n'),
   kabinetPhoneChanged: (newTail: string, contactPhone?: string | null) =>
     [
-      head(L('Hisobingiz raqami almashtirildi', 'Номер вашего аккаунта изменён')),
+      head(
+        L('Hisobingiz raqami almashtirildi', 'Номер вашего аккаунта изменён'),
+      ),
       contactPhone
         ? L(
             `Kabinetda asosiy raqam ${newTail} ga almashtirildi. Bu siz bo‘lmasangiz, darhol ${esc(contactPhone)} raqamiga qo‘ng‘iroq qiling.`,
@@ -714,13 +716,21 @@ export const CUSTOMER_COPY = {
     ].join('\n\n'),
   kabinetFamilyCode: (requesterTail: string, code: string) =>
     [
-      head(L('Buyurtmalaringizni kuzatish so‘rovi', 'Запрос на просмотр ваших заказов')),
+      head(
+        L(
+          'Buyurtmalaringizni kuzatish so‘rovi',
+          'Запрос на просмотр ваших заказов',
+        ),
+      ),
       L(
         `${requesterTail} raqamli mijoz buyurtmalaringizni Kabinetdan kuzatmoqchi. Rozi bo‘lsangiz, unga shu kodni ayting:`,
         `Клиент с номером ${requesterTail} хочет видеть ваши заказы в Кабинете. Если согласны — сообщите ему этот код:`,
       ),
       `<code>${esc(code)}</code>`,
-      L('Rozi bo‘lmasangiz — hech narsa qilmang.', 'Если не согласны — ничего не делайте.'),
+      L(
+        'Rozi bo‘lmasangiz — hech narsa qilmang.',
+        'Если не согласны — ничего не делайте.',
+      ),
     ].join('\n\n'),
 
   /** Brauzerdagi Kabinetga Telegram orqali kirish (`/start wl_…`). */
@@ -924,7 +934,12 @@ export const CUSTOMER_COPY = {
   /** E'lon ostidagi «Bunday xabarlar kerak emas» — faqat e'lonlar to'xtaydi. */
   promoOptedOut: () =>
     [
-      head(L('Yaxshi, endi e’lonlar yuborilmaydi', 'Хорошо, объявления больше не будут приходить')),
+      head(
+        L(
+          'Yaxshi, endi e’lonlar yuborilmaydi',
+          'Хорошо, объявления больше не будут приходить',
+        ),
+      ),
       L(
         'Aksiya va yangiliklar kelmaydi. Buyurtmangiz haqidagi xabarlar kelaveradi.',
         'Акции и новости приходить не будут. Сообщения о ваших заказах будут приходить как обычно.',
@@ -945,11 +960,17 @@ export const CUSTOMER_COPY = {
       ),
     ].join('\n'),
   /**
+   * Ovozli xabar qanday eshitilgani — javobdan OLDIN. Undagi o'lcham narx
+   * taxminiga kiradi, shuning uchun mijoz xatoni ko'rib tuzata olsin.
+   */
+  voiceHeard: (heard: string) =>
+    `🎤 ${L('Siz aytdingiz', 'Вы сказали')}: <i>«${esc(heard)}»</i>`,
+  /**
    * Mijoz matnsiz media yubordi (`mediaKindOf`). Bot uni tinglay / ko'ra
    * olmaydi — buni halol aytamiz va matn so'raymiz; operator xabardor.
    * «Operator ko'rib chiqadi» DEYILMAYDI: fayl Cleanet'ga tushmaydi.
    */
-  mediaForwarded: (kind: TgMediaKind) =>
+  mediaForwarded: (kind: TgMediaKind, miss: VoiceMiss = 'off') =>
     [
       head(
         {
@@ -960,10 +981,20 @@ export const CUSTOMER_COPY = {
         }[kind],
       ),
       {
-        voice: L(
-          'Bot ovozli xabarni tinglay olmaydi — savolingizni matn bilan yozsangiz, tezroq javob beramiz.',
-          'Бот не может прослушать голосовое — напишите вопрос текстом, так мы ответим быстрее.',
-        ),
+        voice: {
+          off: L(
+            'Bot ovozli xabarni tinglay olmaydi — savolingizni matn bilan yozsangiz, tezroq javob beramiz.',
+            'Бот не может прослушать голосовое — напишите вопрос текстом, так мы ответим быстрее.',
+          ),
+          long: L(
+            'Ovozli xabar juda uzun, bot 2 daqiqagacha tinglaydi. Qisqaroq qilib qayta yuboring yoki savolingizni matn bilan yozing.',
+            'Голосовое слишком длинное, бот слушает до 2 минут. Отправьте покороче или напишите вопрос текстом.',
+          ),
+          failed: L(
+            'Bu safar ovozingizni tushunib bo‘lmadi — savolingizni matn bilan yozsangiz, tezroq javob beramiz.',
+            'В этот раз не удалось разобрать голосовое — напишите вопрос текстом, так мы ответим быстрее.',
+          ),
+        }[miss],
         photo: L(
           'Bot rasmni ko‘ra olmaydi — savolingizni matn bilan yozsangiz, tezroq javob beramiz.',
           'Бот не может посмотреть фото — напишите вопрос текстом, так мы ответим быстрее.',
@@ -1110,7 +1141,8 @@ export const CUSTOMER_COPY = {
     ].join('\n'),
 
   /** Tugmada emoji bilan, xulosa kartasida (`icon: false`) — oddiy so'z. */
-  modeWorkshop: (icon = true) => `${icon ? '🏭 ' : ''}${L('Olib ketib yuvish', 'В цехе')}`,
+  modeWorkshop: (icon = true) =>
+    `${icon ? '🏭 ' : ''}${L('Olib ketib yuvish', 'В цехе')}`,
   modeOnSite: (icon = true) => `${icon ? '🏠 ' : ''}${L('Joyida', 'На месте')}`,
 
   orderAskServices: (selected: number) =>
@@ -1283,7 +1315,9 @@ export const CUSTOMER_COPY = {
           ? fact(L('Birinchi buyurtma uchun', 'За первый заказ'), s.bonus)
           : '',
         s.promo ? fact(L('Promokod', 'Промокод'), s.promo) : '',
-        s.referral ? fact(L('Do‘st taklifi', 'Приглашение друга'), s.referral) : '',
+        s.referral
+          ? fact(L('Do‘st taklifi', 'Приглашение друга'), s.referral)
+          : '',
       ]),
       // Ikkalasi bo'lsa — qaysi biri ekani o'lchovgacha noma'lum (qarori 5).
       ...([s.bonus, s.promo, s.referral].filter(Boolean).length > 1
@@ -1328,7 +1362,11 @@ export const CUSTOMER_COPY = {
    * raqam begonaga aytilmaydi. Chegirma o'zi qo'llanadi — mijoz hech narsa
    * kiritmaydi; narx o'lchovdan keyin aniq bo'lgani uchun «aniqlangach».
    */
-  referralInvite: (s: { referrer: string; company: string | null; reward: string }) =>
+  referralInvite: (s: {
+    referrer: string;
+    company: string | null;
+    reward: string;
+  }) =>
     [
       head(
         s.company
@@ -1336,13 +1374,21 @@ export const CUSTOMER_COPY = {
               `${s.referrer} sizni ${s.company}’ga taklif qildi 🎁`,
               `${s.referrer} приглашает вас в ${s.company} 🎁`,
             )
-          : L(`${s.referrer} sizni taklif qildi 🎁`, `${s.referrer} приглашает вас 🎁`),
+          : L(
+              `${s.referrer} sizni taklif qildi 🎁`,
+              `${s.referrer} приглашает вас 🎁`,
+            ),
       ),
       L(
         `Birinchi buyurtmangizga <b>${esc(s.reward)}</b> — hech narsa kiritish shart emas.`,
         `На первый заказ — <b>${esc(s.reward)}</b>, ничего вводить не нужно.`,
       ),
-      muted(L('Chegirma narx aniqlangach qo‘llanadi.', 'Скидка применится, когда цена будет известна.')),
+      muted(
+        L(
+          'Chegirma narx aniqlangach qo‘llanadi.',
+          'Скидка применится, когда цена будет известна.',
+        ),
+      ),
     ].join('\n'),
   promoEnterBtn: () => L('🎟 Promokod kiritish', '🎟 Ввести промокод'),
   promoRemoveBtn: () => L('Kodni olib tashlash', 'Убрать код'),
@@ -1360,10 +1406,16 @@ export const CUSTOMER_COPY = {
       case 'other_customer':
         return L('Bunday promokod topilmadi.', 'Такой промокод не найден.');
       case 'not_started':
-        return L('Bu promokod hali boshlanmagan.', 'Этот промокод ещё не действует.');
+        return L(
+          'Bu promokod hali boshlanmagan.',
+          'Этот промокод ещё не действует.',
+        );
       case 'expired':
       case 'inactive':
-        return L('Bu promokodning muddati tugagan.', 'Срок этого промокода истёк.');
+        return L(
+          'Bu promokodning muddati tugagan.',
+          'Срок этого промокода истёк.',
+        );
       case 'limit_reached':
         return L('Bu promokod tugab qolgan.', 'Этот промокод закончился.');
       case 'customer_limit':
@@ -1377,7 +1429,10 @@ export const CUSTOMER_COPY = {
           'Этот промокод только для первого заказа.',
         );
       default:
-        return L('Bu promokodni qo‘llab bo‘lmadi.', 'Не удалось применить промокод.');
+        return L(
+          'Bu promokodni qo‘llab bo‘lmadi.',
+          'Не удалось применить промокод.',
+        );
     }
   },
   /** Yuborish paytida kod yaramay qoldi (oraliqda aksiya tugagan). */
@@ -1475,12 +1530,18 @@ export const CUSTOMER_COPY = {
       mistake: L('Xato yubordim', 'Отправил по ошибке'),
     })[r],
 
-  cancelReasonThanks: () => L('Rahmat, javobingiz qayd etildi.', 'Спасибо, ответ записан.'),
+  cancelReasonThanks: () =>
+    L('Rahmat, javobingiz qayd etildi.', 'Спасибо, ответ записан.'),
 
   phoneChanged: (phone: string) =>
     [
       head(L('Raqamingiz yangilandi', 'Номер обновлён')),
-      muted(L(`Endi asosiy raqam: ${esc(prettyPhone(phone))}`, `Теперь основной номер: ${esc(prettyPhone(phone))}`)),
+      muted(
+        L(
+          `Endi asosiy raqam: ${esc(prettyPhone(phone))}`,
+          `Теперь основной номер: ${esc(prettyPhone(phone))}`,
+        ),
+      ),
     ].join('\n'),
   phoneChangeSame: () =>
     L('Bu raqam allaqachon asosiy raqamingiz.', 'Это уже ваш основной номер.'),
@@ -1517,7 +1578,9 @@ export const CUSTOMER_COPY = {
    */
   promoSmsAsk: () =>
     [
-      head(L('Aksiyalardan xabardor bo‘lasizmi?', 'Хотите узнавать об акциях?')),
+      head(
+        L('Aksiyalardan xabardor bo‘lasizmi?', 'Хотите узнавать об акциях?'),
+      ),
       L(
         'Chegirma va yangiliklar haqida vaqti-vaqti bilan SMS yuboramiz — oyiga ko‘pi bilan 2 ta.',
         'Иногда будем присылать SMS о скидках и новостях — не больше 2 в месяц.',
@@ -1531,7 +1594,10 @@ export const CUSTOMER_COPY = {
       'Хорошо — будем присылать SMS об акциях. Отключить можно в любой момент в Кабинете, раздел «Профиль».',
     ),
   promoSmsNo: () =>
-    L('Tushunarli — aksiya SMS’ini yubormaymiz.', 'Понятно — рекламные SMS присылать не будем.'),
+    L(
+      'Tushunarli — aksiya SMS’ini yubormaymiz.',
+      'Понятно — рекламные SMS присылать не будем.',
+    ),
 
   /** Yuqori bahodan keyin — izoh IXTIYORIY (maqtov, taklif). */
   rateCommentBtn: () => L('✍️ Izoh qoldirish', '✍️ Оставить отзыв'),
@@ -1778,7 +1844,9 @@ export function parseRequestCancelReason(
   data: string,
 ): { requestId: string; reason: string } | null {
   if (!data.startsWith(REQUEST_CANCEL_REASON_PREFIX)) return null;
-  const [requestId, reason] = data.slice(REQUEST_CANCEL_REASON_PREFIX.length).split(':');
+  const [requestId, reason] = data
+    .slice(REQUEST_CANCEL_REASON_PREFIX.length)
+    .split(':');
   return requestId && reason ? { requestId, reason } : null;
 }
 

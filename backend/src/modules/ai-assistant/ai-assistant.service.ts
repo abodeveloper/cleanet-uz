@@ -27,6 +27,7 @@ import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto'
 import { AskAssistantDto } from './dto/ask-assistant.dto';
 import { CompanyAiSettingsService } from './company-ai/company-ai-settings.service';
 import { AzureSpeechClient } from './azure-speech.client';
+import { SpeechToTextService } from './speech-to-text.service';
 import { GeminiClient } from './gemini.client';
 import {
   azureLocaleFromUi,
@@ -189,6 +190,7 @@ export class AiAssistantService {
     private readonly dataTools: AssistantDataToolsService,
     private readonly answerCache: AssistantAnswerCacheService,
     private readonly usage: AiUsageService,
+    private readonly speechToText: SpeechToTextService,
   ) {}
 
   /** Savolga ketgan hamma model chaqiruvi bitta hisoblagichda (`llm-meter`). */
@@ -1075,31 +1077,17 @@ ${dto.message.trim()}
       );
     }
 
-    const result =
-      engine.provider === 'azure'
-        ? await this.azureSpeech
-            .transcribe({
-              apiKey: engine.apiKey,
-              region: engine.region || '',
-              audio: file.buffer,
-              mimeType,
-              filename: file.originalname || 'voice.webm',
-              locale: azureLocaleFromUi(locale),
-            })
-            .catch((err: unknown) => {
-              throw this.usage.ownKeyError(err, llm, user);
-            })
-        : await this.gemini
-            .transcribeAudio({
-              apiKey: engine.apiKey,
-              model: engine.model,
-              mimeType,
-              base64: file.buffer.toString('base64'),
-              localeHint: this.transcribeLocaleHint(locale),
-            })
-            .catch((err: unknown) => {
-              throw this.usage.ownKeyError(err, llm, user);
-            });
+    const result = await this.speechToText
+      .transcribe(engine, {
+        audio: file.buffer,
+        mimeType,
+        filename: file.originalname,
+        locale,
+        hint: this.transcribeLocaleHint(locale),
+      })
+      .catch((err: unknown) => {
+        throw this.usage.ownKeyError(err, llm, user);
+      });
 
     // Ovoz sarfi o'sha kalit manbasi bilan: Cleanet kalitida oylik hisobga.
     await this.usage.recordSide(

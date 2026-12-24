@@ -40,15 +40,34 @@ export type CustomerBotAiSkipLogger = (
   detail: string,
 ) => Promise<void>;
 
+/** Mijozning ovozli xabari — fayl faqat chegaradan o'tgach yuklanadi. */
+export type CustomerVoiceInput = {
+  companyId: string;
+  chatId: string;
+  customerId: string | null;
+  channel: 'telegram' | 'instagram';
+  mimeType: string;
+  locale: 'uz' | 'ru';
+  load: () => Promise<Buffer | null>;
+};
+/** Matn yoki `null` (chegara, kalit yo'q, tushunarsiz) — sabab jurnalda. */
+export type CustomerVoiceHandler = (
+  v: CustomerVoiceInput,
+) => Promise<string | null>;
+
 @Injectable()
 export class CustomerBotAiBridge {
   private handler: CustomerBotAiHandler | null = null;
   private skipLogger: CustomerBotAiSkipLogger | null = null;
 
+  private voiceHandler: CustomerVoiceHandler | null = null;
+
   register(
     handler: CustomerBotAiHandler,
     skipLogger?: CustomerBotAiSkipLogger,
+    voiceHandler?: CustomerVoiceHandler,
   ): void {
+    this.voiceHandler = voiceHandler ?? null;
     this.handler = handler;
     this.skipLogger = skipLogger ?? null;
   }
@@ -59,6 +78,11 @@ export class CustomerBotAiBridge {
     detail: string,
   ): Promise<void> {
     await this.skipLogger?.(q, detail).catch(() => undefined);
+  }
+
+  /** Ovozli xabar matni. Hech qachon yiqilmaydi: bo'lmasa `null`. */
+  async hear(v: CustomerVoiceInput): Promise<string | null> {
+    return this.voiceHandler ? this.voiceHandler(v).catch(() => null) : null;
   }
 
   async ask(q: CustomerBotAiQuestion): Promise<CustomerBotAiAnswer> {

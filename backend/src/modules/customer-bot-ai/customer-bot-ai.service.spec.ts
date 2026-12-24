@@ -70,6 +70,7 @@ function setup(replies: Array<Record<string, unknown> | Error>) {
     llm as never,
     usage as never,
     repo as never,
+    {} as never,
   );
   const ask = () =>
     service.answer({
@@ -128,5 +129,111 @@ describe('mijoz boti AI — qayta yozdirish', () => {
     now.mockRestore();
     expect(t.calls).toHaveLength(1);
     expect(t.inserts[0].outcome).toBe('rejected');
+  });
+});
+
+describe('mijoz ovozi — chegara puldan oldin', () => {
+  const voice = (over: {
+    counts?: Record<string, number>;
+    config?: unknown;
+    budget?: boolean;
+    transcribe?: () => Promise<unknown>;
+  }) => {
+    const inserts: Array<Record<string, unknown>> = [];
+    const load = jest.fn(() => Promise.resolve(Buffer.from('ogg')));
+    const transcribe = jest.fn(
+      over.transcribe ??
+        (() =>
+          Promise.resolve({
+            text: "Uchga to'rt gilam qancha?",
+            model: 'stt',
+            usage: { inputTokens: 10, outputTokens: 5 },
+          })),
+    );
+    const usage = {
+      budgetExhausted: jest.fn(() => Promise.resolve(!!over.budget)),
+      recordCustomerBotSpeech: jest.fn(() => Promise.resolve()),
+      notifyOwnKeyFailure: jest.fn(() => Promise.resolve()),
+    };
+    const service = new CustomerBotAiService(
+      { register: jest.fn() } as never,
+      {
+        resolveLlmConfig: () =>
+          Promise.resolve(
+            over.config ?? {
+              keySource: 'platform',
+              speech: { provider: 'gemini', apiKey: 'k', model: 'stt' },
+            },
+          ),
+      } as never,
+      {} as never,
+      usage as never,
+      {
+        query: () =>
+          Promise.resolve([
+            {
+              chat_today: 0,
+              chat_attempts: 0,
+              company_today: 0,
+              ...over.counts,
+            },
+          ]),
+        insert: (row: Record<string, unknown>) => {
+          inserts.push(row);
+          return Promise.resolve();
+        },
+      } as never,
+      { transcribe } as never,
+    );
+    const hear = () =>
+      service.hear({
+        companyId: 'c1',
+        chatId: '42',
+        customerId: null,
+        channel: 'telegram',
+        mimeType: 'audio/ogg',
+        locale: 'uz',
+        load,
+      });
+    return { hear, load, transcribe, usage, inserts };
+  };
+
+  it('eshitildi: o‘lcham raqamda, sarf yoziladi, jurnalda ortiqcha qator yo‘q', async () => {
+    const t = voice({});
+    expect(await t.hear()).toBe('3 ga 4 gilam qancha?');
+    expect(t.usage.recordCustomerBotSpeech).toHaveBeenCalledTimes(1);
+    expect(t.inserts).toHaveLength(0);
+  });
+
+  it.each([
+    ['kunlik savol chegarasi', { counts: { chat_today: 999 } }],
+    ['oylik hisob', { budget: true }],
+    ['ovoz kaliti yo‘q', { config: { keySource: 'platform', speech: null } }],
+  ])('%s — fayl ham yuklanmaydi, sabab yoziladi', async (_name, over) => {
+    const t = voice(over);
+    expect(await t.hear()).toBeNull();
+    expect(t.load).not.toHaveBeenCalled();
+    expect(t.transcribe).not.toHaveBeenCalled();
+    expect(String(t.inserts[0].detail)).toMatch(/^voice: /);
+  });
+
+  it('bir chatdan ovoz yog‘dirilsa — 30 tadan keyin yuklanmaydi', async () => {
+    const t = voice({});
+    await Promise.all(Array.from({ length: 40 }, () => t.hear()));
+    expect(t.load).toHaveBeenCalledTimes(30);
+  });
+
+  it('provayder yiqilsa — null va «failed» qatori (operator yo‘li)', async () => {
+    const t = voice({ transcribe: () => Promise.reject(new Error('429')) });
+    expect(await t.hear()).toBeNull();
+    expect(t.inserts[0].outcome).toBe('failed');
+  });
+
+  it('gap yo‘q — sarf yoziladi, lekin null', async () => {
+    const t = voice({
+      transcribe: () => Promise.resolve({ text: ' ', model: 'm', usage: {} }),
+    });
+    expect(await t.hear()).toBeNull();
+    expect(t.usage.recordCustomerBotSpeech).toHaveBeenCalled();
   });
 });

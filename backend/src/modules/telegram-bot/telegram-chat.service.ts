@@ -1,4 +1,5 @@
 import { isKabinetChat } from '../customer-bot-ai/customer-bot-ai-rules';
+import { withoutVoiceMark } from './telegram-media';
 import {
   BadRequestException,
   Injectable,
@@ -247,7 +248,9 @@ export class TelegramChatService {
       take: CHAT_MEMORY_MESSAGES,
     });
     if (!rows.length) return null;
-    return buildChatMemory(rows);
+    return buildChatMemory(
+      rows.map((r) => ({ ...r, text: withoutVoiceMark(r.text) })),
+    );
   }
 
   /**
@@ -271,7 +274,9 @@ export class TelegramChatService {
       select: ['id', 'text', 'sentAt'],
       take: PAST_CHAT_LINES * 3,
     });
-    return pastChatText(rows);
+    return pastChatText(
+      rows.map((r) => ({ ...r, text: withoutVoiceMark(r.text) })),
+    );
   }
 
   /**
