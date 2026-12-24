@@ -200,7 +200,7 @@ describe('modelga beriladigan matn', () => {
     expect(text).toContain("2026-12-10: 400 000 so'm");
     expect(text).toContain('Keyingi to‘lov kuni: 2026-12-28');
     expect(formatMyPay(pay({ balance: -20_000 }), '2026-12-24')).toContain(
-      "20 000 so'm ortiqcha olganman",
+      "20 000 so'm ortiqcha olgansiz",
     );
   });
 

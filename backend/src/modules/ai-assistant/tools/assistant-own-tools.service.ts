@@ -77,7 +77,7 @@ const ROWS_MAX = 6;
 /** Tabel servisidagi chegara (`TIMESHEET_MAX_DAYS`) dan oshmasin. */
 const ATTENDANCE_MAX_DAYS = 62;
 
-const EXPENSE_STATUS_UZ: Record<string, string> = {
+export const EXPENSE_STATUS_UZ: Record<string, string> = {
   pending: 'tasdiq kutmoqda',
   approved: 'tasdiqlangan',
   rejected: 'rad etilgan',
@@ -189,7 +189,7 @@ export class AssistantOwnToolsService {
       place || 'manzil yozilmagan',
       when ? `vaqti: ${when}` : 'vaqti kelishilmagan',
       o.isUrgent ? 'SHOSHILINCH' : '',
-      o.arrivedAt ? 'yetib kelganman' : '',
+      o.arrivedAt ? 'yetib kelgansiz' : '',
       note ? `izoh: ${note}` : '',
     ]
       .filter(Boolean)
@@ -234,12 +234,12 @@ export class AssistantOwnToolsService {
     const pickup = (o: TaskRow) => whenText(orderWindow(o, 'pickup'));
     const delivery = (o: TaskRow) => whenText(orderWindow(o, 'delivery'));
     const mine = [
-      ...this.section('HOZIR yo‘ldaman, olib kelishga', goPickup, pickup),
-      ...this.section('HOZIR yo‘ldaman, yetkazishga', goDelivery, delivery),
-      ...this.section('Mashinada, mijozga yetkazaman', inVan, delivery),
-      ...this.section('Menga berilgan olib kelishlar', pickups, pickup),
+      ...this.section('HOZIR yo‘ldasiz, olib kelishga', goPickup, pickup),
+      ...this.section('HOZIR yo‘ldasiz, yetkazishga', goDelivery, delivery),
+      ...this.section('Mashinada, mijozga yetkazasiz', inVan, delivery),
+      ...this.section('Sizga berilgan olib kelishlar', pickups, pickup),
       ...this.section(
-        'Menga berilgan yetkazishlar (tsexdan yuklash kerak)',
+        'Sizga berilgan yetkazishlar (tsexdan yuklash kerak)',
         deliveries,
         delivery,
       ),
@@ -249,10 +249,10 @@ export class AssistantOwnToolsService {
     );
     return {
       summary: [
-        'Mening vazifalarim (haydovchi, hozirgi holat; tartib — ekrandagi navbat):',
-        ...(mine.length ? mine : ['Menga berilgan ochiq vazifa yo‘q.']),
+        'Savol bergan xodimning vazifalari (haydovchi, hozirgi holat; tartib — ekrandagi navbat):',
+        ...(mine.length ? mine : ['Sizga berilgan ochiq vazifa yo‘q.']),
         toWorkshop.total
-          ? `Mashinada, tsexga topshiraman: ${toWorkshop.total} ta buyurtma (${toWorkshop.rows.map((o) => `№ ${o.orderNumber}`).join(', ')})`
+          ? `Mashinada, tsexga topshirasiz: ${toWorkshop.total} ta buyurtma (${toWorkshop.rows.map((o) => `№ ${o.orderNumber}`).join(', ')})`
           : '',
         `Umumiy navbatda hech kim olmagan: olib kelish ${poolPickup.total} ta, yetkazish ${poolDelivery.total} ta.`,
         'Aniq uy raqami, telefon va xarita — buyurtma sahifasida (javob ostidagi tugma).',
@@ -277,14 +277,14 @@ export class AssistantOwnToolsService {
         : null;
     };
     const mine = [
-      ...this.section('HOZIR yuvyapman', working, when),
-      ...this.section('HOZIR yo‘ldaman', going, when),
-      ...this.section('Menga berilgan tashriflar', assigned, when),
+      ...this.section('HOZIR yuvyapsiz', working, when),
+      ...this.section('HOZIR yo‘ldasiz', going, when),
+      ...this.section('Sizga berilgan tashriflar', assigned, when),
     ];
     return {
       summary: [
-        'Mening vazifalarim (joyida yuvish, hozirgi holat):',
-        ...(mine.length ? mine : ['Menga berilgan ochiq tashrif yo‘q.']),
+        'Savol bergan xodimning vazifalari (joyida yuvish, hozirgi holat):',
+        ...(mine.length ? mine : ['Sizga berilgan ochiq tashrif yo‘q.']),
         `Umumiy navbatda hech kim olmagan: ${pool.total} ta tashrif.`,
         'Aniq uy raqami, telefon va xarita — buyurtma sahifasida (javob ostidagi tugma).',
       ].join('\n'),
@@ -298,7 +298,7 @@ export class AssistantOwnToolsService {
     if (!view.lines.length) {
       return {
         summary:
-          'Menga hozir bironta tsex ishi berilmagan: ish turini (yuvish, qadoqlash, qo‘shimcha ish) rahbar xodim kartasida belgilaydi.',
+          'Sizga hozir bironta tsex ishi berilmagan: ish turini (yuvish, qadoqlash, qo‘shimcha ish) rahbar xodim kartasida belgilaydi.',
       };
     }
     const now = Date.now();
@@ -307,7 +307,7 @@ export class AssistantOwnToolsService {
         (t) =>
           `${t.count} ta ${t.workName ? clean(t.workName, 30) : (TODO_UZ[t.job] ?? 'ish')}`,
       );
-      return `- ${l.name ? `«${clean(l.name, 30)}» bo‘limi` : 'Tsex'}: meni kutayotgan ${todo.length ? todo.join(', ') : 'ish yo‘q'}; qurimoqda ${l.steps.drying ?? 0} ta; bugun bo‘limda yuvildi ${l.doneToday.wash}, qadoqlandi ${l.doneToday.pack}`;
+      return `- ${l.name ? `«${clean(l.name, 30)}» bo‘limi` : 'Tsex'}: sizni kutayotgan ${todo.length ? todo.join(', ') : 'ish yo‘q'}; qurimoqda ${l.steps.drying ?? 0} ta; bugun bo‘limda yuvildi ${l.doneToday.wash}, qadoqlandi ${l.doneToday.pack}`;
     });
     type Row = (typeof view.orders)[number];
     const orderLine = (o: Row, mine: 'hand' | 'todo') => {
@@ -333,14 +333,14 @@ export class AssistantOwnToolsService {
     const todo = of('todo');
     return {
       summary: [
-        'Mening tsexdagi ishim (hozirgi holat; tartib — avval shoshilinch va muddati yaqin):',
+        'Savol bergan xodimning tsexdagi ishi (hozirgi holat; tartib — avval shoshilinch va muddati yaqin):',
         ...lines,
         hand.length
-          ? 'Hozir qo‘limda (boshlaganman):'
-          : 'Hozir qo‘limda boshlangan ish yo‘q.',
+          ? 'Hozir qo‘lingizda (boshlagansiz):'
+          : 'Hozir qo‘lingizda boshlangan ish yo‘q.',
         ...hand.slice(0, ROWS_MAX).map((o) => orderLine(o, 'hand')),
         todo.length
-          ? `Navbatda meni kutayotgan buyurtmalar: ${todo.length} ta`
+          ? `Navbatda sizni kutayotgan buyurtmalar: ${todo.length} ta`
           : '',
         ...todo.slice(0, ROWS_MAX).map((o) => orderLine(o, 'todo')),
       ]
@@ -417,7 +417,7 @@ export class AssistantOwnToolsService {
     });
     return {
       summary: [
-        `Menga qaytgan ishlar (qayta yuvish), ${v.month}: ${me.returns} ta${me.handled ? `, ishlagan buyumlarim ${me.handled} ta` : ''}${me.rate != null ? `, qaytish ulushi ${me.rate}%` : ''}.`,
+        `Sizga qaytgan ishlar (qayta yuvish), ${v.month}: ${me.returns} ta${me.handled ? `, ishlagan buyumlaringiz ${me.handled} ta` : ''}${me.rate != null ? `, qaytish ulushi ${me.rate}%` : ''}.`,
         rule.enabled
           ? `- Jarima qoidasi yoqilgan. Shu oy jarima: ${som(me.penalty)}; qaytarilgan ish haqi: ${som(me.payBack)}.`
           : `- Qayta yuvish uchun jarima o‘chirilgan. Qaytarilgan ish haqi: ${som(me.payBack)}.`,
@@ -447,17 +447,17 @@ export class AssistantOwnToolsService {
     );
     const total = page.meta.total;
     if (!total) {
-      return { summary: `Men yozgan chiqim yo‘q (davr: ${range.label}).` };
+      return { summary: `Siz yozgan chiqim yo‘q (davr: ${range.label}).` };
     }
     return {
       summary: [
-        `Men yozgan chiqimlar (davr: ${range.label}): ${total} ta.`,
+        `Siz yozgan chiqimlar (davr: ${range.label}): ${total} ta.`,
         ...page.data.map((e) => {
           const pocket = e.paidBy === 'employee';
           const back = Number(e.reimbursedAmount) || 0;
           return `- ${businessDateOf(new Date(e.spentAt))}: ${som(e.amount)}, ${EXPENSE_CATEGORY_LABEL_UZ[e.category] ?? e.category}, ${EXPENSE_STATUS_UZ[e.status] ?? e.status}${
             pocket
-              ? `, o‘z pulimdan (${e.reimbursedAt ? 'qaytarilgan' : back > 0 ? `${som(back)} qaytarilgan` : 'hali qaytarilmagan'})`
+              ? `, o‘z pulingizdan (${e.reimbursedAt ? 'qaytarilgan' : back > 0 ? `${som(back)} qaytarilgan` : 'hali qaytarilmagan'})`
               : e.awaitingCash
                 ? ', kassadan pul berilishi kutilmoqda'
                 : ''
@@ -473,24 +473,24 @@ export class AssistantOwnToolsService {
   private async myVehicle(user: AuthUser): Promise<ToolPayload> {
     const [car, trip] = await Promise.all([
       this.assignments.mine(user.userId),
-      this.trips.current(user),
+      this.trips.peek(user),
     ]);
     const c = car.current;
     const t = trip.trip;
     return {
       summary: [
         c
-          ? `Hozirgi mashinam: ${clean(c.name, 30)}${c.plateNumber ? ` (${clean(c.plateNumber, 15)})` : ''}, ${businessDateOf(new Date(c.since))} dan beri menda.`
+          ? `Hozirgi mashinangiz: ${clean(c.name, 30)}${c.plateNumber ? ` (${clean(c.plateNumber, 15)})` : ''}, ${businessDateOf(new Date(c.since))} dan beri sizda.`
           : car.vehicles.length
-            ? 'Hozir menga mashina biriktirilmagan. Mashinani «Hozir» sahifasida tanlash mumkin.'
+            ? 'Hozir sizga mashina biriktirilmagan. Mashinani «Hozir» sahifasida tanlash mumkin.'
             : 'Korxonada mashina ro‘yxati kiritilmagan.',
         trip.mode === 'plan' || !t
-          ? 'Safar: hali boshlanmagan.'
+          ? 'Bugun ochiq safar yozuvi yo‘q.'
           : trip.mode === 'returning'
-            ? 'Safar: tsexga qaytyapman.'
+            ? 'Safar: tsexga qaytyapsiz.'
             : trip.mode === 'paused' && t.pause
-              ? `Safar: to‘xtaganman (${PAUSE_UZ[t.pause.reason] ?? 'boshqa sabab'}), yana ${t.pause.minutesLeft} daqiqa rejalangan.`
-              : 'Safar: yo‘ldaman.',
+              ? `Safar: to‘xtagansiz (${PAUSE_UZ[t.pause.reason] ?? 'boshqa sabab'}), yana ${t.pause.minutesLeft} daqiqa rejalangan.`
+              : 'Safar: yo‘ldasiz.',
         t?.startedAt
           ? `Safar boshlanganiga ${minutesText((Date.now() - new Date(t.startedAt).getTime()) / 60_000)} bo‘ldi.`
           : '',

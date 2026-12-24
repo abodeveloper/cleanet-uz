@@ -31,6 +31,7 @@ import { OrdersListQueryDto } from '../../orders/dto/orders-list-query.dto';
 import { maskPhone } from './assistant-message.util';
 import { customerNavLink, orderNavLink } from './assistant-nav-links';
 import { resolveToolRange } from './assistant-period';
+import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
 import { ROLE_LABELS } from './role-labels';
 import type {
   AssistantDataToolName,
@@ -378,7 +379,7 @@ export class AssistantExploreToolsService {
       return [
         `- № ${o.orderNumber}`,
         clean(o.customer?.fullName, 30) || 'mijozsiz',
-        `holat: ${o.status}`,
+        `holat: ${ORDER_STAGE_LABEL_UZ[o.status] ?? o.status}`,
         seesMoney ? `summa ${money(o.totalAmount)}` : null,
         seesMoney && due > 0 ? `qoldiq ${money(due)}` : null,
         o.isUrgent ? 'SHOSHILINCH' : null,
@@ -470,7 +471,7 @@ export class AssistantExploreToolsService {
       `Buyurtmalari: jami ${total} ta${rows.length ? ', oxirgilari:' : '.'}`,
       ...rows.map(
         (o) =>
-          `- № ${o.orderNumber} · ${shortStamp(o.createdAt).slice(0, 8)} · holat: ${o.status} · ${money(o.totalAmount)}${o.customerRating ? ` · baho ${o.customerRating}` : ''}`,
+          `- № ${o.orderNumber} · ${shortStamp(o.createdAt).slice(0, 8)} · holat: ${ORDER_STAGE_LABEL_UZ[o.status] ?? o.status} · ${money(o.totalAmount)}${o.customerRating ? ` · baho ${o.customerRating}` : ''}`,
       ),
     ].filter(Boolean);
 

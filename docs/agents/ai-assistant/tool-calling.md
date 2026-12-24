@@ -155,6 +155,15 @@ sums. `company_settings` stays with the office: it lists who holds which right.
 `npm run ai:eval` logs in as the owner, so own tools are guarded by
 `tools/assistant-own-tools.spec.ts` instead.
 
+Rules from the real-model run (2026-12-24), for every tool text:
+- Own-tool text says «siz», never «men»: the model copies the line, and an answer came back in the
+  employee's first person («Hozir qo'limda»). Rejected: a prompt rule — the text itself is the source.
+- No raw codes («full», «salary», «express»): the model repeats them. Labels sit in the tool text.
+- A question never writes. `my_vehicle` reads `DriverTripService.peek`, not `current`, which restores a
+  lost trip and closes yesterday's.
+- Time in the current stage comes from the activity log (`statusEnteredAt`); the column guess only
+  covers orders without a log row.
+
 ## Drill-down: from finding to CAUSE
 
 `AiAssistantService.drillDown`, `AssistantToolPlannerService.followUp`. On an analysis or «nega?»
