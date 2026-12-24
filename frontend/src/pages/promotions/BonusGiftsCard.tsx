@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom';
+import { Gift, HandCoins, TicketPercent, Users } from 'lucide-react';
 import { LoadingState } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import { giftTitle, useGivenGifts, type GivenGiftRow } from '@/modules/bonus';
+import { BonusEmptyRow } from './BonusEmptyRow';
 import { BonusMore } from './BonusMore';
 import { BonusSectionHead } from './BonusSectionHead';
 import { LoadFailed } from './LoadFailed';
@@ -35,7 +38,7 @@ export function BonusGiftsCard() {
   const total = list.data?.pages[0]?.meta.total ?? 0;
   return (
     <Card className="@container gap-0 overflow-hidden py-0">
-      <BonusSectionHead title={t(`${K}.gifts`)} hint={rows.length ? t(`${K}.giftsHint`) : undefined} />
+      <BonusSectionHead icon={Gift} title={t(`${K}.gifts`)} hint={rows.length ? t(`${K}.giftsHint`) : undefined} />
       {list.isLoading ? (
         <LoadingState />
       ) : !list.data ? (
@@ -46,7 +49,19 @@ export function BonusGiftsCard() {
           onRetry={() => void list.refetch()}
         />
       ) : !rows.length ? (
-        <p className="px-5 pb-5 text-sm text-muted-foreground">{t(`${K}.giftsEmpty`)}</p>
+        <BonusEmptyRow
+          icon={Gift}
+          title={t(`${K}.giftsNone`)}
+          text={t(`${K}.giftsEmpty`)}
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link to="/customers">
+                <Users className="size-4" />
+                {t(`${K}.openCustomers`)}
+              </Link>
+            </Button>
+          }
+        />
       ) : (
         <>
           <div aria-hidden className={cn('hidden border-y bg-muted/40 px-5 py-3 text-xs font-medium text-muted-foreground', COLS)}>
@@ -71,6 +86,7 @@ export function BonusGiftsCard() {
 function GiftRow({ gift: g }: { gift: GivenGiftRow }) {
   const { t } = useTranslation();
   const { day } = usePromotionText();
+  const Icon = g.kind === 'bonus' ? HandCoins : TicketPercent;
   return (
     <li>
       <Link
@@ -81,7 +97,10 @@ function GiftRow({ gift: g }: { gift: GivenGiftRow }) {
         )}
       >
         <span className="min-w-0 break-words font-medium">{g.customerName ?? t('customers.unknownName')}</span>
-        <span>{giftTitle(g, t, formatMoney)}</span>
+        <span className="flex min-w-0 items-start gap-2">
+          <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0">{giftTitle(g, t, formatMoney)}</span>
+        </span>
         <span className="min-w-0">
           <span className="block text-muted-foreground">{t(`bonus.gift.reason.${g.reason}`)}</span>
           {g.note ? <span className="block break-words text-muted-foreground">{t('bonus.gift.noteShort', { note: g.note })}</span> : null}

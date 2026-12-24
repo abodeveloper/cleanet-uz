@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Cake, Gift, Settings2 } from 'lucide-react';
+import { Gift, Info, Power, Settings2 } from 'lucide-react';
+import type { BONUS_LOOK } from '@/components/bonus/bonus-look';
+import { BonusTile } from '@/components/bonus/BonusTile';
 import { ConfirmDialog, LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -88,8 +90,18 @@ function BonusRulesForm({ initial }: { initial: BonusProgram }) {
       />
 
       <Card className="divide-y divide-border overflow-hidden p-0">
-        <div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
-          <div className="min-w-0">
+        <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+          <span
+            className={cn(
+              'grid size-10 shrink-0 place-items-center rounded-xl',
+              draft.enabled
+                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : 'bg-muted text-muted-foreground',
+            )}
+          >
+            <Power className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
             <p className="font-medium">{t(`${k}.enabled`)}</p>
             <p className="text-sm text-muted-foreground">
               {draft.enabled ? t(`${k}.enabledOn`) : t(`${k}.enabledOff`)}
@@ -99,32 +111,32 @@ function BonusRulesForm({ initial }: { initial: BonusProgram }) {
         </div>
         <div className={cn('divide-y divide-border', !draft.enabled && 'opacity-60')}>
           <NumberRow
+            kind="cashback"
             label={t(`${k}.cashback`)}
             hint={t(`${k}.cashbackHint`)}
             suffix="%"
             value={draft.cashbackPercent}
             error={rangeError('cashbackPercent')}
-            max={20}
             disabled={!isOwner}
             onChange={(v) => set('cashbackPercent', num(v))}
           />
           <NumberRow
+            kind="maxPay"
             label={t(`${k}.maxPay`)}
             hint={t(`${k}.maxPayHint`)}
             suffix="%"
             value={draft.maxPayPercent}
             error={rangeError('maxPayPercent')}
-            max={100}
             disabled={!isOwner}
             onChange={(v) => set('maxPayPercent', num(v))}
           />
           <NumberRow
+            kind="valid"
             label={t(`${k}.valid`)}
             hint={t(`${k}.validHint`)}
             suffix={t(`${k}.months`)}
             value={draft.validMonths}
             error={rangeError('validMonths')}
-            max={36}
             disabled={!isOwner}
             onChange={(v) => set('validMonths', num(v))}
           />
@@ -132,10 +144,13 @@ function BonusRulesForm({ initial }: { initial: BonusProgram }) {
       </Card>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold">{t(`${k}.gifts`)}</h2>
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Gift className="size-4 text-primary" aria-hidden />
+          {t(`${k}.gifts`)}
+        </h2>
         <Card className={cn('divide-y divide-border overflow-hidden p-0', !draft.enabled && 'opacity-60')}>
           <GiftRow
-            icon={Gift}
+            kind="kabinet"
             label={t(`${k}.kabinetGift`)}
             hint={t(`${k}.kabinetGiftHint`)}
             value={draft.kabinetGift}
@@ -144,7 +159,7 @@ function BonusRulesForm({ initial }: { initial: BonusProgram }) {
             onChange={(v) => set('kabinetGift', num(v))}
           />
           <GiftRow
-            icon={Cake}
+            kind="birthday"
             label={t(`${k}.birthdayGift`)}
             hint={t(`${k}.birthdayGiftHint`)}
             value={draft.birthdayGift}
@@ -153,7 +168,10 @@ function BonusRulesForm({ initial }: { initial: BonusProgram }) {
             onChange={(v) => set('birthdayGift', num(v))}
           />
         </Card>
-        <p className="text-xs text-muted-foreground">{t(`${k}.staffPay`)}</p>
+        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {t(`${k}.staffPay`)}
+        </p>
       </section>
 
       {isOwner ? (
@@ -183,41 +201,41 @@ function BonusRulesForm({ initial }: { initial: BonusProgram }) {
 }
 
 function NumberRow({
+  kind,
   label,
   hint,
   suffix,
   value,
-  max,
   error,
   disabled,
   onChange,
 }: {
+  kind: keyof typeof BONUS_LOOK;
   label: string;
   hint: string;
   suffix: string;
   value: number;
-  max: number;
   error: string | null;
   disabled: boolean;
   onChange: (v: string) => void;
 }) {
   return (
-    <label className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-5">
-      <span className="min-w-0">
+    <label className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:flex-nowrap sm:px-5">
+      <BonusTile kind={kind} />
+      <span className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-auto">
         <span className="block font-medium">{label}</span>
         <span className="block text-sm text-muted-foreground">{hint}</span>
         {error ? <span className="block text-sm text-destructive">{error}</span> : null}
       </span>
-      <span className="flex shrink-0 items-center gap-2">
+      <span className="ml-13 flex shrink-0 items-center gap-2 sm:ml-0">
         <Input
-          type="number"
           inputMode="numeric"
-          min={0}
-          max={max}
+          maxLength={3}
           value={String(value)}
           disabled={disabled}
           aria-invalid={!!error}
-          onChange={(e) => onChange(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
           className="w-20 text-right tabular-nums"
         />
         <span className="w-10 text-sm text-muted-foreground">{suffix}</span>
@@ -227,7 +245,7 @@ function NumberRow({
 }
 
 function GiftRow({
-  icon: Icon,
+  kind,
   label,
   hint,
   value,
@@ -235,7 +253,7 @@ function GiftRow({
   disabled,
   onChange,
 }: {
-  icon: typeof Gift;
+  kind: keyof typeof BONUS_LOOK;
   label: string;
   hint: string;
   value: number;
@@ -246,15 +264,13 @@ function GiftRow({
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:flex-nowrap sm:px-5">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-        <Icon className="size-[18px]" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-auto">
+      <BonusTile kind={kind} />
+      <span className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-auto">
         <span className="block font-medium">{label}</span>
         <span className="block text-sm text-muted-foreground">{value > 0 ? hint : t('bonus.program.giftOff')}</span>
         {error ? <span className="block text-sm text-destructive">{error}</span> : null}
       </span>
-      <span className="ml-12 flex shrink-0 items-center gap-2 sm:ml-0">
+      <span className="ml-13 flex shrink-0 items-center gap-2 sm:ml-0">
         <MoneyInput value={String(value)} disabled={disabled} onChange={onChange} className="w-32 text-right" />
         <span className="w-10 text-sm text-muted-foreground">{t('bonus.som')}</span>
       </span>

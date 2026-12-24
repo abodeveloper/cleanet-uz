@@ -1,6 +1,29 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, CircleAlert, CircleCheck, Lock, TicketPercent } from 'lucide-react';
+import {
+  ArrowRight,
+  Banknote,
+  CalendarDays,
+  CalendarClock,
+  Check,
+  CircleAlert,
+  CircleCheck,
+  HandCoins,
+  Infinity as InfinityIcon,
+  Lock,
+  MessageCircle,
+  Percent,
+  Repeat2,
+  ShieldCheck,
+  ShoppingBag,
+  Smartphone,
+  Tag,
+  TicketPercent,
+  TriangleAlert,
+  UserPlus,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { DateField } from '@/components/ui/date-field';
 import { Button } from '@/components/ui/button';
@@ -27,10 +50,11 @@ import { LoadFailed } from './LoadFailed';
 import { PromotionDelivery } from './PromotionDelivery';
 import { PromotionPreview } from './PromotionPreview';
 import { PromotionTemplatePicker } from './PromotionTemplatePicker';
-import { KIND_LOOK } from './promotion-look';
+import { KIND_LOOK, LIVE_STATUSES } from './promotion-look';
 import {
   AMOUNT_PRESETS,
   channelKey,
+  codePercentMismatch,
   codeSuggestions,
   durationEndKey,
   EMPTY_DRAFT,
@@ -52,6 +76,8 @@ import {
 const dayStart = (d: string) => (d ? tashkentIso(d, '00:00') : null);
 const dayEnd = (d: string) => (d ? tashkentIso(d, '23:59') : null);
 const toDay = (iso: string | null) => (iso ? tashkentDateKey(iso) : '');
+/** Buyurtma qayerdan — belgisi bot va Kabinet uchun hamma joyda bir xil. */
+const CHANNEL_ICON: Record<PromotionChannel, LucideIcon> = { bot: MessageCircle, app: Smartphone };
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 /** Faqat 1 dan boshlanadigan son: «0 ta buyurtma» server uchun xato, bo'sh — cheksiz. */
 const countOnly = (v: string) => v.replace(/\D/g, '').replace(/^0+/, '');
@@ -178,6 +204,15 @@ function PromotionForm({
   const takenBy = codeUp ? others.find((x) => x.code!.toUpperCase() === codeUp) : undefined;
   const codeValid = PROMO_CODE_RE.test(form.code.trim());
 
+  // Ikki «birinchi buyurtma» aksiyasidan yangisi qo'llanadi (`findChannelBonus`) —
+  // eskisi jimgina to'xtab qolmasin, ochishdan oldin aytiladi.
+  const sameChannel =
+    form.kind === 'channel'
+      ? all.find(
+          (x) => x.id !== id && x.kind === 'channel' && LIVE_STATUSES.has(x.status) && form.channels.some((c) => x.channels?.includes(c)),
+        )
+      : undefined;
+
   const value = Number(form.rewardValue);
   const rewardOk = value > 0 && !(form.rewardType === 'percent' && value > 100);
   const identityOk =
@@ -291,19 +326,20 @@ function PromotionForm({
 
       <Step n={1} state={stepState(0)} title={identityTitle}>
         {!id && templateId === 'custom' ? (
-          <Field label={t('promotions.form.trigger')}>
+          <Field icon={KindIcon} label={t('promotions.form.trigger')}>
             <Chips
               value={form.kind}
               onChange={(v: PromotionKind) => set('kind', v)}
               options={(['code', 'channel', 'referral'] as PromotionKind[]).map((k) => ({
                 value: k,
                 label: t(`promotions.kind.${k}`),
+                icon: KIND_LOOK[k].icon,
               }))}
             />
           </Field>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('promotions.form.nameLabel')}>
+          <Field icon={Tag} label={t('promotions.form.nameLabel')}>
             <Input
               value={form.name}
               maxLength={120}
@@ -312,7 +348,7 @@ function PromotionForm({
             />
           </Field>
           {form.kind === 'code' ? (
-            <Field label={t('promotions.form.codeLabel')}>
+            <Field icon={TicketPercent} locked={locked} label={t('promotions.form.codeLabel')}>
               <Input
                 value={form.code}
                 disabled={locked}
@@ -325,41 +361,53 @@ function PromotionForm({
                   code={codeUp}
                   valid={codeValid}
                   takenBy={takenBy}
-                  suggestions={takenBy ? codeSuggestions(codeUp, others.map((x) => x.code!), new Date()) : []}
+                  mismatch={codePercentMismatch(codeUp, form.rewardType, form.rewardValue)}
+                  percent={value}
+                  suggestions={
+                    takenBy
+                      ? codeSuggestions(codeUp, others.map((x) => x.code!), new Date(), form.rewardType === 'percent' ? value : null)
+                      : []
+                  }
                   onPick={(c) => set('code', c)}
                 />
               ) : null}
             </Field>
           ) : null}
         </div>
-        {form.kind === 'code' ? (
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={form.newCustomersOnly} onCheckedChange={(on) => set('newCustomersOnly', on === true)} />
-            {t('promotions.form.newCustomersOnly')}
-          </label>
-        ) : form.kind === 'channel' ? (
-          <Field label={t('promotions.form.stepChannel')} hint={t('promotions.form.channelHint')}>
+        {form.kind === 'code' ? null : form.kind === 'channel' ? (
+          <Field icon={Smartphone} label={t('promotions.form.stepChannel')} hint={t('promotions.form.channelHint')}>
             <div className="flex flex-wrap gap-2">
               {(['bot', 'app'] as PromotionChannel[]).map((ch) => {
                 const on = form.channels.includes(ch);
+                const Icon = CHANNEL_ICON[ch];
                 return (
                   <ChipButton
                     key={ch}
                     on={on}
                     onClick={() => set('channels', on ? form.channels.filter((c) => c !== ch) : [...form.channels, ch])}
                   >
-                    {on ? <Check className="size-4" /> : null}
+                    <Icon className="size-4" aria-hidden />
                     {t(`promotions.channel.${ch}`)}
+                    {on ? <Check className="size-4" aria-hidden /> : null}
                   </ChipButton>
                 );
               })}
             </div>
+            {sameChannel ? (
+              <p className="flex items-start gap-1.5 pt-0.5 text-xs text-amber-700 dark:text-amber-400">
+                <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+                {t('promotions.form.channelBusy', { name: sameChannel.name })}
+              </p>
+            ) : null}
           </Field>
         ) : (
-          <Field label={t('promotions.form.stepReferrer')} hint={t('promotions.form.referrerHint')}>
+          <Field icon={HandCoins} locked={locked} label={t('promotions.form.stepReferrer')} hint={t('promotions.form.referrerHint')}>
             <AmountChips value={form.referrerRewardAmount} disabled={locked} onChange={(v) => set('referrerRewardAmount', v)} />
             <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
-              <span className="text-muted-foreground">{t('promotions.form.referrerDays')}</span>
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <CalendarClock className="size-4 shrink-0" aria-hidden />
+                {t('promotions.form.referrerDays')}
+              </span>
               <Chips
                 value={form.referrerValidDays}
                 disabled={locked}
@@ -381,14 +429,17 @@ function PromotionForm({
       </Step>
 
       <Step n={3} state={stepState(2)} title={t('promotions.form.stepLimits')}>
-        <Chips
-          value={form.duration}
-          onChange={(v: PromotionDuration) => set('duration', v)}
-          options={(['week', 'twoWeeks', 'month', 'threeMonths', 'none', 'custom'] as PromotionDuration[]).map((d) => ({
-            value: d,
-            label: t(`promotions.form.duration.${d}`),
-          }))}
-        />
+        <Field icon={CalendarClock} label={t('promotions.form.stepPeriod')}>
+          <Chips
+            value={form.duration}
+            onChange={(v: PromotionDuration) => set('duration', v)}
+            options={(['week', 'twoWeeks', 'month', 'threeMonths', 'none', 'custom'] as PromotionDuration[]).map((d) => ({
+              value: d,
+              label: t(`promotions.form.duration.${d}`),
+              icon: d === 'none' ? InfinityIcon : d === 'custom' ? CalendarDays : undefined,
+            }))}
+          />
+        </Field>
         {form.duration === 'custom' || form.startsAt ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('promotions.form.startsAt')}>
@@ -403,7 +454,7 @@ function PromotionForm({
         ) : null}
         {form.duration !== 'custom' ? <PeriodLine endKey={endKey} /> : null}
         <div className="grid gap-3 border-t border-border pt-3.5 sm:grid-cols-3">
-          <Field label={t('promotions.form.totalLimit')}>
+          <Field icon={ShoppingBag} label={t('promotions.form.totalLimit')}>
             <Input
               inputMode="numeric"
               value={form.totalLimit}
@@ -412,7 +463,7 @@ function PromotionForm({
             />
           </Field>
           {form.kind === 'code' ? (
-            <Field label={t('promotions.form.perCustomerLimit')}>
+            <Field icon={Repeat2} label={t('promotions.form.perCustomerLimit')}>
               <Input
                 inputMode="numeric"
                 value={form.perCustomerLimit}
@@ -421,7 +472,7 @@ function PromotionForm({
               />
             </Field>
           ) : null}
-          <Field label={t('promotions.form.minOrder')}>
+          <Field icon={Wallet} locked={locked} label={t('promotions.form.minOrder')}>
             <MoneyInput
               disabled={locked}
               value={form.minOrderAmount}
@@ -430,17 +481,37 @@ function PromotionForm({
             />
           </Field>
         </div>
+        {/* Kimga — cheklov: ilgari nom ostida turardi (2026-12-24 ko'chirildi). */}
+        {form.kind === 'code' ? (
+          <label
+            className={cn(
+              'flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 transition-colors hover:bg-muted/40',
+              form.newCustomersOnly ? 'border-emerald-500 dark:border-emerald-500/60' : 'border-border',
+            )}
+          >
+            <UserPlus className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 text-sm">
+              <span className="block font-medium">{t('promotions.form.newCustomersOnly')}</span>
+              <span className="block text-muted-foreground">{t('promotions.form.newCustomersHint')}</span>
+            </span>
+            <Checkbox checked={form.newCustomersOnly} onCheckedChange={(on) => set('newCustomersOnly', on === true)} />
+          </label>
+        ) : null}
       </Step>
 
       <Step n={4} state={stepState(3)} title={t('promotions.form.stepPreview')} hint={t('promotions.form.stepPreviewHint')}>
-        <PromotionPreview
-          kind={form.kind}
-          code={form.code}
-          channels={form.channels}
-          reward={reward}
-          friendAmount={form.rewardType === 'amount' ? formatMoney(value || 0) : reward}
-          referrerAmount={Number(form.referrerRewardAmount) || 0}
-        />
+        {rewardOk && (form.kind !== 'code' || codeUp) ? (
+          <PromotionPreview
+            kind={form.kind}
+            code={form.code}
+            channels={form.channels}
+            reward={reward}
+            friendAmount={form.rewardType === 'amount' ? formatMoney(value || 0) : reward}
+            referrerAmount={Number(form.referrerRewardAmount) || 0}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t(`promotions.preview.${form.kind === 'code' ? 'emptyCode' : 'empty'}`)}</p>
+        )}
       </Step>
 
       {/* «Faol» kaliti yo'q — to'xtatish aksiya sahifasida bitta tugma (rahbar
@@ -466,7 +537,7 @@ function PromotionForm({
             <div className="flex w-full gap-2 sm:w-auto">
               <Button
                 variant="outline"
-                className="min-w-0 flex-1 px-3 sm:flex-none sm:px-4"
+                className="px-3 sm:px-4"
                 onClick={() => navigate(id ? `/promotions/${id}` : '/promotions')}
               >
                 {t('common.actions.cancel')}
@@ -487,12 +558,17 @@ function CodeStatus({
   code,
   valid,
   takenBy,
+  mismatch,
+  percent,
   suggestions,
   onPick,
 }: {
   code: string;
   valid: boolean;
   takenBy: Promotion | undefined;
+  /** Koddagi son chegirma foiziga mos kelmasa — o'sha son. */
+  mismatch: number | null;
+  percent: number;
   suggestions: string[];
   onPick: (code: string) => void;
 }) {
@@ -520,6 +596,14 @@ function CodeStatus({
           </div>
         ) : null}
       </div>
+    );
+  }
+  if (code && valid && mismatch != null) {
+    return (
+      <p className="flex items-start gap-1.5 pt-0.5 text-xs text-amber-700 dark:text-amber-400">
+        <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+        {t('promotions.form.codeMismatch', { code: mismatch, percent })}
+      </p>
     );
   }
   if (code && valid) {
@@ -569,10 +653,11 @@ function RewardPicker({
             aria-pressed={form.rewardType === type}
             onClick={() => switchType(type)}
             className={cn(
-              'rounded-md px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+              'inline-flex items-center gap-1.5 rounded-md px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60',
               form.rewardType === type ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >
+            {type === 'percent' ? <Percent className="size-4" aria-hidden /> : <Banknote className="size-4" aria-hidden />}
             {t(`promotions.form.${type}`)}
           </button>
         ))}
@@ -621,9 +706,12 @@ function RewardPicker({
       {/* Foizda chegara — katta gilamda chegirma kutilmaganda oshib ketmasin. */}
       {percent ? (
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-muted-foreground">{t('promotions.form.capPerOrder')}</span>
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            {disabled ? <Lock className="size-4 shrink-0" aria-hidden /> : <ShieldCheck className="size-4 shrink-0" aria-hidden />}
+            {t('promotions.form.capPerOrder')}
+          </span>
           <MoneyInput
-            className="w-48"
+            className="w-48 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
             disabled={disabled}
             value={form.maxDiscount}
             placeholder={t('promotions.form.noCap')}
@@ -683,12 +771,13 @@ function SpendChip({ form }: { form: FormState }) {
   return (
     <span
       className={cn(
-        'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
-        spend != null
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+        spend == null
           ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
-          : 'bg-muted text-muted-foreground',
+          : 'bg-muted text-foreground',
       )}
     >
+      {spend == null ? <TriangleAlert className="size-3.5 shrink-0" aria-hidden /> : <Banknote className="size-3.5 shrink-0" aria-hidden />}
       {spend != null ? t('promotions.form.maxSpend', { amount: formatMoney(spend) }) : t('promotions.form.maxSpendNone')}
     </span>
   );
@@ -754,10 +843,10 @@ function Summary({ form, endKey, reward }: { form: FormState; endKey: string; re
   if (endKey) limits.push(t('promotions.summary.until', { date: formatDateAbsolute(dayEnd(endKey)!) }));
   if (form.totalLimit) limits.push(t('promotions.summary.total', { count: Number(form.totalLimit) }));
   // Bonus va tavsiya o'zi birinchi buyurtmaga — «har mijozga 1 marta» ortiqcha.
-  if (form.kind === 'code' && form.perCustomerLimit) {
-    limits.push(t('promotions.summary.perCustomer', { count: Number(form.perCustomerLimit) }));
-  }
   if (limits.length) sentences.push(t('promotions.summary.limits', { list: limits.join(', ') }));
+  if (form.kind === 'code' && form.perCustomerLimit && !form.newCustomersOnly) {
+    sentences.push(t('promotions.summary.perCustomer', { count: Number(form.perCustomerLimit) }));
+  }
   return <span>{sentences.join(' ')}</span>;
 }
 
@@ -798,10 +887,32 @@ function Step({
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({
+  icon: Icon,
+  label,
+  hint,
+  locked,
+  children,
+}: {
+  icon?: LucideIcon;
+  label: string;
+  hint?: string;
+  /** Ishlatilgan aksiyada o'zgarmaydi — qulf belgisi va kulrang maydon. */
+  locked?: boolean;
+  children: ReactNode;
+}) {
+  const Mark = locked ? Lock : Icon;
   return (
-    <div className="space-y-1.5">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+    <div
+      className={cn(
+        'space-y-1.5',
+        locked && '[&_input:disabled]:cursor-not-allowed [&_input:disabled]:bg-muted [&_input:disabled]:text-muted-foreground',
+      )}
+    >
+      <Label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {Mark ? <Mark className="size-3.5 shrink-0" aria-hidden /> : null}
+        {label}
+      </Label>
       {children}
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
@@ -847,13 +958,14 @@ function Chips<V extends string>({
 }: {
   value: V;
   onChange: (v: V) => void;
-  options: Array<{ value: V; label: string }>;
+  options: Array<{ value: V; label: string; icon?: LucideIcon }>;
   disabled?: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((o) => (
         <ChipButton key={o.value} on={o.value === value} disabled={disabled} onClick={() => onChange(o.value)}>
+          {o.icon ? <o.icon className="size-4" aria-hidden /> : null}
           {o.label}
         </ChipButton>
       ))}

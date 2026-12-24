@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Headset, MessageCircle, Smartphone, type LucideIcon } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
@@ -36,14 +37,14 @@ export function PromotionPreview({
   if (kind === 'channel') {
     if (channels.includes('bot')) {
       tiles.push(
-        <Tile kind={kind} key="bot" where={t('promotions.preview.botConfirm')}>
+        <Tile kind={kind} key="bot" icon={MessageCircle} where={t('promotions.preview.botConfirm')}>
           <Fact label={t('promotions.preview.bonus')} value={reward} />
         </Tile>,
       );
     }
     if (channels.includes('app')) {
       tiles.push(
-        <Tile kind={kind} key="app" where={t('promotions.preview.appNewOrder')}>
+        <Tile kind={kind} key="app" icon={Smartphone} where={t('promotions.preview.appNewOrder')}>
           <p className="font-semibold">{t('customerApp.newOrder.promo.bonusTitle', { reward })}</p>
           <p className="text-muted-foreground">{t('customerApp.newOrder.promo.bonusHint')}</p>
         </Tile>,
@@ -52,25 +53,25 @@ export function PromotionPreview({
   } else if (kind === 'code') {
     const shown = code.trim().toUpperCase() || '…';
     tiles.push(
-      <Tile kind={kind} key="app" where={t('promotions.preview.appCode')}>
+      <Tile kind={kind} key="app" icon={Smartphone} where={t('promotions.preview.appCode')}>
         <p className="font-semibold">
           <span className="tracking-wide">{shown}</span> — {reward}
         </p>
         <p className="text-muted-foreground">{t('customerApp.newOrder.promo.appliedHint')}</p>
       </Tile>,
-      <Tile kind={kind} key="staff" staff where={t('promotions.preview.staffCode')}>
+      <Tile kind={kind} key="staff" staff icon={Headset} where={t('promotions.preview.staffCode')}>
         <p>{t('promotions.preview.staffCodeText', { code: shown })}</p>
       </Tile>,
     );
   } else {
     tiles.push(
-      <Tile kind={kind} key="app" where={t('promotions.preview.referralApp')}>
+      <Tile kind={kind} key="app" icon={Smartphone} where={t('promotions.preview.referralApp')}>
         <p className="font-semibold">{t('customerApp.referral.title')}</p>
         <p className="text-muted-foreground">
           {t('customerApp.referral.sub', { friend: friendAmount, mine: formatMoney(referrerAmount) })}
         </p>
       </Tile>,
-      <Tile kind={kind} key="bot" where={t('promotions.preview.referralBot')}>
+      <Tile kind={kind} key="bot" icon={MessageCircle} where={t('promotions.preview.referralBot')}>
         <p className="font-semibold">{t('promotions.preview.inviteTitle')}</p>
         <p>{t('promotions.preview.inviteText', { reward })}</p>
       </Tile>,
@@ -89,11 +90,13 @@ const TONE: Record<PromotionKind, string> = {
 
 /** Mijozga ko'rinadigan plitka — aksiya turi rangida; xodimniki (`staff`) kulrang. */
 function Tile({
+  icon: Icon,
   where,
   kind,
   staff,
   children,
 }: {
+  icon: LucideIcon;
   where: string;
   kind: PromotionKind;
   staff?: boolean;
@@ -102,7 +105,10 @@ function Tile({
   const tone = staff ? undefined : TONE[kind];
   return (
     <div className="space-y-1.5">
-      <p className="text-xs text-muted-foreground">{where}</p>
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon className="size-3.5 shrink-0" aria-hidden />
+        {where}
+      </p>
       <div
         className={cn(
           'space-y-0.5 rounded-2xl rounded-tl-md border px-3.5 py-2.5 text-sm leading-relaxed',

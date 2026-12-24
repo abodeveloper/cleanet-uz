@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Search } from 'lucide-react';
+import { ChevronRight, Search, UsersRound } from 'lucide-react';
+import { BonusTile } from '@/components/bonus/BonusTile';
 import { LoadingState } from '@/components/common';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,6 +11,7 @@ import { formatMoney, formatNumber } from '@/lib/number-format';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 import { BONUS_EXPIRING_DAYS, useBonusCustomers, type BonusCustomerRow } from '@/modules/bonus';
+import { BonusEmptyRow } from './BonusEmptyRow';
 import { BonusMore } from './BonusMore';
 import { BonusSectionHead } from './BonusSectionHead';
 import { LoadFailed } from './LoadFailed';
@@ -34,6 +36,7 @@ export function BonusCustomersCard() {
   return (
     <Card className="@container gap-0 overflow-hidden py-0">
       <BonusSectionHead
+        icon={UsersRound}
         title={t(`${K}.people`)}
         hint={rows.length && !term ? t(`${K}.peopleHint`, { count: formatNumber(total) }) : undefined}
         action={
@@ -61,7 +64,11 @@ export function BonusCustomersCard() {
           onRetry={() => void list.refetch()}
         />
       ) : !rows.length ? (
-        <p className="px-5 pb-5 text-sm text-muted-foreground">{t(`${K}.${term ? 'notFound' : 'peopleEmpty'}`)}</p>
+        <BonusEmptyRow
+          icon={term ? Search : UsersRound}
+          title={t(`${K}.${term ? 'notFound' : 'peopleNone'}`)}
+          text={term ? undefined : t(`${K}.peopleEmpty`)}
+        />
       ) : (
         <>
           <div aria-hidden className={cn('hidden border-y bg-muted/40 px-5 py-3 text-xs font-medium text-muted-foreground', COLS)}>
@@ -86,7 +93,12 @@ function CustomerRow({ row: r, now }: { row: BonusCustomerRow; now: number }) {
   const { t } = useTranslation();
   const { day } = usePromotionText();
   const soon = Date.parse(r.nextExpiry.at) - now <= BONUS_EXPIRING_DAYS * 86_400_000;
-  const kind = r.lastKind === 'manual' ? t(`${K}.staffGift`) : t(`bonus.kind.${r.lastKind}`);
+  const kind =
+    r.lastKind === 'manual'
+      ? t(`${K}.staffGift`)
+      : r.lastKind === 'kabinet'
+        ? t(`${K}.ruleKabinet`)
+        : t(`bonus.kind.${r.lastKind}`);
   return (
     <li>
       <Link
@@ -103,7 +115,13 @@ function CustomerRow({ row: r, now }: { row: BonusCustomerRow; now: number }) {
           </span>
           <span className="shrink-0 text-base font-semibold tabular-nums @3xl:hidden">{formatMoney(r.balance)}</span>
         </span>
-        <span className="text-muted-foreground">{`${kind}, ${day(r.lastAt)}`}</span>
+        <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+          <BonusTile kind={r.lastKind} size="sm" />
+          <span className="min-w-0">
+            <span className="block text-foreground">{kind}</span>
+            <span className="block">{day(r.lastAt)}</span>
+          </span>
+        </span>
         <span className={soon ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}>
           {soon
             ? t('bonus.customer.expires', { amount: formatMoney(r.nextExpiry.amount), date: day(r.nextExpiry.at) })
