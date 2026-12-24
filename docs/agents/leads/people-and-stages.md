@@ -92,8 +92,10 @@ people. A person created by a missed call is deleted by «Soxta» (see lifecycle
 - Only staff choose it; empty = «Tanlanmagan» and NO badge (owner 2026-12-24). Before, `narx`
   was the column default and the form preset, so everyone, bot customers with no order too, was
   called «Arzon narx qidiruvchi».
-- The migration cleared `narx` only for customers without orders: old rows do not tell a staff
-  choice from the default. Rejected: guessing the profile from orders or discounts.
+- Old rows did not tell a staff choice from the default, so the migrations cleared `narx`
+  everywhere (first customers without orders, then all — owner 2026-12-24, knowing that real
+  choices go too); `sifat` and `premium` stayed. Rejected: guessing the profile from orders or
+  discounts.
 
 ## Checklist before merging a change here
 
