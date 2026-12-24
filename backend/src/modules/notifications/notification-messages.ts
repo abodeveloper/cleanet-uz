@@ -312,6 +312,9 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'assistant_reminder_from',
   // AI yuboradigan hisobot (`REPORT_KINDS`)
   'assistant_report_day_result',
+  'assistant_report_yesterday_result',
+  'assistant_report_week_result',
+  'assistant_report_month_result',
   'assistant_report_plan_today',
   'assistant_report_plan_tomorrow',
   'assistant_report_late_orders',

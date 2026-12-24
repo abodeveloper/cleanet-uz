@@ -9,6 +9,7 @@ import {
 } from './actions/direct-command';
 import { withCardResults } from './actions/card-result';
 import { hasPronoun, withSubject } from './actions/pronoun-rules';
+import { workReportAnswer } from './actions/work-report';
 import { withoutPhantomCard } from './actions/phantom-claim';
 import {
   NO_PROGRESS,
@@ -279,7 +280,9 @@ export class AiAssistantService {
         lastTurn?.role === 'assistant' ? (lastTurn.refs ?? []) : [],
         user,
       )
-      .catch(() => null);
+      .catch(() => null)
+      // «Yo'lga chiqdim» — AI belgilay olmaydi, tugmasi aytiladi.
+      .then((c) => c ?? workReportAnswer(dto.message, user.role, locale));
     if (contact) {
       const logId = await this.logs.logAsk({
         user,

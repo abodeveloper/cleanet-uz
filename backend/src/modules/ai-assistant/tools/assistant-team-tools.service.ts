@@ -263,7 +263,14 @@ export class AssistantTeamToolsService {
     call: AssistantToolCall,
   ): Promise<ToolPayload> {
     const day = this.dayOf(call);
-    const rows = await loadDayPlan(this.db, user.companyId!, day);
+    const own = [UserRole.DRIVER, UserRole.ON_SITE_WASHER].includes(user.role);
+    const all = await loadDayPlan(this.db, user.companyId!, day);
+    const rows = own ? all.filter((r) => r.staff_id === user.userId) : all;
+    if (own && !rows.length) {
+      return {
+        summary: `${day} kuniga sizga biriktirilgan, vaqti kelishilgan ish yo‘q. Rejalashtiruvchi keyinroq qo‘shishi mumkin.`,
+      };
+    }
     if (!rows.length) {
       return {
         summary: `${day} kuniga kelishilgan olib kelish, yetkazish yoki joyiga borish yo‘q. Vaqti hali kelishilmagan buyurtmalar bu yerga kirmaydi.`,
@@ -274,7 +281,7 @@ export class AssistantTeamToolsService {
     const free = open.filter((r) => !r.staff).length;
     return {
       summary: [
-        `${day} kunining rejasi: bajarilmagan ${open.length} ta (olib kelish ${c.pickups}, yetkazish ${c.deliveries}, joyida yuvish ${c.visits}), bajarilgan ${c.done} ta.`,
+        `${day} kunining ${own ? 'SIZGA biriktirilgan ' : ''}rejasi: bajarilmagan ${open.length} ta (olib kelish ${c.pickups}, yetkazish ${c.deliveries}, joyida yuvish ${c.visits}), bajarilgan ${c.done} ta.`,
         free ? `Hali hech kimga berilmagan: ${free} ta.` : '',
         ...open.slice(0, PLAN_MAX).map((r) => {
           const when = timeWindowLabel({
