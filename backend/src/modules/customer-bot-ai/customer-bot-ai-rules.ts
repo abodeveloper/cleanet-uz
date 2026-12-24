@@ -24,6 +24,8 @@ import {
   estimateOptionsText,
   isGuessedVariant,
   mentionedSqmService,
+  mentionsItem,
+  withoutPriceList,
   sizesFromText,
 } from './estimate-options';
 import { numbersIn } from '../ai-assistant/analytics/weekly-brief-rules';
@@ -1403,14 +1405,28 @@ export function judgeOrderPrefill(
   // («olib keting», «ha, yuboring») yoki xizmat aniq va tafsilot aytgan
   // (son/o'lcham, manzil, kun). Ochiq so'rovda xizmatsiz ham — operator
   // baribir qo'ng'iroq qiladi, mijozni yana savol bilan to'xtatmaymiz.
-  const asked = ORDER_GO_RE.test(question) || ORDER_YES_RE.test(question);
+  // «Olib keting» biroz oldin aytilgan, endi tuzatyapti («bittasini», «manzil
+  // boshqa») — karta yo'qolmasin (jonli sinov, 2026-12-25). Faqat oxirgi
+  // gaplar: o'tgan haftadagi so'rov bugungi istakni kartaga aylantirmasin.
+  const recent = customerText.split('\n').slice(-4).join('\n');
+  const asked =
+    ORDER_GO_RE.test(question) ||
+    ORDER_YES_RE.test(question) ||
+    (ORDER_GO_RE.test(recent) && !/\?\s*$/.test(question));
   const detailed =
     customerSizes(customerText).length > 0 ||
     COUNT_RE.test(customerText) ||
     !!addressText ||
     when !== 'agree';
   // Instagram'da karta yo'q — aytilgan har maydon murojaatga yoziladi.
-  if (!ig && !asked && !(serviceIds.length && detailed)) return null;
+  // Turi aytilmagan buyumda model xizmatni bo'sh qoldiradi — buyum nomi va kun
+  // yoki manzil bo'lsa ham so'rov tayyor. Faqat o'lchamning o'zi — hali yo'q.
+  const itemReady =
+    mentionsItem(facts.services, customerText) &&
+    (!!addressText || when !== 'agree');
+  if (!ig && !asked && !itemReady && !(serviceIds.length && detailed)) {
+    return null;
+  }
   if (ig && !serviceIds.length && !addressText && when === 'agree' && !mode) {
     return null;
   }
@@ -1955,7 +1971,9 @@ export function judgeCustomerAnswer(
   });
   return {
     reply: {
-      answer: priced.options ? `${answer}\n\n${priced.options}` : answer,
+      answer: priced.options
+        ? `${withoutPriceList(answer)}\n\n${priced.options}`
+        : answer,
       // Narx aytildi — keyingi qadam buyurtma: «Buyurtma berish» tugmasi va
       // murojaat (`leadNeedOf`). Ochiq so'rovi bor mijozda o'zgarmaydi.
       intent:

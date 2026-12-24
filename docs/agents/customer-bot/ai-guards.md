@@ -195,7 +195,10 @@ Joined, a company where the operator works Sunday but the workshop rests would s
   is rejected, guest scope, buttons, the service writes only its own log.
 
 ## Found in the paid live run of 2026-12-25 (32 dialogs, owner agreed) — fixed on the server
-Recorded answers are replayed in `customer-ai-dialogs.spec.ts`. The fixes have NOT been re-run on the paid model.
+Recorded answers are replayed in `customer-ai-dialogs.spec.ts`. A second paid run the
+same night confirmed all six and showed two new faults, fixed and covered by the spec only: the card vanished when
+the kind was unknown (`judgeOrderPrefill` now accepts an item name with a day or address, or a fix right after «olib
+keting»), and the m² price list repeated above the totals (`withoutPriceList`).
 - **Price without a kind.** «3x4 va 2x3 qancha?» got only «qaysi turdagi?», or the model silently took «Oddiy». Now
   `estimateOptionsText` writes the total for EVERY catalog kind («Gilam yuvish (Oddiy)», «(Jun)»…) under the answer;
   sizes come from the model or, when it left them empty, from the text (`sizesFromText`; an unclear count → no sum). A kind

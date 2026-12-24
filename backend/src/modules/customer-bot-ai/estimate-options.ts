@@ -184,3 +184,41 @@ export function estimateOptionsText(
       : []),
   ].join('\n');
 }
+
+/** Mijoz katalogdagi biror buyumni nomi bilan aytganmi («gilam», «ko'rpa»). */
+export function mentionsItem(
+  services: CustomerAiService[],
+  customerText: string,
+): boolean {
+  const said = words(customerText);
+  return services.some((s) => {
+    const first = words(s.name)[0] ?? '';
+    return (
+      first.length >= 4 && said.some((w) => w.startsWith(first.slice(0, 5)))
+    );
+  });
+}
+
+const SUM = /\d{1,3}(?:[\s\u00a0]\d{3})+/g;
+
+/**
+ * Ostida har tur bo'yicha JAMI summa turadi — model sanagan 1 m² narxlari
+ * ortiqcha: mijoz ikki ro'yxatni ketma-ket o'qirdi (jonli sinov, 2026-12-25).
+ * Prompt buni so'raydi, lekin model har doim ham bajarmaydi.
+ */
+export function withoutPriceList(answer: string): string {
+  const kept = answer
+    .split('\n')
+    .filter((line) => !(/^\s*[•\-*]/.test(line) && line.match(SUM)))
+    .map((line) =>
+      line
+        .split(/(?<=[.!?])\s+/)
+        .filter((x) => (x.match(SUM) ?? []).length < 2)
+        .join(' '),
+    )
+    // Ro'yxatning sarlavhasi («Narxlar:») yolg'iz qolmasin.
+    .filter((line) => line.trim() && !/:\s*$/.test(line))
+    .join('\n')
+    .trim();
+  return kept || answer;
+}

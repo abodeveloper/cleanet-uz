@@ -7,7 +7,7 @@ import {
   type RawCustomerAiReply,
   type ReplyLang,
 } from './customer-bot-ai-rules';
-import { sizesFromText } from './estimate-options';
+import { sizesFromText, withoutPriceList } from './estimate-options';
 import { OrderFulfillmentMode, OrderLifecycleStatus } from '../../common/enums';
 import { customerScheduleLate } from '../telegram-bot/telegram-order-format';
 import type { Order } from '../../entities/order.entity';
@@ -164,7 +164,10 @@ describe('buyurtma qoralamasi', () => {
   it('model manzilga vergul qo‘ysa ham manzil kartada qoladi', () => {
     expect(
       order(
-        { orderAddress: 'Chilonzor 7-mavze, 12-uy', orderServiceIds: ['oddiy'] },
+        {
+          orderAddress: 'Chilonzor 7-mavze, 12-uy',
+          orderServiceIds: ['oddiy'],
+        },
         'manzil ham boshqa, Chilonzor 7-mavze 12-uy',
         '2 ta gilamni ertaga olib keting\nmanzil ham boshqa, Chilonzor 7-mavze 12-uy',
       )?.addressText,
@@ -198,6 +201,67 @@ describe('buyurtma qoralamasi', () => {
         facts: customer({ hasOpenRequest: true }),
       }),
     ).not.toHaveProperty('reject');
+  });
+});
+
+describe('ikkinchi jonli sinov: karta yo‘qolmasin, narx ikki marta emas', () => {
+  const card = (question: string, before: string[], orderAddress = '') => {
+    const j = judge(
+      { answer: 'Tushunarli.', intent: 'order', orderAddress },
+      question,
+      { said: [...before, question].join('\n'), facts: customer() },
+    );
+    return ok(j).order;
+  };
+  it('«olib keting» dan keyin tuzatish — karta yangilanib chiqadi', () => {
+    const go = '2 ta 3x4 gilamni ertaga olib keting';
+    expect(
+      card('yo‘q to‘xtang, bittasini, boshqasini keyin beraman', [go]),
+    ).not.toBeNull();
+    expect(
+      card(
+        'manzil ham boshqa, Chilonzor 7-mavze 12-uy',
+        [go],
+        'Chilonzor 7-mavze 12-uy',
+      )?.addressText,
+    ).toBe('Chilonzor 7-mavze 12-uy');
+  });
+
+  it('buyum va kun aytilgan — karta; istak yoki faqat o‘lcham — hali yo‘q', () => {
+    expect(
+      card('ha mayli ertaga tushdan keyin kelinglar', ['2 ta gilam bor edi'])
+        ?.when,
+    ).toBe('tomorrow');
+    expect(card('gilam yuvdirmoqchi edim', ['salom'])).toBeNull();
+    expect(
+      card('2 ta, biri 3x4, biri 2x3', ['gilam yuvdirmoqchi edim']),
+    ).toBeNull();
+    // Eski suhbatdagi «olib keting» bugungi istakni kartaga aylantirmaydi.
+    expect(
+      card('yana gilam yuvdirmoqchi edim', [
+        'olib keting',
+        'rahmat',
+        'salom',
+        'yaxshimisiz',
+        'ha-ya',
+      ]),
+    ).toBeNull();
+  });
+
+  it('jami summa chiqsa, 1 m² narxlari ro‘yxati olib tashlanadi', () => {
+    expect(
+      withoutPriceList(
+        'Gilam yuvish narxi turiga qarab: • Oddiy — 1 m² uchun 15 000 so‘m • Palos — 12 000 so‘m. 3×4 gilamingiz qaysi turdan?',
+      ),
+    ).toBe('3×4 gilamingiz qaysi turdan?');
+    expect(
+      withoutPriceList(
+        'Narxlar:\n• Gilam (Oddiy) — 15 000 so‘m\n• Gilam (Jun) — 25 000 so‘m\nQaysi turdagi?',
+      ),
+    ).toBe('Qaysi turdagi?');
+    expect(withoutPriceList('Tezkor narxini operator aytadi.')).toBe(
+      'Tezkor narxini operator aytadi.',
+    );
   });
 });
 
