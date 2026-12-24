@@ -6,6 +6,8 @@ import { AssistantReminder } from '../../../entities/assistant-reminder.entity';
 import { AssistantWatch } from '../../../entities/assistant-watch.entity';
 import { Order } from '../../../entities/order.entity';
 import { AssistantAlertsService } from './assistant-alerts.service';
+import { ReportUnavailable } from './assistant-report.service';
+import { loadDayPlan, planCounts } from '../tools/day-plan.query';
 import { AssistantReminderService } from './assistant-reminder.service';
 import { AssistantWatchService } from './assistant-watch.service';
 
@@ -26,6 +28,7 @@ let boss: AuthUser;
 let washer: AuthUser;
 let companyId: string;
 const deliver = jest.fn();
+const build = jest.fn();
 
 /** Majburiy ustunlarni o'zi to'ldirib qo'yadi — sxema o'zgarsa sinmasin. */
 async function insert(
@@ -85,6 +88,7 @@ beforeAll(async () => {
     ds,
     ds.getRepository(AssistantReminder),
     notifications,
+    { build } as never,
   );
   watches = new AssistantWatchService(
     ds,
@@ -114,6 +118,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   deliver.mockReset();
+  build.mockReset();
   await ds.query('TRUNCATE assistant_reminders, assistant_watches');
 });
 afterAll(() => ds?.destroy());
@@ -209,6 +214,96 @@ describe('takrorlanadigan eslatma', () => {
     expect((await reminders.listOpen(boss))[0].repeat).toBe('weekly');
     await alerts.updateReminder(id, at({ repeat: null }), boss);
     expect((await reminders.listOpen(boss))[0].repeat).toBeNull();
+  });
+});
+
+describe('o‘zi keladigan hisobot', () => {
+  const make = () =>
+    reminders.create(
+      {
+        text: 'kunlik natija',
+        dueAt: later(5),
+        repeat: 'daily',
+        report: 'day_result',
+      },
+      boss,
+    );
+  const built = {
+    title: 'T',
+    body: 'B',
+    data: { created: 3 },
+    url: '/insights',
+  };
+
+  it('raqam yuborish paytida, bazadagi HOZIRGI rol bilan olinadi', async () => {
+    build.mockResolvedValue(built);
+    const { id } = await make();
+    await setDue(id, `now() - interval '1 minute'`);
+    await ds.query(`UPDATE users SET role = 'manager' WHERE id = $1`, [
+      boss.userId,
+    ]);
+    await reminders.sendDue();
+    await ds.query(`UPDATE users SET role = 'company_admin' WHERE id = $1`, [
+      boss.userId,
+    ]);
+    expect(build).toHaveBeenCalledWith(
+      'day_result',
+      expect.objectContaining({ userId: boss.userId, role: 'manager' }),
+    );
+    const [[, [n]]] = deliver.mock.calls as [string, [{ data: object }]][];
+    expect(n).toMatchObject({
+      title: 'T',
+      data: { msg: 'assistant_report_day_result', created: 3, alertId: id },
+    });
+    expect((await row(id)).ahead).toBe(true);
+  });
+
+  it('huquqi yoki ma’lumoti yo‘q bo‘lsa — jim, navbat baribir suriladi', async () => {
+    build.mockRejectedValue(new ReportUnavailable('yo‘q'));
+    const { id } = await make();
+    await setDue(id, `now() - interval '1 minute'`);
+    await reminders.sendDue();
+    expect(deliver).not.toHaveBeenCalled();
+    expect((await row(id)).ahead).toBe(true);
+  });
+});
+
+describe('kun rejasi', () => {
+  it('Toshkent kuni bo‘yicha; mijoz o‘zi olib keladigani va bekor qilingani kirmaydi', async () => {
+    const customer = await insert('customers', {
+      company_id: companyId,
+      full_name: 'Reja',
+    });
+    const base = { company_id: companyId, customer_id: customer };
+    const order = (n: number, v: object) =>
+      insert('orders', { ...base, order_number: n, status: 'pending', ...v });
+    // Toshkentda 25-dekabr 00:30 (UTC hali 24-dekabr).
+    const at = '2026-12-24T19:30:00Z';
+    await order(101, { pickup_scheduled_at: at, pickup_mode: 'driver' });
+    await order(102, { pickup_scheduled_at: at, pickup_mode: 'customer' });
+    await order(103, {
+      pickup_scheduled_at: at,
+      pickup_mode: 'driver',
+      status: 'cancelled',
+    });
+    await order(104, {
+      delivery_scheduled_at: at,
+      delivery_mode: 'driver',
+      status: 'completed',
+    });
+    await order(105, {
+      on_site_scheduled_at: at,
+      fulfillment_mode: 'on_site',
+    });
+    const rows = await loadDayPlan(ds, companyId, '2026-12-25');
+    expect(rows.map((r) => r.order_number).sort()).toEqual([101, 104, 105]);
+    expect(planCounts(rows)).toEqual({
+      pickups: 1,
+      deliveries: 0,
+      visits: 1,
+      done: 1,
+    });
+    expect(await loadDayPlan(ds, companyId, '2026-12-24')).toEqual([]);
   });
 });
 

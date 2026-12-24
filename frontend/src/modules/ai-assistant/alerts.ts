@@ -22,6 +22,19 @@ export type ReachTarget =
   | 'out_for_delivery'
   | 'completed';
 
+/** Backend `REPORT_KINDS`: matn emas, raqam yuboriladi. */
+export type ReportKind =
+  | 'day_result'
+  | 'plan_today'
+  | 'plan_tomorrow'
+  | 'late_orders'
+  | 'debtors'
+  | 'staff_cash'
+  | 'attendance'
+  | 'requests'
+  | 'my_tasks'
+  | 'my_pay';
+
 export type AssistantAlert =
   | {
       kind: 'reminder';
@@ -32,6 +45,7 @@ export type AssistantAlert =
       orderNumber: number | null;
       requestId: string | null;
       repeat?: ReminderRepeat | null;
+      report?: ReportKind | null;
       /** Men hamkasbimga qo'yganman — kimga. */
       forName?: string | null;
       /** Menga hamkasbim qo'ygan: tahrir faqat unda. */
@@ -85,7 +99,12 @@ export function alertText(
       : a.fromName
         ? t('assistant.alerts.fromWho', { name: a.fromName })
         : null;
-    return { title: a.text, detail: who ? `${about}, ${who}` : about };
+    const title = a.report
+      ? t('assistant.alerts.reportRow', {
+          name: t(`assistant.alerts.report.${a.report}`).toLocaleLowerCase(),
+        })
+      : a.text;
+    return { title, detail: who ? `${about}, ${who}` : about };
   }
   if (a.kind === 'order_watch') {
     if (a.watchKind === 'reaches' && a.target) {

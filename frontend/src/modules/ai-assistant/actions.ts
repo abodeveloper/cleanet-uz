@@ -2,7 +2,7 @@ import {
   describeTimeWindow,
   type TimeWindowKind,
 } from '@/modules/orders/utils/time-window';
-import type { ReachTarget, ReminderRepeat } from './alerts';
+import type { ReachTarget, ReminderRepeat, ReportKind } from './alerts';
 import { formatNumber } from '@/lib/number-format';
 import { formatRemaining } from '@/modules/notifications/lib/notification-format';
 
@@ -123,6 +123,7 @@ export type AssistantActionProposal =
         repeat?: ReminderRepeat;
         /** Hamkasbga qo'yilsa — kimga. */
         forName?: string;
+        report?: ReportKind;
         /** Bor eslatmani surish. */
         moveId?: string;
       };
@@ -264,6 +265,7 @@ export type AssistantActionResult =
       dueAt: string;
       alertId?: string;
       repeat?: ReminderRepeat;
+      report?: ReportKind;
       forName?: string;
       moved?: boolean;
     }
@@ -419,11 +421,14 @@ export function actionCardText(
     return {
       title: p.moveId
         ? t('assistant.actions.remindMe.titleMove', { when })
+        : p.report
+          ? t('assistant.actions.remindMe.titleReport', { when })
         : p.forName
           ? t('assistant.actions.remindMe.titleFor', { name: p.forName, when })
           : t('assistant.actions.remindMe.title', { when }),
       lines: [
-        `«${p.text}»`,
+        p.report ? t(`assistant.alerts.report.${p.report}`) : `«${p.text}»`,
+        p.report ? t('assistant.actions.remindMe.reportLive') : null,
         p.repeat
           ? t('assistant.actions.remindMe.repeats', {
               repeat: t(`assistant.alerts.repeat.${p.repeat}`).toLocaleLowerCase(),
@@ -623,6 +628,7 @@ export function actionResultText(
   if (r.type === 'remind_me') {
     const when = formatDateTime(r.dueAt);
     if (r.moved) return t('assistant.actions.remindMe.doneMove', { when });
+    if (r.report) return t('assistant.actions.remindMe.doneReport', { when });
     return r.forName
       ? t('assistant.actions.remindMe.doneFor', { name: r.forName, when })
       : t('assistant.actions.remindMe.done', { when });

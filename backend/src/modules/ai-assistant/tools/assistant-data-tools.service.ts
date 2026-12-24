@@ -1063,7 +1063,7 @@ export class AssistantDataToolsService {
           ? ` (menga ${r.fromName} qo‘ygan)`
           : '';
       lines.push(
-        `- Eslatma: «${r.text}»${whose} — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, keyingisi ` : ''}${tashkentWhen(r.dueAt)}`,
+        `- ${r.report ? 'O‘zi keladigan hisobot' : 'Eslatma'}: «${r.text}»${whose} — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, keyingisi ` : ''}${tashkentWhen(r.dueAt)}`,
       );
     }
     for (const w of watches) {

@@ -97,6 +97,16 @@ import {
   moveMinutes,
   parseReach,
 } from './reminder-rules';
+import {
+  AssistantReportService,
+  ReportUnavailable,
+} from './assistant-report.service';
+import {
+  parseReportRequest,
+  reportsForRole,
+  REPORT_UZ,
+  type ReportRequest,
+} from './report-rules';
 import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
 import { AssistantReminderService } from './assistant-reminder.service';
 import {
@@ -218,6 +228,7 @@ export class AssistantActionService {
     private readonly reminders: AssistantReminderService,
     private readonly metricWatches: AssistantMetricWatchService,
     private readonly alerts: AssistantAlertsService,
+    private readonly reports: AssistantReportService,
     private readonly notifications: NotificationsService,
     private readonly money: AssistantMoneyActionsService,
     private readonly orderActions: AssistantOrderActionsService,
@@ -684,6 +695,10 @@ ${message.trim()}
     if (!inner && isMoveRequest(message) && allowed.includes('remind_me')) {
       return this.proposeMove(message, user);
     }
+    const report = parseReportRequest(message);
+    if (report && allowed.includes('remind_me')) {
+      return this.proposeReport(report, user);
+    }
     const orderRef = this.orderNumberOf(message);
     if (
       (matchesAny(ALERT_STOP_INTENT, message) ||
@@ -726,6 +741,72 @@ ${message.trim()}
     return r.person.strict
       ? `«${r.person.name}» ismli faol xodim topilmadi`
       : null;
+  }
+
+  /** «Har kuni soat 19 da bugungi tushumni yubor» — ro'yxatdagi raqamlardan. */
+  private async proposeReport(
+    r: ReportRequest,
+    user: AuthUser,
+  ): Promise<ProposeOutcome> {
+    const none = (reason: string): ProposeOutcome => ({
+      proposals: [],
+      rejected: [reason],
+    });
+    const mine = reportsForRole(user.role);
+    const can = `Sizga yubora oladiganlarim: ${mine.map((k) => REPORT_UZ[k]).join(', ')}`;
+    if (r.unsupportedRepeat) {
+      return none(
+        'Hisobot har kuni, har ish kuni, har hafta yoki har oy yuboriladi (masalan «har kuni soat 19 da …»)',
+      );
+    }
+    if (!r.report) return none(`Nimani yuborish aniq emas. ${can}`);
+    if (!mine.includes(r.report)) {
+      return none(`«${REPORT_UZ[r.report]}» sizga ochiq emas. ${can}`);
+    }
+    const limit = alertsLimitReason(await this.alerts.countOpen(user));
+    if (limit) return none(limit);
+    const dueAt = resolveReminderTime({
+      time: r.time,
+      minutes: r.minutes,
+      ...(r.dayOffset
+        ? { date: shiftDate(businessDateKey(new Date()), r.dayOffset) }
+        : {}),
+    });
+    if (!dueAt) {
+      return none(
+        'Vaqti aniq emas (masalan «har kuni soat 19 da bugungi tushumni yubor»)',
+      );
+    }
+    const same = (await this.reminders.listOpen(user)).find(
+      (x) =>
+        x.report === r.report &&
+        x.repeat === (r.repeat ?? null) &&
+        Math.abs(new Date(x.dueAt).getTime() - dueAt.getTime()) <= 10 * 60_000,
+    );
+    if (same) {
+      return none(
+        `Bu hisobot allaqachon qo‘yilgan — ${tashkentWhen(same.dueAt)} («Eslatmalar» ro‘yxatida)`,
+      );
+    }
+    // Hozir olib ko'riladi: hech qachon kelmaydigan hisobot va'da qilinmasin.
+    try {
+      await this.reports.build(r.report, user);
+    } catch (err) {
+      if (err instanceof ReportUnavailable) return none(err.message);
+      throw err;
+    }
+    return {
+      proposals: [
+        await this.sign(user, 'remind_me', {
+          text: REPORT_UZ[r.report],
+          dueAt: dueAt.toISOString(),
+          report: r.report,
+          ...(r.repeat ? { repeat: r.repeat } : {}),
+          ...(r.repeatDay ? { repeatDay: r.repeatDay } : {}),
+        }),
+      ],
+      rejected: [],
+    };
   }
 
   /** «Eslatmani 1 soatga sur», «hisobot eslatmasini ertaga soat 10 ga sur». */
@@ -792,6 +873,7 @@ ${message.trim()}
           dueAt: dueAt.toISOString(),
           moveId: target.id,
           ...(target.repeat ? { repeat: target.repeat } : {}),
+          ...(target.report ? { report: target.report } : {}),
           ...(target.forName ? { forName: target.forName } : {}),
           ...(target.orderId && target.orderNumber
             ? { orderId: target.orderId, orderNumber: target.orderNumber }
@@ -1600,6 +1682,7 @@ ${message.trim()}
           orderId: params.orderId ?? null,
           repeat: params.repeat ?? null,
           repeatDay: params.repeatDay ?? null,
+          report: params.report ?? null,
           forUserId: params.forId,
         },
         user,
@@ -1610,6 +1693,7 @@ ${message.trim()}
         dueAt: params.dueAt,
         alertId: created.id,
         ...(params.repeat ? { repeat: params.repeat } : {}),
+        ...(params.report ? { report: params.report } : {}),
         ...(params.forName ? { forName: params.forName } : {}),
       };
     }

@@ -25,6 +25,8 @@ export type AssistantExampleId =
   | 'actionUrgent'
   | 'actionRemind'
   | 'actionMessage'
+  | 'actionReport'
+  | 'actionMyReport'
   | 'watchOrder'
   | 'watchMetric';
 
@@ -77,6 +79,8 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'actionUrgent', group: 'actions' },
   { id: 'actionRemind', group: 'actions' },
   { id: 'actionMessage', group: 'actions' },
+  { id: 'actionReport', group: 'actions' },
+  { id: 'actionMyReport', group: 'actions' },
   { id: 'watchOrder', group: 'watch' },
   { id: 'watchMetric', group: 'watch' },
 ];
@@ -162,6 +166,8 @@ function groupsForRole(role: UserRole | undefined): Set<AssistantExampleGroupId>
 function exampleAllowed(id: AssistantExampleId, role: UserRole | undefined): boolean {
   // Ishlar ro‘yxati (`my_tasks`) — faqat dala va tsex xodimida, ofisda soni bor.
   if (id === 'myTasks') return !!role && FIELD_ROLES.includes(role);
+  if (id === 'actionReport') return !!role && ANALYSIS_ROLES.includes(role);
+  if (id === 'actionMyReport') return !!role && FIELD_ROLES.includes(role);
   if (id === 'myQueue') return !role || !FIELD_ROLES.includes(role);
   if (id === 'customerByName' || id === 'customerByPhone') {
     return !!role && CUSTOMER_LOOKUP_ROLES.includes(role);

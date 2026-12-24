@@ -33,6 +33,10 @@ export class AssistantReminder extends BaseTenantEntity {
   @Column({ name: 'due_at', type: 'timestamptz' })
   dueAt: Date;
 
+  /** Matn emas, shu paytdagi raqam yuboriladi (`REPORT_KINDS`); bo'sh — oddiy eslatma. */
+  @Column({ type: 'varchar', length: 24, nullable: true })
+  report: string | null;
+
   /** Takror (`REMINDER_REPEATS`); bo'sh — bir marta. Takrorda `sent_at` bo'sh qoladi, `due_at` suriladi. */
   @Column({ type: 'varchar', length: 12, nullable: true })
   repeat: string | null;

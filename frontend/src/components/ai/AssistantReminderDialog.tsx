@@ -22,7 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from '@/lib/format-date';
-import { REMINDER_REPEATS, type ReminderRepeat } from '@/modules/ai-assistant/alerts';
+import { REMINDER_REPEATS, type ReminderRepeat, type ReportKind } from '@/modules/ai-assistant/alerts';
 import { alertsApi } from '@/modules/ai-assistant/alerts-api';
 
 /** Server bilan bir xil (`REMIND_MAX_DAYS`). */
@@ -43,7 +43,13 @@ export function AssistantReminderDialog({
   onSaved,
 }: {
   /** Tahrirlanayotgani; `null` — yangi. */
-  reminder: { id: string; text: string; dueAt: string; repeat?: ReminderRepeat | null } | null;
+  reminder: {
+    id: string;
+    text: string;
+    dueAt: string;
+    repeat?: ReminderRepeat | null;
+    report?: ReportKind | null;
+  } | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -87,7 +93,13 @@ export function AssistantReminderDialog({
           <DialogTitle>
             {t(reminder ? 'assistant.alerts.editTitle' : 'assistant.alerts.addTitle')}
           </DialogTitle>
-          <DialogDescription>{t('assistant.alerts.dialogHint')}</DialogDescription>
+          <DialogDescription>
+            {reminder?.report
+              ? t('assistant.alerts.reportRow', {
+                  name: t(`assistant.alerts.report.${reminder.report}`).toLocaleLowerCase(),
+                })
+              : t('assistant.alerts.dialogHint')}
+          </DialogDescription>
         </DialogHeader>
         <form
           className="contents"
@@ -97,6 +109,8 @@ export function AssistantReminderDialog({
           }}
         >
           <DialogBody className="grid gap-4">
+            {/* Hisobotda matn yo'q — nima yuborilishi tepada, faqat vaqti o'zgaradi. */}
+            {!reminder?.report && (
             <div className="grid gap-1.5">
               <Label htmlFor="reminder-text">{t('assistant.alerts.textLabel')}</Label>
               <Textarea
@@ -109,6 +123,7 @@ export function AssistantReminderDialog({
                 onChange={(e) => setText(e.target.value)}
               />
             </div>
+            )}
             <div className="grid gap-1.5">
               <Label>{t('assistant.alerts.whenLabel')}</Label>
               <DateTimeField

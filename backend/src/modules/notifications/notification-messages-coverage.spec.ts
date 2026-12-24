@@ -77,6 +77,24 @@ const NON_MESSAGE_KEYS = new Set(['fmt', 'method']);
  * `amount`/`debt` ATAYLAB valyutasiz: valyuta so'zi shablonda turadi.
  */
 const SAMPLE: Record<string, string> = {
+  // AI yuboradigan hisobot (`assistant_report_*`).
+  created: '12',
+  closed: '9',
+  revenueSum: '2 400 000',
+  expenseSum: '350 000',
+  debtSum: '1 200 000',
+  cashSum: '480 000',
+  balanceSum: '640 000',
+  paidSum: '300 000',
+  nextDay: '28.12.2026',
+  pickups: '4',
+  deliveries: '6',
+  visits: '1',
+  numbers: '№ 12, № 15',
+  lateCount: '3',
+  arrived: '11',
+  absent: '1',
+  due: '5',
   // Tsex xodimiga bugungi ish (`workshop_start_today`).
   item: 'gilam 431-1, Rotor qabuli, A qator',
   line: 'Rotor',

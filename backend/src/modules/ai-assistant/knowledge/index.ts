@@ -1565,7 +1565,8 @@ Kim nima so‘rashi mumkin (misol):
 - Haydovchi/yuvuvchi/qadoqlovchi: «Hozir qaysi ishlarim bor?», «Keyingi qayerga boraman?», «Qaysi mashinadaman?», «Yozgan chiqimim tasdiqlandimi?», «Nega ishim qaytdi?»
 - Rahbardan boshqa hamma xodim O‘ZI haqida: «Maoshim qachon va qancha beriladi?», «Avans oldimmi?», «1 m² uchun qancha olaman?», «Bu oy necha marta kechikdim?» — boshqa xodimnikini AI aytmaydi
 - Hamma xodim: «№ 452 ichida nechta gilam bor, o‘lchami qancha, qayerda turibdi?»
-- Rahbar, menejer, operator: «Bugun nechta qo‘ng‘iroq bo‘ldi?», «Nechta haydovchimiz bor?»
+- Rahbar, menejer, operator: «Bugun nechta qo‘ng‘iroq bo‘ldi?», «Nechta haydovchimiz bor?», «Ertaga nechta olib kelish va yetkazish bor?»
+- Rahbar va kassir: «Bugun kassa yopildimi?»; rahbar va menejer: «Qaysi reklama foyda beryapti?»
 - Buyurtma kechikishi: «№ 452 nima uchun kechikmoqda?» — holat + tahlil izohi
 - Rahbar: «SMS balansim qancha?», «Aksiya nechta buyurtma olib keldi?»; rahbar, menejer, operator: «Ochiq shikoyatlar bormi?», «Javobsiz qo‘ng‘iroqlar»
 
@@ -1574,6 +1575,7 @@ Nima BUYURISH mumkin (tasdiq kartasi chiqadi, huquqqa qarab):
 - Takroriy eslatma: «har kuni soat 18 da kassani yopishni eslat», «har dushanba soat 9 da …», «har oyning 5-sida …», «har ish kuni …»
 - Eslatmani surish: «eslatmani 1 soatga sur», «hisobot eslatmasini ertaga soat 10 ga sur»; kelgan eslatma xabarida «1 soatdan keyin yana eslat» tugmasi bor
 - Hamkasbga eslatma (rahbar, menejer, operator, kassir): «Umidga ertaga soat 9 da eslat: hisobot topshirsin» — matnini faqat qo‘ygan odam o‘zgartiradi, o‘chirishni oluvchi ham qila oladi
+- O‘zi keladigan hisobot: «har kuni soat 19 da bugungi tushumni yubor», «har dushanba qarzdorlarni yubor», «har kuni soat 8 da ishlarimni yubor» — matn emas, o‘sha paytdagi raqam keladi. Rolga qarab: kunlik natija, bugungi va ertangi reja, kechikkan buyurtmalar, qarzdorlar, xodimlar qo‘lidagi pul, davomat, murojaatlar, mening ishlarim, mening hisobim
 - Buyurtma bosqichga yetganda (hamma xodim): «№ 9 tayyor bo‘lganda ayt», «№ 9 yetkazilganda xabar ber»
 - Buyurtma: «Kamolaga buyurtma och», «№ 9 ni shoshilinch qil», «№ 9 izohiga yoz: …», «№ 9 ga Bekzodni biriktir», «№ 9 ni bekor qil»
 - Xodimga xabar: «Umidga ayt: ertaga erta kelsin»; mijozga qo‘ng‘iroq rejasi: «Kamolaga ertaga soat 11 ga qo‘ng‘iroq qo‘y»

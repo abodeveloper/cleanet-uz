@@ -314,6 +314,18 @@ export function useRenderNotification() {
         data.metric;
     }
     if (typeof data.value === 'number') params.value = formatNumber(String(data.value));
+    // AI yuboradigan hisobot: summalar guruhlanadi, valyuta shablonda.
+    for (const key of [
+      'revenueSum',
+      'expenseSum',
+      'debtSum',
+      'cashSum',
+      'balanceSum',
+      'paidSum',
+    ] as const) {
+      if (typeof data[key] === 'number') params[key] = formatNumber(String(data[key]));
+    }
+    if (typeof data.nextDay === 'string') params.nextDay = formatDateAbsolute(data.nextDay);
     if (typeof data.scheduledAt === 'string') {
       // Oraliq bo'lsa — mijoz aytganidek («Bugun, 14:00–17:00»,
       // «Ertaga, kun davomida»), aks holda eski aniq vaqt.

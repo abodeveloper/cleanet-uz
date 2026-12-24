@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, type Repository } from 'typeorm';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 import { CallDirection, CallStatus, UserRole } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
@@ -8,11 +8,19 @@ import { resolveDateRange } from '../../../common/utils/date-range.util';
 import { serviceBaseItemName } from '../../../common/settings/service-catalog';
 import { User } from '../../../entities/user.entity';
 import { OrderQueryService } from '../../orders/order-query.service';
+import { MarketingService } from '../../marketing/marketing.service';
+import { CashCloseService } from '../../reports/cash-close.service';
+import { placeLabelUz } from '../../ledger/money-transfer-notification';
+import { businessDateKey } from '../../../common/utils/business-time.util';
+import { formatSom } from '../../../common/utils/money.util';
+import { timeWindowLabel } from '../../../common/utils/time-window.util';
+import { shiftDay } from '../analytics/business-stats-rules';
+import { loadDayPlan, planCounts, type PlanLeg } from './day-plan.query';
 import { TelephonyService } from '../../telephony/telephony.service';
 import type { TelephonyCallsQueryDto } from '../../telephony/dto/telephony.dto';
 import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
 import { shortStamp } from './assistant-explore-tools.service';
-import { clean, cleanNote } from './assistant-own-format';
+import { areaOnly, clean, cleanNote } from './assistant-own-format';
 import { maskPhone } from './assistant-message.util';
 import { orderNavLink } from './assistant-nav-links';
 import { resolveToolRange } from './assistant-period';
@@ -27,6 +35,9 @@ export const TEAM_TOOL_NAMES = [
   'order_items',
   'calls_report',
   'staff_list',
+  'day_plan',
+  'cash_day',
+  'ads_report',
 ] as const satisfies readonly AssistantDataToolName[];
 export type TeamToolName = (typeof TEAM_TOOL_NAMES)[number];
 
@@ -36,6 +47,12 @@ export function isTeamTool(name: string): name is TeamToolName {
 
 type ToolPayload = { summary: string; links?: AssistantNavLink[] };
 
+const LEG_UZ: Record<PlanLeg, string> = {
+  pickup: 'olib kelish',
+  delivery: 'yetkazish',
+  visit: 'joyida yuvish',
+};
+const PLAN_MAX = 20;
 const ITEMS_MAX = 15;
 const STAFF_MAX = 80;
 
@@ -48,6 +65,9 @@ export class AssistantTeamToolsService {
     // `UsersService` EMAS: UsersModule → AuthModule → TelegramBotModule → AI
     // aylanasi serverni ishga tushirmaydi (2026-12-24).
     @InjectRepository(User) private readonly userRepo: Repository<User>,
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly cashClose: CashCloseService,
+    private readonly marketing: MarketingService,
   ) {}
 
   run(user: AuthUser, call: AssistantToolCall): Promise<ToolPayload> {
@@ -58,6 +78,12 @@ export class AssistantTeamToolsService {
         return this.callsReport(call);
       case 'staff_list':
         return this.staffList(user, call);
+      case 'day_plan':
+        return this.dayPlan(user, call);
+      case 'cash_day':
+        return this.cashDay(user, call);
+      case 'ads_report':
+        return this.adsReport(call);
     }
   }
 
@@ -224,6 +250,119 @@ export class AssistantTeamToolsService {
       ]
         .filter(Boolean)
         .join('\n'),
+    };
+  }
+
+  private dayOf(call: AssistantToolCall): string {
+    return call.params?.workDate ?? businessDateKey(new Date());
+  }
+
+  /** «Ertaga nechta yetkazish bor?» — kelishilgan vaqt bo'yicha. */
+  private async dayPlan(
+    user: AuthUser,
+    call: AssistantToolCall,
+  ): Promise<ToolPayload> {
+    const day = this.dayOf(call);
+    const rows = await loadDayPlan(this.db, user.companyId!, day);
+    if (!rows.length) {
+      return {
+        summary: `${day} kuniga kelishilgan olib kelish, yetkazish yoki joyiga borish yo‘q. Vaqti hali kelishilmagan buyurtmalar bu yerga kirmaydi.`,
+      };
+    }
+    const c = planCounts(rows);
+    const open = rows.filter((r) => !r.done);
+    const free = open.filter((r) => !r.staff).length;
+    return {
+      summary: [
+        `${day} kunining rejasi: bajarilmagan ${open.length} ta (olib kelish ${c.pickups}, yetkazish ${c.deliveries}, joyida yuvish ${c.visits}), bajarilgan ${c.done} ta.`,
+        free ? `Hali hech kimga berilmagan: ${free} ta.` : '',
+        ...open.slice(0, PLAN_MAX).map((r) => {
+          const when = timeWindowLabel({
+            at: new Date(r.at),
+            end: r.window_end ? new Date(r.window_end) : null,
+            kind: r.window_kind,
+          });
+          return `- № ${r.order_number}, ${LEG_UZ[r.leg]}, ${when}, ${clean(r.customer, 30) || 'mijoz ismi yozilmagan'}, ${areaOnly(r.address) || 'manzil yozilmagan'}, ${r.staff ? clean(r.staff, 30) : 'HECH KIMGA BERILMAGAN'}`;
+        }),
+        open.length > PLAN_MAX ? `(yana ${open.length - PLAN_MAX} ta)` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      links: open.slice(0, 3).map((r) => orderNavLink(r.id, r.order_number)),
+    };
+  }
+
+  /** «Yopilgan kunlar» sahifasi bilan bir hisob (`CashCloseService.history`). */
+  private async cashDay(
+    user: AuthUser,
+    call: AssistantToolCall,
+  ): Promise<ToolPayload> {
+    const today = businessDateKey(new Date());
+    const said = this.dayOf(call);
+    const day = said > today ? today : said;
+    const h = await this.cashClose.history(
+      { from: shiftDay(day, -7), to: day },
+      user,
+    );
+    const name = (p: (typeof h.rows)[number]['place']) =>
+      clean(placeLabelUz(p.kind, p.userName ?? p.name), 40);
+    const closed = h.rows.filter(
+      (r) => r.date === day && r.status === 'closed',
+    );
+    const missed = h.rows.filter((r) => r.status === 'unclosed');
+    return {
+      summary: [
+        closed.length
+          ? `${day}: yopilgan kassalar ${closed.length} ta.`
+          : `${day}: hali bironta kassa yopilmagan.`,
+        ...closed.map((r) => {
+          const diff = Number(r.difference ?? 0);
+          return `- ${name(r.place)}: yopgan ${clean(r.closedByName, 30) || 'noma’lum'}, sanalgan ${formatSom(Number(r.counted ?? 0))}, ${
+            diff === 0
+              ? 'farq yo‘q'
+              : `${diff < 0 ? 'KAM chiqqan' : 'ortiq chiqqan'} ${formatSom(Math.abs(diff))}${r.note ? ` (sababi: ${cleanNote(r.note, 80)})` : ''}`
+          }`;
+        }),
+        missed.length
+          ? `Oxirgi 7 kunda harakat bo‘lib, yopilmay qolgan: ${missed
+              .slice(0, 6)
+              .map((r) => `${r.date} ${name(r.place)}`)
+              .join('; ')}`
+          : 'Oxirgi 7 kunda yopilmay qolgan kun yo‘q.',
+      ].join('\n'),
+    };
+  }
+
+  /** «Reklama» sahifasi bilan bir hisob (`MarketingService.list`). */
+  private async adsReport(call: AssistantToolCall): Promise<ToolPayload> {
+    const range = resolveToolRange(call.params, DateRangePeriod.LAST30);
+    const r = await this.marketing.list(range.query);
+    if (!r.campaigns.length) {
+      return {
+        summary:
+          'Reklama hali kiritilmagan: rahbar «Reklama» sahifasida qo‘shsa, har biri nechta mijoz olib kelgani sanaladi.',
+      };
+    }
+    const line = (s: {
+      requests: number;
+      converted: number;
+      revenue: number;
+    }) =>
+      `murojaat ${s.requests}, buyurtma ${s.converted}, tushum ${formatSom(s.revenue)}`;
+    const list = [...r.campaigns].sort(
+      (a, b) => b.converted - a.converted || b.requests - a.requests,
+    );
+    return {
+      summary: [
+        `Reklamalar (davr: ${range.label}): jami sarf ${formatSom(list.reduce((s, c) => s + c.spend, 0))}.`,
+        ...list
+          .slice(0, 10)
+          .map(
+            (c) =>
+              `- «${clean(c.name, 40)}» (${clean(c.channel, 20)}${c.archived ? ', arxivda' : ''}): ${line(c)}, sarf ${c.spend > 0 ? formatSom(c.spend) : 'kiritilmagan'}${c.costPerOrder ? `, bitta buyurtma ${formatSom(c.costPerOrder)} ga tushgan` : ''}`,
+          ),
+        `- Reklamasiz kelganlar: ${line(r.organic)}`,
+      ].join('\n'),
     };
   }
 }

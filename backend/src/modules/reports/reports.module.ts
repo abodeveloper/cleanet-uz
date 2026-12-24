@@ -50,6 +50,6 @@ import { PlaceStatementService } from './place-statement.service';
   ],
   controllers: [ReportsController],
   providers: [ReportsService, CashCloseService, PlaceStatementService],
-  exports: [ReportsService],
+  exports: [ReportsService, CashCloseService],
 })
 export class ReportsModule {}

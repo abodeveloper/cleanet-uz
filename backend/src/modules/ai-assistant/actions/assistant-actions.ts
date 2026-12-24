@@ -17,6 +17,7 @@ import {
   type ReachTarget,
   type ReminderRepeat,
 } from './reminder-rules';
+import { parseReportRequest, REPORT_UZ, type ReportKind } from './report-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import {
@@ -227,6 +228,7 @@ export function isActionRequest(message: string): boolean {
   const lower = message.toLowerCase().replace(TELL_ME, ' ');
   // «№ 12 tayyor bo'lganda menga ayt» — `TELL_ME` uni savol deb olib tashlardi.
   if (
+    parseReportRequest(message) !== null ||
     isMoveRequest(message) ||
     (extractOrderRef(message) && parseReach(message))
   ) {
@@ -291,6 +293,8 @@ export type RemindMeParams = {
   /** Hamkasbga — kimga (`message_staff` rollari). */
   forId?: string;
   forName?: string;
+  /** Matn emas, o'sha paytdagi raqam yuboriladi (`text` — nomi). */
+  report?: ReportKind;
   /** Bor eslatmani surish: yangi vaqt `dueAt` da. */
   moveId?: string;
   orderId?: string;
@@ -545,6 +549,7 @@ export type AssistantActionResult =
       dueAt: string;
       alertId?: string;
       repeat?: ReminderRepeat;
+      report?: ReportKind;
       forName?: string;
       moved?: boolean;
     }
@@ -633,7 +638,7 @@ export function describeResultUz(r: AssistantActionResult): string {
     case 'remind_me':
       return r.moved
         ? `Eslatma surildi — ${tashkentWhen(r.dueAt)}`
-        : `${r.forName ? `${r.forName} uchun eslatma` : 'Eslatma'} qo‘yildi — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, birinchisi ` : ''}${tashkentWhen(r.dueAt)}`;
+        : `${r.report ? `Hisobot «${REPORT_UZ[r.report]}»` : r.forName ? `${r.forName} uchun eslatma` : 'Eslatma'} qo‘yildi — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, birinchisi ` : ''}${tashkentWhen(r.dueAt)}`;
     case 'message_staff':
       return `${r.staffName} ga xabar yuborildi`;
     case 'watch_metric':
@@ -869,6 +874,9 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   if (a.type === 'remind_me') {
     const p = a.params;
     const when = `${p.repeat ? `${REPEAT_UZ[p.repeat]}, birinchisi ` : ''}${tashkentWhen(p.dueAt)} (Toshkent vaqti, AYNAN shunday ayting)`;
+    if (p.report && !p.moveId) {
+      return `O‘zi keladigan hisobot «${REPORT_UZ[p.report]}» — ${when}. Raqam o‘sha paytdagi bo‘ladi`;
+    }
     if (p.moveId) return `Eslatmani surish: «${p.text}» — ${when}`;
     return `${p.forName ? `${p.forName} uchun eslatma` : 'Xodimning o‘ziga eslatma'} — ${when}: «${p.text}»`;
   }
