@@ -60,6 +60,7 @@ import {
   type MarkUrgentParams,
   type MessageCustomerParams,
   type MessageGroupParams,
+  type OpenComplaintParams,
   type MessageStaffParams,
   type TellOfficeParams,
   type StopMetricWatchParams,
@@ -94,6 +95,7 @@ import { AssistantMoneyActionsService } from './assistant-money-actions.service'
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
 import { AssistantCustomerMessageService } from './assistant-customer-message.service';
 import { AssistantActionUseService } from './assistant-action-use.service';
+import { parseComplaintOpen } from './complaint-open-rules';
 import { parseCustomerMessage } from './customer-message-rules';
 import {
   parseStaffBroadcast,
@@ -194,6 +196,7 @@ type ActionParams =
   | MessageStaffParams
   | MessageCustomerParams
   | MessageGroupParams
+  | OpenComplaintParams
   | TellOfficeParams
   | WatchMetricParams
   | StopMetricWatchParams
@@ -243,6 +246,7 @@ const ASSISTANT_MANAGER_GATE: Partial<
   reschedule_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
   change_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
   close_complaint: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
+  open_complaint: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   message_customer: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   lead_outcome: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   assign_lead: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
@@ -367,6 +371,7 @@ export class AssistantActionService {
         t !== 'reschedule_order' &&
         t !== 'change_order' &&
         t !== 'close_complaint' &&
+        t !== 'open_complaint' &&
         t !== 'lead_outcome' &&
         t !== 'mark_absent' &&
         t !== 'assign_lead' &&
@@ -819,6 +824,21 @@ ${message.trim()}
   ): Promise<ProposeOutcome | null> {
     const toAll = parseStaffBroadcast(message);
     if (toAll) return this.toGroup(toAll, allowed, user);
+    const complaint = parseComplaintOpen(message);
+    // Dala xodimida topshirishdagi «E'tirozi bor» tugmasi bor — u boshqa yo'l.
+    if (
+      complaint &&
+      ASSISTANT_ACTION_ROLES.open_complaint.includes(user.role)
+    ) {
+      return allowed.includes('open_complaint')
+        ? this.changes.proposeOpen(complaint, user, (p) =>
+            this.sign(user, 'open_complaint', p),
+          )
+        : {
+            proposals: [],
+            rejected: ['Shikoyat qayd etish huquqi sizda yo‘q'],
+          };
+    }
     const none = (reason: string): ProposeOutcome => ({
       proposals: [],
       rejected: [reason],
@@ -2077,6 +2097,9 @@ ${message.trim()}
     }
     if (p.type === 'change_order') {
       return this.changes.confirmChange(p.params as ChangeOrderParams, user);
+    }
+    if (p.type === 'open_complaint') {
+      return this.changes.confirmOpen(p.params as OpenComplaintParams, user);
     }
     if (p.type === 'close_complaint') {
       return this.changes.confirmClose(p.params as CloseComplaintParams, user);

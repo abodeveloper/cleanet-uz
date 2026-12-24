@@ -18964,6 +18964,12 @@ export const uzLatn = {
         done_callback: '{{name}}: qayta qo‘ng‘iroq belgilandi',
         done_declined: '{{name}}: voz kechdi deb yozildi',
       },
+      openComplaint: {
+        title: "№ {{n}} bo'yicha shikoyatni qayd etish",
+        reason: "Sababi: {{name}}",
+        goes: "Rahbar va menejerga xabar boradi",
+        done: "№ {{n}} bo'yicha shikoyat qayd etildi",
+      },
       closeComplaint: {
         title: '№ {{n}} shikoyatini yopish',
         solution: 'Yechimi: {{name}}',

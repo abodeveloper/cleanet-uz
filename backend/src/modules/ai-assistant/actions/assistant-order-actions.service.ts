@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import {
   CustomerSource,
   OperatorCallOutcome,
@@ -45,6 +45,7 @@ import {
   nameBesidePhone,
   newCustomerNameOf,
   parseCancelRequest,
+  asksSameAsLast,
   parseCreateOrder,
 } from './order-action-rules';
 import {
@@ -273,15 +274,20 @@ export class AssistantOrderActionsService {
     // («Ismi noma'lum»), javobsiz qo'ng'iroqdan ochilgandek.
     const unknownSaid = new Set(said.flatMap((t) => [...unknownFields(t)]));
     const noName = needsName && !saidName;
-    const nameSkipped = cmd.answers.some(
-      (a) => a.ask === 'create_name' && isSkipAnswer(a.text),
-    );
-    if (noName && !unknownSaid.has('name') && !nameSkipped) {
+    // Ism o'rniga manzil yoki vaqt yozsa ham qayta so'ralmaydi: ilgari savol
+    // aylanib qolar, yozilgan manzil va vaqt esa e'tiborsiz edi (rol sinovi,
+    // 2026-12-25). Kartada «ismi aytilmagan» turadi, istalgan payt yoziladi.
+    const nameAsked = cmd.answers.some((a) => a.ask === 'create_name');
+    if (noName && !unknownSaid.has('name') && !nameAsked) {
       return ask({ id: 'create_name' });
     }
     const customerName =
       saidName && needsName ? saidName : (customer?.fullName ?? phone ?? '');
 
+    // «Xuddi oldingidek» — buyumlar mijozning oxirgi buyurtmasidan.
+    if (customer && !details.items && said.some(asksSameAsLast)) {
+      details.items = await this.lastItemsOf(customer.id, companyId);
+    }
     const req = parseCreateOrder(said);
     const goesOut = req.mode === 'on_site' || req.pickup === 'driver';
     const savedAddress = customer?.address?.trim() || null;
@@ -431,7 +437,10 @@ export class AssistantOrderActionsService {
     const guessed = (): string | null =>
       last(
         chunks.map((c) =>
-          c.ask === 'create_details' || c.ask === 'create_time'
+          // Ism so'roviga javob yuqorida o'qilgan: «Sergeli 5» — manzil.
+          c.ask === 'create_details' ||
+          c.ask === 'create_time' ||
+          c.ask === 'create_name'
             ? null
             : newCustomerNameOf(c.text),
         ),
@@ -554,6 +563,31 @@ export class AssistantOrderActionsService {
       );
       return null;
     }
+  }
+
+  /** «2 ta Gilam yuvish (Oddiy), 1 ta Ko'rpa» — kartada izohda ko'rinadi. */
+  private async lastItemsOf(
+    customerId: string,
+    companyId: string,
+  ): Promise<string | null> {
+    const last = await this.orderRepo.findOne({
+      where: {
+        companyId,
+        customerId,
+        status: Not(OrderLifecycleStatus.CANCELLED),
+        items: { id: Not(IsNull()) },
+      },
+      relations: { items: { service: true } },
+      order: { orderNumber: 'DESC' },
+    });
+    const counts = new Map<string, number>();
+    for (const i of last?.items ?? []) {
+      const name = i.service?.name;
+      if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return counts.size
+      ? [...counts].map(([name, n]) => `${n} ta ${name}`).join(', ')
+      : null;
   }
 
   /** Olib kelinmagan ochiq buyurtma — odatda ikki marta ochilayotgani belgisi. */

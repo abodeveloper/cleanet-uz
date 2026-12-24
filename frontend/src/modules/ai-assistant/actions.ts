@@ -202,6 +202,18 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'open_complaint';
+      params: {
+        orderId: string;
+        orderNumber: number;
+        customerName: string | null;
+        reason: 'late' | 'stain' | 'damaged' | 'service' | 'price' | 'other';
+        note: string;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'remind_me';
       params: {
         text: string;
@@ -397,6 +409,7 @@ export type AssistantActionResult =
       orderType?: 'standard' | 'express';
     }
   | { ok: true; type: 'close_complaint'; orderNumber: number }
+  | { ok: true; type: 'open_complaint'; orderNumber: number }
   | { ok: true; type: 'decide_request'; kind: 'expense' | 'waiver'; accept: boolean; amount: number }
   | { ok: true; type: 'mark_absent'; staffName: string; kind: 'sick' | 'leave' | 'unexcused' }
   | { ok: true; type: 'assign_lead'; name: string; staffName: string }
@@ -686,6 +699,19 @@ export function actionCardText(
       ].filter((x): x is string => Boolean(x)),
     };
   }
+  if (a.type === 'open_complaint') {
+    return {
+      title: t('assistant.actions.openComplaint.title', { n: a.params.orderNumber }),
+      lines: [
+        a.params.customerName,
+        t('assistant.actions.openComplaint.reason', {
+          name: t(`ratingReasons.${a.params.reason}`),
+        }),
+        `«${a.params.note}»`,
+        t('assistant.actions.openComplaint.goes'),
+      ].filter((x): x is string => Boolean(x)),
+    };
+  }
   if (a.type === 'close_complaint') {
     const p = a.params;
     const k = 'assistant.actions.closeComplaint';
@@ -967,6 +993,9 @@ export function actionResultText(
   }
   if (r.type === 'lead_outcome') {
     return t(`assistant.actions.leadOutcome.done_${r.result}`, { name: r.name });
+  }
+  if (r.type === 'open_complaint') {
+    return t('assistant.actions.openComplaint.done', { n: r.orderNumber });
   }
   if (r.type === 'close_complaint') {
     return t('assistant.actions.closeComplaint.done', { n: r.orderNumber });
