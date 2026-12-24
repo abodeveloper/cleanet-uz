@@ -1,9 +1,13 @@
+import {
+  CUSTOMER_VOICE_MAX_BYTES,
+  CUSTOMER_VOICE_MAX_SECONDS,
+} from '../customer-bot-ai/customer-voice-rules';
+import type { VoiceMiss } from './telegram-media';
+import type { TgMessage } from './telegram.types';
 import { Injectable, Logger } from '@nestjs/common';
 import { Announcement } from '../../entities/announcement.entity';
 import { liveAnnouncementsFor } from '../announcements/announcement-queries';
-import {
-  aiAnnouncementLine,
-} from '../announcements/announcement-rules';
+import { aiAnnouncementLine } from '../announcements/announcement-rules';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThan, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus, OrderType } from '../../common/enums';
@@ -196,6 +200,47 @@ export class CustomerBotAiReplyService {
       // Murojaat bu yerda OCHILMAYDI — faqat sotuv qiziqishi yoki odam kerak
       // bo'lsa (`leadNeedOf`, bot servisi): AI o'zi hal qilgan xizmat savoli
       // («buyurtmam qayerda?», «rahmat») voronkaga tushmasin (2026-11-22).
+      clearInterval(typing);
+    }
+  }
+
+  /**
+   * Ovozli xabarni eshitadi. Uzunlik va hajm fayl yuklanishidan OLDIN
+   * tekshiriladi (Telegram ularni xabarda beradi).
+   */
+  async hearVoice(input: {
+    companyId: string;
+    chatId: string;
+    customerId: string | null;
+    voice: NonNullable<TgMessage['voice']>;
+  }): Promise<{ heard: string } | { miss: VoiceMiss }> {
+    const { voice } = input;
+    if (!voice.file_id || !(await this.flow.aiChatOn(input.companyId))) {
+      return { miss: 'off' };
+    }
+    if (
+      (voice.duration ?? 0) > CUSTOMER_VOICE_MAX_SECONDS ||
+      (voice.file_size ?? 0) > CUSTOMER_VOICE_MAX_BYTES
+    ) {
+      return { miss: 'long' };
+    }
+    const fileId = voice.file_id;
+    const typing = this.keepTyping(input.chatId);
+    try {
+      const heard = await this.bridge.hear({
+        companyId: input.companyId,
+        chatId: input.chatId,
+        customerId: input.customerId,
+        channel: 'telegram',
+        mimeType: voice.mime_type || 'audio/ogg',
+        locale: getBotLocale(),
+        load: async () => {
+          const path = await this.api.getFilePath(fileId);
+          return path ? this.api.downloadFile(path) : null;
+        },
+      });
+      return heard ? { heard } : { miss: 'failed' };
+    } finally {
       clearInterval(typing);
     }
   }
@@ -565,10 +610,12 @@ export class CustomerBotAiReplyService {
           },
         })) > 0
       : false;
-    const items = await liveAnnouncementsFor(this.announcementRepo, companyId, hasOrder);
-    return items
-      .slice(0, 5)
-      .map(aiAnnouncementLine);
+    const items = await liveAnnouncementsFor(
+      this.announcementRepo,
+      companyId,
+      hasOrder,
+    );
+    return items.slice(0, 5).map(aiAnnouncementLine);
   }
 
   private async customerFacts(

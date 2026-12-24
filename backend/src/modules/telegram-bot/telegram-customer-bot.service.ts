@@ -1,4 +1,7 @@
-import { PROMO_OPT_IN_CALLBACK, PROMO_OPT_OUT_CALLBACK } from '../announcements/announcement-rules';
+import {
+  PROMO_OPT_IN_CALLBACK,
+  PROMO_OPT_OUT_CALLBACK,
+} from '../announcements/announcement-rules';
 import {
   consumeKabinetContactIntent,
   consumeKabinetPhoneChangeIntent,
@@ -28,7 +31,13 @@ import { OrderLifecycleStatus } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { leadNeedOf } from '../customer-bot-ai/customer-bot-ai-rules';
-import { mediaChatText, mediaKindOf, type TgMediaKind } from './telegram-media';
+import {
+  mediaChatText,
+  mediaKindOf,
+  voiceChatText,
+  type TgMediaKind,
+  type VoiceMiss,
+} from './telegram-media';
 import {
   CustomerLocationSource,
   CustomerLocationUpdate,
@@ -368,6 +377,7 @@ export class TelegramCustomerBotService {
       mediaKindOf(message),
       message.caption,
       message.from?.first_name,
+      message.voice,
     );
   }
 
@@ -382,6 +392,7 @@ export class TelegramCustomerBotService {
     media: TgMediaKind,
     mediaText: string,
     customer: Customer | null,
+    miss?: VoiceMiss,
   ): Promise<void> {
     const companyId = this.companyId();
     const requestId = await this.chat
@@ -402,9 +413,13 @@ export class TelegramCustomerBotService {
           .catch(() => undefined);
       }
     }
-    await this.api.sendMessage(chatId, CUSTOMER_COPY.mediaForwarded(media), {
-      replyMarkup: await this.keyboardFor(chatId),
-    });
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.mediaForwarded(media, miss),
+      {
+        replyMarkup: await this.keyboardFor(chatId),
+      },
+    );
   }
 
   /**
@@ -420,11 +435,27 @@ export class TelegramCustomerBotService {
     caption?: string,
     /** Telegram'dagi ism — AI murojaati uchun (`profileName`). */
     profileName?: string,
+    voice?: TgMessage['voice'],
   ): Promise<void> {
     const companyId = this.companyId();
+    const customer = text || media ? await this.findLinked(chatId) : null;
+    // Ovoz AI'dan OLDIN matnga aylanadi: AI savolni yozishmadan o'qiydi
+    // (`aiMemory`). Eshitilgan matn faqat SHU yo'lda — tugma, tasdiq
+    // (`confirmByText`) va raqam ulash oqimlariga kirmaydi: noto'g'ri
+    // eshitilgan «ha» buyurtma yubormasin.
+    const voiced =
+      !text && voice
+        ? await this.ai.hearVoice({
+            companyId,
+            chatId,
+            customerId: customer?.id ?? null,
+            voice,
+          })
+        : null;
+    const heard = voiced && 'heard' in voiced ? voiced.heard : null;
+    if (heard) text = heard;
     const mediaText = !text && media ? mediaChatText(media, caption) : null;
-    const chatText = text || mediaText;
-    const customer = chatText ? await this.findLinked(chatId) : null;
+    const chatText = heard ? voiceChatText(heard) : text || mediaText;
     // Yozgan odam «Murojaatlar» da ko'rinsin, xabar suhbatga tushsin.
     const logged = chatText
       ? await this.chat
@@ -462,8 +493,17 @@ export class TelegramCustomerBotService {
       return;
     }
     if (media && mediaText) {
-      await this.forwardMedia(chatId, media, mediaText, customer);
+      await this.forwardMedia(
+        chatId,
+        media,
+        mediaText,
+        customer,
+        voiced && 'miss' in voiced ? voiced.miss : undefined,
+      );
       return;
+    }
+    if (heard) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.voiceHeard(heard));
     }
     if (!text) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.unknown());
@@ -637,12 +677,18 @@ export class TelegramCustomerBotService {
     if (!customer) return;
     const companyId = this.companyId();
     if (data === PROMO_OPT_IN_CALLBACK) {
-      await this.customerRepo.update({ id: customer.id, companyId }, { promoOptOutAt: null });
+      await this.customerRepo.update(
+        { id: customer.id, companyId },
+        { promoOptOutAt: null },
+      );
       await this.api.sendMessage(chatId, CUSTOMER_COPY.promoOptedIn());
       return;
     }
     const announcementId = data.slice(PROMO_OPT_OUT_CALLBACK.length + 1);
-    await this.customerRepo.update({ id: customer.id, companyId }, { promoOptOutAt: new Date() });
+    await this.customerRepo.update(
+      { id: customer.id, companyId },
+      { promoOptOutAt: new Date() },
+    );
     if (/^[0-9a-f-]{36}$/i.test(announcementId)) {
       await this.customerRepo.manager.query(
         `UPDATE announcement_deliveries SET opted_out_at = now()
@@ -652,7 +698,12 @@ export class TelegramCustomerBotService {
     }
     await this.api.sendMessage(chatId, CUSTOMER_COPY.promoOptedOut(), {
       replyMarkup: this.api.inlineKeyboard([
-        [{ text: CUSTOMER_COPY.promoOptInButton(), callback_data: PROMO_OPT_IN_CALLBACK }],
+        [
+          {
+            text: CUSTOMER_COPY.promoOptInButton(),
+            callback_data: PROMO_OPT_IN_CALLBACK,
+          },
+        ],
       ]),
     });
   }
@@ -690,7 +741,10 @@ export class TelegramCustomerBotService {
       );
       return;
     }
-    if (data.startsWith(`${PROMO_OPT_OUT_CALLBACK}:`) || data === PROMO_OPT_IN_CALLBACK) {
+    if (
+      data.startsWith(`${PROMO_OPT_OUT_CALLBACK}:`) ||
+      data === PROMO_OPT_IN_CALLBACK
+    ) {
       await this.handlePromoOptOut(chatId, data);
       return;
     }
@@ -939,7 +993,8 @@ export class TelegramCustomerBotService {
       customer.id,
       contact.phone_number,
     );
-    const phone = normalizeUzPhone(contact.phone_number) ?? contact.phone_number;
+    const phone =
+      normalizeUzPhone(contact.phone_number) ?? contact.phone_number;
     await this.api.sendMessage(
       chatId,
       res === 'ok'

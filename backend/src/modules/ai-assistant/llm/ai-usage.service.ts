@@ -401,6 +401,25 @@ export class AiUsageService {
     );
   }
 
+  /** Mijozning ovozli xabarini eshitish: savol EMAS (javobi sanaladi), pul. */
+  async recordCustomerBotSpeech(
+    companyId: string,
+    model: string,
+    usage: LlmUsage | null,
+    keySource: AiKeySource,
+  ): Promise<void> {
+    if (!usage) return;
+    await this.write(
+      companyId,
+      AI_CUSTOMER_BOT_USER_ID,
+      0,
+      'speech',
+      model,
+      usage,
+      keySource,
+    );
+  }
+
   private async write(
     companyId: string,
     userId: string,

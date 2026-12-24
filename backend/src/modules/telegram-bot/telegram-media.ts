@@ -8,7 +8,11 @@ import type { TgMessage } from './telegram.types';
  * Endi bu — «odam kerak»: suhbatga yoziladi, murojaat ochiladi va
  * operatorga «Operator kerak» belgisi bilan xabar boradi.
  *
- * Fayl Cleanet'ga YUKLANMAYDI (rad etilgan variant — saqlash, migratsiya va
+ * Ovozli xabar (2026-12-25): AI yoqilgan bo'lsa matnga aylantiriladi va
+ * oddiy savoldek javob oladi (`TelegramCustomerBotService.hearVoice`); faqat
+ * eshitib bo'lmasa quyidagi yo'lga tushadi.
+ *
+ * Fayl Cleanet'ga SAQLANMAYDI (rad etilgan variant — saqlash, migratsiya va
  * pleyer kerak; alohida ish). Shuning uchun matn operatorga halol aytadi:
  * bu yerda eshitib / ko'rib bo'lmaydi — qo'ng'iroq qilish yoki matn so'rash.
  * Stiker bu yerda yo'q: u savol emas, «tushunmadim» qolaveradi.
@@ -22,6 +26,18 @@ export function mediaKindOf(m: TgMessage): TgMediaKind | null {
   if (m.document) return 'document';
   return null;
 }
+
+/**
+ * Eshitilgan ovoz yozishmada shu belgi bilan turadi: operator bu matn
+ * eshitib yozilganini biladi (xato bo'lishi mumkin). AI xotirasiga belgisiz.
+ */
+const VOICE_MARK = '🎤 ';
+export const voiceChatText = (heard: string): string => VOICE_MARK + heard;
+export const withoutVoiceMark = (text: string): string =>
+  text.startsWith(VOICE_MARK) ? text.slice(VOICE_MARK.length) : text;
+
+/** Nega eshitilmadi: `off` — AI o'chiq, `long` — juda uzun, `failed` — qolgani. */
+export type VoiceMiss = 'off' | 'long' | 'failed';
 
 const STAFF_TEXT: Record<TgMediaKind, string> = {
   voice: "🎤 Mijoz ovozli xabar yubordi — bu yerda eshitib bo'lmaydi",

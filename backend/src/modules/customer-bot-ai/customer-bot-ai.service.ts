@@ -9,12 +9,14 @@ import {
 import { CompanyAiSettingsService } from '../ai-assistant/company-ai/company-ai-settings.service';
 import { AiUsageService } from '../ai-assistant/llm/ai-usage.service';
 import { llmFailureReason } from '../ai-assistant/llm/llm-errors';
+import { SpeechToTextService } from '../ai-assistant/speech-to-text.service';
 import { LlmClient } from '../ai-assistant/llm/llm.client';
 import type { LlmConfig, LlmTurn } from '../ai-assistant/llm/llm.types';
 import {
   CustomerBotAiBridge,
   type CustomerBotAiAnswer,
   type CustomerBotAiQuestion,
+  type CustomerVoiceInput,
 } from '../telegram-bot/customer-bot-ai.bridge';
 import {
   CUSTOMER_AI_HISTORY_TURNS,
@@ -32,6 +34,12 @@ import {
   retryInstruction,
   systemPrompt,
 } from './customer-bot-ai-rules';
+import {
+  CUSTOMER_VOICE_HINT,
+  CUSTOMER_VOICE_MAX_BYTES,
+  CustomerVoiceQuota,
+  heardText,
+} from './customer-voice-rules';
 
 /**
  * Mijoz botidagi AI — MODEL tomoni: chegara, xotira, chaqiruv, tekshiruv,
@@ -45,6 +53,7 @@ import {
 @Injectable()
 export class CustomerBotAiService implements OnModuleInit {
   private readonly logger = new Logger(CustomerBotAiService.name);
+  private readonly voiceQuota = new CustomerVoiceQuota();
 
   constructor(
     private readonly bridge: CustomerBotAiBridge,
@@ -53,13 +62,84 @@ export class CustomerBotAiService implements OnModuleInit {
     private readonly usage: AiUsageService,
     @InjectRepository(CustomerBotAiMessage)
     private readonly repo: Repository<CustomerBotAiMessage>,
+    private readonly speech: SpeechToTextService,
   ) {}
 
   onModuleInit(): void {
     this.bridge.register(
       (q) => this.answer(q),
       (q, detail) => this.log(q, 'skipped', null, null, detail),
+      (v) => this.hear(v),
     );
+  }
+
+  /**
+   * Mijozning ovozli xabari → matn. Tartib muhim: avval chegara va kalit,
+   * keyin yuklab olish — aks holda bitta chat ovoz bilan hisobni yeb qo'yadi.
+   * Muvaffaqiyat jurnalga yozilmaydi (matn savol bo'lib `answer` da yoziladi),
+   * muvaffaqiyatsizlik — sababi bilan (rahbar «Oxirgi savollar» da ko'radi).
+   */
+  async hear(v: CustomerVoiceInput): Promise<string | null> {
+    const row = { ...v, question: '🎤 Ovozli xabar' };
+    const skip = async (detail: string) => {
+      await this.log(row, 'skipped', null, null, `voice: ${detail}`);
+      return null;
+    };
+    const block = customerAiLimitBlock({
+      linked: !!v.customerId || v.channel === 'instagram',
+      ...(await this.countsToday(v.companyId, v.chatId)),
+    });
+    if (block) return skip('kunlik savol chegarasi');
+    let config: LlmConfig | null;
+    try {
+      config = await this.companyAi.resolveLlmConfig(
+        v.companyId,
+        v.channel === 'instagram' ? 'instagram_ai' : 'customer_bot_ai',
+      );
+    } catch (err) {
+      return skip(errText(err));
+    }
+    if (!config?.speech) return skip('ovoz uchun kalit sozlanmagan');
+    if (
+      config.keySource === 'platform' &&
+      (await this.usage.budgetExhausted(v.companyId).catch(() => false))
+    ) {
+      return skip('oylik AI hisobi tugagan');
+    }
+    if (!this.voiceQuota.take(v.companyId, v.chatId)) {
+      return skip('kunlik ovoz chegarasi');
+    }
+    try {
+      const audio = await v.load();
+      if (!audio?.length) return await skip('fayl yuklanmadi');
+      if (audio.length > CUSTOMER_VOICE_MAX_BYTES) {
+        return await skip('fayl juda katta');
+      }
+      const result = await this.speech.transcribe(config.speech, {
+        audio,
+        mimeType: v.mimeType,
+        filename: 'voice.ogg',
+        locale: v.locale === 'ru' ? 'ru' : 'uz-latn',
+        hint: CUSTOMER_VOICE_HINT,
+      });
+      await this.usage.recordCustomerBotSpeech(
+        v.companyId,
+        result.model,
+        result.usage,
+        config.keySource,
+      );
+      return heardText(result.text) ?? (await skip('gap aniqlanmadi'));
+    } catch (err) {
+      this.logger.warn(`Mijoz ovozi eshitilmadi — ${String(err)}`);
+      await this.log(row, 'failed', null, null, `voice: ${errText(err)}`);
+      const reason = llmFailureReason(err);
+      if (config.keySource === 'own' && reason && reason !== 'other') {
+        await this.usage
+          .notifyOwnKeyFailure(v.companyId, reason)
+          .catch(() => undefined);
+      }
+      return null;
+    }
   }
 
   async answer(q: CustomerBotAiQuestion): Promise<CustomerBotAiAnswer> {
