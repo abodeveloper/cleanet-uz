@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusProgramPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
 Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`, `backend/src/modules/bonus/customer-qr.spec.ts`
-Last verified: 2026-12-04
+Last verified: 2026-12-24
 
 UI terms: «Bonus» = a customer's so'm balance (`BonusLot` rows); «Bonus dasturi» =
 the company setting `companies.bonus_program` (`BonusProgram`). Phase 3 of the
@@ -22,8 +22,8 @@ promo plan in [promotions.md](promotions.md). Owner approved the mockup 2026-12-
   (`orderPayBase`); the company carries the bonus, same as promotions.
 - **Limits against a pile-up of promises** (carpets are washed 1–2 times a year):
   pay-with-bonus cap `maxPayPercent` (default 30), lifetime `validMonths`
-  (default 12), cashback only on the part paid with money (`total_amount` is already
-  after promo and bonus). The owner sees the outstanding sum («Mijozlardagi bonus»,
+  (default 12), cashback only on money actually paid (`paid_amount`, capped by
+  `total_amount` minus the waiver). The owner sees the outstanding sum («Mijozlardagi bonus»,
   `BonusService.summary`).
 - **Applied automatically**, the customer can switch it off for one order in the
   Kabinet (`orders.bonus_opt_out`). Rejected: the customer opts in each time — the
@@ -62,8 +62,21 @@ promo plan in [promotions.md](promotions.md). Owner approved the mockup 2026-12-
   `releaseOrderBonus`; `BonusSweepService` catches every other cancel path.
 - Customer-facing receipts show a «Bonusdan» line (`customerDiscountLines`, kind
   `bonus`).
-- Cashback starts only for orders completed after `enabledAt` (set when the owner
-  switches the program on) — switching on must not rain cashback on old orders.
+- **Cashback follows the money** (2026-12-24; before that a debt order earned cashback
+  too). `BonusSweepService` credits what is paid; when a debt is paid later it adds a lot
+  for the difference only (`bonus_lots.base_amount` = the paid sum already credited; empty
+  on old lots, which were credited in full and get nothing more). The «yakunlandi» card
+  shows the same part (`cashbackPreview`). Rejected: nothing until the debt is closed —
+  a customer who paid most of the order would see no cashback at all.
+- Cashback starts only for orders completed after `cashbackSince`: the moment the program
+  is on AND the percent is above 0. `enabledAt` was not enough — a program switched on with
+  0% and given a percent months later rained cashback on every order in between.
+- **The price told to the customer does not go up** (2026-12-24). Switching the program off
+  leaves the bonus an open order already holds (it takes no new one); the page asks first.
+  A lot is usable for an order opened before it expired, even if the carpet is measured
+  later: the «bonus burns» notice promises exactly that (`settleOrderBonus`).
+- A cancelled OR deleted order gives its bonus back (`OrdersService.remove`; the sweep also
+  frees redemptions whose order no longer exists).
 - Family viewers (someone following another person's card) neither see nor spend
   that card's bonus.
 

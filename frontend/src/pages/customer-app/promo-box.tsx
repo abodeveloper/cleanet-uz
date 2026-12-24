@@ -109,7 +109,7 @@ export function PromoCodeField({
         <IconBadge icon={TicketPercent} size={36} />
         <div className="min-w-0 flex-1">
           <p className="text-[14.5px] font-bold leading-snug">
-            <span className="font-mono">{value.code}</span> — {promoReward(t, value.promotion)}
+            <span className="tracking-wide">{value.code}</span> — {promoReward(t, value.promotion)}
           </p>
           <p className="mt-0.5 text-[12.5px] leading-snug text-(--muted)">{hint}</p>
         </div>
@@ -200,7 +200,7 @@ function PromoCodeSheet({
             placeholder={t('customerApp.newOrder.promo.placeholder')}
             aria-invalid={Boolean(error)}
             className={cn(
-              'w-full rounded-[14px] border-2 bg-(--card-2) px-4 py-3 font-mono text-[16px] uppercase outline-none placeholder:font-sans placeholder:normal-case placeholder:text-(--muted)',
+              'w-full rounded-[14px] border-2 bg-(--card-2) px-4 py-3 text-[16px] uppercase tracking-wide outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-(--muted)',
               error ? 'border-[#f43f5e]' : 'border-transparent focus:border-(--accent)',
             )}
             onChange={(e) => {

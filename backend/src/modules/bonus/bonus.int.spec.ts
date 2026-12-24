@@ -300,6 +300,7 @@ describe('bonus (Postgres)', () => {
     const after = await order(c.id, {
       status: 'completed',
       totalAmount: '90000.00',
+      paidAmount: '90000.00',
       completedAt: new Date(enabledAt.getTime() + 60_000),
     } as Partial<Order>);
 
@@ -347,5 +348,137 @@ describe('bonus (Postgres)', () => {
         (h) => h.kind === 'birthday',
       ),
     ).toBe(false);
+  });
+
+  describe('pul xatolari (2026-12-24)', () => {
+    const P = {
+      enabled: true,
+      cashbackPercent: 5,
+      maxPayPercent: 30,
+      validMonths: 12,
+      kabinetGift: 0,
+      birthdayGift: 0,
+    };
+    const T0 = new Date('2026-06-01T00:00:00Z');
+    const NOW = new Date('2026-12-24T05:00:00Z');
+    const later = (min: number) => new Date(NOW.getTime() + min * 60_000);
+    const sweep = (now: Date) =>
+      new BonusSweepService(ds, notifications).sweep(now);
+    const available = async (id: string, now?: Date) =>
+      (await service.viewFor(COMPANY, id, now)).available;
+    const done = (customerId: string, extra: Partial<Order>) =>
+      order(customerId, {
+        status: 'completed',
+        totalAmount: '1000000.00',
+        completedAt: later(1),
+        ...extra,
+      } as Partial<Order>);
+
+    it('keshbek faqat to‘langan puldan; qarz to‘langach farqidan, ikki marta emas', async () => {
+      await service.updateProgram({ ...P, enabled: false }, T0);
+      await service.updateProgram(P, NOW);
+      const c = await customer('+998900000101');
+      const o = await done(c.id, { paidAmount: '0.00' });
+      await sweep(later(10));
+      expect(await available(c.id, later(10))).toBe(0);
+      const pay = (sum: number) =>
+        ds.query(`UPDATE orders SET paid_amount = $2 WHERE id = $1`, [
+          o.id,
+          sum,
+        ]);
+      await pay(400_000);
+      await sweep(later(20));
+      expect(await available(c.id, later(20))).toBe(20_000);
+      // Ortiqcha to'lov keshbekni oshirmaydi.
+      await pay(1_200_000);
+      await sweep(later(30));
+      await sweep(later(40));
+      expect(await available(c.id, later(40))).toBe(50_000);
+    });
+
+    it('eski lot (`base_amount` bo‘sh) to‘liq yozilgan — ustiga qo‘shilmaydi', async () => {
+      const c = await customer('+998900000102');
+      const o = await done(c.id, { paidAmount: '1000000.00' });
+      await service.grant(ds.manager, {
+        companyId: COMPANY,
+        customerId: c.id,
+        kind: 'cashback',
+        amount: 30_000,
+        validMonths: 12,
+        dedupeKey: `cashback:${o.id}`,
+        orderId: o.id,
+      });
+      await sweep(later(10));
+      expect(await available(c.id, later(10))).toBe(30_000);
+    });
+
+    it('foiz keyin yoqilsa oradagi eski buyurtmalarga keshbek yog‘ilmaydi', async () => {
+      await service.updateProgram({ ...P, enabled: false }, T0);
+      await service.updateProgram({ ...P, cashbackPercent: 0 }, T0);
+      const c = await customer('+998900000103');
+      await done(c.id, {
+        paidAmount: '1000000.00',
+        completedAt: new Date('2026-08-10T00:00:00Z'),
+      });
+      await service.updateProgram(P, NOW);
+      await done(c.id, { totalAmount: '100000.00', paidAmount: '100000.00' });
+      await sweep(later(10));
+      expect(await available(c.id, later(10))).toBe(5_000);
+      // Foizni o'zgartirish boshlanish kunini surmaydi.
+      const since = (await service.program(COMPANY)).cashbackSince;
+      await service.updateProgram({ ...P, cashbackPercent: 7 }, later(60));
+      expect((await service.program(COMPANY)).cashbackSince).toBe(since);
+      await service.updateProgram(P, NOW);
+    });
+
+    it('bir lotdan olgan ikki buyurtma: biri o‘chirildi, biri bekor — bonus to‘liq qaytadi', async () => {
+      const c = await customer('+998900000104');
+      await grantManual(c.id, 50_000, '', '');
+      const a = await order(c.id);
+      const b = await order(c.id);
+      await settle(a, 50_000);
+      await settle(b, 50_000);
+      expect(await available(c.id)).toBe(20_000);
+      await ds.getRepository(Order).delete({ id: a.id });
+      await ds.query(`UPDATE orders SET status = 'cancelled' WHERE id = $1`, [
+        b.id,
+      ]);
+      await sweep(new Date());
+      expect(await available(c.id)).toBe(50_000);
+    });
+
+    it('dastur o‘chirilsa ochiq buyurtma o‘z bonusini saqlaydi, yangisi olmaydi', async () => {
+      const c = await customer('+998900000105');
+      const o = await order(c.id);
+      await grantManual(c.id, 40_000, '', '');
+      expect(await settle(o, 100_000)).toBe(30_000);
+      await service.updateProgram({ ...P, enabled: false });
+      expect(await settle(o, 100_000)).toBe(30_000);
+      // Summa oshsa ham ustiga yangi bonus olinmaydi, kamaysa chegara ishlaydi.
+      expect(await settle(o, 200_000)).toBe(30_000);
+      expect(await settle(o, 50_000)).toBe(15_000);
+      expect(await settle(await order(c.id), 100_000)).toBe(0);
+      await service.updateProgram(P);
+    });
+
+    it('bonus yonishidan oldin ochilgan buyurtma uni o‘lchovdan keyin ham ishlatadi; keyin ochilgani — yo‘q', async () => {
+      const c = await customer('+998900000106');
+      await grantManual(c.id, 20_000, '', '');
+      const before = await order(c.id);
+      const after = await order(c.id);
+      const at = (id: string, sql: string) =>
+        ds.query(
+          `UPDATE orders SET created_at = now() - ${sql} WHERE id = $1`,
+          [id],
+        );
+      await at(before.id, `interval '5 days'`);
+      await ds.query(
+        `UPDATE bonus_lots SET expires_at = now() - interval '2 days' WHERE customer_id = $1`,
+        [c.id],
+      );
+      await at(after.id, `interval '1 day'`);
+      expect(await settle(after, 100_000)).toBe(0);
+      expect(await settle(before, 100_000)).toBe(20_000);
+    });
   });
 });

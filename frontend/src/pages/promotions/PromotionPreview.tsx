@@ -7,7 +7,7 @@ import type { PromotionChannel, PromotionKind } from '@/modules/promotions';
 /**
  * «Mijoz buni qanday ko'radi» — haqiqiy joylardagi matn: Kabinet satrlari
  * Kabinetning o'z kalitlaridan (`customerApp.*`), bot satri
- * `telegram-customer-copy.ts` dagi kabi («Bonus: …» buyurtma tasdig'ida,
+ * `telegram-customer-copy.ts` dagi kabi («Birinchi buyurtma uchun: …» buyurtma tasdig'ida,
  * do'stga taklif xabari). Yangi so'z o'ylab topilmaydi — ko'rinish yolg'on
  * bo'lsa rahbar yolg'onga ishonadi.
  *
@@ -54,7 +54,7 @@ export function PromotionPreview({
     tiles.push(
       <Tile kind={kind} key="app" where={t('promotions.preview.appCode')}>
         <p className="font-semibold">
-          <span className="font-mono">{shown}</span> — {reward}
+          <span className="tracking-wide">{shown}</span> — {reward}
         </p>
         <p className="text-muted-foreground">{t('customerApp.newOrder.promo.appliedHint')}</p>
       </Tile>,

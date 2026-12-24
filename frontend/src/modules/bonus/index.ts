@@ -18,7 +18,21 @@ export type BonusProgram = {
   birthdayGift: number;
   /** Server qo'yadi — oxirgi yoqilgan payt. */
   enabledAt: string | null;
+  /** Server qo'yadi — keshbek ishlay boshlagan payt. */
+  cashbackSince: string | null;
 };
+
+/** Rahbar o'zgartiradigan qismi (qolganini server qo'yadi). */
+export type BonusProgramInput = Omit<BonusProgram, 'enabledAt' | 'cashbackSince'>;
+
+/** Server chegaralari (`BONUS_LIMITS`) — xato saqlashdan OLDIN maydon ostida. */
+export const BONUS_LIMITS = {
+  cashbackPercent: { min: 0, max: 20 },
+  maxPayPercent: { min: 1, max: 100 },
+  validMonths: { min: 1, max: 36 },
+  kabinetGift: { min: 0, max: 1_000_000 },
+  birthdayGift: { min: 0, max: 1_000_000 },
+} as const;
 
 export type BonusHistoryRow = {
   id: string;
@@ -118,7 +132,7 @@ export type BonusSummary = { outstanding: number; customers: number; grantedThis
 
 export const bonusApi = {
   program: () => api.get<BonusProgram>('/bonus/program').then((r) => r.data),
-  updateProgram: (p: Omit<BonusProgram, 'enabledAt'>) => api.put<BonusProgram>('/bonus/program', p).then((r) => r.data),
+  updateProgram: (p: BonusProgramInput) => api.put<BonusProgram>('/bonus/program', p).then((r) => r.data),
   summary: () => api.get<BonusSummary>('/bonus/summary').then((r) => r.data),
   customer: (id: string) => api.get<CustomerBonus>(`/bonus/customers/${id}`).then((r) => r.data),
   give: (id: string, input: GiveGiftInput) =>

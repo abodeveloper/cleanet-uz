@@ -1278,7 +1278,10 @@ export const CUSTOMER_COPY = {
         ),
         fact(s.whenLabel, s.when),
         s.comment ? fact(L('Izoh', 'Комментарий'), s.comment) : '',
-        s.bonus ? fact(L('Bonus', 'Бонус'), s.bonus) : '',
+        // «Bonus» emas: Kabinetda bu so'z mijozning balansi (2026-12-24).
+        s.bonus
+          ? fact(L('Birinchi buyurtma uchun', 'За первый заказ'), s.bonus)
+          : '',
         s.promo ? fact(L('Promokod', 'Промокод'), s.promo) : '',
         s.referral ? fact(L('Do‘st taklifi', 'Приглашение друга'), s.referral) : '',
       ]),

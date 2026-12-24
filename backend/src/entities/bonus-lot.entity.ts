@@ -12,6 +12,9 @@ import type { BonusKind } from '../modules/bonus/bonus-rules';
  */
 @Entity('bonus_lots')
 @Index('IDX_bonus_lots_customer', ['companyId', 'customerId', 'createdAt'])
+@Index('IDX_bonus_lots_order', ['orderId'], {
+  where: '"order_id" IS NOT NULL',
+})
 @Index('UQ_bonus_lots_dedupe', ['companyId', 'customerId', 'dedupeKey'], {
   unique: true,
   where: '"dedupe_key" IS NOT NULL',
@@ -39,6 +42,19 @@ export class BonusLot extends BaseTenantEntity {
   /** Keshbek qaysi buyurtmadan. */
   @Column({ name: 'order_id', type: 'uuid', nullable: true })
   orderId: string | null;
+
+  /**
+   * Keshbek qaysi TO'LANGAN summadan yozilgan — qarz keyin to'lansa faqat
+   * farqidan qo'shiladi. Eski lotda bo'sh (to'liq summadan yozilgan).
+   */
+  @Column({
+    name: 'base_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  baseAmount: string | null;
 
   /** Qo'lda berilganda — sabab (mijozga ham ko'rinadi). */
   @Column({ type: 'varchar', length: 200, nullable: true })

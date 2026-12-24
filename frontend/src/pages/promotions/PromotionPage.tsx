@@ -29,6 +29,7 @@ import {
   type PromotionReportRow,
 } from '@/modules/promotions';
 import { LoadFailed } from './LoadFailed';
+import { PromoCode } from './PromoCode';
 import { PromotionDelivery } from './PromotionDelivery';
 import { KIND_LOOK, LIVE_STATUSES, STATUS_PILL } from './promotion-look';
 import { channelKey } from './promotion-templates';
@@ -86,9 +87,7 @@ export function PromotionPage() {
         title={p.name}
         badges={
           <>
-            {p.code ? (
-              <span className="rounded border border-dashed border-border px-1.5 font-mono text-sm text-muted-foreground">{p.code}</span>
-            ) : null}
+            {p.code ? <PromoCode code={p.code} muted={!live} /> : null}
             <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', STATUS_PILL[p.status])}>
               {t(`promotions.status.${p.status}`)}
             </span>
@@ -128,7 +127,12 @@ export function PromotionPage() {
         <TermsCard promotion={p} />
       </div>
 
-      <OrdersCard total={orders.data?.total} rows={orders.data?.orders} loading={orders.isLoading} />
+      <OrdersCard
+        total={orders.data?.total}
+        rows={orders.data?.orders}
+        loading={orders.isLoading}
+        referral={p.kind === 'referral'}
+      />
     </div>
   );
 }
@@ -226,11 +230,11 @@ function ResultCard({
         <>
           <p className="text-[15px] leading-relaxed">{verdict}</p>
           {orders ? (
-            <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4 sm:gap-x-6">
               {facts.map((f) => (
                 <div key={f.label} className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{f.label}</dt>
-                  <dd className={cn('text-xl font-semibold tabular-nums', f.tone)}>{f.value}</dd>
+                  <dd className={cn('text-base font-semibold tabular-nums sm:text-xl', f.tone)}>{f.value}</dd>
                 </div>
               ))}
             </dl>
@@ -249,13 +253,19 @@ const SOURCE_DOT = {
 } as const;
 
 /**
- * Qayerdan keldi. Kanal bonusi va tavsiya faqat bot/Kabinetda ishlaydi,
+ * Qayerdan keldi. Kanal bonusi faqat bot/Kabinetda ishlaydi,
  * SMS faqat kodga bog'lanadi (`promoCodeInText`) — ma'nosiz qator chiqmaydi.
  */
 function SourcesCard({ promotion: p, row }: { promotion: Promotion; row: PromotionReportRow | undefined }) {
   const { t } = useTranslation();
   const k = 'promotions.page';
-  const sources = (p.kind === 'code' ? (['operator', 'bot', 'app', 'sms'] as const) : (['bot', 'app'] as const));
+  // Do'st havola bilan kelib, qo'ng'iroq qilishi mumkin — buyurtmani xodim ochadi.
+  const sources =
+    p.kind === 'code'
+      ? (['operator', 'bot', 'app', 'sms'] as const)
+      : p.kind === 'referral'
+        ? (['bot', 'app', 'operator'] as const)
+        : (['bot', 'app'] as const);
   return (
     <SectionCard title={t(`${k}.sources`)}>
       <ul className="space-y-1.5">
@@ -265,7 +275,7 @@ function SourcesCard({ promotion: p, row }: { promotion: Promotion; row: Promoti
             <li key={s} className="flex items-center justify-between gap-3 text-sm">
               <span className="flex items-center gap-2">
                 <span className={cn('size-2 rounded-full', SOURCE_DOT[s])} aria-hidden />
-                {t(`${k}.source.${s}`)}
+                {t(`${k}.source.${s === 'operator' && p.kind === 'referral' ? 'staff' : s}`)}
               </span>
               <span className={cn('font-semibold tabular-nums', !n && 'font-normal text-muted-foreground')}>{n}</span>
             </li>
@@ -273,7 +283,13 @@ function SourcesCard({ promotion: p, row }: { promotion: Promotion; row: Promoti
         })}
       </ul>
       {p.kind === 'code' ? <p className="mt-2 text-xs text-muted-foreground">{t(`${k}.smsHint`)}</p> : null}
-      {row?.lost ? <p className="mt-2 text-xs text-muted-foreground">{t('promotions.report.row.lost', { count: row.lost })}</p> : null}
+      {(['rewards', 'lost', 'belowMin'] as const).map((x) =>
+        row?.[x] ? (
+          <p key={x} className="mt-2 text-xs text-muted-foreground">
+            {t(`promotions.report.row.${x}`, { count: row[x] })}
+          </p>
+        ) : null,
+      )}
     </SectionCard>
   );
 }
@@ -379,10 +395,12 @@ function OrdersCard({
   total,
   rows,
   loading,
+  referral,
 }: {
   total: number | undefined;
   rows: PromotionOrderRow[] | undefined;
   loading: boolean;
+  referral: boolean;
 }) {
   const { t } = useTranslation();
   const k = 'promotions.page';
@@ -402,7 +420,7 @@ function OrdersCard({
         <>
           <ul className="divide-y divide-border">
             {rows.map((r) => (
-              <OrderRow key={r.orderId} row={r} />
+              <OrderRow key={r.orderId} row={r} referral={referral} />
             ))}
           </ul>
           {total && total > rows.length ? (
@@ -416,16 +434,18 @@ function OrdersCard({
   );
 }
 
-function OrderRow({ row: r }: { row: PromotionOrderRow }) {
+function OrderRow({ row: r, referral }: { row: PromotionOrderRow; referral: boolean }) {
   const { t } = useTranslation();
   const { formatDateAbsolute: formatDate } = useFormatDate();
   const k = 'promotions.page';
-  const source = r.viaSms ? t(`${k}.source.sms`) : t(`${k}.source.${r.source}`);
+  const source = t(`${k}.source.${r.viaSms ? 'sms' : referral && r.source === 'operator' ? 'staff' : r.source}`);
+  const tag = r.referrerReward ? t(`${k}.rewardTag`) : r.newCustomer ? t(`${k}.newTag`) : null;
+  const tagTone = r.referrerReward ? 'text-teal-700 dark:text-teal-400' : 'text-sky-700 dark:text-sky-400';
   const number = <span className="shrink-0 text-sm font-semibold tabular-nums">{`№\u00a0${r.orderNumber}`}</span>;
   const customer = (
     <span className="min-w-0 truncate text-sm">
       <span className="font-medium">{r.customerName ?? t('customers.unknownName')}</span>
-      {r.newCustomer ? <span className="ml-1.5 text-xs font-medium text-sky-700 dark:text-sky-400">{t(`${k}.newTag`)}</span> : null}
+      {tag ? <span className={cn('ml-1.5 text-xs font-medium', tagTone)}>{tag}</span> : null}
     </span>
   );
   const discount = (
@@ -445,9 +465,9 @@ function OrderRow({ row: r }: { row: PromotionOrderRow }) {
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.customerName ?? t('customers.unknownName')}</span>
             {discount}
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-xs text-muted-foreground">
-              {r.newCustomer ? <span className="font-medium text-sky-700 dark:text-sky-400">{t(`${k}.newTag`)}, </span> : null}
+          <div className="flex items-start justify-between gap-2">
+            <span className="min-w-0 text-xs leading-relaxed text-muted-foreground">
+              {tag ? <span className={cn('font-medium', tagTone)}>{tag}, </span> : null}
               {when}
             </span>
             <span className="shrink-0">{status}</span>

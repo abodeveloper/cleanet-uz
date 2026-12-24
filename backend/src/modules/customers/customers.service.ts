@@ -935,6 +935,22 @@ export class CustomersService {
           [target.id, source.id],
         );
       }
+      // «Do'st tavsiyasi» — ustunlari boshqa nomda, umumiy ro'yxatga tushmaydi:
+      // kutayotgan mukofot o'chgan kartada qolib ketardi. O'zini o'zi taklif
+      // qilgan bo'lib qolgan (ikkala karta bir odam) ochiq taklif o'chiriladi.
+      await m.query(
+        `UPDATE referrals SET referrer_id = $1 WHERE referrer_id = $2`,
+        [target.id, source.id],
+      );
+      await m.query(
+        `UPDATE referrals SET friend_customer_id = $1 WHERE friend_customer_id = $2`,
+        [target.id, source.id],
+      );
+      await m.query(
+        `DELETE FROM referrals WHERE referrer_id = $1 AND friend_customer_id = $1
+            AND status <> 'rewarded'`,
+        [target.id],
+      );
       // Bo'sh maydonlar — o'chadigan kartadan.
       const sameKey = (a: string | null, b: string | null) =>
         !!a && !!b && a.replace(/\D/g, '').slice(-9) === b.replace(/\D/g, '').slice(-9);
@@ -965,6 +981,9 @@ export class CustomersService {
       }
       const chat = target.telegramChatId ? null : source.telegramChatId;
       await repo.delete({ id: source.id, companyId });
+      // Do'stlariga tarqatgan havolasi ishlayversin (kod korxonada yagona —
+      // shuning uchun eski karta o'chgandan keyin).
+      target.referralCode = target.referralCode ?? source.referralCode;
       if (chat) {
         target.telegramChatId = chat;
         target.telegramUsername = source.telegramUsername;

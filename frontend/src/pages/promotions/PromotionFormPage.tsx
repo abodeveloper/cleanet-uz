@@ -317,7 +317,7 @@ function PromotionForm({
                 value={form.code}
                 disabled={locked}
                 maxLength={32}
-                className="font-mono uppercase"
+                className="uppercase tracking-wide"
                 onChange={(e) => set('code', e.target.value.toUpperCase().replace(/\s/g, ''))}
               />
               {!locked ? (
@@ -512,7 +512,7 @@ function CodeStatus({
                 key={s}
                 type="button"
                 onClick={() => onPick(s)}
-                className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-mono font-medium text-violet-800 hover:bg-violet-100 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300"
+                className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-medium tracking-wide text-violet-800 hover:bg-violet-100 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300"
               >
                 {s}
               </button>

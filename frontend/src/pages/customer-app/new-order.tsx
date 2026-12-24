@@ -676,7 +676,7 @@ export function NewOrderScreen() {
                   {discount > 0 ? (
                     <div className="mb-1 flex items-baseline justify-between gap-2 text-[13px] font-semibold text-[#16a34a]">
                       <span>
-                        {t('customerApp.newOrder.promo.title')} <span className="font-mono">{promo?.code}</span>
+                        {t('customerApp.newOrder.promo.title')} <span className="tracking-wide">{promo?.code}</span>
                       </span>
                       <span className="tabular-nums">−{money(t, discount)}</span>
                     </div>

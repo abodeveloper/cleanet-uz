@@ -704,6 +704,28 @@ describe('Aksiya (promokod)', () => {
     expect(Number(order.totalAmount)).toBe(160000);
   });
 
+  it('o‘chirilgan buyurtma ushlab turgan bonus mijozga qaytadi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [lot] = await ds.query<{ id: string }[]>(
+      `INSERT INTO bonus_lots (company_id, customer_id, kind, amount, remaining, expires_at)
+       VALUES ($1, $2, 'manual', 20000, 5000, now() + interval '1 year') RETURNING id`,
+      [COMPANY, CUSTOMER],
+    );
+    await ds.query(
+      `INSERT INTO bonus_redemptions (company_id, customer_id, order_id, lot_id, amount)
+       VALUES ($1, $2, $3, $4, 15000)`,
+      [COMPANY, CUSTOMER, id, lot.id],
+    );
+    await ds.query(`UPDATE orders SET status = 'pending' WHERE id = $1`, [id]);
+    await asUser(admin, () => service.remove(id));
+    const [after] = await ds.query<{ remaining: string }[]>(
+      `SELECT remaining FROM bonus_lots WHERE id = $1`,
+      [lot.id],
+    );
+    expect(Number(after.remaining)).toBe(20000);
+    await ds.query(`DELETE FROM bonus_lots WHERE id = $1`, [lot.id]);
+  });
+
   /** Bot/Kabinet murojaati shu buyurtmaga bog'langan (konversiya natijasi). */
   async function convertedRequest(
     orderId: string,

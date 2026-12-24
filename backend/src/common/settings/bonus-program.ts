@@ -25,6 +25,12 @@ export interface BonusProgram {
    * birdaniga keshbek yog'ilmasin.
    */
   enabledAt: string | null;
+  /**
+   * Keshbek ISHLAY BOSHLAGAN payt (server qo'yadi): dastur yoqilgan va foiz
+   * 0 dan katta bo'lgan kun. `enabledAt` yetmaydi — dastur keshbeksiz yoqilib,
+   * foiz oylar keyin qo'yilsa oradagi hamma buyurtmaga bonus yog'ilardi.
+   */
+  cashbackSince: string | null;
 }
 
 export const DEFAULT_BONUS_PROGRAM: BonusProgram = {
@@ -35,7 +41,13 @@ export const DEFAULT_BONUS_PROGRAM: BonusProgram = {
   kabinetGift: 20_000,
   birthdayGift: 10_000,
   enabledAt: null,
+  cashbackSince: null,
 };
+
+/** Keshbek hozir ishlaydimi. */
+export const cashbackOn = (
+  p: Pick<BonusProgram, 'enabled' | 'cashbackPercent'>,
+) => p.enabled && p.cashbackPercent > 0;
 
 export const BONUS_LIMITS = {
   cashbackPercent: { min: 0, max: 20 },
@@ -57,6 +69,8 @@ export function normalizeBonusProgram(raw: unknown): BonusProgram {
   >;
   const d = DEFAULT_BONUS_PROGRAM;
   const L = BONUS_LIMITS;
+  const date = (v: unknown) =>
+    typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null;
   return {
     enabled: r.enabled === true,
     cashbackPercent: clampInt(
@@ -84,9 +98,8 @@ export function normalizeBonusProgram(raw: unknown): BonusProgram {
       L.gift.max,
       d.birthdayGift,
     ),
-    enabledAt:
-      typeof r.enabledAt === 'string' && !Number.isNaN(Date.parse(r.enabledAt))
-        ? r.enabledAt
-        : null,
+    enabledAt: date(r.enabledAt),
+    // Eski sozlamada bu maydon yo'q — keshbek dastur bilan birga yoqilgan.
+    cashbackSince: date(r.cashbackSince) ?? date(r.enabledAt),
   };
 }

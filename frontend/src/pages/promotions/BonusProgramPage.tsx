@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Cake, Gift } from 'lucide-react';
-import { LoadingState, PageHeader } from '@/components/common';
+import { ConfirmDialog, LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -8,12 +8,18 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
-import { formatMoney } from '@/lib/number-format';
+import { formatMoney, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
-import { useBonusProgram, useBonusSummary, useUpdateBonusProgram, type BonusProgram } from '@/modules/bonus';
+import {
+  BONUS_LIMITS,
+  useBonusProgram,
+  useBonusSummary,
+  useUpdateBonusProgram,
+  type BonusProgram,
+  type BonusProgramInput as Draft,
+} from '@/modules/bonus';
 import { useAuthStore } from '@/stores/auth-store';
-
-type Draft = Omit<BonusProgram, 'enabledAt'>;
+import { LoadFailed } from './LoadFailed';
 
 /**
  * «Bonus dasturi» (rahbar maketni 2026-12-03 tasdiqladi; qoida —
@@ -22,12 +28,23 @@ type Draft = Omit<BonusProgram, 'enabledAt'>;
  * rahbarga (server ham `@Roles` bilan tekshiradi).
  */
 export function BonusProgramPage() {
+  const { t } = useTranslation();
   const program = useBonusProgram();
-  if (!program.data) return <LoadingState />;
+  if (program.isLoading) return <LoadingState />;
+  if (!program.data) {
+    return (
+      <LoadFailed
+        title={t('bonus.program.loadTitle')}
+        text={t('bonus.program.loadText')}
+        onRetry={() => void program.refetch()}
+        busy={program.isFetching}
+      />
+    );
+  }
   return <BonusProgramForm initial={program.data} />;
 }
 
-const toDraft = ({ enabledAt: _skip, ...rest }: BonusProgram): Draft => rest;
+const toDraft = ({ enabledAt: _at, cashbackSince: _since, ...rest }: BonusProgram): Draft => rest;
 
 function BonusProgramForm({ initial }: { initial: BonusProgram }) {
   const { t } = useTranslation();
@@ -41,12 +58,21 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0));
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const [turningOff, setTurningOff] = useState(false);
+  const rangeError = (key: keyof typeof BONUS_LIMITS) => {
+    const { min, max } = BONUS_LIMITS[key];
+    return draft[key] < min || draft[key] > max
+      ? t(`${k}.range`, { min: formatNumber(min), max: formatNumber(max) })
+      : null;
+  };
+  const invalid = (Object.keys(BONUS_LIMITS) as (keyof typeof BONUS_LIMITS)[]).some(rangeError);
 
   const submit = () =>
     save.mutate(draft, {
       onSuccess: (p) => {
         setSaved(toDraft(p));
         setDraft(toDraft(p));
+        setTurningOff(false);
         appToast.success(`${k}.saved`);
       },
     });
@@ -93,6 +119,7 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
             hint={t(`${k}.cashbackHint`)}
             suffix="%"
             value={draft.cashbackPercent}
+            error={rangeError('cashbackPercent')}
             max={20}
             disabled={!isOwner}
             onChange={(v) => set('cashbackPercent', num(v))}
@@ -102,6 +129,7 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
             hint={t(`${k}.maxPayHint`)}
             suffix="%"
             value={draft.maxPayPercent}
+            error={rangeError('maxPayPercent')}
             max={100}
             disabled={!isOwner}
             onChange={(v) => set('maxPayPercent', num(v))}
@@ -111,6 +139,7 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
             hint={t(`${k}.validHint`)}
             suffix={t(`${k}.months`)}
             value={draft.validMonths}
+            error={rangeError('validMonths')}
             max={36}
             disabled={!isOwner}
             onChange={(v) => set('validMonths', num(v))}
@@ -126,6 +155,7 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
             label={t(`${k}.kabinetGift`)}
             hint={t(`${k}.kabinetGiftHint`)}
             value={draft.kabinetGift}
+            error={rangeError('kabinetGift')}
             disabled={!isOwner}
             onChange={(v) => set('kabinetGift', num(v))}
           />
@@ -134,6 +164,7 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
             label={t(`${k}.birthdayGift`)}
             hint={t(`${k}.birthdayGiftHint`)}
             value={draft.birthdayGift}
+            error={rangeError('birthdayGift')}
             disabled={!isOwner}
             onChange={(v) => set('birthdayGift', num(v))}
           />
@@ -143,13 +174,26 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
 
       {isOwner ? (
         <div className="flex justify-end">
-          <Button onClick={submit} disabled={!dirty || save.isPending}>
+          {/* O'chirish mijozlar ko'rib turgan bonusni yashiradi — avval nima bo'lishi aytiladi. */}
+          <Button
+            onClick={() => (saved.enabled && !draft.enabled ? setTurningOff(true) : submit())}
+            disabled={!dirty || invalid || save.isPending}
+          >
             {t(`${k}.save`)}
           </Button>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">{t(`${k}.ownerOnly`)}</p>
       )}
+      <ConfirmDialog
+        open={turningOff}
+        onOpenChange={setTurningOff}
+        title={t(`${k}.offTitle`)}
+        description={t(`${k}.offText`, { amount: formatMoney(summary.data?.outstanding ?? 0) })}
+        confirmLabel={t(`${k}.offConfirm`)}
+        isLoading={save.isPending}
+        onConfirm={submit}
+      />
     </div>
   );
 }
@@ -160,6 +204,7 @@ function NumberRow({
   suffix,
   value,
   max,
+  error,
   disabled,
   onChange,
 }: {
@@ -168,6 +213,7 @@ function NumberRow({
   suffix: string;
   value: number;
   max: number;
+  error: string | null;
   disabled: boolean;
   onChange: (v: string) => void;
 }) {
@@ -176,6 +222,7 @@ function NumberRow({
       <span className="min-w-0">
         <span className="block font-medium">{label}</span>
         <span className="block text-sm text-muted-foreground">{hint}</span>
+        {error ? <span className="block text-sm text-destructive">{error}</span> : null}
       </span>
       <span className="flex shrink-0 items-center gap-2">
         <Input
@@ -185,6 +232,7 @@ function NumberRow({
           max={max}
           value={String(value)}
           disabled={disabled}
+          aria-invalid={!!error}
           onChange={(e) => onChange(e.target.value)}
           className="w-20 text-right tabular-nums"
         />
@@ -199,6 +247,7 @@ function GiftRow({
   label,
   hint,
   value,
+  error,
   disabled,
   onChange,
 }: {
@@ -206,6 +255,7 @@ function GiftRow({
   label: string;
   hint: string;
   value: number;
+  error: string | null;
   disabled: boolean;
   onChange: (v: string) => void;
 }) {
@@ -218,6 +268,7 @@ function GiftRow({
       <span className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-auto">
         <span className="block font-medium">{label}</span>
         <span className="block text-sm text-muted-foreground">{value > 0 ? hint : t('bonus.program.giftOff')}</span>
+        {error ? <span className="block text-sm text-destructive">{error}</span> : null}
       </span>
       <span className="ml-12 flex shrink-0 items-center gap-2 sm:ml-0">
         <MoneyInput value={String(value)} disabled={disabled} onChange={onChange} className="w-32 text-right" />

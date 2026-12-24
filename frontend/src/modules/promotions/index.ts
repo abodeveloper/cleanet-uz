@@ -128,6 +128,10 @@ export type PromotionReportRow = PromotionReportNumbers & {
   sources: { operator: number; bot: number; app: number; sms: number };
   /** Boshqa chegirma kattaroq chiqqan buyurtmalar. */
   lost: number;
+  /** Eng kam summaga yetmagan buyurtmalar. */
+  belowMin: number;
+  /** «Do'st tavsiyasi»: taklif qilganlar mukofotini ishlatgan (`orders` ga kirmaydi). */
+  rewards: number;
 };
 
 export type PromotionReport = {
@@ -154,6 +158,8 @@ export type PromotionOrderRow = {
   /** Ismi noma'lum mijozda `null`. */
   customerName: string | null;
   newCustomer: boolean;
+  /** Taklif qilganning mukofoti — aksiya olib kelgan buyurtma emas. */
+  referrerReward: boolean;
 };
 
 export type PromotionOrders = { total: number; orders: PromotionOrderRow[] };

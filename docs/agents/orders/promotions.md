@@ -96,7 +96,7 @@ minimum on each half.
   (SMS has one only because Eskiz moderates texts) and a «sign-up bonus» without an order
   (a points balance — phase 3).
 - The form shows «Mijoz buni qanday ko'radi» (`PromotionPreview`) using the REAL customer
-  strings (Kabinet `customerApp.*` keys, the bot's «Bonus:» fact and referral invite). After
+  strings (Kabinet `customerApp.*` keys, the bot's «Birinchi buyurtma uchun:» fact and referral invite). «Bonus» there would mean the balance. After
   a code promotion is created, the «Mijozlar kodni qayerdan biladi?» card opens (see «After
   creation» below). A code nobody knows does nothing. The «Hisob» card shows the promo line and, when it gives 0,
   why (`notAppliedReason`: manual bigger / under minimum / not measured). A winning promo
@@ -131,7 +131,8 @@ mechanism. `PromotionsPage`, top to bottom:
 - A failed request shows `LoadFailed`, never the «open your first promotion» screen or an
   empty edit form (saving that form would overwrite the promotion).
 - Rejected variants: a table with columns (warnings stay apart) and two groups by how the
-  promotion works (no room for the discount given). Color carries meaning only (`KIND_LOOK`,
+  promotion works (no room for the discount given). A code is set in the site font, never
+  `font-mono` (owner, 2026-12-24: «menga yoqmadi»). Color carries meaning only (`KIND_LOOK`,
   `STATUS_PILL`); tinted rows and side stripes were called «bachkana» (2026-10-27).
 
 ## Promotion page (part 2, owner approved the mockup 2026-12-03)
@@ -145,8 +146,11 @@ mechanism. `PromotionsPage`, top to bottom:
   tushum» divides revenue by `discountCompleted`: both come from completed orders only. It is a ratio, not a
   cause.
 - «Mijozlar qayerdan keldi» has rows only where they can happen: SMS and «told staff» for
-  CODE promotions, bot and Kabinet for all kinds. A losing candidate counts as one line
-  (`lost`).
+  CODE promotions, bot and Kabinet for all kinds, «opened by staff» for referral. A losing
+  candidate counts as one line (`lost`), an order under the minimum as another (`belowMin`).
+- A referrer spending a reward is NOT an order the promotion brought (2026-12-24): it is
+  left out of orders, new customers and revenue and shown as `rewards`; its discount stays
+  in the cost.
 - «Muddat va limit» shows days left (amber within 7 days), limit used and «Uzaytirish».
 - «Buyurtmalar» (`GET /promotions/:id/orders`, `PromotionsAdminService.orders`) lists only the
   orders where the promotion WON (same rule as the report), newest first, capped at
@@ -291,9 +295,10 @@ How it works (`referral-rule.ts`, DI-free):
   «Used» is derived like `usage`: a cancelled order or a losing candidate on a completed
   order gives the reward back. There is no separate grants table.
 - `ReferralRewardsService.sweep` (cron, every 5 min) moves `ordered` → `rewarded` once the
-  friend's order is completed, and sends the referrer a bot message (topic
-  `customer_status`). If the friend's order is cancelled or its friend row is removed, it
-  goes back to `visited`. Rejected: a hook in every completion path, because there are
+  friend's order is completed, and sends the referrer a message (topic `customer_status`;
+  without Telegram it still lands in Kabinet «Xabarlar»). If the friend's order is
+  cancelled, deleted or its friend row is removed, it goes back to `visited`. Merging two
+  customer cards moves referrals and the link code (`CustomersService.merge`). Rejected: a hook in every completion path, because there are
   many and one forgotten path would never reward. The sweep is idempotent through
   conditional `UPDATE … WHERE status = 'ordered'`.
 
