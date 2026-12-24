@@ -226,13 +226,15 @@ export function AssistantActionCard({
             'mt-2 flex items-center gap-1.5 text-xs font-medium',
             state === 'done' && 'text-success',
             state === 'failed' && 'text-destructive',
-            (state === 'cancelled' || expired) && 'text-muted-foreground',
+            (state === 'cancelled' || state === 'replaced' || expired) && 'text-muted-foreground',
           )}
         >
           {state === 'done' ? <Check className="size-3.5" /> : <X className="size-3.5" />}
           <span className="min-w-0">
             {expired
               ? t('assistant.actions.expired')
+              : state === 'replaced'
+                ? t('assistant.actions.createOrderDraft.replaced')
               : state === 'cancelled'
                 ? t('assistant.actions.cancelled')
                 : action.note}

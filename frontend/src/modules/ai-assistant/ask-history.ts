@@ -41,7 +41,7 @@ export function historyOf(messages: Turn[]): AssistantTurn[] {
           ? {
               cards: m.actions.slice(0, 5).map((a) => ({
                 // «Bajarilmoqda» — natija hali noma'lum.
-                state: !a.state || a.state === 'running' ? ('pending' as const) : a.state,
+                state: !a.state || a.state === 'running' || a.state === 'replaced' ? ('pending' as const) : a.state,
                 ...(a.note ? { text: a.note.slice(0, 300) } : {}),
               })),
             }

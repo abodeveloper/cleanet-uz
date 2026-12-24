@@ -3,6 +3,7 @@ import {
   extractUzPhone,
   foldText,
   matchesAny,
+  plainCode,
   stripPhones,
 } from './action-text.util';
 import { parseWindow, type SpokenWindow } from './action-when';
@@ -26,6 +27,8 @@ export type OrderDetails = {
   window: SpokenWindow | null;
   /** Aytilgan vaqt o'tib ketgan yoki bunday sana yo'q — qayta so'raladi. */
   windowPast: boolean;
+  /** Vaqt bilan KUN ham aytilgan. */
+  dayNamed?: boolean;
   note: string | null;
 };
 
@@ -119,7 +122,7 @@ export function withoutPhones(text: string, mark = ' '): string {
 /** Matndagi hamma telefonlar — ikkinchisi «qo'shimcha raqam». */
 export function allPhones(text: string): string[] {
   const out: string[] = [];
-  let rest = text;
+  let rest = plainCode(text);
   for (
     let p = extractUzPhone(rest);
     p && out.length < 5;
@@ -246,7 +249,13 @@ const isOnlyName = (text: string, words: string[]): boolean =>
  */
 export function ruleDetails(
   text: string,
-  opts: { placeAsked?: boolean; now?: Date; skipWords?: string[] } = {},
+  opts: {
+    placeAsked?: boolean;
+    /** Vaqt so'ralgan: «13 ga», «hozir» ham vaqt. */
+    timeAsked?: boolean;
+    now?: Date;
+    skipWords?: string[];
+  } = {},
 ): OrderDetails {
   const now = opts.now ?? new Date();
   const out: OrderDetails = { ...EMPTY_DETAILS };
@@ -261,8 +270,11 @@ export function ruleDetails(
     const command = isCreateOrderCommand(part);
     if (!command && (isSkipAnswer(part) || !/\p{L}{2}|\d/u.test(part)))
       continue;
-    const w = windowOf(part, now, opts.placeAsked === true);
-    if (w.window) out.window = w.window;
+    const w = windowOf(part, now, !!(opts.placeAsked || opts.timeAsked));
+    if (w.window) {
+      out.window = w.window;
+      out.dayNamed = w.daySaid !== false;
+    }
     if (w.past) out.windowPast = true;
     if (command) {
       const folded = foldText(part);
@@ -299,6 +311,28 @@ export function ruleDetails(
   return out;
 }
 
+/**
+ * «Ertaga 01:00» → «vaqti 13:00»: tuzatishda kun aytilmasa OLDINGI kun
+ * qoladi. Ilgari yangi soat bugunga (o'tgan bo'lsa ertaga) tushardi.
+ */
+export function sameDay(
+  next: Pick<OrderDetails, 'window' | 'dayNamed'>,
+  before: SpokenWindow | null,
+  now = new Date(),
+): SpokenWindow | null {
+  const w = next.window;
+  if (!w || !before || next.dayNamed !== false) return w ?? before;
+  const day = (d: Date) =>
+    Math.floor((d.getTime() + 5 * 3_600_000) / 86_400_000);
+  const shift = (day(before.at) - day(w.at)) * 86_400_000;
+  const moved = {
+    ...w,
+    at: new Date(w.at.getTime() + shift),
+    end: w.end && new Date(w.end.getTime() + shift),
+  };
+  return (moved.end ?? moved.at) > now ? moved : w;
+}
+
 /** Keyingi javob oldingisini almashtiradi; izohlar qo'shiladi. */
 export function mergeDetails(list: OrderDetails[]): OrderDetails {
   return list.reduce(
@@ -306,7 +340,10 @@ export function mergeDetails(list: OrderDetails[]): OrderDetails {
       name: b.name ?? a.name,
       items: b.items ?? a.items,
       address: b.address ?? a.address,
-      window: b.window ?? a.window,
+      window: sameDay(b, a.window),
+      dayNamed: b.window
+        ? b.dayNamed !== false || a.dayNamed === true
+        : a.dayNamed,
       windowPast: b.window
         ? false
         : b.windowPast || (a.windowPast && !a.window),
@@ -329,6 +366,66 @@ export function lostNumbers(source: string, d: OrderDetails): boolean {
     ? windowOf(withoutPhones(source), new Date(), true).rest
     : withoutPhones(source);
   return tokens(rest).some((w) => /^\d+$/.test(w) && !kept.has(w));
+}
+
+export type FixField = 'time' | 'address' | 'phone' | 'any';
+const FIX_WORD =
+  /ozgart|almashtir|togirla|tugirla|tuzat|xato|notogri|notugri|boshqa (?:vaqt|manzil|raqam|kun)|измени|исправ|поменя|неправильн|неверн|(?<![a-z])(?:change|fix|wrong|edit)(?![a-z])/;
+/**
+ * «Vaqtni o'zgartir» — NIMASI aytilgan, qanchaga aytilmagan. Bu ham modelga
+ * bormaydi: model «o'zgartirdim» deb yozardi, karta esa eskicha qolardi
+ * (owner, 2026-12-25).
+ */
+export function fixRequestOf(text: string): FixField | null {
+  if (text.split(/\s+/).length > 10 || !matchesAny(FIX_WORD, text)) return null;
+  if (/№|#\d/.test(text)) return null;
+  if (matchesAny(/vaqt|soat|kuni|врем|час|time/, text)) return 'time';
+  if (matchesAny(/manzil|adres|адрес|address/, text)) return 'address';
+  if (matchesAny(/raqam|telefon|nomer|номер|телефон|phone/, text))
+    return 'phone';
+  return matchesAny(/buyurtma|zakaz|заказ|order|chiqim|qarz/, text)
+    ? null
+    : 'any';
+}
+
+const FIX_FILLER =
+  /(?<![a-zа-я])(?:manzil\S*|adres\S*|адрес\S*|address|ozgart\S*|almashtir\S*|togirla\S*|tugirla\S*|tuzat\S*|xato\S*|notogri\S*|notugri\S*|boshqa\S*|kerak|bolsin|qil\S*|ber\S*|ekan|uni|shuni|iltimos|измени\S*|исправ\S*|поменя\S*|неправильн\S*|неверн\S*|change|fix|wrong|edit|the)(?![a-zа-я])/g;
+
+/** Tuzatish so'rovida QIYMAT ham bormi («vaqtni 13:00 ga o'zgartir»). */
+export function fixMissing(text: string, now = new Date()): FixField | null {
+  const field = fixRequestOf(text);
+  if (!field || allPhones(text).length) return null;
+  if (windowOf(text, now, true).window) return null;
+  if (field === 'address') {
+    const left = foldText(text).replace(FIX_FILLER, ' ');
+    return /[a-zа-я]{3}|\d/.test(left) ? null : field;
+  }
+  return field;
+}
+
+/**
+ * Yo'qolgan raqam bor gapning faqat O'SHA bo'lagi izohga tushadi. Ilgari butun
+ * buyruq tushardi: «… raqamiga buyurtma yarat, 2 ta gilam, Chilonzor 5 …».
+ * `addressReplaced` — manzil keyin almashtirilgan: eskisi izohda kerak emas.
+ */
+export function lostParts(
+  source: string,
+  d: OrderDetails,
+  addressReplaced: boolean,
+): string[] {
+  return source
+    .split(/[,;\n]+|[.!?]+(?=\s|$)/)
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .filter(
+      (p) =>
+        p &&
+        lostNumbers(p, d) &&
+        !(
+          addressReplaced &&
+          !matchesAny(ITEM, p) &&
+          /^\p{L}[\p{L}\s'’‘ʻ-]*\d[\p{L}\d\s/-]*$/u.test(p)
+        ),
+    );
 }
 
 /** Karta chiqqach yozilgan gap uni TUZATADImi («vaqti ertaga 15:00 bo'lsin»). */

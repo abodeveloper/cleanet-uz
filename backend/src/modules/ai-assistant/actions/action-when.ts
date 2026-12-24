@@ -1,4 +1,5 @@
 import { foldText } from './action-text.util';
+import { dayHour, plainTime, saysNight } from './spoken-time';
 import type { TimeWindowKind } from '../../../common/utils/time-window.util';
 
 /**
@@ -221,7 +222,8 @@ export function parseWhen(
   message: string,
   now = new Date(),
 ): { when: SpokenWhen | null; rest: string } {
-  const r = reader(message);
+  const night = saysNight(message);
+  const r = reader(plainTime(message));
   const { take } = r;
 
   if (take(HALF_HOUR)) return { when: { minutes: 30 }, rest: r.rest() };
@@ -247,15 +249,24 @@ export function parseWhen(
     if (Number(clock[1]) > 23 || Number(clock[2]) > 59) {
       return { when: null, rest: r.rest() };
     }
-    time = `${pad(Number(clock[1]))}:${clock[2]}`;
+    const h = dayHour(clock[1], {
+      morning: part === '09:00',
+      evening: part === '18:00',
+      night,
+      literalZero: true,
+    });
+    time = `${pad(h)}:${clock[2]}`;
   } else {
     const hour = take(HOUR);
     if (hour) {
-      let h = Number(hour[1] ?? hour[2]);
-      if (h > 23) return { when: null, rest: r.rest() };
+      const raw = hour[1] ?? hour[2];
+      if (Number(raw) > 23) return { when: null, rest: r.rest() };
       // «Soat 3 da» — ish kunidagi 15:00; «kechqurun 8» — 20:00.
-      if (h >= 1 && h <= 6 && part !== '09:00') h += 12;
-      else if (h < 12 && part === '18:00') h += 12;
+      const h = dayHour(raw, {
+        morning: part === '09:00',
+        evening: part === '18:00',
+        night,
+      });
       time = `${pad(h)}:00`;
     }
   }
@@ -366,20 +377,30 @@ export function parseWindow(
   message: string,
   now = new Date(),
   allowNow = false,
-): { window: SpokenWindow | null; past: boolean; rest: string } {
+): {
+  window: SpokenWindow | null;
+  past: boolean;
+  rest: string;
+  /** Kun aytilgan; yo'q bo'lsa tuzatishda oldingi kun saqlanadi. */
+  daySaid?: boolean;
+} {
+  const night = saysNight(message);
   const r = reader(
-    message
+    plainTime(message)
       // «Soat 14.30» — nuqta bilan yozilgan soat.
       .replace(/(soat\s*\d{1,2})\.(\d{2})/gi, '$1:$2')
       // «Ertaga 10 da» — «soat» so'zisiz. Faqat kun so'zidan keyin: «Chilonzor
       // 10 da turadi» manzil bo'lib qolsin.
       .replace(DAY_THEN_HOUR, '$1 soat $2')
       .replace(
-        allowNow ? /^\s*(\d{1,2}\s*(?:da|larda))\s*$/i : /$^/,
+        allowNow
+          ? /^\s*(\d{1,2}\s*(?:da|larda|ga|larga)?)(?=\s*(?:$|o[‘'`’]?zgar|qil|bo[‘'`’]?ls|qo[‘'`’]?y))/i
+          : /$^/,
         'soat $1',
       ),
   );
   const { take } = r;
+  let day: ReturnType<typeof takeDay> | null = null;
   const none = (past = false) => ({ window: null, past, rest: r.rest() });
   const instant = (offset: number, time: string): Date => {
     const [h, m] = time.split(':').map(Number);
@@ -395,7 +416,9 @@ export function parseWindow(
     });
   const done = (window: SpokenWindow) => {
     const limit = window.end ?? new Date(window.at.getTime() + 15 * 60_000);
-    return limit <= now ? none(true) : { window, past: false, rest: r.rest() };
+    return limit <= now
+      ? none(true)
+      : { window, past: false, rest: r.rest(), daySaid: day?.said ?? true };
   };
 
   if (take(HALF_HOUR)) {
@@ -419,7 +442,7 @@ export function parseWindow(
     });
   }
 
-  const day = takeDay(take, now);
+  day = takeDay(take, now);
   // «12-dekabr» o'tib ketgan bo'lsa keyingi yilga tushadi — olib ketish emas.
   if (day.invalid || (day.offset ?? 0) > 180) return none(true);
   // Kun aytilmasa: bugun o'tib ketgan bo'lsa — ertaga.
@@ -471,14 +494,11 @@ export function parseWindow(
   if (clock || hour) {
     const h = clock ? clock[1] : (hour![1] ?? hour![2]);
     const morning = part?.[0] === '09:00';
+    const min = clock?.[2] ?? '00';
     const time =
-      morning && Number(h) < 12
-        ? `${pad(Number(h))}:${clock?.[2] ?? '00'}`
-        : clock
-          ? Number(clock[1]) > 23 || Number(clock[2]) > 59
-            ? null
-            : `${pad(Number(clock[1]))}:${clock[2]}`
-          : clockOf(h, undefined, part?.[0] === '18:00');
+      Number(h) > 23 || Number(min) > 59
+        ? null
+        : `${pad(dayHour(h, { morning, evening: part?.[0] === '18:00', night }))}:${min}`;
     if (!time) return none(true);
     return at((o) => ({ kind: 'exact', at: instant(o, time), end: null }));
   }

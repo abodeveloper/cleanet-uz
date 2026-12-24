@@ -31,14 +31,21 @@ export function matchesAny(re: RegExp, text: string): boolean {
 const PHONE_SRC =
   '(?<!\\d)(?:\\+?998[\\s-]?)?\\(?(?:20|33|50|55|6\\d|7\\d|88|9\\d)\\)?[\\s-]?\\d{3}[\\s-]?\\d{2}[\\s-]?\\d{2}(?!\\d)';
 
+/** «93lik 522-76-40», «90 talik …» — og'zaki aytilgan operator kodi. */
+export const plainCode = (text: string): string =>
+  text.replace(
+    /(?<!\d)((?:20|33|50|55|6\d|7\d|88|9\d))\s*(?:-?\s*(?:ta)?li(?:k|g|m)\p{L}*|chi)[\s,:-]+(?=\d{3})/giu,
+    '$1 ',
+  );
+
 /** Matndagi birinchi telefon — `+998XXXXXXXXX`; bo'lmasa `null`. */
 export function extractUzPhone(text: string): string | null {
-  const m = new RegExp(PHONE_SRC).exec(text);
+  const m = new RegExp(PHONE_SRC).exec(plainCode(text));
   return m ? `+998${m[0].replace(/\D/g, '').slice(-9)}` : null;
 }
 
 export function stripPhones(text: string, mark = ' '): string {
-  return text.replace(new RegExp(PHONE_SRC, 'g'), mark);
+  return plainCode(text).replace(new RegExp(PHONE_SRC, 'g'), mark);
 }
 
 /**

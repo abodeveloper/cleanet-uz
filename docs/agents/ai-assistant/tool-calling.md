@@ -221,3 +221,18 @@ Three causes, all fixed:
   page that sends no cards still gets the truth.
 - Voice: the fallback chain says the result aloud (`tellTalk`); the Google Live model is told to always ask
   `ask_cleanet`. Not done: pushing the result into the Live talk — the event shape is not documented.
+
+## Spoken time and fixing an order card (owner, 2026-12-25)
+Owner: «ertaga obedga soat 1larda» became 01:00, «13:00 ga o'zgartir» was answered «o'zgartirdim» while the card kept 01:00,
+and the card showed only the end of the phone.
+- `plainTime` (`actions/spoken-time.ts`) runs before every time parser (order, reminder, call, reschedule): «obed», «soat
+  birda», «bir yarimda», «kunduzi 1 da», «01:00 emas 13:00». `dayHour`: 1:00–6:59 is the afternoon unless the person said
+  morning or night — speech-to-text writes «soat 1 larda» as «1:00». A reminder typed «05:30» stays 05:30 (`literalZero`).
+- «Vaqtni o'zgartir» with no value never reaches the model (it claimed a change it cannot make): `fixRequestOf` /
+  `fixMissing` → one precise question (`create_fix_time`, `create_fix_address`, `create_fix_phone`, `create_fix`), the
+  next message fills it.
+- A fix without a day keeps the day said before (`sameDay`).
+- A corrected card carries `replaces`; the screen closes the old one (`withReplacedCards`, state `replaced`). In the history it
+  stays «not confirmed», so the dialog goes on. Two open cards were the reason «nothing changed».
+- The card shows the full phone (`fullPhone`); the text given to the model still has only its end (`phoneTail`).
+- `lostParts`: only the part of the sentence with the lost number goes into the note, not the whole command.
