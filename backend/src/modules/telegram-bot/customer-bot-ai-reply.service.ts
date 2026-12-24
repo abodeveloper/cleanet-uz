@@ -31,6 +31,7 @@ import {
   isExistingCustomer,
   tashkentNowText,
   estimateCalc,
+  estimateSaid,
   estimateTotalText,
   kabinetActionsFor,
   type AiOrderPrefill,
@@ -439,8 +440,7 @@ export class CustomerBotAiReplyService {
         !!answer.estimate &&
         (memory?.history ?? []).some(
           (h) =>
-            h.role === 'assistant' &&
-            h.text.includes(estimateCalc(answer.estimate!, ui)),
+            h.role === 'assistant' && estimateSaid(h.text, answer.estimate!),
         );
       if (answer.estimate && !shown) {
         const e = answer.estimate;

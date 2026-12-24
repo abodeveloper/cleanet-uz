@@ -11,7 +11,11 @@ import { AiUsageService } from '../ai-assistant/llm/ai-usage.service';
 import { llmFailureReason } from '../ai-assistant/llm/llm-errors';
 import { SpeechToTextService } from '../ai-assistant/speech-to-text.service';
 import { LlmClient } from '../ai-assistant/llm/llm.client';
-import type { LlmConfig, LlmTurn, LlmUsage } from '../ai-assistant/llm/llm.types';
+import type {
+  LlmConfig,
+  LlmTurn,
+  LlmUsage,
+} from '../ai-assistant/llm/llm.types';
 import {
   CustomerBotAiBridge,
   type CustomerBotAiAnswer,
@@ -29,6 +33,7 @@ import {
   customerAiLimitBlock,
   customerAiSchema,
   detectReplyLang,
+  dialogNote,
   fallbackReplyLang,
   historyAnswerText,
   judgeCustomerAnswer,
@@ -281,6 +286,7 @@ export class CustomerBotAiService implements OnModuleInit {
         .map((h) => detectReplyLang(withoutPhotoNote(h.text)))
         .find((l) => l != null) ??
       fallbackReplyLang(q.facts.locale);
+    const note = dialogNote(question, history, q.facts);
     const startedAt = Date.now();
     let firstReject: string | null = null;
     let firstRejectDetail = '';
@@ -295,9 +301,9 @@ export class CustomerBotAiService implements OnModuleInit {
             replyLang,
           ),
           // Qayta urinishda — nega rad etilgani (faqat modelga).
-          userText: firstReject
-            ? `${q.question}\n\n${firstReject}`
-            : q.question,
+          userText: [q.question, note, firstReject]
+            .filter(Boolean)
+            .join('\n\n'),
           history,
           responseSchema: customerAiSchema(q.facts.services.map((s) => s.id)),
           maxOutputTokens: 2048,

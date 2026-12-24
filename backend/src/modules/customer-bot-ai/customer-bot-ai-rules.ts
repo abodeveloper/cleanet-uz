@@ -12,6 +12,7 @@
  *    (`acceptCustomerAnswer`), aks holda shablon javob;
  *  - tugmani model emas, server qo'yadi (`intent` → mavjud oqim).
  */
+import { withoutPhotoNote } from './customer-photo-rules';
 import { withoutDots } from '../../common/utils/without-dots.util';
 import {
   mentionsAddon,
@@ -1048,7 +1049,7 @@ export function addonFactLines(services: CustomerAiService[]): string[] {
     ...(included.size
       ? [
           '',
-          "YUVISH NARXIGA KIRADI (olib ketib yuvganda doim qilinadi, alohida pul olinmaydi):",
+          'YUVISH NARXIGA KIRADI (olib ketib yuvganda doim qilinadi, alohida pul olinmaydi):',
           ...list(included),
         ]
       : []),
@@ -1499,7 +1500,9 @@ export function orderComment(customerText: string): string | null {
     );
   // Har xabar — alohida gap; mijoz «?» yoki «!» bilan tugatgan bo'lsa nuqta qo'shilmaydi.
   const text = parts
-    .map((p, i) => (i < parts.length - 1 && !/[.!?…,;:]$/.test(p) ? `${p}.` : p))
+    .map((p, i) =>
+      i < parts.length - 1 && !/[.!?…,;:]$/.test(p) ? `${p}.` : p,
+    )
     .join(' ')
     .slice(0, 500)
     .trim();
@@ -1887,10 +1890,9 @@ export function judgeCustomerAnswer(
   // model «#12» yoki «№12» yozsa ham.
   // « · » — faktlar ro'yxatidagi belgi: model uni mijozga ko'chirmasin.
   const answer = withoutFillerClosing(
-    withoutDots(typeof raw.answer === 'string' ? raw.answer.trim() : '').replace(
-      /(^|[\s(«"'*|,;:—–-])[#№]\s?(\d{1,8})\b/g,
-      '$1№\u00a0$2',
-    ),
+    withoutDots(
+      typeof raw.answer === 'string' ? raw.answer.trim() : '',
+    ).replace(/(^|[\s(«"'*|,;:—–-])[#№]\s?(\d{1,8})\b/g, '$1№\u00a0$2'),
   );
   if (answer.length < 2) return { reject: 'empty', detail: null };
   if (answer.length > CUSTOMER_AI_MAX_ANSWER) {
@@ -2117,10 +2119,21 @@ function notRepeated(
   priorAnswers: string,
 ): CustomerAiEstimate | null {
   if (!e || !priorAnswers) return e;
-  const said = (['uz', 'ru'] as const).some((l) =>
-    priorAnswers.includes(estimateCalc(e, l)),
+  return estimateSaid(priorAnswers, e) ? null : e;
+}
+
+/**
+ * Hisob shu matnda bormi. Apostrof farqsiz: ekranda «so‘m», hisobda «so'm» —
+ * solishtirish shu sababli hech qachon mos kelmas va bir xil narx kartasi
+ * har javobda qaytardi (jonli sinov, 2026-12-25).
+ */
+export function estimateSaid(text: string, e: CustomerAiEstimate): boolean {
+  const flat = (s: string) =>
+    s.replace(/[‘’ʻʼ`´]/g, "'").replace(/[\u00a0\u202f]/g, ' ');
+  const said = flat(text);
+  return (['uz', 'ru'] as const).some((l) =>
+    said.includes(flat(estimateCalc(e, l))),
   );
-  return said ? null : e;
 }
 
 /**
@@ -2336,12 +2349,63 @@ const RU_WEEKDAYS = [
   'суббота',
 ];
 
+const PRICE_OBJECTION_RE =
+  /qimmat|arzon(?!i\s+qaysi)|boshqa joyda|chegirma|tushir|қиммат|арзон|дорого|дешевле|скидк/iu;
+
+/**
+ * Savol yonidagi eslatma — umumiy qoidadan ko'ra aniqroq bajariladi. Jonli
+ * sinovda (2026-12-25) AI aytilgan 3×4 ni «to'g'rimi?» deb qayta so'rar,
+ * narx e'tiroziga esa bir xil afzalliklarni uch marta sanardi.
+ */
+export function dialogNote(
+  question: string,
+  history: Array<{ role: string; text: string }>,
+  facts?: Pick<CustomerBotAiFacts, 'canToday' | 'now'>,
+): string | null {
+  const before = history
+    .filter((h) => h.role === 'user')
+    .map((h) => withoutPhotoNote(h.text));
+  const notes: string[] = [];
+  const sizes = customerSizes(before.join('\n'));
+  if (sizes.length && !customerSizes(question).length) {
+    notes.push(
+      `mijoz o'lchamni aytgan (${sizes.join(', ')}) — qayta so'ramang va tasdiqlatmang`,
+    );
+  }
+  if (
+    PRICE_OBJECTION_RE.test(question) &&
+    before.slice(-3).some((t) => PRICE_OBJECTION_RE.test(t))
+  ) {
+    notes.push(
+      "narxga e'tiroz TAKRORLANDI — oldingi afzalliklarni qaytarmang: bir gapda hurmat bilan javob bering, qaror mijozniki",
+    );
+  }
+  // 03:36 da «bugun keling» — «kech bo'ldi» yolg'on: ish kuni oldinda.
+  if (
+    TODAY_RE.test(question) &&
+    facts?.canToday !== false &&
+    /, 0[0-6]:\d\d/.test(facts?.now ?? '')
+  ) {
+    notes.push(
+      "hozir TUN, bugungi ish kuni hali oldinda — «bugun kech bo'ldi» demang: operator ish vaqti boshlanganda qo'ng'iroq qilib, bugungi vaqtni kelishadi",
+    );
+  }
+  return notes.length ? `[Eslatma: ${notes.join('; ')}.]` : null;
+}
+
 /** Toshkent vaqti bilan hozir: «2026-11-17, seshanba, 14:20». */
 export function tashkentNowText(at: Date, locale: 'uz' | 'ru'): string {
   const t = new Date(at.getTime() + 5 * 60 * 60_000);
   const p = (n: number) => String(n).padStart(2, '0');
   const day = (locale === 'ru' ? RU_WEEKDAYS : UZ_WEEKDAYS)[t.getUTCDay()];
-  return `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}, ${day}, ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}`;
+  // 03:36 da model «bugun kech bo'ldi» derdi — kun esa endi boshlangan.
+  const night =
+    t.getUTCHours() >= 7
+      ? ''
+      : locale === 'ru'
+        ? ' (ночь: сегодняшний день только начался, «сегодня поздно» не говорите)'
+        : ' (tun: bugungi kun endi boshlandi, «bugun kech bo‘ldi» demang)';
+  return `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}, ${day}, ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}${night}`;
 }
 
 /**
