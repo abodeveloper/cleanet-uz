@@ -23,7 +23,7 @@ export const OWN_QUESTIONS: Array<[RegExp, AssistantDataToolName[]]> = [
   [/(benzin|chiqim|xarajat)\S* (pulim|im)|chiqimim|xarajatim/, ['my_expenses']],
   [/qaysi mashina(da|m)|mashinam|safarim/, ['my_vehicle']],
   [
-    /nima qilay|nima qilishim|qayerga boraman|qayerga borishim|keyingi (manzil|mijoz|buyurtma|ish)|ishlarim|vazifalarim|navbatim|что мне делать|куда ехать|мои задачи|my tasks/,
+    /nima(ni)? yuv(ay|aman|ishim|amiz)|nima(ni)? qadoqla(y|yman|shim)|nima ish bor|qanday ish bor|nima qilay|nima qilishim|qayerga boraman|qayerga borishim|keyingi (manzil|mijoz|buyurtma|ish)|ishlarim|vazifalarim|navbatim|что мне делать|куда ехать|мои задачи|my tasks/,
     ['my_tasks'],
   ],
 ];

@@ -3577,7 +3577,7 @@ export class OrderQueryService {
         break;
       case OrderLifecycleStatus.PACKAGED:
       case OrderLifecycleStatus.READY_FOR_DELIVERY:
-        stageStart = order.pickedUpAt ?? order.createdAt;
+        stageStart = order.readyAt ?? order.pickedUpAt ?? order.createdAt;
         hints.push('Tayyor / yetkazishga tayyor.');
         break;
       case OrderLifecycleStatus.OUT_FOR_DELIVERY:

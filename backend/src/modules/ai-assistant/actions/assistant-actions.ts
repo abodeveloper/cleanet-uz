@@ -290,7 +290,7 @@ export const ASSIGN_DRIVER_INTENT =
  * Tekshirish — `isActionRequest` (kirillcha ham).
  */
 const ACTION_QUESTION =
-  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat(?!ma)|(yodimga|esimga) sol|xabar yubor(?!il|gan)|xabar yoz(?!il|gan)|yozib yubor(?!il|gan)|yozib qo[‘'`’]?y|(ga|ka|qa) ayt(ib qo[‘'`’]?y)?(?![a-z])|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|qo[‘'`’]?ng[‘'`’]?iroq(ni|lar)? (qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan))|eslatma qo[‘'`’]?y(?!il|gan)|rejalashtir(?!il|gan)|запланируй|запланировать|schedule (a )?call|remind me/;
+  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat(?!ma)|(yodimga|esimga) sol|xabar yubor(?!il|gan)|xabar yoz(?!il|gan)|yozib yubor(?!il|gan)|yozib qo[‘'`’]?y|(ga|ka|qa) ayt(ib qo[‘'`’]?y)?(?![a-z])|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|qo[‘'`’]?ng[‘'`’]?iroq(ni|lar)? (qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan)|rejala(b|ng)?(?![a-z]))|eslatma qo[‘'`’]?y(?!il|gan)|rejalashtir(?!il|gan)|запланируй|запланировать|schedule (a )?call|remind me/;
 
 /** «Qarzdorlarni menga ayt» — ma'lumot so'rovi, xodimga xabar emas. */
 const TELL_ME = /(menga|bizga)\s+ayt(ib)?\S*(\s+ber\S*)?/g;

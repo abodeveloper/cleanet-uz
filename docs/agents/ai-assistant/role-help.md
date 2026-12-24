@@ -48,3 +48,10 @@ Owner asked to widen the assistant for every role overnight. What real questions
   to, otherwise the card asks which one; it never guesses.
 - Not linked to the bot → the reason and «qo'ng'iroq qiling». Rejected: SMS (free text needs an Eskiz template and money).
 - The line is saved without a lead: attached, it would count as «operator took the talk» and the AI would stop answering.
+
+## Third role test, the same night
+- **«Unga ertaga 11 da qo'ng'iroq rejala», «uni shoshilinch qil»** — a pronoun at the start is replaced with the ONE
+  customer or order of the previous answer (`withSubject`, `AssistantContactService.subject`); several → no guess.
+- **An address** is answered from the database without a model, like a phone (`parseAddressAsk`): personal data stays
+  here. Driver and on-site washer get the phone and the address only of their own current orders; workshop staff — neither.
+- A ready order counts its stage from `readyAt` when there is no journal row (one order showed «6 kun» and «10 kun»).
