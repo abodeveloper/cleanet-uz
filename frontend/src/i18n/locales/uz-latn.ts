@@ -1966,7 +1966,7 @@ export const uzLatn = {
       placeholder: 'Javob yozing…',
       send: 'Yuborish',
       windowClosed: 'Mijozning oxirgi xabaridan {{hours}} soat o\'tdi — Instagram javobga ruxsat bermaydi. Mijoz yana yozsa javob berasiz.',
-      attachment: 'Ilova (rasm yoki fayl)',
+      attachment: 'Ilova (rasm, ovoz yoki fayl)',
       phoneLabel: 'Telefon raqami (mijoz yozgan bo\'lsa)',
       phoneSave: 'Saqlash',
       phoneSaved: 'Raqam saqlandi — odam mijozlar bazasiga qo\'shildi',

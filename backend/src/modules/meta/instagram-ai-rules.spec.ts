@@ -6,6 +6,10 @@ import {
   instagramReplyText,
   findUzPhones,
   phoneFromMessage,
+  hasRealMedia,
+  isMetaMediaUrl,
+  pendingRows,
+  voiceUrlOf,
 } from './instagram-ai-rules';
 
 describe('Instagram AI — telefonni server topadi', () => {
@@ -220,5 +224,45 @@ describe('Instagram — raqam va uni TUZATISH (server)', () => {
     expect(phoneFromMessage('935221776\nuzr adashibman, oxiri 77', null)).toBe(
       '+998935221777',
     );
+  });
+});
+
+describe('Instagram ovozi', () => {
+  it("fayl faqat Meta CDN'idan", () => {
+    expect(isMetaMediaUrl('https://lookaside.fbsbx.com/ig?x=1')).toBe(true);
+    expect(isMetaMediaUrl('https://scontent.cdninstagram.com/a.mp4')).toBe(
+      true,
+    );
+    for (const bad of [
+      'http://lookaside.fbsbx.com/a',
+      'https://fbsbx.com.evil.uz/a',
+      'https://evilfbsbx.com/a',
+      'https://127.0.0.1/a',
+      'https://fbsbx.com:5432/a',
+      'file:///etc/passwd',
+      '',
+    ]) {
+      expect(isMetaMediaUrl(bad)).toBe(false);
+    }
+  });
+
+  it('javobsiz xabarlar va oldin gaplashilganmi', () => {
+    const m = (direction: string) => ({ direction, text: 'x' });
+    expect(pendingRows([m('in'), m('in')])).toMatchObject({ talked: false });
+    const r = pendingRows([m('in'), m('out'), m('in')]);
+    expect(r.pending).toHaveLength(1);
+    expect(r.talked).toBe(true);
+  });
+
+  it('matni bor ovoz qayta eshitilmaydi, stiker — ilova emas', () => {
+    const at = (type: string, text: string | null = null) => ({
+      direction: 'in',
+      text,
+      attachments: [{ type, url: 'https://x.fbsbx.com/a' }],
+    });
+    expect(voiceUrlOf(at('audio'))).toBeTruthy();
+    expect(voiceUrlOf(at('audio', '🎤 salom'))).toBeNull();
+    expect(hasRealMedia(at('image'))).toBe(true);
+    expect(hasRealMedia(at('share'))).toBe(false);
   });
 });

@@ -85,6 +85,73 @@ export function humanTookOver(r: {
   return !r.aiResumedAt || at > r.aiResumedAt.getTime();
 }
 
+/** Mijoz SO'ZLAGAN narsa bo'lishi mumkin bo'lgan ilovalar (stiker, ulashilgan post emas). */
+const REAL_MEDIA = new Set(['audio', 'image', 'video', 'file']);
+
+type ThreadRow = {
+  direction: string;
+  text: string | null;
+  attachments?: { type: string; url: string | null }[] | null;
+};
+
+/**
+ * Oxirgi chiquvchi xabardan keyingi kiruvchilar. `talked` — undan oldin
+ * suhbat bo'lgan (ya'ni «yangi murojaat» xabari bu xabarga tegishli emas).
+ */
+export function pendingRows<T extends ThreadRow>(
+  rows: T[],
+): { pending: T[]; talked: boolean } {
+  const from = rows.map((r) => r.direction).lastIndexOf('out') + 1;
+  return {
+    pending: rows.slice(from).filter((r) => r.direction === 'in'),
+    talked: from > 0,
+  };
+}
+
+export const hasRealMedia = (r: ThreadRow): boolean =>
+  (r.attachments ?? []).some((a) => REAL_MEDIA.has(a.type));
+
+/** Matnsiz ovozli xabar havolasi; matn bo'lsa (yoki eshitilgan bo'lsa) — `null`. */
+export function voiceUrlOf(r: ThreadRow): string | null {
+  if (r.text?.trim()) return null;
+  return (
+    (r.attachments ?? []).find((a) => a.type === 'audio' && a.url)?.url ?? null
+  );
+}
+
+/**
+ * Faylni faqat Meta CDN'idan yuklaymiz: havola webhook tanasidan keladi,
+ * ichki manzilga so'rov yuborib bo'lmasin.
+ */
+export function isMetaMediaUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return (
+      u.protocol === 'https:' &&
+      !u.port &&
+      /(^|\.)(fbsbx\.com|fbcdn\.net|cdninstagram\.com)$/.test(u.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Eshitilgani javob TEPASIDA (Telegram'da alohida xabar): mijoz noto'g'ri
+ * eshitilgan o'lchamni ko'rib tuzatsin. Alohida xabar bo'lsa u «javob berildi»
+ * bo'lib, model yiqilganda mijoz javobsiz qolardi.
+ */
+export function withHeard(
+  answer: string,
+  heard: string[],
+  locale: 'uz' | 'ru',
+): string {
+  if (!heard.length) return answer;
+  const said = heard.join(' ');
+  const short = said.length > 200 ? `${said.slice(0, 199)}…` : said;
+  return `🎤 ${locale === 'ru' ? 'Вы сказали' : 'Siz aytdingiz'}: «${short}»\n\n${answer}`;
+}
+
 /**
  * Model javob bera olmadi yoki chegara tugadi — mijoz javobsiz qolmasin:
  * shablon (modelsiz) bir marta, operatorga o'tkazilganda.

@@ -244,7 +244,19 @@ operator with «write it as text», though many customers never type.
   error, noise) → the «person needed» path below with the honest reason (`VoiceMiss`); the owner sees it as
   `voice: …` in «Oxirgi savollar».
 - The audio goes to the speech provider and is NOT stored. Only `voice` — a sent `audio` file or `video_note`
-  is still «person needed». Instagram voice and photos are not heard / seen yet.
+  is still «person needed». Photos are not seen yet.
+
+### Instagram voice (2026-12-25)
+- `InstagramAiAgentService.hearVoices` runs before the answer: the text is written into the SAME message row (time and
+  order kept), then it is an ordinary message. The file comes only from Meta hosts (`isMetaMediaUrl`, each redirect
+  checked) — the link arrives in a webhook body.
+- What was heard stands on top of the answer (`withHeard`), not in a separate message: a separate one would count as
+  «answered» if the model then failed.
+- A phone number is taken only from TYPED text (`syncPhone`): one misheard digit links a stranger's account.
+- A lead that started with a voice message is never dropped (`dropIfNotLead`): its «new request» notice has already gone.
+- **Fixed:** a photo or an unheard voice in the MIDDLE of an AI talk got silence from both sides — the AI skipped it
+  and `handlesAlone` suppressed the operator notice. Now `forwardMedia`: «Operator kerak» + `holdingMessage`.
+  Stickers and shared posts are not a question (`hasRealMedia`).
 
 ## Unheard voice, photo, video, file in Telegram = «person needed» (`mediaKindOf`, 2026-11-30)
 - Before, a text-less message got «Buni tushuna olmadim»: not saved, no lead, no

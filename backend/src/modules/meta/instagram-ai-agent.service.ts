@@ -31,6 +31,11 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { OrderRequestsService } from '../order-requests/order-requests.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { CustomerBotAiBridge } from '../telegram-bot/customer-bot-ai.bridge';
+import {
+  isVoiceText,
+  voiceChatText,
+  withoutVoiceMark,
+} from '../telegram-bot/telegram-media';
 import { CustomerBotAiReplyService } from '../telegram-bot/customer-bot-ai-reply.service';
 import {
   INSTAGRAM_AI_DEBOUNCE_MS,
@@ -40,7 +45,11 @@ import {
   phoneFromMessage,
   holdingMessage,
   humanTookOver,
+  hasRealMedia,
   instagramReplyText,
+  pendingRows,
+  voiceUrlOf,
+  withHeard,
   type InstagramAiHandoffReason,
 } from './instagram-ai-rules';
 import { MetaGraphClient } from './meta-graph.client';
@@ -226,18 +235,32 @@ export class InstagramAiAgentService {
     // Javob shu paytgacha bo'lgan xabarlarga — model o'ylayotganda kelgan
     // xabar javobdan KEYIN tursin (keyingi aylana unga javob beradi).
     const readAt = new Date();
-    const pending = await this.unansweredTexts(request.id);
-    // Faqat rasm/ovoz — AI ko'ra olmaydi, operator ko'radi (xabar boradi).
-    if (!pending) return;
+    const { pending: rows, talked } = await this.pendingOf(request.id);
+    await this.hearVoices(request, rows);
+    // Ovozni eshitish 10–20 soniya — shu orada operator yozgan bo'lishi mumkin.
+    if (!(await this.mayAnswer(request))) return;
+    const texts = rows
+      .map((r) => r.text?.trim())
+      .filter((t) => !!t) as string[];
+    const heard = texts.filter(isVoiceText).map(withoutVoiceMark);
+    const pending = texts.map(withoutVoiceMark).join('\n') || null;
+    // Faqat rasm / eshitilmagan ovoz — AI ko'ra olmaydi, odam kerak.
+    if (!pending) {
+      if (rows.some(hasRealMedia)) await this.forwardMedia(request, talked);
+      return;
+    }
+    // Raqam faqat YOZILGAN matndan: eshitilgan raqamda bitta xato — begona
+    // odamning hisobiga ulash.
+    const typed = texts.filter((t) => !isVoiceText(t)).join('\n');
 
     // Telefon — AI emas, server topadi; odam bazada topiladi yoki yaratiladi.
     // Mijoz raqamni TUZATSA (boshqa raqam yozsa) — almashtiriladi, buyurtma
     // hali ochilmagan murojaatda (jonli sinovda «xato yozibman» e'tiborsiz edi).
     // Mijoz raqam yozdi (yoki tuzatdi) — operator qo'ng'iroq qiladi: bu murojaat.
     const phoneGiven =
-      findUzPhones(pending).length > 0 ||
-      !!phoneFromMessage(pending, request.customerPhone);
-    if (await this.syncPhone(request.id, pending)) {
+      findUzPhones(typed).length > 0 ||
+      !!phoneFromMessage(typed, request.customerPhone);
+    if (await this.syncPhone(request.id, typed)) {
       request =
         (await this.requests.findOne({ where: { id: requestId } })) ?? request;
     }
@@ -257,7 +280,15 @@ export class InstagramAiAgentService {
     const typing = token ? this.keepTyping(token, request) : null;
     this.thinking.add(request.id);
     try {
-      await this.reply(request, customer, chatId, pending, readAt, phoneGiven);
+      await this.reply(
+        request,
+        customer,
+        chatId,
+        pending,
+        readAt,
+        phoneGiven,
+        heard,
+      );
     } finally {
       this.thinking.delete(request.id);
       if (typing) clearInterval(typing);
@@ -271,6 +302,8 @@ export class InstagramAiAgentService {
     pending: string,
     readAt: Date,
     phoneGiven = false,
+    /** Ovozli xabarlardan eshitilgani — javob tepasida ko'rsatiladi. */
+    heard: string[] = [],
   ): Promise<void> {
     const requestId = request.id;
     const facts = await this.replies.instagramFacts({
@@ -327,11 +360,15 @@ export class InstagramAiAgentService {
         ? await this.replies.payLinks(customer).catch(() => [])
         : [];
     const text = fitBytes(
-      instagramReplyText(
-        answer,
+      withHeard(
+        instagramReplyText(
+          answer,
+          locale,
+          await this.replies.companyPhone(fresh.companyId),
+          payLinks,
+        ),
+        heard,
         locale,
-        await this.replies.companyPhone(fresh.companyId),
-        payLinks,
       ),
     );
     const sent = await this.send(fresh, text, readAt);
@@ -363,7 +400,9 @@ export class InstagramAiAgentService {
         question: cleanQuestion(pending),
       }) ?? (phoneGiven || fresh.adId || fresh.campaignId ? 'sales' : null);
     if (need) await this.claimLead(fresh, need, pending);
-    else await this.dropIfNotLead(fresh.id);
+    // Ovoz matnsiz kelgani uchun «yangi murojaat» xabari DARHOL ketgan —
+    // murojaat o'chsa operator bo'sh havolani ochardi.
+    else if (!heard.length) await this.dropIfNotLead(fresh.id);
   }
 
   /**
@@ -565,7 +604,11 @@ export class InstagramAiAgentService {
     // Telegram bilan BIR qoida (`buildChatMemory`): oxirgi javobimizgacha —
     // tarix, operator xabari «(Operator)» bilan.
     const { history, customerText } = buildChatMemory(
-      rows.map((r) => ({ ...r, byAi: !!r.byAi })),
+      rows.map((r) => ({
+        ...r,
+        text: r.text ? withoutVoiceMark(r.text) : r.text,
+        byAi: !!r.byAi,
+      })),
     );
     // 7 kundan eski — mijozning o'z gaplari (Telegram bilan bir qoida,
     // `pastChatText`): qaytgan odam «yangi» bo'lib qolmasin.
@@ -587,7 +630,16 @@ export class InstagramAiAgentService {
         take: PAST_CHAT_LINES * 3,
       })
       .catch(() => []);
-    return { history, customerText, pastChat: pastChatText(old) };
+    return {
+      history,
+      customerText,
+      pastChat: pastChatText(
+        old.map((r) => ({
+          ...r,
+          text: r.text ? withoutVoiceMark(r.text) : r.text,
+        })),
+      ),
+    };
   }
 
   private async lastOutText(requestId: string): Promise<string | null> {
@@ -630,26 +682,81 @@ export class InstagramAiAgentService {
   }
 
   /** Oxirgi javobimizdan keyingi mijoz xabarlari — bitta matn. */
-  private async unansweredTexts(requestId: string): Promise<string | null> {
+  /** Murojaat yozishmasi: javobsiz xabarlar va undan oldin suhbat bo'lganmi. */
+  private async pendingOf(requestId: string) {
     const rows = await this.messages.find({
       where: { requestId },
       order: { sentAt: 'ASC' },
-      select: ['id', 'direction', 'text', 'sentAt'],
+      select: ['id', 'direction', 'text', 'sentAt', 'attachments'],
       take: 200,
     });
-    let from = 0;
-    for (let i = rows.length - 1; i >= 0; i--) {
-      if (rows[i].direction === 'out') {
-        from = i + 1;
-        break;
-      }
+    return pendingRows(rows);
+  }
+
+  /**
+   * Javobsiz ovozli xabarlarni matnga aylantirib, o'sha qatorga yozadi —
+   * keyin ular oddiy xabar (xotira, operator ekrani). Eshitilmagani
+   * o'zgarmaydi.
+   */
+  private async hearVoices(
+    request: CustomerOrderRequest,
+    rows: InstagramMessage[],
+  ): Promise<void> {
+    const voices = rows
+      .map((r) => ({ row: r, url: voiceUrlOf(r) }))
+      .filter((v): v is { row: InstagramMessage; url: string } => !!v.url)
+      .slice(-3);
+    if (!voices.length) return;
+    const token = await this.tokenFor(request);
+    const typing = token ? this.keepTyping(token, request) : null;
+    this.thinking.add(request.id);
+    try {
+      await Promise.all(
+        voices.map(async ({ row, url }) => {
+          const heard = await this.bridge.hear({
+            companyId: request.companyId,
+            chatId: chatIdOf(
+              request.instagramAccountId!,
+              request.instagramSenderId!,
+            ),
+            customerId: request.customerId,
+            channel: 'instagram',
+            mimeType: 'audio/mp4',
+            locale: 'uz',
+            load: () => this.graph.downloadVoice(url),
+          });
+          if (!heard) return;
+          row.text = voiceChatText(heard);
+          await this.messages.update({ id: row.id }, { text: row.text });
+        }),
+      );
+    } finally {
+      this.thinking.delete(request.id);
+      if (typing) clearInterval(typing);
     }
-    const texts = rows
-      .slice(from)
-      .filter((r) => r.direction === 'in')
-      .map((r) => r.text?.trim())
-      .filter((t): t is string => !!t);
-    return texts.length ? texts.join('\n') : null;
+  }
+
+  /**
+   * AI ko'ra / eshita olmaydigan xabar (rasm, video, tushunarsiz ovoz) suhbat
+   * O'RTASIDA keldi. Ilgari AI jim turardi va `handlesAlone` tufayli
+   * operatorga ham xabar bormasdi — mijoz ikki tomondan javobsiz qolardi
+   * (2026-12-25). Birinchi xabar bo'lsa «yangi murojaat» xabari ketgan.
+   */
+  private async forwardMedia(
+    request: CustomerOrderRequest,
+    talked: boolean,
+  ): Promise<void> {
+    if (talked) await this.handOff(request, 'operator');
+    await this.claimLead(request, 'human', '');
+    const { history } = await this.conversationMemory(request);
+    const said = history
+      .filter((h) => h.role === 'user')
+      .map((h) => h.text)
+      .pop();
+    const hold = holdingMessage(langOf(said ?? ''));
+    if ((await this.lastOutText(request.id)) !== hold) {
+      await this.send(request, hold);
+    }
   }
 
   private async send(
@@ -730,7 +837,11 @@ export class InstagramAiAgentService {
         .map((id): OrderRequestService | null => {
           const s = facts.services.find((x) => x.id === id);
           return s
-            ? { id, name: s.name, ...requestAddonFields(id, s.addons, o.addons) }
+            ? {
+                id,
+                name: s.name,
+                ...requestAddonFields(id, s.addons, o.addons),
+              }
             : null;
         })
         .filter((x): x is OrderRequestService => !!x);
