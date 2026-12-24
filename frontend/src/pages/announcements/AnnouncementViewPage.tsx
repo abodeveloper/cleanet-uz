@@ -21,6 +21,7 @@ import {
   DetailSection,
   DetailStatus,
   EmptyState,
+  InfoCallout,
   LoadingState,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -165,6 +166,10 @@ function AnnouncementView({ a }: { a: Announcement }) {
           </>
         }
       />
+
+      {a.promoStopped ? (
+        <InfoCallout tone="warning">{t('announcements.view.promoStopped')}</InfoCallout>
+      ) : null}
 
       {/* Xulosa qatori — botda hozir nima bo'layotgani. */}
       <DetailSection

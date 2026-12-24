@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BadgePercent, CalendarDays, Clock, Sparkles, Timer, type LucideIcon } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
-import { customerAppApi, type CustomerAppAnnouncement } from '@/modules/customer-app';
+import { announcementDiscount, customerAppApi, type CustomerAppAnnouncement } from '@/modules/customer-app';
 import { ServiceArt } from './art';
 import { overviewKey } from './orders';
 import { dayLabel, haptic, useApp, useBackButton } from './shared';
@@ -40,13 +40,6 @@ const KIND: Record<CustomerAppAnnouncement['kind'], { icon: LucideIcon; color: s
   notice: { icon: Clock, color: 'var(--muted)', soft: 'var(--card-2)' },
 };
 
-/** Aksiyadagi chegirma — sarlavha yoki matndagi «20%» / «20 foiz». */
-function discountOf(a: CustomerAppAnnouncement): string | null {
-  if (a.kind !== 'promo') return null;
-  const m = `${a.title} ${a.body}`.match(/(\d{1,2})\s?(?:%|foiz|фоиз|процент|percent)/i);
-  return m ? `−${m[1]}%` : null;
-}
-
 /** Toshkent kalendari bo'yicha necha kun qoldi (0 — bugun oxirgi kun). */
 function daysLeft(endsAt: string | null): number | null {
   if (!endsAt) return null;
@@ -72,10 +65,13 @@ function KindPill({ a }: { a: CustomerAppAnnouncement }) {
   );
 }
 
-/** «2 kun qoldi» — oxirgi kunlarda qizil (shoshiling degan signal). */
+/**
+ * «2 kun qoldi» — oxirgi kunlarda qizil (shoshiling degan signal). Faqat aksiyada:
+ * yangilik va ish tartibida muddat — ekranda turish vaqti, mijozga gap emas.
+ */
 function CountdownPill({ a, onImage }: { a: CustomerAppAnnouncement; onImage?: boolean }) {
   const { t } = useApp();
-  const left = daysLeft(a.endsAt);
+  const left = a.kind === 'promo' ? daysLeft(a.endsAt) : null;
   if (left === null || left < 0) return null;
   const urgent = left <= 1;
   return (
@@ -100,7 +96,7 @@ function CountdownPill({ a, onImage }: { a: CustomerAppAnnouncement; onImage?: b
 
 /** «−20%» — aksiya stikeri rasm burchagida. */
 function DiscountSticker({ a, big }: { a: CustomerAppAnnouncement; big?: boolean }) {
-  const d = discountOf(a);
+  const d = announcementDiscount(a);
   if (!d) return null;
   return (
     <span
@@ -144,6 +140,8 @@ function NewsCard({ a, canOrder }: { a: CustomerAppAnnouncement; canOrder: boole
     go(`news/${a.id}`);
   };
   const order = a.button === 'order' && canOrder;
+  // «Tugmasiz» tanlangan bo'lsa tugma yo'q — kartani bossa sahifasi baribir ochiladi.
+  const bare = a.button === 'none';
   return (
     <article className="flex w-full flex-col overflow-hidden rounded-[18px] bg-(--card) shadow-(--shadow)">
       <button type="button" className="ca-press flex w-full flex-1 flex-col justify-start text-left" onClick={open}>
@@ -159,33 +157,35 @@ function NewsCard({ a, canOrder }: { a: CustomerAppAnnouncement; canOrder: boole
             <CountdownPill a={a} onImage />
           </span>
         </div>
-        <div className="px-4 pt-3.5">
+        <div className={cn('px-4 pt-3.5', bare && 'pb-4')}>
           <p className="line-clamp-2 text-[17px] font-extrabold leading-snug tracking-tight">{a.title}</p>
           {a.body ? (
             <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-(--muted)">{a.body}</p>
           ) : null}
         </div>
       </button>
-      <div className="flex items-center gap-2 px-4 pb-4 pt-3">
-        {order ? (
-          <PrimaryButton className="h-11 flex-1 text-[15px]" onClick={() => go(orderPath(a))}>
-            {t('customerApp.news.order')}
-          </PrimaryButton>
-        ) : null}
-        <button
-          type="button"
-          onClick={open}
-          className={cn(
-            'ca-press flex h-11 items-center justify-center gap-1.5 rounded-[14px] text-[14.5px] font-bold',
-            order ? 'w-11 shrink-0' : 'flex-1',
-          )}
-          style={{ background: 'var(--card-2)', color: 'var(--text)' }}
-          aria-label={t('customerApp.news.details')}
-        >
-          {order ? null : t('customerApp.news.details')}
-          <ArrowRight className="size-4" aria-hidden />
-        </button>
-      </div>
+      {bare ? null : (
+        <div className="flex items-center gap-2 px-4 pb-4 pt-3">
+          {order ? (
+            <PrimaryButton className="h-11 flex-1 text-[15px]" onClick={() => go(orderPath(a))}>
+              {t('customerApp.news.order')}
+            </PrimaryButton>
+          ) : null}
+          <button
+            type="button"
+            onClick={open}
+            className={cn(
+              'ca-press flex h-11 items-center justify-center gap-1.5 rounded-[14px] text-[14.5px] font-bold',
+              order ? 'w-11 shrink-0' : 'flex-1',
+            )}
+            style={{ background: 'var(--card-2)', color: 'var(--text)' }}
+            aria-label={t('customerApp.news.details')}
+          >
+            {order ? null : t('customerApp.news.details')}
+            <ArrowRight className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
     </article>
   );
 }
@@ -294,7 +294,10 @@ export function NewsScreen() {
 export function NewsDetailScreen() {
   const { id = '' } = useParams<{ id: string }>();
   const { t, locale, go } = useApp();
-  const back = useCallback(() => go(), [go]);
+  const navigate = useNavigate();
+  // Ro'yxatdan kirgan ro'yxatga qaytadi; botdan to'g'ridan-to'g'ri kirgan — bosh sahifaga.
+  const direct = useLocation().key === 'default';
+  const back = useCallback(() => (direct ? go() : navigate(-1)), [direct, go, navigate]);
   useBackButton(back);
   const { data, isError } = useQuery({
     queryKey: ['customer-app', 'announcement', id, locale],
@@ -321,7 +324,11 @@ export function NewsDetailScreen() {
   }
   if (!data) return <ScreenSkeleton />;
   const canOrder = data.button === 'order' && Boolean(overview?.ordering && !overview.request);
-  const period = data.endsAt
+  // «Amal qiladi» — aksiya va ish tartibida; yangilikda chiqqan kuni.
+  const dated = data.kind === 'news';
+  const period = dated
+    ? dayLabel(data.startsAt, locale)
+    : data.endsAt
     ? t('customerApp.news.period', { from: dayLabel(data.startsAt, locale), to: dayLabel(data.endsAt, locale) })
     : t('customerApp.news.fromOnly', { from: dayLabel(data.startsAt, locale) });
 
@@ -348,7 +355,7 @@ export function NewsDetailScreen() {
               <CalendarDays className="size-5" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-[12.5px] text-(--muted)">{t('customerApp.news.valid')}</p>
+              <p className="text-[12.5px] text-(--muted)">{t(dated ? 'customerApp.news.published' : 'customerApp.news.valid')}</p>
               <p className="text-[15px] font-bold">{period}</p>
             </div>
           </div>

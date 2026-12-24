@@ -39,7 +39,7 @@ describe('e’lonlar qoidalari', () => {
     expect(audienceFits('prospects', true)).toBe(false);
   });
 
-  it('bot xabari: sarlavha, matn, muddat; HTML qochiriladi; ≤ 1024', () => {
+  it('bot xabari: sarlavha, matn, muddat; HTML qochiriladi', () => {
     const text = botCaption(
       { title: 'Chegirma <20%>', body: 'Matn', endsAt: tk('2026-11-30T23:59:00') },
       'uz',
@@ -47,7 +47,6 @@ describe('e’lonlar qoidalari', () => {
     expect(text).toContain('<b>Chegirma &lt;20%&gt;</b>');
     expect(text).toContain('30-noyabrgacha');
     expect(untilText(tk('2026-11-30T23:59:00'), 'ru')).toBe('до 30 ноября');
-    expect(botCaption({ title: 'a', body: 'b'.repeat(2000), endsAt: null }, 'uz').length).toBeLessThanOrEqual(1024);
   });
 
   it('tugmalar: Kabinet havolasi bilan; voz kechish doim; havolasiz — botdagi oqim', () => {

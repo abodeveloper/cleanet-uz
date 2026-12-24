@@ -188,6 +188,8 @@ the bot and Kabinet. Each route has a state and one button:
 - An SMS or an announcement is linked to a promotion by the CODE IN ITS TEXT (`codeInText`,
   the same rule as the server's `promoCodeInText`). Rejected: a separate «promotion» field on
   an announcement, which would be a second linking rule that could contradict the text.
+- The announcement form also gets the promotion's last day (`&until=`), and a stopped promotion hides
+  its announcement (`stoppedPromoCheck`, see the cabinet doc).
 - SMS follows `canSendPromoSms`, announcements are owner-only. Without the right nothing is
   requested and the row says «rahbar yuboradi».
 - A new-customers-only code opens both forms with `audience=prospects`. The shared text

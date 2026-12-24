@@ -299,8 +299,9 @@ staff notice.
 - **Channels:** a «Yangiliklar» carousel on the cabinet home (`pages/customer-app/news.tsx` →
   `NewsFeature`), `/news`, `/news/:id`; API `GET /customer-app/announcements[/:id]` (guests too),
   `POST …/seen` (`click` — the button; a guest is not counted, one row per person —
-  `announcement_views`). Live announcements come from ONE query — `activeAnnouncements` (cabinet, the AI
-  data `announcements` line). **NO SMS in an announcement**: SMS distribution is the separate «SMS
+  `announcement_views`). Live announcements come from ONE query — `liveAnnouncementsFor` (cabinet, the AI
+  data `announcements` line): the audience is filtered in SQL, there is no small cap (a cap of 10 hid the
+  rest from customers while the owner still saw «Amalda», 2026-12-24). **NO SMS in an announcement**: SMS distribution is the separate «SMS
   xabarnoma» page ([sms](../sms/promo-and-balance.md)); the announcements module never touches SMS (guard).
 - **Bot is optional** (`bot_status`: scheduled → sending → sent / cancelled): queue
   `AnnouncementBroadcastService` (every 10 s, `BOT_BATCH_SIZE` chats, `announcement_deliveries` — an
@@ -309,6 +310,14 @@ staff notice.
   `botSendTime`; a half-sent one resumes in the morning). At most `ANNOUNCEMENT_BOT_WEEKLY_MAX` (2) per
   week to the bot — rejected on save. A sent message does not come back; an edit changes only the
   cabinet. In a draft the intent is in `bot_send_at`; it joins the plan when published.
+- **Promotion ↔ announcement (2026-12-24):** when the code in the text belongs to a promotion that ended,
+  was paused or ran out (`stoppedPromoCheck`), the announcement is hidden from customers, the AI and the bot
+  queue, and the owner sees it under «Tugagan» (`promoStopped`). It is computed on READ, so resuming the
+  promotion brings it back. Rejected: writing `ends_at` when a promotion stops (it would not come back).
+- The queue re-checks the end date and the promotion before every batch (a send can roll over to the
+  morning). Telegram 429 (`slow`) never counts as an attempt; 5xx/network counts only for the tried chat.
+- «−20%» sticker — only a percent next to a discount word (`announcementDiscount`); the countdown is for
+  `promo` only; a `news` page shows the publication day, not «Amal qiladi».
 - Buttons are web_app (`/news/<id>`, `/new?service=…&ann=<id>`; `ai:order` if there is no link) and
   «Bunday xabarlar kerak emas» (`an:off:<id>` → `customers.promo_opt_out_at`, `opted_out_at` on the
   delivery row; «Qayta yoqish» — `an:on`). Order messages still reach someone who opted out.

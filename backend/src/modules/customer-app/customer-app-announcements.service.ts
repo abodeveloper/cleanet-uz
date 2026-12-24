@@ -5,14 +5,13 @@ import { localizedService, serviceItemKind } from '../../common/settings/service
 import { hasOrderSql } from '../../common/utils/customer-stage.util';
 import { cyrillicDeep, newLatinDeep } from '../../common/utils/uz-cyrillic.util';
 import { Announcement } from '../../entities/announcement.entity';
-import { activeAnnouncements } from '../announcements/announcement-queries';
-import { audienceFits } from '../announcements/announcement-rules';
+import { liveAnnouncementsFor } from '../announcements/announcement-queries';
 import type { AppLocale } from '../telegram-bot/telegram-locale';
 import type { CustomerAppContext, CustomerAppViewer } from './customer-app.service';
 
 /**
  * Kabinetdagi e'lonlar — bosh sahifa karuseli va e'lon sahifasi. Faqat
- * amaldagi e'lon va faqat odamga atalgani (`audienceFits`); mehmon —
+ * amaldagi e'lon va faqat odamga atalgani (`liveAnnouncementsFor`); mehmon —
  * «hali buyurtma bermagan» deb hisoblanadi.
  */
 @Injectable()
@@ -26,9 +25,7 @@ export class CustomerAppAnnouncementsService {
   async list(v: CustomerAppViewer, app: AppLocale) {
     const companyId = v.kind === 'guest' ? v.companyId : v.ctx.companyId;
     const hasOrder = await this.hasOrder(v);
-    const items = (await activeAnnouncements(this.repo, companyId)).filter((a) =>
-      audienceFits(a.audience, hasOrder),
-    );
+    const items = await liveAnnouncementsFor(this.repo, companyId, hasOrder);
     const out = items.map((a) => this.view(a, app));
     // Kirill va yangi alifbo — javob oxirida (Kabinetning boshqa javoblari kabi).
     return app === 'uz-cyrl' ? cyrillicDeep(out) : app === 'uz-new' ? newLatinDeep(out) : out;

@@ -95,10 +95,10 @@ type Draft = {
 
 /**
  * `prefill` — yangi e'lon tayyor matn bilan (aksiya sahifasidagi «E'lon yaratish»:
- * `?title=&body=&audience=` — kod va chegirma yozilgan; e'lon aksiyaga matndagi kod orqali
+ * `?title=&body=&audience=&until=` — kod, chegirma va aksiyaning oxirgi kuni yozilgan; e'lon aksiyaga matndagi kod orqali
  * bog'lanadi, `promotion-delivery.ts`).
  */
-function draftOf(a: Announcement | undefined, prefill?: { title: string; body: string; audience?: AnnouncementAudience }): Draft {
+function draftOf(a: Announcement | undefined, prefill?: { title: string; body: string; audience?: AnnouncementAudience; until?: string }): Draft {
   const today = tashkentDateKey(new Date());
   if (!a) {
     return {
@@ -110,7 +110,7 @@ function draftOf(a: Announcement | undefined, prefill?: { title: string; body: s
       serviceId: null,
       audience: prefill?.audience ?? 'all',
       startDate: today,
-      endDate: '',
+      endDate: prefill?.until ?? '',
       pinned: false,
       sendToBot: false,
       botWhen: 'start',
@@ -161,6 +161,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
       title: params.get('title') ?? '',
       body: params.get('body') ?? '',
       audience: params.get('audience') === 'prospects' ? 'prospects' : 'all',
+      until: /^\d{4}-\d{2}-\d{2}$/.test(params.get('until') ?? '') ? params.get('until')! : '',
     }),
   );
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
@@ -198,6 +199,14 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
     return d.startDate <= today ? new Date().toISOString() : tashkentIso(d.startDate, '00:00');
   }, [d.startDate, existing]);
 
+  // Kun o'zgarmagan bo'lsa asl vaqt qoladi: «Tugatish» bosilgan kuni matn
+  // tuzatilganda muddat 23:59 ga surilib, e'lon mijozda qayta yonardi.
+  const endsAtIso = !d.endDate
+    ? null
+    : existing?.endsAt && tashkentDateKey(existing.endsAt) === d.endDate
+      ? existing.endsAt
+      : tashkentIso(d.endDate, '23:59');
+
   const upload = async (file: File) => {
     setUploading(true);
     try {
@@ -224,7 +233,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
       audience: d.audience,
       status,
       startsAt: startsAtIso,
-      endsAt: d.endDate ? tashkentIso(d.endDate, '23:59') : null,
+      endsAt: endsAtIso,
       pinned: d.pinned,
     };
     if (!botLocked) {
