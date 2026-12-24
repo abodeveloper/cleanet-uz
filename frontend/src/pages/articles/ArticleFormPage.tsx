@@ -34,7 +34,6 @@ import { useAnnouncementAudience } from '@/modules/announcements';
 import {
   articleSamples,
   articlesApi,
-  serviceBaseName,
   useArticle,
   useArticleAiDraft,
   useArticles,
@@ -44,7 +43,7 @@ import {
   type ArticleInput,
   type ArticleStatus,
 } from '@/modules/articles';
-import { usePortfolioServices, type PortfolioServiceOption } from '@/modules/portfolio';
+import { serviceItems, usePortfolioServices, type PortfolioServiceOption } from '@/modules/portfolio';
 
 type Part = { key: number; title: string; text: string; photo: string | null };
 type Draft = {
@@ -70,19 +69,6 @@ function draftOf(a: Article | undefined): Draft {
     serviceId: a.serviceId,
     sendToBot: a.bot.status !== null,
   };
-}
-
-/**
- * «Gilam yuvish (Oddiy)», «Gilam yuvish (Qalin tukli)» — bitta tanlov: maqola
- * buyum haqida, turini mijoz formada tanlaydi. Aks holda 20 dan ortiq tugma chiqardi.
- */
-function serviceGroups(services: PortfolioServiceOption[]): { name: string; ids: string[] }[] {
-  const groups = new Map<string, string[]>();
-  for (const s of services) {
-    const name = serviceBaseName(s.name);
-    groups.set(name, [...(groups.get(name) ?? []), s.id]);
-  }
-  return [...groups].map(([name, ids]) => ({ name, ids }));
 }
 
 /** Taqqoslash uchun: `key` ekranga xos, bo'sh qism esa saqlanmaydi. */
@@ -118,7 +104,7 @@ function ArticleForm({ existing, services }: { existing: Article | undefined; se
       title: sample.title,
       summary: sample.summary,
       parts: sample.sections.map((s) => part(s)),
-      serviceId: services.find((s) => serviceKindOf(null, s.name) === sample.kind)?.id ?? null,
+      serviceId: services.find((s) => serviceKindOf(s.kind, s.name) === sample.kind)?.id ?? null,
     };
   });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
@@ -309,7 +295,7 @@ function ArticleForm({ existing, services }: { existing: Article | undefined; se
       {services.length > 0 ? (
         <DetailSection title={t('articles.form.serviceTitle')} description={t('articles.form.serviceHint')}>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5" role="group" aria-label={t('articles.form.serviceTitle')}>
-            {serviceGroups(services).map((s) => {
+            {serviceItems(services).map((s) => {
               const on = d.serviceId !== null && s.ids.includes(d.serviceId);
               return (
                 <button
@@ -322,7 +308,7 @@ function ArticleForm({ existing, services }: { existing: Article | undefined; se
                     on ? 'border-primary ring-1 ring-primary' : 'border-border hover:bg-muted/50',
                   )}
                 >
-                  <ServiceArt flat name={s.name} size={34} />
+                  <ServiceArt flat name={s.name} kind={s.kind} size={34} />
                   <span className="min-w-0">{s.name}</span>
                   {on ? <Check className="size-4 shrink-0 text-primary" aria-hidden /> : null}
                 </button>

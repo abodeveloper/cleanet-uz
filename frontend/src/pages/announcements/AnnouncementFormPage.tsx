@@ -58,7 +58,7 @@ import {
   type AnnouncementInput,
   type AnnouncementKind,
 } from '@/modules/announcements';
-import { usePortfolioServices } from '@/modules/portfolio';
+import { itemOf, serviceItems, usePortfolioServices } from '@/modules/portfolio';
 
 const KINDS: AnnouncementKind[] = ['promo', 'news', 'notice'];
 const BUTTONS: AnnouncementButton[] = ['order', 'details', 'none'];
@@ -167,6 +167,7 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
   const [uploading, setUploading] = useState(false);
   const services = usePortfolioServices();
+  const items = useMemo(() => serviceItems(services.data ?? []), [services.data]);
   const audience = useAnnouncementAudience(d.audience);
   // Har variantning soni — tanlov kartasida («Hammaga · 7 kishi»).
   const audAll = useAnnouncementAudience('all');
@@ -327,12 +328,15 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
           />
           {d.button === 'order' ? (
             <Field label={t('announcements.form.service')}>
-              <Select value={d.serviceId ?? ALL} onValueChange={(v) => set('serviceId', v === ALL ? null : v)}>
+              <Select
+                value={itemOf(items, d.serviceId)?.ids[0] ?? ALL}
+                onValueChange={(v) => set('serviceId', v === ALL ? null : v)}
+              >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ALL}>{t('announcements.form.serviceAll')}</SelectItem>
-                  {(services.data ?? []).map((s) => (
-                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  {items.map((i) => (
+                    <SelectItem key={i.ids[0]} value={i.ids[0]}>{i.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

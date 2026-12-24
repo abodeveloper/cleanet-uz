@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { unlink } from 'fs/promises';
 import { DataSource, IsNull, Repository } from 'typeorm';
+import { serviceBaseItemName } from '../../common/settings/service-catalog';
 import { TenantService } from '../../common/services/tenant.service';
 import { hasOrderSql } from '../../common/utils/customer-stage.util';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
@@ -279,7 +280,7 @@ export class AnnouncementsService {
       body: a.body,
       photo: a.photo,
       button: a.button,
-      service: a.service ? { id: a.service.id, name: a.service.name } : null,
+      service: a.service ? { id: a.service.id, name: serviceBaseItemName(a.service) } : null,
       serviceId: a.serviceId,
       audience: a.audience,
       status: a.status,

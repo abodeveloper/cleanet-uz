@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { unlink } from 'fs/promises';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { serviceItemKind } from '../../common/settings/service-catalog';
+import { serviceBaseItemName, serviceItemKind } from '../../common/settings/service-catalog';
 import { TenantService } from '../../common/services/tenant.service';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { Announcement, type AnnouncementBotStatus } from '../../entities/announcement.entity';
@@ -220,7 +220,7 @@ export class ArticlesService {
       photo: a.photo,
       sections: a.sections,
       serviceId: a.serviceId,
-      service: a.service ? { id: a.service.id, name: a.service.name, kind: serviceItemKind(a.service) } : null,
+      service: a.service ? { id: a.service.id, name: serviceBaseItemName(a.service), kind: serviceItemKind(a.service) } : null,
       status: a.status,
       publishedAt: a.publishedAt,
       createdAt: a.createdAt,

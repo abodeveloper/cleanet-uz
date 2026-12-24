@@ -176,8 +176,3 @@ export function unusedSamples(locale: string, titles: string[]): ArticleSample[]
   const used = new Set(titles.map((x) => x.trim().toLowerCase()));
   return articleSamples(locale).filter((s) => !used.has(s.title.toLowerCase()));
 }
-
-/** «Gilam yuvish (Oddiy)» → «Gilam yuvish». */
-export function serviceBaseName(name: string): string {
-  return name.replace(/\s*\([^)]*\)\s*$/, '').trim() || name;
-}

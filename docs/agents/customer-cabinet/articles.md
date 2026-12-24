@@ -37,8 +37,8 @@ competed with promos in one carousel. The owner picked variant A (one big articl
   saves; the owner reads and publishes. Existing text is replaced only after a question. Tried with the real
   model (2026-12-24): a topic asking for a discount, a guarantee and chlorine was ignored. Language —
   `articleLanguage`: a Russian topic gives a Russian article, Cyrillic Uzbek is written in Latin.
-- Services are offered per item (`serviceBaseName`), not per variant. In the cabinet a variant is preselected
-  only if the item has ONE: otherwise a random price group would be ordered.
+- Services are offered per item, not per variant — the same rule and helper as announcements
+  (`serviceItems`, see [screens](screens-and-announcements.md)).
 - Cabinet: home shows 3 (first one big), «Hammasi» when there are more; `/articles`, `/articles/:id`.
   Sections are numbered only when every one has a title. Without a cover `ArticleCover` draws the item
   (service, else the word in the title). «Olib ketamiz» is said only for a workshop service.

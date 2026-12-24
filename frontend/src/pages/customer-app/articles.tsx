@@ -208,14 +208,7 @@ export function ArticleScreen() {
   if (!a) return <ScreenSkeleton />;
   const canOrder = Boolean(overview?.ordering && !overview.request);
   // «Olib ketamiz» — faqat shu xizmat sexda qilinsa (joyida yuvishda va'da yolg'on bo'lardi).
-  const inWorkshop = catalog?.workshop.find((x) => x.id === a.service?.id);
-  const service = inWorkshop ?? catalog?.onSite.find((x) => x.id === a.service?.id);
-  // Maqola BUYUM haqida: turi ko'p bo'lsa («Gilam (Ipak)», «Gilam (Oddiy)») bittasi
-  // oldindan tanlanmaydi — mijoz so'ramagan, boshqa narxdagi tur ketib qolardi.
-  const single =
-    !service?.groupKey ||
-    [...(catalog?.workshop ?? []), ...(catalog?.onSite ?? [])].every((x) => x.id === service.id || x.groupKey !== service.groupKey);
-  const itemName = (service?.itemName ?? a.service?.name ?? '').replace(/\s*\([^)]*\)\s*$/, '');
+  const inWorkshop = catalog?.workshop.some((x) => x.id === a.service?.id);
   // Avval shu xizmat haqidagisi, bo'lmasa eng yangisi.
   const others = (all ?? []).filter((x) => x.id !== a.id);
   const next = others.find((x) => a.service && x.service?.id === a.service.id) ?? others[0];
@@ -237,14 +230,14 @@ export function ArticleScreen() {
           <div className="rounded-[18px] bg-(--card) p-4 shadow-(--shadow)">
             {a.service ? (
               <div className="mb-3.5 flex items-center gap-3">
-                <ServiceArt name={itemName} kind={a.service.kind} size={52} />
+                <ServiceArt name={a.service.name} kind={a.service.kind} size={52} />
                 <div className="min-w-0">
-                  <p className="text-[16px] font-bold">{itemName}</p>
+                  <p className="text-[16px] font-bold">{a.service.name}</p>
                   {inWorkshop ? <p className="text-[13.5px] text-(--muted)">{t('customerApp.articles.orderHint')}</p> : null}
                 </div>
               </div>
             ) : null}
-            <PrimaryButton onClick={() => go(`new?${a.service && single ? `service=${a.service.id}&` : ''}art=${a.id}`)}>
+            <PrimaryButton onClick={() => go(`new?${a.service ? `service=${a.service.id}&` : ''}art=${a.id}`)}>
               {t('customerApp.news.order')}
             </PrimaryButton>
           </div>

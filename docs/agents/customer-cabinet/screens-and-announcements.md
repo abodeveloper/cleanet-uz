@@ -318,6 +318,9 @@ staff notice.
   morning). Telegram 429 (`slow`) never counts as an attempt; 5xx/network counts only for the tried chat.
 - «−20%» sticker — only a percent next to a discount word (`announcementDiscount`); the countdown is for
   `promo` only; a `news` page shows the publication day, not «Amal qiladi».
+- **The service is an ITEM, not a variant** (owner, 2026-12-24): the form lists «Gilam», «Parda» once each
+  (`serviceItems`), stores the item's first service id and shows the base name everywhere. From an
+  announcement or article (`ann` / `art`) the order form opens the variant sheet instead of preselecting one.
 - Buttons are web_app (`/news/<id>`, `/new?service=…&ann=<id>`; `ai:order` if there is no link) and
   «Bunday xabarlar kerak emas» (`an:off:<id>` → `customers.promo_opt_out_at`, `opted_out_at` on the
   delivery row; «Qayta yoqish» — `an:on`). Order messages still reach someone who opted out.

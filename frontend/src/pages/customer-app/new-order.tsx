@@ -70,6 +70,9 @@ export function NewOrderScreen() {
 
   // «Ishlarimiz» dan «Shunday buyurtma berish» — xizmat oldindan tanlanadi.
   const preset = params.get('service');
+  // E'lon va maqola BUYUM haqida: havoladagi xizmat shu buyumning birortasi, xolos.
+  // Turi ko'p bo'lsa o'zi belgilanmaydi — boshqa narxdagi tur ketib qolmasin, turlar oynasi ochiladi.
+  const byItem = params.has('ann') || params.has('art');
   // E'londagi «Buyurtma berish» (Kabinet yoki bot tugmasi) — bosish natijaga yoziladi.
   const fromAnnouncement = params.get('ann');
   useEffect(() => {
@@ -99,7 +102,7 @@ export function NewOrderScreen() {
   // 2026-12-01). Ilgari bitta «O'lchamini bilaman» hamma gilamga birdan qo'llanardi.
   // Qator ochiq — mijoz «O'lchamini yozish» ni bosgan yoki qiymat bor (hisoblagich, tahrir).
   const [opened, setOpened] = useState<Record<string, boolean[]>>({});
-  const [serviceIds, setServiceIds] = useState<string[]>(calc?.serviceIds ?? (preset ? [preset] : []));
+  const [serviceIds, setServiceIds] = useState<string[]>(calc?.serviceIds ?? (preset && !byItem ? [preset] : []));
   const [point, setPoint] = useState<Point | null>(null);
   const [address, setAddress] = useState('');
   const [addrKey, setAddrKey] = useState<string | null>(null);
@@ -185,6 +188,13 @@ export function NewOrderScreen() {
       (both ? null : data.onSite.length && !data.workshop.length ? 'on_site' : 'workshop'));
   const services = !data ? [] : effectiveMode === 'on_site' ? data.onSite : data.workshop;
   const chosen = services.filter((s) => serviceIds.includes(s.id));
+  const [itemOpened, setItemOpened] = useState(false);
+  if (byItem && preset && !calc && data && !itemOpened) {
+    setItemOpened(true);
+    const g = groupServices(services).find((x) => x.services.some((s) => s.id === preset));
+    if (g?.services.length === 1) setServiceIds([preset]);
+    else if (g) setVariants(g);
+  }
   // Tanlov saqlanadi, lekin tezkor bo'lmaydigan holatda (joyida, narxi yo'q) amal qilmaydi.
   const canExpress = offersExpress(effectiveMode, chosen);
   const orderType: OrderType = canExpress ? wantedType : 'standard';
