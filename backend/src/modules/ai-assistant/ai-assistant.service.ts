@@ -1,6 +1,7 @@
 import { redactPii, spokenOrderToDigits } from './tools/assistant-message.util';
 import { matchesAny } from './actions/action-text.util';
-import { askIdOf,
+import {
+  askIdOf,
   askLang,
   askSuggestions,
   askText,
@@ -398,7 +399,9 @@ export class AiAssistantService {
     // oldindan biladi, aks holda «o'zingiz rahbarga ayting» derdi.
     const officeCard = wantsAction
       ? null
-      : await this.actionService.officeCard(dto.message, user).catch(() => null);
+      : await this.actionService
+          .officeCard(dto.message, user)
+          .catch(() => null);
     const ctx: AnswerContext = {
       dto,
       user,
@@ -491,7 +494,8 @@ export class AiAssistantService {
       // Karta yo'q-u «pastdagi tugmani bosing», «eslatma qo'ydim» — yolg'on.
       const answer =
         outcome.actions?.length ||
-        outcome.model === 'template' || isGuideOnlyQuestion(dto.message)
+        outcome.model === 'template' ||
+        isGuideOnlyQuestion(dto.message)
           ? rawAnswer
           : withoutPhantomCard(rawAnswer, locale);
       // Matn o'zgarsa blok joyi ham siljiydi — blok oxiriga tushadi.
@@ -500,7 +504,6 @@ export class AiAssistantService {
       const suggestions = outcome.suggestions?.length
         ? outcome.suggestions
         : suggestionsFor(split.suggestions.map(humanizeCodes), user.role);
-
 
       const dataToolNames = outcome.toolResults
         .filter((r) => r.ok)
