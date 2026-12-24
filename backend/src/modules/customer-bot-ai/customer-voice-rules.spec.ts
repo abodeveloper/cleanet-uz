@@ -3,6 +3,7 @@ import {
   CUSTOMER_VOICE_DAILY_CHAT,
   CUSTOMER_VOICE_DAILY_COMPANY,
   CustomerVoiceQuota,
+  browserAudioMime,
   heardText,
   spokenSizesToDigits,
 } from './customer-voice-rules';
@@ -43,6 +44,14 @@ describe('mijoz ovozi → matn', () => {
     expect(detectReplyLang(heardText('Сколько стоит ковёр?')!)).toBe('ru');
     expect(heardText('  ')).toBeNull();
     expect(heardText('...')).toBeNull();
+  });
+
+  it('brauzer yozuvi turi: ovoz — ha, boshqa fayl — yo‘q', () => {
+    expect(browserAudioMime('audio/webm;codecs=opus')).toBe('audio/webm');
+    expect(browserAudioMime('video/webm')).toBe('audio/webm');
+    expect(browserAudioMime('audio/x-m4a')).toBe('audio/mp4');
+    expect(browserAudioMime('text/html')).toBeNull();
+    expect(browserAudioMime(undefined)).toBeNull();
   });
 
   it('kunlik chegara: chat va korxona, bir kundan keyin ochiladi', () => {

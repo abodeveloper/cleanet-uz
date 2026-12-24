@@ -1008,6 +1008,15 @@ export const en: TranslationSchema = {
     ratings: { count: '{{count}} customer ratings' },
     ask: { titleWeb: 'Get in touch', title: 'Need help?', text: "Write in the bot chat — we'll reply", textWeb: 'Our phone, address and hours', textAi: 'Write here about prices, your order or payment' },
     chat: {
+      voice: {
+        start: "Speak instead of typing",
+        listening: "Listening",
+        working: "Turning it into text",
+        done: "Done",
+        cancel: "Cancel",
+        failed: "We could not make that out — say it again or type it.",
+        denied: "Microphone access is off. Turn it on in the browser settings or type your question.",
+      },
       title: "Chat",
       hello: "Hello! Ask about prices, your order status or payment — I'll answer right here.",
       placeholder: "Type a message…",

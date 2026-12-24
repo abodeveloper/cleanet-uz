@@ -45,7 +45,7 @@ export type CustomerVoiceInput = {
   companyId: string;
   chatId: string;
   customerId: string | null;
-  channel: 'telegram' | 'instagram';
+  channel: 'telegram' | 'instagram' | 'kabinet';
   mimeType: string;
   locale: 'uz' | 'ru';
   load: () => Promise<Buffer | null>;
