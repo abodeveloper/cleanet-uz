@@ -41,7 +41,7 @@ export function AssistantListRow({
   return (
     <li
       className={cn(
-        'flex items-start gap-1 rounded-md pr-1 transition-colors',
+        'flex items-start rounded-md transition-colors',
         // Tanlangani ustun fonidan aniq ajralsin: kulrang ustida kulrang
         // qo'shilib ketardi.
         active
@@ -72,7 +72,9 @@ export function AssistantListRow({
           <button
             type="button"
             aria-label={menuLabel}
-            className="mt-0.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/8 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
+            // Bir qatorli qatorda foni hamma tomondan teng (4px) ichkarida;
+            // `after` — barmoq uchun bosish joyi shu chetgacha.
+            className="relative m-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-foreground/8 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 after:absolute after:-inset-1 data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
           >
             <Ellipsis className="size-4" aria-hidden />
           </button>
