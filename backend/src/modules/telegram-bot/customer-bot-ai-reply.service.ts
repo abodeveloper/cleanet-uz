@@ -32,6 +32,7 @@ import {
   tashkentNowText,
   estimateCalc,
   estimateSaid,
+  inScript,
   estimateTotalText,
   kabinetActionsFor,
   type AiOrderPrefill,
@@ -466,7 +467,11 @@ export class CustomerBotAiReplyService {
       }
       const actions = kabinetActionsFor(answer, facts);
       return {
-        text: lines.join('\n'),
+        // Birinchi qator — modelniki, qolgani server qo'shgani.
+        text: [
+          lines[0],
+          ...lines.slice(1).map((l) => inScript(l, answer.lang)),
+        ].join('\n'),
         intent: answer.intent,
         estimate: answer.estimate,
         actions,
@@ -592,7 +597,7 @@ export class CustomerBotAiReplyService {
               '',
               `${e.serviceName} — ${ui === 'ru' ? 'примерно' : 'taxminan'} ${estimateTotalText(e, ui)}`,
               estimateCalc(e, ui),
-            ]
+            ].map((l) => inScript(l, answer.lang))
           : []),
       ].join('\n'),
       reason: null,
@@ -926,17 +931,20 @@ export class CustomerBotAiReplyService {
     if (reply.estimate) {
       parts.push(
         '',
-        CUSTOMER_COPY.aiEstimate(
-          reply.estimate.serviceName,
-          estimateTotalText(reply.estimate, facts.locale),
-          estimateCalc(reply.estimate, facts.locale),
+        inScript(
+          CUSTOMER_COPY.aiEstimate(
+            reply.estimate.serviceName,
+            estimateTotalText(reply.estimate, facts.locale),
+            estimateCalc(reply.estimate, facts.locale),
+          ),
+          reply.lang,
         ),
       );
     }
     // Model o'zi «operator / Aloqa» desa — izoh takrorlanmaydi (jonli
     // sinovda har shikoyat javobida bir gap ikki marta turardi).
     if (reply.intent === 'operator' && !OPERATOR_MENTION_RE.test(reply.answer))
-      parts.push('', CUSTOMER_COPY.aiOperatorHint());
+      parts.push('', inScript(CUSTOMER_COPY.aiOperatorHint(), reply.lang));
     return {
       html: parts.join('\n'),
       buttons: buttonsFor(reply, facts, linked, payRows),

@@ -2,6 +2,7 @@ import { hasPhotoNote } from '../customer-bot-ai/customer-photo-rules';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import {
   estimateCalc,
+  inScript,
   estimateTotalText,
   type CustomerAiReply,
 } from '../customer-bot-ai/customer-bot-ai-rules';
@@ -286,7 +287,7 @@ function phoneFromLine(text: string, current: string | null): string | null {
  * yozmaydi — Telegram'dagi «Aloqa» tugmasining o'rni).
  */
 export function instagramReplyText(
-  reply: Pick<CustomerAiReply, 'answer' | 'intent' | 'estimate'>,
+  reply: Pick<CustomerAiReply, 'answer' | 'intent' | 'estimate' | 'lang'>,
   locale: 'uz' | 'ru',
   companyPhone: string | null,
   /** To'lov havolalari (`pay` niyati, server `resolvePayLink` dan). */
@@ -324,5 +325,8 @@ export function instagramReplyText(
       `${locale === 'ru' ? 'Телефон' : 'Telefon'}: ${companyPhone}`,
     );
   }
-  return parts.join('\n');
+  // Birinchi bo'lak — modelniki, qolgani server qo'shgani.
+  return [parts[0], ...parts.slice(1).map((p) => inScript(p, reply.lang))].join(
+    '\n',
+  );
 }

@@ -33,6 +33,7 @@ import {
   customerAiLimitBlock,
   customerAiSchema,
   detectReplyLang,
+  type ReplyLang,
   dialogNote,
   fallbackReplyLang,
   historyAnswerText,
@@ -278,13 +279,15 @@ export class CustomerBotAiService implements OnModuleInit {
     ].join('\n');
     // Javob tili — shu xabardan; harf bo'lmasa («3x4?») suhbatdagi oxirgi
     // xabardan, u ham bo'lmasa bot tilidan.
+    const before = history
+      .filter((h) => h.role === 'user')
+      .reduce<ReplyLang | null>(
+        (prev, h) => detectReplyLang(withoutPhotoNote(h.text), prev) ?? prev,
+        null,
+      );
     const replyLang =
-      detectReplyLang(question) ??
-      [...history]
-        .reverse()
-        .filter((h) => h.role === 'user')
-        .map((h) => detectReplyLang(withoutPhotoNote(h.text)))
-        .find((l) => l != null) ??
+      detectReplyLang(question, before) ??
+      before ??
       fallbackReplyLang(q.facts.locale);
     const note = dialogNote(question, history, q.facts);
     const startedAt = Date.now();
