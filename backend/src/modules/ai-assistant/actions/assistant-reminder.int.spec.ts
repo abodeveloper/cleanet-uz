@@ -448,4 +448,48 @@ describe('buyurtma bosqichga yetganda', () => {
       { orderNumber: 1, target: 'completed' },
     ]);
   });
+
+  it('to‘lansa: qisman to‘lovda jim, to‘liq (kechish bilan ham) to‘langanda bir marta', async () => {
+    const customer = await insert('customers', {
+      company_id: companyId,
+      full_name: 'Kamola',
+    });
+    const order = (n: number) =>
+      insert('orders', {
+        company_id: companyId,
+        order_number: n,
+        customer_id: customer,
+        status: 'completed',
+        total_amount: 100000,
+        paid_amount: 0,
+      });
+    const [a, b, zero] = [await order(11), await order(12), await order(13)];
+    await ds.query(`UPDATE orders SET total_amount = 0 WHERE id = $1`, [zero]);
+    for (const orderId of [a, b, zero]) {
+      await watches.create(
+        { orderId, kind: 'reaches', minutes: 30, target: 'paid' },
+        washer,
+      );
+    }
+    const before = deliver.mock.calls.length;
+    const pay = (id: string, paid: number, waived = 0) =>
+      ds.query(
+        `UPDATE orders SET paid_amount = $2, waived_amount = $3 WHERE id = $1`,
+        [id, paid, waived],
+      );
+    await pay(a, 60000);
+    await watches.checkDue();
+    expect(deliver.mock.calls.length).toBe(before);
+    await pay(a, 100000);
+    await pay(b, 92000, 8000);
+    await watches.checkDue();
+    await watches.checkDue();
+    const sent = deliver.mock.calls.slice(before) as unknown as Array<
+      [string, Array<{ data: { msg: string; orderNumber: number } }>]
+    >;
+    expect(sent.map((c) => c[1][0].data)).toMatchObject([
+      { msg: 'assistant_watch_paid', orderNumber: 11 },
+      { msg: 'assistant_watch_paid', orderNumber: 12 },
+    ]);
+  });
 });

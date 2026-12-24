@@ -15,7 +15,7 @@ import type { RoutedNotification } from '../../notifications/notification.types'
 import { hoursText } from '../health/business-health-rules';
 import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
 import { WATCH_CHANGES_DAYS, WATCH_REACHES_DAYS } from './assistant-actions';
-import { REACH_STATUSES, type ReachTarget } from './reminder-rules';
+import { PAID_SQL, REACH_STATUSES, type ReachTarget } from './reminder-rules';
 
 type DueRow = {
   id: string;
@@ -29,6 +29,8 @@ type DueRow = {
   order_number: number;
   status: string;
   customer_name: string | null;
+  target_status: string | null;
+  paid: boolean;
   /** `reaches`: kutilgan bosqich keldi yoki buyurtma bekor qilindi. */
   reached: boolean;
 };
@@ -166,11 +168,13 @@ export class AssistantWatchService {
   async checkDue(): Promise<void> {
     // `stays`: vaqti keldi. `changes`: holat o'zgardi yoki muddat tugadi.
     const rows: DueRow[] = await this.db.query(
-      `SELECT w.id, w.company_id, w.user_id, w.order_id, w.kind, w.status_snapshot,
+      `SELECT w.id, w.company_id, w.user_id, w.order_id, w.kind, w.status_snapshot, w.target_status,
+              ${PAID_SQL} AS paid,
               EXTRACT(EPOCH FROM (now() - w.created_at)) / 60 AS elapsed_min,
               o.order_number, o.status::text AS status,
               c.full_name AS customer_name,
               (o.status::text = 'cancelled'
+                OR (w.target_status = 'paid' AND ${PAID_SQL})
                 OR COALESCE(($1::jsonb -> w.target_status) @> to_jsonb(o.status::text), false)) AS reached
          FROM assistant_watches w JOIN orders o ON o.id = w.order_id
          LEFT JOIN customers c ON c.id = o.customer_id
@@ -179,6 +183,7 @@ export class AssistantWatchService {
                OR (w.kind = 'changes' AND o.status::text <> w.status_snapshot)
                -- Bekor qilingan buyurtma kutilgan bosqichga endi yetmaydi — aytiladi.
                OR (w.kind = 'reaches' AND (o.status::text = 'cancelled'
+                   OR (w.target_status = 'paid' AND ${PAID_SQL})
                    OR ($1::jsonb -> w.target_status) @> to_jsonb(o.status::text))))
         ORDER BY w.due_at
         LIMIT 200`,
@@ -251,28 +256,48 @@ export class AssistantWatchService {
               ...(customer ? { customer } : {}),
             },
           }
-        : {
-            recipientId: row.user_id,
-            category: NotificationCategory.ORDER,
-            type: 'assistant_watch',
-            title: `Buyurtma № ${n}: ${cap(to)}`,
-            body: [
-              `Avvalgi holati: ${from}`,
-              customer ? `Mijoz: ${customer}` : null,
-              'Siz so‘ragan kuzatuv',
-            ]
-              .filter(Boolean)
-              .join(' · '),
-            data: {
-              msg: 'assistant_watch_changed',
-              orderId: row.order_id,
-              orderNumber: n,
-              url: `/orders/${row.order_id}`,
-              stage: row.status_snapshot,
-              toStage: row.status,
-              ...(customer ? { customer } : {}),
-            },
-          };
+        : row.target_status === 'paid' && row.paid
+          ? {
+              recipientId: row.user_id,
+              category: NotificationCategory.ORDER,
+              type: 'assistant_watch',
+              title: `Buyurtma № ${n} to‘liq to‘landi`,
+              body: [
+                customer ? `Mijoz: ${customer}` : null,
+                'Siz so‘ragan kuzatuv',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              data: {
+                msg: 'assistant_watch_paid',
+                orderId: row.order_id,
+                orderNumber: n,
+                url: `/orders/${row.order_id}`,
+                ...(customer ? { customer } : {}),
+              },
+            }
+          : {
+              recipientId: row.user_id,
+              category: NotificationCategory.ORDER,
+              type: 'assistant_watch',
+              title: `Buyurtma № ${n}: ${cap(to)}`,
+              body: [
+                `Avvalgi holati: ${from}`,
+                customer ? `Mijoz: ${customer}` : null,
+                'Siz so‘ragan kuzatuv',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              data: {
+                msg: 'assistant_watch_changed',
+                orderId: row.order_id,
+                orderNumber: n,
+                url: `/orders/${row.order_id}`,
+                stage: row.status_snapshot,
+                toStage: row.status,
+                ...(customer ? { customer } : {}),
+              },
+            };
     try {
       await this.notifications.deliver(row.company_id, [routed], [], null);
     } catch (err) {

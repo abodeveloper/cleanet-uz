@@ -17884,6 +17884,11 @@ export const uzLatn = {
         who: 'Kuzatuvni so‘ragan xodimning o‘zi',
         when: 'AI yordamchiga «№ 151 holati o‘zgarsa xabar ber» deyilgan bo‘lsa (7 kungacha)',
       },
+      assistant_watch_paid: {
+        text: 'Kuzatilayotgan buyurtma to‘liq to‘landi',
+        who: 'Kuzatuvni so‘ragan xodimning o‘zi',
+        when: 'AI yordamchiga «№ 151 to‘lansa ayt» deyilgan bo‘lsa (60 kungacha)',
+      },
       assistant_reminder: {
         text: 'Shaxsiy eslatma',
         who: 'Eslatmani qo‘ygan xodimning o‘zi',
@@ -18609,6 +18614,7 @@ export const uzLatn = {
     ai_own_key_failed_model: { title: 'O‘z AI kalitingizdagi model topilmadi', body: 'Sozlamadagi model nomi noto‘g‘ri · Xodimlar AI yordamchidan foydalana olmayapti · Model nomini «Sozlamalar → AI yordamchi» da tuzating' },
     assistant_watch_stays: { title: 'Buyurtma № {{n}} hali ham: {{stage}}', body: '{{remaining}} o‘tdi, holati o‘zgarmadi · Mijoz: {{customer}} · Siz so‘ragan kuzatuv' },
     assistant_watch_changed: { title: 'Buyurtma № {{n}}: {{toStage}}', body: 'Avvalgi holati: {{stage}} · Mijoz: {{customer}} · Siz so‘ragan kuzatuv' },
+    assistant_watch_paid: { title: 'Buyurtma № {{n}} to‘liq to‘landi', body: 'Mijoz: {{customer}} · Siz so‘ragan kuzatuv' },
     assistant_reminder: { title: 'Eslatma: {{text}}', body: 'Buyurtma № {{n}} · Siz qo‘ygan eslatma' },
     assistant_report_day_result: { title: 'Bugungi natija: {{created}} ta yangi buyurtma', body: 'Yopilgan: {{closed}} ta · Tushum: {{revenueSum}} so‘m · Chiqim: {{expenseSum}} so‘m' },
     assistant_report_plan_today: { title: 'Bugungi reja: {{count}} ta manzil', body: 'Olib kelish: {{pickups}} ta · Yetkazish: {{deliveries}} ta · Joyida yuvish: {{visits}} ta' },
@@ -19239,6 +19245,7 @@ export const uzLatn = {
         packaged: '№ {{n}} tayyor bo‘lganda xabar',
         out_for_delivery: '№ {{n}} mijozga yo‘lga chiqqanda xabar',
         completed: '№ {{n}} mijozga topshirilganda xabar',
+        paid: '№ {{n}} to‘liq to‘langanda xabar',
       },
       tomorrow9: 'Ertaga 09:00',
       past: 'Bu vaqt o‘tib ketgan, keyingi vaqtni tanlang.',
@@ -19442,6 +19449,10 @@ export const uzLatn = {
         actionAbsent: {
           ask: 'Umid bugun kelmaydi, kasal',
           hint: 'Sababi aytilishi kerak: kasal, javob olgan yoki sababsiz.',
+        },
+        watchPaid: {
+          ask: '№ ___ to‘lansa menga ayt',
+          hint: '___ o‘rniga buyurtma raqamini yozing.',
         },
         actionReport: {
           ask: 'Har kuni soat 19 da bugungi natijani yubor',

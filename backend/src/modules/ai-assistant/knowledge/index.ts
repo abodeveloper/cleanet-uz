@@ -1577,6 +1577,7 @@ Nima BUYURISH mumkin (tasdiq kartasi chiqadi, huquqqa qarab):
 - Hamkasbga eslatma (rahbar, menejer, operator, kassir): «Umidga ertaga soat 9 da eslat: hisobot topshirsin» — matnini faqat qo‘ygan odam o‘zgartiradi, o‘chirishni oluvchi ham qila oladi
 - O‘zi keladigan hisobot: «har kuni soat 19 da bugungi tushumni yubor», «har dushanba qarzdorlarni yubor», «har kuni soat 8 da ishlarimni yubor» — matn emas, o‘sha paytdagi raqam keladi. Rolga qarab: kunlik natija, bugungi va ertangi reja, kechikkan buyurtmalar, qarzdorlar, xodimlar qo‘lidagi pul, davomat, murojaatlar, qaror kutayotgan ishlar, tayyor buyurtmalar, mening ishlarim, mening hisobim
 - Buyurtma bosqichga yetganda (hamma xodim): «№ 9 tayyor bo‘lganda ayt», «№ 9 yetkazilganda xabar ber»
+- To‘lovni kutish (yuvuvchi va qadoqlovchidan boshqa hamma): «№ 9 to‘lansa ayt» — yopilgan, qarzi qolgan buyurtmada ham
 - Buyurtma: «Kamolaga buyurtma och», «№ 9 ni shoshilinch qil», «№ 9 izohiga yoz: …», «№ 9 ga Bekzodni biriktir» (olib kelishga yoki tayyor bo‘lsa yetkazishga; joyida yuvishga — yuvuvchi), «№ 9 ni ertaga soat 15 ga ko‘chir», «№ 9 yetkazishini ertaga 14 dan 17 gacha qilib ko‘chir», «№ 9 muddatini 28-dekabrga sur», «№ 9 ni tezkor qil» yoki «№ 9 ni standart qil» (katalog narxidagi buyumlar yangi tur narxiga o‘tadi), «№ 9 ni bekor qil»
 - Davomat (rahbar, ruxsati bor menejer; bugun yoki kecha): «Umid bugun kelmaydi, kasal» — sababi shart (kasal, javob olgan, sababsiz)
 - Murojaatni boshqa xodimga berish (operator, menejer, rahbar): «Kamola murojaatini Jasurga ber»

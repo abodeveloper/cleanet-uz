@@ -29,6 +29,8 @@ unnoticed. Guards: `actions/reminder-rules.spec.ts`, `actions/assistant-reminder
 - **Postpone**: «eslatmani 1 soatga sur» (`proposeMove`: one open reminder, or one matched by a word of
   its text, otherwise it asks). For a repeating one the whole series moves, and the card says so.
   A delivered reminder has «1 soatdan keyin yana eslat» (`POST …/alerts/reminder/:id/snooze`).
+- **`paid` target** (2026-12-25, «№ 12 to'lansa ayt»): money, not a status — `PAID_SQL` (a waived rest
+  counts, a zero total does not). Works on a closed order with debt; washers and packagers are refused.
 - **`reaches` watch** («№ 12 tayyor bo'lganda ayt»): `REACH_STATUSES` lists what counts as reached,
   later stages included, because a company without a warehouse skips some. A cancelled order also
   notifies: the awaited stage will never come. Different stages of one order are separate watches.

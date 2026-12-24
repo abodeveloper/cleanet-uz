@@ -1,3 +1,4 @@
+import { directCommandOf } from './direct-command';
 import { OrderLifecycleStatus as S } from '../../../common/enums';
 import { isActionRequest, parseWatchRequest } from './assistant-actions';
 import { parseReminderRequest } from './explicit-actions';
@@ -161,14 +162,24 @@ describe('buyurtma aytilgan bosqichga yetganda', () => {
     ['№ 12 tsexga kelganda bildir', S.PENDING_INTAKE],
     ['№ 12 тайёр бўлганда айт', S.PACKAGED],
     ['сообщи, когда заказ 12 будет готов', S.PACKAGED],
+    ['№ 12 to‘lansa menga ayt', 'paid'],
+    ['№ 12 puli to‘langanda xabar ber', 'paid'],
+    ['№ 12 qarzini to‘lasa ayt', 'paid'],
+    ['№ 12 тўланса айт', 'paid'],
+    ['сообщи, когда заказ 12 оплатят', 'paid'],
   ])('«%s» → %s', (q, target) => {
     expect(parseReach(q)).toBe(target);
     expect(isActionRequest(q)).toBe(true);
     expect(parseWatchRequest(q).kind).toBe('reaches');
+    // «To'lansa» — pul yozish buyrug'i emas.
+    expect(directCommandOf(q, [])).toBeNull();
   });
 
   it.each([
     '№ 12 qachon tayyor bo‘ladi',
+    '№ 12 to‘lanmasa ayt',
+    '№ 12 to‘langanmi',
+    '№ 12 uchun 200 000 to‘landi',
     '№ 12 tayyor bo‘lmasa xabar ber',
     '№ 12 30 daqiqa tursa xabar ber',
     '№ 12 holati o‘zgarsa xabar ber',

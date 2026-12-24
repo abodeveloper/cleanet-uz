@@ -169,7 +169,8 @@ export type ReachTarget =
   | OrderLifecycleStatus.WASHED
   | OrderLifecycleStatus.PACKAGED
   | OrderLifecycleStatus.OUT_FOR_DELIVERY
-  | OrderLifecycleStatus.COMPLETED;
+  | OrderLifecycleStatus.COMPLETED
+  | 'paid';
 
 const AFTER_PACK = [
   S.PACKAGED,
@@ -196,7 +197,12 @@ export const REACH_STATUSES: Record<ReachTarget, OrderLifecycleStatus[]> = {
   [S.PACKAGED]: AFTER_PACK,
   [S.OUT_FOR_DELIVERY]: [S.OUT_FOR_DELIVERY, S.COMPLETED],
   [S.COMPLETED]: [S.COMPLETED],
+  // Holat emas, pul — `PAID_SQL`.
+  paid: [],
 };
+
+/** To'liq to'langan (`o` — orders). Kechilgan pul ham olinadigan qoldiqni yopadi. */
+export const PAID_SQL = `(o.total_amount > 0 AND o.paid_amount + o.waived_amount >= o.total_amount)`;
 
 export const REACH_UZ: Record<ReachTarget, string> = {
   [S.PENDING_INTAKE]: 'tsexga yetib kelganda',
@@ -204,6 +210,7 @@ export const REACH_UZ: Record<ReachTarget, string> = {
   [S.PACKAGED]: 'tayyor bo‘lganda',
   [S.OUT_FOR_DELIVERY]: 'mijozga yo‘lga chiqqanda',
   [S.COMPLETED]: 'mijozga topshirilganda',
+  paid: 'to‘liq to‘langanda',
 };
 
 export function isReachTarget(v: unknown): v is ReachTarget {
@@ -216,6 +223,12 @@ export function hasReached(target: ReachTarget, status: string): boolean {
 
 const WHEN_UZ = '(?:sa|ganda|gach|gandan)';
 const REACH_WORDS: Array<[RegExp, ReachTarget]> = [
+  [
+    re(
+      `(?:puli?|qarzi?|tolovi?|hisobi?)?\\s*(?:toliq\\s+)?tola(?:n|b\\s+bolin)${WHEN_UZ}|(?:pulini?|qarzini?|qarz)\\s+(?:toliq\\s+)?(?:tola|ber|yop|uz)${WHEN_UZ}|оплат(?:ят|ит|ил)|погас(?:ят|ит)|(?:is|gets)\\s+paid`,
+    ),
+    'paid',
+  ],
   [
     re(
       `(?:tsex|sex)ga\\s+(?:yetib\\s+)?(?:kel|bor|topshiril|qabul\\s+qilin)${WHEN_UZ}|поступит\\s+в\\s+цех`,

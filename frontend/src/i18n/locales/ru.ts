@@ -17824,6 +17824,11 @@ export const ru: TranslationSchema = {
         who: 'Сотрудник, запросивший наблюдение',
         when: 'AI-помощника попросили «сообщи, если статус № 151 изменится» (до 7 дней)',
       },
+      assistant_watch_paid: {
+        text: 'Заказ под наблюдением полностью оплачен',
+        who: 'Сотрудник, запросивший наблюдение',
+        when: 'AI-помощника попросили «сообщи, когда № 151 оплатят» (до 60 дней)',
+      },
       assistant_reminder: {
         text: 'Личное напоминание',
         who: 'Сотрудник, поставивший напоминание',
@@ -18549,6 +18554,7 @@ export const ru: TranslationSchema = {
     ai_own_key_failed_model: { title: 'Модель вашего AI-ключа не найдена', body: 'Название модели в настройках неверное · Сотрудники не могут пользоваться AI-помощником · Исправьте модель в «Настройки → AI-помощник»' },
     assistant_watch_stays: { title: 'Заказ № {{n}} всё ещё: {{stage}}', body: 'Прошло {{remaining}}, статус не изменился · Клиент: {{customer}} · Ваше наблюдение' },
     assistant_watch_changed: { title: 'Заказ № {{n}}: {{toStage}}', body: 'Прежний статус: {{stage}} · Клиент: {{customer}} · Ваше наблюдение' },
+    assistant_watch_paid: { title: 'Заказ № {{n}} полностью оплачен', body: 'Клиент: {{customer}} · Ваше наблюдение' },
     assistant_reminder: { title: 'Напоминание: {{text}}', body: 'Заказ № {{n}} · Ваше напоминание' },
     assistant_report_day_result: { title: 'Итог дня: новых заказов {{created}}', body: 'Закрыто: {{closed}} · Выручка: {{revenueSum}} сум · Расход: {{expenseSum}} сум' },
     assistant_report_plan_today: { title: 'План на сегодня: адресов {{count}}', body: 'Забрать: {{pickups}} · Доставить: {{deliveries}} · Стирка на месте: {{visits}}' },
@@ -19179,6 +19185,7 @@ export const ru: TranslationSchema = {
         packaged: 'Сообщить, когда № {{n}} будет готов',
         out_for_delivery: 'Сообщить, когда № {{n}} поедет к клиенту',
         completed: 'Сообщить, когда № {{n}} отдадут клиенту',
+        paid: 'Сообщить, когда № {{n}} полностью оплатят',
       },
       tomorrow9: 'Завтра в 09:00',
       past: 'Это время уже прошло, выберите более позднее.',
@@ -19382,6 +19389,10 @@ export const ru: TranslationSchema = {
         actionAbsent: {
           ask: 'Умид сегодня не придёт, болеет',
           hint: 'Нужна причина: болеет, отпросился или без причины.',
+        },
+        watchPaid: {
+          ask: 'Сообщи, когда № ___ оплатят',
+          hint: 'Впишите номер заказа вместо ___.',
         },
         actionReport: {
           ask: 'Присылай каждый день в 19:00 итог дня',
