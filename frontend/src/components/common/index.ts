@@ -9,6 +9,7 @@ export {
   SuccessAlert,
 } from './PageHeader';
 export { SectionHeader } from './SectionHeader';
+export { FactColumn } from './FactColumn';
 export { InfoCallout } from './InfoCallout';
 export { ChoiceRow } from './ChoiceRow';
 export { UnsavedChangesBar } from './UnsavedChangesBar';

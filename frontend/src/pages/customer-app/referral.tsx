@@ -23,7 +23,16 @@ export function ReferralSection({ company, fallback }: { company: string; fallba
   const [open, setOpen] = useState(false);
   // Xato — oddiy ulashish kartasi (blok jim yo'qolmasin); yuklanishda — hech narsa.
   if (!data) return isError ? <>{fallback}</> : null;
-  if (!data.program) return <>{fallback}</>;
+  if (!data.program) {
+    // Dastur to'xtagan yoki limiti tugagan: taklif yo'q, va'da qilingan mukofot turibdi.
+    if (!data.reward) return <>{fallback}</>;
+    return (
+      <div className="space-y-3">
+        <RewardCard reward={data.reward} />
+        {fallback}
+      </div>
+    );
+  }
   const friend = promotionRewardText(data.program.friend, t, (v) => money(t, v));
   const mine = t('promotions.reward.amount', { amount: money(t, Number(data.program.referrerAmount) || 0) });
   return (

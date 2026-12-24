@@ -42,13 +42,39 @@ export function firstName(fullName: string | null | undefined): string {
   return (fullName ?? '').trim().split(/\s+/)[0] ?? '';
 }
 
-/** Hozir faol «Do'st tavsiyasi» (bir vaqtda bittasi — `assertOneReferral`). */
+/**
+ * Limitni band qilgan do'stlar. Faqat DO'ST qatorlari: taklif qilganning
+ * mukofoti — berilgan va'da, u ham sanalsa limit ikki baravar tez tugardi.
+ * Shart `PromotionsService.usage` bilan bir xil.
+ */
+async function referralFriendsUsed(
+  manager: EntityManager,
+  promotionId: string,
+): Promise<number> {
+  const [row] = await manager.query<{ n: number }[]>(
+    `SELECT COUNT(*)::int AS n
+       FROM order_promotions op JOIN orders o ON o.id = op.order_id
+      WHERE op.promotion_id = $1 AND op.referral_role = 'friend'
+        AND op.removed_at IS NULL AND op.split_from_order_id IS NULL
+        AND o.status <> 'cancelled'
+        AND NOT (o.status = 'completed' AND NOT op.wins)`,
+    [promotionId],
+  );
+  return row?.n ?? 0;
+}
+
+/**
+ * Hozir ishlayotgan «Do'st tavsiyasi» (bir vaqtda bittasi —
+ * `assertOneReferral`). Jami limit ham SHU YERDA (2026-12-24): bot taklifi,
+ * Kabinet kartasi va buyurtma bir joydan o'qiydi. Rejected: faqat buyurtmada
+ * tekshirish — bot va Kabinet berilmaydigan chegirmani va'da qilaverardi.
+ */
 export async function activeReferralProgram(
   manager: EntityManager,
   companyId: string,
   now = new Date(),
 ): Promise<Promotion | null> {
-  return manager
+  const program = await manager
     .getRepository(Promotion)
     .createQueryBuilder('p')
     .where('p.companyId = :companyId', { companyId })
@@ -58,6 +84,9 @@ export async function activeReferralProgram(
     .andWhere('(p.endsAt IS NULL OR p.endsAt > :now)', { now })
     .orderBy('p.createdAt', 'DESC')
     .getOne();
+  if (program?.totalLimit == null) return program;
+  const used = await referralFriendsUsed(manager, program.id);
+  return used >= program.totalLimit ? null : program;
 }
 
 /** Mijozning havola kodi — birinchi so'ralganda yaratiladi. */
@@ -302,6 +331,16 @@ export async function applyReferralToOrder(
       },
     )
     .getOne();
+  if (friend) {
+    // Oxirgi o'ringa ikki do'st bir paytda kelsa ikkinchisi kutadi va
+    // birinchisini sanaydi (`attachByCode` dagi qulf bilan bir sabab).
+    await manager.query(
+      `SELECT 1 FROM promotions
+        WHERE company_id = $1 AND kind = 'referral' AND is_active
+        FOR UPDATE`,
+      [order.companyId],
+    );
+  }
   const program = friend
     ? await activeReferralProgram(manager, order.companyId)
     : null;

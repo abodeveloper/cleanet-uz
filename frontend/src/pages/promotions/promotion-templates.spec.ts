@@ -39,3 +39,14 @@ describe('promotion templates', () => {
     expect(promotionMaxSpend({ ...base, kind: 'referral', rewardType: 'amount', rewardValue: '20000', referrerRewardAmount: '30000', totalLimit: '10' })).toBe(500_000);
   });
 });
+
+describe('durationEndKey', () => {
+  const now = new Date('2026-12-24T07:00:00Z');
+
+  it('muddat bugundan, boshlanishi kelajakda bo‘lsa — boshlanish kunidan sanaladi', () => {
+    expect(durationEndKey('week', now)).toBe('2026-12-30');
+    expect(durationEndKey('week', now, '2027-01-05')).toBe('2027-01-11');
+    expect(durationEndKey('week', now, '2026-12-01')).toBe('2026-12-30');
+    expect(durationEndKey('none', now, '2027-01-05')).toBeNull();
+  });
+});

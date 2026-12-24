@@ -5,13 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
+import { canSendPromoSms } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
 import { useAnnouncements } from '@/modules/announcements';
+import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
 import { usePromoSmsCampaigns, usePromoSmsTemplates } from '@/modules/promo-sms';
 import type { Promotion } from '@/modules/promotions';
 import { useAuthStore } from '@/stores/auth-store';
 import { announcementDelivery, smsDelivery } from './promotion-delivery';
-import { usePromoShareText } from './promotion-share';
+import { usePromoAnnouncementTitle, usePromoShareText } from './promotion-share';
 
 const TILE = {
   done: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
@@ -28,33 +30,41 @@ const PILL = {
 /**
  * «Mijozlar kodni qayerdan biladi?» — kodli aksiyada (rahbar 2026-12-03):
  * kodni hech kim bilmasa, aksiya ishlamaydi. Har yo'l — holati va bitta
- * tugma; SMS va e'lon tayyor matn bilan ochiladi. SMS va e'lon bo'limlari
- * faqat rahbarga ochiq (`role-access.ts`) — boshqa rolda so'rov ham
- * yuborilmaydi, qator «rahbar yuboradi» deydi.
+ * tugma; SMS va e'lon tayyor matn bilan ochiladi. SMS — `promo_sms_send` huquqi
+ * (rahbar, ruxsat berilgan menejer), e'lon — faqat rahbar (`role-access.ts`);
+ * huquqi yo'q rolda so'rov ham yuborilmaydi, qator «rahbar yuboradi» deydi.
+ *
+ * «Faqat yangi mijozlarga» kodi eski mijozga yaramaydi: SMS va e'lon formasi
+ * darhol «hali buyurtma bermaganlar» guruhi bilan ochiladi (`audience=prospects`).
  */
 export function PromotionDelivery({ promotion: p }: { promotion: Promotion }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const isOwner = useAuthStore((s) => s.user?.role) === 'company_admin';
-  const templates = usePromoSmsTemplates(isOwner);
-  const campaigns = usePromoSmsCampaigns(isOwner);
+  const role = useAuthStore((s) => s.user?.role);
+  const isOwner = role === 'company_admin';
+  const canSms = canSendPromoSms(role, useCompanyPermissions(), useCompanyAllowedActions());
+  const templates = usePromoSmsTemplates(canSms);
+  const campaigns = usePromoSmsCampaigns(canSms);
   const announcements = useAnnouncements(isOwner);
   const share = usePromoShareText(p);
+  const annTitle = usePromoAnnouncementTitle(p);
   // SMS uchun: «‘» va bo'linmas bo'shliq oddiy belgiga — lotin bo'lmagan belgi
   // SMS'ni Unicode'ga o'tkazib, narxni oshirishi mumkin.
   const smsText = share.replace(/[\u2018\u2019\u02bb\u02bc]/g, "'").replace(/\u00a0/g, ' ');
   const code = p.code ?? '';
   const k = 'promotions.delivery';
 
-  const loaded = isOwner && templates.data && campaigns.data && announcements.data;
-  const sms = loaded ? smsDelivery(code, templates.data!, campaigns.data!) : null;
-  const ann = loaded ? announcementDelivery(code, announcements.data!.items) : null;
+  const sms = canSms && templates.data && campaigns.data ? smsDelivery(code, templates.data, campaigns.data) : null;
+  const ann = isOwner && announcements.data ? announcementDelivery(code, announcements.data.items) : null;
+  // «N / 3 tayyor» faqat hamma yo'l ko'ringanda — aks holda yo'q huquq «tayyor emas» bo'lib chiqardi.
+  const loaded = sms && ann;
+  const forNew = p.newCustomersOnly ? '&audience=prospects' : '';
   const smsDone = sms?.state === 'sent' || sms?.state === 'scheduled';
   const annDone = ann?.state === 'published';
   const doneCount = 1 + (smsDone ? 1 : 0) + (annDone ? 1 : 0);
 
   const smsRow = (): { status: ReactNode; action: ReactNode } => {
-    if (!isOwner) return { status: t(`${k}.ownerOnly`), action: null };
+    if (!canSms) return { status: t(`${k}.ownerOnly`), action: null };
     if (!sms) return { status: '…', action: null };
     const write = (
       <Button asChild variant="outline" size="sm">
@@ -74,7 +84,7 @@ export function PromotionDelivery({ promotion: p }: { promotion: Promotion }) {
           status: <Pill tone="ok">{t(`${k}.smsReady`)}</Pill>,
           action: (
             <Button asChild size="sm">
-              <Link to={`/promo-sms/new?template=${sms.templateId}`}>{t(`${k}.smsSend`)}</Link>
+              <Link to={`/promo-sms/new?template=${sms.templateId}${forNew}`}>{t(`${k}.smsSend`)}</Link>
             </Button>
           ),
         };
@@ -117,12 +127,11 @@ export function PromotionDelivery({ promotion: p }: { promotion: Promotion }) {
         ),
       };
     }
-    const title = t(`${k}.annTitle`, { name: p.name });
     return {
       status: t(`${k}.annNone`),
       action: (
         <Button asChild variant="outline" size="sm">
-          <Link to={`/announcements/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(share)}`}>
+          <Link to={`/announcements/new?title=${encodeURIComponent(annTitle)}&body=${encodeURIComponent(share)}${forNew}`}>
             {t(`${k}.annCreate`)}
           </Link>
         </Button>
@@ -144,11 +153,14 @@ export function PromotionDelivery({ promotion: p }: { promotion: Promotion }) {
   return (
     <Card className="overflow-hidden p-0">
       <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-        <h2 className="text-base font-semibold">{t(`${k}.title`)}</h2>
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold">{t(`${k}.title`)}</h2>
+          {p.newCustomersOnly ? <p className="mt-0.5 text-sm text-muted-foreground">{t(`${k}.newOnlyHint`)}</p> : null}
+        </div>
         {loaded ? (
           <span
             className={cn(
-              'rounded-full px-2 py-0.5 text-xs font-medium tabular-nums',
+              'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums',
               doneCount === 3 ? PILL.ok : 'bg-muted text-muted-foreground',
             )}
           >

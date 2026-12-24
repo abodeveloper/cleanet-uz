@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bot, Send, Smartphone, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 import { KabinetLinkRow } from '@/components/notifications/KabinetLinkRow';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
-import { HintedLabel } from '@/components/common';
+import { FactColumn, HintedLabel } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -56,7 +56,7 @@ export function PromoSmsStatusStrip({
             month ? '@4xl:grid-cols-3' : '@4xl:grid-cols-2',
           )}
         >
-          <Fact
+          <FactColumn
             icon={UserCheck}
             label={t(`${B}.consented`)}
             value={t(`${B}.consentedValue`, { count: formatNumber(o.consented) })}
@@ -75,7 +75,7 @@ export function PromoSmsStatusStrip({
               </Button>
             }
           />
-          <Fact
+          <FactColumn
             icon={Wallet}
             label={<HintedLabel label={t(`${B}.balance`)} hint={balanceInfo} />}
             value={t(`${B}.balanceValue`, { count: formatNumber(left) })}
@@ -89,7 +89,7 @@ export function PromoSmsStatusStrip({
             action={<SmsBalanceActions />}
           />
           {month ? (
-            <Fact
+            <FactColumn
               icon={Send}
               label={t('smsCampaigns.metrics.month')}
               value={t(`${B}.monthValue`, { count: formatNumber(month.delivered) })}
@@ -104,36 +104,6 @@ export function PromoSmsStatusStrip({
       </Card>
       <ConsentGrowSheet open={grow} onOpenChange={setGrow} o={o} />
     </>
-  );
-}
-
-function Fact({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  action,
-  danger,
-}: {
-  icon: LucideIcon;
-  label: ReactNode;
-  value: string;
-  hint: ReactNode;
-  action?: ReactNode;
-  danger?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-1 p-5 sm:px-6">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-          <Icon className="size-4 shrink-0" aria-hidden />
-          <span className="min-w-0">{label}</span>
-        </span>
-        {action}
-      </div>
-      <p className={cn('text-2xl font-bold tracking-tight tabular-nums', danger && 'text-destructive')}>{value}</p>
-      {hint ? <p className="text-sm leading-snug text-muted-foreground">{hint}</p> : null}
-    </div>
   );
 }
 

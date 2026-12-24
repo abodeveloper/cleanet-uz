@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/promotions/**`, `backend/src/common/utils/order-pricing.util.ts` (`computeOrderTotals`, `orderPayBase`)
 Guard specs: `backend/src/common/utils/order-promo-pricing.spec.ts`, `backend/src/modules/promotions/promotion-rules.spec.ts`, `backend/src/modules/promotions/promotions.int.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («Aksiya»), `backend/src/modules/telegram-bot/order-flow-panel.spec.ts`
-Last verified: 2026-12-03
+Last verified: 2026-12-24
 
 UI term «Aksiya» = a `Promotion`. Phase 1 of the promo/bonus plan (owner, 2026-12-02):
 1) promo code + channel bonus, 2) referral, 3) cashback/points. Phase 1 is a DISCOUNT
@@ -102,38 +102,37 @@ minimum on each half.
   why (`notAppliedReason`: manual bigger / under minimum / not measured). A winning promo
   marks the manual discount lines «qo'llanmadi».
 - Once used, code and reward fields are LOCKED (`LOCKED_AFTER_USE`): attached open orders
-  read the rule live, so a change would rewrite a promise retroactively. Name, dates, limits
+  read the rule live, so a change would rewrite a promise retroactively. The referrer's reward
+  and its days are locked too (2026-12-24: 30 000 was promised, 5 000 paid after an edit).
+  The form uses `stats.attached`, like the server. Name, dates, limits
   and pausing stay open. Rejected: snapshotting the rule into `order_promotions` — more
   columns for a case the lock already prevents.
 - Changes are logged as `ORDER_UPDATED` with a `promoCode` diff (no new activity enum).
 
-## List page (owner approved the mockup 2026-12-03)
+## List page (coupon cards, owner picked variant A 2026-12-24)
 
-The owner rejected the earlier screens as built in the agent's own direction. Each part is
-now drawn, agreed, then built, in this order: list → promotion page (results) → creation →
-after creation. Part 1, the list (`PromotionsPage`):
-- Under the title, one line for this month: orders, new customers, discount, and revenue
-  only when the server sends it.
-- «E'tibor bering» (`promotionAttention`): a task list where each item has one button. It
-  lists promotions ending within `ENDING_SOON_DAYS` («Uzaytirish»), those that have used
-  `LIMIT_NEAR_SHARE` of their total limit («Limitni oshirish»), and CODE promotions unused for
-  `UNUSED_DAYS` («SMS yuborish», which only the owner can open; others get «Ochish»). Bonus and
-  referral are left out of «unused», because the customer sees them without being told. The
-  date comes from `PromotionStats.lastUsedAt`, because the period report cannot tell
-  «unused for three weeks». Rejected: a verdict sentence alone, since it gives the owner
-  nothing to do.
-- Running promotions (active and scheduled) sit on top. Ended, paused and limit-reached ones
-  sit in a collapsed group below.
-- A row shows ONE result: this month for a running promotion, and the status plus the total
-  for the others. Rejected: «this month» and «total» side by side, which read as a
-  contradiction.
-- Color carries MEANING only (owner 2026-12-03: «hammasi oq-qora, qorishib ketgan»). The
-  promotion type has its own icon color (code, bot/Kabinet bonus, referral), the status is a
-  colored pill (running is green, not started is blue, limit reached is amber, paused and
-  ended are grey), and each «E'tibor bering» item gets a risk color. «Bu oy» numbers stand
-  apart from the text. Rejected: tinted rows or colored side stripes, which were called
-  «bachkana» on «Tahlil» (2026-10-27).
-- A row opens the promotion page (part 2). The form moved to `/promotions/:id/edit`.
+Replaces the 2026-12-03 row list. The owner asked for a nicer page and a check of the
+mechanism. `PromotionsPage`, top to bottom:
+- One card of `FactColumn`s: orders this month (new customers), discount given (revenue only
+  when the server sends it), the bonus program with «Ochish». `FactColumn` is shared with
+  «SMS → Xabarnomalar».
+- «Ishlayotgan va rejadagi»: a coupon card per promotion (`PromotionCard`): name and code,
+  the discount in large type, its conditions, dates, this month's result, the limit bar.
+  `sortLivePromotions`: the ones that need work first, not started last.
+- The warning is the card's last line with ONE button (`promotionWarning`): ends within
+  `ENDING_SOON_DAYS`, `LIMIT_NEAR_SHARE` of the limit used, a CODE unused for `UNUSED_DAYS`
+  (the date is `PromotionStats.lastUsedAt`; bonus and referral are shown to the customer, so
+  they are never «unused»). Unused opens the promotion page, where `PromotionDelivery` is on
+  top. Rejected: the separate «E'tibor bering» list, where one promotion appeared twice.
+- «Tugagan va to'xtatilgan» (`EndedPromotions`): a table with lifetime totals, always open. In
+  the old collapsed group a promotion that ran out of its limit disappeared.
+- One period per promotion: this month while it runs, lifetime when finished. Rejected
+  (2026-12-03): both side by side, which read as a contradiction.
+- A failed request shows `LoadFailed`, never the «open your first promotion» screen or an
+  empty edit form (saving that form would overwrite the promotion).
+- Rejected variants: a table with columns (warnings stay apart) and two groups by how the
+  promotion works (no room for the discount given). Color carries meaning only (`KIND_LOOK`,
+  `STATUS_PILL`); tinted rows and side stripes were called «bachkana» (2026-10-27).
 
 ## Promotion page (part 2, owner approved the mockup 2026-12-03)
 
@@ -142,8 +141,8 @@ after creation. Part 1, the list (`PromotionsPage`):
   «Qayta yoqish» is a single click (`useTogglePromotion`), and «O'zgartirish» opens the form.
   Colors come from `KIND_LOOK` and `STATUS_PILL`, the same as on the list.
 - «Natija» has a period switch (`PROMOTION_REPORT_PERIODS`, which includes `all` = since it
-  opened). It leads with a sentence, then the colored numbers. «Har 100 so'm chegirmaga X
-  tushum» is shown only when revenue is visible and a discount was given. It is a ratio, not a
+  opened; a finished promotion opens on it). It leads with a sentence, then the colored numbers. «Har 100 so'm chegirmaga X
+  tushum» divides revenue by `discountCompleted`: both come from completed orders only. It is a ratio, not a
   cause.
 - «Mijozlar qayerdan keldi» has rows only where they can happen: SMS and «told staff» for
   CODE promotions, bot and Kabinet for all kinds. A losing candidate counts as one line
@@ -189,8 +188,11 @@ the bot and Kabinet. Each route has a state and one button:
 - An SMS or an announcement is linked to a promotion by the CODE IN ITS TEXT (`codeInText`,
   the same rule as the server's `promoCodeInText`). Rejected: a separate «promotion» field on
   an announcement, which would be a second linking rule that could contradict the text.
-- SMS and announcements are owner-only (`role-access.ts`). For other roles nothing is
-  requested, and those rows say «rahbar yuboradi».
+- SMS follows `canSendPromoSms`, announcements are owner-only. Without the right nothing is
+  requested and the row says «rahbar yuboradi».
+- A new-customers-only code opens both forms with `audience=prospects`. The shared text
+  (`usePromoShareText`) states the conditions, and the announcement title is the discount, not
+  the promotion name (the form says the customer does not see it).
 - The «Faol» switch was removed from the form. Pausing is the one button on the promotion page
   (owner: two places for one action confuse).
 
@@ -228,7 +230,8 @@ the bot and Kabinet. Each route has a state and one button:
 - «Aksiyalar nima berdi?» (`GET /promotions/report?period=`, `PromotionsAdminService.report`,
   periods `PROMOTION_REPORT_PERIODS`). The list page reads only `thisMonth` (see «List page»
   below); the period switch and per-source numbers move to the promotion's own page. The period is the day the ORDER was opened.
-  Only the applied candidate (`wins`) counts: orders, new customers (the customer's first
+  Staff gifts share the table (`promotion_id` is NULL) and are excluded. Only the applied
+  candidate (`wins`) counts: orders, new customers (the customer's first
   non-cancelled order), discount, revenue (completed orders only, because an unmeasured
   total is not final), sources (staff / bot / Kabinet / «SMS'dan keyin»), and `lost` (another
   discount was larger).
@@ -267,7 +270,11 @@ Owner decisions (2026-12-02), recorded after a mockup was approved:
 
 How it works (`referral-rule.ts`, DI-free):
 - `kind = 'referral'`. Only ONE active at a time (`assertOneReferral`): the customer is
-  promised one «you get X, your friend gets Y».
+  promised one «you get X, your friend gets Y». An ended one does not block a new one.
+- The total limit counts FRIENDS only and lives in `activeReferralProgram` (2026-12-24, before
+  that it was ignored), so the bot, the Kabinet and the order agree. An earned reward still
+  works and stays visible in the Kabinet after the limit. Rejected: checking only at the
+  order, since the bot would keep promising.
 - The customer's link code is `customers.referral_code`, created on first request
   (`referralCodeFor`). The phone number is never put in the link.
 - `recordReferralVisit`: the first link a chat opens wins (`UQ_referrals_friend_chat`).

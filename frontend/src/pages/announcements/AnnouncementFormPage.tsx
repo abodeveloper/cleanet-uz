@@ -95,10 +95,10 @@ type Draft = {
 
 /**
  * `prefill` — yangi e'lon tayyor matn bilan (aksiya sahifasidagi «E'lon yaratish»:
- * `?title=&body=` — kod va chegirma yozilgan; e'lon aksiyaga matndagi kod orqali
+ * `?title=&body=&audience=` — kod va chegirma yozilgan; e'lon aksiyaga matndagi kod orqali
  * bog'lanadi, `promotion-delivery.ts`).
  */
-function draftOf(a: Announcement | undefined, prefill?: { title: string; body: string }): Draft {
+function draftOf(a: Announcement | undefined, prefill?: { title: string; body: string; audience?: AnnouncementAudience }): Draft {
   const today = tashkentDateKey(new Date());
   if (!a) {
     return {
@@ -108,7 +108,7 @@ function draftOf(a: Announcement | undefined, prefill?: { title: string; body: s
       photo: null,
       button: 'order',
       serviceId: null,
-      audience: 'all',
+      audience: prefill?.audience ?? 'all',
       startDate: today,
       endDate: '',
       pinned: false,
@@ -157,7 +157,11 @@ function AnnouncementForm({ existing }: { existing: Announcement | undefined }) 
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [d, setD] = useState<Draft>(() =>
-    draftOf(existing, { title: params.get('title') ?? '', body: params.get('body') ?? '' }),
+    draftOf(existing, {
+      title: params.get('title') ?? '',
+      body: params.get('body') ?? '',
+      audience: params.get('audience') === 'prospects' ? 'prospects' : 'all',
+    }),
   );
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
   const [uploading, setUploading] = useState(false);

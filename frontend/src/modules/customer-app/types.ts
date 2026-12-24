@@ -387,9 +387,12 @@ export interface CustomerAppPromoOffers {
   friend: { referrer: string | null; promotion: CustomerAppPromo } | null;
 }
 
-/** «Do'stingizni taklif qiling» — `program: null` bo'lsa karta chiqmaydi. */
+/**
+ * «Do'stingizni taklif qiling» — `program: null` bo'lsa taklif kartasi chiqmaydi,
+ * lekin ishlab topilgan `reward` ko'rinadi.
+ */
 export type CustomerAppReferral =
-  | { program: null }
+  | { program: null; reward?: { amount: string | null; until: string } | null }
   | {
       program: { friend: CustomerAppPromo; referrerAmount: string | null; referrerDays: number };
       /** Botga shaxsiy havola (`?start=r_<kod>`). */
