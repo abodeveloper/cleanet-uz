@@ -1,23 +1,30 @@
 import { CUSTOMER_SEGMENTS, type CustomerSegment } from './constants';
 
 export interface CustomerSegmentOption {
-  value: CustomerSegment;
+  /** `''` — tanlanmagan (faqat formada). */
+  value: CustomerSegment | '';
   label: string;
   description?: string;
 }
 
-/** Mijoz profili selectlari — label + tavsif (Hint kaliti). */
+/**
+ * Mijoz profili selectlari — label + tavsif (Hint kaliti). `withNone` —
+ * formalar: birinchi variant «Tanlanmagan»; filtrda u kerak emas.
+ */
 export function buildCustomerSegmentOptions(
   t: (key: string) => string,
-  options?: { withDescription?: boolean },
+  options?: { withDescription?: boolean; withNone?: boolean },
 ): CustomerSegmentOption[] {
   const withDescription = options?.withDescription ?? true;
 
-  return CUSTOMER_SEGMENTS.map((value) => ({
-    value,
-    label: t(`customerSegment.${value}`),
-    ...(withDescription
-      ? { description: t(`customerSegment.${value}Hint`) }
-      : {}),
-  }));
+  return [
+    ...(options?.withNone ? [{ value: '' as const, label: t('customerSegment.none') }] : []),
+    ...CUSTOMER_SEGMENTS.map((value) => ({
+      value,
+      label: t(`customerSegment.${value}`),
+      ...(withDescription
+        ? { description: t(`customerSegment.${value}Hint`) }
+        : {}),
+    })),
+  ];
 }

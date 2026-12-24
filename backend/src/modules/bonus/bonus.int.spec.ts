@@ -9,6 +9,7 @@ import { BonusListsService } from './bonus-lists.service';
 import { BonusService } from './bonus.service';
 import { BonusSweepService } from './bonus-sweep.service';
 import type { NotificationsService } from '../notifications/notifications.service';
+import { reclaimCashback } from './cashback-reclaim';
 import { releaseOrderBonus, settleOrderBonus } from './order-bonus';
 
 /**
@@ -395,6 +396,91 @@ describe('bonus (Postgres)', () => {
       await sweep(later(30));
       await sweep(later(40));
       expect(await available(c.id, later(40))).toBe(50_000);
+    });
+
+    it('pul qaytarilsa keshbek ham qaytadi; qayta to‘lansa yana yoziladi', async () => {
+      await service.updateProgram(P, NOW); // 5%
+      const c = await customer('+998900000107');
+      const o = await done(c.id, { paidAmount: '1000000.00' });
+      const pay = (sum: number) =>
+        ds.query(`UPDATE orders SET paid_amount = $2 WHERE id = $1`, [
+          o.id,
+          sum,
+        ]);
+      const refund = (includeOld = true) =>
+        ds.transaction((m) =>
+          reclaimCashback(m, o.id, { now: later(11), includeOld }),
+        );
+      await sweep(later(10));
+      expect(await available(c.id, later(12))).toBe(50_000);
+      // Yarmi qaytarildi — keshbekning yarmi; ikkinchi marta olinmaydi.
+      await pay(500_000);
+      expect(await refund()).toBe(25_000);
+      expect(await refund()).toBe(0);
+      expect(await available(c.id, later(12))).toBe(25_000);
+      const view = await service.viewFor(COMPANY, c.id, later(12));
+      expect(view.history[0]).toMatchObject({
+        amount: 50_000,
+        reclaimed: 25_000,
+        remaining: 25_000,
+      });
+      // To'liq qaytdi, keyin mijoz to'ladi, yana qaytdi, yana to'ladi.
+      for (let i = 0; i < 2; i++) {
+        await pay(0);
+        // Kassirdan boshqa yo'l bilan kamaygani — davriy tekshiruvda.
+        await sweep(later(20 + i * 20));
+        expect(await available(c.id, later(90))).toBe(0);
+        await pay(1_000_000);
+        await sweep(later(30 + i * 20));
+        expect(await available(c.id, later(90))).toBe(50_000);
+      }
+    });
+
+    it('ishlatilgan keshbek olinmaydi; ochiq buyurtmadan bo‘shasa keyingi tekshiruvda qaytadi', async () => {
+      const c = await customer('+998900000108');
+      const o = await done(c.id, { paidAmount: '1000000.00' });
+      await sweep(later(10));
+      const open = await order(c.id);
+      expect(await settle(open, 100_000)).toBe(30_000);
+      await ds.query(`UPDATE orders SET paid_amount = 0 WHERE id = $1`, [o.id]);
+      expect(await ds.transaction((m) => reclaimCashback(m, o.id))).toBe(
+        20_000,
+      );
+      expect(await available(c.id, later(12))).toBe(0);
+      // Qayta to'lasa ishlatilgan qismiga ikkinchi marta yozilmaydi.
+      await ds.query(`UPDATE orders SET paid_amount = 1000000 WHERE id = $1`, [
+        o.id,
+      ]);
+      await sweep(later(20));
+      expect(await available(c.id, later(22))).toBe(20_000);
+      await ds.query(`UPDATE orders SET paid_amount = 0 WHERE id = $1`, [o.id]);
+      await ds.query(`UPDATE orders SET status = 'cancelled' WHERE id = $1`, [
+        open.id,
+      ]);
+      await sweep(later(30));
+      expect(await available(c.id, later(32))).toBe(0);
+    });
+
+    it('eski lot: kassir qaytarsa olinadi, qarzga yopilgani davriy tekshiruvda qoladi', async () => {
+      const c = await customer('+998900000109');
+      const o = await done(c.id, { paidAmount: '400000.00' });
+      await service.grant(ds.manager, {
+        companyId: COMPANY,
+        customerId: c.id,
+        kind: 'cashback',
+        amount: 50_000,
+        validMonths: 12,
+        dedupeKey: `cashback:${o.id}`,
+        orderId: o.id,
+      });
+      await sweep(later(10));
+      expect(await available(c.id, later(12))).toBe(50_000);
+      await ds.query(`UPDATE orders SET paid_amount = 0 WHERE id = $1`, [o.id]);
+      expect(
+        await ds.transaction((m) =>
+          reclaimCashback(m, o.id, { includeOld: true }),
+        ),
+      ).toBe(50_000);
     });
 
     it('eski lot (`base_amount` bo‘sh) to‘liq yozilgan — ustiga qo‘shilmaydi', async () => {

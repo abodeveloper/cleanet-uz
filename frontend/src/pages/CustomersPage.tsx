@@ -348,7 +348,11 @@ export function CustomersPage() {
                       </div>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <CustomerSegmentBadge segment={c.segment} />
+                      {c.segment ? (
+                        <CustomerSegmentBadge segment={c.segment} />
+                      ) : (
+                        <span className="text-sm text-muted-foreground">{t('customerSegment.none')}</span>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <div className="text-sm">

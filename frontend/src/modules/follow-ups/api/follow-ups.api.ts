@@ -26,7 +26,7 @@ function serializeNewCustomer(data: OperatorCallFormData) {
     locationLat: data.locationLat,
     locationLng: data.locationLng,
     locationSource: data.locationLat != null ? data.locationSource : undefined,
-    segment: data.segment,
+    segment: data.segment || undefined,
     source: data.source || undefined,
     sourceNote: data.sourceNote?.trim() || undefined,
   };

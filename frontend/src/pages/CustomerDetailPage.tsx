@@ -663,7 +663,9 @@ export function CustomerDetailPage() {
                     className="flex items-center justify-between gap-4 rounded-md bg-muted/50 px-4 py-3 text-sm"
                   >
                     <span className="text-muted-foreground">{label}</span>
-                    {label === t('customers.fields.segment') ? (
+                    {label === t('customers.fields.segment') && !customer.segment ? (
+                      <span className="text-right text-muted-foreground">{t('customerSegment.none')}</span>
+                    ) : label === t('customers.fields.segment') ? (
                       <CustomerSegmentBadge segment={customer.segment} />
                     ) : label === t('customers.fields.telegram') ? (
                       <TelegramLinkCell

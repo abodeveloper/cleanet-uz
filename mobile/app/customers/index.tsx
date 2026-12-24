@@ -206,7 +206,7 @@ function CustomerCard({ customer }: { customer: Customer }) {
           {debt > 0 ? (
             <Badge label={formatMoney(debt)} tone="destructive" />
           ) : null}
-          <Badge label={t(`customerSegment.${customer.segment}`)} />
+          {customer.segment ? <Badge label={t(`customerSegment.${customer.segment}`)} /> : null}
         </View>
       </View>
 
@@ -241,7 +241,7 @@ function CreateCustomerSheet({
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [address, setAddress] = useState('');
-  const [segment, setSegment] = useState<string>('narx');
+  const [segment, setSegment] = useState<string>('');
   const [source, setSource] = useState<string>('instagram');
 
   return (
@@ -273,7 +273,7 @@ function CreateCustomerSheet({
         label={t('customers.fields.segment')}
         value={segment}
         onChange={setSegment}
-        options={buildCustomerSegmentOptions(t)}
+        options={buildCustomerSegmentOptions(t, { withNone: true })}
       />
       <Select
         label={t('customers.fields.source')}

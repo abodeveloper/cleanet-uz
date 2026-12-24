@@ -87,6 +87,14 @@ people. A person created by a missed call is deleted by «Soxta» (see lifecycle
 - Deleting a person is only «Soxta» (a person created by that lead and without orders); everything
   else keeps the person.
 
+## Customer profile («Mijoz profili», `CustomerSegment`)
+
+- Only staff choose it; empty = «Tanlanmagan» and NO badge (owner 2026-12-24). Before, `narx`
+  was the column default and the form preset, so everyone, bot customers with no order too, was
+  called «Arzon narx qidiruvchi».
+- The migration cleared `narx` only for customers without orders: old rows do not tell a staff
+  choice from the default. Rejected: guessing the profile from orders or discounts.
+
 ## Checklist before merging a change here
 
 - [ ] `npx jest src/common/utils/customer-stage.util.spec.ts` (unit) is green.

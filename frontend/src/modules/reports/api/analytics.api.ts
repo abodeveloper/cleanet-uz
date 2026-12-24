@@ -611,7 +611,7 @@ export interface CustomersReport {
   repeatRate: string | null;
   newOrders: number;
   returningOrders: number;
-  segments: { segment: string; count: number }[];
+  segments: { segment: string | null; count: number }[];
   /**
    * `reliable` — manbasi haqiqatan so'ralgan yoki reklamadan aniqlangan
    * mijozlar; qolgani eski «Instagram» standarti bilan yozilgan bo'lishi mumkin.

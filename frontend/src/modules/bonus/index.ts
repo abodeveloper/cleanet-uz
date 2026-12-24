@@ -44,6 +44,9 @@ export type BonusHistoryRow = {
   expiresAt: string;
   /** Muddati o'tib yonib ketgan qism. */
   burned: number;
+  /** Buyurtma puli qaytarilgani uchun qaytib olingani. */
+  reclaimed: number;
+  reclaimedAt: string | null;
   note: string | null;
   createdAt: string;
 };

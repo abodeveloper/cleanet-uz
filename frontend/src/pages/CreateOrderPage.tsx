@@ -404,7 +404,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       );
       form.setValue(
         "segment",
-        customer.segment as OperatorCallFormData["segment"],
+        (customer.segment ?? "") as OperatorCallFormData["segment"],
       );
       form.setValue(
         "source",

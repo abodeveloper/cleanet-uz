@@ -36,7 +36,7 @@ export const operatorCallSchema = z
     locationLat: z.number().optional(),
     locationLng: z.number().optional(),
     locationSource: z.enum(FORM_PIN_SOURCES).optional(),
-    segment: z.enum(CUSTOMER_SEGMENTS),
+    segment: z.enum(CUSTOMER_SEGMENTS).or(z.literal('')),
     /** Standartsiz — tanlanmasa yangi odam saqlanmaydi (`sourceRequired`). */
     source: z.enum(CUSTOMER_SOURCES).or(z.literal('')),
     sourceNote: z.string(),
@@ -210,7 +210,7 @@ export const DEFAULT_OPERATOR_CALL_VALUES: OperatorCallFormData = {
   locationLat: undefined as number | undefined,
   locationLng: undefined as number | undefined,
   locationSource: undefined as FormPinSource | undefined,
-  segment: 'narx',
+  segment: '',
   source: '',
   sourceNote: '',
   channel: '',

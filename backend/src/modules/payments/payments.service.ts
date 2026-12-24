@@ -1,3 +1,4 @@
+import { reclaimCashback } from '../bonus/cashback-reclaim';
 import { ConfigService } from '@nestjs/config';
 import {
   BadRequestException,
@@ -2165,6 +2166,10 @@ export class PaymentsService {
         Number(order.paidAmount) - refundAmount,
       ).toFixed(2);
       await manager.save(order);
+      // Pul qaytdi — undan yozilgan keshbekning ishlatilmagani ham qaytadi.
+      const cashbackBack = await reclaimCashback(manager, order.id, {
+        includeOld: true,
+      });
 
       await this.activityLogService.log(
         {
@@ -2177,6 +2182,7 @@ export class PaymentsService {
             paymentMethod: payment.paymentMethod,
             partial: isPartial,
             reason,
+            ...(cashbackBack > 0 ? { cashbackBack } : {}),
           },
         },
         manager,

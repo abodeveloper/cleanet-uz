@@ -32,7 +32,7 @@ function serializeCustomerPayload(
     locationLat: data.locationLat,
     locationLng: data.locationLng,
     locationSource: data.locationLat != null ? data.locationSource : undefined,
-    segment: data.segment,
+    segment: data.segment || null,
     source: data.source,
     sourceNote: data.sourceNote?.trim() || undefined,
   };
@@ -63,7 +63,7 @@ export const customersApi = {
           locationLat: string | null;
           locationLng: string | null;
           locationSource?: string | null;
-          segment: string;
+          segment: string | null;
           source: string;
           sourceNote: string | null;
           isActive?: boolean;

@@ -8,8 +8,10 @@ const SEGMENT_VARIANT: Record<CustomerSegment, BadgeProps['variant']> = {
   premium: 'success',
 };
 
-export function CustomerSegmentBadge({ segment }: { segment: CustomerSegment | string }) {
+/** Profil tanlanmagan bo'lsa belgi YO'Q — taxmin ko'rsatilmaydi. */
+export function CustomerSegmentBadge({ segment }: { segment: CustomerSegment | string | null }) {
   const { t } = useTranslation();
+  if (!segment) return null;
   const key = segment as CustomerSegment;
 
   return (

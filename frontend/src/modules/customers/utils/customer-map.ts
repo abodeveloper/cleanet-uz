@@ -13,7 +13,7 @@ export interface CustomerMapPoint {
   fullName: string;
   phoneNumber: string;
   address: string | null;
-  segment: CustomerSegment;
+  segment: CustomerSegment | null;
   debtBalance: number;
   lat: number;
   lng: number;

@@ -12,7 +12,7 @@ const customerFields = {
   locationLat: z.number().optional(),
   locationLng: z.number().optional(),
   locationSource: z.enum(FORM_PIN_SOURCES).optional(),
-  segment: z.enum(CUSTOMER_SEGMENTS),
+  segment: z.enum(CUSTOMER_SEGMENTS).or(z.literal('')),
   source: z.enum(CUSTOMER_SOURCES).or(z.literal('')),
   sourceNote: z.string(),
 };
