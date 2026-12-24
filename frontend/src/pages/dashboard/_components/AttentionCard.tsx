@@ -45,7 +45,10 @@ export function AttentionCard({
   return (
     <Link to={to} className="block h-full">
       <Card className="h-full bg-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-(--shadow-float)">
-        <CardContent className="flex items-center gap-2.5 p-3 pt-3 sm:p-3.5 sm:pt-3.5">
+        {/* Yonma-yon kartalarda nom bir yoki ikki qator bo'ladi. `items-center`
+            har kartani o'zicha o'rtalardi — belgi va qiymat har xil balandlikda
+            chiqardi (egasi, 2026-12-24). Nom tepadan, qiymat pastdan turadi. */}
+        <CardContent className="flex h-full items-start gap-2.5 p-3 pt-3 sm:p-3.5 sm:pt-3.5">
           <div
             className={cn(
               'flex size-9 shrink-0 items-center justify-center rounded-md',
@@ -60,26 +63,30 @@ export function AttentionCard({
               <Icon className="size-4" />
             )}
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col self-stretch">
             <p className="break-words text-xs font-medium leading-5 text-muted-foreground">
               <HintedLabel label={label} hint={hint} />
             </p>
-            {settled ? (
-              <p className="mt-0.5 break-words text-sm font-medium leading-snug text-emerald-600 dark:text-emerald-400">
-                {emptyLabel ?? '—'}
-              </p>
-            ) : (
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                <span className="text-base font-semibold tabular-nums tracking-tight text-foreground">
-                  {count}
-                </span>
-                {amount ? (
-                  <span className="ml-1.5 tabular-nums">{amount}</span>
-                ) : null}
-              </p>
-            )}
+            {/* «›» qiymat qatorida: alohida ustunda turganda nomdan ham joy olib,
+                uni ikki qatorga tushirardi. */}
+            <div className="mt-auto flex items-center gap-1 pt-0.5">
+              {settled ? (
+                <p className="min-w-0 flex-1 break-words text-sm font-medium leading-6 text-emerald-600 dark:text-emerald-400">
+                  {emptyLabel ?? '—'}
+                </p>
+              ) : (
+                <p className="min-w-0 flex-1 text-xs leading-6 text-muted-foreground">
+                  <span className="text-base font-semibold leading-6 tabular-nums tracking-tight text-foreground">
+                    {count}
+                  </span>
+                  {amount ? (
+                    <span className="ml-1.5 tabular-nums">{amount}</span>
+                  ) : null}
+                </p>
+              )}
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground/40" />
+            </div>
           </div>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground/40" />
         </CardContent>
       </Card>
     </Link>
