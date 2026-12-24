@@ -2,6 +2,8 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { api } from '@/api';
 import { appToast } from '@/lib/app-toast';
 
+export * from './gift-draft';
+
 /**
  * Mijoz bonus dasturi. Qoida backendda — `docs/agents/orders/bonus.md`;
  * bu yerda faqat ko'rsatish. Mobil ham shu modulni ishlatadi — UI import
@@ -99,6 +101,12 @@ export type CustomerBonus = {
   spent: { orderNumber: number; amount: number; at: string }[];
   /** Sovg'a chegirmasining eng katta foizi (bonus dasturidagi chegara). */
   maxGiftPercent: number;
+  /** Telegram botga ulangan — xabar botga ham boradi. */
+  hasTelegram: boolean;
+  /** Hozir berilgan bonus qachon yonadi. */
+  bonusUntil: string;
+  /** Yangi bonus DARHOL tushadigan ochiq buyurtmalar va qancha sig'ishi. */
+  openOrders: { orderNumber: number; amount: number }[];
   gifts: CustomerGiftRow[];
   promos: CustomerPromoUse[];
 };

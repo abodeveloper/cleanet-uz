@@ -26,6 +26,7 @@ import {
   type GiftReason,
 } from './gift-rules';
 import { readCustomerQr } from './customer-qr';
+import { lotUses, openOrderBonusRoom } from './order-bonus';
 import {
   GIFT_USED_SQL,
   GIFT_USE_SQL,
@@ -212,6 +213,7 @@ export class CustomerGiftsService {
             reason: g.reason,
             amount: Number(g.rewardValue),
             balance,
+            usedIn: await lotUses(this.dataSource.manager, r.lotId),
             expiresAt: g.expiresAt,
           }),
         );
@@ -307,10 +309,26 @@ export class CustomerGiftsService {
       this.giftRows(this.dataSource.manager, companyId, customerId),
       this.promoRows(companyId, customerId),
     ]);
+    const m = this.dataSource.manager;
     const program = await this.bonus.program(companyId);
+    const [[customer], openOrders] = await Promise.all([
+      m.query<{ telegram_chat_id: string | null }[]>(
+        `SELECT telegram_chat_id FROM customers WHERE id = $1 AND company_id = $2`,
+        [customerId, companyId],
+      ),
+      program.enabled
+        ? openOrderBonusRoom(m, companyId, customerId, program.maxPayPercent)
+        : [],
+    ]);
     return {
       ...bonus,
       maxGiftPercent: program.maxPayPercent,
+      /** Xabar botga ham boradimi — oyna bo'lmagan narsani va'da qilmasin. */
+      hasTelegram: Boolean(customer?.telegram_chat_id),
+      /** Hozir berilgan bonus qachon yonadi. */
+      bonusUntil: bonusExpiresAt(new Date(), program.validMonths).toISOString(),
+      /** Yangi bonus darhol tushadigan ochiq buyurtmalar. */
+      openOrders,
       gifts,
       promos,
     };

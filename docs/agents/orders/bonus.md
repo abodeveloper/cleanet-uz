@@ -1,6 +1,6 @@
 # Customer bonus: balance, cashback, gifts
 
-Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusPage.tsx`, `frontend/src/pages/promotions/BonusRulesPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
+Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusPage.tsx`, `frontend/src/pages/promotions/BonusRulesPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/bonus/GiveGiftDialog.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
 Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`, `backend/src/modules/bonus/customer-qr.spec.ts`
 Last verified: 2026-12-24
 
@@ -135,6 +135,16 @@ damaged) and staff soften it with something for the NEXT order. Mockup approved
   (`expiry_notified_at`), both only 9:00–20:59 Tashkent (`BonusSweepService`).
   Cashback has NO own message — one «Keshbek» line in the «buyurtma yakunlandi»
   card (`cashbackPreview`, same formula as the sweep).
+- **One dialog, two doors** (owner 2026-12-24: «give a gift from the bonus page itself»).
+  `GiveGiftDialog` opens from the customer card (customer known) and from `BonusPage`
+  (`GiftCustomerPicker` first: it searches ALL customers, an unhappy one usually holds no
+  bonus). The button needs `customer_gift`; the page itself only `promotions_manage`.
+- The dialog opens with NO reason chosen. Rejected: a preset «Norozi bo'ldi» — a loyal
+  customer would get an apology by accident.
+- **The preview is the message** (`GiftPreview` mirrors `bonus-notices.ts`; change both). A
+  bonus goes to open orders at once, so the view carries `openOrders`
+  (`openOrderBonusRoom`), `bonusUntil` and `hasTelegram`; the notice names the order
+  (`lotUses`). Before that it said «Balans: 0, keyingi buyurtmada ishlatiladi».
 - Customer page «Sovg'alar» card: bonus balance, waiting discounts, and one history
   (bonus lots, spent bonus, closed gifts, promotions and referral rewards used).
 - No SMS yet: a gift SMS must go the promo path (Eskiz bans «bonus», «sovg'a»,
@@ -176,5 +186,8 @@ The owner asked for «a separate place for bonuses» and «a QR to show». Built
 - Driver scanning the QR at the door (not needed while the bonus applies by itself).
 
 - «Sovg'a SMS'lari» group on the promo SMS path (consent, promo tariff) — next PR.
+- A company whose customer bot was removed: a customer with an old chat id gets neither the
+  bot message nor the Kabinet row (`TelegramChannel` returns before the feed), yet
+  `hasTelegram` and `notified.telegram` say yes.
 - Giving a gift from a quality complaint or a loss case page.
 - Moving the referral reward from a discount promotion to a bonus lot.

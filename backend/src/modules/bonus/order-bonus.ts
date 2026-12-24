@@ -168,3 +168,69 @@ export async function applyBonusToOpenOrders(
     );
   }
 }
+
+/** Bitta lotdan buyurtmalarga ketgani — «bonus tushdi» xabari shuni aytadi. */
+export interface LotUse {
+  orderNumber: number;
+  amount: number;
+}
+
+export async function lotUses(
+  m: EntityManager,
+  lotId: string,
+): Promise<LotUse[]> {
+  const rows: { order_number: number; amount: string }[] = await m.query(
+    `SELECT o.order_number, SUM(r.amount) AS amount
+       FROM bonus_redemptions r JOIN orders o ON o.id = r.order_id
+      WHERE r.lot_id = $1
+      GROUP BY o.id, o.order_number, o.created_at
+      ORDER BY o.created_at`,
+    [lotId],
+  );
+  return rows.map((r) => ({
+    orderNumber: Number(r.order_number),
+    amount: Number(r.amount),
+  }));
+}
+
+/**
+ * Ochiq buyurtmalar yana qancha bonus ola oladi: yangi bonus DARHOL shularga
+ * tushadi (`applyBonusToOpenOrders` bilan bir tartib va formula). Xodim
+ * sovg'a berishdan OLDIN buni ko'rib tursin — ilgari oyna «balansga tushadi»
+ * derdi, pul esa ochiq buyurtmaga ketib qolardi.
+ */
+export async function openOrderBonusRoom(
+  m: EntityManager,
+  companyId: string,
+  customerId: string,
+  maxPayPercent: number,
+): Promise<LotUse[]> {
+  const rows: {
+    order_number: number;
+    total_amount: string;
+    bonus_amount: string;
+    paid_amount: string;
+  }[] = await m.query(
+    `SELECT order_number, total_amount, bonus_amount, paid_amount FROM orders
+      WHERE company_id = $1 AND customer_id = $2
+        AND status NOT IN ('completed', 'cancelled')
+        AND bonus_opt_out IS NOT TRUE
+      ORDER BY created_at`,
+    [companyId, customerId],
+  );
+  return rows
+    .map((o) => {
+      const held = Number(o.bonus_amount) || 0;
+      const most = redeemableBonus({
+        available: Infinity,
+        total: (Number(o.total_amount) || 0) + held,
+        paid: Number(o.paid_amount) || 0,
+        maxPayPercent,
+      });
+      return {
+        orderNumber: Number(o.order_number),
+        amount: Math.max(0, Math.floor(most - held)),
+      };
+    })
+    .filter((o) => o.amount > 0);
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { QrCode } from 'lucide-react';
+import { CalendarClock, QrCode, UserRound } from 'lucide-react';
+import { BonusTile } from '@/components/bonus/BonusTile';
 import { HintTooltip } from '@/components/common';
 import { CameraScanDialog } from '@/components/item-labels/CameraScanDialog';
 import { useHeaderScans } from '@/components/item-labels/use-header-scans';
@@ -96,29 +97,35 @@ export function CustomerQrFoundDialog({
               <DialogDescription>{formatPhoneDisplay(data.customer.phoneNumber)}</DialogDescription>
             </DialogHeader>
             <DialogBody className="space-y-4">
-              <div className="rounded-lg border p-3">
-                <p className="text-muted-foreground text-xs">{t(`${K}.balance`)}</p>
-                <p className="text-2xl font-semibold tabular-nums">
-                  {formatMoney(data.bonus?.available ?? 0)}
-                </p>
-                {data.bonus?.nextExpiry ? (
-                  <p className="text-xs text-amber-700 dark:text-amber-400">
-                    {t(`${K}.expires`, {
-                      amount: formatMoney(data.bonus.nextExpiry.amount),
-                      date: formatDate(data.bonus.nextExpiry.at),
-                    })}
-                  </p>
-                ) : null}
+              <div className="space-y-3 rounded-lg border p-3">
+                <div className="flex items-start gap-3">
+                  <BonusTile kind="cashback" />
+                  <div className="min-w-0">
+                    <p className="text-muted-foreground text-xs">{t(`${K}.balance`)}</p>
+                    <p className="text-2xl font-semibold tabular-nums">{formatMoney(data.bonus?.available ?? 0)}</p>
+                    {data.bonus?.nextExpiry ? (
+                      <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                        <CalendarClock className="size-3.5 shrink-0" aria-hidden />
+                        {t(`${K}.expires`, {
+                          amount: formatMoney(data.bonus.nextExpiry.amount),
+                          date: formatDate(data.bonus.nextExpiry.at),
+                        })}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
                 {data.gifts.map((g) => (
-                  <p key={g.id} className="pt-1 text-sm">
-                    {t(`${K}.gift`, {
-                      value:
-                        g.rewardType === 'percent' ? `${g.rewardValue}%` : formatMoney(g.rewardValue),
-                      date: formatDate(g.expiresAt),
-                    })}
-                  </p>
+                  <div key={g.id} className="flex items-center gap-3 border-t pt-3 text-sm">
+                    <BonusTile kind="discount" size="sm" />
+                    <p className="min-w-0">
+                      {t(`${K}.gift`, {
+                        value: g.rewardType === 'percent' ? `${g.rewardValue}%` : formatMoney(g.rewardValue),
+                        date: formatDate(g.expiresAt),
+                      })}
+                    </p>
+                  </div>
                 ))}
-                <p className="text-muted-foreground pt-1 text-xs">{t(`${K}.auto`)}</p>
+                <p className="text-muted-foreground text-xs">{t(`${K}.auto`)}</p>
               </div>
               <div>
                 <p className="pb-1 text-sm font-medium">{t(`${K}.orders`)}</p>
@@ -152,9 +159,13 @@ export function CustomerQrFoundDialog({
             </DialogBody>
             <DialogFooter>
               <Button variant="outline" onClick={onScanAgain}>
+                <QrCode className="size-4" />
                 {t(`${K}.again`)}
               </Button>
-              <Button onClick={() => go(`/customers/${data.customer.id}`)}>{t(`${K}.openCustomer`)}</Button>
+              <Button onClick={() => go(`/customers/${data.customer.id}`)}>
+                <UserRound className="size-4" />
+                {t(`${K}.openCustomer`)}
+              </Button>
             </DialogFooter>
           </>
         ) : null}
