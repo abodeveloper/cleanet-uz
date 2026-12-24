@@ -19,6 +19,18 @@ import type {
   AssistantNavLink,
   AssistantToolCall,
 } from './assistant-tool.types';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, IsNull } from 'typeorm';
+import { Announcement } from '../../../entities/announcement.entity';
+import type { PromoSmsCampaignStatus } from '../../../entities/promo-sms-campaign.entity';
+import { businessDateLabel } from '../../../common/utils/business-time.util';
+import { announcementStats } from '../../announcements/announcement-queries';
+import {
+  announcementPhase,
+  type AnnouncementPhase,
+} from '../../announcements/announcement-rules';
+import { PromoSmsService } from '../../promo-sms/promo-sms.service';
+import { stoppedPromoCheck } from '../../promotions/promo-code-state';
 import { orderNavLink } from './assistant-nav-links';
 import { resolveToolRange } from './assistant-period';
 
@@ -27,6 +39,8 @@ export const MARKETING_TOOL_NAMES = [
   'sms_account',
   'promotions_report',
   'complaints_open',
+  'sms_campaigns',
+  'announcements_report',
 ] as const satisfies readonly AssistantDataToolName[];
 export type MarketingToolName = (typeof MARKETING_TOOL_NAMES)[number];
 
@@ -58,6 +72,18 @@ const REASON_UZ: Record<string, string> = {
   price: 'narx qimmat',
   other: 'boshqa',
 };
+const CAMPAIGN_UZ: Record<PromoSmsCampaignStatus, string> = {
+  scheduled: 'rejada, hali jo‘natilmagan',
+  sending: 'jo‘natilyapti',
+  sent: 'jo‘natilgan',
+  cancelled: 'bekor qilingan',
+};
+const PHASE_UZ: Record<AnnouncementPhase, string> = {
+  draft: 'qoralama',
+  scheduled: 'hali boshlanmagan',
+  active: 'amalda',
+  ended: 'tugagan',
+};
 /** «Shikoyatlar» sahifasidagi «24 soatdan oshdi» chegarasi bilan bir xil. */
 const STALE_HOURS = 24;
 const MAX_ROWS = 8;
@@ -84,6 +110,8 @@ export class AssistantMarketingToolsService {
     private readonly bonus: BonusService,
     private readonly complaints: QualityComplaintsService,
     private readonly permissions: CompanyPermissionsService,
+    private readonly promoSms: PromoSmsService,
+    @InjectDataSource() private readonly db: DataSource,
   ) {}
 
   run(user: AuthUser, call: AssistantToolCall): Promise<ToolPayload> {
@@ -94,6 +122,10 @@ export class AssistantMarketingToolsService {
         return this.promotionsReport(user, call);
       case 'complaints_open':
         return this.complaintsOpen(call);
+      case 'sms_campaigns':
+        return this.smsCampaigns(user);
+      case 'announcements_report':
+        return this.announcementsReport(user);
     }
   }
 
@@ -118,6 +150,86 @@ export class AssistantMarketingToolsService {
         `- Bitta SMS taxminiy narxi: buyurtma xabari ${formatSom(money.serviceSmsPrice)}, reklama ${formatSom(money.promoSmsPrice)}.`,
         `- Reklama SMS’iga rozi mijozlar: ${sms.promoConsents} ta.`,
         `- To‘ldirish: «SMS → Hisob» sahifasida${money.topupAvailable ? '' : ' (hozir onlayn to‘ldirish yopiq)'}.`,
+      ].join('\n'),
+    };
+  }
+
+  /** «Reklama SMS» sahifasining o'z hisobi (`PromoSmsService.listCampaigns`). */
+  private async smsCampaigns(user: AuthUser): Promise<ToolPayload> {
+    const allowed = await this.permissions.can(
+      user.companyId!,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.PROMO_SMS_SEND,
+    );
+    if (!allowed) {
+      return {
+        summary:
+          'Bu xodimda reklama SMS bo‘limi huquqi yo‘q — rahbar «Sozlamalar → Ish qoidalari» da beradi. Raqam aytilmaydi.',
+      };
+    }
+    const all = await this.promoSms.listCampaigns(user.companyId!);
+    if (!all.length) {
+      return { summary: 'Reklama SMS hali bir marta ham jo‘natilmagan.' };
+    }
+    const day = (d: Date | string | null) =>
+      d ? businessDateLabel(new Date(d)) : 'sanasi yo‘q';
+    return {
+      summary: [
+        `Reklama SMS jo‘natmalari: ${all.length} ta. Oxirgilari:`,
+        ...all.slice(0, MAX_ROWS).map((c) => {
+          const head = `- ${day(c.startedAt ?? c.sendAt ?? c.createdAt)}, «${clean(c.text, 50)}»: ${CAMPAIGN_UZ[c.status]}`;
+          if (c.status === 'scheduled' || c.status === 'cancelled') return head;
+          return [
+            `${head}, mijozlar ${c.total} ta, jo‘natildi ${c.sent}, yetib bordi ${c.delivered}`,
+            c.cost != null ? `narxi ${formatSom(Number(c.cost))}` : '',
+            c.promo
+              ? `kod bilan ${c.promo.days} kun ichida ${c.promo.orders} ta buyurtma, yopilganlari tushumi ${formatSom(c.promo.revenue)}`
+              : 'matnda promokod yo‘q, shuning uchun qancha buyurtma olib kelgani sanalmaydi',
+          ]
+            .filter(Boolean)
+            .join(', ');
+        }),
+      ].join('\n'),
+    };
+  }
+
+  /** «E'lonlar» sahifasi bilan bitta hisob (`announcementStats`). */
+  private async announcementsReport(user: AuthUser): Promise<ToolPayload> {
+    const companyId = user.companyId!;
+    const [rows, items, stopped] = await Promise.all([
+      announcementStats(this.db, companyId),
+      this.db.getRepository(Announcement).find({
+        where: { companyId, articleId: IsNull() },
+        order: { startsAt: 'DESC', createdAt: 'DESC' },
+        take: MAX_ROWS,
+      }),
+      stoppedPromoCheck(this.db.manager, companyId),
+    ]);
+    if (!items.length) return { summary: 'E’lon hali qo‘yilmagan.' };
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return {
+      summary: [
+        `E’lonlar: ${rows.length} ta. Oxirgilari:`,
+        ...items.map((a) => {
+          const s = byId.get(a.id);
+          const phase = announcementPhase(a);
+          const live = phase === 'active' || phase === 'scheduled';
+          const state =
+            live && stopped(`${a.title} ${a.body}`)
+              ? 'kodi ishlamagani uchun mijozga ko‘rinmayapti'
+              : PHASE_UZ[phase];
+          const sent = Number(s?.sent ?? 0);
+          return [
+            `- «${clean(a.title, 50)}» (${state}, ${businessDateLabel(a.startsAt)}): ko‘rgan ${s?.views ?? 0}, tugmani bosgan ${s?.clicks ?? 0}, murojaat ${s?.requests ?? 0}, buyurtma ${s?.orders ?? 0}`,
+            Number(s?.later)
+              ? `keyin boshqa yo‘l bilan bog‘langan ${s!.later}`
+              : '',
+            sent ? `botda yetgan ${sent}` : '',
+          ]
+            .filter(Boolean)
+            .join(', ');
+        }),
       ].join('\n'),
     };
   }

@@ -91,7 +91,9 @@ export type AssistantDataToolName =
   | 'ready_orders'
   | 'workshop_now'
   | 'customer_bonus'
-  | 'staff_penalties';
+  | 'staff_penalties'
+  | 'sms_campaigns'
+  | 'announcements_report';
 
 export type AssistantToolParams = {
   period?: DateRangePeriod;

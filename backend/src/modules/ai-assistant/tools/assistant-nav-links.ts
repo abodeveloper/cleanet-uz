@@ -401,6 +401,8 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   ready_orders: ['/ready-orders'],
   workshop_now: ['/workshop/overview'],
   customer_bonus: ['/customers'],
+  sms_campaigns: ['/promo-sms'],
+  announcements_report: ['/announcements'],
   staff_penalties: ['/payroll/accounts'],
 };
 

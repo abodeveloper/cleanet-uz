@@ -50,6 +50,7 @@ import { AssistantExploreToolsService } from './tools/assistant-explore-tools.se
 import { AssistantMarketingToolsService } from './tools/assistant-marketing-tools.service';
 import { SmsModule } from '../sms/sms.module';
 import { SmsBalanceModule } from '../sms-balance/sms-balance.module';
+import { PromoSmsModule } from '../promo-sms/promo-sms.module';
 import { PromotionsModule } from '../promotions/promotions.module';
 import { BonusModule } from '../bonus/bonus.module';
 import { AssistantToolPlannerService } from './tools/assistant-tool-planner.service';
@@ -124,6 +125,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     SmsModule,
     SmsBalanceModule,
     PromotionsModule,
+    PromoSmsModule,
     BonusModule,
     // AI pul amallari: Click havolasi va mijoz botiga yuborish.
     CompanyClickModule,

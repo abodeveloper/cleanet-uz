@@ -15,12 +15,12 @@ import { Service } from '../../entities/service.entity';
 import { stoppedPromoCheck } from '../promotions/promo-code-state';
 import { assertBotPlan, companyBotReady } from './announcement-bot-plan';
 import { announcementUrlPrefix, saveAnnouncementPhoto } from './announcement-images';
+import { announcementStats, type AnnouncementStatsRow } from './announcement-queries';
 import {
   ANNOUNCEMENT_AUDIENCES,
   ANNOUNCEMENT_BODY_MAX,
   ANNOUNCEMENT_BUTTONS,
   ANNOUNCEMENT_KINDS,
-  ANNOUNCEMENT_REQUEST_DAYS,
   ANNOUNCEMENT_TITLE_MAX,
   type AnnouncementInput,
   announcementPhase,
@@ -36,19 +36,6 @@ export function audienceSql(audience: AnnouncementAudience): string {
   return 'TRUE';
 }
 
-type StatsRow = {
-  id: string;
-  views: string;
-  clicks: string;
-  requests: string;
-  orders: string;
-  later: string;
-  sent: string;
-  blocked: string;
-  failed: string;
-  pending: string;
-  opted_out: string;
-};
 
 /**
  * E'lonlar — rahbar yozadi, mijoz Kabinetda ko'radi, ixtiyoriy ravishda
@@ -267,7 +254,7 @@ export class AnnouncementsService {
     item.botStatus = 'scheduled';
   }
 
-  private view(a: Announcement, promoStopped: (text: string) => boolean, s?: StatsRow) {
+  private view(a: Announcement, promoStopped: (text: string) => boolean, s?: AnnouncementStatsRow) {
     const n = (v?: string) => Number(v ?? 0);
     const phase = announcementPhase(a);
     // Kodi ishlamaydigan e'lon mijozga ko'rinmaydi — rahbarda ham «Amalda» emas.
@@ -315,33 +302,8 @@ export class AnnouncementsService {
   }
 
   /** Ko'rdi, bosdi, murojaat (e'lon formasidan), buyurtma, keyin bog'langan (7 kun), botga yetkazish. */
-  private stats(companyId: string, id?: string): Promise<StatsRow[]> {
-    return this.db.query(
-      `SELECT a.id,
-         (SELECT COUNT(*) FROM announcement_views v WHERE v.announcement_id = a.id) AS views,
-         (SELECT COUNT(*) FROM announcement_views v WHERE v.announcement_id = a.id AND v.clicked_at IS NOT NULL) AS clicks,
-         (SELECT COUNT(*) FROM customer_order_requests r
-           WHERE r.announcement_id = a.id AND r.status NOT IN ('fake', 'merged')) AS requests,
-         (SELECT COUNT(*) FROM customer_order_requests r
-           WHERE r.announcement_id = a.id AND r.status = 'converted') AS orders,
-         (SELECT COUNT(DISTINCT v.customer_id) FROM announcement_views v
-            JOIN customer_order_requests r ON r.customer_id = v.customer_id AND r.company_id = v.company_id
-             AND r.created_at >= v.clicked_at
-             AND r.created_at < v.clicked_at + interval '${ANNOUNCEMENT_REQUEST_DAYS} days'
-             AND r.status NOT IN ('fake', 'merged') AND r.source <> 'outreach'
-             AND r.announcement_id IS DISTINCT FROM a.id
-           WHERE v.announcement_id = a.id AND v.clicked_at IS NOT NULL
-             AND NOT EXISTS (SELECT 1 FROM customer_order_requests x
-                              WHERE x.announcement_id = a.id AND x.customer_id = v.customer_id)) AS later,
-         (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.status = 'sent') AS sent,
-         (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.status = 'blocked') AS blocked,
-         (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.status = 'failed') AS failed,
-         (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.status = 'pending') AS pending,
-         (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.opted_out_at IS NOT NULL) AS opted_out
-       FROM announcements a
-      WHERE a.company_id = $1 AND a.article_id IS NULL ${id ? 'AND a.id = $2' : ''}`,
-      id ? [companyId, id] : [companyId],
-    );
+  private stats(companyId: string, id?: string): Promise<AnnouncementStatsRow[]> {
+    return announcementStats(this.db, companyId, id);
   }
 
   private async find(companyId: string, id: string, withService = false) {

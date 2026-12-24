@@ -17,6 +17,7 @@ const user = (role: UserRole): AuthUser => ({
 describe('AssistantMarketingToolsService', () => {
   const report = jest.fn();
   const can = jest.fn();
+  const listCampaigns = jest.fn();
   const complaints = { list: jest.fn(), counts: jest.fn(), stats: jest.fn() };
   const service = new AssistantMarketingToolsService(
     {
@@ -57,7 +58,79 @@ describe('AssistantMarketingToolsService', () => {
     } as never,
     complaints as never,
     { can } as never,
+    { listCampaigns } as never,
+    {
+      query: () =>
+        Promise.resolve([
+          {
+            id: 'e1',
+            views: '40',
+            clicks: '6',
+            requests: '2',
+            orders: '1',
+            later: '0',
+            sent: '30',
+          },
+        ]),
+      getRepository: () => ({
+        find: () =>
+          Promise.resolve([
+            {
+              id: 'e1',
+              title: 'Bayram ish kuni',
+              body: '',
+              status: 'published',
+              startsAt: new Date('2026-01-01'),
+              endsAt: null,
+            },
+          ]),
+      }),
+      manager: { query: () => Promise.resolve([]) },
+    } as never,
   );
+
+  it('reklama SMS: huquqsiz menejerga raqam berilmaydi', async () => {
+    can.mockResolvedValue(false);
+    const r = await service.run(user(UserRole.MANAGER), {
+      name: 'sms_campaigns',
+    });
+    expect(r.summary).toContain('huquqi yo‘q');
+    expect(listCampaigns).not.toHaveBeenCalled();
+  });
+
+  it('reklama SMS: kodsiz jo‘natmada buyurtma soni to‘qilmaydi', async () => {
+    can.mockResolvedValue(true);
+    const base = {
+      text: 'Chegirma',
+      status: 'sent',
+      total: 10,
+      sent: 9,
+      delivered: 8,
+      cost: '3700',
+      startedAt: new Date('2026-12-20T07:00:00Z'),
+    };
+    listCampaigns.mockResolvedValue([
+      { ...base, promo: { days: 14, orders: 3, revenue: 900000 } },
+      { ...base, promo: null },
+      { ...base, status: 'scheduled', promo: null },
+    ]);
+    const { summary } = await service.run(user(UserRole.COMPANY_ADMIN), {
+      name: 'sms_campaigns',
+    });
+    const [, withCode, noCode, planned] = summary.split('\n');
+    expect(withCode).toContain('3 ta buyurtma');
+    expect(noCode).toContain('promokod yo‘q');
+    expect(planned).not.toContain('yetib bordi');
+  });
+
+  it('e‘lon: ko‘rgan, bosgan va buyurtma', async () => {
+    const { summary } = await service.run(user(UserRole.COMPANY_ADMIN), {
+      name: 'announcements_report',
+    });
+    expect(summary).toContain('amalda');
+    expect(summary).toContain('ko‘rgan 40');
+    expect(summary).toContain('buyurtma 1');
+  });
 
   it('SMS hisobi: balans va tarifdagi qoldiq', async () => {
     const r = await service.run(user(UserRole.COMPANY_ADMIN), {
