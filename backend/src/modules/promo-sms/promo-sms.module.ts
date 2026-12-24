@@ -24,5 +24,7 @@ import { PromoSmsService } from './promo-sms.service';
   ],
   controllers: [PromoSmsController, EskizCallbackController],
   providers: [PromoSmsService, PromoSmsSenderService],
+  // AI yordamchi reklama natijasini shu servisdan o'qiydi.
+  exports: [PromoSmsService],
 })
 export class PromoSmsModule {}

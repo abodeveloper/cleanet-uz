@@ -118,6 +118,9 @@ screen services:
 - `promotions_report` — promotions and the bonus programme. The role list is who MAY be granted
   `promotions_manage`; the grant itself is checked in the executor, and revenue goes only to the
   owner and manager, as on the page.
+- `sms_campaigns` — promo SMS results from `PromoSmsService.listCampaigns` (right `PROMO_SMS_SEND`);
+  `announcements_report` — views, clicks, orders per announcement, owner only. Its numbers come from the
+  plain function `announcementStats`: importing the announcements module would close a cycle through the bot.
 - `complaints_open` — open complaints with owner and age, reasons for a period.
 
 Missed calls have no tool of their own: they are requests, so `order_requests_queue` says how many

@@ -607,6 +607,22 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   },
   {
+    name: 'sms_campaigns',
+    description:
+      'REKLAMA SMS jo‘natmalari natijasi: har jo‘natma nechta mijozga ketgan, yetib borgani, narxi va matndagi promokod ' +
+      'bilan nechta buyurtma kelgani. «Oxirgi SMS reklamam natija berdimi», «SMS nechta odamga bordi» savollariga. ' +
+      'SMS balansi va tekin SMS — sms_account; Instagram kabi reklama — ads_report.',
+    // Sozlanadigan huquq (`promo_sms_send`) executor'da tekshiriladi.
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  },
+  {
+    name: 'announcements_report',
+    description:
+      'E‘LONLAR natijasi: Kabinet va botdagi har e‘lonni nechta mijoz ko‘rgan, tugmasini bosgan, murojaat va buyurtma ' +
+      'qilgan, botda nechtasiga yetgan. «E‘lonimni nechta kishi ko‘rdi», «qaysi e‘lon buyurtma olib keldi» savollariga.',
+    allowedRoles: [UserRole.COMPANY_ADMIN],
+  },
+  {
     name: 'complaints_open',
     description:
       'SHIKOYATLAR: hal qilinmaganlari (buyurtma, mijoz, sabab, mas’ul, qachondan beri) va davr sabablari. ' +

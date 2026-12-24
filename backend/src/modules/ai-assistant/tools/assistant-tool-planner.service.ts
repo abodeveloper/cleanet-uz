@@ -310,6 +310,11 @@ ${message.trim()}
         ['day_plan'],
       ],
       [/kassa\S*.{0,20}(yopil|yopdi)|kassada farq/, ['cash_day']],
+      [
+        /(sms|смс)\S*.{0,25}(natija|reklama|jonat|olib kel)|reklama sms/,
+        ['sms_campaigns'],
+      ],
+      [/elon/, ['announcements_report']],
       [/reklama/, ['ads_report']],
       [
         /(tasdiq|qaror|ruxsat)\S*.{0,20}(kut|kerak|bormi)|mendan nima|tasdiqlashim/,

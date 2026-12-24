@@ -69,6 +69,8 @@ const TOOL_AREA: Record<string, DataArea> = {
   calls_report: 'customers',
   ads_report: 'customers',
   customer_bonus: 'customers',
+  sms_campaigns: 'customers',
+  announcements_report: 'customers',
   sms_account: 'customers',
 
   finance_summary: 'money',
