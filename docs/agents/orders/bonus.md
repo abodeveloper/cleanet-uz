@@ -1,6 +1,6 @@
 # Customer bonus: balance, cashback, gifts
 
-Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusProgramPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
+Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusPage.tsx`, `frontend/src/pages/promotions/BonusRulesPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
 Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`, `backend/src/modules/bonus/customer-qr.spec.ts`
 Last verified: 2026-12-24
 
@@ -44,6 +44,22 @@ promo plan in [promotions.md](promotions.md). Owner approved the mockup 2026-12-
   becomes a monthly gift.
 - Only the owner changes the program and grants a bonus by hand (`@Roles` on
   `BonusController`): a bonus equals company money.
+
+## Staff page (owner picked variant A «Katta balans», 2026-12-24)
+
+The owner could not find the bonus page (it opened from a small button inside «Aksiyalar»),
+so the menu got an expandable «Aksiya va bonus» with two pages, like «SMS».
+- `BonusPage` (`/promotions/bonus`), top to bottom: the outstanding sum with what expires in
+  `BONUS_EXPIRING_DAYS`; this month (given by source, used, burned); the rules in one line;
+  who holds how much (`BonusListsService.customers`); gifts staff gave
+  (`BonusListsService.gifts`), which before could be seen only one customer at a time.
+- «Used» counts orders completed this month AND orders still open: an open order has already
+  taken the bonus out of the balance (`BonusService.summary`).
+- Settings live on their own page, `BonusRulesPage` (`/promotions/bonus/rules`, owner only),
+  opened by «O'zgartirish» in the rules card.
+- Everything reads with `PROMOTIONS_MANAGE`. A gift's state is one rule for this page and the
+  customer card (`giftStatus`).
+- Rejected: a card per rule (very long on a phone) and tabs (settings and gifts out of sight).
 
 ## Model
 

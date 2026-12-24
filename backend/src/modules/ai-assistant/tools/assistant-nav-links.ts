@@ -245,6 +245,7 @@ const PAGES: PageDef[] = [
   // Sozlanadigan huquq (`promotions_manage`, default faqat rahbar) — rol
   // ro'yxati huquq BERILISHI mumkin bo'lganlar; sahifaning o'zi tekshiradi.
   { href: '/promotions', label: 'Aksiyalar', roles: ADMIN_OP },
+  { href: '/promotions/bonus', label: 'Bonus', roles: ADMIN_OP },
   {
     href: '/reports/finance',
     label: 'Foyda va zarar',

@@ -50,6 +50,21 @@ export interface CustomerBonusView extends BonusBalance {
   spent: BonusSpentRow[];
 }
 
+/** «Yaqinda muddati tugaydi» — shuncha kun ichida. */
+export const BONUS_EXPIRING_DAYS = 30;
+
+export interface BonusSummary {
+  outstanding: number;
+  customers: number;
+  grantedThisMonth: number;
+  /** Shu oy berilgani manba bo'yicha (berilmagani yo'q). */
+  grantedByKind: Partial<Record<BonusKind, number>>;
+  spentThisMonth: { amount: number; orders: number };
+  burnedThisMonth: number;
+  /** `BONUS_EXPIRING_DAYS` kun ichida yonadigani. */
+  expiringSoon: { amount: number; customers: number };
+}
+
 /**
  * Bonus lotlari (`docs/agents/orders/bonus.md`). Kassaga TEGMAYDI: lot —
  * va'da, pul emas; `ledger_entries` ga hech narsa yozilmaydi.
@@ -327,29 +342,74 @@ export class BonusService {
     return row?.birthDate ?? null;
   }
 
-  /** «Mijozlardagi bonus» — kompaniyaning va'dasi; rahbar ko'rib turadi. */
-  async summary(now = new Date()) {
+  /**
+   * «Bonus» sahifasi: mijozlardagi bonus (kompaniyaning va'dasi), bu oy
+   * berilgani, ishlatilgani, yongani va 30 kunda yonadigani.
+   *
+   * «Ishlatildi» — bu oy yakunlangan VA hali ochiq buyurtmalardagi bonus:
+   * ochiq buyurtma olgani balansdan allaqachon chiqqan, sanalmasa pul
+   * qayerdaligi bilinmasdi.
+   */
+  async summary(now = new Date()): Promise<BonusSummary> {
     const companyId = this.tenantService.requireCompanyId();
     // Oy boshi — Toshkent vaqti bilan (UTC+5).
     const local = new Date(now.getTime() + 5 * 3600_000);
     const monthStart = new Date(
       Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - 5 * 3600_000,
     );
-    const [row]: {
-      outstanding: string;
-      customers: string;
-      granted_month: string;
-    }[] = await this.lotRepo.query(
-      `SELECT COALESCE(SUM(remaining) FILTER (WHERE expires_at > $2), 0) AS outstanding,
-              COUNT(DISTINCT customer_id) FILTER (WHERE expires_at > $2 AND remaining > 0) AS customers,
-              COALESCE(SUM(amount) FILTER (WHERE created_at >= $3), 0) AS granted_month
-         FROM bonus_lots WHERE company_id = $1`,
-      [companyId, now, monthStart],
-    );
+    const soon = new Date(now.getTime() + BONUS_EXPIRING_DAYS * 86_400_000);
+    const [[row], kinds, [spent]] = await Promise.all([
+      this.lotRepo.query<
+        {
+          outstanding: string;
+          customers: string;
+          burned: string;
+          expiring: string;
+          expiring_customers: string;
+        }[]
+      >(
+        `SELECT COALESCE(SUM(remaining) FILTER (WHERE expires_at > $2), 0) AS outstanding,
+                COUNT(DISTINCT customer_id) FILTER (WHERE expires_at > $2 AND remaining > 0) AS customers,
+                COALESCE(SUM(remaining) FILTER (WHERE expires_at > $3 AND expires_at <= $2), 0) AS burned,
+                COALESCE(SUM(remaining) FILTER (WHERE expires_at > $2 AND expires_at <= $4), 0) AS expiring,
+                COUNT(DISTINCT customer_id) FILTER (
+                  WHERE expires_at > $2 AND expires_at <= $4 AND remaining > 0) AS expiring_customers
+           FROM bonus_lots WHERE company_id = $1`,
+        [companyId, now, monthStart, soon],
+      ),
+      this.lotRepo.query<{ kind: BonusKind; amount: string }[]>(
+        `SELECT kind, SUM(amount) AS amount FROM bonus_lots
+          WHERE company_id = $1
+            -- created_at mintaqasiz ustun: solishtirish baza vaqtida bo'lsin.
+            AND created_at::timestamptz >= $2::timestamptz
+            AND created_at::timestamptz <= $3::timestamptz
+          GROUP BY kind`,
+        [companyId, monthStart, now],
+      ),
+      this.lotRepo.query<{ amount: string; orders: string }[]>(
+        `SELECT COALESCE(SUM(r.amount), 0) AS amount, COUNT(DISTINCT o.id) AS orders
+           FROM bonus_redemptions r JOIN orders o ON o.id = r.order_id
+          WHERE r.company_id = $1 AND o.status <> 'cancelled'
+            AND (o.status <> 'completed' OR o.completed_at >= $2)`,
+        [companyId, monthStart],
+      ),
+    ]);
+    const granted: Partial<Record<BonusKind, number>> = {};
+    for (const k of kinds) granted[k.kind] = Number(k.amount);
     return {
       outstanding: Number(row?.outstanding ?? 0),
       customers: Number(row?.customers ?? 0),
-      grantedThisMonth: Number(row?.granted_month ?? 0),
+      grantedThisMonth: Object.values(granted).reduce((s, v) => s + v, 0),
+      grantedByKind: granted,
+      spentThisMonth: {
+        amount: Number(spent?.amount ?? 0),
+        orders: Number(spent?.orders ?? 0),
+      },
+      burnedThisMonth: Number(row?.burned ?? 0),
+      expiringSoon: {
+        amount: Number(row?.expiring ?? 0),
+        customers: Number(row?.expiring_customers ?? 0),
+      },
     };
   }
 

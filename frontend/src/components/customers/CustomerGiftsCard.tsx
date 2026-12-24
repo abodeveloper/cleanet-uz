@@ -23,6 +23,7 @@ import { appToast } from '@/lib/app-toast';
 import { formatMoney } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
+  giftTitle,
   useCustomerBonus,
   useGiveGift,
   useRevokeGift,
@@ -121,7 +122,7 @@ export function CustomerGiftsCard({
                 <RowIcon icon={TicketPercent} tone="green" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">
-                    {giftTitle(t, g)}
+                    {giftTitle(g, t, formatMoney)}
                     <ReasonTag reason={g.reason} />
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -225,13 +226,6 @@ type HistoryRow = {
 
 type TFn = ReturnType<typeof useTranslation>['t'];
 
-function giftTitle(t: TFn, g: Pick<CustomerGiftRow, 'kind' | 'rewardType' | 'rewardValue'>): string {
-  if (g.kind === 'bonus') return t(`${K}.bonusRow`, { value: formatMoney(g.rewardValue) });
-  return g.rewardType === 'percent'
-    ? t(`${K}.discountPercent`, { value: g.rewardValue })
-    : t(`${K}.discountAmount`, { value: formatMoney(g.rewardValue) });
-}
-
 /**
  * Tarix: tushgan bonus, ishlatilgan bonus, yopilgan sovg'alar, aksiyalar —
  * bitta ro'yxat. Xodim bergan bonus lot sifatida ham bor — ikki marta
@@ -269,7 +263,7 @@ function historyRows(d: CustomerBonus, t: TFn, formatDate: (v: string) => string
         at: g.createdAt,
         icon: g.kind === 'bonus' ? HandCoins : TicketPercent,
         tone: 'green' as const,
-        title: giftTitle(t, g),
+        title: giftTitle(g, t, formatMoney),
         reason: g.reason,
         sub: joinSentences([
           [g.givenByName, formatDate(g.createdAt)].filter(Boolean).join(', '),
@@ -418,7 +412,7 @@ function GiveGiftDialog({
   const percentChips = [10, 20, maxPercent].filter((v, i, a) => v <= maxPercent && a.indexOf(v) === i);
   const num = Math.round(Number(value) || 0);
   const isPercent = kind === 'discount' && rewardType === 'percent';
-  const valueText = isPercent ? `${num}%` : `${formatMoney(num)} ${t('bonus.som')}`;
+  const valueText = isPercent ? `${num}%` : formatMoney(num);
   const apology = reason === 'unhappy' || reason === 'late' || reason === 'damaged';
 
   const submit = () => {
@@ -473,7 +467,7 @@ function GiveGiftDialog({
                   <option value="">{t(`${K}.dialog.noOrder`)}</option>
                   {(orders.data ?? []).map((o) => (
                     <option key={o.id} value={o.id}>
-                      № {o.orderNumber}, {formatDate(o.createdAt)}, {formatMoney(Number(o.totalAmount))} {t('bonus.som')}
+                      № {o.orderNumber}, {formatDate(o.createdAt)}, {formatMoney(Number(o.totalAmount))}
                     </option>
                   ))}
                 </select>
@@ -611,7 +605,7 @@ function GiveGiftDialog({
                   ) : (
                     <>
                       <PreviewFact label={t(`${K}.preview.bonus`)} value={valueText} />
-                      <PreviewFact label={t(`${K}.preview.balance`)} value={`${formatMoney(data.available + num)} ${t('bonus.som')}`} />
+                      <PreviewFact label={t(`${K}.preview.balance`)} value={formatMoney(data.available + num)} />
                       <p className="mt-2">{t(`${K}.preview.bonusAuto`)}</p>
                     </>
                   )}

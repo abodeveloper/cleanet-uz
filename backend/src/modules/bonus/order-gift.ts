@@ -17,6 +17,37 @@ export const GIFT_USED_SQL = `EXISTS (
      AND o.status <> 'cancelled'
      AND NOT (o.status = 'completed' AND NOT op.wins))`;
 
+/** Sovg'a hozir turgan (yoki ishlatilgan) buyurtma — `gu`; `GIFT_USED_SQL` bilan bir shart. */
+export const GIFT_USE_SQL = `LEFT JOIN LATERAL (
+  SELECT o.status, o.order_number FROM order_promotions op
+    JOIN orders o ON o.id = op.order_id
+   WHERE op.gift_id = g.id AND op.removed_at IS NULL
+     AND o.status <> 'cancelled'
+     AND NOT (o.status = 'completed' AND NOT op.wins)
+   ORDER BY op.created_at DESC LIMIT 1
+) gu ON true`;
+
+export type GiftStatus =
+  'waiting' | 'in_order' | 'used' | 'expired' | 'revoked' | 'bonus';
+
+/** Holat — mijoz kartasida ham, «Bonus» sahifasida ham bir xil. */
+export function giftStatus(
+  r: {
+    kind: string;
+    revoked_at: Date | null;
+    use_status: string | null;
+    expires_at: Date;
+  },
+  now: Date,
+): GiftStatus {
+  if (r.kind === 'bonus') return 'bonus';
+  if (r.revoked_at) return 'revoked';
+  if (r.use_status) return r.use_status === 'completed' ? 'used' : 'in_order';
+  return new Date(r.expires_at).getTime() <= now.getTime()
+    ? 'expired'
+    : 'waiting';
+}
+
 /** Mijozning hali ishlatilmagan, muddati o'tmagan chegirma sovg'alari (tez tugaydigani birinchi). */
 export async function availableGifts(
   m: EntityManager,

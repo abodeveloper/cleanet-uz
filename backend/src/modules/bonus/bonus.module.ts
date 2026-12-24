@@ -6,6 +6,7 @@ import { BonusRedemption } from '../../entities/bonus-redemption.entity';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { BonusController } from './bonus.controller';
+import { BonusListsService } from './bonus-lists.service';
 import { BonusService } from './bonus.service';
 import { CustomerGiftsService } from './customer-gifts.service';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -25,7 +26,12 @@ import { BonusSweepService } from './bonus-sweep.service';
     NotificationsModule,
   ],
   controllers: [BonusController],
-  providers: [BonusService, BonusSweepService, CustomerGiftsService],
+  providers: [
+    BonusService,
+    BonusListsService,
+    BonusSweepService,
+    CustomerGiftsService,
+  ],
   exports: [BonusService],
 })
 export class BonusModule {}

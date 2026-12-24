@@ -114,8 +114,8 @@ minimum on each half.
 Replaces the 2026-12-03 row list. The owner asked for a nicer page and a check of the
 mechanism. `PromotionsPage`, top to bottom:
 - One card of `FactColumn`s: orders this month (new customers), discount given (revenue only
-  when the server sends it), the bonus program with «Ochish». `FactColumn` is shared with
-  «SMS → Xabarnomalar».
+  when the server sends it). The bonus column moved to its own page on 2026-12-24
+  ([bonus.md](bonus.md)); the menu item is now «Aksiya va bonus» with both pages inside.
 - «Ishlayotgan va rejadagi»: a coupon card per promotion (`PromotionCard`): name and code,
   the discount in large type, its conditions, dates, this month's result, the limit bar.
   `sortLivePromotions`: the ones that need work first, not started last.

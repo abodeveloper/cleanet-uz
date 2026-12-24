@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Cake, Gift } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Cake, Gift, Settings2 } from 'lucide-react';
 import { ConfirmDialog, LoadingState, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,13 +22,14 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { LoadFailed } from './LoadFailed';
 
+const BONUS_PATH = '/promotions/bonus';
+
 /**
- * «Bonus dasturi» (rahbar maketni 2026-12-03 tasdiqladi; qoida —
- * `docs/agents/orders/bonus.md`). Yuqorida — mijozlarda turgan va'da
- * (kompaniya qarzi kabi), pastda uchta qoida va sovg'alar. O'zgartirish faqat
- * rahbarga (server ham `@Roles` bilan tekshiradi).
+ * «Bonus qoidalari» — «Bonus» sahifasidagi «O'zgartirish» (rahbar 2026-12-24:
+ * natija va sozlama alohida). Keshbek, chegara, muddat va sovg'alar.
+ * O'zgartirish faqat rahbarga (server ham `@Roles` bilan tekshiradi).
  */
-export function BonusProgramPage() {
+export function BonusRulesPage() {
   const { t } = useTranslation();
   const program = useBonusProgram();
   if (program.isLoading) return <LoadingState />;
@@ -41,17 +43,18 @@ export function BonusProgramPage() {
       />
     );
   }
-  return <BonusProgramForm initial={program.data} />;
+  return <BonusRulesForm initial={program.data} />;
 }
 
 const toDraft = ({ enabledAt: _at, cashbackSince: _since, ...rest }: BonusProgram): Draft => rest;
 
-function BonusProgramForm({ initial }: { initial: BonusProgram }) {
+function BonusRulesForm({ initial }: { initial: BonusProgram }) {
   const { t } = useTranslation();
   const isOwner = useAuthStore((s) => s.user?.role) === 'company_admin';
   const summary = useBonusSummary();
   const save = useUpdateBonusProgram();
-  const [saved, setSaved] = useState<Draft>(() => toDraft(initial));
+  const navigate = useNavigate();
+  const [saved] = useState<Draft>(() => toDraft(initial));
   const [draft, setDraft] = useState<Draft>(saved);
 
   const k = 'bonus.program';
@@ -69,39 +72,20 @@ function BonusProgramForm({ initial }: { initial: BonusProgram }) {
 
   const submit = () =>
     save.mutate(draft, {
-      onSuccess: (p) => {
-        setSaved(toDraft(p));
-        setDraft(toDraft(p));
-        setTurningOff(false);
+      onSuccess: () => {
         appToast.success(`${k}.saved`);
+        navigate(BONUS_PATH);
       },
     });
 
   return (
     <div className="space-y-5">
       <PageHeader
-        icon={Gift}
-        back={{ to: '/promotions', label: t('promotions.title') }}
-        title={t(`${k}.title`)}
+        icon={Settings2}
+        back={{ to: BONUS_PATH, label: t('bonus.page.title') }}
+        title={t(`${k}.rulesTitle`)}
         description={t(`${k}.description`)}
       />
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-lg bg-amber-100 p-4 dark:bg-amber-500/15">
-          <p className="text-sm text-amber-800 dark:text-amber-300">{t(`${k}.outstanding`)}</p>
-          <p className="mt-0.5 text-2xl font-semibold tabular-nums text-amber-900 dark:text-amber-200">
-            {formatMoney(summary.data?.outstanding ?? 0)}
-          </p>
-          <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
-            {t(`${k}.outstandingHint`, { count: summary.data?.customers ?? 0 })}
-          </p>
-        </div>
-        <div className="rounded-lg bg-muted p-4">
-          <p className="text-sm text-muted-foreground">{t(`${k}.grantedMonth`)}</p>
-          <p className="mt-0.5 text-2xl font-semibold tabular-nums">{formatMoney(summary.data?.grantedThisMonth ?? 0)}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t(`${k}.grantedMonthHint`)}</p>
-        </div>
-      </div>
 
       <Card className="divide-y divide-border overflow-hidden p-0">
         <div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">

@@ -16,8 +16,11 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { SearchPaginationQueryDto } from '../../common/dto/search-query.dto';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { BonusListsService } from './bonus-lists.service';
 import { BonusService } from './bonus.service';
 import { CustomerGiftsService } from './customer-gifts.service';
 import {
@@ -42,6 +45,7 @@ export class BonusController {
   constructor(
     private readonly bonus: BonusService,
     private readonly gifts: CustomerGiftsService,
+    private readonly lists: BonusListsService,
   ) {}
 
   @Get('program')
@@ -60,9 +64,23 @@ export class BonusController {
 
   @Get('summary')
   @RequiresAction(COMPANY_ACTIONS.PROMOTIONS_MANAGE)
-  @ApiOperation({ summary: 'Mijozlardagi bonus jami' })
+  @ApiOperation({ summary: 'Mijozlardagi bonus va shu oy hisobi' })
   summary() {
     return this.bonus.summary();
+  }
+
+  @Get('customers')
+  @RequiresAction(COMPANY_ACTIONS.PROMOTIONS_MANAGE)
+  @ApiOperation({ summary: 'Kimda qancha bonus bor' })
+  customers(@Query() query: SearchPaginationQueryDto) {
+    return this.lists.customers(query);
+  }
+
+  @Get('gifts')
+  @RequiresAction(COMPANY_ACTIONS.PROMOTIONS_MANAGE)
+  @ApiOperation({ summary: 'Xodimlar bergan sovg‘alar' })
+  givenGifts(@Query() query: PaginationQueryDto) {
+    return this.lists.gifts(query);
   }
 
   /**
