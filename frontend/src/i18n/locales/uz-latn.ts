@@ -16267,6 +16267,12 @@ export const uzLatn = {
         label: "SMS’dagi nom",
         hint: "Har matn shu nom bilan boshlanadi",
         edit: "O‘zgartirish",
+        dialogHint: "SMS shu nom bilan boshlanadi: xabarnomalar ham, buyurtma SMS’lari ham.",
+        rule: "{{max}} belgigacha, lotin harflari va raqam. Bo‘sh qolsa, korxona nomi ishlatiladi.",
+        previewTail: "gilam yuvishga 20% chegirma…",
+        recheck: "{{count}} ta matnni Eskiz tekshiruviga qaytadan yuborish kerak bo‘ladi, chunki u matnni nomi bilan birga tasdiqlaydi.",
+        saved: "SMS’dagi nom saqlandi",
+        loadFailed: "Ma’lumotni yuklab bo‘lmadi. Oynani yopib, qayta oching.",
       },
       balanceLink: "To‘ldirish va tarix",
     },
@@ -16304,10 +16310,10 @@ export const uzLatn = {
       customHint: '{{min}} dan {{max}} kungacha yozing.',
     },
     check: {
-      footer: 'Tekshiruv reklama qonuni va Eskiz shartnomasi bo‘yicha — Eskiz o‘z qoidalarini ochiq e’lon qilmagan. Batafsil:',
+      footer: 'Tekshiruv reklama qonuni va Eskiz shartnomasiga asoslangan.',
       latin: {
         ok: 'Lotin harflari',
-        warn: 'Kirill harfi bor — SMS narxi taxminan ikki baravar oshadi',
+        warn: '«{{word}}» belgisi bor: kirill harfi va emoji SMS narxini taxminan ikki baravar oshiradi',
       },
       parts: {
         ok: '{{parts}} SMS',
@@ -16315,7 +16321,7 @@ export const uzLatn = {
       },
       deadline: {
         ok: 'Muddat ko‘rsatilgan',
-        warn: 'Muddat yo‘q — «15-dekabrgacha» kabi yozing',
+        warn: 'Chegirma qachongacha? «15-dekabrgacha» kabi yozing',
       },
       phone: {
         ok: 'Aloqa telefoni bor',
@@ -16458,7 +16464,7 @@ export const uzLatn = {
       add: 'Matn qo‘shish',
       editTitle: 'Matnni tuzatish',
       newHint: 'Eskiz har reklama matnini tekshiradi — odatda bir necha soat. Tasdiqlangan matnni istalgancha qayta yuborish mumkin.',
-      dialogHint: 'Matn Eskiz moderatsiyasiga AYNAN shu ko‘rinishda ketadi va mijozga ham shunday boradi. Foiz yoki sana o‘zgarsa — yangi matn qo‘shing.',
+      dialogHint: 'Eskiz bu matnni bir marta tekshiradi. Tasdiqlangach mijozga aynan shunday boradi.',
       size: '{{chars}} belgi, {{parts}} SMS',
       missingShort: 'Eskiz kabinetidan o‘chirilgan',
       staleShort: 'SMS’dagi nom o‘zgardi',
@@ -16468,9 +16474,7 @@ export const uzLatn = {
         date: 'Sana',
         actions: 'Amallar',
       },
-      noPhone: 'Mijozlar uchun telefon kiritilmagan — namunalar raqamsiz. «Sozlamalar → Korxona» da kiriting.',
       examples: 'Namunadan boshlash',
-      prefixLine: "Korxona nomi «{{name}}» matnda bo‘lmasa, boshiga qo‘shiladi",
       countLine: '{{chars}} belgi, {{parts}} SMS',
       example: {
         discount: 'Chegirma',
@@ -16480,6 +16484,10 @@ export const uzLatn = {
         holiday: 'Bayram oldidan',
         comeback: 'Qaytgan mijozlarga',
       },
+      preview: 'Mijozga shunday boradi',
+      restore: 'Yozgan matnimni qaytarish',
+      phoneAdd: 'Raqamni qo‘shish',
+      phoneSettings: 'Raqamni sozlamalarda kiritish',
     },
     steps: {
       promoLinked: 'Matnda {{code}} kodi bor — «{{name}}». Shu jo‘natmadan keyin {{days}} kun ichida kodni ishlatganlar «Aksiyalar» natijasida «SMS’dan keyin» bo‘lib ko‘rinadi.',
@@ -16604,7 +16612,7 @@ export const uzLatn = {
     },
     placeholder: 'Masalan: Bu hafta gilam yuvishga 20% chegirma. Kabinetdan buyurtma bering',
     submit: 'Moderatsiyaga yuborish',
-    localOnly: 'Moderatsiyaga faqat ishchi serverdan yuboriladi.',
+    localOnly: 'Bu sinov nusxasi: matn saqlanadi, Eskiz tekshiruviga esa faqat saytdan yuboriladi.',
     send: {
       now: 'Hozir',
       later: 'Boshqa vaqtda',
@@ -16926,6 +16934,7 @@ export const uzLatn = {
       switchLabel: 'Mijozlarga SMS yuborish',
       audienceHint: 'Telegramdagi mijoz xabarni botda allaqachon oladi.',
       nameTitle: 'SMS’dagi nom',
+      nameInvalid: '2 dan {{max}} belgigacha: faqat lotin harflari, raqam va bo‘shliq',
       nameHint: 'SMS shu nom bilan boshlanadi. {{max}} belgigacha, lotin harflari va raqam. Bo‘sh qolsa — korxona nomi (uzuni qisqartiriladi).',
       namePreviewTail: '#12434 buyurtmangiz tayyor…',
       audienceTitle: 'Kimga SMS ketadi',

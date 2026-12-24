@@ -8,10 +8,11 @@ import { formatMoney, formatNumber } from '@/lib/number-format';
 import { AutoMessagesTable, type AutoMessage } from './AutoMessagesTable';
 import { MESSAGE_STAGES, messageRoute, NAMED_MESSAGES, type MessageStageKey } from './auto-messages';
 import { KabinetLinkRow } from './KabinetLinkRow';
+import { smsNameOk } from './sms-name';
+import { SmsNameField } from './SmsNameField';
 import { ChoiceRow, InfoCallout, LoadingState, StatusTile, UnsavedChangesBar, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import {
   useCustomerSms,
@@ -226,19 +227,14 @@ export function CustomerMessagesTab() {
               title={t('notificationSettings.customerSms.nameTitle')}
               hint={t('notificationSettings.customerSms.nameHint', { max: data.smsNameMax ?? 24 })}
             >
-              <Input
+              <SmsNameField
                 value={smsName}
-                maxLength={data.smsNameMax ?? 24}
-                placeholder={data.companyName ?? ''}
-                aria-label={t('notificationSettings.customerSms.nameTitle')}
-                onChange={(e) => setSmsName(e.target.value)}
+                onChange={setSmsName}
+                max={data.smsNameMax}
+                fallback={(data.companyName ?? data.smsNameShown ?? '').slice(0, data.smsNameMax ?? 24).trim()}
+                previewTail={t('notificationSettings.customerSms.namePreviewTail')}
+                invalid={!smsNameOk(smsName, data.smsNameMax)}
               />
-              <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
-                <span className="font-semibold">
-                  {(smsName.trim() || data.smsNameShown || '').slice(0, data.smsNameMax ?? 24)}:
-                </span>{' '}
-                <span className="text-muted-foreground">{t('notificationSettings.customerSms.namePreviewTail')}</span>
-              </p>
             </Section>
           ) : null}
         </div>

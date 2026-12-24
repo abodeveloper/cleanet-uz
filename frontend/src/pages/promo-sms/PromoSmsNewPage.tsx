@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { PromoSmsLimitsPopover } from './PromoSmsLimits';
 import { AudiencePeopleSheet } from './AudiencePeopleSheet';
 import { PromoSmsSubHeader } from './promo-sms-parts';
-import { TemplateDialog } from './PromoSmsTemplatesTab';
+import { TemplateDialog } from './TemplateDialog';
 import { SmsBalanceActions } from '@/components/notifications/SmsBalanceActions';
 import { tashkentDateKey, tashkentIso } from '@/modules/announcements';
 import {

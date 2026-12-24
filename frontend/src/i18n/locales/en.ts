@@ -16199,6 +16199,12 @@ export const en: TranslationSchema = {
         label: "Name in SMS",
         hint: "Every text starts with this name",
         edit: "Change",
+        dialogHint: "Campaigns and order SMS both start with this name.",
+        rule: "Up to {{max}} characters, Latin letters and digits. If empty, the company name is used.",
+        previewTail: "20% off carpet cleaning…",
+        recheck: "{{count}} text(s) will need to go through Eskiz review again, because it approves the text together with the name.",
+        saved: "SMS name saved",
+        loadFailed: "Couldn’t load the data. Close this window and open it again.",
       },
       balanceLink: "Top-up and history",
     },
@@ -16236,10 +16242,10 @@ export const en: TranslationSchema = {
       customHint: 'Enter {{min}} to {{max}} days.',
     },
     check: {
-      footer: 'Checked against the advertising law and the Eskiz contract — Eskiz does not publish its rules. Details:',
+      footer: 'Checks are based on the advertising law and the Eskiz contract.',
       latin: {
         ok: 'Latin letters',
-        warn: 'Has Cyrillic — the SMS costs about twice as much',
+        warn: 'Contains “{{word}}”: Cyrillic letters and emoji roughly double the SMS price',
       },
       parts: {
         ok: '{{parts}} SMS',
@@ -16247,7 +16253,7 @@ export const en: TranslationSchema = {
       },
       deadline: {
         ok: 'Deadline given',
-        warn: 'No deadline — write e.g. «until 15 December»',
+        warn: 'When does the offer end? Write it like «15-dekabrgacha»',
       },
       phone: {
         ok: 'Contact phone included',
@@ -16390,7 +16396,7 @@ export const en: TranslationSchema = {
       add: 'Add text',
       editTitle: 'Fix text',
       newHint: 'Eskiz checks every promo text — usually a few hours. An approved text can be sent as many times as you like.',
-      dialogHint: 'The text goes to Eskiz moderation EXACTLY like this and reaches the customer the same way. If the percent or date changes, add a new text.',
+      dialogHint: 'Eskiz reviews this text once. After approval customers get it exactly as written.',
       size: '{{chars}} chars, {{parts}} SMS',
       missingShort: 'Deleted from the Eskiz account',
       staleShort: 'The SMS name changed',
@@ -16400,9 +16406,7 @@ export const en: TranslationSchema = {
         date: 'Date',
         actions: 'Actions',
       },
-      noPhone: 'No customer phone set — examples go without a number. Add it in «Settings → Company».',
       examples: 'Start from an example',
-      prefixLine: "If the text doesn't name «{{name}}», it is added at the start",
       countLine: '{{chars}} chars, {{parts}} SMS',
       example: {
         discount: 'Discount',
@@ -16412,6 +16416,10 @@ export const en: TranslationSchema = {
         holiday: 'Before the holiday',
         comeback: 'Returning customers',
       },
+      preview: 'What the customer gets',
+      restore: 'Bring back my text',
+      phoneAdd: 'Add the number',
+      phoneSettings: 'Enter the number in settings',
     },
     steps: {
       promoLinked: 'The text has the code {{code}} — «{{name}}». Customers who use it within {{days}} days of this send show up in «Promotions» results as «After SMS».',
@@ -16536,7 +16544,7 @@ export const en: TranslationSchema = {
     },
     placeholder: 'E.g. 20% off carpet cleaning this week. Order in the Kabinet',
     submit: 'Send for moderation',
-    localOnly: 'Moderation is only submitted from the production server.',
+    localOnly: 'This is a test copy: the text is saved, but only the live site sends it to Eskiz.',
     send: {
       now: 'Now',
       later: 'Another time',
@@ -16858,6 +16866,7 @@ export const en: TranslationSchema = {
       switchLabel: 'Send SMS to customers',
       audienceHint: 'Customers on Telegram already get the message in the bot.',
       nameTitle: 'Name in SMS',
+      nameInvalid: '2 to {{max}} characters: Latin letters, digits and spaces only',
       nameHint: 'SMS starts with this name. Up to {{max}} characters, Latin letters and digits. Empty — the company name (long ones are cut).',
       namePreviewTail: 'order #12434 is ready…',
       audienceTitle: 'Who gets SMS',

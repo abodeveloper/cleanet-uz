@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
+import { smsCostlyChar, smsParts, smsPlain } from './sms-text';
 import { appToast } from '@/lib/app-toast';
 import { formatMoney } from '@/lib/number-format';
 
@@ -163,7 +164,13 @@ const CURRENCY_RE = /\$|€|\b(usd|eur|dollar|dollor|yevro|evro|euro)\b|у\.\s?�
 const CLAIM_RE = /\b(eng\s+(arzon|yaxshi|sifatli|zo['‘’ʻ]?r|tez|katta|ishonchli)|100\s?%\s?kafolat|kafolatlaymiz|raqobatchi\w*|birinchi\s+raqamli)\b/i;
 const PRIZE_RE = /\b(sovg['‘’ʻ]?a\w*|yutuq\w*|sovrin\w*|konkurs\w*|lotereya\w*|o['‘’ʻ]yin\w*)\b/i;
 const DEADLINE_RE = new RegExp(`\\d{1,2}[-.\\s]?(${UZ_MONTHS.join('|')})|gacha\\b|bugun|ertaga|hafta|shu oy|\\d{1,2}\\.\\d{1,2}`, 'i');
-const PHONE_RE = /\+?\d[\d\s()-]{7,}\d/;
+/** Taklif (chegirma, aksiya) bormi — muddat faqat shunda so'raladi. */
+const OFFER_RE = /%|chegirma|aksiya|bepul|tekin|чегирма|акция|бепул|текин|скидк/i;
+
+/** Telefon — kamida 9 raqam: «1 200 000 so'm» narx telefon deb olinmasin. */
+function hasPhone(text: string): boolean {
+  return (text.match(/\+?\d[\d\s()-]{7,}\d/g) ?? []).some((x) => x.replace(/\D/g, '').length >= 9);
+}
 
 /**
  * Matn yozilayotganda jonli tekshiruv — Eskiz qoidalarini ochiq e'lon qilmagan,
@@ -173,11 +180,14 @@ const PHONE_RE = /\+?\d[\d\s()-]{7,}\d/;
 export function promoTextChecks(text: string, full: string): PromoTextCheck[] {
   const parts = promoSmsParts(full);
   const claim = text.match(CLAIM_RE)?.[0];
+  // To'liq matnda: korxona nomi kirillda bo'lsa ham SMS qimmat tarifga o'tadi.
+  const costly = smsCostlyChar(smsPlain(full));
   const out: PromoTextCheck[] = [
-    { key: 'latin', level: /[\u0400-\u04FF]/.test(text) ? 'warn' : 'ok' },
+    { key: 'latin', level: costly ? 'warn' : 'ok', ...(costly ? { word: costly } : {}) },
     { key: 'parts', level: parts > 2 ? 'error' : 'ok', parts },
-    { key: 'deadline', level: DEADLINE_RE.test(text) ? 'ok' : 'warn' },
-    { key: 'phone', level: PHONE_RE.test(text) ? 'ok' : 'warn' },
+    // Chegirmasiz matnga («uyingizdan olib ketamiz») muddat shart emas.
+    ...(OFFER_RE.test(text) ? [{ key: 'deadline' as const, level: DEADLINE_RE.test(text) ? ('ok' as const) : ('warn' as const) }] : []),
+    { key: 'phone', level: hasPhone(text) ? 'ok' : 'warn' },
   ];
   if (claim) out.push({ key: 'claim', level: 'warn', word: claim });
   if (CURRENCY_RE.test(text)) out.push({ key: 'currency', level: 'error' });
@@ -245,12 +255,15 @@ export function fillPromoExample(
   return out.trim();
 }
 
-/** Taxminiy SMS qismlari (lotin: 160 belgi, ko'p qismli — 153 dan). Aniq soni serverda. */
-export function promoSmsParts(full: string): number {
-  const n = full.length;
-  if (n === 0) return 0;
-  return n <= 160 ? 1 : Math.ceil(n / 153);
+/** Matn oxiriga aloqa raqami — namunalar kabi doim lotincha (SMS matni tarjima qilinmaydi). */
+export function addPromoPhone(text: string, phone: string): string {
+  const body = text.trim().replace(/[.,;:\s]+$/, '');
+  const lead = !body ? '' : /[!?]$/.test(body) ? `${body} ` : `${body}. `;
+  return `${lead}Buyurtma uchun: ${phone}.`;
 }
+
+/** SMS qismlari — server `smsSegments` bilan bir xil sanaladi. */
+export const promoSmsParts = (full: string): number => smsParts(smsPlain(full));
 
 export type PromoSmsCampaignInput = { templateId: string; audience: PromoAudience; sendAt: string | null };
 
