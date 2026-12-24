@@ -13,6 +13,7 @@ function make(over: {
   waivers?: unknown[];
   transfers?: unknown[];
   ready?: unknown[];
+  orders?: unknown[];
   items?: unknown[];
   customers?: unknown[];
   bonus?: object;
@@ -45,6 +46,7 @@ function make(over: {
     { findPendingRequests: () => Promise.resolve(over.waivers ?? []) } as never,
     { listTransfers: () => Promise.resolve(over.transfers ?? []) } as never,
     {
+      findAll: () => Promise.resolve(page(over.orders ?? [])),
       findOperatorReadyQueue: () => Promise.resolve(page(over.ready ?? [])),
       getOperatorReadyCounts: () =>
         Promise.resolve({ scheduled: 3, dispatchCustomer: 0 }),
@@ -223,5 +225,47 @@ describe('boshqa tool’lar', () => {
     expect(summary).toMatch(/Umid: 2 ta, 30\s000/);
     expect(summary).toContain('Qayta yuvish, № 4');
     expect(summary).not.toContain('rewash');
+  });
+});
+
+describe('my_recent_actions — «buyurtma yaratildimi?» (owner 2026-12-25)', () => {
+  const orders = [
+    {
+      id: 'o45',
+      orderNumber: 45,
+      status: 'pending',
+      createdAt: new Date(),
+      customer: { fullName: 'Dilnoza Karimova' },
+    },
+  ];
+  it('kartadan ochilgan buyurtma raqami va holati bilan', async () => {
+    const { service, seen } = make({
+      orders,
+      query: () => [
+        {
+          type: 'create_order_draft',
+          ref_id: 'o45',
+          created_at: new Date(),
+          order_number: 45,
+          full_name: 'Dilnoza Karimova',
+        },
+      ],
+    });
+    const r = await service.run(as(UserRole.COMPANY_ADMIN), {
+      name: 'my_recent_actions',
+    });
+    expect(r.summary).toMatch(/Buyurtma ochildi: № 45, mijoz Dilnoza Karimova/);
+    expect(r.links?.[0].href).toBe('/orders/o45');
+    // Boshqa korxona va boshqa xodimning amali chiqmaydi.
+    expect(seen[0]).toMatch(/u\.company_id = \$1 AND u\.user_id = \$2/);
+  });
+
+  it('tasdiqlanmagan — shu aytiladi, qo‘lda ochilgani baribir ko‘rinadi', async () => {
+    const { service } = make({ orders });
+    const r = await service.run(as(UserRole.OPERATOR), {
+      name: 'my_recent_actions',
+    });
+    expect(r.summary).toMatch(/TASDIQLANMAGAN/);
+    expect(r.summary).toMatch(/oxirgi ochilgan buyurtmalar:\n- № 45/);
   });
 });

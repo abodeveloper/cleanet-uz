@@ -170,6 +170,14 @@ export class StepTalk implements TalkLink {
     void this.ctx.close().catch(() => undefined);
   }
 
+  /** Karta natijasi — faqat jim tinglab turganda, odamning gapini bo'lmasdan. */
+  tell(text: string): void {
+    if (this.closed || !this.open_ || this.speaking) return;
+    this.open_ = false;
+    this.drop();
+    void this.say(text);
+  }
+
   /** Do'kondan faqat savol javobi keladi — Google'ga ketadigan o'sha shaklda. */
   send(event: TalkEvent): void {
     if (event.event_type !== 'function_result' || this.closed) return;

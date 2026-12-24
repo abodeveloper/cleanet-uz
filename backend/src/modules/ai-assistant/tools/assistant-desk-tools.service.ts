@@ -19,6 +19,9 @@ import {
 import { OperationsService } from '../../operations/operations.service';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { WaiverRequestsService } from '../../payments/waiver-requests.service';
+import { ORDER_STAGE_LABEL_UZ } from '../health/stage-labels';
+import { OrdersListQueryDto } from '../../orders/dto/orders-list-query.dto';
+import { shortStamp } from './assistant-explore-tools.service';
 import { sinceText } from '../health/business-health-rules';
 import { clean, cleanNote } from './assistant-own-format';
 import { customerNavLink, orderNavLink } from './assistant-nav-links';
@@ -32,6 +35,7 @@ import type {
 export const DESK_TOOL_NAMES = [
   'approvals_pending',
   'ready_orders',
+  'my_recent_actions',
   'workshop_now',
   'customer_bonus',
   'staff_penalties',
@@ -58,6 +62,16 @@ export type PendingGroup = {
   count: number;
   sum?: number;
   rows: string[];
+};
+
+/** `assistant_action_uses.type` → nima bo'lgani. */
+const ACTION_DONE_UZ: Record<string, string> = {
+  create_order_draft: 'Buyurtma ochildi:',
+  cancel_order: 'Buyurtma bekor qilindi:',
+  record_expense: 'Chiqim yozildi',
+  receive_debt: 'Qarz to‘lovi qabul qilindi',
+  send_pay_link: 'To‘lov havolasi yuborildi',
+  lead_outcome: 'Murojaat natijasi yozildi',
 };
 
 const ROWS_MAX = 5;
@@ -106,6 +120,8 @@ export class AssistantDeskToolsService {
         return this.approvalsPending(user);
       case 'ready_orders':
         return this.readyOrders(user);
+      case 'my_recent_actions':
+        return this.recentActions(user);
       case 'workshop_now':
         return this.workshopNow(user);
       case 'customer_bonus':
@@ -113,6 +129,69 @@ export class AssistantDeskToolsService {
       case 'staff_penalties':
         return this.staffPenalties(user, call);
     }
+  }
+
+  /**
+   * «Yaratildimi?» — bazadan. AI kartasi izi (`assistant_action_uses`) va
+   * oxirgi buyurtmalar: qo'lda ochilgani yoki boshqa suhbatdagi karta ham
+   * topilsin.
+   */
+  private async recentActions(user: AuthUser): Promise<ToolPayload> {
+    const [uses, latest] = await Promise.all([
+      this.db.query<
+        {
+          type: string;
+          ref_id: string | null;
+          created_at: Date;
+          order_number: number | null;
+          full_name: string | null;
+        }[]
+      >(
+        `SELECT u.type, u.ref_id, u.created_at, o.order_number, c.full_name
+           FROM assistant_action_uses u
+           LEFT JOIN orders o ON o.id::text = u.ref_id AND o.company_id = u.company_id
+           LEFT JOIN customers c ON c.id = o.customer_id
+          WHERE u.company_id = $1 AND u.user_id = $2
+            AND u.created_at > now() - interval '24 hours'
+          ORDER BY u.created_at DESC LIMIT 6`,
+        [user.companyId, user.userId],
+      ),
+      this.orderQuery.findAll(
+        Object.assign(new OrdersListQueryDto(), {
+          page: 1,
+          limit: 3,
+          sortBy: 'createdAt',
+          sortOrder: 'DESC',
+        }),
+      ),
+    ]);
+    const rows = latest.data as Array<{
+      id: string;
+      orderNumber: number;
+      status: string;
+      createdAt: Date;
+      customer?: { fullName?: string } | null;
+    }>;
+    return {
+      summary: [
+        uses.length
+          ? 'Savol bergan xodim oxirgi 24 soatda AI kartasi orqali tasdiqlab BAJARGAN amallar (yangisi birinchi):'
+          : 'Oxirgi 24 soatda AI kartasi orqali buyurtma, pul yoki murojaat amali TASDIQLANMAGAN (karta chiqqan bo‘lsa ham, «Bajarish» bosilmaguncha hech narsa yozilmaydi).',
+        ...uses.map(
+          (u) =>
+            `- ${ACTION_DONE_UZ[u.type] ?? 'Amal bajarildi'}${u.order_number ? ` № ${u.order_number}` : ''}${u.full_name ? `, mijoz ${clean(u.full_name, 40)}` : ''}, ${shortStamp(u.created_at)}`,
+        ),
+        rows.length ? 'Korxonada eng oxirgi ochilgan buyurtmalar:' : '',
+        ...rows.map(
+          (o) =>
+            `- № ${o.orderNumber}, mijoz ${clean(o.customer?.fullName, 40) || 'yozilmagan'}, holat: ${ORDER_STAGE_LABEL_UZ[o.status] ?? o.status}, ochilgan ${shortStamp(o.createdAt)}`,
+        ),
+        'Shoshilinch qilish, haydovchi tayinlash, vaqt ko‘chirish kabi amallar bu ro‘yxatda yo‘q — ularning natijasi suhbatdagi karta yonida yozilgan.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      links: rows.slice(0, 2).map((o) => orderNavLink(o.id, o.orderNumber)),
+    };
   }
 
   private async approvalsPending(user: AuthUser): Promise<ToolPayload> {

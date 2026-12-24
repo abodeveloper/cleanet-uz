@@ -26,6 +26,8 @@ export interface TalkLink {
   mute(muted: boolean): void;
   levels(): TalkLevels;
   resume(): void;
+  /** Ekranda bo'lgan voqeani aytish (karta bosildi). Jonli Google'da hali yo'q. */
+  tell?(text: string): void;
   close(): void;
 }
 

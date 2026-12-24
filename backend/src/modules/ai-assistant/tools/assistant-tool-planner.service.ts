@@ -18,6 +18,7 @@ import {
   toolsForRole,
 } from './assistant-tool.definitions';
 import { matchesAny } from '../actions/action-text.util';
+import { asksActionResult } from '../actions/card-result';
 import { OWN_QUESTIONS } from './assistant-own-questions';
 import {
   extractOrderRef,
@@ -638,6 +639,19 @@ ${message.trim()}
       next = this.mergeToolHint(next, role, 'nearest_free_drivers', {
         orderRef: extractOrderRef(message) ?? undefined,
       });
+    }
+    // «Yaratildimi?» — javob bazadan, suhbat xotirasidan emas.
+    if (asksActionResult(message)) {
+      const name = 'my_recent_actions' as const;
+      if (
+        toolsForRole(role).some((t) => t.name === name) &&
+        !next.tools.some((t) => t.name === name)
+      ) {
+        next = {
+          needsData: true,
+          tools: [{ name }, ...next.tools].slice(0, 3),
+        };
+      }
     }
     next = this.mergeLiveOpsHint(next, message, role);
     next = this.mergeChartHint(next, message, role);

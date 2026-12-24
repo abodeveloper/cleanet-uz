@@ -121,6 +121,40 @@ describe('Telegram AI suhbati', () => {
     ]);
   });
 
+  it('tugma natijasi keyingi savolda AI ga boradi: bajarildi yoki bekor', async () => {
+    const lastCards = async () => {
+      assistant.ask.mockResolvedValue({ answer: 'javob', actions: [] });
+      await chat.chat('1', 'yaratildimi?', staff);
+      const { history } = assistant.ask.mock.calls.at(-1)![0] as {
+        history: Array<{ cards?: Array<{ state: string; text?: string }> }>;
+      };
+      return history.at(-1)!.cards;
+    };
+    assistant.ask.mockResolvedValue({ answer: 'x', actions: [expense(1_000)] });
+    await chat.chat('1', 'a', staff);
+    actions.confirm.mockResolvedValue({
+      ok: true,
+      type: 'record_expense',
+      amount: 1_000,
+      status: 'approved',
+    });
+    await chat.callback('1', buttons()[0], staff);
+    expect(await lastCards()).toEqual([
+      { state: 'done', text: expect.stringContaining('Chiqim yozildi') },
+    ]);
+
+    session = null;
+    assistant.ask.mockResolvedValue({ answer: 'x', actions: [expense(2_000)] });
+    await chat.chat('1', 'b', staff);
+    expect(await lastCards()).toEqual([{ state: 'pending' }]);
+
+    session = null;
+    assistant.ask.mockResolvedValue({ answer: 'x', actions: [expense(3_000)] });
+    await chat.chat('1', 'c', staff);
+    await chat.callback('1', buttons().at(-1)!, staff);
+    expect(await lastCards()).toEqual([{ state: 'cancelled' }]);
+  });
+
   it('xato: sababi aytiladi, tugma qoladi; obuna tugagan — bajarilmaydi', async () => {
     assistant.ask.mockResolvedValue({ answer: 'x', actions: [expense(1_000)] });
     await chat.chat('1', 'a', staff);

@@ -1,11 +1,12 @@
 import { spokenOrderToDigits } from './tools/assistant-message.util';
 import { matchesAny } from './actions/action-text.util';
-import {
+import { askIdOf,
   askLang,
   askSuggestions,
   askText,
   directCommandOf,
 } from './actions/direct-command';
+import { withCardResults } from './actions/card-result';
 import {
   NO_PROGRESS,
   type AssistantAnswerStream,
@@ -238,7 +239,11 @@ export class AiAssistantService {
           .map((r) => r.trim())
           .filter(Boolean)
           .slice(0, 10);
-        const body = t.text.trim().slice(0, 600);
+        const body = withCardResults(
+          t.text.trim().slice(0, 600),
+          t.role === 'assistant' ? t.cards : undefined,
+          (s) => askIdOf(s) !== null || isCardPromptText(s),
+        );
         return {
           role: t.role,
           text:
@@ -1302,6 +1307,15 @@ export function actionFallbackText(proposed: ProposeOutcome): string | null {
  * «tekshirib bosing, bosilmaguncha hech narsa yozilmaydi», bo'lmasa sababi
  * (sabab matni servisdan, o'zbekcha).
  */
+const CARD_PROMPT: Record<'uz' | 'cyrl' | 'ru' | 'en', string> = {
+  uz: 'Kartani tekshiring — to‘g‘ri bo‘lsa «Bajarish» ni bosing. Bosilmaguncha hech narsa yozilmaydi.',
+  cyrl: 'Картани текширинг — тўғри бўлса «Бажариш» ни босинг. Босилмагунча ҳеч нарса ёзилмайди.',
+  ru: 'Проверьте карточку и нажмите «Выполнить», если всё верно. Пока не нажмёте, ничего не записывается.',
+  en: 'Check the card and press «Do it» if it is right. Nothing is recorded until you press it.',
+};
+const isCardPromptText = (text: string) =>
+  Object.values(CARD_PROMPT).some((s) => text.startsWith(s));
+
 export function directAnswerText(
   proposed: ProposeOutcome,
   locale: string,
@@ -1314,12 +1328,7 @@ export function directAnswerText(
     return askText({ id: 'create_ready' }, locale);
   }
   if (proposed.proposals.length > 0) {
-    return {
-      uz: 'Kartani tekshiring — to‘g‘ri bo‘lsa «Bajarish» ni bosing. Bosilmaguncha hech narsa yozilmaydi.',
-      cyrl: 'Картани текширинг — тўғри бўлса «Бажариш» ни босинг. Босилмагунча ҳеч нарса ёзилмайди.',
-      ru: 'Проверьте карточку и нажмите «Выполнить», если всё верно. Пока не нажмёте, ничего не записывается.',
-      en: 'Check the card and press «Do it» if it is right. Nothing is recorded until you press it.',
-    }[lang];
+    return CARD_PROMPT[lang];
   }
   const reason = proposed.rejected.join('; ') || 'so‘rov tushunarsiz';
   return {

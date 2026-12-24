@@ -40,6 +40,7 @@ import {
   isActionExpired,
   type AssistantActionCard as Card,
 } from '@/modules/ai-assistant';
+import { tellTalk } from '@/stores/assistant-talk-store';
 import { useAssistantUiStore } from '@/stores/assistant-ui-store';
 
 /**
@@ -115,12 +116,14 @@ export function AssistantActionCard({
     setRunning(true);
     try {
       const result = await aiAssistantApi.confirmAction(action.token);
+      const note = actionResultText(result, t, formatDateTime);
       updateAction(messageId, action.token, {
         state: 'done',
-        note: actionResultText(result, t, formatDateTime),
+        note,
         undo: actionUndoOf(result),
         orderId: result.type === 'create_order_draft' ? result.orderId : undefined,
       });
+      tellTalk(note);
       void queryClient.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
       // Ro'yxatlar yangi holatni ko'rsatsin (shoshilinch belgisi, qo'ng'iroqlar navbati).
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });

@@ -6,6 +6,8 @@ export interface AssistantTurn {
   text: string;
   /** Javobda tilga olinganlar (havola nomlari) — davom savoli uchun. */
   refs?: string[];
+  /** Javobdagi tasdiq kartalari: bosildimi, nima bo'ldi. */
+  cards?: Array<{ state: 'pending' | 'done' | 'cancelled' | 'failed'; text?: string }>;
 }
 
 /** Foydalanuvchi menyusidagi sahifa — AI faqat shu nomlarni ishlatadi. */
