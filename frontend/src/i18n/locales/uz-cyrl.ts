@@ -18937,6 +18937,11 @@ export const uzCyrl: TranslationSchema = {
         to: 'Боради: {{names}}',
         done: 'Хабар юборилди: {{names}}',
       },
+      messageCustomer: {
+        title: "Мижозга хабар: {{name}}",
+        via: "Мижознинг Telegram'ига корхона боти орқали боради, исмингиз кўринади",
+        done: "Мижозга юборилди: {{name}}. Жавоби «Мурожаатлар» бўлимига тушади",
+      },
       messageStaff: {
         title: '{{name}} га хабар юбориш',
         done: '{{name}} га хабар юборилди',

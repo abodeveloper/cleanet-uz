@@ -37,6 +37,7 @@ import {
 } from './office-report-rules';
 import { LEG_UZ, parseReschedule, type OrderLeg } from './schedule-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
+import { isCustomerMessage } from './customer-message-rules';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import {
   parseMetricWatch,
@@ -68,6 +69,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'add_order_note',
   'remind_me',
   'message_staff',
+  'message_customer',
   'tell_office',
   'watch_metric',
   'stop_metric_watch',
@@ -147,6 +149,15 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.MANAGER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
+  ],
+  // Mijozga bot orqali bir gap. Dala xodimi — faqat o'ziga tayinlangan ochiq
+  // buyurtmaning mijoziga (`StaffToCustomerService`).
+  message_customer: [
+    UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
+    UserRole.OPERATOR,
+    UserRole.DRIVER,
+    UserRole.ON_SITE_WASHER,
   ],
   // Muammoni idoraga aytish — hamma xodim (rahbarning o'zidan boshqa): dala
   // xodimi hamkasbiga yoza olmaydi, lekin idora doim bilishi kerak.
@@ -295,6 +306,7 @@ export function isActionRequest(message: string): boolean {
     parseOfficeReport(message)?.topic === 'message' ||
     parseApproval(message) !== null ||
     parseMetricWatch(message) !== null ||
+    isCustomerMessage(message) ||
     parseAbsence(message) !== null ||
     isLeadAssign(message) ||
     (parseLeadOutcome(message) !== null && !isQuestionLike(message)) ||
@@ -450,6 +462,15 @@ export type RemindMeParams = {
   moveId?: string;
   /** Oldingi kartaning tuzatilgani — ekranda eskisi yopiladi. */
   replaces?: boolean;
+  orderId?: string;
+  orderNumber?: number;
+};
+
+export type MessageCustomerParams = {
+  jti: string;
+  customerId: string;
+  name: string;
+  text: string;
   orderId?: string;
   orderNumber?: number;
 };
@@ -691,6 +712,12 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'message_customer';
+      params: MessageCustomerParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'tell_office';
       params: TellOfficeParams;
       expiresAt: string;
@@ -806,6 +833,7 @@ export type AssistantActionResult =
       moved?: boolean;
     }
   | { ok: true; type: 'message_staff'; staffName: string }
+  | { ok: true; type: 'message_customer'; name: string }
   | { ok: true; type: 'tell_office'; names: string[] }
   | {
       ok: true;
@@ -937,6 +965,8 @@ export function describeResultUz(r: AssistantActionResult): string {
       return r.moved
         ? `Eslatma surildi — ${tashkentWhen(r.dueAt)}`
         : `${r.report ? `Hisobot «${REPORT_UZ[r.report]}»` : r.forName ? `${r.forName} uchun eslatma` : 'Eslatma'} qo‘yildi — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, birinchisi ` : ''}${tashkentWhen(r.dueAt)}`;
+    case 'message_customer':
+      return `Mijozga yuborildi: ${r.name}`;
     case 'message_staff':
       return `${r.staffName} ga xabar yuborildi`;
     case 'tell_office':
@@ -1248,6 +1278,10 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   }
   if (a.type === 'tell_office') {
     return `Idoraga xabar (${a.params.names.join(', ')}): «${a.params.text}»`;
+  }
+  if (a.type === 'message_customer') {
+    const n = a.params.orderNumber;
+    return `Mijozga xabar, korxona boti orqali (${a.params.name}${n ? `, № ${n}` : ''}): «${a.params.text}»`;
   }
   if (a.type === 'message_staff') {
     return `${a.params.staffName} ga ichki xabar: «${a.params.text}»`;

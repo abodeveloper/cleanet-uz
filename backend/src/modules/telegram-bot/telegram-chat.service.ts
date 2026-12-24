@@ -120,6 +120,8 @@ export class TelegramChatService {
     await this.messages.query(
       `UPDATE telegram_chat_messages SET request_id = $3
         WHERE company_id = $1 AND chat_id = $2 AND request_id IS NULL
+          -- Haydovchi AI orqali yozgan gap «suhbatni operator olgan» sanalmasin.
+          AND sent_by_id IS NULL
           AND sent_at > now() - interval '7 days'`,
       [input.companyId, input.chatId, request.id],
     );

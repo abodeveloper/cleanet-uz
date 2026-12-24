@@ -57,6 +57,7 @@ import {
   type AssistantActionResult,
   type AssistantActionType,
   type MarkUrgentParams,
+  type MessageCustomerParams,
   type MessageStaffParams,
   type TellOfficeParams,
   type StopMetricWatchParams,
@@ -89,6 +90,8 @@ import {
 } from './assistant-actions';
 import { AssistantMoneyActionsService } from './assistant-money-actions.service';
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
+import { AssistantCustomerMessageService } from './assistant-customer-message.service';
+import { parseCustomerMessage } from './customer-message-rules';
 import { directCommandOf } from './direct-command';
 import {
   isSingleRequest,
@@ -181,6 +184,7 @@ type ActionParams =
   | AddOrderNoteParams
   | RemindMeParams
   | MessageStaffParams
+  | MessageCustomerParams
   | TellOfficeParams
   | WatchMetricParams
   | StopMetricWatchParams
@@ -230,6 +234,7 @@ const ASSISTANT_MANAGER_GATE: Partial<
   reschedule_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
   change_order: [COMPANY_ACTIONS.MANAGER_ORDERS],
   close_complaint: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
+  message_customer: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   lead_outcome: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   assign_lead: [COMPANY_ACTIONS.MANAGER_CUSTOMERS],
   mark_absent: [COMPANY_ACTIONS.MANAGER_ATTENDANCE],
@@ -283,6 +288,7 @@ export class AssistantActionService {
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly customerFinder: AssistantCustomerFinderService,
+    private readonly customerMessages: AssistantCustomerMessageService,
   ) {
     this.secret = `${getJwtSecret(config)}:${AUDIENCE}`;
   }
@@ -669,8 +675,33 @@ ${message.trim()}
     const note = parseNoteRequest(message);
     if (note) return one({ type: 'add_order_note', ...note });
     const letter = parseStaffMessage(message);
+    // «Mijozga» deyilgan bo'lsa — mijoz; aks holda ism avval xodimniki.
+    const client = parseCustomerMessage(message);
+    const toCustomer = async () => {
+      if (!client || !allowed.includes('message_customer')) return null;
+      return this.customerMessages.propose(client, user, (p) =>
+        this.sign(user, 'message_customer', p),
+      );
+    };
+    if (client?.explicit || (client?.orderRef && !letter)) {
+      const r = await toCustomer();
+      if (r) return r;
+      if (client.explicit) {
+        return none(
+          'Mijozga xabar yuborish sizda yo‘q. Buni operatorga ayting yoki qo‘ng‘iroq qiling',
+        );
+      }
+    }
+    if (client && !letter) {
+      const r = await toCustomer();
+      if (r) return r;
+    }
     if (letter) {
       const staffId = this.pickStaffId(letter.name, candidates.staff);
+      if (!staffId) {
+        const r = await toCustomer();
+        if (r) return r;
+      }
       if (staffId) {
         return one({ type: 'message_staff', staffId, note: letter.text });
       }
@@ -2050,6 +2081,13 @@ ${message.trim()}
         ...(params.report ? { report: params.report } : {}),
         ...(params.forName ? { forName: params.forName } : {}),
       };
+    }
+
+    if (p.type === 'message_customer') {
+      return this.customerMessages.confirm(
+        p.params as MessageCustomerParams,
+        user,
+      );
     }
 
     if (p.type === 'message_staff') {
