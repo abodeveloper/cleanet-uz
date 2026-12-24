@@ -141,6 +141,21 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'lead_outcome';
+      params: {
+        requestId: string;
+        name: string;
+        result: 'no_answer' | 'callback' | 'declined';
+        callbackAt?: string;
+        declineReason?: string;
+        attempt?: number;
+        closes?: boolean;
+        tells?: boolean;
+      };
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'close_complaint';
       params: {
         complaintId: string;
@@ -313,6 +328,13 @@ export type AssistantActionResult =
       orderType?: 'standard' | 'express';
     }
   | { ok: true; type: 'close_complaint'; orderNumber: number }
+  | {
+      ok: true;
+      type: 'lead_outcome';
+      result: 'no_answer' | 'callback' | 'declined';
+      name: string;
+      callbackAt?: string;
+    }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
   | {
       ok: true;
@@ -503,6 +525,23 @@ export function actionCardText(
         p.before ? t(`${k}.old`, { when: formatDateTime(p.before) }) : t(`${k}.none`),
         t(`${k}.quiet`),
       ],
+    };
+  }
+  if (a.type === 'lead_outcome') {
+    const p = a.params;
+    const k = 'assistant.actions.leadOutcome';
+    return {
+      title: t(`${k}.title_${p.result}`),
+      lines: [
+        t('assistant.actions.reschedule.customer', { name: p.name }),
+        p.callbackAt ? t(`${k}.when`, { when: formatDateTime(p.callbackAt) }) : null,
+        p.declineReason
+          ? t(`${k}.reason`, { reason: t(`orderRequests.declineReasons.${p.declineReason}`) })
+          : null,
+        p.attempt ? t(`${k}.attempt`, { n: p.attempt }) : null,
+        p.closes ? t(`${k}.closes`) : null,
+        p.tells ? t(`${k}.tells`) : null,
+      ].filter((x): x is string => Boolean(x)),
     };
   }
   if (a.type === 'close_complaint') {
@@ -731,6 +770,9 @@ export function actionResultText(
     return r.change === 'type'
       ? t(`${k}.done_${r.orderType ?? 'standard'}`, { n: r.orderNumber })
       : t(`${k}.doneDeadline`, { n: r.orderNumber });
+  }
+  if (r.type === 'lead_outcome') {
+    return t(`assistant.actions.leadOutcome.done_${r.result}`, { name: r.name });
   }
   if (r.type === 'close_complaint') {
     return t('assistant.actions.closeComplaint.done', { n: r.orderNumber });

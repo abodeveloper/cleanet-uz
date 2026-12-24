@@ -27,6 +27,7 @@ export type AssistantExampleId =
   | 'actionMessage'
   | 'actionReschedule'
   | 'actionDeadline'
+  | 'actionLead'
   | 'pendingMine'
   | 'readyCalls'
   | 'whoDoes'
@@ -89,6 +90,7 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'actionMessage', group: 'actions' },
   { id: 'actionReschedule', group: 'actions' },
   { id: 'actionDeadline', group: 'actions' },
+  { id: 'actionLead', group: 'actions' },
   { id: 'actionReport', group: 'actions' },
   { id: 'actionMyReport', group: 'actions' },
   { id: 'watchOrder', group: 'watch' },
@@ -179,7 +181,7 @@ function exampleAllowed(id: AssistantExampleId, role: UserRole | undefined): boo
   if (id === 'pendingMine') {
     return !!role && ['company_admin', 'manager', 'operator', 'cashier'].includes(role);
   }
-  if (['actionReschedule', 'actionDeadline', 'readyCalls', 'whoDoes'].includes(id)) {
+  if (['actionReschedule', 'actionDeadline', 'actionLead', 'readyCalls', 'whoDoes'].includes(id)) {
     return role === 'company_admin' || role === 'manager' || role === 'operator';
   }
   if (id === 'actionReport') return !!role && ANALYSIS_ROLES.includes(role);

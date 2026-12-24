@@ -181,6 +181,7 @@ describe('AI yordamchi amallari', () => {
       { rules: () => Promise.resolve({ promiseHour: 18 }) } as never,
       complaints as never,
     ),
+    {} as never,
     orderRepo as never,
     userRepo as never,
     new AssistantCustomerFinderService(customerRepo as never),

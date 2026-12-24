@@ -1,3 +1,6 @@
+import type { OrderRequestDeclineReason } from '../../../entities/customer-order-request.entity';
+import { DECLINE_REASON_UZ } from '../health/lead-health-rules';
+import { parseLeadOutcome } from './lead-outcome-rules';
 import {
   parseComplaintClose,
   parseOrderChange,
@@ -65,6 +68,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'reschedule_order',
   'change_order',
   'close_complaint',
+  'lead_outcome',
 ] as const;
 
 /** Pul amallari — rahbar o'chirgichi, bir martalik karta, modelsiz summa. */
@@ -179,6 +183,8 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
   change_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Shikoyatni yopish — `POST quality-complaints/:id/resolve` rollari.
   close_complaint: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+  // Qo'ng'iroq natijasi — `POST order-requests/:id/outcome` rollari.
+  lead_outcome: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
   // Buyurtmani bekor qilish — ekrandagi `POST :id/cancel` rollari bilan bir xil.
   cancel_order: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
 };
@@ -249,6 +255,7 @@ export function isActionRequest(message: string): boolean {
   if (
     parseReportRequest(message) !== null ||
     isMoveRequest(message) ||
+    (parseLeadOutcome(message) !== null && !isQuestionLike(message)) ||
     (extractOrderRef(message) &&
       (parseReach(message) ||
         (!isQuestionLike(message) &&
@@ -329,6 +336,20 @@ export type CloseComplaintParams = {
   customerName: string | null;
   resolution: ComplaintSolution;
   note: string | null;
+};
+
+export type LeadOutcomeParams = {
+  jti: string;
+  requestId: string;
+  name: string;
+  result: 'no_answer' | 'callback' | 'declined';
+  callbackAt?: string;
+  declineReason?: OrderRequestDeclineReason;
+  /** Nechanchi urinish; `closes` — shu bilan murojaat yopiladi. */
+  attempt?: number;
+  closes?: boolean;
+  /** Mijozga botdan xabar ketadi. */
+  tells?: boolean;
 };
 
 export type AddOrderNoteParams = {
@@ -535,6 +556,12 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'lead_outcome';
+      params: LeadOutcomeParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'add_order_note';
       params: AddOrderNoteParams;
       expiresAt: string;
@@ -629,6 +656,13 @@ export type AssistantActionResult =
       orderType?: 'standard' | 'express';
     }
   | { ok: true; type: 'close_complaint'; orderNumber: number }
+  | {
+      ok: true;
+      type: 'lead_outcome';
+      result: LeadOutcomeParams['result'];
+      name: string;
+      callbackAt?: string;
+    }
   | { ok: true; type: 'add_order_note'; orderNumber: number }
   | {
       ok: true;
@@ -734,6 +768,12 @@ export function describeResultUz(r: AssistantActionResult): string {
       return r.change === 'type'
         ? `№ ${r.orderNumber} endi ${ORDER_TYPE_WORD[r.orderType!]}`
         : `№ ${r.orderNumber} tayyor bo‘lish muddati: ${tashkentWhen(r.deadline!)}`;
+    case 'lead_outcome':
+      return r.result === 'callback'
+        ? `${r.name}: ${tashkentWhen(r.callbackAt!)} ga qayta qo‘ng‘iroq belgilandi`
+        : r.result === 'declined'
+          ? `${r.name}: voz kechdi deb yozildi`
+          : `${r.name}: javob bermadi deb yozildi`;
     case 'close_complaint':
       return `№ ${r.orderNumber} shikoyati yopildi`;
     case 'add_order_note':
@@ -992,6 +1032,16 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     return p.change === 'type'
       ? `${who} ni ${ORDER_TYPE_WORD[p.orderType]} qilish. Katalog narxidagi buyumlar shu tur narxiga o‘tadi. Muddat qayta hisoblanadi (qo‘lda belgilangani o‘zgarmaydi)`
       : `${who} tayyor bo‘lish muddati: ${p.before ? tashkentWhen(p.before) : 'belgilanmagan'} → ${tashkentWhen(p.deadline)}. Mijozga xabar bormaydi`;
+  }
+  if (a.type === 'lead_outcome') {
+    const p = a.params;
+    const told = p.tells ? '. Mijozga botdan xabar boradi' : '';
+    if (p.result === 'callback') {
+      return `${p.name} murojaati: gaplashildi, qayta qo‘ng‘iroq ${tashkentWhen(p.callbackAt!)}`;
+    }
+    return p.result === 'declined'
+      ? `${p.name} murojaatini yopish: voz kechdi, sababi: ${DECLINE_REASON_UZ[p.declineReason!]}${told}`
+      : `${p.name} murojaati: javob bermadi, ${p.attempt}-urinish${p.closes ? '. Bu oxirgi urinish, murojaat yopiladi' : ''}${told}`;
   }
   if (a.type === 'close_complaint') {
     const p = a.params;

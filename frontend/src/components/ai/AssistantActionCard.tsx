@@ -10,6 +10,7 @@ import {
   Loader2,
   MessageSquare,
   NotebookPen,
+  PhoneCall,
   RotateCcw,
   Truck,
   TrendingUp,
@@ -54,6 +55,7 @@ const ACTION_ICON: Record<Card['type'], LucideIcon> = {
   reschedule_order: CalendarClock,
   change_order: CalendarClock,
   close_complaint: Check,
+  lead_outcome: PhoneCall,
   add_order_note: NotebookPen,
   remind_me: AlarmClock,
   message_staff: MessageSquare,
@@ -117,6 +119,9 @@ export function AssistantActionCard({
       // Ro'yxatlar yangi holatni ko'rsatsin (shoshilinch belgisi, qo'ng'iroqlar navbati).
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      if (action.type === 'lead_outcome') {
+        void queryClient.invalidateQueries({ queryKey: ['order-requests'] });
+      }
       if (action.type === 'close_complaint') {
         void queryClient.invalidateQueries({ queryKey: ['quality-complaints'] });
       }
