@@ -137,11 +137,11 @@ export function promotionStatus(
  */
 export const PROMOTION_REJECTION_TEXT: Record<PromotionRejection, string> = {
   not_found: 'Bunday promokod yo‘q',
-  inactive: 'Bu aksiya to‘xtatilgan',
+  inactive: 'Bu promokod endi ishlamaydi',
   not_started: 'Aksiya hali boshlanmagan',
-  expired: 'Aksiya muddati tugagan',
+  expired: 'Promokod muddati tugagan',
   limit_reached: 'Aksiya limiti tugagan',
-  customer_limit: 'Bu mijoz aksiyadan allaqachon foydalangan',
+  customer_limit: 'Mijoz bu promokoddan foydalanib bo‘lgan',
   not_new_customer: 'Aksiya faqat yangi mijozlar uchun',
   other_customer: 'Bu promokod boshqa mijozga berilgan',
   order_closed: 'Yopilgan yoki bekor qilingan buyurtmaga aksiya qo‘shilmaydi',

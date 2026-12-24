@@ -106,6 +106,14 @@ export class BonusController {
    * Ko'rish ochiq — operator mijozga aytib bera oladi.
    */
   @Get('customers/:id')
+  // Ichki sabab va izoh bor — mijoz kartasini ko'radiganlar bilan bir xil.
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.DRIVER,
+    UserRole.CASHIER,
+  )
   @ApiOperation({ summary: 'Mijoz bonusi, sovg‘alari va aksiyalari' })
   customer(@Param('id', ParseUUIDPipe) id: string) {
     return this.gifts.view(id);

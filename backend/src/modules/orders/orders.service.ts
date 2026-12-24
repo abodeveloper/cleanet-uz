@@ -1,5 +1,9 @@
 import { PromotionsService } from '../promotions/promotions.service';
-import { releaseOrderBonus, settleOrderBonus } from '../bonus/order-bonus';
+import {
+  applyBonusToOpenOrders,
+  releaseOrderBonus,
+  settleOrderBonus,
+} from '../bonus/order-bonus';
 import {
   normalizePromoCode,
   PROMOTION_REJECTION_TEXT,
@@ -61,7 +65,11 @@ import { OrderNumberService } from '../../common/services/order-number.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { TenantContext } from '../../common/context/tenant.context';
 import { applyReferralToOrder } from '../promotions/referral-rule';
-import { applyGiftToOrder } from '../bonus/order-gift';
+import {
+  applyGiftToOrder,
+  autoGiftOfOrder,
+  moveGiftToOpenOrder,
+} from '../bonus/order-gift';
 import { diffFields, hasChanges } from '../../common/utils/field-diff.util';
 import {
   onSiteVisitPromise,
@@ -238,9 +246,45 @@ export class OrdersService {
     await this.dataSource.transaction(async (manager) => {
       // Buyurtma ushlab turgan bonus mijozga qaytadi (bekor qilishdagi kabi).
       await releaseOrderBonus(manager, id);
+      const giftId = await autoGiftOfOrder(manager, id);
       await manager.delete(Order, { id, companyId });
+      await this.passReturnedPerks(manager, order, giftId);
     });
     return { success: true };
+  }
+
+  /**
+   * Yopilgan buyurtmadan qaytgan bonus va sovg'a mijozning boshqa ochiq
+   * buyurtmasiga darhol tushadi — yangi bonusdagi bilan bitta qoida.
+   */
+  private async passReturnedPerks(
+    manager: EntityManager,
+    from: Pick<Order, 'companyId' | 'customerId' | 'createdAt'>,
+    giftId: string | null,
+  ): Promise<void> {
+    const { companyId, customerId, createdAt } = from;
+    if (!customerId) return;
+    const target = giftId
+      ? await moveGiftToOpenOrder(
+          manager,
+          { companyId, customerId, createdAt },
+          giftId,
+        )
+      : null;
+    if (target) {
+      await this.support.recalculateOrderTotal(target, manager);
+      await this.activityLogService.log(
+        {
+          orderId: target,
+          activityType: OrderActivityType.ORDER_UPDATED,
+          performedById: null,
+          performedByRole: null,
+          metadata: { changes: { promoCode: { from: null, to: 'gift' } } },
+        },
+        manager,
+      );
+    }
+    await applyBonusToOpenOrders(manager, companyId, customerId);
   }
 
   /**
@@ -298,6 +342,8 @@ export class OrdersService {
         { orderId: order.id, companyId },
         { itemStatus: OrderLifecycleStatus.CANCELLED },
       );
+      const giftId = await autoGiftOfOrder(manager, order.id);
+      await this.passReturnedPerks(manager, order, giftId);
     });
 
     await this.activityLogService.log({
@@ -1898,9 +1944,13 @@ export class OrdersService {
       [order.companyId, order.id],
     );
     await this.dataSource.transaction(async (manager) => {
+      // Qulf: buyurtma ochilgan zahoti buyum yozilsa, qayta hisoblash eski
+      // buyumlar ro'yxatini saqlab xato berar va chegirma 1 daqiqa kechikardi.
+      // Buyum qatori buyurtmaga bog'langan — yozuvi shu qulfni kutadi.
       const before = await manager.findOne(Order, {
         where: { id: order.id, companyId: order.companyId },
         select: ['id', 'totalAmount', 'status', 'customerId'],
+        lock: { mode: 'pessimistic_write' },
       });
       if (!before) return;
       const added: string[] = [];

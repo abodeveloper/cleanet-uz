@@ -113,7 +113,8 @@ function GiftRow({ gift: g }: { gift: GivenGiftRow }) {
         <span className="min-w-0">
           {g.givenByName ? <span className="block break-words">{g.givenByName}</span> : null}
           <span className="block text-muted-foreground">
-            {g.givenByRole ? `${t(`roles.${g.givenByRole}`)}, ${day(g.createdAt)}` : day(g.createdAt)}
+            {g.givenByRole ? `${t(`roles.${g.givenByRole}`)}, ` : null}
+            <span className="whitespace-nowrap">{day(g.createdAt)}</span>
           </span>
         </span>
         <span>

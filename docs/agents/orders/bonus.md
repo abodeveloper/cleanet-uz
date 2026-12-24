@@ -95,6 +95,11 @@ so the menu got an expandable «Aksiya va bonus» with two pages, like «SMS».
   later: the «bonus burns» notice promises exactly that (`settleOrderBonus`).
 - A cancelled OR deleted order gives its bonus back (`OrdersService.remove`; the sweep also
   frees redemptions whose order no longer exists).
+- **What a closed order gives back goes to the open one** (2026-12-24, found on a live walk). An
+  operator opens a corrected order and THEN cancels or deletes the wrong one: the freed bonus
+  runs `applyBonusToOpenOrders`, the freed automatic gift moves to the first unpaid order opened
+  after it (`moveGiftToOpenOrder`). Before, both stayed for «next time» and the customer paid the
+  full sum. A personal code does not move: the customer chooses its order.
 - Family viewers (someone following another person's card) neither see nor spend
   that card's bonus.
 
@@ -135,6 +140,11 @@ damaged) and staff soften it with something for the NEXT order. Mockup approved
   - Kabinet shows the code with a copy button and offers it in the order form.
   - Rejected: a `promotions` row per customer (fills the promotions list and reports), a code
     anyone can use (leaks to strangers), random letters (hard to say on the phone).
+- Two orders opened at the same moment cannot take one gift (`applyGiftToOrder` locks the
+  customer's gifts), and items written right after opening do not break the attaching
+  (`applyRequestPromotions` locks the order row; before, it failed and came a minute later).
+- Reading a customer's gifts (`GET /bonus/customers/:id`) needs the same roles as the customer
+  card: the internal reason and note are there.
 - «Used» comes from order state (`GIFT_USED_SQL`, same rule as promo limits): a
   cancelled order, a removed row or a losing candidate gives the gift back. Staff
   removing it from an order keeps it for the next one. An unused discount can be
@@ -207,5 +217,6 @@ The owner asked for «a separate place for bonuses» and «a QR to show». Built
 - A company whose customer bot was removed: a customer with an old chat id gets neither the
   bot message nor the Kabinet row (`TelegramChannel` returns before the feed), yet
   `hasTelegram` and `notified.telegram` say yes.
+- Cashback stays with the customer when the cashier refunds the order (owner to decide).
 - Giving a gift from a quality complaint or a loss case page.
 - Moving the referral reward from a discount promotion to a bonus lot.
