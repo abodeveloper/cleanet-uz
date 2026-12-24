@@ -14,6 +14,7 @@ import {
   pickPromoCandidate,
   toPromoRule,
 } from './order-promo-rule';
+import { CustomerAppService } from '../customer-app/customer-app.service';
 import { PromotionsAdminService } from './promotions-admin.service';
 import { PromotionsService } from './promotions.service';
 import { ReferralRewardsService } from './referral-rewards.service';
@@ -539,6 +540,28 @@ describe('hisob xatolari (2026-12-24)', () => {
       first.order.id,
     ]);
     expect(await sweep()).toBe(1);
+    // Kabinet: dastur to'xtasa ham ishlab topilgan mukofot ko'rinib turadi.
+    const kabinet = () =>
+      CustomerAppService.prototype.referral.call(
+        {
+          customerRepo: { manager: ds.manager },
+          companyRepo: {
+            findOne: () =>
+              Promise.resolve({ telegramBotUsername: 'sinov_bot' }),
+          },
+        } as never,
+        { companyId: COMPANY, customerId: referrer.id } as never,
+      );
+    expect(await kabinet()).toMatchObject({
+      program: { referrerAmount: '30000.00' },
+      reward: { amount: '30000.00' },
+    });
+    await admin().update(p.id, { isActive: false });
+    expect(await kabinet()).toMatchObject({
+      program: null,
+      reward: { amount: '30000.00' },
+    });
+    await admin().update(p.id, { isActive: true });
     // Mukofot ishlatildi — limitda baribir bitta do'st.
     const own = await order(referrer.id);
     expect(await apply(own, referrer.id, 'x')).toEqual(['referral:reward']);

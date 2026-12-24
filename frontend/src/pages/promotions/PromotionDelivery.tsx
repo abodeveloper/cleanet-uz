@@ -8,7 +8,7 @@ import { appToast } from '@/lib/app-toast';
 import { canSendPromoSms } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
 import { useAnnouncements } from '@/modules/announcements';
-import { useCompanyAllowedActions } from '@/modules/companies/hooks/useCompanyBranding';
+import { useCompanyAllowedActions, useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
 import { usePromoSmsCampaigns, usePromoSmsTemplates } from '@/modules/promo-sms';
 import type { Promotion } from '@/modules/promotions';
 import { useAuthStore } from '@/stores/auth-store';
@@ -42,7 +42,7 @@ export function PromotionDelivery({ promotion: p }: { promotion: Promotion }) {
   const { formatDateTime } = useFormatDate();
   const role = useAuthStore((s) => s.user?.role);
   const isOwner = role === 'company_admin';
-  const canSms = canSendPromoSms(role, undefined, useCompanyAllowedActions());
+  const canSms = canSendPromoSms(role, useCompanyPermissions(), useCompanyAllowedActions());
   const templates = usePromoSmsTemplates(canSms);
   const campaigns = usePromoSmsCampaigns(canSms);
   const announcements = useAnnouncements(isOwner);

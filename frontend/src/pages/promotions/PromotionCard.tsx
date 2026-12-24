@@ -48,18 +48,21 @@ export function PromotionCard({
         <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', tile)}>
           <Icon className="size-5" aria-hidden />
         </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="break-words font-semibold leading-snug">
-            <Link
-              to={`/promotions/${p.id}`}
-              className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
-            >
-              {p.name}
-            </Link>
-          </h3>
-          <p className="text-sm leading-snug text-muted-foreground">{t(`${K}.kind.${p.kind}`)}</p>
+        {/* Uzun kod nom ostiga tushadi — yonida qolsa nomni harflab siqardi. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-1 basis-36">
+            <h3 className="break-words font-semibold leading-snug">
+              <Link
+                to={`/promotions/${p.id}`}
+                className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              >
+                {p.name}
+              </Link>
+            </h3>
+            <p className="text-sm leading-snug text-muted-foreground">{t(`${K}.kind.${p.kind}`)}</p>
+          </div>
+          {p.code ? <PromoCode code={p.code} /> : null}
         </div>
-        {p.code ? <PromoCode code={p.code} /> : null}
       </div>
       <div className="mx-5 border-t border-dashed border-border" />
       <div className="space-y-1 px-5 py-4">
