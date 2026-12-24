@@ -19143,11 +19143,11 @@ export const uzLatn = {
           hint: 'Naqd, Click va karta bo‘yicha alohida.',
         },
         topDebt: {
-          ask: 'Eng katta qarzdorlar kim?',
+          ask: 'Eng katta qarzdorlar kim, muddati o‘tganlari qancha?',
           hint: 'Undirish uchun birinchi navbatdagi mijozlar.',
         },
         orderWhere: {
-          ask: '№ ___ hozir qaysi holatda, to‘lov qoldig‘i bormi?',
+          ask: '№ ___ buyurtma hozir qaysi holatda?',
           hint: '___ o‘rniga haqiqiy buyurtma raqamini yozing.',
         },
         orderWhyLate: {

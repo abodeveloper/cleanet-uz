@@ -19074,11 +19074,11 @@ export const en: TranslationSchema = {
           hint: 'Cash, Click and card separately.',
         },
         topDebt: {
-          ask: 'Who are the largest debtors?',
+          ask: 'Who are the largest debtors, and how much is overdue?',
           hint: 'First customers to collect from.',
         },
         orderWhere: {
-          ask: 'What status is № ___ in, and is there a remaining balance?',
+          ask: 'What is the status of order № ___?',
           hint: 'Replace ___ with a real order number.',
         },
         orderWhyLate: {
