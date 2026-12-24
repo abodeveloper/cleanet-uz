@@ -35,6 +35,12 @@ export type AssistantExampleId =
   | 'whoDoes'
   | 'actionReport'
   | 'actionMyReport'
+  | 'actionOrder'
+  | 'actionCustomer'
+  | 'actionGroup'
+  | 'actionComplaint'
+  | 'actionOffice'
+  | 'orderAddress'
   | 'watchOrder'
   | 'watchPaid'
   | 'watchMetric';
@@ -88,9 +94,15 @@ const ALL_EXAMPLES: AssistantExample[] = [
   { id: 'customerQuality', group: 'reports' },
   { id: 'analysisWeak', group: 'analysis' },
   { id: 'forecast', group: 'analysis' },
+  { id: 'orderAddress', group: 'lookup' },
+  { id: 'actionOrder', group: 'actions' },
   { id: 'actionUrgent', group: 'actions' },
   { id: 'actionRemind', group: 'actions' },
   { id: 'actionMessage', group: 'actions' },
+  { id: 'actionGroup', group: 'actions' },
+  { id: 'actionCustomer', group: 'actions' },
+  { id: 'actionComplaint', group: 'actions' },
+  { id: 'actionOffice', group: 'actions' },
   { id: 'actionReschedule', group: 'actions' },
   { id: 'actionDeadline', group: 'actions' },
   { id: 'actionLead', group: 'actions' },
@@ -192,6 +204,17 @@ function exampleAllowed(id: AssistantExampleId, role: UserRole | undefined): boo
   if (['actionReschedule', 'actionDeadline', 'actionLead', 'readyCalls', 'whoDoes'].includes(id)) {
     return role === 'company_admin' || role === 'manager' || role === 'operator';
   }
+  if (id === 'actionOrder' || id === 'actionGroup' || id === 'actionComplaint') {
+    return role === 'company_admin' || role === 'manager' || role === 'operator';
+  }
+  // Dala xodimi — faqat o‘z buyurtmasi mijoziga (server tekshiradi).
+  if (id === 'actionCustomer' || id === 'orderAddress') {
+    return (
+      !!role &&
+      ['company_admin', 'manager', 'operator', 'driver', 'on_site_washer'].includes(role)
+    );
+  }
+  if (id === 'actionOffice') return !!role && FIELD_ROLES.includes(role);
   if (id === 'actionAbsent') return role === 'company_admin' || role === 'manager';
   if (id === 'actionReport') return !!role && ANALYSIS_ROLES.includes(role);
   if (id === 'actionMyReport') return !!role && FIELD_ROLES.includes(role);

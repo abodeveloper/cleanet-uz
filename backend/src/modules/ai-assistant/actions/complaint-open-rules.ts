@@ -18,7 +18,7 @@ export type ComplaintOpenRequest = {
 };
 
 const SAID =
-  /shikoyat\S*\s+(?:\S+\s+){0,2}(?:qil(?:di|yapti|moqda|ibdi)|bildir(?:di|yapti)|och(?![a-z]|il|iq)|yoz(?!il)|qayd|bor(?![a-z])|tushdi)|(?:mijoz|klient)\S*\s+(?:\S+\s+){0,4}norozi|пожаловал|жалуется|(?:запиши|оформи|открой)\S*\s+жалоб/u;
+  /shikoyat\S*\s+(?:\S+\s+){0,2}(?:qil(?:di|yapti|moqda|ibdi)|bildir(?:di|yapti)|och(?![a-z]|il|iq)|yoz(?!il)|qayd|bor(?![a-z])|tushdi)|(?:mijoz|klient)\S*\s+(?:\S+\s+){0,4}norozi|пожаловал|жалуется|(?:customer|client)\S*\s+(?:\S+\s+){0,4}complain|(?:запиши|оформи|открой)\S*\s+жалоб/u;
 const NOT_THIS =
   /shikoyat(?:i|ini|larni|lar|larini)?\s+(?:\S+\s+){0,3}(?:yop|hal(?!i)|korsat|royxat|qancha|nechta)|eslat|necha|qancha|qaysi|закр|покажи|сколько/u;
 
@@ -28,7 +28,7 @@ const REASONS: Array<[RegExp, RatingReason]> = [
     'damaged',
   ],
   [
-    /dog|hid|iflos|toza emas|yaxshi yuvilma|chala|kir (?:qol|tur)|пятн|запах|гряз/u,
+    /dog|hid|stain|smell|dirty|iflos|toza emas|yaxshi yuvilma|chala|kir (?:qol|tur)|пятн|запах|гряз/u,
     'stain',
   ],
   [
@@ -54,7 +54,9 @@ export function parseComplaintOpen(
   // «Qachon olib kelasizlar» — mijozning gapi, xodimning savoli emas.
   if (isQuestionLike(text.slice(0, at.index + at[0].length))) return null;
   const ref = extractOrderRef(text);
-  const cut = text.search(/shikoyat|шикоят|жалоб|пожалов|norozi|норози/iu);
+  const cut = text.search(
+    /shikoyat|complain|шикоят|жалоб|пожалов|norozi|норози/iu,
+  );
   return {
     orderRef: ref && /^\d+$/.test(ref) ? ref : null,
     phone: extractUzPhone(text),

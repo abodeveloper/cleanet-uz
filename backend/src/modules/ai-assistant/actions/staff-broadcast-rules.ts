@@ -47,7 +47,28 @@ function parse(message: string): StaffBroadcast | null {
   return { group, text };
 }
 
+/** «Напиши всем: …», «сообщи водителям, что …», «tell everyone: …». */
+const RU_EN =
+  /^\s*(?:(?:напиши|сообщи|передай|скажи)(?:те)?\s+(всем(?:\s+сотрудникам)?|водителям|мойщикам|упаковщикам|операторам|кассирам|менеджерам)|(?:tell|message)\s+(everyone|all\s+staff|(?:the\s+)?(?:drivers|washers|packers|operators|cashiers|managers)))\s*[:,—-]?\s*(?:что\s+|that\s+)?(.{3,})$/isu;
+const GROUP_RU_EN: Array<[RegExp, StaffGroup]> = [
+  [/водител|driver/i, UserRole.DRIVER],
+  [/мойщик|washer/i, UserRole.WASHER],
+  [/упаковщ|packer/i, UserRole.PACKAGER],
+  [/оператор|operator/i, UserRole.OPERATOR],
+  [/кассир|cashier/i, UserRole.CASHIER],
+  [/менеджер|manager/i, UserRole.MANAGER],
+];
+
 export function parseStaffBroadcast(message: string): StaffBroadcast | null {
+  const m = message.trim().endsWith('?') ? null : RU_EN.exec(message);
+  if (m) {
+    const who = m[1] ?? m[2];
+    const text = m[3].trim();
+    return {
+      group: GROUP_RU_EN.find(([re]) => re.test(who))?.[1] ?? 'all',
+      text: text.charAt(0).toUpperCase() + text.slice(1),
+    };
+  }
   const r = parseAnyScript(message.trim(), parse, (x, back) => ({
     ...x,
     text: back(x.text),

@@ -19456,6 +19456,30 @@ export const uzLatn = {
           ask: 'Soat 15 da ___ ga qo‘ng‘iroqni eslat',
           hint: 'Vaqti kelganda eslatma faqat sizga keladi.',
         },
+        actionOrder: {
+          ask: "___ ga buyurtma och: 2 ta gilam, ertaga soat 10 da",
+          hint: "___ o‘rniga mijoz ismi yoki telefoni. Yetishmaganini AI so‘raydi, karta chiqadi.",
+        },
+        actionCustomer: {
+          ask: "№ ___ mijoziga yoz: 10 daqiqada boramiz",
+          hint: "Xabar mijozning Telegram’iga korxona boti orqali boradi.",
+        },
+        actionGroup: {
+          ask: "Hammaga ayt: ertaga soat 8 da yig‘ilish",
+          hint: "«Haydovchilarga ayt: …» desangiz, faqat haydovchilarga boradi.",
+        },
+        actionComplaint: {
+          ask: "№ ___ mijozi shikoyat qildi: dog‘i ketmagan",
+          hint: "Shikoyat ochiladi, rahbar va menejerga xabar boradi.",
+        },
+        actionOffice: {
+          ask: "Rahbarga ayt: mashinam buzildi",
+          hint: "Xabar rahbarga boradi, yuborishdan oldin karta chiqadi.",
+        },
+        orderAddress: {
+          ask: "№ ___ mijozining manzili qayerda",
+          hint: "___ o‘rniga buyurtma raqamini yozing. Telefonini ham so‘rash mumkin.",
+        },
         actionMessage: {
           ask: '___ ga xabar yubor: bugun ertaroq keling',
           hint: '___ o‘rniga xodim ismini yozing; xabar uning ilovasiga boradi.',

@@ -31,7 +31,8 @@ const asked = (message: string): NameToken[] =>
 
 const ADDRESS_WORD =
   /(?<![a-zа-я])(manzil|adres|lokatsiya|адрес|address)(i|ini|ning|ingni|lari|larini|а|у)?(?![a-zа-я])|(?<![a-z])(uyi|turar joyi)\s+qayer/;
-const ADDRESS_ASK = /qayer|qaysi|korsat|ber|ayt|kerak|gde|где|какой|дай|where|what/;
+const ADDRESS_ASK =
+  /qa(y)?er|qaysi|korsat|ber|ayt|kerak|gde|где|какой|дай|where|what/;
 const ADDRESS_OTHER =
   /ozgart|xato|notogri|qosh|almashtir|kirit|yubor|jonat|korxona|filial|tsex|sex|ofis|izoh|yangi mijoz/;
 
@@ -49,7 +50,7 @@ export function parseAddressAsk(message: string): PhoneAsk | null {
   const tokens = asked(message).filter(
     (n) =>
       !n.variants.some((v) =>
-        /^(manzil|adres|lokats|адрес|qayer|qaysi|uy|turar|joy|gde|где|какой)/.test(
+        /^(manzil|adres|lokats|адрес|qayer|qaer|qaysi|uy|turar|joy|gde|где|какой)/.test(
           v,
         ),
       ),

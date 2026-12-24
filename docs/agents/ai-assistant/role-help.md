@@ -73,3 +73,5 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - «Xuddi oldingidek» takes the items of the customer's last order (`lastItemsOf`), written in the note, not priced.
 - **Recording a complaint** (`open_complaint`, `parseComplaintOpen`): office roles; the order number or a customer with one
   order, otherwise the card asks. It calls the screen's own `openFromStaff` (`manual`), so the owner is notified as usual.
+- **Help examples** («Nima so'rash mumkin?») for these actions must be understood by the server in all four languages:
+  guard `help-examples.spec.ts` reads the locale files. The four starters on the empty chat are the owner's choice.
