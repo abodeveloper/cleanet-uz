@@ -83,14 +83,21 @@ export function parseCustomerMove(
   now = new Date(),
 ): RescheduleRequest | null {
   const folded = foldText(message);
+  const lower = message.toLowerCase();
+  const ru =
+    /(просит|попросил|сказал|говорит|хочет)/u.test(lower) &&
+    /(приех|забра|привез|достав|перенес|подъех)/u.test(lower);
+  if (NOT_THIS.test(folded) || NOT_THIS.test(lower)) {
+    return null;
+  }
   if (
-    NOT_THIS.test(folded) ||
-    !/(?<!\p{L})(deyapti|dedi|deb ayt\S*|sorayapti|soradi|iltimos qil\S*)(?!\p{L})/u.test(
+    !ru &&
+    (!/(?<!\p{L})(deyapti|dedi|deb ayt\S*|sorayapti|soradi|iltimos qil\S*)(?!\p{L})/u.test(
       folded,
     ) ||
-    !/(?<!\p{L})(kel|bor|olib ket|olib kel|kochir)(ing|inglar|sin|ishsin|aylik|ishimizni|ishni)?(?!\p{L})/u.test(
-      folded,
-    )
+      !/(?<!\p{L})(kel|bor|olib ket|olib kel|kochir)(ing|inglar|sin|ishsin|aylik|ishimizni|ishni)?(?!\p{L})/u.test(
+        folded,
+      ))
   ) {
     return null;
   }

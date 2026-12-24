@@ -5,6 +5,7 @@ import { parseComplaintOpen } from './complaint-open-rules';
 import { directCommandOf } from './direct-command';
 import { parseOfficeReport } from './office-report-rules';
 import { parseAddressAsk } from './phone-ask';
+import { WORK_BUTTONS } from './work-report';
 import { parseStaffBroadcast } from './staff-broadcast-rules';
 
 /**
@@ -47,4 +48,16 @@ describe.each(['uz-latn', 'uz-cyrl', 'ru', 'en'])('%s namunalari', (l) => {
   it('manzil', () => {
     expect(parseAddressAsk(ask(l, 'orderAddress', '6'))?.orderRef).toBe('6');
   });
+});
+
+it('haydovchi tugmalari ekrandagi nom bilan bir xil', () => {
+  for (const [locale, key] of [
+    ['uz-latn', 'uz'],
+    ['ru', 'ru'],
+  ] as const) {
+    const src = readFileSync(join(dir, `${locale}.ts`), 'utf8');
+    for (const [id, name] of Object.entries(WORK_BUTTONS)) {
+      expect(src).toContain(`${id}: '${name[key]}'`);
+    }
+  }
 });

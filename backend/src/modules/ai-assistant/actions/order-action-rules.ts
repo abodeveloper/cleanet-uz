@@ -67,7 +67,12 @@ const JUST_NEW = new RegExp(
 
 export function createOrderAt(message: string): number {
   const t = foldText(stripPhones(message));
-  if (JUST_NEW.test(t.replace(/[\s.!:]+$/, ''))) return 0;
+  if (
+    JUST_NEW.test(t.replace(/[\s.!:]+$/, '')) ||
+    /^\s*(?:новый\s+заказ|new\s+order)\s*[.!:]*\s*$/i.test(message)
+  ) {
+    return 0;
+  }
   const raw = message.toLowerCase();
   const m = CREATE_UZ.exec(t) ?? ORDER_CAME.exec(t);
   if (m) return m.index;
