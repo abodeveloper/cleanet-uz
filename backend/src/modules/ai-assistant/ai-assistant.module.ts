@@ -1,3 +1,7 @@
+import { AiTalkSession } from '../../entities/ai-talk-session.entity';
+import { AssistantTalkController } from './talk/assistant-talk.controller';
+import { AssistantTalkService } from './talk/assistant-talk.service';
+import { GeminiLiveClient } from './talk/gemini-live.client';
 import { AssistantMoneyActionsService } from './actions/assistant-money-actions.service';
 import { AssistantActionUse } from '../../entities/assistant-action-use.entity';
 import { Customer } from '../../entities/customer.entity';
@@ -120,6 +124,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     TypeOrmModule.forFeature([
       AiAssistantLog,
       AiUsageDay,
+      AiTalkSession,
       BusinessDayStat,
       BusinessFinding,
       Company,
@@ -139,6 +144,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AiInsightsController,
     CompanyAiSettingsController,
     AssistantThreadsController,
+    AssistantTalkController,
   ],
   providers: [
     AssistantMoneyActionsService,
@@ -178,6 +184,8 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantReminderService,
     AssistantMetricWatchService,
     AssistantThreadsService,
+    AssistantTalkService,
+    GeminiLiveClient,
   ],
   exports: [
     AiAssistantService,

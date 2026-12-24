@@ -20,6 +20,7 @@ import {
 } from '../company-ai/company-ai-settings.service';
 import {
   limitsForKeySource,
+  ownKeyFailure,
   personCeilingFor,
 } from '../company-ai/company-ai-rules';
 import {
@@ -37,7 +38,7 @@ import {
 } from './ai-usage-rules';
 import type { AiTask } from './ai-tasks';
 import { estimateCostUsd, priceFor } from './llm-pricing';
-import type { LlmFailureReason } from './llm-errors';
+import { llmFailureReason, type LlmFailureReason } from './llm-errors';
 import type { LlmConfig, LlmUsage } from './llm.types';
 
 /** Telegram/push matni (ilovada `notif.ai_own_key_failed_*` to'rt tilda). */
@@ -264,6 +265,31 @@ export class AiUsageService {
     return Number(row?.usd ?? 0) >= monthlyUsd;
   }
 
+  /**
+   * O'z kaliti provayderda yiqilsa — xodimga umumiy jumla, rahbarga sabab
+   * (`ownKeyFailure`) va rahbarga bildirishnoma (kuniga bir marta). Cleanet
+   * kalitidagi xato o'zgarmaydi.
+   */
+  ownKeyError(
+    err: unknown,
+    config: LlmConfig,
+    user: AuthUser,
+  ): unknown {
+    const reason = llmFailureReason(err);
+    if (config.keySource !== 'own' || !reason) return err;
+    const view = ownKeyFailure(reason, user.role === UserRole.COMPANY_ADMIN);
+    if (view.notify && user.companyId) {
+      void this.notifyOwnKeyFailure(
+        user.companyId,
+        reason as Exclude<typeof reason, 'other'>,
+      );
+    }
+    return new HttpException(
+      { message: view.message, code: 'AI_OWN_KEY_FAILED', reason },
+      HttpStatus.SERVICE_UNAVAILABLE,
+    );
+  }
+
   /** Narxni hisoblaydi (jurnal uchun ham qaytaradi) va kunlik qatorni oshiradi. */
   async record(
     user: AuthUser,
@@ -309,6 +335,29 @@ export class AiUsageService {
       model,
       usage,
       keySource,
+    );
+  }
+
+  /**
+   * Ovozli suhbat sarfi: savol EMAS (savollar `ask` da sanaladi). Narx tayyor
+   * keladi — ovoz va matn tokeni to'rt xil narxda (`talkCostUsd`).
+   */
+  async recordTalk(
+    user: Pick<AuthUser, 'companyId' | 'userId'>,
+    model: string,
+    delta: { usd: number; inputTokens: number; outputTokens: number },
+    keySource: AiKeySource,
+  ): Promise<void> {
+    if (!user.companyId || !(delta.usd > 0)) return;
+    await this.write(
+      user.companyId,
+      user.userId,
+      0,
+      'speech',
+      model,
+      { inputTokens: delta.inputTokens, outputTokens: delta.outputTokens },
+      keySource,
+      delta.usd,
     );
   }
 
@@ -363,11 +412,13 @@ export class AiUsageService {
     model: string,
     usage: LlmUsage | null,
     keySource: AiKeySource,
+    /** Narxi alohida hisoblangan sarf (ovozli suhbat). */
+    knownUsd?: number,
   ): Promise<number | null> {
     const { prices } = await this.platform.getAiLimits();
-    const cost = usage
-      ? estimateCostUsd(usage, priceFor(task, model, prices))
-      : null;
+    const cost =
+      knownUsd ??
+      (usage ? estimateCostUsd(usage, priceFor(task, model, prices)) : null);
     try {
       const [row] = await this.repo.query<Array<{ month_usd: number }>>(
         `WITH up AS (

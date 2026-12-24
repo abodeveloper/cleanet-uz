@@ -1,5 +1,9 @@
 export const uzLatn = {
   aiErrors: {
+    TALK_UNAVAILABLE: "Ovozli suhbatni hozir ochib bo‘lmadi. Savolingizni yozib yuboring yoki birozdan keyin qayta urinib ko‘ring.",
+    TALK_LIMIT: "Bugungi ovozli suhbat vaqti tugadi. Savolingizni yozib yuboring, suhbat ertaga yana ochiladi.",
+    TALK_NOT_CONFIGURED: "Ovozli suhbat hozircha ishlamaydi. Savolingizni yozib yuboring.",
+    TALK_ENDED: "Suhbat tugagan. Yangisini boshlang.",
     auth: "AI provayder kaliti noto‘g‘ri yoki ruxsat yo‘q. Kalitni tekshirib qayta saqlang.",
     quota: "AI provayder kvotasi yoki limiti tugagan. Hisobni (Billing) to‘ldiring yoki yangi kalit yarating.",
     model: "AI modeli topilmadi. Sozlamalardagi model nomini tekshiring.",
@@ -13671,6 +13675,10 @@ export const uzLatn = {
       dailyHint: 'Shu korxonada bitta odam bir kunda shuncha savol bera oladi — rahbar ham. Bo‘sh — tarif qiymati (tarifda bo‘lmasa umumiy), 0 — cheklanmagan.',
       dailyValue: '{{count}} ta savol',
       dailyUnit: 'ta',
+      talkTitle: "Ovozli suhbat",
+      talkHint: "Har bir xodim kuniga shuncha daqiqa AI bilan ovozda gaplasha oladi, rahbar ham. Bo‘sh yoki 0 bo‘lsa, «Suhbat» tugmasi ko‘rinmaydi. Sarf oylik AI hisobiga qo‘shiladi, 10 daqiqa taxminan $0.15–0.30.",
+      talkOff: "O‘chirilgan",
+      talkValue: "kuniga {{count}} daqiqa",
     },
     demo: {
       badge: "Demo",
@@ -18845,6 +18853,32 @@ export const uzLatn = {
     table: {
       excel: 'Excel’ga yuklab olish',
       exportTitle: 'AI yordamchi javobi',
+    },
+    talk: {
+      title: "Ovozli suhbat",
+      start: "Suhbat",
+      startHint: "Yozmasdan, ovozda gaplashish",
+      connecting: "Ulanmoqda…",
+      listening: "Tinglayapman",
+      thinking: "Qarayapman",
+      speaking: "Gapiryapman",
+      muted: "Mikrofon o‘chiq",
+      mic: "Mikrofon",
+      micOn: "Mikrofonni yoqish",
+      micOff: "Mikrofonni o‘chirish",
+      stop: "Tugatish",
+      lastMinute: "{{time}} qoldi",
+      openChat: "Chatni ochish",
+      openVisual: "Grafikni ochish",
+      openCard: "Tasdiqlash uchun ochish",
+      failed: "Ovozli suhbatga ulanib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.",
+      end: {
+        elsewhere: "Suhbat boshqa oynada ochilgani uchun bu yerda tugadi.",
+        limit: "Ovozli suhbat vaqti tugadi. Savolingizni yozib davom ettiring.",
+        idle: "3 daqiqa jim turilgani uchun suhbat tugatildi.",
+        lost: "Aloqa uzildi, suhbat tugadi. Qayta boshlashingiz mumkin.",
+        mic: "Mikrofon uzilgani uchun suhbat tugadi.",
+      },
     },
     voice: {
       start: 'Ovozli savol',

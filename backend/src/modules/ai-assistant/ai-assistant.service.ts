@@ -19,7 +19,6 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { UserRole } from '../../common/enums';
-import { ownKeyFailure } from './company-ai/company-ai-rules';
 import { AiUserError, llmFailureReason } from './llm/llm-errors';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
@@ -550,7 +549,7 @@ export class AiAssistantService {
         retrievalMode: retrieval.mode,
         errorMessage: msg,
       });
-      throw this.ownKeyError(err, config, user);
+      throw this.usage.ownKeyError(err, config, user);
     }
   }
 
@@ -1084,7 +1083,7 @@ ${dto.message.trim()}
               locale: azureLocaleFromUi(locale),
             })
             .catch((err: unknown) => {
-              throw this.ownKeyError(err, llm, user);
+              throw this.usage.ownKeyError(err, llm, user);
             })
         : await this.gemini
             .transcribeAudio({
@@ -1095,7 +1094,7 @@ ${dto.message.trim()}
               localeHint: this.transcribeLocaleHint(locale),
             })
             .catch((err: unknown) => {
-              throw this.ownKeyError(err, llm, user);
+              throw this.usage.ownKeyError(err, llm, user);
             });
 
     // Ovoz sarfi o'sha kalit manbasi bilan: Cleanet kalitida oylik hisobga.
@@ -1163,7 +1162,7 @@ ${dto.message.trim()}
             voice: isAzureTtsVoice(voice) ? voice : engine.model,
           })
           .catch((err: unknown) => {
-            throw this.ownKeyError(err, llm, user);
+            throw this.usage.ownKeyError(err, llm, user);
           })
       : await this.gemini
           .speak({
@@ -1173,7 +1172,7 @@ ${dto.message.trim()}
             voice: isGeminiTtsVoice(voice) ? voice : DEFAULT_GEMINI_TTS_VOICE,
           })
           .catch((err: unknown) => {
-            throw this.ownKeyError(err, llm, user);
+            throw this.usage.ownKeyError(err, llm, user);
           });
 
     await this.usage.recordSide(
@@ -1189,31 +1188,6 @@ ${dto.message.trim()}
       contentType: result.contentType,
       model: result.model,
     };
-  }
-
-  /**
-   * O'z kaliti provayderda yiqilsa — xodimga umumiy jumla, rahbarga sabab
-   * (`ownKeyFailure`) va rahbarga bildirishnoma (kuniga bir marta). Cleanet
-   * kalitidagi xato o'zgarmaydi.
-   */
-  private ownKeyError(
-    err: unknown,
-    config: LlmConfig,
-    user: AuthUser,
-  ): unknown {
-    const reason = llmFailureReason(err);
-    if (config.keySource !== 'own' || !reason) return err;
-    const view = ownKeyFailure(reason, user.role === UserRole.COMPANY_ADMIN);
-    if (view.notify && user.companyId) {
-      void this.usage.notifyOwnKeyFailure(
-        user.companyId,
-        reason as Exclude<typeof reason, 'other'>,
-      );
-    }
-    return new HttpException(
-      { message: view.message, code: 'AI_OWN_KEY_FAILED', reason },
-      HttpStatus.SERVICE_UNAVAILABLE,
-    );
   }
 
   private normalizeAudioMime(

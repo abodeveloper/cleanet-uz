@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
@@ -67,6 +68,19 @@ import {
   PROMPT_FILL_TOKEN,
 } from "@/lib/assistant-examples";
 import { AiAssistantHelpPanel } from "@/components/ai/AiAssistantHelpPanel";
+import { AssistantTalkBar } from "@/components/ai/AssistantTalkBar";
+import { AssistantTalkPill } from "@/components/ai/AssistantTalkPill";
+import {
+  TALK_STATUS_KEY,
+  useTalkStatus,
+} from "@/modules/ai-assistant/talk/use-talk-status";
+import { historyOf } from "@/modules/ai-assistant/ask-history";
+import { savedTtsVoice } from "@/modules/ai-assistant/tts-voice";
+import {
+  bindTalkChat,
+  useAssistantTalkStore,
+  type TalkAnswer,
+} from "@/stores/assistant-talk-store";
 import { AssistantDictationComposer } from "@/components/ai/AssistantDictationComposer";
 import { MobileBottomSheet } from "@/components/common/MobileBottomSheet";
 import { Button } from "@/components/ui/button";
@@ -346,25 +360,30 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   }, [helpOpen, fillDraft]);
 
   const stopRef = useRef<AbortController | null>(null);
-  const send = async (text: string) => {
+  /** Ketayotgan savol — ovozli suhbatdagi yangisi uni to'xtatib, kutadi. */
+  const inflight = useRef<Promise<unknown> | null>(null);
+  const send = async (
+    text: string,
+    byVoice = false,
+  ): Promise<TalkAnswer | undefined> => {
     const message = text.trim();
-    if (!message || asking) return;
+    if (!message || (asking && !byVoice)) return;
+    // HAR savol shu yerda belgilanadi: tugma bilan ketgani ustiga ovozdagisi
+    // tushsa, avvalgisi to'xtatiladi — ikki javob bir-birining holatini buzmasin.
+    const job = deliver(message);
+    inflight.current = job;
+    try {
+      return await job;
+    } finally {
+      if (inflight.current === job) inflight.current = null;
+    }
+  };
+  const deliver = async (message: string): Promise<TalkAnswer> => {
 
     const state = useAssistantUiStore.getState();
     const prior =
       state.threads?.find((t) => t.id === state.activeId)?.messages ?? [];
-    const history = prior
-      .filter((m) => !m.isError && m.text.trim())
-      // Buyurtma suhbati (kim → ism → tafsilot → tuzatish) shuncha xabar bo'ladi.
-      .slice(-12)
-      .map((m) => ({
-        role: m.role,
-        text: m.text,
-        // Javobda tilga olingan buyurtma/mijozlar — «ularga…» savoli uchun.
-        ...(m.links?.length
-          ? { refs: m.links.slice(0, 10).map((l) => l.label.slice(0, 60)) }
-          : {}),
-      }));
+    const history = historyOf(prior);
 
     appendMessage({ role: "user", text: message });
     setInput("");
@@ -422,6 +441,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         logId: res.logId ?? undefined,
         meta: { stages: current.stages, ms: nowMs() - startedAt },
       }, threadId ?? undefined);
+      return {
+        ok: true,
+        text: res.answer,
+        card: !!res.actions?.length,
+        visual: !!res.ui,
+      };
     } catch (err: unknown) {
       const anyErr = err as {
         response?: {
@@ -452,6 +477,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
             ? { ui: current.ui, uiAt: liveRichUi(current.raw)?.at }
             : {}),
         }, threadId ?? undefined);
+        return { ok: false, error: "stopped_by_person" };
       } else {
         appendMessage({
           id,
@@ -461,6 +487,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           error: view,
           retryText: message,
         }, threadId ?? undefined);
+        return { ok: false, error: errorText || "failed" };
       }
     } finally {
       refreshQuota();
@@ -469,6 +496,75 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       setLive(null);
     }
   };
+
+  // ── Ovozli suhbat ──────────────────────────────────────────────────────
+  const queryClient = useQueryClient();
+  const talking = useAssistantTalkStore((s) => s.status !== "off");
+  const talkEnded = useAssistantTalkStore((s) => s.ended);
+  const talkStatus = useTalkStatus(open);
+
+  /** Ovozda berilgan savol — yozma savol bilan BIR yo'ldan ketadi. */
+  const askByVoice = async (question: string): Promise<TalkAnswer> => {
+    // Odam gapini bo'lib yangi savol berdi — eskisining javobi kerak emas.
+    if (inflight.current) {
+      stopRef.current?.abort();
+      await inflight.current.catch(() => undefined);
+    }
+    return (
+      (await send(question.slice(0, 1000), true)) ?? {
+        ok: false,
+        error: "empty_question",
+      }
+    );
+  };
+  const noteFromTalk = (question: string, reply: string) => {
+    appendMessage({ role: "user", text: question });
+    appendMessage({ role: "assistant", text: reply });
+  };
+  const talkChat = useRef({ askByVoice, noteFromTalk });
+  useLayoutEffect(() => {
+    talkChat.current = { askByVoice, noteFromTalk };
+  });
+  useEffect(
+    () =>
+      bindTalkChat({
+        ask: (q) => talkChat.current.askByVoice(q),
+        note: (q, a) => talkChat.current.noteFromTalk(q, a),
+      }),
+    [],
+  );
+
+  const startTalk = async () => {
+    if (talkStatus && talkStatus.secondsLeft <= 0) {
+      appToast.error(t("aiErrors.TALK_LIMIT"));
+      return;
+    }
+    const error = await useAssistantTalkStore.getState().start({
+      locale,
+      voice: savedTtsVoice() ?? undefined,
+      history: historyOf(messages).map((m) => ({
+        ...m,
+        text: m.text.slice(0, 2000),
+      })),
+    });
+    if (!error) return;
+    if (error === "micDenied") appToast.error(t("assistant.voice.micDenied"));
+    else if (error === "failed") appToast.error(t("assistant.talk.failed"));
+    // Juda tez-tez bosilgan — inglizcha texnik matn ko'rinmasin.
+    else if (/throttl/i.test(error.message)) appToast.error(t("aiErrors.TALK_UNAVAILABLE"));
+    else appToast.error(error.message);
+  };
+
+  // Suhbat tugadi: sababi aytiladi (odam o'zi tugatgan bo'lsa — yo'q), qolgan
+  // daqiqa yangilanadi.
+  const seenEnd = useRef(talkEnded?.at);
+  useEffect(() => {
+    if (!talkEnded || seenEnd.current === talkEnded.at) return;
+    seenEnd.current = talkEnded.at;
+    void queryClient.invalidateQueries({ queryKey: TALK_STATUS_KEY });
+    if (talkEnded.why !== "user")
+      toast.info(t(`assistant.talk.end.${talkEnded.why}`));
+  }, [talkEnded, queryClient, t]);
 
   /** Vizual blokdagi tugma (OpenUI `@ToAssistant`) — oddiy savol bo'lib ketadi. */
   const askFromBlock = (text: string) => {
@@ -802,9 +898,12 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
   );
 
 
-  const chatComposer = (
+  const chatComposer = talking ? (
+    <AssistantTalkBar />
+  ) : (
     <>
     <AssistantDictationComposer
+      onTalk={talkStatus?.ready ? () => void startTalk() : undefined}
       inputRef={inputRef}
       value={input}
       onChange={setInput}
@@ -977,6 +1076,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           </aside>
         )
       )}
+
+      {talking && !open && <AssistantTalkPill onOpen={() => openChat()} />}
 
       {helpPanel}
     </>

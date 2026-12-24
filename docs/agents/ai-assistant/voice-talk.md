@@ -1,0 +1,55 @@
+# Voice talk («Suhbat») — live conversation with the assistant
+
+Applies to: `backend/src/modules/ai-assistant/talk/**`, `backend/src/entities/ai-talk-session.entity.ts`, `frontend/src/modules/ai-assistant/talk/**`, `frontend/src/stores/assistant-talk-store.ts`, `frontend/src/components/ai/AssistantTalkBar.tsx`, `frontend/src/components/ai/AssistantTalkPill.tsx`
+Guard specs: `backend/src/modules/ai-assistant/talk/talk-rules.spec.ts`, `backend/src/modules/ai-assistant/talk/assistant-talk.int.spec.ts` (run it yourself), `frontend/src/modules/ai-assistant/talk/talk-events.spec.ts`
+Last verified: 2026-12-24
+
+Why Gemini Live and not the alternatives:
+[ADR 0005](../../decisions/0005-ai-assistant.md#live-voice-talk-gemini-live-is-only-the-voice).
+
+## Who does what
+
+- The live model (`TALK_MODEL`) is ONLY the voice. Its single tool `ask_cleanet` (`TALK_TOOL`)
+  is the normal chat question: the browser calls `send()` in `AiAssistantWidget`, so it goes
+  through `ask/stream` with the employee's own token. Numbers, permissions, action cards,
+  question limits and history therefore have one implementation.
+- Audio goes browser ↔ Google directly (WebRTC, `TalkConnection`); no SDK and no media server.
+  Our server opens the interaction and hands out a short token (`TALK_TOKEN_SECONDS`).
+- Google sends its events on a data channel that GOOGLE opens (`ondatachannel`), not on ours.
+- Every `function_call` gets exactly ONE `function_result`, also when the person interrupts,
+  the limit is reached or the chat is closed; otherwise the model waits forever.
+- An interrupted question must not stay UNANSWERED in the history: the model then answers it
+  instead of the new one (4 of 4 real runs, 2026-12-24). `historyOf` puts `STOPPED_NOTE` there;
+  the same rule covers «To'xtatish» in the text chat.
+- The connection lives in `assistant-talk-store`, outside React: closing the panel or changing
+  page does not end the talk. The open chat registers itself with `bindTalkChat`.
+- Thinking level is `minimal`: `low` answered in about 11 s, `minimal` in 3–4 s.
+
+## Screen (owner picked A + D, 2026-12-24)
+
+- Chat open: `AssistantTalkBar` replaces the input. Chat closed: `AssistantTalkPill` floats over
+  any page. The state is always a WORD (`useTalkLabel`), not only colour or motion.
+- Money and order actions are confirmed only by the button on the screen, never by voice.
+- The talk ends by itself: day minutes used up, `IDLE_MS` of silence, sign-out, page closed.
+
+## Time and money
+
+- `companies.ai_talk_minutes` (super admin, company page → AI limits) = minutes per person per
+  day. 0 = off and is the default: a merge must not switch a paid feature on for everyone.
+- Time is measured by the SERVER clock (`ai_talk_sessions`, a beat every `TALK_BEAT_SECONDS`).
+  Tokens are reported by the browser (Google gives them only there), so the price is clamped by
+  time from both sides (`talkCostUsd`).
+- Every way of closing goes through `settle()`; the cost is written with `recordTalk` to
+  `ai_usage_days` (`questions = 0`), so the monthly $ and the 80/100% notices see it.
+- The server CANNOT cut a connected talk: `DELETE` of the interaction and a second connection
+  were both tried on 2026-12-24 and do not stop it. A normal browser stops when a beat answers
+  `ended`; a modified one cannot reconnect (short token) and Google drops a connection within
+  60 minutes.
+- Request limits are per IP and a whole workshop shares one IP: keep the beat limit high.
+- Key: the Gemini key of the same source as the chat (`LlmConfig.talk`); none = voice off, no
+  silent fallback. Google's FREE tier allows 20 talks a day for the whole project and uses the
+  content to improve its products: production needs a key with billing enabled.
+
+## Not verified
+
+Safari and iOS, workshop noise, more than two people talking at once.

@@ -28,6 +28,10 @@ Limits and usage accounting live in [`usage-limits.md`](usage-limits.md).
 
 ## AI tasks: chat, search, speech (STT), tts
 
+Exception since 2026-12-24: live voice talk (`TALK_MODEL`) uses the Gemini key directly
+(`LlmConfig.talk`) and its price is in code (`talk-rules.ts`), because audio and text tokens have four
+different prices and one input/output pair cannot express them — [`voice-talk.md`](voice-talk.md).
+
 Each task has its own provider (`llm/ai-tasks.ts`; agreed with the owner 2026-11-13;
 pattern: Dify «Default Models», Open WebUI Audio/Documents).
 
