@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, X } from 'lucide-react';
+import { Maximize2, Mic, MicOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -69,7 +69,7 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-function TalkClock() {
+export function TalkClock() {
   const { t } = useTranslation();
   const status = useAssistantTalkStore((s) => s.status);
   const startedAt = useAssistantTalkStore((s) => s.startedAt);
@@ -102,6 +102,7 @@ export function AssistantTalkBar() {
   const muted = useAssistantTalkStore((s) => s.muted);
   const toggleMute = useAssistantTalkStore((s) => s.toggleMute);
   const stop = useAssistantTalkStore((s) => s.stop);
+  const setView = useAssistantTalkStore((s) => s.setView);
   return (
     <div
       role="region"
@@ -117,6 +118,17 @@ export function AssistantTalkBar() {
           {label}
         </p>
         <TalkClock />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-9 shrink-0"
+          aria-label={t('assistant.talk.openStage')}
+          title={t('assistant.talk.openStage')}
+          onClick={() => setView('stage')}
+        >
+          <Maximize2 />
+        </Button>
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <Button

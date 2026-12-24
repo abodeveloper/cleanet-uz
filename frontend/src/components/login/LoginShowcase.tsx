@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { PackageOpen, Repeat, Star, TrendingDown, Wallet, type LucideIcon } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { AiCore, CarpetArt, ChatArt, FaceArt, MapArt } from './showcase-art';
+import { AiCore } from '@/components/common/AiCore';
+import { CarpetArt, ChatArt, FaceArt, MapArt } from './showcase-art';
 
 /** Sahnadan xulosa kartasigacha bo'lgan masofa: AI chizig'i shu yerdan tushadi. */
 const GAP = 34;

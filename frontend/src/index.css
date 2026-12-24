@@ -129,6 +129,15 @@
   background: radial-gradient(circle at 50% 50%, #17402a 0%, #1a2c22 38%, #1a1f1d 74%, #181d1c 100%);
 }
 
+/* Ovozli suhbat foni — kirish paneli bilan bir uslubda, shar tepada. */
+.talk-surface {
+  background: radial-gradient(circle at 50% 32%, #b4f2c6 0%, #d8f6e1 34%, #eef7f3 70%, #f3f8f7 100%);
+}
+
+.dark .talk-surface {
+  background: radial-gradient(circle at 50% 32%, #0c5a3b 0%, #0a3d33 36%, #0b2a2b 72%, #0c2325 100%);
+}
+
 .login-core {
   background: radial-gradient(circle at 36% 26%, #8dffb0 0%, #1fdc5a 38%, #0a9c43 78%, #056a35 100%);
   box-shadow:

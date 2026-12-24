@@ -1,7 +1,7 @@
 # Voice talk («Suhbat») — live conversation with the assistant
 
-Applies to: `backend/src/modules/ai-assistant/talk/**`, `backend/src/entities/ai-talk-session.entity.ts`, `frontend/src/modules/ai-assistant/talk/**`, `frontend/src/stores/assistant-talk-store.ts`, `frontend/src/components/ai/AssistantTalkBar.tsx`, `frontend/src/components/ai/AssistantTalkPill.tsx`
-Guard specs: `backend/src/modules/ai-assistant/talk/talk-rules.spec.ts`, `backend/src/modules/ai-assistant/talk/assistant-talk.int.spec.ts` (run it yourself), `frontend/src/modules/ai-assistant/talk/talk-events.spec.ts`
+Applies to: `backend/src/modules/ai-assistant/talk/**`, `backend/src/entities/ai-talk-session.entity.ts`, `frontend/src/modules/ai-assistant/talk/**`, `frontend/src/stores/assistant-talk-store.ts`, `frontend/src/components/ai/AssistantTalkBar.tsx`, `frontend/src/components/ai/AssistantTalkPill.tsx`, `frontend/src/components/ai/AssistantTalkStage.tsx`, `frontend/src/components/ai/TalkSphere.tsx`
+Guard specs: `backend/src/modules/ai-assistant/talk/talk-rules.spec.ts`, `backend/src/modules/ai-assistant/talk/assistant-talk.int.spec.ts` (run it yourself), `frontend/src/modules/ai-assistant/talk/talk-events.spec.ts`, `frontend/src/modules/ai-assistant/talk/lead-number.spec.ts`
 Last verified: 2026-12-24
 
 Why Gemini Live and not the alternatives:
@@ -25,10 +25,19 @@ Why Gemini Live and not the alternatives:
   page does not end the talk. The open chat registers itself with `bindTalkChat`.
 - Thinking level is `minimal`: `low` answered in about 11 s, `minimal` in 3–4 s.
 
-## Screen (owner picked A + D, 2026-12-24)
+## Screen (owner, 2026-12-24)
 
-- Chat open: `AssistantTalkBar` replaces the input. Chat closed: `AssistantTalkPill` floats over
-  any page. The state is always a WORD (`useTalkLabel`), not only colour or motion.
+- The first look (a plain bar under the chat) was rejected the same day as «juda sodda». Picked
+  from three drawings: the green sphere of the login page on a light ground (`AiCore`,
+  `.talk-surface`); in dark mode the same screen on deep green.
+- `AssistantTalkStage` is the talk screen: `TalkSphere` moves with the REAL loudness (rings =
+  the person, rays = Cleanet), the state is always a WORD (`useTalkLabel`), then the spoken text
+  and the answer card. «Chat» opens the written chat with `AssistantTalkBar` below it.
+- Chat closed: `AssistantTalkPill` floats over any page and the talk goes on.
+- Empty chat of a company with talk switched on: `AssistantTalkStart`; the typing field stays.
+- A number is shown big only when the first sentence has exactly ONE bold number (`leadNumber`);
+  with two the screen would have to guess which one matters.
+- A confirmation card comes first in the answer card, so its button is visible on a phone.
 - Money and order actions are confirmed only by the button on the screen, never by voice.
 - The talk ends by itself: day minutes used up, `IDLE_MS` of silence, sign-out, page closed.
 

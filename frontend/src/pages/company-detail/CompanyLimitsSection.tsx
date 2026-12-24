@@ -29,6 +29,9 @@ export type CompanyAiLimits = {
   ownKey: boolean;
 };
 
+/** Yon oyna ichidagi karta: ramka va soyasiz, sarlavhasi «×» ostiga kirmaydi. */
+const IN_SHEET = 'rounded-none border-0 shadow-none [&>*:first-child]:pr-14';
+
 /** Korxona → tarif → platforma: birinchi berilgani ishlaydi; 0 — cheklanmagan. */
 const effective = (own: number | null, plan: number | null, platform: number | null | undefined) =>
   own ?? plan ?? platform ?? null;
@@ -127,11 +130,13 @@ export function CompanyLimitsSection({
           <SheetTitle className="sr-only">
             {open ? rows.find((r) => r.key === open)?.title : ''}
           </SheetTitle>
-          <div className="pr-8">
+          {/* Karta oynaning O'ZI: ramkasi yo'q (aks holda o'ngda ortiqcha chiziq),
+              «×» uchun joy faqat sarlavhada — butun balandlikda bo'sh yo'lak emas. */}
+          <div>
             {open === 'ai' && ai && (
               <CompanyAiCard
                 id={id}
-                className="rounded-none shadow-none"
+                className={IN_SHEET}
                 enabled={ai.enabled}
                 monthlyUsd={ai.monthlyUsd}
                 planMonthlyUsd={ai.planMonthlyUsd}
@@ -141,7 +146,7 @@ export function CompanyLimitsSection({
                 ownKey={ai.ownKey}
               />
             )}
-            {open === 'sms' && <CompanySmsCard id={id} className="rounded-none shadow-none" />}
+            {open === 'sms' && <CompanySmsCard id={id} className={IN_SHEET} />}
           </div>
         </SheetContent>
       </Sheet>

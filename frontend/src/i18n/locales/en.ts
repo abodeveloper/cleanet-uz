@@ -18812,6 +18812,11 @@ export const en: TranslationSchema = {
       exportTitle: 'AI assistant answer',
     },
     talk: {
+      chat: "Chat",
+      openStage: "Open the voice screen",
+      startTitle: "Shall we talk?",
+      startText: "Ask out loud and I will answer by voice.",
+      startButton: "Start talking",
       title: "Voice talk",
       start: "Talk",
       startHint: "Speak instead of typing",
