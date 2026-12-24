@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import {
   Ban,
   BadgeCheck,
   ChevronRight,
   Clock,
-  ExternalLink,
   Gavel,
   Gift,
   Languages,
@@ -16,14 +14,12 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { SectionHeader } from '@/components/common';
 import { InfoCallout } from '@/components/common/InfoCallout';
-import { useFormatDate, useTranslation } from '@/i18n';
-import { useAuthStore } from '@/stores/auth-store';
-import { useAcceptPromoRules, usePromoSmsOverview } from '@/modules/promo-sms';
+import { useTranslation } from '@/i18n';
+import { usePromoSmsOverview } from '@/modules/promo-sms';
+import { PromoRulesSignature } from './PromoRulesSignature';
 import { PromoSmsLimitsList } from './PromoSmsLimits';
 
 /**
@@ -67,8 +63,6 @@ const GROUPS: { title: string; rules: { key: string; icon: LucideIcon }[] }[] = 
 /** Butun ro'yxat bo'yicha tartib raqami (guruhlar ichida uzilmaydi). */
 const RULE_NO = new Map(GROUPS.flatMap((g) => g.rules).map((r, i) => [r.key, i + 1]));
 
-const LAW_URL = 'https://lex.uz/docs/6052633';
-
 /**
  * «Qoidalar» tabi: reklama SMS'i bo'yicha qonun va Eskiz talablari — korxona
  * (reklama beruvchi) tilida, har bandda manba. Birinchi jo'natmadan oldin
@@ -77,11 +71,7 @@ const LAW_URL = 'https://lex.uz/docs/6052633';
  */
 export function PromoSmsRulesTab() {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
   const overview = usePromoSmsOverview();
-  const accept = useAcceptPromoRules();
-  const owner = useAuthStore((st) => st.user?.role) === 'company_admin';
-  const [read, setRead] = useState(false);
   const o = overview.data;
   return (
     <div className="space-y-5">
@@ -149,53 +139,7 @@ export function PromoSmsRulesTab() {
         ))}
       </Card>
 
-      {/* Imzo — hujjat oxiridagi imzo kabi: kim, qachon; qabul qilinmagan
-          bo'lsa bitta belgi va bitta tugma. Rejected (2026-12-06): ro'yxat
-          yonidagi ustun ostida kichik qator — imzo ko'rinmay qolardi. */}
-      <Card className="gap-0 py-0">
-        {o?.rulesAccepted ? (
-          <div className="flex items-center gap-4 p-5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <BadgeCheck className="size-6" aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <p className="font-semibold">{t('smsCampaigns.legal.acceptedTitle')}</p>
-              <p className="text-sm text-muted-foreground">
-                {o.rulesAcceptedByName ?? '—'}
-                {o.rulesAcceptedAt ? `, ${formatDateTime(o.rulesAcceptedAt)}` : ''}
-              </p>
-            </div>
-          </div>
-        ) : !owner ? (
-          // Imzo — korxona majburiyati, faqat rahbar (`acceptRules` serverda ham).
-          <p className="p-5 text-sm text-muted-foreground">{t('smsCampaigns.legal.ownerSigns')}</p>
-        ) : (
-          <div className="space-y-4 p-5">
-            <h3 className="text-base font-semibold">{t('smsCampaigns.legal.signTitle')}</h3>
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-muted/40 p-4 text-sm leading-relaxed">
-              <Checkbox checked={read} onCheckedChange={(v) => setRead(v === true)} className="mt-0.5" />
-              <span>{t('smsCampaigns.legal.acceptCheckbox')}</span>
-            </label>
-            <div className="flex justify-end">
-              <Button disabled={!read || accept.isPending} onClick={() => accept.mutate(undefined)}>
-                {t('smsCampaigns.legal.acceptButton')}
-              </Button>
-            </div>
-          </div>
-        )}
-        <p className="border-t px-5 py-3 text-xs text-muted-foreground">
-          {t('smsCampaigns.legal.disclaimer')}{' '}
-          <a
-            href={LAW_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-          >
-            {t('smsCampaigns.legal.lawLink')}
-            <ExternalLink className="size-3" />
-          </a>
-        </p>
-      </Card>
+      {o ? <PromoRulesSignature o={o} /> : null}
     </div>
   );
 }
