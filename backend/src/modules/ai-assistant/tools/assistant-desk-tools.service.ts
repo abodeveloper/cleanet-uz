@@ -36,6 +36,7 @@ export const DESK_TOOL_NAMES = [
   'approvals_pending',
   'ready_orders',
   'my_recent_actions',
+  'orders_by_month',
   'workshop_now',
   'customer_bonus',
   'staff_penalties',
@@ -73,6 +74,14 @@ const ACTION_DONE_UZ: Record<string, string> = {
   send_pay_link: 'To‘lov havolasi yuborildi',
   lead_outcome: 'Murojaat natijasi yozildi',
 };
+
+const MONTHS_UZ =
+  'yanvar fevral mart aprel may iyun iyul avgust sentabr oktabr noyabr dekabr'.split(
+    ' ',
+  );
+/** «2026-12» → «dekabr 2026». */
+const monthUz = (m: string): string =>
+  `${MONTHS_UZ[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 
 const ROWS_MAX = 5;
 const READY_MAX = 12;
@@ -122,6 +131,8 @@ export class AssistantDeskToolsService {
         return this.readyOrders(user);
       case 'my_recent_actions':
         return this.recentActions(user);
+      case 'orders_by_month':
+        return this.ordersByMonth(user);
       case 'workshop_now':
         return this.workshopNow(user);
       case 'customer_bonus':
@@ -129,6 +140,50 @@ export class AssistantDeskToolsService {
       case 'staff_penalties':
         return this.staffPenalties(user, call);
     }
+  }
+
+  /** Ochilgan oyi bo'yicha (Toshkent vaqti); bo'linma buyurtmalar sanalmaydi. */
+  private async ordersByMonth(user: AuthUser): Promise<ToolPayload> {
+    const rows = await this.db.query<
+      {
+        month: string;
+        created: number;
+        completed: number;
+        cancelled: number;
+        first_orders: number;
+      }[]
+    >(
+      `SELECT to_char(o.created_at + interval '5 hours', 'YYYY-MM') AS month,
+              COUNT(*)::int AS created,
+              COUNT(*) FILTER (WHERE o.status = 'completed')::int AS completed,
+              COUNT(*) FILTER (WHERE o.status = 'cancelled')::int AS cancelled,
+              COUNT(*) FILTER (WHERE NOT EXISTS (
+                SELECT 1 FROM orders p
+                 WHERE p.company_id = o.company_id AND p.customer_id = o.customer_id
+                   AND p.parent_order_id IS NULL AND p.created_at < o.created_at))::int AS first_orders
+         FROM orders o
+        WHERE o.company_id = $1 AND o.parent_order_id IS NULL
+          AND o.created_at >= date_trunc('month', now() + interval '5 hours') - interval '11 months 5 hours'
+        GROUP BY 1 ORDER BY 1`,
+      [user.companyId],
+    );
+    if (!rows.length) return { summary: 'Oxirgi 12 oyda buyurtma yo‘q.' };
+    const best = [...rows].sort((a, b) => b.created - a.created)[0];
+    return {
+      summary: [
+        'Buyurtmalar OCHILGAN oyi bo‘yicha (oxirgi 12 oy; ro‘yxatda yo‘q oyda buyurtma bo‘lmagan):',
+        ...rows.map(
+          (r) =>
+            `- ${monthUz(r.month)}: ${r.created} ta ochilgan, shundan yopilgan ${r.completed}, bekor bo‘lgan ${r.cancelled}, birinchi marta kelgan mijoz ${r.first_orders}`,
+        ),
+        rows.length > 1
+          ? `Eng ko‘pi: ${monthUz(best.month)}, ${best.created} ta.`
+          : '',
+        'Oxirgi oy hali tugamagan bo‘lishi mumkin.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    };
   }
 
   /**

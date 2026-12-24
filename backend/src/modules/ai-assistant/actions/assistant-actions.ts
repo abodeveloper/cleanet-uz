@@ -39,6 +39,7 @@ import { LEG_UZ, parseReschedule, type OrderLeg } from './schedule-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
 import {
+  parseMetricWatch,
   METRIC_LABEL_UZ,
   type MetricDirection,
   type MetricKey,
@@ -293,6 +294,7 @@ export function isActionRequest(message: string): boolean {
     isMoveRequest(message) ||
     parseOfficeReport(message)?.topic === 'message' ||
     parseApproval(message) !== null ||
+    parseMetricWatch(message) !== null ||
     parseAbsence(message) !== null ||
     isLeadAssign(message) ||
     (parseLeadOutcome(message) !== null && !isQuestionLike(message)) ||
@@ -446,6 +448,8 @@ export type RemindMeParams = {
   report?: ReportKind;
   /** Bor eslatmani surish: yangi vaqt `dueAt` da. */
   moveId?: string;
+  /** Oldingi kartaning tuzatilgani — ekranda eskisi yopiladi. */
+  replaces?: boolean;
   orderId?: string;
   orderNumber?: number;
 };
@@ -945,6 +949,8 @@ export function describeResultUz(r: AssistantActionResult): string {
 }
 
 export type RawActionDraft = {
+  /** Oldingi kartaning tuzatilgani (`movedReminder`). */
+  replaces?: unknown;
   type?: unknown;
   /** Faqat server qo'yadi: shoshilinchlikni olib tashlash. */
   clear?: unknown;

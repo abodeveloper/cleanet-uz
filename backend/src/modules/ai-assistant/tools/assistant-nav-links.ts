@@ -392,6 +392,7 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   my_expenses: ['/finance/expenses'],
   my_vehicle: ['/tasks'],
   my_leads: ['/my-work'],
+  orders_by_month: ['/orders'],
   calls_report: ['/follow-ups/telephony'],
   staff_list: ['/users'],
   day_plan: ['/operations/logistics'],

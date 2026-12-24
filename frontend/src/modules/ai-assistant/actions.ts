@@ -214,6 +214,7 @@ export type AssistantActionProposal =
         report?: ReportKind;
         /** Bor eslatmani surish. */
         moveId?: string;
+        replaces?: boolean;
       };
       expiresAt: string;
     }
@@ -443,9 +444,10 @@ export function withReplacedCards<M extends { actions?: AssistantActionCard[] }>
   messages: M[],
   next: AssistantActionCard[] | undefined,
 ): M[] {
-  if (!next?.some((a) => a.type === 'create_order_draft' && a.params.replaces)) return messages;
+  const type = next?.find((a) => 'replaces' in a.params && a.params.replaces)?.type;
+  if (!type) return messages;
   const open = (a: AssistantActionCard) =>
-    a.type === 'create_order_draft' && (!a.state || a.state === 'pending' || a.state === 'failed');
+    a.type === type && (!a.state || a.state === 'pending' || a.state === 'failed');
   const at = messages.findLastIndex((m) => m.actions?.some(open));
   return messages.map((m, i) =>
     i === at
