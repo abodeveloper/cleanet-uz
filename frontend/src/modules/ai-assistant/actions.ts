@@ -1,3 +1,4 @@
+import { formatPhoneDisplay } from '@/lib/phone';
 import {
   describeTimeWindow,
   type TimeWindowKind,
@@ -271,6 +272,8 @@ export type AssistantActionProposal =
         customerId: string | null;
         customerName: string;
         phoneTail?: string;
+        fullPhone?: string;
+        replaces?: boolean;
         newCustomer?: boolean;
         phone?: string;
         mode?: 'workshop' | 'on_site';
@@ -402,7 +405,8 @@ export type AssistantActionResult =
     }
   | { ok: true; type: 'cancel_order'; orderId: string; orderNumber: number };
 
-export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' | 'failed';
+/** `replaced` — tuzatilgan yangi karta chiqdi, bunisi endi bosilmaydi. */
+export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' | 'failed' | 'replaced';
 
 /** Suhbat tarixida saqlanadigan karta — holati bilan. */
 export type AssistantActionCard = AssistantActionProposal & {
@@ -414,6 +418,26 @@ export type AssistantActionCard = AssistantActionProposal & {
   /** Ochilgan buyurtma — kartadan shu sahifaga o'tiladi. */
   orderId?: string;
 };
+
+/**
+ * Tuzatilgan karta keldi — oldingi bosilmagan buyurtma kartasi yopiladi.
+ * Ilgari ikkalasi ham ochiq turardi: xodim tepadagi eski (01:00 li) kartani
+ * ko'rib «o'zgarmadi» deb o'ylardi va bosib yuborishi mumkin edi.
+ */
+export function withReplacedCards<M extends { actions?: AssistantActionCard[] }>(
+  messages: M[],
+  next: AssistantActionCard[] | undefined,
+): M[] {
+  if (!next?.some((a) => a.type === 'create_order_draft' && a.params.replaces)) return messages;
+  const open = (a: AssistantActionCard) =>
+    a.type === 'create_order_draft' && (!a.state || a.state === 'pending' || a.state === 'failed');
+  const at = messages.findLastIndex((m) => m.actions?.some(open));
+  return messages.map((m, i) =>
+    i === at
+      ? { ...m, actions: m.actions!.map((a) => (open(a) ? { ...a, state: 'replaced' as const } : a)) }
+      : m,
+  );
+}
 
 /** Natijadan — kartada «Bekor qilish» kerakmi (eslatma va kuzatuvlar). */
 export function actionUndoOf(
@@ -738,7 +762,10 @@ export function actionCardText(
     const p = a.params;
     const k = 'assistant.actions.createOrderDraft';
     return {
-      title: t(`${k}.title`, { name: p.customerName }),
+      // Ismi noma'lum mijozda nom o'rnida raqam turadi.
+      title: t(`${k}.title`, {
+        name: /^\+998\d{9}$/.test(p.customerName) ? formatPhoneDisplay(p.customerName) : p.customerName,
+      }),
       lines: [
         // Ogohlantirish birinchi qatorda — bosishdan oldin ko'rinsin.
         p.blacklisted ? t(`${k}.blacklisted`) : null,
@@ -748,8 +775,13 @@ export function actionCardText(
           : null,
         p.newCustomer
           ? t(`${k}.newCustomer`, {
-              phone: [p.phone, p.phone2].filter(Boolean).join(', '),
+              phone: [p.phone, p.phone2]
+                .filter((x): x is string => Boolean(x))
+                .map(formatPhoneDisplay)
+                .join(', '),
             })
+          : p.fullPhone
+            ? t(`${k}.fullPhone`, { phone: formatPhoneDisplay(p.fullPhone) })
           : p.phoneTail
             ? t(`${k}.phone`, { tail: p.phoneTail })
             : null,

@@ -522,6 +522,10 @@ export type CreateOrderDraftParams = {
   customerName: string;
   /** Telefonning oxirgi 4 raqami — bir ismli odamlar adashmasin. */
   phoneTail: string;
+  /** Kartada ko'rinadi; modelga aytiladigan matnda faqat oxiri (`phoneTail`). */
+  fullPhone?: string;
+  /** Oldingi kartaning tuzatilgani — ekranda eskisi yopiladi. */
+  replaces?: boolean;
   newCustomer: boolean;
   phone?: string;
   /** Karta bor, ismi yo'q edi (javobsiz qo'ng'iroq) — ism ham yoziladi. */
@@ -805,12 +809,24 @@ export type AssistantActionResult =
     };
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
+/** «+998935227640» → «+998 93 522 76 40». */
+const phoneText = (p: string): string =>
+  p.replace(/^\+?998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4');
+
 /** `describeProposalUz` — modelga aytilgan ko'rsatmalarsiz (odam o'qiydi). */
 export function proposalTextUz(a: AssistantActionProposal): string {
   let text = describeProposalUz(a)
     .replace(/ \(summani AYNAN shunday ayting\)/, '')
     .replace(/, AYNAN shunday ayting/, '')
     .replace(/, shuni ayting$/, '');
+  if (a.type === 'create_order_draft' && a.params.fullPhone) {
+    const { customerName, fullPhone, phoneTail } = a.params;
+    // Ismi noma'lum mijozda nom o'rnida raqamning o'zi turadi — ikki marta emas.
+    text =
+      customerName === fullPhone
+        ? text.replace(`${customerName} (…${phoneTail})`, phoneText(fullPhone))
+        : text.replace(`(…${phoneTail})`, `(${phoneText(fullPhone)})`);
+  }
   if (a.type === 'watch_metric') {
     text = text.replace(a.params.metric, METRIC_LABEL_UZ[a.params.metric]);
   }

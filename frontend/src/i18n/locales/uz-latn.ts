@@ -19014,6 +19014,8 @@ export const uzLatn = {
         skipped: '{{count}} tasida allaqachon rejalashtirilgan qo‘ng‘iroq bor.',
       },
       createOrderDraft: {
+        fullPhone: 'Telefon: {{phone}}',
+        replaced: 'Tuzatilgan karta pastda',
         title: '{{name}} uchun yangi buyurtma',
         phone: 'Telefon oxiri: …{{tail}}',
         newCustomer: 'Yangi mijoz qo‘shiladi: {{phone}}',

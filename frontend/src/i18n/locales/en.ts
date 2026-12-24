@@ -18946,6 +18946,8 @@ export const en: TranslationSchema = {
         skipped: '{{count}} already have a scheduled call.',
       },
       createOrderDraft: {
+        fullPhone: 'Phone: {{phone}}',
+        replaced: 'The corrected card is below',
         title: 'New order for {{name}}',
         phone: 'Phone ends in …{{tail}}',
         newCustomer: 'A new customer will be added: {{phone}}',
