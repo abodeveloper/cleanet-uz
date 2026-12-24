@@ -855,25 +855,27 @@ describe('AI yordamchi amallari', () => {
     expect(resolveReminderTime({}, now)).toBeNull();
   });
 
-  it('yuvuvchi va haydovchiga faqat O‘ZIGA eslatma; pul amali faqat ofisda, qarz — faqat kassir', () => {
+  it('yuvuvchi va haydovchi: o‘ziga eslatma, idoraga xabar, O‘Z pulidan chiqim; qarz — faqat kassir', () => {
     // Shaxsiy eslatma hech kimga va hech narsaga tegmaydi — boshqa amal yo'q
     // (buyurtma kuzatuvi ham hech narsani o'zgartirmaydi).
     // + o'z eslatma/kuzatuvini o'chirish.
-    expect(actionsForRole(UserRole.WASHER)).toEqual([
-      'watch_order',
-      'remind_me',
-      'stop_metric_watch',
-    ]);
-    expect(actionsForRole(UserRole.DRIVER)).toEqual([
-      'watch_order',
-      'remind_me',
-      'stop_metric_watch',
-    ]);
+    // Chiqim — ekranda ham hamma yozadi; dala xodimida faqat o'z puli,
+    // tasdiq kutadi (`resolvePaidBy`). Idoraga xabar hech narsani o'zgartirmaydi.
+    for (const role of [UserRole.WASHER, UserRole.DRIVER]) {
+      expect(actionsForRole(role)).toEqual([
+        'watch_order',
+        'remind_me',
+        'tell_office',
+        'stop_metric_watch',
+        'record_expense',
+      ]);
+    }
     expect(actionsForRole(UserRole.CASHIER)).toEqual([
       'mark_urgent',
       'watch_order',
       'remind_me',
       'message_staff',
+      'tell_office',
       'stop_metric_watch',
       // Pul amallari (owner 2026-12-07) — rahbar o'chirgichi bilan.
       'record_expense',
@@ -1304,7 +1306,7 @@ describe('amal so‘rovidan modelsiz qoralama', () => {
     });
     expect(parseStaffMessage('Bekzodga ayt: #15 ni olib kelsin')).toEqual({
       name: 'Bekzod',
-      text: '#15 ni olib kelsin',
+      text: '#15 ni olib keling',
     });
     expect(parseStaffMessage('Bekzod qayerda?')).toBeNull();
   });

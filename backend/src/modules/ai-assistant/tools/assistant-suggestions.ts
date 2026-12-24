@@ -18,7 +18,7 @@ const MAX_SUGGESTION_LENGTH = 90;
  * model ba'zan baribir yozadi — shuning uchun serverda ham tashlanadi.
  */
 const UNSUPPORTED_SUGGESTION =
-  /kuzatuv\S*.{0,25}(sur\b|kechiktir|uzaytir|ko[‘'`’]?chir)|buyurtma\S*\s+(yop|bekor qil|o[‘'`’]?chir)|pul\S*\s+(ber|qaytar|o[‘'`’]?tkaz)|to[‘'`’]?lov\S*\s+(qabul|qaytar|kirit)|chegirma\S*\s+(ber|qil)|narx\S*\s+o[‘'`’]?zgartir|закр\S* заказ/i;
+  /kuzatuv\S*.{0,25}(sur\b|kechiktir|uzaytir|ko[‘'`’]?chir)|buyurtma\S*\s+(yop|bekor qil|o[‘'`’]?chir)|pul\S*\s+(ber|qaytar|o[‘'`’]?tkaz)|to[‘'`’]?lov\S*\s+(qabul|qaytar|kirit|qil|yoz)|yuvishga\s+qaytar|chegirma\S*\s+(ber|qil)|narx\S*\s+o[‘'`’]?zgartir|закр\S* заказ/i;
 
 export function isSupportedSuggestion(q: string): boolean {
   return !UNSUPPORTED_SUGGESTION.test(q);

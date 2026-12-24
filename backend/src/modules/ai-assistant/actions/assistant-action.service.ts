@@ -14,7 +14,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import {
+  officeRoles,
+  parseOfficeReport,
+  type OfficeReport,
+} from './office-report-rules';
 import { getJwtSecret } from '../../../config/jwt.config';
 import {
   OrderFulfillmentMode,
@@ -53,6 +58,7 @@ import {
   type AssistantActionType,
   type MarkUrgentParams,
   type MessageStaffParams,
+  type TellOfficeParams,
   type StopMetricWatchParams,
   type WatchMetricParams,
   type ProposeOutcome,
@@ -169,6 +175,7 @@ type ActionParams =
   | AddOrderNoteParams
   | RemindMeParams
   | MessageStaffParams
+  | TellOfficeParams
   | WatchMetricParams
   | StopMetricWatchParams
   | RecordExpenseParams
@@ -332,6 +339,7 @@ export class AssistantActionService {
       (t) =>
         t !== 'watch_metric' &&
         t !== 'stop_metric_watch' &&
+        t !== 'tell_office' &&
         t !== 'create_order_draft' &&
         t !== 'cancel_order' &&
         t !== 'reschedule_order' &&
@@ -678,7 +686,20 @@ ${message.trim()}
           ? LEG_ROLE.visit
           : LEG_ROLE.pickup,
       );
-      if (!driver) return null;
+      if (!driver) {
+        // Ism aytilmagan — model «biriktira olmayman» deb adashtirardi.
+        const visit = order?.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+        const names = await this.freeNames(
+          user.companyId,
+          visit ? LEG_ROLE.visit : LEG_ROLE.pickup,
+        );
+        return names.length &&
+          !matchesAny(/yaqin|bosh haydovchi|ближайш/, message)
+          ? none(
+              `${visit ? 'Bu joyida yuvish — haydovchi emas, joyida yuvuvchi biriktiriladi. ' : ''}Kimni? Ismini yozing: «№ ${ref} ga ${names[0].split(' ')[0]}ni biriktir». ${visit ? 'Joyida yuvuvchilar' : 'Haydovchilar'}: ${names.join(', ')}`,
+            )
+          : null;
+      }
       candidates.drivers.push(driver);
       return one({ type: 'assign_driver', orderRef: ref, driverId: driver.id });
     }
@@ -691,6 +712,19 @@ ${message.trim()}
       return one({ type: 'schedule_call', customerIds: [found[0].id] });
     }
     return null;
+  }
+
+  private async freeNames(
+    companyId: string,
+    role: UserRole,
+  ): Promise<string[]> {
+    const rows = await this.userRepo.find({
+      where: { companyId, role, isActive: true },
+      select: ['id', 'fullName'],
+      order: { fullName: 'ASC' },
+      take: 8,
+    });
+    return rows.map((u) => u.fullName);
   }
 
   /** «№ 9 ni kim shoshilinch qilgan?» — savol, buyruq emas. */
@@ -750,6 +784,12 @@ ${message.trim()}
     if (report && allowed.includes('remind_me')) {
       return this.proposeReport(report, user);
     }
+    const office =
+      allowed.includes('tell_office') && !parseReminderRequest(message)
+        ? parseOfficeReport(message)
+        : null;
+    // Muammo xabari (`officeCard`) — maslahat bilan birga, javobdan keyin.
+    if (office?.topic === 'message') return this.proposeOffice(office, user);
     const orderRef = this.orderNumberOf(message);
     if (
       (matchesAny(ALERT_STOP_INTENT, message) ||
@@ -873,6 +913,74 @@ ${message.trim()}
     return r.person.strict
       ? `«${r.person.name}» ismli faol xodim topilmadi`
       : null;
+  }
+
+  /**
+   * «Mashinam buzildi», «mijoz uyida yo'q» — oddiy javob (maslahat) ostiga
+   * qo'shiladigan idoraga xabar kartasi. `null` — bunday gap emas yoki rahbar.
+   */
+  async officeCard(
+    message: string,
+    user: AuthUser,
+  ): Promise<AssistantActionProposal | null> {
+    if (!user.companyId || !actionsForRole(user.role).includes('tell_office'))
+      return null;
+    const r = parseOfficeReport(message);
+    if (!r || r.topic === 'message') return null;
+    return (await this.proposeOffice(r, user)).proposals[0] ?? null;
+  }
+
+  /** «Mashinam buzildi» — idoraga xabar kartasi: kimga borishi ko'rinadi. */
+  private async proposeOffice(
+    r: OfficeReport,
+    user: AuthUser,
+  ): Promise<ProposeOutcome> {
+    const people = await this.officePeople(r, user);
+    if (!people.length) {
+      return {
+        proposals: [],
+        rejected: ['Xabarni oladigan rahbar yoki menejer topilmadi'],
+      };
+    }
+    const order = r.orderRef
+      ? await this.orderRepo.findOne({
+          where: {
+            orderNumber: Number(r.orderRef),
+            companyId: user.companyId!,
+          },
+          select: ['id', 'orderNumber'],
+        })
+      : null;
+    return {
+      proposals: [
+        await this.sign(user, 'tell_office', {
+          topic: r.topic,
+          to: r.to,
+          text: r.text.slice(0, 500),
+          names: people.slice(0, 5).map((p) => p.fullName),
+          ...(order
+            ? { orderId: order.id, orderNumber: order.orderNumber }
+            : {}),
+        }),
+      ],
+      rejected: [],
+    };
+  }
+
+  private async officePeople(
+    r: Pick<OfficeReport, 'topic' | 'to'>,
+    user: AuthUser,
+  ): Promise<Array<{ id: string; fullName: string }>> {
+    for (const roles of officeRoles(r)) {
+      const rows = await this.userRepo.find({
+        where: { companyId: user.companyId!, role: In(roles), isActive: true },
+        select: ['id', 'fullName'],
+        order: { fullName: 'ASC' },
+      });
+      const others = rows.filter((u) => u.id !== user.userId);
+      if (others.length) return others;
+    }
+    return [];
   }
 
   /** «Har kuni soat 19 da bugungi tushumni yubor» — ro'yxatdagi raqamlardan. */
@@ -1944,6 +2052,54 @@ ${message.trim()}
         null,
       );
       return { ok: true, type: 'message_staff', staffName: target.fullName };
+    }
+
+    if (p.type === 'tell_office') {
+      const params = p.params as TellOfficeParams;
+      // Oluvchilar bosilgan paytda qayta topiladi: ishdan ketgan bo'lishi mumkin.
+      const people = await this.officePeople(params, user);
+      if (!people.length) {
+        throw new BadRequestException(
+          'Xabarni oladigan rahbar yoki menejer topilmadi',
+        );
+      }
+      const sender = await this.userRepo.findOne({
+        where: { id: user.userId },
+        select: ['id', 'fullName', 'role'],
+      });
+      const actorName = sender?.fullName ?? 'Xodim';
+      const actorRole = sender?.role ?? user.role;
+      const n = params.orderNumber;
+      await this.notifications.deliver(
+        user.companyId,
+        people.map((u) => ({
+          recipientId: u.id,
+          category: NotificationCategory.SYSTEM,
+          type: 'assistant_staff_message',
+          title: `${ROLE_LABELS[actorRole] ?? actorRole} ${actorName} xabar yubordi`,
+          body: n ? `${params.text} · Buyurtma № ${n}` : params.text,
+          data: {
+            msg: 'assistant_staff_message',
+            text: params.text,
+            actorRole,
+            actorName,
+            ...(params.orderId && n
+              ? {
+                  orderId: params.orderId,
+                  orderNumber: n,
+                  url: `/orders/${params.orderId}`,
+                }
+              : {}),
+          },
+        })),
+        [],
+        null,
+      );
+      return {
+        ok: true,
+        type: 'tell_office',
+        names: people.slice(0, 5).map((u) => u.fullName),
+      };
     }
 
     if (p.type === 'watch_metric') {

@@ -83,6 +83,7 @@ import { Order } from '../../entities/order.entity';
 import { AssistantActionService } from './actions/assistant-action.service';
 import { AssistantActionUseService } from './actions/assistant-action-use.service';
 import { AssistantCustomerFinderService } from './actions/assistant-customer-finder.service';
+import { AssistantContactService } from './actions/assistant-contact.service';
 import { AssistantOrderActionsService } from './actions/assistant-order-actions.service';
 import { AssistantApprovalActionsService } from './actions/assistant-approval-actions.service';
 import { AssistantAttendanceActionsService } from './actions/assistant-attendance-actions.service';
@@ -171,6 +172,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantAttendanceActionsService,
     AssistantApprovalActionsService,
     AssistantCustomerFinderService,
+    AssistantContactService,
     AssistantActionUseService,
     AiAssistantService,
     CompanyAiSettingsService,

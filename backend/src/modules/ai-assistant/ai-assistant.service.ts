@@ -1,4 +1,4 @@
-import { spokenOrderToDigits } from './tools/assistant-message.util';
+import { redactPii, spokenOrderToDigits } from './tools/assistant-message.util';
 import { matchesAny } from './actions/action-text.util';
 import { askIdOf,
   askLang,
@@ -86,6 +86,8 @@ import {
   SUGGESTIONS_MARKER,
   splitSuggestions,
 } from './tools/assistant-suggestions';
+import { suggestionsFor } from './actions/suggestion-roles';
+import { AssistantContactService } from './actions/assistant-contact.service';
 import type { AssistantToolResult } from './tools/assistant-tool.types';
 import { AssistantActionService } from './actions/assistant-action.service';
 import {
@@ -192,6 +194,7 @@ export class AiAssistantService {
     private readonly answerCache: AssistantAnswerCacheService,
     private readonly usage: AiUsageService,
     private readonly speechToText: SpeechToTextService,
+    private readonly contacts: AssistantContactService,
   ) {}
 
   /** Savolga ketgan hamma model chaqiruvi bitta hisoblagichda (`llm-meter`). */
@@ -253,7 +256,46 @@ export class AiAssistantService {
         };
       });
     // Modelga — faqat oxirgi 6 tasi: har xabar promptni qimmatlashtiradi.
-    const history = dialog.slice(-6);
+    // Oldingi javobdagi to'liq telefon (`contacts`) provayderga ketmasin.
+    const history = dialog
+      .slice(-6)
+      .map((t) =>
+        t.role === 'assistant' ? { ...t, text: redactPii(t.text) } : t,
+      );
+
+    // «Telefonini ber» — bazadan, modelsiz: chegara tugasa ham ishlaydi.
+    const lastTurn = dto.history?.[dto.history.length - 1];
+    const contact = await this.contacts
+      .answer(
+        dto.message,
+        lastTurn?.role === 'assistant' ? (lastTurn.refs ?? []) : [],
+        user,
+      )
+      .catch(() => null);
+    if (contact) {
+      const logId = await this.logs.logAsk({
+        user,
+        message: dto.message,
+        pagePath: dto.pagePath,
+        locale: dto.locale,
+        success: true,
+        model: 'template',
+        latencyMs: Date.now() - askStarted,
+        sources: ['contact'],
+        answer: redactPii(contact.text),
+        retrievalMode: 'template',
+      });
+      return {
+        answer: contact.text,
+        model: 'template',
+        sources: ['contact'],
+        dataTools: [],
+        links: contact.links,
+        suggestions: [],
+        logId,
+        triedModels: [],
+      };
+    }
 
     // Kesh faqat mustaqil (suhbat davomi bo‘lmagan) savolga tegishli.
     const cacheKey = this.answerCache.buildKey({
@@ -346,6 +388,11 @@ export class AiAssistantService {
       needsLiveData(dto.message) && !isGuideOnlyQuestion(dto.message)
         ? retrieval.sections.slice(0, DATA_QUESTION_SECTIONS)
         : retrieval.sections;
+    // «Mashinam buzildi» — maslahat ostida idoraga xabar kartasi: model buni
+    // oldindan biladi, aks holda «o'zingiz rahbarga ayting» derdi.
+    const officeCard = wantsAction
+      ? null
+      : await this.actionService.officeCard(dto.message, user).catch(() => null);
     const ctx: AnswerContext = {
       dto,
       user,
@@ -353,7 +400,14 @@ export class AiAssistantService {
       locale,
       history,
       dialog,
-      knowledge: formatKnowledgeContext(sections, user.role),
+      knowledge: [
+        officeCard
+          ? `JAVOB OSTIDA KARTA CHIQADI: «Idoraga xabar» (${officeCard.type === 'tell_office' ? officeCard.params.names.join(', ') : ''}) — xodim «Bajarish» ni bossa, gapi shu odamlarga boradi. Birinchi navbatda shuni ayting («Pastdagi kartani bosing — idoraga xabar boradi»), keyin HOZIR o‘zi nima qilishini 1–3 qadamda. «O‘zingiz xabar bering», «qila olmayman» demang.`
+          : '',
+        formatKnowledgeContext(sections, user.role),
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
       companyRules,
       // Prompt lug‘ati — foydalanuvchi menyusi (mijozdan), serverda filtrlangan.
       availablePages: resolveAvailablePages(user.role, dto.pages),
@@ -428,7 +482,11 @@ export class AiAssistantService {
       // Savolning tayyor javoblari («Bilmayman», «Ertaga kun davomida»).
       const suggestions = outcome.suggestions?.length
         ? outcome.suggestions
-        : split.suggestions.map(humanizeCodes);
+        : suggestionsFor(split.suggestions.map(humanizeCodes), user.role);
+
+      if (officeCard && !outcome.actions?.length) {
+        outcome.actions = [officeCard];
+      }
 
       const dataToolNames = outcome.toolResults
         .filter((r) => r.ok)

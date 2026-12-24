@@ -30,6 +30,11 @@ import {
   type ReminderRepeat,
 } from './reminder-rules';
 import { parseReportRequest, REPORT_UZ, type ReportKind } from './report-rules';
+import {
+  parseOfficeReport,
+  type OfficeTarget,
+  type OfficeTopic,
+} from './office-report-rules';
 import { LEG_UZ, parseReschedule, type OrderLeg } from './schedule-rules';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import { EXPENSE_CATEGORY_UZ } from './money-action-rules';
@@ -62,6 +67,7 @@ export const ASSISTANT_ACTION_TYPES = [
   'add_order_note',
   'remind_me',
   'message_staff',
+  'tell_office',
   'watch_metric',
   'stop_metric_watch',
   'record_expense',
@@ -141,10 +147,16 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.OPERATOR,
     UserRole.CASHIER,
   ],
+  // Muammoni idoraga aytish — hamma xodim (rahbarning o'zidan boshqa): dala
+  // xodimi hamkasbiga yoza olmaydi, lekin idora doim bilishi kerak.
+  tell_office: Object.values(UserRole).filter(
+    (r) => r !== UserRole.SUPER_ADMIN && r !== UserRole.COMPANY_ADMIN,
+  ),
   // Ko'rsatkich kuzatuvi — «Tahlil» ni ko'radigan rollar (pul ko'rsatkichi
   // faqat rahbarga — `roleSeesMetric`).
   watch_metric: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
-  // Chiqim — ekrandagi «Chiqim qo'shish» ofis rollari; kassa qoidasini
+  // Chiqim — ekrandagi «Chiqim qo'shish» rollari. Dala va tsex xodimi faqat
+  // O'Z pulidan yozadi, tasdiq kutadi (`resolvePaidBy`). Kassa qoidasini
   // `ExpensesService.create` o'zi qo'llaydi (kassir yozsa darhol, boshqa
   // yozsa — kassir «Pul berildi» ni bosgach).
   record_expense: [
@@ -152,6 +164,10 @@ export const ASSISTANT_ACTION_ROLES: Record<AssistantActionType, UserRole[]> = {
     UserRole.MANAGER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
+    UserRole.DRIVER,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
   ],
   // Pulni faqat kassir qabul qiladi (cash-model.md, 0-qoida) — ekrandagi
   // «Qarzni to'lash» bilan bir xil.
@@ -275,6 +291,7 @@ export function isActionRequest(message: string): boolean {
   if (
     parseReportRequest(message) !== null ||
     isMoveRequest(message) ||
+    parseOfficeReport(message)?.topic === 'message' ||
     parseApproval(message) !== null ||
     parseAbsence(message) !== null ||
     isLeadAssign(message) ||
@@ -437,6 +454,16 @@ export type MessageStaffParams = {
   staffId: string;
   staffName: string;
   text: string;
+  orderId?: string;
+  orderNumber?: number;
+};
+
+export type TellOfficeParams = {
+  topic: OfficeTopic;
+  to: OfficeTarget;
+  text: string;
+  /** Karta chiqqan paytdagi oluvchilar — kim bilishi xodimga ko'rinsin. */
+  names: string[];
   orderId?: string;
   orderNumber?: number;
 };
@@ -660,6 +687,12 @@ export type AssistantActionProposal =
     }
   | {
       token: string;
+      type: 'tell_office';
+      params: TellOfficeParams;
+      expiresAt: string;
+    }
+  | {
+      token: string;
       type: 'watch_metric';
       params: WatchMetricParams;
       expiresAt: string;
@@ -769,6 +802,7 @@ export type AssistantActionResult =
       moved?: boolean;
     }
   | { ok: true; type: 'message_staff'; staffName: string }
+  | { ok: true; type: 'tell_office'; names: string[] }
   | {
       ok: true;
       type: 'watch_metric';
@@ -810,7 +844,7 @@ export type AssistantActionResult =
 
 /** Model chiqishi — ishonchsiz manba, har maydon tekshiriladi. */
 /** «+998935227640» → «+998 93 522 76 40». */
-const phoneText = (p: string): string =>
+export const phoneText = (p: string): string =>
   p.replace(/^\+?998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4');
 
 /** `describeProposalUz` — modelga aytilgan ko'rsatmalarsiz (odam o'qiydi). */
@@ -901,6 +935,8 @@ export function describeResultUz(r: AssistantActionResult): string {
         : `${r.report ? `Hisobot «${REPORT_UZ[r.report]}»` : r.forName ? `${r.forName} uchun eslatma` : 'Eslatma'} qo‘yildi — ${r.repeat ? `${REPEAT_UZ[r.repeat]}, birinchisi ` : ''}${tashkentWhen(r.dueAt)}`;
     case 'message_staff':
       return `${r.staffName} ga xabar yuborildi`;
+    case 'tell_office':
+      return `Xabar yuborildi: ${r.names.join(', ')}`;
     case 'watch_metric':
       return 'Kuzatuv qo‘yildi';
     case 'stop_metric_watch':
@@ -1204,6 +1240,9 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     if (p.moveId) return `Eslatmani surish: «${p.text}» — ${when}`;
     return `${p.forName ? `${p.forName} uchun eslatma` : 'Xodimning o‘ziga eslatma'} — ${when}: «${p.text}»`;
   }
+  if (a.type === 'tell_office') {
+    return `Idoraga xabar (${a.params.names.join(', ')}): «${a.params.text}»`;
+  }
   if (a.type === 'message_staff') {
     return `${a.params.staffName} ga ichki xabar: «${a.params.text}»`;
   }
@@ -1230,7 +1269,7 @@ export function describeProposalUz(a: AssistantActionProposal): string {
   }
   if (a.type === 'record_expense') {
     const p = a.params;
-    return `Chiqim yozish: ${som(p.amount)}, turi «${EXPENSE_CATEGORY_UZ[p.category as ExpenseCategory] ?? p.category}», izoh «${p.note}»${p.pocket ? ', xodimning o‘z cho‘ntagidan' : ''} — ${p.holds ? 'kassadan darhol chiqadi' : 'kassir «Pul berildi» ni bosgach kassadan ayiriladi'} (summani AYNAN shunday ayting)`;
+    return `Chiqim yozish: ${som(p.amount)}, turi «${EXPENSE_CATEGORY_UZ[p.category as ExpenseCategory] ?? p.category}», izoh «${p.note}»${p.pocket ? `, xodimning o‘z cho‘ntagidan — ${p.holds ? 'korxona unga qarz bo‘ladi' : 'rahbar tasdiqlagach korxona unga qaytaradi'}` : p.holds ? ' — kassadan darhol chiqadi' : ' — kassir «Pul berildi» ni bosgach kassadan ayiriladi'} (summani AYNAN shunday ayting)`;
   }
   if (a.type === 'receive_debt') {
     const p = a.params;

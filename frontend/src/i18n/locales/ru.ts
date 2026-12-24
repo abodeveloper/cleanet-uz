@@ -18906,6 +18906,11 @@ export const ru: TranslationSchema = {
         onlyYou: 'Сообщение придёт только вам',
         done: 'Напоминание установлено — {{when}}',
       },
+      tellOffice: {
+        title: 'Сообщить в офис',
+        to: 'Получат: {{names}}',
+        done: 'Сообщение отправлено: {{names}}',
+      },
       messageStaff: {
         title: 'Отправить сообщение: {{name}}',
         done: 'Сообщение отправлено: {{name}}',

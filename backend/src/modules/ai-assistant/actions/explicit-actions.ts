@@ -136,6 +136,19 @@ export type StaffMessageRequest = {
   loose?: boolean;
 };
 
+/**
+ * «Umidga ayt № 6 ni tugatsin» — Umidga «tugating» deb boradi: xodim o'zi
+ * haqida uchinchi shaxsda o'qimasin. «Tayyor bo'lsin» — ish haqida, tegilmaydi.
+ */
+export const toYou = (text: string): string =>
+  text.replace(
+    /(?<!\p{L})(\p{L}{2,}?)sin(lar)?([\s.!]*)$/iu,
+    (all, stem: string, _p: string, end: string) =>
+      /^bo[‘'`’]?l$/i.test(stem)
+        ? all
+        : `${stem}${/[aeiou]$/i.test(stem) ? 'ng' : 'ing'}${end}`,
+  );
+
 /** «Umid Qodirovga xabar yubor: …», «Umidga ayt ertaga erta kelsin». */
 export function parseStaffMessage(message: string): StaffMessageRequest | null {
   return parseAnyScript(
@@ -149,7 +162,7 @@ export function parseStaffMessage(message: string): StaffMessageRequest | null {
       const name = m[1].trim();
       const body = m[3].trim();
       if (body.length < 2 || /izoh|^(men|biz)$/i.test(name)) return null;
-      return { name, text: body, ...(m[2] ? {} : { loose: true }) };
+      return { name, text: toYou(body), ...(m[2] ? {} : { loose: true }) };
     },
     (r, back) => ({ ...r, name: r.name, text: back(r.text) }),
   );

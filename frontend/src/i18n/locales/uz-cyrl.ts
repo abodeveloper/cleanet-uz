@@ -18932,6 +18932,11 @@ export const uzCyrl: TranslationSchema = {
         onlyYou: 'Хабар фақат сизга келади',
         done: 'Эслатма қўйилди — {{when}}',
       },
+      tellOffice: {
+        title: 'Идорага хабар бериш',
+        to: 'Боради: {{names}}',
+        done: 'Хабар юборилди: {{names}}',
+      },
       messageStaff: {
         title: '{{name}} га хабар юбориш',
         done: '{{name}} га хабар юборилди',

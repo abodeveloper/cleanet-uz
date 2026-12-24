@@ -18898,6 +18898,11 @@ export const en: TranslationSchema = {
         onlyYou: 'Only you get this message',
         done: 'Reminder set — {{when}}',
       },
+      tellOffice: {
+        title: 'Tell the office',
+        to: 'Goes to: {{names}}',
+        done: 'Message sent: {{names}}',
+      },
       messageStaff: {
         title: 'Send a message to {{name}}',
         done: 'Message sent to {{name}}',

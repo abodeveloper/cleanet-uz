@@ -18966,6 +18966,11 @@ export const uzLatn = {
         onlyYou: 'Xabar faqat sizga keladi',
         done: 'Eslatma qo‘yildi — {{when}}',
       },
+      tellOffice: {
+        title: 'Idoraga xabar berish',
+        to: 'Boradi: {{names}}',
+        done: 'Xabar yuborildi: {{names}}',
+      },
       messageStaff: {
         title: '{{name}} ga xabar yuborish',
         done: '{{name}} ga xabar yuborildi',

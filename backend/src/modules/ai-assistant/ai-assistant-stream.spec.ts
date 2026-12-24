@@ -59,7 +59,10 @@ function setup(answer: string) {
       seedCalls: () => [],
       sanitizeCall: (name: string, args: unknown) => ({ name, args }),
     } as never,
-    { proposeExplicit: () => Promise.resolve(null) } as never,
+    {
+      proposeExplicit: () => Promise.resolve(null),
+      officeCard: () => Promise.resolve(null),
+    } as never,
     {
       executeEach: () => Promise.resolve([RESULT]),
       formatResultsForPrompt: (r: Array<{ data: string }>) =>
@@ -76,6 +79,7 @@ function setup(answer: string) {
       recordSide: () => Promise.resolve(0),
     } as never,
     {} as never,
+    { answer: () => Promise.resolve(null) } as never,
   );
   return service;
 }

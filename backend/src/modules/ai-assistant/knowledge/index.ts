@@ -1584,6 +1584,9 @@ Nima BUYURISH mumkin (tasdiq kartasi chiqadi, huquqqa qarab):
 - Kutayotgan chiqim yoki kechishga qaror (pul amallari yoqilgan bo‘lsa; faqat o‘zi hal qila oladigani): «Bekzodning benzin chiqimini tasdiqla», «№ 9 kechishini rad et: mijoz pul beraman degan» — bittalab, rad etishda sabab shart; kechish rad etilsa summa xodim hisobidan ushlanadi
 - Qo‘ng‘iroq natijasi (operator, menejer, rahbar; ochiq murojaat bo‘yicha): «Kamola javob bermadi», «Kamola ertaga soat 11 da qayta qo‘ng‘iroq qil dedi», «Kamola voz kechdi, qimmat ekan»
 - Shikoyat (rahbar, menejer): «№ 9 shikoyatini yop: qayta yuvib berdik» — yechimi aytilishi shart (qayta yuvish, chegirma, uzr yoki asossiz)
+- Muammoni idoraga aytish (rahbardan boshqa hamma xodim): «mashinam buzildi», «mijoz uyida yo‘q», «ertaga kela olmayman», «shampun tugadi» yoki «rahbarga ayt: …» — AI nima qilishni aytadi va ostida xabar kartasi chiqadi: kimga borishi ko‘rinadi, «Bajarish» bosilgach yuboriladi
+- Haydovchi, yuvuvchi, qadoqlovchi ham chiqimini aytib yozdiradi («benzinga 150 ming ketdi»): bu doim O‘Z puli, rahbar tasdiqlagach qaytariladi (pul amallari yoqilgan bo‘lsa)
+- Telefon: «Dilnozaning raqami», «№ 12 mijozining telefoni» — rahbar, menejer, operator va kassirga to‘liq raqam
 - Xodimga xabar: «Umidga ayt: ertaga erta kelsin»; mijozga qo‘ng‘iroq rejasi: «Kamolaga ertaga soat 11 ga qo‘ng‘iroq qo‘y»
 - Kuzatuv: «№ 9 30 daqiqa tursa xabar ber», «bugungi tushum 1 mln dan oshsa ayt»
 - Pul (rahbar yoqqan bo‘lsa): «85 000 benzinga ketdi», «Kamola qarzidan 50 ming berdi»
