@@ -38,3 +38,20 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - **Answer language** follows the script of the question (`answerLocale`): Russian or Uzbek Cyrillic; Latin text keeps the
   interface language.
 - `orders_by_month` — orders of the last 12 months; «nechta buyurtma bo'ldi» no longer triggers `my_recent_actions`.
+
+## A message to the customer (`message_customer`, 2026-12-25)
+- «Mijozga ayt, 10 daqiqada boraman», «№ 6 mijoziga yoz: …», «Kamolaga yoz gilami tayyor», «сообщи клиенту, что …» →
+  a card, then the company bot (`StaffToCustomerService`). Rules only (`parseCustomerMessage`): the text is the staff
+  member's own words, the model never writes to a customer. The customer sees who wrote.
+- Who may: owner, manager (`MANAGER_CUSTOMERS`), operator; driver and on-site washer only for the customer of an order
+  that is theirs NOW (`ownOrders`), checked again on confirm. «Mijozga» without a name — the order the driver is heading
+  to, otherwise the card asks which one; it never guesses.
+- Not linked to the bot → the reason and «qo'ng'iroq qiling». Rejected: SMS (free text needs an Eskiz template and money).
+- The line is saved without a lead: attached, it would count as «operator took the talk» and the AI would stop answering.
+
+## Third role test, the same night
+- **«Unga ertaga 11 da qo'ng'iroq rejala», «uni shoshilinch qil»** — a pronoun at the start is replaced with the ONE
+  customer or order of the previous answer (`withSubject`, `AssistantContactService.subject`); several → no guess.
+- **An address** is answered from the database without a model, like a phone (`parseAddressAsk`): personal data stays
+  here. Driver and on-site washer get the phone and the address only of their own current orders; workshop staff — neither.
+- A ready order counts its stage from `readyAt` when there is no journal row (one order showed «6 kun» and «10 kun»).

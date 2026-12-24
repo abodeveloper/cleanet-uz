@@ -96,6 +96,15 @@ const DAY_WORDS: Array<[RegExp, number]> = [
 
 const NOISE = u(`${L}(?:kuni|kunda)${R}`);
 
+/**
+ * «Ertaga 10 da» — «soat» so'zisiz. Faqat kun so'zidan keyin: «Chilonzor
+ * 10 da turadi» manzil bo'lib qolsin. Eslatma va qo'ng'iroqda ilgari yo'q edi:
+ * «ertaga 11 da» 09:00 / 10:00 bo'lib qolardi (2026-12-25).
+ */
+const DAY_THEN_HOUR = u(
+  `${L}((?:bugun|ertaga|indinga|\\p{L}*shanba|juma|\\d{1,2}\\s*[-–]?\\s*(?:${MONTHS}))(?:\\s+kuni)?)\\s+(\\d{1,2}\\s*(?:da|larda))${R}`,
+);
+
 const DAY_MS = 86_400_000;
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -223,7 +232,7 @@ export function parseWhen(
   now = new Date(),
 ): { when: SpokenWhen | null; rest: string } {
   const night = saysNight(message);
-  const r = reader(plainTime(message));
+  const r = reader(plainTime(message).replace(DAY_THEN_HOUR, '$1 soat $2'));
   const { take } = r;
 
   if (take(HALF_HOUR)) return { when: { minutes: 30 }, rest: r.rest() };
@@ -347,9 +356,6 @@ const DAY_PARTS: Array<[RegExp, string, string]> = [
 const ALL_DAY = u(
   `${L}(?:kun(?:i)? davomida|kun bo[‘'\`’]?yi|istalgan vaqt\\p{L}*|в течение дня|any ?time)${R}`,
 );
-const DAY_THEN_HOUR = u(
-  `${L}((?:bugun|ertaga|indinga|\\p{L}*shanba|juma|\\d{1,2}\\s*[-–]?\\s*(?:${MONTHS}))(?:\\s+kuni)?)\\s+(\\d{1,2}\\s*(?:da|larda))${R}`,
-);
 const NOW_WORD = u(`${L}(?:hoziroq|hozir|сейчас|right now)${R}`);
 
 /** «Soat 3» — 15:00; «ertalab» aytilgan bo'lsa 6 dan boshlab o'zi. */
@@ -389,8 +395,6 @@ export function parseWindow(
     plainTime(message)
       // «Soat 14.30» — nuqta bilan yozilgan soat.
       .replace(/(soat\s*\d{1,2})\.(\d{2})/gi, '$1:$2')
-      // «Ertaga 10 da» — «soat» so'zisiz. Faqat kun so'zidan keyin: «Chilonzor
-      // 10 da turadi» manzil bo'lib qolsin.
       .replace(DAY_THEN_HOUR, '$1 soat $2')
       .replace(
         allowNow

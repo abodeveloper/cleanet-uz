@@ -153,6 +153,11 @@ describe('AI yordamchi amallari', () => {
     customers as never,
   );
   const reports = { build: jest.fn().mockResolvedValue({}) };
+  const customerMessages = {
+    propose: jest.fn(() =>
+      Promise.resolve({ proposals: [], rejected: ['Qaysi mijozga?'] }),
+    ),
+  };
   const service = new AssistantActionService(
     config as never,
     new JwtService({}),
@@ -186,6 +191,7 @@ describe('AI yordamchi amallari', () => {
     orderRepo as never,
     userRepo as never,
     new AssistantCustomerFinderService(customerRepo as never),
+    customerMessages as never,
   );
 
   const admin: AuthUser = {
@@ -865,6 +871,8 @@ describe('AI yordamchi amallari', () => {
       expect(actionsForRole(role)).toEqual([
         'watch_order',
         'remind_me',
+        // Haydovchi o'z buyurtmasi mijoziga yozadi, yuvuvchi — yo'q.
+        ...(role === UserRole.DRIVER ? ['message_customer'] : []),
         'tell_office',
         'stop_metric_watch',
         'record_expense',
@@ -1237,11 +1245,20 @@ describe('AI yordamchi amallari', () => {
     it.each([
       '№ 452 ni shoshilinch qil va Umidga ayt',
       '№ 452 shoshilinchmi?',
-      'Mijozga ayt kutib tursin',
       // Nimani — suhbatdan bilinadi: matnni model yozadi.
       '30 daqiqadan keyin eslat',
     ])('noaniq yoki bir nechta ish modelga qoladi: %s', async (q) => {
       expect(await explicit(q)).toBeNull();
+    });
+
+    it('«mijozga ayt» — mijozga xabar yo‘li, xodim qidirilmaydi', async () => {
+      const r = await explicit('Mijozga ayt kutib tursin');
+      expect(customerMessages.propose).toHaveBeenCalledWith(
+        expect.objectContaining({ explicit: true, text: 'kutib turing' }),
+        expect.anything(),
+        expect.any(Function),
+      );
+      expect(r?.rejected[0]).toMatch(/Qaysi mijozga/);
     });
   });
 });

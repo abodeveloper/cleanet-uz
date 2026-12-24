@@ -18920,6 +18920,11 @@ export const ru: TranslationSchema = {
         to: 'Получат: {{names}}',
         done: 'Сообщение отправлено: {{names}}',
       },
+      messageCustomer: {
+        title: "Сообщение клиенту: {{name}}",
+        via: "Придёт клиенту в Telegram от бота компании, ваше имя будет видно",
+        done: "Отправлено клиенту: {{name}}. Ответ появится в разделе «Обращения»",
+      },
       messageStaff: {
         title: 'Отправить сообщение: {{name}}',
         done: 'Сообщение отправлено: {{name}}',
