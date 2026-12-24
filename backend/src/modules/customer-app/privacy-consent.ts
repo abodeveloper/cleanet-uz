@@ -11,11 +11,14 @@
  * - Rozilik ODAMGA tegishli (`selfId`): oila a'zosining kartasini ko'rayotgan
  *   odam o'z roziligini beradi; raqam almashsa saqlanadi (aksiya SMS
  *   roziligidan farqli — u raqamga tegishli).
+ *
+ * 2 — avtomatik yordamchi (AI): xabar va ovoz matni AI xizmatiga yuboriladi
+ * (owner, 2026-12-25). Hamma mijozdan bir marta qayta so'raladi.
  */
-export const PRIVACY_POLICY_VERSION = 1;
+export const PRIVACY_POLICY_VERSION = 2;
 
 /** Siyosat matni oxirgi marta o'zgargan kun (sahifada ko'rsatiladi). */
-export const PRIVACY_POLICY_DATE = '2026-12-01';
+export const PRIVACY_POLICY_DATE = '2026-12-25';
 
 export type PrivacyConsentChannel = 'telegram' | 'web';
 

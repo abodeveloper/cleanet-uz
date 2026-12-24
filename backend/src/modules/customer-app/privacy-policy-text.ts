@@ -50,6 +50,7 @@ function uz(c: Company): PrivacyPolicyText {
           'Buyurtmalar, to‘lovlar va qarz holati.',
           'Telegram orqali kirsangiz — Telegram hisobingiz identifikatori.',
           'Baholar, shikoyatlar va murojaatlar.',
+          'Yozgan xabarlaringiz va ovozli xabarlaringizning matni.',
         ],
       },
       {
@@ -59,6 +60,7 @@ function uz(c: Company): PrivacyPolicyText {
           'Buyurtma holati haqida Telegram yoki SMS orqali xabar berish.',
           'To‘lov va qarzni hisobga olish.',
           'Xizmat sifatini yaxshilash.',
+          'Savollaringizga avtomatik yordamchi (sun’iy intellekt) orqali javob berish.',
           'Aksiyalar haqida xabarnomalar — faqat alohida roziligingiz bilan.',
         ],
       },
@@ -67,6 +69,7 @@ function uz(c: Company): PrivacyPolicyText {
         items: [
           'Ma’lumotlaringiz sotilmaydi va reklama uchun boshqalarga berilmaydi.',
           'Xizmat uchun zarur bo‘lsagina — SMS yetkazuvchi operatorga va to‘lov tizimiga.',
+          'Avtomatik yordamchiga yozsangiz yoki gapirsangiz — xabaringiz va javob uchun kerakli ma’lumotlar (ism, telefon, manzil, buyurtma va qarz holati) sun’iy intellekt xizmatiga, masalan Google’ga yuboriladi. Bu xizmatlar chet elda joylashgan bo‘lishi mumkin.',
           'Qonunda belgilangan hollarda — vakolatli davlat organlariga.',
         ],
       },
@@ -74,6 +77,7 @@ function uz(c: Company): PrivacyPolicyText {
         title: 'Saqlash muddati',
         items: [
           'Xizmat ko‘rsatilgan davrda va qonunda belgilangan hisob muddati davomida.',
+          'Avtomatik yordamchiga yuborgan ovozingiz saqlanmaydi — faqat uning matni saqlanadi.',
         ],
       },
       {
@@ -81,6 +85,7 @@ function uz(c: Company): PrivacyPolicyText {
         items: [
           'Ma’lumotlaringizni ko‘rish va tuzatish — Kabinetning «Profil» bo‘limida.',
           'Aksiyalar haqidagi xabarnomalarni o‘chirish — «Profil» → «Xabarnomalar».',
+          'Avtomatik yordamchidan foydalanish shart emas — savolingizni qo‘ng‘iroq qilib, operatorga bersangiz bo‘ladi.',
           `Roziligingizni qaytarib olish yoki ma’lumotlaringizni o‘chirishni so‘rash — korxonaga murojaat qiling${phone}.`,
         ],
       },
@@ -109,6 +114,7 @@ function ru(c: Company): PrivacyPolicyText {
           'Заказы, оплаты и задолженность.',
           'При входе через Telegram — идентификатор вашего аккаунта Telegram.',
           'Оценки, жалобы и обращения.',
+          'Ваши сообщения и текст голосовых сообщений.',
         ],
       },
       {
@@ -118,6 +124,7 @@ function ru(c: Company): PrivacyPolicyText {
           'Сообщать о статусе заказа через Telegram или SMS.',
           'Учитывать оплаты и задолженность.',
           'Улучшать качество услуг.',
+          'Отвечать на ваши вопросы с помощью автоматического помощника (искусственный интеллект).',
           'Уведомления об акциях — только с вашего отдельного согласия.',
         ],
       },
@@ -126,6 +133,7 @@ function ru(c: Company): PrivacyPolicyText {
         items: [
           'Ваши данные не продаются и не передаются другим для рекламы.',
           'Только если это нужно для услуги — оператору доставки SMS и платёжной системе.',
+          'Когда вы пишете или говорите автоматическому помощнику — ваше сообщение и нужные для ответа данные (имя, телефон, адрес, состояние заказов и долга) отправляются сервису искусственного интеллекта, например Google. Такие сервисы могут находиться за границей.',
           'В случаях, предусмотренных законом, — уполномоченным государственным органам.',
         ],
       },
@@ -133,6 +141,7 @@ function ru(c: Company): PrivacyPolicyText {
         title: 'Срок хранения',
         items: [
           'Пока оказывается услуга и в течение срока учёта, установленного законом.',
+          'Запись голоса, отправленная автоматическому помощнику, не хранится — сохраняется только её текст.',
         ],
       },
       {
@@ -140,6 +149,7 @@ function ru(c: Company): PrivacyPolicyText {
         items: [
           'Посмотреть и исправить данные — в разделе «Профиль» Кабинета.',
           'Отключить уведомления об акциях — «Профиль» → «Уведомления».',
+          'Пользоваться автоматическим помощником не обязательно — вопрос можно задать оператору по телефону.',
           `Отозвать согласие или попросить удалить данные — обратитесь в компанию${phone}.`,
         ],
       },
@@ -168,6 +178,7 @@ function en(c: Company): PrivacyPolicyText {
           'Orders, payments and debt.',
           'If you sign in with Telegram — your Telegram account ID.',
           'Ratings, complaints and requests.',
+          'Messages you write and the text of your voice messages.',
         ],
       },
       {
@@ -177,6 +188,7 @@ function en(c: Company): PrivacyPolicyText {
           'To tell you the order status by Telegram or SMS.',
           'To keep track of payments and debt.',
           'To improve the service.',
+          'To answer your questions with an automatic assistant (artificial intelligence).',
           'Promotion notifications — only with your separate consent.',
         ],
       },
@@ -185,6 +197,7 @@ function en(c: Company): PrivacyPolicyText {
         items: [
           'Your data is not sold or given to others for advertising.',
           'Only when the service needs it — the SMS delivery operator and the payment system.',
+          'When you write or speak to the automatic assistant — your message and the data needed for the answer (name, phone, address, orders and debt) are sent to an artificial intelligence service, for example Google. Such services may be located abroad.',
           'Where the law requires — authorised government bodies.',
         ],
       },
@@ -192,6 +205,7 @@ function en(c: Company): PrivacyPolicyText {
         title: 'How long we keep it',
         items: [
           'While we serve you and for the record-keeping period set by law.',
+          'A voice recording sent to the automatic assistant is not stored — only its text is.',
         ],
       },
       {
@@ -199,6 +213,7 @@ function en(c: Company): PrivacyPolicyText {
         items: [
           'See and correct your data — in the cabinet «Profile» section.',
           'Turn off promotion notifications — «Profile» → «Notifications».',
+          'You do not have to use the automatic assistant — you can call and ask the operator.',
           `Withdraw your consent or ask to delete your data — contact the company${phone}.`,
         ],
       },
