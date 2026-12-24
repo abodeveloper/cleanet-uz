@@ -309,9 +309,9 @@ and the rules were one 11-item list.
   consent, 09–18, 2 per 30 days, Eskiz approval, currency, balance) and the legal list (collapsed rows, same
   texts and `PROMO_SMS_RULES_VERSION`). The send form opens the same list (`PromoSmsLimitsPopover`).
   Cyrillic is NOT listed — it only warns (price ×2), it does not block.
-  Last comes the signature card: who accepted and when (`rulesAcceptedByName`, `rulesAcceptedAt`), or one checkbox
-  and one button. Rejected: a small line under the right column, where the signature got lost.
-- **«Matnlar»** shows the SMS name with a link to edit it in «SMS → Avtomatik xabarlar» (the edit stays there).
+  Last comes `PromoRulesSignature`, like the end of a document (owner picked it 2026-12-24): three commitments,
+  then company, owner, date and ONE button; the signed state stays. Rejected: checkbox + dead button, sticky row.
+- **«Matnlar»** shows the SMS name and edits it in place (`SmsNameDialog`, [sms-money-screens](sms-money-screens.md)).
 - **Balance elsewhere is one line** (~~`SmsBalanceLine`~~ until 2026-12-06; now the «SMS» section, see
   [sms-money-screens](sms-money-screens.md)). Rejected: the big card with both counts side by side; promo counts live only on this page.
 
