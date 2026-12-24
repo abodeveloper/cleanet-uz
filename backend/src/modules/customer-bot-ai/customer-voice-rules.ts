@@ -132,6 +132,17 @@ export function spokenSizesToDigits(text: string): string {
   return out.join('');
 }
 
+/** Brauzer yozuvi turi (`MediaRecorder`); boshqa fayl — `null`. */
+export function browserAudioMime(raw: string | undefined): string | null {
+  const mime = (raw ?? '').split(';')[0].trim().toLowerCase();
+  // Ba'zi brauzer webm ovozni «video/webm» deb yuboradi.
+  if (mime === 'video/webm') return 'audio/webm';
+  if (mime === 'audio/x-m4a' || mime === 'audio/m4a') return 'audio/mp4';
+  return ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav'].includes(mime)
+    ? mime
+    : null;
+}
+
 /** Ovozdan kelgan matn: bir qator, raqamlar bilan; ma'nosiz bo'lsa `null`. */
 export function heardText(raw: string): string | null {
   const text = spokenSizesToDigits(raw.replace(/\s+/g, ' ').trim()).slice(

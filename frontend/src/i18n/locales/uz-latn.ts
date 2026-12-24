@@ -1006,6 +1006,15 @@ export const uzLatn = {
     ratings: { count: '{{count}} ta mijoz bahosi' },
     ask: { titleWeb: 'Biz bilan bog‘laning', title: 'Yordam kerakmi?', text: 'Bot chatida yozing — javob beramiz', textWeb: 'Telefon, manzil va ish vaqtimiz', textAi: 'Narx, buyurtma yoki to‘lov bo‘yicha shu yerda yozing' },
     chat: {
+      voice: {
+        start: "Ovoz bilan yozish",
+        listening: "Tinglayapman",
+        working: "Matnga aylantirilmoqda",
+        done: "Tayyor",
+        cancel: "Bekor qilish",
+        failed: "Ovozingizni tushunib bo‘lmadi — qayta ayting yoki yozing.",
+        denied: "Mikrofonga ruxsat berilmagan. Brauzer sozlamasidan yoqing yoki savolingizni yozing.",
+      },
       title: "Chat",
       hello: "Assalomu alaykum! Narx, buyurtmangiz holati yoki to‘lov haqida so‘rang — shu yerning o‘zida javob beraman.",
       placeholder: "Xabar yozing…",

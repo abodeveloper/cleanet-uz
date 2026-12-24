@@ -303,6 +303,19 @@ export const customerAppApi = {
       .post<CustomerAppAiTurn>('/customer-app/ai/chat', { text, lang }, { timeout: 90_000 })
       .then((r) => r.data),
 
+  /** Mikrofon → matn; `null` — eshitib bo'lmadi. Matnni mijoz o'zi yuboradi. */
+  aiVoice: (blob: Blob, lang: CustomerAppLocale) => {
+    const form = new FormData();
+    form.append('audio', blob, blob.type.includes('mp4') ? 'voice.m4a' : 'voice.webm');
+    return client
+      .post<{ text: string | null }>('/customer-app/ai/voice', form, {
+        params: { lang },
+        timeout: 60_000,
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((r) => r.data.text ?? '');
+  },
+
   payments: () =>
     client.get<CustomerAppPayment[]>('/customer-app/payments').then((r) => r.data),
 

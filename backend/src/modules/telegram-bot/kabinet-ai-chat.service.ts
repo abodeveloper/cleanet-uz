@@ -124,6 +124,19 @@ export class KabinetAiChatService {
     return { enabled, messages: list };
   }
 
+  /** Mikrofon → matn. `null` — eshitilmadi (chegara, shovqin, xato). */
+  async voice(input: {
+    companyId: string;
+    customerId: string;
+    audio: Buffer;
+    mimeType: string;
+    locale: 'uz' | 'ru';
+  }): Promise<{ text: string | null }> {
+    const { companyId, customerId } = input;
+    const chatId = kabinetChatId(customerId);
+    return { text: await this.replies.hearKabinet({ ...input, chatId, companyId }) };
+  }
+
   async ask(input: {
     companyId: string;
     customer: Customer;
