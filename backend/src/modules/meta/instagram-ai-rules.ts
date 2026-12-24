@@ -1,3 +1,4 @@
+import { hasPhotoNote } from '../customer-bot-ai/customer-photo-rules';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import {
   estimateCalc,
@@ -116,6 +117,17 @@ export function voiceUrlOf(r: ThreadRow): string | null {
   if (r.text?.trim()) return null;
   return (
     (r.attachments ?? []).find((a) => a.type === 'audio' && a.url)?.url ?? null
+  );
+}
+
+/**
+ * Hali ko'rilmagan rasm havolasi. Izohli rasmda ham matn mijozniki, shuning
+ * uchun «ko'rilgan» belgisi — matndagi rasm tavsifi.
+ */
+export function photoUrlOf(r: ThreadRow): string | null {
+  if (hasPhotoNote(r.text ?? '')) return null;
+  return (
+    (r.attachments ?? []).find((a) => a.type === 'image' && a.url)?.url ?? null
   );
 }
 

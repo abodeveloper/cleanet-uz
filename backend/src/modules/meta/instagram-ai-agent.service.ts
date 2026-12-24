@@ -1,3 +1,9 @@
+import {
+  CUSTOMER_PHOTO_MAX_BYTES,
+  photoChatText,
+  withoutPhotoNote,
+} from '../customer-bot-ai/customer-photo-rules';
+import { CUSTOMER_VOICE_MAX_BYTES } from '../customer-bot-ai/customer-voice-rules';
 import { requestAddonFields } from '../../common/utils/service-addons.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -48,6 +54,7 @@ import {
   hasRealMedia,
   instagramReplyText,
   pendingRows,
+  photoUrlOf,
   voiceUrlOf,
   withHeard,
   type InstagramAiHandoffReason,
@@ -236,22 +243,25 @@ export class InstagramAiAgentService {
     // xabar javobdan KEYIN tursin (keyingi aylana unga javob beradi).
     const readAt = new Date();
     const { pending: rows, talked } = await this.pendingOf(request.id);
-    await this.hearVoices(request, rows);
-    // Ovozni eshitish 10–20 soniya — shu orada operator yozgan bo'lishi mumkin.
+    await this.readMedia(request, rows);
+    // Ovoz va rasmni o'qish 10–20 soniya — shu orada operator yozgan bo'lishi mumkin.
     if (!(await this.mayAnswer(request))) return;
     const texts = rows
       .map((r) => r.text?.trim())
       .filter((t) => !!t) as string[];
     const heard = texts.filter(isVoiceText).map(withoutVoiceMark);
     const pending = texts.map(withoutVoiceMark).join('\n') || null;
-    // Faqat rasm / eshitilmagan ovoz — AI ko'ra olmaydi, odam kerak.
+    // Ko'rilmagan rasm / eshitilmagan ovoz / video — odam kerak.
     if (!pending) {
       if (rows.some(hasRealMedia)) await this.forwardMedia(request, talked);
       return;
     }
     // Raqam faqat YOZILGAN matndan: eshitilgan raqamda bitta xato — begona
     // odamning hisobiga ulash.
-    const typed = texts.filter((t) => !isVoiceText(t)).join('\n');
+    // Rasm tavsifi ham mijozning so'zi emas.
+    const typed = withoutPhotoNote(
+      texts.filter((t) => !isVoiceText(t)).join('\n'),
+    );
 
     // Telefon — AI emas, server topadi; odam bazada topiladi yoki yaratiladi.
     // Mijoz raqamni TUZATSA (boshqa raqam yozsa) — almashtiriladi, buyurtma
@@ -341,7 +351,7 @@ export class InstagramAiAgentService {
       // har yangi xabar xabari boradi — `handlesAlone`).
       await this.handOff(request, answer === 'limit' ? 'limit' : 'failed');
       await this.claimLead(request, 'human', pending);
-      const hold = holdingMessage(langOf(pending));
+      const hold = holdingMessage(langOf(withoutPhotoNote(pending)));
       if ((await this.lastOutText(request.id)) !== hold) {
         await this.send(request, hold);
       }
@@ -694,11 +704,11 @@ export class InstagramAiAgentService {
   }
 
   /**
-   * Javobsiz ovozli xabarlarni matnga aylantirib, o'sha qatorga yozadi —
-   * keyin ular oddiy xabar (xotira, operator ekrani). Eshitilmagani
+   * Javobsiz ovoz va rasmlarni matnga aylantirib, o'sha qatorga yozadi —
+   * keyin ular oddiy xabar (xotira, operator ekrani). O'qilmagani
    * o'zgarmaydi.
    */
-  private async hearVoices(
+  private async readMedia(
     request: CustomerOrderRequest,
     rows: InstagramMessage[],
   ): Promise<void> {
@@ -706,30 +716,46 @@ export class InstagramAiAgentService {
       .map((r) => ({ row: r, url: voiceUrlOf(r) }))
       .filter((v): v is { row: InstagramMessage; url: string } => !!v.url)
       .slice(-3);
-    if (!voices.length) return;
+    const photos = rows
+      .map((r) => ({ row: r, url: photoUrlOf(r) }))
+      .filter((v): v is { row: InstagramMessage; url: string } => !!v.url)
+      .slice(-3);
+    if (!voices.length && !photos.length) return;
     const token = await this.tokenFor(request);
     const typing = token ? this.keepTyping(token, request) : null;
     this.thinking.add(request.id);
     try {
-      await Promise.all(
-        voices.map(async ({ row, url }) => {
+      const from = {
+        companyId: request.companyId,
+        chatId: chatIdOf(
+          request.instagramAccountId!,
+          request.instagramSenderId!,
+        ),
+        customerId: request.customerId,
+        channel: 'instagram' as const,
+      };
+      await Promise.all([
+        ...photos.map(async ({ row, url }) => {
+          const seen = await this.bridge.look({
+            ...from,
+            load: () => this.graph.downloadMedia(url, CUSTOMER_PHOTO_MAX_BYTES),
+          });
+          if (!seen) return;
+          row.text = photoChatText(seen, row.text);
+          await this.messages.update({ id: row.id }, { text: row.text });
+        }),
+        ...voices.map(async ({ row, url }) => {
           const heard = await this.bridge.hear({
-            companyId: request.companyId,
-            chatId: chatIdOf(
-              request.instagramAccountId!,
-              request.instagramSenderId!,
-            ),
-            customerId: request.customerId,
-            channel: 'instagram',
+            ...from,
             mimeType: 'audio/mp4',
             locale: 'uz',
-            load: () => this.graph.downloadVoice(url),
+            load: () => this.graph.downloadMedia(url, CUSTOMER_VOICE_MAX_BYTES),
           });
           if (!heard) return;
           row.text = voiceChatText(heard);
           await this.messages.update({ id: row.id }, { text: row.text });
         }),
-      );
+      ]);
     } finally {
       this.thinking.delete(request.id);
       if (typing) clearInterval(typing);

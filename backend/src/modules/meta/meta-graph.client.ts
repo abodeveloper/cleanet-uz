@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { CUSTOMER_VOICE_MAX_BYTES } from '../customer-bot-ai/customer-voice-rules';
 import { isMetaMediaUrl } from './instagram-ai-rules';
 
 /** Meta Graph API versiyasi — hujjatlardagi bilan bir xil. */
@@ -33,12 +32,15 @@ export class MetaGraphClient {
     redirectUri: string;
     code: string;
   }): Promise<string> {
-    const res = await this.get<{ access_token?: string }>('/oauth/access_token', {
-      client_id: input.appId,
-      client_secret: input.appSecret,
-      redirect_uri: input.redirectUri,
-      code: input.code,
-    });
+    const res = await this.get<{ access_token?: string }>(
+      '/oauth/access_token',
+      {
+        client_id: input.appId,
+        client_secret: input.appSecret,
+        redirect_uri: input.redirectUri,
+        code: input.code,
+      },
+    );
     if (!res.access_token) {
       throw new MetaGraphError('Meta token qaytarmadi', null, 500);
     }
@@ -46,11 +48,11 @@ export class MetaGraphClient {
   }
 
   /**
-   * Direct'dagi ovozli xabar fayli (vaqtinchalik CDN havolasi, tokensiz).
+   * Direct'dagi ovoz yoki rasm fayli (vaqtinchalik CDN havolasi, tokensiz).
    * Har qadam — faqat Meta domeni, yo'naltirish ham qo'lda tekshiriladi;
    * hajm yuklash davomida cheklanadi.
    */
-  async downloadVoice(url: string): Promise<Buffer | null> {
+  async downloadMedia(url: string, maxBytes: number): Promise<Buffer | null> {
     const signal = AbortSignal.timeout(20_000);
     let at = url;
     for (let hop = 0; hop < 4; hop++) {
@@ -69,7 +71,7 @@ export class MetaGraphClient {
         const { done, value } = await reader.read();
         if (done) return Buffer.concat(parts);
         size += value.length;
-        if (size > CUSTOMER_VOICE_MAX_BYTES) {
+        if (size > maxBytes) {
           await reader.cancel();
           return null;
         }

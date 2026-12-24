@@ -165,6 +165,11 @@ export const orderRequestsApi = {
   telegramThread: (id: string) =>
     api.get<TelegramThread>(`/order-requests/${id}/telegram`).then((r) => r.data),
 
+  telegramMedia: (id: string, messageId: string) =>
+    api
+      .get<Blob>(`/order-requests/${id}/telegram/media/${messageId}`, { responseType: 'blob' })
+      .then((r) => r.data),
+
   telegramSend: (id: string, text: string) =>
     api
       .post<TelegramThread>(`/order-requests/${id}/telegram`, { text })

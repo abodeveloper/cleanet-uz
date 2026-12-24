@@ -1970,6 +1970,15 @@ export const uzLatn = {
       yes: "Ha, shu odam",
       no: "Yo'q, boshqa odam",
     },
+    media: {
+      openPhoto: "Rasmni katta ochish",
+      photo: "Mijoz yuborgan rasm",
+      open: { voice: "Ovozni eshitish", video: "Videoni ochish", document: "Faylni ochish", photo: "Mijoz yuborgan rasm" },
+      save: "Faylni saqlab olish",
+      failed: "Fayl ochilmadi",
+      retry: "Qayta urinish",
+      tooBig: "Fayl 20 MB dan katta. Uni Telegram'ning o'zida oching.",
+    },
     instagram: {
       empty: 'Hali xabar yo\'q',
       placeholder: 'Javob yozing…',

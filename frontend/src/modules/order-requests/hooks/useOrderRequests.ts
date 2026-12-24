@@ -334,6 +334,18 @@ export function useTelegramThread(id: string | null) {
   });
 }
 
+/** Mijoz yuborgan fayl. Rasm darrov, ovoz va video — bosilganda (`enabled`). */
+export function useTelegramMedia(id: string, messageId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['order-request-media', id, messageId] as const,
+    queryFn: () => orderRequestsApi.telegramMedia(id, messageId),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
 export function useSendTelegramMessage() {
   return useInvalidating((vars: { id: string; text: string }) =>
     orderRequestsApi.telegramSend(vars.id, vars.text),

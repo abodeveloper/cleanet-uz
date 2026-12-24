@@ -50,6 +50,11 @@ export type CustomerVoiceInput = {
   locale: 'uz' | 'ru';
   load: () => Promise<Buffer | null>;
 };
+/** Mijozning rasmi: turi fayl boshidan aniqlanadi. */
+export type CustomerPhotoInput = Omit<CustomerVoiceInput, 'mimeType' | 'locale'>;
+export type CustomerPhotoHandler = (
+  v: CustomerPhotoInput,
+) => Promise<string | null>;
 /** Matn yoki `null` (chegara, kalit yo'q, tushunarsiz) — sabab jurnalda. */
 export type CustomerVoiceHandler = (
   v: CustomerVoiceInput,
@@ -61,12 +66,15 @@ export class CustomerBotAiBridge {
   private skipLogger: CustomerBotAiSkipLogger | null = null;
 
   private voiceHandler: CustomerVoiceHandler | null = null;
+  private photoHandler: CustomerPhotoHandler | null = null;
 
   register(
     handler: CustomerBotAiHandler,
     skipLogger?: CustomerBotAiSkipLogger,
     voiceHandler?: CustomerVoiceHandler,
+    photoHandler?: CustomerPhotoHandler,
   ): void {
+    this.photoHandler = photoHandler ?? null;
     this.voiceHandler = voiceHandler ?? null;
     this.handler = handler;
     this.skipLogger = skipLogger ?? null;
@@ -83,6 +91,13 @@ export class CustomerBotAiBridge {
   /** Ovozli xabar matni. Hech qachon yiqilmaydi: bo'lmasa `null`. */
   async hear(v: CustomerVoiceInput): Promise<string | null> {
     return this.voiceHandler ? this.voiceHandler(v).catch(() => null) : null;
+  }
+
+  /** Rasm tavsifi. Bo'lmasa `null` — rasm operatorga boradi. */
+  async look(v: CustomerPhotoInput): Promise<string | null> {
+    return this.photoHandler
+      ? this.photoHandler(v).catch(() => null)
+      : null;
   }
 
   async ask(q: CustomerBotAiQuestion): Promise<CustomerBotAiAnswer> {

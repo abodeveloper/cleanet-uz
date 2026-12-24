@@ -3,7 +3,12 @@ import { telegramBotAls } from './telegram-bot-context';
 import type { TgMessage } from './telegram.types';
 
 /** Mijoz ovozi: eshitilsa — oddiy savol, bo'lmasa — eski «odam kerak» yo'li. */
-function setup(voiced: { heard: string } | { miss: string }, operator = false) {
+function setup(
+  voiced: { heard: string } | { miss: string },
+  operator = false,
+  seen: string | null = null,
+  message: Record<string, unknown> = { voice: { file_id: 'f', duration: 4 } },
+) {
   const sent: string[] = [];
   const chat = {
     inbound: jest.fn(() =>
@@ -20,6 +25,7 @@ function setup(voiced: { heard: string } | { miss: string }, operator = false) {
     clearAiFailure: () => Promise.resolve(),
   };
   const ai = {
+    lookPhoto: jest.fn(() => Promise.resolve(seen)),
     hearVoice: jest.fn(() => Promise.resolve(voiced)),
     reply: jest.fn((input: { text: string }) =>
       Promise.resolve({
@@ -68,7 +74,7 @@ function setup(voiced: { heard: string } | { miss: string }, operator = false) {
       service.handleMessage({
         message_id: 1,
         chat: { id: 5, type: 'private' },
-        voice: { file_id: 'f', duration: 4 },
+        ...message,
       } as TgMessage),
     );
   return { say, sent, chat, ai, flow };
@@ -121,5 +127,40 @@ describe('mijoz botiga ovozli xabar', () => {
     );
     expect(t.ai.reply).not.toHaveBeenCalled();
     expect(t.sent.join()).not.toMatch(/Siz aytdingiz/);
+  });
+});
+
+describe('mijoz rasmi', () => {
+  const photo = { photo: [{ file_id: 'p' }], caption: 'shu qancha?' };
+
+  it('ko‘rilsa — AI javob beradi, rasm yozishmada ochiladi', async () => {
+    const t = setup({ miss: 'failed' }, false, 'qizil gilam', photo);
+    await t.say();
+    expect(t.chat.inbound).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: '🖼 Rasmda: «qizil gilam»\nshu qancha?',
+        media: expect.objectContaining({ kind: 'photo', fileId: 'p' }),
+      }),
+    );
+    expect(t.ai.reply).toHaveBeenCalled();
+    expect(t.chat.handOff).not.toHaveBeenCalled();
+  });
+
+  it('ko‘rilmasa — operator yo‘li, rasm baribir saqlanadi', async () => {
+    const t = setup({ miss: 'failed' }, false, null, photo);
+    await t.say();
+    expect(t.ai.reply).not.toHaveBeenCalled();
+    expect(t.chat.handOff).toHaveBeenCalled();
+    expect(t.chat.inbound).toHaveBeenCalledWith(
+      expect.objectContaining({
+        media: expect.objectContaining({ fileId: 'p' }),
+      }),
+    );
+  });
+
+  it('rasm tasdiq kartasini bosib yubormaydi', async () => {
+    const t = setup({ miss: 'failed' }, false, 'to‘lov cheki', photo);
+    await t.say();
+    expect(t.flow.confirmByText).not.toHaveBeenCalled();
   });
 });
