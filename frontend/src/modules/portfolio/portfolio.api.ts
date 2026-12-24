@@ -27,6 +27,14 @@ export interface PortfolioInput {
 export interface PortfolioServiceOption {
   id: string;
   name: string;
+  /** Buyumning o'zi, turisiz: «Gilam». */
+  item: string;
+  kind: string | null;
+}
+
+/** Buyum nomi kiritilmagan eski xizmat: «Gilam yuvish (Oddiy)» → «Gilam yuvish». */
+function itemFromName(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, '').trim() || name;
 }
 
 export const portfolioApi = {
@@ -56,8 +64,15 @@ export const portfolioApi = {
   /** Ixtiyoriy bog'lanish uchun faol xizmatlar. */
   services: () =>
     api
-      .get<{ data: PortfolioServiceOption[] }>('/services', {
+      .get<{ data: { id: string; name: string; itemName?: string | null; itemKind?: string | null }[] }>('/services', {
         params: { isActive: 'true', limit: 100 },
       })
-      .then((r) => r.data.data.map((s) => ({ id: s.id, name: s.name }))),
+      .then((r) => 
+        r.data.data.map((s) => ({
+          id: s.id,
+          name: s.name,
+          item: s.itemName?.trim() || itemFromName(s.name),
+          kind: s.itemKind ?? null,
+        })),
+      ),
 };

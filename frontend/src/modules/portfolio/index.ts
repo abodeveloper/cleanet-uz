@@ -7,3 +7,4 @@ export {
   useDeletePortfolioItem,
   useReorderPortfolio,
 } from './usePortfolio';
+export { itemOf, serviceItems, type ServiceItem } from './service-items';

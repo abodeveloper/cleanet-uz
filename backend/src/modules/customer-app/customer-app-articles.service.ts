@@ -79,7 +79,7 @@ export class CustomerAppArticlesService {
       service: a.service?.isActive
         ? {
             id: a.service.id,
-            name: localizedService(a.service, lang).itemName,
+            name: localizedService(a.service, lang).baseItemName,
             kind: serviceItemKind(a.service),
           }
         : null,

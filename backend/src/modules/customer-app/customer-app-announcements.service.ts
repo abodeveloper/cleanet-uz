@@ -90,7 +90,7 @@ export class CustomerAppAnnouncementsService {
     const service = a.service && a.service.isActive
       ? {
           id: a.service.id,
-          name: localizedService(a.service, lang).itemName,
+          name: localizedService(a.service, lang).baseItemName,
           // Rasmsiz e'londa buyum rasmi (gilam, ko'rpa…) shundan chiziladi.
           kind: serviceItemKind(a.service),
         }

@@ -14,7 +14,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { serviceBaseName, unusedSamples, useArticles, type Article, type ArticleSample, type ArticleStatus } from '@/modules/articles';
+import { unusedSamples, useArticles, type Article, type ArticleSample, type ArticleStatus } from '@/modules/articles';
 import { lowerFirst } from '@/modules/text/join-text';
 
 const TABS: ArticleStatus[] = ['published', 'draft'];
@@ -88,7 +88,7 @@ function ArticleRow({ a }: { a: Article }) {
   const when = live
     ? t('articles.row.published', { date: formatDate(a.publishedAt ?? a.createdAt) })
     : t('articles.row.draft', { date: formatDate(a.createdAt) });
-  const about = a.service ? `, ${t('articles.row.about', { item: lowerFirst(serviceBaseName(a.service.name)) })}` : '';
+  const about = a.service ? `, ${t('articles.row.about', { item: lowerFirst(a.service.name) })}` : '';
   const bot = a.bot.status === 'sent' || a.bot.status === 'sending' ? `. ${t('articles.row.bot', { count: a.bot.sent })}` : '';
   return (
     <Link
