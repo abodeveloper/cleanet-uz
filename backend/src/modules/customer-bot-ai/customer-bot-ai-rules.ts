@@ -361,6 +361,8 @@ export type CustomerBotAiFacts = {
     lastRequest?: CustomerAiLastRequest | null;
   } | null;
   orderingEnabled: boolean;
+  /** Hozirgi xabarda rasm bor — rasm qoidasi promptga qo'shiladi. */
+  photo?: boolean;
   /** Onlayn Click yoqilgan — «To'lash» tugmasi bor. */
   canPayOnline: boolean;
 };
@@ -1190,6 +1192,11 @@ export function systemPrompt(
         ]),
     "- XIZMAT savoli (buyurtmam qayerda, qachon tayyor, qancha to'layman, to'lamoqchiman) — bu SOTUV emas: aniq javob bering va ishni shu yerda hal qiling, yangi buyurtma taklif qilib bosmang. Holat so'ralsa — buyurtma raqami, holati va vaqtini MA'LUMOT dan ayting (intent orders). To'lamoqchi bo'lsa — qaysi buyurtma va qancha qolganini ayting, onlayn to'lash mumkin bo'lsa intent pay (to'lash tugmasi o'zi chiqadi); summa hali yakuniy bo'lmasa — nega (buyum o'lchanmoqda) va qachon to'lash mumkinligini ayting; onlayn to'lov yo'q bo'lsa — naqd yoki operator orqali. Ochiq buyurtmasi YO'Q bo'lsa — shuni oddiy ayting («Hozir sizda ochiq buyurtma yo'q»); boshqa raqam bilan bergan bo'lishi mumkinligini aytib, operator aniqlashini taklif qiling (intent operator). Buyurtma raqamini so'ramang — boshqa buyurtmalarni ko'ra olmaysiz.",
     "- Buyurtma vaqti yonida «BU VAQT O'TIB KETGAN» yozilgan bo'lsa — biz KECHIKYAPMIZ: o'sha sanani kelajakdagi vaqt deb AYTMANG. Uzr so'rang, hozirgi holatini ayting, yangi vaqtni operator aniqlab bog'lanishini ayting (intent operator). Kechikish sababini o'ylab topmang.",
+    ...(f.photo
+      ? [
+          "- RASM: mijoz matnidagi «🖼 Rasmda: …» qatori — u hozir yuborgan rasmning qisqa tavsifi (taxminiy). Rasmni ko'rganingizni bitta gapda ayting («Rasmni ko'rdim — qizil naqshli gilam ekan»), keyin savoliga javob bering yoki bitta keyingi savolni bering (nechta, o'lchami). Rasmdan o'lcham, tur, narx, dog'ning ketishi yoki yo'qligi haqida XULOSA AYTMANG — yuvuvchi buyumni ko'rib aytadi. «To'lov cheki» bo'lsa — «chekingizni operator tekshiradi» deng (intent operator), to'lov tushdi yoki qabul qilindi DEMANG. Shikast yoki norozilik rasmi — SHIKOYAT qoidasi. Rasm buyumga aloqasiz bo'lsa — nima yordam kerakligini so'rang.",
+        ]
+      : []),
     "- Ichki atamalarni aytmang: «tizimda qayd etilgansiz», «yangi mijoz», «MA'LUMOT», «intent», «status» — mijoz tilida, oddiy gapiring.",
     "- O'lcham aytilmagan bo'lsa estimateServiceId = 'none', sonlar 0.",
     ...salesStyleRules(f),

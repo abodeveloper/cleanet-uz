@@ -401,6 +401,8 @@ export class GeminiClient {
     mimeType: string;
     base64: string;
     localeHint: string;
+    /** Boshqa topshiriq (rasm tavsifi) — transkript ko'rsatmasi o'rniga. */
+    prompt?: string;
   }): Promise<GeminiGenerateResult> {
     const preferred = this.normalizeModel(input.model);
     const available = await this.listGenerateModels(input.apiKey);
@@ -413,6 +415,7 @@ export class GeminiClient {
     }
 
     const prompt =
+      input.prompt ??
       'Transcribe the speech in this audio to plain text. ' +
       `${input.localeHint} ` +
       'Return ONLY the transcript — no quotes, labels, or commentary. ' +

@@ -407,13 +407,15 @@ export class AiUsageService {
     model: string,
     usage: LlmUsage | null,
     keySource: AiKeySource,
+    /** Rasm tavsifi — suhbat modeli narxida (`chat`). */
+    task: AiTask = 'speech',
   ): Promise<void> {
     if (!usage) return;
     await this.write(
       companyId,
       AI_CUSTOMER_BOT_USER_ID,
       0,
-      'speech',
+      task,
       model,
       usage,
       keySource,

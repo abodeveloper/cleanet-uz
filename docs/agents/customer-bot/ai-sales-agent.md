@@ -247,7 +247,7 @@ operator with «write it as text», though many customers never type.
   is still «person needed». Photos are not seen yet.
 
 ### Instagram voice (2026-12-25)
-- `InstagramAiAgentService.hearVoices` runs before the answer: the text is written into the SAME message row (time and
+- `InstagramAiAgentService.readMedia` runs before the answer: the text is written into the SAME message row (time and
   order kept), then it is an ordinary message. The file comes only from Meta hosts (`isMetaMediaUrl`, each redirect
   checked) — the link arrives in a webhook body.
 - What was heard stands on top of the answer (`withHeard`), not in a separate message: a separate one would count as
@@ -268,13 +268,15 @@ operator with «write it as text», though many customers never type.
 - Before, a text-less message got «Buni tushuna olmadim»: not saved, no lead, no
   operator — the customer who sent a carpet photo or a voice question vanished.
 - Now (`TelegramCustomerBotService.forwardMedia`): a line goes to the conversation
-  (`mediaChatText` — honest to staff: «bu yerda eshitib bo'lmaydi»; the caption is
-  appended), a lead opens (`ensureLead`), «Operator kerak» (`handOff`; already marked —
+  (`mediaChatText`; the caption is appended), a lead opens (`ensureLead`), «Operator kerak» (`handOff`; already marked —
   `notifyOperator`), and the customer is asked to write the question as text
   (`CUSTOMER_COPY.mediaForwarded`). Operator already handling — the usual forward path.
-- The file itself is NOT downloaded to Cleanet (rejected for now: storage, migration and a
-  player are a separate feature), so no text claims «operator ko'rib chiqadi».
-  Stickers stay «tushunmadim».
+- **Photo (2026-12-25, `lookPhoto` / Instagram `readMedia`):** the model turns it into one short sentence stored as
+  «🖼 Rasmda: «…»» + the caption, and the AI answers. The sentence is a guess, not the customer's words:
+  `withoutPhotoNote` cuts it before the size, price and phone checks. Rejected: sizes or a price from a photo.
+- **The operator opens the file in the conversation** (`ChatMedia`, `TelegramChatService.media`): only Telegram's
+  `file_id` is kept (`chatMediaOf`), the bytes come from Telegram on request — no storage, no migration. HTML/SVG are
+  download-only (`mediaHeaders`). Over 20 MB — «Telegram'ning o'zida oching». Stickers stay «tushunmadim».
 
 ## Consecutive messages — ONE reply (`aiBusy` / `aiAgain`)
 - Per chat, in PROCESS MEMORY (a single server). A message that arrives while a reply is

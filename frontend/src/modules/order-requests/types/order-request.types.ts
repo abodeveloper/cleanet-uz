@@ -329,6 +329,14 @@ export type QuickReplyVars = {
   hours: { uz: string; ru: string } | null;
 };
 
+/** Mijoz botga yuborgan fayl — o'zi so'ralganda Telegram'dan olinadi. */
+export type ChatMediaView = {
+  kind: 'voice' | 'photo' | 'video' | 'document';
+  name: string | null;
+  /** 20 MB dan katta — faqat Telegram'ning o'zida ochiladi. */
+  tooBig: boolean;
+};
+
 /** Botdagi yozishma (`GET /order-requests/:id/telegram`). */
 export type TelegramThread = {
   /** Korxona boti bor va murojaat ochiq — operator javob yoza oladi. */
@@ -346,6 +354,7 @@ export type TelegramThread = {
     sentAt: string;
     byAi: boolean;
     sentById: string | null;
+    media?: ChatMediaView | null;
   }[];
 };
 

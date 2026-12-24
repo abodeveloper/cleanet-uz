@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AzureSpeechClient } from './azure-speech.client';
 import { GeminiClient } from './gemini.client';
 import { azureLocaleFromUi, type AiEngine } from './llm/ai-tasks';
-import type { LlmUsage } from './llm/llm.types';
+import type { LlmConfig, LlmUsage } from './llm/llm.types';
 
 /**
  * Ovoz → matn, provayderni o'zi tanlaydi (Azure yoki Gemini). Xodim diktovkasi
@@ -14,6 +14,32 @@ export class SpeechToTextService {
     private readonly gemini: GeminiClient,
     private readonly azure: AzureSpeechClient,
   ) {}
+
+  /**
+   * Rasm → qisqa tavsif. Faqat Gemini kaliti bilan (suhbatniki yoki
+   * ovozniki); boshqa provayderda `null` — rasm operatorga boradi.
+   */
+  async describeImage(
+    llm: Pick<LlmConfig, 'provider' | 'apiKey' | 'model' | 'speech'>,
+    input: { image: Buffer; mimeType: string; prompt: string },
+  ): Promise<{ text: string; model: string; usage: LlmUsage | null } | null> {
+    const engine =
+      llm.provider === 'gemini'
+        ? { apiKey: llm.apiKey, model: llm.model }
+        : llm.speech?.provider === 'gemini'
+          ? llm.speech
+          : null;
+    if (!engine) return null;
+    const r = await this.gemini.transcribeAudio({
+      apiKey: engine.apiKey,
+      model: engine.model,
+      mimeType: input.mimeType,
+      base64: input.image.toString('base64'),
+      localeHint: '',
+      prompt: input.prompt,
+    });
+    return { text: r.text, model: r.model, usage: r.usage ?? null };
+  }
 
   async transcribe(
     engine: AiEngine,

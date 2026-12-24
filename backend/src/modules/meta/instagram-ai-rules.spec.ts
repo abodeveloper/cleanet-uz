@@ -9,6 +9,7 @@ import {
   hasRealMedia,
   isMetaMediaUrl,
   pendingRows,
+  photoUrlOf,
   voiceUrlOf,
 } from './instagram-ai-rules';
 
@@ -263,6 +264,12 @@ describe('Instagram ovozi', () => {
     expect(voiceUrlOf(at('audio'))).toBeTruthy();
     expect(voiceUrlOf(at('audio', '🎤 salom'))).toBeNull();
     expect(hasRealMedia(at('image'))).toBe(true);
+    // Izohli rasm ham ko'riladi, ko'rilgani — qayta emas.
+    expect(photoUrlOf(at('image', 'shu qancha?'))).toBeTruthy();
+    expect(
+      photoUrlOf(at('image', '🖼 Rasmda: «gilam»\nshu qancha?')),
+    ).toBeNull();
+    expect(photoUrlOf(at('share'))).toBeNull();
     expect(hasRealMedia(at('share'))).toBe(false);
   });
 });

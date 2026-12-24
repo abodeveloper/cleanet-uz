@@ -1972,6 +1972,15 @@ export const uzCyrl: TranslationSchema = {
       yes: "Ҳа, шу одам",
       no: "Йўқ, бошқа одам",
     },
+    media: {
+      openPhoto: "Расмни катта очиш",
+      photo: "Мижоз юборган расм",
+      open: { voice: "Овозни эшитиш", video: "Видеони очиш", document: "Файлни очиш", photo: "Мижоз юборган расм" },
+      save: "Файлни сақлаб олиш",
+      failed: "Файл очилмади",
+      retry: "Қайта уриниш",
+      tooBig: "Файл 20 МБ дан катта. Уни Telegram'нинг ўзида очинг.",
+    },
     instagram: {
       empty: 'Ҳали хабар йўқ',
       placeholder: 'Жавоб ёзинг…',

@@ -36,9 +36,10 @@ export class TelegramChatMessage extends BaseTenantEntity {
   byAi: boolean;
 
   /**
-   * Faqat Kabinet AI javobi: ostidagi tugmalar va forma qoralamasi
+   * Kabinet AI javobi: ostidagi tugmalar va forma qoralamasi
    * (`KabinetAiChatService`). Suhbat qayta ochilganda oxirgi javob tugmasi
-   * shundan tiklanadi. Bot va operator xabarlarida null.
+   * shundan tiklanadi. Bot mijozi xabarida — `media`: yuborgan fayli belgisi
+   * (`telegram-media-view.ts`). Qolgan xabarlarda null.
    */
   @Column({ type: 'jsonb', nullable: true })
   extra: Record<string, unknown> | null;

@@ -1972,6 +1972,15 @@ export const en: TranslationSchema = {
       yes: "Yes, same person",
       no: "No, someone else",
     },
+    media: {
+      openPhoto: "Open the photo full size",
+      photo: "Photo from the customer",
+      open: { voice: "Play the voice message", video: "Open the video", document: "Open the file", photo: "Photo from the customer" },
+      save: "Save the file",
+      failed: "The file did not open",
+      retry: "Try again",
+      tooBig: "The file is larger than 20 MB. Open it in Telegram itself.",
+    },
     instagram: {
       empty: 'No messages yet',
       placeholder: 'Write a reply…',

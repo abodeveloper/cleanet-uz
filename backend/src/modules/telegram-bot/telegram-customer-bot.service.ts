@@ -31,6 +31,8 @@ import { OrderLifecycleStatus } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { leadNeedOf } from '../customer-bot-ai/customer-bot-ai-rules';
+import { photoChatText } from '../customer-bot-ai/customer-photo-rules';
+import { chatMediaOf, type ChatMedia } from './telegram-media-view';
 import {
   mediaChatText,
   mediaKindOf,
@@ -378,6 +380,7 @@ export class TelegramCustomerBotService {
       message.caption,
       message.from?.first_name,
       message.voice,
+      chatMediaOf(message),
     );
   }
 
@@ -436,6 +439,7 @@ export class TelegramCustomerBotService {
     /** Telegram'dagi ism — AI murojaati uchun (`profileName`). */
     profileName?: string,
     voice?: TgMessage['voice'],
+    file: ChatMedia | null = null,
   ): Promise<void> {
     const companyId = this.companyId();
     const customer = text || media ? await this.findLinked(chatId) : null;
@@ -454,12 +458,36 @@ export class TelegramCustomerBotService {
         : null;
     const heard = voiced && 'heard' in voiced ? voiced.heard : null;
     if (heard) text = heard;
+    // Rasm ham shu yo'lda matnga aylanadi: AI javob beradi, operator esa
+    // rasmning o'zini yozishmada ko'radi. Ko'rib bo'lmasa — operator yo'li.
+    const isImage =
+      !!file &&
+      !file.tooBig &&
+      (file.kind === 'photo' ||
+        (file.kind === 'document' &&
+          /^image\/(jpeg|png|webp)$/.test(file.mime ?? '')));
+    const seen =
+      !text && isImage
+        ? await this.ai.lookPhoto({
+            companyId,
+            chatId,
+            customerId: customer?.id ?? null,
+            fileId: file.fileId,
+          })
+        : null;
+    if (seen) text = photoChatText(seen, caption);
     const mediaText = !text && media ? mediaChatText(media, caption) : null;
     const chatText = heard ? voiceChatText(heard) : text || mediaText;
     // Yozgan odam «Murojaatlar» da ko'rinsin, xabar suhbatga tushsin.
     const logged = chatText
       ? await this.chat
-          .inbound({ companyId, chatId, text: chatText, customer })
+          .inbound({
+            companyId,
+            chatId,
+            text: chatText,
+            customer,
+            media: file,
+          })
 
           .catch((err: unknown) => {
             new Logger('TelegramCustomerBot').warn(

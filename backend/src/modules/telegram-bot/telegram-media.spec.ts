@@ -20,8 +20,9 @@ describe('mijoz botiga matnsiz media (audit 2026-11-30)', () => {
     expect(mediaKindOf(msg({ photo: [] }))).toBeNull();
   });
 
-  it('yozishma qatori operatorga halol: bu yerda eshitib bo‘lmaydi; izoh qo‘shiladi', () => {
-    expect(mediaChatText('voice')).toMatch(/ovozli xabar.*eshitib bo'lmaydi/);
+  it('yozishma qatori: nima kelgani; izoh qo‘shiladi, «ko‘rinmaydi» deyilmaydi', () => {
+    expect(mediaChatText('voice')).toMatch(/ovozli xabar yubordi$/);
+    expect(mediaChatText('voice')).not.toMatch(/bo'lmaydi|ko'rinmaydi/);
     expect(mediaChatText('photo', ' shu gilam qancha? ')).toMatch(
       /rasm yubordi.*Izoh: shu gilam qancha\?$/,
     );

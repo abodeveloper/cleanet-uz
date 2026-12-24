@@ -1972,6 +1972,15 @@ export const ru: TranslationSchema = {
       yes: "Да, это он",
       no: "Нет, другой человек",
     },
+    media: {
+      openPhoto: "Открыть фото крупно",
+      photo: "Фото от клиента",
+      open: { voice: "Прослушать голосовое", video: "Открыть видео", document: "Открыть файл", photo: "Фото от клиента" },
+      save: "Сохранить файл",
+      failed: "Файл не открылся",
+      retry: "Повторить",
+      tooBig: "Файл больше 20 МБ. Откройте его в самом Telegram.",
+    },
     instagram: {
       empty: 'Сообщений пока нет',
       placeholder: 'Напишите ответ…',
