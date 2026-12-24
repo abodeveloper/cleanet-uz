@@ -85,6 +85,7 @@ one meaning across all docs.
 | mijoz boti | customer bot | `modules/telegram-bot` |
 | Kabinet | customer cabinet (Telegram Mini App + web) | `modules/customer-app` |
 | e'lon | announcement | `announcements` |
+| maqola, «Foydali maslahatlar» | article | `articles` |
 | SMS xabarnoma | promo SMS | `modules/promo-sms` |
 | «SMS xizmati» (super admin menyusi, 2026-12-07) | platform SMS overview: every company's SMS money, spend and what it sent (view-only) | `PlatformSmsPage`, `/platform/sms`, `PlatformSmsOverviewService` |
 | «SMS» bo‘limi: «Hisob», «Xabarnomalar», «Avtomatik xabarlar» (2026-12-06) | SMS section: money home, promo SMS, customer messages (Telegram + SMS) | `pages/sms`, `/sms`, `/promo-sms`, `/sms/auto` |

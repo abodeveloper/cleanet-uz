@@ -51,6 +51,7 @@ import {
   type RatingReason,
 } from '../../common/settings/customer-bot';
 import { CustomerAppAnnouncementsService } from './customer-app-announcements.service';
+import { CustomerAppArticlesService } from './customer-app-articles.service';
 import { CustomerAppService, requestLocale, type CustomerAppViewer } from './customer-app.service';
 import { CustomerAddressesService } from './customer-addresses.service';
 import { GeocodeService } from '../driver-tracking/geocode.service';
@@ -137,6 +138,11 @@ class CustomerAppRequestDto {
   @IsOptional()
   @IsUUID('4')
   announcementId?: string | null;
+
+  /** Forma maqola ostidan ochilgan (`?art=`). */
+  @IsOptional()
+  @IsUUID('4')
+  articleId?: string | null;
 
   /** Formadagi «Aksiya va chegirmalar haqida SMS olaman» (mijoz o'zi belgilaydi). */
   @IsOptional()
@@ -370,6 +376,7 @@ export class CustomerAppController {
     private readonly geocode: GeocodeService,
     private readonly login: CustomerAppLoginService,
     private readonly announcements: CustomerAppAnnouncementsService,
+    private readonly articles: CustomerAppArticlesService,
     private readonly bonusService: BonusService,
   ) {}
 
@@ -534,6 +541,35 @@ export class CustomerAppController {
     return this.announcements.seen(await this.app.resolveViewer(auth), id, dto.click === true);
   }
 
+  @Get('articles')
+  @ApiOperation({ summary: 'Maqolalar (foydali maslahatlar)' })
+  async articleList(
+    @Headers('authorization') auth?: string,
+    @Query('lang') lang?: string,
+  ) {
+    return this.articles.list(await this.app.resolveViewer(auth), requestLocale(lang));
+  }
+
+  @Get('articles/:id')
+  @ApiOperation({ summary: 'Maqola sahifasi' })
+  async article(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('authorization') auth?: string,
+    @Query('lang') lang?: string,
+  ) {
+    return this.articles.one(await this.app.resolveViewer(auth), id, requestLocale(lang));
+  }
+
+  @Post('articles/:id/seen')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'Maqolani o‘qidi (mehmon sanalmaydi)' })
+  async articleSeen(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('authorization') auth?: string,
+  ) {
+    return this.articles.seen(await this.app.resolveViewer(auth), id);
+  }
+
   @Get('orders/:number')
   @ApiOperation({ summary: 'Buyurtma tafsiloti' })
   async order(
@@ -623,6 +659,9 @@ export class CustomerAppController {
     // E'londan ochilgan forma — murojaatga qaysi e'lon ekani yoziladi.
     if (dto.announcementId) {
       await this.announcements.attachRequest(ctx, dto.announcementId, result.requestId);
+    }
+    if (dto.articleId) {
+      await this.articles.attachRequest(ctx, dto.articleId, result.requestId);
     }
     // Rozilik faqat O'Z kartasiga (oila a'zosining kartasidan buyurtma
     // berilsa, rozilikni o'sha odam o'zi beradi).

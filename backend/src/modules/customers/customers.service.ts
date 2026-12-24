@@ -84,6 +84,8 @@ export const CUSTOMER_REF_TABLES = [
   // E'lonlar: botga yetkazish izi va Kabinetda ko'rish.
   'announcement_deliveries',
   'announcement_views',
+  // Maqolani o'qigani.
+  'article_views',
   // Kabinetga Telegram orqali kirish chiptalari.
   'customer_app_tg_logins',
   // SMS xabarnoma yetkazish izi — chastota chegarasi (30 kunda 2 ta) shundan.
@@ -903,6 +905,11 @@ export class CustomersService {
       await m.query(
         `DELETE FROM announcement_views WHERE customer_id = $2
             AND announcement_id IN (SELECT announcement_id FROM announcement_views WHERE customer_id = $1)`,
+        [target.id, source.id],
+      );
+      await m.query(
+        `DELETE FROM article_views WHERE customer_id = $2
+            AND article_id IN (SELECT article_id FROM article_views WHERE customer_id = $1)`,
         [target.id, source.id],
       );
       // Ikkala kartaga bitta xabarnoma ketgan bo'lsa — unikal kalit

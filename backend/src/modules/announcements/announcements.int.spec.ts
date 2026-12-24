@@ -48,7 +48,7 @@ beforeAll(async () => {
     .save(ds.getRepository(Company).create({ id: COMPANY, name: 'Sinov', telegramBotToken: 'soxta' }));
   const tenant = { requireCompanyId: () => COMPANY } as unknown as TenantService;
   const repo = ds.getRepository(Announcement);
-  admin = new AnnouncementsService(tenant, ds, repo, ds.getRepository(Service), ds.getRepository(Company));
+  admin = new AnnouncementsService(tenant, ds, repo, ds.getRepository(Service));
   cabinet = new CustomerAppAnnouncementsService(ds, repo);
   const api = {
     sendAnnouncement: (chat: string) => {

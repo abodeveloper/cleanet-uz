@@ -1,5 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { Article } from './article.entity';
 import { Service } from './service.entity';
 
 export type AnnouncementKind = 'promo' | 'news' | 'notice';
@@ -21,6 +22,7 @@ export type AnnouncementBotStatus = 'scheduled' | 'sending' | 'sent' | 'cancelle
  */
 @Entity('announcements')
 @Index('IDX_announcements_company_status', ['companyId', 'status'])
+@Index('UQ_announcements_article', ['articleId'], { unique: true, where: '"article_id" IS NOT NULL' })
 export class Announcement extends BaseTenantEntity {
   @Column({ type: 'varchar', length: 16, default: 'promo' })
   kind: AnnouncementKind;
@@ -62,6 +64,17 @@ export class Announcement extends BaseTenantEntity {
   /** Kabinet bosh sahifasida birinchi bo'lib tursin. */
   @Column({ type: 'boolean', default: false })
   pinned: boolean;
+
+  /**
+   * Bu qator — MAQOLANING bot xabari, e'lon emas: faqat navbat uchun. E'lonlar
+   * ro'yxatida, Kabinetda va AI'da ko'rinmaydi (`article_id IS NULL`).
+   */
+  @Column({ name: 'article_id', type: 'uuid', nullable: true })
+  articleId: string | null;
+
+  @ManyToOne(() => Article, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'article_id', foreignKeyConstraintName: 'FK_announcements_article' })
+  article?: Article | null;
 
   // ─── Botga yuborish ──────────────────────────────────────────────────
 

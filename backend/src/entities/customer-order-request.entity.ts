@@ -1,6 +1,7 @@
 import type { AddonLeg } from '../common/utils/service-addons.util';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { Announcement } from './announcement.entity';
+import { Article } from './article.entity';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Customer } from './customer.entity';
 import { Order } from './order.entity';
@@ -462,6 +463,17 @@ export class CustomerOrderRequest extends BaseTenantEntity {
 
   @Column({ name: 'announcement_title', type: 'varchar', length: 120, nullable: true })
   announcementTitle: string | null;
+
+  /** Mijoz so'rovni MAQOLA ostidagi formadan yubordi (`?art=`) — e'lon bilan bir qoida. */
+  @Column({ name: 'article_id', type: 'uuid', nullable: true })
+  articleId: string | null;
+
+  @ManyToOne(() => Article, { nullable: true, onDelete: 'SET NULL', createForeignKeyConstraints: true })
+  @JoinColumn({ name: 'article_id', foreignKeyConstraintName: 'FK_customer_order_requests_article' })
+  article?: Article | null;
+
+  @Column({ name: 'article_title', type: 'varchar', length: 120, nullable: true })
+  articleTitle: string | null;
 
   /** `merged` holatida — qaysi murojaatga qo'shilgani. */
   @Column({ name: 'merged_into_id', type: 'uuid', nullable: true })

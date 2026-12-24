@@ -3064,6 +3064,7 @@ export class OrderRequestsService {
       announcement: r.announcementId
         ? { id: r.announcementId, title: r.announcementTitle ?? '' }
         : null,
+      article: r.articleId ? { id: r.articleId, title: r.articleTitle ?? '' } : null,
       // Lead jarayoni — bosqich va toifa maydonlardan (`lead-pipeline.ts`).
       stage: leadStage({
         status: r.status,

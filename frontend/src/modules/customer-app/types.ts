@@ -292,6 +292,22 @@ export interface CustomerAppAnnouncement {
   pinned: boolean;
 }
 
+/** Maqola kartasi — bosh sahifa va ro'yxat; matni alohida so'raladi. */
+export interface CustomerAppArticleCard {
+  id: string;
+  title: string;
+  summary: string;
+  photo: string | null;
+  /** O'qish vaqti (server hisobi). */
+  minutes: number;
+  publishedAt: string | null;
+  service: { id: string; name: string; kind?: string | null } | null;
+}
+
+export interface CustomerAppArticle extends CustomerAppArticleCard {
+  sections: { title: string; text: string; photo: string | null }[];
+}
+
 /** Korxona ishlari — «oldin / keyin» juftligi (`/uploads/portfolio/...`). */
 export interface CustomerAppWork {
   id: string;
@@ -362,6 +378,8 @@ export interface CustomerAppRequestInput {
   comment: string | null;
   /** Forma e'londan ochilgan (`?ann=`) — murojaat manbasi. Faqat yangi so'rovda. */
   announcementId?: string | null;
+  /** Forma maqola ostidan ochilgan (`?art=`). */
+  articleId?: string | null;
   /** «Aksiya va chegirmalar haqida SMS olaman» — mijoz o'zi belgilaydi. */
   promoSms?: boolean;
   /** «Tekshirish» dan o'tgan promokod — yuborishda server yana tekshiradi. */

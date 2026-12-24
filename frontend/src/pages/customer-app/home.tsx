@@ -33,6 +33,7 @@ import {
   ScreenSkeleton,
   SectionTitle,
 } from './ui';
+import { ArticlesFeature } from './articles';
 import { NewsFeature } from './news';
 import { KabinetArt } from './kabinet-art';
 import { BonusSection } from './bonus';
@@ -123,6 +124,9 @@ export function HomeTab() {
             (egasi: «aksiyalar bu umuman boshqa tema», 2026-12-01). */}
         <Reveal delay={125}>
           <NewsFeature canOrder={canOrder} />
+        </Reveal>
+        <Reveal delay={150}>
+          <ArticlesFeature />
         </Reveal>
         {data.ratings ? (
           <Reveal delay={180}>

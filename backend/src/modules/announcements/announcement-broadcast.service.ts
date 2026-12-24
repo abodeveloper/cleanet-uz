@@ -29,6 +29,7 @@ type AnnRow = {
   photo: string | null;
   button: Announcement['button'];
   service_id: string | null;
+  article_id: string | null;
   ends_at: Date | null;
   token: string | null;
 };
@@ -113,7 +114,7 @@ export class AnnouncementBroadcastService {
 
   async sendBatches(): Promise<void> {
     const anns = (await this.db.query(
-      `SELECT a.id, a.company_id, a.title, a.body, a.photo, a.button, a.service_id, a.ends_at,
+      `SELECT a.id, a.company_id, a.title, a.body, a.photo, a.button, a.service_id, a.article_id, a.ends_at,
               co.telegram_bot_token AS token
          FROM announcements a JOIN companies co ON co.id = a.company_id
         WHERE a.bot_status = 'sending'
@@ -171,6 +172,7 @@ export class AnnouncementBroadcastService {
       endsAt: a.ends_at ? new Date(a.ends_at) : null,
       button: a.button,
       serviceId: a.service_id,
+      articleId: a.article_id,
     };
     for (const [i, d] of batch.entries()) {
       const locale = locales.get(d.chat_id) === 'ru' ? 'ru' : 'uz';

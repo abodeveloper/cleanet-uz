@@ -190,6 +190,10 @@ describe('Mini App — faqat o‘z ma’lumoti', () => {
       'announcements',
       'announcements/:id',
       'announcements/:id/seen',
+      // Maqolalar — ham ochiq matn.
+      'articles',
+      'articles/:id',
+      'articles/:id/seen',
       'catalog',
       'geo/reverse',
       'geo/search',

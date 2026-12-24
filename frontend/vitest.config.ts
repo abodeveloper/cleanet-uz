@@ -19,5 +19,8 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.spec.ts'],
     setupFiles: ['src/i18n/load-all-locales.ts'],
+    // Qo'riqchi testlar butun `src` ni o'qiydi: band kompyuterda (yonida backend
+    // testlari ketayotganda) standart 5 soniyaga sig'may yolg'on qizil berardi.
+    testTimeout: 30_000,
   },
 });

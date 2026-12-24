@@ -21,6 +21,8 @@ export type {
   CustomerAppCatalogService,
   CustomerAppWork,
   CustomerAppAnnouncement,
+  CustomerAppArticle,
+  CustomerAppArticleCard,
   CustomerAppPayResult,
   CustomerAppRequestInput,
   CustomerAppRequestWhen,

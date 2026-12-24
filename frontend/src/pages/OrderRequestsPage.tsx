@@ -1077,6 +1077,9 @@ function RequestWorkspace({
               {request.announcement
                 ? `. ${t('orderRequests.fromAnnouncement', { title: request.announcement.title })}`
                 : ''}
+              {request.article
+                ? `. ${t('orderRequests.fromArticle', { title: request.article.title })}`
+                : ''}
               {request.instagram?.username
                 ? `, @${request.instagram.username}`
                 : ""}

@@ -173,13 +173,20 @@ export type BotButton = {
  * natijasiga yoziladi.
  */
 export function botButtons(
-  a: Pick<Announcement, 'id' | 'button' | 'serviceId'>,
+  a: Pick<Announcement, 'id' | 'button' | 'serviceId'> & { articleId?: string | null },
   appUrl: string | null,
   locale: 'uz' | 'ru',
 ): BotButton[][] {
   const L = (uz: string, ru: string) => (locale === 'ru' ? ru : uz);
   const top: BotButton[] = [];
-  if (appUrl && a.button !== 'none') {
+  if (appUrl && a.articleId) {
+    // Maqola — bitta tugma: xabarda faqat qisqa gap, matni Kabinetda.
+    top.push({
+      text: L('O‘qish', 'Читать'),
+      web_app: { url: `${appUrl}/articles/${a.articleId}` },
+      style: 'success',
+    });
+  } else if (appUrl && a.button !== 'none') {
     top.push({ text: L('Batafsil', 'Подробнее'), web_app: { url: `${appUrl}/news/${a.id}` } });
   }
   if (a.button === 'order') {

@@ -5,19 +5,18 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { unlink } from 'fs/promises';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { TenantService } from '../../common/services/tenant.service';
 import { hasOrderSql } from '../../common/utils/customer-stage.util';
 import { resolveLocalUploadPath } from '../../common/utils/upload-files.util';
 import { Announcement, type AnnouncementAudience } from '../../entities/announcement.entity';
-import { Company } from '../../entities/company.entity';
 import { Service } from '../../entities/service.entity';
 import { stoppedPromoCheck } from '../promotions/promo-code-state';
+import { assertBotPlan, companyBotReady } from './announcement-bot-plan';
 import { announcementUrlPrefix, saveAnnouncementPhoto } from './announcement-images';
 import {
   ANNOUNCEMENT_AUDIENCES,
   ANNOUNCEMENT_BODY_MAX,
-  ANNOUNCEMENT_BOT_WEEKLY_MAX,
   ANNOUNCEMENT_BUTTONS,
   ANNOUNCEMENT_KINDS,
   ANNOUNCEMENT_REQUEST_DAYS,
@@ -63,8 +62,6 @@ export class AnnouncementsService {
     private readonly repo: Repository<Announcement>,
     @InjectRepository(Service)
     private readonly serviceRepo: Repository<Service>,
-    @InjectRepository(Company)
-    private readonly companyRepo: Repository<Company>,
   ) {}
 
   uploadPhoto(buffer: Buffer | undefined) {
@@ -81,13 +78,13 @@ export class AnnouncementsService {
     const companyId = this.tenant.requireCompanyId();
     const [items, stats, bot, promoStopped] = await Promise.all([
       this.repo.find({
-        where: { companyId },
+        where: { companyId, articleId: IsNull() },
         relations: ['service'],
         order: { pinned: 'DESC', startsAt: 'DESC', createdAt: 'DESC' },
         take: 200,
       }),
       this.stats(companyId),
-      this.botReady(companyId),
+      companyBotReady(this.db, companyId),
       stoppedPromoCheck(this.db, companyId),
     ]);
     const byId = new Map(stats.map((s) => [s.id, s]));
@@ -265,22 +262,7 @@ export class AnnouncementsService {
       item.botStatus = null;
       return;
     }
-    if (!(await this.botReady(companyId))) {
-      throw new BadRequestException('Korxona boti ulanmagan — «Mijoz boti» sozlamasida ulang');
-    }
-    const [row] = (await this.db.query(
-      `SELECT COUNT(*) AS n FROM announcements
-        WHERE company_id = $1 AND id <> $2
-          AND bot_status IN ('scheduled', 'sending', 'sent')
-          AND COALESCE(bot_started_at, bot_send_at) > $3::timestamptz - interval '7 days'
-          AND COALESCE(bot_started_at, bot_send_at) < $3::timestamptz + interval '7 days'`,
-      [companyId, item.id ?? '00000000-0000-0000-0000-000000000000', at.toISOString()],
-    )) as { n: string }[];
-    if (Number(row?.n ?? 0) >= ANNOUNCEMENT_BOT_WEEKLY_MAX) {
-      throw new BadRequestException(
-        `Botga haftasiga ko‘pi bilan ${ANNOUNCEMENT_BOT_WEEKLY_MAX} ta e’lon yuboriladi — boshqa kunni tanlang yoki faqat Kabinetda qoldiring`,
-      );
-    }
+    await assertBotPlan(this.db, companyId, item.id ?? null, at);
     item.botStatus = 'scheduled';
   }
 
@@ -356,22 +338,14 @@ export class AnnouncementsService {
          (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.status = 'pending') AS pending,
          (SELECT COUNT(*) FROM announcement_deliveries d WHERE d.announcement_id = a.id AND d.opted_out_at IS NOT NULL) AS opted_out
        FROM announcements a
-      WHERE a.company_id = $1 ${id ? 'AND a.id = $2' : ''}`,
+      WHERE a.company_id = $1 AND a.article_id IS NULL ${id ? 'AND a.id = $2' : ''}`,
       id ? [companyId, id] : [companyId],
     );
   }
 
-  private async botReady(companyId: string): Promise<boolean> {
-    const c = await this.companyRepo.findOne({
-      where: { id: companyId },
-      select: ['id', 'telegramBotToken'],
-    });
-    return !!c?.telegramBotToken?.trim();
-  }
-
   private async find(companyId: string, id: string, withService = false) {
     const item = await this.repo.findOne({
-      where: { id, companyId },
+      where: { id, companyId, articleId: IsNull() },
       relations: withService ? ['service'] : [],
     });
     if (!item) throw new NotFoundException('E’lon topilmadi');
