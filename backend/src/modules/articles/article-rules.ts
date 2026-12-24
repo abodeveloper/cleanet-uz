@@ -47,6 +47,26 @@ export function readMinutes(a: { summary: string; sections: ArticleSection[] }):
 
 export type ArticleDraft = { title: string; summary: string; sections: { title: string; text: string }[] };
 
+/** Model «o'» yozadi, mijoz matnlari esa «o‘» (bot, Kabinet, namunalar) — bitta maqolada aralashmasin. */
+function uzApostrophe(text: string): string {
+  return text.replace(/([OoGg])['`ʻʼ’]/g, '$1‘').replace(/(\p{L})'(?=\p{L})/gu, '$1’');
+}
+
+/**
+ * Maqola tili. Lotin — o'zbekcha. Kirillda mavzuning o'zi yetarli emas («Чистка
+ * дивана» va «Диван тозалаш» bir xil harflar), shuning uchun ekran tili hal qiladi.
+ * Kirill o'zbekcha ham LOTINDA yoziladi: kirillga Kabinet o'zi o'giradi, teskarisi yo'q.
+ */
+export function articleLanguage(topic: string, uiLocale?: string): 'uz' | 'ru' {
+  if (!/[а-яё]/i.test(topic) || /[ўқғҳ]/i.test(topic)) return 'uz';
+  return uiLocale === 'uz-cyrl' ? 'uz' : 'ru';
+}
+
+export function articlePrompt(topic: string, uiLocale?: string): string {
+  const til = articleLanguage(topic, uiLocale) === 'ru' ? 'ruscha (русский язык)' : "o'zbekcha, lotin yozuvi";
+  return `TIL: ${til}\nMAVZU: ${topic}`;
+}
+
 /**
  * AI javobini o'qish: JSON (atrofida ```json bo'lishi mumkin). Shakli noto'g'ri
  * yoki matn juda qisqa bo'lsa — `null` (yarim maqola formaga tushmaydi).
@@ -62,7 +82,7 @@ export function parseArticleDraft(raw: string): ArticleDraft | null {
     return null;
   }
   const d = data as { title?: unknown; summary?: unknown; sections?: unknown };
-  const str = (v: unknown, max: number) => (typeof v === 'string' ? cleanText(v, max) : '');
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? cleanText(uzApostrophe(v), max) : '');
   const sections = (Array.isArray(d.sections) ? d.sections : [])
     .map((s: { title?: unknown; text?: unknown } | null) => ({
       title: str(s?.title, ARTICLE_SECTION_TITLE_MAX),
@@ -81,9 +101,10 @@ export function parseArticleDraft(raw: string): ArticleDraft | null {
  * xavfli maslahat berilmasin.
  */
 export const ARTICLE_AI_INSTRUCTION = `Siz gilam, ko'rpa, parda va mebel tozalash korxonasi mijozlari uchun qisqa foydali maqola yozasiz.
-Til: sodda o'zbekcha, lotin yozuvi, mijozga «siz» deb. Mavzu boshqa tilda berilgan bo'lsa, maqolani o'sha tilda yozing.
+Til: «TIL» qatorida ko'rsatilgan; sodda so'zlar, mijozga «siz» deb.
 Qoidalar:
 - 3 tadan 6 tagacha qism. Har qismda qisqa sarlavha (ko'pi bilan 8 so'z) va 1–3 gapli aniq maslahat.
+- Oxirgi qism: qachon uyda urinmasdan, mutaxassisga topshirgan ma'qul (bir-ikki aniq belgi; maqtovsiz va chaqiriqsiz).
 - Faqat umumiy, tekshirilgan uy maslahatlari. Shubhali bo'lsa yozmang.
 - Narx, chegirma, muddat, kafolat, korxona haqida raqam yoki va'da YOZMANG.
 - Kimyoviy vositalarni aralashtirishni, oqartirgich yoki qaynoq suvni tavsiya qilmang.

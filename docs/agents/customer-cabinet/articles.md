@@ -34,7 +34,9 @@ competed with promos in one carousel. The owner picked variant A (one big articl
   opens the form (no separate view page). Samples are CONTENT in `samples.ts` (uz, ru), not i18n keys;
   a sample disappears once an article with its title exists. No prices, promises or strong chemicals.
 - «AI yozib bersin» (`ARTICLE_AI_INSTRUCTION`, `SystemTextService`) returns a draft into the form and never
-  saves; the owner reads and publishes. Existing text is replaced only after a question.
+  saves; the owner reads and publishes. Existing text is replaced only after a question. Tried with the real
+  model (2026-12-24): a topic asking for a discount, a guarantee and chlorine was ignored. Language —
+  `articleLanguage`: a Russian topic gives a Russian article, Cyrillic Uzbek is written in Latin.
 - Services are offered per item (`serviceBaseName`), not per variant. In the cabinet a variant is preselected
   only if the item has ONE: otherwise a random price group would be ordered.
 - Cabinet: home shows 3 (first one big), «Hammasi» when there are more; `/articles`, `/articles/:id`.

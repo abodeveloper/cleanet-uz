@@ -1,5 +1,5 @@
 import { botButtons } from '../announcements/announcement-rules';
-import { ARTICLE_AI_INSTRUCTION, cleanSections, parseArticleDraft, readMinutes } from './article-rules';
+import { ARTICLE_AI_INSTRUCTION, articleLanguage, cleanSections, parseArticleDraft, readMinutes } from './article-rules';
 
 describe('maqola qoidalari', () => {
   it('bo‘sh qismlar tashlanadi, matn tozalanadi', () => {
@@ -24,6 +24,19 @@ describe('maqola qoidalari', () => {
     expect(parseArticleDraft('{"title":"T","sections":[null,1,{"text":5}]}')).toBeNull();
     expect(parseArticleDraft('{buzuq}')).toBeNull();
     expect(ARTICLE_AI_INSTRUCTION).toContain('YOZMANG');
+  });
+
+  it('AI matnidagi tutuq belgisi mijoz matnlaridagidek', () => {
+    const d = parseArticleDraft(`{"title":"Dog'ni o'chirish","sections":[{"text":"Ma'lum bo'ldi"},{"text":"G'ijim"}]}`);
+    expect(d?.title).toBe('Dog‘ni o‘chirish');
+    expect(d?.sections.map((s) => s.text)).toEqual(['Ma’lum bo‘ldi', 'G‘ijim']);
+  });
+
+  it('maqola tili: ruscha mavzu — ruscha, kirill o‘zbekcha — o‘zbekcha', () => {
+    expect(articleLanguage('Gilamga choy to‘kilsa', 'ru')).toBe('uz');
+    expect(articleLanguage('Чистка дивана', 'uz-latn')).toBe('ru');
+    expect(articleLanguage('Гиламга чой тўкилса', 'ru')).toBe('uz');
+    expect(articleLanguage('Диван тозалаш', 'uz-cyrl')).toBe('uz');
   });
 
   it('bot xabari: bitta «O‘qish» tugmasi va voz kechish', () => {

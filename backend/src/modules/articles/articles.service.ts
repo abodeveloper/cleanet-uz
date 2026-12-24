@@ -19,6 +19,7 @@ import {
   ARTICLES_MAX,
   type ArticleDraft,
   type ArticleInput,
+  articlePrompt,
   cleanSections,
   parseArticleDraft,
 } from './article-rules';
@@ -118,14 +119,14 @@ export class ArticlesService {
    * «AI yozib bersin» — formaga QORALAMA qaytaradi, o'zi saqlamaydi va
    * chiqarmaydi: rahbar o'qib, tuzatib, keyin chiqaradi.
    */
-  async aiDraft(topic: string): Promise<ArticleDraft> {
+  async aiDraft(topic: string, uiLocale?: string): Promise<ArticleDraft> {
     const companyId = this.tenant.requireCompanyId();
     const clean = cleanText(topic, 300);
     if (clean.length < 5) throw new BadRequestException('Avval mavzuni sarlavhaga yozing');
     const text = await this.ai.write(companyId, {
       label: 'Maqola',
       systemInstruction: ARTICLE_AI_INSTRUCTION,
-      userText: `Mavzu: ${clean}`,
+      userText: articlePrompt(clean, uiLocale),
       accept: (t) => parseArticleDraft(t) !== null,
     });
     const draft = text ? parseArticleDraft(text) : null;

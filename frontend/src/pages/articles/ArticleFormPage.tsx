@@ -194,7 +194,7 @@ function ArticleForm({ existing, services }: { existing: Article | undefined; se
 
   const writeWithAi = () => {
     setAsk(null);
-    ai.mutate(d.title.trim(), {
+    ai.mutate({ topic: d.title.trim(), locale }, {
       onSuccess: (r) => {
         setD((p) => ({ ...p, summary: r.summary || p.summary, parts: r.sections.map((s) => part(s)) }));
         appToast.success('articles.form.aiDone');

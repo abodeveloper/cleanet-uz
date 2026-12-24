@@ -54,8 +54,8 @@ export const articlesApi = {
       .then((r) => r.data.url);
   },
   /** AI qoralamasi — saqlanmaydi, formaga tushadi. */
-  aiDraft: (topic: string) =>
-    api.post<ArticleDraft>('/articles/ai-draft', { topic }, { timeout: 60_000 }).then((r) => r.data),
+  aiDraft: (input: { topic: string; locale: string }) =>
+    api.post<ArticleDraft>('/articles/ai-draft', input, { timeout: 60_000 }).then((r) => r.data),
   create: (input: ArticleInput) => api.post<Article>('/articles', input).then((r) => r.data),
   update: (id: string, input: ArticleInput) => api.patch<Article>(`/articles/${id}`, input).then((r) => r.data),
   remove: (id: string) => api.delete(`/articles/${id}`).then(() => undefined),

@@ -42,6 +42,8 @@ class ArticleDto {
 
 class ArticleTopicDto {
   @IsString() @MaxLength(300) topic: string;
+  /** Ekran tili — kirillcha mavzu ruschami yoki o'zbekchami. */
+  @IsOptional() @IsString() @MaxLength(12) locale?: string;
 }
 
 /** Mijozlarga maqolalar — e'lonlar kabi faqat rahbar (korxona nomidan gapirish). */
@@ -71,7 +73,7 @@ export class ArticlesController {
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @ApiOperation({ summary: 'AI mavzu bo‘yicha qoralama yozadi (saqlanmaydi)' })
   aiDraft(@Body() dto: ArticleTopicDto) {
-    return this.articles.aiDraft(dto.topic);
+    return this.articles.aiDraft(dto.topic, dto.locale);
   }
 
   @Get(':id')
