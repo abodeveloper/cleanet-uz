@@ -23,7 +23,7 @@ describe('korxona rollari', () => {
   const base = {
     fullName: 'Test Xodim',
     phone: '+998901234500',
-    password: 'parol123',
+    password: 'gilam47osh',
   };
 
   it('xodim yaratishda super_admin rad etiladi', () => {

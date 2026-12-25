@@ -1,5 +1,6 @@
 import { IsString, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { IsNotCommonPassword } from '../../../common/decorators/is-not-common-password.decorator';
 
 export class RequestPasswordResetDto {
   @ApiProperty({ example: '+998901234567' })
@@ -29,5 +30,6 @@ export class ResetPasswordDto {
   @ApiProperty({ example: 'yangiParol123' })
   @IsString()
   @MinLength(6)
+  @IsNotCommonPassword()
   newPassword: string;
 }
