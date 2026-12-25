@@ -32,6 +32,8 @@ type Props = {
   embedded?: boolean;
   /** Savol berib bo'lmaydi (chegara tugagan) — sababi ustida yozilgan. */
   blocked?: boolean;
+  /** Matnli buyruq yoziladi, ovoz (pullik) esa yo'q — kunlik savol tugaganda. */
+  voiceBlocked?: boolean;
   /** Maydon ICHIDA, tugma yonida — masalan «3 ta qoldi» (alohida qator emas). */
   badge?: ReactNode;
   /**
@@ -79,6 +81,7 @@ export function AssistantDictationComposer({
   onStop,
   embedded = false,
   blocked = false,
+  voiceBlocked = blocked,
   badge,
   notice,
   blockedPlaceholder,
@@ -191,7 +194,7 @@ export function AssistantDictationComposer({
               placeholder={
                 transcribing
                   ? t("assistant.voice.transcribing")
-                  : blocked && blockedPlaceholder
+                  : blockedPlaceholder
                     ? blockedPlaceholder
                     : t("assistant.placeholder")
               }
@@ -252,7 +255,7 @@ export function AssistantDictationComposer({
             ) : showMic ? (
               <button
                 type="button"
-                disabled={asking || blocked}
+                disabled={asking || voiceBlocked}
                 className={cn(
                   "flex size-9 shrink-0 items-center justify-center rounded-md",
                   "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -268,7 +271,7 @@ export function AssistantDictationComposer({
             {onTalk && !hasText && !asking && !transcribing ? (
               <button
                 type="button"
-                disabled={blocked}
+                disabled={voiceBlocked}
                 className={cn(
                   "flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium",
                   // Ovoz — qo'shimcha imkoniyat: yashil faqat «Yuborish» da (egasi, 2026-12-24).
