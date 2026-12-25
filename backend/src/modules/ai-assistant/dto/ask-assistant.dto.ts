@@ -193,6 +193,14 @@ export class AskAssistantDto {
   pages?: AssistantPageDto[];
 }
 
+/** Doimiy xotiraga gap qo'shish (ro'yxatdan). */
+export class SaveMemoryDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  text: string;
+}
+
 /** Eslatma — ro'yxatdagi oynadan (qo'yish va tahrirlash). */
 export class SaveReminderDto {
   @IsString()

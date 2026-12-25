@@ -72,6 +72,7 @@ export { VehicleEngineCommand } from './vehicle-engine-command.entity';
 export { OrderVisit } from './order-visit.entity';
 export { AssistantWatch } from './assistant-watch.entity';
 export { AssistantReminder } from './assistant-reminder.entity';
+export { AssistantMemory } from './assistant-memory.entity';
 export { AssistantMetricWatch } from './assistant-metric-watch.entity';
 export { AssistantThread } from './assistant-thread.entity';
 export { VehicleZone } from './vehicle-zone.entity';

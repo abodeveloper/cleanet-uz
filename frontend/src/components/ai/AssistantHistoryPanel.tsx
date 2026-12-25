@@ -36,6 +36,7 @@ import {
   type AssistantThread,
 } from "@/stores/assistant-ui-store";
 import { AssistantAlertsList } from "./AssistantAlertsList";
+import { AssistantMemoryList } from "./AssistantMemoryList";
 import { AssistantListLoading, AssistantListRow } from "./AssistantListRow";
 
 type Props = {
@@ -164,7 +165,7 @@ export function AssistantHistoryPanel({
   };
 
   // Chap ustun tor: kirillcha yozuv va son chetiga tegib turardi.
-  const tabClass = cn(segmentTabsTrigger, inSidebar && "gap-1.5 px-1.5 sm:px-1.5");
+  const tabClass = cn(segmentTabsTrigger, inSidebar && "gap-1 px-1.5 text-[13px] sm:px-1.5");
   const tabs = (
     <Tabs
       value={sideTab}
@@ -181,6 +182,9 @@ export function AssistantHistoryPanel({
             <span className={segmentTabsCountBadge}>{alertCount}</span>
           )}
         </TabsTrigger>
+        <TabsTrigger value="memory" className={tabClass}>
+          {t("assistant.memory.tab")}
+        </TabsTrigger>
       </TabsList>
     </Tabs>
   );
@@ -190,6 +194,15 @@ export function AssistantHistoryPanel({
       <div className="space-y-4">
         {tabs}
         <AssistantAlertsList inSidebar={inSidebar} onNavigate={onNavigate} />
+      </div>
+    );
+  }
+
+  if (sideTab === "memory") {
+    return (
+      <div className="space-y-4">
+        {tabs}
+        <AssistantMemoryList inSidebar={inSidebar} />
       </div>
     );
   }

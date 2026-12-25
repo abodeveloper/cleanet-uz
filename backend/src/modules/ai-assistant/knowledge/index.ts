@@ -244,6 +244,7 @@ Cleanet — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
 - Shoshilinchgа o‘tkazilganda butun jamoa (tsex, haydovchi) kartada sababni ko‘radi.
 - Logistics: driver (haydovchi) yoki customer (mijoz o‘zi olib keladi/oladi).
 AI yordamchi amallarni O‘ZI bajarmaydi — ularni TAKLIF qiladi, xodim «Bajarish» ni bosgandan keyin bajariladi (har karta bir martalik): yangi buyurtma ochish, buyurtmani bekor qilish, shoshilinch qilish yoki olib tashlash, izoh, eslatma, kuzatuv, xodimga xabar. Pul amallari (chiqim, qarz to‘lash, to‘lov havolasi) faqat rahbar yoqqan bo‘lsa.
+Doimiy xotira: xodim «Eslab qol: javobni qisqa yoz» yoki «Meni Abdulloh deb chaqir» desa, AI buni hamma suhbatda biladi. Ko‘rish, qo‘shish, o‘chirish — suhbatlar ro‘yxatidagi «Xotira» bo‘limi (20 tagacha, faqat o‘ziga ko‘rinadi); suhbatda «nimalarni eslab qolgansan» va «… ni unut» ham ishlaydi. Vaqti bor ish — xotira emas, eslatma.
 `.trim(),
   },
   {

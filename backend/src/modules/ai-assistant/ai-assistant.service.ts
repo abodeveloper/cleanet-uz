@@ -69,6 +69,8 @@ import { KnowledgeRetrieverService } from './knowledge-retriever.service';
 import { CompanyRulesRetrieverService } from './company-rules-retriever.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
 import { AssistantAnswerCacheService } from './assistant-answer-cache.service';
+import { memoryLines } from './memory/memory-rules';
+import { AssistantMemoryService } from './memory/assistant-memory.service';
 import { AssistantPersonService } from './assistant-person.service';
 import {
   PERSON_RULE,
@@ -231,6 +233,7 @@ export class AiAssistantService {
     private readonly speechToText: SpeechToTextService,
     private readonly contacts: AssistantContactService,
     private readonly people: AssistantPersonService,
+    private readonly memory: AssistantMemoryService,
   ) {}
 
   /** Savolga ketgan hamma model chaqiruvi bitta hisoblagichda (`llm-meter`). */
@@ -341,9 +344,20 @@ export class AiAssistantService {
           ),
       );
     const none = noActionAnswer(dto.message, askLang(locale));
-    const contact = none
-      ? { text: none, links: [] }
-      : (template ?? (await this.myReminders(dto.message, locale, user)));
+    // «Eslab qol: …» — xodim yozgan matnning O'ZIDAN (`said`): shevadagi so'zi
+    // va raqami o'zgarmasin.
+    const remembered = await this.memory
+      .answer(said.message, user, locale, lastTurn)
+      .catch(() => null);
+    const contact: {
+      text: string;
+      links: AssistantNavLink[];
+      suggestions?: string[];
+    } | null = remembered
+      ? { ...remembered, links: [] }
+      : none
+        ? { text: none, links: [] }
+        : (template ?? (await this.myReminders(dto.message, locale, user)));
     if (contact) {
       const logId = await this.logs.logAsk({
         user,
@@ -363,7 +377,7 @@ export class AiAssistantService {
         sources: ['contact'],
         dataTools: [],
         links: contact.links,
-        suggestions: [],
+        suggestions: contact.suggestions ?? [],
         logId,
         triedModels: [],
       };
@@ -376,6 +390,7 @@ export class AiAssistantService {
       user,
     );
 
+    const person = await this.people.of(user);
     // Kesh faqat mustaqil (suhbat davomi bo‘lmagan) savolga tegishli.
     const cacheKey = this.answerCache.buildKey({
       companyId: user.companyId ?? null,
@@ -385,7 +400,8 @@ export class AiAssistantService {
       locale,
       pagePath: dto.pagePath,
       message: dto.message,
-      variant: `${config.provider}:${config.model}:${dto.richUi ? 'rich' : 'plain'}`,
+      // Xotiraga gap qo'shilsa eski javob qaytmasin.
+      variant: `${config.provider}:${config.model}:${dto.richUi ? 'rich' : 'plain'}:${person.memories.join('~')}`,
     });
     // Amal so‘ralgan savol keshlanmaydi: tasdiq kartasi har safar yangi
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.
@@ -504,7 +520,7 @@ export class AiAssistantService {
     const ctx: AnswerContext = {
       dto,
       user,
-      person: await this.people.of(user),
+      person,
       config,
       locale,
       history,
@@ -1176,7 +1192,7 @@ ${actions.map((a) => `- ${describeProposalUz(a)}`).join('\n')}
           : ''
     }${calendarLine(new Date())}
 
-## Xodim savoli
+${memoryLines(ctx.person.memories)}## Xodim savoli
 ${dto.message.trim()}
 `.trim();
 

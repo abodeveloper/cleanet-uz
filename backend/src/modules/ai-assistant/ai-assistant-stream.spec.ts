@@ -98,8 +98,10 @@ function setup(
           name: 'Abbos Ibragimov',
           role: 'korxona rahbari',
           company: 'Chisto',
+          memories: [],
         }),
     } as never,
+    { answer: () => Promise.resolve(null) } as never,
   );
   return service;
 }
