@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Brackets, MoreThan, Repository } from 'typeorm';
 import { SecurityAuditEvent } from '../enums';
 import { SecurityAuditLog } from '../../entities/security-audit-log.entity';
 import { TenantService } from './tenant.service';
@@ -124,6 +124,22 @@ export class SecurityAuditService {
     return !previous.some(
       (row) => deviceFingerprint(row.userAgent) === fingerprint,
     );
+  }
+
+  /** Shu odam shu manzildan oxirgi 30 kunda muvaffaqiyatli kirganmi. */
+  async hasRecentLoginFrom(
+    actorId: string,
+    ipAddress: string | null | undefined,
+  ): Promise<boolean> {
+    if (!ipAddress) return false;
+    return this.auditRepo.exists({
+      where: {
+        actorId,
+        event: SecurityAuditEvent.LOGIN_SUCCESS,
+        ipAddress,
+        createdAt: MoreThan(new Date(Date.now() - 30 * 86_400_000)),
+      },
+    });
   }
 
   async findPaginated(

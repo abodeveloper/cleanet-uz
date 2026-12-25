@@ -175,6 +175,22 @@ reject). Mobile has LOGIN only (two photos via the system camera,
 setting are web-only. Pure layer shared by web and mobile:
 `frontend/src/modules/face-auth/face-login.ts`.
 
+## Guessing a password or a reset code (2026-12-25)
+
+- **Reset code** (`AuthOtpService`): at most `OTP_DAILY_MAX` codes per phone per day on
+  EVERY channel (the cap used to cover paid SMS only, so a Telegram-linked account
+  could be guessed for days); an attempt is counted BEFORE comparing by an atomic
+  `UPDATE` (parallel requests used to pass the limit); the code comes from `randomInt`.
+  It stays 4 digits: the approved Eskiz template fixes the length.
+- **Login** (`LoginAttempts`): `LOGIN_MAX_FAILURES` wrong passwords per PHONE in
+  `LOGIN_WINDOW_MS`, on top of the per-IP `@Throttle`. Past the limit only an address
+  the person logged in from in the last 30 days still works (`hasRecentLoginFrom`).
+  Rejected: locking the account for everybody, because a stranger could then keep an
+  employee out on purpose. An unknown phone gets the same answer.
+- Kept in memory (one backend instance); a deploy resets it.
+- Guards: `auth-security.int.spec.ts` (real Postgres, run it yourself),
+  `login-attempts.spec.ts`.
+
 ## Device sessions: a password change signs the others OUT
 
 Every login is a `user_sessions` row; the token carries `sid`; `JwtStrategy` checks
@@ -187,6 +203,10 @@ second device worked up to 7 days after a password change.)
 - reset by SMS, or owner/platform set a new password: ALL;
 - account blocked or employee dismissed: ALL (else an old stolen session would
   revive on reopening);
+- role changed (2026-12-25): ALL. Permissions come from the role IN THE TOKEN, so a
+  demoted manager kept manager rights for up to 7 days. `JwtStrategy` also rejects a
+  token whose role differs from the database (safety net for other paths). Rejected:
+  silently swapping in the new role, because the open screen would keep the old menu;
 - manually: «Chiqish», «Chiqarish», «Boshqa qurilmalardan chiqish».
 
 **Closing does THREE things together** (`SessionsService.close`), else «chiqarildi» ("signed out")
