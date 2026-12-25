@@ -64,6 +64,7 @@ export function RequestTimelinePanel({
   const [mode, setMode] = useState<'reply' | 'note'>('reply');
   const replying = canReply && mode === 'reply';
   const [text, setText] = useState('');
+  const writing = text.length > 0;
   const listRef = useRef<HTMLDivElement>(null);
   const open = request.status === 'pending';
 
@@ -102,7 +103,8 @@ export function RequestTimelinePanel({
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [count]);
+    // Maydon balandlashganda (AI qoralamasi) ham oxirgi xabar ko'rinib tursin.
+  }, [count, writing]);
 
   const submit = async () => {
     const body = text.trim();
@@ -141,7 +143,8 @@ export function RequestTimelinePanel({
                 ? t('orderRequests.instagram.modeAi')
                 : t('orderRequests.instagram.modeOperator')}
             </p>
-            <p className="text-xs text-muted-foreground">
+            {/* Telefonda joy yozishmaga: tugma o'zi nima bo'lishini aytadi. */}
+            <p className="hidden text-xs text-muted-foreground sm:block">
               {thread.aiActive
                 ? t('orderRequests.instagram.aiActive')
                 : t('orderRequests.instagram.modeOperatorHint')}

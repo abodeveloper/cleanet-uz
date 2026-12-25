@@ -65,6 +65,7 @@ export function InstagramChatPanel({
   const markCalling = useMarkOrderRequestCalling();
   const attachPhone = useAttachOrderRequestPhone();
   const [text, setText] = useState("");
+  const writing = text.length > 0;
   // Tanlanmagan bo'lsa: yozib bo'lmaydigan suhbatda (24 soat o'tgan) maydon
   // o'zi «Ichki izoh» da ochiladi — sababi tepadagi holat qatorida.
   const [pickedMode, setMode] = useState<"reply" | "note" | null>(null);
@@ -129,7 +130,8 @@ export function InstagramChatPanel({
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [count, typing]);
+    // Maydon balandlashganda (AI qoralamasi) ham oxirgi xabar ko'rinib tursin.
+  }, [count, typing, writing]);
 
   const submit = async () => {
     const body = text.trim();
@@ -544,7 +546,8 @@ function ChatStateBanner({
               : t("orderRequests.instagram.modeAi")
             : t("orderRequests.instagram.modeOperator")}
         </p>
-        <p className="text-xs text-muted-foreground">
+        {/* Telefonda joy yozishmaga; muammo sababi esa doim ko'rinadi. */}
+        <p className={cn("text-xs text-muted-foreground", !issue && "hidden sm:block")}>
           {issue
             ? t(`orderRequests.instagram.aiIssue.${issueKey(issue.outcome)}`)
             : thread.aiActive
