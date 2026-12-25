@@ -667,11 +667,22 @@ export class AssistantDataToolsService {
       }
       case 'customers_report': {
         const range = this.resolveRange(call.name, call.params);
+        const [report, everyone] = await Promise.all([
+          this.reports.getCustomersReport({ ...range.query }),
+          this.customers
+            .findAll({ page: 1, limit: 1 })
+            .then((r) => r.meta.total)
+            .catch(() => null),
+        ]);
         return {
-          summary: this.summarizeCustomersReport(
-            await this.reports.getCustomersReport({ ...range.query }),
-            range.label,
-          ),
+          summary: [
+            this.summarizeCustomersReport(report, range.label),
+            everyone == null
+              ? null
+              : `- «Mijozlar» sahifasidagi jami yozuv: ${everyone}`,
+          ]
+            .filter(Boolean)
+            .join('\n'),
         };
       }
       case 'lead_results': {
@@ -686,7 +697,14 @@ export class AssistantDataToolsService {
       case 'pending_orders': {
         const pending = await this.orderQuery.getPendingOrdersSummary();
         return {
-          summary: this.summarizePendingOrders(pending),
+          summary: this.summarizePendingOrders(
+            pending,
+            [
+              UserRole.COMPANY_ADMIN,
+              UserRole.CASHIER,
+              UserRole.OPERATOR,
+            ].includes(user.role),
+          ),
           chart:
             statusPieChart(
               pending.byStatus ?? [],
@@ -1624,7 +1642,7 @@ export class AssistantDataToolsService {
 
     return [
       `Mijozlar hisoboti (davr: ${period}):`,
-      `- Yangi mijozlar: ${r.newCustomers}, jami bazada: ${r.totalCustomers}`,
+      `- Yangi mijozlar: ${r.newCustomers}, buyurtma bergan mijozlar jami: ${r.totalCustomers} (bazada yozilgan, lekin hali buyurtma bermaganlar kirmaydi)`,
       `- Takroriy buyurtma ulushi: ${r.repeatRate ?? '—'}%`,
       `- Qarz aging: joriy ${r.debtAging.current}, 7 kun ${r.debtAging.d7}, 30 kun ${r.debtAging.d30}, 30+ ${r.debtAging.d30plus} so‘m`,
       r.quality
@@ -1639,6 +1657,8 @@ export class AssistantDataToolsService {
 
   private summarizePendingOrders(
     p: Awaited<ReturnType<OrderQueryService['getPendingOrdersSummary']>>,
+    /** Qarzni ko'radigan rollar (`customer_debt_search`). */
+    seesDebt: boolean,
   ) {
     const statusLine = (p.byStatus ?? [])
       .map(
@@ -1652,6 +1672,9 @@ export class AssistantDataToolsService {
       `- Kechikkan yetkazish (vaqt o‘tgan): ${p.lateDelivery}`,
       `- 7+ kun ochiq: ${p.staleOver7Days}`,
       `- Tezkor ochiq: ${p.expressOpen}`,
+      seesDebt
+        ? `- Ochiq buyurtmalarda hali to‘lanmagan pul: ${p.unpaidAmount} so‘m (bu qarz emas)${p.unpriced ? `; ${p.unpriced} tasining summasi hali hisoblanmagan` : ''}`
+        : null,
       statusLine ? `- Holat bo‘yicha: ${statusLine}` : null,
     ]
       .filter(Boolean)

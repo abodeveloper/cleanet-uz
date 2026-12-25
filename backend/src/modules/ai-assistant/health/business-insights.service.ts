@@ -82,7 +82,9 @@ export class BusinessInsightsService {
     const c = this.company();
     const deadline = this.orderQuery.effectiveDeadlineSql('o');
     const rows = await this.rows(
+      // Jami son alohida: ro'yxat 10 tada kesiladi, model esa «10 ta» derdi.
       `SELECT o.id, o.order_number, o.status::text AS status, o.is_urgent,
+              COUNT(*) OVER() AS total,
               o.order_type::text AS order_type,
               cu.full_name AS customer,
               EXTRACT(EPOCH FROM (now() - (${deadline}))) / 3600 AS late_h,
@@ -114,7 +116,7 @@ export class BusinessInsightsService {
     });
     return {
       summary: [
-        `Muddati o‘tgan ochiq buyurtmalar (eng eskisi birinchi, ko‘pi bilan 10 ta):`,
+        `Muddati o‘tgan ochiq buyurtmalar: JAMI ${this.n(rows[0].total)} ta${this.n(rows[0].total) > rows.length ? `, quyida eng eski ${rows.length} tasi` : ''}:`,
         ...lines,
       ].join('\n'),
       orders: rows.map((r) => ({

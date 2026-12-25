@@ -18,6 +18,7 @@ import {
   LedgerRefType,
   OrderActivityType,
   OrderFulfillmentMode,
+  CLOSED_ORDER_STATUSES,
   OrderLifecycleStatus,
   PaymentStatus,
   UserRole,
@@ -610,20 +611,15 @@ export class ReportsService {
       .where('o.company_id = :companyId', { companyId })
       .getRawOne<{ total: string }>();
 
-    const openStatuses = [
-      OrderLifecycleStatus.PENDING,
-      OrderLifecycleStatus.IN_TRANSIT,
-      OrderLifecycleStatus.QUEUED,
-      OrderLifecycleStatus.WASHING,
-      OrderLifecycleStatus.PACKAGED,
-      OrderLifecycleStatus.READY_FOR_DELIVERY,
-    ];
+    // «Buyurtmalar» ro'yxatidagi «ochiq» bilan BIR qoida: yopilmagan hammasi.
+    // Qo'lda sanalgan ro'yxatda qadoqlash, qabul, ombor va yo'ldagilar yo'q edi.
+    const closed = CLOSED_ORDER_STATUSES;
 
     const [pendingWorkshop, pendingOnSite] = await Promise.all([
       this.orderRepo
         .createQueryBuilder('o')
         .where('o.company_id = :companyId', { companyId })
-        .andWhere('o.status IN (:...openStatuses)', { openStatuses })
+        .andWhere('o.status NOT IN (:...closed)', { closed })
         .andWhere('o.fulfillment_mode = :mode', {
           mode: OrderFulfillmentMode.WORKSHOP,
         })
@@ -631,7 +627,7 @@ export class ReportsService {
       this.orderRepo
         .createQueryBuilder('o')
         .where('o.company_id = :companyId', { companyId })
-        .andWhere('o.status IN (:...openStatuses)', { openStatuses })
+        .andWhere('o.status NOT IN (:...closed)', { closed })
         .andWhere('o.fulfillment_mode = :mode', {
           mode: OrderFulfillmentMode.ON_SITE,
         })
