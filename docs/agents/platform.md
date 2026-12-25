@@ -54,8 +54,10 @@ app only inside itself; the customer cabinet (`/tg/*`, `/c/*`) also inside Teleg
 because Telegram Web opens the Mini App in an iframe. Rejected: `X-Frame-Options`
 for the whole domain, it cannot allow Telegram and would break the Mini App.
 Caddy reads the file only when its container is recreated, and `docker compose up`
-recreates it only when the frontend image changed: after a deploy that touches only
-`deploy/Caddyfile` check the live headers. Guard: `app-headers.spec.ts`.
+does not do that for a changed `deploy/Caddyfile`: PR 430 deployed green while the
+headers stayed off. `deploy/ci-deploy.sh` now compares the file inside the container
+and recreates it only when they differ. Rejected: recreating on every deploy (the site
+drops for a few seconds each time). Still check the live headers after a change. Guard: `app-headers.spec.ts`.
 
 ## Platform (super admin) rules
 

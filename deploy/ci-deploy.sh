@@ -26,6 +26,10 @@ git reset --hard origin/master
 echo "→ Qurish va ishga tushirish..."
 cd "$DEPLOY_DIR"
 docker compose up -d --build
+# Caddy sozlamasi konteynerga FAYL bo'lib ulangan: git uni almashtirsa, konteyner
+# eski nusxada qoladi va deploy «muvaffaqiyatli» bo'lib tugaydi (2026-12-25).
+# Faqat farq bo'lsa qayta yaratiladi — har deploy'da sayt bekorga uzilmasin.
+docker compose exec -T web cmp -s - /etc/caddy/Caddyfile < Caddyfile || docker compose up -d --force-recreate --no-deps web
 
 echo "→ Migratsiya va server holatini tekshirish..."
 # Log'dan qidirish emas — HAQIQIY HTTP so'rov: Nest ko'p marshrut
