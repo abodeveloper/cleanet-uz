@@ -214,6 +214,16 @@ export const TERMINAL_ITEM_STATUSES: OrderLifecycleStatus[] = [
   OrderLifecycleStatus.LOST,
 ];
 
+/**
+ * Yopilgan BUYURTMA — «Buyurtmalar» ro'yxatidagi «ochiq» filtrining teskarisi.
+ * «Ochiq» doim shu ro'yxatni INKOR qilib sanaladi: ochiq holatlarni qo'lda
+ * yozish yangi bosqich qo'shilganda jim noto'g'ri son beradi (2026-12-25).
+ */
+export const CLOSED_ORDER_STATUSES: OrderLifecycleStatus[] = [
+  OrderLifecycleStatus.COMPLETED,
+  OrderLifecycleStatus.CANCELLED,
+];
+
 /** Buyum buyurtmadan chiqib ketganmi (bekor qilingan yoki yo'qolgan). */
 export function isTerminalItemStatus(status: OrderLifecycleStatus): boolean {
   return TERMINAL_ITEM_STATUSES.includes(status);

@@ -39,6 +39,7 @@ import {
 } from 'typeorm';
 import {
   UserRole,
+  CLOSED_ORDER_STATUSES,
   OrderLifecycleStatus,
   OrderType,
   OrderIntakeReason,
@@ -1741,10 +1742,7 @@ export class OrderQueryService {
     // «Jarayonda» — yopilmagan buyurtmalar.
     if (query.open) {
       qb.andWhere('order.status NOT IN (:...openClosed)', {
-        openClosed: [
-          OrderLifecycleStatus.COMPLETED,
-          OrderLifecycleStatus.CANCELLED,
-        ],
+        openClosed: CLOSED_ORDER_STATUSES,
       });
     }
 
@@ -3468,34 +3466,29 @@ export class OrderQueryService {
   /** Ochiq (yopilmagan) buyurtmalar xulosasi — AI yordamchi uchun. */
   async getPendingOrdersSummary() {
     const companyId = this.tenantService.requireCompanyId();
-    const openStatuses = [
-      OrderLifecycleStatus.PENDING,
-      OrderLifecycleStatus.IN_TRANSIT,
-      OrderLifecycleStatus.QUEUED,
-      OrderLifecycleStatus.WASHING,
-      OrderLifecycleStatus.PACKAGED,
-      OrderLifecycleStatus.READY_FOR_DELIVERY,
-      OrderLifecycleStatus.OUT_FOR_DELIVERY,
-    ];
+    // Ro'yxatdagi «ochiq» filtri bilan BIR qoida: yopilmagan hammasi. Ilgari
+    // holatlar qo'lda sanalgan edi va «qadoqlanmoqda», «tsexga qabul kutmoqda»,
+    // ombor tushib qolgan: AI 13 ta o'rniga 11 ta derdi (2026-12-25).
+    const closed = CLOSED_ORDER_STATUSES;
     const deliveryOpen = [
       OrderLifecycleStatus.READY_FOR_DELIVERY,
       OrderLifecycleStatus.OUT_FOR_DELIVERY,
     ];
 
-    const [statusRows, totalOpen, lateDelivery, staleOver7Days, expressOpen] =
+    const [statusRows, totalOpen, lateDelivery, staleOver7Days, expressOpen, money] =
       await Promise.all([
         this.orderRepo
           .createQueryBuilder('o')
           .select('o.status', 'status')
           .addSelect('COUNT(*)', 'count')
           .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.status IN (:...openStatuses)', { openStatuses })
+          .andWhere('o.status NOT IN (:...closed)', { closed })
           .groupBy('o.status')
           .getRawMany<{ status: string; count: string }>(),
         this.orderRepo
           .createQueryBuilder('o')
           .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.status IN (:...openStatuses)', { openStatuses })
+          .andWhere('o.status NOT IN (:...closed)', { closed })
           .getCount(),
         this.orderRepo
           .createQueryBuilder('o')
@@ -3510,15 +3503,25 @@ export class OrderQueryService {
         this.orderRepo
           .createQueryBuilder('o')
           .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.status IN (:...openStatuses)', { openStatuses })
+          .andWhere('o.status NOT IN (:...closed)', { closed })
           .andWhere("o.created_at < NOW() - INTERVAL '7 days'")
           .getCount(),
         this.orderRepo
           .createQueryBuilder('o')
           .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.status IN (:...openStatuses)', { openStatuses })
+          .andWhere('o.status NOT IN (:...closed)', { closed })
           .andWhere("o.is_urgent OR o.order_type = 'express'")
           .getCount(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(
+            'COALESCE(SUM(GREATEST(o.total_amount - o.paid_amount - o.waived_amount, 0)), 0)',
+            'due',
+          )
+          .addSelect('COUNT(*) FILTER (WHERE o.total_amount <= 0)', 'unpriced')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.status NOT IN (:...closed)', { closed })
+          .getRawOne<{ due: string; unpriced: string }>(),
       ]);
 
     return {
@@ -3530,6 +3533,10 @@ export class OrderQueryService {
       lateDelivery,
       staleOver7Days,
       expressOpen,
+      /** Ochiq buyurtmalarda hali to'lanmagan pul (qarz EMAS). */
+      unpaidAmount: Number(money?.due ?? 0).toFixed(2),
+      /** Summasi hali hisoblanmagan ochiq buyurtmalar. */
+      unpriced: Number(money?.unpriced ?? 0),
     };
   }
 
