@@ -17,6 +17,7 @@ import {
 import { movedReminder } from './actions/explicit-actions';
 import { parseCustomerMove } from './actions/schedule-rules';
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
+import { plainUzbek } from '../../common/utils/uz-dialect.util';
 import { noActionAnswer } from './actions/negation';
 import { isRemindersAsk } from './actions/quick-asks';
 import { workReportAnswer } from './actions/work-report';
@@ -244,12 +245,18 @@ export class AiAssistantService {
     const before = said.history?.[said.history.length - 1];
     const dto = {
       ...said,
+      // «Ertan … esimga sol» — sheva: qoidalar adabiy so'zni biladi.
       message: spokenOrderToDigits(
         spokenPhoneToDigits(
-          before?.role === 'assistant'
-            ? withListedOrder(said.message, before.text)
-            : said.message,
+          plainUzbek(
+            before?.role === 'assistant'
+              ? withListedOrder(said.message, before.text)
+              : said.message,
+          ),
         ),
+      ),
+      history: said.history?.map((t) =>
+        t.role === 'user' ? { ...t, text: plainUzbek(t.text) } : t,
       ),
     };
     const askStarted = Date.now();

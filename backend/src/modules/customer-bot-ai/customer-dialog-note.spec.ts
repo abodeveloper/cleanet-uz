@@ -125,6 +125,7 @@ describe('bor buyurtmaga kelish vaqtini surish', () => {
   it.each([
     'hozir kelmang uyda yo‘qman ertaga keling',
     'ertaga keling',
+    'hozir kelmang, ertan galing',
     'меня нет дома, приезжайте завтра',
   ])('yangi buyurtma emas: %s', (said) => {
     expect(movesOpenVisit(said, said, facts)).toBe(true);

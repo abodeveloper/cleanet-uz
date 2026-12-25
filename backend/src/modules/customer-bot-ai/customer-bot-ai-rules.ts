@@ -13,6 +13,7 @@
  *  - tugmani model emas, server qo'yadi (`intent` → mavjud oqim).
  */
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
+import { plainUzbek } from '../../common/utils/uz-dialect.util';
 import { withoutPhotoNote } from './customer-photo-rules';
 import { withoutDots } from '../../common/utils/without-dots.util';
 import {
@@ -1374,7 +1375,7 @@ const LATER_DAY_RE =
  * ertaga» — ertaga: rad etilgan kun avval olib tashlanadi (2026-12-25).
  */
 export function dayNamedIn(said: string): 'today' | 'tomorrow' | null {
-  const text = withoutDeniedDays(said);
+  const text = withoutDeniedDays(plainUzbek(said));
   if (LATER_DAY_RE.test(text)) return null;
   const today = NAMED_TODAY_RE.test(text);
   const tomorrow = TOMORROW_RE.test(text);
@@ -1453,8 +1454,8 @@ export function judgeOrderPrefill(
   // Oxirgi xabarda kun ANIQ nomlansa — o'sha (mijoz fikrini o'zgartirdi:
   // avval «hozir», keyin «yaxshisi ertaga» — jonli suhbatda «bugun» qolgan).
   const named = dayNamedIn(question);
-  const asks = withoutDeniedDays(question);
-  const all = withoutDeniedDays(customerText);
+  const asks = withoutDeniedDays(plainUzbek(question));
+  const all = withoutDeniedDays(plainUzbek(customerText));
   const when: AiOrderPrefill['when'] = LATER_DAY_RE.test(asks)
     ? 'agree'
     : named === 'tomorrow' && facts.canTomorrow !== false
@@ -1485,11 +1486,12 @@ export function judgeOrderPrefill(
   // «Olib keting» biroz oldin aytilgan, endi tuzatyapti («bittasini», «manzil
   // boshqa») — karta yo'qolmasin (jonli sinov, 2026-12-25). Faqat oxirgi
   // gaplar: o'tgan haftadagi so'rov bugungi istakni kartaga aylantirmasin.
-  const recent = customerText.split('\n').slice(-4).join('\n');
+  const plain = plainUzbek(question);
+  const recent = plainUzbek(customerText).split('\n').slice(-4).join('\n');
   const asked =
-    ORDER_GO_RE.test(question) ||
-    ORDER_YES_RE.test(question) ||
-    (ORDER_GO_RE.test(recent) && !/\?\s*$/.test(question));
+    ORDER_GO_RE.test(plain) ||
+    ORDER_YES_RE.test(plain) ||
+    (ORDER_GO_RE.test(recent) && !/\?\s*$/.test(plain));
   const detailed =
     customerSizes(customerText).length > 0 ||
     COUNT_RE.test(customerText) ||
@@ -1499,7 +1501,7 @@ export function judgeOrderPrefill(
   // Turi aytilmagan buyumda model xizmatni bo'sh qoldiradi — buyum nomi va kun
   // yoki manzil bo'lsa ham so'rov tayyor. Faqat o'lchamning o'zi — hali yo'q.
   const itemReady =
-    mentionsItem(facts.services, customerText) &&
+    mentionsItem(facts.services, plainUzbek(customerText)) &&
     (!!addressText || when !== 'agree');
   if (!ig && !asked && !itemReady && !(serviceIds.length && detailed)) {
     return null;
@@ -2503,13 +2505,13 @@ export function movesOpenVisit(
   customerText: string,
   facts?: Pick<CustomerBotAiFacts, 'customer'>,
 ): boolean {
-  if (!facts?.customer?.openOrders?.length || !VISIT_MOVE_RE.test(question)) {
+  const said = plainUzbek(question);
+  if (!facts?.customer?.openOrders?.length || !VISIT_MOVE_RE.test(said)) {
     return false;
   }
-  const recent = customerText.split('\n').slice(-4).join('\n');
+  const recent = plainUzbek(customerText).split('\n').slice(-4).join('\n');
   return (
-    !NEW_ORDER_RE.test(`${recent}\n${question}`) &&
-    !customerSizes(recent).length
+    !NEW_ORDER_RE.test(`${recent}\n${said}`) && !customerSizes(recent).length
   );
 }
 
