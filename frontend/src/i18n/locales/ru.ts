@@ -3830,6 +3830,7 @@ export const ru: TranslationSchema = {
       title: 'Ключевые показатели',
       description:
         'Финансы, заказы и сравнение цеха с выездной мойкой одним взглядом',
+      descriptionNoMoney: 'Сравните заказы, стирку с вывозом и мойку на месте на одном экране',
       revenueTrend: 'Тренд дохода',
       ordersTrend: 'Тренд заказов',
       totalItems: 'Всего изделий',
@@ -3896,6 +3897,8 @@ export const ru: TranslationSchema = {
       avgTicket: 'Среднее на вещь',
       topShare: 'Доля лидера',
       topService: 'Топ услуга',
+      itemsByService: 'Количество изделий по услугам',
+      itemsCount: 'Изделий: {{count}}',
       revenueByService: 'Услуги по оплате',
       revenueShare: 'Доля оплаты',
       breakdown: 'Детализация',

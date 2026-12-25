@@ -51,6 +51,8 @@ export interface OverviewTrendPoint {
 }
 
 export interface OverviewReport {
+  /** Menejer: korxona puli serverdan chiqmaydi, summalar nol — ko'rsatilmaydi. */
+  moneyHidden?: true;
   from: string;
   to: string;
   kpi: OverviewKpi;
@@ -593,6 +595,8 @@ export interface ServiceRow {
 }
 
 export interface ServicesReport {
+  /** Menejer: korxona puli serverdan chiqmaydi, summalar nol — ko'rsatilmaydi. */
+  moneyHidden?: true;
   from: string;
   to: string;
   totalRevenue: string;
