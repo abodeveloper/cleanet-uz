@@ -7148,6 +7148,9 @@ export const uzCyrl: TranslationSchema = {
       unpaidOrders: 'Тўланмаган буюртмалар',
     },
   },
+  snow: {
+    toggle: "Қор",
+  },
   theme: {
     light: 'Ёруғ',
     dark: 'Қоронғу',
@@ -14266,6 +14269,7 @@ export const uzCyrl: TranslationSchema = {
       platformSms: 'SMS',
       platformClick: 'Click',
       platformMeta: 'Meta (Instagram)',
+      platformSnow: "Байрам қори",
       instagram: "Instagram",
       telephony: 'Телефония',
       companyClick: 'Click тўлов',
@@ -15087,6 +15091,14 @@ export const uzCyrl: TranslationSchema = {
       logsAnswerDialogHint: 'Ким сўрагани ва AI нима деб жавоб бергани.',
       logsAnswerSection: 'АИ жавоби',
       logsAnswerHidden: 'Жавобда корхона маълумоти бор — матн кўрсатилмайди',
+      snow: {
+        title: "Байрам қори",
+        description: "Ҳар йили шу кунларда ҳамма корхонада ходимлар саҳифасининг тепасида, кириш саҳифасида ва мижоз кабинетида майда қор ёғади.",
+        from: "Биринчи кун",
+        to: "Охирги кун",
+        day: "кун",
+        month: "ой",
+      },
       contactsTitle: 'Платформа алоқаси',
       contactsDescription:
         '«Платформа» саҳифасида кўринадиган телефон, Telegram, Instagram ва бошқа алоқа маълумотлари.',

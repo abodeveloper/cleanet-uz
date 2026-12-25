@@ -7135,6 +7135,9 @@ export const en: TranslationSchema = {
       unpaidOrders: 'Unpaid orders',
     },
   },
+  snow: {
+    toggle: "Snow",
+  },
   theme: {
     light: 'Light',
     dark: 'Dark',
@@ -14234,6 +14237,7 @@ export const en: TranslationSchema = {
       platformSms: 'SMS',
       platformClick: 'Click',
       platformMeta: 'Meta (Instagram)',
+      platformSnow: "Holiday snow",
       instagram: "Instagram",
       telephony: 'Telephony',
       companyClick: 'Click payments',
@@ -15053,6 +15057,14 @@ export const en: TranslationSchema = {
       logsAnswerDialogHint: 'Who asked and what the AI answered.',
       logsAnswerSection: 'AI answer',
       logsAnswerHidden: 'The answer contains company data — text is hidden',
+      snow: {
+        title: "Holiday snow",
+        description: "Every year on these days, light snow falls in all companies: at the top of staff pages, on the login page and in the customer cabinet.",
+        from: "First day",
+        to: "Last day",
+        day: "day",
+        month: "month",
+      },
       contactsTitle: 'Platform contacts',
       contactsDescription:
         'Phone numbers, Telegram, Instagram, and other contact details shown on the Platform page.',

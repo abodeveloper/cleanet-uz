@@ -7138,6 +7138,9 @@ export const ru: TranslationSchema = {
       unpaidOrders: 'Неоплаченные заказы',
     },
   },
+  snow: {
+    toggle: "Снег",
+  },
   theme: {
     light: 'Светлая',
     dark: 'Тёмная',
@@ -14242,6 +14245,7 @@ export const ru: TranslationSchema = {
       platformSms: 'SMS',
       platformClick: 'Click',
       platformMeta: 'Meta (Instagram)',
+      platformSnow: "Праздничный снег",
       instagram: "Instagram",
       telephony: 'Телефония',
       companyClick: 'Оплата Click',
@@ -15061,6 +15065,14 @@ export const ru: TranslationSchema = {
       logsAnswerDialogHint: 'Кто спросил и что ответил AI.',
       logsAnswerSection: 'Ответ AI',
       logsAnswerHidden: 'В ответе есть данные компании — текст скрыт',
+      snow: {
+        title: "Праздничный снег",
+        description: "Каждый год в эти дни во всех компаниях идёт мелкий снег: вверху страниц сотрудников, на странице входа и в кабинете клиента.",
+        from: "Первый день",
+        to: "Последний день",
+        day: "день",
+        month: "месяц",
+      },
       contactsTitle: 'Контакты платформы',
       contactsDescription:
         'Телефоны, Telegram, Instagram и другие контакты на странице «Платформа».',

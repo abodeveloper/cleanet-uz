@@ -297,6 +297,13 @@ Palette from the logo: green, black, white.
   `*-950` (turns brown on graphite) and never `bg-black/*` (looks like a hole).
 - The theme is saved on the account, so two browsers with one login switch each other.
 
+## Holiday snow (owner, 2026-12-25)
+- `SnowLayer` (`frontend/src/components/snow/`): staff header row, login page, Kabinet home hero. Never over tables, sums, forms or on the kiosk.
+- Setting: the super admin only, one for all companies (owner; a per-company setting was built first and rejected). `PlatformSnowTab` → `platform_settings.snow_mode` (year-less `MM-DD`; `null` = `DEFAULT_SNOW_MODE`, 25 December to 5 January).
+- The SERVER decides (`isSnowingNow`, Tashkent time); every screen, the login page included, reads the public `GET /platform/snow` (`useSnowing`).
+- Staff turn it off in the profile menu (`SnowToggle`, only in season, kept on that device).
+- CSS only, fewer flakes on a phone, none under reduced motion. Rejected: canvas or a per-frame script (heats old phones), snow over the work area, a calendar input (asks for a year).
+
 ## Opening screen (owner, 2026-12-18)
 The logo drop fills with water while the app loads. It lives in `frontend/index.html`, not in
 React: the page used to stay blank until the code arrived.

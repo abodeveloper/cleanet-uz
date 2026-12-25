@@ -96,6 +96,7 @@ import {
   PlatformMetaTab,
   PlatformContactsTab,
   PlatformGeoTab,
+  PlatformSnowTab,
 } from "@/components/platform";
 import { CustomerBotTab } from "@/components/settings/CustomerBotTab";
 import { Form } from "@/components/ui/form";
@@ -1177,6 +1178,12 @@ export function SettingsPage() {
           {isSuperAdmin && (
             <TabsContent value="platform-meta" className="mt-0">
               <PlatformMetaTab />
+            </TabsContent>
+          )}
+
+          {isSuperAdmin && (
+            <TabsContent value="platform-snow" className="mt-0">
+              <PlatformSnowTab />
             </TabsContent>
           )}
 

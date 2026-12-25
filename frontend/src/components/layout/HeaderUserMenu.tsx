@@ -21,6 +21,7 @@ import {
   LanguageSwitcher,
   ThemeModeSwitcher,
 } from '@/components/preferences';
+import { SnowToggle } from '@/components/snow/SnowToggle';
 import { cn } from '@/lib/utils';
 import { canTuneWatchNotifications } from '@/modules/notifications';
 import {
@@ -194,6 +195,8 @@ function ProfileSheetBody({
         <ThemeModeSwitcher variant="segment" />
       </div>
 
+      <SnowToggle variant="sheet" />
+
       <div className="mx-3 my-1.5 border-t border-divider" />
 
       <button
@@ -315,6 +318,7 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
         {/* Til va mavzu kam o'zgaradi — headerda doimiy joy egallamasin. */}
         <LanguageSwitcher variant="menu" />
         <ThemeModeSwitcher variant="menu" />
+        <SnowToggle variant="menu" />
 
         <DropdownMenuSeparator />
 

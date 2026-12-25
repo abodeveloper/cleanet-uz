@@ -16,6 +16,7 @@ import {
   ScanFace,
   Send,
   ShieldCheck,
+  Snowflake,
   Sparkles,
   Timer,
   Truck,
@@ -179,6 +180,7 @@ export const PLATFORM_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
       // SMS — «SMS xizmati → Sozlamalar» da (2026-12-07): SMS bitta bo'limda.
       { value: "platform-click", labelKey: "settings.tabs.platformClick", icon: CreditCard },
       { value: "platform-meta", labelKey: "settings.tabs.platformMeta", icon: InstagramGlyph },
+      { value: "platform-snow", labelKey: "settings.tabs.platformSnow", icon: Snowflake },
     ],
   },
 ];

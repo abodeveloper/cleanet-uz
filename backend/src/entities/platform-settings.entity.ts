@@ -5,6 +5,7 @@ import {
   PrimaryColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { SnowMode } from '../common/settings/snow-mode';
 
 /** Platforma (SaaS) sozlamalari — bitta qator (id = 'default'). */
 @Entity('platform_settings')
@@ -660,6 +661,10 @@ export class PlatformSettings {
     nullable: true,
   })
   platformVersion: string | null;
+
+  /** Bayram qori: yoqilganmi va davri; `null` — odatiy (`common/settings/snow-mode.ts`). */
+  @Column({ name: 'snow_mode', type: 'jsonb', nullable: true })
+  snowMode: Partial<SnowMode> | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

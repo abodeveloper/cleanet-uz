@@ -5,6 +5,7 @@ import { CalendarClock, Check, ChevronRight, CreditCard, Hand, Headset, MessageC
 import { cn } from '@/lib/utils';
 import { joinLabels } from '@/modules/text/join-text';
 import { DebtBlock } from './debt';
+import { useSnowing } from '@/components/snow/use-snow';
 import { SceneIllustration } from '@/components/illustrations';
 import { WelcomeCard } from './sign-in';
 import {
@@ -47,6 +48,7 @@ import { FriendGiftBanner } from './promo-box';
  */
 export function HomeTab() {
   const { t, locale, guest } = useApp();
+  const snowing = useSnowing();
   const { data, isError, refetch } = useQuery({
     queryKey: overviewKey(locale),
     queryFn: () => customerAppApi.overview(locale),
@@ -63,7 +65,7 @@ export function HomeTab() {
 
   return (
     <div className="pb-32">
-      <Hero className="pb-24 pt-0">
+      <Hero className="pb-24 pt-0" snow={snowing}>
         <HomeHeader data={data} />
       </Hero>
       {/* Tartib (egasi bilan kelishilgan, 2026-12-01): shior slaydlari → plitkalar →
@@ -171,7 +173,8 @@ function HeaderChip({ Icon, text }: { Icon: LucideIcon; text: string }) {
     <p
       className="mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-white"
       // Oq matn och fonda 3.8:1 edi — to'qroq plashka (critique F16).
-      style={{ background: 'rgba(0,0,0,.2)' }}
+      // Shaffof emas: ortidagi bayram qori belgi ichida ko'rinmasin.
+      style={{ background: 'color-mix(in srgb, var(--brand) 80%, #000)' }}
     >
       <Icon className="size-3.5 shrink-0" />
       <span className="truncate">{text}</span>
