@@ -17,6 +17,7 @@ import { useLabels } from '@/i18n/useLabels';
 import { formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 import {
+  expressUnitPrice,
   filterServiceCategories,
   groupServiceCategories,
   missingWorkerRate,
@@ -324,9 +325,6 @@ function TypeRow({
     s.isActive ? null : t('servicesPage.type.off'),
     // Turi yo'q yolg'iz xizmatda joyi nom o'rnida turadi — ikki marta yozilmasin.
     s.fulfillmentScope !== 'workshop' && (s.variantName || !single) ? scope : null,
-    s.fulfillmentScope !== 'on_site' && s.expressPricePerUnit != null
-      ? t('servicesPage.fields.expressPriceShort', { price: formatNumber(s.expressPricePerUnit) })
-      : null,
     s.fulfillmentScope === 'both' && s.onSitePricePerUnit != null
       ? t('servicesPage.fields.onSitePriceShort', { price: formatNumber(s.onSitePricePerUnit) })
       : null,
@@ -339,7 +337,8 @@ function TypeRow({
     ] as const
   )
     .filter(([, rate, used]) => used && Number(rate) > 0)
-    .map(([label, rate]) => `${t(label)} ${formatNumber(rate)}`);
+    // Bo'linmas bo'shliq: telefonda «3 500» ikki qatorga bo'linmasin.
+    .map(([label, rate]) => `${t(label)} ${formatNumber(rate)}`.replace(/ (?=\d)/g, '\u00a0'));
   const rates = canEdit ? (
     <>
       {pay.length ? <p className="text-muted-foreground">{joinLabels(pay)}</p> : null}
@@ -354,18 +353,34 @@ function TypeRow({
       <span className="text-muted-foreground"> so‘m/{serviceUnits[s.unitType] ?? s.unitType}</span>
     </span>
   );
+  const express = expressUnitPrice(s);
+  // Kiritilmagani ham aytiladi: aks holda tezkor buyurtma indamay standart narxda ketardi.
+  const expressLine =
+    s.fulfillmentScope === 'on_site' ? null : express != null ? (
+      <span className={cn('block text-xs tabular-nums', !s.isActive && 'text-muted-foreground')}>
+        {t('servicesPage.fields.expressPriceShort', { price: formatNumber(express) })}
+      </span>
+    ) : canEdit && s.isActive ? (
+      <span className="block text-xs text-muted-foreground">{t('servicesPage.type.noExpress')}</span>
+    ) : null;
   const editLabel = t('servicesPage.type.editLabel', { name: s.name });
   return (
     <li className={cn(ROW, 'relative min-h-14 py-2.5 transition-colors', canEdit && 'hover:bg-muted/40')}>
       <div className={cn('flex min-w-0 flex-col gap-0.5', !s.isActive && 'text-muted-foreground')}>
         <p className="break-words text-sm font-medium">{name}</p>
         {/* O'z ustuni sig'magan ekranda narx va haq nom ostida. */}
-        <p className="text-sm sm:hidden">{price}</p>
+        <p className="text-sm sm:hidden">
+          {price}
+          {expressLine}
+        </p>
         {details.length ? <p className="text-xs text-muted-foreground">{joinLabels(details)}</p> : null}
         <div className="text-xs lg:hidden">{rates}</div>
       </div>
       <div className="min-w-0 text-sm max-lg:hidden">{rates}</div>
-      <p className="text-right text-sm max-sm:hidden">{price}</p>
+      <p className="text-right text-sm max-sm:hidden">
+        {price}
+        {expressLine}
+      </p>
       {canEdit ? (
         <>
           <Switch

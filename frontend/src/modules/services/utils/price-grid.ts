@@ -125,6 +125,10 @@ export const setCell = (
   cells: { ...grid.cells, [key]: { ...(grid.cells[key] ?? { price: '' }), [field]: value } },
 });
 
+/** Bir nechta katakka birdan (tezkor narxni foiz bilan to'ldirish). */
+export const setCells = (grid: PriceGrid, field: 'express' | 'onSite', values: Record<string, string>): PriceGrid =>
+  Object.entries(values).reduce((g, [key, value]) => setCell(g, key, value, field), grid);
+
 export function partProblem(grid: PriceGrid, axis: GridAxis, part: GridPart): 'required' | 'duplicate' | null {
   if (grid.hidden[axis]) return null;
   if (!norm(part.name)) return 'required';

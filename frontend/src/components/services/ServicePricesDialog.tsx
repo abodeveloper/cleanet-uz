@@ -10,6 +10,7 @@ import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { DEFAULT_RATE_EFFECTIVE, rateEffectiveValue, useRateCorrectable, type RateEffectiveState } from '@/modules/payroll';
 import {
+  extraPriceKeys,
   gridOfServices,
   gridProblem,
   ratedCells,
@@ -18,6 +19,7 @@ import {
   ratesOfServices,
   removedIds,
   savedRates,
+  setCells,
   useUpdateServicePrices,
   type ServiceCategory,
 } from '@/modules/services';
@@ -64,7 +66,12 @@ export function ServicePricesDialog({ category, onClose }: { category: ServiceCa
         </DialogHeader>
         <DialogBody>
           <PriceGridFields grid={grid} onChange={setGrid} unit={unit} checked={checked} />
-          <ExtraPricesFields grid={grid} onChange={setGrid} items={pairs} saved={saved} unit={unit} />
+          <ExtraPricesFields
+            rows={pairs.map((p) => ({ ...p, ...grid.cells[p.id], id: p.id, keys: extraPriceKeys(saved[p.id].scope) }))}
+            onChange={(key, values) => setGrid((g) => setCells(g, key, values))}
+            unit={unit}
+            className="mt-5 pt-5 pb-1"
+          />
           {pairs.length ? (
             <TemplateRatesFields
               scope={scope}

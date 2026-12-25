@@ -997,6 +997,7 @@ export class ServicesService {
           translations: named.translations,
           pricePerUnit: item.pricePerUnit,
           onSitePricePerUnit: item.onSitePricePerUnit ?? null,
+          expressPricePerUnit: item.expressPricePerUnit ?? null,
           washerRate: item.washerRate,
           packagerRate: item.packagerRate,
           onSiteWasherRate: item.onSiteWasherRate,

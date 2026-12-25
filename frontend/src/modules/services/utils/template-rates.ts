@@ -90,8 +90,10 @@ export const ratedPairs = (grid: PriceGrid) => {
   return gridPairs(grid).filter((p) => priced.has(p.id) || grid.cells[p.id]?.id);
 };
 
+export type ExtraPriceKey = 'express' | 'onSite';
+
 /** Tezkor — faqat sexda; joyida narxi — faqat ikkala joyda yuvilganda (serverdagi `normalize*Price` bilan bir). */
-export const extraPriceKeys = (scope: ServiceFulfillmentScope): ('express' | 'onSite')[] =>
+export const extraPriceKeys = (scope: ServiceFulfillmentScope): ExtraPriceKey[] =>
   scope === 'on_site' ? [] : scope === 'both' ? ['express', 'onSite'] : ['express'];
 
 const FIELD = { washer: 'washerRate', packager: 'packagerRate', onSite: 'onSiteWasherRate' } as const;

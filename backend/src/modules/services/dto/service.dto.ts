@@ -453,6 +453,15 @@ export class TemplateServiceItemDto {
   @Min(0)
   onSitePricePerUnit?: number | null;
 
+  @ApiPropertyOptional({
+    description: 'Tezkor narxi (tsexda); null — asosiy narx',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  expressPricePerUnit?: number | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
