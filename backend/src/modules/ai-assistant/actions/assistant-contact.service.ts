@@ -330,6 +330,18 @@ export class AssistantContactService {
     };
   }
 
+  /** Diktovkada ism to'g'ri yozilishi uchun (mijoz ismlari yuborilmaydi). */
+  async staffNames(user: AuthUser): Promise<string[]> {
+    if (!user.companyId) return [];
+    const rows = await this.users.find({
+      where: { companyId: user.companyId, isActive: true },
+      select: ['id', 'fullName'],
+      order: { fullName: 'ASC' },
+      take: 60,
+    });
+    return rows.map((u) => u.fullName);
+  }
+
   /** Suhbatdagi yagona mijoz — «unga ertaga 11 da qo'ng'iroq rejala». */
   async subject(
     refs: string[],

@@ -50,6 +50,8 @@ export class SpeechToTextService {
       locale?: string;
       /** Gemini ko'rsatmasi: til va yozuv. Azure faqat `locale` ni biladi. */
       hint: string;
+      /** Gemini: to'liq topshiriq (xodim diktovkasi — `dictationPrompt`). */
+      prompt?: string;
     },
   ): Promise<{ text: string; model: string; usage: LlmUsage | null }> {
     const result =
@@ -68,6 +70,7 @@ export class SpeechToTextService {
             mimeType: input.mimeType,
             base64: input.audio.toString('base64'),
             localeHint: input.hint,
+            prompt: input.prompt,
           });
     return {
       text: result.text,
