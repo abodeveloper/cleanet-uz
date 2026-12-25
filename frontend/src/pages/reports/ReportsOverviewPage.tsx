@@ -69,6 +69,8 @@ export function ReportsOverviewPage() {
   const { data, isLoading } = useOverviewReport(range);
 
   const k = data?.kpi;
+  // Menejerga tushum, foyda va qarz yopiq: «0 so'm» emas, qism umuman chiqmaydi.
+  const money = !data?.moneyHidden;
   const revTrend =
     data?.trend.map((p) => ({ label: p.day, value: Number(p.revenue) })) ?? [];
   const ordTrend =
@@ -85,7 +87,7 @@ export function ReportsOverviewPage() {
     <div>
       <PageHeader
         title={t("reports.overview.title")}
-        description={t("reports.overview.description")}
+        description={t(money ? "reports.overview.description" : "reports.overview.descriptionNoMoney")}
         icon={LineChart}
         action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
         inline={
@@ -94,11 +96,11 @@ export function ReportsOverviewPage() {
               title="Kunlik hisobot"
               from={data?.from}
               to={data?.to}
-              headers={["Sana", "Daromad", "Buyurtmalar"]}
+              headers={money ? ["Sana", "Daromad", "Buyurtmalar"] : ["Sana", "Buyurtmalar"]}
               rows={
                 data?.trend.map((row) => ({
                   Sana: row.day,
-                  Daromad: row.revenue,
+                  ...(money ? { Daromad: row.revenue } : {}),
                   Buyurtmalar: row.orders})) ?? []
               }
             />
@@ -113,9 +115,11 @@ export function ReportsOverviewPage() {
               <SectionHeading>
                 {t("reports.fulfillmentFilter.splitTitle")}
               </SectionHeading>
+              {money ? (
               <p className="text-xs text-muted-foreground">
                 {t("reports.fulfillmentFilter.splitNote")}
               </p>
+              ) : null}
               <div className="grid gap-3 sm:grid-cols-2">
                 {FULFILLMENT_SPLIT.map(
                   ({ key, icon: Icon, accent, iconClass }) => {
@@ -135,12 +139,16 @@ export function ReportsOverviewPage() {
                         label: t("reports.fulfillmentFilter.completed"),
                         value: String(row.completed),
                         icon: PackageCheck},
-                      {
-                        label: t("reports.fulfillmentFilter.revenue"),
-                        value: formatMoney(row.completedRevenue),
-                        icon: Banknote,
-                        wide: true},
-                      ...(row.paidRevenue != null
+                      ...(money
+                        ? [
+                            {
+                              label: t("reports.fulfillmentFilter.revenue"),
+                              value: formatMoney(row.completedRevenue),
+                              icon: Banknote,
+                              wide: true as const},
+                          ]
+                        : []),
+                      ...(money && row.paidRevenue != null
                         ? [
                             {
                               label: t("reports.fulfillmentFilter.paidRevenue"),
@@ -231,6 +239,7 @@ export function ReportsOverviewPage() {
           ) : null}
 
           {/* Moliya */}
+          {money ? (
           <div className="space-y-3">
             <SectionHeading>{t("reports.sections.finance")}</SectionHeading>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -271,9 +280,11 @@ export function ReportsOverviewPage() {
               />
             </div>
           </div>
+          ) : null}
 
           {/* Trend */}
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className={cn("grid gap-4", money && "lg:grid-cols-2")}>
+            {money ? (
             <ChartCard
               title={t("reports.overview.revenueTrend")}
               subtitle={t("reports.kpi.revenue")}
@@ -289,6 +300,7 @@ export function ReportsOverviewPage() {
                 <ChartEmpty label={t("reports.empty")} />
               )}
             </ChartCard>
+            ) : null}
             <ChartCard
               title={t("reports.overview.ordersTrend")}
               subtitle={t("reports.kpi.orders")}
@@ -326,6 +338,7 @@ export function ReportsOverviewPage() {
                 hint={t("reports.hints.completed")}
                 footer={<GrowthPill value={k.completedGrowth} />}
               />
+              {money ? (
               <FinanceSummaryCard
                 icon={Coins}
                 label={t("reports.kpi.avgCheck")}
@@ -334,6 +347,7 @@ export function ReportsOverviewPage() {
                 hint={t("reports.hints.avgCheck")}
                 footer={<GrowthPill value={k.avgCheckGrowth} />}
               />
+              ) : null}
               <FinanceSummaryCard
                 icon={UserPlus}
                 label={t("reports.kpi.newCustomers")}
@@ -375,7 +389,9 @@ export function ReportsOverviewPage() {
           {/* Undirish / WIP */}
           <div className="space-y-3">
             <SectionHeading>{t("reports.overview.operations")}</SectionHeading>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className={cn("grid gap-4", money && "sm:grid-cols-3")}>
+              {money ? (
+              <>
               <MetricCard
                 label={t("reports.overview.unpaid")}
                 value={formatMoney(k.unpaid)}
@@ -394,6 +410,8 @@ export function ReportsOverviewPage() {
                 tone="green"
                 hint={t("reports.hints.collectionRate")}
               />
+              </>
+              ) : null}
               <MetricCard
                 label={t("reports.overview.wipOpen")}
                 value={k.wipOpen}
@@ -402,7 +420,7 @@ export function ReportsOverviewPage() {
                 hint={t("reports.hints.wipOpen")}
               />
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className={cn("grid gap-4", money && "lg:grid-cols-2")}>
               <ChartCard
                 title={t("reports.overview.wipByStatus")}
                 hint={t("reports.hints.wipByStatus")}
@@ -413,6 +431,7 @@ export function ReportsOverviewPage() {
                   <ChartEmpty label={t("reports.empty")} />
                 )}
               </ChartCard>
+              {money ? (
               <ChartCard
                 title={t("reports.overview.topServices")}
                 hint={t("reports.hints.revenueByService")}
@@ -429,6 +448,7 @@ export function ReportsOverviewPage() {
                   <ChartEmpty label={t("reports.empty")} />
                 )}
               </ChartCard>
+              ) : null}
             </div>
           </div>
 

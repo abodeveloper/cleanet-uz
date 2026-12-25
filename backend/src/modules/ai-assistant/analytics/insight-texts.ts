@@ -46,12 +46,17 @@ export function formatKpiTrend(
     lines.push(
       `- Tushum: ${formatSom(cur.revenue)}${change(cur.revenue, prev.revenue)}`,
       `- Chiqim: ${formatSom(cur.expenses)}${change(cur.expenses, prev.expenses)}`,
+      // Chek × yopilgan buyurtma = tushum: pul yopiq lavozimga bu ham yopiq.
+      `- O‘rtacha chek: ${cur.avgCheck == null ? 'ma’lumot kam' : formatSom(cur.avgCheck)}${change(cur.avgCheck, prev.avgCheck)}`,
+    );
+  } else {
+    lines.push(
+      '- Tushum, chiqim, foyda va o‘rtacha chek bu lavozimga YOPIQ: raqam ham, qaysi sahifada ko‘rinishini ham aytmang — rahbar yoki kassirdan so‘rasin',
     );
   }
   lines.push(
     `- Yangi buyurtmalar: ${n(cur.ordersCreated)} ta${change(cur.ordersCreated, prev.ordersCreated)}`,
     `- Yopilgan buyurtmalar: ${n(cur.ordersCompleted)} ta${change(cur.ordersCompleted, prev.ordersCompleted)}`,
-    `- O‘rtacha chek: ${cur.avgCheck == null ? 'ma’lumot kam' : formatSom(cur.avgCheck)}${change(cur.avgCheck, prev.avgCheck)}`,
     `- Muddatida tayyorlangan: ${pctText(cur.onTimePct)}${change(cur.onTimePct, prev.onTimePct, true)}`,
     `- O‘rtacha bajarilish vaqti: ${cur.leadHoursAvg == null ? 'ma’lumot kam' : `${cur.leadHoursAvg} soat`}${change(cur.leadHoursAvg, prev.leadHoursAvg)}`,
     `- Qayta yuvish: ${pctText(cur.rewashPct)}${change(cur.rewashPct, prev.rewashPct, true)}`,

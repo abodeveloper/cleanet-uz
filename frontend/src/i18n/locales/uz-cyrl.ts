@@ -3841,6 +3841,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'Асосий кўрсаткичлар',
       description:
         'Молиявий ҳолат, буюртмалар ва олиб кетиб ювиш билан жойида ювишни бир қарашда солиштиринг',
+      descriptionNoMoney: 'Буюртмалар, олиб кетиб ювиш ва жойида ювишни бир қарашда солиштиринг',
       revenueTrend: 'Кунлик даромад',
       ordersTrend: 'Кунлик буюртмалар',
       totalItems: 'Жами буюм',
@@ -3907,6 +3908,8 @@ export const uzCyrl: TranslationSchema = {
       avgTicket: 'Буюмга ўртача',
       topShare: 'Етакчи улуш',
       topService: 'Етакчи хизмат',
+      itemsByService: 'Хизматлар бўйича буюмлар сони',
+      itemsCount: '{{count}} та буюм',
       revenueByService: 'Хизматлар бўйича тўлов',
       revenueShare: 'Тўлов улуши',
       breakdown: 'Батафсил жадвал',

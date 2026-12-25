@@ -3830,6 +3830,7 @@ export const en: TranslationSchema = {
       title: 'Key metrics',
       description:
         'Finance, orders, and a side-by-side view of workshop vs on-site wash',
+      descriptionNoMoney: 'Compare orders, pickup washing and on-site washing at a glance',
       revenueTrend: 'Revenue trend',
       ordersTrend: 'Orders trend',
       totalItems: 'Total items',
@@ -3897,6 +3898,8 @@ export const en: TranslationSchema = {
       avgTicket: 'Avg per item',
       topShare: 'Leading share',
       topService: 'Top service',
+      itemsByService: 'Items by service',
+      itemsCount: 'Items: {{count}}',
       revenueByService: 'Services by payment',
       revenueShare: 'Payment share',
       breakdown: 'Breakdown',

@@ -20,8 +20,9 @@ describe('AI tool matnlari', () => {
     const owner = formatKpiTrend(summary, summary, range, range, true);
     const manager = formatKpiTrend(summary, summary, range, range, false);
     expect(owner).toContain('Tushum');
-    expect(manager).not.toContain('Tushum');
-    expect(manager).not.toContain('Chiqim');
+    // Lavozimga yopiqligi aytiladi, lekin birorta summa chiqmaydi (chek ham).
+    expect(manager).toContain('YOPIQ');
+    expect(manager).not.toMatch(/so‘m|O‘rtacha chek:|Tushum:/);
   });
 
   it('noma’lum foiz — «ma’lumot kam», o‘ylab topilmaydi', () => {
