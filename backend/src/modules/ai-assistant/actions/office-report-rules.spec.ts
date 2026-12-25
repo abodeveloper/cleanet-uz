@@ -165,3 +165,15 @@ describe('sheva: muammo baribir idoraga yetadi', () => {
     expect(parseOfficeReport(plainUzbek(said))?.topic).toBe(topic),
   );
 });
+
+describe('mijoz so‘zisiz va yorliq', () => {
+  it.each([
+    ['u uyida yo‘q ekan', 'customer_absent'],
+    ['uyida hech kim yo‘q', 'customer_absent'],
+    ['yorlig‘i yo‘q nima qilay', 'item'],
+    ['yorliq tushib qolibdi', 'item'],
+  ])('%s', (said, topic) => expect(parseOfficeReport(said)?.topic).toBe(topic));
+  it('savol — xabar emas', () => {
+    expect(parseOfficeReport('uyida yo‘q bo‘lsa nima qilaman')).toBeNull();
+  });
+});

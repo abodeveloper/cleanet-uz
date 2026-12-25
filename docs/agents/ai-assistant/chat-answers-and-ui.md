@@ -179,3 +179,7 @@ work with one example each (`getAssistantStarters`, by role) and «Nima so‘ras
 Header: new chat, threads, «⋯» (help, separate page, expand), close — six icons in a row cut the name.
 On the confirmation card the WAITING
 state stands out and a resolved one is quiet (see [`actions-alerts.md`](actions-alerts.md)).
+
+## Weekday next to a date (2026-12-25)
+- The model guessed «28-dekabr (yakshanba)» (it is a Monday). `fixWeekdays` recomputes a weekday that stands right next to a date,
+  in staff and customer answers; a weekday or a date alone is left as written.

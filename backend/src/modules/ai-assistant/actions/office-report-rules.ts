@@ -33,7 +33,7 @@ const TOPICS: Array<[RegExp, Exclude<OfficeTopic, 'message'>]> = [
     'vehicle',
   ],
   [
-    /mijoz\S*\s+(\S+\s+){0,3}(yoq ekan|yoq|ochma|kotarma|chiqma|javob berma)|eshik\S*\s+(\S+\s+)?ochma|(клиент\S*|дома)\s+(\S+\s+){0,2}(нет|не открыва|не отвеча)|никого нет дома/,
+    /(?<!men )(?<![a-z])uyida\s+(hech kim\s+)?yoq|mijoz\S*\s+(\S+\s+){0,3}(yoq ekan|yoq|ochma|kotarma|chiqma|javob berma)|eshik\S*\s+(\S+\s+)?ochma|(клиент\S*|дома)\s+(\S+\s+){0,2}(нет|не открыва|не отвеча)|никого нет дома/,
     'customer_absent',
   ],
   [
@@ -42,7 +42,7 @@ const TOPICS: Array<[RegExp, Exclude<OfficeTopic, 'message'>]> = [
   ],
   [/kech(ik)?(aman|yapman|ib qol)|probka\S*|опаздыва|в пробке/, 'late'],
   [
-    /(gilam|korpa|buyum|parda|adyol|yorliq)\S*\s+(\S+\s+){0,2}(yirtil(?!ma)|yirtiq|kuyib|kuydi|yoqol(?!ma)|topilma|rangi (ket(?!ma)|ochd)|buzil(?!ma)|yetishma)|ковер\S*\s+(порва|пропа)|не хватает ковр/,
+    /yorli[gq]\S*\s+(\S+\s+)?(yoq|tushib|yoqol(?!ma)|oqilma)|(gilam|korpa|buyum|parda|adyol|yorliq)\S*\s+(\S+\s+){0,2}(yirtil(?!ma)|yirtiq|kuyib|kuydi|yoqol(?!ma)|topilma|rangi (ket(?!ma)|ochd)|buzil(?!ma)|yetishma)|ковер\S*\s+(порва|пропа)|не хватает ковр/,
     'item',
   ],
   [
@@ -81,7 +81,10 @@ export function parseOfficeReport(message: string): OfficeReport | null {
     /[,.]?\s*(endi\s+)?(nima qil\S*|qanday qil\S*|что делать)\s*\??\s*$/iu,
     '',
   );
-  if (!fact.trim() || isQuestionLike(fact)) return null;
+  // «Hech kim yo'q» dagi «kim» — savol so'zi emas.
+  if (!fact.trim() || isQuestionLike(fact.replace(/hech\s+kim/gi, ' '))) {
+    return null;
+  }
   const topic = TOPICS.find(([re]) => matchesAny(re, fact))?.[1];
   return topic
     ? { topic, to: 'office', text: fact.trim(), orderRef: ref }

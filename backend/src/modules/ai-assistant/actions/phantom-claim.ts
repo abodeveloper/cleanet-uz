@@ -9,6 +9,7 @@ const PHANTOM = new RegExp(
   [
     `(pastdagi|quyidagi|ostidagi|chiqqan)[^.!?\\n]*(karta|bajarish)[^.!?\\n]*(bosing|tasdiqlang|tekshiring)`,
     `(tasdiq\\s+)?karta\\S*\\s+(pastda|ostida|quyida|hozir)\\s+(chiqadi|paydo)`,
+    `karta(si)?\\s+(yangilandi|o${A}zgardi|tuzatildi)`,
     `(karta|taklif)(si|ngiz|i)?\\s+(tayyor|chiqdi|chiqardim|tayyorladim)`,
     `«?bajarish»?[^.!?\\n]{0,25}\\s(bosing|bossangiz)`,
     `(eslatma|kuzatuv|xabar|vaqt|qo${A}ng${A}iroq|haydovchi|buyurtma|izoh|muddat)\\S*[^.!?\\n]*\\s(qo${A}ydim|yubordim|o${A}zgartirdim|belgiladim|biriktirdim|rejalashtirdim|ochdim|yozib qo${A}ydim|ko${A}chirdim)(?!\\p{L})`,
@@ -43,6 +44,8 @@ export function withoutPhantomCard(
   fromData = false,
 ): string {
   let hit = false;
+  // Tarixdagi ichki belgi («(Tasdiq kartasi: HALI …)») — model takrorlaydi.
+  answer = answer.replace(/^[ \t]*\(Tasdiq kartasi[^\n]*\)[ \t]*\n?/gimu, '');
   const lines = answer.split('\n').map((line) => {
     const head = /^\s*(?:[-*•]|\d+[.)])\s+/.exec(line)?.[0] ?? '';
     const kept = line
@@ -58,7 +61,7 @@ export function withoutPhantomCard(
       .join(' ');
     return kept.trim() ? head + kept : line.trim() ? null : line;
   });
-  if (!hit) return answer;
+  if (!hit) return answer.trimEnd();
   const lang = locale.includes('cyrl')
     ? 'cyrl'
     : locale.startsWith('ru')

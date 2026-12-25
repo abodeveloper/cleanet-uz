@@ -14,6 +14,7 @@
  */
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
 import { plainUzbek } from '../../common/utils/uz-dialect.util';
+import { fixWeekdays } from '../../common/utils/weekday-fix.util';
 import { withoutPhotoNote } from './customer-photo-rules';
 import { withoutDots } from '../../common/utils/without-dots.util';
 import {
@@ -1425,6 +1426,7 @@ export function judgeOrderPrefill(
   // Bor buyurtmasiga kelish vaqtini aytyapti — yangi buyurtma emas.
   if (movesOpenVisit(question, customerText, facts)) return null;
   if (asksDelivery(question, facts)) return null;
+  if (cancelsOrder(question, facts)) return null;
   const offersWorkshop = facts.services.some((s) => s.workshop);
   const offersOnSite = facts.services.some((s) => s.onSite);
   let mode: AiOrderPrefill['mode'] =
@@ -2068,9 +2070,11 @@ export function judgeCustomerAnswer(
   });
   return {
     reply: {
-      answer: priced.options
-        ? `${withoutPriceList(answer)}\n\n${inScript(priced.options, replyLang ?? undefined)}`
-        : answer,
+      answer: fixWeekdays(
+        priced.options
+          ? `${withoutPriceList(answer)}\n\n${inScript(priced.options, replyLang ?? undefined)}`
+          : answer,
+      ),
       // Narx aytildi — keyingi qadam buyurtma: «Buyurtma berish» tugmasi va
       // murojaat (`leadNeedOf`). Ochiq so'rovi bor mijozda o'zgarmaydi.
       intent:
@@ -2078,7 +2082,8 @@ export function judgeCustomerAnswer(
         // ochiq so'rov yo'q bo'lsa — murojaat va «Operator kerak» belgisi.
         (PASSED_ON_RE.test(answer) ||
           movesOpenVisit(question, customerText, facts) ||
-          asksDelivery(question, facts)) &&
+          asksDelivery(question, facts) ||
+          cancelsOrder(question, facts)) &&
         facts.channel !== 'instagram' &&
         !facts.customer?.hasOpenRequest
           ? 'operator'
@@ -2537,6 +2542,25 @@ export function asksDelivery(
   );
 }
 
+const CANCEL_RE =
+  /bekor\s+qil(?!ma(?:ng|sin|y))|voz\s+kech(?!ma)|(?:kerak\s+emas|keremas)\s+(?:endi|boldi|bo['‘’`]?ldi)|бекор\s+қил(?!ма(?:нг|син|й))|отмен(?:и|я|ю)|откаж/iu;
+
+/**
+ * «Unda bekor qilaman» — buyurtmasi bor mijoz. O'zi bekor qila olmaydi (faqat
+ * SO'ROVNI), AI esa «Bosh bo'limida bekor qiling» deb yo'q tugmaga yubordi
+ * (uzun suhbat sinovi, 2026-12-25). Bunday mijozni operator bilishi shart.
+ */
+export function cancelsOrder(
+  question: string,
+  facts?: Pick<CustomerBotAiFacts, 'customer'>,
+): boolean {
+  return (
+    !!facts?.customer?.openOrders?.length &&
+    !facts.customer.hasOpenRequest &&
+    CANCEL_RE.test(plainUzbek(question))
+  );
+}
+
 export function dialogNote(
   question: string,
   history: Array<{ role: string; text: string }>,
@@ -2552,6 +2576,11 @@ export function dialogNote(
   if (plain !== question) {
     notes.push(
       `mijoz shevada yozgan, adabiy shakli: «${plain.slice(0, 300)}» — shuni tushunib, oddiy adabiy tilda javob bering, shevasini izohlamang`,
+    );
+  }
+  if (cancelsOrder(question, facts)) {
+    notes.push(
+      "mijoz BOR BUYURTMASINI bekor qilmoqchi: uni mijoz ham, siz ham bekor qila olmaysiz, bunday tugma YO'Q — bo'lim yoki tugma ko'rsatmang; tushunganingizni ayting, sababini bitta qisqa savol bilan so'rang, «operatorga yetkazdim, u bog'lanib hal qiladi» deng, intent 'operator'",
     );
   }
   if (asksDelivery(question, facts)) {

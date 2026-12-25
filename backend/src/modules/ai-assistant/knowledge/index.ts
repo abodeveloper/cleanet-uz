@@ -570,6 +570,7 @@ Yuvuvchi/qadoqlovchi:
 Joyida yuvuvchi:
 - ochiq vazifani olish → yo‘lda → yuvish → «Yakunlash» (ichida pul olindi yoki olinmadi / qarz).
 - Xato: «Egallashni bekor qilish» (ochiq navbatga), «Yo‘lda»ni bekor (biriktirilganga), «Ishni boshlash»ni bekor (yo‘ldaga; yakun/to‘lovdan oldin). Yakunlash orqaga qaytmaydi.
+YORLIG‘I YO‘Q, yirtilgan yoki o‘qilmayotgan buyum: «yorliq» — buyumga yopishtirilgan kodli qog‘oz (xizmat turi emas). Kimniki ekanini taxmin qilmang va qadoqlab yubormang: buyumni alohida qo‘ying, buyurtmasi ma’lum bo‘lsa yorlig‘i buyurtma sahifasidan qayta chop etiladi (yangi kod beriladi, eskisi ishlamaydi), noma’lum bo‘lsa yoki chop etish huquqi bo‘lmasa — idoraga ayting.
 Qisqa ID (masalan 1055-1): buyum yorlig‘idagi kod — ro‘yxat va buyum
 tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
 /tasks — haydovchida «Hozir»: hozirgi ish, mashinasidagi buyurtmalar va keyingi manzillar; /tasks/plan — «Reja»: bugungi reys, keyingi kunlar, vaqtsiz buyurtmalar va korxona navbati. Bosh sahifa ulardan alohida.

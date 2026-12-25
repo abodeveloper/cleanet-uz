@@ -219,3 +219,5 @@ keting»), and the m² price list repeated above the totals (`withoutPriceList`)
   («indinga», «juma», «послезавтра») becomes `agree`, never «ertaga».
 - «Hozir kelmang, ertaga keling» from a customer with an open order is a moved visit (`movesOpenVisit`): no new-order draft,
   intent `operator`. If a new item was mentioned in the last messages it is about that item.
+- «Unda bekor qilaman» with an open ORDER (`cancelsOrder`): the customer cannot cancel it (only a request), the AI once pointed to a
+  button that does not exist. It asks the reason and the operator is told.
