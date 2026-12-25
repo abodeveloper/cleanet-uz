@@ -597,7 +597,7 @@ export function actionCardText(
     return {
       title: t('assistant.actions.assignDriver.releaseTitle', { n: a.params.orderNumber }),
       lines: [
-        t(`assistant.actions.assignDriver.${a.params.leg ?? 'pickup'}`, {
+        t(`assistant.actions.assignDriver.release_${a.params.leg ?? 'pickup'}`, {
           name: a.params.driverName,
         }),
         t('assistant.actions.assignDriver.releaseNote'),

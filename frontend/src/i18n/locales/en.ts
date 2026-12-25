@@ -18831,6 +18831,9 @@ export const en: TranslationSchema = {
         done: 'Order № {{n}} marked urgent',
       },
       assignDriver: {
+        release_pickup: 'From pickup: {{name}}',
+        release_delivery: 'From delivery: {{name}}',
+        release_visit: 'From on-site washing: {{name}}',
         releaseTitle: 'Remove the employee from order № {{n}}',
         releaseNote: 'The order goes back to the queue, unassigned',
         released: '№ {{n}}: {{name}} removed, the order is in the queue',
