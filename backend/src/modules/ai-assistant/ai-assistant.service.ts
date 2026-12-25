@@ -16,6 +16,7 @@ import {
 import { movedReminder } from './actions/explicit-actions';
 import { parseCustomerMove } from './actions/schedule-rules';
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
+import { noActionAnswer } from './actions/negation';
 import { isRemindersAsk } from './actions/quick-asks';
 import { workReportAnswer } from './actions/work-report';
 import { withoutPhantomCard } from './actions/phantom-claim';
@@ -320,8 +321,10 @@ export class AiAssistantService {
             resolveAvailablePages(user.role, dto.pages),
           ),
       );
-    const contact =
-      template ?? (await this.myReminders(dto.message, locale, user));
+    const none = noActionAnswer(dto.message, askLang(locale));
+    const contact = none
+      ? { text: none, links: [] }
+      : (template ?? (await this.myReminders(dto.message, locale, user)));
     if (contact) {
       const logId = await this.logs.logAsk({
         user,

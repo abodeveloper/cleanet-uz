@@ -29,7 +29,7 @@ export type OfficeReport = {
 
 const TOPICS: Array<[RegExp, Exclude<OfficeTopic, 'message'>]> = [
   [
-    /(mashina\S*|moshina\S*|labo|damas|gazel\S*|balon\S*|gildirak\S*|motor\S*|akkumulyator\S*)\s+(\S+\s+){0,2}(buzil|yurma|yonma|teshil|yoril|otdi|ochib|tortma|ishlama|zavod bolma)|(benzin|yoqilg|metan|propan|salyarka)\S*\s+(\S+\s+){0,2}(tugad|tugab|qolma)|avariya|dtp|машина\s+(слома|не завод)|(car|van|truck)\s+(broke|won.?t start)|колесо|авари/,
+    /(mashina\S*|moshina\S*|labo|damas|gazel\S*|balon\S*|gildirak\S*|motor\S*|akkumulyator\S*)\s+(\S+\s+){0,2}(buzil(?!ma)|yurma|yonma|teshil(?!ma)|yoril(?!ma)|otdi|ochib|tortma|ishlama|zavod bolma)|(benzin|yoqilg|metan|propan|salyarka)\S*\s+(\S+\s+){0,2}(tugad|tugab|qolma)|avariya|dtp|машина\s+(слома|не завод)|(car|van|truck)\s+(broke|won.?t start)|колесо|авари/,
     'vehicle',
   ],
   [
@@ -42,11 +42,11 @@ const TOPICS: Array<[RegExp, Exclude<OfficeTopic, 'message'>]> = [
   ],
   [/kech(ik)?(aman|yapman|ib qol)|probka\S*|опаздыва|в пробке/, 'late'],
   [
-    /(gilam|korpa|buyum|parda|adyol|yorliq)\S*\s+(\S+\s+){0,2}(yirtil|yirtiq|kuyib|kuydi|yoqol|topilma|rangi (ket|ochd)|buzil|yetishma)|ковер\S*\s+(порва|пропа)|не хватает ковр/,
+    /(gilam|korpa|buyum|parda|adyol|yorliq)\S*\s+(\S+\s+){0,2}(yirtil(?!ma)|yirtiq|kuyib|kuydi|yoqol(?!ma)|topilma|rangi (ket(?!ma)|ochd)|buzil(?!ma)|yetishma)|ковер\S*\s+(порва|пропа)|не хватает ковр/,
     'item',
   ],
   [
-    /(stanok|apparat|kir yuvish mashina|quritgich|nasos|shampun|kimyo|poroshok|suv|svet|tok|gaz)\S*\s+(\S+\s+){0,2}(buzil|ishlama|tugad|tugab|qolma|yoq|ochdi|ochib|kelma)|(вода|свет|порошок|станок)\S*\s+(кончи|нет|слома|отключ)/,
+    /(stanok|apparat|kir yuvish mashina|quritgich|nasos|shampun|kimyo|poroshok|suv|svet|tok|gaz)\S*\s+(\S+\s+){0,2}(buzil(?!ma)|ishlama|tugad|tugab|qolma|yoq|ochdi|ochib|kelma)|(вода|свет|порошок|станок)\S*\s+(кончи|нет|слома|отключ)/,
     'equipment',
   ],
 ];
