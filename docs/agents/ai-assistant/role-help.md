@@ -121,3 +121,8 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - «Kamolaning qarzi qancha» (`quick-asks.ts`): owner, cashier and operator only, one matching customer and no staff member of
   that name. Debt is `debtBalance` (closed orders); unpaid money on open orders is listed separately, never added to it.
 - «Eslatmalarimni ko'rsat» lists the person's own reminders without the model; with a day («bugungi») it goes to the model.
+
+## Negated commands (2026-12-25)
+- «№ 12 ni shoshilinch qilma», «ertaga ko'chirma», «hisobot yuborma» opened a card for the forbidden thing: the rules look at
+  the word stem. `noActionAnswer` (`negation.ts`) answers «hech narsa o'zgartirmadim» before any rule. A negation inside a message
+  («Umidga ayt … yuvmasin», «izohiga yoz: …») is text, the command stays. Moving to «kecha» is refused the same way.
