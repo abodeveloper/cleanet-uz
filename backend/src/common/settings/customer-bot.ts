@@ -25,6 +25,11 @@ export interface CustomerBotSettings {
   ordering: boolean;
   /** Buyurtma yopilgach botda baho so'raladimi. */
   rating: boolean;
+  /**
+   * Operator javobi tepasida ismi yoziladimi («Dilnoza Yusupova, operator:»).
+   * Bot va Instagram uchun BITTA sozlama: mijozga ikkalasi ham bir korxona.
+   */
+  staffName: boolean;
   /** Mijozlar uchun ish vaqti; `null` = kiritilmagan (botda aytilmaydi). */
   hours: CustomerBotHours | null;
   /**
@@ -168,6 +173,7 @@ function sanitizeFaq(v: unknown): CustomerBotFaqItem[] {
 export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
   ordering: true,
   rating: true,
+  staffName: true,
   hours: null,
   welcome: { uz: null, ru: null },
   welcomePhoto: null,
@@ -290,6 +296,10 @@ export function sanitizeCustomerBotSettings(
       typeof raw.rating === 'boolean'
         ? raw.rating
         : CUSTOMER_BOT_DEFAULTS.rating,
+    staffName:
+      typeof raw.staffName === 'boolean'
+        ? raw.staffName
+        : CUSTOMER_BOT_DEFAULTS.staffName,
     hours: sanitizeHours(raw.hours),
     welcome: {
       uz: sanitizeWelcomeText(

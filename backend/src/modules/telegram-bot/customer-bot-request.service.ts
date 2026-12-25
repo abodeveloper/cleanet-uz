@@ -1,3 +1,5 @@
+import { KABINET_CHAT_PREFIX } from '../customer-bot-ai/customer-bot-ai-rules';
+import { cardPlaceFromRequest } from '../../common/utils/order-service-address.util';
 import { CustomerFeedService } from '../notifications/customer-feed.service';
 import { PromotionsService } from '../promotions/promotions.service';
 import {
@@ -330,9 +332,13 @@ export class CustomerBotRequestService {
       if (open) {
         await manager.query(
           `UPDATE customer_order_requests
-              SET updated_at = now(), chat_id = COALESCE(chat_id, $2)
+              SET updated_at = now(),
+                  -- Kabinet kaliti o'rniga haqiqiy chat: operator javob yoza olsin.
+                  chat_id = CASE WHEN chat_id IS NULL
+                                   OR (chat_id LIKE $3 AND $2 NOT LIKE $3)
+                                 THEN $2 ELSE chat_id END
             WHERE id = $1`,
-          [open.id, input.chatId],
+          [open.id, input.chatId, `${KABINET_CHAT_PREFIX}%`],
         );
         return;
       }
@@ -431,27 +437,27 @@ export class CustomerBotRequestService {
         };
       }
 
-      if (input.location) {
-        customer.locationLat = input.location.lat.toFixed(7);
-        customer.locationLng = input.location.lng.toFixed(7);
+      const place = cardPlaceFromRequest(customer, input);
+      if (place?.address) customer.address = place.address;
+      if (place?.location) {
+        customer.locationLat = place.location.lat.toFixed(7);
+        customer.locationLng = place.location.lng.toFixed(7);
         // Mijozning o'zi yuborgan joy — haydovchi taxmini emas.
         customer.locationUnverifiedById = null;
         customer.locationSource = 'customer';
-        await manager.save(customer);
+      }
+      if (place) await manager.save(customer);
+      if (place?.location) {
         await manager.save(
           manager.create(CustomerLocationUpdate, {
             companyId: input.companyId,
             customerId: customer.id,
-            locationLat: customer.locationLat,
-            locationLng: customer.locationLng,
+            locationLat: customer.locationLat!,
+            locationLng: customer.locationLng!,
             source: CustomerLocationSource.TELEGRAM_CUSTOMER,
             actorUserId: null,
           }),
         );
-      }
-      if (input.addressText && !customer.address?.trim()) {
-        customer.address = input.addressText;
-        await manager.save(customer);
       }
 
       // Reklama havolasi orqali kirgan bo'lsa — murojaat o'sha reklamaniki;
@@ -472,12 +478,21 @@ export class CustomerBotRequestService {
       const requestChatId = input.chatId ?? input.aiChatId ?? null;
       const chatRequest = requestChatId
         ? await manager.findOne(CustomerOrderRequest, {
-            where: {
-              companyId: input.companyId,
-              chatId: requestChatId,
-              status: 'pending',
-              source: 'bot_chat',
-            },
+            where: [
+              {
+                companyId: input.companyId,
+                chatId: requestChatId,
+                status: 'pending',
+                source: 'bot_chat',
+              },
+              // Suhbat boshqa joyda (Telegram yoki Kabinet) boshlangan bo'lsa ham.
+              {
+                companyId: input.companyId,
+                customerId: customer.id,
+                status: 'pending',
+                source: 'bot_chat',
+              },
+            ],
           })
         : null;
       // Oila a'zosi onasining kartasidan so'rov yuborsa — o'zining AI suhbati

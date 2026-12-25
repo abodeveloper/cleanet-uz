@@ -1,3 +1,4 @@
+import { cardPlaceAppliesSql } from '../../common/utils/order-service-address.util';
 import { endOpenPause } from '../orders/trip-state.query';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -40,6 +41,8 @@ import {
  * oddiy aniq nuqta. Ikkala o'q bitta manbadan.
  */
 const ownPin = `(o.service_location_lat IS NOT NULL AND o.service_location_lng IS NOT NULL)`;
+/** Kartadagi nuqta shu buyurtma manziliga ham tegishlimi. */
+const cardPlace = cardPlaceAppliesSql();
 /** Buyurtma nuqtasi faqat shu buyurtmaniki — maydon xodimi qo'ygan bo'lsa, shu buyurtmada. */
 const ORDER_PIN_SELF = `o.service_pin_unverified_by_id IS NOT NULL`;
 /** Kartadagi nuqtani haydovchi shu buyurtma ochilganidan KEYIN belgilagan. */
@@ -51,7 +54,7 @@ const CARD_PIN_SELF = `(c.location_unverified_by_id IS NOT NULL AND EXISTS (
 const verifiedPin = (axis: 'lat' | 'lng') =>
   `(CASE WHEN ${ownPin}
      THEN CASE WHEN ${proofPinSql('o.service_pin_source', ORDER_PIN_SELF)} THEN o.service_location_${axis} END
-     ELSE CASE WHEN ${proofPinSql('c.location_source', CARD_PIN_SELF)} THEN c.location_${axis} END
+     ELSE CASE WHEN ${cardPlace} AND ${proofPinSql('c.location_source', CARD_PIN_SELF)} THEN c.location_${axis} END
    END)`;
 const PIN_LAT = verifiedPin('lat');
 const PIN_LNG = verifiedPin('lng');
@@ -472,8 +475,8 @@ export class OrderVisitService {
               ${PIN_LAT} AS location_lat,
               ${PIN_LNG} AS location_lng,
               c.id AS customer_id,
-              CASE WHEN ${ownPin} THEN o.service_location_lat ELSE c.location_lat END AS raw_lat,
-              CASE WHEN ${ownPin} THEN o.service_location_lng ELSE c.location_lng END AS raw_lng,
+              CASE WHEN ${ownPin} THEN o.service_location_lat WHEN ${cardPlace} THEN c.location_lat END AS raw_lat,
+              CASE WHEN ${ownPin} THEN o.service_location_lng WHEN ${cardPlace} THEN c.location_lng END AS raw_lng,
               u.full_name AS unverified_by_name,
               CASE WHEN ${ownPin} THEN o.service_pin_source ELSE c.location_source END AS raw_source,
               (${ownPin} OR NULLIF(TRIM(o.service_address), '') IS NOT NULL) AS order_pin

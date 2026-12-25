@@ -44,6 +44,7 @@ export function RequestCardEntry({ request, time }: { request: OrderRequest; tim
           <WhenFact when={request.preferredWhen} createdAt={request.submittedAt ?? request.createdAt} />
         </Row>
         {address ? <Row label={t(`${K}.requestCard.address`)}>{address}</Row> : null}
+        {request.promoCode ? <Row label={t('orderRequests.promo.label')}>{request.promoCode}</Row> : null}
         {request.comment ? (
           <Row label={t(`${K}.requestCard.comment`)}>
             <span className="whitespace-pre-wrap break-words">{request.comment}</span>

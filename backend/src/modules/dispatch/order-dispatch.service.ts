@@ -1,3 +1,4 @@
+import { orderPinSql } from '../../common/utils/order-service-address.util';
 import { pinQuality } from '../../common/utils/pin-source.util';
 import {
   Injectable,
@@ -1090,8 +1091,8 @@ export class OrderDispatchService {
               o.dispatch_block, o.dispatch_checked_at,
               CASE WHEN o.service_location_lat IS NOT NULL
                    THEN o.service_pin_source ELSE c.location_source END::text AS pin_source,
-              COALESCE(o.service_location_lat, c.location_lat)::float AS lat,
-              COALESCE(o.service_location_lng, c.location_lng)::float AS lng,
+              ${orderPinSql('lat')}::float AS lat,
+              ${orderPinSql('lng')}::float AS lng,
               c.full_name AS customer_name
          FROM orders o
          JOIN customers c ON c.id = o.customer_id

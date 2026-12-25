@@ -1,4 +1,4 @@
-import { Clock, MessageSquareHeart, ShoppingBasket } from 'lucide-react';
+import { Clock, MessageSquareHeart, ShoppingBasket, UserRound } from 'lucide-react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from '@/i18n';
 import { SectionHeader } from '@/components/common';
@@ -15,7 +15,7 @@ type Props = {
 };
 
 /**
- * Mijoz botining imkoniyatlari: buyurtma so'rovi, baho va ish vaqti.
+ * Mijoz botining imkoniyatlari: buyurtma so'rovi, baho, javobdagi ism va ish vaqti.
  * Platforma boti ham shu sozlamaga qaraydi — shuning uchun karta korxona
  * o'z botini ulamagan bo'lsa ham ko'rinadi.
  */
@@ -45,6 +45,13 @@ export function CustomerBotFeaturesCard({ form }: Props) {
           icon={MessageSquareHeart}
           label={t('settings.company.customerBot.features.rating')}
           hint={t('settings.company.customerBot.features.ratingHint')}
+        />
+        <ToggleRow
+          form={form}
+          name="customerBot.staffName"
+          icon={UserRound}
+          label={t('settings.company.customerBot.features.staffName')}
+          hint={t('settings.company.customerBot.features.staffNameHint')}
         />
         <div className="space-y-3 py-3">
           <ToggleRow
@@ -143,7 +150,7 @@ function ToggleRow({
   bare = false,
 }: {
   form: UseFormReturn<CompanySettingsFormData>;
-  name: 'customerBot.ordering' | 'customerBot.rating' | 'customerBot.hoursEnabled';
+  name: 'customerBot.ordering' | 'customerBot.rating' | 'customerBot.staffName' | 'customerBot.hoursEnabled';
   icon: typeof Clock;
   label: string;
   hint: string;

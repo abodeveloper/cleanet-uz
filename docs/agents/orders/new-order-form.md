@@ -35,6 +35,21 @@ nobody knows on the phone (extra work per carpet type, the delivery driver) and 
 - `expectedMissing` reminds by NAME only and never blocks: the number was a guess, the customer may keep an item.
 - The assistant's `create_order_draft` still writes the stated items into the note (free text, not catalog names).
 
+## The request's place beats the card (2026-12-25)
+- Opened from a lead, the form takes the address text AND the point of the request (`requestPlace`), not of the card;
+  the server keeps them on the order only. Before, the form showed the card's old address and the driver went there.
+- One rule for text and point (`backend/src/common/utils/order-service-address.util.ts`): the card's point and details
+  serve an order only when the order has no address of its own or it is the same address. `resolveOrderServiceLocation`
+  is for code, `orderPinSql` for queries (route, ETA, active stop); `order-service-address.int.spec.ts` keeps them equal.
+  Never write `COALESCE(o.service_location_lat, c.location_lat)` by hand.
+- A request changes the card only when the card has no address, or to refine the point of the SAME address
+  (`cardPlaceFromRequest`). Rejected: always saving the point on the card — the text stayed old and the screen said
+  «Aniq joy» about two different places.
+- Still open: the bot menu «📍» writes a new point on the card without its text (`recordCustomerLocation`).
+- The request's promo code is shown with its state (`RequestPromo`); a code that failed when the order opened is a line
+  in the order history (`metadata.promoRejected`).
+- A link with only `customerId` finds the phone itself.
+
 ## Data that must not be lost
 - A refetch of the phone check must not clear a new customer's typed fields: the form follows `isLoading`, not
   `isFetching` (returning to the browser tab used to wipe the name).

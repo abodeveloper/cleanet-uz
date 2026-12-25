@@ -1,3 +1,4 @@
+import { orderPinSql } from '../../common/utils/order-service-address.util';
 import { findActiveStopRow } from './active-stop.query';
 import { sameSpot } from './same-spot';
 import { loadOrInferTripState } from './trip-state.query';
@@ -435,8 +436,8 @@ export class OrderStopRouteService {
     if (!active || stops.some((x) => x.id === active.orderId)) return null;
     const rows: { lat: number | null; lng: number | null; arrived: Date | null }[] =
       await this.dataSource.query(
-        `SELECT COALESCE(o.service_location_lat, c.location_lat)::float AS lat,
-                COALESCE(o.service_location_lng, c.location_lng)::float AS lng,
+        `SELECT ${orderPinSql('lat')}::float AS lat,
+                ${orderPinSql('lng')}::float AS lng,
                 (SELECT COALESCE(v.button_at, v.arrived_at) FROM order_visits v
                   WHERE v.order_id = o.id AND v.leg = $3) AS arrived
            FROM orders o JOIN customers c ON c.id = o.customer_id

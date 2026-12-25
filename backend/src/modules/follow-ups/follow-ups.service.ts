@@ -328,7 +328,9 @@ export class FollowUpsService {
           !isPinConfirmOnly(snapshot, patch) &&
           shouldStoreAsOrderServiceAddress(snapshot, patch);
         if (forOrder) {
-          const snap = buildOrderServiceAddressSnapshot(snapshot, patch);
+          const snap = buildOrderServiceAddressSnapshot(snapshot, patch, {
+            hasPin: dto.customerLocation.locationLat != null,
+          });
           orderServiceAddress = {
             serviceAddress: snap.serviceAddress ?? undefined,
             serviceAddressDetails: snap.serviceAddressDetails ?? undefined,

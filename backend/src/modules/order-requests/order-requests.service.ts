@@ -924,7 +924,9 @@ export class OrderRequestsService {
               im.text AS ig_text, im.direction AS ig_direction, im.by_ai AS ig_by_ai,
               im.sent_at AS ig_at, im.att AS ig_att,
               am.question AS bot_question, am.created_at AS bot_at,
-              am.direction AS bot_direction, am.by_ai AS bot_by_ai
+              am.direction AS bot_direction, am.by_ai AS bot_by_ai,
+              im.sent_by_id AS ig_by_id, im.by_name AS ig_by_name,
+              am.sent_by_id AS bot_by_id, am.by_name AS bot_by_name
          ${INBOX_FROM}
         WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)
           AND ${inboxViewWhere(query.view, '$2::uuid')}${extra}
@@ -1698,20 +1700,43 @@ export class OrderRequestsService {
    * «Bazadagi mijoz — shu odammi?» Ha — belgi olinadi. Yo'q — bog'lanish va
    * raqam olinadi (operator to'g'ri raqamni so'raydi yoki AI qayta so'raydi).
    */
-  async confirmMatch(id: string, confirm: boolean) {
+  async confirmMatch(id: string, confirm: boolean, userId: string) {
     const companyId = this.tenantService.requireCompanyId();
-    const res = await this.repo.update(
-      { id, companyId, status: 'pending' },
-      confirm
-        ? { customerMatchCheck: false }
-        : {
-            customerMatchCheck: false,
-            customerId: null,
-            customerPhone: null,
-            newCustomer: false,
-          },
-    );
-    if (!res.affected) throw this.notOpen();
+    await this.repo.manager.transaction(async (m) => {
+      const request = await m.findOne(CustomerOrderRequest, {
+        where: { id, companyId, status: 'pending' },
+        select: ['id', 'customerPhone'],
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!request) throw this.notOpen();
+      await m.update(
+        CustomerOrderRequest,
+        { id },
+        confirm
+          ? { customerMatchCheck: false }
+          : {
+              customerMatchCheck: false,
+              customerId: null,
+              customerPhone: null,
+              newCustomer: false,
+            },
+      );
+      // Raqam murojaatda qolsa, u karta egasining buyurtmasi bilan yopilib
+      // ketardi (raqam bo'yicha bog'lanadi); jim o'chsa — operator mijoz
+      // yozgan raqamni yo'qotardi. Shuning uchun — ichki izohda.
+      if (!confirm && request.customerPhone) {
+        await m.query(
+          `INSERT INTO order_request_notes (company_id, request_id, author_id, text)
+           VALUES ($1, $2, $3, $4)`,
+          [
+            companyId,
+            id,
+            userId,
+            `Mijoz yozgan raqam: ${request.customerPhone}. Bu raqamdagi karta boshqa odamniki deb belgilandi`,
+          ],
+        );
+      }
+    });
     return this.findOne(id);
   }
 
@@ -3115,6 +3140,7 @@ export class OrderRequestsService {
       outsideAreaKm: areaCheck?.outside ? areaCheck.distanceKm : null,
       addressText: r.addressText,
       preferredWhen: r.preferredWhen,
+      promoCode: r.promoCode ?? null,
       comment: r.comment,
       note: r.rejectReason,
       declineReason: r.declineReason,
@@ -3207,16 +3233,20 @@ const INBOX_FROM = `FROM customer_order_requests r
   JOIN companies co ON co.id = r.company_id
   LEFT JOIN customers c ON c.id = r.customer_id
   LEFT JOIN LATERAL (
-    SELECT m.text, m.direction, m.by_ai, m.sent_at, jsonb_array_length(m.attachments) AS att
+    SELECT m.text, m.direction, m.by_ai, m.sent_at, m.sent_by_id, u.full_name AS by_name,
+           jsonb_array_length(m.attachments) AS att
       FROM instagram_messages m
+      LEFT JOIN users u ON u.id = m.sent_by_id
      WHERE r.source = 'instagram' AND m.company_id = r.company_id
        AND m.ig_account_id = r.instagram_account_id AND m.igsid = r.instagram_sender_id
      ORDER BY m.sent_at DESC LIMIT 1
   ) im ON true
   LEFT JOIN LATERAL (
-    SELECT t.text AS question, t.sent_at AS created_at, t.direction, t.by_ai
+    SELECT t.text AS question, t.sent_at AS created_at, t.direction, t.by_ai,
+           t.sent_by_id, u.full_name AS by_name
       FROM telegram_chat_messages t
-     WHERE r.chat_id IS NOT NULL AND t.company_id = r.company_id AND t.chat_id = r.chat_id
+      LEFT JOIN users u ON u.id = t.sent_by_id
+     WHERE t.company_id = r.company_id AND (t.chat_id = r.chat_id OR t.request_id = r.id)
      ORDER BY t.sent_at DESC LIMIT 1
   ) am ON true`;
 
@@ -3227,6 +3257,10 @@ type InboxRow = {
   ig_text: string | null;
   ig_direction: 'in' | 'out' | null;
   ig_by_ai: boolean | null;
+  ig_by_id: string | null;
+  ig_by_name: string | null;
+  bot_by_id: string | null;
+  bot_by_name: string | null;
   ig_at: Date | null;
   ig_att: number | null;
   bot_question: string | null;
@@ -3243,6 +3277,9 @@ function inboxExtras(row: InboxRow) {
         text: row.ig_text,
         direction: row.ig_direction ?? 'in',
         byAi: !!row.ig_by_ai,
+        by: row.ig_by_id
+          ? { id: row.ig_by_id, fullName: row.ig_by_name }
+          : null,
         at: iso(row.ig_at)!,
         hasAttachment: (row.ig_att ?? 0) > 0,
       }
@@ -3251,6 +3288,9 @@ function inboxExtras(row: InboxRow) {
           text: row.bot_question,
           direction: row.bot_direction ?? 'in',
           byAi: !!row.bot_by_ai,
+          by: row.bot_by_id
+            ? { id: row.bot_by_id, fullName: row.bot_by_name }
+            : null,
           at: iso(row.bot_at)!,
           hasAttachment: false,
         }

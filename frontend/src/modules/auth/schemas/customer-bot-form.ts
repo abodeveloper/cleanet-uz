@@ -17,6 +17,7 @@ export function readCustomerBotForm(
   return {
     ordering: stored?.ordering ?? true,
     rating: stored?.rating ?? true,
+    staffName: stored?.staffName ?? true,
     hoursEnabled: Boolean(stored?.hours),
     days: stored?.hours?.days ?? [1, 2, 3, 4, 5, 6],
     open: clockOf(stored?.hours?.open ?? 540),

@@ -145,7 +145,10 @@ export function CustomerDetailPage() {
     paymentMethods.find((m) => m.value === code)?.label ?? code;
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { data: payments } = useCustomerPayments(id ?? '', canManageDebt && !!id);
+  // To'lovlarni server ham shu uchta rolga beradi. Ilgari operatorga so'ralmas,
+  // sahifa esa «Jami to'langan 0 so'm» deb yozardi (2026-12-25).
+  const canSeePayments = canManageDebt || role === 'operator';
+  const { data: payments } = useCustomerPayments(id ?? '', canSeePayments && !!id);
   const { data: customer, isLoading, error } = useCustomer(id);
   const { data: locationHistory = [] } = useCustomerLocationHistory(id);
   const updateCustomer = useUpdateCustomer(id ?? '');
@@ -233,8 +236,8 @@ export function CustomerDetailPage() {
   }
 
   const debt = Number(customer.debtBalance);
-  const totalPaid = (payments ?? [])
-    .filter((p) => p.status === 'completed')
+  const totalPaid = payments
+    ?.filter((p) => p.status === 'completed')
     .reduce((sum, p) => sum + Number(p.amount), 0);
 
   return (
@@ -424,7 +427,11 @@ export function CustomerDetailPage() {
       <div
         className={cn(
           'grid gap-3',
-          customer.ratings ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3',
+          (canSeePayments ? 1 : 0) + (customer.ratings ? 1 : 0) === 2
+            ? 'sm:grid-cols-2 lg:grid-cols-4'
+            : canSeePayments || customer.ratings
+              ? 'sm:grid-cols-3'
+              : 'sm:grid-cols-2',
         )}
       >
         <FinanceSummaryCard
@@ -454,12 +461,14 @@ export function CustomerDetailPage() {
             ) : undefined
           }
         />
-        <FinanceSummaryCard
-          icon={Banknote}
-          label={t('customers.detail.totalPaid')}
-          value={formatMoney(totalPaid)}
-          tone="green"
-        />
+        {canSeePayments ? (
+          <FinanceSummaryCard
+            icon={Banknote}
+            label={t('customers.detail.totalPaid')}
+            value={totalPaid == null ? '…' : formatMoney(totalPaid)}
+            tone="green"
+          />
+        ) : null}
         <FinanceSummaryCard
           icon={Calendar}
           label={t('customers.detail.registeredAt')}
@@ -558,10 +567,12 @@ export function CustomerDetailPage() {
               <ShoppingBag className="size-4" />
               {t('customers.tabs.orders')}
             </TabsTrigger>
-            <TabsTrigger value="payments" className={segmentTabsTrigger}>
-              <CreditCard className="size-4" />
-              {t('customers.tabs.payments')}
-            </TabsTrigger>
+            {canSeePayments ? (
+              <TabsTrigger value="payments" className={segmentTabsTrigger}>
+                <CreditCard className="size-4" />
+                {t('customers.tabs.payments')}
+              </TabsTrigger>
+            ) : null}
             {canSeeRequests ? (
               <TabsTrigger value="requests" className={segmentTabsTrigger}>
                 <Inbox className="size-4" />

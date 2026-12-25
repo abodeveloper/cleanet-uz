@@ -118,6 +118,8 @@ export interface OrderRequest {
   outsideAreaKm?: number | null;
   addressText: string | null;
   preferredWhen: OrderRequestWhen;
+  /** Mijoz so'rovda yozgan promokod — buyurtma ochilganda o'zi qo'llanadi. */
+  promoCode?: string | null;
   comment: string | null;
   /** Operator izohi (voz kechish / soxta). */
   note: string | null;
@@ -216,6 +218,8 @@ export interface InstagramThread {
     attachments: { type: string; url: string | null }[];
     sentAt: string;
     sentById: string | null;
+    /** Yozgan xodim (ism va rasm); AI, mijoz yoki Instagram ilovasidan bo'lsa yo'q. */
+    sentBy?: { id: string; fullName: string; avatarUrl: string | null } | null;
     /** AI agenti yozgan javob. */
     byAi?: boolean;
     /** Mijoz bu chiquvchi xabarni ko'rgan payt. */
@@ -261,6 +265,8 @@ export type InboxItem = OrderRequest & {
       text: string | null;
       direction: 'in' | 'out';
       byAi: boolean;
+      /** Javobni yozgan xodim; Instagram ilovasidan yozilgan bo'lsa `null`. */
+      by?: { id: string; fullName: string | null } | null;
       at: string;
       hasAttachment: boolean;
     } | null;
@@ -360,6 +366,8 @@ export type TelegramThread = {
     sentAt: string;
     byAi: boolean;
     sentById: string | null;
+    /** Yozgan xodim (ism va rasm); AI, mijoz yoki Instagram ilovasidan bo'lsa yo'q. */
+    sentBy?: { id: string; fullName: string; avatarUrl: string | null } | null;
     media?: ChatMediaView | null;
   }[];
 };
