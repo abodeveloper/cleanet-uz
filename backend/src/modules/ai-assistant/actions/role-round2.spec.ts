@@ -125,6 +125,7 @@ describe('kartasiz javobda yolg‘on «bajardim» yo‘q', () => {
     'Eslatmani ertaga 10 ga qo‘ydim.',
     '№ 6 vaqtini 13:00 ga o‘zgartirdim.',
     'Umidga xabar yubordim.',
+    'Bekzod topildi, mukofot yozish uchun tasdiq kartasi pastda chiqadi.',
     'Yo‘lga chiqqaningiz belgilandi — endi keyingi manzil ko‘rinadi.',
     'Xabaringiz rahbarga yuborildi.',
   ])('«%s» — rost emas', (text) => {

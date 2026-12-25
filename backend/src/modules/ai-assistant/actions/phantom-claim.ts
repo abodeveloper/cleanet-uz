@@ -8,6 +8,7 @@ const A = "[‘'`’ʻ]?";
 const PHANTOM = new RegExp(
   [
     `(pastdagi|quyidagi|ostidagi|chiqqan)[^.!?\\n]*(karta|bajarish)[^.!?\\n]*(bosing|tasdiqlang|tekshiring)`,
+    `(tasdiq\\s+)?karta\\S*\\s+(pastda|ostida|quyida|hozir)\\s+(chiqadi|paydo)`,
     `(karta|taklif)(si|ngiz|i)?\\s+(tayyor|chiqdi|chiqardim|tayyorladim)`,
     `«?bajarish»?[^.!?\\n]{0,25}\\s(bosing|bossangiz)`,
     `(eslatma|kuzatuv|xabar|vaqt|qo${A}ng${A}iroq|haydovchi|buyurtma|izoh|muddat)\\S*[^.!?\\n]*\\s(qo${A}ydim|yubordim|o${A}zgartirdim|belgiladim|biriktirdim|rejalashtirdim|ochdim|yozib qo${A}ydim|ko${A}chirdim)(?!\\p{L})`,

@@ -19,10 +19,7 @@ import { Customer } from '../../../entities/customer.entity';
 import { Order } from '../../../entities/order.entity';
 import { CompanyClickService } from '../../click/company-click.service';
 import { companyHasCustomerBot } from '../../companies/company-telegram.util';
-import {
-  ExpensesService,
-  FIELD_ROLES,
-} from '../../expenses/expenses.service';
+import { ExpensesService, FIELD_ROLES } from '../../expenses/expenses.service';
 import {
   CASH_RECEIVER_MESSAGE,
   isCashReceiver,
@@ -42,7 +39,7 @@ import {
   type SendPayLinkParams,
 } from './assistant-actions';
 import { extractOrderRef } from '../tools/assistant-message.util';
-import { extractUzPhone, stripPhones } from './action-text.util';
+import { foldText, extractUzPhone, stripPhones } from './action-text.util';
 import type { ApprovalRequest } from './approval-rules';
 import { AssistantApprovalActionsService } from './assistant-approval-actions.service';
 import { AssistantActionUseService } from './assistant-action-use.service';
@@ -62,6 +59,9 @@ type Signer = (
 
 const fmt = (n: number) =>
   `${Math.round(n).toLocaleString('ru-RU').replace(/[  ]/g, ' ')} so‘m`;
+
+/** «Qarzini to'liq / hammasini to'ladi». */
+const WHOLE_DEBT = /hammasi|toliq|butunlay|polnostyu|vsyu/;
 
 /**
  * AI orqali PUL amallari (owner 2026-12-07). Taklif — modelsiz, xodimning
@@ -139,6 +139,14 @@ export class AssistantMoneyActionsService {
       this.orderRefOf(cmd.command, req.kind === 'pay_link') ??
       cmd.context?.orderRef ??
       null;
+    if (
+      req.kind === 'order_payment' &&
+      orderRef &&
+      (await this.closedWithDebt(Number(orderRef), user.companyId!))
+    ) {
+      // «№ 13 dan 408 ming click orqali tushdi» — buyurtma yopilgan, bu qarz.
+      req.kind = 'debt';
+    }
     if (req.kind === 'order_payment') {
       // Kirim CHIQIM bo'lib yozilmasin (2026-12-22) — yangi pul amali esa
       // rahbar qarorisiz qo'shilmaydi.
@@ -160,7 +168,9 @@ export class AssistantMoneyActionsService {
     if (!ASSISTANT_ACTION_ROLES[type].includes(user.role)) {
       return none(
         type === 'receive_debt'
-          ? CASH_RECEIVER_MESSAGE
+          ? FIELD_ROLES.includes(user.role)
+            ? 'Mijozdan olgan pulingizni o‘sha buyurtma sahifasida yozing, keyin «Kassaga topshirish» da kassirga bering. AI orqali qabul qilinmaydi'
+            : CASH_RECEIVER_MESSAGE.replace(/\.$/, '')
           : 'Bu amalga sizning lavozimingizda ruxsat yo‘q',
       );
     }
@@ -218,6 +228,10 @@ export class AssistantMoneyActionsService {
         return none(
           `${customer.fullName} da yopilgan buyurtmalar qarzi yo‘q — ochiq buyurtma to‘lovini buyurtma sahifasida qabul qiling`,
         );
+      }
+      // «Qarzini hammasini to'ladi» — summa aytilgan: butun qarz (kartada turadi).
+      if (req.amounts.length === 0 && WHOLE_DEBT.test(foldText(cmd.command))) {
+        req.amounts = [debt];
       }
       if (req.amounts.length === 0) return ask('money_amount');
       const amount = this.single(req.amounts);
@@ -300,6 +314,20 @@ export class AssistantMoneyActionsService {
     );
   }
 
+  private async closedWithDebt(
+    orderNumber: number,
+    companyId: string,
+  ): Promise<boolean> {
+    const order = await this.orders.findOne({
+      where: { companyId, orderNumber },
+      relations: ['customer'],
+    });
+    return (
+      order?.status === OrderLifecycleStatus.COMPLETED &&
+      Number(order.customer?.debtBalance ?? 0) > 0
+    );
+  }
+
   /** Buyurtma raqami; havolada «12 ga havola yubor» — yagona son ham raqam. */
   private orderRefOf(message: string, loose: boolean): string | null {
     const clean = stripPhones(message);
@@ -358,7 +386,10 @@ export class AssistantMoneyActionsService {
       }
       if (tail) found = await this.finder.byTail(tail, companyId);
       else {
-        const tokens = nameTokens(text);
+        // «Yana 50 ming berdi» — «yana» ism emas: kimdanligi so'raladi.
+        const tokens = nameTokens(text).filter(
+          (t) => !t.variants.includes('yana'),
+        );
         const named =
           tokens.length || !cmd.context?.name
             ? tokens
