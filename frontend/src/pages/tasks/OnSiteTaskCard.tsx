@@ -88,6 +88,8 @@ import {
   useStartOnSiteRewashWork,
 } from "@/modules/orders";
 import { catalogForFulfillment } from "@/modules/services";
+import { expectedMissing } from "@/modules/orders/utils/expected-items";
+import { liveItems } from "@/modules/orders/utils/terminal-item";
 import { PickupLinesEditor } from "./PickupLinesEditor";
 import {
   buildPickupPayload,
@@ -98,6 +100,7 @@ import {
   InfoRow,
   InfoPanel,
   ExpectedItemsRow,
+  ExpectedMissingNote,
   ReadyOrderItemsSummary,
   TaskCardNotice,
   TaskCardOrderRef,
@@ -631,7 +634,8 @@ export function OnSiteTaskCard({
           </div>
 
           <InfoPanel>
-            {task.items.length ? null : <ExpectedItemsRow items={task.expectedItems} />}
+            {/* Ish tugaguncha turadi: yuvuvchi yana nima qolganini shundan biladi. */}
+            {stage === "done" ? null : <ExpectedItemsRow items={task.expectedItems} />}
             {task.notes && (
               <InfoRow
                 icon={StickyNote}
@@ -751,6 +755,11 @@ export function OnSiteTaskCard({
               }
             />
           )}
+          {canAddItems ? (
+            <ExpectedMissingNote
+              names={expectedMissing(task.expectedItems, liveItems(task.items), catalogServices)}
+            />
+          ) : null}
         </CardHeader>
 
         {catalogingItems && (

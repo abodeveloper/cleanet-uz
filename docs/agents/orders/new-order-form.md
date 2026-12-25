@@ -30,7 +30,8 @@ nobody knows on the phone (extra work per carpet type, the delivery driver) and 
 - A Kabinet/bot request fills it (`expectedFromRequest`: types are summed; a kg service counts as one piece, its number
   is kilograms). Before this the driver never saw what the customer had picked.
 - Shown to the driver BEFORE leaving (`DriverStopCollapsedSummary`) and at the door, at intake when the customer brings
-  the items, to the on-site washer, and on the order page (editable until real items exist).
+  the items, to the on-site washer until the work is done (2026-12-25: it used to vanish after the first item), and on the
+  order page (editable until real items exist).
 - `expectedMissing` reminds by NAME only and never blocks: the number was a guess, the customer may keep an item.
 - The assistant's `create_order_draft` still writes the stated items into the note (free text, not catalog names).
 

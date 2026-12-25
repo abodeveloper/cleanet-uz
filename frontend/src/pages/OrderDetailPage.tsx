@@ -2618,7 +2618,9 @@ export function OrderDetailPage() {
             </Table>
           </div>
           {order.items.length === 0 ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex h-28 flex-col items-center justify-center gap-2">
+            // Kompyuterda jadvalning bo'sh qatori ustida; telefonda qator past,
+            // yozuv «Buyum qo'shish» tugmasiga chiqib ketardi — oqimda turadi.
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex h-28 flex-col items-center justify-center gap-2 max-sm:static max-sm:h-auto max-sm:pb-6">
               <Package
                 className="size-5 text-muted-foreground/50"
                 aria-hidden
