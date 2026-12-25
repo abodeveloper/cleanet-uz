@@ -72,7 +72,10 @@ const NOT_SPENDING =
  * bu yerda emas: u «To'lov qabul qilish» sahifasida.
  */
 const GAVE_US =
-  /(?:berib|tashlab|qoldirib)\s+ketdi|berib\s+yubordi|berdi(?![a-z])|^(?!.*(?:kassa|bank|seyf|bozor|dokon|magazin|karta|rahbar|xojayin|hisob))\S{3,}dan\s+(?:\S+\s+){1,4}oldi[mk](?![a-z])/;
+  /(?:berib|tashlab|qoldirib)\s+ketdi|berib\s+yubordi|berdi(?![a-z])|^(?!.*(?:kassa|bank|seyf|bozor|dokon|magazin|karta|rahbar|xojayin|hisob))(?:\S+\s+){0,2}\S{3,}dan\s+(?:\S+\s+){1,4}oldi[mk](?![a-z])/;
+
+/** Yo'nalishi shubhasiz: «usta 200 ming berib ketdi» ham chiqim emas. */
+const LEFT_WITH_US = /(?:berib|tashlab|qoldirib)\s+ketdi|berib\s+yubordi/;
 
 /** Do'kondan olinadigan mayda narsa — summa bilan yozilsa, bu xarid. */
 const SMALL_BUY =
@@ -105,8 +108,8 @@ export function moneyKindOf(text: string): MoneyActionKind | null {
   if (
     GAVE_US.test(foldText(text)) &&
     !has(EXPENSE_WORD, text) &&
-    !has(SMALL_BUY, text) &&
-    category === ExpenseCategory.OTHER &&
+    ((!has(SMALL_BUY, text) && category === ExpenseCategory.OTHER) ||
+      LEFT_WITH_US.test(foldText(text))) &&
     parseMoneyAmounts(text).length > 0
   ) {
     return 'debt';

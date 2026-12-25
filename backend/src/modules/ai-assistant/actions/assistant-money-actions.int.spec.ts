@@ -256,6 +256,19 @@ describe('AI pul amallari', () => {
       debt: 300_000,
     });
     expect((await say('yana 50 ming berdi')).ask?.id).toBe('money_debtor');
+    // Shu ismli XODIM bor: pul adash mijozning qarziga yozilmasin.
+    await ds.query(
+      `INSERT INTO users (id, company_id, full_name, phone, role, password_hash)
+       VALUES ('99999999-9999-4999-8999-999999999999', $1, 'Sardor Haydovchi', '+998907770001', 'driver', 'x')`,
+      [COMPANY],
+    );
+    const fromStaff = await say('Sardor 100 ming berdi');
+    expect(fromStaff.proposals).toEqual([]);
+    expect(fromStaff.rejected[0]).toContain('To‘lov qabul qilish');
+    expect(await paramsOf('Sardor qarzidan 100 ming berdi')).toMatchObject({
+      customerId: CUSTOMER,
+    });
+    await ds.query(`DELETE FROM users WHERE phone = '+998907770001'`);
     const byOwner = await service.propose(
       directCommandOf('Sardor 100 ming berib ketdi')!,
       owner,

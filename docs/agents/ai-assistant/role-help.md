@@ -102,6 +102,8 @@ Owner asked to widen the assistant for every role overnight. What real questions
   rule 0 stays: only a cashier gets the card, a driver is sent to the order page, others hear that a cashier receives.
 - «№ 13 dan 408 ming click orqali tushdi» on a closed order with a debt is a debt payment; on an open order the AI still
   does not take it. «Qarzini hammasini to'ladi» = the whole debt, shown on the card.
+- Without the word «qarz» the giver may be staff: «Bekzod 200 ming berdi» with an employee Bekzod gets no card, the answer names
+  «To'lov qabul qilish» (`notFromCustomer`). Money from the owner goes to «Pul kiritish».
 
 ## «Birinchisini shoshilinch qil» (2026-12-25)
 - `withListedOrder` turns «birinchisi / ikkinchisi» into the order in that ROW of the previous answer's table or list. Numbers
