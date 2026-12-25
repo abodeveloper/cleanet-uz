@@ -126,3 +126,9 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - «№ 12 ni shoshilinch qilma», «ertaga ko'chirma», «hisobot yuborma» opened a card for the forbidden thing: the rules look at
   the word stem. `noActionAnswer` (`negation.ts`) answers «hech narsa o'zgartirmadim» before any rule. A negation inside a message
   («Umidga ayt … yuvmasin», «izohiga yoz: …») is text, the command stays. Moving to «kecha» is refused the same way.
+
+## Who the talk is about (2026-12-25)
+- «Telefonini ber», «unga ayt» take the customer NAMED IN THE TEXT of the previous answer, links only if the text names nobody
+  (`talkedAbout`): a debtor's link once gave a different person's phone. «Unga ayt» also finds the one staff member the answer
+  names in full. Several customers named → «unga» is not guessed.
+- `overview_stats` gives staff pay to the owner only.

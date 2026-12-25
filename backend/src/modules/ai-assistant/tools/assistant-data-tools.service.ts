@@ -501,9 +501,13 @@ export class AssistantDataToolsService {
         };
       case 'overview_stats': {
         const range = this.resolveRange(call.name, call.params);
+        const overview = await this.reports.getOverview({ ...range.query });
         return {
           summary: this.summarizeOverview(
-            await this.reports.getOverview({ ...range.query }),
+            // Xodim haqi — faqat rahbarga (`staff_performance` bilan bir xil).
+            user.role === UserRole.COMPANY_ADMIN
+              ? overview
+              : { ...overview, topWorkers: [] },
             range.label,
           ),
         };

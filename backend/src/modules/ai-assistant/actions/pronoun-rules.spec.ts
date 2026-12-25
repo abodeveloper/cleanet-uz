@@ -104,6 +104,10 @@ describe('«birinchisi» — oldingi javobdagi ro‘yxat qatori', () => {
 
   it('ro‘yxat bo‘lmasa yoki qatorda ikki raqam bo‘lsa — tartib yo‘q', () => {
     expect(listedOrders('№ 1 va № 2 kechikyapti')).toEqual([]);
+    // Jadval ostidagi izohda bir necha raqam — jadval tartibi buzilmaydi.
+    expect(
+      listedOrders(`${table}\n- Ikkitasi (№ 1, № 3) navbatda qotgan.`),
+    ).toEqual(['1', '10', '3']);
     expect(listedOrders('- № 1 va № 2 Umidda\n- № 3 Bekzodda')).toEqual([]);
     expect(listedOrders('1. № 7 — tayyor\n2. № 9 — yo‘lda')).toEqual([
       '7',
