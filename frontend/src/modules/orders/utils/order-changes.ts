@@ -96,10 +96,11 @@ export function buildChangeLines(
   t: TranslateFn,
   formatDateTime: (iso: string) => string,
 ): ChangeLine[] {
+  const rejected = rejectedPromoLines(metadata, t);
   const changes = metadata?.changes;
-  if (!changes || typeof changes !== 'object') return [];
+  if (!changes || typeof changes !== 'object') return rejected;
 
-  return Object.entries(changes as Record<string, unknown>)
+  const lines = Object.entries(changes as Record<string, unknown>)
     .filter(
       (entry): entry is [string, { from: unknown; to: unknown }] =>
         Boolean(entry[1]) &&
@@ -117,4 +118,25 @@ export function buildChangeLines(
         to: formatValue(field, change.to, t, formatDateTime),
       };
     });
+  return [...lines, ...rejected];
+}
+
+/**
+ * Mijoz so'rovda yozgan kod buyurtma ochilganda o'tmadi — sababi bilan.
+ * Ilgari faqat bazada qolar, mijoz chegirma kutib yurganini hech kim bilmasdi.
+ */
+function rejectedPromoLines(
+  metadata: Record<string, unknown> | null | undefined,
+  t: TranslateFn,
+): ChangeLine[] {
+  const list = metadata?.promoRejected;
+  if (!Array.isArray(list)) return [];
+  return (list as { code?: string; reason?: string }[])
+    .filter((x) => x?.code && x.reason)
+    .map((x) => ({
+      field: 'promoRejected',
+      label: t('orderDetail.changeFields.promoRejected'),
+      from: x.code!,
+      to: t(`promotions.rejection.${x.reason}`),
+    }));
 }

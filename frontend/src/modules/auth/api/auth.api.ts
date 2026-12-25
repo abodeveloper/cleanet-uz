@@ -57,6 +57,8 @@ function foundedYearOf(v: string): number | null {
 export interface CustomerBotSettingsDto {
   ordering: boolean;
   rating: boolean;
+  /** Operator javobi tepasida ismi (bot va Instagram); eski javobda yo'q — yoqiq. */
+  staffName?: boolean;
   /** Daqiqada (kun boshidan, Toshkent); `null` — kiritilmagan. */
   hours: { days: number[]; open: number; close: number } | null;
   /** `/start` dagi korxona matni; `null` — standart qator. */
@@ -275,6 +277,7 @@ export const authApi = {
       customerBotSettings: {
         ordering: data.customerBot.ordering,
         rating: data.customerBot.rating,
+        staffName: data.customerBot.staffName,
         hours:
           data.customerBot.hoursEnabled && data.customerBot.days.length
             ? {

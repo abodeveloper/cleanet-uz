@@ -208,9 +208,15 @@ describe('mas’ul va avtomatik yopish', () => {
     let view = await service.findOne(r.id);
     expect(view.customerMatchCheck).toBe(true);
     expect(view.customer.id).toBe(person.id);
-    view = await service.confirmMatch(r.id, false);
+    view = await service.confirmMatch(r.id, false, op1.id);
     expect(view.customerMatchCheck).toBe(false);
     expect(view.customer.id).toBeNull();
+    // Mijoz yozgan raqam operatorda qoladi — ichki izohda.
+    const notes: { text: string }[] = await ds.query(
+      'SELECT text FROM order_request_notes WHERE request_id = $1',
+      [r.id],
+    );
+    expect(notes[0].text).toContain('+998935221776');
   });
 
   it('raqam tuzatildi (murojaat ochgan buyurtmasiz odam) — aksiya roziligi tozalanadi', async () => {

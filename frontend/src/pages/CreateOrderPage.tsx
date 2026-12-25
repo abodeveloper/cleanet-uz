@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomerOrderRequests } from '@/modules/order-requests';
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,6 +28,8 @@ import { OrderRequestReference } from "@/components/orders/OrderRequestReference
 import { TimeWindowField } from "@/components/orders/TimeWindowField";
 import { requestWhenDraft } from "@/modules/orders/utils/time-window";
 import { useOrderRequest } from "@/modules/order-requests";
+import { requestPlace } from "@/modules/order-requests/utils/request-place";
+import { useCustomer } from "@/modules/customers";
 import {
   FormInput,
   FormSearchableSelect,
@@ -376,7 +378,25 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     customerId || undefined,
   );
 
+  /** Maydonlari shu mijozniki bilan to'ldirilgan (qayta so'rash bosib ketmasin). */
+  const filledFor = useRef<string | null>(null);
+  /** Joyi formaga qo'yilgan murojaat — bir marta, keyin operator tuzatadi. */
+  const placedFor = useRef<string | null>(null);
+
+  // Havolada faqat mijoz bor (xarita, shikoyat): raqami topib qo'yiladi. Ilgari
+  // forma bo'sh ochilar va operator raqamni qayta terardi (2026-12-25).
+  const urlCustomerId = searchParams.get("customerId") ?? "";
+  const { data: urlCustomer } = useCustomer(
+    urlCustomerId && !searchParams.get("phone") ? urlCustomerId : undefined,
+  );
+  useEffect(() => {
+    if (!urlCustomer?.phoneNumber || form.getValues("lookupPhone")) return;
+    form.setValue("lookupPhone", urlCustomer.phoneNumber);
+  }, [urlCustomer, form]);
+
   const clearCustomerFields = useCallback(() => {
+    filledFor.current = null;
+    placedFor.current = null;
     form.setValue("customerId", "");
     form.setValue("customerNameUnknown", false);
     if (!urlFollowUpId) form.setValue("followUpId", "");
@@ -418,6 +438,11 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
           customer.nameUnknown ? "" : customer.fullName,
         );
       }
+      // Shu odam allaqachon to'ldirilgan: oynaga qaytilganda kelgan javob
+      // operator tuzatgan manzilni kartadagisi bilan bosib ketmasin.
+      if (filledFor.current === customer.id) return;
+      filledFor.current = customer.id;
+      placedFor.current = null;
       form.setValue("phoneNumber2", customer.phoneNumber2 ?? "");
       // Kabinet/bot yozgan to'liq matn («ko'cha · podyezd … · Mo'ljal») —
       // ko'cha «Manzil» ga, qolgani maydonlarga (ilgari hammasi bitta qatorda edi).
@@ -456,6 +481,22 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     form,
     clearCustomerFields,
   ]);
+
+  // Mijoz so'rovda ko'rsatgan joy kartadagidan USTUN: matni va nuqtasi birga.
+  // Karta maydonlaridan keyin turadi — aks holda eski manzil uni bosardi.
+  useEffect(() => {
+    if (!botRequest || !filledFor.current) return;
+    if (placedFor.current === botRequest.id) return;
+    placedFor.current = botRequest.id;
+    const place = requestPlace(botRequest, t("operatorCall.addr.requestPoint"));
+    if (!place) return;
+    form.setValue("address", place.address);
+    form.setValue("addressDetails", place.details);
+    form.setValue("locationLat", place.lat);
+    form.setValue("locationLng", place.lng);
+    // Mijozning o'zi belgilagan nuqta — aniq joy (saqlangan manzil bilan bir xil).
+    form.setValue("locationSource", place.lat != null ? "office" : undefined);
+  }, [botRequest, phoneCheck, phoneChecking, customerId, form, t]);
 
   useEffect(() => {
     if (urlFollowUpId || !pendingFollowUp?.id) return;

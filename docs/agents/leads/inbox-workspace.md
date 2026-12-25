@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/order-requests/lead-pipeline.ts`, `backend/src/modules/order-requests/order-requests.service.ts`, `backend/src/modules/order-requests/order-requests.controller.ts`, `backend/src/modules/telegram-bot/telegram-chat.*`, `backend/src/modules/notifications/notification-recipients.service.ts`, `frontend/src/pages/OrderRequestsPage.tsx`, `frontend/src/components/order-requests/**`, `frontend/src/modules/order-requests/**`, `frontend/src/lib/role-access.ts`
 Guard specs: `backend/src/modules/order-requests/request-inbox.int.spec.ts`, `backend/src/modules/order-requests/lead-pipeline.int.spec.ts`, `backend/src/modules/order-requests/callback-reminder.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/inbox-row-state.spec.ts`, `frontend/src/modules/order-requests/utils/lead-steps.spec.ts`, `frontend/src/modules/order-requests/utils/quick-replies.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-25
 
 Read before changing the «Murojaatlar» list (`/order-requests`), scope/view tabs, assignment,
 who gets a lead notification, when the AI goes quiet, quick replies, or the menu group. What a
@@ -207,6 +207,23 @@ Instagram-specific pause/resume mechanics: [meta-instagram.md](meta-instagram.md
   chat, notes, reminders, calls move; empty fields are filled; the other becomes `merged`
   (`merged_into_id`) and is absent from lists and the funnel. With both channels the middle has
   Instagram/Telegram tabs. (Customer-card merging: [people-and-stages.md](people-and-stages.md).)
+
+## One person writing in two places, and who answered (2026-12-25)
+- `TelegramChatService.openRequest` looks by chat, then by PERSON (linked Telegram or the `kabinet:` key). Before, a
+  person with an open browser-Kabinet chat who wrote on Telegram got no lead at all: no operator saw the message.
+- A real Telegram chat replaces the `kabinet:` key on the lead (the operator can answer there), never the other way.
+  The thread, last message and waiting time read the chat OR `request_id`.
+- Waiting (`inboxWaitingSql`) counts Telegram and Instagram messages on a lead of ANY source: a message added to a phone
+  lead used to stay invisible.
+- «Boshqa odam» (`confirmMatch`) unlinks the card but keeps the typed number in an internal note. Rejected: leaving it in
+  `customer_phone` — the lead would be closed by the card owner's order (matching is by number).
+- Every staff reply shows its author (`sentBy`, `ChatAuthorLine`); a reply typed in the Instagram app has no author and
+  says so. The customer sees «Dilnoza Yusupova, operator:» on top (`replySignature`, both channels, in the customer's
+  language; owner and manager — name only). Switch: `customerBotSettings.staffName`, on by default, «Mijoz boti →
+  Buyurtma va vaqt». The database keeps the text WITHOUT the signature (AI memory and learning read it).
+- «Olish» from «Mas'ulsiz» moves the operator to «Meniki» with the lead still open; a link with `?id=` opens «Hammasi».
+- Not built yet: joining two open leads by itself after «Ha, shu odam», writing on Telegram from a phone lead, giving a
+  returning customer to the previous operator.
 
 ## Quick replies (2026-11-20, owner: "mukammal emas")
 

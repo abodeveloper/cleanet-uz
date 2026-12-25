@@ -1,3 +1,4 @@
+import { orderPinSql } from '../../common/utils/order-service-address.util';
 import { addonsUnitTotal } from '../../common/utils/service-addons.util';
 import { freezePromoForSplit } from '../promotions/order-promo-rule';
 import { OrderLabelService } from './order-label.service';
@@ -2163,8 +2164,8 @@ export class OrderDeliveryService {
     }> = await this.dataSource.query(
       `SELECT o.id, o.order_number, o.delivery_stop_rank, o.delivery_scheduled_at,
               o.delivery_window_end, o.delivery_window_kind,
-              COALESCE(o.service_location_lat, c.location_lat)::text AS lat,
-              COALESCE(o.service_location_lng, c.location_lng)::text AS lng
+              ${orderPinSql('lat')}::text AS lat,
+              ${orderPinSql('lng')}::text AS lng
          FROM orders o
          JOIN customers c ON c.id = o.customer_id
         WHERE o.company_id = $1

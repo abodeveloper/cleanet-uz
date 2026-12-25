@@ -1,4 +1,9 @@
 import {
+  chatAuthors,
+  replySignature,
+} from '../../common/utils/staff-signature.util';
+import { detectReplyLang } from '../customer-bot-ai/customer-bot-ai-rules';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -64,6 +69,10 @@ export class InstagramThreadService {
     });
     const lastIn = [...rows].reverse().find((r) => r.direction === 'in');
     const aiActive = await this.agent.isActive(request.id);
+    const authors = await chatAuthors(
+      this.requests.manager,
+      rows.map((r) => r.sentById),
+    );
     return {
       username: request.instagramUsername,
       canReply: replyWindowOpen(lastIn?.sentAt ?? null),
@@ -85,6 +94,7 @@ export class InstagramThreadService {
         attachments: r.attachments,
         sentAt: r.sentAt.toISOString(),
         sentById: r.sentById,
+        sentBy: r.sentById ? (authors.get(r.sentById) ?? null) : null,
         byAi: r.byAi,
         readAt: r.readAt?.toISOString() ?? null,
       })),
@@ -198,13 +208,25 @@ export class InstagramThreadService {
         'Instagram hisobi uzilgan — «Sozlamalar → Instagram» da qayta ulang',
       );
     }
+    const signature = await replySignature(this.requests.manager, {
+      companyId: request.companyId,
+      userId,
+      lang: detectReplyLang(lastIn?.text ?? '') ?? 'uz-latn',
+    });
+    // Uzun javob imzo bilan chegaradan oshsa — imzosiz ketadi: xabarning
+    // o'zi muhimroq, operator nega ketmaganini tushunmasdi.
+    const signed = signature ? `${signature}\n${text}` : text;
+    const outgoing =
+      Buffer.byteLength(signed, 'utf8') > INSTAGRAM_TEXT_MAX_BYTES
+        ? text
+        : signed;
     let mid: string | null;
     try {
       mid = await this.graph.sendText(
         token,
         request.instagramAccountId!,
         request.instagramSenderId!,
-        text,
+        outgoing,
       );
     } catch (err) {
       const message =
@@ -233,7 +255,11 @@ export class InstagramThreadService {
         })
         .orIgnore()
         .execute();
-      await this.messages.update({ mid }, { sentById: userId, requestId: request.id });
+      // Echo bizdan oldin kelgan bo'lsa matn imzo bilan yozilgan — o'z matni qo'yiladi.
+      await this.messages.update(
+        { mid },
+        { sentById: userId, requestId: request.id, text },
+      );
     }
     // Operator yozdi — «Operator kerak» belgisi hal bo'ldi.
     await this.requests.update(

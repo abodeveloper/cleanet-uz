@@ -1,3 +1,4 @@
+import { orderPinSql } from '../../common/utils/order-service-address.util';
 import type { EntityManager } from 'typeorm';
 
 /**
@@ -33,8 +34,8 @@ export async function findActiveStopRows(
     `SELECT o.id, o.order_number,
             CASE WHEN o.delivery_driver_id = $3 AND o.status = 'out_for_delivery'
                  THEN 'delivery' ELSE 'pickup' END AS leg,
-            COALESCE(o.service_location_lat, c.location_lat)::float AS lat,
-            COALESCE(o.service_location_lng, c.location_lng)::float AS lng
+            ${orderPinSql('lat')}::float AS lat,
+            ${orderPinSql('lng')}::float AS lng
        FROM orders o
        LEFT JOIN customers c ON c.id = o.customer_id
       WHERE o.company_id = $1 AND ($2::uuid IS NULL OR o.id <> $2)

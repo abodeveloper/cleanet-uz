@@ -201,7 +201,9 @@ export function OrderRequestsPage() {
     rawScope ?? "",
   )
     ? (rawScope as InboxScope)
-    : supervisor
+    : // Xabarnomadagi havola (`?id=`) boshqa operatorniki yoki mas'ulsiz
+      // bo'lishi mumkin: «Meniki» da ro'yxat bo'sh ko'rinardi.
+      supervisor || selectedId
       ? "all"
       : "mine";
   const { customers: canWorkPage } = useManagerAccess();
@@ -751,6 +753,11 @@ export function OrderRequestsPage() {
                 slaMinutes={data?.slaMinutes ?? 0}
                 onBack={() => set({ id: null })}
                 onOpen={(other) => set({ id: other })}
+                onClaimed={() => {
+                  // Olingan murojaat endi «Meniki» da: operator shu ro'yxatda
+                  // davom etadi, aks holda u ro'yxatdan yo'qolib qolardi.
+                  if (scope === "unowned") set({ scope: "mine" });
+                }}
                 onSaved={() =>
                   // Buyurtma ochildi — murojaat yopildi, ro'yxatdagi keyingisi.
                   set({
@@ -881,8 +888,17 @@ function RequestRow({
         : "";
   const at = last?.at ?? item.lastMissedCallAt ?? item.createdAt;
   const today = new Date(at).toDateString() === new Date(now).toDateString();
+  // «Siz» — faqat o'zi yozgan bo'lsa: ilgari hamkasbining javobi ham «Siz:»
+  // deb chiqardi. Muallifi noma'lum (Instagram ilovasidan) — old qo'shimchasiz.
+  const author = !last || last.direction === "in"
+    ? null
+    : last.byAi
+      ? t(`${K}.prefixAi`)
+      : last.by?.id === userId
+        ? t(`${K}.prefixYou`)
+        : last.by?.fullName ?? null;
   const preview = last
-    ? `${last.direction === "out" ? `${last.byAi ? t(`${K}.prefixAi`) : t(`${K}.prefixYou`)}: ` : ""}${
+    ? `${author ? `${author}: ` : ""}${
         last.text ||
         (last.hasAttachment ? t("orderRequests.instagram.attachment") : "")
       }`
@@ -1022,6 +1038,7 @@ function RequestWorkspace({
   id,
   onBack,
   onOpen,
+  onClaimed,
   onSaved,
   waitingSince,
   slaMinutes,
@@ -1031,6 +1048,7 @@ function RequestWorkspace({
   slaMinutes: number;
   onBack: () => void;
   onOpen: (id: string) => void;
+  onClaimed: () => void;
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
@@ -1160,9 +1178,9 @@ function RequestWorkspace({
       {/* 4. Murojaat — keng ekranda; kichikda «Murojaat» tugmasi bilan. */}
       <aside
         className={cn(
-          "w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border/60 bg-muted/20 p-3 pb-16 xl:static xl:flex",
+          "w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border/60 p-3 pb-16 xl:static xl:flex xl:bg-muted/20",
           leadOpen
-            ? "absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl"
+            ? "absolute inset-y-0 right-0 z-20 flex w-full max-w-sm bg-muted shadow-xl"
             : "hidden",
         )}
       >
@@ -1196,6 +1214,7 @@ function RequestWorkspace({
           request={request}
           canWork={canWork}
           onRecord={() => setCalling(true)}
+          onClaimed={onClaimed}
           state={
             <RequestStateLine
               request={request}
@@ -1271,12 +1290,14 @@ function NextStep({
   request,
   canWork,
   onRecord,
+  onClaimed,
   state,
   children,
 }: {
   request: OrderRequest;
   canWork: boolean;
   onRecord: () => void;
+  onClaimed: () => void;
   /** Murojaat hozir qayerda turibdi — bitta jumla. */
   state?: React.ReactNode;
   /** Mas'ul va «Boshqa xodimga berish». */
@@ -1309,6 +1330,7 @@ function NextStep({
               onClick={() =>
                 claim
                   .mutateAsync(request.id)
+                  .then(onClaimed)
                   .catch((err) =>
                     toast.error(
                       err instanceof Error ? err.message : String(err),

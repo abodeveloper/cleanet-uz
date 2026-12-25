@@ -186,6 +186,7 @@ export const companySettingsSchema = z
       .object({
         ordering: z.boolean(),
         rating: z.boolean(),
+        staffName: z.boolean(),
         hoursEnabled: z.boolean(),
         days: z.array(z.number().int().min(1).max(7)),
         open: z.string(),

@@ -371,8 +371,9 @@ export class OrderRequestsController {
   match(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: OrderRequestMatchDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.service.confirmMatch(id, dto.confirm);
+    return this.service.confirmMatch(id, dto.confirm, user.userId);
   }
 
   @Patch(':id/unblock')

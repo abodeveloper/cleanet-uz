@@ -118,10 +118,12 @@ export function inboxAiActiveSql(r = 'r', co = 'co'): string {
 /** Botdagi yozishma: oxirgi javobimizdan (AI ham) keyingi birinchi mijoz xabari. */
 function telegramWaitingSql(r: string): string {
   return `(SELECT MIN(m.sent_at) FROM telegram_chat_messages m
-     WHERE m.company_id = ${r}.company_id AND m.chat_id = ${r}.chat_id AND m.direction = 'in'
+     WHERE m.company_id = ${r}.company_id
+       AND (m.chat_id = ${r}.chat_id OR m.request_id = ${r}.id) AND m.direction = 'in'
        AND m.sent_at > COALESCE((
          SELECT MAX(o.sent_at) FROM telegram_chat_messages o
-          WHERE o.company_id = ${r}.company_id AND o.chat_id = ${r}.chat_id
+          WHERE o.company_id = ${r}.company_id
+            AND (o.chat_id = ${r}.chat_id OR o.request_id = ${r}.id)
             AND o.direction = 'out'), '-infinity'::timestamptz))`;
 }
 
@@ -145,7 +147,9 @@ function instagramWaitingSql(r: string): string {
  *    borayotgan bo'lsa — kutadi);
  *  - bot so'rovi — yozishmada kutmasa ham, hali hech kim gaplashmagan bo'lsa;
  *  - javobsiz qo'ng'iroq — hali hech kim gaplashmagan;
- *  - operator yozgan qo'ng'iroq va reja — kutish yo'q (navbat — «Vaqti keldi»).
+ *  - operator yozgan qo'ng'iroq va reja — o'zi kutmaydi (navbat — «Vaqti keldi»);
+ *  - qaysi kanaldan ochilganidan qat'i nazar, odam boshqa kanalda yozib javob
+ *    olmagan bo'lsa — kutadi (telefon murojaatiga Telegram xabari qo'shilgan).
  * Kelajakdagi qayta qo'ng'iroq va yopilgan murojaat kutmaydi.
  */
 /**
@@ -158,17 +162,17 @@ export function inboxWaitingSql(r = 'r'): string {
     WHEN ${r}.status <> 'pending' THEN NULL
     WHEN ${r}.callback_at IS NOT NULL AND ${r}.callback_at > now() THEN NULL
     WHEN ${r}.source = 'instagram'
-      THEN LEAST(${instagramWaitingSql(r)}, ${aiHandoffWaitingSql(r)})
+      THEN LEAST(${instagramWaitingSql(r)}, ${telegramWaitingSql(r)}, ${aiHandoffWaitingSql(r)})
     WHEN ${r}.source = 'bot_chat'
-      THEN LEAST(${telegramWaitingSql(r)}, ${aiHandoffWaitingSql(r)})
+      THEN LEAST(${telegramWaitingSql(r)}, ${instagramWaitingSql(r)}, ${aiHandoffWaitingSql(r)})
     WHEN ${r}.source = 'telegram' THEN COALESCE(
-      ${telegramWaitingSql(r)},
+      LEAST(${telegramWaitingSql(r)}, ${instagramWaitingSql(r)}),
       CASE WHEN ${r}.first_contact_at IS NULL THEN ${r}.created_at END)
     WHEN ${r}.source = 'missed_call' AND ${r}.first_contact_at IS NULL
       THEN COALESCE(${r}.last_missed_call_at, ${r}.created_at)
     WHEN ${r}.source = 'call' AND ${r}.first_contact_at IS NULL
       THEN ${r}.created_at
-    ELSE NULL END)`;
+    ELSE LEAST(${telegramWaitingSql(r)}, ${instagramWaitingSql(r)}) END)`;
 }
 
 /**

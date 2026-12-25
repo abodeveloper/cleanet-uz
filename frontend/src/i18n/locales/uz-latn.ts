@@ -1564,6 +1564,7 @@ export const uzLatn = {
     },
   },
   orderRequests: {
+    promo: { label: 'Promokod', works: 'Ishlaydi: {{reward}}. Buyurtma ochilganda o‘zi qo‘llanadi' },
     fromAnnouncement: "E'lon: {{title}}",
     fromArticle: "Maqola: {{title}}",
     assign: {
@@ -2003,6 +2004,7 @@ export const uzLatn = {
       phoneSave: 'Saqlash',
       phoneSaved: 'Raqam saqlandi — odam mijozlar bazasiga qo\'shildi',
       aiLabel: "AI",
+      fromApp: "Instagram ilovasidan yozilgan",
       sent: "Yuborildi",
       aiIssue: {
         limit: "AI javob bermadi: kunlik chegara tugadi — mijozga siz javob bering.",
@@ -2205,7 +2207,7 @@ export const uzLatn = {
     },
     fromRequest: 'Botdan so\'rov orqali ochilgan',
     reference: {
-      title: 'Botdan kelgan so\'rov, {{date}}',
+      title: '{{source}} so‘rovi, {{date}}',
       addToNotes: 'Izohga qo\'shish',
       added: 'Izohga qo\'shildi',
       hint: 'Faqat ma\'lumot uchun — buyurtmaga yozilmaydi.',
@@ -8535,7 +8537,7 @@ export const uzLatn = {
   operatorCall: {
     promoSms: 'Mijoz aksiya SMS’iga rozi',
     promoSmsHint: 'Mijozdan so‘rang: «Chegirma va aksiyalar haqida SMS yuborsak bo‘ladimi?» Rozi bo‘lmasa belgini olib tashlang.',
-    addr: { textLabel: 'Manzil matni — haydovchi o‘qiydi', textHint: 'Faqat yozuv o‘zgaradi — xaritadagi nuqta o‘z joyida qoladi. Joyni o‘zgartirish — «Xaritada o‘zgartirish».', home: 'Uy', work: 'Ishxona', other: 'Manzil', savedHint: 'mijoz Kabinetda saqlagan', changeOnMap: 'Xaritada o‘zgartirish', pickOnMap: 'Xaritada belgilash', editText: 'Matnni tahrirlash', typeText: 'Manzilni yozish', noText: 'Manzil matni yo‘q', noPin: 'Xaritada nuqta yo‘q', approx: 'Taxminiy nuqta — aniq joyni haydovchi belgilaydi', exact: 'Aniq joy', emptyHint: 'Manzil hali yo‘q — xaritada belgilang yoki yozing. Aniq joyni haydovchi mijoz oldida belgilaydi.', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal', landmarkPlaceholder: 'Masalan: yashil darvoza', rest: 'Boshqa izoh', driverSees: 'Haydovchi ko‘radi:', overrideHint: 'Faqat shu buyurtmaga yoziladi — mijozning asosiy manzili o‘zgarmaydi.' },
+    addr: { requestPoint: 'Mijoz xaritada belgilagan joy', textLabel: 'Manzil matni — haydovchi o‘qiydi', textHint: 'Faqat yozuv o‘zgaradi — xaritadagi nuqta o‘z joyida qoladi. Joyni o‘zgartirish — «Xaritada o‘zgartirish».', home: 'Uy', work: 'Ishxona', other: 'Manzil', savedHint: 'mijoz Kabinetda saqlagan', changeOnMap: 'Xaritada o‘zgartirish', pickOnMap: 'Xaritada belgilash', editText: 'Matnni tahrirlash', typeText: 'Manzilni yozish', noText: 'Manzil matni yo‘q', noPin: 'Xaritada nuqta yo‘q', approx: 'Taxminiy nuqta — aniq joyni haydovchi belgilaydi', exact: 'Aniq joy', emptyHint: 'Manzil hali yo‘q — xaritada belgilang yoki yozing. Aniq joyni haydovchi mijoz oldida belgilaydi.', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal', landmarkPlaceholder: 'Masalan: yashil darvoza', rest: 'Boshqa izoh', driverSees: 'Haydovchi ko‘radi:', overrideHint: 'Faqat shu buyurtmaga yoziladi — mijozning asosiy manzili o‘zgarmaydi.' },
     mapPick: { clear: 'Tozalash', search: 'Ko‘cha, mahalla yoki joy nomi', pinLabel: 'Mijoz shu yerda', myLocation: 'Joriy joyim', selected: 'Tanlangan joy', resolving: 'Manzil aniqlanmoqda…', unnamed: 'Nomsiz joy', hint: 'Xaritani suring — nuqta markazda turadi, manzil o‘zi yangilanadi.', confirm: 'Shu manzil' },
     title: 'Mijoz bilan aloqa',
     description: 'Buyurtma oching yoki qayta qo\'ng\'iroq vaqtini yozing — mijoz qaysi kanaldan bog\'langan bo\'lsa ham',
@@ -9237,6 +9239,7 @@ export const uzLatn = {
       referral_reward: "Do‘st taklifi uchun mukofot",
     },
     changeFields: {
+      promoRejected: 'O‘tmagan promokod',
       expectedItems: 'Taxminiy buyumlar',
       dryReadyAt: 'Qurigan bo‘lishi mumkin',
       dryingMinutes: 'Qurish vaqti',
@@ -15830,6 +15833,8 @@ export const uzLatn = {
           },
           orderingHint: 'So‘rov «Murojaatlar» ga tushadi, operator qo‘ng‘iroq qilib buyurtma ochadi.',
           ratingHint: '3 va undan past bahoda izoh so‘raladi va rahbarga xabar boradi.',
+          staffName: 'Javobda xodim ismini yozish',
+          staffNameHint: 'Telegram va Instagramda mijoz «Dilnoza Yusupova, operator:» degan qatorni ko‘radi.',
           hoursHint: 'Botdagi «Aloqa» da ko‘rinadi. Boshqa vaqtda bot «operator ish vaqtida qo‘ng‘iroq qiladi» deydi.',
         },
         schedule: {

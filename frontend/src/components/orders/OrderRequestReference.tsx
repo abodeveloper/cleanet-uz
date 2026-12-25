@@ -2,8 +2,9 @@ import { Bot, PhoneMissed, Plus } from 'lucide-react';
 import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
+import { RequestPromo } from '@/components/order-requests/RequestPromo';
 import type { OrderRequest } from '@/modules/order-requests';
-import { requestItemText, requestServiceName } from '@/modules/order-requests/utils/request-text';
+import { requestItemText, requestServiceName, requestSourceLabel } from '@/modules/order-requests/utils/request-text';
 
 type Props = {
   request: OrderRequest;
@@ -44,6 +45,7 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
                 date: formatDateTime(request.createdAt),
               })
           : t('orderRequests.reference.title', {
+              source: requestSourceLabel(request, t),
               date: formatDateTime(request.createdAt),
             })
       }
@@ -96,6 +98,14 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
           <>
             <dt>{t('orderRequests.rows.address')}</dt>
             <dd className="font-medium text-foreground">{request.addressText}</dd>
+          </>
+        ) : null}
+        {request.promoCode ? (
+          <>
+            <dt>{t('orderRequests.promo.label')}</dt>
+            <dd className="text-foreground">
+              <RequestPromo request={request} />
+            </dd>
           </>
         ) : null}
         {comment ? (

@@ -1,3 +1,4 @@
+import { orderPinSql } from '../../common/utils/order-service-address.util';
 import { pinQuality } from '../../common/utils/pin-source.util';
 import { OrderContractService } from './order-contract.service';
 import { OrderLabelService } from './order-label.service';
@@ -2433,8 +2434,8 @@ export class OrderIntakeService {
     const pins: Array<{ id: string; lat: string | null; lng: string | null; source: string | null }> =
       await this.dataSource.query(
         `SELECT o.id,
-                COALESCE(o.service_location_lat, c.location_lat)::text AS lat,
-                COALESCE(o.service_location_lng, c.location_lng)::text AS lng,
+                ${orderPinSql('lat')}::text AS lat,
+                ${orderPinSql('lng')}::text AS lng,
                 CASE WHEN o.service_location_lat IS NOT NULL
                      THEN o.service_pin_source ELSE c.location_source END::text AS source
            FROM orders o

@@ -63,7 +63,10 @@ import {
   CUSTOMER_MAP_PIN_REQUIRED,
   hasCustomerMapPin,
 } from '../../common/utils/customer-map-pin.util';
-import { resolveOrderServiceLocation } from '../../common/utils/order-service-address.util';
+import {
+  orderPinSql,
+  resolveOrderServiceLocation,
+} from '../../common/utils/order-service-address.util';
 import { pinMoved, staffPinSource } from '../../common/utils/pin-source.util';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
@@ -1144,8 +1147,8 @@ export class OrderSupportService {
     if (actives.length) {
       const target: { lat: number | null; lng: number | null }[] =
         await manager.query(
-          `SELECT COALESCE(o.service_location_lat, c.location_lat)::float AS lat,
-                COALESCE(o.service_location_lng, c.location_lng)::float AS lng
+          `SELECT ${orderPinSql('lat')}::float AS lat,
+                ${orderPinSql('lng')}::float AS lng
            FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
           WHERE o.company_id = $1 AND o.id = $2`,
           [companyId, orderId],

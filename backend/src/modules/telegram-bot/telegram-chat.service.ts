@@ -1,10 +1,18 @@
 import {
+  chatAuthors,
+  replySignature,
+} from '../../common/utils/staff-signature.util';
+import {
   mediaHeaders,
   mediaOfExtra,
   TG_FILE_MAX,
   type ChatMedia,
 } from './telegram-media-view';
-import { isKabinetChat } from '../customer-bot-ai/customer-bot-ai-rules';
+import {
+  detectReplyLang,
+  isKabinetChat,
+  KABINET_CHAT_PREFIX,
+} from '../customer-bot-ai/customer-bot-ai-rules';
 import { withoutPhotoNote } from '../customer-bot-ai/customer-photo-rules';
 import { withoutVoiceMark } from './telegram-media';
 import {
@@ -19,7 +27,7 @@ import { NotificationCategory } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
 import { Company } from '../../entities/company.entity';
-import type { Customer } from '../../entities/customer.entity';
+import { Customer } from '../../entities/customer.entity';
 import { CustomerOrderRequest } from '../../entities/customer-order-request.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity';
@@ -72,12 +80,46 @@ export class TelegramChatService {
     private readonly recipients: NotificationRecipientsService,
   ) {}
 
-  /** Chatdagi ochiq murojaat (eng yangisi). */
-  private openRequest(companyId: string, chatId: string) {
-    return this.requests.findOne({
+  /**
+   * Chatdagi ochiq murojaat (eng yangisi); chatda bo'lmasa — shu ODAMNIKI.
+   * Bitta odam brauzerdagi Kabinetda ham, Telegram'da ham yozadi, murojaatda
+   * esa bitta chat: faqat chat bo'yicha qidirilganda ikkinchi joydan kelgan
+   * xabar hech qaysi murojaatga tushmas, operator uni ko'rmasdi (2026-12-25).
+   */
+  private async openRequest(companyId: string, chatId: string) {
+    const own = await this.requests.findOne({
       where: { companyId, chatId, status: 'pending' },
       order: { createdAt: 'DESC' },
     });
+    if (own) return own;
+    const customerId = isKabinetChat(chatId)
+      ? chatId.slice(KABINET_CHAT_PREFIX.length)
+      : (
+          await this.requests.manager.findOne(Customer, {
+            where: { companyId, telegramChatId: chatId },
+            select: ['id'],
+          })
+        )?.id;
+    if (!customerId) return null;
+    const open = await this.requests.findOne({
+      where: { companyId, customerId, status: 'pending' },
+      order: { createdAt: 'DESC' },
+    });
+    // Operator javob yoza oladigan joy — haqiqiy Telegram chati; Kabinet
+    // kaliti faqat hech qanday chat bo'lmaganda qo'yiladi.
+    if (open && (!open.chatId || !isKabinetChat(chatId))) {
+      await this.requests.update({ id: open.id }, { chatId });
+      open.chatId = chatId;
+    }
+    return open;
+  }
+
+  /** Murojaatning butun yozishmasi: chati bo'yicha va boshqa chatdan biriktirilgani. */
+  private messagesOf(request: Pick<CustomerOrderRequest, 'id' | 'companyId' | 'chatId'>) {
+    return [
+      { companyId: request.companyId, chatId: request.chatId! },
+      { companyId: request.companyId, requestId: request.id },
+    ];
   }
 
   /**
@@ -438,7 +480,7 @@ export class TelegramChatService {
   async thread(id: string) {
     const request = await this.requestOf(id);
     const rows = await this.messages.find({
-      where: { companyId: request.companyId, chatId: request.chatId! },
+      where: this.messagesOf(request),
       order: { sentAt: 'ASC' },
       take: 300,
     });
@@ -459,6 +501,10 @@ export class TelegramChatService {
     // Brauzerdagi Kabinet suhbati — Telegram'ga yuborib bo'lmaydi, operator
     // qo'ng'iroq qiladi (`KabinetAiChatService`).
     const kabinet = isKabinetChat(request.chatId);
+    const authors = await chatAuthors(
+      this.requests.manager,
+      rows.map((m) => m.sentById),
+    );
     return {
       canReply:
         !kabinet &&
@@ -477,6 +523,7 @@ export class TelegramChatService {
         sentAt: m.sentAt.toISOString(),
         byAi: m.byAi,
         sentById: m.sentById,
+        sentBy: m.sentById ? (authors.get(m.sentById) ?? null) : null,
         media: publicMedia(m),
       })),
     };
@@ -490,12 +537,11 @@ export class TelegramChatService {
   async media(id: string, messageId: string) {
     const request = await this.requestOf(id);
     const row = await this.messages.findOne({
-      where: {
+      where: this.messagesOf(request).map((w) => ({
+        ...w,
         id: messageId,
-        companyId: request.companyId,
-        chatId: request.chatId!,
-        direction: 'in',
-      },
+        direction: 'in' as const,
+      })),
     });
     const media = mediaOfExtra(row?.extra ?? null);
     if (!media) throw new NotFoundException('Fayl topilmadi');
@@ -547,13 +593,35 @@ export class TelegramChatService {
         'Korxona boti ulanmagan — «Sozlamalar → Mijoz boti»',
       );
     }
+    // Mijoz kim yozayotganini bilsin; bazada esa operatorning o'z matni qoladi
+    // (AI xotirasi va tez javoblar imzosiz o'qiydi).
+    const lastIn = await this.messages.findOne({
+      where: { companyId: request.companyId, chatId: request.chatId!, direction: 'in' },
+      order: { sentAt: 'DESC' },
+      select: ['id', 'text'],
+    });
+    const signature = await replySignature(this.requests.manager, {
+      companyId: request.companyId,
+      userId,
+      lang: detectReplyLang(lastIn?.text ?? '') ?? 'uz-latn',
+    });
     const res = await fetch(
       `https://api.telegram.org/bot${company!.telegramBotToken!.trim()}/sendMessage`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // Oddiy matn — operator yozganini HTML deb o'qimasin.
-        body: JSON.stringify({ chat_id: request.chatId, text }),
+        // Oddiy matn — operator yozganini HTML deb o'qimasin; imzo — `entities` bilan qalin.
+        body: JSON.stringify({
+          chat_id: request.chatId,
+          text: signature ? `${signature}\n${text}` : text,
+          ...(signature
+            ? {
+                entities: [
+                  { type: 'bold', offset: 0, length: signature.length },
+                ],
+              }
+            : {}),
+        }),
       },
     ).catch(() => null);
     if (!res?.ok) {

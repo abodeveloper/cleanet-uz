@@ -1,3 +1,7 @@
+import {
+  orderPinSql,
+  resolveOrderServiceLocation,
+} from '../../common/utils/order-service-address.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -45,10 +49,8 @@ export class CustomerEtaService {
     if (!(await this.mayPromiseDirectEta(order, driverId, onSite))) {
       return null;
     }
-    const to = parseCustomerCoord(
-      order.serviceLocationLat ?? order.customer?.locationLat,
-      order.serviceLocationLng ?? order.customer?.locationLng,
-    );
+    const place = resolveOrderServiceLocation(order, order.customer);
+    const to = parseCustomerCoord(place.locationLat, place.locationLng);
     if (!to) return null;
     const from = await this.driverFix(order.companyId, driverId);
     if (!from) return null;
@@ -76,8 +78,8 @@ export class CustomerEtaService {
       lng: string | null;
     }> = await this.db.query(
       `SELECT o.id, o.delivery_stop_rank,
-              COALESCE(o.service_location_lat, c.location_lat) AS lat,
-              COALESCE(o.service_location_lng, c.location_lng) AS lng
+              ${orderPinSql('lat')} AS lat,
+              ${orderPinSql('lng')} AS lng
          FROM orders o
          JOIN customers c ON c.id = o.customer_id
         WHERE o.company_id = $1

@@ -12,10 +12,12 @@ import {
   ShoppingBag,
   Sparkles,
   Star,
+  TicketPercent,
   Truck,
   Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { RequestPromo } from '@/components/order-requests/RequestPromo';
 import { LeadAvatar } from '@/components/order-requests/LeadAvatar';
 import { areaKmText } from '@/modules/customers/service-area';
 import { businessDayKey } from '@/lib/format-date';
@@ -317,7 +319,7 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
       ? request.preferredWhen
       : null;
   const byPhone = ['call', 'missed_call', 'outreach'].includes(request.source);
-  const any = !!request.fulfillmentMode || request.services.length > 0 || !!when || !!address;
+  const any = !!request.fulfillmentMode || request.services.length > 0 || !!when || !!address || !!request.promoCode;
   return (
     <FactCard title={t(`${K}.want.title`)}>
       {any ? (
@@ -347,6 +349,11 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
                   {t('orderRequests.outsideArea', { km: areaKmText(request.outsideAreaKm) })}
                 </span>
               ) : null}
+            </FactRow>
+          ) : null}
+          {request.promoCode ? (
+            <FactRow icon={TicketPercent} label={t('orderRequests.promo.label')}>
+              <RequestPromo request={request} />
             </FactRow>
           ) : null}
         </div>

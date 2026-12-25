@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Lock, PhoneCall, PhoneMissed, Sparkles, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
+import { ChatAuthorLine } from '@/components/order-requests/ChatAuthorLine';
 import { ChatMedia } from '@/components/order-requests/ChatMedia';
 import { ChatComposer } from '@/components/order-requests/ChatComposer';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,13 @@ type Entry =
   | { kind: 'opened'; at: string }
   | { kind: 'missed'; at: string; count: number }
   | { kind: 'in'; at: string; text: string; media?: { id: string; view: ChatMediaView } }
-  | { kind: 'out'; at: string; text: string; ai: boolean }
+  | {
+      kind: 'out';
+      at: string;
+      text: string;
+      ai: boolean;
+      by?: { fullName: string; avatarUrl: string | null } | null;
+    }
   | { kind: 'aiFailed'; at: string }
   | { kind: 'attempt'; at: string; by: string | null; result: 'no_answer' | 'callback' | 'call_in' }
   | { kind: 'note'; at: string; text: string; by: string | null };
@@ -85,7 +92,7 @@ export function RequestTimelinePanel({
               text: m.text,
               media: m.media ? { id: m.id, view: m.media } : undefined,
             }
-          : { kind: 'out', at: m.sentAt, text: m.text, ai: m.byAi },
+          : { kind: 'out', at: m.sentAt, text: m.text, ai: m.byAi, by: m.sentBy },
     ),
     ...(oldChat ?? []).flatMap((m): Entry[] => [
       { kind: 'in', at: m.at, text: m.question },
@@ -193,7 +200,7 @@ export function RequestTimelinePanel({
                   {e.text}
                 </Bubble>
               ) : e.kind === 'out' ? (
-                <Bubble side={e.ai ? 'ai' : 'operator'} time={time}>
+                <Bubble side={e.ai ? 'ai' : 'operator'} time={time} author={e.ai ? null : e.by}>
                   {e.text}
                 </Bubble>
               ) : e.kind === 'opened' && request.source === 'telegram' ? (
@@ -288,11 +295,13 @@ function Bubble({
   side,
   time,
   media,
+  author,
   children,
 }: {
   side: 'in' | 'ai' | 'operator';
   time: string;
   media?: React.ReactNode;
+  author?: { fullName: string; avatarUrl: string | null } | null;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -308,6 +317,7 @@ function Bubble({
       )}
     >
       {media}
+      <ChatAuthorLine author={author} />
       <p className="whitespace-pre-wrap break-words">{children}</p>
       <p
         className={cn(

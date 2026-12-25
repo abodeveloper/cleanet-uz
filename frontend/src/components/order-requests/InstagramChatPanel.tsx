@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ChatAuthorLine } from "@/components/order-requests/ChatAuthorLine";
 import { ChatComposer } from "@/components/order-requests/ChatComposer";
 import { useFormatDate, useTranslation } from "@/i18n";
 import { businessDayKey, formatTimeOfDay } from "@/lib/format-date";
@@ -274,6 +275,12 @@ export function InstagramChatPanel({
                           : "justify-self-end rounded-br-sm bg-primary text-primary-foreground",
                     )}
                   >
+                    {inbound || m.byAi ? null : (
+                      <ChatAuthorLine
+                        author={m.sentBy}
+                        fallback={t("orderRequests.instagram.fromApp")}
+                      />
+                    )}
                     {m.text ? (
                       <p className="whitespace-pre-wrap break-words">
                         {m.text}

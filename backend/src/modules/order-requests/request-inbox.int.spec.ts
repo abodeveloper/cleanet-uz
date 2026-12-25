@@ -1020,3 +1020,189 @@ describe('bitta odam — bitta murojaat (birlashtirish)', () => {
     );
   });
 });
+
+describe('bitta odam — ikki joydan yozadi', () => {
+  const chat = () =>
+    new TelegramChatService(
+      ds.getRepository(TelegramChatMessage),
+      repo(),
+      ds.getRepository(Company),
+      ds.getRepository(NotificationReminder),
+      { requireCompanyId: () => COMPANY } as never,
+      new CustomerBotRequestService(
+        ds,
+        repo(),
+        { deliver: jest.fn() } as never,
+        {
+          byRole: jest.fn().mockResolvedValue([]),
+          byRoles: jest.fn().mockResolvedValue([]),
+        } as never,
+        new PromotionsService(),
+        { record: jest.fn() } as never,
+      ),
+      { deliver: jest.fn() } as never,
+      {
+        byRole: jest.fn().mockResolvedValue([op.id]),
+        byRoles: jest.fn().mockResolvedValue([]),
+      } as never,
+    );
+
+  let n = 0;
+  const person = (p: Partial<Customer> = {}) =>
+    ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Dilnoza',
+        phoneNumber: `+99890111${8100 + ++n}`,
+        ...p,
+      }),
+    );
+
+  it('brauzerdagi Kabinet suhbati ochiq, Telegramdan yozdi — xabar yo‘qolmaydi', async () => {
+    const c = await person({ telegramChatId: 'tg-1' });
+    const lead = await make({
+      source: 'bot_chat',
+      chatId: `kabinet:${c.id}`,
+      customerId: c.id,
+    });
+    await tg(`kabinet:${c.id}`, 'in', 30, { requestId: lead.id, text: 'Kabinetdan' });
+    const res = await chat().inbound({
+      companyId: COMPANY,
+      chatId: 'tg-1',
+      text: 'Telegramdan',
+      customer: c,
+    });
+    expect(res.requestId).toBe(lead.id);
+    // Operator endi Telegram'ga javob yoza oladi, ikkala yozishma ko'rinadi.
+    const row = await repo().findOneByOrFail({ id: lead.id });
+    expect(row.chatId).toBe('tg-1');
+    const thread = await chat().thread(lead.id);
+    expect(thread.messages.map((m) => m.text)).toEqual(['Kabinetdan', 'Telegramdan']);
+    // Keyin yana Kabinetdan yozsa ham — o'sha murojaat, chat almashmaydi.
+    const back = await chat().inbound({
+      companyId: COMPANY,
+      chatId: `kabinet:${c.id}`,
+      text: 'Yana Kabinetdan',
+      customer: c,
+    });
+    expect(back.requestId).toBe(lead.id);
+    expect((await repo().findOneByOrFail({ id: lead.id })).chatId).toBe('tg-1');
+  });
+
+  it('telefon murojaati ochiq, Telegramdan yozdi — «Javob kutmoqda» da ko‘rinadi', async () => {
+    const c = await person({ telegramChatId: 'tg-2' });
+    const lead = await make({
+      source: 'call',
+      customerId: c.id,
+      ownerId: op.id,
+      firstContactAt: minutesAgo(60),
+    });
+    expect(ids(await list('waiting'))).toEqual([]);
+    const res = await chat().inbound({
+      companyId: COMPANY,
+      chatId: 'tg-2',
+      text: 'Qachon kelasizlar?',
+      customer: c,
+    });
+    // Suhbatni odam olgan — AI aralashmaydi.
+    expect(res).toEqual({ requestId: lead.id, operatorHandles: true });
+    expect(ids(await list('waiting'))).toEqual([lead.id]);
+  });
+
+  it('begona chat hech kimning murojaatiga tushmaydi', async () => {
+    const c = await person();
+    await make({ source: 'call', customerId: c.id });
+    const res = await chat().inbound({
+      companyId: COMPANY,
+      chatId: 'tg-begona',
+      text: 'Salom',
+      customer: null,
+    });
+    expect(res.requestId).toBeNull();
+  });
+
+  it('operator javobi — ismi bilan; mijozga imzo ketadi, bazada o‘z matni', async () => {
+    const lead = await make({ source: 'bot_chat', chatId: 'tg-3' });
+    await tg('tg-3', 'in', 5, { requestId: lead.id, text: 'Gilam yuvasizlarmi?' });
+    await ds.getRepository(Company).update(
+      { id: COMPANY },
+      { telegramBotToken: '1:x', telegramBotUsername: 'sinov_bot' },
+    );
+    const sent = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue({ ok: true } as Response);
+    try {
+      const thread = await chat().reply(lead.id, 'Ha, yuvamiz', op.id);
+      const body = JSON.parse(sent.mock.calls[0][1]!.body as string);
+      expect(body.text).toBe('Operator Ali, operator:\nHa, yuvamiz');
+      expect(body.entities[0]).toEqual({ type: 'bold', offset: 0, length: 23 });
+      const last = thread.messages[thread.messages.length - 1];
+      expect(last.text).toBe('Ha, yuvamiz');
+      expect(last.sentBy).toMatchObject({ id: op.id, fullName: 'Operator Ali' });
+      // Ro'yxatda ham kim yozgani — hamkasbining javobi «Siz» bo'lib chiqmasin.
+      const inRow = (await list('working')).items.find((i) => i.id === lead.id);
+      expect(inRow?.inbox.lastMessage?.by).toEqual({
+        id: op.id,
+        fullName: 'Operator Ali',
+      });
+
+      await ds.getRepository(Company).update(
+        { id: COMPANY },
+        { customerBotSettings: { ai: { enabled: true }, staffName: false } as never },
+      );
+      await chat().reply(lead.id, 'Yana', op.id);
+      expect(JSON.parse(sent.mock.calls[1][1]!.body as string)).toEqual({
+        chat_id: 'tg-3',
+        text: 'Yana',
+      });
+    } finally {
+      sent.mockRestore();
+      await ds.getRepository(Company).update(
+        { id: COMPANY },
+        {
+          telegramBotToken: null,
+          telegramBotUsername: null,
+          customerBotSettings: { ai: { enabled: true } } as never,
+        },
+      );
+    }
+  });
+
+  it('so‘rovdagi boshqa manzil kartani buzmaydi, so‘rovda qoladi', async () => {
+    const c = await person({
+      address: 'Sergeli 7, 45-uy',
+      locationLat: '41.2205000',
+      locationLng: '69.2230000',
+    });
+    const bot = new CustomerBotRequestService(
+      ds,
+      repo(),
+      { deliver: jest.fn() } as never,
+      {
+        forLead: jest.fn().mockResolvedValue({ doers: [], watchers: [] }),
+      } as never,
+      new PromotionsService(),
+      { record: jest.fn() } as never,
+    );
+    const res = await bot.submit({
+      companyId: COMPANY,
+      chatId: null,
+      customerId: c.id,
+      phone: c.phoneNumber,
+      fullName: c.fullName,
+      telegramUsername: null,
+      fulfillmentMode: null,
+      services: [],
+      location: { lat: 41.365, lng: 69.289 },
+      addressText: 'Yunusobod 4, 12-uy',
+      when: 'tomorrow',
+      comment: null,
+      via: 'app',
+    });
+    expect(res.ok).toBe(true);
+    const card = await ds.getRepository(Customer).findOneByOrFail({ id: c.id });
+    expect([card.address, Number(card.locationLat)]).toEqual(['Sergeli 7, 45-uy', 41.2205]);
+    const row = await repo().findOneByOrFail({ customerId: c.id });
+    expect([row.addressText, Number(row.locationLat)]).toEqual(['Yunusobod 4, 12-uy', 41.365]);
+  });
+});

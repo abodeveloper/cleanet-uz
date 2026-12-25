@@ -1566,6 +1566,7 @@ export const en: TranslationSchema = {
     },
   },
   orderRequests: {
+    promo: { label: 'Promo code', works: 'Valid: {{reward}}. It is applied when the order opens' },
     fromAnnouncement: "Announcement: {{title}}",
     fromArticle: "Article: {{title}}",
     assign: {
@@ -2005,6 +2006,7 @@ export const en: TranslationSchema = {
       phoneSave: 'Save',
       phoneSaved: 'Number saved — the person was added to customers',
       aiLabel: "AI",
+      fromApp: "Written from the Instagram app",
       sent: "Sent",
       aiIssue: {
         limit: "The AI didn't reply: daily limit reached — please reply to the customer.",
@@ -2207,7 +2209,7 @@ export const en: TranslationSchema = {
     },
     fromRequest: 'Opened from a bot request',
     reference: {
-      title: 'Bot request, {{date}}',
+      title: 'Request: {{source}}, {{date}}',
       addToNotes: 'Add to notes',
       added: 'Added to notes',
       hint: 'For reference only — not saved to the order.',
@@ -8500,7 +8502,7 @@ export const en: TranslationSchema = {
   operatorCall: {
     promoSms: 'Customer agrees to promo SMS',
     promoSmsHint: 'Ask the customer: «May we send you SMS about discounts and promos?» If not, untick it.',
-    addr: { textLabel: 'Address text — the driver reads it', textHint: 'Only the text changes — the map point stays. To move the place, use “Change on map”.', home: 'Home', work: 'Work', other: 'Address', savedHint: 'saved by the customer in the cabinet', changeOnMap: 'Change on map', pickOnMap: 'Mark on map', editText: 'Edit text', typeText: 'Type address', noText: 'No address text', noPin: 'No point on the map', approx: 'Approximate point — the driver marks the exact spot', exact: 'Exact spot', emptyHint: 'No address yet — mark it on the map or type it. The driver marks the exact spot at the customer’s door.', entrance: 'Entrance', floor: 'Floor', apartment: 'Apartment', landmark: 'Landmark', landmarkPlaceholder: 'E.g. green gate', rest: 'Other note', driverSees: 'Driver sees:', overrideHint: 'Saved for this order only — the customer’s main address stays the same.' },
+    addr: { requestPoint: 'The point the customer marked on the map', textLabel: 'Address text — the driver reads it', textHint: 'Only the text changes — the map point stays. To move the place, use “Change on map”.', home: 'Home', work: 'Work', other: 'Address', savedHint: 'saved by the customer in the cabinet', changeOnMap: 'Change on map', pickOnMap: 'Mark on map', editText: 'Edit text', typeText: 'Type address', noText: 'No address text', noPin: 'No point on the map', approx: 'Approximate point — the driver marks the exact spot', exact: 'Exact spot', emptyHint: 'No address yet — mark it on the map or type it. The driver marks the exact spot at the customer’s door.', entrance: 'Entrance', floor: 'Floor', apartment: 'Apartment', landmark: 'Landmark', landmarkPlaceholder: 'E.g. green gate', rest: 'Other note', driverSees: 'Driver sees:', overrideHint: 'Saved for this order only — the customer’s main address stays the same.' },
     mapPick: { clear: 'Clear', search: 'Street, neighbourhood or place', pinLabel: 'Customer is here', myLocation: 'My location', selected: 'Selected place', resolving: 'Finding the address…', unnamed: 'Unnamed place', hint: 'Move the map — the point stays in the centre and the address updates itself.', confirm: 'Use this address' },
     title: 'Customer contact',
     description: 'Open an order or schedule a callback — whatever channel the customer used',
@@ -9193,6 +9195,7 @@ export const en: TranslationSchema = {
       referral_reward: "Referral reward",
     },
     changeFields: {
+      promoRejected: 'Promo code not applied',
       expectedItems: 'Estimated items',
       dryReadyAt: 'Likely dry',
       dryingMinutes: 'Drying time',
@@ -15762,6 +15765,8 @@ export const en: TranslationSchema = {
           },
           orderingHint: 'The request goes to “Requests”, an operator calls and opens the order.',
           ratingHint: 'For a rating of 3 or lower the bot asks why and tells the owner.',
+          staffName: 'Show the staff name in replies',
+          staffNameHint: 'On Telegram and Instagram the customer sees the line “Dilnoza Yusupova, operator:”.',
           hoursHint: 'Shown under “Contacts” in the bot. At other times the bot says an operator will call during working hours.',
         },
         schedule: {

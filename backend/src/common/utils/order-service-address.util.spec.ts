@@ -1,5 +1,6 @@
 import {
   buildOrderServiceAddressSnapshot,
+  cardPlaceFromRequest,
   hasOrderServiceAddress,
   resolveOrderServiceLocation,
   shouldStoreAsOrderServiceAddress,
@@ -46,20 +47,37 @@ describe('order-service-address', () => {
     ).toBe(true);
   });
 
-  it('buyurtmada matn bor, pin yo‘q — mijoz pinini oladi', () => {
+  it('matn kartadagi bilan bir xil, pin yo‘q — karta pini va tafsiloti', () => {
     const r = resolveOrderServiceLocation(
       {
-        serviceAddress: 'Ishxona',
-        serviceAddressDetails: null,
+        serviceAddress: ' chilonzor  5 ',
         serviceLocationLat: null,
         serviceLocationLng: null,
       },
       customer,
     );
     expect(r.isOverride).toBe(true);
-    expect(r.address).toBe('Ishxona');
     expect(r.locationLat).toBe('41.3');
-    expect(r.locationLng).toBe('69.2');
+    expect(r.addressDetails).toBe('2-qavat');
+  });
+
+  it('BOSHQA manzil, pin yo‘q — kartadagi joy yopishmaydi', () => {
+    const r = resolveOrderServiceLocation(
+      {
+        serviceAddress: 'Ishxona',
+        serviceLocationLat: null,
+        serviceLocationLng: null,
+      },
+      customer,
+    );
+    expect(r).toMatchObject({
+      address: 'Ishxona',
+      addressDetails: null,
+      locationLat: null,
+      locationLng: null,
+      pinSource: null,
+      isOverride: true,
+    });
   });
 
   it('profil bo‘sh — birinchi to‘ldirish kartaga', () => {
@@ -103,5 +121,56 @@ describe('order-service-address', () => {
     expect(snap.serviceAddress).toBe('Yangi manzil');
     expect(snap.serviceAddressDetails).toBe('2-qavat');
     expect(snap.serviceLocationLat).toBe('41.5');
+  });
+
+  it('snapshot: nuqtasiz yangi manzilga kartadagi nuqta ko‘chmaydi, matn tuzatilsa qoladi', () => {
+    const patch = { address: 'Yunusobod 12' };
+    expect(
+      buildOrderServiceAddressSnapshot(customer, patch, { hasPin: false }),
+    ).toMatchObject({ serviceLocationLat: null, servicePinSource: null });
+    expect(
+      buildOrderServiceAddressSnapshot(customer, patch, { hasPin: true })
+        .serviceLocationLat,
+    ).toBe('41.3');
+  });
+
+  describe('so‘rovdagi joy kartaga', () => {
+    const here = { lat: 41.4, lng: 69.3 };
+    const empty = { address: null, locationLat: null, locationLng: null };
+    it('boshqa manzil — kartaga tegilmaydi (matn ham, nuqta ham)', () => {
+      expect(
+        cardPlaceFromRequest(customer, {
+          addressText: 'Yunusobod 12',
+          location: here,
+        }),
+      ).toBeNull();
+      expect(
+        cardPlaceFromRequest(customer, { addressText: null, location: here }),
+      ).toBeNull();
+    });
+    it('o‘sha manzil — nuqtasi aniqlashadi', () => {
+      expect(
+        cardPlaceFromRequest(customer, {
+          addressText: 'Chilonzor 5 · 2-qavat',
+          location: here,
+        }),
+      ).toEqual({ location: here });
+    });
+    it('bo‘sh karta — ikkalasi birga; nuqtasi bor matnsiz karta — faqat birga', () => {
+      expect(
+        cardPlaceFromRequest(empty, { addressText: 'Yangi', location: here }),
+      ).toEqual({ address: 'Yangi', location: here });
+      const pinOnly = {
+        address: null,
+        locationLat: '41.3',
+        locationLng: '69.2',
+      };
+      expect(
+        cardPlaceFromRequest(pinOnly, { addressText: 'Yangi', location: null }),
+      ).toBeNull();
+      expect(
+        cardPlaceFromRequest(pinOnly, { addressText: 'Yangi', location: here }),
+      ).toEqual({ address: 'Yangi', location: here });
+    });
   });
 });
