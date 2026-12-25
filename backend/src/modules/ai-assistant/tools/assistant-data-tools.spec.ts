@@ -72,7 +72,11 @@ describe('AssistantDataToolsService', () => {
   const timings = { resolveAll: jest.fn() };
   const fieldRules = { resolveAll: jest.fn() };
   const payroll2 = { getAccounts: jest.fn() };
-  const companyRepo = { findOne: jest.fn() };
+  const paymentRows = jest.fn().mockResolvedValue([]);
+  const companyRepo = {
+    findOne: jest.fn(),
+    manager: { query: paymentRows },
+  };
   const userRepo = { createQueryBuilder: jest.fn() };
   const explore = new AssistantExploreToolsService(
     orderQuery as never,
@@ -713,6 +717,22 @@ describe('AssistantDataToolsService', () => {
         data: [order(12), order(9)],
         meta: { total: 5 },
       });
+      paymentRows.mockResolvedValueOnce([
+        {
+          at: new Date('2026-12-25T06:23:00Z'),
+          amount: '150000.00',
+          method: 'cash',
+          status: 'completed',
+          order_number: 13,
+        },
+        {
+          at: new Date('2026-12-20T06:00:00Z'),
+          amount: '90000.00',
+          method: 'click',
+          status: 'rejected',
+          order_number: 9,
+        },
+      ]);
       const [r] = await service.executeEach(adminUser, [
         { name: 'customer_history', params: { customerSearch: 'Sardor' } },
       ]);
@@ -724,6 +744,9 @@ describe('AssistantDataToolsService', () => {
       expect(r.summary).toContain('Qarzi: 40 000');
       expect(r.summary).toContain('o‘rtacha 4.5');
       expect(r.summary).toContain('jami 5 ta');
+      expect(r.summary).toMatch(/150 000.*naqd, № 13$/m);
+      // Rad etilgan to'lov «to'langan» deb o'qilmasin.
+      expect(r.summary).toMatch(/90 000.*RAD ETGAN/);
     });
 
     it('order_timeline: eng eskisidan, kim va nima', async () => {

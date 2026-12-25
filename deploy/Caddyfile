@@ -26,6 +26,19 @@
 	# saqlab, deploy'dan keyin ham eski versiyani ko'rsatardi. /assets/*
 	# fayl nomida xesh bor — ular abadiy keshlanadi.
 	handle {
+		# Himoya sarlavhalari (2026-12-25). `frame-ancestors`: begona sayt ilovani
+		# o'z sahifasi ichida ko'rsatib, xodimga aldab tugma bostira olmaydi.
+		# Kabinet (/tg, /c) Telegram Web'da iframe ichida ochiladi — faqat unga ochiq.
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "strict-origin-when-cross-origin"
+		}
+		@kabinet path /tg/* /c/*
+		header @kabinet Content-Security-Policy "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org; object-src 'none'; base-uri 'self'"
+		@staff not path /tg/* /c/*
+		header @staff Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+
 		@hashed path /assets/*
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
 		@page not path /assets/* /uploads/*
