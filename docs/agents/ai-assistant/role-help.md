@@ -135,3 +135,11 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - A driver or on-site washer asking «pul olishim kerakmi», «kimdan qancha pul olaman» gets the unpaid sums of their own deliveries
   and visits from the database (`isCollectAsk`): the model once said «shart emas» about an unpaid 204 000. «Qachon pul olaman»
   is about pay and stays with the model.
+
+## Dialect and spoken spelling (2026-12-25)
+- The model understands dialect; the model-free rules do not: «ertan soat uchda eslat» made a card for TODAY. `plainUzbek`
+  (`common/utils/uz-dialect.util.ts`) turns common dialect words and verb forms into the literary form before the staff rules
+  (message and history), and before the day/order rules of the customer AI. Add a word from a real failure, not from a dictionary,
+  and only when it has no second meaning («kesin», «gal» are deliberately narrow or absent).
+- The customer model gets the literary form as a note next to the original text; the stored message and the operator's comment
+  keep the customer's own words.

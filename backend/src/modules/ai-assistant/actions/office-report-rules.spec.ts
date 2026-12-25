@@ -1,3 +1,4 @@
+import { plainUzbek } from '../../../common/utils/uz-dialect.util';
 import { UserRole } from '../../../common/enums';
 import {
   actionsForRole,
@@ -152,4 +153,15 @@ describe('taklif tugmalari rolga mos', () => {
     expect(admin).toContain('№ 10 ni ertaga soat 15 ga ko‘chir');
     expect(admin).not.toContain('Mashinamdagi № 8 ni tsexga topshirdim');
   });
+});
+
+describe('sheva: muammo baribir idoraga yetadi', () => {
+  it.each([
+    ['moshin buzulib qoldi, yolda qoldim', 'vehicle'],
+    ['shampun qomadi', 'equipment'],
+    ['klient uyida yogakan nima qivoray', 'customer_absent'],
+    ['ertan chiqomiman ishga, mazam yoq', 'absence'],
+  ])('%s', (said, topic) =>
+    expect(parseOfficeReport(plainUzbek(said))?.topic).toBe(topic),
+  );
 });

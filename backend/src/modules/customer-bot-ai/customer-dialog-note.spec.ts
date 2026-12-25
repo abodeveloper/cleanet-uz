@@ -25,6 +25,19 @@ describe('suhbat eslatmalari', () => {
       dialogNote('qancha', [user('🖼 Rasmda: «3x4 yozuvli gilam»')]),
     ).toBeNull();
   });
+  it('shevada yozsa — adabiy shakli qo‘shib beriladi', () => {
+    expect(dialogNote('gilamni opkeb berila endi', [])).toMatch(
+      /olib kelib beringlar endi/,
+    );
+    expect(dialogNote('gilamni olib kelib bering', [])).toBeNull();
+    const customer = { openOrders: [{ orderNumber: 4 }] } as never;
+    expect(dialogNote('qachon opkelasila', [], { customer })).toMatch(
+      /yetkazishni/,
+    );
+    expect(dialogNote('kelib opketila', [], { customer })).not.toMatch(
+      /yetkazishni/,
+    );
+  });
   it('narxga e’tiroz faqat TAKRORLANGANDA eslatiladi', () => {
     expect(dialogNote('juda qimmat', [user('narxi qancha')])).toBeNull();
     expect(
@@ -125,6 +138,7 @@ describe('bor buyurtmaga kelish vaqtini surish', () => {
   it.each([
     'hozir kelmang uyda yo‘qman ertaga keling',
     'ertaga keling',
+    'hozir kelmang, ertan galing',
     'меня нет дома, приезжайте завтра',
   ])('yangi buyurtma emas: %s', (said) => {
     expect(movesOpenVisit(said, said, facts)).toBe(true);
