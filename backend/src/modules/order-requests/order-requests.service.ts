@@ -1,4 +1,10 @@
 import {
+  joinKnownPeople,
+  joinPersonLeads,
+  mergeLeads,
+  replyChatId,
+} from './lead-merge';
+import {
   BadRequestException,
   Injectable,
   Logger,
@@ -123,6 +129,7 @@ import {
   INBOX_VIEWS,
   inboxScopeWhere,
   type InboxScope,
+  channelWaitingSql,
   inboxAiActiveSql,
   inboxViewWhere,
   inboxWaitingSql,
@@ -443,10 +450,28 @@ export class OrderRequestsService {
       // (`inboxViewWhere`). Tanlangan murojaat joriy tabda bo'lmasa ekran shuni
       // aytadi (bo'sh ro'yxat yonida ochiq yozishma chalkashtirardi).
       inboxView: await this.inboxViewOf(companyId, r.id),
+      channelWaiting: await this.channelWaitingOf(r),
       // «Kim bu?» — murojaat kartasining o'ng ustuni (2026-11-20): bosqich,
       // oxirgi buyurtma, qarz, qayerdan kelgani va bahosi bir joyda.
       profile: r.customer ? await this.customerProfile(companyId, r.customer) : null,
     };
+  }
+
+  /** Ikki kanalli ochiq murojaatda javob kutayotgan kanallar. */
+  private async channelWaitingOf(
+    r: CustomerOrderRequest,
+  ): Promise<{ telegram: Date | null; instagram: Date | null } | null> {
+    if (r.status !== 'pending' || !r.instagramSenderId || !replyChatId(r)) {
+      return null;
+    }
+    const [row]: { telegram: Date | null; instagram: Date | null }[] =
+      await this.repo.query(
+        `SELECT ${channelWaitingSql('telegram')} AS telegram,
+                ${channelWaitingSql('instagram')} AS instagram
+           FROM customer_order_requests r WHERE r.id = $1`,
+        [r.id],
+      );
+    return row ?? null;
   }
 
   private async inboxViewOf(companyId: string, id: string): Promise<InboxView | null> {
@@ -1240,122 +1265,9 @@ export class OrderRequestsService {
    */
   async merge(id: string, otherId: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    if (id === otherId) throw new BadRequestException('Bir xil murojaat');
-    await this.repo.manager.transaction(async (m) => {
-      const rows: CustomerOrderRequest[] = await m
-        .getRepository(CustomerOrderRequest)
-        .createQueryBuilder('r')
-        .setLock('pessimistic_write')
-        .where('r.company_id = :companyId AND r.id IN (:...ids)', {
-          companyId,
-          ids: [id, otherId],
-        })
-        .orderBy('r.id')
-        .getMany();
-      const target = rows.find((r) => r.id === id);
-      const other = rows.find((r) => r.id === otherId);
-      if (!target || !other) throw new NotFoundException("So'rov topilmadi");
-      if (target.status !== 'pending' || other.status !== 'pending')
-        throw this.notOpen();
-      if (!target.customerId || target.customerId !== other.customerId) {
-        throw new BadRequestException(
-          'Faqat bitta odamning murojaatlari birlashtiriladi',
-        );
-      }
-      if (target.chatId && other.chatId && target.chatId !== other.chatId) {
-        throw new BadRequestException(
-          'Ikkalasi ikki xil Telegram akkauntdan — birlashtirib bo‘lmaydi',
-        );
-      }
-      if (
-        target.instagramSenderId &&
-        other.instagramSenderId &&
-        target.instagramSenderId !== other.instagramSenderId
-      ) {
-        throw new BadRequestException(
-          'Ikkalasi ikki xil Instagram akkauntdan — birlashtirib bo‘lmaydi',
-        );
-      }
-      await m.query(
-        `UPDATE customer_order_requests t SET
-            chat_id = COALESCE(t.chat_id, o.chat_id),
-            instagram_account_id = CASE WHEN t.instagram_sender_id IS NULL
-              THEN o.instagram_account_id ELSE t.instagram_account_id END,
-            instagram_sender_id = COALESCE(t.instagram_sender_id, o.instagram_sender_id),
-            instagram_username = COALESCE(t.instagram_username, o.instagram_username),
-            instagram_profile_pic = COALESCE(t.instagram_profile_pic, o.instagram_profile_pic),
-            instagram_profile_at = COALESCE(t.instagram_profile_at, o.instagram_profile_at),
-            owner_at = CASE WHEN t.owner_id IS NULL THEN o.owner_at ELSE t.owner_at END,
-            owner_id = COALESCE(t.owner_id, o.owner_id),
-            services = CASE WHEN jsonb_array_length(COALESCE(t.services, '[]'::jsonb)) = 0
-              THEN o.services ELSE t.services END,
-            fulfillment_mode = COALESCE(t.fulfillment_mode, o.fulfillment_mode),
-            order_type = CASE
-              WHEN COALESCE(t.fulfillment_mode, o.fulfillment_mode) = 'workshop'
-              THEN COALESCE(t.order_type, o.order_type) END,
-            via = COALESCE(t.via, o.via),
-            submitted_at = COALESCE(t.submitted_at, o.submitted_at),
-            location_lng = CASE WHEN t.location_lat IS NULL THEN o.location_lng ELSE t.location_lng END,
-            location_lat = COALESCE(t.location_lat, o.location_lat),
-            address_text = COALESCE(t.address_text, o.address_text),
-            comment = COALESCE(t.comment, o.comment),
-            preferred_when = CASE WHEN t.preferred_when = 'agree'
-              THEN o.preferred_when ELSE t.preferred_when END,
-            callback_at = COALESCE(t.callback_at, o.callback_at),
-            defer_reason = COALESCE(t.defer_reason, o.defer_reason),
-            campaign_id = COALESCE(t.campaign_id, o.campaign_id),
-            missed_calls = t.missed_calls + o.missed_calls,
-            last_missed_call_at = GREATEST(t.last_missed_call_at, o.last_missed_call_at),
-            attempts = t.attempts + o.attempts,
-            attempt_log = COALESCE(t.attempt_log, '[]'::jsonb) || COALESCE(o.attempt_log, '[]'::jsonb),
-            first_contact_by_id = CASE
-              WHEN t.first_contact_at IS NULL THEN o.first_contact_by_id
-              WHEN o.first_contact_at IS NOT NULL AND o.first_contact_at < t.first_contact_at
-                THEN o.first_contact_by_id
-              ELSE t.first_contact_by_id END,
-            first_contact_at = LEAST(t.first_contact_at, o.first_contact_at),
-            ai_handoff_reason = COALESCE(t.ai_handoff_reason, o.ai_handoff_reason),
-            ai_handoff_at = COALESCE(t.ai_handoff_at, o.ai_handoff_at),
-            ai_paused_at = COALESCE(t.ai_paused_at, o.ai_paused_at),
-            customer_match_check = t.customer_match_check OR o.customer_match_check,
-            created_at = LEAST(t.created_at, o.created_at),
-            updated_at = now()
-          FROM customer_order_requests o
-         WHERE t.id = $1 AND o.id = $2`,
-        [id, otherId],
-      );
-      for (const [table, column] of [
-        ['instagram_messages', 'request_id'],
-        ['telegram_chat_messages', 'request_id'],
-        ['order_request_notes', 'request_id'],
-        ['assistant_reminders', 'request_id'],
-        ['telephony_calls', 'order_request_id'],
-      ] as const) {
-        await m.query(
-          `UPDATE ${table} SET ${column} = $1 WHERE ${column} = $2`,
-          [id, otherId],
-        );
-      }
-      await m.query(
-        `UPDATE customer_order_requests
-            SET status = 'merged', merged_into_id = $1, handled_by_id = $3,
-                handled_at = now(), calling_by_id = NULL, calling_at = NULL,
-                updated_at = now()
-          WHERE id = $2`,
-        [id, otherId, user.userId],
-      );
-      // Ichki izoh — qaysi kanal qo'shilgani tarixda ko'rinsin.
-      await m.query(
-        `INSERT INTO order_request_notes (company_id, request_id, author_id, text)
-         VALUES ($1, $2, $3, $4)`,
-        [
-          companyId,
-          id,
-          user.userId,
-          `Shu odamning ${MERGE_SOURCE_LABEL[other.source] ?? 'boshqa'} murojaati shu yerga qo‘shildi`,
-        ],
-      );
-    });
+    await this.repo.manager.transaction((m) =>
+      mergeLeads(m, { companyId, id, otherId, userId: user.userId }),
+    );
     return this.findOne(id);
   }
 
@@ -1378,10 +1290,68 @@ export class OrderRequestsService {
       const companies: { id: string }[] = await this.repo.query(
         `SELECT id FROM companies WHERE is_active = true AND lead_auto_assign = true`,
       );
+      // Avval qaytgan mijoz o'z operatoriga, qolgani yuklama bo'yicha.
+      await this.returnToPreviousOwner();
       for (const c of companies) await this.autoAssign(c.id);
     } catch (err) {
       this.logger.error('Murojaatlarni taqsimlab bo‘lmadi', err as Error);
     }
+  }
+
+  /** Bir odamning ochiq murojaatlari bittaga (`joinKnownPeople`). */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async joinPeopleTick(): Promise<void> {
+    try {
+      await joinKnownPeople(this.repo.manager);
+    } catch (err) {
+      this.logger.error('Murojaatlarni birlashtirib bo‘lmadi', err as Error);
+    }
+  }
+
+  /**
+   * Yopilgan murojaatdan keyin YANA yozgan mijoz — oldin gaplashgan
+   * operatoriga (`PREVIOUS_OWNER_DAYS` kun ichida), agar u hozir ishda bo'lsa.
+   * Avtomatik taqsimlash sozlamasiga bog'liq emas: bu yangi ish berish emas,
+   * suhbatni davom ettirish. AI gaplashayotgani berilmaydi (odam kerak emas).
+   * Har murojaatga BIR marta: operator «Bo'shatish» ni bossa qaytib kelmaydi.
+   */
+  async returnToPreviousOwner(): Promise<number> {
+    const rows: { id: string; company_id: string; prev_id: string }[] =
+      await this.repo.query(
+        `SELECT r.id, r.company_id, u.id AS prev_id
+           ${INBOX_FROM}
+           JOIN LATERAL (
+             SELECT COALESCE(p.owner_id, p.handled_by_id) AS user_id
+               FROM customer_order_requests p
+              WHERE p.company_id = r.company_id AND p.id <> r.id
+                AND p.status NOT IN ('pending', 'merged', 'fake')
+                AND p.handled_at > now() - make_interval(days => $1)
+                AND (p.customer_id = r.customer_id
+                     OR p.chat_id = r.chat_id
+                     OR p.instagram_sender_id = r.instagram_sender_id)
+              ORDER BY p.handled_at DESC LIMIT 1
+           ) prev ON true
+           JOIN users u ON u.id = prev.user_id AND u.company_id = r.company_id
+            AND u.is_active = true AND u.role = 'operator'
+            AND u.last_seen_at > now() - make_interval(mins => $2)
+          WHERE r.status = 'pending' AND r.owner_id IS NULL
+            AND NOT r.customer_match_check
+            AND NOT ${inboxAiActiveSql('r', 'co')}
+            AND ${inboxWaitingSql('r')} IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM notification_reminders n
+                             WHERE n.company_id = r.company_id
+                               AND n.reminder_key = 'reqPrevOwner:' || r.id)
+          LIMIT 100`,
+        [PREVIOUS_OWNER_DAYS, LEAD_ONLINE_MINUTES],
+      );
+    let given = 0;
+    for (const row of rows) {
+      if (!(await this.claim(row.company_id, `reqPrevOwner:${row.id}`))) continue;
+      if (!(await this.claimIfFree(row.company_id, row.id, row.prev_id))) continue;
+      given += 1;
+      await this.notifyAssigned(row.company_id, row.id, row.prev_id);
+    }
+    return given;
   }
 
   async autoAssign(companyId: string): Promise<number> {
@@ -1736,6 +1706,9 @@ export class OrderRequestsService {
           ],
         );
       }
+      // Odam aniq bo'ldi: boshqa kanaldagi ochiq murojaati shu yerga keladi.
+      // Ilgari «Ha» faqat belgini olardi va bitta mijozga ikki operator yozardi.
+      if (confirm) await joinPersonLeads(m, { companyId, keepId: id, userId });
     });
     return this.findOne(id);
   }
@@ -1958,9 +1931,13 @@ export class OrderRequestsService {
    * topiladi yoki yaratiladi va murojaatga bog'lanadi. Shundan keyin oddiy
    * oqim ishlaydi — «Kelishildi» → buyurtma, `convertForOrder` uni topadi.
    */
-  async attachPhone(id: string, rawPhone: string) {
+  async attachPhone(id: string, rawPhone: string, userId: string | null = null) {
     const companyId = this.tenantService.requireCompanyId();
     await this.attachPhoneFor(companyId, id, rawPhone);
+    // Raqamni operator o'zi yozdi — odam aniq, tasdiq so'ralmaydi.
+    await this.repo.manager.transaction((m) =>
+      joinPersonLeads(m, { companyId, keepId: id, userId }),
+    );
     return this.findOne(id);
   }
 
@@ -2887,6 +2864,9 @@ export class OrderRequestsService {
     kind: 'no_answer' | 'unreachable' | 'declined',
   ) {
     if (!request.chatId) return;
+    // Mijoz so'rov yubormagan (qo'ng'iroq, Instagram): chat keyin ulangan
+    // bo'lsa ham «so'rovingiz yopildi» degan gap unga tushunarsiz.
+    if (!['telegram', 'bot_chat'].includes(request.source)) return;
     const company = await this.companyRepo.findOne({
       where: { id: request.companyId },
       select: ['id', 'name', 'phone', 'customerPhone'],
@@ -3107,8 +3087,9 @@ export class OrderRequestsService {
           }
         : null,
       customerMatchCheck: r.customerMatchCheck,
-      // Botdagi suhbat (yozishma va operator javobi shu chat bo'yicha).
-      chatId: r.chatId,
+      // Botdagi suhbat (yozishma va operator javobi shu chat bo'yicha). Mijoz
+      // botga ulangan bo'lsa telefon va Instagram murojaatidan ham yoziladi.
+      chatId: replyChatId(r),
       // `merged` — qaysi murojaatga qo'shilgani (o'sha yerga havola).
       mergedIntoId: r.mergedIntoId,
       channel: r.channel ?? null,
@@ -3216,17 +3197,10 @@ type LeadContext = {
 const INBOX_PAGE_SIZE = 40;
 /** Murojaatga eslatma — shuncha kungacha oldinga. */
 const REMINDER_MAX_DAYS = 30;
-/** Birlashtirish izohida kanal nomi (ichki izoh — o'zbekcha). */
-const MERGE_SOURCE_LABEL: Record<string, string> = {
-  telegram: 'Telegram',
-  bot_chat: 'Telegram',
-  instagram: 'Instagram',
-  missed_call: 'javobsiz qo‘ng‘iroq',
-  call: 'qo‘ng‘iroq',
-  outreach: 'rejadagi qo‘ng‘iroq',
-};
 /** Avtomatik taqsimlashda «ishda» — shuncha daqiqada tizimda bo'lgan operator. */
 const LEAD_ONLINE_MINUTES = 20;
+/** Mijoz shuncha kun ichida qaytsa — oldingi operatoriga beriladi. */
+const PREVIOUS_OWNER_DAYS = 7;
 
 /** Ro'yxat FROM qismi: korxona, mijoz, oxirgi Instagram xabari, oxirgi bot AI savoli. */
 const INBOX_FROM = `FROM customer_order_requests r
@@ -3237,7 +3211,7 @@ const INBOX_FROM = `FROM customer_order_requests r
            jsonb_array_length(m.attachments) AS att
       FROM instagram_messages m
       LEFT JOIN users u ON u.id = m.sent_by_id
-     WHERE r.source = 'instagram' AND m.company_id = r.company_id
+     WHERE r.instagram_sender_id IS NOT NULL AND m.company_id = r.company_id
        AND m.ig_account_id = r.instagram_account_id AND m.igsid = r.instagram_sender_id
      ORDER BY m.sent_at DESC LIMIT 1
   ) im ON true
@@ -3272,7 +3246,11 @@ type InboxRow = {
 /** Ro'yxat qatori qo'shimchasi: kutish, AI holati va oxirgi xabar (kanal bo'yicha). */
 function inboxExtras(row: InboxRow) {
   const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
-  const lastMessage = row.ig_at
+  // Ikki kanalli murojaatda — qaysi biri KEYIN bo'lsa.
+  const igLast =
+    row.ig_at &&
+    (!row.bot_at || new Date(row.ig_at) >= new Date(row.bot_at));
+  const lastMessage = igLast
     ? {
         text: row.ig_text,
         direction: row.ig_direction ?? 'in',

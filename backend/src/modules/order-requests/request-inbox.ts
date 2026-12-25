@@ -115,8 +115,10 @@ export function inboxAiActiveSql(r = 'r', co = 'co'): string {
     ELSE false END)`;
 }
 
+const NEVER = `'-infinity'::timestamptz`;
+
 /** Botdagi yozishma: oxirgi javobimizdan (AI ham) keyingi birinchi mijoz xabari. */
-function telegramWaitingSql(r: string): string {
+function telegramWaitingSql(r: string, after = NEVER): string {
   return `(SELECT MIN(m.sent_at) FROM telegram_chat_messages m
      WHERE m.company_id = ${r}.company_id
        AND (m.chat_id = ${r}.chat_id OR m.request_id = ${r}.id) AND m.direction = 'in'
@@ -124,19 +126,51 @@ function telegramWaitingSql(r: string): string {
          SELECT MAX(o.sent_at) FROM telegram_chat_messages o
           WHERE o.company_id = ${r}.company_id
             AND (o.chat_id = ${r}.chat_id OR o.request_id = ${r}.id)
-            AND o.direction = 'out'), '-infinity'::timestamptz))`;
+            AND o.direction = 'out'), ${NEVER})
+       AND m.sent_at > ${after})`;
 }
 
 /** Instagram: oxirgi javobimizdan (AI ham javob) keyingi birinchi mijoz xabari. */
-function instagramWaitingSql(r: string): string {
+function instagramWaitingSql(r: string, after = NEVER): string {
   return `(SELECT MIN(m.sent_at) FROM instagram_messages m
      WHERE m.company_id = ${r}.company_id AND m.ig_account_id = ${r}.instagram_account_id
        AND m.igsid = ${r}.instagram_sender_id AND m.direction = 'in'
        AND m.sent_at > COALESCE((
          SELECT MAX(o.sent_at) FROM instagram_messages o
           WHERE o.company_id = ${r}.company_id AND o.ig_account_id = ${r}.instagram_account_id
-            AND o.igsid = ${r}.instagram_sender_id AND o.direction = 'out'),
-         '-infinity'::timestamptz))`;
+            AND o.igsid = ${r}.instagram_sender_id AND o.direction = 'out'), ${NEVER})
+       AND m.sent_at > ${after})`;
+}
+
+/**
+ * Ikki kanalli murojaatda QAYSI kanalda javob kutilyapti — ekran o'sha tabni
+ * ochadi va nuqta qo'yadi. Bitta umumiy «javob kutmoqda» yetmasdi: javobsiz
+ * xabar yopiq tabda yashirinib qolardi.
+ */
+export function channelWaitingSql(
+  channel: 'telegram' | 'instagram',
+  r = 'r',
+): string {
+  return channel === 'telegram' ? telegramWaitingSql(r) : instagramWaitingSql(r);
+}
+
+/** Qayta qo'ng'iroq kelishilgan payt (rejalashtirilganida — ochilgan payt). */
+const agreedAt = (r: string) => `COALESCE(${r}.handled_at, ${r}.created_at)`;
+
+/**
+ * Operator gaplashgan murojaatga mijoz KEYIN so'rov yubordi (ilovadan yoki
+ * botdan): undan keyin natija yozilmagan va odam javob yozmagan bo'lsa kutadi.
+ */
+function resubmittedSql(r: string): string {
+  return `(CASE WHEN ${r}.source = 'telegram'
+      AND ${r}.submitted_at > COALESCE(GREATEST(${r}.first_contact_at, ${r}.handled_at), ${r}.created_at)
+      AND NOT EXISTS (SELECT 1 FROM telegram_chat_messages h
+                       WHERE h.request_id = ${r}.id AND h.direction = 'out'
+                         AND NOT h.by_ai AND h.sent_at > ${r}.submitted_at)
+      AND NOT EXISTS (SELECT 1 FROM instagram_messages h
+                       WHERE h.request_id = ${r}.id AND h.direction = 'out'
+                         AND NOT h.by_ai AND h.sent_at > ${r}.submitted_at)
+    THEN ${r}.submitted_at END)`;
 }
 
 /**
@@ -150,7 +184,9 @@ function instagramWaitingSql(r: string): string {
  *  - operator yozgan qo'ng'iroq va reja — o'zi kutmaydi (navbat — «Vaqti keldi»);
  *  - qaysi kanaldan ochilganidan qat'i nazar, odam boshqa kanalda yozib javob
  *    olmagan bo'lsa — kutadi (telefon murojaatiga Telegram xabari qo'shilgan).
- * Kelajakdagi qayta qo'ng'iroq va yopilgan murojaat kutmaydi.
+ * Yopilgan murojaat kutmaydi. Kelajakdagi qayta qo'ng'iroq ham, LEKIN mijoz
+ * kelishuvdan KEYIN yozgan yoki so'rov yuborgan bo'lsa — kutadi: ilgari bunday
+ * xabar kelishilgan kungacha «Keyinroq» da ko'rinmay turardi (2026-12-25).
  */
 /**
  * `source = 'call'` va birinchi bog'lanish bo'sh — gaplashilgan, lekin
@@ -160,14 +196,17 @@ function instagramWaitingSql(r: string): string {
 export function inboxWaitingSql(r = 'r'): string {
   return `(CASE
     WHEN ${r}.status <> 'pending' THEN NULL
-    WHEN ${r}.callback_at IS NOT NULL AND ${r}.callback_at > now() THEN NULL
+    WHEN ${r}.callback_at IS NOT NULL AND ${r}.callback_at > now()
+      THEN LEAST(${telegramWaitingSql(r, agreedAt(r))}, ${instagramWaitingSql(r, agreedAt(r))},
+                 ${resubmittedSql(r)})
     WHEN ${r}.source = 'instagram'
       THEN LEAST(${instagramWaitingSql(r)}, ${telegramWaitingSql(r)}, ${aiHandoffWaitingSql(r)})
     WHEN ${r}.source = 'bot_chat'
       THEN LEAST(${telegramWaitingSql(r)}, ${instagramWaitingSql(r)}, ${aiHandoffWaitingSql(r)})
     WHEN ${r}.source = 'telegram' THEN COALESCE(
       LEAST(${telegramWaitingSql(r)}, ${instagramWaitingSql(r)}),
-      CASE WHEN ${r}.first_contact_at IS NULL THEN ${r}.created_at END)
+      CASE WHEN ${r}.first_contact_at IS NULL THEN ${r}.created_at END,
+      ${resubmittedSql(r)})
     WHEN ${r}.source = 'missed_call' AND ${r}.first_contact_at IS NULL
       THEN COALESCE(${r}.last_missed_call_at, ${r}.created_at)
     WHEN ${r}.source = 'call' AND ${r}.first_contact_at IS NULL
@@ -235,7 +274,7 @@ export function inboxViewWhere(
     case 'due':
       return `${open} AND NOT ${waiting} AND ${r}.callback_at IS NOT NULL AND ${r}.callback_at <= now()`;
     case 'later':
-      return `${open} AND ${r}.callback_at IS NOT NULL AND ${r}.callback_at > now()`;
+      return `${open} AND NOT ${waiting} AND ${r}.callback_at IS NOT NULL AND ${r}.callback_at > now()`;
     case 'ai':
       return `${open} AND NOT ${waiting} AND ${r}.callback_at IS NULL AND ${ai}`;
     case 'working':

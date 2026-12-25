@@ -20,6 +20,7 @@ import { InstagramConversationsService } from '../meta/instagram-conversations.s
 import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
 import { TelegramChatService } from '../telegram-bot/telegram-chat.service';
 import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity';
+import { joinKnownPeople } from './lead-merge';
 import { OrderRequestsService } from './order-requests.service';
 import { instagramAiActiveSql } from './request-inbox';
 
@@ -972,22 +973,26 @@ describe('bitta odam — bitta murojaat (birlashtirish)', () => {
         phoneNumber: '+998901117703',
       }),
     );
-    const merged = async (mode: string | null) => {
-      const target = await make({
-        customerId: c.id,
-        source: 'call',
-        fulfillmentMode: mode,
-      });
-      const app = await make({
-        customerId: c.id,
-        fulfillmentMode: 'workshop',
-        orderType: 'express',
-      });
-      const r = await service.merge(target.id, app.id, auth());
-      return r.orderType;
+    // Mijoz formada tanlagani ustun; tur va yuvish joyi doim bir juft.
+    const merged = async (
+      call: Partial<CustomerOrderRequest>,
+      app: Partial<CustomerOrderRequest>,
+    ) => {
+      const target = await make({ customerId: c.id, source: 'call', ...call });
+      const form = await make({ customerId: c.id, ...app });
+      const r = await service.merge(target.id, form.id, auth());
+      return [r.fulfillmentMode, r.orderType];
     };
-    expect(await merged(null)).toBe('express');
-    expect(await merged('on_site')).toBeNull();
+    const express = { fulfillmentMode: 'workshop', orderType: 'express' };
+    expect(await merged({}, express)).toEqual(['workshop', 'express']);
+    expect(await merged({ fulfillmentMode: 'on_site' }, express)).toEqual([
+      'workshop',
+      'express',
+    ]);
+    expect(await merged(express, { fulfillmentMode: 'on_site' })).toEqual([
+      'on_site',
+      null,
+    ]);
   });
 
   it('boshqa odam yoki ikki xil Telegram akkaunt — rad', async () => {
@@ -1204,5 +1209,229 @@ describe('bitta odam — ikki joydan yozadi', () => {
     expect([card.address, Number(card.locationLat)]).toEqual(['Sergeli 7, 45-uy', 41.2205]);
     const row = await repo().findOneByOrFail({ customerId: c.id });
     expect([row.addressText, Number(row.locationLat)]).toEqual(['Yunusobod 4, 12-uy', 41.365]);
+  });
+});
+
+describe('bitta odam — bitta murojaat (o‘zi birlashadi)', () => {
+  const chat = () =>
+    new TelegramChatService(
+      ds.getRepository(TelegramChatMessage),
+      repo(),
+      ds.getRepository(Company),
+      ds.getRepository(NotificationReminder),
+      { requireCompanyId: () => COMPANY } as never,
+      new CustomerBotRequestService(
+        ds,
+        repo(),
+        { deliver: jest.fn() } as never,
+        {
+          byRole: jest.fn().mockResolvedValue([]),
+          byRoles: jest.fn().mockResolvedValue([]),
+        } as never,
+        new PromotionsService(),
+        { record: jest.fn() } as never,
+      ),
+      { deliver: jest.fn() } as never,
+      {
+        byRole: jest.fn().mockResolvedValue([op.id]),
+        byRoles: jest.fn().mockResolvedValue([]),
+      } as never,
+    );
+
+
+  const bot = () =>
+    new CustomerBotRequestService(
+      ds,
+      repo(),
+      { deliver: jest.fn() } as never,
+      {
+        forLead: jest.fn().mockResolvedValue({ doers: [], watchers: [] }),
+      } as never,
+      new PromotionsService(),
+      { record: jest.fn() } as never,
+    );
+  let n = 0;
+  const person = (p: Partial<Customer> = {}) =>
+    ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Malika',
+        phoneNumber: `+99890222${8100 + ++n}`,
+        ...p,
+      }),
+    );
+  const submit = (c: Customer, chatId: string | null, more = {}) =>
+    bot().submit({
+      companyId: COMPANY,
+      chatId,
+      customerId: c.id,
+      phone: c.phoneNumber,
+      fullName: c.fullName,
+      telegramUsername: null,
+      fulfillmentMode: null,
+      services: [{ id: 's1', name: 'Gilam', count: 3 }],
+      location: { lat: 41.36, lng: 69.28 },
+      addressText: 'Yunusobod 4',
+      when: 'tomorrow',
+      comment: null,
+      via: 'app',
+      ...more,
+    });
+  const openOf = (c: Customer) =>
+    repo().find({ where: { customerId: c.id, status: 'pending' } });
+  const get = (id: string) => repo().findOneByOrFail({ id });
+
+  it('«Ha, shu odam» — Telegram murojaati shu yerga keladi, mas’ul qoladi', async () => {
+    const c = await person({ telegramChatId: 'j-1' });
+    const old = await make({ source: 'bot_chat', chatId: 'j-1', customerId: c.id, ownerId: op.id });
+    const ig = await instagram('j-ig1', [{ dir: 'in', ago: 3 }]);
+    await service.attachPhoneFor(COMPANY, ig.id, c.phoneNumber, { checkMatch: true });
+    // Tasdiqsiz tizim ham birlashtirmaydi: raqam birovniki bo'lishi mumkin.
+    await joinKnownPeople(ds.manager);
+    expect(await openOf(c)).toHaveLength(2);
+    await service.confirmMatch(ig.id, true, op.id);
+    const [row, ...rest] = await openOf(c);
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ id: ig.id, chatId: 'j-1', instagramSenderId: 'j-ig1', ownerId: op.id });
+    expect(await get(old.id)).toMatchObject({ status: 'merged', mergedIntoId: ig.id });
+    // Qaysi kanalda javob kutilyapti — ekran o'sha tabni ochadi.
+    await tg('j-1', 'in', 9, { requestId: ig.id });
+    let view = await service.findOne(ig.id);
+    expect(view.channelWaiting?.telegram).not.toBeNull();
+    expect(view.channelWaiting?.instagram).not.toBeNull();
+    await tg('j-1', 'out', 1, { requestId: ig.id, byOp: true });
+    view = await service.findOne(ig.id);
+    expect(view.channelWaiting?.telegram).toBeNull();
+  });
+
+  it('Instagram’da ochiq, ilovadan so‘rov yubordi — o‘sha to‘ldiriladi va yana «Javob kutmoqda»', async () => {
+    const c = await person({ telegramChatId: 'j-2' });
+    const ig = await instagram(
+      'j-ig2',
+      [{ dir: 'in', ago: 50 }, { dir: 'out', ago: 40, byOp: true }],
+      { customerId: c.id, ownerId: op.id, firstContactAt: minutesAgo(40), attempts: 2 },
+    );
+    expect(ids(await list('waiting'))).toEqual([]);
+    expect(await submit(c, 'j-2')).toMatchObject({ ok: true, requestId: ig.id });
+    const [row, ...rest] = await openOf(c);
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({
+      source: 'telegram', via: 'app', ownerId: op.id, attempts: 0,
+      instagramSenderId: 'j-ig2', chatId: 'j-2', addressText: 'Yunusobod 4',
+    });
+    expect(ids(await list('waiting'))).toEqual([ig.id]);
+    // Operator javob yozdi — kutish tugadi.
+    await tg('j-2', 'out', -1, { requestId: ig.id, byOp: true });
+    expect(ids(await list('waiting'))).toEqual([]);
+  });
+
+  it('tasdiqlanmagan «Shu odammi?» murojaati so‘rov bilan to‘ldirilmaydi', async () => {
+    const c = await person({ telegramChatId: 'j-3' });
+    const ig = await instagram('j-ig3', [{ dir: 'in', ago: 3 }], {
+      customerId: c.id, customerMatchCheck: true,
+    });
+    const res = await submit(c, 'j-3');
+    expect(res).toMatchObject({ ok: true });
+    expect((res as { requestId: string }).requestId).not.toBe(ig.id);
+  });
+
+  it('birlashganda mijoz formasi ustun: joy butun, promokod va soni yo‘qolmaydi', async () => {
+    const c = await person();
+    const ig = await instagram('j-ig4', [{ dir: 'in', ago: 3 }], {
+      customerId: c.id,
+      services: [{ id: 's1', name: 'Gilam' }],
+      addressText: 'Sergeli',
+      comment: 'Dog‘i bor',
+    });
+    const app = await make({
+      source: 'telegram', via: 'app', customerId: c.id, submittedAt: minutesAgo(1),
+      services: [{ id: 's1', name: 'Gilam', count: 3 }],
+      addressText: 'Yunusobod', locationLat: '41.36', locationLng: '69.28',
+      promoCode: 'BAHOR', comment: 'Kechqurun',
+    });
+    await service.merge(ig.id, app.id, { userId: op.id } as never);
+    const row = await get(ig.id);
+    expect(row).toMatchObject({
+      source: 'telegram', addressText: 'Yunusobod', promoCode: 'BAHOR',
+      comment: 'Dog‘i bor\nKechqurun',
+    });
+    expect(row.services[0].count).toBe(3);
+    expect(Number(row.locationLat)).toBe(41.36);
+  });
+
+  it('har daqiqa: raqam ulashgan mehmon bog‘lanadi va birlashadi; ikki operatornikiga tegilmaydi', async () => {
+    const c = await person({ telegramChatId: 'j-5' });
+    const guest = await make({ source: 'bot_chat', chatId: 'j-5' });
+    const call = await make({ source: 'missed_call', customerId: c.id, ownerId: op.id, missedCalls: 1 });
+    const c2 = await person();
+    const op2 = await ds.getRepository(User).save(
+      ds.getRepository(User).create({
+        companyId: COMPANY, fullName: 'Operator Vali', phone: '+998933330012',
+        passwordHash: 'x', role: UserRole.OPERATOR,
+      }),
+    );
+    await make({ source: 'call', customerId: c2.id, ownerId: op.id });
+    await make({ source: 'call', customerId: c2.id, ownerId: op2.id });
+    expect(await joinKnownPeople(ds.manager)).toBe(1);
+    expect(await get(guest.id)).toMatchObject({ status: 'merged', mergedIntoId: call.id });
+    expect(await get(call.id)).toMatchObject({ chatId: 'j-5', status: 'pending' });
+    expect(await openOf(c2)).toHaveLength(2);
+    expect(await joinKnownPeople(ds.manager)).toBe(0);
+  });
+
+  it('telefon murojaatidan ulangan Telegram’ga yoziladi; ulanmagan bo‘lsa — yo‘q', async () => {
+    const c = await person({ telegramChatId: 'j-6' });
+    const call = await make({ source: 'call', customerId: c.id, firstContactAt: minutesAgo(5) });
+    expect((await service.findOne(call.id)).chatId).toBe('j-6');
+    await ds.getRepository(Company).update(
+      { id: COMPANY },
+      { telegramBotToken: '1:x', telegramBotUsername: 'sinov_bot' },
+    );
+    const sent = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+    try {
+      expect(await chat().thread(call.id)).toMatchObject({ canReply: true, aiAvailable: false });
+      await chat().reply(call.id, 'Haydovchi yo‘lda', op.id);
+      expect(JSON.parse(sent.mock.calls[0][1]!.body as string).chat_id).toBe('j-6');
+      expect((await get(call.id)).chatId).toBe('j-6');
+    } finally {
+      sent.mockRestore();
+      await ds.getRepository(Company).update(
+        { id: COMPANY },
+        { telegramBotToken: null, telegramBotUsername: null },
+      );
+    }
+    const none = await make({ source: 'call', customerId: (await person()).id });
+    await expect(chat().thread(none.id)).rejects.toThrow('topilmadi');
+  });
+
+  it('kelishuvdan keyin yozsa — «Keyinroq» dan «Javob kutmoqda» ga; oldingi xabari — yo‘q', async () => {
+    const later = {
+      callbackAt: new Date(Date.now() + 86_400_000),
+      handledAt: minutesAgo(30),
+      firstContactAt: minutesAgo(30),
+    };
+    const a = await make({ source: 'bot_chat', chatId: 'j-7', ...later });
+    await tg('j-7', 'in', 60, { requestId: a.id });
+    expect(ids(await list('waiting'))).toEqual([]);
+    expect(ids(await list('later'))).toEqual([a.id]);
+    await tg('j-7', 'in', 5, { requestId: a.id });
+    expect(ids(await list('waiting'))).toEqual([a.id]);
+    expect(ids(await list('later'))).toEqual([]);
+  });
+
+  it('qaytgan mijoz — ishdagi oldingi operatoriga, bir marta', async () => {
+    const c = await person();
+    await make({
+      source: 'call', status: 'not_order', customerId: c.id, ownerId: op.id, handledAt: minutesAgo(600),
+    });
+    const back = await make({ source: 'missed_call', customerId: c.id, missedCalls: 1 });
+    await ds.getRepository(User).update({ id: op.id }, { lastSeenAt: minutesAgo(200) });
+    expect(await service.returnToPreviousOwner()).toBe(0);
+    await ds.getRepository(User).update({ id: op.id }, { lastSeenAt: new Date() });
+    expect(await service.returnToPreviousOwner()).toBe(1);
+    expect((await get(back.id)).ownerId).toBe(op.id);
+    // «Bo'shatish» — qaytib kelmaydi.
+    await repo().update({ id: back.id }, { ownerId: null, ownerAt: null });
+    expect(await service.returnToPreviousOwner()).toBe(0);
   });
 });

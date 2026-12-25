@@ -56,8 +56,9 @@ export function requestState(
     if (handoff) return { key: 'aiHandedOff', since: waiting, late };
     // Qo'ng'iroqda «mijoz javob kutmoqda» deyilmaydi (2026-11-21, rahbar
     // ko'rsatgan): gaplashilgan, natija yozilmagan yoki javob berilmagan.
-    if (r.source === 'call') return { key: 'callUnrecorded', since: waiting, late };
-    if (r.source === 'missed_call') return { key: 'missedCall', since: waiting, late };
+    // Birinchi suhbatdan keyin esa u chatda yozgan — oddiy kutish.
+    if (r.source === 'call' && !r.firstContactAt) return { key: 'callUnrecorded', since: waiting, late };
+    if (r.source === 'missed_call' && !r.firstContactAt) return { key: 'missedCall', since: waiting, late };
     return { key: 'waiting', since: waiting, late };
   }
   // «Keyinroq» — faqat mijoz hozir javob kutmayotgan bo'lsa (2026-11-21):

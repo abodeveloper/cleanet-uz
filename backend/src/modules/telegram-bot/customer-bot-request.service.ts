@@ -1,4 +1,7 @@
-import { KABINET_CHAT_PREFIX } from '../customer-bot-ai/customer-bot-ai-rules';
+import {
+  isKabinetChat,
+  KABINET_CHAT_PREFIX,
+} from '../customer-bot-ai/customer-bot-ai-rules';
 import { cardPlaceFromRequest } from '../../common/utils/order-service-address.util';
 import { CustomerFeedService } from '../notifications/customer-feed.service';
 import { PromotionsService } from '../promotions/promotions.service';
@@ -472,27 +475,19 @@ export class CustomerBotRequestService {
         await manager.save(customer);
       }
 
-      // Shu chatda AI suhbatidan ochilgan murojaat bo'lsa — yangisi EMAS,
-      // o'sha to'ldiriladi (bitta odam, bitta murojaat; operator ko'rgan
-      // suhbat tarixi ham shu qatorda qoladi).
+      // Odamning ochiq murojaati bo'lsa (AI suhbati, Instagram, qo'ng'iroq) —
+      // yangisi EMAS, o'sha to'ldiriladi: bitta odam, bitta murojaat, mas'uli
+      // va suhbat tarixi shu qatorda qoladi. Ilgari Instagram'da gaplashayotgan
+      // mijoz ilovadan so'rov yuborsa, ikkinchi, mas'ulsiz murojaat ochilardi.
       const requestChatId = input.chatId ?? input.aiChatId ?? null;
       const chatRequest = requestChatId
         ? await manager.findOne(CustomerOrderRequest, {
-            where: [
-              {
-                companyId: input.companyId,
-                chatId: requestChatId,
-                status: 'pending',
-                source: 'bot_chat',
-              },
-              // Suhbat boshqa joyda (Telegram yoki Kabinet) boshlangan bo'lsa ham.
-              {
-                companyId: input.companyId,
-                customerId: customer.id,
-                status: 'pending',
-                source: 'bot_chat',
-              },
-            ],
+            where: {
+              companyId: input.companyId,
+              chatId: requestChatId,
+              status: 'pending',
+              source: 'bot_chat',
+            },
           })
         : null;
       // Oila a'zosi onasining kartasidan so'rov yuborsa — o'zining AI suhbati
@@ -500,7 +495,24 @@ export class CustomerBotRequestService {
       const reuse =
         chatRequest && (!chatRequest.customerId || chatRequest.customerId === customer.id)
           ? chatRequest
-          : null;
+          : await manager.findOne(CustomerOrderRequest, {
+              where: {
+                companyId: input.companyId,
+                customerId: customer.id,
+                status: 'pending',
+                // «Shu odammi?» tasdiqlanmagan — boshqa odamniki bo'lishi mumkin.
+                customerMatchCheck: false,
+              },
+              order: { createdAt: 'DESC' },
+            });
+      // Suhbat boshqa Telegram'da ketayotgan bo'lsa (yaqini yuborgan) — javob
+      // o'sha yerga boradi; o'zi yuborgan bo'lsa hozirgi chatiga.
+      const chatId =
+        reuse?.chatId &&
+        !isKabinetChat(reuse.chatId) &&
+        customer.telegramChatId !== input.chatId
+          ? reuse.chatId
+          : (input.chatId ?? reuse?.chatId ?? null);
       const request = await manager.save(
         manager.create(CustomerOrderRequest, {
           ...(reuse ? { id: reuse.id, createdAt: reuse.createdAt } : {}),
@@ -511,13 +523,14 @@ export class CustomerBotRequestService {
           promoCode: promoCode || null,
           submittedAt: new Date(),
           status: 'pending',
-          newCustomer: isNew,
+          newCustomer: isNew || (reuse?.newCustomer ?? false),
+          // Oldingi javobsiz urinishlar yangi so'rovni yopib qo'ymasin.
+          attempts: 0,
           // Nusxa: soxta deb tozalansa ham kim yozgani ko'rinsin, chat esa
           // javob yuborish va to'sish uchun.
           customerName: customer.fullName,
           customerPhone: customer.phoneNumber,
-          // Kabinet AI suhbatidan to'ldirilgan qator suhbat kalitini saqlaydi.
-          chatId: input.chatId ?? (reuse ? reuse.chatId : null),
+          chatId,
           fulfillmentMode: input.fulfillmentMode,
           orderType: input.orderType ?? null,
           services: input.services,
@@ -525,8 +538,8 @@ export class CustomerBotRequestService {
           locationLng: input.location ? input.location.lng.toFixed(7) : null,
           addressText: input.addressText,
           preferredWhen: input.when,
-          comment: input.comment,
-          campaignId: campaign?.id ?? null,
+          comment: input.comment ?? reuse?.comment ?? null,
+          campaignId: reuse?.campaignId ?? campaign?.id ?? null,
         }),
       );
       return {

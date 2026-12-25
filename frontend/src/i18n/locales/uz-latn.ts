@@ -1969,7 +1969,7 @@ export const uzLatn = {
     claim: "Olish",
     match: {
       title: "Bazadagi mijoz — shu odammi?",
-      body: "Yozilgan raqam bazadagi mijozga mos keldi: {{name}} ({{phone}}, {{orders}} ta buyurtma). Shu odam bo'lsa tasdiqlang, bo'lmasa bog'lanish olib tashlanadi.",
+      body: "Yozilgan raqam bazadagi mijozga mos keldi: {{name}} ({{phone}}, {{orders}} ta buyurtma). Tasdiqlasangiz, uning boshqa ochiq murojaatlari ham shu yerga qo‘shiladi. Boshqa odam bo‘lsa, bog‘lanish olinadi, raqam ichki izohda qoladi.",
       yes: "Ha, shu odam",
       no: "Yo'q, boshqa odam",
     },
@@ -2025,6 +2025,8 @@ export const uzLatn = {
       handoffChip: "Operator kerak",
       banner: {
         closed: "Instagram'ga yozib bo'lmaydi",
+        closedTelegram: "Mijoz botga ham ulangan, Telegramdan yozing.",
+        writeTelegram: "Telegramdan yozish",
         closedCall: "Mijozning oxirgi xabaridan {{hours}} soatdan ko'p o'tdi — Instagram javobga ruxsat bermaydi. Qo'ng'iroq qiling yoki mijoz yana yozishini kuting.",
         closedNoPhone: "Mijozning oxirgi xabaridan {{hours}} soatdan ko'p o'tdi — Instagram javobga ruxsat bermaydi. Raqami yo'q: mijoz yana yozishini kuting.",
       },

@@ -1,3 +1,4 @@
+import { replyChatId } from '../order-requests/lead-merge';
 import {
   chatAuthors,
   replySignature,
@@ -455,12 +456,23 @@ export class TelegramChatService {
 
   // ─── «Murojaatlar» ekrani ───────────────────────────────────────
 
+  /**
+   * Murojaat va javob yoziladigan chat. Murojaat telefondan yoki Instagram'dan
+   * ochilgan bo'lsa ham, mijoz botga ulangan bo'lsa — o'sha chat (`linked`):
+   * ilgari operator faqat qo'ng'iroq qila olardi (2026-12-25).
+   */
   private async requestOf(id: string) {
     const companyId = this.tenant.requireCompanyId();
-    const request = await this.requests.findOne({ where: { id, companyId } });
-    if (!request?.chatId)
+    const request = await this.requests.findOne({
+      where: { id, companyId },
+      relations: ['customer'],
+    });
+    const chatId = request ? replyChatId(request) : null;
+    if (!request || !chatId)
       throw new NotFoundException('Telegram murojaati topilmadi');
-    return request;
+    const linked = !request.chatId;
+    request.chatId = chatId;
+    return Object.assign(request, { linked });
   }
 
   /** AI qoralamasi uchun: ochiq bot suhbati va uning mijozi. */
@@ -494,7 +506,9 @@ export class TelegramChatService {
         'customerBotSettings',
       ],
     });
+    // Chat hali murojaatniki emas (mijoz bu yerda yozmagan) — AI ham jim.
     const aiAvailable =
+      !request.linked &&
       company?.aiEnabled !== false &&
       !!(company?.customerBotSettings as { ai?: { enabled?: boolean } } | null)
         ?.ai?.enabled;
@@ -654,6 +668,7 @@ export class TelegramChatService {
     await this.requests.update(
       { id: request.id },
       {
+        chatId: request.chatId,
         aiHandoffAt: null,
         aiHandoffReason: null,
         ...(request.ownerId ? {} : { ownerId: userId, ownerAt: now }),

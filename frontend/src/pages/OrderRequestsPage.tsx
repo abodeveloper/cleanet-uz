@@ -874,7 +874,12 @@ function RequestRow({
   const userId = useAuthStore((s) => s.user?.id);
   const now = useNow();
   const { inbox } = item;
-  const last = inbox.lastMessage;
+  // Mijoz oxirgi xabardan KEYIN so'rov yuborgan — qatorda yangi so'rov turadi.
+  const submitted = item.source === "telegram" ? item.submittedAt : null;
+  const last =
+    submitted && inbox.lastMessage && submitted > inbox.lastMessage.at
+      ? null
+      : inbox.lastMessage;
   const name = requestDisplayName(item, t);
   const waitedMin = inbox.waitingSince
     ? (now - new Date(inbox.waitingSince).getTime()) / 60_000
@@ -886,7 +891,7 @@ function RequestRow({
       : slaMinutes > 0 && waitedMin >= slaMinutes / 2
         ? "text-amber-700 dark:text-amber-400 font-semibold"
         : "";
-  const at = last?.at ?? item.lastMissedCallAt ?? item.createdAt;
+  const at = last?.at ?? submitted ?? item.lastMissedCallAt ?? item.createdAt;
   const today = new Date(at).toDateString() === new Date(now).toDateString();
   // «Siz» — faqat o'zi yozgan bo'lsa: ilgari hamkasbining javobi ham «Siz:»
   // deb chiqardi. Muallifi noma'lum (Instagram ilovasidan) — old qo'shimchasiz.
@@ -1075,12 +1080,28 @@ function RequestWorkspace({
   const open = request.status === "pending";
   const tel = toTelHref(request.customer.phoneNumber);
   const bothChannels = !!request.instagram && !!request.chatId;
-  const shownChannel: "instagram" | "telegram" =
-    bothChannels && channelTab?.id === request.id
-      ? channelTab.tab
+  // Javob kutayotgan kanal o'zi ochiladi (ikkalasi kutsa — ko'proq kutgani):
+  // birlashgan murojaatda javobsiz xabar yopiq tabda yashirinib qolardi.
+  const waits = request.channelWaiting;
+  const waitingChannel: "instagram" | "telegram" | null =
+    !waits || (!waits.telegram && !waits.instagram)
+      ? null
+      : !waits.instagram || (waits.telegram && waits.telegram < waits.instagram)
+        ? "telegram"
+        : "instagram";
+  const firstChannel: "instagram" | "telegram" =
+    bothChannels && waitingChannel
+      ? waitingChannel
       : request.instagram && (request.source === "instagram" || !request.chatId)
         ? "instagram"
         : "telegram";
+  // Tab murojaat ochilganda BIR marta tanlanadi: aks holda operator Telegram'ga
+  // javob yozgan zahoti ekran o'zi Instagram'ga sakrab ketardi.
+  if (bothChannels && channelTab?.id !== request.id) {
+    setChannelTab({ id: request.id, tab: firstChannel });
+  }
+  const shownChannel =
+    bothChannels && channelTab?.id === request.id ? channelTab.tab : firstChannel;
 
   return (
     <div className="relative flex min-w-0 flex-1">
@@ -1162,13 +1183,29 @@ function RequestWorkspace({
                   <TelegramGlyph className="size-3.5" />
                 )}
                 {t(`${K}.channel.${c}`)}
+                {waits?.[c] ? (
+                  <span
+                    role="img"
+                    aria-label={t(`${K}.view.waiting`)}
+                    className="size-2 rounded-full bg-red-500"
+                  />
+                ) : null}
               </Button>
             ))}
           </div>
         ) : null}
         <div className="min-h-0 flex-1">
           {shownChannel === "instagram" ? (
-            <InstagramChatPanel request={request} canWork={canWork} fill />
+            <InstagramChatPanel
+              request={request}
+              canWork={canWork}
+              fill
+              onTelegram={
+                bothChannels
+                  ? () => setChannelTab({ id: request.id, tab: "telegram" })
+                  : undefined
+              }
+            />
           ) : (
             <RequestTimelinePanel request={request} canWork={canWork} />
           )}

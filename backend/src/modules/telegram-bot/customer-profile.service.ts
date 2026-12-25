@@ -248,6 +248,22 @@ export class CustomerProfileService {
     return true;
   }
 
+  /** Mijoz botda boshqa joy yubordi: kartadagi manzil almashdi — eskisi izda. */
+  recordAddressMove(
+    companyId: string,
+    customerId: string,
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+  ) {
+    return this.record(
+      companyId,
+      customerId,
+      before,
+      after,
+      'Mijoz botda boshqa joy yubordi — manzil almashdi',
+    );
+  }
+
   private record(
     companyId: string,
     customerId: string,

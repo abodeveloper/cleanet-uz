@@ -92,6 +92,7 @@ import {
 } from './telegram-customer-format';
 import {
   findCustomersByPhone,
+  movedElsewhere,
   pickCustomerToLink,
   recordCustomerLocation,
 } from './telegram-customer-lookup';
@@ -1271,6 +1272,12 @@ export class TelegramCustomerBotService {
       });
       return;
     }
+    const address = await this.flow.placeName({ lat, lng });
+    const before = {
+      address: customer.address,
+      addressDetails: customer.addressDetails,
+    };
+    const moved = movedElsewhere(customer, { lat, lng });
     await recordCustomerLocation(
       this.customerRepo,
       this.locationAuditRepo,
@@ -1279,7 +1286,15 @@ export class TelegramCustomerBotService {
       lng,
       CustomerLocationSource.TELEGRAM_CUSTOMER,
       null,
+      moved ? { newAddress: address } : {},
     );
+    // Operator yozgan eski manzil izsiz yo'qolmasin — nazorat jurnalida.
+    if (moved) {
+      await this.profile.recordAddressMove(customer.companyId, customer.id, before, {
+        address,
+        addressDetails: null,
+      });
+    }
     // Kartadagi nuqta (haydovchi uchun) yuqorida yozildi; mijozga esa
     // «Manzillarim» — Kabinet bilan BITTA ro'yxat: nomi so'raladi.
     await this.flow.askAddressLabel(chatId, {
@@ -1287,6 +1302,7 @@ export class TelegramCustomerBotService {
       customerId: customer.id,
       lat,
       lng,
+      address,
     });
   }
 
