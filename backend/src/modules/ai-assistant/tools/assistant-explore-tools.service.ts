@@ -15,10 +15,13 @@ import { formatWorkerStats } from './assistant-work-format';
 import { DomainAuditService } from '../../../common/services/domain-audit.service';
 import { formatAuditRows, type AuditRow } from './assistant-audit-format';
 
+import { TenantContext } from '../../../common/context/tenant.context';
 import {
   DomainAuditEntityType,
   OrderLifecycleStatus,
   OrderType,
+  PaymentMethod,
+  PaymentStatus,
   UserRole,
 } from '../../../common/enums';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
@@ -128,6 +131,18 @@ export function ordersListLink(
     kind: 'page',
   };
 }
+
+const PAYMENT_METHOD_UZ: Record<PaymentMethod, string> = {
+  [PaymentMethod.CASH]: 'naqd',
+  [PaymentMethod.CLICK]: 'Click yoki karta',
+};
+/** Tasdiqlangan to'lov — izohsiz; qolgani «to'langan» deb o'qilmasin. */
+const PAYMENT_NOTE_UZ: Partial<Record<PaymentStatus, string>> = {
+  [PaymentStatus.PENDING]: ' (kassir hali qabul qilmagan)',
+  [PaymentStatus.FAILED]: ' (o‘tmagan)',
+  [PaymentStatus.REFUNDED]: ' (mijozga QAYTARILGAN)',
+  [PaymentStatus.REJECTED]: ' (kassir RAD ETGAN)',
+};
 
 /**
  * Qidiruv va tafsilot tool'lari. Raqamlar ekran ishlatadigan servislardan
@@ -458,6 +473,7 @@ export class AssistantExploreToolsService {
     const total =
       (orders as { meta?: { total?: number } }).meta?.total ?? rows.length;
     const debt = Number(c.debtBalance ?? 0);
+    const paid = await this.paymentsOf(c.id);
 
     const lines = [
       `Mijoz: ${clean(c.fullName, 40)}${c.phoneNumber ? ` (${maskPhone(c.phoneNumber)})` : ''}`,
@@ -473,6 +489,10 @@ export class AssistantExploreToolsService {
         (o) =>
           `- № ${o.orderNumber} · ${shortStamp(o.createdAt).slice(0, 8)} · holat: ${ORDER_STAGE_LABEL_UZ[o.status] ?? o.status} · ${money(o.totalAmount)}${o.customerRating ? ` · baho ${o.customerRating}` : ''}`,
       ),
+      paid.length
+        ? 'To‘lovlari (eng yangisi birinchi, ko‘pi bilan 8 ta):'
+        : 'To‘lovlari: hali yo‘q',
+      ...paid,
     ].filter(Boolean);
 
     return {
@@ -482,6 +502,29 @@ export class AssistantExploreToolsService {
         ...rows.slice(0, 2).map((o) => orderNavLink(o.id, o.orderNumber)),
       ],
     };
+  }
+
+  /** «Kamola qachon qancha to'lagan» — sana va summa bilan (2026-12-25). */
+  private async paymentsOf(customerId: string): Promise<string[]> {
+    const rows: Array<{
+      at: Date;
+      amount: string;
+      method: PaymentMethod;
+      status: PaymentStatus;
+      order_number: number | null;
+    }> = await this.companyRepo.manager.query(
+      `SELECT COALESCE(p.confirmed_at, p.created_at) AS at, p.amount,
+              p.payment_method AS method, p.status, o.order_number
+         FROM payments p JOIN orders o ON o.id = p.order_id
+        WHERE p.company_id = $1 AND o.customer_id = $2
+        ORDER BY COALESCE(p.confirmed_at, p.created_at) DESC
+        LIMIT 8`,
+      [TenantContext.getCompanyId(), customerId],
+    );
+    return rows.map(
+      (p) =>
+        `- ${shortStamp(p.at)}: ${money(p.amount)}, ${PAYMENT_METHOD_UZ[p.method] ?? p.method}${p.order_number ? `, № ${p.order_number}` : ''}${PAYMENT_NOTE_UZ[p.status] ?? ''}`,
+    );
   }
 
   /** Buyurtma tarixi: kim, qachon, nima qildi (jurnaldan). */
