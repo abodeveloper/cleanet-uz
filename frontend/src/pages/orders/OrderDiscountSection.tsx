@@ -19,6 +19,7 @@ import {
   NestedFieldItem,
   NestedFieldItems,
 } from "@/components/common/NestedFieldList";
+import { SettingRow } from "@/components/orders/form/SettingRow";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -41,14 +42,31 @@ function PricingToggle({
   title,
   hint,
   icon: Icon,
+  plain = false,
 }: {
   name: "servicePriceEnabled" | "discountEnabled";
   title: string;
   hint: string;
   icon: LucideIcon;
+  /** Boshqa sozlamalar qatorlari orasida: ramkasiz va ikonkasiz. */
+  plain?: boolean;
 }) {
   const { control } = useFormContext<PricingForm>();
   const checked = useWatch({ control, name });
+
+  if (plain) {
+    return (
+      <SettingRow inline title={title} hint={hint}>
+        <Controller
+          control={control}
+          name={name}
+          render={({ field }) => (
+            <Switch checked={field.value} onCheckedChange={field.onChange} aria-label={title} />
+          )}
+        />
+      </SettingRow>
+    );
+  }
 
   return (
     <div
@@ -474,9 +492,11 @@ function ServicePriceOverrideRow({
 export function OrderAgreedPriceSection({
   services,
   className,
+  plain,
 }: {
   services: OrderFormService[];
   className?: string;
+  plain?: boolean;
 }) {
   const { t } = useTranslation();
   const { control } = useFormContext<PricingForm>();
@@ -493,10 +513,11 @@ export function OrderAgreedPriceSection({
         title={t("createOrder.discount.modeService")}
         hint={t("createOrder.discount.serviceHint")}
         icon={Handshake}
+        plain={plain}
       />
 
       {enabled ? (
-        <div className="space-y-3 border-t border-border/70 pt-4">
+        <div className={cn("space-y-3", !plain && "border-t border-border/70 pt-4")}>
           <NestedFieldItems>
             {fields.map((field, index) => (
               <ServicePriceOverrideRow
@@ -529,8 +550,10 @@ export function OrderAgreedPriceSection({
 /** Buyurtma chegirmasi — foiz / summa (faqat pastga). */
 export function OrderPercentDiscountSection({
   className,
+  plain,
 }: {
   className?: string;
+  plain?: boolean;
 }) {
   const { t } = useTranslation();
   const { control } = useFormContext<PricingForm>();
@@ -543,10 +566,11 @@ export function OrderPercentDiscountSection({
         title={t("createOrder.discount.orderDiscountLabel")}
         hint={t("createOrder.discount.orderDiscountHint")}
         icon={BadgePercent}
+        plain={plain}
       />
 
       {enabled ? (
-        <div className="grid gap-4 border-t border-border/70 pt-4 sm:grid-cols-2">
+        <div className={cn("grid gap-4 sm:grid-cols-2", !plain && "border-t border-border/70 pt-4")}>
           <div className="space-y-2">
             <Label>{t("createOrder.discount.percentLabel")}</Label>
             <Controller

@@ -72,6 +72,10 @@ export const operatorCallSchema = z
     servicePriceOverrides: z.array(servicePriceOverrideSchema),
     /** Qo'shimcha xizmatlar (faqat sexda); mobil formada maydon yo'q. */
     serviceAddons: z.array(z.object({ serviceId: z.string(), addonId: z.string() })).optional(),
+    /** Mijoz aytgan taxminiy buyumlar (`expected-items.ts`); mobil formada yo'q. */
+    expectedItems: z
+      .array(z.object({ name: z.string(), kind: z.string().nullish(), count: z.number() }))
+      .optional(),
     followUpScheduledAt: z.string(),
     followUpReasonCategory: z.enum(FOLLOW_UP_DEFER_REASONS).or(z.literal('')),
     followUpNotes: z.string(),

@@ -90,6 +90,11 @@ minimum on each half.
   `promoCode` (also through the operator-call form); a rejected code fails the WHOLE
   creation with `code: 'promo_rejected'` and a `reason` — the order is not opened with a
   silently dropped discount.
+- **The operator checks the code BEFORE saving** (owner, 2026-12-25: «buyurtma yaratishni bosgandan keyingina
+  tekshiradi, bu xato»): `POST /follow-ups/check-promo` → `OrdersService.checkPromo` → `checkCodeForCustomer` with
+  `forStaff` (staff hear `other_customer`, a customer hears «topilmadi»). It reserves nothing, so saving checks again;
+  `handleOperatorCall` does it before a new customer is created, otherwise the retry met «raqam band». Rejected at
+  save → the page offers «Kodsiz saqlash». The screen reads the reason with `promoRejectionOf` from `error.body`.
 - Each row and the form say the promotion in words (`promotionRewardText`); the form's
   summary sentence sits in a sticky bottom bar next to «Saqlash».
 - «Yangi aksiya» opens READY-MADE cards first (`promotionTemplates`, `PromotionTemplatePicker`;

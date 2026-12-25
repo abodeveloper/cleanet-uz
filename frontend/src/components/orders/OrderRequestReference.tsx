@@ -14,8 +14,8 @@ type Props = {
 
 /**
  * «Murojaatlar» → «Kelishildi»: mijoz botda nima yozgani — operator
- * buyurtmani to'ldirayotganda ko'rib turadi. Bu MA'LUMOTNOMA, buyurtmaga
- * yozilmaydi. Ilgari hammasi «Izoh» ga tiqilardi va haydovchi/yuvuvchi
+ * buyurtmani to'ldirayotganda ko'rib turadi. Bu MA'LUMOTNOMA: formaga faqat
+ * buyumlar o'tadi (`expectedFromRequest`). Ilgari hammasi «Izoh» ga tiqilardi va haydovchi/yuvuvchi
  * kartasida «Olib ketish: Qo'ng'iroqda kelishiladi» kabi allaqachon
  * bajarilgan gap qolardi. Mijoz izohi faqat operator ATAYLAB qo'shsa
  * buyurtma izohiga o'tadi.
@@ -122,7 +122,7 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
           </>
         ) : null}
       </dl>
-      <p className="mt-2 text-xs">{t('orderRequests.reference.hint')}</p>
+      <p className="mt-2 text-xs">{t(request.services.length ? 'orderRequests.reference.hintItems' : 'orderRequests.reference.hint')}</p>
     </InfoCallout>
   );
 }

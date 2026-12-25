@@ -36,8 +36,8 @@ uses it (no type). Every call site that has an order passes the order, not only
   service, entered next to the standard price, editable per order.
 - **A missing express price is said aloud (owner, 2026-12-25).** The field existed, but the owner did not find it and
   every express order silently took the standard price. Now: the services list shows both prices or «Tezkor narxi
-  kiritilmagan»; the new-order form shows `ExpressPriceList` when «Tezkor» is chosen (a list, because no service is
-  picked at that moment: requested ones first, then by use) and warns, never blocks; templates ask for it too.
+  kiritilmagan»; the new-order form shows both prices side by side (`ServicePricePanel`, [new-order-form.md](new-order-form.md)) and
+  warns when «Tezkor» is chosen, never blocks; templates ask for it too.
 - «Bo'shlarini to'ldirish» (`fillExpress`, in `ExtraPricesFields`) fills EMPTY cells once with standard + N %. The percent
   is stored nowhere, so it is not the rejected setting; a price typed by hand is never overwritten.
 - Known limit: a company that wants express at the standard price keeps seeing «kiritilmagan»

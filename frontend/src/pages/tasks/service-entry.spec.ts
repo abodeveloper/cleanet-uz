@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import {
   agreedWorkIds,
+  agreementGap,
   agreementOf,
   entryCost,
   itemLineAddons,
@@ -236,5 +237,38 @@ describe('mijoz o‘zi olib keladi / olib ketadi', () => {
     expect(flow('washing')).toEqual(['pending', 'queued', 'washing', 'washed', 'packaging', 'packaged', 'completed']);
     expect(flow('out_for_delivery')).toContain('out_for_delivery');
     expect(workshopStatusFlow({ current: 'washing' })).toHaveLength(10);
+  });
+});
+
+describe('kelishuv boshqa turga yozilgan (2026-12-25)', () => {
+  const of = (id: string, itemName = 'Gilam', over: Partial<OrderFormService> = {}): OrderFormService => ({
+    ...gilam,
+    id,
+    itemName,
+    addons: gilam.addons!.map((a) => ({ ...a, id: `${id}-${a.id}` })),
+    ...over,
+  });
+  const oddiy = { ...gilam, itemName: 'Gilam' };
+  const jun = of('jun');
+  const all = [oddiy, jun, of('parda', 'Parda')];
+  const price = [{ serviceId: 'g', unitPrice: '12000' }];
+
+  it('boshqa turdagi gilamda ish va narx aytiladi, o‘zi belgilanmaydi', () => {
+    const gap = agreementGap(jun, all, agreed, price)!;
+    expect(gap.works.map((w) => [w.name, w.from.id])).toEqual([['Solib berish', 'g']]);
+    // 12 000 ichida kelishilgan ish (1 000) bor — yuvishning o‘zi aytiladi.
+    expect(gap.price).toMatchObject({ value: 11000 });
+    expect(agreedWorkIds(jun, agreed)).toEqual([]);
+  });
+
+  it('kelishilgan turning o‘zida, boshqa buyumda va kelishuvsiz — jim', () => {
+    expect(agreementGap(oddiy, all, agreed, price)).toBeNull();
+    expect(agreementGap(all[2]!, all, agreed, price)).toBeNull();
+    expect(agreementGap(jun, all, null, null)).toBeNull();
+  });
+
+  it('shu turning o‘z kelishuvi bo‘lsa boshqasiniki aytilmaydi', () => {
+    const own = [...agreed, { ...agreed[0]!, serviceId: 'jun', addonId: 'jun-solib' }];
+    expect(agreementGap(jun, all, own, [...price, { serviceId: 'jun', unitPrice: '20000' }])).toBeNull();
   });
 });

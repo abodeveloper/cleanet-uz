@@ -45,6 +45,7 @@ import {
   formatShortId,
 } from "@/modules/orders";
 import { InfoCallout } from "@/components/common";
+import { expectedItemsText, type ExpectedItem } from "@/modules/orders/utils/expected-items";
 import {
   currentItemPhysicalLocations,
   physicalLocationLabelKey,
@@ -330,6 +331,33 @@ const INFO_ICON_TONES: Record<InfoIconTone, string> = {
 };
 
 /** Vazifa kartasidagi bitta ma'lumot qatori — ikonka rangli o'ramda, yorliq va qiymat ustma-ust. */
+/** Mijoz telefonda aytgani — yo'lga chiqishdan oldin ham, eshikda ham birinchi ko'rinadi. */
+export function ExpectedItemsRow({ items }: { items?: ExpectedItem[] | null }) {
+  const { t } = useTranslation();
+  if (!items?.length) return null;
+  return (
+    <div className="bg-primary/5 dark:bg-primary/10">
+      <InfoRow
+        icon={Package}
+        iconTone="green"
+        label={t("expectedItems.label")}
+        value={<span className="text-base font-semibold">{expectedItemsText(t, items)}</span>}
+      />
+    </div>
+  );
+}
+
+/** Aytilgan, lekin ro'yxatda hali yo'q buyum — eslatma, to'siq emas. */
+export function ExpectedMissingNote({ names }: { names: string[] }) {
+  const { t } = useTranslation();
+  if (!names.length) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t("expectedItems.missing", { names: names.join(", ") })}
+    </p>
+  );
+}
+
 export function InfoRow({
   label,
   value,

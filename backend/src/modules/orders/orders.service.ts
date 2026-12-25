@@ -7,6 +7,7 @@ import {
 import {
   normalizePromoCode,
   PROMOTION_REJECTION_TEXT,
+  type PromotionRejection,
 } from '../promotions/promotion-rules';
 import { asPinSource } from '../../common/utils/pin-source.util';
 import { clearVisitFailed } from './driver-return';
@@ -113,6 +114,10 @@ import {
   freezeOrderAddons,
   type OrderServiceAddon,
 } from '../../common/utils/service-addons.util';
+import {
+  expectedItemsText,
+  normalizeExpectedItems,
+} from '../../common/utils/expected-items.util';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
 
 /**
@@ -426,7 +431,10 @@ export class OrdersService {
       const ruleItems: { item: OrderItem; service: Service }[] = [];
       const serviceAddons = isOnSite
         ? null
-        : await this.resolveAddons(manager, companyId, dto.serviceAddons);
+        : this.withoutSkippedHomeWorks(
+            await this.resolveAddons(manager, companyId, dto.serviceAddons),
+            dto,
+          );
 
       for (let i = 0; i < itemsDto.length; i++) {
         const itemDto = itemsDto[i];
@@ -650,6 +658,7 @@ export class OrdersService {
         servicePriceOverrides,
         servicePriceRules,
         serviceAddons,
+        expectedItems: normalizeExpectedItems(dto.expectedItems),
         notes: dto.notes ?? null,
         serviceAddress: dto.serviceAddress?.trim() || null,
         serviceAddressDetails: dto.serviceAddressDetails?.trim() || null,
@@ -1683,6 +1692,10 @@ export class OrdersService {
       order.notes = dto.notes.trim() || null;
       touched = true;
     }
+    if (dto.expectedItems !== undefined) {
+      order.expectedItems = normalizeExpectedItems(dto.expectedItems);
+      touched = true;
+    }
     if (dto.deliveryNotes !== undefined) {
       order.deliveryNotes = dto.deliveryNotes.trim() || null;
       touched = true;
@@ -2152,6 +2165,45 @@ export class OrdersService {
     return this.overpaymentAware(orderId);
   }
 
+  /** Kod shu mijozga yaraydimi — buyurtma hali yo'q; bog'lashda qayta tekshiriladi. */
+  async checkPromo(code: string, customerId: string | null) {
+    const result = await this.promotions.checkCodeForCustomer(
+      this.orderRepo.manager,
+      {
+        companyId: this.tenantService.requireCompanyId(),
+        customerId,
+        code,
+        forStaff: true,
+      },
+    );
+    if (!result.ok) return result;
+    const p = result.promotion;
+    return {
+      ok: true as const,
+      offer: {
+        code: p.code,
+        name: p.name ?? null,
+        rewardType: p.rewardType,
+        rewardValue: p.rewardValue,
+        maxDiscount: p.maxDiscount,
+        minOrderAmount: p.minOrderAmount,
+      },
+    };
+  }
+
+  async assertPromoUsable(code: string, customerId: string | null) {
+    const result = await this.checkPromo(code, customerId);
+    if (!result.ok) throw this.promoRejected(result.reason);
+  }
+
+  private promoRejected(reason: PromotionRejection) {
+    return new BadRequestException({
+      message: PROMOTION_REJECTION_TEXT[reason],
+      code: 'promo_rejected',
+      reason,
+    });
+  }
+
   private async attachPromoOrThrow(
     manager: EntityManager,
     input: {
@@ -2166,11 +2218,7 @@ export class OrdersService {
       source: 'operator',
     });
     if (!result.ok) {
-      throw new BadRequestException({
-        message: PROMOTION_REJECTION_TEXT[result.reason],
-        code: 'promo_rejected',
-        reason: result.reason,
-      });
+      throw this.promoRejected(result.reason);
     }
     return { promotionId: result.promotionId, giftId: result.giftId };
   }
@@ -2280,6 +2328,7 @@ export class OrdersService {
   private orderEditSnapshot(order: Order): Record<string, unknown> {
     return {
       notes: order.notes,
+      expectedItems: expectedItemsText(order.expectedItems),
       deliveryNotes: order.deliveryNotes,
       driverNote: order.driverNote,
       onSiteNote: order.onSiteNote,
@@ -2306,6 +2355,27 @@ export class OrdersService {
   }
 
   /** Tanlangan qo'shimchalar — nomi va narxi shu korxona katalogidan. */
+  /**
+   * Mijoz o'zi olib kelsa uyida «Yig'ib olish», o'zi olib ketsa «Solib berish»
+   * bo'lmaydi: hech kim bormaydi, narxga esa qo'shilib qolardi (2026-12-25).
+   */
+  private withoutSkippedHomeWorks(
+    addons: OrderServiceAddon[] | null,
+    dto: Pick<CreateOrderDto, 'pickupMode' | 'deliveryMode'>,
+  ): OrderServiceAddon[] | null {
+    return (
+      addons?.filter(
+        (a) =>
+          !(
+            (a.leg === 'pickup' &&
+              dto.pickupMode === OrderLogisticsMode.CUSTOMER) ||
+            (a.leg === 'delivery' &&
+              dto.deliveryMode === OrderLogisticsMode.CUSTOMER)
+          ),
+      ) ?? null
+    );
+  }
+
   private async resolveAddons(
     manager: EntityManager,
     companyId: string,

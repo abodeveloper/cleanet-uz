@@ -14,6 +14,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   MaxLength,
   ValidateIf,
   ValidateNested,
@@ -27,6 +28,7 @@ import {
   TIME_WINDOW_KINDS,
   type TimeWindowKind,
 } from '../../../common/utils/time-window.util';
+import { EXPECTED_ITEMS_MAX } from '../../../common/utils/expected-items.util';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
 import {
@@ -48,6 +50,7 @@ import {
   UpdateCustomerLocationDto,
 } from '../../customers/dto/customer.dto';
 import {
+  ExpectedItemDto,
   OrderServiceAddonDto,
   ServicePriceOverrideDto,
 } from '../../orders/dto/order.dto';
@@ -304,6 +307,18 @@ export class HandleOperatorCallDto {
   @Type(() => OrderServiceAddonDto)
   serviceAddons?: OrderServiceAddonDto[];
 
+  /** Mijoz aytgan taxminiy buyumlar («3 ta gilam») — summaga kirmaydi. */
+  @ApiPropertyOptional({ type: [ExpectedItemDto] })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EXPECTED_ITEMS_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => ExpectedItemDto)
+  expectedItems?: ExpectedItemDto[];
+
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
@@ -375,6 +390,19 @@ export class HandleOperatorCallDto {
   @IsNotEmpty()
   @MaxLength(2000)
   declinedNote?: string;
+}
+
+/** Promokodni buyurtma saqlanmasdan tekshirish; yangi mijozda `customerId` yo'q. */
+export class CheckOrderPromoDto {
+  @ApiProperty({ example: 'BAHOR20' })
+  @IsString()
+  @Length(1, 40)
+  code: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
 }
 
 export class RescheduleFollowUpDto {

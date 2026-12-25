@@ -60,6 +60,7 @@ export type {
 export { useServiceDescriptions, type ServiceDescriptionsSummary } from './hooks/useServiceDescriptions';
 export * from './utils/service-addons';
 export * from './utils/express-price';
+export * from './utils/price-list';
 export * from './utils/price-grid';
 export * from './utils/service-categories';
 export * from './utils/category-form';

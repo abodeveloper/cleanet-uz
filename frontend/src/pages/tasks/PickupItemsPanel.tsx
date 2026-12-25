@@ -18,9 +18,11 @@ import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useRecordPickupItems, type DriverTask, type DriverTaskItem } from '@/modules/orders';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
+import { expectedMissing } from '@/modules/orders/utils/expected-items';
 import { liveItems } from '@/modules/orders/utils/terminal-item';
 import { ItemCard, ItemCardDetails, ItemCardName, ItemCardPrice } from './ItemCard';
 import { ServiceEntryDialog } from './ServiceEntryDialog';
+import { ExpectedMissingNote } from './taskCardParts';
 import { buildPickupPayloadKeepingItems, pickupLinesFromItems, type PickupLine } from './pickup-lines';
 import { agreementOf, itemLineAddons } from './service-entry';
 
@@ -193,6 +195,9 @@ export function PickupItemsPanel({
         {t('tasks.pickup.addService')}
       </Button>
 
+      {live.length ? (
+        <ExpectedMissingNote names={expectedMissing(task.expectedItems, live, services)} />
+      ) : null}
       {live.length ? footer : null}
 
       <ServiceEntryDialog

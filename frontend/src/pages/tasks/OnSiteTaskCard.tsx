@@ -97,6 +97,7 @@ import {
 import {
   InfoRow,
   InfoPanel,
+  ExpectedItemsRow,
   ReadyOrderItemsSummary,
   TaskCardNotice,
   TaskCardOrderRef,
@@ -630,6 +631,7 @@ export function OnSiteTaskCard({
           </div>
 
           <InfoPanel>
+            {task.items.length ? null : <ExpectedItemsRow items={task.expectedItems} />}
             {task.notes && (
               <InfoRow
                 icon={StickyNote}

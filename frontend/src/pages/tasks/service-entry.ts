@@ -6,6 +6,7 @@
  */
 import type { OrderFormService } from '@/modules/orders/types/order.types';
 import type { OrderServiceAddon, ServiceAddon } from '@/modules/services/utils/service-addons';
+import { norm } from '@/modules/services/utils/price-grid';
 import { createPickupLine, type PickupLine } from './pickup-lines';
 import { serviceForPick, type ServiceTile, type TilePick } from './service-tiles';
 
@@ -58,6 +59,37 @@ export function itemLineAddons(
     addonId: a.id,
     count: picked.some((p) => p.addonId === a.id) ? 1 : 0,
   }));
+}
+
+/**
+ * Kelishuv ANIQ turga yoziladi («Gilam (Oddiy)»), eshikda esa gilam «Jun» chiqishi
+ * mumkin: ish belgilanmaydi, narx katalogdan olinadi. O'zi ko'chirilmaydi — pul
+ * masalasi, mijoz shu turni boshqacha kelishgan bo'lishi mumkin; faqat AYTILADI
+ * (2026-12-25). `null` — aytadigan narsa yo'q.
+ */
+export function agreementGap(
+  service: OrderFormService,
+  services: OrderFormService[],
+  agreement: OrderServiceAddon[] | null | undefined,
+  overrides?: { serviceId: string; unitPrice: string }[] | null,
+): { works: { name: string; from: OrderFormService }[]; price: { value: number; from: OrderFormService } | null } | null {
+  const item = norm(service.itemName?.trim() || service.name);
+  const siblings = services.filter(
+    (s) => s.id !== service.id && norm(s.itemName?.trim() || s.name) === item,
+  );
+  const mine = agreedWorkIds(service, agreement);
+  const works = optionalAddons(service).flatMap((a) => {
+    if (mine.includes(a.id)) return [];
+    const row = agreement?.find(
+      (x) => !x.usual && norm(x.name) === norm(a.name) && siblings.some((s) => s.id === x.serviceId),
+    );
+    return row ? [{ name: a.name, from: siblings.find((s) => s.id === row.serviceId)! }] : [];
+  });
+  const priced = overrides?.some((o) => o.serviceId === service.id)
+    ? undefined
+    : siblings.find((s) => overrides?.some((o) => o.serviceId === s.id));
+  const price = priced ? { value: washUnitPrice(priced, agreement, overrides), from: priced } : null;
+  return works.length || price ? { works, price } : null;
 }
 
 /** Kartada ✓ bilan: shu buyumga qilinadigan hamma ish («doim» ham). */

@@ -36,8 +36,16 @@ describe('qabul formasi — joyida yuvishda tur, shoshilinch va muddat yo‘q', 
   });
 
   it('tur, shoshilinch va va’da bloklari `isOnSite` bilan yopilgan', () => {
-    // Uchalasi ham `{isOnSite ? null : (...)}` ichida bo'lishi kerak.
-    expect([...page.matchAll(/\{isOnSite \? null : \(/g)]).toHaveLength(3);
+    // Olib kelish usuli hamda tur+va'da — sahifada; shoshilinch va qaytarish
+    // usuli — yig'ilgan sozlamalarda. Har biri `isOnSite ? null : (...)` ichida.
+    const blocks = (src: string) => src.split('isOnSite ? null : (').slice(1);
+    expect(blocks(page)).toHaveLength(2);
+    expect(page.indexOf('name="promisedAt"')).toBeGreaterThan(page.lastIndexOf('{isOnSite ? null : ('));
+    expect(page).not.toContain('isUrgent');
+    const extra = readFileSync(join(SRC, 'components/orders/form/OrderExtraSettings.tsx'), 'utf8');
+    expect(blocks(extra)).toHaveLength(2);
+    expect(blocks(extra)[0]).toContain('name="isUrgent"');
+    expect(extra.indexOf('name="isUrgent"')).toBe(extra.lastIndexOf('name="isUrgent"'));
   });
 
   it('joyida yuvishda tashrif vaqti muddat ekani yozilgan', () => {

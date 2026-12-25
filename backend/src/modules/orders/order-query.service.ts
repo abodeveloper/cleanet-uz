@@ -2068,6 +2068,7 @@ export class OrderQueryService {
             // Operatorning haydovchiga yozgani («eshik kodi 45») — karta olib
             // ketishda ko'rsatadi; ilgari yuborilmay, haydovchiga yetmasdi.
             driverNote: order.driverNote,
+            expectedItems: order.expectedItems,
             driverId: order.driverId,
             deliveryDriverId: order.deliveryDriverId,
             operatorName: order.operator?.fullName ?? null,
@@ -4578,6 +4579,7 @@ export class OrderQueryService {
       customer: this.taskCustomerLocation(order, { slim: true }),
       driverName: order.driver?.fullName ?? null,
       servicePriceOverrides: order.servicePriceOverrides ?? null,
+      expectedItems: order.expectedItems,
       // Buyum kartasi va oynasi haydovchidagidek: kelishilgan ishlar shundan.
       serviceAddons: withAlwaysWorks(order),
       addonsAgreed: order.serviceAddons != null,
@@ -5022,6 +5024,7 @@ export class OrderQueryService {
           deliveryNotes: order.deliveryNotes,
           notes: order.notes,
           driverNote: order.driverNote,
+          expectedItems: order.expectedItems,
         })),
         total,
         page,

@@ -166,12 +166,39 @@ export type PromotionOrderRow = {
 
 export type PromotionOrders = { total: number; orders: PromotionOrderRow[] };
 
-/** Serverning rad etish javobidan sabab kodi (`code: 'promo_rejected'`). */
+/**
+ * Serverning rad etish javobidan sabab kodi (`code: 'promo_rejected'`). Javob
+ * `body` da: `axios-instance` xatoni o'z `Error`iga almashtiradi, `response` u
+ * yerda yo'q — shuning uchun sabab hech qachon ko'rinmasdi (2026-12-25).
+ */
 export function promoRejectionOf(error: unknown): PromotionRejection | null {
-  const data = (error as { response?: { data?: { code?: string; reason?: string } } })
-    ?.response?.data;
+  const data = (error as { body?: { code?: string; reason?: string } } | null)?.body;
   return data?.code === 'promo_rejected' ? ((data.reason as PromotionRejection) ?? null) : null;
 }
+
+/** Buyurtma ochilishidan oldingi javob — `POST /follow-ups/check-promo`. */
+export type OrderPromoCheck =
+  | {
+      ok: true;
+      offer: Pick<Promotion, 'rewardType' | 'rewardValue' | 'maxDiscount' | 'minOrderAmount'> & {
+        code: string;
+        /** Shaxsiy promokodda yo'q. */
+        name: string | null;
+      };
+    }
+  | { ok: false; reason: PromotionRejection };
+
+export const orderPromoCheck = (code: string, customerId: string) => ({
+  queryKey: ['order-promo-check', code, customerId] as const,
+  queryFn: () =>
+    api
+      .post<OrderPromoCheck>('/follow-ups/check-promo', { code, customerId: customerId || undefined })
+      .then((r) => r.data),
+});
+
+/** Qo'shilgan kodning holati: mijoz almashsa yangisiga qayta so'raladi. */
+export const useOrderPromoCheck = (code: string, customerId: string) =>
+  useQuery({ ...orderPromoCheck(code, customerId), enabled: !!code, staleTime: 60_000 });
 
 const keys = {
   all: ['promotions'] as const,

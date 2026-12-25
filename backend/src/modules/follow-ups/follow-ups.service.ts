@@ -245,6 +245,10 @@ export class FollowUpsService {
     return this.mapQueueItem(pending);
   }
 
+  checkPromo(code: string, customerId: string | null) {
+    return this.ordersService.checkPromo(code, customerId);
+  }
+
   async handleOperatorCall(dto: HandleOperatorCallDto, user: AuthUser) {
     if (!dto.customerId && !dto.newCustomer) {
       throw new BadRequestException(
@@ -259,6 +263,15 @@ export class FollowUpsService {
 
     const companyId = this.tenantService.requireCompanyId();
     let customerId = dto.customerId;
+
+    // Mijoz yaratilishidan OLDIN: kod keyin rad etilsa buyurtma ochilmaydi,
+    // yangi mijoz esa saqlanib qolib, qayta yuborishda «raqam band» chiqardi.
+    if (dto.outcome === OperatorCallOutcome.ORDER && dto.promoCode?.trim()) {
+      await this.ordersService.assertPromoUsable(
+        dto.promoCode,
+        customerId ?? null,
+      );
+    }
 
     if (!customerId && dto.newCustomer) {
       const customer = await this.customersService.create(
@@ -387,6 +400,7 @@ export class FollowUpsService {
             promoCode: dto.promoCode,
             servicePriceOverrides: dto.servicePriceOverrides,
             serviceAddons: isOnSiteCall ? undefined : dto.serviceAddons,
+            expectedItems: dto.expectedItems,
             ...(orderServiceAddress ?? {}),
           },
           user,

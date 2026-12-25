@@ -134,7 +134,7 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
       ) : null}
 
       {address || hasPin ? (
-        <div className="flex items-center gap-3.5 rounded-2xl border border-border/70 bg-muted/25 p-3">
+        <div className="flex items-center gap-3.5 rounded-2xl border border-border/70 bg-muted/25 p-3 max-sm:flex-wrap">
           <button
             type="button"
             onClick={() => setMapOpen(true)}
@@ -172,7 +172,8 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
               ● {!hasPin ? t('operatorCall.addr.noPin') : isApproxPin(source) ? t('operatorCall.addr.approx') : t('operatorCall.addr.exact')}
             </span>
           </div>
-          <div className="flex shrink-0 flex-col gap-1.5">
+          {/* Telefonda pastda, yonma-yon: yonida turganda nuqta holati tugma ostida qolardi. */}
+          <div className="flex shrink-0 gap-1.5 max-sm:w-full max-sm:flex-wrap max-sm:[&>*]:flex-auto sm:flex-col">
             <Button type="button" variant="outline" size="sm" onClick={() => setMapOpen(true)}>
               {hasPin ? t('operatorCall.addr.changeOnMap') : t('operatorCall.addr.pickOnMap')}
             </Button>

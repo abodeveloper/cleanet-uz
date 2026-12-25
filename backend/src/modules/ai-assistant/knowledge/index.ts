@@ -393,17 +393,15 @@ Tsexga qabul (intake_confirm) — tsex xodimi (korxona sozlamasi; «Kim nima qil
 Mijoz qo‘ng‘iroq qilsa (Instagram yoki Telegram'da ko‘rib telefon qilgan bo‘lsa ham) — «Murojaatlar» sahifasidagi «Qo‘ng‘iroq keldi» tugmasi (company_admin, menejer, operator; IP telefoniya ulangan bo‘lsa kiruvchi qo‘ng‘iroq kartasidan o‘zi ochiladi). Raqam yoziladi: odamning ochiq murojaati bo‘lsa o‘sha ochiladi, bo‘lmasa shu odamga yangi murojaat; raqam bazada yo‘q bo‘lsa bugun va kecha raqamsiz yozganlar (Instagram, Telegram) ko‘rsatiladi — «Shu odam» bosilsa raqam o‘sha murojaatga bog‘lanadi, ikkinchi odam ochilmaydi. Keyin murojaatda gaplashiladi va «Natijani yozish»: Kelishildi (buyurtma formasi yon panelda), Keyinroq, Voz kechdi, Boshqa masala (mavjud buyurtma, savol yoki shikoyat — savdo hisobiga kirmaydi). Murojaat bosqichi (Yangi → Ishlanmoqda → Keyinroq → Buyurtma ochildi / Buyurtmasiz yopildi) murojaat tepasida ko‘rinadi va natija yozilganda o‘zi o‘tadi; rahbar va menejer hammasini «Bosqichlar» ko‘rinishida ko‘radi.
 Do‘konga kelgan mijozga buyurtma — «Buyurtmalar» sahifasidagi «Yangi buyurtma» tugmasi (/orders/new, «Mijoz bilan aloqa» formasi; menyuda alohida band emas).
 Tartib: telefon → (yangi odam bo‘lsa) ism va «Qayerdan bildi» (standarti yo‘q, aytmasa «Bilmayman») → «Qanday bog‘landi» (Qo‘ng‘iroq, Do‘konga keldi, Telegram, Instagram, WhatsApp, Boshqa) → natija. Manzil va xarita faqat «Buyurtma» tanlanganda so‘raladi. Odamning ochiq murojaati bo‘lsa telefondan keyin darhol ko‘rinadi («Murojaatni ochish»), natija o‘sha murojaatni yopadi yoki yangilaydi.
-Buyurtma tafsilotlari:
-1) Mijozni tanlang yoki yangi mijoz qo‘shing (ism, telefon, manzil).
-2) Bajarish turini tanlang: tsex (workshop) yoki joyida (on_site). Kerak bo‘lsa Express belgisi.
-3) Xizmat/buyumlarni qo‘shing — katalogdan (/services) tanlanadi. Birlik:
-   - m² (kvadrat metr) yoki kg — narx = o‘lchov × birlik narxi
-   - dona — narx = soni × birlik narxi
-   Birlik narxi shu bosqichda buyumga yozib qo‘yiladi — keyin katalog narxi
-   o‘zgarsa ham bu buyurtma o‘z narxida qoladi.
-4) Logistikani belgilang: haydovchi olib keladi/oladi yoki mijoz o‘zi.
-5) Muddat (deadline) va izoh qo‘shing.
-6) Saqlang — buyurtma pending holatida ochiladi va oqimga tushadi.
+Buyurtma tafsilotlari (suhbat tartibida):
+1) Mijoz: telefon, ism, qanday bog‘landi, natija. Tugallanmagan buyurtmasi bo‘lsa darhol aytiladi — ikkinchisi bexosdan ochilmasin.
+2) «Nima yuviladi (taxminan)»: avval bajarish turi (olib ketib yuvish yoki joyida), keyin mijoz aytgan buyum va soni («Gilam 3, Parda 1»). Majburiy emas, summaga KIRMAYDI. Turi, o‘lchami va qo‘shimcha ishlar (yig‘ib olish, solib berish) bu yerda so‘ralmaydi: telefonda ma’lum emas, ularni haydovchi mijoznikida (mijoz o‘zi olib kelsa — tsexga qabulda) kiritadi. Haydovchi yo‘lga chiqishdan oldin «Mijoz aytgani: 3 ta gilam, 1 ta parda» ni ko‘radi. Kabinetdan kelgan so‘rovda buyumlar va mijoz belgilagan ishlar o‘zi to‘ladi.
+3) «Narxlar»: belgilangan buyumlarning standart, tezkor va qo‘shimcha ish narxlari — mijozga aytish uchun, buyurtmaga yozilmaydi. Boshqa buyum narxi shu yerda qidiriladi.
+4) Olib ketish: haydovchi boradimi yoki mijoz o‘zi olib keladimi, manzil, kelishilgan vaqt, standart yoki tezkor, haydovchiga izoh.
+5) «Qo‘shimcha sozlamalar» (yig‘ilgan): shoshilinch, olib keluvchi haydovchi, tayyor bo‘lgach yetkaziladimi, kelishilgan narx, chegirma, promokod, umumiy izoh. Yetkazuvchi haydovchi bu yerda tanlanmaydi — buyurtma tayyor bo‘lganda.
+   Promokod «Promokod kiritish» oynasida darhol tekshiriladi: to‘g‘ri kelmasa sababi, to‘g‘ri bo‘lsa chegirmasi va sharti chiqadi.
+6) «Buyurtmani saqlash» — buyurtma pending holatida ochiladi va oqimga tushadi. Taxminiy buyumlarni keyin buyurtma sahifasida o‘zgartirsa bo‘ladi (haqiqiy buyum kiritilguncha).
+Birlik narxi buyum KIRITILGANDA unga yozib qo‘yiladi — keyin katalog narxi o‘zgarsa ham bu buyurtma o‘z narxida qoladi.
 To‘lovni shu bosqichda yoki keyin (yopish paytida) kiritish mumkin; to‘lanmagan qism qarzga yoziladi.
 `.trim(),
   },
@@ -1336,7 +1334,8 @@ bajarish doirasi (fulfillmentScope).
   qo'llanadi. Hisobotdagi xizmat nomini tizim tuzadi: «Ko'rpa yuvish (qalin)».
 - QO'SHIMCHA XIZMAT (faqat tsexda): «Yig'ib olish», «Solib berish» — haydovchi
   mijoz uyida bajaradi, narxi har birlikka qo'shiladi. Mijoz ilovada yoki
-  operator buyurtmada belgilaydi; kelishilgan narx ustiga qo'shiladi.
+  haydovchi buyumni kiritayotganda belgilaydi (operator buyurtma sahifasida
+  tuzata oladi); kelishilgan narx ustiga qo'shiladi.
 - fulfillmentScope: workshop — faqat tsexda; on_site — faqat joyida;
   both — ikkalasida ham (default). Buyurtmada faqat mos xizmatlar tanlanadi.
 - Tsexda va joyida narx HAR XIL bo'lishi mumkin: «Tsexda va joyida» doirasidagi
@@ -1358,8 +1357,8 @@ bajarish doirasi (fulfillmentScope).
   narxi kiritilmagan» — tezkor ham standart narxda). «Narxlar» oynasida va
   shablondan qo'shishda «Bo'shlarini to'ldirish» tugmasi bo'sh kataklarni
   standartdan necha foiz qimmat deyilsa shunday to'ldiradi: bir martalik
-  yordam, doimiy foiz sozlamasi yo'q. Yangi buyurtmada «Tezkor» tanlansa,
-  xizmatlarning tezkor va standart narxi ro'yxati chiqadi.
+  yordam, doimiy foiz sozlamasi yo'q. Yangi buyurtmaning «Narxlar» qismida
+  belgilangan buyumning standart va tezkor narxi yonma-yon turadi.
 - Buyurtma bandlari shu katalogdan tanlanadi.
 - kg va m² da narx = o‘lchov × birlik narxi; dona da narx = soni × narx.
 - KATALOG NARXINI O‘ZGARTIRISH ESKI BUYURTMALARGA TA’SIR QILMAYDI: birlik

@@ -13,14 +13,17 @@ packed. Different items need different work, and each piece of work may have its
 - `always` — done on every item, price inside the service price (`price` is forced to 0). Otherwise the customer picks
   it and its price goes on top, as before (`orders.service_addons`). Every picker shows only `optionalAddons`.
 - **`usual`** («Odatda qilinadi», owner, 2026-12-20: «aksariyat hollarda dazmollanadi, lekin dazmollanmaydigani ham
-  bo‘ladi») — keeps its own price, but is already ticked where a PERSON sees it: the new order form (`usualPicks`) and
-  the driver's / intake item window (`agreedWorkIds`). The server never adds it by itself: it costs money. Never
+  bo‘ladi») — keeps its own price, but is already ticked where a PERSON sees it: the driver's / intake item window (`agreedWorkIds`). The server never adds it by itself: it costs money. Never
   together with `always`, and only for workshop legs: the driver's card lists home work before items exist. Not ticked
   when editing an open order, in the Kabinet, or by the bot. From a Kabinet request the customer's own choice wins for the
   services they picked (they saw the price without it).
   - `orders.service_addons`: NULL = nobody asked, `[]` = the operator removed everything. Only NULL pre-ticks in the
     item window (`addonsAgreed`, `agreementOf`) — otherwise the driver would put back what the customer refused.
-  - The order form has no items yet, so the tick goes to every service that has it. The frozen row carries `usual`, and
+  - **The order form no longer asks for extra work** (owner, 2026-12-25: «bu narsalar haydovchi borganidan keyin aniq
+    bo‘ladi»): the operator had to guess the carpet type, and a tick on «Oddiy» was lost when the driver entered «Jun».
+    A phone order sends no `serviceAddons` (NULL, never `[]`). Only a Kabinet request still carries the customer's own
+    ticks; then `usualPicks` fills the services the customer did not name, as below.
+  - A request has no items yet, so the tick goes to every service that has it. The frozen row carries `usual`, and
     lists hide it while no item of that service is in the order (`shownAddons`) — «Dazmol» must not show on a carpet order. For the same
     reason such a row does not count as «used» when a type is deleted (`isUsed`).
   - Rejected: a third value inside `always` — the frozen mobile app reads it as a boolean.
@@ -69,6 +72,9 @@ packed. Different items need different work, and each piece of work may have its
   discount («10 m² dan») stuck to the item after the volume dropped; and agreed prices without work — every reader of
   `service_price_overrides` (backend, frontend, frozen mobile) would have changed.
 - The workshop queue SQL (`pendingWorkSql`, used only through `ITEM_STEP_SQL`) reads the item's own list too; `[]` is not hidden by the agreement.
+- An agreement that belongs to ANOTHER type of the same item is not copied, only said (`agreementGap` in the item window):
+  works and the agreed price. Copying was rejected: it costs money and the customer may have agreed it for one type only.
+- The server drops a home work nobody will do when the order opens (`withoutSkippedHomeWorks`, 2026-12-25).
 - Works done at the customer's home (`pickup` / `delivery` legs) are not offered at intake when the customer brings /
   collects the order himself, unless already agreed (`withoutHomeWorks`, 2026-12-22): nobody goes there, yet the price grew.
 - A kept item whose edit line omits `addons` keeps its own list (`planPickupItems`): omitted = unchanged.

@@ -18,6 +18,7 @@ import {
   DialogTitle,
   focusDialogItself,
 } from '@/components/ui/dialog';
+import { InfoCallout } from '@/components/common';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { cn, formatMeasureValue, formatMoney, formatNumber } from '@/lib/utils';
@@ -28,12 +29,14 @@ import {
   pickAvailable,
   pickOfService,
   serviceForPick,
+  serviceNameParts,
   tileOfService,
   type ServiceTile,
   type TilePick,
 } from './service-tiles';
 import {
   agreedWorkIds,
+  agreementGap,
   alwaysAddons,
   emptyUnit,
   entryCost,
@@ -230,6 +233,12 @@ function EntryForm({
     setQuantity(Number(v) > MAX_ITEMS ? String(MAX_ITEMS) : v);
   };
 
+  const gap = service ? agreementGap(service, services, agreement, servicePriceOverrides) : null;
+  const typeName = (s: OrderFormService) => {
+    const { item: name, variants } = serviceNameParts(s);
+    return variants.length ? `${name} (${variants.join(', ')})` : name;
+  };
+
   const title =
     choosing || !tile
       ? item
@@ -400,6 +409,27 @@ function EntryForm({
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </button>
+            ) : null}
+
+            {gap ? (
+              <InfoCallout tone="warning">
+                {gap.works.length ? (
+                  <p>
+                    {t('tasks.pickup.gapWorks', {
+                      works: gap.works.map((w) => w.name).join(', '),
+                      type: typeName(gap.works[0]!.from),
+                    })}
+                  </p>
+                ) : null}
+                {gap.price ? (
+                  <p>
+                    {t('tasks.pickup.gapPrice', {
+                      price: formatMoney(gap.price.value),
+                      type: typeName(gap.price.from),
+                    })}
+                  </p>
+                ) : null}
+              </InfoCallout>
             ) : null}
 
             {service ? (

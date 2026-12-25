@@ -1,0 +1,39 @@
+# New order form: it follows the phone call
+
+Applies to: `frontend/src/pages/CreateOrderPage.tsx`, `frontend/src/components/orders/form/**`, `frontend/src/modules/orders/utils/expected-items.ts`, `backend/src/common/utils/expected-items.util.ts`, `backend/src/modules/follow-ups/follow-ups.service.ts` (`handleOperatorCall`)
+Guard specs: `frontend/src/modules/orders/utils/expected-items.spec.ts`, `frontend/src/modules/services/utils/price-list.spec.ts`, `frontend/src/modules/orders/on-site-no-order-type.spec.ts`, `backend/src/common/utils/expected-items.util.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («taxminiy buyumlar», «promokod»)
+Last verified: 2026-12-25
+
+Mockup (owner approved, 2026-12-25): `docs/mockups/2026-12-25-yangi-buyurtma.html`.
+
+Why: the customer calls, hears prices, agrees on a time and says «3 ta gilam, 1 ta parda». The old form asked what
+nobody knows on the phone (extra work per carpet type, the delivery driver) and had no field for what IS known.
+
+## Order of questions
+1. Customer: phone, name, unfinished orders (`openOrders` of `GET /customers/check-phone`), channel, outcome.
+2. What will be washed, roughly. The fulfillment type comes first: items, prices and later questions depend on it.
+3. Prices, to say aloud (`ServicePricePanel`). Nothing here is saved. A right column when the FORM is wide enough
+   (container query: the form also opens in the lead side panel), otherwise after the items.
+4. Where and when, standard or express, note to the driver.
+5. `OrderExtraSettings`, folded; what is set is named in its header, so a discount cannot stay on unseen. A validation
+   error inside opens it, and the page scrolls to the first error (the save bar is always on screen).
+- **The delivery driver is not asked**: it is work several days away, chosen when the order is ready. The page sets
+  `sameAsPickupDriver: false`; the shared default stays for the frozen mobile app.
+- Choice cards (`ChoiceCard`) keep the old look on purpose (owner: «bular chiroyli ko'rsatar edi»). Rejected: small
+  segment buttons from the first mockup.
+
+## Estimated items (`orders.expected_items`)
+- `[{ name, kind, count }]`, NULL = not said. An ITEM («Gilam»), never a type or a size.
+- It is NOT an `order_items` row: no price, no label, not in totals, and the driver card decides «items taken» by
+  `task.items.length`. Rejected: draft items — every reader of items would have to skip them; the free note — the
+  driver could not compare it with what was entered.
+- A Kabinet/bot request fills it (`expectedFromRequest`: types are summed; a kg service counts as one piece, its number
+  is kilograms). Before this the driver never saw what the customer had picked.
+- Shown to the driver BEFORE leaving (`DriverStopCollapsedSummary`) and at the door, at intake when the customer brings
+  the items, to the on-site washer, and on the order page (editable until real items exist).
+- `expectedMissing` reminds by NAME only and never blocks: the number was a guess, the customer may keep an item.
+- The assistant's `create_order_draft` still writes the stated items into the note (free text, not catalog names).
+
+## Data that must not be lost
+- A refetch of the phone check must not clear a new customer's typed fields: the form follows `isLoading`, not
+  `isFetching` (returning to the browser tab used to wipe the name).

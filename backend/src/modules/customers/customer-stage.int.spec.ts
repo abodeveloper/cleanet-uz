@@ -138,3 +138,24 @@ describe('odam bosqichi', () => {
     },
   );
 });
+
+describe('telefon tekshiruvi', () => {
+  it('tugallanmagan buyurtmalar aytiladi; yopilgani va mijozga qaytgani — yo‘q', async () => {
+    const phoneNumber = '+998900000009';
+    const c = await person('Qayta qo‘ng‘iroq', phoneNumber);
+    const ask = async () => {
+      const res = await service.checkPhoneAvailability(phoneNumber);
+      return res.available ? null : res.openOrders.map((o) => o.orderNumber);
+    };
+    await order(c.id, 9, OrderLifecycleStatus.COMPLETED);
+    const back = await order(c.id, 8, OrderLifecycleStatus.OUT_FOR_DELIVERY);
+    await ds
+      .getRepository(Order)
+      .update({ id: back.id }, { deliveredAt: new Date() });
+    expect(await ask()).toEqual([]);
+
+    const old = await order(c.id, 3, OrderLifecycleStatus.WASHING);
+    const fresh = await order(c.id, 1, OrderLifecycleStatus.PENDING);
+    expect(await ask()).toEqual([fresh.orderNumber, old.orderNumber]);
+  });
+});

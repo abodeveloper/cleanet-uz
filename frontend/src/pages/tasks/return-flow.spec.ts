@@ -120,7 +120,10 @@ describe('qaytgan buyum — oqim to‘liq', () => {
     const intakeMap = query.slice(
       query.indexOf('intakeDisposition: order.intakeDisposition'),
     );
-    expect(intakeMap.slice(0, 3200)).toContain('rackNumber: item.rackNumber');
+    // Keyingi metodgacha — belgi soni emas: yangi maydon qo'shilsa test yiqilardi.
+    const end = intakeMap.search(/\n  \}\n/);
+    expect(end).toBeGreaterThan(0);
+    expect(intakeMap.slice(0, end)).toContain('rackNumber: item.rackNumber');
   });
 
   it('«Sexdagi joy» faqat qayta yuvishga qaytganda', () => {

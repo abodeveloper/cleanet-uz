@@ -451,6 +451,15 @@ describe('mijozga sovg‘a (Postgres)', () => {
           ok: false,
           reason: 'not_found',
         });
+        // Buyurtma ochayotgan operator esa sababini biladi — saqlashdagidek.
+        expect(
+          await promo.checkCodeForCustomer(ds.manager, {
+            companyId: COMPANY,
+            customerId: who,
+            code,
+            forStaff: true,
+          }),
+        ).toEqual({ ok: false, reason: 'other_customer' });
       }
     });
 

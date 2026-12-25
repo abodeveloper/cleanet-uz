@@ -1,5 +1,6 @@
 import type { AddonPricing } from '../common/utils/addon-pricing.util';
 import type { OrderServiceAddon } from '../common/utils/service-addons.util';
+import type { ExpectedItem } from '../common/utils/expected-items.util';
 import type { ServicePriceRule } from '../common/utils/price-rules.util';
 import type { TimeWindowKind } from '../common/utils/time-window.util';
 import {
@@ -945,6 +946,13 @@ export class Order extends BaseTenantEntity {
 
   @Column({ type: 'text', nullable: true })
   notes: string | null;
+
+  /**
+   * Mijoz aytgan taxminiy buyumlar; `null` — aytmagan. Haqiqiy buyum emas
+   * (`common/utils/expected-items.util.ts`).
+   */
+  @Column({ name: 'expected_items', type: 'jsonb', nullable: true })
+  expectedItems: ExpectedItem[] | null;
 
   @OneToMany(() => OrderItem, (item) => item.order)
   items: OrderItem[];

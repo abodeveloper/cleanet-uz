@@ -12,6 +12,7 @@ leave, losses. The physical workshop flow (labels, handovers, places, timings) i
 | File | Read before you touch |
 |---|---|
 | [type-urgency-deadline.md](type-urgency-deadline.md) | `order_type` vs `is_urgent`, `queueRank`, `applyQueueDeadlineOrder`, the `modules/orders` service split, stage timeline, `promised_at` / `ready_at`, work calendar |
+| [new-order-form.md](new-order-form.md) | The new-order form (`CreateOrderPage`): order of questions, estimated items (`expected_items`), price panel, promo check, open-order warning |
 | [intake-and-list.md](intake-and-list.md) | on-site orders (no type, no urgent), the `/orders` three axes and counts, the service catalog (`item_name` vs `name`, templates, translations), the order address block |
 | [item-exit-and-losses.md](item-exit-and-losses.md) | `TERMINAL_ITEM_STATUSES`, «kelmadi» / «topilmadi», extra items at intake, `liveOrderItems`, `resolveTerminalItem`, `order_item_loss_cases`, `/losses` |
 | [split-and-repeat.md](split-and-repeat.md) | Order split (advance, discount, address, pay), double presses, `SerialWritesInterceptor`, `OnePerRequest`, a new write endpoint |

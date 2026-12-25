@@ -2,6 +2,7 @@ import { orderRequestKeys } from '@/modules/order-requests/hooks/useOrderRequest
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
+import { promoRejectionOf } from '@/modules/promotions';
 import { followUpsApi } from '../api/follow-ups.api';
 import type {
   CompleteFollowUpInput,
@@ -73,7 +74,8 @@ export function usePendingSalesFollowUp(customerId: string | undefined) {
   });
 }
 
-export function useHandleOperatorCall() {
+/** `promoInPage` — promokod rad etilishini sahifa o'zi oynada aytadi. */
+export function useHandleOperatorCall({ promoInPage = false } = {}) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -103,6 +105,7 @@ export function useHandleOperatorCall() {
     },
     onError: (error) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      if (promoInPage && promoRejectionOf(error)) return;
       appToast.fromError(error);
     },
   });

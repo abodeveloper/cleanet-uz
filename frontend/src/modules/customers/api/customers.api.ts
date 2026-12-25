@@ -73,6 +73,14 @@ export const customersApi = {
           smsOptOut?: boolean;
           promoSmsConsentAt?: string | null;
         };
+        /** Hali tugallanmagan buyurtmalari, yangisi birinchi (ko'pi bilan 3 ta). */
+        openOrders?: {
+          id: string;
+          orderNumber: number;
+          status: string;
+          itemCount: number;
+          expectedItems?: { name: string; kind?: string | null; count: number }[] | null;
+        }[];
       }>('/customers/check-phone', { params: { phoneNumber, excludeId } })
       .then((r) => r.data),
 

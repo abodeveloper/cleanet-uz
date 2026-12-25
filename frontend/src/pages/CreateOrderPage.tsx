@@ -2,18 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomerOrderRequests } from '@/modules/order-requests';
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm, useWatch } from "react-hook-form";
-import { useQuery } from "@tanstack/react-query";
+import { useForm, useWatch, type FieldErrors } from "react-hook-form";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   PhoneCall,
   CalendarClock,
-  Check,
   Clock3,
   Factory,
   MapPin,
   PhoneOff,
   ShoppingBag,
-  TriangleAlert,
+  Truck,
   User,
   UserPlus,
   Zap,
@@ -25,7 +24,6 @@ import { OrderAddressBlock } from "@/components/orders/address/OrderAddressBlock
 import { splitFullAddress } from "@/modules/customers/address-details";
 import { OperatorCallNewCustomerFields } from "@/components/follow-ups/OperatorCallNewCustomerFields";
 import { parseMapCoordinate } from "@/lib/map-utils";
-import { LogisticsModeSegment } from "@/components/orders/LogisticsModeSegment";
 import { OrderRequestReference } from "@/components/orders/OrderRequestReference";
 import { TimeWindowField } from "@/components/orders/TimeWindowField";
 import { requestWhenDraft } from "@/modules/orders/utils/time-window";
@@ -44,10 +42,9 @@ import {
   leadDaysFor,
   promiseLeadDays,
 } from "@/modules/orders/utils/promise-preview";
-import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCompanyBranding } from "@/modules/companies/hooks/useCompanyBranding";
-import { PageHeader, LoadingState, InfoCallout } from "@/components/common";
+import { ConfirmDialog, PageHeader, LoadingState, InfoCallout } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -74,18 +71,24 @@ import {
   channelOfRequestSource,
 } from "@/modules/follow-ups/contact-channels";
 import { useOrderFormData } from "@/modules/orders";
-import { ExpressPriceList } from "@/components/orders/ExpressPriceList";
+import { ChoiceCard } from "@/components/orders/form/ChoiceCard";
+import { ExpectedItemsPicker } from "@/components/orders/form/ExpectedItemsPicker";
+import { EXTRA_FIELDS } from "@/components/orders/form/extra-fields";
+import { OrderExtraSettings } from "@/components/orders/form/OrderExtraSettings";
+import { ServicePricePanel } from "@/components/orders/form/ServicePricePanel";
 import { OrderAddonsPicker } from "@/components/orders/OrderAddonsPicker";
 import {
   addonGroups,
   catalogForFulfillment,
   picksFromRequest,
   usualPicks,
+  type AddonLeg,
 } from "@/modules/services";
 import { useSubscriptionWriteBlocked } from "@/modules/subscription";
 import { SubscriptionLockedNotice } from "@/components/subscription/SubscriptionLockedNotice";
 import { phoneSchema } from "@/schemas/common";
-import { OrderAgreedPriceSection, OrderPercentDiscountSection } from "@/pages/orders/OrderDiscountSection";
+import { expectedFromRequest, expectedItemsText } from "@/modules/orders/utils/expected-items";
+import { promoRejectionOf, type PromotionRejection } from "@/modules/promotions";
 import { useTranslation, useLabels, useFormatDate } from "@/i18n";
 
 type OutcomeTone = "primary" | "amber" | "red";
@@ -130,6 +133,27 @@ const outcomeSelectedText: Record<OutcomeTone, string> = {
   red: "text-red-700 dark:text-red-400",
 };
 
+const MODES = [
+  { value: "workshop", icon: Factory, hintKey: "createOrder.fields.fulfillmentModeWorkshopHint" },
+  { value: "on_site", icon: MapPin, hintKey: "createOrder.fields.fulfillmentModeOnSiteHint" },
+] as const;
+const PICKUPS = [
+  { value: "driver", icon: Truck },
+  { value: "customer", icon: User },
+] as const;
+const TYPES = [
+  { value: "standard", icon: Clock3, hintKey: "createOrder.fields.orderTypeStandardHint" },
+  { value: "express", icon: Zap, hintKey: "createOrder.fields.orderTypeExpressHint" },
+] as const;
+
+/**
+ * Narxlar ustuni SAHIFA ENIGA emas, joy eniga qarab chiqadi: forma murojaatdagi
+ * yon panelda ham ochiladi, u yerda narxlar buyumlardan keyin turadi.
+ */
+const PRICE_LAYOUT = "@5xl:grid-cols-[minmax(0,1fr)_24rem] @5xl:gap-x-5 @5xl:[&>*]:col-start-1";
+const PRICE_COLUMN =
+  "@5xl:sticky @5xl:top-20 @5xl:!col-start-2 @5xl:row-span-6 @5xl:row-start-1 @5xl:max-h-[calc(100dvh-11rem)] @5xl:self-start @5xl:overflow-y-auto";
+
 function defaultFollowUpDatetime() {
   const date = new Date();
   date.setDate(date.getDate() + 1);
@@ -152,7 +176,7 @@ export type EmbeddedOrderForm = {
 export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } = {}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { followUpDeferReasonOptions, operatorDeclineReasonOptions } =
+  const { followUpDeferReasonOptions, operatorDeclineReasonOptions, orderStatus } =
     useLabels();
   const navigate = useNavigate();
   const [urlParams] = useSearchParams();
@@ -166,7 +190,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   const fromRequest = Boolean(searchParams.get("requestId"));
   const { data: formData, isLoading } = useOrderFormData();
   const writeBlocked = useSubscriptionWriteBlocked();
-  const handleCall = useHandleOperatorCall();
+  const handleCall = useHandleOperatorCall({ promoInPage: true });
 
   const form = useForm<OperatorCallFormData>({
     resolver: zodResolver(operatorCallSchema),
@@ -192,6 +216,8 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
         : {}),
       followUpScheduledAt: defaultFollowUpDatetime(),
       channelRequired: true,
+      // Yetkazuvchi bu yerda so'ralmaydi: olib keluvchi unga ham yozilib qolmasin.
+      sameAsPickupDriver: false,
     },
   });
 
@@ -210,11 +236,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   const fulfillmentMode = useWatch({
     control: form.control,
     name: "fulfillmentMode",
-  });
-  const driverId = useWatch({ control: form.control, name: "driverId" });
-  const sameAsPickupDriver = useWatch({
-    control: form.control,
-    name: "sameAsPickupDriver",
   });
   const onSiteScheduledAt = useWatch({
     control: form.control,
@@ -236,25 +257,34 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     if (draft) form.setValue("pickupWindow", draft);
   }, [botRequest, form]);
   const serviceAddons = useWatch({ control: form.control, name: "serviceAddons" });
-  const orderAddonGroups = useMemo(
-    () => addonGroups(formData?.services ?? []),
-    [formData?.services],
+  const expectedItems = useWatch({ control: form.control, name: "expectedItems" });
+  /**
+   * Qo'shimcha ishlarni operator so'ramaydi: telefonda gilamning turi ham
+   * noma'lum, ularni buyumni qabul qilgan odam belgilaydi (2026-12-25). Istisno —
+   * mijoz Kabinetda o'zi belgilagani: narxini ko'rib tanlagan. So'rovsiz
+   * buyurtmada maydon YUBORILMAYDI (`[]` emas): bo'sh ro'yxat «operator hammasini
+   * olib tashlagan» degani, haydovchida «odatda» ishlari belgilanmay qolardi.
+   */
+  const requestedPicks = useMemo(
+    () => picksFromRequest(botRequest?.services ?? [], formData?.services ?? []),
+    [botRequest, formData?.services],
   );
-  // «Odatda qilinadi» ishlari va mijoz Kabinetda belgilagani — bir marta:
-  // operator olib tashlagani qaytib belgilanmasin.
-  const requestPending = fromRequest && !botRequest;
   useEffect(() => {
-    if (requestPending || form.getValues("serviceAddons")) return;
-    const requested = botRequest?.services ?? [];
+    if (!botRequest || !formData || form.getValues("serviceAddons")) return;
     const picks = [
-      ...picksFromRequest(requested, formData?.services ?? []),
+      ...requestedPicks,
       ...usualPicks(
-        orderAddonGroups,
-        requested.map((s) => s.id),
+        addonGroups(formData.services),
+        botRequest.services.map((s) => s.id),
       ),
     ];
     if (picks.length) form.setValue("serviceAddons", picks);
-  }, [requestPending, botRequest, formData, orderAddonGroups, form]);
+  }, [botRequest, formData, requestedPicks, form]);
+  // Kabinetda tanlangan buyumlar qayta yozilmasin — operator tuzatadi, xolos.
+  useEffect(() => {
+    if (!botRequest || !formData || form.getValues("expectedItems")) return;
+    form.setValue("expectedItems", expectedFromRequest(botRequest.services, formData.services));
+  }, [botRequest, formData, form]);
   const followUpScheduledAt = useWatch({
     control: form.control,
     name: "followUpScheduledAt",
@@ -265,7 +295,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     name: "deliveryMode",
   });
   const orderType = useWatch({ control: form.control, name: "orderType" });
-  const isUrgent = useWatch({ control: form.control, name: "isUrgent" });
   /**
    * Joyida yuvish — boshqa savollar to'plami, ro'yxatning bir qiymati emas.
    * Shuning uchun bajarish turi formadagi BIRINCHI tanlov: undan keyin
@@ -324,7 +353,9 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   const debouncedPhone = useDebouncedValue(lookupPhone ?? "", 400);
   const isValidPhone = phoneSchema.safeParse(debouncedPhone).success;
 
-  const { data: phoneCheck, isFetching: phoneChecking } = useQuery({
+  // `isLoading`, `isFetching` emas: oynaga qaytilganda qayta so'rash formani
+  // yashirib, yangi mijozning yozilgan ismini o'chirib yuborardi (2026-12-25).
+  const { data: phoneCheck, isLoading: phoneChecking } = useQuery({
     queryKey: queryKeys.customers.phoneCheck(debouncedPhone),
     queryFn: () => customersApi.checkPhone(debouncedPhone),
     enabled: isValidPhone,
@@ -433,13 +464,38 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   /** Qidiruv tugadi — mijoz maydonlarini ko'rsatish mumkin. */
   const lookupReady = isValidPhone && !phoneChecking;
 
-  useEffect(() => {
-    if (!sameAsPickupDriver) return;
-    form.setValue("deliveryDriverId", driverId ?? "");
-  }, [driverId, sameAsPickupDriver, form]);
-
+  const queryClient = useQueryClient();
+  const [extraOpen, setExtraOpen] = useState(false);
+  /** Saqlashda server promokodni rad etdi — kodsiz saqlash taklif qilinadi. */
+  const [promoRejected, setPromoRejected] = useState<PromotionRejection | null>(null);
+  const onInvalid = (errors: FieldErrors<OperatorCallFormData>) => {
+    if (EXTRA_FIELDS.some((name) => errors[name])) setExtraOpen(true);
+    // Saqlash tugmasi doim ko'z oldida, xato esa tepada bo'lishi mumkin: olib
+    // bormasa «tugma ishlamayapti» bo'lib ko'rinardi. Bo'lim ochilib ulgursin.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document
+          .querySelector('[data-order-form] :is([aria-invalid="true"], [data-form-error])')
+          ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+      ),
+    );
+  };
   const onSubmit = async (data: OperatorCallFormData) => {
-    const result = await handleCall.mutateAsync(data);
+    let result;
+    try {
+      result = await handleCall.mutateAsync(data);
+    } catch (error) {
+      // Yangi mijoz saqlanib, buyurtma ochilmagan bo'lishi mumkin — qayta
+      // yuborishda «raqam band» chiqmasin, mijoz topilgan holga o'tadi.
+      if (!data.customerId) {
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.customers.phoneCheck(debouncedPhone),
+        });
+      }
+      // Xabarni hook aytadi, promokodnikini — shu sahifadagi oyna.
+      setPromoRejected(promoRejectionOf(error));
+      return;
+    }
     if (embedded) {
       embedded.onSaved();
       return;
@@ -463,12 +519,12 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   if (isLoading) return <LoadingState />;
 
   const drivers = [
-    { value: "", label: t("createOrder.fields.driverPool") },
+    { value: "", label: t("common.options.unselected") },
     ...(formData?.drivers.map((d) => ({ value: d.id, label: d.fullName })) ??
       []),
   ];
   const onSiteWashers = [
-    { value: "", label: t("createOrder.fields.onSiteWasherPool") },
+    { value: "", label: t("common.options.unselected") },
     ...(formData?.onSiteWashers.map((worker) => ({
       value: worker.id,
       label: worker.fullName,
@@ -485,6 +541,34 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     pendingFollowUp,
   });
 
+  const isOrder = outcome === "order";
+  /** Hech kim mijoznikiga bormaydigan tomondagi uydagi ishlar. */
+  const skippedLegs: AddonLeg[] = isOnSite
+    ? []
+    : [
+        ...(pickupMode === "customer" ? (["pickup"] as const) : []),
+        ...(deliveryMode === "customer" ? (["delivery"] as const) : []),
+      ];
+  /** Mijoz Kabinetda belgilagan ishlar — faqat o'shalari, olib tashlash mumkin. */
+  const requestedWorks = isOnSite
+    ? []
+    : addonGroups(formData?.services ?? [])
+        .map((g) => ({
+          ...g,
+          options: g.options.filter(
+            (o) =>
+              !skippedLegs.includes(o.leg) &&
+              requestedPicks.some((p) => p.serviceId === g.serviceId && p.addonId === o.addonId),
+          ),
+        }))
+        .filter((g) => g.options.length);
+  const readyHint = (type: "standard" | "express", fallbackKey: string) => {
+    const days = orderTypeLeadDays?.[type];
+    if (days == null) return t(fallbackKey);
+    if (days === 0) return t("createOrder.where.readySameDay");
+    return t(workingDays ? "createOrder.where.readyWorkDays" : "createOrder.where.readyDays", { days });
+  };
+
   return (
     <div className="space-y-6 select-none">
       {embedded ? null : (
@@ -497,24 +581,27 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       )}
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form data-order-form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="@container">
+          <div className={cn("grid gap-4", isOrder && lookupReady && PRICE_LAYOUT)}>
           {botRequest ? (
             <OrderRequestReference
               request={botRequest}
               notes={notes}
-              onAddToNotes={(text) =>
+              onAddToNotes={(text) => {
                 form.setValue(
                   "notes",
                   (notes.trim() ? `${notes.trim()}\n${text}` : text).slice(0, 1000),
                   { shouldDirty: true },
-                )
-              }
+                );
+                // Izoh yig'ilgan bo'limda — qo'shilgani ko'rinsin.
+                setExtraOpen(true);
+              }}
             />
           ) : null}
 
           <Card>
             <CardHeader>
-              <CardTitle>{t("operatorCall.sections.phone")}</CardTitle>
+              <CardTitle>{t("common.fields.customer")}</CardTitle>
               <CardDescription>
                 {t("operatorCall.sections.phoneHint")}
               </CardDescription>
@@ -585,6 +672,32 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                 />
               ) : null}
 
+              {phoneCheck?.openOrders?.length && hasExistingCustomer ? (
+                <InfoCallout tone="warning" title={t("createOrder.openOrder.title")}>
+                  <ul className="space-y-1">
+                    {phoneCheck.openOrders.map((o) => (
+                      <li key={o.id}>
+                        <Link
+                          to={`/orders/${o.id}`}
+                          target="_blank"
+                          className="font-medium underline underline-offset-2"
+                        >
+                          {t("createOrder.openOrder.number", { number: o.orderNumber })}
+                        </Link>
+                        {`: ${[
+                          orderStatus[o.status] ?? o.status,
+                          o.itemCount
+                            ? t("createOrder.openOrder.items", { count: o.itemCount })
+                            : expectedItemsText(t, o.expectedItems),
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}`}
+                      </li>
+                    ))}
+                  </ul>
+                </InfoCallout>
+              ) : null}
+
               {openRequest ? (
                 <InfoCallout
                   tone="warning"
@@ -646,20 +759,9 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                   </div>
                 </div>
               ) : null}
-            </CardContent>
-          </Card>
 
-          {lookupReady && isValidPhone ? (
-            <>
-              {!fromRequest ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>{t("operatorCall.sections.outcome")}</CardTitle>
-                  <CardDescription>
-                    {t("operatorCall.sections.outcomeHint")}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-5">
+              {lookupReady && !fromRequest ? (
+                <>
                   <div className="space-y-2">
                     <p className="text-sm font-medium">
                       {t("operatorCall.channelLabel")}
@@ -676,7 +778,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                             })
                           }
                           className={cn(
-                            "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                            "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors max-sm:py-2",
                             channel === value
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border hover:bg-muted/60",
@@ -687,7 +789,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                       ))}
                     </div>
                     {channelError ? (
-                      <p className="text-[0.8rem] font-medium text-destructive">
+                      <p data-form-error className="text-[0.8rem] font-medium text-destructive">
                         {t("operatorCall.channelRequired")}
                       </p>
                     ) : null}
@@ -695,7 +797,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                   <p className="text-sm font-medium">
                     {t("operatorCall.resultLabel")}
                   </p>
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
                     {OUTCOME_OPTIONS.map((option) => {
                       const Icon = option.icon;
                       const selected = outcome === option.value;
@@ -708,7 +810,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                           }
                           onClick={() => form.setValue("outcome", option.value)}
                           className={cn(
-                            "group flex flex-col items-center gap-2.5 rounded-xl border p-4 text-center text-sm transition-all",
+                            "group flex flex-col items-center gap-2.5 rounded-xl border px-1.5 py-3.5 text-center text-sm transition-all sm:p-4",
                             option.value === "order" &&
                               isInactiveCustomer &&
                               "cursor-not-allowed opacity-50",
@@ -741,570 +843,291 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                       );
                     })}
                   </div>
-                </CardContent>
-              </Card>
+                </>
               ) : null}
+            </CardContent>
+          </Card>
 
-              {/* Aksiya SMS'iga rozilik — operator mijozdan so'raydi. Standartda
-                  BELGILANGAN (rahbar qarori); «yo'q» desa olib tashlanadi. Rozi
-                  yoki voz kechgan mijozda savol yo'q. */}
-              {outcome === "order" &&
-              branding?.promoSmsOn &&
-              (showNewCustomerFields ||
-                (hasExistingCustomer &&
-                  phoneCheck?.customer &&
-                  !phoneCheck.customer.promoSmsConsentAt &&
-                  !phoneCheck.customer.smsOptOut)) ? (
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border/60">
-                  <Checkbox
-                    checked={promoSmsConsent}
-                    onCheckedChange={(v) => form.setValue("promoSmsConsent", v === true)}
-                    className="mt-0.5"
-                  />
-                  <span className="text-sm">
-                    <span className="font-medium">{t("operatorCall.promoSms")}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{t("operatorCall.promoSmsHint")}</span>
-                  </span>
-                </label>
-              ) : null}
-
-              {outcome === "order" && (hasExistingCustomer || showNewCustomerFields) ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t("operatorCall.addressSection")}</CardTitle>
-                    <CardDescription>
-                      {hasExistingCustomer
-                        ? t("operatorCall.addr.overrideHint")
-                        : t("operatorCall.addressSectionHint")}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-              <OrderAddressBlock customerId={hasExistingCustomer ? customerId : null} />
-
-                  </CardContent>
-                </Card>
-              ) : null}
-
-              {outcome === "order" ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t("createOrder.sections.basicInfo")}</CardTitle>
-                    <CardDescription>
-                      {fulfillmentMode === "on_site"
-                        ? t("createOrder.sections.basicInfoHintOnSite")
-                        : t("createOrder.sections.basicInfoHintV3")}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">
-                        {t("createOrder.fields.fulfillmentMode")}
-                      </p>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {(
-                          [
-                            {
-                              value: "workshop" as const,
-                              icon: Factory,
-                              hintKey:
-                                "createOrder.fields.fulfillmentModeWorkshopHint",
-                            },
-                            {
-                              value: "on_site" as const,
-                              icon: MapPin,
-                              hintKey:
-                                "createOrder.fields.fulfillmentModeOnSiteHint",
-                            },
-                          ] as const
-                        ).map((option) => {
-                          const Icon = option.icon;
-                          const selected = fulfillmentMode === option.value;
-                          return (
-                            <button
-                              key={option.value}
-                              type="button"
-                              onClick={() =>
-                                form.setValue("fulfillmentMode", option.value, {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                })
-                              }
-                              className={cn(
-                                "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all",
-                                selected
-                                  ? "border-primary bg-card shadow-sm dark:border-primary/60 dark:bg-elevated"
-                                  : "border-transparent bg-muted/55 hover:bg-muted dark:bg-muted/35 dark:hover:bg-muted/55",
-                              )}
-                            >
-                              <span
-                                className={cn(
-                                  "flex size-10 shrink-0 items-center justify-center rounded-full transition-colors",
-                                  selected
-                                    ? "bg-primary/15 text-primary"
-                                    : "bg-card text-muted-foreground dark:bg-background",
-                                )}
-                              >
-                                <Icon className="size-4" />
-                              </span>
-                              <span className="min-w-0 flex-1 pt-0.5">
-                                <span className="block text-sm font-semibold text-foreground">
-                                  {t(`fulfillmentMode.${option.value}`)}
-                                </span>
-                                <span className="mt-0.5 block text-sm text-muted-foreground">
-                                  {t(option.hintKey)}
-                                </span>
-                              </span>
-                              {selected ? (
-                                <span
-                                  className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
-                                  aria-hidden
-                                >
-                                  <Check className="size-3 stroke-[3]" />
-                                </span>
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/*
-                      Tur — SEXGA tegishli tushuncha: buyum olib ketiladi va necha
-                      kunda qaytariladi. Joyida yuvishda buyum hech qayerga ketmaydi,
-                      shuning uchun bu blok umuman ko‘rsatilmaydi (yashirin emas —
-                      yo‘q). Shoshilinch esa ikkala rejimda ham bor.
-                    */}
-                    {isOnSite ? null : (
-                      <>
-                        {/*
-                          Tur — ikkita aniq tanlov: dropdown emas, kartalar.
-                          Shoshilinch alohida (turdan mustaqil).
-                        */}
-                        <div className="space-y-2">
-                          <p className="text-sm font-medium">
-                            {t("createOrder.fields.orderType")}
-                          </p>
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            {(
-                              [
-                                {
-                                  value: "standard" as const,
-                                  icon: Clock3,
-                                  hintKey:
-                                    "createOrder.fields.orderTypeStandardHint",
-                                },
-                                {
-                                  value: "express" as const,
-                                  icon: Zap,
-                                  hintKey:
-                                    "createOrder.fields.orderTypeExpressHint",
-                                },
-                              ] as const
-                            ).map((option) => {
-                              const Icon = option.icon;
-                              const selected = orderType === option.value;
-                              const typeDays = orderTypeLeadDays?.[option.value];
-                              const hint =
-                                typeDays == null
-                                  ? t(option.hintKey)
-                                  : typeDays === 0
-                                    ? t("createOrder.fields.orderTypeLeadSameDay")
-                                    : t(workingDays ? "createOrder.fields.orderTypeLeadWorkDays" : "createOrder.fields.orderTypeLeadDays", {
-                                        days: typeDays,
-                                      });
-                              return (
-                                <button
-                                  key={option.value}
-                                  type="button"
-                                  onClick={() =>
-                                    form.setValue("orderType", option.value, {
-                                      shouldDirty: true,
-                                      shouldValidate: true,
-                                    })
-                                  }
-                                  className={cn(
-                                    "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all",
-                                    selected
-                                      ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20 dark:border-primary/40 dark:bg-primary/10"
-                                      : "border-border hover:border-muted-foreground/30 hover:bg-muted/40",
-                                  )}
-                                >
-                                  <span
-                                    className={cn(
-                                      "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
-                                      selected
-                                        ? "bg-primary text-primary-foreground"
-                                        : "bg-muted text-muted-foreground",
-                                    )}
-                                  >
-                                    <Icon className="size-4" />
-                                  </span>
-                                  <span className="min-w-0 flex-1 pt-0.5">
-                                    <span
-                                      className={cn(
-                                        "block text-sm font-semibold",
-                                        selected
-                                          ? "text-primary"
-                                          : "text-foreground",
-                                      )}
-                                    >
-                                      {t(`orderType.${option.value}`)}
-                                    </span>
-                                    <span className="mt-0.5 block text-sm text-muted-foreground">
-                                      {hint}
-                                    </span>
-                                  </span>
-                                  {selected ? (
-                                    <span
-                                      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
-                                      aria-hidden
-                                    >
-                                      <Check className="size-3 stroke-[3]" />
-                                    </span>
-                                  ) : null}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {orderType === "express" ? (
-                            <ExpressPriceList
-                              services={formData?.services ?? []}
-                              requested={botRequest?.services?.map((s) => s.id)}
-                            />
-                          ) : null}
-                        </div>
-                      </>
-                    )}
-
-                    {!isOnSite && orderAddonGroups.length ? (
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">{t("serviceAddons.title")}</p>
-                        <OrderAddonsPicker
-                          groups={orderAddonGroups}
-                          value={serviceAddons ?? []}
-                          onChange={(value) =>
-                            form.setValue("serviceAddons", value, { shouldDirty: true })
-                          }
-                        />
-                      </div>
-                    ) : null}
-
-                    {/*
-                      Shoshilinch — NAVBATDAGI o‘rin. Joyida yuvishda navbat emas,
-                      TASHRIF JADVALI bor: «tezroq bo‘lsin» degani tashrif vaqtini
-                      oldinga surish. Bayroq qolsa hech narsani harakatga
-                      keltirmaydigan ikkinchi «ustuvorlik» tushunchasi paydo bo‘lardi.
-                    */}
-                    {isOnSite ? null : (
-                      <>
-                        <div
-                          className={cn(
-                            "flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors",
-                            isUrgent
-                              ? "border-red-200/80 bg-red-50/80 dark:border-red-900/50 dark:bg-red-400/8"
-                              : "border-border",
-                          )}
-                        >
-                          <div className="flex min-w-0 items-start gap-3">
-                            <span
-                              className={cn(
-                                "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
-                                isUrgent
-                                  ? "bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-400"
-                                  : "bg-muted text-muted-foreground",
-                              )}
-                            >
-                              <TriangleAlert className="size-4" />
-                            </span>
-                            <div className="min-w-0 pt-0.5">
-                              <p className="text-sm font-semibold text-foreground">
-                                {t("createOrder.fields.isUrgent")}
-                              </p>
-                              <p className="mt-0.5 text-sm text-muted-foreground">
-                                {t("createOrder.fields.isUrgentHint")}
-                              </p>
-                            </div>
-                          </div>
-                          <Controller
-                            control={form.control}
-                            name="isUrgent"
-                            render={({ field }) => (
-                              <Switch
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                aria-label={t("createOrder.fields.isUrgent")}
-                                className="mt-1 shrink-0"
-                              />
-                            )}
-                          />
-                        </div>
-                        {isUrgent ? (
-                          <FormTextarea<OperatorCallFormData>
-                            name="urgentReason"
-                            label={t("createOrder.fields.urgentReason")}
-                            placeholder={t(
-                              "createOrder.fields.urgentReasonPlaceholder",
-                            )}
-                            hint={t("createOrder.fields.urgentReasonHint")}
-                          />
-                        ) : null}
-                      </>
-                    )}
-
-                    {isOnSite ? null : (
-                      <>
-                        {/*
-                          Avtomatik: faqat qoida (kun soni). Qo'lda: boshqa sana
-                          kelishilgani — qoida matni chalkashtirmasin.
-                        */}
-                        {leadDays != null ? (
-                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/3 px-3.5 py-3 dark:border-primary/30 dark:bg-transparent">
-                            <div className="flex min-w-0 items-start gap-3">
-                              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15">
-                                <CalendarClock className="size-4" />
-                              </span>
-                              <p className="min-w-0 pt-2 text-sm text-foreground">
-                                {manualPromise
-                                  ? t("createOrder.fields.promiseRuleManual")
-                                  : t(
-                                      leadDays === 0
-                                        ? "createOrder.fields.promiseRuleSameDay"
-                                        : workingDays
-                                          ? "createOrder.fields.promiseRuleWorkDays"
-                                          : "createOrder.fields.promiseRule",
-                                      { days: leadDays },
-                                    )}
-                              </p>
-                            </div>
-                            {manualPromise ? (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="shrink-0 text-primary hover:text-primary"
-                                onClick={() => {
-                                  form.setValue("promisedAt", "", {
-                                    shouldDirty: true,
-                                  });
-                                  setManualPromise(false);
-                                }}
-                              >
-                                {t("createOrder.fields.promisedAtUseAuto")}
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="shrink-0 text-primary hover:text-primary"
-                                onClick={() => setManualPromise(true)}
-                              >
-                                {t("createOrder.fields.promisedAtOverride")}
-                              </Button>
-                            )}
-                          </div>
-                        ) : null}
-                        {leadDays == null || manualPromise ? (
-                          <FormInput<OperatorCallFormData>
-                            name="promisedAt"
-                            type="datetime-local"
-                            label={t("createOrder.fields.promisedAt")}
-                            hint={t(
-                              leadDays == null
-                                ? "createOrder.fields.promisedAtHint"
-                                : "createOrder.fields.promisedAtManualHint",
-                            )}
-                          />
-                        ) : null}
-                        {manualPromiseDayOff ? (
-                          <InfoCallout tone="warning">
-                            {t("createOrder.fields.promisedAtDayOff")}
-                          </InfoCallout>
-                        ) : null}
-                      </>
-                    )}
-                    {isOnSite ? (
-                      <>
-                        <FormSearchableSelect<OperatorCallFormData>
-                          name="onSiteWasherId"
-                          label={t("createOrder.fields.onSiteWasher")}
-                          options={onSiteWashers}
-                        />
-                        <div>
-                          <label className="mb-1 block text-sm font-medium">
-                            {t("createOrder.fields.onSiteScheduledAt")}
-                          </label>
-                          <DateTimeField
-                            value={onSiteScheduledAt}
-                            onChange={(next) =>
-                              form.setValue("onSiteScheduledAt", next)
-                            }
-                          />
-                          {/*
-                            Mijozga aytiladigan YAGONA vaqt shu. Alohida
-                            «Va'da muddati» maydoni ATAYLAB yo'q: ikkita
-                            sana bo'lsa qaysi biri haqiqiy ekani noaniq
-                            qolardi va tashrif ko'chirilganda muddat eski
-                            sanada qotib turardi.
-                          */}
-                          <p className="mt-1.5 text-sm text-muted-foreground">
-                            {t("createOrder.fields.onSiteScheduledAtHint")}
-                          </p>
-                        </div>
-                        <FormTextarea<OperatorCallFormData>
-                          name="onSiteNote"
-                          label={t("createOrder.fields.onSiteNote")}
-                          placeholder={t(
-                            "createOrder.fields.onSiteNotePlaceholder",
-                          )}
-                        />
-                      </>
-                    ) : (
-                      <>
-                        {/*
-                          Faqat 2 variant, default — Haydovchi. Select o‘rniga
-                          segment: odatiy oqimda hech narsa bosilmaydi, «mijoz
-                          o‘zi» bir bosishda.
-                        */}
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <div className="space-y-2">
-                            <p className="text-sm font-medium">
-                              {t("createOrder.fields.pickupMode")}
-                            </p>
-                            <LogisticsModeSegment
-                              value={pickupMode === "customer" ? "customer" : "driver"}
-                              onChange={(next) =>
-                                form.setValue("pickupMode", next, {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                })
-                              }
-                              driverLabel={t("createOrder.logisticsMode.driver")}
-                              customerLabel={t(
-                                "createOrder.logisticsMode.customerShort",
-                              )}
-                              aria-label={t("createOrder.fields.pickupMode")}
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <p className="text-sm font-medium">
-                              {t("createOrder.fields.deliveryMode")}
-                            </p>
-                            <LogisticsModeSegment
-                              value={
-                                deliveryMode === "customer" ? "customer" : "driver"
-                              }
-                              onChange={(next) =>
-                                form.setValue("deliveryMode", next, {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                })
-                              }
-                              driverLabel={t("createOrder.logisticsMode.driver")}
-                              customerLabel={t(
-                                "createOrder.logisticsMode.customerShort",
-                              )}
-                              aria-label={t("createOrder.fields.deliveryMode")}
-                            />
-                          </div>
-                        </div>
-                        {pickupMode === "driver" ? (
-                          <>
-                            <FormSearchableSelect<OperatorCallFormData>
-                              name="driverId"
-                              label={t("createOrder.fields.pickupDriver")}
-                              options={drivers}
-                            />
-                            <TimeWindowField
-                              label={t("createOrder.fields.pickupScheduledAt")}
-                              value={pickupWindow ?? null}
-                              onChange={(value) =>
-                                form.setValue("pickupWindow", value, {
-                                  shouldDirty: true,
-                                })
-                              }
-                            />
-                            <FormTextarea<OperatorCallFormData>
-                              name="driverNote"
-                              label={t("createOrder.fields.driverNote")}
-                              placeholder={t(
-                                "createOrder.fields.driverNotePlaceholder",
-                              )}
-                            />
-                          </>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">
-                            {t("createOrder.fields.customerPickupHint")}
-                          </p>
-                        )}
-                        {deliveryMode === "driver" ? (
-                          <>
-                            {pickupMode === "driver" ? (
-                              <label className="flex cursor-pointer items-center gap-3 select-none">
-                                <Checkbox
-                                  checked={sameAsPickupDriver}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked;
-                                    form.setValue(
-                                      "sameAsPickupDriver",
-                                      checked,
-                                    );
-                                    if (checked) {
-                                      form.setValue(
-                                        "deliveryDriverId",
-                                        driverId ?? "",
-                                      );
-                                    }
-                                  }}
-                                />
-                                <span className="text-sm font-medium">
-                                  {t("createOrder.fields.sameAsPickupDriver")}
-                                </span>
-                              </label>
-                            ) : null}
-                            {pickupMode !== "driver" || !sameAsPickupDriver ? (
-                              <FormSearchableSelect<OperatorCallFormData>
-                                name="deliveryDriverId"
-                                label={t("createOrder.fields.deliveryDriver")}
-                                options={drivers}
-                              />
-                            ) : null}
-                          </>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">
-                            {t("createOrder.fields.customerDeliveryHint")}
-                          </p>
-                        )}
-                      </>
-                    )}
-                    <FormTextarea<OperatorCallFormData>
-                      name="notes"
-                      label={t("common.fields.notes")}
-                      placeholder={t("createOrder.fields.notesPlaceholder")}
-                    />
-                  </CardContent>
-                </Card>
-              ) : null}
-
-              {outcome === "order" && catalogServices.length ? (
+          {lookupReady && isValidPhone ? (
+            <>
+              {isOrder ? (
                 <>
                   <Card>
-                    <CardContent className="pt-6">
-                      <OrderAgreedPriceSection services={catalogServices} />
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardContent className="space-y-5 pt-6">
-                      <FormInput<OperatorCallFormData>
-                        name="promoCode"
-                        label={t("orderDetail.promo.codeLabel")}
-                        placeholder="BAHOR20"
-                        hint={t("createOrder.fields.promoCodeHint")}
-                        className="font-mono uppercase"
+                    <CardHeader>
+                      <CardTitle>{t("createOrder.said.title")}</CardTitle>
+                      <CardDescription>
+                        {t(
+                          isOnSite
+                            ? "createOrder.said.hintOnSite"
+                            : pickupMode === "customer"
+                              ? "createOrder.said.hintIntake"
+                              : "createOrder.said.hintDriver",
+                        )}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {/* Bajarish turi — BIRINCHI tanlov: buyumlar, narx va keyingi savollar undan chiqadi. */}
+                      <div
+                        role="radiogroup"
+                        aria-label={t("createOrder.fields.fulfillmentMode")}
+                        className="grid gap-2 sm:grid-cols-2"
+                      >
+                        {MODES.map((m) => (
+                          <ChoiceCard
+                            key={m.value}
+                            look="soft"
+                            icon={m.icon}
+                            title={t(`fulfillmentMode.${m.value}`)}
+                            hint={t(m.hintKey)}
+                            selected={fulfillmentMode === m.value}
+                            onSelect={() =>
+                              form.setValue("fulfillmentMode", m.value, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              })
+                            }
+                          />
+                        ))}
+                      </div>
+                      <ExpectedItemsPicker
+                        services={catalogServices}
+                        value={expectedItems ?? []}
+                        onChange={(next) =>
+                          form.setValue("expectedItems", next, { shouldDirty: true })
+                        }
                       />
-                      <OrderPercentDiscountSection />
+                      {requestedWorks.length ? (
+                        <div className="space-y-2 border-t border-border/70 pt-4">
+                          <p className="text-sm font-medium">{t("createOrder.said.requestedWorks")}</p>
+                          <OrderAddonsPicker
+                            groups={requestedWorks}
+                            value={serviceAddons ?? []}
+                            onChange={(value) =>
+                              form.setValue("serviceAddons", value, { shouldDirty: true })
+                            }
+                          />
+                        </div>
+                      ) : null}
                     </CardContent>
                   </Card>
+
+                  {/* Keng joyda o'ng ustun, tor joyda buyumlardan keyin. */}
+                  <div className={PRICE_COLUMN}>
+                    <ServicePricePanel
+                      services={formData?.services ?? []}
+                      said={expectedItems ?? []}
+                      onSite={isOnSite}
+                      express={orderType === "express"}
+                      skipLegs={skippedLegs}
+                    />
+                  </div>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>
+                        {t(
+                          isOnSite
+                            ? "createOrder.where.titleOnSite"
+                            : pickupMode === "customer"
+                              ? "createOrder.where.titleIntake"
+                              : "createOrder.where.title",
+                        )}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      {isOnSite ? null : (
+                        <div
+                          role="radiogroup"
+                          aria-label={t("createOrder.fields.pickupMode")}
+                          className="grid gap-2 sm:grid-cols-2"
+                        >
+                          {PICKUPS.map((m) => (
+                            <ChoiceCard
+                              key={m.value}
+                              look="soft"
+                              icon={m.icon}
+                              title={t(`createOrder.where.${m.value}`)}
+                              hint={t(`createOrder.where.${m.value}Hint`)}
+                              selected={pickupMode === m.value}
+                              onSelect={() =>
+                                form.setValue("pickupMode", m.value, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">{t("operatorCall.addressSection")}</p>
+                        {hasExistingCustomer ? (
+                          <p className="text-sm text-muted-foreground">
+                            {t("operatorCall.addr.overrideHint")}
+                          </p>
+                        ) : null}
+                        <OrderAddressBlock customerId={hasExistingCustomer ? customerId : null} />
+                      </div>
+
+                      {isOnSite ? (
+                        <>
+                          <div>
+                            <label className="mb-1 block text-sm font-medium">
+                              {t("createOrder.fields.onSiteScheduledAt")}
+                            </label>
+                            <DateTimeField
+                              value={onSiteScheduledAt}
+                              onChange={(next) => form.setValue("onSiteScheduledAt", next)}
+                            />
+                            {/*
+                              Mijozga aytiladigan YAGONA vaqt shu. Alohida
+                              «Va'da muddati» maydoni ATAYLAB yo'q: ikkita
+                              sana bo'lsa qaysi biri haqiqiy ekani noaniq
+                              qolardi va tashrif ko'chirilganda muddat eski
+                              sanada qotib turardi.
+                            */}
+                            <p className="mt-1.5 text-sm text-muted-foreground">
+                              {t("createOrder.fields.onSiteScheduledAtHint")}
+                            </p>
+                          </div>
+                          <FormSearchableSelect<OperatorCallFormData>
+                            name="onSiteWasherId"
+                            label={t("createOrder.fields.onSiteWasher")}
+                            hint={t("createOrder.fields.onSiteWasherPool")}
+                            options={onSiteWashers}
+                          />
+                          <FormTextarea<OperatorCallFormData>
+                            name="onSiteNote"
+                            label={t("createOrder.fields.onSiteNote")}
+                            placeholder={t("createOrder.fields.onSiteNotePlaceholder")}
+                          />
+                        </>
+                      ) : null}
+
+                      {!isOnSite && pickupMode === "driver" ? (
+                        <TimeWindowField
+                          label={t("createOrder.fields.pickupScheduledAt")}
+                          value={pickupWindow ?? null}
+                          onChange={(value) =>
+                            form.setValue("pickupWindow", value, { shouldDirty: true })
+                          }
+                        />
+                      ) : null}
+
+                      {/*
+                        Tur — TSEXGA tegishli tushuncha: buyum olib ketiladi va necha
+                        kunda qaytariladi. Joyida yuvishda buyum hech qayerga ketmaydi,
+                        shuning uchun bu blok umuman ko‘rsatilmaydi (yashirin emas — yo‘q).
+                      */}
+                      {isOnSite ? null : (
+                        <div className="space-y-2">
+                          <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3">
+                            <p className="text-sm font-medium">{t("createOrder.where.ready")}</p>
+                            {leadDays != null ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="-mr-2 text-primary hover:text-primary max-sm:-ml-3"
+                                onClick={() => {
+                                  if (manualPromise) {
+                                    form.setValue("promisedAt", "", { shouldDirty: true });
+                                  }
+                                  setManualPromise(!manualPromise);
+                                }}
+                              >
+                                {t(
+                                  manualPromise
+                                    ? "createOrder.fields.promisedAtUseAuto"
+                                    : "createOrder.fields.promisedAtOverride",
+                                )}
+                              </Button>
+                            ) : null}
+                          </div>
+                          <div
+                            role="radiogroup"
+                            aria-label={t("createOrder.fields.orderType")}
+                            className="grid gap-2 sm:grid-cols-2"
+                          >
+                            {TYPES.map((m) => (
+                              <ChoiceCard
+                                key={m.value}
+                                look="outline"
+                                icon={m.icon}
+                                title={t(`orderType.${m.value}`)}
+                                hint={readyHint(m.value, m.hintKey)}
+                                selected={orderType === m.value}
+                                onSelect={() =>
+                                  form.setValue("orderType", m.value, {
+                                    shouldDirty: true,
+                                    shouldValidate: true,
+                                  })
+                                }
+                              />
+                            ))}
+                          </div>
+                          {leadDays == null || manualPromise ? (
+                            <FormInput<OperatorCallFormData>
+                              name="promisedAt"
+                              type="datetime-local"
+                              label={t("createOrder.fields.promisedAt")}
+                              hint={t(
+                                leadDays == null
+                                  ? "createOrder.fields.promisedAtHint"
+                                  : "createOrder.fields.promisedAtManualHint",
+                              )}
+                            />
+                          ) : null}
+                          {manualPromiseDayOff ? (
+                            <InfoCallout tone="warning">
+                              {t("createOrder.fields.promisedAtDayOff")}
+                            </InfoCallout>
+                          ) : null}
+                        </div>
+                      )}
+
+                      {!isOnSite && pickupMode === "driver" ? (
+                        <FormTextarea<OperatorCallFormData>
+                          name="driverNote"
+                          label={t("createOrder.fields.driverNote")}
+                          placeholder={t("createOrder.where.driverNotePlaceholder")}
+                        />
+                      ) : null}
+                    </CardContent>
+                  </Card>
+
+                  <OrderExtraSettings
+                    open={extraOpen}
+                    onOpenChange={setExtraOpen}
+                    isOnSite={isOnSite}
+                    drivers={drivers}
+                    services={catalogServices}
+                  />
+
+                  {/* Aksiya SMS'iga rozilik — operator mijozdan so'raydi. Standartda
+                      BELGILANGAN (rahbar qarori); «yo'q» desa olib tashlanadi. Rozi
+                      yoki voz kechgan mijozda savol yo'q. */}
+                  {branding?.promoSmsOn &&
+                  (showNewCustomerFields ||
+                    (hasExistingCustomer &&
+                      phoneCheck?.customer &&
+                      !phoneCheck.customer.promoSmsConsentAt &&
+                      !phoneCheck.customer.smsOptOut)) ? (
+                    <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border/60 sm:px-6">
+                      <Checkbox
+                        checked={promoSmsConsent}
+                        onCheckedChange={(v) => form.setValue("promoSmsConsent", v === true)}
+                        className="mt-0.5"
+                      />
+                      <span className="text-sm">
+                        <span className="font-medium">{t("operatorCall.promoSms")}</span>
+                        <span className="mt-0.5 block text-muted-foreground">
+                          {t("operatorCall.promoSmsHint")}
+                        </span>
+                      </span>
+                    </label>
+                  ) : null}
                 </>
               ) : null}
 
@@ -1390,30 +1213,63 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                   </CardContent>
                 </Card>
               ) : null}
-
-              <div className="flex flex-col-reverse gap-3 sm:flex-row">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="sm:flex-1"
-                  onClick={() => (embedded ? embedded.onCancel() : navigate("/orders"))}
-                >
-                  {t("common.actions.cancel")}
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={handleCall.isPending}
-                  className="sm:flex-1"
-                >
-                  {handleCall.isPending
-                    ? t("common.actions.saving")
-                    : t("operatorCall.actions.submit")}
-                </Button>
-              </div>
             </>
+          ) : null}
+          </div>
+
+          {/* To'rdan tashqarida: grid katagi ichida `sticky` ekran pastiga yopishmaydi. */}
+          {lookupReady ? (
+            <div
+              className={cn(
+                "sticky z-20 mt-4 flex items-center gap-3 rounded-xl bg-card p-2.5 shadow-lg ring-1 ring-border sm:pl-5",
+                // Telefonda pastki menyu ustida; yon panelda menyu yo'q.
+                embedded ? "bottom-3" : "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] lg:bottom-4",
+              )}
+            >
+              <p className="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground sm:block">
+                {isOrder ? expectedItemsText(t, expectedItems) : null}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="max-sm:flex-1"
+                onClick={() => (embedded ? embedded.onCancel() : navigate("/orders"))}
+              >
+                {t("common.actions.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                disabled={handleCall.isPending}
+                className="max-sm:flex-[1.6]"
+              >
+                {handleCall.isPending
+                  ? t("common.actions.saving")
+                  : t(isOrder ? "createOrder.actions.save" : "operatorCall.actions.submit")}
+              </Button>
+            </div>
           ) : null}
         </form>
       </Form>
+
+      <ConfirmDialog
+        open={!!promoRejected}
+        onOpenChange={(open) => !open && setPromoRejected(null)}
+        title={t("createOrder.promo.rejectedTitle")}
+        description={t("createOrder.promo.rejectedText", {
+          // Sabab matnlarining ba'zisi nuqtasiz — ikki gap yopishib qolmasin.
+          reason: promoRejected
+            ? t(`promotions.rejection.${promoRejected}`).replace(/\.?$/, ".")
+            : "",
+        })}
+        confirmLabel={t("createOrder.promo.saveWithout")}
+        confirmVariant="default"
+        isLoading={handleCall.isPending}
+        onConfirm={() => {
+          setPromoRejected(null);
+          form.setValue("promoCode", "");
+          void form.handleSubmit(onSubmit, onInvalid)();
+        }}
+      />
     </div>
   );
 }
