@@ -9,10 +9,12 @@ import { StepTalk, type StepPhrases } from '@/modules/ai-assistant/talk/step-tal
 import {
   answered,
   newTalkMachine,
+  pendingLine,
   pendingExchange,
   reduceTalk,
   spokenAnswer,
   type TalkEffect,
+  type TalkLine,
   type TalkMachine,
   type TalkPhase,
   type TalkUsage,
@@ -47,7 +49,8 @@ type TalkState = {
   /** Suhbat shu paytda (ms) tugaydi — server aytgan qoldiqdan. */
   endsAt: number;
   spoken: string;
-  heard: string;
+  /** Hali yozuvga tushmagan gaplar — suhbat ekranida oxirgi qator. */
+  line: TalkLine;
   /** Ekran: shar yoki yozma chat (pastida ovoz paneli). */
   view: 'stage' | 'chat';
   setView: (view: 'stage' | 'chat') => void;
@@ -75,6 +78,8 @@ type TalkState = {
   stop: (why?: TalkEnd) => void;
   toggleMute: () => void;
 };
+
+const NO_LINE: TalkLine = { hearing: false, user: '', reply: '' };
 
 /** Hech kim gapirmasa — ochiq qolgan mikrofon pul va maxfiylik xavfi. */
 const IDLE_MS = 3 * 60_000;
@@ -252,7 +257,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
       s.machine = next;
       if (moved) {
         s.heardAt = Date.now();
-        set({ phase: next.phase, spoken: next.spoken, heard: next.heard });
+        set({ phase: next.phase, spoken: next.spoken, line: pendingLine(next) });
       }
       for (const effect of effects) void apply(s, effect);
     },
@@ -325,7 +330,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
     startedAt: 0,
     endsAt: 0,
     spoken: '',
-    heard: '',
+    line: NO_LINE,
     view: 'stage',
     setView: (view) => set({ view }),
     sinceId: null,
@@ -342,7 +347,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
         phase: 'listening',
         muted: false,
         spoken: '',
-        heard: '',
+        line: NO_LINE,
         view: 'stage',
         sinceId: input.sinceId,
         soundBlocked: false,

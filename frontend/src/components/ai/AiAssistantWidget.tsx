@@ -654,18 +654,13 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, draftTick]);
 
-  /** Shu suhbatda berilgan oxirgi javob; yangi savol ketgan bo'lsa — hali yo'q. */
-  const lastMessage = messages.at(-1);
-  const talkAnswer =
-    lastMessage?.role === "assistant" &&
-    lastMessage.id !== talkSince &&
-    // Yordamchisiz aytilgan gap («Qaysi mijozga?») yozuvda allaqachon turibdi.
-    (lastMessage.meta || lastMessage.isError)
-      ? lastMessage
-      : null;
+  /** Shu ovozli suhbatda yozuvga tushgan gaplar; oldingi yozishma — «Chat» da. */
+  const talkMessages = messages.slice(
+    messages.findIndex((m) => m.id === talkSince) + 1,
+  );
   const talkScreen = (
     <AssistantTalkStage
-      answer={talkAnswer}
+      messages={talkMessages}
       onAsk={onAnswerAsk}
       onNavigate={onAnswerNavigate}
       onClose={isPage ? undefined : closeChat}

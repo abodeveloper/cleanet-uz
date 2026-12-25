@@ -28,8 +28,6 @@ export type TalkMachine = {
   phase: TalkPhase;
   /** Hozir aytilayotgan (yoki oxirgi) gap — suzuvchi panelda ko'rinadi. */
   spoken: string;
-  /** Odamning shu navbatdagi gapi (Google gap tugagach beradi). */
-  heard: string;
   turn: Turn;
   /** Javobi hali qaytmagan chaqiruvlar. */
   waiting: number;
@@ -41,7 +39,6 @@ const emptyTurn = (): Turn => ({ user: '', reply: '', called: false });
 export const newTalkMachine = (): TalkMachine => ({
   phase: 'listening',
   spoken: '',
-  heard: '',
   turn: emptyTurn(),
   waiting: 0,
   sources: {},
@@ -69,6 +66,27 @@ export function readUsage(raw: unknown): TalkUsage | null {
     // O'ylash tokenlari matn chiqish narxida.
     textOut: of(u.output_tokens_by_modality, 'text') + num(u.total_thought_tokens),
     audioOut: of(u.output_tokens_by_modality, 'audio'),
+  };
+}
+
+/** Suhbat ekranidagi oxirgi, hali yozuvga tushmagan gaplar. */
+export type TalkLine = {
+  /** Odam gapiryapti, matni hali kelmagan (Google uni gap tugagach beradi). */
+  hearing: boolean;
+  user: string;
+  reply: string;
+};
+
+/**
+ * Yordamchi so'ralgan navbat yozuvda allaqachon bor: savol darhol, javob
+ * tayyor bo'lgach qo'shiladi. Bu yerda faqat unda YO'Q gaplar.
+ */
+export function pendingLine(m: TalkMachine): TalkLine {
+  const { user, reply, called } = m.turn;
+  return {
+    hearing: !user && !called && Object.values(m.sources).includes('user'),
+    user: called ? '' : user.trim(),
+    reply: called ? '' : reply.trim(),
   };
 }
 
@@ -102,7 +120,7 @@ export function reduceTalk(
       }
       // Odam yangi gap boshladi — oldingi navbat yakunlandi.
       return {
-        next: { ...m, sources, heard: '', turn: emptyTurn(), phase: resting(m) },
+        next: { ...m, sources, turn: emptyTurn(), phase: resting(m) },
         effects: pendingExchange(m),
       };
     }
@@ -121,7 +139,6 @@ export function reduceTalk(
           ...m,
           turn,
           spoken: source === 'model' ? m.spoken + text : m.spoken,
-          heard: source === 'user' ? m.heard + text : m.heard,
         },
         effects: [],
       };

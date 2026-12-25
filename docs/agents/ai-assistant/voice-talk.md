@@ -1,6 +1,6 @@
 # Voice talk («Suhbat») — live conversation with the assistant
 
-Applies to: `backend/src/modules/ai-assistant/talk/**`, `backend/src/entities/ai-talk-session.entity.ts`, `frontend/src/modules/ai-assistant/talk/**`, `frontend/src/stores/assistant-talk-store.ts`, `frontend/src/components/ai/AssistantTalkBar.tsx`, `frontend/src/components/ai/AssistantTalkPill.tsx`, `frontend/src/components/ai/AssistantTalkStage.tsx`, `frontend/src/components/ai/TalkSphere.tsx`, `frontend/src/components/ai/TalkSoundBlocked.tsx`
+Applies to: `backend/src/modules/ai-assistant/talk/**`, `backend/src/entities/ai-talk-session.entity.ts`, `frontend/src/modules/ai-assistant/talk/**`, `frontend/src/stores/assistant-talk-store.ts`, `frontend/src/components/ai/AssistantTalkBar.tsx`, `frontend/src/components/ai/AssistantTalkPill.tsx`, `frontend/src/components/ai/AssistantTalkStage.tsx`, `frontend/src/components/ai/AssistantTalkLog.tsx`, `frontend/src/components/ai/TalkSphere.tsx`, `frontend/src/components/ai/TalkSoundBlocked.tsx`
 Guard specs: `backend/src/modules/ai-assistant/talk/talk-rules.spec.ts`, `backend/src/modules/ai-assistant/talk/assistant-talk.int.spec.ts` (run it yourself), `frontend/src/modules/ai-assistant/talk/talk-events.spec.ts`, `frontend/src/modules/ai-assistant/talk/lead-number.spec.ts`, `frontend/src/modules/ai-assistant/talk/step-talk.spec.ts`
 Last verified: 2026-12-25
 
@@ -54,8 +54,16 @@ same; `engine: 'steps'` only adds the hint and «To'xtatib, yana gapirish».
   from three drawings: the green sphere of the login page on a light ground (`AiCore`,
   `.talk-surface`); in dark mode the same screen on deep green.
 - `AssistantTalkStage` is the talk screen: `TalkSphere` moves with the REAL loudness (rings =
-  the person, rays = Cleanet), the state is always a WORD (`useTalkLabel`), then the spoken text
-  and the answer card. «Chat» opens the written chat with `AssistantTalkBar` below it.
+  the person, rays = Cleanet), the state is always a WORD (`useTalkLabel`). Until the first
+  words the sphere is big; then it moves to the top and the conversation runs below it
+  (`AssistantTalkLog`, owner 2026-12-25): the person on the right in green, Cleanet on the left in white.
+  Before, one caption line showed both speakers alike, cut at two lines, above the answer to an OLDER question.
+- The log shows what the assistant was ASKED (the wording of the live model), so a misheard request is seen at once.
+  Words not yet in the history come from `pendingLine`; a turn that called the assistant is already there.
+- Google sends no interim text (checked on real talks 2026-12-24): while the person speaks there are only dots.
+- The log keeps the last QUESTION in view, not the bottom: following the bottom of a long answer
+  hid its main number and the confirmation button. Scrolling by hand is respected until the next words.
+- «Chat» opens the written chat with `AssistantTalkBar` below it: there the messages from before the talk are.
 - Chat closed: `AssistantTalkPill` floats over any page and the talk goes on.
 - The talk is an EXTRA, so the empty chat never advertises it (owner, 2026-12-24). A start screen
   with the sphere, «Ovozda gaplashamizmi?» and a big green button was live for a day and
