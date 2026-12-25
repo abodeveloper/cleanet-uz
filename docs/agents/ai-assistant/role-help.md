@@ -148,3 +148,6 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - Every card was confirmed on a database copy and compared with SQL. Two undo commands were missing: «№ 16 dan haydovchini olib
   tashla» (`release` on `assign_driver`: the order goes back to the queue; refused if somebody else holds it by then) and
   «hisobotni to'xtat» (only self-arriving reports). «Sardor eslatmasini o'chir» now offers only the reminders that name Sardor.
+- After the order card is confirmed, «dushanba kuni soat 10 da» offers to move the time of the NEW order (`openedOrder`).
+- «Ikkita palos»: the model returns «2 ta palos», which is not the employee's text and was dropped, so the item vanished from the
+  order note. The rule-read item is used when the model's is rejected.

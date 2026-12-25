@@ -125,6 +125,7 @@ describe('kartasiz javobda yolg‘on «bajardim» yo‘q', () => {
     'Eslatmani ertaga 10 ga qo‘ydim.',
     '№ 6 vaqtini 13:00 ga o‘zgartirdim.',
     'Umidga xabar yubordim.',
+    'Karta yangilandi: manzil Chilonzor 5.',
     'Bekzod topildi, mukofot yozish uchun tasdiq kartasi pastda chiqadi.',
     'Yo‘lga chiqqaningiz belgilandi — endi keyingi manzil ko‘rinadi.',
     'Xabaringiz rahbarga yuborildi.',
@@ -250,4 +251,13 @@ it('ko‘plik buyruq xodimga to‘g‘ri yetadi', () => {
   expect(toYou('ertaga erta kelsin')).toBe('ertaga erta keling');
   expect(toYou('gilam tushsin')).toBe('gilam tushing');
   expect(toYou('tayyor bo‘lsin')).toBe('tayyor bo‘lsin');
+});
+
+it('tarixdagi ichki karta belgisi javobda takrorlanmaydi', () => {
+  expect(
+    withoutPhantomCard(
+      'Manzilni sahifada tuzatasiz.\n(Tasdiq kartasi: HALI TASDIQLANMAGAN — tugma bosilmagan)',
+      'uz-latn',
+    ),
+  ).toBe('Manzilni sahifada tuzatasiz.');
 });

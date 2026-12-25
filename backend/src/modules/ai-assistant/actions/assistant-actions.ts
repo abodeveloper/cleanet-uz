@@ -1121,6 +1121,8 @@ export type ProposeOutcome = {
   rejected: string[];
   /** Buyruq to'liq emas — karta o'rniga bitta savol (`direct-command.ts`). */
   ask?: Ask;
+  /** Shu suhbatda ALLAQACHON ochilgan buyurtma — tuzatish endi unga tegishli. */
+  openedOrder?: number;
 };
 
 export function actionsForRole(role: UserRole): AssistantActionType[] {

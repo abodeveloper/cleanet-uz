@@ -379,14 +379,29 @@ export class AssistantActionService {
         type: AssistantActionType,
         params: CreateOrderDraftParams | CancelOrderParams,
       ) => this.sign(user, type, params);
-      return create
-        ? this.orderActions.proposeCreate(
-            direct,
+      if (!create) return this.orderActions.proposeCancel(direct, user, sign);
+      const made = await this.orderActions.proposeCreate(
+        direct,
+        user,
+        sign,
+        input.noModel ? null : input.llm,
+      );
+      // Karta bosilgan, endi «dushanba soat 10 da» deyapti — ochilgan
+      // buyurtmaning vaqti ko'chadi (qo'lda tuzating deyilardi, 2026-12-25).
+      if (made.openedOrder && allowed.includes('reschedule_order')) {
+        const move = parseReschedule(`${message} vaqtini ko'chir`);
+        if (move?.window) {
+          const moved = await this.schedule.propose(
+            made.openedOrder,
+            move,
             user,
-            sign,
-            input.noModel ? null : input.llm,
-          )
-        : this.orderActions.proposeCancel(direct, user, sign);
+            (t, p) => this.sign(user, t, p),
+          );
+          // Ko'chirib bo'lmasa — «allaqachon ochilgan» javobi foydaliroq.
+          if (moved.proposals.length) return moved;
+        }
+      }
+      return made;
     }
     const urgentAsked = this.urgentAsked(message);
     const ruled = await this.ruleBased(message, allowed, user);

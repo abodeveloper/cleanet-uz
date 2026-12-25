@@ -257,9 +257,12 @@ export class AssistantOrderActionsService {
         FRESH_ORDER_MS,
       );
       if (fresh?.operatorId === user.userId) {
-        return refuse(
-          `${customer.fullName} uchun № ${fresh.orderNumber} allaqachon ochilgan — uni buyurtma sahifasida tuzating yoki «№ ${fresh.orderNumber} izohiga yoz: …» deng`,
-        );
+        return {
+          ...refuse(
+            `${customer.fullName} uchun № ${fresh.orderNumber} allaqachon ochilgan — uni buyurtma sahifasida tuzating yoki «№ ${fresh.orderNumber} izohiga yoz: …» deng`,
+          ),
+          openedOrder: fresh.orderNumber,
+        };
       }
     }
 
@@ -468,6 +471,12 @@ export class AssistantOrderActionsService {
     );
     let details = model ?? mergeDetails(ruled);
     if (model) {
+      // «Ikkita palos» ni model «2 ta palos» deb qaytaradi — xodim so'zi emas
+      // deb rad etilardi va buyum izohdan YO'QOLARDI (2026-12-25).
+      if (!details.items) {
+        const items = mergeDetails(ruled).items;
+        if (items) details = { ...details, items };
+      }
       // Model manzilni o'z so'zi bilan yozib rad etilgan yoki ko'rmagan
       // bo'lishi mumkin — aniq manzil so'zi bor bo'lak yo'qolmasin.
       if (!details.address) {
