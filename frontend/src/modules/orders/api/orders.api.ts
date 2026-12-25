@@ -863,6 +863,9 @@ export const ordersApi = {
     if (data.driverNote !== undefined) payload.driverNote = data.driverNote;
     if (data.orderType !== undefined) payload.orderType = data.orderType;
     if (data.serviceAddons !== undefined) payload.serviceAddons = data.serviceAddons;
+    if (data.expectedItems !== undefined) {
+      payload.expectedItems = data.expectedItems.map((i) => ({ ...i, kind: i.kind ?? undefined }));
+    }
     if (data.promisedAt !== undefined) {
       payload.promisedAt = fromDatetimeLocalValue(data.promisedAt) || null;
     }

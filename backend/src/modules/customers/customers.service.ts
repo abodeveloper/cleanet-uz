@@ -10,7 +10,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Brackets, In, IsNull, Not, Repository } from 'typeorm';
 import {
   buildPaginatedResult,
   resolvePagination,
@@ -37,6 +37,7 @@ import {
   DomainAuditAction,
   DomainAuditEntityType,
   OrderLifecycleStatus,
+  isTerminalItemStatus,
 } from '../../common/enums';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { CreateCustomerDto, UpdateCustomerDto } from './dto/customer.dto';
@@ -1087,7 +1088,43 @@ export class CustomersService {
         smsOptOut: existing.smsOptOut,
         promoSmsConsentAt: existing.promoSmsConsentAt,
       },
+      openOrders: await this.openOrdersOf(existing.id, companyId),
     };
+  }
+
+  /**
+   * Ikkinchi buyurtma bexosdan ochilmasin: qo'ng'iroq qilgan mijozning hali
+   * qaytarib berilmagan buyurtmalari (yangisi birinchi).
+   */
+  private async openOrdersOf(customerId: string, companyId: string) {
+    const orders = await this.orderRepo.find({
+      where: {
+        companyId,
+        customerId,
+        status: Not(In(CLOSED_ORDER_STATUSES)),
+        deliveredAt: IsNull(),
+      },
+      relations: ['items'],
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        expectedItems: true,
+        // `take` + `relations` da saralash ustuni tanlanmasa so'rov yiqiladi.
+        createdAt: true,
+        items: { id: true, itemStatus: true },
+      },
+      order: { createdAt: 'DESC' },
+      take: 3,
+    });
+    return orders.map((o) => ({
+      id: o.id,
+      orderNumber: o.orderNumber,
+      status: o.status,
+      itemCount: o.items.filter((i) => !isTerminalItemStatus(i.itemStatus))
+        .length,
+      expectedItems: o.expectedItems,
+    }));
   }
 
   async create(dto: CreateCustomerDto, actorUserId?: string | null) {

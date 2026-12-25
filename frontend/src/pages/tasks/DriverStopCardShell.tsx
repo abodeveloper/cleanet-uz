@@ -1,5 +1,5 @@
 import { lowerFirst } from '@/modules/text/join-text';
-import { Clock, MapPin, Navigation, Phone } from "lucide-react";
+import { Clock, MapPin, MessageSquare, Navigation, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HintTooltip } from "@/components/common/HintTooltip";
 import { useTranslation } from "@/i18n";
@@ -24,6 +24,7 @@ import {
   orderTimeWindow,
 } from "@/modules/orders/utils/time-window";
 import {
+  ExpectedItemsRow,
   InfoPanel,
   InfoRow,
   TaskCardOrderRef,
@@ -180,6 +181,19 @@ export function DriverStopCollapsedSummary({
             value={<span className="line-clamp-2">{address || "—"}</span>}
             hint={km ?? undefined}
           />
+        {/* Nimaga borayotgani va «kelishdan oldin qo'ng'iroq qiling» YO'LGA
+            CHIQISHDAN oldin kerak — ochilganda ko'rinsa kech (2026-12-25). */}
+        {phase === "pickup" && !task.items.length ? (
+          <ExpectedItemsRow items={task.expectedItems} />
+        ) : null}
+        {phase === "pickup" && task.driverNote ? (
+          <InfoRow
+            icon={MessageSquare}
+            iconTone="neutral"
+            label={t("createOrder.fields.driverNote")}
+            value={task.driverNote}
+          />
+        ) : null}
         </InfoPanel>
       </div>
       {dutyActive ? (

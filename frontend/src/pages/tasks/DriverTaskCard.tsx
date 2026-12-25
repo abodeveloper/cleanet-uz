@@ -161,6 +161,7 @@ import { itemWorksForLeg } from "./service-entry";
 import {
   InfoRow,
   InfoPanel,
+  ExpectedItemsRow,
   DriverAssignmentHint,
   TaskCardPhoneRow,
   DeliveredBanner,
@@ -1538,6 +1539,9 @@ export function DriverTaskCard({
         )}
 
         <InfoPanel>
+          {phase === "pickup" && !pickupTaken ? (
+            <ExpectedItemsRow items={task.expectedItems} />
+          ) : null}
           {readOnly ? null : atDoor && task.arrivedAt ? (
             // Eshikda — vaqt yetib kelgan paytdan («Yo'lda 17 soat» emas).
             <TaskCardElapsedRow

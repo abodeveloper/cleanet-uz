@@ -7,6 +7,7 @@ import {
   timeWindowDraftOf,
   type TimeWindowDraft,
 } from "@/modules/orders/utils/time-window";
+import { expectedItemsText } from "@/modules/orders/utils/expected-items";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -1599,6 +1600,30 @@ export function OrderDetailPage() {
                       </Button>
                     )}
                   </span>
+                }
+              />
+            )}
+            {(order.expectedItems?.length || (canEditOrder && !order.items?.length)) && (
+              <InfoRow
+                icon={Package}
+                tone="brand"
+                label={t("expectedItems.label")}
+                value={
+                  order.expectedItems?.length ? (
+                    <span className="text-muted-foreground">
+                      {expectedItemsText(t, order.expectedItems)}
+                    </span>
+                  ) : (
+                    ""
+                  )
+                }
+                action={
+                  canEditOrder && !order.items?.length ? (
+                    <SectionEditButton
+                      label={t("expectedItems.edit")}
+                      onClick={() => setAdminEditSection("expected")}
+                    />
+                  ) : undefined
                 }
               />
             )}

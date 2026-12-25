@@ -360,6 +360,7 @@ export class OrderOnSiteService {
           notes: order.notes,
           driverNote: order.driverNote,
           onSiteNote: order.onSiteNote,
+          expectedItems: order.expectedItems,
           onSiteWasherId: order.onSiteWasherId,
           operatorName: order.operator?.fullName ?? null,
           isAssignedToMe: order.onSiteWasherId === user.userId,

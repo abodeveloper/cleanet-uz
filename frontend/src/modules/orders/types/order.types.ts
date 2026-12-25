@@ -4,6 +4,7 @@ import type { OrderServiceAddon, ServiceAddon } from '@/modules/services/utils/s
 import type { OrderPromotionView } from '@/modules/promotions';
 import type { TimeWindowDraft, TimeWindowKind } from '../utils/time-window';
 import type { PromiseRules } from '../utils/promise-preview';
+import type { ExpectedItem } from '../utils/expected-items';
 
 export interface Order {
   id: string;
@@ -205,6 +206,8 @@ export interface DriverTask {
   /** `false` — operator qo'shimcha ishni so'ramagan; eski serverda yo'q. */
   addonsAgreed?: boolean;
   notes: string | null;
+  /** Mijoz telefonda aytgani, taxmin (`expected-items.ts`). */
+  expectedItems?: ExpectedItem[] | null;
   driverNote?: string | null;
   onSiteNote?: string | null;
   driverId: string | null;
@@ -856,6 +859,8 @@ export interface IntakeOrder {
   addonsAmount?: string;
   discountPercent?: string | null;
   discountValue?: string | null;
+  /** Mijoz telefonda aytgani, taxmin (`expected-items.ts`). */
+  expectedItems?: ExpectedItem[] | null;
   notes?: string | null;
   storageReason?: string | null;
   expectedRetrievalAt?: string | null;
@@ -1307,6 +1312,8 @@ export interface OrderDetail {
   /** Kelishilgan qo'shimcha xizmatlar — narxi birlik narxi ichida. Eski serverda yo'q. */
   serviceAddons?: OrderServiceAddon[] | null;
   notes: string | null;
+  /** Mijoz telefonda aytgani, taxmin (`expected-items.ts`). */
+  expectedItems?: ExpectedItem[] | null;
   driverNote?: string | null;
   onSiteNote?: string | null;
   pickupMode?: 'driver' | 'customer';

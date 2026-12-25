@@ -80,6 +80,9 @@ export const updateOrderAdminSchema = z
     discountPercent: z.string(),
     discountAmount: z.string(),
     servicePriceOverrides: z.array(servicePriceOverrideSchema),
+    expectedItems: z
+      .array(z.object({ name: z.string(), kind: z.string().nullish(), count: z.number() }))
+      .optional(),
     serviceAddons: z.array(z.object({ serviceId: z.string(), addonId: z.string() })).optional(),
   })
   .superRefine(validatePricingAdjustmentFields);

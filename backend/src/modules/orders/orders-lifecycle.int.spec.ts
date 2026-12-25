@@ -606,6 +606,44 @@ describe('Buyurtma summasi', () => {
 // PUL — narx muzlatish (mavjud xatti-harakatni qayd etuvchi test)
 // ===========================================================================
 
+describe('Mijoz aytgan taxminiy buyumlar', () => {
+  const said = [
+    { name: 'Gilam', kind: 'carpet', count: 3 },
+    { name: 'Parda', kind: 'curtain', count: 1 },
+  ];
+
+  it('buyurtmaga yoziladi, lekin buyum ham, summa ham bo‘lmaydi', async () => {
+    const id = await newOrder([], { expectedItems: said });
+    const order = await readOrder(id);
+    expect(order.expectedItems).toEqual(said);
+    expect(Number(order.totalAmount)).toBe(0);
+    expect(await itemsOf(id)).toHaveLength(0);
+  });
+
+  it('operator o‘zgartiradi va tozalaydi, tarixda ko‘rinadi', async () => {
+    const id = await newOrder([], { expectedItems: said });
+    const edit = (expectedItems: object[]) =>
+      asUser(admin, () =>
+        service.updateOrderByAdmin(id, { expectedItems } as never, admin),
+      );
+    await edit([{ name: 'Gilam', kind: 'carpet', count: 4 }]);
+    expect((await readOrder(id)).expectedItems).toEqual([
+      { name: 'Gilam', kind: 'carpet', count: 4 },
+    ]);
+    const [log] = await ds.query(
+      `SELECT metadata FROM order_activity_logs WHERE order_id = $1
+        AND metadata->'changes' ? 'expectedItems'`,
+      [id],
+    );
+    expect(log.metadata.changes.expectedItems).toEqual({
+      from: 'Gilam: 3, Parda: 1',
+      to: 'Gilam: 4',
+    });
+    await edit([]);
+    expect((await readOrder(id)).expectedItems).toBeNull();
+  });
+});
+
 describe('Aksiya (promokod)', () => {
   // Qoida: docs/agents/orders/promotions.md. Har testda o'z kodi — mijoz
   // bitta, «bir mijozga bir marta» limiti testlarni bir-biriga bog'lamasin.
@@ -633,6 +671,30 @@ describe('Aksiya (promokod)', () => {
     expect(Number(order.totalAmount)).toBe(160000);
     expect(Number(order.promoDiscountAmount)).toBe(40000);
     expect(Number(order.prePromoTotal)).toBe(200000);
+  });
+
+  it('operator kodni saqlashdan oldin tekshiradi — hech narsa band bo‘lmaydi', async () => {
+    await promo('PROMO_OLD', { totalLimit: 1, minOrderAmount: '100000.00' });
+    const ask = (code: string, customerId: string | null = CUSTOMER) =>
+      asUser(operator, () => service.checkPromo(code, customerId));
+    const good = {
+      ok: true,
+      offer: { code: 'PROMO_OLD', name: 'PROMO_OLD', rewardType: 'percent' },
+    };
+    expect(await ask('promo_old')).toMatchObject(good);
+    // Yangi mijoz hali bazada yo'q.
+    expect(await ask('PROMO_OLD', null)).toMatchObject(good);
+    expect(await ask('YOQ_KOD')).toEqual({ ok: false, reason: 'not_found' });
+    await newOrder([{ area: 10 }], { promoCode: 'PROMO_OLD' });
+    expect(await ask('PROMO_OLD')).toEqual({
+      ok: false,
+      reason: 'limit_reached',
+    });
+    await expect(
+      asUser(operator, () => service.assertPromoUsable('PROMO_OLD', null)),
+    ).rejects.toMatchObject({
+      response: { code: 'promo_rejected', reason: 'limit_reached' },
+    });
   });
 
   it('noto‘g‘ri kod bilan buyurtma OCHILMAYDI', async () => {
@@ -1071,6 +1133,16 @@ describe('Qo‘shimcha xizmat (yig‘ib olish, solib berish)', () => {
     ]);
     // 6 m² × (20 000 + 2 000 + 3 000) + 50 000
     expect(await money(id)).toEqual({ unit: [25000, 50000], total: 200000 });
+  });
+
+  it('mijoz o‘zi olib kelsa/ketsa uydagi ish kelishuvga yozilmaydi', async () => {
+    const legs = async (dto: object) =>
+      (
+        await readOrder(await newOrder([], { serviceAddons: both, ...dto }))
+      ).serviceAddons?.map((a) => a.leg);
+    expect(await legs({})).toEqual(['pickup', 'delivery']);
+    expect(await legs({ pickupMode: 'customer' })).toEqual(['delivery']);
+    expect(await legs({ deliveryMode: 'customer' })).toEqual(['pickup']);
   });
 
   it('operator hamma ishni olib tashlagani «so‘ralmagan»dan farq qiladi', async () => {

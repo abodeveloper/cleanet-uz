@@ -52,6 +52,14 @@ import {
   REWASH_CATEGORIES,
   CancelReasonCategory,
 } from '../../../common/enums';
+import {
+  SERVICE_ITEM_KINDS,
+  type ServiceItemKind,
+} from '../../../common/settings/service-catalog';
+import {
+  EXPECTED_COUNT_MAX,
+  EXPECTED_ITEMS_MAX,
+} from '../../../common/utils/expected-items.util';
 import { IsUploadPath } from '../../../common/decorators/is-upload-path.decorator';
 
 /** Kelishilgan qo'shimcha xizmat — nomi va narxini server oladi. */
@@ -63,6 +71,25 @@ export class OrderServiceAddonDto {
   @ApiProperty()
   @IsUUID()
   addonId: string;
+}
+
+/** Mijoz aytgan taxminiy buyum — `expected-items.util.ts`. */
+export class ExpectedItemDto {
+  @ApiProperty({ example: 'Gilam' })
+  @IsString()
+  @Length(1, 80)
+  name: string;
+
+  @ApiPropertyOptional({ enum: SERVICE_ITEM_KINDS })
+  @IsOptional()
+  @IsIn(SERVICE_ITEM_KINDS)
+  kind?: ServiceItemKind;
+
+  @ApiProperty({ example: 3 })
+  @IsInt()
+  @Min(1)
+  @Max(EXPECTED_COUNT_MAX)
+  count: number;
 }
 
 export class ServicePriceOverrideDto {
@@ -345,6 +372,17 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => OrderServiceAddonDto)
   serviceAddons?: OrderServiceAddonDto[];
+
+  @ApiPropertyOptional({
+    type: [ExpectedItemDto],
+    description: 'Mijoz aytgan taxminiy buyumlar — summaga kirmaydi',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EXPECTED_ITEMS_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => ExpectedItemDto)
+  expectedItems?: ExpectedItemDto[];
 
   /**
    * Operator mijozdan so'radi: aksiya SMS'iga rozi. Formada standartda
@@ -1584,6 +1622,17 @@ export class CorrectOrderItemDto {
 }
 
 export class UpdateOrderAdminDto {
+  @ApiPropertyOptional({
+    type: [ExpectedItemDto],
+    description: 'Taxminiy buyumlar; bo‘sh ro‘yxat — tozalash',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EXPECTED_ITEMS_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => ExpectedItemDto)
+  expectedItems?: ExpectedItemDto[];
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

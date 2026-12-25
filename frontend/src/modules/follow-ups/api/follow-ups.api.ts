@@ -124,6 +124,9 @@ export const followUpsApi = {
         payload.deliveryDriverId = deliveryDriverId || undefined;
       }
       payload.notes = data.notes || undefined;
+      if (data.expectedItems?.length) {
+        payload.expectedItems = data.expectedItems.map((i) => ({ ...i, kind: i.kind ?? undefined }));
+      }
       // Tur va qo'lda va'da — FAQAT sex oqimida. Joyida yuvishda ikkalasi
       // ham mavjud emas: muddat tashrif vaqtining o'zi. Forma qiymati
       // default bo'lib turgani uchun bu yerda kesib tashlanadi (server ham

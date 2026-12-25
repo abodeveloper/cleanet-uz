@@ -27,7 +27,10 @@ export type AttachPromoResult =
 export type PromoOffer = Pick<
   Promotion,
   'code' | 'rewardType' | 'rewardValue' | 'maxDiscount' | 'minOrderAmount'
->;
+> & {
+  /** Shaxsiy promokodda aksiya nomi yo'q. */
+  name?: string;
+};
 
 export type CheckPromoResult =
   | { ok: true; promotion: PromoOffer }
@@ -153,7 +156,13 @@ export class PromotionsService {
    */
   async checkCodeForCustomer(
     manager: EntityManager,
-    input: { companyId: string; customerId: string | null; code: string },
+    input: {
+      companyId: string;
+      customerId: string | null;
+      code: string;
+      /** Xodimga birovning shaxsiy kodi ekani aytiladi (`attachByCode` kabi). */
+      forStaff?: boolean;
+    },
   ): Promise<CheckPromoResult> {
     const promotion = await this.findCode(
       manager,
@@ -176,7 +185,13 @@ export class PromotionsService {
    */
   private async checkGiftCode(
     manager: EntityManager,
-    input: { companyId: string; customerId: string | null; code: string },
+    input: {
+      companyId: string;
+      customerId: string | null;
+      code: string;
+      /** Xodimga birovning shaxsiy kodi ekani aytiladi (`attachByCode` kabi). */
+      forStaff?: boolean;
+    },
   ): Promise<CheckPromoResult> {
     const gift = await findGiftByCode(
       manager,
@@ -192,7 +207,8 @@ export class PromotionsService {
     if (reason) {
       return {
         ok: false,
-        reason: reason === 'other_customer' ? 'not_found' : reason,
+        reason:
+          reason === 'other_customer' && !input.forStaff ? 'not_found' : reason,
       };
     }
     return {

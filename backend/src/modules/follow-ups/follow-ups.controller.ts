@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -15,6 +16,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
+  CheckOrderPromoDto,
   CompleteFollowUpDto,
   CompleteQualityCallDto,
   CancelFollowUpDto,
@@ -92,6 +94,16 @@ export class FollowUpsController {
   })
   getPendingSalesForCustomer(@Param('customerId') customerId: string) {
     return this.followUpsService.getPendingSalesForCustomer(customerId);
+  }
+
+  /** Operator kodni SAQLASHDAN OLDIN tekshiradi — ruxsat forma bilan bir xil. */
+  @Post('check-promo')
+  @HttpCode(200)
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Promokod shu mijozga yaraydimi' })
+  checkPromo(@Body() dto: CheckOrderPromoDto) {
+    return this.followUpsService.checkPromo(dto.code, dto.customerId ?? null);
   }
 
   @Post('handle-call')

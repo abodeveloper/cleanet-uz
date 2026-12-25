@@ -7,9 +7,11 @@ import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { IntakeOrder, OrderFormService } from '@/modules/orders/types/order.types';
 import { formatRewashDisplay } from '@/modules/orders/format-rewash';
+import { expectedMissing } from '@/modules/orders/utils/expected-items';
 import { liveItems } from '@/modules/orders/utils/terminal-item';
 import { ItemCard } from './ItemCard';
 import { ServiceEntryDialog } from './ServiceEntryDialog';
+import { ExpectedMissingNote } from './taskCardParts';
 import { pickupLinesFromItems, type PickupLine } from './pickup-lines';
 import { agreementOf, withoutHomeWorks, itemLineAddons } from './service-entry';
 
@@ -163,6 +165,9 @@ export function IntakeItemsPanel({
         </>
       ) : null}
 
+      {editable && live.length && order.pickupMode === 'customer' ? (
+        <ExpectedMissingNote names={expectedMissing(order.expectedItems, live, services)} />
+      ) : null}
       {live.length ? footer : null}
 
       <ServiceEntryDialog

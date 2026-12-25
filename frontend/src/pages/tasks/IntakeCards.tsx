@@ -85,6 +85,7 @@ import {
   TaskCardOrderRef,
   TaskCardPhoneRow,
   InfoPanel,
+  ExpectedItemsRow,
   InfoRow,
   OrderBadges,
   TaskCardPricingFooter,
@@ -868,6 +869,10 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         </div>
 
         <InfoPanel>
+          {/* Haydovchi olib kelganida aniq ro'yxat bor — taxmin faqat mijoz o'zi kelganda. */}
+          {order.pickupMode === "customer" ? (
+            <ExpectedItemsRow items={order.expectedItems} />
+          ) : null}
           {order.driverName ? (
             <InfoRow
               icon={Truck}
