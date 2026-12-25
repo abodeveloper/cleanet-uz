@@ -31,12 +31,13 @@ import {
 } from './assistant-customer-finder.service';
 import { nameTokens, type NameToken } from './order-action-rules';
 import {
+  collectText,
   debtText,
   orderStatusText,
   parseNamedStatusAsk,
   parseOrderStatusAsk,
 } from './order-status-ask';
-import { parseDebtAsk } from './quick-asks';
+import { isCollectAsk, parseDebtAsk } from './quick-asks';
 import { parseAddressAsk, parsePhoneAsk, type PhoneAsk } from './phone-ask';
 
 /** Mijozlar ro'yxatini (`GET customers`) ko'radigan rollar — xuddi shu. */
@@ -113,6 +114,16 @@ export class AssistantContactService {
     earlier = '',
   ): Promise<ContactAnswer | null> {
     if (!user.companyId) return null;
+    if (
+      locale.startsWith('uz') &&
+      FIELD_WRITERS.includes(user.role) &&
+      isCollectAsk(message)
+    ) {
+      const found = await this.collectAnswer(user);
+      return locale === 'uz-cyrl'
+        ? { ...found, text: toCyrillic(found.text) }
+        : found;
+    }
     const debtOf = locale.startsWith('uz') ? parseDebtAsk(message) : null;
     if (debtOf) {
       const found = await this.debtAnswer(debtOf, user);
@@ -171,6 +182,28 @@ export class AssistantContactService {
       links: customers
         .slice(0, 3)
         .map((c) => customerNavLink(c.id, c.fullName)),
+    };
+  }
+
+  /** Qo'lidagi yetkazish va tashriflarda mijozdan olinadigan pul. */
+  private async collectAnswer(user: AuthUser): Promise<ContactAnswer> {
+    const mine = (await this.toCustomer.ownOrders(user)).filter(
+      (o) =>
+        o.deliveryDriverId === user.userId || o.onSiteWasherId === user.userId,
+    );
+    return {
+      text: collectText(
+        mine.map((o) => ({
+          orderNumber: o.orderNumber,
+          name: o.customer?.fullName ?? null,
+          total: Number(o.totalAmount),
+          due:
+            Number(o.totalAmount) -
+            Number(o.paidAmount) -
+            Number(o.waivedAmount ?? 0),
+        })),
+      ),
+      links: mine.slice(0, 3).map((o) => orderNavLink(o.id, o.orderNumber)),
     };
   }
 

@@ -36,3 +36,23 @@ export function isRemindersAsk(message: string): boolean {
     said,
   );
 }
+
+/**
+ * «Pul olishim kerakmi», «kimdan qancha pul olaman» — haydovchi va joyida
+ * yuvuvchi. Model «yo'q, shart emas» dedi, buyurtmada esa 204 000 so'm
+ * turgan edi (2026-12-25). Ish haqi («qachon pul olaman») bu yerda emas.
+ */
+export function isCollectAsk(message: string): boolean {
+  const said = foldText(message);
+  return (
+    said.split(/\s+/).length <= 8 &&
+    /(?<![a-z])pul/.test(said) &&
+    /(?<![a-z])(ol(?:ishim|aman|ay|amanmi|aymi|ish)|yig(?:ishim|aman|ay))(?![a-z])/.test(
+      said,
+    ) &&
+    /(?<![a-z])(kerakmi|kimdan|kimlardan|qancha|qanday|bormi|\S+mi)(?![a-z])/.test(
+      said,
+    ) &&
+    !/qachon|maosh|oylik|haq|avans|mukofot|kassa|kassir|qarz/.test(said)
+  );
+}
