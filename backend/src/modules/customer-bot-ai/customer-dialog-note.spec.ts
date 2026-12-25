@@ -1,6 +1,7 @@
 import {
   detectReplyLang,
   dialogNote,
+  movesOpenVisit,
   inScript,
   orderComment,
   estimateCalc,
@@ -114,5 +115,29 @@ describe('operatorga izoh', () => {
   });
   it('hammasi savol bo‘lsa — bori qoladi', () => {
     expect(orderComment('gilam yuvasizlarmi')).toBe('gilam yuvasizlarmi');
+  });
+});
+
+describe('bor buyurtmaga kelish vaqtini surish', () => {
+  const facts = {
+    customer: { hasOpenRequest: false, openOrders: [{ orderNumber: 4 }] },
+  } as never;
+  it.each([
+    'hozir kelmang uyda yo‘qman ertaga keling',
+    'ertaga keling',
+    'меня нет дома, приезжайте завтра',
+  ])('yangi buyurtma emas: %s', (said) => {
+    expect(movesOpenVisit(said, said, facts)).toBe(true);
+    expect(dialogNote(said, [], facts)).toMatch(/yangi buyurtma EMAS/);
+  });
+  it('yangi buyum so‘ralgan yoki ochiq buyurtma yo‘q — odatdagi yo‘l', () => {
+    const said = 'ertaga keling';
+    expect(movesOpenVisit(said, `yana 2 ta gilam bor\n${said}`, facts)).toBe(
+      false,
+    );
+    expect(movesOpenVisit(said, `3x4 gilam\n${said}`, facts)).toBe(false);
+    expect(
+      movesOpenVisit(said, said, { customer: { openOrders: [] } } as never),
+    ).toBe(false);
   });
 });

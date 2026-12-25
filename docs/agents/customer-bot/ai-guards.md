@@ -213,3 +213,9 @@ keting»), and the m² price list repeated above the totals (`withoutPriceList`)
 - **Silence on a change to an open request:** after two `claim` rejects `openRequestNoted` sends a true sentence, and the bot
   passes the message to the operator.
 - Express asked, no express price in the catalog → the sum is named «(standart narxda)».
+
+## Refused days and moved visits (2026-12-25)
+- «Ertaga emas, indinga», «bugun emas, ertaga»: `withoutDeniedDays` drops the refused day first; a day the draft cannot hold
+  («indinga», «juma», «послезавтра») becomes `agree`, never «ertaga».
+- «Hozir kelmang, ertaga keling» from a customer with an open order is a moved visit (`movesOpenVisit`): no new-order draft,
+  intent `operator`. If a new item was mentioned in the last messages it is about that item.
