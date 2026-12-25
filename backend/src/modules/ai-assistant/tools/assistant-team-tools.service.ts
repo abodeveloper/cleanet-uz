@@ -1,3 +1,4 @@
+import { nearStaffText } from './near-staff';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
@@ -229,9 +230,15 @@ export class AssistantTeamToolsService {
       role: u.role,
     }));
     if (!rows.length) {
+      const staff = search
+        ? await this.userRepo.find({
+            where: { companyId: user.companyId!, isActive: true },
+            select: ['id', 'fullName', 'role'],
+          })
+        : [];
       return {
         summary: search
-          ? `«${clean(search, 30)}» bo‘yicha faol xodim topilmadi.`
+          ? `«${clean(search, 30)}» bo‘yicha faol xodim topilmadi.${nearStaffText(search, staff, user)}`
           : 'Faol xodim yo‘q.',
       };
     }

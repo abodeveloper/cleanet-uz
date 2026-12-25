@@ -23,6 +23,7 @@ import {
   AiDisabledException,
   CompanyAiSettingsService,
 } from '../company-ai/company-ai-settings.service';
+import { AssistantPersonService } from '../assistant-person.service';
 import { AiUsageService } from '../llm/ai-usage.service';
 import { llmFailureReason } from '../llm/llm-errors';
 import type { LlmConfig } from '../llm/llm.types';
@@ -99,6 +100,7 @@ export class AssistantTalkService {
     private readonly usage: AiUsageService,
     private readonly live: GeminiLiveClient,
     private readonly events: EventEmitter2,
+    private readonly people: AssistantPersonService,
   ) {}
 
   /** Tugma ko'rinsinmi: korxonaga daqiqa berilgan, kalit bor, AI yoqiq. */
@@ -165,6 +167,7 @@ export class AssistantTalkService {
     if (left <= 0) throw this.limitError(minutes);
 
     const { apiKey } = config.talk!;
+    const person = await this.people.of(user);
     let interactionId: string;
     let token: string;
     try {
@@ -173,6 +176,7 @@ export class AssistantTalkService {
         voice: talkVoice(dto.voice),
         locale: dto.locale,
         seed: talkSeed(dto.history),
+        person,
       });
       token = await this.live.token(apiKey, interactionId);
     } catch (err) {

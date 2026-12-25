@@ -30,7 +30,7 @@ export class StartTalkDto {
   @ApiPropertyOptional({ type: [AssistantTurnDto] })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(16)
+  @ArrayMaxSize(40)
   @ValidateNested({ each: true })
   @Type(() => AssistantTurnDto)
   history?: AssistantTurnDto[];

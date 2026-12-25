@@ -24,16 +24,21 @@ describe('modelga beriladigan suhbat', () => {
     ).toEqual([{ role: 'assistant', text: 'Tsexda 10 ta' }]);
   });
 
-  it('oxirgi 12 tasi, havola nomlari bilan', () => {
+  it('oxirgi 24 tasi, havola nomlari bilan', () => {
     const out = historyOf(
-      Array.from({ length: 20 }, (_, i) => ({
+      Array.from({ length: 32 }, (_, i) => ({
         role: 'user' as const,
         text: `s${i}`,
         links: [{ label: `Buyurtma № ${i}` }],
       })),
     );
-    expect(out).toHaveLength(12);
+    expect(out).toHaveLength(24);
     expect(out[0]).toEqual({ role: 'user', text: 's8', refs: ['Buyurtma № 8'] });
+  });
+
+  it('uzun javobdan keyingi savol rad etilmaydi', () => {
+    const [t] = historyOf([{ role: 'assistant', text: 'x'.repeat(5000) }]);
+    expect(t.text).toHaveLength(2000);
   });
 
   it('karta bosilgani AI ga boradi: «yaratildimi?» shundan javob oladi', () => {

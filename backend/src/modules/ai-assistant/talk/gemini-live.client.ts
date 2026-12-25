@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { AssistantPerson } from '../dialog-memory';
 import { LlmProviderError } from '../llm/llm-errors';
 import {
   TALK_MODEL,
@@ -37,12 +38,13 @@ export class GeminiLiveClient {
     voice: string;
     locale: string | undefined;
     seed: string | null;
+    person: AssistantPerson;
   }): Promise<string> {
     const res = await this.call('', input.apiKey, 'POST', {
       model: TALK_MODEL,
       // Bu modelda majburiy; suhbat Google'da saqlanmaydi.
       store: false,
-      system_instruction: talkInstruction(input.locale),
+      system_instruction: talkInstruction(input.locale, input.person),
       tools: [TALK_TOOL],
       generation_config: {
         // `low` da javob ~11 soniyada kelardi, `minimal` da 3–4 (2026-12-24).

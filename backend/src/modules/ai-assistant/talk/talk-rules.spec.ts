@@ -68,21 +68,28 @@ describe('ovozli suhbat qoidalari', () => {
     expect(talkVoice('uz-UZ-MadinaNeural')).toBe('Kore');
   });
 
-  it('oldingi suhbat: oxirgi 6 tasi, qisqartirilgan; bo‘sh — yuborilmaydi', () => {
+  it('oldingi suhbat: oxirgi 24 tasi, qisqartirilgan; bo‘sh — yuborilmaydi', () => {
     expect(talkSeed([])).toBeNull();
     const seed = talkSeed(
-      Array.from({ length: 9 }, (_, i) => ({
+      Array.from({ length: 30 }, (_, i) => ({
         role: 'user' as const,
         text: `s${i} ${'x'.repeat(900)}`,
       })),
     )!;
-    expect(seed).not.toContain('s2 ');
-    expect(seed).toContain('s8 ');
-    expect(seed.length).toBeLessThan(3000);
+    expect(seed).not.toContain('s5 ');
+    expect(seed).toContain('s6 ');
+    expect(seed.length).toBeLessThan(11_000);
   });
 
   it('ko‘rsatma: raqam faqat yordamchidan, amal faqat ekranda', () => {
-    const text = talkInstruction('uz-latn');
+    const text = talkInstruction('uz-latn', {
+      name: 'Abbos Ibragimov',
+      role: 'korxona rahbari',
+      company: 'Chisto',
+    });
+    // «Ismimni bilmaydi», «xavfsizlik uchun ko'rsatmaydi» (egasi, 2026-12-25).
+    expect(text).toContain('Abbos Ibragimov');
+    expect(text).toMatch(/never ask again for a name/);
     expect(text).toContain('ask_cleanet');
     expect(text).toMatch(/Never state a number/);
     expect(text).toMatch(/cannot perform or confirm/);

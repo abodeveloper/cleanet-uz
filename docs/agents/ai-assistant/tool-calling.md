@@ -64,7 +64,7 @@ tools» prompt rule was ignored by the model (eval: «Kechish nima degani?» cal
 
 - Names of links in a previous answer are added to history (`AssistantTurnDto.refs` →
   «(Javobda tilga olingan: Buyurtma #2…)»), so a «ularga…» question is understood even when
-  history is cut at 600 characters.
+  history is cut (`turnChars`).
 - The model ends an answer with `[[savollar]]` and 2–3 short questions; the server splits them
   (`tools/assistant-suggestions.ts` → `suggestions`), the marker is hidden in the stream
   (`visibleAnswer`), and a button shows under the LAST answer only. A suggestion the assistant
@@ -236,3 +236,18 @@ and the card showed only the end of the phone.
   stays «not confirmed», so the dialog goes on. Two open cards were the reason «nothing changed».
 - The card shows the full phone (`fullPhone`); the text given to the model still has only its end (`phoneTail`).
 - `lostParts`: only the part of the sentence with the lost number goes into the note, not the whole command.
+
+## Who is talking and what is remembered (owner, 2026-12-25)
+The owner asked «Men kimman?» and got only a role, then «security does not let me see your name»
+(invented); after three questions the assistant asked again for what was said at the start.
+- **Person:** `AssistantPersonService` reads name, role and company from the DATABASE (the token keeps an old
+  name) for chat (`personLines`, `PERSON_RULE`) and live talk (`talkInstruction`). No guessed «aka/opa».
+- The answer cache key has `userId`: an answer may hold the name, a colleague with the same role must not get it.
+- **Memory inside one chat:** the model gets the last `MODEL_TURNS` messages, not six. Older ones are short: staff
+  text longer (it holds facts), our answers shorter (`rememberedTurns`). Rejected: everything in full — the
+  prompt is resent on every tool step. The rule chain for commands still reads `DIALOG_TURNS`.
+- **Between chats nothing is remembered** and the prompt forbids promising it. A saved memory is a separate decision.
+- **A repeated order command continues the unfinished order** (`resumedOrder`): the live voice model restates the
+  whole request, and each restatement used to start over and lose the address. Only for the same person
+  (`samePersonSaid`) and while the card is not pressed or cancelled (`cardSettled`).
+- Staff not found by full name → people with the same first name are offered (`nearStaffText`): voice hears surnames wrong.

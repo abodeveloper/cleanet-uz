@@ -1,5 +1,5 @@
 import { parseApproval } from './approval-rules';
-import { asksActionResult } from './card-result';
+import { asksActionResult, cardSettled } from './card-result';
 import { extractOrderRef } from '../tools/assistant-message.util';
 import type { GeminiTurn } from '../gemini.client';
 import {
@@ -15,7 +15,12 @@ import {
   URGENT_INTENT,
   WATCH_INTENT,
 } from './assistant-actions';
-import { namesSomeone, phoneSaidWith, talkedOrder } from './order-subject';
+import {
+  namesSomeone,
+  phoneSaidWith,
+  samePersonSaid,
+  talkedOrder,
+} from './order-subject';
 import { isMoneyCommand, parseMoneyAmounts } from './money-action-rules';
 import { parseWindow } from './action-when';
 import { parseMetricWatch } from './metric-watch-rules';
@@ -484,6 +489,71 @@ function answers(ask: AskId, text: string): boolean {
   }
 }
 
+/** Tugallanmagan buyurtma shuncha xabar ichida davom ettiriladi. */
+const RESUME_TURNS = 10;
+
+/**
+ * Xodim (yoki ovozli suhbat modeli) ochilmagan buyurtma buyrug'ini boshqacha
+ * qaytardi: «Akrom Komilovga, Yangiobod 31-uyga och» → «… 93-527-61-91 raqami
+ * bilan och». Ilgari har qaytarish buyurtmani boshidan boshlab, aytilgan
+ * manzil va vaqtni yo'qotar, AI ularni yana so'rardi (egasi, 2026-12-25).
+ * Faqat O'SHA odam bo'lsa va karta hali bosilmagan bo'lsa.
+ */
+function resumedOrder(
+  message: string,
+  history: GeminiTurn[],
+): DirectCommand | null {
+  const from = Math.max(0, history.length - RESUME_TURNS);
+  let start = -1;
+  for (let i = history.length - 1; i >= from; i--) {
+    const { role, text } = history[i];
+    if (role !== 'user') {
+      // Karta bosilgan yoki bekor qilingan, xodim to'xtatgan — u buyurtma tugagan.
+      if (askIdOf(text) === 'stopped' || cardSettled(text)) break;
+      continue;
+    }
+    if (baseKind(text) !== 'create_order') continue;
+    if (!samePersonSaid(message, text)) break;
+    start = i;
+  }
+  if (start < 0) return null;
+
+  const chain: DirectCommand['answers'] = [];
+  let open: AskId = 'create_customer';
+  for (let i = start + 1; i < history.length; i++) {
+    const { role, text } = history[i];
+    if (role !== 'user') {
+      open = askIdOf(text) ?? open;
+      continue;
+    }
+    const before = history[i - 1];
+    const ask = before.role === 'user' ? null : askIdOf(before.text);
+    if (baseKind(text) === 'create_order') {
+      chain.push({ ask: restatedAs(open, text), text });
+    } else if (ask && answers(ask, text)) {
+      chain.push({ ask, text });
+    }
+  }
+  chain.push({ ask: restatedAs(open, message), text: message });
+  const command = history[start].text;
+  return {
+    kind: 'create_order',
+    command,
+    answers: chain,
+    context: contextOf(message, history) ?? contextOf(command, history),
+  };
+}
+
+/**
+ * Qaytarilgan buyruq qaysi savolga javob: telefoni bo'lsa u KIM ekanini ham
+ * aytadi. Karta chiqqan bo'lsa — kartani tuzatish.
+ */
+const restatedAs = (open: AskId, text: string): AskId =>
+  extractUzPhone(text) !== null &&
+  !(open === 'create_ready' || open.startsWith('create_fix'))
+    ? 'create_not_found'
+    : open;
+
 /**
  * Buyruq yoki AI bergan savolga javob. Zanjir tarixdan tiklanadi: «yangi
  * buyurtma yarat» → «Kimga?» → «901234567» → «Ismini yozing» → «Sardor».
@@ -495,6 +565,9 @@ export function directCommandOf(
 ): DirectCommand | null {
   const kind = baseKind(message);
   if (kind) {
+    const resumed =
+      kind === 'create_order' ? resumedOrder(message, history) : null;
+    if (resumed) return resumed;
     return {
       kind,
       command: message,
@@ -549,6 +622,14 @@ export function directCommandOf(
     text = history[i - 1].text;
     const k = baseKind(text);
     if (k) {
+      // Buyruq avvalroq boshqacha aytilgan bo'lsa — undagi manzil ham kerak.
+      const earlier =
+        k === 'create_order'
+          ? resumedOrder(text, history.slice(0, i - 1))
+          : null;
+      if (earlier) {
+        return { ...earlier, answers: [...earlier.answers, ...chain] };
+      }
       return {
         kind: k,
         command: text,

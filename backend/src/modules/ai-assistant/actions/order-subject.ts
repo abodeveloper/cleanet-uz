@@ -75,3 +75,23 @@ export function phoneSaidWith(
   }
   return null;
 }
+
+/** Ikki buyruq bitta odam haqida: telefoni yoki ismi bir xil, ziddiyati yo'q. */
+export function samePersonSaid(a: string, b: string): boolean {
+  const [pa, pb] = [extractUzPhone(a), extractUzPhone(b)];
+  if (pa && pb) return pa === pb;
+  const people = (t: string) => nameTokens(t).filter(isPerson);
+  const said = nameTokens(b).flatMap((t) => t.variants);
+  const mine = people(a);
+  const surnames = mine.filter((t) => t.surname);
+  const other = people(b).filter((t) => t.surname);
+  // «Sardor Rahimov» va «Sardor Karimov» — boshqa odamlar.
+  if (
+    surnames.length &&
+    other.length &&
+    !surnames.some((t) => t.variants.some((v) => said.includes(v)))
+  ) {
+    return false;
+  }
+  return mine.some((t) => t.variants.some((v) => said.includes(v)));
+}

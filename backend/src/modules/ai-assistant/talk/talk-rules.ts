@@ -1,3 +1,4 @@
+import { rememberedTurns, type AssistantPerson } from '../dialog-memory';
 import { GEMINI_TTS_VOICES } from '../llm/ai-tasks';
 
 /** Jonli ovozli model (Google Live Interactions, `v1beta`). */
@@ -120,13 +121,11 @@ export function talkLanguage(locale: string | null | undefined) {
 export function talkSeed(
   history: Array<{ role: 'user' | 'assistant'; text: string }> | undefined,
 ): string | null {
-  const turns = (history ?? [])
-    .filter((t) => t.text.trim())
-    .slice(-6)
-    .map(
-      (t) =>
-        `${t.role === 'user' ? 'Employee' : 'Cleanet'}: ${t.text.trim().slice(0, 400)}`,
-    );
+  const turns = rememberedTurns(
+    (history ?? []).filter((t) => t.text.trim()),
+    (t, max) =>
+      `${t.role === 'user' ? 'Employee' : 'Cleanet'}: ${t.text.trim().slice(0, Math.min(max, 400))}`,
+  );
   if (!turns.length) return null;
   return `Earlier in this conversation (context only, do not answer it now):\n${turns.join('\n')}`;
 }
@@ -136,8 +135,16 @@ export function talkSeed(
  * model har savolni `ask_cleanet` bilan so'raydi, so'rov esa xodimning o'z
  * huquqi bilan odatdagi `ask/stream` yo'lidan ketadi.
  */
-export function talkInstruction(locale: string | null | undefined): string {
+export function talkInstruction(
+  locale: string | null | undefined,
+  person: AssistantPerson,
+): string {
+  const who = person.name
+    ? `You are talking with ${person.name} (role: ${person.role}${person.company ? `, company: ${person.company}` : ''}). You know this: answer "who am I" and "what is my name" from it at once, without the tool. Use the first name now and then, as in a normal conversation; do not add "aka" or "opa" on your own. If the person asks to be called differently, do so.`
+    : `You do not know the person's name. If they tell you, use it.`;
   return `You are the voice of Cleanet, an assistant inside the management system of a carpet-cleaning company. You talk with its staff by voice.
+PERSON: ${who}
+MEMORY: Remember everything said in this conversation and in the earlier part given to you; never ask again for a name, phone, address, order or time that was already said. The name, role and company come from the system, so you know them in every conversation; anything else said in other conversations you do not remember, so never promise to remember it next time. If you do not know something, say so plainly; never invent a reason such as security.
 LANGUAGE: ${talkLanguage(locale).rule} If the person clearly speaks another of Uzbek, Russian or English, answer in that language. Staff mix Russian words into Uzbek; that is normal.
 VOCABULARY: gilam, ko'rpa, yostiq, parda, tsex (the workshop; always write "tsex"), yuvish, quritish, qadoqlash, buyurtma, kassa, tushum, xarajat, qarz, haydovchi, yuvuvchi, operator, mijoz, maosh, avans, so'm, kvadrat metr.
 FACTS: You know nothing about this company yourself. For ANY question or request about its data, people, orders, money, or how to do something in the system, call ask_cleanet with one complete question that stands alone, keeping every name, number and date the person said. The tool does not hear the conversation: when a request continues an earlier one (a phone, an address or a time added later, "his order", "make it express"), repeat in the question everything already said about it, with the order number if one was named. Write numbers as digits, and an order number as "№ 12" even if it was said in words ("o'n ikkinchi buyurtma" is "№ 12"). First say one very short phrase such as "Hozir qarayman". Never state a number, name or date that is not in the tool result. If the tool fails, say honestly what it reported.

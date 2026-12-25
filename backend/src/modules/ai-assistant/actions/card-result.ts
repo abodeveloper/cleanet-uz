@@ -65,3 +65,7 @@ export function withCardResults(
   if (open) return `${body}\n${lines.join('\n')}`;
   return isCardPrompt(body) ? lines.join('\n') : `${lines.join('\n')}\n${body}`;
 }
+
+/** Tarixdagi shu javobning kartasi hal bo'lgan (bosilgan yoki bekor qilingan). */
+export const cardSettled = (text: string): boolean =>
+  text.includes(LABEL.done) || text.includes(LABEL.cancelled);
