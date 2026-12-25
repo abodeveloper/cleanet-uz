@@ -47,6 +47,7 @@ import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
 import { cn, formatMoney } from '@/lib/utils';
 import { OutcomeOptionGrid } from '@/components/follow-ups/OutcomeOptionGrid';
 import { useAuthStore } from '@/stores/auth-store';
+import { requestDisplayName } from '@/modules/order-requests/utils/request-text';
 import {
   ORDER_REQUEST_DECLINE_REASONS,
   buildOrderRequestOrderHref,
@@ -238,12 +239,12 @@ export function ClosedOutcome({ request }: { request: OrderRequest }) {
         );
       case 'declined':
         return (
-          <span className="flex items-center gap-1.5 font-medium">
+          <span className="flex flex-wrap items-center gap-x-1.5 font-medium">
             <ThumbsDown className="size-4 text-muted-foreground" />
             {t('orderRequests.closed.declined')}
             {request.declineReason ? (
               <span className="font-normal text-muted-foreground">
-                — {t(`orderRequests.declineReasons.${request.declineReason}`)}
+                {t(`orderRequests.declineReasons.${request.declineReason}`)}
               </span>
             ) : null}
           </span>
@@ -390,7 +391,7 @@ export function CallbackPicker({
   const now = useNow();
   const chip = (active: boolean) =>
     cn(
-      'h-8 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors',
+      'h-9 whitespace-nowrap rounded-md border px-1 text-xs font-medium tabular-nums transition-colors',
       active
         ? 'border-amber-400 bg-amber-100 text-amber-800 dark:border-amber-600 dark:bg-amber-400/15 dark:text-amber-300'
         : 'border-border bg-background hover:bg-muted',
@@ -450,7 +451,7 @@ export function CallbackPicker({
           ))}
         </div>
         {slots.length ? (
-          <div className="grid max-h-[7.5rem] grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
+          <div className="grid max-h-[8.5rem] grid-cols-5 gap-1.5 sm:grid-cols-6 overflow-y-auto pr-0.5">
             {slots.map((at) => (
               <button
                 key={at.getTime()}
@@ -494,13 +495,29 @@ function isCallOutcome(request: OrderRequest): boolean {
   return request.attemptLog.at(-1)?.result === 'call_in';
 }
 
+export type CallIntent = 'order' | 'later' | 'close';
+const INTENT_CHOICES: Record<CallIntent, readonly Choice[]> = {
+  order: ['agreed'],
+  later: ['callback', 'no_answer'],
+  close: ['declined', 'not_order'],
+};
+
 export function CallDialog({
   request,
+  intent,
   onClose,
+  onSaved,
   onAgreed,
 }: {
   request: OrderRequest;
+  /**
+   * Qaysi tugmadan ochildi (egasi tasdiqlagan maket, 2026-12-25): oynada faqat
+   * o'sha ishga tegishli javoblar. Berilmasa — hammasi (bosh sahifadagi navbat).
+   */
+  intent?: CallIntent;
   onClose: () => void;
+  /** Natija saqlandi (bekor qilinganda chaqirilmaydi). */
+  onSaved?: () => void;
   /**
    * «Kelishildi» — buyurtma formasi shu ish joyida (yon panelda) ochiladi;
    * berilmasa eski yo'l: forma sahifasiga o'tish.
@@ -515,7 +532,9 @@ export function CallDialog({
   const save = useOrderRequestOutcome();
   // Oldindan hech narsa tanlanmaydi (2026-11-21): «Kelishildi» tanlangan holda
   // ochilganda operator o'ylamay «Buyurtma ochish» ni bosardi.
-  const [choice, setChoice] = useState<Choice | null>(null);
+  const [choice, setChoice] = useState<Choice | null>(
+    intent === 'order' ? 'agreed' : intent === 'later' ? 'callback' : null,
+  );
   const [callbackAt, setCallbackAt] = useState<Date | null>(null);
   const [reason, setReason] = useState<OrderRequestDeclineReason | null>(null);
   const [deferReason, setDeferReason] = useState<FollowUpDeferReason | null>(null);
@@ -530,8 +549,10 @@ export function CallDialog({
   const needPhone = !request.customer.phoneNumber;
 
   useEffect(() => {
-    if (!fromInstagram) markCallingMutate(request.id);
-  }, [request.id, markCallingMutate, fromInstagram]);
+    // Tugmadan ochilganda qo'ng'iroq belgisi qo'yilmaydi: u murojaatni egallab,
+    // oynani bekor qilganda ham mas'ul qoldirardi. Qo'ng'iroq — «Qo'ng'iroq» tugmasida.
+    if (!fromInstagram && !intent) markCallingMutate(request.id);
+  }, [request.id, markCallingMutate, fromInstagram, intent]);
 
   const tel = toTelHref(request.customer.phoneNumber);
   const lastAttempt = request.attempts + 1 >= request.maxAttempts;
@@ -555,11 +576,12 @@ export function CallDialog({
   const askName =
     request.customer.unknown === true &&
     (choice === 'callback' || choice === 'declined' || choice === 'not_order');
-  const options = (
-    fromInstagram
-      ? (['agreed', 'callback', 'declined', 'not_order'] as const)
-      : (['agreed', 'callback', 'declined', 'not_order', 'no_answer'] as const)
-  ).map((value) => ({
+  const all = ['agreed', 'callback', 'declined', 'not_order', 'no_answer'] as const;
+  const options = all
+    .filter((v) => !intent || INTENT_CHOICES[intent].includes(v))
+    // Raqami yo'q odamga qo'ng'iroq qilib bo'lmaydi — «ko'tarmadi» ham yo'q.
+    .filter((v) => v !== 'no_answer' || (intent ? !needPhone : !fromInstagram))
+    .map((value) => ({
     value,
     ...OUTCOME_META[value],
     label:
@@ -569,7 +591,7 @@ export function CallDialog({
   }));
 
   const dismiss = () => {
-    if (!fromInstagram) releaseCalling.mutate(request.id);
+    if (!fromInstagram && !intent) releaseCalling.mutate(request.id);
     onClose();
   };
 
@@ -621,6 +643,7 @@ export function CallDialog({
         : t(`orderRequests.toast.${choice}`),
     );
     onClose();
+    onSaved?.();
   };
 
   return (
@@ -630,35 +653,40 @@ export function CallDialog({
           <DialogTitle>
             {/* Sarlavha kanalga qarab: qo'ng'iroq bo'lsa «Qo'ng'iroq natijasi»,
                 yozishmada «Murojaat natijasi». */}
-            {isCallOutcome(request)
+            {intent
+              ? t(`orderRequests.inbox.action.title.${intent}`)
+              : isCallOutcome(request)
               ? t('orderRequests.outcome.title')
               : t('orderRequests.outcome.titleChat')}
           </DialogTitle>
           <DialogDescription>
-            {request.customer.fullName || t('orderRequests.call.unknownName')}
-            {', '}
+            {requestDisplayName(request, t)}
+            {tel ? ', ' : null}
             {tel ? (
               <a href={tel} className="font-medium text-primary tabular-nums hover:underline">
                 {formatPhoneOrDash(request.customer.phoneNumber)}
               </a>
-            ) : (
-              formatPhoneOrDash(request.customer.phoneNumber)
-            )}
+            ) : null}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-4">
-          <OutcomeOptionGrid<Choice>
-            value={choice ?? ('' as Choice)}
-            onChange={setChoice}
-            options={options}
-            columns={2}
-          />
+          {options.length > 1 ? (
+            <OutcomeOptionGrid<Choice>
+              value={choice ?? ('' as Choice)}
+              onChange={setChoice}
+              options={options}
+              columns={2}
+            />
+          ) : null}
 
           {choice === 'agreed' ? (
             <div className="grid gap-2 rounded-lg border border-primary/25 bg-primary/5 p-3 dark:border-primary/30 dark:bg-primary/10">
-              <p className="text-xs text-muted-foreground">
-                {t('orderRequests.outcome.agreed.hint')}
-              </p>
+              {/* Botda bo'lmagan odamga xabar bormaydi — va'da qilinmaydi. */}
+              {request.chatId ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('orderRequests.outcome.agreed.hint')}
+                </p>
+              ) : null}
               {needPhone ? (
                 <div>
                   <label className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -807,7 +835,7 @@ export function CallDialog({
                 placeholder={t('orderRequests.outcome.notePlaceholder')}
               />
             </div>
-          ) : (
+          ) : intent && intent !== 'close' ? null : (
             /* Kamdan-kam kerak va qaytarib bo'lmaydigan oqibatli — asosiy
                to'rda emas, pastda kichik havola. */
             <button

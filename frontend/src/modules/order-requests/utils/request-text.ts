@@ -85,3 +85,14 @@ export function requestSummary(r: OrderRequest, t: T): string {
   }
 }
 
+/** «Doimiy, 6 ta buyurtma» — odam kimligi bitta qatorda. */
+export function whoLine(request: OrderRequest, t: (key: string, params?: Record<string, string | number>) => string): string {
+  const p = request.profile;
+  if (request.customer.removed) return t('orderRequests.customer.removed');
+  if (!p) return t(`orderRequests.inbox.who.notInBase`);
+  return `${t(`customers.stageBadge.${p.stage}`)}, ${
+    p.ordersCount > 0
+      ? t(`orderRequests.inbox.who.orders`, { count: p.ordersCount })
+      : t(`orderRequests.inbox.who.noOrders`)
+  }`;
+}

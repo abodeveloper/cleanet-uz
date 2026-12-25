@@ -1,6 +1,7 @@
-import { ChevronDown, UserRound } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { appToast } from "@/lib/app-toast";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,16 +24,19 @@ import {
  * Murojaatning MAS'ULI — bitta qator va bitta menyu (2026-11-20): ilgari
  * «Mas'ul: siz · Bo'shatish» chipi va alohida «Boshqa xodimga berish» tugmasi
  * yonma-yon turardi. Menyuda: bo'shatish (o'ziniki bo'lsa) va boshqa xodimga
- * berish. «Olish» — asosiy tugma («Keyingi qadam»), bu yerda takrorlanmaydi.
+ * berish. «Olish» tugmasi yo'q (2026-12-25): kim javob yozsa, qo'ng'iroq qilsa
+ * yoki natija yozsa — murojaat o'shaniki (serverda).
  * Operator faqat o'z yoki mas'ulsiz murojaatini beradi (serverda ham),
  * rahbar va menejer — istalganini. Oluvchiga xabar boradi.
  */
 export function RequestOwnerMenu({
   request,
   canWork,
+  className,
 }: {
   request: OrderRequest;
   canWork: boolean;
+  className?: string;
 }) {
   const { t } = useTranslation();
   const me = useAuthStore((s) => s.user);
@@ -61,36 +65,21 @@ export function RequestOwnerMenu({
       appToast.error(err instanceof Error ? err.message : String(err));
     }
   };
-  const label = (
-    <span className="text-xs text-muted-foreground">
-      {t("orderRequests.inbox.owner.label")}
-    </span>
-  );
-  if (!canAssign) {
-    return (
-      <div className="flex items-center justify-between gap-2 text-sm">
-        {label}
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <UserRound className="size-3.5 text-muted-foreground" />
-          {name}
-        </span>
-      </div>
-    );
-  }
+  const line = request.owner
+    ? `${t("orderRequests.inbox.owner.label")}: ${name}`
+    : name;
+  if (!canAssign) return <span className={cn("truncate", className)}>{line}</span>;
   return (
-    <div className="flex items-center justify-between gap-2 text-sm">
-      {label}
       <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 gap-1.5 px-2 font-medium"
-          >
-            <UserRound className="size-3.5 text-muted-foreground" />
-            <span className="max-w-[10rem] truncate">{name}</span>
-            <ChevronDown className="size-3.5 text-muted-foreground" />
-          </Button>
+        <DropdownMenuTrigger
+          className={cn(
+            // Barmoq uchun bosiladigan joy yozuvdan katta (ko'rinishi o'zgarmaydi).
+            "relative inline-flex min-w-0 max-w-full items-center gap-1 rounded outline-none after:absolute after:-inset-x-2 after:-bottom-2.5 after:-top-1.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            className,
+          )}
+        >
+          <span className="min-w-0 truncate">{line}</span>
+          <ChevronDown className="size-3.5 shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
@@ -131,7 +120,6 @@ export function RequestOwnerMenu({
             ))}
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
   );
 }
 

@@ -21,7 +21,7 @@ export function RequestCardEntry({ request, time }: { request: OrderRequest; tim
   const Icon = VIA_ICON[via];
   const address = addressText([request.addressText]);
   return (
-    <div className="my-1 w-full max-w-[85%] justify-self-start rounded-2xl rounded-bl-sm border border-border/70 bg-background p-3 text-sm shadow-sm">
+    <div className="my-1 w-full max-w-[92%] justify-self-start rounded-2xl rounded-bl-sm border border-border/70 bg-card p-3 text-sm shadow-sm">
       <p className="flex items-start gap-1.5 font-semibold">
         <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
         <span className="min-w-0 flex-1">{t(`${K}.timeline.opened.via.${via}`)}</span>
@@ -58,7 +58,7 @@ export function RequestCardEntry({ request, time }: { request: OrderRequest; tim
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[6.5rem_1fr] gap-2">
+    <div className="grid grid-cols-[5.25rem_1fr] gap-2">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>

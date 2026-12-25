@@ -66,8 +66,7 @@ Customer messages carry `meta.textRu`, so they go in the customer's language.
   `botVia`), and the lead CARD in history (`RequestCardEntry`: items, type, when, address,
   note — where it was submitted). The service line shows ITEM and quantity, the service name
   only when it differs (`services[].itemName` is frozen on the lead; `requestItemText`,
-  `requestServiceName`). A selected lead missing from the list shows which section it is in
-  (`findOne` → `inboxView`, `NotInListBar`).
+  `requestServiceName`).
 - The customer sees their own lead on top of «Buyurtmalarim» in the bot and cancels it
   (`req_x:` callback).
 - **Cancel REASON is later and optional** (2026-11-23, agreed with the owner). The lead is

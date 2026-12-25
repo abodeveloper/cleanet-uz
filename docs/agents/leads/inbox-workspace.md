@@ -1,7 +1,7 @@
 # Lead inbox: the one workspace for customer work
 
 Applies to: `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/order-requests/lead-pipeline.ts`, `backend/src/modules/order-requests/order-requests.service.ts`, `backend/src/modules/order-requests/order-requests.controller.ts`, `backend/src/modules/telegram-bot/telegram-chat.*`, `backend/src/modules/notifications/notification-recipients.service.ts`, `frontend/src/pages/OrderRequestsPage.tsx`, `frontend/src/components/order-requests/**`, `frontend/src/modules/order-requests/**`, `frontend/src/lib/role-access.ts`
-Guard specs: `backend/src/modules/order-requests/request-inbox.int.spec.ts`, `backend/src/modules/order-requests/lead-pipeline.int.spec.ts`, `backend/src/modules/order-requests/callback-reminder.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/inbox-row-state.spec.ts`, `frontend/src/modules/order-requests/utils/lead-steps.spec.ts`, `frontend/src/modules/order-requests/utils/quick-replies.spec.ts`
+Guard specs: `backend/src/modules/order-requests/request-inbox.int.spec.ts`, `backend/src/modules/order-requests/lead-pipeline.int.spec.ts`, `backend/src/modules/order-requests/callback-reminder.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/inbox-row-state.spec.ts`, `frontend/src/modules/order-requests/utils/conversation.spec.ts`, `frontend/src/modules/order-requests/utils/quick-replies.spec.ts`
 Last verified: 2026-12-25
 
 Read before changing the «Murojaatlar» list (`/order-requests`), scope/view tabs, assignment,
@@ -44,18 +44,25 @@ ads, SMS settings and reports in one list, «operators do not know their work»;
 Not in the menu: the call log (`/follow-ups/logs`, on the customer card), `/conversations` →
 `/order-requests?channel=instagram`; an incoming call goes through «Qo'ng'iroq keldi».
 
-## Two axes: SCOPE and VIEW
+## One list: SCOPE is the tab, STATE is a heading
 
-(2026-11-21, owner: "menda 8 ta bor, lekin qaysi bosqichda bilmayman".)
-`request-inbox.ts`; `GET /order-requests/inbox?view=&channel=&q=`, counts `…/inbox/counts`.
+(2026-12-25, mockup approved by the owner: `docs/mockups/2026-12-25-mijoz-bilan-ishlash.html`, screens 1 and 2.
+Before: two tab rows, six state tabs; the operator searched which tab had work, and on a phone the tabs took the screen.)
+`request-inbox.ts`; `GET /order-requests/inbox?view=active|closed&scope=&channel=&q=&limit=`, counts `…/inbox/counts`.
 
+- **`view=active` is every open lead in work order** (`INBOX_GROUPS`: waiting, due, working, ai, later); each row carries
+  `inbox.group` and the page draws a heading when it changes. `inboxGroupSql` computes it from ready columns; it must equal
+  `inboxViewWhere` — compared in `request-inbox.int.spec.ts` (`openIds` checks it in every scenario).
+- **Filters sit under one button** (`InboxFilter`: channel, closed, owner, assign several): a bottom sheet on a phone, a popover
+  on desktop. The owner's «Bosqichlar» and «Jamoa» are in the same tab row; on a phone inside the filter.
+- Old links with `?view=waiting|due|…` still open the page: everything except `closed` means the open list.
 - **Where the page opens** (2026-12-23, `inboxStart`, `counts.start`): on the work the menu number
   counts. Operator: own waiting, own due, then unowned waiting; owner/manager: «Hammasi». Applied once,
   only when the URL has no choice, then written to the URL so the list does not jump while working.
   Before, the operator always landed on «Meniki» and saw «no one is waiting» under a menu number of 4.
 - **Scope — whose** (`INBOX_SCOPES`): Meniki · Mas'ulsiz · Hammasi. Without work the operator gets
   «Meniki», owner/manager «Hammasi»; the «Mas'ul» filter only in «Hammasi».
-- **View — what to do** (`INBOX_VIEWS`: `waiting`, `due`, `later`, `ai`, `working`, `closed`).
+- **State — what to do** (`INBOX_VIEWS`, still used for counts, home page and old links: `waiting`, `due`, `later`, `ai`, `working`, `closed`).
   Open views do NOT overlap (`inboxViewWhere`, precedence order); counts are inside the scope
   and add up to the scope count. Legacy `?view=mine|open` links still parse
   (`LEGACY_INBOX_VIEWS`). The «Menda» and «Jarayonda» tabs were REMOVED — do not bring them back
@@ -66,46 +73,31 @@ Not in the menu: the call log (`/follow-ups/logs`, on the customer card), `/conv
   - **Vaqti keldi** — `callback_at` reached. **AI gaplashyapti** (`inboxAiActiveSql`; the
     Instagram rule `aiShouldAnswer` is equal in an int test) — and when the AI is silent for
     more than `AI_REPLY_GRACE_MINUTES` (3) the lead moves to «Javob kutmoqda». **Yopilgan**.
-  - Row status word comes from the same rule (`inboxRowState`, frontend) — a stage word
-    («Ishlanmoqda») is not shown in the «Javob kutmoqda» tab.
-- **Channel is a FILTER** (`INBOX_CHANNELS`: Telegram, Instagram, Qo'ng'iroq), the chip only for
-  a channel that has leads. Never a separate page.
+- **Channel is a FILTER** (`INBOX_CHANNELS`: Telegram, Instagram, Qo'ng'iroq). Never a separate page.
 - **Response deadline** — `lead_response_minutes` (over = red, half = yellow; 0 = no color).
 - **Menu badge** is computed on the server by role (`inboxCounts.badge`): operator — own
   (waiting + due) and unowned waiting; owner/manager — the whole company.
-- A selected lead missing from the list shows which section it is in (`NotInListBar`).
 
 Guards: `request-inbox.int.spec.ts` («doira va holat», views, channels, bot AI chat → lead →
 request), `inbox-row-state.spec.ts`.
 
 ## Layout
 
-(2026-11-20, owner: "UI UX joylashuv, boshqarish to'g'ri yechim berilmagan" (UI/UX layout and controls have no right solution).)
-- Views are segment tabs at the page top WITH counts (not a dropdown — «Menda (2)» was
-  invisible); channel is a select beside them. List rows carry NO chips: the wait (colored only
-  when overdue), one status word, the owner.
-- **Instagram chat status lives ONLY on the line above the chat** (`ChatStateBanner`: cannot write
-  → call; AI is not answering; AI / operator). Duplicate warnings below and at the input are
-  removed; when writing is impossible the input opens on «Ichki izoh» itself and the header call
-  button hides.
-- **Middle by channel:** Instagram — the chat (`InstagramChatPanel fill`: reply, internal note,
-  «/» quick replies, AI mode); other — history (`RequestTimelinePanel`: opened, the bot AI chat
-  — read only, `GET :id/bot-chat`; missed calls, attempts, internal notes) with the same
-  `ChatComposer` for the Telegram reply (see Telegram chat below). The main action is
-  «Qo'ng'iroq qilish» (`tel:`, works without IP telephony). Plain bot messages of a Telegram
-  customer are not stored as chat (only `telegram_chat_messages`). Internal note = `order_request_notes` (given to neither customer nor AI).
-- **One input** (`ChatComposer`): tabs «Mijozga yozish» / «Ichki izoh» always on top; when writing
-  is impossible the reason and «Qo'ng'iroq qilish» are inside the tab. The AI panel shows only
-  when the bot can answer.
-- **Right column** — "where it stands, who is this, what they want" («qayerda turibdi, kim bu, nima xohlaydi») (2026-11-20, owner saw
-  production: "hech narsaga javob olib bo'lmaydi"): ONE sentence on top
-  (`modules/order-requests/utils/request-state.ts` → `requestState`: callback time passed / later;
-  customer waiting N — the AI stopped or handed off; AI is talking; talked — outcome not
-  written; color only on delay), then owner and the main button («Keyingi qadam»: «Olish» or
-  «Natijani yozish»; «Qachon» with an exact date); «Kim bu» (`RequestWhoFacts`: stage, last
-  order, debt and its due date, how they heard — «So'ralmagan» if not asked, rating, contact),
-  data only in a single lead response (`GET /order-requests/:id` → `profile`), never in the
-  list; «Nima xohlaydi». «Mijoz kartasi» sits in the column header.
+(2026-12-25, same mockup.)
+- **One conversation** (`ConversationPanel`, pure `buildConversation`): Instagram, Telegram, calls, attempts and internal notes in
+  ONE timeline; every message shows its channel and who wrote it. Rejected: ~~`InstagramChatPanel`~~ and ~~`RequestTimelinePanel`~~
+  behind channel tabs — what the customer said in one channel was invisible in the other, so the operator asked again.
+- **Where the reply goes** — `replyChannel`: the channel the customer wrote from last, if it can be written to. It FREEZES once
+  typing starts, so a message arriving elsewhere cannot redirect a ready reply. Instagram outside 24 hours is disabled with the reason.
+- **One input row** (`ChatComposer`): «+», channel, text, send. AI draft, quick replies («/»), internal note, «AI'ga qaytarish»
+  are under «+». When nothing can be written to, the row itself is an internal note and the reason stands above it.
+- **Three buttons, no «Olish», no «Natijani yozish»**: «Buyurtma ochish», «Keyinroq» (callback or no answer), «Yopish» (declined,
+  other matter, fake) — `CallDialog` with `intent`. Whoever replies, calls or records an outcome owns the lead (server). Opening a
+  dialog does NOT claim it: with `intent` it does not mark a call, otherwise «Bekor qilish» left an owner behind.
+- **Person column** (`RequestWhoFacts`): bonus, gift, debt, open order, phone (or a field to write it), then what they want,
+  reminders, the rest («Qo'shimcha»). Data only in a single lead response (`GET /order-requests/:id` → `profile`), never in the list.
+- **Phone: three full screens** — list, chat, person (`?id=`, `?person=1`); opening pushes history, so the phone's Back works; the
+  bottom bar is hidden in chat. Below `xl` the person is behind the strip above the chat.
 - **AI status is TRUE:** when the AI stopped by limit/error, or a customer message is
   unanswered for more than 3 minutes, the header says «AI javob bermayapti» (`aiIssue`:
   `limit`/`failed` from the lead's mark — a limit is not written to the journal; `unanswered`).
@@ -118,9 +110,7 @@ request), `inbox-row-state.spec.ts`.
 - **«Kelishildi» opens the order form in a SIDE PANEL** (`OrderFormSheet`,
   `CreateOrderPage embedded`); outcome and channel are not asked again; after saving the next
   lead opens (before: leave the page, show the outcome again, go to the order page).
-- **Lead stage steps** (`LeadStageSteps` on top: Yangi › Ishlanmoqda › Keyinroq › Buyurtma ochildi
-  / Buyurtmasiz yopildi; pure rule `utils/lead-steps.ts`), the stage word in the list row. Owner
-  and manager get «Ro'yxat | Bosqichlar | Jamoa» (`mode`: `list`, `stages`, `team`).
+- Owner and manager views (`mode`: `list`, `stages`, `team`):
   - **«Bosqichlar»** → `InboxBoardView` (`GET /order-requests/board?days=7`: open — by `leadStage`,
     closed — by outcome; ≤ 30 cards per column; dragging is deliberately ABSENT — the stage moves
     by itself when an outcome is written).
@@ -128,7 +118,6 @@ request), `inbox-row-state.spec.ts`.
     sentence first, then each owner's row — open, waiting (`inboxWaitingSql` — ONE rule with the
     list, equal in an int test), the longest wait, overdue callbacks; an employee with no leads
     also shows (zero). «Ko'rish» → the list with the owner filter (`?owner=<id>|none`).
-  Guard: `lead-steps.spec.ts`.
 
 ## Lead status and owner
 
@@ -136,8 +125,8 @@ Status (`lead-pipeline.ts`, `leadStage` = SQL `leadStageSql`): Yangi → AI gapl
 (`bot_chat` or Instagram AI wrote) → Ishlanmoqda (`owner_id` or `first_contact_at`) → Keyinroq →
 Yopilgan. The name is NOT tied to a channel («Qo'ng'iroqqa tayyor» removed). The hot/warm/cold
 category was REMOVED (column and migration `1793500000000`): it changed no action — do not
-bring it back. Owner: «Olish» from the queue (first wins); a call/outcome/Instagram reply takes
-an unowned lead itself. A final outcome comes ONLY from a human; automatic is only "order opened"
+bring it back. Owner: a reply, call or outcome takes an unowned lead
+(first wins). A final outcome comes ONLY from a human; automatic is only "order opened"
 and 3 days inactive (`autoCloseStale`, `unreachable`). If a number the AI found matches another
 customer, `customer_match_check` → «Shu odammi?».
 
@@ -221,7 +210,7 @@ Instagram-specific pause/resume mechanics: [meta-instagram.md](meta-instagram.md
   says so. The customer sees «Dilnoza Yusupova, operator:» on top (`replySignature`, both channels, in the customer's
   language; owner and manager — name only). Switch: `customerBotSettings.staffName`, on by default, «Mijoz boti →
   Buyurtma va vaqt». The database keeps the text WITHOUT the signature (AI memory and learning read it).
-- «Olish» from «Mas'ulsiz» moves the operator to «Meniki» with the lead still open; a link with `?id=` opens «Hammasi».
+- Taking a lead from «Mas'ulsiz» (first reply or call) moves the operator to «Meniki» with the lead still open; a link with `?id=` opens «Hammasi».
 
 ## One person, one lead: when leads join by themselves (2026-12-25, owner's phase 2)
 One merge rule for the screen and the system: `backend/src/modules/order-requests/lead-merge.ts`.

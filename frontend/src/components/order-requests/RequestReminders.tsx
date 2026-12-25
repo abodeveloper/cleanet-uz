@@ -43,7 +43,6 @@ export function RequestReminders({ requestId, canWork }: { requestId: string; ca
   return (
     <FactCard
       title={t(`${K}.title`)}
-      icon={BellRing}
       action={
         canWork ? (
           <Button

@@ -1,34 +1,53 @@
-import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, Loader2, Lock, PhoneCall, Send, Sparkles } from "lucide-react";
-import { QuickRepliesDialog } from "@/components/order-requests/QuickRepliesDialog";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { useTranslation } from "@/i18n";
-import { appToast } from "@/lib/app-toast";
-import { toTelHref } from "@/lib/phone";
-import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState } from 'react';
+import {
+  BookmarkPlus,
+  Check,
+  ChevronDown,
+  Loader2,
+  Lock,
+  Plus,
+  Send,
+  Settings2,
+  Sparkles,
+  X,
+  Zap,
+} from 'lucide-react';
+import { ChannelIcon } from '@/components/order-requests/ChannelIcon';
+import { QuickRepliesDialog } from '@/components/order-requests/QuickRepliesDialog';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Textarea } from '@/components/ui/textarea';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useTranslation } from '@/i18n';
+import { appToast } from '@/lib/app-toast';
+import { cn } from '@/lib/utils';
 import {
   useQuickReplies,
   useQuickReplyVars,
   type AiDraft,
   type QuickReply,
-} from "@/modules/order-requests";
+} from '@/modules/order-requests';
+import type { ChatChannel } from '@/modules/order-requests/utils/conversation';
 import {
   customerLang,
   fillQuickReply,
   searchQuickReplies,
   sortByUse,
-} from "@/modules/order-requests/utils/quick-replies";
-import { useAuthStore } from "@/stores/auth-store";
+} from '@/modules/order-requests/utils/quick-replies';
+import { useAuthStore } from '@/stores/auth-store';
 
 /** Shu brauzerda qaysi tez javob necha marta ishlatilgan — tartib uchun. */
-const USES_KEY = "cleanet-quick-reply-uses";
+const USES_KEY = 'cleanet-quick-reply-uses';
 function readUses(): Record<string, number> {
   try {
-    return JSON.parse(localStorage.getItem(USES_KEY) ?? "{}") as Record<
-      string,
-      number
-    >;
+    return JSON.parse(localStorage.getItem(USES_KEY) ?? '{}') as Record<string, number>;
   } catch {
     return {};
   }
@@ -42,87 +61,84 @@ function bumpUse(id: string) {
     /* brauzer xotirasi yopiq — tartib asl holicha qoladi */
   }
 }
-const CHIPS_MAX = 5;
+
+const C = 'orderRequests.inbox.compose';
 
 /**
- * Murojaatdagi BITTA yozish maydoni (2026-11-20): tepada ikki tab —
- * «Mijozga yozish» va «Ichki izoh» (sariq). Tablar doim ko'rinadi; mijozga
- * yozib bo'lmasa (bot ulanmagan, telefon murojaati) «Mijozga yozish» tabida
- * bitta qator sabab va «Qo'ng'iroq qilish». Ilgari rejim tugmalari maydon
- * ostida kichik matn edi va yozib bo'lmaganda jim yo'qolib, ustida alohida
- * izoh bloki chiqardi. Telegram va Instagram bir xil ko'rinishda.
+ * Murojaatdagi BITTA yozish qatori (egasi tasdiqlagan maket, 2026-12-25):
+ * «+», kanal, matn, yuborish. Kanal maydonning ichida — javob qayerga ketishi
+ * yozayotganda ko'rinib turadi. Kam ishlatiladigani (tez javob, AI matni,
+ * ichki izoh) «+» ostida: ilgari tablar, chiplar va tugmalar to'rt qator
+ * olib, telefonda yozishmaning o'ziga joy qolmasdi.
  */
 export function ChatComposer({
-  mode,
-  onMode,
-  canReply,
+  channel,
+  channels,
+  onChannel,
+  note,
+  onNote,
   loading = false,
-  cannotReplyText,
-  phone,
   text,
   onText,
   onSubmit,
   busy,
   quick,
-  replyMaxLength = 3500,
-  placeholder,
   aiDraft,
-  children,
+  onResumeAi,
 }: {
-  mode: "reply" | "note";
-  onMode: (m: "reply" | "note") => void;
-  canReply: boolean;
-  /** Yozishma hali yuklanmoqda — «yozib bo'lmaydi» deb aytilmaydi. */
+  /** Javob ketadigan kanal; `null` — hech qayerga yozib bo'lmaydi, faqat izoh. */
+  channel: ChatChannel | null;
+  /** Odamning kanallari: `closed` — nega yozib bo'lmasligi. */
+  channels: { key: ChatChannel; closed: string | null }[];
+  onChannel: (c: ChatChannel) => void;
+  /** Ichki izoh yozilmoqda (mijozga ketmaydi). */
+  note: boolean;
+  onNote: (on: boolean) => void;
+  /** Yozishma hali yuklanmoqda. */
   loading?: boolean;
-  cannotReplyText: string;
-  phone?: string | null;
   text: string;
   onText: (v: string) => void;
   onSubmit: () => void;
   busy: boolean;
-  /**
-   * Tez javoblar (ikkala kanalda bir xil): chiplar — ko'p ishlatilgani
-   * birinchi, «/» — qidiruv; matn mijoz ismi, korxona ma'lumoti va mijoz
-   * tili bilan to'ladi. Berilmasa — tez javob yo'q.
-   */
-  quick?: { name: string | null; lastCustomerText: string | null };
-  replyMaxLength?: number;
-  placeholder?: string;
-  /**
-   * «AI javob yozsin»: matn maydonga tushadi, operator tuzatib o'zi yuboradi.
-   * Berilmasa (AI o'chiq yoki o'zi javob beryapti) — tugma yo'q.
-   */
+  /** Tez javob matni mijoz ismi va tili bilan to'ladi. */
+  quick: { name: string | null; lastCustomerText: string | null };
+  /** «AI javob yozsin»: matn maydonga tushadi, operator tuzatib o'zi yuboradi. */
   aiDraft?: () => Promise<AiDraft>;
-  /** Maydon ustida qo'shimcha. */
-  children?: React.ReactNode;
+  /** Suhbatni AI'ga qaytarish — operator olib borayotgan bo'lsa. */
+  onResumeAi?: () => void;
 }) {
   const { t } = useTranslation();
-  const note = mode === "note";
-  const blocked = !note && !canReply && !loading;
-  const tel = toTelHref(phone);
   const role = useAuthStore((st) => st.user?.role);
-  const canSaveQuick = role === "company_admin" || role === "manager";
+  const canManageQuick = role === 'company_admin' || role === 'manager';
   const { data: quickAll } = useQuickReplies();
   const { data: vars } = useQuickReplyVars();
   const [uses, setUses] = useState(readUses);
-  const [saveDraft, setSaveDraft] = useState<string | null>(null);
-  const quickOn = !!quick && !note;
+  // `''` — sozlash oynasi, matn — shu matnni tez javob qilib saqlash.
+  const [quickDialog, setQuickDialog] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
   // AI yozgan matn o'zgarmaguncha — «tekshiring» eslatmasi turadi.
   const [drafted, setDrafted] = useState<string | null>(null);
   // «[vaqtni yozing]» to'ldirilmay mijozga ketib qolmasin.
   const blankLeft = !note && drafted != null && /\[[^\]\n]{2,60}\]/.test(text);
+  const wide = useMediaQuery('(min-width: 640px)');
+  const field = useRef<HTMLTextAreaElement>(null);
   const latest = useRef(text);
   useEffect(() => {
     latest.current = text;
-  }, [text]);
+    // Maydon matn bilan o'sadi: bir qatordan boshlanadi, ko'pi bilan olti.
+    const el = field.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 148)}px`;
+  }, [text, note]);
+
   const writeDraft = async () => {
     if (!aiDraft) return;
     setDrafting(true);
     try {
       const r = await aiDraft();
       if (r.text == null) {
-        appToast.error(t(`orderRequests.aiDraft.reason.${r.reason ?? "failed"}`));
+        appToast.error(t(`orderRequests.aiDraft.reason.${r.reason ?? 'failed'}`));
         return;
       }
       // Kutish paytida operator o'zi yoza boshlagan bo'lsa — ustidan yozilmaydi.
@@ -135,202 +151,262 @@ export function ChatComposer({
       setDrafting(false);
     }
   };
-  const items = quickOn ? sortByUse(quickAll ?? [], uses) : [];
-  const slash = quickOn && text.startsWith("/");
-  const slashMatches = slash ? searchQuickReplies(items, text.slice(1)) : [];
+
+  const items = note || !channel ? [] : sortByUse(quickAll ?? [], uses);
+  const slash = !note && !!channel && text.startsWith('/');
+  const matches = slash ? searchQuickReplies(items, text.slice(1)) : [];
   const pick = (q: QuickReply) => {
     onText(
-      fillQuickReply(q, {
-        lang: customerLang(quick?.lastCustomerText),
-        name: quick?.name ?? null,
-        vars,
-      }),
+      fillQuickReply(q, { lang: customerLang(quick.lastCustomerText), name: quick.name, vars }),
     );
     bumpUse(q.id);
     setUses(readUses());
+    field.current?.focus();
   };
+  const focusSoon = () => setTimeout(() => field.current?.focus(), 50);
+  const canSend = !!text.trim() && !busy && !slash && !blankLeft && (note || (!!channel && !loading));
 
   return (
-    <div
-      className={cn(
-        "grid gap-2 rounded-xl border bg-background p-2",
-        note ? "border-amber-300/70 dark:border-amber-500/40" : "border-border",
-      )}
-    >
-      <div
-        role="tablist"
-        className="flex gap-1 border-b border-border/60 pb-1.5"
-      >
-        {(["reply", "note"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            aria-selected={mode === m}
-            onClick={() => onMode(m)}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-              mode === m
-                ? m === "note"
-                  ? "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200"
-                  : "bg-muted text-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {m === "note" ? <Lock className="size-3" /> : null}
-            {t(`orderRequests.inbox.mode.${m}`)}
-          </button>
-        ))}
-      </div>
+    <div className="grid gap-1.5">
+      {blankLeft || (!note && drafted != null && drafted === text) ? (
+        <p className="px-1 text-xs text-muted-foreground">
+          {t(blankLeft ? 'orderRequests.aiDraft.fill' : 'orderRequests.aiDraft.check')}
+        </p>
+      ) : null}
+      <div className="flex items-end gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-11 shrink-0"
+              aria-label={t(`${C}.plus`)}
+              disabled={drafting}
+            >
+              {drafting ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" side="top" className="w-64">
+            {aiDraft && !note ? (
+              <DropdownMenuItem
+                className="min-h-10"
+                disabled={!!text.trim()}
+                onSelect={() => void writeDraft()}
+              >
+                <Sparkles className="size-4 text-primary" />
+                {t('orderRequests.aiDraft.write')}
+              </DropdownMenuItem>
+            ) : null}
+            {channel && !note && items.length ? (
+              <DropdownMenuItem
+                className="min-h-10"
+                onSelect={() => {
+                  onText('/');
+                  focusSoon();
+                }}
+              >
+                <Zap className="size-4" />
+                {t('orderRequests.inbox.quickReplies')}
+              </DropdownMenuItem>
+            ) : null}
+            {channel ? (
+              <DropdownMenuItem
+                className="min-h-10"
+                onSelect={() => {
+                  onNote(!note);
+                  focusSoon();
+                }}
+              >
+                <Lock className="size-4" />
+                {t(note ? `${C}.backToReply` : `${C}.writeNote`)}
+              </DropdownMenuItem>
+            ) : null}
+            {onResumeAi ? (
+              <DropdownMenuItem className="min-h-10" onSelect={onResumeAi}>
+                <Sparkles className="size-4" />
+                {t('orderRequests.instagram.resumeAi')}
+              </DropdownMenuItem>
+            ) : null}
+            {canManageQuick ? (
+              <>
+                <DropdownMenuSeparator />
+                {text.trim() && !note && !slash ? (
+                  <DropdownMenuItem className="min-h-10" onSelect={() => setQuickDialog(text)}>
+                    <BookmarkPlus className="size-4" />
+                    {t('orderRequests.inbox.quick.saveAs')}
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem className="min-h-10" onSelect={() => setQuickDialog('')}>
+                  <Settings2 className="size-4" />
+                  {t(`${C}.manageQuick`)}
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-      {blocked ? (
-        <div className="flex flex-wrap items-center gap-2 px-1 py-1">
-          <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-            {cannotReplyText}
-          </p>
-          {tel ? (
-            <Button size="sm" asChild>
-              <a href={tel}>
-                <PhoneCall className="size-4" />
-                {t("orderRequests.inbox.cannotReply.call")}
-              </a>
+        <div
+          className={cn(
+            'relative flex min-w-0 flex-1 items-end rounded-md border bg-card focus-within:ring-2 focus-within:ring-ring',
+            note
+              ? 'border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10'
+              : 'border-input',
+          )}
+        >
+          {slash ? (
+            <div className="absolute inset-x-0 bottom-full z-10 mb-1.5 max-h-60 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
+              {matches.length ? (
+                matches.map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => pick(q)}
+                    className="block min-h-11 w-full rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+                  >
+                    <span className="font-medium">{q.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{q.text}</span>
+                  </button>
+                ))
+              ) : (
+                <p className="px-2.5 py-1.5 text-xs text-muted-foreground">
+                  {t('orderRequests.inbox.quick.notFound')}
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          {note ? (
+            <span className="flex h-11 shrink-0 items-center gap-1.5 pl-3 text-sm font-medium text-amber-900 dark:text-amber-200">
+              <Lock className="size-4" />
+              <span className="max-sm:sr-only">{t('orderRequests.inbox.mode.note')}</span>
+            </span>
+          ) : channel ? (
+            <ChannelSelect channel={channel} channels={channels} onChannel={onChannel} />
+          ) : null}
+
+          <Textarea
+            ref={field}
+            rows={1}
+            value={text}
+            maxLength={note ? 2000 : channel === 'instagram' ? 900 : 3500}
+            onChange={(e) => onText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                // «/narx» + Enter — birinchi topilgan tez javob, yuborilmaydi.
+                if (slash) {
+                  if (matches[0]) pick(matches[0]);
+                  return;
+                }
+                if (canSend) onSubmit();
+              }
+              if (e.key === 'Escape' && slash) onText('');
+            }}
+            aria-label={t(note ? 'orderRequests.inbox.mode.note' : 'orderRequests.inbox.mode.reply')}
+            placeholder={
+              note
+                ? t(wide ? `${C}.notePlaceholder` : 'orderRequests.inbox.mode.note')
+                : !channel
+                  ? ''
+                  : // Keng joyda kanal nomi yonida yozilgan — takrorlanmaydi.
+                    t(wide ? 'orderRequests.instagram.placeholder' : `${C}.to.${channel}`)
+            }
+            className="min-h-11 min-w-0 flex-1 resize-none border-0 bg-transparent px-2.5 py-2.5 leading-6 shadow-none placeholder:whitespace-nowrap focus-visible:bg-transparent focus-visible:ring-0 dark:bg-transparent dark:focus-visible:bg-transparent"
+          />
+          {note && channel ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0"
+              aria-label={t(`${C}.backToReply`)}
+              onClick={() => onNote(false)}
+            >
+              <X className="size-4" />
             </Button>
           ) : null}
         </div>
-      ) : (
-        <>
-          {items.length && !slash ? (
-            <div className="flex flex-wrap gap-1.5">
-              {items.slice(0, CHIPS_MAX).map((q) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => pick(q)}
-                  className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs hover:bg-muted"
-                >
-                  {q.title}
-                </button>
-              ))}
-              {items.length > CHIPS_MAX ? (
-                <button
-                  type="button"
-                  onClick={() => onText("/")}
-                  className="rounded-full px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted"
-                >
-                  {t("orderRequests.inbox.quick.more", {
-                    count: items.length - CHIPS_MAX,
-                  })}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          {children}
-          <div className="relative">
-            {slash ? (
-              <div className="absolute inset-x-0 bottom-full z-10 mb-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
-                {slashMatches.length ? (
-                  slashMatches.map((q) => (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => pick(q)}
-                      className="block w-full rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted"
-                    >
-                      <span className="font-medium">{q.title}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {q.text}
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <p className="px-2.5 py-1.5 text-xs text-muted-foreground">
-                    {t("orderRequests.inbox.quick.notFound")}
-                  </p>
-                )}
-              </div>
-            ) : null}
-            <Textarea
-              rows={!note && drafted != null && text ? 6 : 2}
-              value={text}
-              maxLength={note ? 2000 : replyMaxLength}
-              onChange={(e) => onText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  // «/narx» + Enter — birinchi topilgan tez javob, yuborilmaydi.
-                  if (slash) {
-                    if (slashMatches[0]) pick(slashMatches[0]);
-                    return;
-                  }
-                  if (!blankLeft) onSubmit();
-                }
-                if (e.key === "Escape" && slash) onText("");
-              }}
-              placeholder={
-                note
-                  ? t("orderRequests.inbox.notePlaceholder")
-                  : quickOn && items.length
-                    ? t("orderRequests.inbox.replyPlaceholder")
-                    : (placeholder ?? t("orderRequests.instagram.placeholder"))
-              }
-              className={cn(
-                "min-h-0 resize-none border-0 shadow-none focus-visible:ring-0",
-                note && "bg-amber-50 dark:bg-amber-500/10",
-              )}
-            />
-          </div>
-          {blankLeft || (!note && drafted != null && drafted === text) ? (
-            <p className="px-1 text-xs text-muted-foreground">
-              {t(blankLeft ? "orderRequests.aiDraft.fill" : "orderRequests.aiDraft.check")}
-            </p>
-          ) : null}
-          <div className="flex items-center justify-end gap-1">
-            {aiDraft && !note && !loading && !text.trim() ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="mr-auto"
-                disabled={drafting}
-                onClick={() => void writeDraft()}
-              >
-                {drafting ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Sparkles className="size-4 text-primary" />
-                )}
-                {t(drafting ? "orderRequests.aiDraft.writing" : "orderRequests.aiDraft.write")}
-              </Button>
-            ) : null}
-            {quickOn && canSaveQuick && text.trim() && !slash ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="mr-auto text-xs text-muted-foreground"
-                onClick={() => setSaveDraft(text)}
-              >
-                <BookmarkPlus className="size-4" />
-                {t("orderRequests.inbox.quick.saveAs")}
-              </Button>
-            ) : null}
-            <Button
-              size="sm"
-              onClick={onSubmit}
-              disabled={!text.trim() || busy || slash || blankLeft || (!note && loading)}
-            >
-              <Send className="size-4" />
-              {note
-                ? t("orderRequests.inbox.saveNote")
-                : t("orderRequests.instagram.send")}
-            </Button>
-          </div>
-        </>
-      )}
-      {saveDraft != null ? (
+
+        <Button
+          size="icon"
+          className="size-11 shrink-0"
+          onClick={onSubmit}
+          disabled={!canSend}
+          aria-label={t(note ? 'orderRequests.inbox.saveNote' : 'orderRequests.instagram.send')}
+        >
+          {busy ? (
+            <Loader2 className="size-5 animate-spin" />
+          ) : note ? (
+            <Check className="size-5" />
+          ) : (
+            <Send className="size-5" />
+          )}
+        </Button>
+      </div>
+      {quickDialog != null ? (
         <QuickRepliesDialog
-          draft={saveDraft}
-          onClose={() => setSaveDraft(null)}
+          draft={quickDialog || undefined}
+          onClose={() => setQuickDialog(null)}
         />
       ) : null}
     </div>
+  );
+}
+
+/** Javob qayerga ketadi. Bitta kanal bo'lsa — faqat belgisi, tanlov yo'q. */
+function ChannelSelect({
+  channel,
+  channels,
+  onChannel,
+}: {
+  channel: ChatChannel;
+  channels: { key: ChatChannel; closed: string | null }[];
+  onChannel: (c: ChatChannel) => void;
+}) {
+  const { t } = useTranslation();
+  const name = t(`orderRequests.inbox.channel.${channel}`);
+  const face = (
+    <>
+      <ChannelIcon channel={channel} className="size-4 shrink-0" />
+      <span className="max-sm:sr-only">{name}</span>
+    </>
+  );
+  const box = 'flex h-11 shrink-0 items-center gap-1.5 pl-3 text-sm font-medium';
+  const line = <span aria-hidden className="ml-1.5 h-5 w-px bg-border" />;
+  if (channels.length < 2)
+    return (
+      <span className={box}>
+        {face}
+        {line}
+      </span>
+    );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(box, 'rounded-l-md outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+        aria-label={`${t(`${C}.channelLabel`)}: ${name}`}
+      >
+        {face}
+        <ChevronDown className="size-3.5 text-muted-foreground" />
+        {line}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top" className="w-64">
+        <DropdownMenuLabel>{t(`${C}.channelLabel`)}</DropdownMenuLabel>
+        {channels.map((c) => (
+          <DropdownMenuItem
+            key={c.key}
+            className="min-h-10"
+            disabled={!!c.closed}
+            onSelect={() => onChannel(c.key)}
+          >
+            <ChannelIcon channel={c.key} className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              {t(`orderRequests.inbox.channel.${c.key}`)}
+              {c.closed ? <span className="block text-xs">{c.closed}</span> : null}
+            </span>
+            {c.key === channel ? <Check className="size-4" /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

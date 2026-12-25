@@ -36,3 +36,7 @@ export const withRole = (name: string | null | undefined, role: string | null | 
  * yozuvi o'zgartirilmaydi — faqat ko'rinishi.
  */
 export const savedNote = (note: string) => note.replaceAll(' · ', ', ');
+
+/** Jumla boshida turganda — birinchi harf katta. */
+export const upperFirst = (text: string) =>
+  text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
