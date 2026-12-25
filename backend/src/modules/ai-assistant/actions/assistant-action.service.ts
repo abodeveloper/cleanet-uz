@@ -15,7 +15,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
+import { In, Not, Repository, IsNull } from 'typeorm';
 import {
   officeRoles,
   parseOfficeReport,
@@ -1088,7 +1088,40 @@ ${message.trim()}
     ) {
       return null;
     }
-    return (await this.proposeOffice(r, user)).proposals[0] ?? null;
+    // «U uyida yo'q ekan» — idora qaysi buyurtma ekanini bilsin: hozir yo'lda
+    // bo'lgan YAGONA buyurtma. Ikkitasi bo'lsa taxmin qilinmaydi.
+    const orderRef =
+      r.orderRef ??
+      (r.topic === 'customer_absent' || r.topic === 'late'
+        ? await this.onTheWay(user)
+        : null);
+    return (
+      (await this.proposeOffice({ ...r, orderRef }, user)).proposals[0] ?? null
+    );
+  }
+
+  /** Haydovchi hozir borayotgan buyurtma raqami — faqat bitta bo'lsa. */
+  private async onTheWay(user: AuthUser): Promise<string | null> {
+    if (user.role !== UserRole.DRIVER) return null;
+    const companyId = user.companyId!;
+    const rows = await this.orderRepo.find({
+      where: [
+        {
+          companyId,
+          deliveryDriverId: user.userId,
+          status: OrderLifecycleStatus.OUT_FOR_DELIVERY,
+        },
+        {
+          companyId,
+          driverId: user.userId,
+          status: OrderLifecycleStatus.IN_TRANSIT,
+          pickedUpAt: IsNull(),
+        },
+      ],
+      select: ['id', 'orderNumber'],
+      take: 2,
+    });
+    return rows.length === 1 ? String(rows[0].orderNumber) : null;
   }
 
   /** «Mashinam buzildi» — idoraga xabar kartasi: kimga borishi ko'rinadi. */
