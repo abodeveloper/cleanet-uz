@@ -1,9 +1,12 @@
+import { addressText } from '@/modules/customers/address-details';
 import { lowerFirst } from '@/modules/text/join-text';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   CalendarClock,
   Clock,
+  Coins,
+  Gift,
   Link2,
   MapPin,
   Megaphone,
@@ -17,6 +20,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { perkGiftValue } from '@/modules/customers/utils/perks';
 import { RequestPromo } from '@/components/order-requests/RequestPromo';
 import { LeadAvatar } from '@/components/order-requests/LeadAvatar';
 import { areaKmText } from '@/modules/customers/service-area';
@@ -126,7 +130,7 @@ function FactRow({
 }: {
   icon: LucideIcon;
   label: string;
-  tone?: 'late';
+  tone?: 'late' | 'bonus' | 'gift';
   children: React.ReactNode;
 }) {
   return (
@@ -134,7 +138,13 @@ function FactRow({
       <span
         className={cn(
           'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg',
-          tone === 'late' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground',
+          tone === 'late'
+            ? 'bg-destructive/10 text-destructive'
+            : tone === 'bonus'
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+              : tone === 'gift'
+                ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300'
+                : 'bg-muted text-muted-foreground',
         )}
       >
         <Icon className="size-3.5" />
@@ -247,6 +257,35 @@ export function RequestWhoFacts({ request }: { request: OrderRequest }) {
             </span>
           </FactRow>
         ) : null}
+        {/* Bonus va sovg'a — suhbat paytida ko'z oldida (egasi, 2026-12-25). */}
+        {p?.perks && p.perks.bonus > 0 ? (
+          <FactRow icon={Coins} label={t('customers.perks.bonusLabel')} tone="bonus">
+            <span className="font-semibold tabular-nums">{formatMoney(p.perks.bonus)}</span>
+            {p.perks.bonusExpiry ? (
+              <span className="block text-xs text-muted-foreground">
+                {t('customers.perks.burns', {
+                  amount:
+                    p.perks.bonusExpiry.amount < p.perks.bonus
+                      ? `${formatMoney(p.perks.bonusExpiry.amount)} `
+                      : '',
+                  date: formatDate(p.perks.bonusExpiry.at),
+                })}
+              </span>
+            ) : null}
+          </FactRow>
+        ) : null}
+        {p?.perks?.gifts.map((g) => (
+          <FactRow key={g.id} icon={Gift} label={t('createOrder.quick.gift')} tone="gift">
+            <span className="font-semibold">
+              {g.code ? t('customers.perks.code', { code: g.code, value: perkGiftValue(g, t) }) : perkGiftValue(g, t)}
+            </span>
+            {g.expiresAt ? (
+              <span className="block text-xs text-muted-foreground">
+                {t('bonus.gift.until', { date: formatDate(g.expiresAt) })}
+              </span>
+            ) : null}
+          </FactRow>
+        ))}
         {p && p.debt > 0 ? (
           <FactRow icon={Wallet} label={t(`${K}.who.debt`)} tone={debtLate ? 'late' : undefined}>
             <span className={cn('font-semibold', debtLate && 'text-destructive')}>
@@ -311,7 +350,7 @@ export function RequestWhoFacts({ request }: { request: OrderRequest }) {
  */
 export function RequestWantFacts({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
-  const address = request.addressText ?? request.customer.address ?? null;
+  const address = addressText([request.addressText ?? request.customer.address]) || null;
   // «Qachon» — faqat mijoz botda o'zi tanlagan bo'lsa; boshqa kanalda
   // `agree` — tizim qo'ygan standart, mijoz aytgani emas.
   const when =

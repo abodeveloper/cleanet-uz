@@ -1,3 +1,4 @@
+import { customerPerks } from '../bonus/customer-perks';
 import {
   joinKnownPeople,
   joinPersonLeads,
@@ -570,6 +571,7 @@ export class OrderRequestsService {
             }
           : null,
       telegramLinked: !!c.telegramChatId,
+      perks: await customerPerks(this.repo.manager, companyId, c.id),
       phone2: c.phoneNumber2 ?? null,
     };
   }
@@ -672,6 +674,7 @@ export class OrderRequestsService {
             name: customer.nameUnknown ? null : customer.fullName,
             ordersCount: Number(orders?.n ?? 0),
             lastOrderNumber: orders?.last_no ?? null,
+            perks: await customerPerks(this.repo.manager, companyId, customer.id),
           }
         : null,
       openRequest: open

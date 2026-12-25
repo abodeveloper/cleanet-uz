@@ -1,3 +1,4 @@
+import { addressText } from '@/modules/customers/address-details';
 import { Bot, PhoneMissed, Plus } from 'lucide-react';
 import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -97,7 +98,7 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
         {request.addressText ? (
           <>
             <dt>{t('orderRequests.rows.address')}</dt>
-            <dd className="font-medium text-foreground">{request.addressText}</dd>
+            <dd className="font-medium text-foreground">{addressText([request.addressText])}</dd>
           </>
         ) : null}
         {request.promoCode ? (

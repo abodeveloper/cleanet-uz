@@ -4,7 +4,7 @@ import type {
   CreateCustomerFormData,
   UpdateCustomerFormData,
 } from '../schemas/customer.schema';
-import type { Customer, Debtor, DebtorsSummary, CustomerStageCounts } from '../types/customer.types';
+import type { Customer, CustomerPerks, Debtor, DebtorsSummary, CustomerStageCounts } from '../types/customer.types';
 import type { PaginatedResponse } from '@/api/types';
 import type { CustomerMapResponse } from '../utils/customer-map';
 
@@ -81,6 +81,8 @@ export const customersApi = {
           itemCount: number;
           expectedItems?: { name: string; kind?: string | null; count: number }[] | null;
         }[];
+        /** Bonusi, sovg'asi va qarzi — operator aytib bera olsin. */
+        perks?: CustomerPerks;
       }>('/customers/check-phone', { params: { phoneNumber, excludeId } })
       .then((r) => r.data),
 

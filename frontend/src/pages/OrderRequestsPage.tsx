@@ -97,6 +97,7 @@ import {
   useInstagramConnected,
 } from "@/modules/companies/hooks/useCompanyBranding";
 import {
+  buildOrderRequestOrderHref,
   INBOX_CHANNELS,
   INBOX_SCOPES,
   INBOX_VIEWS,
@@ -753,6 +754,8 @@ export function OrderRequestsPage() {
                 slaMinutes={data?.slaMinutes ?? 0}
                 onBack={() => set({ id: null })}
                 onOpen={(other) => set({ id: other })}
+                openOrder={params.get("order") === "1"}
+                onOrderClosed={() => set({ order: null })}
                 onClaimed={() => {
                   // Olingan murojaat endi «Meniki» da: operator shu ro'yxatda
                   // davom etadi, aks holda u ro'yxatdan yo'qolib qolardi.
@@ -762,6 +765,7 @@ export function OrderRequestsPage() {
                   // Buyurtma ochildi — murojaat yopildi, ro'yxatdagi keyingisi.
                   set({
                     id: items.find((i) => i.id !== selectedId)?.id ?? null,
+                    order: null,
                   })
                 }
               />
@@ -799,7 +803,7 @@ export function OrderRequestsPage() {
             setCallOpen(false);
             set({ call: null, auto: null });
           }}
-          onOpened={(id) => {
+          onOpened={(id, order) => {
             setCallOpen(false);
             // «Jarayonda» — murojaat boshqa operatorniki bo'lsa ham shu
             // ro'yxatda turadi («Menda» da bo'lmasligi mumkin).
@@ -811,6 +815,7 @@ export function OrderRequestsPage() {
               channel: null,
               owner: null,
               id,
+              order: order ? "1" : null,
             });
           }}
         />
@@ -1045,6 +1050,8 @@ function RequestWorkspace({
   onOpen,
   onClaimed,
   onSaved,
+  openOrder,
+  onOrderClosed,
   waitingSince,
   slaMinutes,
 }: {
@@ -1055,6 +1062,9 @@ function RequestWorkspace({
   onOpen: (id: string) => void;
   onClaimed: () => void;
   onSaved: () => void;
+  /** «Qo'ng'iroq keldi → Buyurtma ochish»: murojaat bilan birga forma ham. */
+  openOrder: boolean;
+  onOrderClosed: () => void;
 }) {
   const { t } = useTranslation();
   const { data: request, isLoading } = useOrderRequest(id);
@@ -1307,9 +1317,14 @@ function RequestWorkspace({
         />
       ) : null}
       <OrderFormSheet
-        href={orderHref}
-        title={request.customer.fullName}
-        onClose={() => setOrderHref(null)}
+        href={orderHref ?? (openOrder && open && canWork ? buildOrderRequestOrderHref(request) : null)}
+        title={name}
+        source={requestSourceLabel(request, t)}
+        quick={request.services.length > 0 || !!request.addressText || !!request.location}
+        onClose={() => {
+          setOrderHref(null);
+          if (openOrder) onOrderClosed();
+        }}
         onSaved={() => {
           setOrderHref(null);
           onSaved();

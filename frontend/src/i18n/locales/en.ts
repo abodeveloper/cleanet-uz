@@ -8275,6 +8275,7 @@ export const en: TranslationSchema = {
     editHint: 'The rough number the customer said. Not part of the total.',
   },
   createOrder: {
+    quick: { time: 'Pickup time', title: 'Open an order', open: 'Open the order', full: 'Full form', write: 'Fill in', items: 'What to wash', place: 'Pickup address', placeOnSite: 'Where the washer goes', placeIntake: 'How the items arrive', notSaid: 'Not said, ask the customer', noTime: 'Not agreed yet', gift: 'Gift', giftHint: 'Applied to the order automatically', commentDriver: 'The driver sees it too', commentWasher: 'The washer sees it too', commentOrder: 'Goes to the order note' },
     said: {
       addMore: 'Add more',
       title: 'What will be washed (estimate)',
@@ -11439,6 +11440,7 @@ export const en: TranslationSchema = {
     },
   },
   customers: {
+    perks: { bonusLabel: 'Bonus', bonus: 'Bonus {{amount}}', burns: '{{amount}}expires on {{date}}', gift: 'Gift: {{value}}', code: 'Promo code {{code}}: {{value}}', discount: '{{value}} off', debt: 'Debt {{amount}}', debtLate: 'Debt {{amount}}, overdue' },
     winback: {
       verdict: "{{total}} regular customers didn't come back on time — {{none}} haven't been called yet",
       verdictAllCalled: "{{total}} regular customers didn't come back on time — all are being worked on",

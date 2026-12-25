@@ -1,3 +1,4 @@
+import { addressText } from '@/modules/customers/address-details';
 import { Bot, Send as TelegramGlyph, Smartphone } from 'lucide-react';
 import { RequestServiceLines, RequestTypeMark, WhenFact } from '@/components/order-requests/RequestLeadFacts';
 import { useTranslation } from '@/i18n';
@@ -18,7 +19,7 @@ export function RequestCardEntry({ request, time }: { request: OrderRequest; tim
   const { t } = useTranslation();
   const via = requestVia(request) ?? 'unknown';
   const Icon = VIA_ICON[via];
-  const address = request.addressText;
+  const address = addressText([request.addressText]);
   return (
     <div className="my-1 w-full max-w-[85%] justify-self-start rounded-2xl rounded-bl-sm border border-border/70 bg-background p-3 text-sm shadow-sm">
       <p className="flex items-start gap-1.5 font-semibold">

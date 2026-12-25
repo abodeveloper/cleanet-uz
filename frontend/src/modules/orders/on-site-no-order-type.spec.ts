@@ -39,8 +39,15 @@ describe('qabul formasi — joyida yuvishda tur, shoshilinch va muddat yo‘q', 
     // Olib kelish usuli hamda tur+va'da — sahifada; shoshilinch va qaytarish
     // usuli — yig'ilgan sozlamalarda. Har biri `isOnSite ? null : (...)` ichida.
     const blocks = (src: string) => src.split('isOnSite ? null : (').slice(1);
-    expect(blocks(page)).toHaveLength(2);
-    expect(page.indexOf('name="promisedAt"')).toBeGreaterThan(page.lastIndexOf('{isOnSite ? null : ('));
+    // Uchinchisi — qisqa tasdiqdagi «Qachon tayyor bo'ladi» qatori.
+    const [pickup, type, quick, ...rest] = blocks(page);
+    expect(rest).toEqual([]);
+    expect(pickup).toContain('createOrder.fields.pickupMode');
+    expect(type).toContain('name="promisedAt"');
+    expect(quick).toContain('{readyBlock}');
+    expect(page.split('name="promisedAt"')).toHaveLength(2);
+    // Bo'lim faqat shu ikki joyda chiziladi: to'liq formada va shu qatorda.
+    expect(page.split('{readyBlock}')).toHaveLength(3);
     expect(page).not.toContain('isUrgent');
     const extra = readFileSync(join(SRC, 'components/orders/form/OrderExtraSettings.tsx'), 'utf8');
     expect(blocks(extra)).toHaveLength(2);

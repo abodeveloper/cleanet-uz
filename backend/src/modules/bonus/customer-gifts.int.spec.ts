@@ -1,3 +1,4 @@
+import { customerPerks } from './customer-perks';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { UserRole } from '../../common/enums';
@@ -246,6 +247,48 @@ describe('mijozga sovg‘a (Postgres)', () => {
       note: 'Dog‘ ketmadi',
     });
     expect(await availableGifts(ds.manager, COMPANY, c.id)).toHaveLength(0);
+  });
+
+  it('operatorga: bonus, sovg‘a va qarz bitta joyda; dastur o‘chiq bo‘lsa bonus aytilmaydi', async () => {
+    const program = {
+      enabled: true,
+      cashbackPercent: 3,
+      maxPayPercent: 30,
+      validMonths: 12,
+      kabinetGift: 0,
+      birthdayGift: 0,
+    };
+    await bonus.updateProgram(program);
+    const c = await customer('778');
+    await gifts.give(
+      c.id,
+      { kind: 'bonus', reason: 'loyal', value: 25_000 },
+      operator,
+    );
+    await gifts.give(
+      c.id,
+      { kind: 'discount', reason: 'late', rewardType: 'percent', value: 10 },
+      operator,
+    );
+    await ds.query(`UPDATE customers SET debt_balance = 408000 WHERE id = $1`, [
+      c.id,
+    ]);
+    const perks = await customerPerks(ds.manager, COMPANY, c.id);
+    expect(perks).toMatchObject({
+      bonus: 25_000,
+      bonusMaxPercent: 30,
+      debt: 408_000,
+      gifts: [{ rewardType: 'percent', rewardValue: 10, code: null }],
+    });
+    expect(perks.bonusExpiry?.amount).toBe(25_000);
+    // Yangi buyurtmaga qo'llanmaydigan bonus mijozga va'da qilinmasin.
+    await bonus.updateProgram({ ...program, enabled: false });
+    expect(await customerPerks(ds.manager, COMPANY, c.id)).toMatchObject({
+      bonus: 0,
+      bonusExpiry: null,
+      debt: 408_000,
+    });
+    await bonus.updateProgram(program);
   });
 
   it('ochiq buyurtmasi bor mijozga bonus: oyna ham, xabar ham pul qayerga ketganini aytadi', async () => {
