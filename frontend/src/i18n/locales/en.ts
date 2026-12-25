@@ -8265,7 +8265,7 @@ export const en: TranslationSchema = {
     entry: '{{count}} × {{name}}',
     missing: 'Not entered yet: {{names}}. If the customer keeps it, just continue.',
     edit: 'Items',
-    editHint: 'The number the customer said. Not part of the total; the driver sees what to pick up.',
+    editHint: 'The rough number the customer said. Not part of the total.',
   },
   createOrder: {
     said: {

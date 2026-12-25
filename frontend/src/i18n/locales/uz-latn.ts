@@ -8299,7 +8299,7 @@ export const uzLatn = {
     entry: '{{count}} ta {{name}}',
     missing: 'Hali kiritilmagan: {{names}}. Mijoz bermasa, shundayligicha davom eting.',
     edit: 'Buyumlar',
-    editHint: 'Mijoz aytgan son. Summaga kirmaydi, haydovchiga nimaga borayotganini aytadi.',
+    editHint: 'Mijoz aytgan taxminiy son. Summaga kirmaydi.',
   },
   createOrder: {
     said: {
