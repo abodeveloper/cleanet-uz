@@ -109,6 +109,8 @@ export type AssistantActionProposal =
         driverId: string;
         driverName: string;
         leg?: OrderLeg;
+        /** Olib tashlash — buyurtma navbatga qaytadi. */
+        release?: true;
       };
       expiresAt: string;
     }
@@ -392,6 +394,7 @@ export type AssistantActionResult =
       type: 'assign_driver';
       orderNumber: number;
       driverName: string;
+      released?: true;
     }
   | {
       ok: true;
@@ -588,6 +591,17 @@ export function actionCardText(
         p.requestedMinutes ? t('assistant.actions.watchOrder.clamped', { duration }) : null,
         t('assistant.actions.watchOrder.onlyYou'),
       ].filter((x): x is string => Boolean(x)),
+    };
+  }
+  if (a.type === 'assign_driver' && a.params.release) {
+    return {
+      title: t('assistant.actions.assignDriver.releaseTitle', { n: a.params.orderNumber }),
+      lines: [
+        t(`assistant.actions.assignDriver.${a.params.leg ?? 'pickup'}`, {
+          name: a.params.driverName,
+        }),
+        t('assistant.actions.assignDriver.releaseNote'),
+      ],
     };
   }
   if (a.type === 'assign_driver') {
@@ -1007,7 +1021,7 @@ export function actionResultText(
     });
   }
   if (r.type === 'assign_driver') {
-    return t('assistant.actions.assignDriver.done', {
+    return t(`assistant.actions.assignDriver.${r.released ? 'released' : 'done'}`, {
       n: r.orderNumber,
       name: r.driverName,
     });

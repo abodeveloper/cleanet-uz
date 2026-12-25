@@ -18839,6 +18839,9 @@ export const ru: TranslationSchema = {
         done: 'Заказ № {{n}} отмечен срочным',
       },
       assignDriver: {
+        releaseTitle: 'Снять сотрудника с заказа № {{n}}',
+        releaseNote: 'Заказ вернётся в очередь, никому не назначен',
+        released: '№ {{n}}: {{name}} снят(а), заказ в очереди',
         title: 'Назначить сотрудника на заказ № {{n}}',
         pickup: 'Забрать: {{name}}',
         delivery: 'Доставить: {{name}}',

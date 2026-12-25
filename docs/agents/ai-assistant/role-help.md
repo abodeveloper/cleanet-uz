@@ -143,3 +143,8 @@ Owner asked to widen the assistant for every role overnight. What real questions
   and only when it has no second meaning («kesin», «gal» are deliberately narrow or absent).
 - The customer model gets the literary form as a note next to the original text; the stored message and the operator's comment
   keep the customer's own words.
+
+## Undo directions (2026-12-25)
+- Every card was confirmed on a database copy and compared with SQL. Two undo commands were missing: «№ 16 dan haydovchini olib
+  tashla» (`release` on `assign_driver`: the order goes back to the queue; refused if somebody else holds it by then) and
+  «hisobotni to'xtat» (only self-arriving reports). «Sardor eslatmasini o'chir» now offers only the reminders that name Sardor.

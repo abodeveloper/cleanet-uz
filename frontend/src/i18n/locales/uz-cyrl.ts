@@ -18865,6 +18865,9 @@ export const uzCyrl: TranslationSchema = {
         done: '№ {{n}} шошилинч қилинди',
       },
       assignDriver: {
+        releaseTitle: '№ {{n}} буюртмадан ходимни олиб ташлаш',
+        releaseNote: 'Буюртма навбатга қайтади, ҳеч кимга бириктирилмаган бўлади',
+        released: '№ {{n}}: {{name}} олиб ташланди, буюртма навбатда',
         title: '№ {{n}} буюртмага ходим бириктириш',
         pickup: 'Олиб келишга: {{name}}',
         delivery: 'Етказишга: {{name}}',

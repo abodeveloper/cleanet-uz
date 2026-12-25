@@ -297,6 +297,10 @@ export const WATCH_INTENT =
 export const ASSIGN_DRIVER_INTENT =
   /biriktir(?!il|gan)|tayinla(?!n|gan)|haydovchi\S*\s+(\S+\s+){0,3}(qo[‘'`’]?y|ber|yubor)(ing|gin|ib ber)?(?![\p{L}‘'`’])|(yetkazish|olib kelish|olib ketish)\S*\s+(\S+\s+){0,2}\S+(ga|ka|qa)\s+(ber|topshir)(?!il|gan)|[#№]\s*\d+\s*(ni|buyurtmani)\s+(\S+\s+)?\S+(ga|ka|qa)\s+(ber|topshir)(?!il|gan)|[#№]\s*\d+\s*(ga|buyurtmaga)\s+(\S+\s+)?\S+\s+borsin|assign(ing)? (a )?driver|назнач\S*.{0,30}водител/iu;
 
+/** «№ 16 dan haydovchini olib tashla», «№ 16 dan Bekzodni olib tashla». */
+export const RELEASE_DRIVER_INTENT =
+  /[#№]\s*\d+\S*\s+(?:buyurtma\S*\s+)?(?:dan\s+)?(?!shoshilinch|izoh|chegirma|aksiya|gilam|buyum)\S+(?:ni|ini)\s+(?:olib tashla|bo[‘'`’]?shat|yech)(?!il|gan)|(?:haydovchi|yuvuvchi)\S*\s+(?:\S+\s+){0,3}(?:olib tashla|bo[‘'`’]?shat)(?!il|gan)|(?:сними|убери|снять|убрать)\s+(?:\S+\s+)?водителя/iu;
+
 /**
  * Amal so‘ralgan savol. Faqat shunda taklif bosqichi ishlaydi: oddiy savolga
  * model o‘zicha amal o‘ylab topmasin va ortiqcha chaqiruv bo‘lmasin.
@@ -340,6 +344,7 @@ export function isActionRequest(message: string): boolean {
     URGENT_CLEAR_INTENT,
     WATCH_INTENT,
     ASSIGN_DRIVER_INTENT,
+    RELEASE_DRIVER_INTENT,
     ALERT_STOP_INTENT,
   ].some((re) => re.test(folded) || re.test(lower));
 }
@@ -378,6 +383,8 @@ export type AssignDriverParams = {
   driverName: string;
   /** Qaysi bosqichga; yo'q — olib kelish (eski karta). */
   leg?: OrderLeg;
+  /** Olib tashlash: `driverId` — hozirgi egasi, buyurtma navbatga qaytadi. */
+  release?: true;
 };
 
 export type RescheduleOrderParams = {
@@ -664,7 +671,7 @@ export type CancelOrderParams = {
 
 /** «Eslatmani bekor qil», «#15 kuzatuvini to'xtat», «kuzatuvlarni o'chir». */
 export const ALERT_STOP_INTENT =
-  /(eslatma\S*|kuzat\S*|ogohlantirish\S*|напомин\S*|наблюден\S*|отслежива\S*|reminder\S*|watch\S*|alert\S*).{0,30}(to[‘'`’]?xtat|bekor|o[‘'`’]?chir|olib tashla|отмен|удал|останов|выключ|stop|cancel|remove|delete)|(to[‘'`’]?xtat|bekor qil|o[‘'`’]?chir|отмени|удали|останови|stop|cancel|delete|remove).{0,30}(eslatma|kuzat|ogohlantirish|напомин|наблюден|отслежива|reminder|watch|alert)/;
+  /(eslatma\S*|(?:avtomatik |o[‘'`’]?zi keladigan |har kungi |haftalik |kunlik |oylik )?hisobot\S*|kuzat\S*|ogohlantirish\S*|напомин\S*|наблюден\S*|отслежива\S*|reminder\S*|watch\S*|alert\S*).{0,30}(to[‘'`’]?xtat|bekor|o[‘'`’]?chir|olib tashla|отмен|удал|останов|выключ|stop|cancel|remove|delete)|(to[‘'`’]?xtat|bekor qil|o[‘'`’]?chir|отмени|удали|останови|stop|cancel|delete|remove).{0,30}(eslatma|kuzat|ogohlantirish|напомин|наблюден|отслежива|reminder|watch|alert)/;
 
 export type AssistantActionProposal =
   | {
@@ -836,6 +843,7 @@ export type AssistantActionResult =
       type: 'assign_driver';
       orderNumber: number;
       driverName: string;
+      released?: true;
     }
   | {
       ok: true;
@@ -993,6 +1001,9 @@ export function describeResultUz(r: AssistantActionResult): string {
     case 'watch_order':
       return `№ ${r.orderNumber} kuzatuvga olindi`;
     case 'assign_driver':
+      if (r.released) {
+        return `№ ${r.orderNumber} dan ${r.driverName} olib tashlandi, buyurtma navbatda`;
+      }
       return `№ ${r.orderNumber} ga ${r.driverName} biriktirildi`;
     case 'reschedule_order':
       return `№ ${r.orderNumber} ${LEG_UZ[r.leg]} vaqti: ${windowUz(r.window)}`;
@@ -1266,6 +1277,9 @@ export function describeProposalUz(a: AssistantActionProposal): string {
     return `${a.params.customers.length} ta mijozga qo‘ng‘iroq rejalashtirish (${a.params.customers
       .map((c) => c.name)
       .join(', ')}) — ${tashkentWhen(a.params.scheduledAt)}`;
+  }
+  if (a.type === 'assign_driver' && a.params.release) {
+    return `№ ${a.params.orderNumber} ${LEG_UZ[a.params.leg ?? 'pickup']}idan ${a.params.driverName}ni olib tashlash (buyurtma navbatga qaytadi)`;
   }
   if (a.type === 'assign_driver') {
     return `№ ${a.params.orderNumber} ${LEG_UZ[a.params.leg ?? 'pickup']}iga biriktirish: ${a.params.driverName}`;

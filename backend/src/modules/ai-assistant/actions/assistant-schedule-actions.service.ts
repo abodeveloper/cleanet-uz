@@ -171,19 +171,40 @@ export class AssistantScheduleActionsService {
   async assign(p: AssignDriverParams, user: AuthUser): Promise<void> {
     const leg = p.leg ?? 'pickup';
     await this.assertLeg(p.orderId, leg, user);
+    if (p.release) await this.assertHolder(p, leg, user);
+    const who = p.release ? null : p.driverId;
     if (leg === 'pickup') {
-      await this.intake.assignDriver(p.orderId, { driverId: p.driverId }, user);
+      await this.intake.assignDriver(p.orderId, { driverId: who }, user);
     } else if (leg === 'delivery') {
       await this.delivery.assignDeliveryDriver(
         p.orderId,
-        { deliveryDriverId: p.driverId },
+        { deliveryDriverId: who },
         user,
       );
     } else {
       await this.onSite.assignOnSiteWasher(
         p.orderId,
-        { onSiteWasherId: p.driverId },
+        { onSiteWasherId: who },
         user,
+      );
+    }
+  }
+
+  /** Karta chiqqach boshqasiga berilgan bo'lsa — uni olib tashlamaymiz. */
+  private async assertHolder(
+    p: AssignDriverParams,
+    leg: OrderLeg,
+    user: AuthUser,
+  ) {
+    const order = await this.find({ id: p.orderId }, user);
+    const holder = {
+      pickup: order?.driverId,
+      delivery: order?.deliveryDriverId,
+      visit: order?.onSiteWasherId,
+    }[leg];
+    if (holder !== p.driverId) {
+      throw new BadRequestException(
+        'Bu buyurtma endi boshqa xodimda. Qayta so‘rang',
       );
     }
   }
