@@ -597,7 +597,7 @@ export function factsText(f: CustomerBotAiFacts): string {
               ? `hozircha: ${fmt(o.remaining)} so'm (summa hali yakuniy emas — buyum o'lchanmoqda, to'lov keyin)`
               : `to'lanadi: ${fmt(o.remaining)} so'm${f.canPayOnline ? (ig ? ' — onlayn to‘lash mumkin (intent pay, to‘lov havolasini tizim javob ostiga qo‘shadi — havolani o‘zingiz yozmang)' : ' — onlayn to‘lash mumkin (intent pay, tugma chiqadi)') : ''}`;
         lines.push(
-          `- № ${o.orderNumber}${o.express ? ' (tezkor)' : ''}${o.urgent ? ' (shoshilinch — navbatda birinchi)' : ''} — ${o.status} · buyumlar: ${o.itemCount} ta · ${pay}${o.schedule ? ` · ${o.schedule}` : ''}${o.late ? " — BU VAQT O'TIB KETGAN" : ''}`,
+          `- № ${o.orderNumber}${o.express ? (f.locale === 'ru' ? ' (срочный)' : ' (tezkor)') : ''}${o.urgent ? ' (shoshilinch — navbatda birinchi)' : ''} — ${o.status} · buyumlar: ${o.itemCount} ta · ${pay}${o.schedule ? ` · ${o.schedule}` : ''}${o.late ? " — BU VAQT O'TIB KETGAN" : ''}`,
         );
       }
     }
@@ -1360,11 +1360,22 @@ const TOMORROW_RE = /\b(ertaga|tomorrow)\b|завтра|эртага/i;
 /** Kun ANIQ nomlangan («bugun» / «ertaga») — «hozir» emas: «hozir uydaman» kun tanlovi emas. */
 const NAMED_TODAY_RE = /\b(bugun|today)\b|сегодня|бугун/i;
 
+/** «Ertaga emas, indinga» — RAD etilgan kun tanlov emas. */
+const DENIED_DAY_RE =
+  /(?<!\p{L})(?:(?:bugun|ertaga|hozir|бугун|эртага|ҳозир|хозир|сегодня|завтра|сейчас)\s+(?:emas|kelma\p{L}*|bo['‘’`]?lmaydi|kerak emas|эмас|келма\p{L}*|бўлмайди|не\s+(?:надо|нужно|получится|могу))|не\s+(?:сегодня|завтра|сейчас))(?!\p{L})/giu;
+export const withoutDeniedDays = (text: string): string =>
+  text.replace(DENIED_DAY_RE, ' ');
+/** Qoralamada yo'q kun («indinga», «juma kuni», «послезавтра») — operator kelishadi. */
+const LATER_DAY_RE =
+  /(?<!\p{L})(?:indin\p{L}*|индин\p{L}*|послезавтра|(?:dushanba|seshanba|chorshanba|payshanba|juma|shanba|yakshanba|душанба|сешанба|чоршанба|пайшанба|жума|шанба|якшанба)\p{L}*|понедельник|вторник|сред[ау]|четверг|пятниц[ау]|суббот[ау]|воскресенье)(?!\p{L})/iu;
+
 /**
- * Xabarda ANIQ nomlangan kun. Ikkalasi bo'lsa — noaniq (null): «bugun
- * emas, ertaga» ni so'zdan ajratib bo'lmaydi, model va operator hal qiladi.
+ * Xabarda ANIQ nomlangan kun. Ikkalasi bo'lsa — noaniq (null). «Bugun emas,
+ * ertaga» — ertaga: rad etilgan kun avval olib tashlanadi (2026-12-25).
  */
-export function dayNamedIn(text: string): 'today' | 'tomorrow' | null {
+export function dayNamedIn(said: string): 'today' | 'tomorrow' | null {
+  const text = withoutDeniedDays(said);
+  if (LATER_DAY_RE.test(text)) return null;
   const today = NAMED_TODAY_RE.test(text);
   const tomorrow = TOMORROW_RE.test(text);
   if (today === tomorrow) return null;
@@ -1410,6 +1421,8 @@ export function judgeOrderPrefill(
   const ig = facts.channel === 'instagram';
   if (raw.intent !== 'order' || !facts.orderingEnabled) return null;
   if (!ig && (!facts.customer || facts.customer.hasOpenRequest)) return null;
+  // Bor buyurtmasiga kelish vaqtini aytyapti — yangi buyurtma emas.
+  if (movesOpenVisit(question, customerText, facts)) return null;
   const offersWorkshop = facts.services.some((s) => s.workshop);
   const offersOnSite = facts.services.some((s) => s.onSite);
   let mode: AiOrderPrefill['mode'] =
@@ -1440,18 +1453,21 @@ export function judgeOrderPrefill(
   // Oxirgi xabarda kun ANIQ nomlansa — o'sha (mijoz fikrini o'zgartirdi:
   // avval «hozir», keyin «yaxshisi ertaga» — jonli suhbatda «bugun» qolgan).
   const named = dayNamedIn(question);
-  const when: AiOrderPrefill['when'] =
-    named === 'tomorrow' && facts.canTomorrow !== false
+  const asks = withoutDeniedDays(question);
+  const all = withoutDeniedDays(customerText);
+  const when: AiOrderPrefill['when'] = LATER_DAY_RE.test(asks)
+    ? 'agree'
+    : named === 'tomorrow' && facts.canTomorrow !== false
       ? 'tomorrow'
       : named === 'today' && facts.canToday !== false
         ? 'today'
-        : (raw.orderWhen === 'today' || TODAY_RE.test(question)) &&
+        : (raw.orderWhen === 'today' || TODAY_RE.test(asks)) &&
             facts.canToday !== false &&
-            TODAY_RE.test(customerText)
+            TODAY_RE.test(all)
           ? 'today'
-          : (raw.orderWhen === 'tomorrow' || TOMORROW_RE.test(question)) &&
+          : (raw.orderWhen === 'tomorrow' || TOMORROW_RE.test(asks)) &&
               facts.canTomorrow !== false &&
-              TOMORROW_RE.test(customerText)
+              TOMORROW_RE.test(all)
             ? 'tomorrow'
             : 'agree';
   const addr =
@@ -2057,7 +2073,8 @@ export function judgeCustomerAnswer(
       intent:
         // «Operatorga xabar berdim» deyilgan-u, xabarni hech kim yubormaydi:
         // ochiq so'rov yo'q bo'lsa — murojaat va «Operator kerak» belgisi.
-        PASSED_ON_RE.test(answer) &&
+        (PASSED_ON_RE.test(answer) ||
+          movesOpenVisit(question, customerText, facts)) &&
         facts.channel !== 'instagram' &&
         !facts.customer?.hasOpenRequest
           ? 'operator'
@@ -2471,6 +2488,31 @@ const PRICE_OBJECTION_RE =
  * sinovda (2026-12-25) AI aytilgan 3×4 ni «to'g'rimi?» deb qayta so'rar,
  * narx e'tiroziga esa bir xil afzalliklarni uch marta sanardi.
  */
+const VISIT_MOVE_RE =
+  /(?<!\p{L})(?:(?:hozir|bugun|ertaga)\s+kelma(?:ng|nglar)|uyda\s+yo['‘’`]?q(?:man|miz)|(?:ertaga|keyinroq|kechroq|boshqa\s+kuni?|indinga?)\s+(?:\p{L}+\s+)?keling(?:lar)?|ҳозир\s+келманг|уйда\s+йўқман|эртага\s+келинг|приезжайте\s+(?:завтра|позже|потом)|(?:меня|нас)\s+(?:нет|не\s+будет)\s+дома)/iu;
+const NEW_ORDER_RE =
+  /yuvdir|yuvib\s+ber|olib\s*ket|yana\s|yangi|zakaz|buyurtma\s*(?:ber|qil)|ювдир|олиб\s*кет|яна\s|янги|забер|почист|ещ[её]|нов(?:ый|ая|ое)/iu;
+
+/**
+ * «Hozir kelmang, uyda yo'qman, ertaga keling» — ochiq buyurtmasi bor mijoz
+ * vaqtni suryapti. AI bunga YANGI buyurtma kartasini chiqarardi (2026-12-25).
+ * Oxirgi gaplarida yangi buyum so'ralgan bo'lsa — bu o'sha buyurtma haqida.
+ */
+export function movesOpenVisit(
+  question: string,
+  customerText: string,
+  facts?: Pick<CustomerBotAiFacts, 'customer'>,
+): boolean {
+  if (!facts?.customer?.openOrders?.length || !VISIT_MOVE_RE.test(question)) {
+    return false;
+  }
+  const recent = customerText.split('\n').slice(-4).join('\n');
+  return (
+    !NEW_ORDER_RE.test(`${recent}\n${question}`) &&
+    !customerSizes(recent).length
+  );
+}
+
 export function dialogNote(
   question: string,
   history: Array<{ role: string; text: string }>,
@@ -2492,6 +2534,11 @@ export function dialogNote(
   ) {
     notes.push(
       "narxga e'tiroz TAKRORLANDI — oldingi afzalliklarni qaytarmang: bir gapda hurmat bilan javob bering, qaror mijozniki",
+    );
+  }
+  if (movesOpenVisit(question, before.slice(-3).join('\n'), facts)) {
+    notes.push(
+      "mijoz BOR buyurtmasi bo'yicha kelish vaqtini suryapti, yangi buyurtma EMAS: intent 'operator', aytgan vaqtini takrorlab «operatorga yetkazdim, vaqtni kelishib oladi» deng; «Buyurtma berish» tugmasini tilga olmang",
     );
   }
   // 03:36 da «bugun keling» — «kech bo'ldi» yolg'on: ish kuni oldinda.

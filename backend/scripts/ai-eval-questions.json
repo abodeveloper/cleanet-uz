@@ -14,7 +14,7 @@
     { "q": "Eng katta qarzdor kim?", "anyTools": ["debtors_top"] },
     { "q": "Sardor Rahimovning qarzi bormi?", "anyTools": ["customer_debt_search", "customer_lookup"] },
     { "q": "Bugun nechta buyurtma kechikkan?", "anyTools": ["pending_orders", "problem_orders", "dashboard_summary", "ops_counts"] },
-    { "q": "#1 buyurtma hozir qayerda?", "allTools": ["order_lookup"] },
+    { "q": "#1 buyurtma nega kechikyapti?", "allTools": ["order_lookup"] },
     { "q": "Bu oy tushum qancha?", "anyTools": ["finance_income_period", "finance_summary", "kpi_trend", "overview_stats", "pnl_report"] },
     { "q": "Sentabr oyida nechta buyurtma bo'ldi?", "anyTools": ["orders_report", "overview_stats", "kpi_trend"] },
     { "q": "Bu oyni o'tgan oy bilan solishtir: buyurtma va tushum", "anyTools": ["kpi_trend", "overview_stats", "orders_report"] },
