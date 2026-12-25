@@ -1,7 +1,7 @@
 # Platform (super admin), company lifecycle, file upload
 
 Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/subscription/customer-channels.ts`, `backend/src/common/entitlements/**`, `backend/src/modules/entitlements/**`, `backend/src/common/services/company-features.service.ts`, `backend/src/entities/company-plan.entity.ts`, `frontend/src/modules/entitlements/**`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
-Guard specs: `backend/src/common/entitlements/company-entitlements.spec.ts`, `backend/src/common/entitlements/company-entitlements-parity.spec.ts`, `backend/src/modules/entitlements/company-entitlements.int.spec.ts`, `backend/src/common/subscription/customer-channels.spec.ts`, `backend/src/modules/companies/company-update-status.spec.ts`, `backend/src/modules/telegram-bot/telegram-webhook-access.spec.ts`, `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`, `backend/src/modules/uploads/upload-security.spec.ts`
+Guard specs: `backend/src/common/entitlements/company-entitlements.spec.ts`, `backend/src/common/entitlements/company-entitlements-parity.spec.ts`, `backend/src/modules/entitlements/company-entitlements.int.spec.ts`, `backend/src/common/subscription/customer-channels.spec.ts`, `backend/src/modules/companies/company-update-status.spec.ts`, `backend/src/modules/telegram-bot/telegram-webhook-access.spec.ts`, `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`, `backend/src/modules/uploads/upload-security.spec.ts`, `backend/src/config/app-headers.spec.ts`
 Last verified: 2026-12-25
 
 New decisions and rules for this area go in THIS file, not in `AGENTS.md`.
@@ -46,6 +46,16 @@ owner opening the link gave their token away (proven locally). So:
 - `/api/docs` is off when `NODE_ENV=production`.
 
 Guard: `upload-security.spec.ts`.
+
+## Who may show the app in a frame (2026-12-25)
+
+`deploy/Caddyfile` sends the app's security headers. `frame-ancestors`: the staff
+app only inside itself; the customer cabinet (`/tg/*`, `/c/*`) also inside Telegram,
+because Telegram Web opens the Mini App in an iframe. Rejected: `X-Frame-Options`
+for the whole domain, it cannot allow Telegram and would break the Mini App.
+Caddy reads the file only when its container is recreated, and `docker compose up`
+recreates it only when the frontend image changed: after a deploy that touches only
+`deploy/Caddyfile` check the live headers. Guard: `app-headers.spec.ts`.
 
 ## Platform (super admin) rules
 
