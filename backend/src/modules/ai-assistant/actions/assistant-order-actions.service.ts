@@ -643,7 +643,9 @@ export class AssistantOrderActionsService {
       );
     }
     const reason = (answer('cancel_reason') ?? req.reason).trim().slice(0, 300);
-    if (!reason) return ask({ id: 'cancel_reason' });
+    // Raqam aytilmagan bo'lsa, qaysi buyurtma ekani shu yerda ko'rinsin.
+    if (!reason)
+      return ask({ id: 'cancel_reason', options: [`№\u00a0${ref}`] });
     const params: CancelOrderParams = {
       jti: randomUUID(),
       orderId: order.id,

@@ -15,6 +15,7 @@ import {
   URGENT_INTENT,
   WATCH_INTENT,
 } from './assistant-actions';
+import { namesSomeone, phoneSaidWith, talkedOrder } from './order-subject';
 import { isMoneyCommand, parseMoneyAmounts } from './money-action-rules';
 import { parseWindow } from './action-when';
 import { parseMetricWatch } from './metric-watch-rules';
@@ -303,7 +304,18 @@ function contextOf(
   command: string,
   history: GeminiTurn[],
 ): DirectCommand['context'] {
-  if (!ANAPHORA.test(foldText(command))) return undefined;
+  if (!ANAPHORA.test(foldText(command))) {
+    // «Buyurtmani bekor qil» — hozirgina gaplashilgani. Kim aytilgan bo'lsa,
+    // buyurtma o'sha odamniki: suhbatdagisi olinmaydi.
+    const orderRef =
+      isCancelOrderCommand(command) && !namesSomeone(command)
+        ? talkedOrder(history)
+        : null;
+    const phone = isCreateOrderCommand(command)
+      ? phoneSaidWith(command, history)
+      : null;
+    return orderRef || phone ? { phone, name: null, orderRef } : undefined;
+  }
   const recent = history.slice(-4).reverse();
   const first = <T>(f: (t: string) => T | null): T | null => {
     for (const t of recent) {
