@@ -389,17 +389,28 @@ export class AiAssistantService {
       .assertWithinLimits(user)
       .then(() => null)
       .catch((err: unknown) => err);
+    // Chegara tugagan, lekin «mashinam buzildi» idoraga baribir yetsin.
+    const urgent =
+      limit && !directCommand && worksWithoutModel(limitReason(limit))
+        ? await this.actionService
+            .officeCard(dto.message, user)
+            .catch(() => null)
+        : null;
     if (
       limit &&
-      !((directCommand || wantsAction) && worksWithoutModel(limitReason(limit)))
+      !(
+        (directCommand || wantsAction || urgent) &&
+        worksWithoutModel(limitReason(limit))
+      )
     ) {
       throw limit as Error;
     }
     progress({ stage: 'understanding' });
 
     // Aniq amal («№ 9 ni shoshilinch qil», «soat 18 da … eslat») ham shunday.
-    const explicit =
-      (wantsAction || maybeMove) && !directCommand
+    const explicit = urgent
+      ? { proposals: [urgent], rejected: [] }
+      : (wantsAction || maybeMove) && !directCommand
         ? await this.actionService.proposeExplicit(command, user, dialog)
         : null;
     if (limit && !directCommand && !explicit) throw limit as Error;
@@ -429,11 +440,12 @@ export class AiAssistantService {
         : retrieval.sections;
     // «Mashinam buzildi» — maslahat ostida idoraga xabar kartasi: model buni
     // oldindan biladi, aks holda «o'zingiz rahbarga ayting» derdi.
-    const officeCard = wantsAction
-      ? null
-      : await this.actionService
-          .officeCard(dto.message, user)
-          .catch(() => null);
+    const officeCard =
+      wantsAction || urgent
+        ? null
+        : await this.actionService
+            .officeCard(dto.message, user)
+            .catch(() => null);
     const ctx: AnswerContext = {
       dto,
       user,

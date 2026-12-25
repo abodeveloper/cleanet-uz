@@ -59,6 +59,11 @@ export function AssistantLimitNotice({
         <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
           {t(`assistant.limit.${key}.body` as 'assistant.limit.monthly.body')}
         </p>
+        {info.reason === 'user_daily' || info.reason === 'company_monthly' ? (
+          <p className="mt-1 text-[12.5px] leading-snug text-foreground">
+            {t('assistant.limit.commands')}
+          </p>
+        ) : null}
       </div>
       {info.isOwner ? (
         <Link

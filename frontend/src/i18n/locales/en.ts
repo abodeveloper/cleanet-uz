@@ -19189,6 +19189,8 @@ export const en: TranslationSchema = {
       dailyPlatform: { title: 'Today\'s {{limit}} questions are used up', body: 'This is the plan\'s daily limit per person. You can ask again tomorrow.' },
       dailyOwner: { title: 'Today\'s {{limit}} questions are used up', body: 'This is the Cleanet plan\'s daily limit per person. You can ask again tomorrow; to raise it, contact Cleanet.' },
       placeholder: "You can't send questions right now",
+      commands: 'Commands still work: record an expense, a reminder, a message, ask for a phone or an address.',
+      commandPlaceholder: 'Write a command…',
       usageLink: 'Usage and limits',
       lifted: 'The limit no longer applies — you can send the question again.',
       monthly: { title: 'The company\'s monthly AI budget is used up', body: 'It works again from the 1st of next month. Your manager already knows — tell them if you need it sooner.' },

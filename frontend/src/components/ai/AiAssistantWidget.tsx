@@ -202,6 +202,11 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
           isOwner: quota.isOwner,
         }
       : null;
+  // Kunlik savol yoki oylik hisob tugaganda ham BUYRUQLAR ishlaydi: ular
+  // modelsiz, server ruxsat beradi (`worksWithoutModel`). Ilgari maydon yopilib,
+  // haydovchi chiqimini ham yoza olmasdi (2026-12-25).
+  const commandsOnly =
+    blockInfo?.reason === "user_daily" || blockInfo?.reason === "company_monthly";
   const [openingId, setOpeningId] = useState<string | null>(null);
   const renameThread = useAssistantUiStore((s) => s.renameThread);
   const restoreThread = useAssistantUiStore((s) => s.restoreThread);
@@ -917,13 +922,18 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
       asking={asking}
       onStop={() => stopRef.current?.abort()}
       embedded={isPage}
-      blocked={!!blockInfo}
+      blocked={!!blockInfo && !commandsOnly}
+      voiceBlocked={!!blockInfo}
       notice={
         blockInfo ? (
           <AssistantLimitNotice info={blockInfo} onNavigate={isMobile ? closeChat : undefined} />
         ) : undefined
       }
-      blockedPlaceholder={t("assistant.limit.placeholder")}
+      blockedPlaceholder={
+        blockInfo
+          ? t(commandsOnly ? "assistant.limit.commandPlaceholder" : "assistant.limit.placeholder")
+          : undefined
+      }
       badge={
         hint && !blockInfo ? (
           <HintTooltip label={t("assistant.quota.left", { n: hint.left })}>

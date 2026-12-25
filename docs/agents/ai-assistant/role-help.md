@@ -91,3 +91,8 @@ Owner asked to widen the assistant for every role overnight. What real questions
   wins, Russian case endings are cut only for Cyrillic words («Kamola» is never «Kamol»).
 - «Новый заказ», «нет, в 11» after a reminder card, «Клиент Азиза просит приехать в субботу в 11», «Я выехал» work like
   the Uzbek ones; buttons are named as on that person's screen (`WORK_BUTTONS`, guard `help-examples.spec.ts`).
+
+## After the daily limit commands still work (2026-12-25)
+- Commands use no model and never counted, but the field was closed: a driver with five questions a day could not write an
+  expense. The field stays open for `user_daily` and `company_monthly` (`commandsOnly`), voice stays off (it costs money).
+  «Mashinam buzildi» reaches the office too, without advice. `role_off` still closes everything.
