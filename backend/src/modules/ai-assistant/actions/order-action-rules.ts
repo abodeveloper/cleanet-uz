@@ -107,7 +107,7 @@ export function isCreateOrderCommand(message: string): boolean {
 }
 
 const CANCEL_UZ =
-  /bekor\s+qil(?:ing|gin|vor|aylik|amiz|sang\S*|moqchi\S*|ib\s+(?:ber|qoy|yubor)\S*|ish\s+kerak)?(?![a-z])/;
+  /bekor\s+qil(?:ing|gin|vor|aylik|amiz|sang\S*|moqchi\S*|ib\s+(?:ber|qoy|yubor)\S*|ish\s+kerak(?!\s*emas|mas))?(?![a-z])/;
 const CANCEL_RU_EN =
   /(?:отмени|отмените|отменить)(?![а-я])|\bcancel\s+(?:the\s+)?order\b/;
 /** «Bekor qil» dan OLDINDAGI narsa buyurtma bo'lmasa — bu boshqa amal. */

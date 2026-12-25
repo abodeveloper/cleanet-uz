@@ -267,6 +267,13 @@ with the quota. Anything unclear returns `null` and goes the usual way. Parsers 
 Rules in `actions/order-change-rules.ts`, execution in `AssistantChangeActionsService` through
 `updateOrderByAdmin` and `QualityComplaintsService.resolve`. No model.
 
+**Spoken commands (owner, 2026-12-25).** In a voice talk «tezkor xizmat ko'rsatiladigan qilib belgilang» was not recognised, and the
+model explained the refusal with an invented condition («first the items must be entered»; there is none). Since then: filler words
+between «tezkor» and the verb are allowed from a closed list (`order-change-rules.ts`); an order without a number is taken from
+the talk or from the named customer's only open order (`actions/order-subject.ts`, `withOrder`), never when somebody else is named;
+a phone said earlier with the same name is reused; an unrecognised command must be called unrecognised, without a reason.
+Rejected: letting the model choose `change_order` freely — the type changes prices, so it stays rule-only.
+
 - Checked BEFORE `parseReschedule`: «muddatini ertaga ko'chir» is the ready-by date, not a delivery time.
 - Only a day said → the company's ready-by hour (`OrderPromiseService.rules`). A ready order and an
   on-site order are refused with the reason.

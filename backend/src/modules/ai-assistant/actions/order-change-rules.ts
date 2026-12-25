@@ -30,6 +30,13 @@ const CHANGE =
 /** «Tezkor qilingan» — xabar, «tezkor qil» — buyruq. */
 const TO_EXPRESS =
   /(tezkor|ekspress|express)(ga|ka)?\s+(bolsin|ozgartir(?!il|gan)|qil(?!gan|in)|otkaz(?!il|gan)|aylantir(?!il|gan)|belgila(?!n|gan))|(сделай|переведи|поставь).{0,30}(экспресс|срочн\S* тариф)|make .{0,20}express/u;
+/**
+ * Jonli gap: «tezkor xizmat ko'rsatiladigan qilib belgilang», «tezkor xizmat
+ * ko'rsatishimiz kerak ekan». Oradagi so'zlar ro'yxat bilan cheklangan:
+ * «tezkor narxini o'zgartir» — tur emas.
+ */
+const TO_EXPRESS_SPOKEN =
+  /(?<![a-z])(tezkor|ekspress|express)(ga|ka|roq)?(\s+(xizmat|korsat|buyurtma|zakaz|tur|rejim|tarif|holat|yuvish|qilib|qilish|deb)[a-z]*){1,4}\s+(belgila(?!n|gan)|qil(?!gan|in|ma)|otkaz(?!il|gan|ma)|ozgartir(?!il|gan|ma)|aylantir(?!il|gan|ma)|qoy(?!il|gan|ma)|bolsin|kerak(?!mas|\s*emas))|(?<![a-z])(tezkor|ekspress|express)\s+xizmat\s+korsat(ing|aylik|ilsin|gin)?(?![a-z])/;
 const TO_STANDARD =
   /(standart|oddiy)(ga|ka)?\s+(bolsin|ozgartir(?!il|gan)|qil(?!gan|in)|otkaz(?!il|gan)|aylantir(?!il|gan)|qaytar(?!il|gan)|belgila(?!n|gan))|tezkor(likni|ni|dan)\s+(olib tashla|bekor|chiqar)|(сделай|переведи|верни).{0,30}(стандарт|обычн)|make .{0,20}standard/u;
 
@@ -39,7 +46,8 @@ export function parseOrderChange(
 ): OrderChangeRequest | null {
   if (has(message, NOT_THIS)) return null;
   if (has(message, TO_STANDARD)) return { kind: 'type', to: 'standard' };
-  if (has(message, TO_EXPRESS)) return { kind: 'type', to: 'express' };
+  if (has(message, TO_EXPRESS) || has(message, TO_EXPRESS_SPOKEN))
+    return { kind: 'type', to: 'express' };
   if (!has(message, DEADLINE) || !has(message, CHANGE)) return null;
   const more =
     /(?<![\p{L}\d])(\d{1,2}|bir|ikki|uch|tort|besh|yetti|on)\s*kun(ga)?\s+(uzaytir|sur|kechiktir|kochir|qosh)/u.exec(

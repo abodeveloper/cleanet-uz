@@ -7,6 +7,12 @@ import { parseLeadOutcome } from './lead-outcome-rules';
 import { AssistantChangeActionsService } from './assistant-change-actions.service';
 import { parseComplaintClose, parseOrderChange } from './order-change-rules';
 import {
+  isTypeChange,
+  lacksOrder,
+  namesSomeone,
+  talkedOrder,
+} from './order-subject';
+import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -849,6 +855,54 @@ ${message.trim()}
     return rows.map((u) => u.fullName);
   }
 
+  /**
+   * «Uni tezkorga o'tkaz», «Akrom Komilovning buyurtmasini shoshilinch qil» —
+   * raqamni suhbatdan yoki mijozning yagona ochiq buyurtmasidan qo'yadi.
+   * Aniq bo'lmasa xabar o'zgarmaydi: raqam so'raladi.
+   */
+  async withOrder(
+    message: string,
+    dialog: GeminiTurn[],
+    user: AuthUser,
+  ): Promise<string> {
+    if (
+      !user.companyId ||
+      !lacksOrder(message) ||
+      parseReminderRequest(message) ||
+      parseStaffMessage(message) ||
+      !(
+        isTypeChange(message) ||
+        this.urgentAsked(message) ||
+        matchesAny(URGENT_CLEAR_INTENT, message)
+      )
+    ) {
+      return message;
+    }
+    let ref = talkedOrder(dialog);
+    const people = await this.customersNamed(message, message, user);
+    if (people.length || namesSomeone(message)) {
+      if (people.length !== 1) return message;
+      const open = await this.orderRepo.find({
+        where: {
+          companyId: user.companyId,
+          customerId: people[0].id,
+          status: Not(
+            In([
+              OrderLifecycleStatus.COMPLETED,
+              OrderLifecycleStatus.CANCELLED,
+            ]),
+          ),
+        },
+        select: ['id', 'orderNumber'],
+        take: 20,
+      });
+      const numbers = open.map((o) => String(o.orderNumber));
+      if (numbers.length === 1) ref = numbers[0];
+      else if (!ref || !numbers.includes(ref)) return message;
+    }
+    return ref ? `№ ${ref} ni ${message}` : message;
+  }
+
   /** «№ 9 ni kim shoshilinch qilgan?» — savol, buyruq emas. */
   private urgentAsked(message: string): boolean {
     return matchesAny(URGENT_INTENT, message);
@@ -1018,6 +1072,11 @@ ${message.trim()}
           ? this.changes.proposeChange(Number(orderRef), change, user, sign)
           : none('Sizda buyurtmani o‘zgartirish huquqi yo‘q');
       }
+    }
+    if (!orderRef && !inner && isTypeChange(message)) {
+      return none(
+        'Qaysi buyurtma ekani aytilmagan (masalan «№\u00a012 ni tezkor qil»)',
+      );
     }
     // «№ 12 ni ertaga soat 15 ga ko'chir» — sana xodimning o'z so'zidan.
     const move =
