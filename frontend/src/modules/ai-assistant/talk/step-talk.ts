@@ -259,15 +259,18 @@ export class StepTalk implements TalkLink {
   }
 
   private async heard(blob: Blob) {
+    // Navbat shu yerda ochiladi: matn kelguncha ekranda odamning pufagi turadi.
+    const transcript_id = `user${Date.now()}`;
+    this.emit({ event_type: 'output.transcript.start', transcript_id, source: 'user' });
     this.emit({ event_type: 'steps.busy' });
     const text = await aiAssistantApi
       .transcribe(blob, this.opts.locale)
       .then((r) => r.text.trim())
       .catch(() => null);
     if (this.closed) return;
+    this.said(transcript_id, text ?? '');
     if (text === null) return void this.say(this.opts.phrases.failed);
     if (!text) return this.listen();
-    this.transcript('user', text);
     this.n += 1;
     this.emit({
       event_type: 'function_call',
@@ -277,9 +280,7 @@ export class StepTalk implements TalkLink {
     });
   }
 
-  private transcript(source: 'user' | 'model', text: string) {
-    const transcript_id = `${source}${Date.now()}`;
-    this.emit({ event_type: 'output.transcript.start', transcript_id, source });
+  private said(transcript_id: string, text: string) {
     this.emit({
       event_type: 'output.transcript.delta',
       transcript_id,
@@ -293,7 +294,9 @@ export class StepTalk implements TalkLink {
     // Do'kon javobni yuborgach holatni «tinglayapman» qiladi — ovoz tayyor
     // bo'lguncha esa mikrofon yopiq. Navbat bo'shagach to'g'ri holat qo'yiladi.
     await Promise.resolve();
-    this.transcript('model', text);
+    const transcript_id = `model${Date.now()}`;
+    this.emit({ event_type: 'output.transcript.start', transcript_id, source: 'model' });
+    this.said(transcript_id, text);
     this.emit({ event_type: 'steps.busy' });
     const blob = await aiAssistantApi
       .speak(text, this.opts.locale, this.opts.voice)

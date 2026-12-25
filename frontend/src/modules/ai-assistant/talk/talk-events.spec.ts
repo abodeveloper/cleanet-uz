@@ -3,6 +3,7 @@ import {
   answered,
   newTalkMachine,
   pendingExchange,
+  pendingLine,
   readUsage,
   reduceTalk,
   spokenAnswer,
@@ -93,6 +94,21 @@ describe('jonli suhbat hodisalari', () => {
       call('c1'),
     ]);
     expect(effects[0]).toMatchObject({ question: 'Bugun nechta?' });
+  });
+
+  it('ekrandagi qator: yozuvga tushmagan gaplargina', () => {
+    // Gapiryapti, matn yo'q — uch nuqta.
+    const line = (events: TalkEvent[]) => pendingLine(play(events).m);
+    expect(line([say('1', 'user', '')[0]])).toEqual({ hearing: true, user: '', reply: '' });
+    // Yordamchisiz o'tgan gap darrov ko'rinadi.
+    const chat = [...say('1', 'user', 'Rahmat'), ...say('2', 'model', 'Arzimaydi')];
+    expect(line(chat)).toEqual({ hearing: false, user: 'Rahmat', reply: 'Arzimaydi' });
+    // Yordamchi so'raldi — savol yozuvda turibdi, ikki marta chiqmasin.
+    expect(line([...say('1', 'user', 'Tushum?'), call('c1'), ...say('2', 'model', 'Hozir')])).toEqual({
+      hearing: false,
+      user: '',
+      reply: '',
+    });
   });
 
   it('sarf: matn, ovoz va o‘ylash alohida', () => {
