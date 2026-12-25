@@ -19,6 +19,7 @@ import { parseCustomerMove } from './actions/schedule-rules';
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
 import { plainUzbek } from '../../common/utils/uz-dialect.util';
 import { noActionAnswer } from './actions/negation';
+import { parseOfficeReport } from './actions/office-report-rules';
 import { isRemindersAsk } from './actions/quick-asks';
 import { workReportAnswer } from './actions/work-report';
 import { withoutPhantomCard } from './actions/phantom-claim';
@@ -111,6 +112,7 @@ import type {
 } from './tools/assistant-tool.types';
 import { AssistantActionService } from './actions/assistant-action.service';
 import {
+  ASSISTANT_ACTION_ROLES,
   isActionRequest,
   describeProposalUz,
   type ProposeOutcome,
@@ -375,8 +377,15 @@ export class AiAssistantService {
     });
     // Amal so‘ralgan savol keshlanmaydi: tasdiq kartasi har safar yangi
     // tekshiruvdan (huquq, buyurtma holati) o‘tishi kerak.
+    // «Bugun kela olmayman, kasalman» — o'zi haqida: davomat belgisi emas
+    // (unga huquqi yo'q), idoraga xabar kartasi (`officeCard`).
+    const ownAbsence =
+      !ASSISTANT_ACTION_ROLES.mark_absent.includes(user.role) &&
+      parseOfficeReport(dto.message)?.topic === 'absence';
     const wantsAction =
-      isActionRequest(command) || directCommandOf(dto.message, dialog) !== null;
+      !ownAbsence &&
+      (isActionRequest(command) ||
+        directCommandOf(dto.message, dialog) !== null);
     // «Aziza shanba kuni kelinglar deyapti» — ko'chirsa bo'ladigan buyurtmasi
     // bo'lsa karta; bo'lmasa oddiy gap (modelga «amal» deb aytilmaydi).
     // «Нет, в 11» — hozirgina chiqqan eslatma kartasining vaqti.

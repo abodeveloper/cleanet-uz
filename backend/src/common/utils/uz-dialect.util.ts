@@ -18,24 +18,6 @@ const WORDS: Record<string, string> = {
   bugin: 'bugun',
   qachan: 'qachon',
   qachonga: 'qachonga',
-  // Narsalar va odamlar
-  gilom: 'gilam',
-  gilomni: 'gilamni',
-  gilomlar: 'gilamlar',
-  gilomim: 'gilamim',
-  telpon: 'telefon',
-  telponi: 'telefoni',
-  telponini: 'telefonini',
-  telfon: 'telefon',
-  telfonini: 'telefonini',
-  moshin: 'mashina',
-  moshina: 'mashina',
-  moshinam: 'mashinam',
-  shopir: 'haydovchi',
-  shofir: 'haydovchi',
-  shofyor: 'haydovchi',
-  klient: 'mijoz',
-  kliyent: 'mijoz',
   // Boshqa
   yengi: 'yangi',
   kere: 'kerak',
@@ -55,6 +37,14 @@ const WORDS: Record<string, string> = {
   // Fe'l shakllari
   qomadi: 'qolmadi',
   bomadi: "bo'lmadi",
+  kemadi: 'kelmadi',
+  qayoqda: 'qayerda',
+  qayoqqa: 'qayerga',
+  qatta: 'qayerda',
+  qattan: 'qayerdan',
+  turipti: 'turibdi',
+  bitdimi: 'tayyormi',
+  qip: 'qilib',
   bomiman: "bo'lmayman",
   bosin: "bo'lsin",
   qisin: 'qilsin',
@@ -87,7 +77,31 @@ const STEM: Record<string, string> = {
 };
 const stem = (s: string) => STEM[s.toLowerCase()] ?? s;
 
+/** O'zak + istalgan qo'shimcha: «moshinani», «klientiga», «telponini». */
+const NOUNS: Array<[string, string]> = [
+  ['gilom', 'gilam'],
+  ['(?:telpon|telfon|tilpon)', 'telefon'],
+  ['(?:shopir|shofir|shofyor)', 'haydovchi'],
+  ['kli[ye]?yent|klient', 'mijoz'],
+];
+
 const RULES: Rule[] = [
+  ...NOUNS.map(([from, to]) =>
+    rule(`(?:${from})(\\p{L}*)`, (_m, tail) => `${to}${tail}`),
+  ),
+  rule('moshin(a?)(\\p{L}*)', (_m, a, tail) =>
+    a ? `mashina${tail}` : `mashina${tail === 'i' ? 'si' : tail}`,
+  ),
+  rule('гилом(\\p{L}*)', (_m, tail) => `гилам${tail}`),
+  rule('телпон(\\p{L}*)', (_m, tail) => `телефон${tail}`),
+  rule('мошин(?:а)?(\\p{L}*)', (_m, tail) => `машина${tail}`),
+  rule('qachon bitadi', "qachon tayyor bo'ladi"),
+  rule('tayyor bosa', "tayyor bo'lsa"),
+  // «bir mildan oshsa» — million
+  rule(
+    "(\\d+|bir|ikki|uch|besh|o[‘’'`ʻ]?n)\\s+mil(dan|ga|ni)?",
+    (_m, n, tail) => `${n} million${tail ?? ''}`,
+  ),
   // «opketing», «obkeling», «opkeb» — olib …
   rule('[oa][bp]\\s?(ke[bt]|kel|bor|chiq)(\\p{L}*)', (_m, verb, tail) =>
     verb.toLowerCase() === 'keb' ? `olib kelib${tail}` : `olib ${verb}${tail}`,
@@ -131,7 +145,10 @@ const RULES: Rule[] = [
     (_m, before, many) => `${before} kelsin${many ?? ''}`,
   ),
   // «esimga sol» — eslat
-  rule('(?:esimga|yodimga)\\s+sol(?:ing|gin|vor|voring)?', 'eslat'),
+  rule(
+    "(?:esimga|yodimga)\\s+sol(?:ib qo[‘’'`ʻ]?y(?:ing|gin)?|ing|gin|vor|voring)?",
+    'eslat',
+  ),
 ];
 
 const isUpper = (s: string) => /^\p{Lu}/u.test(s);

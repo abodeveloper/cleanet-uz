@@ -29,7 +29,7 @@ export type OfficeReport = {
 
 const TOPICS: Array<[RegExp, Exclude<OfficeTopic, 'message'>]> = [
   [
-    /(mashina\S*|moshina\S*|labo|damas|gazel\S*|balon\S*|gildirak\S*|motor\S*|akkumulyator\S*)\s+(\S+\s+){0,2}(buzil(?!ma)|yurma|yonma|teshil(?!ma)|yoril(?!ma)|otdi|ochib|tortma|ishlama|zavod bolma)|(benzin|yoqilg|metan|propan|salyarka)\S*\s+(\S+\s+){0,2}(tugad|tugab|qolma)|avariya|dtp|машина\s+(слома|не завод)|(car|van|truck)\s+(broke|won.?t start)|колесо|авари/,
+    /((?<!yuvish )mashina\S*|moshina\S*|labo|damas|gazel\S*|balon\S*|gildirak\S*|motor\S*|akkumulyator\S*)\s+(\S+\s+){0,2}(buzil(?!ma)|yurma|yonma|teshil(?!ma)|yoril(?!ma)|otdi|ochib|tortma|ishlama|zavod bolma)|(benzin|yoqilg|metan|propan|salyarka)\S*\s+(\S+\s+){0,2}(tugad|tugab|qolma)|avariya|dtp|машина\s+(слома|не завод)|(car|van|truck)\s+(broke|won.?t start)|колесо|авари/,
     'vehicle',
   ],
   [

@@ -85,15 +85,15 @@ const METRIC_PATTERNS: Array<[MetricKey, RegExp]> = [
 
 /** «Kam» birinchi: «oshmasa» ham «kam» degani. */
 const BELOW =
-  /kam\b|kamroq|kam bo|past\b|pastroq|tushib ket|tushsa|oshmasa|yetmasa|yetmay|меньше|ниже|не достигн|below|less than|under\b|fewer/;
+  /kam\b|kamroq|kam bo|past\b|pastroq|tushib ket|tushsa|tushganda|kamaysa|oshmasa|yetmasa|yetmay|меньше|ниже|не достигн|below|less than|under\b|fewer/;
 const ABOVE =
-  /ko[‘'`’]?p\b|ko[‘'`’]?proq|oshsa|yetsa|yetganda|yetib bor|oshib ket|ortiq|ortsa|yuqori|dan baland|больше|выше|превыс|above|more than|over\b|exceed/;
+  /ko[‘'`’]?p\b|ko[‘'`’]?proq|oshsa|oshganda|yetsa|yetganda|yetib bor|oshib ket|ortiq|ortsa|yuqori|dan baland|больше|выше|превыс|above|more than|over\b|exceed/;
 const DAILY =
   /har kun|har kuni|kunda bir|kundalik|ежедневн|каждый день|every day|daily/;
 
 /** «Bo'lsa ayt / xabar ber» — kuzatuv so'rovi. */
 const NOTIFY =
-  /ayt\b|aytib|xabar ber|xabar qil|ogohlantir|eslat|bildir|сообщ|уведом|дай знать|скажи|notify|let me know|alert|tell me/;
+  /ayt(?:ing|gin)?\b|aytib|xabar ber|xabar qil|ogohlantir|eslat|bildir|сообщ|уведом|дай знать|скажи|notify|let me know|alert|tell me/;
 
 /** Kuzatuvni to'xtatish so'rovi. */
 export const METRIC_STOP_INTENT =
@@ -108,9 +108,31 @@ export function detectMetric(text: string): MetricKey | null {
  * Chegara raqami: «1 mln», «1,5 mln», «500 ming», «1 000 000», «20 ta».
  * Soat («18:00», «soat 18 da», «18 gacha») chegaraga olinmaydi.
  */
+/** «Bir milliondan», «ikki yarim emas, besh ming» — sonning o'zi so'z bilan. */
+const SPOKEN: Record<string, number> = {
+  bir: 1,
+  ikki: 2,
+  uch: 3,
+  tort: 4,
+  besh: 5,
+  olti: 6,
+  yetti: 7,
+  sakkiz: 8,
+  toqqiz: 9,
+  on: 10,
+  yigirma: 20,
+  ottiz: 30,
+  qirq: 40,
+  ellik: 50,
+  yuz: 100,
+};
+const SPOKEN_RE =
+  /(?<!\p{L})(bir|ikki|uch|to[‘'`’]?rt|besh|olti|yetti|sakkiz|to[‘'`’]?qqiz|o[‘'`’]?n|yigirma|o[‘'`’]?ttiz|qirq|ellik|yuz)(?=\s+(?:mln|million|mlrd|ming))/giu;
+
 export function parseThreshold(text: string): number | null {
   const cleaned = text
     .toLowerCase()
+    .replace(SPOKEN_RE, (w) => String(SPOKEN[w.replace(/[‘'`’]/g, '')] ?? w))
     .replace(/\b\d{1,2}:\d{2}\b/g, ' ')
     .replace(/soat\s*\d{1,2}(\s*(da|gacha|ga))?/g, ' ')
     .replace(/\d{1,2}\s*(da|gacha)\b(?!\s*(ta|so))/g, ' ')

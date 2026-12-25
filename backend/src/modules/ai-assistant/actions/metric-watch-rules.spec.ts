@@ -97,3 +97,17 @@ describe('ko‘rsatkich kuzatuvi qoidalari', () => {
     expect(tashkentMinute(new Date('2026-11-14T20:30:00Z'))).toBe(90);
   });
 });
+
+describe('og‘zaki chegara', () => {
+  it.each([
+    ['tushum bir milliondan oshsa ayting', 1_000_000],
+    ['bugungi tushum 2 milliondan oshganda xabar ber', 2_000_000],
+    ['tushum o‘n millionga yetsa aytgin', 10_000_000],
+  ])('%s', (said, threshold) =>
+    expect(parseMetricWatch(said)).toMatchObject({
+      metric: 'revenue',
+      direction: 'above',
+      threshold,
+    }),
+  );
+});
