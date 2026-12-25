@@ -107,6 +107,10 @@ export class AssistantContactService {
     refs: string[],
     user: AuthUser,
     locale = 'uz-latn',
+    /** Oldingi javob matni — «telefonini ber» kim haqida ekani. */
+    lastAnswer = '',
+    /** Undan oldingi javob: oxirgisida ism yo'q yoki model uni xato yozgan. */
+    earlier = '',
   ): Promise<ContactAnswer | null> {
     if (!user.companyId) return null;
     const debtOf = locale.startsWith('uz') ? parseDebtAsk(message) : null;
@@ -134,7 +138,8 @@ export class AssistantContactService {
     // Haydovchi va joyida yuvuvchi — faqat o'ziga tayinlangan buyurtmalarniki.
     if (FIELD_WRITERS.includes(user.role)) return this.own(ask, refs, user);
     if (!SEES_PHONES.includes(user.role)) return null;
-    if (ask.address) return this.addressAnswer(ask, refs, user.companyId);
+    if (ask.address)
+      return this.addressAnswer(ask, refs, user.companyId, lastAnswer);
     const companyId = user.companyId;
     let customers: FoundCustomer[] = [];
     if (ask.orderRef) customers = await this.ofOrder(ask.orderRef, companyId);
@@ -143,7 +148,10 @@ export class AssistantContactService {
     }
     const staff = ask.orderRef ? [] : await this.staff(ask.tokens, companyId);
     if (!customers.length && !staff.length && !ask.tokens.length) {
-      customers = await this.fromRefs(refs, companyId);
+      customers = await this.talkedAbout(lastAnswer, refs, companyId);
+      if (!customers.length) {
+        customers = await this.finder.namedIn(earlier, companyId);
+      }
     }
     if (!customers.length && !staff.length) return null;
     const lines = [
@@ -293,13 +301,23 @@ export class AssistantContactService {
   async subject(
     refs: string[],
     user: AuthUser,
+    answer = '',
+    /** «Unga ayt» — xodim ham bo'lishi mumkin. */
+    orStaff = false,
   ): Promise<{ person: string | null; order: string | null }> {
     const order = onlyOrder(refs);
     if (!user.companyId || !SEES_PHONES.includes(user.role)) {
       return { person: null, order };
     }
-    const [one] = await this.fromRefs(refs, user.companyId);
-    if (!one) return { person: null, order };
+    const [one, more] = await this.talkedAbout(answer, refs, user.companyId);
+    // Javobda bir necha mijoz — «u» kimligi noma'lum.
+    if (more) return { person: null, order };
+    if (!one) {
+      return {
+        person: orStaff ? await this.onlyStaffIn(answer, user) : null,
+        order,
+      };
+    }
     const same = await this.finder.byName(
       nameTokens(one.fullName),
       user.companyId,
@@ -310,10 +328,45 @@ export class AssistantContactService {
     };
   }
 
+  /**
+   * Suhbat kim haqida: avval javob MATNI, keyin havolalar. Havola boshqa
+   * odamniki bo'lishi mumkin: matn Gulnora haqida edi, qarzdorlar ro'yxatidan
+   * tushgan havola esa Kamolaning telefonini berdi (2026-12-25).
+   */
+  private async talkedAbout(
+    answer: string,
+    refs: string[],
+    companyId: string,
+  ): Promise<FoundCustomer[]> {
+    const named = await this.finder.namedIn(answer, companyId);
+    return named.length ? named : this.fromRefs(refs, companyId);
+  }
+
+  /** Javobda to'liq ismi bilan aytilgan bitta xodim («… — Umid Qodirov»). */
+  private async onlyStaffIn(
+    answer: string,
+    user: AuthUser,
+  ): Promise<string | null> {
+    if (!answer) return null;
+    const said = foldText(answer);
+    const rows = await this.users.find({
+      where: { companyId: user.companyId!, isActive: true },
+      select: ['id', 'fullName'],
+    });
+    const named = rows.filter(
+      (u) =>
+        u.id !== user.userId &&
+        /\s/.test(u.fullName.trim()) &&
+        said.includes(foldText(u.fullName.trim())),
+    );
+    return named.length === 1 ? named[0].fullName : null;
+  }
+
   private async addressAnswer(
     ask: PhoneAsk,
     refs: string[],
     companyId: string,
+    lastAnswer: string,
   ): Promise<ContactAnswer | null> {
     const ref = ask.orderRef ?? (ask.tokens.length ? null : onlyOrder(refs));
     if (ref) {
@@ -325,7 +378,7 @@ export class AssistantContactService {
     }
     const people = ask.tokens.length
       ? await this.finder.byName(ask.tokens, companyId)
-      : await this.fromRefs(refs, companyId);
+      : await this.talkedAbout(lastAnswer, refs, companyId);
     if (!people.length) return null;
     return {
       text: people

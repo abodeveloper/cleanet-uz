@@ -20,6 +20,18 @@ const foreign = order(6, 'Jasur Aliyev', 'Sergeli 1');
 const service = new AssistantContactService(
   {
     byName: () => Promise.resolve([{ ...foreign.customer, id: 'c6' }]),
+    namedIn: (text: string) =>
+      Promise.resolve(
+        text.includes('Gulnora Hasanova')
+          ? [
+              {
+                id: 'c8',
+                fullName: 'Gulnora Hasanova',
+                phoneNumber: '+998900000008',
+              },
+            ]
+          : [],
+      ),
   } as never,
   {
     findOne: ({ where }: { where: { orderNumber: number } }) =>
@@ -67,5 +79,36 @@ describe('manzil va telefon — modelsiz', () => {
     expect(
       await ask(UserRole.OPERATOR, 'manzili qayerda', ['№ 6', '№ 10']),
     ).toBeNull();
+  });
+});
+
+describe('«telefonini ber» — suhbatdagi odam', () => {
+  const operator = {
+    userId: 'u',
+    companyId: 'c',
+    role: UserRole.OPERATOR,
+  } as AuthUser;
+
+  it('javob matnidagi mijoz havoladagidan ustun', async () => {
+    const r = await service.answer(
+      'telefonini ber',
+      ['Jasur Aliyev'],
+      operator,
+      'uz-latn',
+      'Eng yaxshi mijoz — **Gulnora Hasanova**, unga sovg‘a bering.',
+    );
+    expect(r?.text).toContain('Gulnora Hasanova');
+    expect(r?.text).not.toContain('Jasur');
+  });
+
+  it('matnda ism bo‘lmasa — havoladagi', async () => {
+    const r = await service.answer(
+      'telefonini ber',
+      ['Jasur Aliyev'],
+      operator,
+      'uz-latn',
+      'Gilami tayyor.',
+    );
+    expect(r?.text).toContain('Jasur Aliyev');
   });
 });

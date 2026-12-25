@@ -10,6 +10,7 @@ import {
 import { withCardResults } from './actions/card-result';
 import {
   hasPronoun,
+  saysToPerson,
   withListedOrder,
   withSubject,
 } from './actions/pronoun-rules';
@@ -308,6 +309,8 @@ export class AiAssistantService {
         lastTurn?.role === 'assistant' ? (lastTurn.refs ?? []) : [],
         user,
         locale,
+        lastTurn?.role === 'assistant' ? lastTurn.text : '',
+        dto.history?.filter((t) => t.role === 'assistant').at(-2)?.text ?? '',
       )
       .catch(() => null)
       // «Yo'lga chiqdim» — AI belgilay olmaydi, tugmasi aytiladi.
@@ -1427,7 +1430,9 @@ ${dto.message.trim()}
       return dto.message;
     }
     const refs = [...(last.refs ?? []), ...(last.text.match(/№\s*\d+/g) ?? [])];
-    const subject = await this.contacts.subject(refs, user).catch(() => null);
+    const subject = await this.contacts
+      .subject(refs, user, last.text, saysToPerson(dto.message))
+      .catch(() => null);
     return (subject && withSubject(dto.message, subject)) ?? dto.message;
   }
 

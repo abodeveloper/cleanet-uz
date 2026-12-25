@@ -49,6 +49,16 @@ export class AssistantCustomerFinderService {
     return primary.length ? primary : rows;
   }
 
+  /** Matnda TO'LIQ ismi bilan aytilgan mijozlar («**Gulnora Hasanova**ning …»). */
+  async namedIn(text: string, companyId: string): Promise<FoundCustomer[]> {
+    const said = foldText(text);
+    if (!said) return [];
+    const at = (c: FoundCustomer) => said.indexOf(foldText(c.fullName.trim()));
+    return (await this.all(companyId))
+      .filter((c) => /\s/.test(c.fullName.trim()) && at(c) >= 0)
+      .sort((a, b) => at(a) - at(b));
+  }
+
   async byTail(tail: string, companyId: string): Promise<FoundCustomer[]> {
     return (await this.all(companyId)).filter(
       (c) => phoneTail(c.phoneNumber) === tail,

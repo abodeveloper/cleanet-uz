@@ -8,6 +8,10 @@ const TO_PERSON =
 const THE_ORDER =
   /^\s*(?:uni|shuni|buni|o[‘'`’ʻ]?shani|(?:shu|o[‘'`’ʻ]?sha|bu) (?:buyurtma|zakaz)ni|уни|шуни|буни|шу буюртмани)(?!\p{L})/iu;
 
+/** «Unga ayt …» — javobda ism bilan aytilgan YAGONA xodim ham bo'lishi mumkin. */
+export const saysToPerson = (message: string): boolean =>
+  TO_PERSON.test(message);
+
 export const hasPronoun = (message: string): boolean =>
   TO_PERSON.test(message) || THE_ORDER.test(message);
 
@@ -45,9 +49,10 @@ const ORDINAL_REF =
 
 /** Javobdagi ro'yxat qatorlarining buyurtma raqamlari, tartibi bilan. */
 export function listedOrders(answer: string): string[] {
-  const rows = answer
-    .split('\n')
-    .map((l) => l.trim())
+  const lines = answer.split('\n').map((l) => l.trim());
+  // Jadval bo'lsa — faqat u: ostidagi izoh qatorlari tartibni buzmasin.
+  const table = lines.filter((l) => /^\|.*№\s*\d/.test(l));
+  const rows = (table.length > 1 ? table : lines)
     .filter((l) => /^(\||[-•*]\s|\d{1,2}[.)]\s)/.test(l))
     .map((l) => [...l.matchAll(/№\s*(\d{1,8})/g)].map((m) => m[1]));
   // Sarlavha qatorida raqam yo'q — tashlanadi; boshqa hamma qatorda bittadan.
