@@ -32,4 +32,12 @@ export class PlatformAboutController {
       supportPhone: a.supportPhone,
     };
   }
+
+  // Kirish sahifasi va mijoz kabineti ham so'raydi — tokensiz, bitta bayroq.
+  @Get('snow')
+  @Public()
+  @ApiOperation({ summary: "Bayram qori bugun yog'adimi" })
+  async getSnow() {
+    return { snowing: await this.settings.isSnowing() };
+  }
 }

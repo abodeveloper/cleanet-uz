@@ -138,6 +138,45 @@
   background: radial-gradient(circle at 50% 32%, #0c5a3b 0%, #0a3d33 36%, #0b2a2b 72%, #0c2325 100%);
 }
 
+/* Bayram qori (`components/snow/SnowLayer.tsx`). Ustun joyning to'liq bo'yida, qorcha uning
+   tagida: `-100%` — tepadan chiqqan holat. Shu tufayli 64px li qatorda ham, butun sahifada
+   ham bitta harakat ishlaydi, balandlikni JS o'lchamaydi. */
+.snow-layer {
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+
+.snow-fall {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  animation: snow-fall 12s linear infinite;
+}
+
+.snow-fall > i {
+  display: block;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, -100%, 0);
+  }
+  25% {
+    transform: translate3d(var(--snow-sway), -73%, 0);
+  }
+  50% {
+    transform: translate3d(0, -46%, 0);
+  }
+  75% {
+    transform: translate3d(calc(var(--snow-sway) * -1), -19%, 0);
+  }
+  100% {
+    transform: translate3d(0, 8%, 0);
+  }
+}
+
 /* AI yordamchi roboti: bir marta qo'l silkitadi, keyin faqat ko'z yumadi. */
 .robot-arm {
   transform-origin: 134px 130px;

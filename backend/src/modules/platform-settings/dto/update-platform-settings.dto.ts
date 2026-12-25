@@ -4,6 +4,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -612,4 +613,10 @@ export class UpdatePlatformSettingsDto {
   @IsString()
   @MaxLength(32)
   platformVersion?: string;
+
+  /** Bayram qori: `{enabled, from, to}`, sanalar yilsiz `MM-DD`. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsObject()
+  snowMode?: Record<string, unknown>;
 }

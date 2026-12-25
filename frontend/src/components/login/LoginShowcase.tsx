@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { PackageOpen, Repeat, Star, TrendingDown, Wallet, type LucideIcon } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { StaffSnow } from '@/components/snow/StaffSnow';
 import { AiCore } from '@/components/common/AiCore';
 import { CarpetArt, ChatArt, FaceArt, MapArt } from './showcase-art';
 
@@ -32,7 +33,8 @@ export function LoginShowcase() {
   const [before, after] = t('login.showcase.title').split(brand);
 
   return (
-    <section className="login-showcase m-3 ml-0 hidden flex-col justify-center overflow-hidden rounded-xl px-6 py-5 lg:flex">
+    <section className="login-showcase relative isolate m-3 ml-0 hidden flex-col justify-center overflow-hidden rounded-xl px-6 py-5 lg:flex">
+      <StaffSnow place="page" />
       <div className="mx-auto flex max-h-[760px] w-full max-w-[740px] flex-1 flex-col">
         <h2 className="max-w-[17em] text-[27px] leading-[1.18] font-semibold tracking-tight text-balance xl:text-[34px]">
           {before}

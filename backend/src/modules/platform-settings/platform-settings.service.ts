@@ -5,6 +5,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PlatformSettings } from '../../entities/platform-settings.entity';
 import { CompanyAccessService } from '../../common/services/company-access.service';
+import {
+  isSnowingNow,
+  sanitizeSnowMode,
+} from '../../common/settings/snow-mode';
 import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
 import { openSecret, sealSecret } from '../../common/utils/secret-box.util';
 import { getJwtSecret } from '../../config/jwt.config';
@@ -222,6 +226,7 @@ export class PlatformSettingsService {
       aiTtsPriceInputPerM: row.aiTtsPriceInputPerM,
       // Ishlar: tanlov, amaldagi model va holat (kalit bormi).
       aiTasks: await this.aiTasksView(row),
+      snowMode: sanitizeSnowMode(row.snowMode),
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -230,6 +235,11 @@ export class PlatformSettingsService {
   async getAboutView(): Promise<PlatformAboutView> {
     const row = await this.getOrCreate();
     return this.resolveContacts(row);
+  }
+
+  /** Bayram qori bugun yog'adimi — hamma ekran uchun bitta javob. */
+  async isSnowing(): Promise<boolean> {
+    return isSnowingNow((await this.getOrCreate()).snowMode);
   }
 
   async update(dto: UpdatePlatformSettingsDto) {
@@ -552,6 +562,9 @@ export class PlatformSettingsService {
     }
     if (dto.aiTtsPriceInputPerM !== undefined) {
       row.aiTtsPriceInputPerM = dto.aiTtsPriceInputPerM ?? null;
+    }
+    if (dto.snowMode !== undefined) {
+      row.snowMode = sanitizeSnowMode(dto.snowMode);
     }
 
     await this.repo.save(row);

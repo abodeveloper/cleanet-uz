@@ -75,6 +75,7 @@ import { SubscriptionBanner } from '@/components/subscription/SubscriptionBanner
 import { SubscriptionBlockDialog } from '@/components/subscription/SubscriptionBlockDialog';
 import { useRealtimeStream } from '@/modules/notifications';
 import { sessionsApi } from '@/modules/sessions/sessions.api';
+import { StaffSnow } from '@/components/snow/StaffSnow';
 import { SidebarBrand } from '@/components/common/SidebarBrand';
 import {
   Tooltip,
@@ -728,6 +729,8 @@ export function DashboardLayout() {
         )}
       >
         <header className="safe-top sticky top-0 z-30 bg-header">
+          {/* Bayram qori faqat shu qatorda: jadval, summa va formalar ustida xalaqit berardi. */}
+          <StaffSnow place="bar" />
           <div
             className={cn(
               TOPBAR_ROW,
@@ -760,7 +763,8 @@ export function DashboardLayout() {
 
             <div className="flex-1 max-lg:hidden" />
 
-            <div className="flex shrink-0 items-center gap-1">
+            {/* O'z foni bor: qor tugmalar orasidan o'tsa, yangi belgidek ko'rinardi. */}
+            <div className="flex shrink-0 items-center gap-1 rounded-full bg-header shadow-[0_0_8px_8px_var(--color-header)]">
               <CustomerQrScanButton />
 
               <ItemScanButton />

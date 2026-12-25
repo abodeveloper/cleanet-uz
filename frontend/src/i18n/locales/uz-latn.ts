@@ -7152,6 +7152,9 @@ export const uzLatn = {
       unpaidOrders: 'To\'lanmagan buyurtmalar',
     },
   },
+  snow: {
+    toggle: "Qor",
+  },
   theme: {
     light: "Yorug'",
     dark: "Qorong'u",
@@ -14300,6 +14303,7 @@ export const uzLatn = {
       platformSms: 'SMS',
       platformClick: 'Click',
       platformMeta: 'Meta (Instagram)',
+      platformSnow: "Bayram qori",
       instagram: "Instagram",
       telephony: 'Telefoniya',
       companyClick: 'Click to‘lov',
@@ -15121,6 +15125,14 @@ export const uzLatn = {
       logsAnswerDialogHint: 'Kim so‘ragani va AI nima deb javob bergani.',
       logsAnswerSection: 'AI javobi',
       logsAnswerHidden: 'Javobda korxona ma’lumoti bor — matn ko‘rsatilmaydi',
+      snow: {
+        title: "Bayram qori",
+        description: "Har yili shu kunlarda hamma korxonada xodimlar sahifasining tepasida, kirish sahifasida va mijoz kabinetida mayda qor yog'adi.",
+        from: "Birinchi kun",
+        to: "Oxirgi kun",
+        day: "kun",
+        month: "oy",
+      },
       contactsTitle: 'Platforma aloqasi',
       contactsDescription:
         '«Platforma» sahifasida ko‘rinadigan telefon, Telegram, Instagram va boshqa aloqa ma’lumotlari.',

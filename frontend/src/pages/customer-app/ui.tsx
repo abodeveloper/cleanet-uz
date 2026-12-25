@@ -3,6 +3,7 @@ import { useLayoutEffect, useState } from 'react';
 import { ChevronRight, Loader2, X, type LucideIcon } from 'lucide-react';
 import { SceneIllustration, type SceneName } from '@/components/illustrations';
 import { logoKindFromSize } from '@/modules/customer-app';
+import { SnowLayer } from '@/components/snow/SnowLayer';
 import { cn } from '@/lib/utils';
 
 /**
@@ -188,16 +189,19 @@ export function Hero({
   children,
   className,
   image,
+  snow,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** Bayram qori — faqat bosh sahifada (`useSnowing`). */
+  snow?: boolean;
   /** Fon rasmi (korxona ishi) — brend rangi ostida ko'rinib turadi. */
   image?: string | null;
 }) {
   return (
     <div
       // Brauzerda «Orqaga» tugmasi sarlavha ustida turadi — unga joy (`--ca-hero-top`).
-      className={cn('ca-hero relative overflow-hidden px-5 pb-20 pt-[var(--ca-hero-top,1.5rem)] text-white', className)}
+      className={cn('ca-hero relative isolate overflow-hidden px-5 pb-20 pt-[var(--ca-hero-top,1.5rem)] text-white', className)}
       style={{ background: 'var(--brand)' }}
     >
       {image ? (
@@ -206,6 +210,7 @@ export function Hero({
           <span className="absolute inset-0" style={{ background: 'var(--brand)', opacity: 0.88 }} />
         </>
       ) : null}
+      {snow ? <SnowLayer place="hero" className="text-white/70 dark:text-white/70" /> : null}
       <svg
         className="pointer-events-none absolute inset-x-0 -bottom-px h-10 w-full text-(--bg)"
         viewBox="0 0 390 40"

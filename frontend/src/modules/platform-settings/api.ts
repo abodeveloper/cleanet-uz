@@ -45,6 +45,7 @@ export interface CompanyCodeTemplates {
 }
 
 import { api } from '@/api';
+import type { SnowMode } from './snow-mode';
 
 export interface PlatformSubscriptionRules {
   subscriptionTrialDays: number;
@@ -180,6 +181,8 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   contactFacebook: string | null;
   contactWebsite: string | null;
   platformVersion: string | null;
+  /** Bayram qori (hamma korxonaga bitta). */
+  snowMode: SnowMode;
   updatedAt: string;
 }
 
@@ -249,6 +252,7 @@ export interface UpdatePlatformSettingsPayload {
   contactFacebook?: string;
   contactWebsite?: string;
   platformVersion?: string;
+  snowMode?: SnowMode;
 }
 
 export interface PlatformTelegramStatus {

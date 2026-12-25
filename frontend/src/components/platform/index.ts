@@ -9,3 +9,4 @@ export { PlatformSubscriptionRulesTab } from './PlatformSubscriptionRulesTab';
 
 export { PlatformMetaTab } from './PlatformMetaTab';
 export { PlatformPlansTab } from './PlatformPlansTab';
+export { PlatformSnowTab } from './PlatformSnowTab';
