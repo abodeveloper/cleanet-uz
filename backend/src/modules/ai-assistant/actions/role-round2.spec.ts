@@ -142,6 +142,15 @@ describe('kartasiz javobda yolg‘on «bajardim» yo‘q', () => {
   ])('«%s» tegilmaydi', (text) => {
     expect(withoutPhantomCard(text, 'uz-latn')).toBe(text);
   });
+  it('bazadan olingan «ishingiz yozildi» — rost, tegilmaydi', () => {
+    const t = 'Bugun 5 ta ishingiz yozildi, haqi 60 000 so‘m.';
+    expect(withoutPhantomCard(t, 'uz-latn', true)).toBe(t);
+    expect(withoutPhantomCard(t, 'uz-latn')).not.toBe(t);
+    // Ma'lumot bo'lsa ham «eslatma qo'ydim» — yolg'on.
+    expect(withoutPhantomCard('Eslatma qo‘ydim.', 'uz-latn', true)).toMatch(
+      /hech narsa bajarilmadi/,
+    );
+  });
   it('ko‘rsatkich kuzatuvi — amal so‘rovi', () => {
     expect(isActionRequest('tushum 1 millionga yetsa ayt')).toBe(true);
     expect(isActionRequest('tushum qancha')).toBe(false);

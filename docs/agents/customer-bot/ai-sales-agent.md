@@ -284,6 +284,10 @@ operator with «write it as text», though many customers never type.
   leave «[vaqtni yozing]» where a fact is missing. Nothing is sent: the text lands in the field, a bracket left blocks
   sending. In the owner's journal the row starts with «(Operator uchun qoralama)». Rejected: sending it automatically.
 
+## A rejected answer is trimmed, a claim is kept (2026-12-25)
+- Twice rejected used to mean silence, though one sentence of four was wrong: `withoutBadSentences` drops only that one and
+  judges the rest again (journal detail «trimmed»). «Operatorga yetkazdim» (`saysPassedOn`) always really notifies.
+
 ## Notes next to the question (`dialogNote`, 2026-12-25)
 - Real-model talks: the AI re-asked a size already given («3×4, to'g'rimi?»), listed the same benefits at every price
   objection, and at 03:36 said «bugun kech bo'ldi». A short note beside the question is followed better than one more

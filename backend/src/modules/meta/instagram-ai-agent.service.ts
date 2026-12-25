@@ -18,6 +18,7 @@ import {
 } from '../../entities/customer-order-request.entity';
 import { InstagramMessage } from '../../entities/instagram-message.entity';
 import {
+  saysPassedOn,
   cleanQuestion,
   dayNamedIn,
   detectReplyLang,
@@ -399,7 +400,8 @@ export class InstagramAiAgentService {
       );
     }
     // Operator kerak — BELGI (AI suhbatni davom ettiradi).
-    if (answer.intent === 'operator') await this.handOff(fresh, 'operator');
+    if (answer.intent === 'operator' || saysPassedOn(answer.answer))
+      await this.handOff(fresh, 'operator');
     // Murojaat faqat kerak bo'lsa (Telegram bilan bir qoida — `leadNeedOf`):
     // sotuv qiziqishi, odam kerak, raqam yozdi yoki reklamadan keldi. AI o'zi
     // hal qilgan xizmat savoli («buyurtmam qayerda?», «rahmat») — murojaat

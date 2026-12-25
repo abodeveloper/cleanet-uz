@@ -30,7 +30,10 @@ import { In, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
-import { leadNeedOf } from '../customer-bot-ai/customer-bot-ai-rules';
+import {
+  saysPassedOn,
+  leadNeedOf,
+} from '../customer-bot-ai/customer-bot-ai-rules';
 import { photoChatText } from '../customer-bot-ai/customer-photo-rules';
 import { chatMediaOf, type ChatMedia } from './telegram-media-view';
 import {
@@ -608,8 +611,8 @@ export class TelegramCustomerBotService {
       requestId &&
       reply &&
       typeof reply === 'object' &&
-      reply.intent === 'order' &&
-      reply.hadOpenRequest
+      reply.hadOpenRequest &&
+      (reply.intent === 'order' || saysPassedOn(reply.html))
     ) {
       void this.chat
         .notifyOperator(companyId, requestId, reply.question)

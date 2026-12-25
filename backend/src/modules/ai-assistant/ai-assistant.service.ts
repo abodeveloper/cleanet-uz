@@ -529,7 +529,11 @@ export class AiAssistantService {
         outcome.model === 'template' ||
         isGuideOnlyQuestion(dto.message)
           ? rawAnswer
-          : withoutPhantomCard(rawAnswer, locale);
+          : withoutPhantomCard(
+              rawAnswer,
+              locale,
+              outcome.toolResults.some((r) => r.ok),
+            );
       // Matn o'zgarsa blok joyi ham siljiydi — blok oxiriga tushadi.
       const uiAt = answer === rawAnswer ? placed.uiAt : answer.length;
       // Savolning tayyor javoblari («Bilmayman», «Ertaga kun davomida»).

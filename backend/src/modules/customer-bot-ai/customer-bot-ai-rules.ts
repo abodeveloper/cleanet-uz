@@ -1546,7 +1546,7 @@ const GREETING_RE =
   /^\s*(assalom\w*|salom\w*|va\s*alaykum\w*|ассалом\w*|салом\w*|здравствуйте|привет|добрый\s+\S+)(\s+\S+)?\s*[.!]*\s*$/i;
 /** Faqat so'rovchi gap: narx, muddat, «yuvasizlarmi». */
 const JUST_ASKS_RE =
-  /\?\s*$|(?<!\p{L})(?:qancha|necha|qachon|qanday|qanaqa|narx\p{L}*|канча|қанча|неча|качон|қачон|сколько|когда|как)(?!\p{L})|\p{L}+(?:mi|misiz\p{L}*|mikan|larmi|ми|мисиз\p{L}*)\s*$|^(?:rahmat|раҳмат|рахмат|спасибо)/iu;
+  /\?\s*$|(?<!\p{L})(?:qancha|necha|nega|почему|qachon|qanday|qanaqa|narx\p{L}*|канча|қанча|неча|качон|қачон|сколько|когда|как)(?!\p{L})|\p{L}+(?:mi|misiz\p{L}*|mikan|larmi|ми|мисиз\p{L}*)\s*$|^(?:rahmat|раҳмат|рахмат|спасибо)/iu;
 /** Raqam, kun, manzil yoki holat bor — savol bo'lsa ham foydali. */
 const HAS_FACT_RE =
   /\d|(?<!\p{L})(?:bugun|ertaga|indin|ertalab|kechqurun|shanba|juma|manzil|uyda|dog|yirt|hid|бугун|эртага|манзил|сегодня|завтра|адрес|пятн)/iu;
@@ -2036,7 +2036,11 @@ export function judgeCustomerAnswer(
     return { reject: 'no_request', detail: answer.slice(0, 200) };
   }
   // Karta chiqmaydi-yu, matn «tayyorladim, tekshirib yuboring» desa — yolg'on.
-  if (!order && intent === 'order' && PREPARED_RE.test(answer)) {
+  // Kabinetda esa «Buyurtma berish» tugmasi bo'sh formani ham ochadi —
+  // «tekshirib yuboring» u yerda to'g'ri gap.
+  const promised =
+    facts.channel === 'kabinet' ? PREPARED_BY_US_RE : PREPARED_RE;
+  if (!order && intent === 'order' && promised.test(answer)) {
     return { reject: 'order_text', detail: answer.slice(0, 200) };
   }
   const priced = priceOf(raw, facts, question, customerText, priorAnswers, {
@@ -2051,12 +2055,18 @@ export function judgeCustomerAnswer(
       // Narx aytildi — keyingi qadam buyurtma: «Buyurtma berish» tugmasi va
       // murojaat (`leadNeedOf`). Ochiq so'rovi bor mijozda o'zgarmaydi.
       intent:
-        priced.options &&
-        intent === 'answer' &&
-        facts.orderingEnabled &&
+        // «Operatorga xabar berdim» deyilgan-u, xabarni hech kim yubormaydi:
+        // ochiq so'rov yo'q bo'lsa — murojaat va «Operator kerak» belgisi.
+        PASSED_ON_RE.test(answer) &&
+        facts.channel !== 'instagram' &&
         !facts.customer?.hasOpenRequest
-          ? 'order'
-          : intent,
+          ? 'operator'
+          : priced.options &&
+              intent === 'answer' &&
+              facts.orderingEnabled &&
+              !facts.customer?.hasOpenRequest
+            ? 'order'
+            : intent,
       estimate: priced.estimate,
       order,
     },
@@ -2224,8 +2234,13 @@ const OPEN_REQUEST_RESEND_RE =
 const HAS_REQUEST_RE =
   /ochiq\s+so['‘’`]?rov\w*\s+(bor|mavjud)|yangi(si|\s+so['‘’`]?rov)\w*\s+ochmay|очиқ\s+сўров[а-яёўқғҳ]*\s+бор|янгисини\s+очмай|уже\s+есть\s+(открыт[а-яё]*\s+)?заявк|нов(ую|ой)\s+(заявку\s+)?не\s+(откры|созда)/i;
 const PASSED_ON_RE =
-  /operatorga\s+(yetkazdim|yubordim)|операторга\s+(етказдим|юбордим)|передал[аи]?\s+оператору/i;
+  /operatorga\s+(?:xabar\s+)?(yetkazdim|yubordim|berdim|aytdim)|операторга\s+(?:хабар\s+)?(етказдим|юбордим|бердим)|(?:передал|сообщил)[аи]?\s+оператору/i;
 
+/** «Operatorga yetkazdim» — bu gap aytilsa, xabar HAQIQATAN ketishi shart. */
+export const saysPassedOn = (answer: string): boolean =>
+  PASSED_ON_RE.test(answer);
+
+const PREPARED_BY_US_RE = /tayyorla(dim|b\s*qo|nd)|тайёрла(дим|нд)|подготовил/i;
 const PREPARED_RE =
   /tayyorla(dim|b\s*qo|nd)|tekshirib\s*yubor|тайёрла(дим|нд)|текшириб\s*юбор|подготов|проверьте\s+и\s+отправ/i;
 
@@ -2363,6 +2378,37 @@ export function openRequestNoted(
   }[lang];
   return { answer, intent: 'order', estimate: null, order: null };
 }
+
+/**
+ * Rad etilgan javobdan faqat NOTO'G'RI gapni olib tashlash. Ikki marta rad
+ * etilsa mijoz jimlik olardi, holbuki to'rt gapning bittasi («qo'shib
+ * qo'ydim») yolg'on edi (Kabinet sinovi, 2026-12-25). Qolgani ham xuddi shu
+ * tekshiruvdan qayta o'tadi.
+ */
+export function withoutBadSentences<
+  T extends { reply: unknown } | { reject: string },
+>(answer: string, reject: string, judge: (text: string) => T): T | null {
+  const parts = answer.split(/(?<=[.!?…])\s+/).filter((p) => p.trim());
+  if (parts.length < 2) return null;
+  const kept = parts.filter((p) => {
+    const r = judge(p);
+    return !('reject' in r && r.reject === reject);
+  });
+  if (!kept.length || kept.length === parts.length) return null;
+  const text = kept.join(' ');
+  if (text.length < 15) return null;
+  const again = judge(text);
+  return 'reply' in again ? again : null;
+}
+
+/** Aynan bitta gapni olib tashlab qutqarsa bo'ladigan sabablar. */
+export const CUSTOMER_AI_SALVAGEABLE: readonly CustomerAiRejectReason[] = [
+  'claim',
+  'order_text',
+  'no_request',
+  'assurance',
+  'open_request',
+];
 
 /** Qayta yozdirishga arziydigan sabablar — hammasi model xatosi. */
 export const CUSTOMER_AI_RETRYABLE: readonly CustomerAiRejectReason[] = [

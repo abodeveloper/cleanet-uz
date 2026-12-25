@@ -11,12 +11,18 @@ const PHANTOM = new RegExp(
     `(karta|taklif)(si|ngiz|i)?\\s+(tayyor|chiqdi|chiqardim|tayyorladim)`,
     `«?bajarish»?[^.!?\\n]{0,25}\\s(bosing|bossangiz)`,
     `(eslatma|kuzatuv|xabar|vaqt|qo${A}ng${A}iroq|haydovchi|buyurtma|izoh|muddat)\\S*[^.!?\\n]*\\s(qo${A}ydim|yubordim|o${A}zgartirdim|belgiladim|biriktirdim|rejalashtirdim|ochdim|yozib qo${A}ydim|ko${A}chirdim)(?!\\p{L})`,
-    // «Yo'lga chiqqaningiz belgilandi» — AI hech narsa belgilamaydi.
-    `\\p{L}+(ingiz|gizni?|ganingiz)\\s+(\\S+\\s+){0,3}(belgilandi|yozildi|qayd etildi|saqlandi|yuborildi|o${A}zgartirildi|qo${A}yildi)(?!\\p{L})`,
     '(нажмите|нажми)[^.!?\\n]*(выполнить|карточк|кнопк[уи] ниже)|карточка (готова|ниже)|(напоминание|сообщение|наблюдение)[^.!?\\n]*(поставил|отправил|создал)(?!\\p{L})',
     'пастдаги[^.!?\\n]*(карта|бажариш)[^.!?\\n]*босинг|карта(си)?\\s+(тайёр|чиқди)',
     "(press|click|tap)[^.!?\\n]*(do it|card below|button below)|card is ready|i(\\u2019|')?ve (set|sent|scheduled|assigned)",
   ].join('|'),
+  'iu',
+);
+/**
+ * «Yo'lga chiqqaningiz belgilandi» — AI hech narsa belgilamaydi. Faqat BAZADAN
+ * ma'lumot olinmagan javobda: «bugun 5 ta ishingiz yozildi» — rost ma'lumot.
+ */
+const PASSIVE = new RegExp(
+  `\\p{L}+(ingiz|gizni?|ganingiz)\\s+(\\S+\\s+){0,3}(belgilandi|yozildi|qayd etildi|saqlandi|yuborildi|o${A}zgartirildi|qo${A}yildi)(?!\\p{L})`,
   'iu',
 );
 const CONDITIONAL =
@@ -29,7 +35,12 @@ const NOTE = {
   en: 'No card appeared, so nothing has been done yet. Write the command as one clear sentence, for example: “make № 12 urgent”.',
 };
 
-export function withoutPhantomCard(answer: string, locale: string): string {
+export function withoutPhantomCard(
+  answer: string,
+  locale: string,
+  /** Javob bazadagi ma'lumotga tayangan. */
+  fromData = false,
+): string {
   let hit = false;
   const lines = answer.split('\n').map((line) => {
     const head = /^\s*(?:[-*•]|\d+[.)])\s+/.exec(line)?.[0] ?? '';
@@ -37,7 +48,9 @@ export function withoutPhantomCard(answer: string, locale: string): string {
       .slice(head.length)
       .split(/(?<=[.!?])\s+/)
       .filter((s) => {
-        const bad = PHANTOM.test(s) && !CONDITIONAL.test(s);
+        const bad =
+          (PHANTOM.test(s) || (!fromData && PASSIVE.test(s))) &&
+          !CONDITIONAL.test(s);
         if (bad) hit = true;
         return !bad;
       })
