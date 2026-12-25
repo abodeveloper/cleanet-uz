@@ -1,5 +1,6 @@
 import {
   detectReplyLang,
+  cancelsOrder,
   dialogNote,
   movesOpenVisit,
   inScript,
@@ -152,6 +153,27 @@ describe('bor buyurtmaga kelish vaqtini surish', () => {
     expect(movesOpenVisit(said, `3x4 gilam\n${said}`, facts)).toBe(false);
     expect(
       movesOpenVisit(said, said, { customer: { openOrders: [] } } as never),
+    ).toBe(false);
+  });
+});
+
+describe('buyurtmasini bekor qilmoqchi', () => {
+  const facts = {
+    customer: { hasOpenRequest: false, openOrders: [{ orderNumber: 9 }] },
+  } as never;
+  it.each(['unda bekor qilaman', 'buyurtmani bekor qiling', 'отмените заказ'])(
+    'operatorga: %s',
+    (said) => {
+      expect(cancelsOrder(said, facts)).toBe(true);
+      expect(dialogNote(said, [], facts)).toMatch(/tugma YO'Q/);
+    },
+  );
+  it('inkor va ochiq so‘rov — odatdagi yo‘l', () => {
+    expect(cancelsOrder('bekor qilmang, fikrimdan qaytdim', facts)).toBe(false);
+    expect(
+      cancelsOrder('bekor qilaman', {
+        customer: { hasOpenRequest: true, openOrders: [{ orderNumber: 9 }] },
+      } as never),
     ).toBe(false);
   });
 });
