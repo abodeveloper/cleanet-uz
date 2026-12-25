@@ -14301,6 +14301,7 @@ export const uzCyrl: TranslationSchema = {
       unresolvedDescription:
         'Мижоз тўловни бошлаган, лекин тасдиқ етмаган. Аввал Clickдан текширинг; керак бўлса қўлда тасдиқланг ёки ёпинг.',
       unresolvedEmpty: 'Ҳозирча бундай тўлов йўқ — ҳаммаси жойида.',
+      unresolvedLoadError: 'Рўйхат очилмади. Якунланмаган тўлов бор-йўқлиги ҳозирча номаълум.',
       reconcileAuto: 'Clickдан сўраш',
       reconcileConfirm: 'Тўланган деб ёзиш',
       reconcileReject: 'Ёпиш',
