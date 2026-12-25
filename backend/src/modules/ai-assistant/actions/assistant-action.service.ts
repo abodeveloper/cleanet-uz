@@ -47,6 +47,7 @@ import {
   ACTION_TOKEN_TTL_SEC,
   ASSISTANT_ACTION_ROLES,
   ASSIGN_DRIVER_INTENT,
+  RELEASE_DRIVER_INTENT,
   URGENT_INTENT,
   WATCH_INTENT,
   clampWatchMinutes,
@@ -272,6 +273,28 @@ const ASSISTANT_MANAGER_GATE: Partial<
 
 /** Qo'ng'iroq so'rovidagi buyruq so'zlari — ism emas. */
 const CALL_WORDS = /^(qongiroq|rejalashtir|belgila|qil|запланируй|звон)/;
+
+/** Gapdagi so'z eslatma matnida bo'lsa — faqat o'shalar; bo'lmasa hammasi. */
+function remindersNamed<T extends { text: string }>(
+  lower: string,
+  open: T[],
+): T[] {
+  const words = foldText(lower)
+    .split(/[^a-z0-9]+/)
+    .map((w) => w.replace(/(ning|ni|ga|dan|si|ini)$/, ''))
+    .filter(
+      (w) =>
+        w.length >= 4 &&
+        !/^(eslatma|kuzat|ochir|bekor|toxtat|olib|tashla|hamma|barcha|ertaga|bugun)/.test(
+          w,
+        ),
+    );
+  const named = open.filter((r) => {
+    const text = foldText(r.text);
+    return words.some((w) => text.includes(w));
+  });
+  return named.length ? named : open;
+}
 
 /** `OrderSupportService.resolveOrdersFulfillmentFilter` bilan bir qoida. */
 function roleSeesOrder(role: UserRole, mode: OrderFulfillmentMode): boolean {
@@ -750,6 +773,13 @@ ${message.trim()}
         target: w.target,
         minutes: w.requested ?? w.minutes,
       });
+    }
+    if (
+      ref &&
+      matchesAny(RELEASE_DRIVER_INTENT, message) &&
+      ASSISTANT_ACTION_ROLES.assign_driver.includes(user.role)
+    ) {
+      return this.proposeRelease(Number(ref), message, user);
     }
     if (ref && matchesAny(ASSIGN_DRIVER_INTENT, message)) {
       const order = await this.orderRepo.findOne({
@@ -1490,6 +1520,64 @@ ${message.trim()}
    * buyurtma raqami — o'sha buyurtma kuzatuvi va unga bog'liq eslatma;
    * «eslatma» — faqat eslatmalar; «kuzatuv» — faqat kuzatuvlar.
    */
+  /** Haydovchini (joyida yuvuvchini) olib tashlash — buyurtma navbatga qaytadi. */
+  private async proposeRelease(
+    orderNumber: number,
+    message: string,
+    user: AuthUser,
+  ): Promise<ProposeOutcome> {
+    const none = (reason: string): ProposeOutcome => ({
+      proposals: [],
+      rejected: [reason],
+    });
+    const order = await this.orderRepo.findOne({
+      where: { orderNumber, companyId: user.companyId! },
+      select: [
+        'id',
+        'orderNumber',
+        'status',
+        'fulfillmentMode',
+        'driverId',
+        'deliveryDriverId',
+        'onSiteWasherId',
+        'pickupMode',
+        'deliveryMode',
+      ],
+    });
+    if (!order) return none(`№ ${orderNumber} buyurtma topilmadi`);
+    const leg = legOf(order, legWord(message));
+    if (typeof leg !== 'string') {
+      return none(`№ ${orderNumber}: ${leg.reason}`);
+    }
+    const holderId = {
+      pickup: order.driverId,
+      delivery: order.deliveryDriverId,
+      visit: order.onSiteWasherId,
+    }[leg];
+    if (!holderId) {
+      return none(
+        `№ ${orderNumber} ${LEG_UZ[leg]}iga hech kim biriktirilmagan`,
+      );
+    }
+    const holder = await this.userRepo.findOne({
+      where: { id: holderId, companyId: user.companyId! },
+      select: ['id', 'fullName'],
+    });
+    return {
+      proposals: [
+        await this.sign(user, 'assign_driver', {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          driverId: holderId,
+          driverName: holder?.fullName ?? 'xodim',
+          leg,
+          release: true,
+        }),
+      ],
+      rejected: [],
+    };
+  }
+
   private async proposeStop(
     lower: string,
     orderRef: string | null,
@@ -1502,13 +1590,18 @@ ${message.trim()}
       this.watches.listOpen(user),
     ]);
     const metric = detectMetric(lower);
-    const saysReminder = /eslatma|напомин|remind/.test(lower);
+    // «Hisobotni to'xtat» — faqat o'zi keladigan hisobotlar.
+    const saysReport = /hisobot|отч[её]т/.test(lower) && !/eslatma/.test(lower);
+    const saysReminder = saysReport || /eslatma|напомин|remind/.test(lower);
     const saysWatch = /kuzat|ogohlantir|наблюд|отслеж|watch|alert/.test(lower);
     const orderNum =
       orderRef && /^\d+$/.test(orderRef) ? Number(orderRef) : null;
 
     let watches = metricOpen;
-    let reminders = reminderOpen;
+    // «Sardor eslatmasini o'chir» — matni mos kelgani bo'lsa, faqat o'sha.
+    let reminders = saysReport
+      ? reminderOpen.filter((r) => r.report)
+      : remindersNamed(lower, reminderOpen);
     let orderWatches = orderOpen;
     if (orderNum) {
       watches = [];
@@ -1532,13 +1625,15 @@ ${message.trim()}
         rejected: [
           orderNum
             ? `№ ${orderNum} bo‘yicha ochiq kuzatuvingiz yo‘q`
-            : !anyOpen
-              ? 'Sizda ochiq eslatma ham, kuzatuv ham yo‘q'
-              : saysReminder && !saysWatch
-                ? 'Sizda ochiq ESLATMA yo‘q — o‘chiradigan narsa yo‘q, karta chiqmadi (kuzatuvlaringiz bor, ular so‘ralmagani uchun tegilmadi)'
-                : metric
-                  ? 'Bu ko‘rsatkich bo‘yicha ochiq kuzatuvingiz yo‘q — karta chiqmadi'
-                  : 'Sizda ochiq KUZATUV yo‘q — karta chiqmadi (eslatmalaringiz bor, ular so‘ralmagani uchun tegilmadi)',
+            : saysReport
+              ? 'Sizda o‘zi keladigan hisobot yo‘q — to‘xtatadigan narsa yo‘q'
+              : !anyOpen
+                ? 'Sizda ochiq eslatma ham, kuzatuv ham yo‘q'
+                : saysReminder && !saysWatch
+                  ? 'Sizda ochiq ESLATMA yo‘q — o‘chiradigan narsa yo‘q, karta chiqmadi (kuzatuvlaringiz bor, ular so‘ralmagani uchun tegilmadi)'
+                  : metric
+                    ? 'Bu ko‘rsatkich bo‘yicha ochiq kuzatuvingiz yo‘q — karta chiqmadi'
+                    : 'Sizda ochiq KUZATUV yo‘q — karta chiqmadi (eslatmalaringiz bor, ular so‘ralmagani uchun tegilmadi)',
         ],
       };
     }
@@ -2140,6 +2235,7 @@ ${message.trim()}
         type: 'assign_driver',
         orderNumber: params.orderNumber,
         driverName: params.driverName,
+        ...(params.release ? { released: true as const } : {}),
       };
     }
 

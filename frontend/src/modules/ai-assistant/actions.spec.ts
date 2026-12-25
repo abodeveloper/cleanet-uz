@@ -47,6 +47,11 @@ describe('AI yordamchi tasdiq kartasi', () => {
           params: { ...order, customerName: 'Ali', leg, window, before: leg === 'visit' ? null : window },
         },
         { ...base, type: 'assign_driver', params: { ...order, driverId: 'd', driverName: 'B', leg } },
+        {
+          ...base,
+          type: 'assign_driver',
+          params: { ...order, driverId: 'd', driverName: 'B', leg, release: true },
+        },
       ]),
       ...(['sick', 'leave', 'unexcused'] as const).map((kind) => ({
         ...base,

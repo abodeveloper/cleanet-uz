@@ -25,6 +25,7 @@ import {
   actionsForRole,
   resolveCallTime,
   resolveReminderTime,
+  RELEASE_DRIVER_INTENT,
 } from './assistant-actions';
 
 const ORDER_ID = '11111111-1111-1111-1111-111111111111';
@@ -1342,5 +1343,30 @@ describe('amal so‘rovidan modelsiz qoralama', () => {
       text: '#15 ni olib keling',
     });
     expect(parseStaffMessage('Bekzod qayerda?')).toBeNull();
+  });
+});
+
+describe('haydovchini olib tashlash va hisobotni to‘xtatish', () => {
+  it.each([
+    '№ 16 dan haydovchini olib tashla',
+    '№ 16 dan Bekzodni olib tashla',
+    'haydovchini № 16 dan olib tashla',
+    'сними водителя с заказа 16',
+  ])('olib tashlash: %s', (said) => {
+    expect(RELEASE_DRIVER_INTENT.test(said)).toBe(true);
+    expect(isActionRequest(said)).toBe(true);
+  });
+  it.each([
+    '№ 12 ni shoshilinchdan olib tashla',
+    '№ 12 dan izohini olib tashla',
+    '№ 12 dan chegirmani olib tashla',
+    '№ 16 ga Bekzodni biriktir',
+    'haydovchi gilamni olib ketdimi',
+  ])('boshqa gap: %s', (said) =>
+    expect(RELEASE_DRIVER_INTENT.test(said)).toBe(false),
+  );
+  it('«hisobotni to‘xtat» — amal, «hisobot ber» — emas', () => {
+    expect(isActionRequest('hisobotni to‘xtat')).toBe(true);
+    expect(isActionRequest('bu oy hisobotini ko‘rsat')).toBe(false);
   });
 });

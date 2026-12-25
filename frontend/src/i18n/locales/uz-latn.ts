@@ -18899,6 +18899,12 @@ export const uzLatn = {
         done: '№ {{n}} shoshilinch qilindi',
       },
       assignDriver: {
+        release_pickup: 'Olib kelishdan: {{name}}',
+        release_delivery: 'Yetkazishdan: {{name}}',
+        release_visit: 'Joyida yuvishdan: {{name}}',
+        releaseTitle: '№ {{n}} buyurtmadan xodimni olib tashlash',
+        releaseNote: 'Buyurtma navbatga qaytadi, hech kimga biriktirilmagan bo‘ladi',
+        released: '№ {{n}}: {{name}} olib tashlandi, buyurtma navbatda',
         title: '№ {{n}} buyurtmaga xodim biriktirish',
         pickup: 'Olib kelishga: {{name}}',
         delivery: 'Yetkazishga: {{name}}',
