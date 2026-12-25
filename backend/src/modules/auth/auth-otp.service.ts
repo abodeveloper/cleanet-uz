@@ -9,7 +9,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { IsNull, MoreThan, Repository } from 'typeorm';
+import { randomInt } from 'crypto';
+import { IsNull, LessThan, MoreThan, Repository } from 'typeorm';
 import {
   AuthOtpCode,
   AuthOtpPurpose,
@@ -31,10 +32,11 @@ const OTP_MAX_ATTEMPTS = 5;
 const OTP_REQUEST_COOLDOWN_MS = 60_000;
 const OTP_DIGITS = 4;
 /**
- * SMS pullik va endpoint ochiq: bitta raqamga sutkada ko'pi bilan shuncha
- * kod SMS bilan ketadi (60 s kutish yolg'iz o'zi kuniga ~1 440 SMS beradi).
+ * Bitta raqamga sutkada ko'pi bilan shuncha kod — QAYSI KANALDAN bo'lmasin.
+ * Ilgari chegara faqat SMS'da (pullik) edi: Telegram ulangan hisobga 60 s da
+ * bitta yangi kod so'rab, 4 xonali kodni kunlab taxmin qilish mumkin edi.
  */
-const OTP_SMS_DAILY_MAX = 5;
+const OTP_DAILY_MAX = 5;
 
 @Injectable()
 export class AuthOtpService {
@@ -102,20 +104,18 @@ export class AuthOtpService {
     // Kanal: Telegram ulangan bo'lsa — Telegram (bepul), aks holda SMS
     // (platforma Eskiz hisobi). Ikkalasi ham yo'q — aniq sabab bilan rad.
     const channel = await this.pickResetChannel(user);
-    if (channel === 'sms') {
-      const today = await this.otpRepo.count({
-        where: {
-          phone,
-          purpose: AuthOtpPurpose.LOGIN_RESET,
-          createdAt: MoreThan(new Date(Date.now() - 24 * 3_600_000)),
-        },
-      });
-      if (today >= OTP_SMS_DAILY_MAX) {
-        throw new HttpException(
-          'Bugun SMS orqali kod so‘rash chegarasi tugadi. Ertaga urinib ko‘ring yoki rahbaringizdan yangi parol so‘rang.',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
+    const today = await this.otpRepo.count({
+      where: {
+        phone,
+        purpose: AuthOtpPurpose.LOGIN_RESET,
+        createdAt: MoreThan(new Date(Date.now() - 24 * 3_600_000)),
+      },
+    });
+    if (today >= OTP_DAILY_MAX) {
+      throw new HttpException(
+        'Bugun kod so‘rash chegarasi tugadi. Ertaga urinib ko‘ring yoki rahbaringizdan yangi parol so‘rang.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
     // Yangi kod chiqishi bilan eski ochiq kodlar o‘chadi — ekrandagi ikki
@@ -129,9 +129,8 @@ export class AuthOtpService {
       { consumedAt: new Date() },
     );
 
-    const min = 10 ** (OTP_DIGITS - 1);
-    const max = 10 ** OTP_DIGITS;
-    const code = String(Math.floor(min + Math.random() * (max - min)));
+    // `Math.random` emas: uning keyingi qiymatini oldindan hisoblash mumkin.
+    const code = String(randomInt(10 ** (OTP_DIGITS - 1), 10 ** OTP_DIGITS));
     const entity = this.otpRepo.create({
       phone,
       companyId: user.companyId,
@@ -259,10 +258,16 @@ export class AuthOtpService {
       throw new UnauthorizedException('Foydalanuvchi topilmadi');
     }
 
+    // Kod paroldan OLDIN, atomar yopiladi: bitta kod ikki marta ishlamasin.
+    const taken = await this.otpRepo.update(
+      { id: otp.id, consumedAt: IsNull() },
+      { consumedAt: new Date() },
+    );
+    if (!taken.affected) {
+      throw new UnauthorizedException('Kod topilmadi yoki muddati o‘tgan');
+    }
     user.passwordHash = await bcrypt.hash(newPassword, 10);
     await this.userRepo.save(user);
-    otp.consumedAt = new Date();
-    await this.otpRepo.save(otp);
     // Parol tiklanadi — demak eski parolga ishonch yo'q: hamma qurilma
     // chiqadi (tiklayotgan odam hali tizimga kirmagan, joriy qurilma yo'q).
     const revokedSessions = await this.sessions.revokeAll(
@@ -340,7 +345,17 @@ export class AuthOtpService {
     if (!otp) {
       throw new UnauthorizedException('Kod topilmadi yoki muddati o‘tgan');
     }
-    if (otp.attempts >= OTP_MAX_ATTEMPTS) {
+    // Urinish solishtirishdan OLDIN, bazada atomar sanaladi: «o'qi, tekshir,
+    // saqla» bo'lganda bir vaqtdagi so'rovlar 5 ta chegarani aylanib o'tardi.
+    const bumped = await this.otpRepo.update(
+      {
+        id: otp.id,
+        consumedAt: IsNull(),
+        attempts: LessThan(OTP_MAX_ATTEMPTS),
+      },
+      { attempts: () => 'attempts + 1' },
+    );
+    if (!bumped.affected) {
       throw new HttpException(
         'Urinishlar soni tugadi. Yangi kod so‘rang.',
         HttpStatus.TOO_MANY_REQUESTS,
@@ -349,10 +364,14 @@ export class AuthOtpService {
 
     const hash = TelegramLinkService.hashCode(code.trim());
     if (hash !== otp.codeHash) {
-      otp.attempts += 1;
-      await this.otpRepo.save(otp);
       throw new UnauthorizedException('Kod noto‘g‘ri');
     }
+    // To'g'ri kod urinish emas: u ikki marta yuboriladi (tekshirish, keyin
+    // yangi parol) — aks holda 5-urinishda topgan odam parol qo'ya olmasdi.
+    await this.otpRepo.update(
+      { id: otp.id },
+      { attempts: () => 'attempts - 1' },
+    );
 
     return otp;
   }

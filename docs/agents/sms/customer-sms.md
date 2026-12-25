@@ -17,8 +17,8 @@ company SMS balance: [promo-and-balance](promo-and-balance.md). Browser login co
   `modules/sms/EskizSmsService`.
 - **Staff password reset** (`AuthOtpService`): Telegram if linked (free), otherwise SMS
   `passwordResetSmsText`; an unsent code is deleted (re-ask with no 60 s wait). The response carries
-  `channel`. A password code by SMS: at most 5 a day to one number (`OTP_SMS_DAILY_MAX` — the endpoint is
-  open and SMS is paid). (Auth side: see the auth docs.)
+  `channel`. At most `OTP_DAILY_MAX` codes a day to one number on every channel
+  (why: `docs/agents/auth.md`, «Guessing a password or a reset code»).
 
 ## A customer SMS is a FIXED template only (`sms/customer-sms.ts`)
 - Eskiz moderates every text, so the router's free text does NOT go by SMS; an SMS outbound with no

@@ -137,6 +137,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       );
     }
 
+    // Tokendagi rol bazadagidan farq qilsa token eskirgan. Odatda sessiya rol
+    // o'zgarganda yopiladi (`UsersService.update`); bu — boshqa yo'l uchun
+    // zaxira. Rolni jim almashtirish rad etildi: ekran eski menyuda qolardi.
+    if (user.role !== payload.role) {
+      this.sessions.forget(key);
+      throw new UnauthorizedException(
+        "Lavozimingiz o'zgargan — qaytadan kiring",
+      );
+    }
+
     // Yuz orqali kirish yoqilgan korxonada faqat yuz bilan olingan token
     // o'tadi: yoqilishi bilan parol bilan ochilgan HAMMA sessiya yopiladi,
     // aks holda allaqachon ichkarida bo'lgan begona odam 7 kun qolaverardi.

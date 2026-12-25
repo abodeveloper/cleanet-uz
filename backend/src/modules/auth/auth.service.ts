@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -26,6 +28,7 @@ import { SecurityAuditService } from '../../common/services/security-audit.servi
 import { SecurityAlertService } from '../../common/services/security-alert.service';
 import { UserPresenceService } from '../../common/services/user-presence.service';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
+import { LoginAttempts } from './login-attempts';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -42,6 +45,8 @@ export interface CurrentSession {
 
 @Injectable()
 export class AuthService {
+  private readonly attempts = new LoginAttempts();
+
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
@@ -124,10 +129,27 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, meta: ClientRequestMeta) {
+    const allowed = this.attempts.take(dto.phone);
     const user = await this.userRepo.findOne({
       where: { phone: dto.phone },
       relations: ['company'],
     });
+
+    // Chegara tugasa ham egasi odatdagi joyidan kira oladi — aks holda begona
+    // odam ataylab xato terib, xodimni ishdan to'xtatib qo'yardi. Yo'q raqamga
+    // ham javob bir xil: raqam tizimda borligi bilinmasin.
+    if (
+      !allowed &&
+      !(
+        user &&
+        (await this.securityAudit.hasRecentLoginFrom(user.id, meta.ipAddress))
+      )
+    ) {
+      throw new HttpException(
+        "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin qayta urinib ko'ring.",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
 
     if (!user) {
       await this.securityAudit.record({
@@ -179,6 +201,8 @@ export class AuthService {
       });
       throw new UnauthorizedException("Telefon yoki parol noto'g'ri");
     }
+
+    if (allowed) this.attempts.giveBack(dto.phone);
 
     const subscription = await this.assertCompanyOpen(user, meta);
 

@@ -716,6 +716,14 @@ export class UsersService {
         SessionRevokeReason.ADMIN_PASSWORD_RESET,
         { actorId: actor.userId },
       );
+    } else if (before.role !== saved.role) {
+      // Ruxsatlar tokendagi rol bo'yicha beriladi: ilgari menejerlikdan
+      // olingan xodim eski token bilan yana 7 kungacha menejer bo'lib qolardi.
+      revokedSessions = await this.sessions.revokeAll(
+        saved.id,
+        SessionRevokeReason.ROLE_CHANGED,
+        { actorId: actor.userId },
+      );
     }
 
     if (passwordReset) {

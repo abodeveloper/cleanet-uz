@@ -54,6 +54,12 @@ describe('Qurilma sessiyalari — parol o‘zgarsa boshqalar chiqadi', () => {
     );
   });
 
+  it('lavozim o‘zgarganda ham yopiladi, eski rolli token rad etiladi', () => {
+    // Ruxsat tokendagi rol bo'yicha — eski token 7 kun eski ruxsat berardi.
+    expect(src('users/users.service.ts')).toContain('SessionRevokeReason.ROLE_CHANGED');
+    expect(src('auth/jwt.strategy.ts')).toContain('user.role !== payload.role');
+  });
+
   it('o‘zi o‘zgartirganda joriy qurilma qoladi', () => {
     const auth = src('auth/auth.service.ts');
     const change = auth.slice(auth.indexOf('async changePassword('));

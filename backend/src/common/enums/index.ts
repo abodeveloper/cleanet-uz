@@ -1216,6 +1216,8 @@ export enum SessionRevokeReason {
   ADMIN_PASSWORD_RESET = 'admin_password_reset',
   /** Hisob bloklandi yoki xodim ishdan bo'shatildi. */
   DEACTIVATED = 'deactivated',
+  /** Lavozimi o'zgardi — eski ruxsatli token ishlamasin. */
+  ROLE_CHANGED = 'role_changed',
 }
 
 /**
