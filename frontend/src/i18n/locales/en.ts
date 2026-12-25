@@ -8343,7 +8343,7 @@ export const en: TranslationSchema = {
     },
     openOrder: {
       title: 'This customer has an unfinished order',
-      number: 'No. {{number}}',
+      number: 'No. {{number}}',
       items: 'items: {{count}}',
     },
     title: 'New order',

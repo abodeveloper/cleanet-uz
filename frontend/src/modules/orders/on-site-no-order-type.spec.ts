@@ -28,8 +28,8 @@ describe('qabul formasi — joyida yuvishda tur, shoshilinch va muddat yo‘q', 
     // Rejim keyin so'ralsa, undan oldingi savollar (tur, muddat) allaqachon
     // ekranda turgan bo'ladi va joyida yuvishni tanlagan operator ularni
     // «bekor qilingan» deb tushunmaydi.
-    const modeAt = page.indexOf('createOrder.fields.fulfillmentMode');
-    const typeAt = page.indexOf('createOrder.fields.orderType');
+    const modeAt = page.indexOf('aria-label={t("createOrder.fields.fulfillmentMode")}');
+    const typeAt = page.indexOf('aria-label={t("createOrder.fields.orderType")}');
     expect(modeAt).toBeGreaterThan(-1);
     expect(typeAt).toBeGreaterThan(-1);
     expect(modeAt).toBeLessThan(typeAt);

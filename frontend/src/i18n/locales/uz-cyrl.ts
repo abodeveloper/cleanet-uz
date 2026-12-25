@@ -8369,7 +8369,7 @@ export const uzCyrl: TranslationSchema = {
     },
     openOrder: {
       title: 'Бу мижознинг тугалланмаган буюртмаси бор',
-      number: '№ {{number}}',
+      number: '№ {{number}}',
       items: '{{count}} та буюм',
     },
     title: 'Янги буюртма',

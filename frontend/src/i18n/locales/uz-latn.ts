@@ -8377,7 +8377,7 @@ export const uzLatn = {
     },
     openOrder: {
       title: 'Bu mijozning tugallanmagan buyurtmasi bor',
-      number: '№ {{number}}',
+      number: '№ {{number}}',
       items: '{{count}} ta buyum',
     },
     title: 'Yangi buyurtma',

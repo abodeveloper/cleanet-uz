@@ -8346,7 +8346,7 @@ export const ru: TranslationSchema = {
     },
     openOrder: {
       title: 'У этого клиента есть незавершённый заказ',
-      number: '№ {{number}}',
+      number: '№ {{number}}',
       items: 'вещей: {{count}}',
     },
     title: 'Новый заказ',

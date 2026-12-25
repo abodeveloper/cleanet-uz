@@ -30,9 +30,9 @@ export function ExpectedItemsPicker({
 
   return (
     <div className="@container">
-      <div className="grid grid-cols-3 gap-2 @xl:grid-cols-5 @xl:gap-2.5">
+      <div className="grid grid-cols-3 gap-2 @lg:grid-cols-4 @xl:grid-cols-5 @lg:gap-2.5">
         {value.length && value.length < all.length ? (
-          <p className="col-span-3 mt-1 text-sm font-medium @xl:hidden">{t('createOrder.said.addMore')}</p>
+          <p className="col-span-3 mt-1 text-sm font-medium @lg:hidden">{t('createOrder.said.addMore')}</p>
         ) : null}
         {all.map((tile) => {
           const count = value.find((v) => norm(v.name) === norm(tile.name))?.count ?? 0;
@@ -45,11 +45,11 @@ export function ExpectedItemsPicker({
                 type="button"
                 onClick={() => set(1)}
                 aria-label={t('createOrder.said.addOne', { name: tile.name })}
-                className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-border px-1.5 py-2.5 text-center transition-colors hover:bg-muted/50 @xl:gap-2"
+                className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-border px-1.5 py-2.5 text-center transition-colors hover:bg-muted/50 @lg:gap-2"
               >
                 {art}
-                <span className="w-full text-[13px] font-medium leading-tight @xl:text-sm">{tile.name}</span>
-                <span className="mt-auto hidden h-8 items-center gap-1 text-sm font-medium text-muted-foreground @xl:flex" aria-hidden>
+                <span className="w-full text-[13px] font-medium leading-tight @lg:text-sm">{tile.name}</span>
+                <span className="mt-auto hidden h-8 items-center gap-1 text-sm font-medium text-muted-foreground @lg:flex" aria-hidden>
                   <Plus className="size-3.5" />
                   {t('createOrder.said.add')}
                 </span>
@@ -61,17 +61,17 @@ export function ExpectedItemsPicker({
               key={norm(tile.name)}
               className={cn(
                 'order-first col-span-3 flex min-w-0 items-center gap-3 rounded-lg border border-primary bg-primary/5 px-2.5 py-2 ring-1 ring-primary',
-                '@xl:order-none @xl:col-span-1 @xl:flex-col @xl:gap-2 @xl:px-1.5 @xl:py-2.5 @xl:text-center',
+                '@lg:order-none @lg:col-span-1 @lg:flex-col @lg:gap-2 @lg:px-1.5 @lg:py-2.5 @lg:text-center',
               )}
             >
               {art}
-              <span className="min-w-0 flex-1 text-sm font-medium leading-tight @xl:flex-none">{tile.name}</span>
-              <span className="flex shrink-0 items-center @xl:mt-auto">
+              <span className="min-w-0 flex-1 text-sm font-medium leading-tight @lg:flex-none">{tile.name}</span>
+              <span className="flex shrink-0 items-center @lg:mt-auto">
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="size-10 @xl:size-8"
+                  className="size-10 @lg:size-8"
                   onClick={() => set(count - 1)}
                   aria-label={t('createOrder.said.removeOne', { name: tile.name })}
                 >
@@ -84,13 +84,13 @@ export function ExpectedItemsPicker({
                   onChange={(e) => set(Number(e.target.value.replace(/\D/g, '')) || 1)}
                   onFocus={(e) => e.target.select()}
                   aria-label={t('createOrder.said.countOf', { name: tile.name })}
-                  className="w-10 rounded bg-transparent text-center text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring/60 @xl:w-8"
+                  className="w-10 rounded bg-transparent text-center text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring/60 @lg:w-8"
                 />
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="size-10 @xl:size-8"
+                  className="size-10 @lg:size-8"
                   disabled={count >= EXPECTED_COUNT_MAX}
                   onClick={() => set(count + 1)}
                   aria-label={t('createOrder.said.addOne', { name: tile.name })}

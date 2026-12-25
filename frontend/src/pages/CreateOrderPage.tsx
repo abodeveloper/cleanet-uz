@@ -148,11 +148,12 @@ const TYPES = [
 
 /**
  * Narxlar ustuni SAHIFA ENIGA emas, joy eniga qarab chiqadi: forma murojaatdagi
- * yon panelda ham ochiladi, u yerda narxlar buyumlardan keyin turadi.
+ * yon panelda ham ochiladi, u yerda narxlar buyumlardan keyin turadi. Chegara
+ * 1280 px noutbukka (yon menyu ochiq) moslangan, yon panel esa undan tor.
  */
-const PRICE_LAYOUT = "@5xl:grid-cols-[minmax(0,1fr)_24rem] @5xl:gap-x-5 @5xl:[&>*]:col-start-1";
+const PRICE_LAYOUT = "@4xl:grid-cols-[minmax(0,1fr)_20rem] @5xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:gap-x-5 @4xl:[&>*]:col-start-1";
 const PRICE_COLUMN =
-  "@5xl:sticky @5xl:top-20 @5xl:!col-start-2 @5xl:row-span-6 @5xl:row-start-1 @5xl:max-h-[calc(100dvh-11rem)] @5xl:self-start @5xl:overflow-y-auto";
+  "@4xl:sticky @4xl:top-20 @4xl:!col-start-2 @4xl:row-span-6 @4xl:row-start-1 @4xl:max-h-[calc(100dvh-11rem)] @4xl:self-start @4xl:overflow-y-auto";
 
 function defaultFollowUpDatetime() {
   const date = new Date();
