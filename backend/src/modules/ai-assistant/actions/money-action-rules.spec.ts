@@ -123,6 +123,8 @@ describe('pul QAYSI tomonga (2026-12-25)', () => {
     'Kamola Nazarova 200 ming berdi',
     'Dilnozadan 100 ming oldim',
     'Kamola bir yarim million berdi',
+    'Jasur Aliyevdan 100 ming oldim',
+    'usta 200 ming berib ketdi',
   ])('«%s» — bizga keldi, hech qachon chiqim emas', (text) => {
     expect(moneyKindOf(text)).toBe('debt');
   });
@@ -139,6 +141,7 @@ describe('pul QAYSI tomonga (2026-12-25)', () => {
     'svetga 300 ming to‘ladik',
     'hozir 45 ming choyga ketdi',
     'usta 200 ming berdim',
+    'Umid ustaga 200 ming berdi',
     'yo‘l kira 20 ming',
   ])('«%s» — chiqim', (text) => {
     expect(moneyKindOf(text)).toBe('expense');

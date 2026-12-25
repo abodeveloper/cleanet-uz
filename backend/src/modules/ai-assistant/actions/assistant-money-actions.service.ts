@@ -220,13 +220,20 @@ export class AssistantMoneyActionsService {
           'Karta yoki o‘tkazma orqali to‘lov — kassada «Qarzni to‘lash» oynasida qabul qiling (u yerda chek tekshiriladi)',
         );
       }
+      // «Qarz» so'zisiz («Bekzod 200 ming berdi») pulni xodim yoki rahbar ham
+      // bergan bo'lishi mumkin — adash mijozning qarziga yozilmasin.
+      const implicit = !/qarz|dolg|debt/.test(foldText(cmd.command));
+      if (implicit && !orderRef && !extractUzPhone(cmd.command)) {
+        const other = await this.notFromCustomer(cmd.command, user.companyId!);
+        if (other) return none(other);
+      }
       const who = await this.debtor(cmd, orderRef, user.companyId!);
       if ('outcome' in who) return who.outcome;
       const { customer } = who;
       const debt = Number(customer.debtBalance ?? 0);
       if (!(debt > 0)) {
         return none(
-          `${customer.fullName} da yopilgan buyurtmalar qarzi yo‘q — ochiq buyurtma to‘lovini buyurtma sahifasida qabul qiling`,
+          `${customer.fullName}ning yopilgan buyurtmalar bo‘yicha qarzi yo‘q — ochiq buyurtma to‘lovini buyurtma sahifasida qabul qiling`,
         );
       }
       // «Qarzini hammasini to'ladi» — summa aytilgan: butun qarz (kartada turadi).
@@ -312,6 +319,29 @@ export class AssistantMoneyActionsService {
             user,
           ),
     );
+  }
+
+  /** Pulni mijoz emas, xodim yoki rahbar bergan bo'lsa — qayerda qabul qilinadi. */
+  private async notFromCustomer(
+    command: string,
+    companyId: string,
+  ): Promise<string | null> {
+    if (/(?<![a-z])(xojayin|rahbar|direktor|boshliq)/.test(foldText(command))) {
+      return 'Rahbar korxonaga kiritgan pul «Rahbar hisobi» sahifasidagi «Pul kiritish» orqali yoziladi';
+    }
+    const tokens = nameTokens(command);
+    if (!tokens.length) return null;
+    const staff: { full_name: string }[] = await this.orders.manager.query(
+      `SELECT full_name FROM users WHERE company_id = $1 AND is_active = true`,
+      [companyId],
+    );
+    const one = staff.find((u) => {
+      const words = foldText(u.full_name).split(/[\s-]+/);
+      return tokens.every((t) => t.variants.some((v) => words.includes(v)));
+    });
+    return one
+      ? `${one.full_name} — xodim. Xodim topshirgan pul «To‘lov qabul qilish» sahifasida qabul qilinadi. Shu ismli mijoz bergan bo‘lsa, «qarzidan» so‘zi bilan yozing (masalan «${tokens[0].text} qarzidan 200 000 oldim»)`
+      : null;
   }
 
   private async closedWithDebt(
