@@ -15,6 +15,8 @@ import {
 } from './actions/pronoun-rules';
 import { movedReminder } from './actions/explicit-actions';
 import { parseCustomerMove } from './actions/schedule-rules';
+import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
+import { isRemindersAsk } from './actions/quick-asks';
 import { workReportAnswer } from './actions/work-report';
 import { withoutPhantomCard } from './actions/phantom-claim';
 import {
@@ -99,7 +101,10 @@ import {
 } from './tools/assistant-suggestions';
 import { suggestionsFor } from './actions/suggestion-roles';
 import { AssistantContactService } from './actions/assistant-contact.service';
-import type { AssistantToolResult } from './tools/assistant-tool.types';
+import type {
+  AssistantNavLink,
+  AssistantToolResult,
+} from './tools/assistant-tool.types';
 import { AssistantActionService } from './actions/assistant-action.service';
 import {
   isActionRequest,
@@ -296,7 +301,7 @@ export class AiAssistantService {
 
     // «Telefonini ber» — bazadan, modelsiz: chegara tugasa ham ishlaydi.
     const lastTurn = dto.history?.[dto.history.length - 1];
-    const contact = await this.contacts
+    const template = await this.contacts
       .answer(
         dto.message,
         lastTurn?.role === 'assistant' ? (lastTurn.refs ?? []) : [],
@@ -315,6 +320,8 @@ export class AiAssistantService {
             resolveAvailablePages(user.role, dto.pages),
           ),
       );
+    const contact =
+      template ?? (await this.myReminders(dto.message, locale, user));
     if (contact) {
       const logId = await this.logs.logAsk({
         user,
@@ -1376,6 +1383,28 @@ ${dto.message.trim()}
     if (name.endsWith('.mp3')) return 'audio/mpeg';
     if (name.endsWith('.wav')) return 'audio/wav';
     return null;
+  }
+
+  /** «Eslatmalarimni ko'rsat» — ro'yxat bazadan, modelsiz. */
+  private async myReminders(
+    message: string,
+    locale: string,
+    user: AuthUser,
+  ): Promise<{ text: string; links: AssistantNavLink[] } | null> {
+    if (!locale.startsWith('uz') || !isRemindersAsk(message)) return null;
+    const [r] = await this.dataTools
+      .executeAll(user, [{ name: 'my_alerts' }])
+      .catch(() => []);
+    if (!r?.ok || !r.summary) return null;
+    // Birinchi qator model uchun yozilgan («faqat shu xodimniki»).
+    const text = r.summary.replace(
+      /^Ochiq eslatma va kuzatuvlar \(.*?\):/,
+      '**Ochiq eslatma va kuzatuvlaringiz:**',
+    );
+    return {
+      text: locale === 'uz-cyrl' ? toCyrillic(text).replace(/АИ/g, 'AI') : text,
+      links: [],
+    };
   }
 
   private async withDialogSubject(

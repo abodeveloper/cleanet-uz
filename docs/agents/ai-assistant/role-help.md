@@ -116,3 +116,6 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - «Sardorning buyurtmasi qayerda» works the same way for office roles when the name matches ONE customer (open orders, up to
   three; else the last one). A staff-like «Bekzod qayerda» (no order word) or two namesakes go to the model.
 - «Mashinam buzildi», «shampun tugadi»: when the model fails, the «Idoraga xabar» card is still shown (`cardOnly`).
+- «Kamolaning qarzi qancha» (`quick-asks.ts`): owner, cashier and operator only, one matching customer and no staff member of
+  that name. Debt is `debtBalance` (closed orders); unpaid money on open orders is listed separately, never added to it.
+- «Eslatmalarimni ko'rsat» lists the person's own reminders without the model; with a day («bugungi») it goes to the model.

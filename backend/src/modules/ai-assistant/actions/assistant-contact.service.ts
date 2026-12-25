@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus, UserRole } from '../../../common/enums';
 import { toCyrillic } from '../../../common/utils/uz-cyrillic.util';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
@@ -31,16 +31,24 @@ import {
 } from './assistant-customer-finder.service';
 import { nameTokens, type NameToken } from './order-action-rules';
 import {
+  debtText,
   orderStatusText,
   parseNamedStatusAsk,
   parseOrderStatusAsk,
 } from './order-status-ask';
+import { parseDebtAsk } from './quick-asks';
 import { parseAddressAsk, parsePhoneAsk, type PhoneAsk } from './phone-ask';
 
 /** Mijozlar ro'yxatini (`GET customers`) ko'radigan rollar — xuddi shu. */
 const SEES_PHONES: readonly UserRole[] = [
   UserRole.COMPANY_ADMIN,
   UserRole.MANAGER,
+  UserRole.OPERATOR,
+  UserRole.CASHIER,
+];
+/** `customer_debt_search` bilan bir xil: menejer pulni ko'rmaydi. */
+const SEES_DEBT: readonly UserRole[] = [
+  UserRole.COMPANY_ADMIN,
   UserRole.OPERATOR,
   UserRole.CASHIER,
 ];
@@ -101,6 +109,15 @@ export class AssistantContactService {
     locale = 'uz-latn',
   ): Promise<ContactAnswer | null> {
     if (!user.companyId) return null;
+    const debtOf = locale.startsWith('uz') ? parseDebtAsk(message) : null;
+    if (debtOf) {
+      const found = await this.debtAnswer(debtOf, user);
+      if (found) {
+        return locale === 'uz-cyrl'
+          ? { ...found, text: toCyrillic(found.text) }
+          : found;
+      }
+    }
     const status = parseOrderStatusAsk(message);
     // Ruscha va inglizcha savolga model o'sha tilda javob beradi.
     const named = status ? null : parseNamedStatusAsk(message);
@@ -146,6 +163,52 @@ export class AssistantContactService {
       links: customers
         .slice(0, 3)
         .map((c) => customerNavLink(c.id, c.fullName)),
+    };
+  }
+
+  /**
+   * «Kamolaning qarzi qancha». Qarz — faqat YOPILGAN buyurtmalarniki
+   * (`debtBalance`); ochiq buyurtmadagi to'lanmagan pul alohida aytiladi.
+   */
+  private async debtAnswer(
+    name: string,
+    user: AuthUser,
+  ): Promise<ContactAnswer | null> {
+    if (!SEES_DEBT.includes(user.role)) return null;
+    const companyId = user.companyId!;
+    const tokens = nameTokens(name);
+    const [found, staff] = await Promise.all([
+      this.finder.byName(tokens, companyId),
+      this.staff(tokens, companyId),
+    ]);
+    // Shu ismli xodim ham bor — kimning qarzi so'ralgani noma'lum.
+    if (found.length !== 1 || staff.length) return null;
+    const c = found[0];
+    const open = (
+      await this.orders.find({
+        where: { companyId, customerId: c.id, status: Not(In([...CLOSED])) },
+        order: { orderNumber: 'ASC' },
+        take: 30,
+      })
+    )
+      .map((o) => ({
+        o,
+        due:
+          Number(o.totalAmount) -
+          Number(o.paidAmount) -
+          Number(o.waivedAmount ?? 0),
+      }))
+      .filter((x) => x.due > 0);
+    return {
+      text: debtText(
+        c.fullName,
+        Number(c.debtBalance ?? 0),
+        open.map((x) => ({ orderNumber: x.o.orderNumber, due: x.due })),
+      ),
+      links: [
+        customerNavLink(c.id, c.fullName),
+        ...open.slice(0, 3).map((x) => orderNavLink(x.o.id, x.o.orderNumber)),
+      ],
     };
   }
 

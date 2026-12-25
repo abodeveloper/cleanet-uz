@@ -175,3 +175,22 @@ export function orderStatusText(
   }
   return [head, ...lines.map((l) => `- ${l}`)].join('\n');
 }
+
+/** Qarz va ochiq buyurtma puli ARALASHTIRILMAYDI — kassada ikki xil qabul. */
+export function debtText(
+  name: string,
+  debt: number,
+  open: Array<{ orderNumber: number; due: number }>,
+): string {
+  const head =
+    debt > 0
+      ? `**${name}ning qarzi: ${som(debt)}.**`
+      : `**${name}ning qarzi yo‘q.**`;
+  if (!open.length) return head;
+  return [
+    head,
+    `${debt > 0 ? 'Bundan tashqari, ochiq' : 'Ochiq'} buyurtmalarida hali to‘lanmagan pul bor (bu qarz emas, buyurtma sahifasida qabul qilinadi):`,
+    ...open.slice(0, 5).map((o) => `- № ${o.orderNumber}: ${som(o.due)}`),
+    ...(open.length > 5 ? [`- yana ${open.length - 5} ta buyurtma`] : []),
+  ].join('\n');
+}
