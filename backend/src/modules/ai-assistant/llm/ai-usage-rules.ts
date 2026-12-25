@@ -240,6 +240,7 @@ export function platformKeyFailureText(
   provider: string,
   model: string,
   reason: 'auth' | 'quota' | 'model',
+  balance = false,
 ): { title: string; body: string } {
   const name = PROVIDER_NAME[provider] ?? provider;
   const stopped =
@@ -248,6 +249,12 @@ export function platformKeyFailureText(
     return {
       title: `Cleanet AI kaliti ishlamayapti — ${name}`,
       body: `${name} kalitni rad etdi: u noto‘g‘ri yoki o‘chirilgan. ${stopped} Yangi kalitni «Sozlamalar → AI» da kiriting.`,
+    };
+  }
+  if (balance) {
+    return {
+      title: `${name} hisobida pul tugadi`,
+      body: `${name} hisobida mablag‘ qolmagan. ${stopped} Hisob to‘ldirilmaguncha o‘zi tiklanmaydi: ${name} saytida hisobni to‘ldiring.`,
     };
   }
   // Suhbat modeli alohida chegarada: yozma AI ishlayveradi (2026-12-25 da

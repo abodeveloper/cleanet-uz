@@ -26,12 +26,13 @@ const ICON: Record<AskErrorKind, LucideIcon> = {
   timeout: Hourglass,
   network: WifiOff,
   busy: Clock,
+  paused: Clock,
   server: ServerCrash,
   generic: CircleAlert,
 };
 
 /** Kutish bilan hal bo'ladiganlari — sariq; qolgani — qizil. */
-const WAIT_KINDS: AskErrorKind[] = ['limit', 'busy', 'timeout'];
+const WAIT_KINDS: AskErrorKind[] = ['limit', 'busy', 'paused', 'timeout'];
 
 type Props = {
   /** Xato turi; eski yozuvlarda yo'q — umumiy xato bo'lib ko'rsatiladi. */

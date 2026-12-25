@@ -607,12 +607,17 @@ export class AiUsageService {
         await this.reminderRepo.insert({
           companyId: platformCompanyId,
           // Ovoz chegarasi yozma AI ogohlantirishini shu kunga yutib yubormasin.
-          reminderKey: `aiPlatformKey:${e.provider}:${e.reason}${e.model === TALK_MODEL ? ':talk' : ''}:${day}`,
+          reminderKey: `aiPlatformKey:${e.provider}:${e.reason}${e.model === TALK_MODEL ? ':talk' : ''}${e.balance ? ':balance' : ''}:${day}`,
         });
       } catch {
         return false; // bugun allaqachon yuborilgan
       }
-      const text = platformKeyFailureText(e.provider, e.model, e.reason);
+      const text = platformKeyFailureText(
+        e.provider,
+        e.model,
+        e.reason,
+        e.balance,
+      );
       await this.notifications.deliver(
         platformCompanyId,
         admins

@@ -7,7 +7,7 @@ import {
 import { GeminiClient } from '../gemini.client';
 import { AnthropicClient } from './anthropic.client';
 import { DeepInfraClient } from './deepinfra.client';
-import { llmFailureReason } from './llm-errors';
+import { isEmptyBalance, llmFailureReason } from './llm-errors';
 import { recordLlmUsage } from './llm-meter';
 import type { LlmToolSession, LlmToolSpec } from './llm-tools.types';
 import type {
@@ -49,6 +49,7 @@ export class LlmClient {
           provider: input.llm.provider,
           model: input.llm.model,
           reason,
+          ...(isEmptyBalance(err) ? { balance: true as const } : {}),
         };
         this.events?.emit(AI_PLATFORM_KEY_FAILED_EVENT, event);
       }

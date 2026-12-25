@@ -372,6 +372,13 @@ describe('kunlik chegarani kim qo‘ygan (xabar shunga qarab)', () => {
 });
 
 describe('platformKeyFailureText', () => {
+  it('pul tugasa — aniq aytiladi, «o‘zi tiklanadi» deyilmaydi', () => {
+    const t = platformKeyFailureText('deepinfra', 'm', 'quota', true);
+    expect(t.title).toBe('DeepInfra hisobida pul tugadi');
+    expect(t.body).toContain('to‘ldiring');
+    expect(t.body).not.toContain('daqiqa');
+  });
+
   it('names the provider, who stopped and where to fix it', () => {
     const t = platformKeyFailureText('gemini', 'gemini-3.6-flash', 'quota');
     expect(t.title).toContain('Gemini');

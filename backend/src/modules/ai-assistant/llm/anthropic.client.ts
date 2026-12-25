@@ -12,7 +12,7 @@ import type {
   LlmToolStepOptions,
   LlmToolTurn,
 } from './llm-tools.types';
-import { LlmProviderError } from './llm-errors';
+import { emptyBalanceError, LlmProviderError } from './llm-errors';
 import type {
   LlmGenerateInput,
   LlmJsonResult,
@@ -343,6 +343,13 @@ export class AnthropicClient {
         'Claude so‘rov chegarasiga yetdi. Birozdan keyin qayta urinib ko‘ring.',
         'quota',
       );
+    }
+    // Pul tugaganda Claude 400 qaytaradi («credit balance is too low»).
+    if (
+      err instanceof Anthropic.APIError &&
+      (err.status === 402 || /credit balance/i.test(err.message))
+    ) {
+      return emptyBalanceError();
     }
     if (err instanceof Anthropic.APIConnectionTimeoutError) {
       return new ServiceUnavailableException('Claude javob bermadi (timeout).');

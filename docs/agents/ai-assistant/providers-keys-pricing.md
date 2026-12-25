@@ -113,3 +113,6 @@ numbers, each with WHY it exists) → Journal.
 - Settings live in «Sozlamalar → AI» (connection + limits in one tab); results live in the
   separate menu «AI nazorat» — see [`usage-limits.md`](usage-limits.md).
 - Journal retention: see [`usage-limits.md`](usage-limits.md).
+- Empty provider balance (2026-12-25): DeepInfra 402 and Claude «credit balance» are `emptyBalanceError()` — reason `quota`,
+  code `balance`. The super admin gets a separate message (own reminder key, so an earlier minute-limit notice that day does
+  not swallow it); staff see a plain text without provider details. Card commands work without the model.

@@ -25,6 +25,7 @@ export type LlmFailureReason = 'auth' | 'quota' | 'model' | 'other';
 export type AiErrorCode =
   | 'auth'
   | 'quota'
+  | 'balance'
   | 'model'
   | 'timeout'
   | 'network'
@@ -75,6 +76,21 @@ export class AiUserError extends HttpException {
     merged.code = this.code;
     return merged;
   }
+}
+
+/**
+ * Provayder hisobida PUL tugagan. Sabab `quota` guruhida qoladi, lekin kodi
+ * alohida: daqiqalik chegara o'zi ochiladi, bo'sh hisob esa yo'q.
+ */
+export const EMPTY_BALANCE_MESSAGE =
+  'AI yordamchi hozircha savollarga javob bera olmayapti, Cleanet jamoasiga xabar berildi. Oddiy buyruqlar ishlayveradi: eslatma, chiqim, mijoz telefoni.';
+
+export function emptyBalanceError(): LlmProviderError {
+  return new LlmProviderError(EMPTY_BALANCE_MESSAGE, 'quota', 'balance');
+}
+
+export function isEmptyBalance(err: unknown): boolean {
+  return err instanceof LlmProviderError && err.code === 'balance';
 }
 
 export function llmFailureReason(err: unknown): LlmFailureReason | null {

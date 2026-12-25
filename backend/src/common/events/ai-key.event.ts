@@ -9,4 +9,6 @@ export type AiPlatformKeyFailedEvent = {
   provider: string;
   model: string;
   reason: 'auth' | 'quota' | 'model';
+  /** Hisobda pul tugagan — chegaradan farqli, o'zi tiklanmaydi. */
+  balance?: true;
 };
