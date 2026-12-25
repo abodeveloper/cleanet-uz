@@ -1670,7 +1670,8 @@ export class AssistantDataToolsService {
       'Ochiq buyurtmalar (yopilmagan):',
       `- Jami ochiq: ${p.totalOpen}`,
       `- Kechikkan yetkazish (vaqt o‘tgan): ${p.lateDelivery}`,
-      `- 7+ kun ochiq: ${p.staleOver7Days}`,
+      `- Tayyor bo‘lish yoki tashrif muddati o‘tgan (KECHIKKAN buyurtma): ${p.overdue}`,
+      `- Ochilganiga 7 kundan oshgan: ${p.staleOver7Days} (bu kechikkan degani EMAS)`,
       `- Tezkor ochiq: ${p.expressOpen}`,
       seesDebt
         ? `- Ochiq buyurtmalarda hali to‘lanmagan pul: ${p.unpaidAmount} so‘m (bu qarz emas)${p.unpriced ? `; ${p.unpriced} tasining summasi hali hisoblanmagan` : ''}`

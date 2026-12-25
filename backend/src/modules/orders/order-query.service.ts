@@ -3475,7 +3475,7 @@ export class OrderQueryService {
       OrderLifecycleStatus.OUT_FOR_DELIVERY,
     ];
 
-    const [statusRows, totalOpen, lateDelivery, staleOver7Days, expressOpen, money] =
+    const [statusRows, totalOpen, lateDelivery, staleOver7Days, expressOpen, money, overdue] =
       await Promise.all([
         this.orderRepo
           .createQueryBuilder('o')
@@ -3522,6 +3522,12 @@ export class OrderQueryService {
           .where('o.company_id = :companyId', { companyId })
           .andWhere('o.status NOT IN (:...closed)', { closed })
           .getRawOne<{ due: string; unpriced: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.status NOT IN (:...closed)', { closed })
+          .andWhere(`(${this.effectiveDeadlineSql('o')}) < NOW()`)
+          .getCount(),
       ]);
 
     return {
@@ -3532,6 +3538,7 @@ export class OrderQueryService {
       })),
       lateDelivery,
       staleOver7Days,
+      overdue,
       expressOpen,
       /** Ochiq buyurtmalarda hali to'lanmagan pul (qarz EMAS). */
       unpaidAmount: Number(money?.due ?? 0).toFixed(2),
