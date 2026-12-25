@@ -3842,6 +3842,7 @@ export const uzLatn = {
       title: 'Asosiy ko‘rsatkichlar',
       description:
         'Moliyaviy holat, buyurtmalar va olib ketib yuvish bilan joyida yuvishni bir qarashda solishtiring',
+      descriptionNoMoney: 'Buyurtmalar, olib ketib yuvish va joyida yuvishni bir qarashda solishtiring',
       revenueTrend: 'Kunlik daromad',
       ordersTrend: 'Kunlik buyurtmalar',
       totalItems: 'Jami buyum',
@@ -3909,6 +3910,8 @@ export const uzLatn = {
       avgTicket: 'Buyumga o‘rtacha',
       topShare: 'Yetakchi ulush',
       topService: 'Yetakchi xizmat',
+      itemsByService: 'Xizmatlar bo‘yicha buyumlar soni',
+      itemsCount: '{{count}} ta buyum',
       revenueByService: 'Xizmatlar bo‘yicha to‘lov',
       revenueShare: 'To‘lov ulushi',
       breakdown: 'Batafsil jadval',

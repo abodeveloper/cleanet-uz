@@ -176,6 +176,10 @@ const SUBSCRIPTION_MODE_UZ: Record<string, string> = {
   blocked: 'kirish yopiq',
 };
 
+/** Menejerga korxona puli aytilmaydi (`company-money-visibility`). */
+const MONEY_CLOSED =
+  '- Tushum, foyda va qarz jami bu lavozimga YOPIQ: raqam bermang, rahbar yoki kassirdan so‘rashini ayting';
+
 const statusLabelUz = (status: string) =>
   ORDER_STAGE_LABEL_UZ[status] ?? status;
 
@@ -509,6 +513,7 @@ export class AssistantDataToolsService {
               ? overview
               : { ...overview, topWorkers: [] },
             range.label,
+            this.seesMoney(user),
           ),
         };
       }
@@ -778,8 +783,14 @@ export class AssistantDataToolsService {
           ...range.query,
         });
         return {
-          summary: this.summarizeServices(services, range.label),
-          chart: servicesChart(services.rows) ?? undefined,
+          summary: this.summarizeServices(
+            services,
+            range.label,
+            this.seesMoney(user),
+          ),
+          chart: this.seesMoney(user)
+            ? (servicesChart(services.rows) ?? undefined)
+            : undefined,
         };
       }
       case 'pnl_report': {
@@ -1098,9 +1109,23 @@ export class AssistantDataToolsService {
   private summarizeServices(
     s: Awaited<ReturnType<ReportsService['getServicesReport']>>,
     period: string,
+    seesMoney: boolean,
   ): string {
     const rows = s.rows.filter((r) => r.itemCount > 0 || Number(r.revenue) > 0);
     if (rows.length === 0) return `Xizmatlar (davr: ${period}): ma'lumot yo‘q.`;
+    if (!seesMoney) {
+      return [
+        `Xizmatlar (davr: ${period}):`,
+        MONEY_CLOSED,
+        ...[...rows]
+          .sort((a, b) => b.itemCount - a.itemCount)
+          .slice(0, 12)
+          .map(
+            (r) =>
+              `- ${this.safeText(r.name, 40)}: ${r.itemCount} ta buyum, qayta yuvish ${r.rewashRate}%`,
+          ),
+      ].join('\n');
+    }
     return [
       `Xizmatlar (davr: ${period}), jami tushum ${formatSom(s.totalRevenue)}:`,
       ...rows
@@ -1237,6 +1262,7 @@ export class AssistantDataToolsService {
   private summarizeOverview(
     o: Awaited<ReturnType<ReportsService['getOverview']>>,
     period: string,
+    seesMoney: boolean,
   ) {
     const k = o.kpi;
     const topSvc = (o.topServices ?? [])
@@ -1256,15 +1282,21 @@ export class AssistantDataToolsService {
 
     return [
       `Biznes sharhi (davr: ${period}):`,
-      `- Daromad: ${k.revenue} so‘m (o‘sish: ${k.revenueGrowth}%)`,
-      `- Foyda: ${k.profit} so‘m, marja: ${k.margin}%`,
+      ...(seesMoney
+        ? [
+            `- Daromad: ${k.revenue} so‘m (o‘sish: ${k.revenueGrowth}%)`,
+            `- Foyda: ${k.profit} so‘m, marja: ${k.margin}%`,
+          ]
+        : [MONEY_CLOSED]),
       `- Buyurtmalar: ${k.orders}, yopilgan: ${k.completed}`,
-      `- O‘rtacha chek: ${k.avgCheck} so‘m`,
+      seesMoney ? `- O‘rtacha chek: ${k.avgCheck} so‘m` : null,
       `- Yangi mijozlar: ${k.newCustomers}`,
-      `- Qarz: ${k.debt} so‘m, undirilmagan: ${k.unpaid} so‘m`,
+      seesMoney
+        ? `- Qarz: ${k.debt} so‘m, undirilmagan: ${k.unpaid} so‘m`
+        : null,
       `- Jarayondagi ish: ${k.wipOpen}`,
       `- Tezkor ulushi: ${k.expressShare}%`,
-      topSvc ? `- Top xizmatlar: ${topSvc}` : null,
+      seesMoney && topSvc ? `- Top xizmatlar: ${topSvc}` : null,
       topWrk ? `- Top xodimlar (haq): ${topWrk}` : null,
     ]
       .filter(Boolean)

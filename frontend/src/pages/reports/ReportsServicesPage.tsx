@@ -58,10 +58,20 @@ export function ReportsServicesPage() {
     ...range,
     fulfillmentMode});
 
+  // Menejerga korxona puli yopiq: ro'yxat tushum emas, buyum soni bo'yicha.
+  const money = !data?.moneyHidden;
+  const rows = useMemo(
+    () =>
+      data?.moneyHidden
+        ? [...data.rows].sort((a, b) => b.itemCount - a.itemCount)
+        : (data?.rows ?? []),
+    [data],
+  );
+
   const serviceStats = useMemo(() => {
     if (!data) return null;
     const totalItems = data.rows.reduce((s, r) => s + r.itemCount, 0);
-    const top = data.rows[0];
+    const top = rows[0];
     const rewashRates = data.rows
       .map((r) => Number(r.rewashRate))
       .filter((n) => Number.isFinite(n));
@@ -72,12 +82,11 @@ export function ReportsServicesPage() {
     const avgTicket =
       totalItems > 0 ? Number(data.totalOrderAmount) / totalItems : 0;
     return { totalItems, top, avgRewash, avgTicket };
-  }, [data]);
+  }, [data, rows]);
 
-  const revenueBars =
-    data?.rows.map((r) => ({
-      label: r.name,
-      value: Number(r.revenue)})) ?? [];
+  const revenueBars = rows.map((r) => ({
+    label: r.name,
+    value: money ? Number(r.revenue) : r.itemCount}));
 
   const shareSlices =
     data?.rows.map((r, i) => ({
@@ -89,7 +98,7 @@ export function ReportsServicesPage() {
     <div>
       <PageHeader
         title={t("reports.services.title")}
-        description={t("reports.services.description")}
+        description={money ? t("reports.services.description") : undefined}
         icon={Layers}
         action={<DateRangeFilter value={range} onChange={setRange} variant="solid" />}
         inline={
@@ -103,23 +112,23 @@ export function ReportsServicesPage() {
                 "Buyumlar",
                 "Hajm",
                 "Birlik",
-                "O'rtacha narx",
-                "Buyurtma",
-                "To'lov",
-                "Ulush %",
+                ...(money ? ["O'rtacha narx", "Buyurtma", "To'lov", "Ulush %"] : []),
                 "Qayta yuvish %",
               ]}
               rows={
-                data?.rows.map((row) => ({
+                rows.map((row) => ({
                   Xizmat: row.name,
                   Buyumlar: row.itemCount,
                   Hajm: row.volume,
                   Birlik: serviceUnits[row.unitType] ?? row.unitType,
-                  "O'rtacha narx": row.avgPrice,
-                  Buyurtma: row.orderAmount,
-                  "To'lov": row.revenue,
-                  "Ulush %": row.share,
-                  "Qayta yuvish %": row.rewashRate})) ?? []
+                  ...(money
+                    ? {
+                        "O'rtacha narx": row.avgPrice,
+                        Buyurtma: row.orderAmount,
+                        "To'lov": row.revenue,
+                        "Ulush %": row.share}
+                    : {}),
+                  "Qayta yuvish %": row.rewashRate}))
               }
             />
         }
@@ -137,6 +146,8 @@ export function ReportsServicesPage() {
           <div className="space-y-3">
             <SectionHeading>{t("reports.sections.servicesKpi")}</SectionHeading>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {money ? (
+              <>
               <MetricCard
                 label={t("reports.services.totalRevenue")}
                 value={formatMoney(data.totalRevenue)}
@@ -151,6 +162,8 @@ export function ReportsServicesPage() {
                 tone="teal"
                 hint={t("reports.hints.orderAmount")}
               />
+              </>
+              ) : null}
               <MetricCard
                 label={t("reports.services.serviceCount")}
                 value={data.serviceCount}
@@ -165,6 +178,8 @@ export function ReportsServicesPage() {
                 tone="blue"
                 hint={t("reports.hints.servicesItems")}
               />
+              {money ? (
+              <>
               <MetricCard
                 label={t("reports.services.avgTicket")}
                 value={formatMoney(serviceStats.avgTicket)}
@@ -184,6 +199,8 @@ export function ReportsServicesPage() {
                 sub={serviceStats.top?.name}
                 hint={t("reports.hints.servicesTopShare")}
               />
+              </>
+              ) : null}
               <MetricCard
                 label={t("reports.workforce.rewash")}
                 value={
@@ -202,29 +219,32 @@ export function ReportsServicesPage() {
                 tone="green"
                 sub={
                   serviceStats.top
-                    ? formatMoney(serviceStats.top.revenue)
+                    ? money
+                      ? formatMoney(serviceStats.top.revenue)
+                      : t("reports.services.itemsCount", { count: serviceStats.top.itemCount })
                     : undefined
                 }
-                hint={t("reports.hints.servicesTop")}
+                hint={money ? t("reports.hints.servicesTop") : undefined}
               />
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className={money ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
             <ChartCard
-              title={t("reports.services.revenueByService")}
-              hint={t("reports.hints.revenueByService")}
+              title={t(money ? "reports.services.revenueByService" : "reports.services.itemsByService")}
+              hint={money ? t("reports.hints.revenueByService") : undefined}
             >
               {revenueBars.length ? (
                 <HBarChart
                   items={revenueBars}
-                  formatValue={(n) => formatMoney(n)}
+                  formatValue={(n) => (money ? formatMoney(n) : String(n))}
                   maxRows={revenueBars.length}
                 />
               ) : (
                 <ChartEmpty label={t("reports.empty")} />
               )}
             </ChartCard>
+            {money ? (
             <ChartCard
               title={t("reports.services.revenueShare")}
               hint={t("reports.hints.revenueByService")}
@@ -240,6 +260,7 @@ export function ReportsServicesPage() {
                 <ChartEmpty label={t("reports.empty")} />
               )}
             </ChartCard>
+            ) : null}
           </div>
 
           <div className="space-y-3">
@@ -259,6 +280,8 @@ export function ReportsServicesPage() {
                         <TableHead className="text-right">
                           {t("reports.services.volume")}
                         </TableHead>
+                        {money ? (
+                        <>
                         <TableHead className="text-right">
                           {t("reports.services.avgPrice")}
                         </TableHead>
@@ -271,13 +294,15 @@ export function ReportsServicesPage() {
                         <TableHead className="text-right">
                           {t("reports.services.share")}
                         </TableHead>
+                        </>
+                        ) : null}
                         <TableHead className="text-right">
                           {t("reports.workforce.rewash")}
                         </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {data.rows.map((r) => (
+                      {rows.map((r) => (
                         <TableRow key={r.serviceId}>
                           <TableCell className="font-medium">
                             {r.name}
@@ -291,6 +316,8 @@ export function ReportsServicesPage() {
                               {serviceUnits[r.unitType] ?? ""}
                             </span>
                           </TableCell>
+                          {money ? (
+                          <>
                           <TableCell className="text-right tabular-nums">
                             {formatMoney(r.avgPrice)}
                           </TableCell>
@@ -303,6 +330,8 @@ export function ReportsServicesPage() {
                           <TableCell className="text-right tabular-nums text-muted-foreground">
                             {r.share}%
                           </TableCell>
+                          </>
+                          ) : null}
                           <TableCell className="text-right tabular-nums text-muted-foreground">
                             {r.rewashRate}%
                           </TableCell>

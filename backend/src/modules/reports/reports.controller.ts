@@ -35,6 +35,7 @@ import { FinancialAuditQueryDto } from './dto/financial-audit-query.dto';
 import { WorkforceLinesQueryDto } from './dto/workforce-lines-query.dto';
 import { OperatorDayOrdersQueryDto } from './dto/operator-day-orders-query.dto';
 import { ReportsService } from './reports.service';
+import { companyMoneyHidden, withoutCompanyMoney } from './company-money-visibility';
 import { stripStaffPay } from './staff-pay-visibility';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
@@ -67,11 +68,17 @@ export class ReportsController {
     return hidden ? stripStaffPay(result) : result;
   }
 
+  /** Tushum, foyda, qarz — menejerga chiqmaydi (`company-money-visibility`). */
+  private async withCompanyMoney<T extends object>(user: AuthUser, data: Promise<T>): Promise<T> {
+    const result = await data;
+    return companyMoneyHidden(user.role) ? withoutCompanyMoney(result) : result;
+  }
+
   @Get('dashboard')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER)
   @ApiOperation({ summary: 'Bosh sahifa statistikasi' })
-  getDashboard() {
-    return this.reportsService.getDashboard();
+  getDashboard(@CurrentUser() user: AuthUser) {
+    return this.withCompanyMoney(user, this.reportsService.getDashboard());
   }
 
   @Get('finance/summary')
@@ -211,7 +218,7 @@ export class ReportsController {
     @CurrentUser() user: AuthUser,
   ) {
     const [result, hidden] = await Promise.all([
-      this.reportsService.getOverview(query),
+      this.withCompanyMoney(user, this.reportsService.getOverview(query)),
       this.staffPayHidden(user),
     ]);
     return hidden ? { ...result, topWorkers: [] } : result;
@@ -229,8 +236,8 @@ export class ReportsController {
   @Get('services')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Xizmatlar tahlili: hajm, daromad, ulush, rewash' })
-  getServicesReport(@Query() query: ReportsQueryDto) {
-    return this.reportsService.getServicesReport(query);
+  getServicesReport(@Query() query: ReportsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.withCompanyMoney(user, this.reportsService.getServicesReport(query));
   }
 
   @Get('lead-funnel')
@@ -266,8 +273,8 @@ export class ReportsController {
   @ApiOperation({
     summary: 'Mijozlar & sifat: akvizitsiya, top, qarz, qoniqish',
   })
-  getCustomersReport(@Query() query: ReportsQueryDto) {
-    return this.reportsService.getCustomersReport(query);
+  getCustomersReport(@Query() query: ReportsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.withCompanyMoney(user, this.reportsService.getCustomersReport(query));
   }
 
   @Get('me/lead-results')
