@@ -8301,6 +8301,7 @@ export const uzCyrl: TranslationSchema = {
     editHint: 'Мижоз айтган тахминий сон. Суммага кирмайди.',
   },
   createOrder: {
+    quick: { time: 'Олиб кетиш вақти', title: 'Буюртма очиш', open: 'Буюртма очиш', full: 'Тўлиқ форма', write: 'Ёзиш', items: 'Нима ювилади', place: 'Олиб кетиш манзили', placeOnSite: 'Ювувчи борадиган манзил', placeIntake: 'Буюм қандай келади', notSaid: 'Айтилмаган, мижоздан сўранг', noTime: 'Ҳали келишилмаган', gift: 'Совға', giftHint: 'Буюртмага ўзи қўлланади', commentDriver: 'Ҳайдовчи ҳам кўради', commentWasher: 'Ювувчи ҳам кўради', commentOrder: 'Буюртма изоҳига ёзилади' },
     said: {
       addMore: 'Яна қўшиш',
       title: 'Нима ювилади (тахминан)',
@@ -11471,6 +11472,7 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   customers: {
+    perks: { bonusLabel: 'Бонус', bonus: 'Бонус {{amount}}', burns: '{{amount}}{{date}} куни ёнади', gift: 'Совға: {{value}}', code: 'Промокод {{code}}: {{value}}', discount: '{{value}} чегирма', debt: 'Қарз {{amount}}', debtLate: 'Қарз {{amount}}, муддати ўтган' },
     winback: {
       verdict: "{{total}} та доимий мижоз одатдаги вақтида қайтмади — {{none}} тасига ҳали ҳеч ким қўнғироқ қилмаган",
       verdictAllCalled: "{{total}} та доимий мижоз одатдаги вақтида қайтмади — ҳаммаси билан ишланяпти",

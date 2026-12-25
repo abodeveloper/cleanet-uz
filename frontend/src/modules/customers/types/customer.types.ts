@@ -72,3 +72,20 @@ export type CustomerRatingSummary = {
 };
 
 export type CustomerStageCounts = Record<'all' | CustomerStage, number>;
+
+/** Gaplashayotganda kerak bo'lgan pul (backend `customerPerks`). */
+export interface CustomerPerks {
+  bonus: number;
+  bonusExpiry: { amount: number; at: string } | null;
+  bonusMaxPercent: number;
+  gifts: {
+    id: string;
+    rewardType: string;
+    rewardValue: number;
+    /** Shaxsiy promokod — mijoz o'zi aytadi; `null` — o'zi qo'llanadi. */
+    code: string | null;
+    expiresAt: string | null;
+  }[];
+  debt: number;
+  debtDueAt: string | null;
+}

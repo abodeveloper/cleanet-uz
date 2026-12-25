@@ -1,3 +1,4 @@
+import type { CustomerPerks } from '@/modules/customers/types/customer.types';
 /** Mijoz botdan yuborgan buyurtma so'rovi (`GET /order-requests`). */
 export type OrderRequestStatus =
   | 'pending'
@@ -173,6 +174,7 @@ export interface OrderRequestProfile {
   rating: { avg: number; count: number } | null;
   telegramLinked: boolean;
   phone2: string | null;
+  perks?: CustomerPerks;
 }
 
 export interface OrderRequestCounts {
@@ -412,6 +414,7 @@ export interface PhoneLookup {
     name: string | null;
     ordersCount: number;
     lastOrderNumber: number | null;
+    perks?: CustomerPerks;
   } | null;
   openRequest: { id: string; source: string; createdAt: string } | null;
   /** Bugun va kecha raqamsiz yozganlar — raqam bazada bo'lmasa. */

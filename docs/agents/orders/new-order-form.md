@@ -51,6 +51,23 @@ nobody knows on the phone (extra work per carpet type, the delivery driver) and 
   in the order history (`metadata.promoRejected`).
 - A link with only `customerId` finds the phone itself.
 
+## Short confirm window (2026-12-25)
+Mockup (owner approved): `docs/mockups/2026-12-25-mijoz-bilan-ishlash.html`, part 5.
+- A lead where the customer named items or a place opens as a short list with ONE button «Buyurtma ochish»
+  (`OrderFormSheet` `quick`): centered on desktop, from the bottom on a phone. A plain call opens the full form.
+- It is a VIEW of `CreateOrderPage` (`embedded.compact`), not a second form: same state, effects, checks and save. A row's
+  pencil unfolds the form's own section in place; «To'liq forma» widens the SAME window, so nothing typed is lost.
+  Rejected: a separate dialog with its own fields — address, promo and price rules would live in two places.
+- What the customer did not say is an amber row «Aytilmagan, mijozdan so'rang»; it never blocks opening.
+- **The customer's comment goes to the driver by default here** (on-site washer, or the order note when the customer brings
+  the items), with a switch. The full form keeps the deliberate «Izohga qo'shish».
+- A validation error opens the full form at the field.
+
+## Money the operator must be able to say (2026-12-25)
+- One source, `customerPerks` (`backend/src/modules/bonus/customer-perks.ts`): bonus with its expiry, gifts, debt. Used by the
+  phone check, «Qo'ng'iroq keldi» and the lead profile; one look, `CustomerPerkTags`. Nothing is written for what is absent.
+- With the bonus program off the balance is 0 here: a new order would not use it, so it must not be promised.
+
 ## Data that must not be lost
 - A refetch of the phone check must not clear a new customer's typed fields: the form follows `isLoading`, not
   `isFetching` (returning to the browser tab used to wipe the name).

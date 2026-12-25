@@ -1,3 +1,4 @@
+import { customerPerks } from '../bonus/customer-perks';
 import { CustomerAddress } from '../../entities/customer-address.entity';
 import { PROMO_SMS_CONSENT_CLEARED } from '../sms/promo-sms-rules';
 import {
@@ -1089,6 +1090,11 @@ export class CustomersService {
         promoSmsConsentAt: existing.promoSmsConsentAt,
       },
       openOrders: await this.openOrdersOf(existing.id, companyId),
+      perks: await customerPerks(
+        this.customerRepo.manager,
+        companyId,
+        existing.id,
+      ),
     };
   }
 

@@ -8309,6 +8309,7 @@ export const uzLatn = {
     editHint: 'Mijoz aytgan taxminiy son. Summaga kirmaydi.',
   },
   createOrder: {
+    quick: { time: 'Olib ketish vaqti', title: 'Buyurtma ochish', open: 'Buyurtma ochish', full: 'To‘liq forma', write: 'Yozish', items: 'Nima yuviladi', place: 'Olib ketish manzili', placeOnSite: 'Yuvuvchi boradigan manzil', placeIntake: 'Buyum qanday keladi', notSaid: 'Aytilmagan, mijozdan so‘rang', noTime: 'Hali kelishilmagan', gift: 'Sovg‘a', giftHint: 'Buyurtmaga o‘zi qo‘llanadi', commentDriver: 'Haydovchi ham ko‘radi', commentWasher: 'Yuvuvchi ham ko‘radi', commentOrder: 'Buyurtma izohiga yoziladi' },
     said: {
       addMore: 'Yana qo‘shish',
       title: 'Nima yuviladi (taxminan)',
@@ -11502,6 +11503,7 @@ export const uzLatn = {
     },
   },
   customers: {
+    perks: { bonusLabel: 'Bonus', bonus: 'Bonus {{amount}}', burns: '{{amount}}{{date}} kuni yonadi', gift: 'Sovg‘a: {{value}}', code: 'Promokod {{code}}: {{value}}', discount: '{{value}} chegirma', debt: 'Qarz {{amount}}', debtLate: 'Qarz {{amount}}, muddati o‘tgan' },
     winback: {
       verdict: "{{total}} ta doimiy mijoz odatdagi vaqtida qaytmadi — {{none}} tasiga hali hech kim qo'ng'iroq qilmagan",
       verdictAllCalled: "{{total}} ta doimiy mijoz odatdagi vaqtida qaytmadi — hammasi bilan ishlanyapti",

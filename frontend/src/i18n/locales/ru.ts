@@ -8278,6 +8278,7 @@ export const ru: TranslationSchema = {
     editHint: 'Примерное количество со слов клиента. В сумму не входит.',
   },
   createOrder: {
+    quick: { time: 'Когда забрать', title: 'Открыть заказ', open: 'Открыть заказ', full: 'Полная форма', write: 'Указать', items: 'Что стираем', place: 'Откуда забрать', placeOnSite: 'Куда приедет мойщик', placeIntake: 'Как попадут вещи', notSaid: 'Не указано, уточните у клиента', noTime: 'Пока не договорились', gift: 'Подарок', giftHint: 'Применится к заказу автоматически', commentDriver: 'Увидит и водитель', commentWasher: 'Увидит и мойщик', commentOrder: 'Попадёт в заметку заказа' },
     said: {
       addMore: 'Добавить ещё',
       title: 'Что стираем (примерно)',
@@ -11446,6 +11447,7 @@ export const ru: TranslationSchema = {
     },
   },
   customers: {
+    perks: { bonusLabel: 'Бонус', bonus: 'Бонус {{amount}}', burns: '{{amount}}сгорит {{date}}', gift: 'Подарок: {{value}}', code: 'Промокод {{code}}: {{value}}', discount: 'скидка {{value}}', debt: 'Долг {{amount}}', debtLate: 'Долг {{amount}}, просрочен' },
     winback: {
       verdict: "{{total}} постоянных клиентов не вернулись в обычный срок — {{none}} из них ещё никто не звонил",
       verdictAllCalled: "{{total}} постоянных клиентов не вернулись в обычный срок — со всеми уже работают",

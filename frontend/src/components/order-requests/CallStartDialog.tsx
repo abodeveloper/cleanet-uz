@@ -1,7 +1,7 @@
 import { lowerFirst } from '@/modules/text/join-text';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowRight, PhoneCall, UserPlus } from 'lucide-react';
+import { ArrowRight, PhoneCall, ShoppingBag, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { PhoneInput } from '@/components/ui/phone-input';
+import { CustomerPerkTags } from '@/components/customers/CustomerPerkTags';
 import { LeadAvatar } from '@/components/order-requests/LeadAvatar';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatTimeOfDay } from '@/lib/format-date';
@@ -50,7 +51,8 @@ export function CallStartDialog({
    */
   auto?: boolean;
   onClose: () => void;
-  onOpened: (requestId: string) => void;
+  /** `order` — murojaat bilan birga buyurtma oynasi ham ochiladi. */
+  onOpened: (requestId: string, order?: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [phone, setPhone] = useState(() => normalizePhone(initialPhone));
@@ -59,11 +61,11 @@ export function CallStartDialog({
   const lookup = data && full && data.phone === full ? data : null;
   const start = useStartOrderRequestCall();
 
-  const go = async (requestId?: string) => {
+  const go = async (requestId?: string, order = false) => {
     if (!full) return;
     try {
       const res = await start.mutateAsync({ phone: full, requestId });
-      onOpened(res.id);
+      onOpened(res.id, order);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     }
@@ -121,12 +123,25 @@ export function CallStartDialog({
           ) : null}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t('common.actions.cancel')}
-          </Button>
-          {lookup && (lookup.customer || !lookup.candidates.length) ? (
+          {/* Tanilgan mijoz: gap ko'pincha buyurtma haqida — asosiy tugma shu. */}
+          {lookup?.customer ? (
+            <>
+              <Button variant="outline" disabled={start.isPending} onClick={() => go()}>
+                {lookup.openRequest ? t(`${K}.open`) : t(`${K}.create`)}
+              </Button>
+              <Button disabled={start.isPending} onClick={() => go(undefined, true)}>
+                <ShoppingBag className="size-4" />
+                {t('createOrder.quick.open')}
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" onClick={onClose}>
+              {t('common.actions.cancel')}
+            </Button>
+          )}
+          {lookup && !lookup.customer && !lookup.candidates.length ? (
             <Button disabled={start.isPending} onClick={() => go()}>
-              {lookup.openRequest ? t(`${K}.open`) : t(`${K}.create`)}
+              {t(`${K}.create`)}
               <ArrowRight className="size-4" />
             </Button>
           ) : null}
@@ -178,6 +193,7 @@ function LookupResult({
                 })}, ${formatDate(lookup.openRequest.createdAt)}`
               : t(`${K}.noOpen`)}
           </p>
+          <CustomerPerkTags perks={c.perks} className="pt-1.5" />
         </div>
       </div>
     );
