@@ -91,3 +91,16 @@ export function useMarkLossItemFound() {
     },
   });
 }
+
+/** «Xato yozuv edi» — bu ham BUYUM amali: buyum bekor bo'ladi, ish o'zi yopiladi. */
+export function useMarkLossItemMistake() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { itemId: string; reason: string }) =>
+      ordersApi.cancelOrderItem(v.itemId, v.reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.losses.all });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+    },
+  });
+}

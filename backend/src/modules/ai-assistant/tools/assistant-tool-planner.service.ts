@@ -160,7 +160,7 @@ QOIDALAR:
 2) «Qanday qilish», «nima degani», «kim qiladi» (qo‘llanma) — odatda needsData=false.
 3) LIVE ma'lumot: «nechta», «qancha», «bugun», «statistika», «hisobot», «qarz», «kirim»,
    «vazifalarim», mashina/GPS «qayerda», haydovchi yo‘lda, ombor soni, kassa balansi,
-   davomat, qo‘ng‘iroq navbati, yo‘qotish, ish haqi qoldig‘i — needsData=true.
+   davomat, qo‘ng‘iroq navbati, topilmagan buyum, ish haqi qoldig‘i — needsData=true.
    Biznes holati, kamchilik, muammo, tahlil — ham needsData=true (business_health).
 4) Tool'ni ro‘yxatdagi tavsifi bo‘yicha tanlang (faqat ro‘yxatdagi nomlar). Maksimum 3 ta tool.
 5) period qiymati: ${ASSISTANT_DATA_PERIODS.join(', ')}.

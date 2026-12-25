@@ -739,6 +739,8 @@ export interface CashFlowReport {
 
 /** Yo'qotishlar hisoboti: yo'qolgan buyum, tovon, jarima va sof zarar. */
 export interface LossItem {
+  /** Ish id'si — bitta buyum ikki marta yo'qolsa ikki qator bo'ladi. */
+  caseId: string;
   itemId: string;
   shortId: string;
   orderId: string;

@@ -129,7 +129,7 @@ export class ReportsController {
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary:
-      'Yo‘qotishlar: yo‘qolgan buyum, mijozga tovon, xodim jarimasi va sof zarar',
+      'Topilmagan buyumlar: mijozga tovon, xodim jarimasi va sof zarar',
   })
   getLosses(@Query() query: DateRangeQueryDto) {
     return this.reportsService.getLosses(query);

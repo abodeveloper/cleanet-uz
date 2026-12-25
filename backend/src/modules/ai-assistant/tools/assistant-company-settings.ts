@@ -22,7 +22,7 @@ export const ACTION_LABELS_UZ: Record<CompanyActionCode, string> = {
   [COMPANY_ACTIONS.ORDER_MARK_URGENT]: 'Buyurtmani shoshilinch qilish',
   [COMPANY_ACTIONS.ORDER_ITEM_REMOVE]:
     'Buyumni buyurtmadan chiqarish (bekor / yo‘qolgan)',
-  [COMPANY_ACTIONS.LOSS_RESOLVE]: 'Yo‘qotish ishini yuritish',
+  [COMPANY_ACTIONS.LOSS_RESOLVE]: 'Topilmagan buyum ishini yuritish',
   [COMPANY_ACTIONS.ITEM_LABEL_REISSUE]: 'Yorliqni qayta chop etish',
   [COMPANY_ACTIONS.EXPENSE_APPROVE]: 'Chiqimni tasdiqlash',
   [COMPANY_ACTIONS.RULES_EDIT]: 'Ichki tartib-qoidalarni tahrirlash',
@@ -61,7 +61,7 @@ const TIMING_LINES: Array<[string, string, string]> = [
   ['storage_notice_days', 'Ombordan topshirishdan oldin eslatma', 'kun'],
   [
     'loss_investigation_days',
-    'Yo‘qotish ishini tekshirish muddati',
+    'Topilmagan buyumni izlash muddati',
     'kun (0 — muddatsiz)',
   ],
   [

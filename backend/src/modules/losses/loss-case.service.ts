@@ -128,22 +128,22 @@ export class LossCaseService {
     input: CloseLossCaseFromFlowInput,
   ): Promise<OrderItemLossCase | null> {
     const repo = manager.getRepository(OrderItemLossCase);
-    const open = await repo.findOne({
-      where: {
-        companyId: input.companyId,
-        orderItemId: input.orderItemId,
-        status: Not(LossCaseStatus.RESOLVED),
-      },
+    // OXIRGI ish, ochiq bo'lmasa ham: qo'lda yopilgan («tovon to'lanmaydi»)
+    // gilam keyin topilishi mumkin. Faqat ochig'i olinsa ish eski natijada
+    // qolib, hisobot topilgan gilamni topilmagan deb ko'rsatardi. Oldingi
+    // qaror jurnalda (`LOSS_CASE_RESOLVED`) saqlanadi.
+    const last = await repo.findOne({
+      where: { companyId: input.companyId, orderItemId: input.orderItemId },
       order: { openedAt: 'DESC' },
     });
-    if (!open) return null;
+    if (!last) return null;
 
-    open.status = LossCaseStatus.RESOLVED;
-    open.outcome = input.outcome;
-    open.conclusion = input.conclusion;
-    open.closedAt = new Date();
-    open.closedById = input.closedById;
-    return repo.save(open);
+    last.status = LossCaseStatus.RESOLVED;
+    last.outcome = input.outcome;
+    last.conclusion = input.conclusion;
+    last.closedAt = new Date();
+    last.closedById = input.closedById;
+    return repo.save(last);
   }
 
   /**

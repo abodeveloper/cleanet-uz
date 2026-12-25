@@ -756,6 +756,7 @@ export const en: TranslationSchema = {
       employmentUpdated: 'Employment period updated',
     },
     orders: {
+      overpaid: 'The customer overpaid {{amount}}. The cashier refunds it.',
       created: 'Order created',
       deleted: 'Order deleted',
       paymentClosed: 'Order closed and payment received',
@@ -842,8 +843,8 @@ export const en: TranslationSchema = {
       itemsAddedAtIntake: 'Item added — the driver and the owner were notified',
       itemLost: 'Item marked as lost',
       itemMissingAtDispatch:
-        'Item marked as missing at dispatch — a loss case was opened',
-      itemFound: 'Item returned to the flow',
+        'Item marked as missing and added to “Missing items”',
+      itemFound: 'Item marked as found',
     },
     followUps: {
       retryTomorrow: "No answer — we'll call again tomorrow",
@@ -2460,7 +2461,7 @@ export const en: TranslationSchema = {
       quality: 'Quality',
       sales: 'Sales',
       money: 'Money',
-      losses: 'Losses',
+      losses: 'Missing items',
       customers: 'Customers',
     },
     finding: {
@@ -2485,8 +2486,16 @@ export const en: TranslationSchema = {
     },
   },
   losses: {
-    title: 'Losses',
-    subtitle: 'Cases for lost items and items that never reached the workshop',
+    netLossUnrecorded: 'Compensation amount not recorded',
+    mistake: {
+      title: 'Was this a mistake?',
+      description: 'Choose this if the item never existed. {{shortId}} will be cancelled and the case closed.',
+      reasonLabel: 'What went wrong (required)',
+      reasonPlaceholder: 'For example: the driver wrote 3 but picked up 2 rugs',
+      submit: 'Cancel the mistaken record',
+    },
+    title: 'Missing items',
+    subtitle: 'Items that were lost, never reached the workshop or were missing at dispatch: search, compensation and penalty',
     sections: { open: 'Open', closed: 'Closed', all: 'All' },
     counts: {
       overdue: 'Past deadline: {{count}}',
@@ -2494,14 +2503,14 @@ export const en: TranslationSchema = {
     empty: {
       open: {
         title: 'No open cases',
-        description: 'There are no pending decisions on losses.',
+        description: 'Every missing item has a decision.',
       },
       closed: {
         title: 'No closed cases',
-        description: 'No loss has been closed with an outcome yet.',
+        description: 'No case has been closed with an outcome yet.',
       },
       all: {
-        title: 'No losses recorded',
+        title: 'No missing items',
         description: 'A case opens here once an item is marked lost or as not having reached the workshop.',
       },
     },
@@ -2513,7 +2522,7 @@ export const en: TranslationSchema = {
     },
     outcome: {
       found: 'Found',
-      compensated: 'Compensation paid',
+      compensated: 'Customer is compensated',
       written_off: 'No compensation',
       entry_error: 'Data entry error',
     },
@@ -2579,6 +2588,7 @@ export const en: TranslationSchema = {
     noDue: 'No deadline set',
     searchPlaceholder: 'Order, customer or code',
     actions: {
+      mistake: 'It was a mistake',
       resolve: 'Close case',
       reopen: 'Reopen',
       found: 'Found',
@@ -2587,15 +2597,17 @@ export const en: TranslationSchema = {
       selectPenaltyWorker: 'Select staff member',
       addPenalty: 'Add penalty',
       openItem: 'Open item',
-      backToList: 'Back to losses',
+      backToList: 'Back to missing items',
       openOrder: 'Open order',
     },
     foundConfirm: {
+      descriptionCancelled: '{{shortId}} (№ {{orderNumber}}) will be marked as found and the case will close. The order was cancelled, so the item does not return to the flow: give it back to the customer.',
+      cancelledReopenWarning: 'The order was cancelled because this item was missing. It will reopen.',
       title: 'Mark item as found?',
       description:
-        '{{shortId}} (№ {{orderNumber}}) will return to the flow and the loss case will close as «Found».',
+        '{{shortId}} (№ {{orderNumber}}) will return to the flow and the case will close as «Found».',
       moneyWarning:
-        'This case has compensation or a staff penalty. They are not removed automatically — review them on the loss case page after marking found.',
+        'This case has compensation or a penalty. They are not removed automatically: review them on the case page after marking it found.',
       orderReopenWarning:
         'The order is already closed. The found item will be billed again and the order may reopen for redelivery.',
     },
@@ -2605,7 +2617,7 @@ export const en: TranslationSchema = {
       conclusionLabel: 'Conclusion — what was found out and done',
       conclusionPlaceholder: 'For example: the rug was not found, compensation agreed with the customer',
       submit: 'Close case',
-      moneyHint: 'This dialog only records the decision. Enter compensation or a penalty in the money section.',
+      moneyHint: 'This dialog only records the decision. Enter compensation or a penalty on the case page.',
       hint: {
         compensated:
           'Yes — pay compensation to the customer from the till. The amount may already be recorded.',
@@ -2621,9 +2633,10 @@ export const en: TranslationSchema = {
       submit: 'Reopen',
     },
     detail: {
-      title: 'Loss case',
+      moneyByOwner: 'The owner records compensation and penalties.',
+      title: 'Missing item case',
       caseTitle: 'What happened',
-      notFound: 'Loss case not found',
+      notFound: 'Case not found',
       reason: 'Reason',
       noReason: 'No reason recorded.',
       openedBy: 'Marked by',
@@ -2638,7 +2651,7 @@ export const en: TranslationSchema = {
       historyResolved: 'Closed',
       historyReopened: 'Reopened',
       previousConclusion: 'Previous conclusion',
-      compensationNote: 'Compensation for lost item — {{shortId}}',
+      compensationNote: 'Compensation for missing item: {{shortId}}',
       noMoney: 'No compensation or penalty recorded yet.',
       noCompensation: 'No compensation recorded.',
       noPenalty: 'No penalty recorded.',
@@ -2649,6 +2662,7 @@ export const en: TranslationSchema = {
       unknownStaff: 'Not specified',
     },
     toast: {
+      mistake: 'Mistaken record cancelled, case closed',
       resolved: 'Case closed',
       reopened: 'Case reopened',
     },
@@ -3193,7 +3207,7 @@ export const en: TranslationSchema = {
     users: 'Employees',
     rules: 'Workplace rules',
     insights: 'Insights',
-    losses: 'Losses',
+    losses: 'Missing items',
     attendance: 'Attendance',
     companies: 'Companies',
     settings: 'Settings',
@@ -3742,7 +3756,7 @@ export const en: TranslationSchema = {
       netLoss: 'Net loss',
     },
     sections: {
-      losses: 'Losses',
+      losses: 'Missing items',
       finance: 'Finance',
       business: 'Orders & customers',
       volume: 'Volume',
@@ -3785,7 +3799,7 @@ export const en: TranslationSchema = {
       onTimeRate: 'On-time % among deliveries that had a scheduled time.',
       avgLeadTime: 'Average hours from created to delivered.',
       cancelLoss: 'Total amount of cancelled orders.',
-      losses: 'Lost items: compensation paid to the customer minus the penalty charged to staff.',
+      losses: 'Missing items: compensation paid to the customer minus the penalty charged to staff.',
       cashShortage: 'How much counted cash fell short of the books at day close (a surplus shows as negative). Deducted from profit.',
       totalWaived:
         'Amounts waived (not collected) in the selected period. Not an expense — lost revenue for work already done.',
@@ -4188,7 +4202,7 @@ export const en: TranslationSchema = {
         debt_repayment: 'Debt repayment',
       },
       cancelLoss: 'Cancelled orders',
-      losses: 'Losses (net)',
+      losses: 'Missing item loss',
       lossesUnresolved: '{{count}} unresolved',
       cashShortage: 'Cash shortage (net)',
       cashShortageLink: 'Closed days',
@@ -4395,7 +4409,7 @@ export const en: TranslationSchema = {
         cancelledBy: 'Cancelled by',
         payment: 'Payment',
         recordedBy: 'Recorded by',
-        lossCase: 'Loss case',
+        lossCase: 'Missing item case',
         lossCaseOpen: 'Open the case',
       },
       hero: {
@@ -8849,15 +8863,15 @@ export const en: TranslationSchema = {
       netLoss: 'Net loss',
       writeCompensation: 'Customer compensation expense',
       addPenaltyFor: 'Penalty: {{name}}',
-      openCase: 'Open loss case',
-      openCaseClosed: 'View loss case',
+      openCase: 'Open case',
+      openCaseClosed: 'View case',
       expenseNote: 'Compensation for a lost item — {{shortId}}',
-      hint: 'Compensation, penalty, and closing happen on the loss case page.',
+      hint: 'Compensation, penalty and closing are under “Missing items”.',
     },
     workshopHistoryTitle: 'Workshop history',
     workshopHistoryOpen: 'Expand',
     workshopHistoryHint:
-      'Item is lost — expand if you need the team and sessions. Main work is on the loss case.',
+      'The item is missing. Expand if you need the team and sessions for the search. The decision is made under “Missing items”.',
     notFound: 'Item not found',
     infoTitle: 'Item info',
     orderLink: 'Order № {{number}}',
@@ -9067,6 +9081,7 @@ export const en: TranslationSchema = {
       releasedHint: 'No longer in the warehouse — handover in progress',
     },
     cancel: {
+      refundDue: '{{amount}} was taken from the customer. The cashier must refund it.',
       button: 'Cancel order',
       title: 'Cancel order',
       hint: 'The order will be cancelled from «{{status}}» (not deleted). Choose a reason type.',
@@ -9245,15 +9260,15 @@ export const en: TranslationSchema = {
       orderCreatedEmpty: 'Order created',
       orderItemCancelled: 'Item {{shortId}} cancelled{{stage}}{{reason}}',
       orderItemCancelledFromLost:
-        'Item {{shortId}} cancelled — the loss record was a mistake{{reason}}',
+        'Item {{shortId}} cancelled: the missing record was a mistake{{reason}}',
       orderItemLost: 'Item {{shortId}} lost{{stage}}{{reason}}',
       orderItemFound: 'Item {{shortId}} found — restored to “{{status}}”',
       orderItemNotArrived:
         'Item {{shortId}} did not arrive at the workshop — driver notified{{note}}',
       lossCaseResolved:
-        'Loss case for item {{shortId}} closed — outcome: {{outcome}}{{conclusion}}',
+        'Missing item case {{shortId}} closed, outcome: {{outcome}}{{conclusion}}',
       lossCaseReopened:
-        'Loss case for item {{shortId}} reopened{{previous}}{{reason}}',
+        'Missing item case {{shortId}} reopened{{previous}}{{reason}}',
       stageNote: ', stage: {{status}}',
       lastSeenNote: ', last stage: {{status}}',
       reasonNote: ', reason: {{reason}}',
@@ -9408,10 +9423,11 @@ export const en: TranslationSchema = {
         confirm: 'Remove item',
       },
       lost: {
+        lastItem: 'This is the last item in the order, so the order is cancelled too. If the item is found, the order reopens.',
         action: 'Mark as lost',
         title: 'Item lost',
         description:
-          '{{shortId}} ({{service}}) will be marked as lost. The customer is not charged for it. Compensation goes through the "Customer compensation" expense; staff liability is a separate penalty.',
+          '{{shortId}} ({{service}}) will be marked as lost. The customer is not charged for it. The search, compensation and penalty are handled under “Missing items”.',
         reasonLabel: 'Where and how it was lost (required)',
         reasonPlaceholder: 'e.g. not found in the warehouse, last seen at packaging',
         confirm: 'Mark as lost',
@@ -10371,7 +10387,7 @@ export const en: TranslationSchema = {
       action: 'Not found',
       title: 'Item not found?',
       description:
-        '{{shortId}} will be marked lost and a loss case will open. Delivery for this item stops. Compensation and penalties are handled later under Losses.',
+        '{{shortId}} will be marked as missing and taken out of delivery. If no other items are left, the order is cancelled. Compensation and penalties are decided later under “Missing items”.',
       reasonLabel: 'Where did you look? (required)',
       reasonPlaceholder: 'e.g. not on rack A2, warehouse B empty',
       confirm: 'Mark as not found',
@@ -13866,8 +13882,8 @@ export const en: TranslationSchema = {
         order_item_cancelled: 'Item cancelled',
         order_item_lost: 'Item lost',
         order_item_found: 'Lost item found',
-        loss_case_resolved: 'Loss case closed',
-        loss_case_reopened: 'Loss case reopened',
+        loss_case_resolved: 'Missing item case closed',
+        loss_case_reopened: 'Missing item case reopened',
         order_item_not_arrived: 'Item did not reach the workshop',
         order_item_extra_arrived: 'More items arrived than recorded',
         order_item_corrected: 'Item corrected',
@@ -15182,7 +15198,7 @@ export const en: TranslationSchema = {
             unit: 'min',
           },
           loss_investigation_days: {
-            label: 'Loss investigation',
+            label: 'Missing item search',
             hint: 'Decision expected within this many days. 0 — no deadline or reminder.',
             unit: 'days',
           },
@@ -15347,9 +15363,9 @@ export const en: TranslationSchema = {
         description: "Who issues a replacement for an unusable label. The old code stops working. The company owner always has access.",
       },
       lossResolveRoles: {
-        title: 'Who can handle loss cases',
+        title: 'Who can handle missing item cases',
         description:
-          'Who takes over a case for a lost item or one that never reached the workshop, and closes it with an outcome. This is the decision about compensating the customer and writing the loss off to the company. The company owner always can.',
+          'Who handles cases for lost items and items that never reached the workshop, and closes them with an outcome. This person decides whether to compensate the customer or write the loss off to the company. The company owner always can.',
       },
       itemRemoveRoles: {
         title: 'Who can remove an item line',
@@ -15400,7 +15416,7 @@ export const en: TranslationSchema = {
           staff_pay: { title: 'Viewing staff pay', hint: 'Staff pay amounts in reports' },
           attendance: { title: 'Correcting attendance', hint: 'Enter times manually, decide on check-in location, staff schedule' },
           vehicles: { title: 'Vehicles and engine', hint: 'Manage vehicles and trackers, block the engine' },
-          control: { title: 'Losses and rules', hint: 'Close loss cases, edit internal rules' },
+          control: { title: 'Missing items and rules', hint: 'Close missing item cases, edit internal rules' },
           promotions: { title: 'Promotions', hint: 'Create, edit and pause promo codes and bonuses' },
           customer_gift: { title: "Customer gifts", hint: "Give an unhappy customer a next-order discount or bonus" },
           promo_sms: { title: "SMS broadcasts", hint: "Write broadcast text, send and cancel. Accepting the rules and topping up the balance stay with the owner" },
@@ -17185,7 +17201,7 @@ export const en: TranslationSchema = {
       customer_debt: 'Customer: debt due',
       item_removed: 'Item removed / lost',
       payroll: 'Payroll',
-      losses: 'Loss cases',
+      losses: 'Missing items',
       security: 'Security',
       subscription: 'Subscription',
       rules: 'Workplace rules',
@@ -18127,18 +18143,18 @@ export const en: TranslationSchema = {
         when: 'When the manager cancels a day’s result with a reason',
       },
       loss_case_overdue: {
-        text: 'Loss case is past its deadline',
-        who: 'Responsible employee and manager',
+        text: 'Missing item case is past its deadline',
+        who: 'Staff who can handle missing item cases',
         when: 'When the investigation deadline has passed (once a day)',
       },
       loss_case_resolved: {
-        text: 'Loss case closed',
+        text: 'Missing item case closed',
         who: 'Manager',
         when: 'When the outcome and conclusion are recorded',
       },
       loss_case_reopened: {
-        text: 'Loss case reopened',
-        who: 'Staff with loss-resolve permission',
+        text: 'Missing item case reopened',
+        who: 'Staff who can handle missing item cases',
         when: 'When a closed case is reopened to fix compensation or a penalty',
       },
       rules_updated: {
@@ -18402,7 +18418,7 @@ export const en: TranslationSchema = {
     fmt: {
       gift: { code: "promo code {{code}}, {{value}} off", percent: "{{value}}% off the next order", amount: "{{value}} UZS off the next order", bonus: "{{value}} UZS bonus" },
       botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
-      batch: { loss_case_overdue: '{{count}} loss cases are overdue', debt_prior: '{{count}} customer debts are due tomorrow', debt_today: '{{count}} customer debts are due today', pickup_reminder: '{{count}} pickups are coming up', onsite_reminder: '{{count}} visits are coming up', delivery_reminder: '{{count}} deliveries are coming up', storage_prior: '{{count}} orders to hand over from storage tomorrow', storage_today: '{{count}} orders to hand over from storage today', promise_prior: '{{count}} orders must be ready tomorrow', promise_today: '{{count}} orders must be ready today', promise_overdue: '{{count}} orders are past their ready-by date', item_dry_ready: '{{count}} items are likely dry', item_work_dry_ready: '{{count}} items are likely dry and waiting for work', express_waiting: '{{count}} express orders not taken yet', urgent_waiting: '{{count}} urgent orders not taken yet', express_stuck_wash: '{{count}} express orders waiting for washing', express_stuck_pack: '{{count}} express orders waiting for packing', express_stuck_ready: '{{count}} express orders waiting for delivery', urgent_stuck_wash: '{{count}} urgent orders waiting for washing', urgent_stuck_pack: '{{count}} urgent orders waiting for packing', urgent_stuck_ready: '{{count}} urgent orders waiting for delivery' },
+      batch: { loss_case_overdue: '{{count}} missing item cases are overdue', debt_prior: '{{count}} customer debts are due tomorrow', debt_today: '{{count}} customer debts are due today', pickup_reminder: '{{count}} pickups are coming up', onsite_reminder: '{{count}} visits are coming up', delivery_reminder: '{{count}} deliveries are coming up', storage_prior: '{{count}} orders to hand over from storage tomorrow', storage_today: '{{count}} orders to hand over from storage today', promise_prior: '{{count}} orders must be ready tomorrow', promise_today: '{{count}} orders must be ready today', promise_overdue: '{{count}} orders are past their ready-by date', item_dry_ready: '{{count}} items are likely dry', item_work_dry_ready: '{{count}} items are likely dry and waiting for work', express_waiting: '{{count}} express orders not taken yet', urgent_waiting: '{{count}} urgent orders not taken yet', express_stuck_wash: '{{count}} express orders waiting for washing', express_stuck_pack: '{{count}} express orders waiting for packing', express_stuck_ready: '{{count}} express orders waiting for delivery', urgent_stuck_wash: '{{count}} urgent orders waiting for washing', urgent_stuck_pack: '{{count}} urgent orders waiting for packing', urgent_stuck_ready: '{{count}} urgent orders waiting for delivery' },
       botVia: { bot: 'Bot form', app: 'Customer app (Cabinet)', ai: 'AI chat in the bot' },
       andMore: '… and {{count}} more',
       healthFinding: {
@@ -18429,7 +18445,7 @@ export const en: TranslationSchema = {
         staff_cash: 'Cash not handed in by staff',
         debt: 'Many old debts',
         pending_money: 'Money items await your decision',
-        losses: 'Open lost-item cases',
+        losses: 'Open missing item cases',
         customer_queues: 'Inquiries are waiting for a reply',
         lead_conversion: 'Inquiry-to-order conversion dropped',
         lead_response: 'Replies to inquiries slowed down',
@@ -18669,9 +18685,9 @@ export const en: TranslationSchema = {
     incentive_awarded: { title: 'Bonus: +{{amount}} UZS', body: '{{rule}} · {{period}} · {{measure}} {{unit}} · {{reward}} UZS per unit · Credited to your account · The {{nextThreshold}} {{unit}} tier needed {{nextMinimum}} {{unit}}' },
     incentive_missed: { title: 'Bonus missed — {{period}}', body: '{{rule}} · You: {{measure}} {{unit}} · Needed at least: {{minimum}} {{unit}}' },
     incentive_cancelled: { title: '{{actor}} cancelled a bonus', body: '{{rule}} · {{day}} · Amount: {{amount}} UZS · Reason: {{reason}}' },
-    loss_case_overdue: { title: 'Loss case is past its deadline — № {{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Make a decision on this loss.' },
-    loss_case_resolved: { title: 'Loss case closed — № {{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Outcome: {{outcome}} · Closed by: {{actor}}' },
-    loss_case_reopened: { title: 'Loss case reopened — № {{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Reason: {{note}} · Reopened by: {{actor}}' },
+    loss_case_overdue: { title: 'Missing item case is past its deadline — № {{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Decide: was it found, or is compensation due?' },
+    loss_case_resolved: { title: 'Missing item case closed — № {{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Outcome: {{outcome}} · Closed by: {{actor}}' },
+    loss_case_reopened: { title: 'Missing item case reopened — № {{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Reason: {{note}} · Reopened by: {{actor}}' },
     rules_updated: { title: '{{actor}} updated the workplace rules', body: 'Please review the changes' },
     rules_updated_note: { title: '{{actor}} updated the workplace rules', body: 'Note: {{note}}' },
     new_order_open_urgent: { title: 'Urgent order is open — № {{n}}', body: 'Customer: {{customer}} · Created by: {{actor}} · Take it first.' },

@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/enums/index.ts`, `backend/src/common/utils/order-items.util.ts`, `backend/src/modules/orders/order-support.service.ts`, `backend/src/modules/orders/order-intake.service.ts`, `backend/src/modules/orders/order-delivery.service.ts`, `frontend/src/modules/orders/utils/terminal-item.ts`, `backend/src/modules/losses/**`, `backend/src/entities/order-item-loss-case.entity.ts`, `frontend/src/pages/LossesPage.tsx`, `frontend/src/pages/LossCaseDetailPage.tsx`
 Guard specs: `frontend/src/pages/tasks/terminal-items-visible.spec.ts`, `backend/src/modules/notifications/notification-terminal-items.spec.ts`, `backend/src/modules/losses/loss-case-flow.spec.ts`, `frontend/src/pages/losses-page.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-25
 
 Why behind these rules: [ADR 0006 §13 and §14](../../decisions/0006-workshop-orders.md).
 The permissions `INTAKE_CONFIRM`, `WAREHOUSE_DISPATCH`, `ORDER_ITEM_REMOVE`, `LOSS_RESOLVE` are in
@@ -18,8 +18,18 @@ Two ways: `cancelled` and `lost`. Both are **terminal**.
   - **does not block closing** — `syncOrderStatus` counts only LIVE items (earlier
     `every(s => COMPLETED)` left an order open forever because of one left item);
   - **is absent from queues** — queues filter on exact statuses; no extra filter needed.
-- If ALL items leave, the order itself becomes `cancelled` (a guard branch: the last live item
-  cannot be removed, so this is usually unreachable).
+- If ALL items leave, the order itself becomes `cancelled` by the system (`cancelled_by_id` and
+  `cancel_reason_category` stay empty). **The last or only item CAN be marked lost** (`markItemLost`,
+  `markItemMissingAtDispatch`; owner's decision 2026-12-25). Earlier the server said «cancel the order
+  instead», and a lost single carpet got no case, no compensation and no penalty. CANCELLING the last
+  item is still refused (cancel the order: the reason category is asked there), and so is «kelmadi» at
+  intake: there the owner marks it on the order page. Rejected: keep the order open until the case
+  closes (needs a new order state in every list and queue).
+- Money already taken for such an order is not refunded by itself: the order page and a toast say how
+  much the cashier must give back (`warnOverpaid`, `orderDetail.cancel.refundDue`).
+- `cancelOrder` leaves a `lost` item `lost`: its case is still open, and overwriting it with `cancelled`
+  hid «Topildi». When found, an order cancelled BY A PERSON stays cancelled (the item becomes
+  `cancelled`, the case closes as found); an order cancelled by the system reopens.
 
 **Three things are deliberately SEPARATE** (for a lost item):
 1. **Item** — `lost`, with `lost_from_status`. When found it returns to EXACTLY that stage
@@ -31,7 +41,7 @@ Two ways: `cancelled` and `lost`. Both are **terminal**.
 3. **Staff** — liability is a separate `StaffLiability` penalty (`StaffPenaltyType.LOST_ITEM`) set
    by the admin.
 
-- Report: **Hisobotlar → Moliya → Yo'qotishlar** (`GET /reports/losses`), net loss = compensation −
+- Report: **Hisobotlar → Moliya → Topilmagan buyumlar** (`GET /reports/losses`), net loss = compensation −
   penalty. Money is linked to the LOSS CASE (below).
 - **Work already done is KEPT.** A washer who washed the carpet did the work: `work_log` stays
   `COUNTED` (`order_item_work_logs`). Liability for the loss is another matter; the two are not mixed.
@@ -59,7 +69,8 @@ When what the driver wrote and what reached the workshop disagree, the receiver 
   previous stage) and **«Xato yozuv edi — bekor qilish»** (it was a mistaken entry: no such item at
   all). Without the second a mistaken entry would hang as «lost» forever and dirty the loss report.
   On cancel the `lost_*` traces are cleared and `cancelled_from_status` keeps the REAL stage (not
-  `lost`).
+  `lost`). It works on a COMPLETED order too (the other carpets are usually delivered first), and then
+  neither total nor status is recalculated. The same button is on the case page (`canMarkMistake`).
 - Permission is `INTAKE_CONFIRM` (no separate action; whoever can accept can record the mismatch).
   It is deliberately narrow: only at `pending_intake` and only for this reason. The last item
   awaiting intake cannot be marked «kelmadi»: nothing arriving at all is another event.
@@ -143,6 +154,11 @@ Guards read the source text, look for the two shapes and require them to be over
 folder) and `terminal-items-visible.spec.ts` (frontend).
 
 ## Loss cases — a CASE, not a state
+**UI name: «Topilmagan buyumlar»** (one case: «topilmagan buyum ishi»), owner's choice 2026-12-25;
+earlier «Yo'qotishlar» / «yo'qotish ishi». That word also meant money loss and a lost customer. Rejected:
+«Yo'qolgan buyumlar» (an item that never arrived is often not lost), «Buyum qidiruvi» (hides the money
+part). Routes, tables, enums and translation keys keep `loss*`.
+
 `item_status = lost` only says «the item is not in the flow» («buyum oqimda yo'q»). The work after it — who searches,
 until when, is compensation paid, is someone to blame — lived nowhere: the item left the queues and
 the loss sat «unresolved» («hal qilinmagan») for months. The user: «there is no part that works with lost items».
@@ -158,6 +174,9 @@ So loss is a separate table: `order_item_loss_cases` (`OrderItemLossCase`). The 
   cancels it. Both close the case themselves, so `/losses/:id/resolve` REJECTS them
   (`LossCaseOutcome.FOUND`): otherwise the case would close «found» while the carpet is still lost
   in the system. The decisions that stay on the page are `COMPENSATED` and `WRITTEN_OFF`.
+- **Found AFTER a manual close also counts:** `closeFromFlow` takes the LATEST case, open or not, and
+  sets `FOUND`. Earlier it looked only for an open one, so a carpet back in the flow stayed «tovon
+  to'lanmaydi» in the report. The old decision stays in the case history (`LOSS_CASE_RESOLVED`).
 - **«Topildi» permission is `LOSS_RESOLVE`, NOT `ORDER_ITEM_REMOVE`.** It does not REMOVE the item,
   it RETURNS it to the flow: whoever searches must be able to record the find without the «delete
   this row» («bu qatorni o'chirish») right. Both actions default to the same (owner only), so nothing changes for an
@@ -191,25 +210,31 @@ So loss is a separate table: `order_item_loss_cases` (`OrderItemLossCase`). The 
   only). If an item is found and lost again there are two cases, and only this column tells which
   compensation belongs to which. Net loss = compensation − penalty; `getLosses` reports on this
   table too.
+- **Who may write the money is decided by the server** (`canWriteMoney`, `canModify` in
+  `LossesService.detail`): a manager with `LOSS_RESOLVE` runs the case, but expense and penalty
+  endpoints refuse that role, so the buttons are hidden and one line says who writes it.
+- **Net loss shows recorded money for ANY outcome** (`netLossState`), found included: paid compensation
+  does not come back, and the report counts it. «Tovon to'lanadi» without an amount says so instead of
+  «Zarar yo'q». After `FOUND` / `ENTRY_ERROR` a wrong penalty can still be cancelled.
 - **The investigation deadline is configurable** — `loss_investigation_days` (default 3; an
   exception to «defaults equal today's behaviour»: the reminder is a new capability, switched off
   with 0). With 0, `due_at` is NOT written and the scheduler does not see the case, but the case
   still opens. The reminder claim key is `lossOverdue:<case_id>:<date>`, so changing the setting
-  does not resend.
+  does not resend. Overdue, closed and reopened messages open the CASE (`/losses/:id`), not the list.
 - **A notification on ONE event** (`loss_case_resolved`) and on the overdue-case reminder. «Case
   opened» («Ish ochildi») is deliberately absent: `ORDER_ITEM_LOST` / `ORDER_ITEM_NOT_ARRIVED` already go, a second
   message would be noise. The overdue reminder has no WATCH variant (`_watch`): nobody is assigned,
   so «whom do we wait for?» («kimni kutamiz?») never arises; one text for everyone.
-- Setting UI: «Sozlamalar → Ish qoidalari → Yo'qotish ishini yuritish huquqi» (permission
+- Setting UI: «Sozlamalar → Ish qoidalari → Topilmagan buyum ishini yuritish huquqi» (permission
   `LOSS_RESOLVE`: default owner only, a manager can be granted it).
 
 **Page `/losses`** — three sections (`Ochiq | Yopilgan | Hammasi`), default open cases. It is
-deliberately separate from the report (**Hisobotlar → Moliya → Yo'qotishlar**): the report says
+deliberately separate from the report (**Hisobotlar → Moliya → Topilmagan buyumlar**): the report says
 «what did it cost over a period» («davr ichida qancha turdi?»), `/losses` is a queue. **The work place is `/losses/:id`** (NOT a
 modal): compensation, penalty, trace and closing are there. A manually closed case (`compensated` /
 `written_off`) can be **reopened** to fix compensation/penalty; a reason is mandatory and the old
 outcome stays in the log. A case closed from the item flow («Topildi» / «xato yozuv») cannot be
 reopened this way. A modal would be confusing; item detail is about measurements/team/history, so it
-has only a short block + «Yo'qotish ishini ochish». The same logic as `/orders` (register) vs
+has only a short block + «Ishni ochish». The same logic as `/orders` (register) vs
 `/tasks` (work place). The sidebar badge counts open cases (`ops-counts` → `losses`,
 `lossesOverdue`): a loss sits in nobody's queue, without a badge the case would be invisible.

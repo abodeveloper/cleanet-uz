@@ -303,7 +303,7 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /my-account — «Hisobim» (xodimning PUL haqidagi yagona sahifasi: qoldiq, to'lov kuni, «Hisob tarixi» va «Tarif» tablari; jarimalar hisob tarixida, «Jarima» filtri bilan); /my-work — «Natijalarim» (ish natijasi: «Bajarilgan ishlar» — faqat maydon xodimida — va «Statistika»: sifat, xizmatlar, buyurtmalar; pul bu yerda yo'q). Eski /my-pay, /my-penalties, /my-stats, /my-reports shu ikkisiga yo'naltiriladi
 - /my-cash — Kassaga topshirish (haydovchi/joyida yuvuvchi: yig‘ilgan pulni kassirga berish + «Kechishlar» tabi: kutilayotgan/tasdiqlangan/rad etilgan so‘rovlar va jarimalar)
 - /rules — Tartib-qoidalar (korxonaning ichki tartib-qoidalari va xodim vazifalari; hamma rolda bor, agar korxona uni o‘chirmagan bo‘lsa)
-- /losses — Yo‘qotishlar (yo‘qolgan va tsexga kelmagan buyumlar bo‘yicha ishlar; sozlanadigan amal — default faqat rahbar)
+- /losses — Topilmagan buyumlar (ilgari «Yo‘qotishlar»; yo‘qolgan, tsexga kelmagan va berishda topilmagan buyumlar bo‘yicha ishlar; sozlanadigan amal — default faqat rahbar)
 - /attendance — Davomat (korxona yoqqan bo‘lsa hamma rolda: xodim ishga kelgani va ketganini yuz orqali belgilaydi va o‘z oyini ko‘radi; rahbar va menejerga «Bugun» taxtasi va «Tabel»)
 - /kiosk — Davomat qurilmasi (menyuda YO‘Q: tsex eshigi oldidagi planshetda ochiq turadigan sahifa, xodim hisobiga kirmasdan yuzi bilan belgilaydi; qurilmani rahbar «Sozlamalar → Davomat» da ulaydi)
 - /tg/<korxona> — mijozning Telegram Mini App'i, «Kabinet» (menyuda YO‘Q: mijoz uni korxona botidagi «Kabinet» tugmasi bilan ochadi; ichida faol buyurtmalar bosqichlari bilan, hisob va qarz, buyurtma berish formasi — so‘rov «Murojaatlar»ga tushadi, Click orqali to‘lash, yopilgan buyurtmaga baho, narxlar va aloqa; raqamini botga ulamagan mijozga «Raqamni ulashish» deydi)
@@ -312,7 +312,7 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /incentives — Rag‘batlar (Moliya bo‘limi → «Ish haqi» guruhida: rag‘bat qoidalari, joriy davr holati va natijalar; yaratish faqat rahbar, kassir ko‘radi). Ilgari Sozlamalarda edi
 - /rewash — Qayta yuvish (Moliya bo‘limi → «Ish haqi» guruhida, «Rag‘batlar» yonida): oy bo‘yicha qaytgan gilamlar, har xodimdan ushlangan summa (qat’iy jarima + qaytarilgan ish haqi), limit holati («Limit + jarima» da xodimning oxirgi N ta ishida necha ta bepul qaytish qoldi) va qaytarishlar ro‘yxati; qoidani o‘zgartirish shu sahifada, faqat rahbar, kassir ko‘radi. Ilgari qoida «Sozlamalar → Ish haqi tariflari» ichida edi
 - /settings — Sozlamalar (menyuda faqat rahbar va platforma adminida): korxona sozlamalari besh guruhda — «Korxona» (korxona ma'lumotlari, Xodimlarga xabarlar, Obuna — Cleanet obunasi: muddat, to'lash, obuna to'lovlari; SMS puli bu yerda emas, «SMS → Hisob» da), «Ish qoidalari» (har biri alohida sahifa: Kim nima qiladi, Buyurtma va muddatlar, Tsexdagi joylar, Nazorat, Logistika), «Xodimlar» (Davomat, Ish haqi tariflari), «Xavfsizlik» (Yuz orqali kirish, Xodimlar yuzlari, Jurnal muddati), «Ulanishlar» (Mijoz boti, Instagram, Telefoniya, Click to'lov, AI yordamchi); tepada sozlamani nomidan qidirish bor. SHAXSIY sozlamalar (Profil, Parol, Qurilmalar, Telegram, Bildirishnomalarim) HAMMA rolda o'ng tepadagi ism (avatar) menyusida — xodimning chap menyusida «Sozlamalar» bandi yo'q
-Menyu bo‘limlarga ajratilgan: tepada sarlavhasiz Bosh sahifa (rahbar va menejerda Tahlil; kassir, haydovchi va tsex xodimida Hisobim, Natijalarim, haydovchida Hozir/Reja ham); keyin «Kundalik ish» (Buyurtmalar, Murojaatlar, Mijozlar, Baho va shikoyatlar, Tsex, Logistika; operatorda Tayyor buyurtmalar ham alohida band), «Marketing» (Reklama; Aksiya va bonus — ichida Aksiyalar va Bonus; E'lonlar, Maqolalar, SMS), «Moliya» («Kassa va to‘lovlar» va «Ish haqi» guruhlari), «Nazorat» (Hisobotlar, Nazorat jurnali, Yo‘qotishlar), «Korxona» (Xodimlar, Xizmatlar, Davomat, Tartib-qoidalar, Sozlamalar). Operator va menejerda Hisobim, Natijalarim va Tartib-qoidalar oxiridagi «Shaxsiy» bo‘limida. Har rol faqat o‘ziga ochiq bandlarni ko‘radi.
+Menyu bo‘limlarga ajratilgan: tepada sarlavhasiz Bosh sahifa (rahbar va menejerda Tahlil; kassir, haydovchi va tsex xodimida Hisobim, Natijalarim, haydovchida Hozir/Reja ham); keyin «Kundalik ish» (Buyurtmalar, Murojaatlar, Mijozlar, Baho va shikoyatlar, Tsex, Logistika; operatorda Tayyor buyurtmalar ham alohida band), «Marketing» (Reklama; Aksiya va bonus — ichida Aksiyalar va Bonus; E'lonlar, Maqolalar, SMS), «Moliya» («Kassa va to‘lovlar» va «Ish haqi» guruhlari), «Nazorat» (Hisobotlar, Nazorat jurnali, Topilmagan buyumlar), «Korxona» (Xodimlar, Xizmatlar, Davomat, Tartib-qoidalar, Sozlamalar). Operator va menejerda Hisobim, Natijalarim va Tartib-qoidalar oxiridagi «Shaxsiy» bo‘limida. Har rol faqat o‘ziga ochiq bandlarni ko‘radi.
 Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
 `.trim(),
   },
@@ -1251,7 +1251,7 @@ menyusi «⋯»):
 - «O‘chirish» — faqat qo‘lda yozilgan va oyi hali muhrlanmagan yozuv
   («xato yozdim»).
 - «Bekor qilish» — oy muhrlangan bo‘lsa yoki jarimani TIZIM yozgan
-  bo‘lsa (qayta yuvish, kechish radi, to‘lov farqi, yo‘qotish ishi).
+  bo‘lsa (qayta yuvish, kechish radi, to‘lov farqi, topilmagan buyum ishi).
   Sabab majburiy. Yozuv o‘chmaydi: o‘z kunida «bekor qilingan» bo‘lib
   qoladi, pul esa BUGUN qaytadi — o‘tgan oy ko‘chirmasi va varaqa
   o‘zgarmaydi. Naqd berilgan mukofot bekor qilinsa to‘lov qoladi, ya’ni
@@ -1782,11 +1782,12 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   },
   {
     id: 'loss-cases',
-    title: 'Yo‘qotish ishlari (/losses)',
+    title: 'Topilmagan buyumlar (/losses)',
     pathPrefixes: ['/losses'],
     keywords: [
       'yo‘qol',
       'yoqol',
+      'topilmagan',
       'yo‘qotish',
       'yoqotish',
       'kelmadi',
@@ -1799,8 +1800,8 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
       'buyum yo‘qoldi',
     ],
     content: `
-«Yo‘qotishlar» (/losses) — buyum oqimdan chiqib ketganda ochiladigan ISH
-(tergov). Buyum «yo‘qolgan», qabulda «tsexga kelmadi» yoki tsexdan berishda
+«Topilmagan buyumlar» (/losses; ilgari «Yo‘qotishlar» deb atalardi) —
+buyum oqimdan chiqib ketganda ochiladigan ISH. Buyum «yo‘qolgan», qabulda «tsexga kelmadi» yoki tsexdan berishda
 «topilmadi» deb belgilanishi bilan ish avtomatik ochiladi — qo‘lda
 yaratilmaydi.
 
@@ -1815,20 +1816,27 @@ yaratilmaydi.
   o‘tkazilgan vaqt ko‘rsatiladi, yonida esa yo‘qolgan deb belgilangan
   vaqt: gilam shu ikki vaqt orasida yo‘qolgan. Aniq yo‘qolish payti
   tizimda YO‘Q va taxmin qilinmaydi.
-- Natija to‘rt xil: «Topildi», «Mijozga tovon», «Tovonsiz yopish»,
+- Buyurtmadagi YAGONA (oxirgi) gilam ham shunday belgilanadi: buyurtma
+  bekor bo‘ladi, mijozdan pul olingan bo‘lsa kassir qaytarishi kerakligi
+  ko‘rsatiladi. Gilam topilsa buyurtma qayta ochiladi. Faqat qabulda
+  oxirgi buyumni «kelmadi» qilib bo‘lmaydi: uni buyurtma sahifasidan
+  «Yo‘qolgan deb belgilash» bilan qayd etiladi.
+- Natija to‘rt xil: «Topildi», «Tovon to‘lanadi», «Tovon to‘lanmaydi»,
   «Xato yozuv edi». «Topildi» va «Xato yozuv edi» buyumning O‘ZI orqali
   qo‘yiladi (buyum oqimga qaytariladi yoki bekor qilinadi) va ish o‘zi
   yopiladi; qolgan ikkitasi /losses sahifasida qaror bilan yopiladi.
+  Qo‘lda yopilgandan keyin topilsa ham natija «Topildi»ga o‘zgaradi.
 - Yopishda natija va XULOSA majburiy, pul esa hech qachon: tovon summasi
   mijoz bilan kelishiladi, aybdor darrov ma’lum bo‘lmaydi. Shu sababli
   ish «yopilmagan» bo‘lib turishi normal holat.
 - Tovon «Chiqim»da (kategoriya «Mijozga tovon»), xodim jarimasi esa ish
   haqi jarimasi bo‘lib yoziladi. Ikkalasi ISHGA bog‘lanadi, shuning uchun
-  «sof zarar = tovon − jarima» hisoblanadi.
-- Tergov muddati korxona sozlamasidan; muddati o‘tsa ishni yuritish
+  «sof zarar = tovon − jarima» hisoblanadi. Tovon va jarimani rahbar yozadi, ishni yurituvchi menejer
+  esa faqat ko‘radi.
+- Izlash muddati korxona sozlamasidan; muddati o‘tsa ishni yuritish
   huquqi bor xodimlarga eslatma ketadi.
 - Yopilgan ish ham yo‘qolmaydi: «Yopilgan» bo‘limida natija va xulosa bilan
-  turadi. Davr kesimidagi zarar esa «Hisobotlar → Moliya → Yo‘qotishlar» da.
+  turadi. Davr kesimidagi zarar esa «Hisobotlar → Moliya → Topilmagan buyumlar» da.
 - Ishni yuritish huquqi sozlanadigan amal (default faqat rahbar; sozlamadan
   menejerga berish mumkin).
 `.trim(),
@@ -1856,7 +1864,7 @@ Qisqa ruxsat qoidalari:
 - Buyurtma o‘chirish: company_admin, manager, operator
 - Buyurtmani yopish (to‘lov bilan): company_admin, operator, cashier (manager YO‘Q — pul)
 - Vazifalar doskasi: driver, washer, packager, on_site_washer, company_admin, manager
-- MENEJER HUQUQLARI («Sozlamalar → Ish qoidalari → Menejer huquqlari», sozlaydi faqat rahbar): menejer buyurtmalar, hisobotlar va taxtalarni doim KO'RADI (KORXONA PULI bundan mustasno: tushum, foyda, chiqim, o'rtacha chek va qarz jami «Umumiy ko'rinish» va «Xizmatlar» hisobotida menejerga chiqmaydi, uni rahbar va kassir ko'radi; bitta buyurtmaning summasi ko'rinadi), lekin amal bajarish standartda o'chiq — rahbar o'chirgichlardan kerakligini yoqadi: 1) buyurtmalar bilan ishlash (ochish, tahrirlash, haydovchi tayinlash, shoshilinch); 2) buyurtmani bekor qilish va o'chirish, buyumni chiqarish; 3) tsexga qabul, ombor, tsexdan berish, yangi yorliq; 4) mijozlar va qo'ng'iroqlar; 5) xodimlar maoshini ko'rish (o'chiq bo'lsa hisobotlarda summalar yo'q); 6) davomatni tuzatish; 7) mashinalar va dvigatel; 8) yo'qotishlar va tartib-qoidalar; 9) aksiyalar; 10) mijozga sovg'a; 11) SMS xabarnomalar («SMS → Xabarnomalar»: matn yozish, jo'natish, bekor qilish; qoidalarni qabul qilish va balansni to'ldirish baribir faqat rahbarda). Pul amallari (to'lov qabul qilish, kassa, maosh berish) menejerga umuman yopiq. Agar menejer tugmani ko'rmasa — rahbardan shu sozlamani yoqishni so'rashi kerak.
+- MENEJER HUQUQLARI («Sozlamalar → Ish qoidalari → Menejer huquqlari», sozlaydi faqat rahbar): menejer buyurtmalar, hisobotlar va taxtalarni doim KO'RADI (KORXONA PULI bundan mustasno: tushum, foyda, chiqim, o'rtacha chek va qarz jami «Umumiy ko'rinish» va «Xizmatlar» hisobotida menejerga chiqmaydi, uni rahbar va kassir ko'radi; bitta buyurtmaning summasi ko'rinadi), lekin amal bajarish standartda o'chiq — rahbar o'chirgichlardan kerakligini yoqadi: 1) buyurtmalar bilan ishlash (ochish, tahrirlash, haydovchi tayinlash, shoshilinch); 2) buyurtmani bekor qilish va o'chirish, buyumni chiqarish; 3) tsexga qabul, ombor, tsexdan berish, yangi yorliq; 4) mijozlar va qo'ng'iroqlar; 5) xodimlar maoshini ko'rish (o'chiq bo'lsa hisobotlarda summalar yo'q); 6) davomatni tuzatish; 7) mashinalar va dvigatel; 8) topilmagan buyumlar va tartib-qoidalar; 9) aksiyalar; 10) mijozga sovg'a; 11) SMS xabarnomalar («SMS → Xabarnomalar»: matn yozish, jo'natish, bekor qilish; qoidalarni qabul qilish va balansni to'ldirish baribir faqat rahbarda). Pul amallari (to'lov qabul qilish, kassa, maosh berish) menejerga umuman yopiq. Agar menejer tugmani ko'rmasa — rahbardan shu sozlamani yoqishni so'rashi kerak.
 - Menejer tsexda ISHLAMAYDI — faqat nazorat qiladi: bo‘lim sahifalarida (/workshop/line/:lineId) jamoa ishini (kim nima qilyapti) va joylarni ko'radi, lekin o'zi yuvishni/qadoqlashni boshlay olmaydi va jamoaga qo'shilmaydi
 - Tsexga qabul / omborga joylashtirish / tsexdan berish: korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; sozlanadi: qadoqlovchi/yuvuvchi; menejerga — «Menejer huquqlari» dan). Tsexdan berish DUAL (tsex beradi + haydovchi qabul qiladi; tartib ixtiyoriy); ikkalasisiz yo‘lga chiqib bo‘lmaydi. Mijoz o‘zi olib kelganda tsex stoli avans olishi, olib ketganda to‘lov + berish qilishi mumkin — naqd /my-cash orqali kassaga.
 - Moliya to‘liq: company_admin, cashier (+ ba’zi field chiqim kiritishi). Manager YO‘Q.
@@ -1864,7 +1872,7 @@ Qisqa ruxsat qoidalari:
 - To'lov qabul qilish: company_admin, cashier
 - Operatsiya hisobotlari: company_admin, manager. Moliya hisoboti: faqat company_admin
 - Tartib-qoidalarni tahrirlash: korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; menejerga berish mumkin). O‘qish — hamma rolda.
-- Yo‘qotish ishini yuritish (natija bilan yopish, «Topildi»): korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; menejerga berish mumkin).
+- Topilmagan buyum ishini yuritish (natija bilan yopish, «Topildi»): korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; menejerga berish mumkin).
 - Xodim/xizmat boshqaruvi: company_admin
 - Audit: company_admin
 - Super admin faqat platforma darajasi

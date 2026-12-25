@@ -2500,16 +2500,20 @@ export class NotificationRouterService {
         // Natija KODI yuboriladi, tayyor matn emas — nom foydalanuvchi
         // tilida frontendda qo'yiladi.
         const outcome = this.metaStr(event, 'outcome');
+        const caseId = this.metaId(event, 'lossCaseId');
+        // Bosilsa — buyurtma emas, ishning O'ZI ochiladi.
+        const lossUrl = caseId ? { url: `/losses/${caseId}` } : {};
         this.addAll(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Yo'qotish ishi yopildi — № ${n}`,
+          title: `Topilmagan buyum ishi yopildi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,
             `Yopdi: ${who}`,
           ),
           data: data('loss_case_resolved', {
+            ...lossUrl,
             shortId: event.shortId ?? '',
             ...(outcome ? { outcome } : {}),
           }),
@@ -2523,10 +2527,12 @@ export class NotificationRouterService {
           await this.recipients.lossResolvers(companyId),
         );
         const reason = this.metaStr(event, 'reason');
+        const caseId = this.metaId(event, 'lossCaseId');
+        const lossUrl = caseId ? { url: `/losses/${caseId}` } : {};
         this.addAll(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
-          title: `Yo'qotish ishi qayta ochildi — № ${n}`,
+          title: `Topilmagan buyum ishi qayta ochildi — № ${n}`,
           body: facts(
             event.shortId ? `Buyum: ${event.shortId}` : null,
             customerLine,
@@ -2534,6 +2540,7 @@ export class NotificationRouterService {
             `Ochdi: ${who}`,
           ),
           data: data('loss_case_reopened', {
+            ...lossUrl,
             shortId: event.shortId ?? '',
             ...(reason ? { note: reason } : {}),
           }),

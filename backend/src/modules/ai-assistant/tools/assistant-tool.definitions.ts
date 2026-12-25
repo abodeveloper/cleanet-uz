@@ -188,7 +188,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Biznes salomatligi TEKSHIRUVI: tsexdagi tiqilish, kechikkan va’dalar, qayta yuvish (xodim kesimida), ' +
       'past baho, bekor qilish, savdo/tushum trendi, kassa kamomadi, xodim qo‘lidagi pul, qarz, javobsiz ' +
-      'so‘rovlar, yo‘qotishlar — oldingi 30 kun bilan solishtirilgan; rahbarga yana pul MAOSH RITMIDA ' +
+      'so‘rovlar, topilmagan buyumlar — oldingi 30 kun bilan solishtirilgan; rahbarga yana pul MAOSH RITMIDA ' +
       '(haftalik korxonada 4 hafta, oylikda oy): to‘lov kunida berilmagan maosh, ish haqining tushumdagi ' +
       'ulushi, chiqim o‘sishi, sof natija (tushum − hisoblangan ish haqi − chiqim); xodimlar: davomat, ' +
       'hamkasblaridan kam ishlayotgan xodim, kelishilgan vaqtga kechikadigan haydovchi, mashina qoidabuzarligi; ' +
@@ -356,8 +356,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'losses_open',
     description:
-      'Yo‘qotish ishlari: ochiq, muddati o‘tgan, yopilgan soni. ' +
-      '«Yo‘qolgan buyum», «yo‘qotish ishlari» savollariga.',
+      'Topilmagan buyum ishlari: ochiq, muddati o‘tgan, yopilgan soni. ' +
+      '«Topilmagan buyum», «yo‘qolgan gilam», «yo‘qotishlar» savollariga.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
   },
   {

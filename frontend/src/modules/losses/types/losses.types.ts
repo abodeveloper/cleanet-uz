@@ -65,6 +65,8 @@ export interface LossCase {
   orderNumber: number;
   /** Buyurtma holati — «Topildi» ogohlantirishi uchun. */
   orderStatus: string;
+  /** Buyurtmani odam bekor qilgan — «Topildi» uni qayta ochmaydi. */
+  orderCancelledByStaff?: boolean;
   customerName: string | null;
   customerPhone: string | null;
   compensatedAmount: string;
@@ -137,6 +139,10 @@ export interface LossCaseHistoryEntry {
 }
 
 export interface LossCaseDetail extends LossCase {
+  /** Shu odam tovon va jarima yoza oladi (qaror serverda). */
+  canWriteMoney?: boolean;
+  /** «Xato yozuv edi» — buyum chiqarish huquqi bor va buyum hali topilmagan. */
+  canMarkMistake?: boolean;
   /** Izlash uchun qisqa buyum konteksti (o'lchov, joylar). */
   item: LossCaseItemContext;
   /**

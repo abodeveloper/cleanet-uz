@@ -52,6 +52,10 @@ import {
   lastHandledAction,
   lastHandledActionKey,
   foundConfirmWarnings,
+  foundDescriptionKey,
+  FOUND_WARNING_KEYS,
+  netLossState,
+  type NetLossState,
   type LossCase,
   type LossListSection,
   type LossResolveOutcome,
@@ -184,30 +188,22 @@ function OpenTraceCell({
 
 /** Sof zarar — asosiy summa + bitta tiniq hisob qatori. */
 function NetLossCell({
-  closed,
+  state,
   net,
   compensated,
   penalty,
-  outcome,
   t,
 }: {
-  closed: boolean;
+  state: NetLossState;
   net: number;
   compensated: number;
   penalty: number;
-  outcome: string | null;
   t: (key: string, params?: Record<string, string>) => string;
 }) {
-  const noFinancialLoss =
-    closed &&
-    (outcome === 'found' ||
-      outcome === 'entry_error' ||
-      (Math.abs(net) < 0.01 && compensated < 0.01 && penalty < 0.01));
   const hasComp = compensated > 0.01;
   const hasPenalty = penalty > 0.01;
-  const hasMoney = hasComp || hasPenalty;
 
-  if (noFinancialLoss || (!hasMoney && closed)) {
+  if (state === 'none') {
     return (
       <span className="inline-flex items-center justify-end gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">
         <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />
@@ -216,15 +212,24 @@ function NetLossCell({
     );
   }
 
-  if (!hasMoney) {
+  if (state === 'unrecorded') {
     return (
-      <span className="text-sm text-muted-foreground">
+      <span className="text-sm font-medium text-amber-700 dark:text-amber-300">
+        {t('losses.netLossUnrecorded')}
+      </span>
+    );
+  }
+
+  if (state === 'pending') {
+    return (
+      <span className="text-sm whitespace-nowrap text-muted-foreground">
         {t('losses.netLossPending')}
       </span>
     );
   }
 
-  const settled = Math.abs(net) < 0.01;
+  // Jarima tovondan ko'p bo'lsa korxona zarar ko'rmagan — qizil emas.
+  const settled = net < 0.01;
   const breakdown =
     hasComp && hasPenalty
       ? t('losses.netLossHint', {
@@ -498,16 +503,15 @@ export function LossesPage() {
                       </TableCell>
                       <TableCell className="text-right align-top">
                         <NetLossCell
-                          closed={closed}
+                          state={netLossState(row)}
                           net={net}
                           compensated={compensated}
                           penalty={penalty}
-                          outcome={row.outcome}
                           t={t}
                         />
                       </TableCell>
                       <TableCell className="sticky right-0 z-10 bg-card text-right whitespace-nowrap dark:bg-card">
-                        <div className="inline-flex items-center justify-end gap-1">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1">
                           {!closed && row.itemStatus === 'lost' ? (
                             <Button
                               size="sm"
@@ -517,9 +521,7 @@ export function LossesPage() {
                               className="gap-1.5"
                             >
                               <PackageSearch className="size-3.5 shrink-0" />
-                              <span className="hidden min-[480px]:inline">
-                                {t('losses.actions.found')}
-                              </span>
+                              {t('losses.actions.found')}
                             </Button>
                           ) : null}
                           {!closed ? (
@@ -537,9 +539,7 @@ export function LossesPage() {
                               className="gap-1.5"
                             >
                               <Gavel className="size-3.5 shrink-0" />
-                              <span className="hidden min-[480px]:inline">
-                                {t('losses.actions.resolve')}
-                              </span>
+                              {t('losses.actions.resolve')}
                             </Button>
                           ) : null}
                           <Button size="sm" variant="ghost" asChild>
@@ -563,7 +563,7 @@ export function LossesPage() {
           if (!open) setFinding(null);
         }}
         title={t('losses.foundConfirm.title')}
-        description={t('losses.foundConfirm.description', {
+        description={t(foundDescriptionKey(finding ?? {}), {
           shortId: finding?.shortId ?? '',
           orderNumber: finding?.orderNumber ?? '',
         })}
@@ -577,13 +577,10 @@ export function LossesPage() {
               compensatedAmount: finding.compensatedAmount,
               penaltyAmount: finding.penaltyAmount,
               orderStatus: finding.orderStatus,
+              orderCancelledByStaff: finding.orderCancelledByStaff,
             }).map((key) => (
               <InfoCallout tone="warning" key={key}>
-                {t(
-                  `losses.foundConfirm.${
-                    key === 'money' ? 'moneyWarning' : 'orderReopenWarning'
-                  }`,
-                )}
+                {t(FOUND_WARNING_KEYS[key])}
               </InfoCallout>
             ))
           : null}

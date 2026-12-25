@@ -16,7 +16,7 @@ import { LossesService } from './losses.service';
  * Butun sahifa bitta sozlanadigan amal ostida: `LOSS_RESOLVE`. Menyuni
  * yashirish himoya EMAS, shuning uchun har bir endpoint ham guard bilan.
  */
-@ApiTags('Yo‘qotishlar')
+@ApiTags('Topilmagan buyumlar')
 @ApiBearerAuth()
 @Controller('losses')
 @UseGuards(RolesGuard, ActionPermissionGuard)
@@ -26,7 +26,7 @@ export class LossesController {
 
   @Get()
   @RequiresAction(COMPANY_ACTIONS.LOSS_RESOLVE)
-  @ApiOperation({ summary: 'Yo‘qotish ishlari ro‘yxati' })
+  @ApiOperation({ summary: 'Topilmagan buyum ishlari ro‘yxati' })
   list(@Query() query: LossListQueryDto) {
     return this.lossesService.list(query);
   }
@@ -48,8 +48,8 @@ export class LossesController {
   @Get(':id')
   @RequiresAction(COMPANY_ACTIONS.LOSS_RESOLVE)
   @ApiOperation({ summary: 'Bitta ish: tafsilot, tovon va jarima yozuvlari' })
-  detail(@Param('id') id: string) {
-    return this.lossesService.detail(id);
+  detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.lossesService.detail(id, user);
   }
 
   /**

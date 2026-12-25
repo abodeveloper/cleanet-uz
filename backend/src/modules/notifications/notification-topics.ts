@@ -1289,20 +1289,20 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     examples: [
       {
         id: 'loss_case_overdue',
-        text: 'Yo‘qotish ishi muddati o‘tdi',
-        who: 'Yo‘qotish ishini yuritish huquqi bor xodimlar',
+        text: 'Topilmagan buyum ishi muddati o‘tdi',
+        who: 'Topilmagan buyum ishini yuritish huquqi bor xodimlar',
         when: 'Tergov muddati o‘tib ketsa (kuniga bir marta)',
       },
       {
         id: 'loss_case_resolved',
-        text: 'Yo‘qotish ishi yopildi',
+        text: 'Topilmagan buyum ishi yopildi',
         who: 'Rahbar',
         when: 'Natija va xulosa yozilganda',
       },
       {
         id: 'loss_case_reopened',
-        text: 'Yo‘qotish ishi qayta ochildi',
-        who: 'Yo‘qotish ishini yuritish huquqi bor xodimlar',
+        text: 'Topilmagan buyum ishi qayta ochildi',
+        who: 'Topilmagan buyum ishini yuritish huquqi bor xodimlar',
         when: 'Yopilgan ish tovon/jarima tuzatish uchun qayta ochilganda',
       },
     ],

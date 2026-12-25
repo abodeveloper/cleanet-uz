@@ -468,7 +468,7 @@ export class OrderIntakeService {
     });
     if (liveCount <= 1) {
       throw new BadRequestException(
-        'Bu buyurtmadagi oxirgi buyum. Hech narsa kelmagan bo‘lsa rahbarga xabar bering.',
+        'Bu buyurtmadagi oxirgi buyum. Hech narsa kelmagan bo‘lsa rahbarga ayting: u buyumni buyurtma sahifasida «Yo‘qolgan» deb belgilaydi.',
       );
     }
 

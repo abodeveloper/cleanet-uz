@@ -332,12 +332,12 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
   },
   {
     key: 'loss_cases',
-    title: "Yo'qotish bo'yicha qaror",
-    body: `Buyum yo'qolgan yoki tsexga kelmagan deb belgilangan zahoti tizimda **ish** ochiladi va u **«Yo'qotishlar»** sahifasida turadi. Ish yopilmaguncha yo'qotish hal qilinmagan hisoblanadi: mijoz javob kutadi, hisobotdagi zarar esa noaniq qoladi.
+    title: "Topilmagan buyum bo'yicha qaror",
+    body: `Buyum yo'qolgan yoki tsexga kelmagan deb belgilangan zahoti tizimda **ish** ochiladi va u **«Topilmagan buyumlar»** sahifasida turadi. Ish yopilmaguncha masala hal qilinmagan hisoblanadi: mijoz javob kutadi, hisobotdagi zarar esa noaniq qoladi.
 
 1. Qayerdan izlashni ishning o'zi aytadi: **oxirgi marta ko'rilgan bosqich** va o'sha bosqichga o'tkazilgan **vaqt** yozilgan, yonida esa buyum yo'qolgan deb belgilangan vaqt. Gilam shu ikki vaqt orasida yo'qolgan — kim bilan ishlagan, mashinada yoki javonda qolib ketmaganini shundan boshlab aniqlang.
 2. Ishda muddat ko'rsatilgan bo'lsa, unga qadar qaror chiqishi kutiladi; muddat o'tsa eslatma keladi.
-3. Buyum topilsa **«Topildi»**ni bosing — u aynan o'zi turgan bosqichga qaytadi va ish avtomatik yopiladi. Tugma ishning o'zida ham, buyum menyusida ham bor; telefondan ham bosiladi, ya'ni javon oldidan turib qayd etish mumkin. Bunday buyum umuman bo'lmagani aniqlansa — **«Xato yozuv edi — bekor qilish»** (bu boshqa huquq: buyumni chiqarish).
+3. Buyum topilsa **«Topildi»**ni bosing — u aynan o'zi turgan bosqichga qaytadi va ish avtomatik yopiladi. Tugma ishning o'zida ham, buyum menyusida ham bor; telefondan ham bosiladi, ya'ni javon oldidan turib qayd etish mumkin. Bunday buyum umuman bo'lmagani aniqlansa — **«Xato yozuv edi — bekor qilish»** (bu boshqa huquq: buyumni chiqarish). Huquqingiz bo'lsa, bu tugma ishning o'zida ham bor.
 4. Buyum haqiqatan yo'qolgan bo'lsa **«Ishni yopish»** oynasida natijani tanlang va **xulosa yozing**: nima aniqlandi va nima qilindi. Xulosa — nizoda dalil bo'ladigan yozuv, bir so'zli javob yetarli emas.
 
 Ish alohida xodimga **biriktirilmaydi**: qaror bu huquq berilgan har kimda, kim yopgan bo'lsa xulosa ostida uning ismi qoladi. Ochiq ish esa ro'yxatda va menyudagi belgida turadi — u yerda eng eskisi tepada.
@@ -347,7 +347,7 @@ Ish alohida xodimga **biriktirilmaydi**: qaror bu huquq berilgan har kimda, kim 
 - **«Tovon to'lanmaydi»** — zarar korxona hisobiga yoziladi.
 
 ## Pul ishdan ALOHIDA yoziladi
-- Mijozga to'lanadigan tovon — **«Chiqimlar»**dagi **«Mijozga tovon»**, xodim javobgarligi esa **«Buyum yo'qolgan»** turidagi jarima. Ikkalasi ham shu ishga bog'lanadi va uning sof zarariga tushadi. Yopilgan ishni sababini yozib qayta ochish mumkin — tovon yoki jarimani tuzatish kerak bo'lsa.
+- Mijozga to'lanadigan tovon ish sahifasidan yoziladi va **«Chiqimlar»**ga **«Mijozga tovon»** bo'lib tushadi, xodim javobgarligi esa **«Buyum yo'qolgan»** turidagi jarima. Ikkalasi ham shu ishga bog'lanadi va uning sof zarariga tushadi. Yopilgan ishni sababini yozib qayta ochish mumkin — tovon yoki jarimani tuzatish kerak bo'lsa.
 - **Summani ish yopilishi uchun majburan o'ylab topmang.** Tovon mijoz bilan kelishiladi, aybdor ko'pincha darrov ma'lum bo'lmaydi. Yozilmagan pul ishni yopishga to'sqinlik qilmaydi, o'ylab topilgan raqam esa hisobotni soxta qiladi.
 - Yo'qolgan buyum uchun mijozdan haq olinmaydi — bu avtomatik. Mijoz ko'proq to'lab qo'ygan bo'lsa, ortiqcha summa ko'rsatiladi va uni qaytarish alohida qaror bilan bo'ladi.`,
     action: COMPANY_ACTIONS.LOSS_RESOLVE,

@@ -24,6 +24,7 @@ export {
   useLossCounts,
   useLossStaffOptions,
   useMarkLossItemFound,
+  useMarkLossItemMistake,
   useReopenLossCase,
   useResolveLossCase,
 } from './hooks/useLosses';
@@ -32,5 +33,12 @@ export {
   lastHandledActionKey,
 } from './utils/last-handled';
 export type { LastHandledAction } from './utils/last-handled';
+export { netLossState } from './utils/net-loss';
+export type { NetLossState } from './utils/net-loss';
 export { usefulLossReason } from './utils/useful-reason';
-export { foundConfirmWarnings, foundConfirmDescription } from './utils/found-confirm';
+export {
+  FOUND_WARNING_KEYS,
+  foundConfirmDescription,
+  foundConfirmWarnings,
+  foundDescriptionKey,
+} from './utils/found-confirm';
