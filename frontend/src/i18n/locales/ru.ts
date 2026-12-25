@@ -14293,6 +14293,7 @@ export const ru: TranslationSchema = {
       unresolvedDescription:
         'Клиент начал оплату, но подтверждение не пришло. Сверьте с Click; при необходимости подтвердите или закройте вручную.',
       unresolvedEmpty: 'Сейчас таких платежей нет — всё в порядке.',
+      unresolvedLoadError: 'Не удалось открыть список. Есть ли незавершённые платежи, пока неизвестно.',
       reconcileAuto: 'Спросить у Click',
       reconcileConfirm: 'Отметить оплаченным',
       reconcileReject: 'Закрыть',

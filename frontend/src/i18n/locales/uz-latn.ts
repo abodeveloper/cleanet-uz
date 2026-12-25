@@ -14352,6 +14352,7 @@ export const uzLatn = {
       unresolvedDescription:
         'Mijoz to‘lovni boshlagan, lekin tasdiq yetmagan. Avval Click’dan tekshiring; kerak bo‘lsa qo‘lda tasdiqlang yoki yoping.',
       unresolvedEmpty: 'Hozircha bunday to‘lov yo‘q — hammasi joyida.',
+      unresolvedLoadError: 'Ro‘yxat ochilmadi. Yakunlanmagan to‘lov bor-yo‘qligi hozircha noma’lum.',
       reconcileAuto: 'Click’dan so‘rash',
       reconcileConfirm: 'To‘langan deb yozish',
       reconcileReject: 'Yopish',

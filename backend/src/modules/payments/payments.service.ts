@@ -3535,7 +3535,8 @@ export class PaymentsService {
       .where('p.status = :status', { status: PaymentStatus.PENDING })
       .andWhere('p.external_provider = :prov', { prov: 'click' })
       .andWhere('p.external_prepare_id IS NOT NULL')
-      .orderBy('p.created_at', 'ASC')
+      // Xossa nomi: `take` + `join` da ustun nomi so'rovni yiqitadi.
+      .orderBy('p.createdAt', 'ASC')
       .take(100);
 
     if (companyId) {

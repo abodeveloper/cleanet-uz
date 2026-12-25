@@ -14285,6 +14285,7 @@ export const en: TranslationSchema = {
       unresolvedDescription:
         'Customer started paying but confirmation never arrived. Check Click first; confirm or close manually if needed.',
       unresolvedEmpty: 'No such payments right now — all clear.',
+      unresolvedLoadError: 'Could not open the list. It is not known yet whether there are unfinished payments.',
       reconcileAuto: 'Ask Click',
       reconcileConfirm: 'Mark as paid',
       reconcileReject: 'Close',

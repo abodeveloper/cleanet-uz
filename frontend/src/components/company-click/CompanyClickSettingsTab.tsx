@@ -271,12 +271,29 @@ export function CompanyClickSettingsTab() {
             description={t('settings.companyClick.unresolvedDescription')}
           />
           <CardContent className="space-y-3">
-            {(unresolved.data?.length ?? 0) === 0 ? (
+            {/* Ro'yxat ochilmasa «hammasi joyida» deyilmaydi: pul osilib turgan
+                bo'lishi mumkin. */}
+            {!unresolved.data && unresolved.isError ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm">{t('settings.companyClick.unresolvedLoadError')}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={unresolved.isFetching}
+                  onClick={() => void unresolved.refetch()}
+                >
+                  {t('readiness.retry')}
+                </Button>
+              </div>
+            ) : !unresolved.data ? (
+              <LoadingState kind="data" />
+            ) : unresolved.data.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t('settings.companyClick.unresolvedEmpty')}
               </p>
             ) : (
-              unresolved.data?.map((row) => (
+              unresolved.data.map((row) => (
               <div
                 key={row.paymentId}
                 className="flex flex-col gap-2 rounded-lg border border-border/60 p-3 sm:flex-row sm:items-center sm:justify-between"
