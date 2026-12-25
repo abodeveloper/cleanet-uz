@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, unlinkSync } from 'fs';
-import { extname, join } from 'path';
+import { extname, join, resolve, sep } from 'path';
 import { randomUUID } from 'crypto';
 
 const uploadsRoot = join(process.cwd(), 'uploads');
@@ -18,25 +18,26 @@ export function isLocalUploadPath(
   return Boolean(url && url.startsWith('/uploads/'));
 }
 
+/** Diskdagi yo'l — faqat `uploads` papkasi ICHIDA (`..` bilan chiqib bo'lmaydi). */
+function insideUploads(url: string): string | null {
+  const filePath = resolve(process.cwd(), url.replace(/^\//, ''));
+  return filePath.startsWith(uploadsRoot + sep) ? filePath : null;
+}
+
 /** `/uploads/...` → absolut fayl yo‘li (yo‘q bo‘lsa null). */
 export function resolveLocalUploadPath(
   url: string | null | undefined,
 ): string | null {
   if (!isLocalUploadPath(url)) return null;
-  const relative = url.replace(/^\//, '');
-  if (!relative.startsWith('uploads/')) return null;
-  const filePath = join(process.cwd(), relative);
-  return existsSync(filePath) ? filePath : null;
+  const filePath = insideUploads(url);
+  return filePath && existsSync(filePath) ? filePath : null;
 }
 
 export function deleteLocalUpload(url: string | null | undefined) {
   if (!isLocalUploadPath(url)) return;
 
-  const relative = url.replace(/^\//, '');
-  if (!relative.startsWith('uploads/')) return;
-
-  const filePath = join(process.cwd(), relative);
-  if (existsSync(filePath)) {
+  const filePath = insideUploads(url);
+  if (filePath && existsSync(filePath)) {
     try {
       unlinkSync(filePath);
     } catch {
@@ -45,12 +46,25 @@ export function deleteLocalUpload(url: string | null | undefined) {
   }
 }
 
-export function buildLogoFilename(originalName: string) {
+const PHOTO_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
+
+function randomName(originalName: string, allowed: string[]) {
   const ext = extname(originalName).toLowerCase();
-  const safeExt = ['.png', '.jpg', '.jpeg', '.webp', '.svg'].includes(ext)
-    ? ext
-    : '.png';
-  return `${randomUUID()}${safeExt}`;
+  return `${randomUUID()}${allowed.includes(ext) ? ext : '.png'}`;
+}
+
+/**
+ * Xodim yuklaydigan surat (chek, dalil, profil). SVG YO'Q: uning ichida skript
+ * bo'lishi mumkin. Nom kengaytmasi va `mimetype` ni yuboruvchi o'zi yozadi —
+ * faqat `mimetype` ga qarash yetmaydi, chunki Express turni kengaytmadan oladi.
+ */
+export function buildPhotoFilename(originalName: string) {
+  return randomName(originalName, PHOTO_EXTENSIONS);
+}
+
+/** Korxona logosi — SVG ham mumkin (faqat egasi yuklaydi, `UPLOADS_CSP`). */
+export function buildLogoFilename(originalName: string) {
+  return randomName(originalName, [...PHOTO_EXTENSIONS, '.svg']);
 }
 
 export function buildLogoUrl(companyId: string, filename: string) {

@@ -12,6 +12,7 @@ import { extractRequestMeta } from '../../common/utils/request-meta.util';
 import { User } from '../../entities/user.entity';
 import { UserSession } from '../../entities/user-session.entity';
 import { SessionsService } from './sessions.service';
+import { streamQueryToken } from './stream-token';
 
 /**
  * Token egasi va qurilma sessiyasi har so'rovda bazadan tekshiriladi,
@@ -28,11 +29,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly sessions: SessionsService,
   ) {
     super({
-      // Odatda Authorization header; SSE (EventSource) header yubora olmagani uchun
-      // real vaqt oqim ulanishida token ?token= query orqali ham qabul qilinadi.
+      // Odatda Authorization header; `?token=` — faqat jonli oqimda.
       jwtFromRequest: ExtractJwt.fromExtractors([
         ExtractJwt.fromAuthHeaderAsBearerToken(),
-        ExtractJwt.fromUrlQueryParameter('token'),
+        streamQueryToken,
       ]),
       ignoreExpiration: false,
       secretOrKey: getJwtSecret(configService),

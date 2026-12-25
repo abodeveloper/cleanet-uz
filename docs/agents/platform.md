@@ -1,8 +1,8 @@
 # Platform (super admin), company lifecycle, file upload
 
 Applies to: `backend/src/modules/companies/**`, `backend/src/modules/platform-dashboard/**`, `backend/src/common/services/platform-tenant.service.ts`, `backend/src/common/subscription/customer-channels.ts`, `backend/src/common/entitlements/**`, `backend/src/modules/entitlements/**`, `backend/src/common/services/company-features.service.ts`, `backend/src/entities/company-plan.entity.ts`, `frontend/src/modules/entitlements/**`, `backend/src/common/services/audit-retention.service.ts`, `backend/src/modules/uploads/**`, `backend/src/modules/seed/**`, `frontend/src/pages/platform/**`
-Guard specs: `backend/src/common/entitlements/company-entitlements.spec.ts`, `backend/src/common/entitlements/company-entitlements-parity.spec.ts`, `backend/src/modules/entitlements/company-entitlements.int.spec.ts`, `backend/src/common/subscription/customer-channels.spec.ts`, `backend/src/modules/companies/company-update-status.spec.ts`, `backend/src/modules/telegram-bot/telegram-webhook-access.spec.ts`, `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`
-Last verified: 2026-12-04
+Guard specs: `backend/src/common/entitlements/company-entitlements.spec.ts`, `backend/src/common/entitlements/company-entitlements-parity.spec.ts`, `backend/src/modules/entitlements/company-entitlements.int.spec.ts`, `backend/src/common/subscription/customer-channels.spec.ts`, `backend/src/modules/companies/company-update-status.spec.ts`, `backend/src/modules/telegram-bot/telegram-webhook-access.spec.ts`, `backend/src/modules/companies/company-purge-order.spec.ts`, `backend/src/modules/companies/company-purge.int.spec.ts`, `backend/src/modules/companies/company-lifecycle.spec.ts`, `backend/src/modules/platform-dashboard/platform-portfolio.spec.ts`, `backend/src/modules/users/user-role-guard.spec.ts`, `backend/src/common/services/audit-retention.spec.ts`, `backend/src/modules/uploads/upload-context.spec.ts`, `backend/src/modules/uploads/upload-security.spec.ts`
+Last verified: 2026-12-25
 
 New decisions and rules for this area go in THIS file, not in `AGENTS.md`.
 Rationale ("why") for most rules: [ADR 0010](../decisions/0010-auth-ui-platform.md).
@@ -29,6 +29,23 @@ context is empty. Inside a callback take who is uploading from `req.user`
 (`uploads.controller.ts` → `uploader(req)`); inside the handler the context works as
 usual. Why: [ADR 0010](../decisions/0010-auth-ui-platform.md#upload-tenant-context).
 Guard: `upload-context.spec.ts`.
+
+## Uploaded files are untrusted (2026-12-25)
+
+`/uploads` is served on the SAME origin as the staff app, whose token is in
+`localStorage`. Any employee could upload an SVG with a script as a receipt; the
+owner opening the link gave their token away (proven locally). So:
+- Staff photos (`evidence`, `avatar`) are never stored as `.svg`
+  (`buildPhotoFilename`). The sender picks both `mimetype` and the file name, and
+  Express derives the served type from the extension, so the extension decides.
+- Every `/uploads` response carries `UPLOADS_CSP` with `sandbox`
+  (`setUploadHeaders`): it also covers files uploaded earlier and SVG logos.
+  Rejected: turning SVG logos into PNG (the server lacks the company's fonts).
+- A photo address in a request body is `@IsUploadPath()`, never a bare `@IsString()`:
+  an outside address behind «Chek» led the owner to a fake login page.
+- `/api/docs` is off when `NODE_ENV=production`.
+
+Guard: `upload-security.spec.ts`.
 
 ## Platform (super admin) rules
 

@@ -699,7 +699,7 @@ export class ExpensesService {
     if (dto.category !== undefined) expense.category = dto.category;
     if (dto.note !== undefined) expense.note = dto.note.trim() || null;
     if (dto.receiptUrl !== undefined) {
-      expense.receiptUrl = dto.receiptUrl.trim() || null;
+      expense.receiptUrl = dto.receiptUrl?.trim() || null;
     }
     if (dto.spentAt !== undefined) expense.spentAt = new Date(dto.spentAt);
 

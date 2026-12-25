@@ -222,6 +222,10 @@ new path that changes the profile must call `announceProfile`. Why: the client k
 - Every token-issuing place is `signToken(user, sid, face)`: pass `sid` (profile/avatar
   re-issue), else the device "disappears" from the list.
 - A new SSE connection must subscribe to the session channel too.
+- A token in the address (`?token=`) works ONLY on `STREAM_PATH`
+  (`streamQueryToken`, 2026-12-25): addresses land in server logs and shared links,
+  the token lives 7 days. Before that every endpoint accepted it.
+  Guard: `stream-token.spec.ts`.
 
 **UI:** web «Sozlamalar → Qurilmalar» (`?tab=devices`) and «Faol qurilmalar» on the
 staff page (owner only): one component `ActiveSessionsCard`; mobile

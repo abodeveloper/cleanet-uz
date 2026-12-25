@@ -52,6 +52,7 @@ import {
   REWASH_CATEGORIES,
   CancelReasonCategory,
 } from '../../../common/enums';
+import { IsUploadPath } from '../../../common/decorators/is-upload-path.decorator';
 
 /** Kelishilgan qo'shimcha xizmat — nomi va narxini server oladi. */
 export class OrderServiceAddonDto {
@@ -399,7 +400,7 @@ export class UpdateItemStatusDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
+  @IsUploadPath()
   evidenceUrl?: string;
 
   @ApiPropertyOptional()
@@ -434,7 +435,7 @@ export class UpdateItemStatusDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
-  @IsString({ each: true })
+  @IsUploadPath({ each: true })
   rewashPhotos?: string[];
 
   @ApiPropertyOptional()
@@ -665,7 +666,7 @@ export class ReturnItemsForRewashDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
-  @IsString({ each: true })
+  @IsUploadPath({ each: true })
   photos?: string[];
 }
 
@@ -718,7 +719,7 @@ export class RequestOnSiteRewashDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
-  @IsString({ each: true })
+  @IsUploadPath({ each: true })
   photos?: string[];
 }
 
@@ -1162,7 +1163,7 @@ export class PickupItemEvidenceDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
-  @IsString({ each: true })
+  @IsUploadPath({ each: true })
   @MaxLength(500, { each: true })
   photos?: string[];
 
@@ -1503,7 +1504,7 @@ export class RewashItemDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
-  @IsString({ each: true })
+  @IsUploadPath({ each: true })
   photos?: string[];
 }
 
@@ -1577,7 +1578,7 @@ export class CorrectOrderItemDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
-  @IsString({ each: true })
+  @IsUploadPath({ each: true })
   @MaxLength(500, { each: true })
   defectPhotos?: string[];
 }

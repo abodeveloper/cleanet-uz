@@ -25,6 +25,7 @@ import {
 } from '../../../common/enums';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
+import { IsUploadPath } from '../../../common/decorators/is-upload-path.decorator';
 
 export class CreateExpenseDto {
   @ApiProperty()
@@ -80,7 +81,7 @@ export class CreateExpenseDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
+  @IsUploadPath()
   @MaxLength(500)
   receiptUrl?: string;
 
@@ -128,7 +129,7 @@ export class UpdateExpenseDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
+  @IsUploadPath()
   @MaxLength(500)
   receiptUrl?: string;
 

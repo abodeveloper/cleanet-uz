@@ -8,6 +8,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import { AppModule } from './app.module';
 import { resolveCorsPolicy, isOriginAllowed } from './config/cors.config';
+import { setUploadHeaders } from './config/uploads-static.config';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -31,6 +32,7 @@ async function bootstrap() {
 
   app.useStaticAssets(join(process.cwd(), 'uploads'), {
     prefix: '/uploads',
+    setHeaders: setUploadHeaders,
   });
 
   const corsPolicy = resolveCorsPolicy();
@@ -56,15 +58,18 @@ async function bootstrap() {
     }),
   );
 
-  const config = new DocumentBuilder()
-    .setTitle('Cleanet API')
-    .setDescription("Xizmat ko'rsatish korxonalari uchun B2B SaaS ERP")
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
+  // Serverda yopiq: butun API xaritasini internetdagi har kimga ko'rsatardi.
+  if (process.env.NODE_ENV !== 'production') {
+    const config = new DocumentBuilder()
+      .setTitle('Cleanet API')
+      .setDescription("Xizmat ko'rsatish korxonalari uchun B2B SaaS ERP")
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   await app.listen(process.env.PORT ?? 3000);
 }

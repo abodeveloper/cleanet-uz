@@ -25,6 +25,7 @@ import {
   buildAvatarUrl,
   buildLogoFilename,
   buildLogoUrl,
+  buildPhotoFilename,
   ensureUploadDir,
 } from '../../common/utils/upload-files.util';
 import { AuthService } from '../auth/auth.service';
@@ -71,12 +72,15 @@ export class UploadsController {
           cb(null, ensureUploadDir());
         },
         filename: (_req, file, cb) => {
-          cb(null, buildLogoFilename(file.originalname));
+          cb(null, buildPhotoFilename(file.originalname));
         },
       }),
       limits: { fileSize: 5 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
-        if (!file.mimetype.startsWith('image/')) {
+        if (
+          !file.mimetype.startsWith('image/') ||
+          file.mimetype === 'image/svg+xml'
+        ) {
           return cb(
             new BadRequestException('Faqat rasm fayllari qabul qilinadi'),
             false,
@@ -172,7 +176,7 @@ export class UploadsController {
           cb(null, ensureUploadDir('avatars', userId));
         },
         filename: (_req, file, cb) => {
-          cb(null, buildLogoFilename(file.originalname));
+          cb(null, buildPhotoFilename(file.originalname));
         },
       }),
       limits: { fileSize: 2 * 1024 * 1024 },

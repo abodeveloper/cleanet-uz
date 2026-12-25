@@ -21,6 +21,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { PaymentMethod, WaiverType } from '../../../common/enums';
 import { HandoverDisputeReason } from '../../../common/settings/handover-dispute';
+import { IsUploadPath } from '../../../common/decorators/is-upload-path.decorator';
 
 /**
  * Bitta "tender" qatori — to'lovning bitta usul bilan berilgan qismi.
@@ -40,8 +41,11 @@ export class TenderLineDto {
 
   /** Click — chek rasmi majburiy; naqd uchun saqlanmaydi. */
   @ApiPropertyOptional()
-  @ValidateIf((o: TenderLineDto) => o.paymentMethod !== PaymentMethod.CASH)
-  @IsString()
+  @ValidateIf(
+    (o: TenderLineDto) =>
+      o.paymentMethod !== PaymentMethod.CASH || !!o.receiptUrl,
+  )
+  @IsUploadPath()
   @IsNotEmpty({ message: 'Click to\'lovi uchun chek majburiy' })
   @MaxLength(500)
   receiptUrl?: string;
@@ -181,10 +185,11 @@ export class CollectAdvanceDto {
   @ApiPropertyOptional()
   @ValidateIf(
     (o: CollectAdvanceDto) =>
-      !(o.lines && o.lines.length > 0) &&
-      o.paymentMethod !== PaymentMethod.CASH,
+      !!o.receiptUrl ||
+      (!(o.lines && o.lines.length > 0) &&
+        o.paymentMethod !== PaymentMethod.CASH),
   )
-  @IsString()
+  @IsUploadPath()
   @IsNotEmpty({ message: 'Click to\'lovi uchun chek majburiy' })
   @MaxLength(500)
   receiptUrl?: string;
