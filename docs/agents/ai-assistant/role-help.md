@@ -132,3 +132,6 @@ Owner asked to widen the assistant for every role overnight. What real questions
   (`talkedAbout`): a debtor's link once gave a different person's phone. «Unga ayt» also finds the one staff member the answer
   names in full. Several customers named → «unga» is not guessed.
 - `overview_stats` gives staff pay to the owner only.
+- A driver or on-site washer asking «pul olishim kerakmi», «kimdan qancha pul olaman» gets the unpaid sums of their own deliveries
+  and visits from the database (`isCollectAsk`): the model once said «shart emas» about an unpaid 204 000. «Qachon pul olaman»
+  is about pay and stays with the model.

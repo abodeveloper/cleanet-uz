@@ -88,3 +88,11 @@ same; `engine: 'steps'` only adds the hint and «To'xtatib, yana gapirish».
 ## Not verified
 
 Reconnect after a real network change, Safari and iOS, workshop noise, more than two people talking at once.
+
+## Microphone dictation (2026-12-25)
+- Owner: the microphone typed fillers and self-corrections word for word, while the live talk understood the meaning. Staff
+  dictation now sends `dictationPrompt` in the SAME Gemini request: final version of a self-correction, digits, trade words, staff
+  names; never a changed number, day or negation. The person still sees the text before sending. Azure ignores it (no prompt).
+- Customer voice messages stay word for word: the operator must see what the customer really said.
+- Gemini 3 transcription runs with `thinkingLevel: 'low'` (default thinking took ~19 s for 3 s of speech; `gemini-3.1-flash-lite`
+  answered in ~1 s). The free Google tier allows 20 requests a day per model for the whole platform; then fallback models answer.
