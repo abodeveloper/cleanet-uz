@@ -264,14 +264,27 @@ export function OrderRequestsPage() {
     <div
       // Sarlavha (h-14 / sm:h-16) + main bo'shlig'i (2rem) + telefonda pastki
       // menyu (~4.1rem, `AssistantPage` bilan bir o'lchov) va AI tugmasi (3.5rem).
-      className="flex h-[calc(100dvh-9.5rem-var(--tabbar-height))] min-h-[28rem] flex-col gap-4 lg:h-[calc(100dvh-6rem)]"
+      className={cn(
+        "flex min-h-[28rem] flex-col gap-4 lg:h-[calc(100dvh-6rem)]",
+        selectedId && !team
+          ? "h-[calc(100dvh-6rem-var(--tabbar-height))] md:h-[calc(100dvh-9.5rem-var(--tabbar-height))]"
+          : "h-[calc(100dvh-9.5rem-var(--tabbar-height))]",
+      )}
     >
       {/* Ikki BARQAROR qator (2026-11-21, rahbar: «tab yoki tanlov
           almashganda tepa-past o'ynayapti»): 1) sarlavha va ko'rinish,
           amallar — hamma rejimda bir xil; 2) navbatlar va filtrlar yoki
           rejim izohi — doim bir xil balandlikda (tab qatori 50px). Tanlovlar qat'iy
           enli — tanlangan ism uzunligi qatorni surmaydi. */}
-      <div className="flex flex-col gap-6">
+      {/* Telefonda ochilgan murojaat — butun ekran: sarlavha va tablar 24 rem
+          olib, yozishmaning O'ZI ko'rinmasdi (2026-12-25). Orqaga — suhbat
+          tepasidagi strelka. */}
+      <div
+        className={cn(
+          "flex flex-col gap-6",
+          selectedId && !team && "hidden md:flex",
+        )}
+      >
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="mr-1 flex items-center gap-2 text-xl font-semibold tracking-tight">
             <MessagesSquare className="size-5 text-primary" />
@@ -1071,8 +1084,9 @@ function RequestWorkspace({
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{name}</p>
-            <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-              <SourceIcon source={request.source} className="size-3" />
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <SourceIcon source={request.source} className="size-3 shrink-0" />
+              <span className="min-w-0 truncate">
               {requestSourceLabel(request, t)}
               {request.announcement
                 ? `. ${t('orderRequests.fromAnnouncement', { title: request.announcement.title })}`
@@ -1087,6 +1101,7 @@ function RequestWorkspace({
               name !== formatPhoneOrDash(request.customer.phoneNumber)
                 ? `, ${formatPhoneOrDash(request.customer.phoneNumber)}`
                 : ""}
+              </span>
             </p>
           </div>
           {open &&
@@ -1106,10 +1121,11 @@ function RequestWorkspace({
             variant="outline"
             size="sm"
             className="xl:hidden"
+            aria-label={t(`${K}.lead`)}
             onClick={() => setLeadOpen((v) => !v)}
           >
             <ClipboardList className="size-4" />
-            {t(`${K}.lead`)}
+            <span className="hidden sm:inline">{t(`${K}.lead`)}</span>
           </Button>
         </header>
         {bothChannels ? (
