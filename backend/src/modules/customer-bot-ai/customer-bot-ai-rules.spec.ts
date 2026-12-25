@@ -577,6 +577,7 @@ describe('mijoz boti AI — suhbatdan buyurtma qoralamasi', () => {
     expect(dayNamedIn('bugun emas, ertaga')).toBe('tomorrow');
     expect(dayNamedIn('ertaga emas indinga keling')).toBeNull();
     expect(dayNamedIn('послезавтра')).toBeNull();
+    expect(dayNamedIn('ertan alib gating')).toBe('tomorrow');
     expect(dayNamedIn('hozir kelmang ertaga keling')).toBe('tomorrow');
     expect(dayNamedIn('bugun ham ertaga ham bo‘ladi')).toBeNull();
     expect(dayNamedIn('завтра можно')).toBe('tomorrow');

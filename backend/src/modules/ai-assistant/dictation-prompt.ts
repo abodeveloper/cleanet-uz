@@ -28,6 +28,7 @@ export function dictationPrompt(input: {
     '- Drop fillers and noise words (eee, mmm, haligi, anaqa, xullas, nima edi, ну, э-э), stutters, repeated words and false starts.',
     '- When the speaker corrects themselves, keep only the final version: "ertaga, yo‘q, indinga soat 3 da" → "indinga soat 3 da".',
     '- Fix words the sound makes ambiguous by the meaning of the sentence (orders, carpets, washing, drivers, cash, debts), and add punctuation.',
+    '- Write dialect pronunciation in standard spelling, keeping the word itself: "ertan" → "ertaga", "opketing" → "olib keting", "qivoring" → "qiling", "yuvvomman" → "yuvyapman", "galing" → "keling".',
     '- Write numbers as digits: phone numbers, order numbers ("o‘n ikkinchi buyurtma" → "№ 12"), sizes ("uch-u to‘rt" → "3x4"), sums ("uch yuz ming" → "300 ming"), clock times.',
     'Never:',
     '- Never change the meaning, a number, a name, a day or a negation ("qilma" stays "qilma"). Never add a detail that was not said.',

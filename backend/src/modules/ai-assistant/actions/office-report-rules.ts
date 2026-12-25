@@ -29,7 +29,7 @@ export type OfficeReport = {
 
 const TOPICS: Array<[RegExp, Exclude<OfficeTopic, 'message'>]> = [
   [
-    /(mashina\S*|moshina\S*|labo|damas|gazel\S*|balon\S*|gildirak\S*|motor\S*|akkumulyator\S*)\s+(\S+\s+){0,2}(buzil(?!ma)|yurma|yonma|teshil(?!ma)|yoril(?!ma)|otdi|ochib|tortma|ishlama|zavod bolma)|(benzin|yoqilg|metan|propan|salyarka)\S*\s+(\S+\s+){0,2}(tugad|tugab|qolma)|avariya|dtp|машина\s+(слома|не завод)|(car|van|truck)\s+(broke|won.?t start)|колесо|авари/,
+    /((?<!yuvish )mashina\S*|moshina\S*|labo|damas|gazel\S*|balon\S*|gildirak\S*|motor\S*|akkumulyator\S*)\s+(\S+\s+){0,2}(buzil(?!ma)|yurma|yonma|teshil(?!ma)|yoril(?!ma)|otdi|ochib|tortma|ishlama|zavod bolma)|(benzin|yoqilg|metan|propan|salyarka)\S*\s+(\S+\s+){0,2}(tugad|tugab|qolma)|avariya|dtp|машина\s+(слома|не завод)|(car|van|truck)\s+(broke|won.?t start)|колесо|авари/,
     'vehicle',
   ],
   [
@@ -37,7 +37,7 @@ const TOPICS: Array<[RegExp, Exclude<OfficeTopic, 'message'>]> = [
     'customer_absent',
   ],
   [
-    /kasal(man|landim| bolib)|betob|(ishga|bugun|ertaga)\s+(\S+\s+){0,3}(kela?\s?olma|kelolma|chiqa?\s?olma|chiqolma|borolma)|заболел|не (смогу|выйду)|болею/,
+    /kasal(man|landim| bolib)|betob|(?<![a-z])(mazam|tobim) yoq|(ishga|bugun|ertaga)\s+(\S+\s+){0,3}(kela?\s?olma|kelolma|chiqa?\s?olma|chiqolma|borolma)|заболел|не (смогу|выйду)|болею/,
     'absence',
   ],
   [/kech(ik)?(aman|yapman|ib qol)|probka\S*|опаздыва|в пробке/, 'late'],
