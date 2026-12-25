@@ -116,3 +116,39 @@ describe('directAnswerText — pul buyrug‘iga modelsiz javob', () => {
     ).toBe('Karta tayyorlanmadi: Summa aytilmagan.');
   });
 });
+
+describe('pul QAYSI tomonga (2026-12-25)', () => {
+  it.each([
+    'Kamola 100 ming berib ketdi',
+    'Kamola Nazarova 200 ming berdi',
+    'Dilnozadan 100 ming oldim',
+    'Kamola bir yarim million berdi',
+  ])('«%s» — bizga keldi, hech qachon chiqim emas', (text) => {
+    expect(moneyKindOf(text)).toBe('debt');
+  });
+  it.each([
+    '№ 13 dan 408 ming click orqali tushdi',
+    '№ 10 dan 204 ming oldim',
+    '№ 12 mijozi 100 ming berib ketdi',
+  ])('«%s» — buyurtma to‘lovi', (text) => {
+    expect(moneyKindOf(text)).toBe('order_payment');
+  });
+  it.each([
+    'benzinga 150 ming ketdi',
+    'Bekzodga benzinga 100 ming berdim',
+    'svetga 300 ming to‘ladik',
+    'hozir 45 ming choyga ketdi',
+    'usta 200 ming berdim',
+    'yo‘l kira 20 ming',
+  ])('«%s» — chiqim', (text) => {
+    expect(moneyKindOf(text)).toBe('expense');
+  });
+  it.each([
+    'kassadan 1 million oldim',
+    'Bekzod 300 ming topshirdi',
+    'Bekzod 300 ming olib keldi',
+    'Umidning oyligini 2 million qil',
+  ])('«%s» — karta yo‘q', (text) => {
+    expect(['debt', 'expense']).not.toContain(moneyKindOf(text));
+  });
+});

@@ -96,3 +96,9 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - Commands use no model and never counted, but the field was closed: a driver with five questions a day could not write an
   expense. The field stays open for `user_daily` and `company_monthly` (`commandsOnly`), voice stays off (it costs money).
   «Mashinam buzildi» reaches the office too, without advice. `role_off` still closes everything.
+
+## Money: which way it went (2026-12-25)
+- «Kamola 100 ming berib ketdi» opened an EXPENSE card («ketdi»). `GAVE_US` reads money that came to us as a debt payment;
+  rule 0 stays: only a cashier gets the card, a driver is sent to the order page, others hear that a cashier receives.
+- «№ 13 dan 408 ming click orqali tushdi» on a closed order with a debt is a debt payment; on an open order the AI still
+  does not take it. «Qarzini hammasini to'ladi» = the whole debt, shown on the card.

@@ -60,10 +60,19 @@ export const MONEY_EXPENSE_INTENT = new RegExp(
 const EXPENSE_WORD =
   /xarajat|harajat|chiqim|sarf|xarj|расход|потрат|expense|spent/;
 const CUSTOMER_PAID =
-  /tola(di|ndi)|berdi(?![mk])|avans|zaklad|click qildi|оплатил|заплатил|внес|paid/;
+  /tola(di|ndi)|berdi(?![mk])|berib (?:ketdi|yubordi)|tashlab ketdi|avans|zaklad|click qildi|(?:pul|ming|mln|million|click|klik)\S*\s+(?:\S+\s+){0,2}tushdi|dan\s+(?:\S+\s+){1,4}oldi[mk](?![a-z])|оплатил|заплатил|внес|paid/;
 /** Summa bor-u, gap chiqim haqida emas (narx, reja, chegara). */
 const NOT_SPENDING =
   /narx|tushum|foyda|limit|chegara|reja|oshsa|bolsa|gilam|buyurtma|mijoz|цен|выручк|клиент/;
+
+/**
+ * Pul BIZGA keldi: «Kamola 100 ming berib ketdi», «Dilnozadan 100 ming oldim».
+ * «Ketdi» so'zi tufayli bu CHIQIM kartasi bo'lib chiqardi — yo'nalish teskari
+ * (pul sinovi, 2026-12-25). Xodimning topshirishi («topshirdi», «olib keldi»)
+ * bu yerda emas: u «To'lov qabul qilish» sahifasida.
+ */
+const GAVE_US =
+  /(?:berib|tashlab|qoldirib)\s+ketdi|berib\s+yubordi|berdi(?![a-z])|^(?!.*(?:kassa|bank|seyf|bozor|dokon|magazin|karta|rahbar|xojayin|hisob))\S{3,}dan\s+(?:\S+\s+){1,4}oldi[mk](?![a-z])/;
 
 /** Do'kondan olinadigan mayda narsa — summa bilan yozilsa, bu xarid. */
 const SMALL_BUY =
@@ -91,6 +100,16 @@ export function moneyKindOf(text: string): MoneyActionKind | null {
       has(/mijoz|клиент|customer/, text))
   ) {
     return 'order_payment';
+  }
+  // Turi aniq bo'lsa («Bekzod benzinga 100 ming berdi») — chiqim bo'lishi mumkin.
+  if (
+    GAVE_US.test(foldText(text)) &&
+    !has(EXPENSE_WORD, text) &&
+    !has(SMALL_BUY, text) &&
+    category === ExpenseCategory.OTHER &&
+    parseMoneyAmounts(text).length > 0
+  ) {
+    return 'debt';
   }
   if (has(MONEY_EXPENSE_INTENT, text)) return 'expense';
   // «benzin 85 ming», «svetga 300 ming berdim» — fe'lsiz yoki «berdim» bilan:

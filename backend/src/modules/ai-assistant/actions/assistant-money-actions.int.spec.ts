@@ -246,6 +246,24 @@ describe('AI pul amallari', () => {
     );
     expect((await say('Sardor qarzini to‘ladi')).ask?.id).toBe('money_amount');
 
+    // Pul bizga keldi — hech qachon chiqim emas (2026-12-25).
+    expect(await paramsOf('Sardor 100 ming berib ketdi')).toMatchObject({
+      customerId: CUSTOMER,
+      amount: 100_000,
+    });
+    expect(await paramsOf('Sardor qarzini hammasini to‘ladi')).toMatchObject({
+      amount: 300_000,
+      debt: 300_000,
+    });
+    expect((await say('yana 50 ming berdi')).ask?.id).toBe('money_debtor');
+    const byOwner = await service.propose(
+      directCommandOf('Sardor 100 ming berib ketdi')!,
+      owner,
+      sign,
+    );
+    expect(byOwner.proposals).toEqual([]);
+    expect(byOwner.rejected[0]).toContain('faqat kassir');
+
     // Qarzi yo'q adash e'tiborga olinmaydi, qarzi borida esa so'raladi.
     const repo = ds.getRepository(Customer);
     const twin = await repo.save({
