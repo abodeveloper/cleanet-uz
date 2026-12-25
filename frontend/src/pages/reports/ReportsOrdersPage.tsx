@@ -91,7 +91,9 @@ function CancelBlocks({
                 cancelReasonCategories[r.reason] ??
                 (r.reason === "—"
                   ? t("reports.orders.legacyCancelReason")
-                  : r.reason),
+                  : r.reason === "item_missing"
+                    ? t("losses.title")
+                    : r.reason),
               value: r.count}))}
             maxRows={8}
           />

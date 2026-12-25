@@ -5208,6 +5208,8 @@ describe('Topilmagan buyum ishi', () => {
 
     it('topilsa ish yopiladi, bekor buyurtma QAYTA OCHILMAYDI', async () => {
       const { id, a } = await cancelled();
+      const total = (await readOrder(id)).totalAmount;
+      expect(Number(total)).toBeGreaterThan(0);
       await asUser(admin, () => service.markItemFound(a.id, admin));
       expect((await itemOf(a.id)).itemStatus).toBe(
         OrderLifecycleStatus.CANCELLED,
@@ -5216,6 +5218,8 @@ describe('Topilmagan buyum ishi', () => {
       const order = await readOrder(id);
       expect(order.status).toBe(OrderLifecycleStatus.CANCELLED);
       expect(order.cancelReason).toBe('Mijoz voz kechdi');
+      // «Bekor qilingan buyurtmalar» summasi hisobotda o'zgarmaydi.
+      expect(order.totalAmount).toBe(total);
     });
   });
   describe('ish sahifasi (server)', () => {

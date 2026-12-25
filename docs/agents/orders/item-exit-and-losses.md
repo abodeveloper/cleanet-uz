@@ -27,6 +27,10 @@ Two ways: `cancelled` and `lost`. Both are **terminal**.
   closes (needs a new order state in every list and queue).
 - Money already taken for such an order is not refunded by itself: the order page and a toast say how
   much the cashier must give back (`warnOverpaid`, `orderDetail.cancel.refundDue`).
+- The system cancel writes NO `ORDER_CANCELLED`: the customer must not get «buyurtmangiz bekor qilindi»
+  about a lost carpet; a person tells them. The field worker on the way still gets «Borish shart emas»
+  (`fieldOnTheWay`). The Kabinet and the bot do show the order as cancelled. In the cancel report the
+  reason is `item_missing`, not «eski yozuv».
 - `cancelOrder` leaves a `lost` item `lost`: its case is still open, and overwriting it with `cancelled`
   hid «Topildi». When found, an order cancelled BY A PERSON stays cancelled (the item becomes
   `cancelled`, the case closes as found); an order cancelled by the system reopens.

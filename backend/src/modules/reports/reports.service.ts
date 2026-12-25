@@ -1510,7 +1510,15 @@ export class ReportsService {
 
     const cancelReasonQb = this.orderRepo
       .createQueryBuilder('o')
-      .select('COALESCE(o.cancel_reason_category, :none)', 'category')
+      // Yagona buyumi topilmagan buyurtmani tizim o'zi bekor qiladi — turi
+      // bo'sh, lekin u «eski yozuv» emas, sababi ma'lum.
+      .select(
+        `COALESCE(o.cancel_reason_category::text,
+           CASE WHEN EXISTS (SELECT 1 FROM order_items li
+                              WHERE li.order_id = o.id AND li.item_status = 'lost')
+                THEN 'item_missing' ELSE :none END)`,
+        'category',
+      )
       .addSelect('COUNT(*)', 'count')
       .where('o.company_id = :companyId', { companyId })
       .andWhere('o.cancelled_at BETWEEN :from AND :to', {
@@ -1543,7 +1551,7 @@ export class ReportsService {
       completedQb.getRawOne<{ count: string }>(),
       cancelledQb.getRawOne<{ count: string; value: string }>(),
       cancelReasonQb
-        .groupBy('o.cancel_reason_category')
+        .groupBy('category')
         .orderBy('count', 'DESC')
         .limit(10)
         .getRawMany<{ category: string; count: string }>(),

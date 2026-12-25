@@ -276,6 +276,25 @@ describe('refundPayment', () => {
     expect(audits.some((a) => a.action === 'refund')).toBe(true);
   });
 
+  it('yagona buyumi topilmay bekor bo\'lgan buyurtmada ham pul qaytadi', async () => {
+    // Tizim o'zi bekor qilganda pul hali kassada: ekran «kassir qaytarsin»
+    // deydi, demak bekor holat qaytarishni to'smasligi SHART.
+    const order = await makeOrder(100000, 40000);
+    const p = await makePayment(order, 40000, PaymentStatus.COMPLETED);
+    await ds
+      .getRepository(Order)
+      .update(
+        { id: order.id },
+        { status: OrderLifecycleStatus.CANCELLED, totalAmount: '0.00' },
+      );
+
+    await service.refundPayment(p.id, { reason: 'Gilam topilmadi' }, cashier);
+
+    const after = await ds.getRepository(Order).findOneByOrFail({ id: order.id });
+    expect(Number(after.paidAmount)).toBe(0);
+    expect(after.status).toBe(OrderLifecycleStatus.CANCELLED);
+  });
+
   it('qisman qaytarish: asl yozuv kamayadi, defter kamaytirilgan summani ko\'rsatadi', async () => {
     const order = await makeOrder(100000, 100000);
     const p = await makePayment(order, 100000, PaymentStatus.COMPLETED);

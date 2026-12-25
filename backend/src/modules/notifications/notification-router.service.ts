@@ -2426,6 +2426,20 @@ export class NotificationRouterService {
           ),
           data: data('item_lost', { shortId: event.shortId ?? '' }),
         }, resolvers);
+        // Yagona buyum yo'qolsa buyurtma o'zi bekor bo'ladi va
+        // `ORDER_CANCELLED` yozilmaydi (mijozga «bekor qilindi» deb
+        // yuborilmasin — uni odam o'zi aytadi). Haydovchi esa bekorga bormasin.
+        if (order.items.length > 0 && this.liveItems(order).length === 0) {
+          for (const id of this.fieldOnTheWay(order, event.fromStatus, event)) {
+            this.add(result, id, {
+              category: NotificationCategory.TASK,
+              type: OrderActivityType.ORDER_CANCELLED,
+              title: `Buyurtma bekor qilindi — № ${n}`,
+              body: facts(customerLine, 'Borish shart emas.', `Bekor qilgan: ${who}`),
+              data: data('order_cancelled_field'),
+            });
+          }
+        }
         break;
       }
 
@@ -2708,22 +2722,7 @@ export class NotificationRouterService {
       // bilmasdi, unga yo'lga chiqqan haydovchi esa bekorga borardi.
       case OrderActivityType.ORDER_CANCELLED: {
         const from = this.metaStr(event, 'fromStatus');
-        const preIntake =
-          from === OrderLifecycleStatus.PENDING ||
-          from === OrderLifecycleStatus.IN_TRANSIT;
-        const deliveryLeg =
-          from === OrderLifecycleStatus.READY_FOR_DELIVERY ||
-          from === OrderLifecycleStatus.OUT_FOR_DELIVERY;
-        // Ish hali QO'LIDA bo'lgan maydon xodimi — bormasin.
-        const field = [
-          ...new Set(
-            [
-              isOnSite ? order.onSiteWasherId : preIntake ? order.driverId : null,
-              deliveryLeg ? order.deliveryDriverId : null,
-            ].filter((id): id is string => !!id && id !== event.performedById),
-          ),
-        ];
-        for (const id of field) {
+        for (const id of this.fieldOnTheWay(order, from, event)) {
           this.add(result, id, {
             category: NotificationCategory.TASK,
             type: event.activityType,
@@ -3410,6 +3409,29 @@ export class NotificationRouterService {
     return live.every(
       (item) => item.itemStatus === OrderLifecycleStatus.PACKAGED,
     );
+  }
+
+  /** Ish hali QO'LIDA bo'lgan maydon xodimi — bekor bo'lsa bormasin. */
+  private fieldOnTheWay(
+    order: Order,
+    from: string | null | undefined,
+    event: OrderActivityEvent,
+  ): string[] {
+    const preIntake =
+      from === OrderLifecycleStatus.PENDING ||
+      from === OrderLifecycleStatus.IN_TRANSIT;
+    const deliveryLeg =
+      from === OrderLifecycleStatus.READY_FOR_DELIVERY ||
+      from === OrderLifecycleStatus.OUT_FOR_DELIVERY;
+    const onSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+    return [
+      ...new Set(
+        [
+          onSite ? order.onSiteWasherId : preIntake ? order.driverId : null,
+          deliveryLeg ? order.deliveryDriverId : null,
+        ].filter((id): id is string => !!id && id !== event.performedById),
+      ),
+    ];
   }
 
   /** Hisobga kiradigan buyumlar — chiqib ketganlari tashlanadi. */

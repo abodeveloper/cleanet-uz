@@ -1548,8 +1548,12 @@ export class OrdersService {
           },
         );
       }
-      await this.support.recalculateOrderTotal(orderId, manager);
-      await this.support.syncOrderStatus(orderId, user, manager);
+      // Odam bekor qilgan buyurtma summasi hisobotda («bekor qilingan
+      // buyurtmalar») turadi — qayta hisoblash uni nolga tushirardi.
+      if (!stayCancelled) {
+        await this.support.recalculateOrderTotal(orderId, manager);
+        await this.support.syncOrderStatus(orderId, user, manager);
+      }
       await this.activityLogService.log(
         {
           orderId,
