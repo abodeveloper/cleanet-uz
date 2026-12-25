@@ -194,3 +194,31 @@ export function debtText(
     ...(open.length > 5 ? [`- yana ${open.length - 5} ta buyurtma`] : []),
   ].join('\n');
 }
+
+export function collectText(
+  orders: Array<{
+    orderNumber: number;
+    name: string | null;
+    total: number;
+    due: number;
+  }>,
+): string {
+  const owed = orders.filter((o) => o.due > 0);
+  const unknown = orders.filter((o) => o.total <= 0);
+  const line = (o: (typeof orders)[number], tail: string) =>
+    `- № ${o.orderNumber}${o.name ? `, ${o.name}` : ''}: ${tail}`;
+  if (!owed.length && !unknown.length) {
+    return orders.length
+      ? '**Yo‘q.** Sizga biriktirilgan yetkazish va tashriflarda hammasi to‘langan.'
+      : 'Hozir sizga biriktirilgan yetkazish yoki tashrif yo‘q, shuning uchun olinadigan pul ham yo‘q.';
+  }
+  const sum = owed.reduce((s, o) => s + o.due, 0);
+  return [
+    owed.length
+      ? `**Ha, jami ${som(sum)} olasiz.**`
+      : '**Summa hali hisoblanmagan**, u o‘lchangandan keyin chiqadi.',
+    ...owed.slice(0, 10).map((o) => line(o, som(o.due))),
+    ...unknown.slice(0, 5).map((o) => line(o, 'summa hali hisoblanmagan')),
+    'Olgan pulingizni darhol o‘sha buyurtmada yozing, keyin kassirga topshiring.',
+  ].join('\n');
+}

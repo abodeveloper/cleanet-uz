@@ -1,5 +1,5 @@
-import { debtText } from './order-status-ask';
-import { isRemindersAsk, parseDebtAsk } from './quick-asks';
+import { collectText, debtText } from './order-status-ask';
+import { isCollectAsk, isRemindersAsk, parseDebtAsk } from './quick-asks';
 
 describe('parseDebtAsk', () => {
   it.each([
@@ -44,5 +44,34 @@ describe('debtText', () => {
     expect(t).toContain('qarzi yo‘q');
     expect(t).toContain('bu qarz emas');
     expect(t).toContain('- № 3: 612 000 so‘m');
+  });
+});
+
+describe('haydovchi mijozdan oladigan pul', () => {
+  it.each([
+    'pul olishim kerakmi',
+    'kimdan qancha pul olaman',
+    'mijozdan pul olaymi',
+    'bugun qancha pul yig‘ishim kerak',
+  ])('%s', (said) => expect(isCollectAsk(said)).toBe(true));
+  it.each([
+    'qachon pul olaman',
+    'oylik pulimni olsam bo‘ladimi',
+    '№ 10 dan 204 ming pul oldim',
+    'kassadan pul olishim kerakmi',
+    'benzinga pul oldim',
+  ])('ish haqi yoki boshqa gap: %s', (said) =>
+    expect(isCollectAsk(said)).toBe(false),
+  );
+  it('jami va har mijoz alohida; hisoblanmagani yashirilmaydi', () => {
+    const t = collectText([
+      { orderNumber: 10, name: 'Otabek', total: 204000, due: 204000 },
+      { orderNumber: 11, name: 'Aziza', total: 0, due: 0 },
+      { orderNumber: 12, name: 'Jasur', total: 100000, due: 0 },
+    ]);
+    expect(t).toContain('jami 204 000 so‘m');
+    expect(t).toContain('- № 11, Aziza: summa hali hisoblanmagan');
+    expect(t).not.toContain('№ 12');
+    expect(collectText([])).toContain('yo‘q');
   });
 });

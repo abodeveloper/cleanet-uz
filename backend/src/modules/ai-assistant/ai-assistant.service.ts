@@ -102,6 +102,7 @@ import {
   splitSuggestions,
 } from './tools/assistant-suggestions';
 import { suggestionsFor } from './actions/suggestion-roles';
+import { dictationPrompt } from './dictation-prompt';
 import { AssistantContactService } from './actions/assistant-contact.service';
 import type {
   AssistantNavLink,
@@ -1259,6 +1260,10 @@ ${dto.message.trim()}
         filename: file.originalname,
         locale,
         hint: this.transcribeLocaleHint(locale),
+        prompt: dictationPrompt({
+          languageHint: this.transcribeLocaleHint(locale),
+          names: await this.contacts.staffNames(user).catch(() => []),
+        }),
       })
       .catch((err: unknown) => {
         throw this.usage.ownKeyError(err, llm, user);

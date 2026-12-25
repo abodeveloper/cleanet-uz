@@ -335,7 +335,7 @@ export class AssistantTeamToolsService {
               .slice(0, 6)
               .map((r) => `${r.date} ${name(r.place)}`)
               .join('; ')}`
-          : 'Oxirgi 7 kunda yopilmay qolgan kun yo‘q.',
+          : 'Oxirgi 7 kunda pul harakati bo‘lib, yopilmay qolgan kun yo‘q. Bu «har kuni yopilgan» degani EMAS: harakatsiz kun yopilmaydi ham, kamchilik ham emas.',
       ].join('\n'),
     };
   }

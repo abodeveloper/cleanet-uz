@@ -631,6 +631,11 @@ export class GeminiClient {
           generationConfig: {
             temperature: 0,
             maxOutputTokens: 1024,
+            // Diktovka: standart o'ylash bilan 3 soniyalik ovoz ~19 soniya
+            // kuttirardi; matnni o'girishga uzoq o'ylash kerak emas.
+            ...(/^gemini-3/.test(input.model)
+              ? { thinkingConfig: { thinkingLevel: 'low' } }
+              : {}),
           },
         }),
       });
