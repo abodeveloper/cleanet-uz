@@ -3414,7 +3414,10 @@ export class OrderQueryService {
 
     const remaining = Math.max(
       0,
-      Number(order.totalAmount) - Number(order.paidAmount),
+      // Kechilgan summa ham qoldiq emas — ilgari AI uni qarz deb aytardi.
+      Number(order.totalAmount) -
+        Number(order.paidAmount) -
+        Number(order.waivedAmount ?? 0),
     );
 
     const delay = this.buildAssistantDelayContext(
@@ -3433,6 +3436,7 @@ export class OrderQueryService {
       customerId: order.customer?.id ?? null,
       totalAmount: Number(order.totalAmount).toFixed(2),
       paidAmount: Number(order.paidAmount).toFixed(2),
+      waivedAmount: Number(order.waivedAmount ?? 0).toFixed(2),
       remainingAmount: remaining.toFixed(2),
       itemCount: order.items?.length ?? 0,
       driverName: order.driver?.fullName ?? null,

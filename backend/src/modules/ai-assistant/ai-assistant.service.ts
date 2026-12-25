@@ -301,6 +301,7 @@ export class AiAssistantService {
         dto.message,
         lastTurn?.role === 'assistant' ? (lastTurn.refs ?? []) : [],
         user,
+        locale,
       )
       .catch(() => null)
       // «Yo'lga chiqdim» — AI belgilay olmaydi, tugmasi aytiladi.
