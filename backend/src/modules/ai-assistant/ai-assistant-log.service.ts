@@ -215,7 +215,9 @@ export class AiAssistantLogService {
         .leftJoin(Company, 'c', 'c.id = l.company_id');
     }
     const rows = await applyFilters(listQb)
-      .orderBy('l.created_at', 'DESC')
+      // Xossa nomi: qidiruvda `join` qo'shiladi, `take` + `join` da ustun nomi
+      // so'rovni yiqitadi.
+      .orderBy('l.createdAt', 'DESC')
       .skip(skip)
       .take(limit)
       .getMany();
