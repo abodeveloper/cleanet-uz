@@ -38,7 +38,7 @@ export type ReminderBatchKind = (typeof REMINDER_BATCH_KINDS)[number];
 
 /** Telegram/push matni (ilovada `notif.fmt.batch.<kind>` to'rt tilda). */
 const BATCH_TITLE_UZ: Record<ReminderBatchKind, (n: number) => string> = {
-  loss_case_overdue: (n) => `${n} ta yo'qotish ishining muddati o'tdi`,
+  loss_case_overdue: (n) => `${n} ta topilmagan buyum ishining muddati o'tdi`,
   debt_prior: (n) => `${n} ta mijozning qarz muddati ertaga tugaydi`,
   debt_today: (n) => `${n} ta mijozning qarz muddati bugun tugaydi`,
   pickup_reminder: (n) => `${n} ta buyurtmani olib kelish vaqti yaqinlashdi`,

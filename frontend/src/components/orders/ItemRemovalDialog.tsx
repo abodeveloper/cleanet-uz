@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { InfoCallout } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +21,8 @@ interface Props {
   mode: ItemRemovalMode | null;
   shortId: string;
   serviceName: string;
+  /** Buyurtmada shundan boshqa tirik buyum yo'q. */
+  isLastItem?: boolean;
   isLoading: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (reason: string) => void;
@@ -44,6 +47,7 @@ export function ItemRemovalDialog({
   mode,
   shortId,
   serviceName,
+  isLastItem,
   isLoading,
   onOpenChange,
   onConfirm,
@@ -67,7 +71,13 @@ export function ItemRemovalDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <DialogBody>
+        <DialogBody className="space-y-3">
+          {mode === "lost" && isLastItem ? (
+            <InfoCallout tone="warning">
+              {t("orderDetail.itemRemoval.lost.lastItem")}
+            </InfoCallout>
+          ) : null}
+          <div>
           <Label htmlFor="removal-reason" className="mb-1.5 block">
             {t(`orderDetail.itemRemoval.${mode}.reasonLabel`)}
           </Label>
@@ -79,6 +89,7 @@ export function ItemRemovalDialog({
             rows={3}
             maxLength={1000}
           />
+          </div>
         </DialogBody>
 
         <DialogFooter>

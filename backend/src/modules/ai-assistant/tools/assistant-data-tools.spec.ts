@@ -450,7 +450,7 @@ describe('AssistantDataToolsService', () => {
     ]);
     expect(results[0].ok).toBe(true);
     expect(results[0].summary).toContain('[JIDDIY]');
-    expect(results[0].summary).toContain('Sahifa: Yo‘qotishlar');
+    expect(results[0].summary).toContain('Sahifa: Topilmagan buyumlar');
     expect(results[0].summary).toContain(
       'Muammo topilmagan sohalar: Tsex va muddatlar',
     );

@@ -15,6 +15,7 @@ import {
   isDispatchMissingStatus,
   useReportItemMissingAtDispatch,
 } from '@/modules/orders';
+import { warnOverpaid } from '@/components/orders/warn-overpaid';
 import { useTranslation } from '@/i18n';
 
 /**
@@ -45,11 +46,12 @@ export function useMissingAtDispatchUi() {
 
   const submit = async () => {
     if (!target || reason.trim().length < 3) return;
-    await report.mutateAsync({
+    const result = await report.mutateAsync({
       itemId: target.id,
       reason: reason.trim(),
     });
     close();
+    warnOverpaid(result);
   };
 
   const dialog = (

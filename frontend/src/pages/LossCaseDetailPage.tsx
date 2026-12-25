@@ -3,6 +3,7 @@ import { useState, Children, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Ban,
   CheckCircle2,
   Gavel,
   History,
@@ -45,6 +46,10 @@ import {
   useResolveLossCase,
   usefulLossReason,
   foundConfirmWarnings,
+  foundDescriptionKey,
+  FOUND_WARNING_KEYS,
+  netLossState,
+  useMarkLossItemMistake,
   type LossCaseCompensation,
   type LossCaseHistoryEntry,
   type LossCasePenalty,
@@ -363,12 +368,13 @@ export function LossCaseDetailPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = useFormatDate();
-  const { orderStatus, roles, serviceUnits } = useLabels();
+  const { orderStatus, roles, serviceUnits, expenseStatus } = useLabels();
   const detail = useLossCase(id || null);
   const staffOptions = useLossStaffOptions(!!id);
   const resolve = useResolveLossCase();
   const reopen = useReopenLossCase();
   const markFound = useMarkLossItemFound();
+  const markMistake = useMarkLossItemMistake();
   const deleteExpense = useDeleteExpense();
   const cancelPenalty = useCancelAdjustment();
   const queryClient = useQueryClient();
@@ -377,6 +383,8 @@ export function LossCaseDetailPage() {
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState('');
   const [confirmFound, setConfirmFound] = useState(false);
+  const [mistakeOpen, setMistakeOpen] = useState(false);
+  const [mistakeReason, setMistakeReason] = useState('');
   const [outcome, setOutcome] = useState<LossResolveOutcome>('compensated');
   const [conclusion, setConclusion] = useState('');
   const [expenseOpen, setExpenseOpen] = useState(false);
@@ -450,6 +458,17 @@ export function LossCaseDetailPage() {
     navigate('/losses');
   };
 
+  const submitMistake = async () => {
+    if (!detail.data || mistakeReason.trim().length < 3) return;
+    await markMistake.mutateAsync({
+      itemId: detail.data.itemId,
+      reason: mistakeReason.trim(),
+    });
+    setMistakeOpen(false);
+    setMistakeReason('');
+    toast.success(t('losses.toast.mistake'));
+  };
+
   if (detail.isLoading) {
     return <LoadingState />;
   }
@@ -515,12 +534,7 @@ export function LossCaseDetailPage() {
     label: string;
     value: string;
   }[];
-  const noFinancialLoss =
-    row.outcome === 'found' ||
-    row.outcome === 'entry_error' ||
-    (Math.abs(Number(row.netLoss)) < 0.01 &&
-      Number(row.compensatedAmount) < 0.01 &&
-      Number(row.penaltyAmount) < 0.01);
+  const lossState = netLossState(row);
 
   return (
     <div className="space-y-4">
@@ -546,6 +560,19 @@ export function LossCaseDetailPage() {
                 >
                   <PackageSearch className="size-3.5" />
                   {t('losses.actions.found')}
+                </Button>
+              ) : null}
+              {row.canMarkMistake ? (
+                <Button
+                  variant="outline"
+                  className="gap-1.5"
+                  onClick={() => {
+                    setMistakeReason('');
+                    setMistakeOpen(true);
+                  }}
+                >
+                  <Ban className="size-3.5" />
+                  {t('losses.actions.mistake')}
                 </Button>
               ) : null}
               <Button
@@ -779,11 +806,16 @@ export function LossCaseDetailPage() {
           description={t('losses.detail.moneyHint')}
         >
           <div className="space-y-5">
+            {!closed && !row.canWriteMoney ? (
+              <p className="text-sm text-muted-foreground">
+                {t('losses.detail.moneyByOwner')}
+              </p>
+            ) : null}
             <MoneySection
               title={t('losses.detail.compensation')}
               empty={t('losses.detail.noCompensation')}
               action={
-                !closed ? (
+                row.canWriteMoney ? (
                   <Button
                     variant="outline"
                     size="sm"
@@ -803,7 +835,12 @@ export function LossCaseDetailPage() {
                 <MoneyEntryRow
                   key={entry.id}
                   amount={formatMoney(Number(entry.amount))}
+                  // Rad etilgani jamiga kirmaydi, kutayotgani hali berilmagan —
+                  // holatisiz qatorlar jamiga to'g'ri kelmay qolardi.
                   meta={[
+                    entry.status === 'approved'
+                      ? null
+                      : (expenseStatus[entry.status] ?? entry.status),
                     entry.createdByName,
                     formatDate(entry.spentAt),
                   ]
@@ -842,7 +879,7 @@ export function LossCaseDetailPage() {
               title={t('losses.detail.penalty')}
               empty={t('losses.detail.noPenalty')}
               action={
-                !closed ? (
+                row.canWriteMoney ? (
                   <Button
                     variant="outline"
                     size="sm"
@@ -885,9 +922,8 @@ export function LossCaseDetailPage() {
               className={cn(
                 surfaceInsetPanel(),
                 'px-3.5 py-3.5',
-                !noFinancialLoss &&
-                  Number(row.compensatedAmount) + Number(row.penaltyAmount) >
-                    0.01 &&
+                lossState === 'amount' &&
+                  Number(row.netLoss) > 0.01 &&
                   'border-destructive/25 bg-destructive/5 dark:border-red-400/30',
               )}
             >
@@ -896,9 +932,7 @@ export function LossCaseDetailPage() {
                   <p className="text-sm font-medium text-foreground">
                     {t('losses.columns.netLoss')}
                   </p>
-                  {!noFinancialLoss &&
-                  (Number(row.compensatedAmount) > 0.01 ||
-                    Number(row.penaltyAmount) > 0.01) ? (
+                  {lossState === 'amount' ? (
                     <p className="mt-1 text-xs leading-snug text-muted-foreground tabular-nums">
                       {Number(row.compensatedAmount) > 0.01 &&
                       Number(row.penaltyAmount) > 0.01
@@ -914,7 +948,22 @@ export function LossCaseDetailPage() {
                     </p>
                   ) : null}
                 </div>
-                {noFinancialLoss ? (
+                {lossState === 'pending' || lossState === 'unrecorded' ? (
+                  <span
+                    className={cn(
+                      'shrink-0 text-sm font-medium',
+                      lossState === 'unrecorded'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {t(
+                      lossState === 'unrecorded'
+                        ? 'losses.netLossUnrecorded'
+                        : 'losses.netLossPending',
+                    )}
+                  </span>
+                ) : lossState === 'none' ? (
                   <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-300">
                     <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />
                     {t('losses.netLossNone')}
@@ -923,7 +972,7 @@ export function LossCaseDetailPage() {
                   <span
                     className={cn(
                       'shrink-0 text-lg font-semibold tabular-nums tracking-tight',
-                      Math.abs(Number(row.netLoss)) < 0.01
+                      Number(row.netLoss) < 0.01
                         ? 'text-muted-foreground'
                         : 'text-destructive',
                     )}
@@ -941,7 +990,7 @@ export function LossCaseDetailPage() {
         open={confirmFound}
         onOpenChange={setConfirmFound}
         title={t('losses.foundConfirm.title')}
-        description={t('losses.foundConfirm.description', {
+        description={t(foundDescriptionKey(row), {
           shortId: row.shortId,
           orderNumber: row.orderNumber,
         })}
@@ -954,9 +1003,10 @@ export function LossCaseDetailPage() {
           compensatedAmount: row.compensatedAmount,
           penaltyAmount: row.penaltyAmount,
           orderStatus: row.orderStatus,
+          orderCancelledByStaff: row.orderCancelledByStaff,
         }).map((key) => (
           <InfoCallout tone="warning" key={key}>
-            {t(`losses.foundConfirm.${key === 'money' ? 'moneyWarning' : 'orderReopenWarning'}`)}
+            {t(FOUND_WARNING_KEYS[key])}
           </InfoCallout>
         ))}
       </ConfirmDialog>
@@ -1057,6 +1107,46 @@ export function LossCaseDetailPage() {
               onClick={() => void submitResolve()}
             >
               {t('losses.resolve.submit')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={mistakeOpen} onOpenChange={setMistakeOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('losses.mistake.title')}</DialogTitle>
+          </DialogHeader>
+          <DialogBody className="space-y-3">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {t('losses.mistake.description', { shortId: row.shortId })}
+            </p>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="mistake-reason"
+                className="text-xs font-medium text-muted-foreground"
+              >
+                {t('losses.mistake.reasonLabel')}
+              </label>
+              <textarea
+                id="mistake-reason"
+                rows={3}
+                value={mistakeReason}
+                onChange={(e) => setMistakeReason(e.target.value)}
+                placeholder={t('losses.mistake.reasonPlaceholder')}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMistakeOpen(false)}>
+              {t('common.actions.cancel')}
+            </Button>
+            <Button
+              disabled={mistakeReason.trim().length < 3 || markMistake.isPending}
+              onClick={() => void submitMistake()}
+            >
+              {t('losses.mistake.submit')}
             </Button>
           </DialogFooter>
         </DialogContent>

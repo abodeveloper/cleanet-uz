@@ -77,8 +77,8 @@ const UI_TERMS = [
   'Kelmadi',
   "Yo'qolgan deb belgilash",
   'Topildi',
-  // Yo'qotish ishi
-  "Yo'qotishlar",
+  // Topilmagan buyum ishi
+  "Topilmagan buyumlar",
   'Ishni yopish',
   "Xato yozuv edi — bekor qilish",
   "Tovon to'lanadi",

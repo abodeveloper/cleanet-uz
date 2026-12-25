@@ -14,6 +14,10 @@ export const appToast = {
     toast.success(translate(key, params));
   },
 
+  warning(key: string, params?: TranslationParams) {
+    toast.warning(translate(key, params));
+  },
+
   error(message: string) {
     // Bir xil xabar — BITTA toast (`id`): tugma qayta bosilsa xabarlar
     // ustma-ust yig'ilib qolardi.

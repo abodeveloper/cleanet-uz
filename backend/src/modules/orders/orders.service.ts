@@ -339,7 +339,13 @@ export class OrdersService {
       await manager.save(order);
       await manager.update(
         OrderItem,
-        { orderId: order.id, companyId },
+        // Topilmagan buyum `lost` bo'lib QOLADI: uning ishi ochiq, «bekor»
+        // qilib yozilsa «Topildi» yo'qolib, ish osilib qolardi.
+        {
+          orderId: order.id,
+          companyId,
+          itemStatus: Not(OrderLifecycleStatus.LOST),
+        },
         { itemStatus: OrderLifecycleStatus.CANCELLED },
       );
       const giftId = await autoGiftOfOrder(manager, order.id);
@@ -1128,7 +1134,7 @@ export class OrdersService {
   private async assertItemRemovable(
     itemId: string,
     user: AuthUser,
-    allowLost = false,
+    mode: 'cancel' | 'lost',
   ): Promise<OrderItem> {
     const companyId = this.tenantService.requireCompanyId();
     const canRemove = await this.companyPermissions.can(
@@ -1148,17 +1154,24 @@ export class OrdersService {
       relations: ['order', 'service'],
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
-    this.assertAdminCanEditOrder(item.order);
 
     const isLost = item.itemStatus === OrderLifecycleStatus.LOST;
-    if (isTerminalItemStatus(item.itemStatus) && !(allowLost && isLost)) {
-      throw new BadRequestException('Bu buyum allaqachon chiqarilgan');
+    // «Xato yozuv edi» — buyum oqimda YO'Q, summaga ham kirmagan: qolgan
+    // gilamlar topshirilib buyurtma yopilgan bo'lsa ham qaror chiqishi kerak,
+    // aks holda ish hech qachon to'g'ri natija bilan yopilmasdi.
+    if (!(mode === 'cancel' && isLost)) {
+      this.assertAdminCanEditOrder(item.order);
+      if (isTerminalItemStatus(item.itemStatus)) {
+        throw new BadRequestException('Bu buyum allaqachon chiqarilgan');
+      }
     }
 
-    // Yo'qolgan buyum ALLAQACHON oqimdan tashqarida — uni bekor qilish tirik
-    // buyumlar sonini kamaytirmaydi, shuning uchun «oxirgi buyum» qoidasi
-    // qo'llanmaydi.
-    if (!isLost) {
+    // «Oxirgi buyum» qoidasi faqat BEKOR QILISHGA tegishli (u yerda
+    // buyurtmani bekor qilish sababi so'raladi). Yo'qolgan gilamda esa bu
+    // qoida zarar qilardi: yagona gilam yo'qolsa ish ochilmas, tovon va jarima
+    // bog'lanmasdi (egasi qarori, 2026-12-25). Allaqachon yo'qolganini bekor
+    // qilish tirik buyumlar sonini kamaytirmaydi.
+    if (mode === 'cancel' && !isLost) {
       const liveCount = await this.itemRepo.count({
         where: {
           orderId: item.orderId,
@@ -1189,7 +1202,7 @@ export class OrdersService {
     user: AuthUser,
   ) {
     // Yo'qolgan buyumni bekor qilish ham shu yo'l bilan: «xato yozuv edi».
-    const item = await this.assertItemRemovable(itemId, user, true);
+    const item = await this.assertItemRemovable(itemId, user, 'cancel');
     const reason = dto.reason?.trim();
     if (!reason) {
       throw new BadRequestException('Bekor qilish izohi majburiy');
@@ -1222,17 +1235,25 @@ export class OrdersService {
       // degan QAROR, ya'ni tergovning natijasi. Ish shu natija bilan
       // yopiladi, aks holda xato yozuv abadiy ochiq ish bo'lib osilib
       // qolar va yo'qotish ro'yxatini ifloslantirardi.
-      if (fromStatus === OrderLifecycleStatus.LOST) {
-        await this.lossCases.closeFromFlow(manager, {
-          companyId: item.companyId,
-          orderItemId: item.id,
-          outcome: LossCaseOutcome.ENTRY_ERROR,
-          conclusion: reason,
-          closedById: user.userId,
-        });
+      const closedCase =
+        fromStatus === OrderLifecycleStatus.LOST
+          ? await this.lossCases.closeFromFlow(manager, {
+              companyId: item.companyId,
+              orderItemId: item.id,
+              outcome: LossCaseOutcome.ENTRY_ERROR,
+              conclusion: reason,
+              closedById: user.userId,
+            })
+          : null;
+      // Yopilgan buyurtma QAYTA HISOBLANMAYDI: buyum summada yo'q edi, hajm
+      // chegirmasi esa to'langan narxni orqaga qarab o'zgartirib yuborardi.
+      if (
+        item.order.status !== OrderLifecycleStatus.COMPLETED &&
+        item.order.status !== OrderLifecycleStatus.CANCELLED
+      ) {
+        await this.support.recalculateOrderTotal(orderId, manager);
+        await this.support.syncOrderStatus(orderId, user, manager);
       }
-      await this.support.recalculateOrderTotal(orderId, manager);
-      await this.support.syncOrderStatus(orderId, user, manager);
       await this.activityLogService.log(
         {
           orderId,
@@ -1246,6 +1267,7 @@ export class OrdersService {
           metadata: {
             reason,
             serviceName: item.service?.name ?? null,
+            ...(closedCase ? { lossCaseId: closedCase.id } : {}),
           },
         },
         manager,
@@ -1269,7 +1291,7 @@ export class OrdersService {
    * bajarilgan. Yo'qotish uchun javobgarlik — boshqa masala, aralashtirmaymiz.
    */
   async markItemLost(itemId: string, dto: MarkItemLostDto, user: AuthUser) {
-    const item = await this.assertItemRemovable(itemId, user);
+    const item = await this.assertItemRemovable(itemId, user, 'lost');
     const reason = dto.reason?.trim();
     if (!reason) {
       throw new BadRequestException('Yo‘qolish izohi majburiy');
@@ -1383,19 +1405,6 @@ export class OrdersService {
       );
     }
 
-    const liveCount = await this.itemRepo.count({
-      where: {
-        orderId: item.orderId,
-        companyId,
-        itemStatus: Not(In(TERMINAL_ITEM_STATUSES)),
-      },
-    });
-    if (liveCount <= 1) {
-      throw new BadRequestException(
-        'Bu buyurtmadagi oxirgi buyum. Buyumni emas, buyurtmaning o‘zini bekor qiling.',
-      );
-    }
-
     const fromStatus = item.itemStatus;
     const orderId = item.orderId;
     const lostReason = `Tsexdan berishda topilmadi: ${reason}`;
@@ -1479,8 +1488,15 @@ export class OrdersService {
 
     // Buyurtma yo'qolish sababli bekor bo'lgan bo'lishi mumkin — qaytarishda
     // holat buyumlardan qayta hisoblanadi, shuning uchun uni ochamiz.
-    const restoreTo =
-      item.lostFromStatus ?? OrderLifecycleStatus.PENDING_INTAKE;
+    const stage = item.lostFromStatus ?? OrderLifecycleStatus.PENDING_INTAKE;
+    // Buyurtmani ODAM bekor qilgan bo'lsa u ochilmaydi: gilam topildi, lekin
+    // mijoz voz kechgan — buyum qolganlari kabi bekor holatga o'tadi, ish esa
+    // «topildi» bilan yopiladi.
+    const stayCancelled =
+      item.order.status === OrderLifecycleStatus.CANCELLED &&
+      (item.order.cancelledById !== null ||
+        item.order.cancelReasonCategory !== null);
+    const restoreTo = stayCancelled ? OrderLifecycleStatus.CANCELLED : stage;
     const orderId = item.orderId;
 
     await this.dataSource.transaction(async (manager) => {
@@ -1492,21 +1508,34 @@ export class OrdersService {
           lostFromStatus: null,
           lostAt: null,
           lostById: null,
+          ...(stayCancelled
+            ? {
+                cancelledFromStatus: stage,
+                cancelledAt: item.order.cancelledAt,
+                cancelledById: item.order.cancelledById,
+                cancelReason: item.order.cancelReason,
+              }
+            : {}),
         },
       );
       // Tergov «topildi» natijasi bilan YOPILADI, o'chirilmaydi: hisobotda
       // «nechta yo'qoldi va nechtasi topildi» ko'rinib tursin. Ilgari
       // topilgan buyum hisobotdan butunlay yo'qolardi.
-      await this.lossCases.closeFromFlow(manager, {
+      const closedCase = await this.lossCases.closeFromFlow(manager, {
         companyId: item.companyId,
         orderItemId: item.id,
         outcome: LossCaseOutcome.FOUND,
-        conclusion: 'Buyum topildi va oqimga qaytarildi.',
+        conclusion: stayCancelled
+          ? 'Buyum topildi. Buyurtma bekor qilingani uchun mijozga qaytariladi.'
+          : 'Buyum topildi va oqimga qaytarildi.',
         closedById: user.userId,
       });
       // Buyurtma «hammasi chiqib ketgan» sababli bekor bo'lgan bo'lsa —
       // endi tirik buyum bor, holat qayta hisoblanishi kerak.
-      if (item.order.status === OrderLifecycleStatus.CANCELLED) {
+      if (
+        item.order.status === OrderLifecycleStatus.CANCELLED &&
+        !stayCancelled
+      ) {
         await manager.update(
           Order,
           { id: orderId, companyId },
@@ -1519,8 +1548,12 @@ export class OrdersService {
           },
         );
       }
-      await this.support.recalculateOrderTotal(orderId, manager);
-      await this.support.syncOrderStatus(orderId, user, manager);
+      // Odam bekor qilgan buyurtma summasi hisobotda («bekor qilingan
+      // buyurtmalar») turadi — qayta hisoblash uni nolga tushirardi.
+      if (!stayCancelled) {
+        await this.support.recalculateOrderTotal(orderId, manager);
+        await this.support.syncOrderStatus(orderId, user, manager);
+      }
       await this.activityLogService.log(
         {
           orderId,
@@ -1534,6 +1567,7 @@ export class OrdersService {
           metadata: {
             restoredTo: restoreTo,
             lostReason: item.lostReason,
+            ...(closedCase ? { lossCaseId: closedCase.id } : {}),
           },
         },
         manager,

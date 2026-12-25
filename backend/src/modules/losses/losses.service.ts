@@ -13,10 +13,14 @@ import {
   LossCaseOutcome,
   LossCaseStatus,
   OrderActivityType,
+  OrderLifecycleStatus,
   StaffPenaltyType,
+  UserRole,
 } from '../../common/enums';
 import { PayrollAdjustmentType } from '../../entities/payroll-adjustment.entity';
 import { AuthUser } from '../../common/interfaces/auth.interface';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { resolveDateRange } from '../../common/utils/date-range.util';
@@ -43,6 +47,17 @@ const ITEM_DRIVEN_OUTCOMES = [
   LossCaseOutcome.ENTRY_ERROR,
 ];
 
+/**
+ * Tovon / jarimani kim yoza oladi — `ExpensesController.create` va
+ * `PayrollController.recordAdjustment` dagi rollar bilan BIR XIL. Bu ishni
+ * menejer ham yuritishi mumkin (`LOSS_RESOLVE`), lekin pul yozuvi unga yopiq:
+ * ilgari tugmalar chiqib, bosilganda «ruxsat yo'q» derdi.
+ */
+const MONEY_WRITERS: readonly UserRole[] = [
+  UserRole.COMPANY_ADMIN,
+  UserRole.CASHIER,
+];
+
 /** Qo'lda yopilgan — qayta ochish mumkin bo'lgan natijalar. */
 const REOPENABLE_OUTCOMES = [
   LossCaseOutcome.COMPENSATED,
@@ -65,6 +80,10 @@ const LAST_SEEN_LOG_WHERE = `l.order_item_id = c.order_item_id
           AND l.from_status::text IN ('packaged', 'pending_storage', 'in_storage')
         )`;
 
+/** Odam bekor qilgan buyurtma «Topildi» da qayta ochilmaydi (`markItemFound`). */
+const ORDER_CANCELLED_BY_STAFF = `(o.status = 'cancelled'
+  AND (o.cancelled_by_id IS NOT NULL OR o.cancel_reason_category IS NOT NULL))`;
+
 interface LossRow {
   case_id: string;
   status: LossCaseStatus;
@@ -84,6 +103,7 @@ interface LossRow {
   opened_by_role: string | null;
   closed_by_name: string | null;
   order_status: string;
+  order_cancelled_by_staff: boolean;
   item_id: string;
   short_id: string;
   item_status: string;
@@ -128,6 +148,7 @@ export class LossesService {
     private readonly tenantService: TenantService,
     private readonly activityLogService: OrderActivityLogService,
     private readonly lossCases: LossCaseService,
+    private readonly permissions: CompanyPermissionsService,
   ) {}
 
   /**
@@ -242,6 +263,7 @@ export class LossesService {
       'cu.full_name AS customer_name',
       'cu.phone_number AS customer_phone',
     ]);
+    qb.addSelect(ORDER_CANCELLED_BY_STAFF, 'order_cancelled_by_staff');
 
     // Buyum summasi — tovon kelishilayotganda «bu gilam qancha turardi?»
     // degan savol turadi, shuning uchun ro'yxatda ko'rinadi.
@@ -340,8 +362,14 @@ export class LossesService {
   }
 
   /** Bitta ish: qator + buyum konteksti + pul yozuvlari. */
-  async detail(id: string) {
+  async detail(id: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
+    const [approvesExpense, removesItem] = await Promise.all(
+      [COMPANY_ACTIONS.EXPENSE_APPROVE, COMPANY_ACTIONS.ORDER_ITEM_REMOVE].map(
+        (action) =>
+          this.permissions.can(companyId, user.userId, user.role, action),
+      ),
+    );
     const row = await this.baseQuery(companyId)
       .andWhere('c.id = :id', { id })
       .select([
@@ -386,6 +414,7 @@ export class LossesService {
           * COALESCE(i.unit_price, 0) + ${pieceWorksSql()})`,
         'item_amount',
       )
+      .addSelect(ORDER_CANCELLED_BY_STAFF, 'order_cancelled_by_staff')
       .addSelect(this.compensationSql, 'compensated')
       .addSelect(this.penaltySql, 'penalty')
       .addSelect(this.lastSeenSql, 'last_seen_at')
@@ -394,7 +423,7 @@ export class LossesService {
       .addSelect(this.lastSeenStatusSql, 'last_seen_status')
       .getRawOne<LossRow>();
 
-    if (!row) throw new NotFoundException('Yo‘qotish ishi topilmadi');
+    if (!row) throw new NotFoundException('Bunday ish topilmadi');
 
     const [expenses, penalties, historyRows] = await Promise.all([
       this.dataSource.query<
@@ -409,11 +438,14 @@ export class LossesService {
           payer_id: string | null;
           payer_name: string | null;
           receipt_url: string | null;
+          reimbursed_amount: string | null;
+          created_by_id: string | null;
           created_by: string | null;
         }[]
       >(
         `SELECT e.id, e.amount, e.status, e.note, e.spent_at,
                 e.category, e.paid_by, e.payer_id, e.receipt_url,
+                e.reimbursed_amount, e.created_by_id,
                 u.full_name AS created_by, p.full_name AS payer_name
            FROM expenses e
            LEFT JOIN users u ON u.id = e.created_by_id
@@ -465,11 +497,16 @@ export class LossesService {
             AND l.created_at >= $3
             AND l.activity_type::text IN (
               '${OrderActivityType.LOSS_CASE_RESOLVED}',
-              '${OrderActivityType.LOSS_CASE_REOPENED}'
+              '${OrderActivityType.LOSS_CASE_REOPENED}',
+              '${OrderActivityType.ORDER_ITEM_FOUND}',
+              '${OrderActivityType.ORDER_ITEM_CANCELLED}'
             )
             AND (
-              l.metadata->>'lossCaseId' IS NULL
-              OR l.metadata->>'lossCaseId' = $4
+              l.metadata->>'lossCaseId' = $4
+              -- Eski yozuvda ish id'si yo'q; buyum amalida esa u SHART:
+              -- keyingi topilish boshqa ishniki bo'lishi mumkin.
+              OR (l.metadata->>'lossCaseId' IS NULL
+                  AND l.activity_type::text LIKE 'loss_case_%')
             )
           ORDER BY l.created_at ASC`,
         [companyId, row.item_id, row.opened_at, id],
@@ -477,12 +514,25 @@ export class LossesService {
     ]);
 
     const mapped = this.mapRow(row);
+    // Ish ochiq — to'liq tahrir. «Topildi» va «xato yozuv» — noto'g'ri yozuvni
+    // TOZALASH: buyum qaytdi (yoki umuman bo'lmagan), jarima xodimda qolmasin.
+    const open = row.status !== LossCaseStatus.RESOLVED;
+    const moneyEditable =
+      open ||
+      (!!row.outcome && ITEM_DRIVEN_OUTCOMES.includes(row.outcome));
+    const writesMoney = MONEY_WRITERS.includes(user.role);
     const areaNames = await loadPlaceAreaNames(
       this.dataSource.manager,
       companyId,
     );
     return {
       ...mapped,
+      /** Shu odam nima qila oladi — qaror serverda, ekran faqat ko'rsatadi. */
+      canWriteMoney: open && writesMoney,
+      canMarkMistake:
+        open &&
+        removesItem &&
+        (row.item_status as OrderLifecycleStatus) === OrderLifecycleStatus.LOST,
       // Izlashda buyumga sakrash shart bo'lmasin: o'lchov va oxirgi
       // joylar shu yerda. Sex jamoasi / seanslar — buyum sahifasida.
       item: {
@@ -515,6 +565,24 @@ export class LossesService {
           h.activity_type === OrderActivityType.LOSS_CASE_REOPENED
             ? ('reopened' as const)
             : ('resolved' as const);
+        const itemOutcome =
+          h.activity_type === OrderActivityType.ORDER_ITEM_FOUND
+            ? LossCaseOutcome.FOUND
+            : h.activity_type === OrderActivityType.ORDER_ITEM_CANCELLED
+              ? LossCaseOutcome.ENTRY_ERROR
+              : null;
+        if (itemOutcome) {
+          return {
+            id: h.id,
+            type,
+            at: h.created_at,
+            actorName: h.actor_name,
+            actorRole: h.actor_role,
+            outcome: itemOutcome as string,
+            conclusion: (meta.reason as string | undefined) ?? null,
+            reason: null,
+          };
+        }
         return {
           id: h.id,
           type,
@@ -547,11 +615,14 @@ export class LossesService {
         payerName: e.payer_name,
         receiptUrl: e.receipt_url,
         createdByName: e.created_by,
-        // Ish ochiq — to'liq tahrir. «Topildi» — noto'g'ri yozuvni
-        // TOZALASH (gilam qaytgach jarima/tovon chalkash bo'lishi mumkin).
+        // Qoida `ExpensesService.assertCanModify` / `remove` bilan bir xil.
         canModify:
-          row.status !== LossCaseStatus.RESOLVED ||
-          row.outcome === LossCaseOutcome.FOUND,
+          moneyEditable &&
+          writesMoney &&
+          Number(e.reimbursed_amount ?? 0) <= 0 &&
+          (approvesExpense ||
+            (e.created_by_id === user.userId &&
+              (e.status as ExpenseStatus) !== ExpenseStatus.APPROVED)),
       })),
       penalties: penalties.map((p) => ({
         id: p.id,
@@ -560,9 +631,8 @@ export class LossesService {
         recordedAt: p.recorded_at,
         workerName: p.worker_name,
         recordedByName: p.recorded_by,
-        canModify:
-          row.status !== LossCaseStatus.RESOLVED ||
-          row.outcome === LossCaseOutcome.FOUND,
+        // Bekor qilish — faqat rahbar (`PayrollController.cancelAdjustment`).
+        canModify: moneyEditable && user.role === UserRole.COMPANY_ADMIN,
       })),
     };
   }
@@ -610,7 +680,7 @@ export class LossesService {
       },
     });
 
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
   /**
@@ -626,7 +696,7 @@ export class LossesService {
       where: { id, companyId },
       relations: ['orderItem'],
     });
-    if (!found) throw new NotFoundException('Yo‘qotish ishi topilmadi');
+    if (!found) throw new NotFoundException('Bunday ish topilmadi');
     if (found.status !== LossCaseStatus.RESOLVED) {
       throw new BadRequestException('Ish allaqachon ochiq');
     }
@@ -656,7 +726,7 @@ export class LossesService {
     });
     if (otherOpen) {
       throw new BadRequestException(
-        'Bu buyum bo‘yicha allaqachon ochiq yo‘qotish ishi bor',
+        'Bu buyum bo‘yicha allaqachon ochiq ish bor',
       );
     }
 
@@ -696,7 +766,7 @@ export class LossesService {
       );
     });
 
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
   private async requireOpenCase(companyId: string, id: string) {
@@ -704,7 +774,7 @@ export class LossesService {
       where: { id, companyId },
       relations: ['orderItem'],
     });
-    if (!found) throw new NotFoundException('Yo‘qotish ishi topilmadi');
+    if (!found) throw new NotFoundException('Bunday ish topilmadi');
     if (found.status === LossCaseStatus.RESOLVED) {
       throw new BadRequestException('Bu ish allaqachon yopilgan');
     }
@@ -762,6 +832,7 @@ export class LossesService {
       orderId: r.order_id,
       orderNumber: r.order_number,
       orderStatus: r.order_status,
+      orderCancelledByStaff: r.order_cancelled_by_staff,
       customerName: r.customer_name,
       customerPhone: r.customer_phone,
       compensatedAmount: compensated.toFixed(2),

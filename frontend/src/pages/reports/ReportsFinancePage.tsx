@@ -515,7 +515,7 @@ export function ReportsFinancePage() {
                   </TableHeader>
                   <TableBody>
                     {losses.items.map((row) => (
-                      <TableRow key={row.itemId}>
+                      <TableRow key={row.caseId}>
                         <TableCell>
                           <Link
                             to={`/orders/${row.orderId}/items/${row.itemId}`}

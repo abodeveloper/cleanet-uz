@@ -155,7 +155,7 @@ claude.ai artifact «Umumiy andoza», may not open outside). For ONE record's pa
   line of hint).
 - A 2–4 option question in a form: `ChoiceCards` (cards with hints); save is sticky at
   the bottom.
-- Titled inner cards are `DetailSection` too (Yo'qotish ishi, Buyum, Xodim, Mijoz);
+- Titled inner cards are `DetailSection` too (topilmagan buyum ishi, Buyum, Xodim, Mijoz);
   do not hand-write `Card` + `CardHeader` + `CardTitle` sections. Exception: the
   wash/packaging team card on an item (its own coloured header).
 - The order page is the reference sample. A new detail page is built from these parts

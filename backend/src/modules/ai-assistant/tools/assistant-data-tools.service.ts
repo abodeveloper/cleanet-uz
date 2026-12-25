@@ -2030,7 +2030,7 @@ export class AssistantDataToolsService {
   private summarizeLosses(
     c: Awaited<ReturnType<LossesService['counts']>>,
   ): string {
-    return `Yo‘qotish ishlari: ochiq ${c.open} ta (muddati o‘tgan ${c.overdue}), yopilgan ${c.closed}.`;
+    return `Topilmagan buyum ishlari: ochiq ${c.open} ta (muddati o‘tgan ${c.overdue}), yopilgan ${c.closed}.`;
   }
 
   private summarizePayroll(
@@ -2128,7 +2128,7 @@ export class AssistantDataToolsService {
         ? `- Ombor: ${ops.warehouse}${ops.warehouseOverdue != null ? ` (kechikkan ${ops.warehouseOverdue})` : ''}`
         : null,
       ops.losses != null
-        ? `- Yo‘qotish: ${ops.losses}${ops.lossesOverdue != null ? ` (muddati o‘tgan ${ops.lossesOverdue})` : ''}`
+        ? `- Topilmagan buyumlar: ${ops.losses}${ops.lossesOverdue != null ? ` (muddati o‘tgan ${ops.lossesOverdue})` : ''}`
         : null,
     ]
       .filter(Boolean)

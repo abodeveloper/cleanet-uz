@@ -48,7 +48,7 @@ one meaning across all docs.
 | ombor | warehouse (storage) | `orders.warehouse_location`, `stored_at` |
 | tsexdan berish | workshop dispatch | `WAREHOUSE_DISPATCH` |
 | chiqib ketgan buyum | terminal item (cancelled / lost) | `TERMINAL_ITEM_STATUSES` |
-| yo'qotish ishi | loss case | `order_item_loss_cases` |
+| topilmagan buyum ishi («Topilmagan buyumlar»; before 2026-12-25 «Yo'qotishlar») | loss case | `order_item_loss_cases` |
 | yorliq / isbot | label / proof scan | `order_items.label_code`, `label_proofs` |
 | buyurtma tarixi (jurnal) | activity log | `order_activity_logs` |
 | nazorat jurnali | audit log | `domain_audit_logs` |

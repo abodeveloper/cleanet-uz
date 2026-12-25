@@ -266,14 +266,14 @@ export class NotificationSchedulerService {
     const base = {
       orderId: lossCase.orderId,
       ...(n ? { orderNumber: n } : {}),
-      url: '/losses',
+      url: `/losses/${lossCase.id}`,
       ...(shortId ? { shortId } : {}),
       ...(customerName ? { customerName } : {}),
     };
     const body = [
       shortId ? `Buyum: ${shortId}` : null,
       customerName ? `Mijoz: ${customerName}` : null,
-      'Yo‘qotish bo‘yicha qaror kutilmoqda',
+      'Buyum topildimi yoki tovon beriladimi — qaror kutilmoqda',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -286,8 +286,8 @@ export class NotificationSchedulerService {
       category: NotificationCategory.TASK,
       type: 'loss_case_overdue',
       title: n
-        ? `Yo'qotish ishi muddati o'tdi — № ${n}`
-        : "Yo'qotish ishi muddati o'tdi",
+        ? `Topilmagan buyum ishi muddati o'tdi — № ${n}`
+        : "Topilmagan buyum ishi muddati o'tdi",
       body,
       data: { ...base, msg: 'loss_case_overdue' },
     }));

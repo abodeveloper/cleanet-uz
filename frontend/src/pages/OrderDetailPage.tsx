@@ -195,7 +195,12 @@ import {
   isOnSiteFulfillment,
   resolveOrderStatusLabels,
 } from "@/lib/order-status-labels";
-import { foundConfirmWarnings } from "@/modules/losses";
+import {
+  FOUND_WARNING_KEYS,
+  foundConfirmWarnings,
+  foundDescriptionKey,
+} from "@/modules/losses";
+import { warnOverpaid } from "@/components/orders/warn-overpaid";
 import {
   addonGroups,
   catalogForFulfillment,
@@ -736,6 +741,11 @@ export function OrderDetailPage() {
   // Buyurtmadan chiqarilgan buyum oxirgi TIRIK buyum bo'lsa, server uni rad
   // etadi (buyurtmaning o'zini bekor qilish kerak) — menyuda ham ko'rsatmaymiz.
   const liveItemCount = liveItems(order?.items ?? []).length;
+  const foundOrder = {
+    orderStatus: order?.status,
+    // Qo'lda bekor qilishda sabab turi majburiy — avtomatik bekorda u bo'sh.
+    orderCancelledByStaff: Boolean(order?.cancelReasonCategory),
+  };
   const confirmHandover = useConfirmHandover();
   const resolveDigital = useResolveDigitalHandover();
 
@@ -1294,6 +1304,13 @@ export function OrderDetailPage() {
                 {order.cancelReason ? (
                   <p className="text-muted-foreground">
                     {t("orderDetail.cancel.noteLabel")}: {order.cancelReason}
+                  </p>
+                ) : null}
+                {Number(order.paidAmount) > 0.01 ? (
+                  <p className="font-medium text-foreground">
+                    {t("orderDetail.cancel.refundDue", {
+                      amount: formatMoney(Number(order.paidAmount)),
+                    })}
                   </p>
                 ) : null}
               </div>
@@ -2518,18 +2535,28 @@ export function OrderDetailPage() {
                                     ) : null}
                                   </>
                                 ) : actions.removeItem &&
-                                  liveItemCount > 1 &&
                                   item.itemStatus !== "cancelled" ? (
                                   <>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        setRemovingItem({ item, mode: "cancel" })
-                                      }
-                                    >
-                                      <Ban className="size-4" />
-                                      {t("orderDetail.itemRemoval.cancel.action")}
-                                    </DropdownMenuItem>
+                                    {/* Oxirgi buyum BEKOR qilinmaydi (buyurtma
+                                        bekor qilinadi), YO'QOLGAN deb esa
+                                        belgilanadi — aks holda yagona gilam
+                                        bo'yicha ish ochilmasdi. */}
+                                    {liveItemCount > 1 ? (
+                                      <DropdownMenuItem
+                                        onClick={() =>
+                                          setRemovingItem({
+                                            item,
+                                            mode: "cancel",
+                                          })
+                                        }
+                                      >
+                                        <Ban className="size-4" />
+                                        {t(
+                                          "orderDetail.itemRemoval.cancel.action",
+                                        )}
+                                      </DropdownMenuItem>
+                                    ) : null}
                                     <DropdownMenuItem
                                       className="text-destructive focus:text-destructive"
                                       onClick={() =>
@@ -2539,7 +2566,8 @@ export function OrderDetailPage() {
                                       <PackageX className="size-4" />
                                       {t("orderDetail.itemRemoval.lost.action")}
                                     </DropdownMenuItem>
-                                    {item.itemStatus === "pending" ? (
+                                    {liveItemCount > 1 &&
+                                    item.itemStatus === "pending" ? (
                                       <DropdownMenuItem
                                         className="text-destructive focus:text-destructive"
                                         onClick={() => setDeletingItem(item)}
@@ -2956,7 +2984,7 @@ export function OrderDetailPage() {
             if (!open) setFindingItem(null);
           }}
           title={t("losses.foundConfirm.title")}
-          description={t("losses.foundConfirm.description", {
+          description={t(foundDescriptionKey(foundOrder), {
             shortId: findingItem.shortId,
             orderNumber: order?.orderNumber ?? "",
           })}
@@ -2969,15 +2997,9 @@ export function OrderDetailPage() {
             })
           }
         >
-          {foundConfirmWarnings({
-            orderStatus: order?.status,
-          }).map((key) => (
+          {foundConfirmWarnings(foundOrder).map((key) => (
             <InfoCallout tone="warning" key={key}>
-              {t(
-                `losses.foundConfirm.${
-                  key === "money" ? "moneyWarning" : "orderReopenWarning"
-                }`,
-              )}
+              {t(FOUND_WARNING_KEYS[key])}
             </InfoCallout>
           ))}
         </ConfirmDialog>
@@ -2989,6 +3011,7 @@ export function OrderDetailPage() {
         mode={removingItem?.mode ?? null}
         shortId={removingItem?.item.shortId ?? ""}
         serviceName={removingItem?.item.service?.name ?? ""}
+        isLastItem={liveItemCount <= 1}
         isLoading={
           itemRemoval.cancelItem.isPending || itemRemoval.markLost.isPending
         }
@@ -3003,7 +3026,12 @@ export function OrderDetailPage() {
               : itemRemoval.markLost;
           mutation.mutate(
             { itemId: removingItem.item.id, reason },
-            { onSuccess: () => setRemovingItem(null) },
+            {
+              onSuccess: (result) => {
+                setRemovingItem(null);
+                warnOverpaid(result);
+              },
+            },
           );
         }}
       />

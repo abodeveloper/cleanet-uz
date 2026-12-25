@@ -62,6 +62,7 @@ import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { LossCaseService } from '../losses/loss-case.service';
+import { LossesService } from '../losses/losses.service';
 import { Service } from '../../entities/service.entity';
 import {
   ITEM_STEPS,
@@ -73,6 +74,9 @@ import { pieceWorksSql } from '../../common/utils/service-addons.util';
 import { User } from '../../entities/user.entity';
 import {
   CancelReasonCategory,
+  LossCaseKind,
+  LossCaseOutcome,
+  LossCaseStatus,
   OrderActivityType,
   OrderIntakeReason,
   OrderLifecycleStatus,
@@ -5061,6 +5065,237 @@ describe('Yuvish bo‘limlari va xodim ishlari', () => {
       const before = sent.length;
       await tick(true, false);
       expect(sent).toHaveLength(before);
+    });
+  });
+});
+
+// ===========================================================================
+// TOPILMAGAN BUYUM ISHI — buyum va ish bir-biridan ajralib qolmasin
+// ===========================================================================
+describe('Topilmagan buyum ishi', () => {
+  const caseOf = (itemId: string) =>
+    ds.getRepository(OrderItemLossCase).findOneOrFail({
+      where: { orderItemId: itemId },
+      order: { openedAt: 'DESC' },
+    });
+  const lose = (itemId: string) =>
+    asUser(admin, () =>
+      service.markItemLost(itemId, { reason: 'Javonda yo‘q' }, admin),
+    );
+  const closeByHand = (itemId: string, outcome: LossCaseOutcome) =>
+    ds.getRepository(OrderItemLossCase).update(
+      { orderItemId: itemId },
+      {
+        status: LossCaseStatus.RESOLVED,
+        outcome,
+        conclusion: 'Topilmadi, qaror qilindi',
+        closedAt: new Date(),
+        closedById: ADMIN_ID,
+      },
+    );
+  const itemOf = (id: string) =>
+    ds.getRepository(OrderItem).findOneByOrFail({ id });
+
+  it('yagona buyum ham belgilanadi: ish ochiladi, buyurtma bekor bo‘ladi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    await ds.getRepository(Order).update({ id }, { paidAmount: '40000.00' });
+    const [only] = await itemsOf(id);
+
+    const result = await lose(only.id);
+
+    expect((await itemOf(only.id)).itemStatus).toBe(OrderLifecycleStatus.LOST);
+    expect((await caseOf(only.id)).status).toBe(LossCaseStatus.OPEN);
+    const order = await readOrder(id);
+    expect(order.status).toBe(OrderLifecycleStatus.CANCELLED);
+    expect(Number(order.totalAmount)).toBe(0);
+    // Olingan pul jim qolmasin — qaytarish kerakligi javobda aytiladi.
+    expect(
+      Number((result as { overpaidAmount: string }).overpaidAmount),
+    ).toBe(40000);
+  });
+
+  it('yagona buyum topilsa buyurtma qayta ochiladi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [only] = await itemsOf(id);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: only.id }, { itemStatus: OrderLifecycleStatus.WASHED });
+    await lose(only.id);
+
+    await asUser(admin, () => service.markItemFound(only.id, admin));
+
+    const order = await readOrder(id);
+    expect(order.status).toBe(OrderLifecycleStatus.WASHED);
+    expect(order.cancelledAt).toBeNull();
+    expect(Number(order.totalAmount)).toBe(100000);
+    expect((await caseOf(only.id)).outcome).toBe(LossCaseOutcome.FOUND);
+  });
+
+  it('tsexdan berishda yagona buyum ham «topilmadi» bo‘ladi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [only] = await itemsOf(id);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: only.id }, { itemStatus: OrderLifecycleStatus.PACKAGED });
+    await asUser(admin, () =>
+      service.markItemMissingAtDispatch(only.id, { reason: 'Javon bo‘sh' }, admin),
+    );
+    expect((await caseOf(only.id)).kind).toBe(LossCaseKind.MISSING_AT_DISPATCH);
+    expect((await readOrder(id)).status).toBe(OrderLifecycleStatus.CANCELLED);
+  });
+
+  it('qo‘lda yopilgandan keyin topilsa ish natijasi «topildi» bo‘ladi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+    await lose(a.id);
+    await closeByHand(a.id, LossCaseOutcome.WRITTEN_OFF);
+
+    await asUser(admin, () => service.markItemFound(a.id, admin));
+
+    const row = await caseOf(a.id);
+    expect(row.status).toBe(LossCaseStatus.RESOLVED);
+    expect(row.outcome).toBe(LossCaseOutcome.FOUND);
+  });
+
+  it('boshqa gilamlar topshirilgan bo‘lsa ham «xato yozuv edi» ishlaydi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a, b] = await itemsOf(id);
+    await lose(a.id);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: b.id }, { itemStatus: OrderLifecycleStatus.COMPLETED });
+    await asUser(admin, () => support.syncOrderStatus(id, admin));
+    const before = await readOrder(id);
+    expect(before.status).toBe(OrderLifecycleStatus.COMPLETED);
+
+    await asUser(admin, () =>
+      service.cancelOrderItem(a.id, { reason: 'Haydovchi xato yozgan' }, admin),
+    );
+
+    expect((await itemOf(a.id)).itemStatus).toBe(OrderLifecycleStatus.CANCELLED);
+    expect((await caseOf(a.id)).outcome).toBe(LossCaseOutcome.ENTRY_ERROR);
+    const after = await readOrder(id);
+    // Yopilgan buyurtmaning holati ham, summasi ham qimirlamaydi.
+    expect(after.status).toBe(OrderLifecycleStatus.COMPLETED);
+    expect(after.totalAmount).toBe(before.totalAmount);
+  });
+
+  describe('buyurtma ATAYLAB bekor qilinsa', () => {
+    const cancelled = async () => {
+      const id = await newOrder([{ area: 5 }, { area: 5 }]);
+      const [a, b] = await itemsOf(id);
+      await lose(a.id);
+      await asUser(admin, () =>
+        service.cancelOrder(
+          id,
+          {
+            category: CancelReasonCategory.CUSTOMER_REFUSED,
+            reason: 'Mijoz voz kechdi',
+          } as never,
+          admin,
+        ),
+      );
+      return { id, a, b };
+    };
+
+    it('topilmagan buyum izsiz «bekor» bo‘lib ketmaydi', async () => {
+      const { a, b } = await cancelled();
+      expect((await itemOf(a.id)).itemStatus).toBe(OrderLifecycleStatus.LOST);
+      expect((await itemOf(b.id)).itemStatus).toBe(
+        OrderLifecycleStatus.CANCELLED,
+      );
+    });
+
+    it('topilsa ish yopiladi, bekor buyurtma QAYTA OCHILMAYDI', async () => {
+      const { id, a } = await cancelled();
+      const total = (await readOrder(id)).totalAmount;
+      expect(Number(total)).toBeGreaterThan(0);
+      await asUser(admin, () => service.markItemFound(a.id, admin));
+      expect((await itemOf(a.id)).itemStatus).toBe(
+        OrderLifecycleStatus.CANCELLED,
+      );
+      expect((await caseOf(a.id)).outcome).toBe(LossCaseOutcome.FOUND);
+      const order = await readOrder(id);
+      expect(order.status).toBe(OrderLifecycleStatus.CANCELLED);
+      expect(order.cancelReason).toBe('Mijoz voz kechdi');
+      // «Bekor qilingan buyurtmalar» summasi hisobotda o'zgarmaydi.
+      expect(order.totalAmount).toBe(total);
+    });
+  });
+  describe('ish sahifasi (server)', () => {
+    const manager: AuthUser = { ...admin, role: UserRole.MANAGER };
+    const losses = () =>
+      new LossesService(
+        ds.getRepository(OrderItemLossCase),
+        ds,
+        new TenantService(),
+        activityLog,
+        new LossCaseService(ds.getRepository(OrderItemLossCase)),
+        new CompanyPermissionsService(ds.getRepository(Company)),
+      );
+    const opened = async () => {
+      const id = await newOrder([{ area: 5 }, { area: 5 }]);
+      const [a] = await itemsOf(id);
+      await lose(a.id);
+      const { id: caseId } = await caseOf(a.id);
+      // Ilova UTC da ishlaydi (`timezone.setup.ts`), jest esa mahalliy vaqtda:
+      // `opened_at` jurnal vaqtidan 5 soat oldinga ketib qoladi.
+      await ds.query(
+        `UPDATE order_item_loss_cases SET opened_at = created_at WHERE id = $1`,
+        [caseId],
+      );
+      await ds.query(
+        `INSERT INTO payroll_adjustments
+           (company_id, worker_id, type, amount, note, recorded_at, recorded_by_id, order_item_id, loss_case_id)
+         VALUES ($1, $2, 'penalty', 30000, 'jarima', now(), $3, $4, $5)`,
+        [COMPANY, WASHER_ID, ADMIN_ID, a.id, caseId],
+      );
+      return { itemId: a.id, caseId };
+    };
+
+    it('menejer ishni yuritadi, lekin pul tugmalari unga CHIQMAYDI', async () => {
+      const { caseId } = await opened();
+      const own = await asUser(admin, () => losses().detail(caseId, admin));
+      expect(own.canWriteMoney).toBe(true);
+      expect(own.canMarkMistake).toBe(true);
+      expect(own.penalties[0].canModify).toBe(true);
+
+      const m = await asUser(manager, () => losses().detail(caseId, manager));
+      expect(m.canWriteMoney).toBe(false);
+      expect(m.canMarkMistake).toBe(false);
+      expect(m.penalties[0].canModify).toBe(false);
+    });
+
+    it('xato yozuvda xodim jarimasini bekor qilish mumkin qoladi', async () => {
+      const { itemId, caseId } = await opened();
+      await asUser(admin, () =>
+        service.cancelOrderItem(itemId, { reason: 'Xato yozilgan' }, admin),
+      );
+      const d = await asUser(admin, () => losses().detail(caseId, admin));
+      expect(d.outcome).toBe(LossCaseOutcome.ENTRY_ERROR);
+      expect(d.canWriteMoney).toBe(false);
+      expect(d.penalties[0].canModify).toBe(true);
+    });
+
+    it('qo‘lda yopib, keyin topilsa tarixda IKKALA qaror turadi', async () => {
+      const { itemId, caseId } = await opened();
+      await asUser(admin, () =>
+        losses().resolve(
+          caseId,
+          { outcome: LossCaseOutcome.WRITTEN_OFF, conclusion: 'Topilmadi' },
+          admin,
+        ),
+      );
+      await asUser(admin, () => service.markItemFound(itemId, admin));
+      // Ikkinchi marta yo'qolib topilishi birinchi ish tarixiga tushmaydi.
+      await lose(itemId);
+      await asUser(admin, () => service.markItemFound(itemId, admin));
+
+      const d = await asUser(admin, () => losses().detail(caseId, admin));
+      expect(d.history.map((h) => h.outcome)).toEqual([
+        LossCaseOutcome.WRITTEN_OFF,
+        LossCaseOutcome.FOUND,
+      ]);
     });
   });
 });

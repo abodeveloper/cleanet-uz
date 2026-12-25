@@ -285,7 +285,7 @@ const PAGES: PageDef[] = [
   // faqat rahbar): server har bir yo'lni baribir qayta tekshiradi.
   {
     href: '/losses',
-    label: 'Yo‘qotishlar',
+    label: 'Topilmagan buyumlar',
     roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.CASHIER],
   },
   // Faqat rahbar va platforma: xodimning shaxsiy sozlamalari (profil, parol,

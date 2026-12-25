@@ -754,6 +754,7 @@ export const uzLatn = {
       employmentUpdated: 'Ish davri yangilandi',
     },
     orders: {
+      overpaid: 'Mijoz {{amount}} ortiqcha to‘lagan. Bu pulni kassir qaytaradi.',
       created: 'Buyurtma yaratildi',
       deleted: "Buyurtma o'chirildi",
       paymentClosed: 'Buyurtma yopildi va to\'lov qabul qilindi',
@@ -840,8 +841,8 @@ export const uzLatn = {
       itemsAddedAtIntake: 'Buyum qo‘shildi — haydovchi va rahbarga xabar ketdi',
       itemLost: 'Buyum yo\'qolgan deb belgilandi',
       itemMissingAtDispatch:
-        'Buyum «tsexdan berishda topilmadi» deb belgilandi — yo‘qotish ishi ochildi',
-      itemFound: 'Buyum oqimga qaytarildi',
+        'Buyum «topilmadi» deb belgilandi va «Topilmagan buyumlar»ga tushdi',
+      itemFound: 'Buyum topildi deb belgilandi',
     },
     followUps: {
       retryTomorrow: "Javob bermadi — ertaga yana qo'ng'iroq qilinadi",
@@ -2458,7 +2459,7 @@ export const uzLatn = {
       quality: 'Sifat',
       sales: 'Savdo',
       money: 'Pul',
-      losses: 'Yo‘qotishlar',
+      losses: 'Topilmagan buyumlar',
       customers: 'Mijozlar',
     },
     finding: {
@@ -2483,8 +2484,16 @@ export const uzLatn = {
     },
   },
   losses: {
-    title: 'Yo‘qotishlar',
-    subtitle: 'Yo‘qolgan va tsexga kelmagan buyumlar bo‘yicha ishlar',
+    netLossUnrecorded: 'Tovon summasi yozilmagan',
+    mistake: {
+      title: 'Bu xato yozuvmi?',
+      description: 'Bunday buyum umuman bo‘lmagan bo‘lsa tanlang. {{shortId}} bekor qilinadi va ish yopiladi.',
+      reasonLabel: 'Nima xato bo‘lgan (majburiy)',
+      reasonPlaceholder: 'Masalan: haydovchi 3 ta yozgan, aslida 2 ta gilam olgan',
+      submit: 'Xato yozuvni bekor qilish',
+    },
+    title: 'Topilmagan buyumlar',
+    subtitle: 'Yo‘qolgan, tsexga kelmagan yoki berishda topilmagan buyumlar: izlash, tovon va jarima',
     sections: { open: 'Ochiq', closed: 'Yopilgan', all: 'Hammasi' },
     counts: {
       overdue: 'Muddati o‘tgan: {{count}}',
@@ -2492,14 +2501,14 @@ export const uzLatn = {
     empty: {
       open: {
         title: 'Ochiq ish yo‘q',
-        description: 'Yo‘qotish bo‘yicha hal qilinmagan qaror qolmagan.',
+        description: 'Hamma topilmagan buyum bo‘yicha qaror chiqarilgan.',
       },
       closed: {
         title: 'Yopilgan ish yo‘q',
-        description: 'Hali birorta yo‘qotish natija bilan yopilmagan.',
+        description: 'Hali birorta ish natija bilan yopilmagan.',
       },
       all: {
-        title: 'Yo‘qotish qayd etilmagan',
+        title: 'Topilmagan buyum yo‘q',
         description: 'Buyum yo‘qolgan yoki tsexga kelmagan deb belgilansa, ish shu yerda ochiladi.',
       },
     },
@@ -2577,6 +2586,7 @@ export const uzLatn = {
     noDue: 'Muddat belgilanmagan',
     searchPlaceholder: 'Buyurtma, mijoz yoki kod',
     actions: {
+      mistake: 'Xato yozuv edi',
       resolve: 'Ishni yopish',
       reopen: 'Qayta ochish',
       found: 'Topildi',
@@ -2586,14 +2596,16 @@ export const uzLatn = {
       addPenalty: 'Jarima yozish',
       openOrder: 'Buyurtmani ochish',
       openItem: 'Buyum sahifasi',
-      backToList: 'Yo‘qotishlarga qaytish',
+      backToList: 'Topilmagan buyumlarga qaytish',
     },
     foundConfirm: {
+      descriptionCancelled: '{{shortId}} (№ {{orderNumber}}) topildi deb yoziladi va ish yopiladi. Buyurtma bekor qilingani uchun buyum oqimga qaytmaydi, uni mijozga qaytaring.',
+      cancelledReopenWarning: 'Buyurtma shu buyum topilmagani uchun bekor bo‘lgan edi. U qayta ochiladi.',
       title: 'Buyum topildimi?',
       description:
-        '{{shortId}} (№ {{orderNumber}}) oqimga qaytariladi va yo‘qotish ishi «Topildi» bilan yopiladi.',
+        '{{shortId}} (№ {{orderNumber}}) oqimga qaytariladi va ish «Topildi» natijasi bilan yopiladi.',
       moneyWarning:
-        'Bu ishda tovon yoki jarima yozilgan. Ular avtomatik o‘chirilmaydi — topilgach «Yo‘qotish ishi» sahifasidan ko‘rib chiqing.',
+        'Bu ishda tovon yoki jarima yozilgan. Ular o‘zi o‘chmaydi: buyum topilgach ish sahifasida ko‘rib chiqing.',
       orderReopenWarning:
         'Buyurtma allaqachon yopilgan. Topilgan buyum yana hisobga kiradi va buyurtma qayta ochilishi mumkin (qayta yetkazish uchun).',
     },
@@ -2603,7 +2615,7 @@ export const uzLatn = {
       conclusionLabel: 'Xulosa — nima aniqlandi va nima qilindi',
       conclusionPlaceholder: 'Masalan: gilam topilmadi, mijoz bilan tovon kelishildi',
       submit: 'Ishni yopish',
-      moneyHint: 'Bu yerda faqat qaror. Tovon yoki jarimani chapdagi «Tovon va jarima» bo‘limidan yozing.',
+      moneyHint: 'Bu yerda faqat qaror. Tovon yoki jarimani ish sahifasidagi «Tovon va jarima» bo‘limida yozing.',
       hint: {
         compensated:
           'Ha — mijozga kassadan tovon beriladi. Summa allaqachon yozilgan bo‘lishi mumkin.',
@@ -2619,9 +2631,10 @@ export const uzLatn = {
       submit: 'Qayta ochish',
     },
     detail: {
-      title: 'Yo‘qotish ishi',
+      moneyByOwner: 'Tovon va jarimani rahbar yozadi.',
+      title: 'Topilmagan buyum ishi',
       caseTitle: 'Nima bo‘ldi',
-      notFound: 'Yo‘qotish ishi topilmadi',
+      notFound: 'Bunday ish topilmadi',
       reason: 'Sabab',
       noReason: 'Sabab yozilmagan.',
       openedBy: 'Belgiladi',
@@ -2636,7 +2649,7 @@ export const uzLatn = {
       historyResolved: 'Yopildi',
       historyReopened: 'Qayta ochildi',
       previousConclusion: 'Oldingi xulosa',
-      compensationNote: 'Yo‘qolgan buyum uchun tovon — {{shortId}}',
+      compensationNote: 'Topilmagan buyum uchun tovon: {{shortId}}',
       noMoney: 'Hali tovon yoki jarima yozilmagan.',
       noCompensation: 'Tovon yozilmagan.',
       noPenalty: 'Jarima yozilmagan.',
@@ -2647,6 +2660,7 @@ export const uzLatn = {
       unknownStaff: 'Aniqlanmagan',
     },
     toast: {
+      mistake: 'Xato yozuv bekor qilindi, ish yopildi',
       resolved: 'Ish yopildi',
       reopened: 'Ish qayta ochildi',
     },
@@ -3191,7 +3205,7 @@ export const uzLatn = {
     users: 'Xodimlar',
     rules: 'Tartib-qoidalar',
     insights: 'Tahlil',
-    losses: 'Yo‘qotishlar',
+    losses: 'Topilmagan buyumlar',
     attendance: 'Davomat',
     companies: 'Korxonalar',
     settings: 'Sozlamalar',
@@ -3741,14 +3755,14 @@ export const uzLatn = {
       netLoss: 'Sof zarar',
     },
     sections: {
-      losses: 'Yo‘qotishlar',
+      losses: 'Topilmagan buyumlar',
       finance: 'Moliya',
       business: 'Buyurtma va mijozlar',
       volume: 'Buyurtmalar soni',
       throughput: 'Bajarilish muddati',
       quality: 'Sifat va yetkazib berish',
       pnl: 'Foyda va zarar',
-      risk: 'Qarz va yo‘qotishlar',
+      risk: 'Qarz va topilmagan buyumlar',
       workforcePay: 'Ish haqi tarkibi',
       workforceOps: 'Jamoa va ish',
       servicesKpi: 'Xizmatlar ko‘rsatkichlari',
@@ -3788,7 +3802,7 @@ export const uzLatn = {
         'Vaqti belgilangan yetkazishlar ichida o‘z vaqtida yetkazilganlar foizi.',
       avgLeadTime: 'Buyurtma ochilganidan yetkazilgunicha o‘rtacha soat.',
       cancelLoss: 'Bekor qilingan buyurtmalarning umumiy summasi.',
-      losses: 'Yo‘qolgan buyumlar: mijozga to‘langan tovon minus xodimdan undirilgan jarima.',
+      losses: 'Topilmagan buyumlar: mijozga to‘langan tovondan xodimdan undirilgan jarima ayirilgan.',
       cashShortage: 'Kun yopishda sanalgan pul hisobdan kam chiqqani (ortiqcha chiqsa — manfiy). Foydadan ayriladi.',
       totalWaived:
         'Tanlangan davrda mijozdan olinmay, kechib yuborilgan summa. Bu xarajat emas — qoplamasdan qolgan daromad (ish qilingan, pul kelmagan).',
@@ -4200,7 +4214,7 @@ export const uzLatn = {
         debt_repayment: "Qarz to'lash",
       },
       cancelLoss: 'Bekor qilingan buyurtmalar',
-      losses: 'Yo‘qotish (sof)',
+      losses: 'Topilmagan buyumlar zarari',
       lossesUnresolved: '{{count}} ta hal qilinmagan',
       cashShortage: 'Kassa kamomadi (sof)',
       cashShortageLink: 'Yopilgan kunlar',
@@ -4409,7 +4423,7 @@ export const uzLatn = {
         cancelledBy: 'Bekor qildi',
         payment: 'To‘lov',
         recordedBy: 'Yozgan',
-        lossCase: 'Yo‘qotish ishi',
+        lossCase: 'Topilmagan buyum ishi',
         lossCaseOpen: 'Ishni ochish',
       },
       hero: {
@@ -8884,15 +8898,15 @@ export const uzLatn = {
       netLoss: 'Sof zarar',
       writeCompensation: 'Mijozga tovon chiqimi',
       addPenaltyFor: 'Jarima: {{name}}',
-      openCase: 'Yo‘qotish ishini ochish',
-      openCaseClosed: 'Yo‘qotish ishini ko‘rish',
+      openCase: 'Ishni ochish',
+      openCaseClosed: 'Ishni ko‘rish',
       expenseNote: 'Yo‘qolgan buyum uchun tovon — {{shortId}}',
-      hint: 'Tovon, jarima va yopish — «Yo‘qotish ishi» sahifasida.',
+      hint: 'Tovon, jarima va yopish «Topilmagan buyumlar» sahifasida.',
     },
     workshopHistoryTitle: 'Tsex ishi tarixi',
     workshopHistoryOpen: 'Ochish',
     workshopHistoryHint:
-      'Buyum yo‘qolgan — jamoa va seanslar izlash uchun kerak bo‘lsa oching. Asosiy ish «Yo‘qotish ishi»da.',
+      'Buyum topilmagan. Jamoa va seanslar izlash uchun kerak bo‘lsa oching. Qaror «Topilmagan buyumlar»da chiqariladi.',
     notFound: 'Buyum topilmadi',
     infoTitle: 'Buyum ma\'lumoti',
     orderLink: 'Buyurtma № {{number}}',
@@ -9111,6 +9125,7 @@ export const uzLatn = {
       releasedHint: 'Omborda yo‘q — topshirish jarayonida',
     },
     cancel: {
+      refundDue: 'Mijozdan {{amount}} olingan. Kassir bu pulni qaytarishi kerak.',
       button: 'Buyurtmani bekor qilish',
       title: 'Buyurtmani bekor qilish',
       hint: 'Buyurtma «{{status}}» holatidan bekor qilinadi (o‘chirilmaydi). Sabab turini tanlang.',
@@ -9291,15 +9306,15 @@ export const uzLatn = {
       orderCreatedEmpty: 'Buyurtma yaratildi',
       orderItemCancelled: '{{shortId}} buyumi bekor qilindi{{stage}}{{reason}}',
       orderItemCancelledFromLost:
-        '{{shortId}} buyumi bekor qilindi — yo‘qotish yozuvi xato ekan{{reason}}',
+        '{{shortId}} buyumi bekor qilindi: «topilmadi» yozuvi xato ekan{{reason}}',
       orderItemLost: '{{shortId}} buyumi yo‘qoldi{{stage}}{{reason}}',
       orderItemFound: '{{shortId}} buyumi topildi — «{{status}}» bosqichiga qaytarildi',
       orderItemNotArrived:
         '{{shortId}} buyumi tsexga yetib kelmadi — haydovchiga xabar berildi{{note}}',
       lossCaseResolved:
-        '{{shortId}} buyumi bo‘yicha yo‘qotish ishi yopildi — natija: {{outcome}}{{conclusion}}',
+        '{{shortId}} topilmagan buyum ishi yopildi, natija: {{outcome}}{{conclusion}}',
       lossCaseReopened:
-        '{{shortId}} buyumi bo‘yicha yo‘qotish ishi qayta ochildi{{previous}}{{reason}}',
+        '{{shortId}} topilmagan buyum ishi qayta ochildi{{previous}}{{reason}}',
       stageNote: ', bosqich: {{status}}',
       lastSeenNote: ', oxirgi bosqich: {{status}}',
       reasonNote: ', sabab: {{reason}}',
@@ -9461,10 +9476,11 @@ export const uzLatn = {
         confirm: 'Buyumni chiqarish',
       },
       lost: {
+        lastItem: 'Bu buyurtmadagi oxirgi buyum, shuning uchun buyurtma ham bekor bo‘ladi. Buyum topilsa, buyurtma qayta ochiladi.',
         action: 'Yo‘qolgan deb belgilash',
         title: 'Buyum yo‘qolgan',
         description:
-          '{{shortId}} ({{service}}) yo‘qolgan deb belgilanadi. Mijoz u uchun to‘lamaydi. Tovon — «Chiqimlar» dagi «Mijozga tovon», xodim javobgarligi esa alohida jarima.',
+          '{{shortId}} ({{service}}) yo‘qolgan deb belgilanadi. Mijoz u uchun to‘lamaydi. Izlash, tovon va jarima «Topilmagan buyumlar» sahifasida yuritiladi.',
         reasonLabel: 'Qayerda va qanday yo‘qolgani (majburiy)',
         reasonPlaceholder: 'Masalan: omborda topilmadi, oxirgi marta qadoqlashda ko‘rilgan',
         confirm: 'Yo‘qolgan deb belgilash',
@@ -10428,7 +10444,7 @@ export const uzLatn = {
       action: 'Topilmadi',
       title: 'Buyum topilmadimi?',
       description:
-        '{{shortId}} yo‘qolgan deb belgilanadi va yo‘qotish ishi ochiladi. Yetkazish shu buyum uchun to‘xtaydi. Tovon va jarima keyin «Yo‘qotishlar»da hal qilinadi.',
+        '{{shortId}} topilmadi deb belgilanadi va yetkazishdan chiqadi. Buyurtmada boshqa buyum qolmasa, buyurtma bekor bo‘ladi. Tovon va jarima keyin «Topilmagan buyumlar» sahifasida hal qilinadi.',
       reasonLabel: 'Qayerda qidirdingiz? (majburiy)',
       reasonPlaceholder: 'Masalan: A2 javonda yo‘q, ombor B bo‘sh',
       confirm: 'Topilmadi deb belgilash',
@@ -13936,8 +13952,8 @@ export const uzLatn = {
         order_item_cancelled: 'Buyum bekor qilindi',
         order_item_lost: 'Buyum yo‘qoldi',
         order_item_found: 'Yo‘qolgan buyum topildi',
-        loss_case_resolved: 'Yo‘qotish ishi yopildi',
-        loss_case_reopened: 'Yo‘qotish ishi qayta ochildi',
+        loss_case_resolved: 'Topilmagan buyum ishi yopildi',
+        loss_case_reopened: 'Topilmagan buyum ishi qayta ochildi',
         order_item_not_arrived: 'Buyum tsexga yetib kelmadi',
         order_item_extra_arrived: 'Yozilganidan ko‘p buyum keldi',
         order_item_corrected: 'Buyum tuzatildi',
@@ -15251,7 +15267,7 @@ export const uzLatn = {
             unit: 'daqiqa',
           },
           loss_investigation_days: {
-            label: 'Yo‘qotish tergovi',
+            label: 'Topilmagan buyumni izlash',
             hint: 'Qaror shuncha kun ichida kutiladi. 0 — muddat va eslatma yo‘q.',
             unit: 'kun',
           },
@@ -15416,9 +15432,9 @@ export const uzLatn = {
         description: "Kim yaroqsiz yorliq o‘rniga yangisini beradi. Eski kod ishlamay qoladi. Korxona rahbari har doim ruxsatli.",
       },
       lossResolveRoles: {
-        title: 'Yo‘qotish ishini yuritish huquqi',
+        title: 'Topilmagan buyum ishini yuritish huquqi',
         description:
-          'Kim yo‘qolgan va tsexga kelmagan buyumlar bo‘yicha ishni o‘ziga oladi va natija bilan yopadi. Bu — mijoz bilan tovon haqida gaplashish va zararni korxona hisobiga yozish qarori. Korxona rahbari har doim ruxsatli.',
+          'Kim yo‘qolgan va tsexga kelmagan buyumlar bo‘yicha ishni yuritadi va natija bilan yopadi. Tovon berish yoki zararni korxona hisobiga yozishni shu odam hal qiladi. Korxona rahbari har doim ruxsatli.',
       },
       itemRemoveRoles: {
         title: 'Buyum qatorini o‘chirish huquqi',
@@ -15469,7 +15485,7 @@ export const uzLatn = {
           staff_pay: { title: 'Xodimlar maoshini ko‘rish', hint: 'Hisobotlardagi xodimlar ish haqi summalari' },
           attendance: { title: 'Davomatni tuzatish', hint: 'Vaqtni qo‘lda kiritish, joy bo‘yicha qaror, xodim jadvali' },
           vehicles: { title: 'Mashinalar va dvigatel', hint: 'Mashina va trackerni boshqarish, dvigatelni bloklash' },
-          control: { title: 'Yo‘qotishlar va tartib-qoidalar', hint: 'Yo‘qotish ishini yopish, ichki qoidalarni tahrirlash' },
+          control: { title: 'Topilmagan buyumlar va tartib-qoidalar', hint: 'Topilmagan buyum ishini yopish, ichki qoidalarni tahrirlash' },
           promotions: { title: 'Aksiyalar', hint: 'Promokod va bonus yaratish, o‘zgartirish, to‘xtatish' },
           customer_gift: { title: "Mijozga sovg‘a", hint: "Norozi mijozga keyingi buyurtmaga chegirma yoki bonus berish" },
           promo_sms: { title: "SMS xabarnomalar", hint: "Xabarnoma matnini yozish, jo‘natish va bekor qilish. Qoidalarni qabul qilish va balansni to‘ldirish — faqat rahbar" },
@@ -17254,7 +17270,7 @@ export const uzLatn = {
       customer_debt: 'Mijozga: qarz muddati',
       item_removed: 'Buyum chiqarildi / yo‘qoldi',
       payroll: 'Ish haqi',
-      losses: 'Yo‘qotish ishlari',
+      losses: 'Topilmagan buyumlar',
       security: 'Xavfsizlik',
       subscription: 'Obuna',
       rules: 'Tartib-qoidalar',
@@ -18196,18 +18212,18 @@ export const uzLatn = {
         when: 'Rahbar kunlik natijani sabab bilan bekor qilganda',
       },
       loss_case_overdue: {
-        text: 'Yo‘qotish ishi muddati o‘tdi',
-        who: 'Mas’ul xodim va rahbar',
+        text: 'Topilmagan buyum ishi muddati o‘tdi',
+        who: 'Topilmagan buyum ishini yuritish huquqi bor xodimlar',
         when: 'Tergov muddati o‘tib ketsa (kuniga bir marta)',
       },
       loss_case_resolved: {
-        text: 'Yo‘qotish ishi yopildi',
+        text: 'Topilmagan buyum ishi yopildi',
         who: 'Rahbar',
         when: 'Natija va xulosa yozilganda',
       },
       loss_case_reopened: {
-        text: 'Yo‘qotish ishi qayta ochildi',
-        who: 'Yo‘qotish ishini yuritish huquqi bor xodimlar',
+        text: 'Topilmagan buyum ishi qayta ochildi',
+        who: 'Topilmagan buyum ishini yuritish huquqi bor xodimlar',
         when: 'Yopilgan ish tovon/jarima tuzatish uchun qayta ochilganda',
       },
       rules_updated: {
@@ -18471,7 +18487,7 @@ export const uzLatn = {
     fmt: {
       gift: { code: "{{code}} promokodi, {{value}} chegirma", percent: "keyingi buyurtmaga {{value}}% chegirma", amount: "keyingi buyurtmaga {{value}} so‘m chegirma", bonus: "{{value}} so‘m bonus" },
       botWhen: { today: 'Bugun', tomorrow: 'Ertaga', agree: 'operator bilan kelishadi' },
-      batch: { loss_case_overdue: '{{count}} ta yo‘qotish ishining muddati o‘tdi', debt_prior: '{{count}} ta mijozning qarz muddati ertaga tugaydi', debt_today: '{{count}} ta mijozning qarz muddati bugun tugaydi', pickup_reminder: '{{count}} ta buyurtmani olib kelish vaqti yaqinlashdi', onsite_reminder: '{{count}} ta tashrif vaqti yaqinlashdi', delivery_reminder: '{{count}} ta buyurtmani yetkazish vaqti yaqinlashdi', storage_prior: '{{count}} ta buyurtmani ertaga ombordan topshirish kerak', storage_today: '{{count}} ta buyurtmani bugun ombordan topshirish kerak', promise_prior: '{{count}} ta buyurtma ertaga tayyor bo‘lishi kerak', promise_today: '{{count}} ta buyurtma bugun tayyor bo‘lishi kerak', promise_overdue: '{{count}} ta buyurtmaning tayyor bo‘lish muddati o‘tdi', item_dry_ready: '{{count}} ta buyum qurigan bo‘lishi mumkin', item_work_dry_ready: '{{count}} ta buyum qurigan bo‘lishi mumkin, ish kutmoqda', express_waiting: '{{count}} ta tezkor buyurtma hali olinmadi', urgent_waiting: '{{count}} ta shoshilinch buyurtma hali olinmadi', express_stuck_wash: '{{count}} ta tezkor buyurtma yuvishni kutmoqda', express_stuck_pack: '{{count}} ta tezkor buyurtma qadoqlashni kutmoqda', express_stuck_ready: '{{count}} ta tezkor buyurtma yetkazishni kutmoqda', urgent_stuck_wash: '{{count}} ta shoshilinch buyurtma yuvishni kutmoqda', urgent_stuck_pack: '{{count}} ta shoshilinch buyurtma qadoqlashni kutmoqda', urgent_stuck_ready: '{{count}} ta shoshilinch buyurtma yetkazishni kutmoqda' },
+      batch: { loss_case_overdue: '{{count}} ta topilmagan buyum ishining muddati o‘tdi', debt_prior: '{{count}} ta mijozning qarz muddati ertaga tugaydi', debt_today: '{{count}} ta mijozning qarz muddati bugun tugaydi', pickup_reminder: '{{count}} ta buyurtmani olib kelish vaqti yaqinlashdi', onsite_reminder: '{{count}} ta tashrif vaqti yaqinlashdi', delivery_reminder: '{{count}} ta buyurtmani yetkazish vaqti yaqinlashdi', storage_prior: '{{count}} ta buyurtmani ertaga ombordan topshirish kerak', storage_today: '{{count}} ta buyurtmani bugun ombordan topshirish kerak', promise_prior: '{{count}} ta buyurtma ertaga tayyor bo‘lishi kerak', promise_today: '{{count}} ta buyurtma bugun tayyor bo‘lishi kerak', promise_overdue: '{{count}} ta buyurtmaning tayyor bo‘lish muddati o‘tdi', item_dry_ready: '{{count}} ta buyum qurigan bo‘lishi mumkin', item_work_dry_ready: '{{count}} ta buyum qurigan bo‘lishi mumkin, ish kutmoqda', express_waiting: '{{count}} ta tezkor buyurtma hali olinmadi', urgent_waiting: '{{count}} ta shoshilinch buyurtma hali olinmadi', express_stuck_wash: '{{count}} ta tezkor buyurtma yuvishni kutmoqda', express_stuck_pack: '{{count}} ta tezkor buyurtma qadoqlashni kutmoqda', express_stuck_ready: '{{count}} ta tezkor buyurtma yetkazishni kutmoqda', urgent_stuck_wash: '{{count}} ta shoshilinch buyurtma yuvishni kutmoqda', urgent_stuck_pack: '{{count}} ta shoshilinch buyurtma qadoqlashni kutmoqda', urgent_stuck_ready: '{{count}} ta shoshilinch buyurtma yetkazishni kutmoqda' },
       botVia: { bot: 'Botdagi forma', app: 'Mijoz ilovasi (Kabinet)', ai: 'Botdagi AI suhbati' },
       andMore: '… va yana {{count}} kishi',
       healthFinding: {
@@ -18498,7 +18514,7 @@ export const uzLatn = {
         staff_cash: 'Xodimlar qo‘lida topshirilmagan pul',
         debt: 'Eski qarzlar ko‘p',
         pending_money: 'Pul ishlari qaroringizni kutmoqda',
-        losses: 'Yo‘qolgan buyum ishlari ochiq',
+        losses: 'Topilmagan buyum ishlari ochiq',
         customer_queues: 'Murojaatlarga javob kutilmoqda',
         lead_conversion: 'Murojaatlarning buyurtmaga aylanishi pasaydi',
         lead_response: 'Murojaatlarga javob sekinlashdi',
@@ -18738,9 +18754,9 @@ export const uzLatn = {
     incentive_awarded: { title: 'Rag‘bat: +{{amount}} so‘m', body: '{{rule}} · {{period}} · {{measure}} {{unit}} · Har {{unit}} uchun {{reward}} so‘m · Hisobingizga tushdi · {{nextThreshold}} {{unit}} pog‘onasi uchun {{nextMinimum}} {{unit}} kerak edi' },
     incentive_missed: { title: 'Rag‘bat olinmadi — {{period}}', body: '{{rule}} · Siz: {{measure}} {{unit}} · Kamida {{minimum}} {{unit}} kerak edi' },
     incentive_cancelled: { title: '{{actor}} rag‘batni bekor qildi', body: '{{rule}} · {{day}} · Summa: {{amount}} so‘m · Sabab: {{reason}}' },
-    loss_case_overdue: { title: 'Yo\'qotish ishi muddati o\'tdi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Yo\'qotish bo\'yicha qaror qabul qiling.' },
-    loss_case_resolved: { title: 'Yo\'qotish ishi yopildi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Natija: {{outcome}} · Yopdi: {{actor}}' },
-    loss_case_reopened: { title: 'Yo\'qotish ishi qayta ochildi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Sabab: {{note}} · Ochdi: {{actor}}' },
+    loss_case_overdue: { title: 'Topilmagan buyum ishi muddati o‘tdi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Buyum topildimi yoki tovon beriladimi — qaror qiling.' },
+    loss_case_resolved: { title: 'Topilmagan buyum ishi yopildi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Natija: {{outcome}} · Yopdi: {{actor}}' },
+    loss_case_reopened: { title: 'Topilmagan buyum ishi qayta ochildi — № {{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Sabab: {{note}} · Ochdi: {{actor}}' },
     rules_updated: { title: '{{actor}} tartib-qoidalarni yangiladi', body: 'O‘zgarishlar bilan tanishib chiqing' },
     rules_updated_note: { title: '{{actor}} tartib-qoidalarni yangiladi', body: 'Izoh: {{note}}' },
     new_order_open_urgent: { title: 'Shoshilinch ochiq buyurtma — № {{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Birinchi navbatda oling.' },

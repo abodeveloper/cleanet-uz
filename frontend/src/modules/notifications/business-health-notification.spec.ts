@@ -25,10 +25,10 @@ function tFor(dict: Record<string, unknown>) {
 describe('ertalabki biznes tahlili xabari', () => {
   it('topilma kodlari foydalanuvchi tilida, noma’lum kod tashlanadi', () => {
     expect(healthFindingLines(['losses', 'yangi_kod'], tFor(uzLatn))).toEqual([
-      '• Yo‘qolgan buyum ishlari ochiq',
+      '• Topilmagan buyum ishlari ochiq',
     ]);
     expect(healthFindingLines(['losses'], tFor(ru))).toEqual([
-      '• Открыты дела о потерянных изделиях',
+      '• Открыты дела о ненайденных предметах',
     ]);
     expect(healthFindingLines([], tFor(uzLatn))).toBeNull();
     expect(healthFindingLines(['yangi_kod'], tFor(uzLatn))).toBeNull();

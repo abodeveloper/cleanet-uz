@@ -620,10 +620,10 @@ export function judgeLosses(m: LossMetrics): HealthFinding | null {
     id: 'losses',
     area: 'losses',
     severity: m.overdue > 0 ? 'critical' : 'warning',
-    title: `${m.open} ta yo‘qolgan buyum ishi ochiq${m.overdue > 0 ? `, ${m.overdue} tasining muddati o‘tgan` : ''}`,
+    title: `${m.open} ta topilmagan buyum ishi ochiq${m.overdue > 0 ? `, ${m.overdue} tasining muddati o‘tgan` : ''}`,
     facts: [`Eng uzoq ochiq turgan ish — ${sinceText(m.oldestHours)}`],
     action:
-      'Har ishni yakunlang: topildimi, tovon to‘landimi yoki hisobdan chiqarildimi — ochiq ish mijoz bilan nizo demakdir.',
+      'Har ishni yakunlang: topildimi, tovon to‘lanadimi yoki to‘lanmaydimi. Ochiq ish mijoz bilan nizoga olib keladi.',
     href: '/losses',
   };
 }
@@ -720,7 +720,7 @@ const AREA_LABEL: Record<HealthArea, string> = {
   quality: 'Sifat',
   sales: 'Savdo',
   money: 'Pul',
-  losses: 'Yo‘qotishlar',
+  losses: 'Topilmagan buyumlar',
   customers: 'Mijozlar bilan ishlash',
   staff: 'Xodimlar va transport',
 };

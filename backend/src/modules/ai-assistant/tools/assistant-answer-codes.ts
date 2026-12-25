@@ -23,7 +23,7 @@ const CANCEL_REASON_UZ: Partial<Record<string, string>> = {
   [CancelReasonCategory.ENTRY_ERROR]: 'kiritish xatosi',
 };
 const LOSS_OUTCOME_UZ: Partial<Record<string, string>> = {
-  [LossCaseOutcome.WRITTEN_OFF]: 'zararga yozildi',
+  [LossCaseOutcome.WRITTEN_OFF]: 'tovon to‘lanmaydi',
 };
 
 function roleLabel(role: string): string {
