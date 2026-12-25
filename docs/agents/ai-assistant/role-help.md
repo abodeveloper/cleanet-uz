@@ -107,3 +107,9 @@ Owner asked to widen the assistant for every role overnight. What real questions
 - `withListedOrder` turns «birinchisi / ikkinchisi» into the order in that ROW of the previous answer's table or list. Numbers
   inside prose do not count, a row with two numbers or a shorter list changes nothing: the AI asks. «Ikkinchi buyurtma» stays
   «№ 2» (`spokenOrderToDigits`), only the «-si» form points at the list.
+
+## Order status without the model (2026-12-25)
+- «№ 12 holati», «12-buyurtma qayerda», «№ 7 tayyormi» are answered from the database (`order-status-ask.ts`): instant, and
+  they work after the daily limit or when the provider is down. Any wider question («nega kechikyapti») stays with the model;
+  so does on-site washing (other stages). Money is shown to office roles only.
+- `findAssistantSummary` subtracts `waivedAmount`: the AI used to call a forgiven sum a debt.

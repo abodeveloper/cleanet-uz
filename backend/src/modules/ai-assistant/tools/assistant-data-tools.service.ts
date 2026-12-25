@@ -1330,7 +1330,7 @@ export class AssistantDataToolsService {
         o.isUrgent ? ' (SHOSHILINCH)' : ''
       }`,
       `- Mijoz: ${this.safeText(o.customerName)}`,
-      `- Summa: ${o.totalAmount} so‘m, to‘langan: ${o.paidAmount}, qoldiq: ${o.remainingAmount}`,
+      `- Summa: ${o.totalAmount} so‘m, to‘langan: ${o.paidAmount}${Number(o.waivedAmount) > 0 ? `, kechilgan: ${o.waivedAmount}` : ''}, qoldiq: ${o.remainingAmount}`,
       `- Buyumlar: ${o.itemCount} ta`,
     ];
     if (o.driverName) {

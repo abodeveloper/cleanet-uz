@@ -1,10 +1,21 @@
-import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import {
+  forwardRef,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserRole } from '../../../common/enums';
+import { toCyrillic } from '../../../common/utils/uz-cyrillic.util';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import {
+  orderWindow,
+  timeWindowLabel,
+} from '../../../common/utils/time-window.util';
 import { Order } from '../../../entities/order.entity';
 import { User } from '../../../entities/user.entity';
+import { OrderQueryService } from '../../orders/order-query.service';
 import { ROLE_LABELS } from '../tools/role-labels';
 import {
   FIELD_WRITERS,
@@ -19,6 +30,7 @@ import {
   type FoundCustomer,
 } from './assistant-customer-finder.service';
 import { nameTokens, type NameToken } from './order-action-rules';
+import { orderStatusText, parseOrderStatusAsk } from './order-status-ask';
 import { parseAddressAsk, parsePhoneAsk, type PhoneAsk } from './phone-ask';
 
 /** Mijozlar ro'yxatini (`GET customers`) ko'radigan rollar — xuddi shu. */
@@ -69,6 +81,7 @@ export class AssistantContactService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @Inject(forwardRef(() => StaffToCustomerService))
     private readonly toCustomer: StaffToCustomerService,
+    private readonly orderQuery: OrderQueryService,
   ) {}
 
   /** `refs` — oldingi javobda tilga olinganlar: «telefonini ber» kimnikiligi. */
@@ -76,8 +89,17 @@ export class AssistantContactService {
     message: string,
     refs: string[],
     user: AuthUser,
+    locale = 'uz-latn',
   ): Promise<ContactAnswer | null> {
     if (!user.companyId) return null;
+    const status = parseOrderStatusAsk(message);
+    // Ruscha va inglizcha savolga model o'sha tilda javob beradi.
+    if (status && locale.startsWith('uz')) {
+      const found = await this.statusAnswer(status, user);
+      return found && locale === 'uz-cyrl'
+        ? { ...found, text: toCyrillic(found.text) }
+        : found;
+    }
     const ask = parseAddressAsk(message) ?? parsePhoneAsk(message);
     if (!ask) return null;
     // Haydovchi va joyida yuvuvchi — faqat o'ziga tayinlangan buyurtmalarniki.
@@ -112,6 +134,43 @@ export class AssistantContactService {
       links: customers
         .slice(0, 3)
         .map((c) => customerNavLink(c.id, c.fullName)),
+    };
+  }
+
+  /** «№ 12 holati» — buyurtma sahifasini ochadigan har rol; pul faqat idoraga. */
+  private async statusAnswer(
+    ref: string,
+    user: AuthUser,
+  ): Promise<ContactAnswer | null> {
+    const office = SEES_PHONES.includes(user.role);
+    let o: Awaited<ReturnType<OrderQueryService['findAssistantSummary']>>;
+    try {
+      o = await this.orderQuery.findAssistantSummary(ref, user);
+    } catch (err) {
+      if (!(err instanceof NotFoundException)) throw err;
+      return { text: `№ ${ref} buyurtma topilmadi.`, links: [] };
+    }
+    const when = (kind: 'pickup' | 'delivery') =>
+      timeWindowLabel(orderWindow(o, kind), 'uz', null);
+    const text = orderStatusText(
+      {
+        ...o,
+        pickupWhen: when('pickup'),
+        deliveryWhen: when('delivery'),
+        pickupDriver: o.driverName,
+        deliveryDriver: o.deliveryDriverName,
+      },
+      { money: office },
+    );
+    if (!text) return null;
+    return {
+      text,
+      links: [
+        orderNavLink(o.id, o.orderNumber),
+        ...(office && o.customerId && o.customerName
+          ? [customerNavLink(o.customerId, o.customerName)]
+          : []),
+      ],
     };
   }
 
