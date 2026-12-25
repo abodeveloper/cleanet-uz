@@ -17,6 +17,7 @@ export type CachedAnswer = {
 
 export type AnswerCacheKeyParts = {
   companyId: string | null;
+  userId: string;
   role: string;
   locale: string;
   pagePath?: string | null;
@@ -49,6 +50,7 @@ export class AssistantAnswerCacheService {
   buildKey(parts: AnswerCacheKeyParts): string {
     return [
       parts.companyId ?? '-',
+      parts.userId,
       parts.role,
       parts.locale,
       (parts.pagePath || '/').split('?')[0],

@@ -114,6 +114,10 @@ beforeAll(async () => {
     usage,
     live as never,
     { emit: (_e: string, x: unknown) => emitted.push(x) } as never,
+    {
+      of: () =>
+        Promise.resolve({ name: 'Xodim', role: 'operator', company: '' }),
+    } as never,
   );
 }, 60_000);
 

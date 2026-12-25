@@ -1,3 +1,4 @@
+import { nearStaffText } from './near-staff';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
@@ -249,7 +250,13 @@ export class AssistantExploreToolsService {
       .take(5)
       .getMany();
     if (people.length === 0) {
-      return { summary: `«${clean(search, 30)}» ismli faol xodim topilmadi.` };
+      const staff = await this.userRepo.find({
+        where: { companyId: user.companyId!, isActive: true },
+        select: ['id', 'fullName', 'role'],
+      });
+      return {
+        summary: `«${clean(search, 30)}» ismli faol xodim topilmadi.${nearStaffText(search, staff, user)}`,
+      };
     }
     if (people.length > 1) {
       return {

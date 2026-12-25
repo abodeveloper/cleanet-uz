@@ -26,11 +26,14 @@ export function historyOf(messages: Turn[]): AssistantTurn[] {
         m.stopped && !m.text.trim() ? { ...m, text: STOPPED_NOTE } : m,
       )
       .filter((m) => !m.isError && m.text.trim())
-      // Buyurtma suhbati (kim → ism → tafsilot → tuzatish) shuncha xabar bo'ladi.
-      .slice(-12)
+      // Boshida aytilgan ism va manzil ham borsin; qancha va qanday qisqartirib
+      // modelga berishni server hal qiladi (`dialog-memory.ts`).
+      .slice(-24)
       .map((m) => ({
         role: m.role,
-        text: m.text,
+        // Server 2000 belgidan uzunini rad etadi: uzun tahlildan keyingi savol
+        // xato bilan qaytardi.
+        text: m.text.slice(0, 2000),
         // Javobda tilga olingan buyurtma/mijozlar — «ularga…» savoli uchun.
         ...(m.links?.length
           ? { refs: m.links.slice(0, 10).map((l) => l.label.slice(0, 60)) }

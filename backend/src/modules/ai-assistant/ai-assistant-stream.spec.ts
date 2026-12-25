@@ -20,7 +20,10 @@ const RESULT = {
 
 type Event = [string, unknown];
 
-function setup(answer: string, opts: { fail?: Error; card?: unknown } = {}) {
+function setup(
+  answer: string,
+  opts: { fail?: Error; card?: unknown; sent?: jest.Mock } = {},
+) {
   const step = jest.fn(
     (
       replies: unknown,
@@ -51,9 +54,12 @@ function setup(answer: string, opts: { fail?: Error; card?: unknown } = {}) {
     {} as never,
     {} as never,
     {
-      openToolSession: () => ({
-        step: opts.fail ? () => Promise.reject(opts.fail) : step,
-      }),
+      openToolSession: (input: unknown) => {
+        opts.sent?.(input);
+        return {
+          step: opts.fail ? () => Promise.reject(opts.fail) : step,
+        };
+      },
     } as never,
     {
       select: () => Promise.resolve({ sections: [], mode: 'lexical' }),
@@ -86,6 +92,14 @@ function setup(answer: string, opts: { fail?: Error; card?: unknown } = {}) {
     } as never,
     {} as never,
     { answer: () => Promise.resolve(null) } as never,
+    {
+      of: () =>
+        Promise.resolve({
+          name: 'Abbos Ibragimov',
+          role: 'korxona rahbari',
+          company: 'Chisto',
+        }),
+    } as never,
   );
   return service;
 }
@@ -169,5 +183,30 @@ describe('model yiqilganda idoraga xabar', () => {
 
   it('karta bo‘lmasa — xato o‘zgarmay qaytadi', async () => {
     await expect(say(false)).rejects.toMatchObject({ code: 'balance' });
+  });
+});
+
+describe('AI kim bilan gaplashayotganini va suhbat boshini biladi', () => {
+  it('ism va 6 xabardan oldingi gap modelga boradi', async () => {
+    const sent = jest.fn();
+    const history = [
+      { role: 'user', text: 'Mijozning ismi Akrom, Yangiobod 31-uy' },
+      { role: 'assistant', text: 'Tushundim' },
+      ...Array.from({ length: 10 }, (_, i) => ({
+        role: i % 2 ? 'assistant' : 'user',
+        text: `gap ${i}`,
+      })),
+    ];
+    await setup(HEAD, { sent }).ask(
+      { message: 'Men kimman?', history } as never,
+      user,
+    );
+    const input = (
+      sent.mock.calls as Array<
+        [{ systemInstruction: string; history: Array<{ text: string }> }]
+      >
+    )[0][0];
+    expect(input.systemInstruction).toContain('Abbos Ibragimov');
+    expect(input.history[0].text).toContain('Yangiobod 31-uy');
   });
 });

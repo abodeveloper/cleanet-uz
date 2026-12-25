@@ -14,6 +14,7 @@ describe('AssistantAnswerCacheService', () => {
     over: Partial<Parameters<AssistantAnswerCacheService['buildKey']>[0]> = {},
   ) => ({
     companyId: 'c1',
+    userId: 'u1',
     role: 'operator',
     locale: 'uz-latn',
     pagePath: '/orders',
@@ -37,6 +38,8 @@ describe('AssistantAnswerCacheService', () => {
     expect(cache.get(cache.buildKey(key({ companyId: 'c2' })))).toBeNull();
     expect(cache.get(cache.buildKey(key({ role: 'cashier' })))).toBeNull();
     expect(cache.get(cache.buildKey(key({ locale: 'ru' })))).toBeNull();
+    // Javobda ism bor: «ismim nima» ga hamkasbining ismi chiqmasin.
+    expect(cache.get(cache.buildKey(key({ userId: 'u2' })))).toBeNull();
   });
 
   it('yozilish farqi (katta harf, apostrof) bir xil kalit beradi', () => {
@@ -70,9 +73,19 @@ describe('AssistantAnswerCacheService', () => {
 
   it('javob shakli va modeli kalitga kiradi (web blokli ↔ mobil, eski model)', () => {
     const svc = new AssistantAnswerCacheService();
-    const base = { companyId: 'c', role: 'company_admin', locale: 'uz-latn', message: 'tushum' };
+    const base = {
+      companyId: 'c',
+      userId: 'u',
+      role: 'company_admin',
+      locale: 'uz-latn',
+      message: 'tushum',
+    };
     const web = svc.buildKey({ ...base, variant: 'deepinfra:a:rich' });
-    expect(web).not.toBe(svc.buildKey({ ...base, variant: 'deepinfra:a:plain' }));
-    expect(web).not.toBe(svc.buildKey({ ...base, variant: 'deepinfra:b:rich' }));
+    expect(web).not.toBe(
+      svc.buildKey({ ...base, variant: 'deepinfra:a:plain' }),
+    );
+    expect(web).not.toBe(
+      svc.buildKey({ ...base, variant: 'deepinfra:b:rich' }),
+    );
   });
 });

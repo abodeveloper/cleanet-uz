@@ -1,4 +1,5 @@
 import type { GeminiTurn } from '../gemini.client';
+import { withCardResults } from './card-result';
 import { askText, directCommandOf } from './direct-command';
 import { parseWindow } from './action-when';
 import { AssistantOrderActionsService } from './assistant-order-actions.service';
@@ -126,5 +127,86 @@ describe('buyurtma suhbati', () => {
     ]) {
       expect(directCommandOf(q, h)?.stopped).toBe(true);
     }
+  });
+});
+
+describe('buyurtma buyrug‘i qaytarilsa aytilganlar yo‘qolmaydi (ovozli suhbat)', () => {
+  const NAMED =
+    'Akrom Komilov nomiga 93-527-61-91 raqamiga buyurtma ochish kerak.';
+  const PLACE =
+    'Karmana tumani, Yangiobod ko‘chasi 31-uy manzili bo‘yicha Akrom Komilovga buyurtma oching.';
+
+  it('telefon, keyin manzil — bitta buyurtma suhbati', async () => {
+    const { out, card } = await talk([NAMED, PLACE]);
+    expect(out).toEqual(['create_details', 'karta']);
+    expect(JSON.stringify(card)).toMatch(/935276191/);
+  });
+
+  it('manzil, keyin telefon — manzil ajratuvchi modelga baribir boradi', () => {
+    const phone =
+      'Akrom Komilov nomiga 93-527-61-91 raqami bilan buyurtma oching.';
+    const history = [
+      { role: 'user', text: PLACE },
+      {
+        role: 'assistant',
+        text: askText({ id: 'create_not_found' }, 'uz-latn'),
+      },
+    ] as GeminiTurn[];
+    expect(directCommandOf(phone, history)).toMatchObject({
+      command: PLACE,
+      answers: [{ ask: 'create_not_found', text: phone }],
+    });
+    // Keyingi oddiy javobda ham manzil aytilgan gap zanjirda qoladi.
+    const later = [
+      ...history,
+      { role: 'user', text: phone },
+      {
+        role: 'assistant',
+        text: askText({ id: 'create_details' }, 'uz-latn'),
+      },
+    ] as GeminiTurn[];
+    expect(directCommandOf('ertaga soat 14 da', later)).toMatchObject({
+      command: PLACE,
+      answers: [
+        { ask: 'create_not_found', text: phone },
+        { ask: 'create_details', text: 'ertaga soat 14 da' },
+      ],
+    });
+  });
+
+  it('boshqa odam yoki kimligi aytilmagan — yangi buyurtma', () => {
+    const history = [
+      { role: 'user', text: PLACE },
+      {
+        role: 'assistant',
+        text: askText({ id: 'create_not_found' }, 'uz-latn'),
+      },
+    ] as GeminiTurn[];
+    for (const text of [
+      'Sardor Rahimovga buyurtma och',
+      'Yangi buyurtma yarat',
+    ]) {
+      expect(directCommandOf(text, history)).toMatchObject({
+        command: text,
+        answers: [],
+      });
+    }
+  });
+
+  it('kartasi bosilgan buyurtma davom ettirilmaydi', () => {
+    const history = [
+      { role: 'user', text: NAMED },
+      {
+        role: 'assistant',
+        text: withCardResults(
+          askText({ id: 'create_ready' }, 'uz-latn'),
+          [{ state: 'done', text: '№ 15 ochildi' }],
+          () => true,
+        ),
+      },
+    ] as GeminiTurn[];
+    expect(
+      directCommandOf('Akrom Komilovga yana buyurtma och', history)?.answers,
+    ).toEqual([]);
   });
 });

@@ -25,6 +25,7 @@ import { AiAssistantController } from './ai-assistant.controller';
 import { AiAssistantService } from './ai-assistant.service';
 import { AiAssistantLogService } from './ai-assistant-log.service';
 import { AssistantAnswerCacheService } from './assistant-answer-cache.service';
+import { AssistantPersonService } from './assistant-person.service';
 import { AzureSpeechClient } from './azure-speech.client';
 import { SpeechToTextService } from './speech-to-text.service';
 import { EmbeddingClient } from './embedding.client';
@@ -180,6 +181,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     CompanyAiSettingsService,
     AiAssistantLogService,
     AssistantAnswerCacheService,
+    AssistantPersonService,
     GeminiClient,
     AzureSpeechClient,
     SpeechToTextService,
