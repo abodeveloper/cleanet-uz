@@ -8,7 +8,11 @@ import {
   directCommandOf,
 } from './actions/direct-command';
 import { withCardResults } from './actions/card-result';
-import { hasPronoun, withSubject } from './actions/pronoun-rules';
+import {
+  hasPronoun,
+  withListedOrder,
+  withSubject,
+} from './actions/pronoun-rules';
 import { movedReminder } from './actions/explicit-actions';
 import { parseCustomerMove } from './actions/schedule-rules';
 import { workReportAnswer } from './actions/work-report';
@@ -229,9 +233,17 @@ export class AiAssistantService {
     signal?: AbortSignal,
   ) {
     // «O'n ikkinchi buyurtma» → «№ 12»: ovoz va diktovka raqamni so'z bilan beradi.
+    // «Birinchisini …» — oldingi javobdagi ro'yxatning shu qatori.
+    const before = said.history?.[said.history.length - 1];
     const dto = {
       ...said,
-      message: spokenOrderToDigits(spokenPhoneToDigits(said.message)),
+      message: spokenOrderToDigits(
+        spokenPhoneToDigits(
+          before?.role === 'assistant'
+            ? withListedOrder(said.message, before.text)
+            : said.message,
+        ),
+      ),
     };
     const askStarted = Date.now();
     const config = await this.companyAi.resolveLlmConfig(user.companyId);

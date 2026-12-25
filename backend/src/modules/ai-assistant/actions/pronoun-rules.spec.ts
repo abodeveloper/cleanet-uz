@@ -1,4 +1,10 @@
-import { hasPronoun, withSubject } from './pronoun-rules';
+import { urgentReasonOf } from './action-text.util';
+import {
+  hasPronoun,
+  withSubject,
+  listedOrders,
+  withListedOrder,
+} from './pronoun-rules';
 import { parseAddressAsk, parsePhoneAsk } from './phone-ask';
 import { isActionRequest } from './assistant-actions';
 
@@ -62,5 +68,61 @@ describe('manzil so‘ralgani', () => {
     'manzil bo‘yicha qanday qidiraman',
   ])('«%s» — yo‘q', (said) => {
     expect(parseAddressAsk(said)).toBeNull();
+  });
+});
+
+describe('«birinchisi» — oldingi javobdagi ro‘yxat qatori', () => {
+  const table = [
+    'Hozir 3 ta buyurtma kechikkan, eng og‘iri № 10.',
+    '| Buyurtma | Kechikish |',
+    '|---|---|',
+    '| № 1 | 9 kun |',
+    '| № 10 | 7 kun |',
+    '| № 3 | 6 kun |',
+    'Tavsiya: № 3 mijoziga qo‘ng‘iroq qiling.',
+  ].join('\n');
+
+  it.each([
+    ['birinchisini shoshilinch qil', '№ 1 ni shoshilinch qil'],
+    ['ikkinchisi nega kechikdi', '№ 10 nega kechikdi'],
+    ['Uchinchisiga Bekzodni biriktir', '№ 3 ga Bekzodni biriktir'],
+    ['2-sining telefonini ber', '№ 10 ning telefonini ber'],
+    ['биринчисини шошилинч қил', '№ 1 ни шошилинч қил'],
+  ])('%s → %s', (said, want) => {
+    expect(withListedOrder(said, table)).toBe(want);
+  });
+
+  it.each([
+    'to‘rtinchisini shoshilinch qil',
+    'birinchi navbatda nima qilay',
+    'ikkinchi buyurtmani shoshilinch qil',
+    '№ 5 ni birinchisidan oldin yuv',
+    'yangi buyurtma och',
+  ])('taxmin qilinmaydi: %s', (said) => {
+    expect(withListedOrder(said, table)).toBe(said);
+  });
+
+  it('ro‘yxat bo‘lmasa yoki qatorda ikki raqam bo‘lsa — tartib yo‘q', () => {
+    expect(listedOrders('№ 1 va № 2 kechikyapti')).toEqual([]);
+    expect(listedOrders('- № 1 va № 2 Umidda\n- № 3 Bekzodda')).toEqual([]);
+    expect(listedOrders('1. № 7 — tayyor\n2. № 9 — yo‘lda')).toEqual([
+      '7',
+      '9',
+    ]);
+  });
+});
+
+describe('shoshilinchlik sababi', () => {
+  it.each([
+    '№ 12 ni shoshilinch qil',
+    '12-buyurtmani shoshilinch deb belgila',
+    '№ 12 ни шошилинч қилинг',
+    'сделай № 12 срочным',
+  ])('buyruqning o‘zi sabab emas: %s', (said) => {
+    expect(urgentReasonOf(said)).toContain('Sabab aytilmadi');
+  });
+  it('aytilgan sabab to‘liq qoladi', () => {
+    const said = '№ 12 ni shoshilinch qil, ertaga to‘yi bor';
+    expect(urgentReasonOf(said)).toBe(said);
   });
 });

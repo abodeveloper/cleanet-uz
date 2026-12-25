@@ -102,3 +102,8 @@ Owner asked to widen the assistant for every role overnight. What real questions
   rule 0 stays: only a cashier gets the card, a driver is sent to the order page, others hear that a cashier receives.
 - «№ 13 dan 408 ming click orqali tushdi» on a closed order with a debt is a debt payment; on an open order the AI still
   does not take it. «Qarzini hammasini to'ladi» = the whole debt, shown on the card.
+
+## «Birinchisini shoshilinch qil» (2026-12-25)
+- `withListedOrder` turns «birinchisi / ikkinchisi» into the order in that ROW of the previous answer's table or list. Numbers
+  inside prose do not count, a row with two numbers or a shorter list changes nothing: the AI asks. «Ikkinchi buyurtma» stays
+  «№ 2» (`spokenOrderToDigits`), only the «-si» form points at the list.
