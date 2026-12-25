@@ -66,6 +66,7 @@ function setup(answer: string, opts: { fail?: Error; card?: unknown } = {}) {
     } as never,
     {
       proposeExplicit: () => Promise.resolve(null),
+      withOrder: (message: string) => Promise.resolve(message),
       officeCard: () => Promise.resolve(opts.card ?? null),
     } as never,
     {

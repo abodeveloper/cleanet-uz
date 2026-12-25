@@ -5,6 +5,7 @@ import { parseApproval } from './approval-rules';
 import type { OrderRequestDeclineReason } from '../../../entities/customer-order-request.entity';
 import { DECLINE_REASON_UZ } from '../health/lead-health-rules';
 import { parseLeadOutcome } from './lead-outcome-rules';
+import { isTypeChange } from './order-subject';
 import {
   parseComplaintClose,
   parseOrderChange,
@@ -329,6 +330,7 @@ export function isActionRequest(message: string): boolean {
     parseAbsence(message) !== null ||
     isLeadAssign(message) ||
     (parseLeadOutcome(message) !== null && !isQuestionLike(message)) ||
+    isTypeChange(message) ||
     (extractOrderRef(message) &&
       (parseReach(message) ||
         (!isQuestionLike(message) &&

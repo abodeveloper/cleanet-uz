@@ -365,7 +365,11 @@ export class AiAssistantService {
     }
 
     // «Unga …», «uni …» — oldingi javobdagi yagona mijoz yoki buyurtma.
-    const command = await this.withDialogSubject(dto, lastTurn, user);
+    const command = await this.actionService.withOrder(
+      await this.withDialogSubject(dto, lastTurn, user),
+      dialog,
+      user,
+    );
 
     // Kesh faqat mustaqil (suhbat davomi bo‘lmagan) savolga tegishli.
     const cacheKey = this.answerCache.buildKey({
@@ -1158,7 +1162,7 @@ ${actions.map((a) => `- ${describeProposalUz(a)}`).join('\n')}
             .map((r) => `- ${r}`)
             .join('\n')}\n\n`
         : wantsAction && !actions.length
-          ? '## Taklif qilingan amallar\nYo‘q — so‘ralgan amalni taklif qilib bo‘lmadi.\n\n'
+          ? '## Taklif qilingan amallar\nYo‘q: buyruq tanilmadi. SABABI NOMA’LUM — «avval buyum kiritilsin», «tizim ruxsat bermaydi» kabi shart yoki sabab TO‘QIMANG. Buyruqni tushunmaganingizni ayting va aniq gap namunasini bering (masalan «№ 12 ni tezkor qil»).\n\n'
           : ''
     }${calendarLine(new Date())}
 

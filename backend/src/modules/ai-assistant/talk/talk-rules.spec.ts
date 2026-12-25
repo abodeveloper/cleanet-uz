@@ -86,5 +86,8 @@ describe('ovozli suhbat qoidalari', () => {
     expect(text).toContain('ask_cleanet');
     expect(text).toMatch(/Never state a number/);
     expect(text).toMatch(/cannot perform or confirm/);
+    // Rad etilganda sabab to'qigan, aytilmagan «bekor qil» yuborgan (2026-12-25).
+    expect(text).toMatch(/never invent a condition/);
+    expect(text).toMatch(/only when the person clearly asked/);
   });
 });

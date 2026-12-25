@@ -54,10 +54,11 @@ export function stripPhones(text: string, mark = ' '): string {
 
 /**
  * Savol yoki hisobot so'rovi — BUYRUQ emas. «-mi» faqat fe'l oxirida:
- * «oshdimi», «bormi»; ism («Karimi») tegilmaydi.
+ * «oshdimi», «bormi»; ism («Karimi») tegilmaydi. «Tezkor xizmat ko'rsating» —
+ * «ro'yxatni ko'rsat» emas.
  */
 const QUESTION =
-  /(?<![a-zа-я])(qanday|qanaqa|qayer\S*|qayoq\S*|nega|nimaga|nima|kim|kimga|kimni|kimda|kimlar|kimning|qaysi\S*|qancha\S*|nechta\S*|necha|qachon|korsat\S*|royxat\S*|hisobot\S*|tahlil\S*|solishtir\S*|как|где|почему|зачем|кто|кому|сколько|какие|какой|когда|покажи|список|отч[её]т|how|why|where|who|when|which|what|show|list|report)(?![a-zа-я])|что делать|как быть|(dimi|ganmi|yaptimi|adimi|ydimi|bormi|yoqmi|mumkinmi)(?![a-z])/;
+  /(?<![a-zа-я])(qanday|qanaqa|qayer\S*|qayoq\S*|nega|nimaga|nima|kim|kimga|kimni|kimda|kimlar|kimning|qaysi\S*|qancha\S*|nechta\S*|necha|qachon|(?<!xizmat )korsat\S*|royxat\S*|hisobot\S*|tahlil\S*|solishtir\S*|как|где|почему|зачем|кто|кому|сколько|какие|какой|когда|покажи|список|отч[её]т|how|why|where|who|when|which|what|show|list|report)(?![a-zа-я])|что делать|как быть|(dimi|ganmi|yaptimi|adimi|ydimi|bormi|yoqmi|mumkinmi)(?![a-z])/;
 
 export function isQuestionLike(text: string): boolean {
   return matchesAny(QUESTION, text);
