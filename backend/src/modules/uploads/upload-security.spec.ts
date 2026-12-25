@@ -13,6 +13,7 @@ import {
   resolveLocalUploadPath,
 } from '../../common/utils/upload-files.util';
 import { setUploadHeaders } from '../../config/uploads-static.config';
+import { UpdateExpenseDto } from '../expenses/dto/expense.dto';
 import { TenderLineDto } from '../payments/dto/payment.dto';
 
 /**
@@ -98,6 +99,19 @@ describe('yuklangan fayllar xavfsizligi', () => {
       ).filter((e) => e.property === 'receiptUrl').length;
     expect(errors('https://evil.example/login')).toBe(1);
     for (const empty of [undefined, null, '']) expect(errors(empty)).toBe(0);
+  });
+
+  // Bo'sh matn endi rad etiladi — chekni olib tashlash yo'li `null` (oldin 500 edi).
+  it('chiqim chekini null bilan olib tashlash mumkin', () => {
+    const errors = validateSync(
+      plainToInstance(UpdateExpenseDto, { receiptUrl: null }),
+    );
+    expect(errors).toEqual([]);
+    const service = readFileSync(
+      join(SRC, 'modules/expenses/expenses.service.ts'),
+      'utf8',
+    );
+    expect(service).not.toContain('dto.receiptUrl.trim()');
   });
 
   it('so‘rovdagi har bir rasm maydoni @IsUploadPath bilan', () => {
