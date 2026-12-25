@@ -1,3 +1,5 @@
+import { distanceKm } from '../../common/settings/service-area';
+import { hasCustomerMapPin } from '../../common/utils/customer-map-pin.util';
 import { Repository } from 'typeorm';
 import { Customer } from '../../entities/customer.entity';
 import {
@@ -59,6 +61,29 @@ export function pickCustomerToLink(
   return candidates.find((c) => !c.telegramChatId || c.telegramChatId === chatId) ?? null;
 }
 
+/** Shundan uzoqqa surilsa — bu boshqa manzil, nuqtani aniqlash emas. */
+export const MOVED_ELSEWHERE_KM = 0.5;
+
+/**
+ * Mijoz botda «📍» yubordi, kartada esa boshqa joyning matni turibdi. Faqat
+ * nuqta almashsa ekran eski manzil matnini yangi nuqta bilan ko'rsatardi.
+ * Kartada nuqta bo'lmasa — hukm yo'q: matn shu joyniki bo'lishi mumkin.
+ */
+export function movedElsewhere(
+  customer: Pick<Customer, 'address' | 'locationLat' | 'locationLng'>,
+  to: { lat: number; lng: number },
+): boolean {
+  if (!customer.address?.trim()) return false;
+  if (!hasCustomerMapPin(customer.locationLat, customer.locationLng)) {
+    return false;
+  }
+  const from = {
+    lat: Number(customer.locationLat),
+    lng: Number(customer.locationLng),
+  };
+  return distanceKm(from, to) > MOVED_ELSEWHERE_KM;
+}
+
 /** Mijoz joylashuvini yozadi va kim/qayerdan yozganini jurnalga qo'shadi. */
 export async function recordCustomerLocation(
   customers: Repository<Customer>,
@@ -69,10 +94,18 @@ export async function recordCustomerLocation(
   source: CustomerLocationSource,
   actorUserId: string | null,
   /** Xodim boti: maydon xodimi (haydovchi, joyida yuvuvchi) yubordi. */
-  opts: { fieldActor?: boolean } = {},
+  opts: {
+    fieldActor?: boolean;
+    /** Joy BOSHQA: matn ham yangisiga almashadi (`movedElsewhere`). */
+    newAddress?: string;
+  } = {},
 ): Promise<void> {
   customer.locationLat = lat.toFixed(7);
   customer.locationLng = lng.toFixed(7);
+  if (opts.newAddress) {
+    customer.address = opts.newAddress;
+    customer.addressDetails = null;
+  }
   /*
    * Manba — KIM yuborganiga qarab (`pin-source.util.ts`). Faqat mijozning
    * o'zi yuborgani `customer`. Xodim botidan kelgani web bilan BIR qoida:

@@ -1971,7 +1971,7 @@ export const en: TranslationSchema = {
     claim: "Take",
     match: {
       title: "Existing customer — same person?",
-      body: "The number matches a customer in the base: {{name}} ({{phone}}, {{orders}} orders). Confirm if it is them, otherwise the link is removed.",
+      body: "The number matches a customer in the base: {{name}} ({{phone}}, {{orders}} orders). If you confirm, their other open requests are added here. If it is another person, the link is removed and the number stays in an internal note.",
       yes: "Yes, same person",
       no: "No, someone else",
     },
@@ -2027,6 +2027,8 @@ export const en: TranslationSchema = {
       handoffChip: "Operator needed",
       banner: {
         closed: "You can't reply on Instagram",
+        closedTelegram: "The customer is also linked to the bot, so write on Telegram.",
+        writeTelegram: "Write on Telegram",
         closedCall: "More than {{hours}} hours have passed since the customer's last message — Instagram doesn't allow a reply. Call them or wait for them to write again.",
         closedNoPhone: "More than {{hours}} hours have passed since the customer's last message — Instagram doesn't allow a reply. No phone number: wait for them to write again.",
       },

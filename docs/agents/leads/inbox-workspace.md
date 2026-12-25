@@ -222,8 +222,30 @@ Instagram-specific pause/resume mechanics: [meta-instagram.md](meta-instagram.md
   language; owner and manager — name only). Switch: `customerBotSettings.staffName`, on by default, «Mijoz boti →
   Buyurtma va vaqt». The database keeps the text WITHOUT the signature (AI memory and learning read it).
 - «Olish» from «Mas'ulsiz» moves the operator to «Meniki» with the lead still open; a link with `?id=` opens «Hammasi».
-- Not built yet: joining two open leads by itself after «Ha, shu odam», writing on Telegram from a phone lead, giving a
-  returning customer to the previous operator.
+
+## One person, one lead: when leads join by themselves (2026-12-25, owner's phase 2)
+One merge rule for the screen and the system: `backend/src/modules/order-requests/lead-merge.ts`.
+- **Trusted** — a number shared in Telegram, confirmed by SMS, or the caller's number: `joinKnownPeople` (every minute)
+  ties a guest chat to its person and joins the person's open leads. The lead with an owner stays, else the latest one.
+- **A typed number** (Instagram) may belong to a relative: the operator confirms «Shu odammi?» and the leads join at that
+  moment (`joinPersonLeads`). A number typed by the operator joins at once.
+- Never joined by the system: an unconfirmed match, leads of two operators, two different Telegram or Instagram accounts.
+  They keep the «yana bitta ochiq murojaati bor» prompt. A browser-Kabinet chat is not a second account.
+- The customer's own form beats what the AI guessed from the chat; the place is taken whole (text and point from ONE
+  lead); promo code, announcement, article and both comments survive. The joined lead becomes `telegram`: the customer
+  sees the request in the app only for that source.
+- A request from the app or bot fills the person's open lead of any source (`CustomerBotRequestService.submit`): the
+  owner stays, missed attempts restart, and the lead waits again (`submitted_at`) even if it was answered before.
+- **«Keyinroq» does not hide a new message:** anything written after the agreement puts the lead into «Javob kutmoqda».
+- **Reply channel:** a customer linked to the bot can be answered on Telegram from a phone or Instagram lead
+  (`replyChatId`); the chat is stored on the lead with the first reply. When Instagram's window is closed the banner
+  offers «Telegramdan yozish». The AI stays quiet there until the customer writes.
+- **Returning customer:** a waiting, unowned lead goes to the operator who closed the person's last one within
+  `PREVIOUS_OWNER_DAYS`, if at work now, once per lead (`returnToPreviousOwner`). Not tied to `lead_auto_assign`.
+- Bot notices («so'rovingiz yopildi») go only to people who wrote to the bot or sent a request.
+- A two-channel lead opens on the channel that waits (`channelWaiting`), the other tab gets a dot; the tab is chosen once
+  per opening, so the screen does not jump after a reply.
+- Not built: one timeline for both channels (tabs stay), AI memory across channels (phase 5).
 
 ## Quick replies (2026-11-20, owner: "mukammal emas")
 

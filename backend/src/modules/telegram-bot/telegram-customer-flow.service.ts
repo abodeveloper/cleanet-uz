@@ -593,18 +593,31 @@ export class TelegramCustomerFlowService {
    */
   // ─── «📍» → «Manzillarim» (Kabinet bilan BITTA ro'yxat) ─────────────
 
+  /** Nuqtaning manzili («Uzar ko‘chasi, 62»); topilmasa — koordinatasi. */
+  async placeName(point: { lat: number; lng: number }): Promise<string> {
+    const hit = await this.geocode
+      .reverse(point.lat, point.lng)
+      .catch(() => null);
+    return (
+      shortGeoAddress(hit?.displayName) ||
+      L('Yuborilgan joy', 'Отправленная точка') +
+        ` (${point.lat.toFixed(5)}, ${point.lng.toFixed(5)})`
+    );
+  }
+
   /** Menyudagi «📍» — joy keldi: manzil nomi so'raladi. */
   async askAddressLabel(
     chatId: string,
-    input: { companyId: string; customerId: string; lat: number; lng: number },
+    input: {
+      companyId: string;
+      customerId: string;
+      lat: number;
+      lng: number;
+      /** Nomi allaqachon topilgan bo'lsa — xarita xizmati qayta so'ralmaydi. */
+      address?: string;
+    },
   ): Promise<void> {
-    const hit = await this.geocode
-      .reverse(input.lat, input.lng)
-      .catch(() => null);
-    const address =
-      shortGeoAddress(hit?.displayName) ||
-      L('Yuborilgan joy', 'Отправленная точка') +
-        ` (${input.lat.toFixed(5)}, ${input.lng.toFixed(5)})`;
+    const address = input.address ?? (await this.placeName(input));
     await this.sessions.set(chatId, FLOW.ADDRESS_LABEL, { ...input, address });
     await this.api.sendMessage(chatId, CUSTOMER_COPY.addressAskLabel(address), {
       replyMarkup: this.api.inlineKeyboard([

@@ -48,6 +48,7 @@ export function InstagramChatPanel({
   request,
   canWork,
   fill = false,
+  onTelegram,
 }: {
   request: OrderRequest;
   canWork: boolean;
@@ -56,6 +57,8 @@ export function InstagramChatPanel({
    * yozish maydonida «Javob | Ichki izoh» va tez javoblar («/»).
    */
   fill?: boolean;
+  /** Mijoz botga ulangan: Instagram yopilganda Telegram suhbatiga o'tadi. */
+  onTelegram?: () => void;
 }) {
   const { t } = useTranslation();
   const { formatDate, locale } = useFormatDate();
@@ -179,6 +182,7 @@ export function InstagramChatPanel({
           phone={request.customer.phoneNumber}
           busy={aiMode.isPending}
           onSwitchAi={(active) => void switchAi(active)}
+          onTelegram={onTelegram}
           onCall={() => markCalling.mutate(request.id)}
         />
       ) : null}
@@ -488,6 +492,7 @@ function ChatStateBanner({
   busy,
   onSwitchAi,
   onCall,
+  onTelegram,
 }: {
   thread: InstagramThread;
   canWork: boolean;
@@ -495,6 +500,7 @@ function ChatStateBanner({
   busy: boolean;
   onSwitchAi: (active: boolean) => void;
   onCall: () => void;
+  onTelegram?: () => void;
 }) {
   const { t } = useTranslation();
   const tel = toTelHref(phone);
@@ -506,21 +512,32 @@ function ChatStateBanner({
           <p className="text-sm font-medium">{t("orderRequests.instagram.banner.closed")}</p>
           <p className="text-xs text-muted-foreground">
             {t(
-              tel
+              onTelegram
+                ? "orderRequests.instagram.banner.closedTelegram"
+                : tel
                 ? "orderRequests.instagram.banner.closedCall"
                 : "orderRequests.instagram.banner.closedNoPhone",
               { hours: thread.replyWindowHours },
             )}
           </p>
         </div>
+        {/* Ikki tugma o'z qatorida: yonma-yon qolsa matn so'zma-so'z sinardi. */}
+        <div className={cn("flex flex-wrap gap-2", onTelegram && "w-full")}>
+        {canWork && onTelegram ? (
+          <Button size="sm" onClick={onTelegram}>
+            <Send className="size-4" />
+            {t("orderRequests.instagram.banner.writeTelegram")}
+          </Button>
+        ) : null}
         {canWork && tel ? (
-          <Button size="sm" asChild>
+          <Button size="sm" variant={onTelegram ? "outline" : "default"} asChild>
             <a href={tel} onClick={onCall}>
               <PhoneCall className="size-4" />
               {t("orderRequests.actions.call")}
             </a>
           </Button>
         ) : null}
+        </div>
       </div>
     );
   }

@@ -74,6 +74,8 @@ export interface OrderRequest {
   submittedAt?: string | null;
   /** «Murojaatlar» ning qaysi bo'limida (faqat bitta murojaat javobida). */
   inboxView?: InboxView | null;
+  /** Ikki kanalli murojaatda qaysi kanal qachondan beri javob kutyapti. */
+  channelWaiting?: { telegram: string | null; instagram: string | null } | null;
   /** Lead jarayoni (serverda hisoblanadi). */
   stage?: LeadStage;
   /** Mas'ul operator (navbatdan «Olish»). */

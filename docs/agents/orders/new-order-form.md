@@ -45,7 +45,8 @@ nobody knows on the phone (extra work per carpet type, the delivery driver) and 
 - A request changes the card only when the card has no address, or to refine the point of the SAME address
   (`cardPlaceFromRequest`). Rejected: always saving the point on the card — the text stayed old and the screen said
   «Aniq joy» about two different places.
-- Still open: the bot menu «📍» writes a new point on the card without its text (`recordCustomerLocation`).
+- The bot menu «📍» also keeps them together: a point farther than `MOVED_ELSEWHERE_KM` is another place, so the text
+  is replaced by the map address and the old one goes to the audit log (`movedElsewhere`).
 - The request's promo code is shown with its state (`RequestPromo`); a code that failed when the order opened is a line
   in the order history (`metadata.promoRejected`).
 - A link with only `customerId` finds the phone itself.

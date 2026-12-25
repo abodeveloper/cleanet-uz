@@ -307,8 +307,9 @@ export class OrderRequestsController {
   attachPhone(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: OrderRequestPhoneDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.service.attachPhone(id, dto.phone);
+    return this.service.attachPhone(id, dto.phone, user.userId);
   }
 
   @Post(':id/claim')
