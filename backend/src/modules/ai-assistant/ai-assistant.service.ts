@@ -18,6 +18,7 @@ import { movedReminder } from './actions/explicit-actions';
 import { parseCustomerMove } from './actions/schedule-rules';
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
 import { plainUzbek } from '../../common/utils/uz-dialect.util';
+import { fixWeekdays } from '../../common/utils/weekday-fix.util';
 import { noActionAnswer } from './actions/negation';
 import { parseOfficeReport } from './actions/office-report-rules';
 import { isRemindersAsk } from './actions/quick-asks';
@@ -589,7 +590,8 @@ export class AiAssistantService {
       // Ichki kodlar («pending_intake») xodimga ko'rinmasin.
       const placed = takeSentinel(
         dropPhantomChartLines(
-          percentComma(humanizeCodes(split.answer), locale),
+          // «28-dekabr (yakshanba)» — hafta kunini model taxmin qiladi.
+          fixWeekdays(percentComma(humanizeCodes(split.answer), locale)),
           charts.length > 0 || !!ui,
         ),
       );

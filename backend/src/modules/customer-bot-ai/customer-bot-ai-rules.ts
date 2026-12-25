@@ -14,6 +14,7 @@
  */
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
 import { plainUzbek } from '../../common/utils/uz-dialect.util';
+import { fixWeekdays } from '../../common/utils/weekday-fix.util';
 import { withoutPhotoNote } from './customer-photo-rules';
 import { withoutDots } from '../../common/utils/without-dots.util';
 import {
@@ -2069,9 +2070,11 @@ export function judgeCustomerAnswer(
   });
   return {
     reply: {
-      answer: priced.options
-        ? `${withoutPriceList(answer)}\n\n${inScript(priced.options, replyLang ?? undefined)}`
-        : answer,
+      answer: fixWeekdays(
+        priced.options
+          ? `${withoutPriceList(answer)}\n\n${inScript(priced.options, replyLang ?? undefined)}`
+          : answer,
+      ),
       // Narx aytildi — keyingi qadam buyurtma: «Buyurtma berish» tugmasi va
       // murojaat (`leadNeedOf`). Ochiq so'rovi bor mijozda o'zgarmaydi.
       intent:
