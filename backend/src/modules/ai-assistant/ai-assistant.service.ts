@@ -500,20 +500,39 @@ export class AiAssistantService {
       // eski reja yo'li zaxira; kalit/kvota xatosida zaxira ham yiqiladi,
       // shuning uchun to'g'ridan-to'g'ri xatoga.
       let outcome: AnswerOutcome | null = null;
+      // Model yiqildi, lekin «mashinam buzildi» idoraga baribir yetsin:
+      // karta modelsiz tayyor, maslahat esa keyin ham so'raladi (2026-12-25).
+      const cardOnly = (err: unknown): Promise<AnswerOutcome> => {
+        if (
+          !officeCard ||
+          signal?.aborted ||
+          err instanceof ToolLoopAbortedError
+        ) {
+          throw err;
+        }
+        ctx.answerStream?.onReset();
+        return this.answerWithPlan(
+          { ...ctx, explicit: { proposals: [officeCard], rejected: [] } },
+          true,
+        );
+      };
       if (!wantsAction && !explicit) {
         try {
           outcome = await this.answerWithTools(ctx);
         } catch (err) {
           const reason = llmFailureReason(err);
-          if (reason === 'auth' || reason === 'quota') throw err;
           if (err instanceof ToolLoopAbortedError) throw err;
-          this.logger.warn(
-            `Tool rejimi yiqildi — reja yo'liga: ${err instanceof Error ? err.message : err}`,
-          );
+          if (reason === 'auth' || reason === 'quota') {
+            outcome = await cardOnly(err);
+          } else {
+            this.logger.warn(
+              `Tool rejimi yiqildi — reja yo'liga: ${err instanceof Error ? err.message : err}`,
+            );
+          }
           ctx.answerStream?.onReset();
         }
       }
-      outcome ??= await this.answerWithPlan(ctx, wantsAction);
+      outcome ??= await this.answerWithPlan(ctx, wantsAction).catch(cardOnly);
       // To'xtatilgan javob SAVOL sanalmaydi (xodim javob olmadi) — sarf esa
       // pastdagi `recordSide` bilan oylik hisobga yoziladi.
       if (signal?.aborted) throw new ToolLoopAbortedError();

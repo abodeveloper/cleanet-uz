@@ -1,6 +1,7 @@
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { AiAssistantService } from './ai-assistant.service';
+import { emptyBalanceError } from './llm/llm-errors';
 import type { AssistantToolResult } from './tools/assistant-tool.types';
 
 /**
@@ -19,7 +20,7 @@ const RESULT = {
 
 type Event = [string, unknown];
 
-function setup(answer: string) {
+function setup(answer: string, opts: { fail?: Error; card?: unknown } = {}) {
   const step = jest.fn(
     (
       replies: unknown,
@@ -49,7 +50,11 @@ function setup(answer: string) {
     } as never,
     {} as never,
     {} as never,
-    { openToolSession: () => ({ step }) } as never,
+    {
+      openToolSession: () => ({
+        step: opts.fail ? () => Promise.reject(opts.fail) : step,
+      }),
+    } as never,
     {
       select: () => Promise.resolve({ sections: [], mode: 'lexical' }),
     } as never,
@@ -61,7 +66,7 @@ function setup(answer: string) {
     } as never,
     {
       proposeExplicit: () => Promise.resolve(null),
-      officeCard: () => Promise.resolve(null),
+      officeCard: () => Promise.resolve(opts.card ?? null),
     } as never,
     {
       executeEach: () => Promise.resolve([RESULT]),
@@ -134,5 +139,34 @@ describe('javob oqimi: vizual blok', () => {
   it('mobil (richUi yo‘q) — `ui` hodisasi ham yo‘q', async () => {
     const { events } = await ask(ANSWER, false);
     expect(events.some(([k]) => k === 'ui')).toBe(false);
+  });
+});
+
+describe('model yiqilganda idoraga xabar', () => {
+  const card = {
+    type: 'tell_office',
+    token: 't',
+    params: { names: ['Rahbar'], text: 'mashinam buzildi' },
+  };
+  const say = (withCard: boolean) => {
+    const service = setup('', {
+      fail: emptyBalanceError(),
+      card: withCard ? card : undefined,
+    });
+    // O'z kaliti bo'lmasa xato o'zgarmaydi.
+    Object.assign((service as unknown as { usage: object }).usage, {
+      ownKeyError: (e: unknown) => e,
+    });
+    return service.ask({ message: 'mashinam buzildi' }, user);
+  };
+
+  it('karta baribir chiqadi', async () => {
+    const r = (await say(true)) as { actions?: unknown[]; answer: string };
+    expect(r.actions).toEqual([card]);
+    expect(r.answer).toContain('Kartani tekshiring');
+  });
+
+  it('karta bo‘lmasa — xato o‘zgarmay qaytadi', async () => {
+    await expect(say(false)).rejects.toMatchObject({ code: 'balance' });
   });
 });

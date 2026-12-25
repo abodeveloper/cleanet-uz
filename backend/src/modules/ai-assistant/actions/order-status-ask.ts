@@ -31,6 +31,30 @@ export function parseOrderStatusAsk(message: string): string | null {
   return rest ? null : ref;
 }
 
+/** «Mijoz so'rayapti, ismi Jasur, gilami qachon tayyor» — ismdan boshqa so'zlar. */
+const NOT_NAME_WORD =
+  /^(mijoz\S*|sorayapti|soradi|ismi|degan|buyurtma\S*|zakaz\S*|gilam\S*|holat\S*|qay|qaysi|ahvol\S*|bosqich\S*|qayer\S*|qaerda|qani|qanday|nima|boldi|bolyapti|boladi|tayyor\S*|qachon|hozir|ayt\S*|korsat\S*|ber|menga|haqida)$/;
+
+/**
+ * «Sardor To'rayevning buyurtmasi qayerda» — ism qismi. «Buyurtma/gilam» so'zi
+ * SHART: «Bekzod qayerda» xodim haqida ham bo'lishi mumkin.
+ */
+export function parseNamedStatusAsk(message: string): string | null {
+  const said = foldText(message);
+  if (
+    /\d/.test(said) ||
+    !ASKED.test(said) ||
+    !/(?<![a-z])(buyurtma|zakaz|gilam)/.test(said)
+  ) {
+    return null;
+  }
+  const name = message
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}‘'`’ʻ]+$/gu, ''))
+    .filter((w) => w && !NOT_NAME_WORD.test(foldText(w)));
+  return name.length > 0 && name.length <= 3 ? name.join(' ') : null;
+}
+
 /** Hamma holat — yangi kod qo'shilsa shu yer kompilyatsiyada yiqiladi. */
 const VERDICT: Record<OrderLifecycleStatus, string> = {
   [OrderLifecycleStatus.PENDING]: 'olib kelish kutilmoqda',

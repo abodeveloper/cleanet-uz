@@ -113,3 +113,6 @@ Owner asked to widen the assistant for every role overnight. What real questions
   they work after the daily limit or when the provider is down. Any wider question («nega kechikyapti») stays with the model;
   so does on-site washing (other stages). Money is shown to office roles only.
 - `findAssistantSummary` subtracts `waivedAmount`: the AI used to call a forgiven sum a debt.
+- «Sardorning buyurtmasi qayerda» works the same way for office roles when the name matches ONE customer (open orders, up to
+  three; else the last one). A staff-like «Bekzod qayerda» (no order word) or two namesakes go to the model.
+- «Mashinam buzildi», «shampun tugadi»: when the model fails, the «Idoraga xabar» card is still shown (`cardOnly`).
