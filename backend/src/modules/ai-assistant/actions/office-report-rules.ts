@@ -37,7 +37,7 @@ const TOPICS: Array<[RegExp, Exclude<OfficeTopic, 'message'>]> = [
     'customer_absent',
   ],
   [
-    /kasal(man|landim| bolib)|betob|(ishga|bugun|ertaga)\s+(\S+\s+){0,3}(kela?\s?olma|kelolma|chiqa?\s?olma|chiqolma|borolma)|заболел|не (смогу|выйду)|болею/,
+    /kasal(man|landim| bolib)|betob|(?<![a-z])(mazam|tobim) yoq|(ishga|bugun|ertaga)\s+(\S+\s+){0,3}(kela?\s?olma|kelolma|chiqa?\s?olma|chiqolma|borolma)|заболел|не (смогу|выйду)|болею/,
     'absence',
   ],
   [/kech(ik)?(aman|yapman|ib qol)|probka\S*|опаздыва|в пробке/, 'late'],

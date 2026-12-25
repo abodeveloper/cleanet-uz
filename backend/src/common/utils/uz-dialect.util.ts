@@ -102,6 +102,12 @@ const RULES: Rule[] = [
       return /a$/i.test(base) ? `${base}ng` : `${base}ing`;
     },
   ),
+  // Toshkent ko'pligi: «kelasila», «berasilami», «berila», «qivorila»
+  rule('(\\p{L}{2,}a)sila(mi)?', (_m, s, q) => `${s}sizlar${q ?? ''}`),
+  rule('(kel|ket|ber|qil|ol|bor|ayt)ila', (_m, s) => `${s}inglar`),
+  rule('(qi|qil|yoz|ber|ayt|och)vorila', (_m, s) => `${stem(s)}inglar`),
+  // «nima qivoray» — nima qilay
+  rule('(qi|qil|yoz|ber|ayt|och)voray', (_m, s) => `${stem(s)}ay`),
   // «ketvordi», «ketuvdi» — ketdi
   rule(
     '(ket|kel|ber|qi|qil|yoz|tasha|tashla|ayt|och|ol)(?:vor|uv)di',

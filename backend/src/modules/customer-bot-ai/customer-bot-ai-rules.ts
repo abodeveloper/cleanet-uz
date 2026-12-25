@@ -1424,6 +1424,7 @@ export function judgeOrderPrefill(
   if (!ig && (!facts.customer || facts.customer.hasOpenRequest)) return null;
   // Bor buyurtmasiga kelish vaqtini aytyapti — yangi buyurtma emas.
   if (movesOpenVisit(question, customerText, facts)) return null;
+  if (asksDelivery(question, facts)) return null;
   const offersWorkshop = facts.services.some((s) => s.workshop);
   const offersOnSite = facts.services.some((s) => s.onSite);
   let mode: AiOrderPrefill['mode'] =
@@ -2076,7 +2077,8 @@ export function judgeCustomerAnswer(
         // «Operatorga xabar berdim» deyilgan-u, xabarni hech kim yubormaydi:
         // ochiq so'rov yo'q bo'lsa — murojaat va «Operator kerak» belgisi.
         (PASSED_ON_RE.test(answer) ||
-          movesOpenVisit(question, customerText, facts)) &&
+          movesOpenVisit(question, customerText, facts) ||
+          asksDelivery(question, facts)) &&
         facts.channel !== 'instagram' &&
         !facts.customer?.hasOpenRequest
           ? 'operator'
@@ -2515,6 +2517,26 @@ export function movesOpenVisit(
   );
 }
 
+/**
+ * «Gilamni opkeb bering», «qachon olib kelasiz» — ochiq buyurtmasi bor mijoz
+ * O'Z buyumini kutyapti. Model buni «olib ketamiz» deb o'qib, yangi buyurtma
+ * so'rardi (sheva sinovi, 2026-12-25).
+ */
+export function asksDelivery(
+  question: string,
+  facts?: Pick<CustomerBotAiFacts, 'customer'>,
+): boolean {
+  const said = plainUzbek(question);
+  return (
+    !!facts?.customer?.openOrders?.length &&
+    /olib\s+kel(?:ib\s+ber|a|ing)|олиб\s+кел|привез(?:ите|[её]те)|когда\s+(?:привез|достав)/iu.test(
+      said,
+    ) &&
+    !NEW_ORDER_RE.test(said) &&
+    !customerSizes(said).length
+  );
+}
+
 export function dialogNote(
   question: string,
   history: Array<{ role: string; text: string }>,
@@ -2524,6 +2546,19 @@ export function dialogNote(
     .filter((h) => h.role === 'user')
     .map((h) => withoutPhotoNote(h.text));
   const notes: string[] = [];
+  // Model shevani odatda tushunadi, lekin «opkeb bering» (olib KELIB bering)
+  // ni «olib ketamiz» deb o'qigan (sheva sinovi, 2026-12-25).
+  const plain = plainUzbek(question);
+  if (plain !== question) {
+    notes.push(
+      `mijoz shevada yozgan, adabiy shakli: «${plain.slice(0, 300)}» — shuni tushunib, oddiy adabiy tilda javob bering, shevasini izohlamang`,
+    );
+  }
+  if (asksDelivery(question, facts)) {
+    notes.push(
+      "mijoz BOR buyurtmasidagi buyumini OLIB KELIB BERISHNI (yetkazishni) so'rayapti, yangi buyurtma EMAS: intent 'operator'; o'sha buyurtmaning holati va vaqtini ayting (o'tgan bo'lsa — uzr), yetkazish vaqtini operator kelishib oladi deng; «olib ketamiz» va «Buyurtma berish» demang",
+    );
+  }
   const sizes = customerSizes(before.join('\n'));
   if (sizes.length && !customerSizes(question).length) {
     notes.push(

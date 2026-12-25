@@ -18,11 +18,16 @@ describe('sheva → adabiy shakl', () => {
       'Kamola yuz ming berib ketuvdi, yozvoring',
       'Kamola yuz ming berib ketdi, yozing',
     ],
-    ['klient uyida yogakan', "mijoz uyida yo'q ekan"],
+    ['klient uyida yogakan nima qivoray', "mijoz uyida yo'q ekan nima qilay"],
     ['telponini tashavoring', 'telefonini tashlang'],
     ['nechta zakaz kechikvotti', 'nechta zakaz kechikyapti'],
     ['ertan galib alib gating', 'ertaga kelib olib keting'],
     ['opketinglar', 'olib ketinglar'],
+    [
+      'oka gilamni opkeb berila endi, qachon opkelasila',
+      'oka gilamni olib kelib beringlar endi, qachon olib kelasizlar',
+    ],
+    ['yuvib berasilami', 'yuvib berasizlarmi'],
     ['gilamni opkeb bering', 'gilamni olib kelib bering'],
     ['Ertan opketish kere', 'Ertaga olib ketish kerak'],
     [
@@ -40,6 +45,8 @@ describe('sheva → adabiy shakl', () => {
     'opam keldi, oper paytida',
     'Umidovga ayt',
     'obuna muddati tugadi',
+    'oila a’zolari bilan',
+    'vasila opa keldi',
     'Завтра приезжайте',
   ])('adabiy va boshqa so‘zga tegilmaydi: %s', (said) =>
     expect(plainUzbek(said)).toBe(said),
