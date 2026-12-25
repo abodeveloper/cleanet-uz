@@ -203,3 +203,6 @@ web sets it — no mobile screen yet). Rebuilt by AREAS on 2026-12-23 (owner app
 - A list cut with LIMIT must carry its full count: `problemOrders` returned 10 rows and the model said «10 ta» about 12.
 - `pending_orders` gives the unpaid sum of open orders to roles that see debts; it is NOT debt (`debtBalance` is closed orders only).
 - `customer_history` lists the last payments (date, sum, method; rejected, refunded and unconfirmed ones are marked): «Kamola qachon qancha to'lagan» had no date before (2026-12-25).
+- «Bugun men nechta ochdim»: `orders_search` names who opened each order and marks the asker; `my_recent_actions` knows only what was
+  opened through AI cards (it said 3 of 4). `pending_orders` gives the overdue count by the list's own deadline rule, apart from
+  «opened more than 7 days ago», which the model used to call late.

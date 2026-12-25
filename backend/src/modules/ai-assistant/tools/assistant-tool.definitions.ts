@@ -524,6 +524,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       'Buyurtmalarni FILTR bilan qidirish — «Buyurtmalar» ro‘yxatining o‘zi: jami soni va ro‘yxat (raqam, mijoz, holat, summa, ' +
       'qoldiq, muddat). params: orderStage (open | closed | all), orderStatus, orderType, urgentOnly, deadline (overdue | today), ' +
       'customerSearch (mijoz ismi/telefoni yoki buyurtma raqami), period yoki dateFrom/dateTo (YARATILGAN sana), limit. ' +
+      'Kim nechta ochgani ham shu yerda: «bugun men nechta buyurtma ochdim», «kim ochgan» (period: today, orderStage: all, limit katta). ' +
       '«Bugun ochilgan buyurtmalar», «Sardorning ochiq buyurtmalari», «yuvishdagi buyurtmalar», «kecha yopilganlar» savollariga.',
     allowedRoles: [
       UserRole.COMPANY_ADMIN,
@@ -819,7 +820,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Savol bergan xodim AI kartasi orqali oxirgi 24 soatda TASDIQLAB BAJARGAN amallar (buyurtma ochish, bekor qilish, chiqim, ' +
       'to‘lov, murojaat natijasi) va korxonada eng OXIRGI OCHILGAN buyurtmalar: raqami, mijoz, holati, qachon. «Buyurtma ' +
-      'yaratildimi», «hozir ochgan buyurtmam qani», «saqlandimi», «oxirgi buyurtma raqami» savollariga.',
+      'yaratildimi», «hozir ochgan buyurtmam qani», «saqlandimi», «oxirgi buyurtma raqami» savollariga. ' +
+      'NECHTA buyurtma ochgani uchun EMAS (ekranda ochilganlari kirmaydi) — orders_search.',
     allowedRoles: [
       UserRole.COMPANY_ADMIN,
       UserRole.MANAGER,

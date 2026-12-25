@@ -374,8 +374,19 @@ export class AssistantExploreToolsService {
       isUrgent: boolean;
       orderType: OrderType | null;
       createdAt: Date;
+      operatorId?: string | null;
+      operator?: { fullName?: string } | null;
       customer?: { fullName?: string } | null;
     }>;
+    // «Bugun kim nechta buyurtma ochdi», «men nechta ochdim» — savol berganning
+    // o'zi belgilanadi: model o'z ismini ro'yxatdan qidirib adashmasin.
+    const opener = (o: (typeof rows)[number]) => {
+      const name = clean(o.operator?.fullName, 30);
+      if (!name) return null;
+      return o.operatorId === user.userId
+        ? `${name} (savol bergan xodim)`
+        : name;
+    };
     const total =
       (result as { meta?: { total?: number }; total?: number }).meta?.total ??
       (result as { total?: number }).total ??
@@ -401,13 +412,23 @@ export class AssistantExploreToolsService {
         o.orderType === OrderType.EXPRESS ? 'tezkor' : null,
         o.promisedAt ? `muddat ${shortStamp(o.promisedAt)}` : null,
         `ochilgan ${shortStamp(o.createdAt)}`,
+        opener(o) ? `ochgan: ${opener(o)}` : null,
       ]
         .filter(Boolean)
         .join(' · ');
     });
+    const byOpener = new Map<string, number>();
+    for (const o of rows) {
+      const who = opener(o) ?? 'xodimsiz (bot yoki eski yozuv)';
+      byOpener.set(who, (byOpener.get(who) ?? 0) + 1);
+    }
     return {
       summary: [
         head,
+        // Ro'yxat to'liq bo'lsagina: kesilgan ro'yxatdan son chiqarilmaydi.
+        total === rows.length
+          ? `Kim ochgan: ${[...byOpener].map(([w, n]) => `${w} — ${n} ta`).join(', ')}`
+          : '',
         ...lines,
         total > rows.length
           ? `(yana ${total - rows.length} ta — ro‘yxatda ko‘rsatilmadi)`
