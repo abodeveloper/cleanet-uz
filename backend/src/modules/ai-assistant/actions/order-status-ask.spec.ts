@@ -4,6 +4,7 @@ import {
 } from '../../../common/enums';
 import {
   orderStatusText,
+  parseNamedStatusAsk,
   parseOrderStatusAsk,
   type OrderStatusFacts,
 } from './order-status-ask';
@@ -98,4 +99,20 @@ describe('orderStatusText', () => {
       ),
     ).toBeNull();
   });
+});
+
+describe('parseNamedStatusAsk', () => {
+  it.each([
+    ['Sardor To‘rayevning buyurtmasi qayerda', 'Sardor To‘rayevning'],
+    ['mijoz so‘rayapti gilami qachon tayyor bo‘ladi ismi Jasur', 'Jasur'],
+    ['Dilnoza Karimovaning buyurtmasi holati?', 'Dilnoza Karimovaning'],
+  ])('%s', (said, name) => expect(parseNamedStatusAsk(said)).toBe(name));
+
+  it.each([
+    'Bekzod qayerda',
+    'buyurtmalar holati qanday',
+    'qaysi buyurtma tayyor',
+    'Kamola nega buyurtmasini bekor qildi',
+    'omborda nechta gilam bor',
+  ])('modelga: %s', (said) => expect(parseNamedStatusAsk(said)).toBeNull());
 });

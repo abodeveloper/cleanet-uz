@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { UserRole } from '../../../common/enums';
+import { OrderLifecycleStatus, UserRole } from '../../../common/enums';
 import { toCyrillic } from '../../../common/utils/uz-cyrillic.util';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import {
@@ -30,7 +30,11 @@ import {
   type FoundCustomer,
 } from './assistant-customer-finder.service';
 import { nameTokens, type NameToken } from './order-action-rules';
-import { orderStatusText, parseOrderStatusAsk } from './order-status-ask';
+import {
+  orderStatusText,
+  parseNamedStatusAsk,
+  parseOrderStatusAsk,
+} from './order-status-ask';
 import { parseAddressAsk, parsePhoneAsk, type PhoneAsk } from './phone-ask';
 
 /** Mijozlar ro'yxatini (`GET customers`) ko'radigan rollar — xuddi shu. */
@@ -41,6 +45,11 @@ const SEES_PHONES: readonly UserRole[] = [
   UserRole.CASHIER,
 ];
 const MAX = 5;
+const CLOSED: readonly OrderLifecycleStatus[] = [
+  OrderLifecycleStatus.COMPLETED,
+  OrderLifecycleStatus.CANCELLED,
+  OrderLifecycleStatus.LOST,
+];
 
 type ContactAnswer = { text: string; links: AssistantNavLink[] };
 
@@ -94,8 +103,11 @@ export class AssistantContactService {
     if (!user.companyId) return null;
     const status = parseOrderStatusAsk(message);
     // Ruscha va inglizcha savolga model o'sha tilda javob beradi.
-    if (status && locale.startsWith('uz')) {
-      const found = await this.statusAnswer(status, user);
+    const named = status ? null : parseNamedStatusAsk(message);
+    if ((status || named) && locale.startsWith('uz')) {
+      const found = status
+        ? await this.statusAnswer(status, user)
+        : await this.namedStatus(named!, user);
       return found && locale === 'uz-cyrl'
         ? { ...found, text: toCyrillic(found.text) }
         : found;
@@ -134,6 +146,46 @@ export class AssistantContactService {
       links: customers
         .slice(0, 3)
         .map((c) => customerNavLink(c.id, c.fullName)),
+    };
+  }
+
+  /** Mijoz ismi bilan: ochiq buyurtmalari, bo'lmasa oxirgisi. Ikkilansa — modelga. */
+  private async namedStatus(
+    name: string,
+    user: AuthUser,
+  ): Promise<ContactAnswer | null> {
+    if (!SEES_PHONES.includes(user.role)) return null;
+    const companyId = user.companyId!;
+    const tokens = nameTokens(name);
+    const found = await this.finder.byName(tokens, companyId);
+    if (found.length !== 1) return null;
+    const all = await this.orders.find({
+      where: { companyId, customerId: found[0].id },
+      select: ['id', 'orderNumber', 'status'],
+      order: { orderNumber: 'DESC' },
+      take: 20,
+    });
+    const open = all.filter((o) => !CLOSED.includes(o.status));
+    const shown = open.length ? open.slice(0, 3) : all.slice(0, 1);
+    if (!shown.length) return null;
+    const parts: ContactAnswer[] = [];
+    for (const o of shown) {
+      const one = await this.statusAnswer(String(o.orderNumber), user);
+      // Bittasini ham aytib bo'lmasa (joyida yuvish) — to'liq javob modelda.
+      if (!one) return null;
+      parts.push(one);
+    }
+    const more = open.length - shown.length;
+    return {
+      text: [
+        ...parts.map((p) => p.text),
+        ...(more > 0 ? [`Yana ${more} ta ochiq buyurtmasi bor.`] : []),
+      ].join('\n\n'),
+      links: [
+        ...new Map(
+          parts.flatMap((p) => p.links).map((l) => [l.href, l]),
+        ).values(),
+      ].slice(0, 4),
     };
   }
 
