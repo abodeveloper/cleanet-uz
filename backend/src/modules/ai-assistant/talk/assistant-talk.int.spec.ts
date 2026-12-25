@@ -116,7 +116,12 @@ beforeAll(async () => {
     { emit: (_e: string, x: unknown) => emitted.push(x) } as never,
     {
       of: () =>
-        Promise.resolve({ name: 'Xodim', role: 'operator', company: '' }),
+        Promise.resolve({
+          name: 'Xodim',
+          role: 'operator',
+          company: '',
+          memories: [],
+        }),
     } as never,
   );
 }, 60_000);

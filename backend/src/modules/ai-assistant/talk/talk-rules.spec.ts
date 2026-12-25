@@ -86,6 +86,7 @@ describe('ovozli suhbat qoidalari', () => {
       name: 'Abbos Ibragimov',
       role: 'korxona rahbari',
       company: 'Chisto',
+      memories: [],
     });
     // «Ismimni bilmaydi», «xavfsizlik uchun ko'rsatmaydi» (egasi, 2026-12-25).
     expect(text).toContain('Abbos Ibragimov');

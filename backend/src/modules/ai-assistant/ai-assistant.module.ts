@@ -96,6 +96,8 @@ import { AssistantWatchService } from './actions/assistant-watch.service';
 import { AssistantAlertsService } from './actions/assistant-alerts.service';
 import { AssistantReminderService } from './actions/assistant-reminder.service';
 import { AssistantReminder } from '../../entities/assistant-reminder.entity';
+import { AssistantMemory } from '../../entities/assistant-memory.entity';
+import { AssistantMemoryService } from './memory/assistant-memory.service';
 import { AssistantMetricWatch } from '../../entities/assistant-metric-watch.entity';
 import { AssistantMetricWatchService } from './actions/assistant-metric-watch.service';
 import { AssistantThread } from '../../entities/assistant-thread.entity';
@@ -152,6 +154,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
       Order,
       AssistantWatch,
       AssistantReminder,
+      AssistantMemory,
       AssistantMetricWatch,
       AssistantThread,
       AssistantActionUse,
@@ -213,6 +216,7 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
     AssistantWatchService,
     AssistantAlertsService,
     AssistantReminderService,
+    AssistantMemoryService,
     AssistantReportService,
     AssistantMetricWatchService,
     AssistantThreadsService,

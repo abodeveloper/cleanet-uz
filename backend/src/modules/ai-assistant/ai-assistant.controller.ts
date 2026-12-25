@@ -1,3 +1,4 @@
+import { AssistantMemoryService } from './memory/assistant-memory.service';
 import {
   ALERT_KINDS,
   AssistantAlertsService,
@@ -41,6 +42,7 @@ import {
   AskAssistantDto,
   AssistantFeedbackDto,
   ConfirmAssistantActionDto,
+  SaveMemoryDto,
   SaveReminderDto,
   SnoozeReminderDto,
   SpeakAssistantDto,
@@ -67,6 +69,7 @@ export class AiAssistantController {
     private readonly usage: AiUsageService,
     private readonly logService: AiAssistantLogService,
     private readonly alerts: AssistantAlertsService,
+    private readonly memory: AssistantMemoryService,
   ) {}
 
   @Post('ask')
@@ -279,6 +282,34 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'AI savollar jurnali (super admin)' })
   logs(@Query() query: AiAssistantLogsQueryDto) {
     return this.assistant.findLogs(query);
+  }
+
+  /** Xodim «eslab qol» deganlari — faqat o'ziniki. */
+  @Get('memories')
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'AI men haqimda nimani eslab turadi' })
+  listMemories(@CurrentUser() user: AuthUser) {
+    return this.memory.list(user);
+  }
+
+  @Post('memories')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Xotiraga gap qo‘shish' })
+  async addMemory(@Body() dto: SaveMemoryDto, @CurrentUser() user: AuthUser) {
+    await this.memory.add(dto.text, user);
+    return { ok: true };
+  }
+
+  @Delete('memories/:id')
+  @Roles(...ASSISTANT_ROLES)
+  @ApiOperation({ summary: 'Xotiradan o‘chirish' })
+  async removeMemory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.memory.remove(id, user);
+    return { ok: true };
   }
 
   /** Xodimning AI orqali qo'ygan ochiq eslatma va kuzatuvlari. */

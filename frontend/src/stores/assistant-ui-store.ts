@@ -89,8 +89,8 @@ type AssistantUiState = {
   activeId: string | null;
   openChat: (draft?: string) => void;
   /** Suhbatlar ustunining tabi: suhbatlar yoki eslatma va kuzatuvlar. */
-  sideTab: 'chats' | 'alerts';
-  setSideTab: (tab: 'chats' | 'alerts') => void;
+  sideTab: 'chats' | 'alerts' | 'memory';
+  setSideTab: (tab: 'chats' | 'alerts' | 'memory') => void;
   /** Bildirishnomadan: AI paneli «Eslatmalar» tabida ochiladi. */
   openAlerts: () => void;
   alertsTick: number;

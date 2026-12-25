@@ -32,7 +32,13 @@ export function rememberedTurns<T extends { role: Role }, R>(
   return kept.map((t, i) => cut(t, turnChars(t.role, kept.length - 1 - i)));
 }
 
-export type AssistantPerson = { name: string; role: string; company: string };
+export type AssistantPerson = {
+  name: string;
+  role: string;
+  company: string;
+  /** «Eslab qol» deganlari (`memory/`). */
+  memories: string[];
+};
 
 /** Prompt «Kontekst» i: kim bilan gaplashilyapti. */
 export function personLines(p: AssistantPerson): string {
@@ -51,4 +57,7 @@ export const PERSON_RULE = `18) Xodimning ismi «Kontekst»da turadi. Ismi bilan
     qo‘shmang. Suhbatda boshqa ism yoki murojaat so‘ragan bo‘lsa — o‘shani ishlating.
     Suhbat tarixida AYTILGAN narsani (ism, telefon, manzil, buyurtma, davr) qayta so‘ramang — o‘shandan oling.
     Bilmaganingizga «xavfsizlik uchun ko‘rsatilmaydi» kabi sabab to‘qimang. Ismini, rolini va korxonasini HAR suhbatda
-    bilasiz (tizimdan). Lekin boshqa suhbatda gaplashilganini eslab qolmaysiz: «keyingi safar eslayman» deb va’da bermang.`;
+    bilasiz (tizimdan). «Doimiy istaklari va faktlari»ni ham.
+    Boshqa suhbatda gaplashilgan QOLGAN narsalarni bilmaysiz: «keyingi safar eslayman» deb va’da bermang. Xodim doimiy istak
+    yoki fakt aytsa («menga qisqa yoz») — «Eslab qol: …» deb yozsa, hamma suhbatda bilishingizni ayting.
+    Doimiy xotiraga O‘ZINGIZ yoza yoki undan o‘chira olmaysiz: «eslab qoldim», «unutdim» DEMANG.`;

@@ -246,8 +246,23 @@ The owner asked «Men kimman?» and got only a role, then «security does not le
 - **Memory inside one chat:** the model gets the last `MODEL_TURNS` messages, not six. Older ones are short: staff
   text longer (it holds facts), our answers shorter (`rememberedTurns`). Rejected: everything in full — the
   prompt is resent on every tool step. The rule chain for commands still reads `DIALOG_TURNS`.
-- **Between chats nothing is remembered** and the prompt forbids promising it. A saved memory is a separate decision.
+- **Between chats** only the saved memory is known (next section); the prompt forbids promising anything else.
 - **A repeated order command continues the unfinished order** (`resumedOrder`): the live voice model restates the
   whole request, and each restatement used to start over and lose the address. Only for the same person
   (`samePersonSaid`) and while the card is not pressed or cancelled (`cardSettled`).
 - Staff not found by full name → people with the same first name are offered (`nearStaffText`): voice hears surnames wrong.
+
+## Lasting memory (owner, 2026-12-25)
+The owner agreed to a ChatGPT-like memory and asked that it stay cheap.
+- `assistant_memories`: the person's OWN words, up to `MEMORY_MAX` lines of `MEMORY_CHARS`. Every query filters by user and company.
+- **Saving, listing and forgetting use no model** (`parseMemoryAsk`, `AssistantMemoryService.answer`), so they work when the
+  question limit is used up. The only cost is the extra lines in each question.
+- **The model never saves by itself** (rejected: automatic extraction). It costs a call per message and stores guesses the
+  person did not ask for. The prompt also forbids it to say «eslab qoldim» or «unutdim».
+- `memoryLines` stands NEXT TO THE QUESTION, not in the system rules: there «bitta gap bilan yoz» lost to the general
+  answer format in a real-model run. It never changes permissions, numbers or safety rules.
+- «Meni … deb chaqir» is saved without «eslab qol»; there is one such line, a new one replaces it.
+- A sentence with a day («ertaga …») is offered as a reminder; passwords, codes and card numbers are refused.
+- «Hammasini unut» only shows the list: a misheard voice phrase must not wipe it.
+- Screen: tab «Xotira» next to «Suhbatlar» and «Eslatmalar» (`AssistantMemoryList`). Live talk gets the same lines when it opens.
+- The answer cache key includes the memory lines.

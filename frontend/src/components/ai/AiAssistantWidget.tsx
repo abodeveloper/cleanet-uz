@@ -979,7 +979,7 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
     return (
       <div className="flex h-full min-h-0">
         {/* Chapda suhbatlar — kompyuterda doim ko'rinadi (ChatGPT/Claude kabi). */}
-        <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-background lg:flex">
+        <aside className="hidden w-80 shrink-0 flex-col border-r border-border bg-background lg:flex">
           <div className="p-3">
             <Button
               type="button"

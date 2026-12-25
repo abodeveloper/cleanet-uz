@@ -4,6 +4,7 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { Company } from '../../entities/company.entity';
 import { User } from '../../entities/user.entity';
 import type { AssistantPerson } from './dialog-memory';
+import { AssistantMemoryService } from './memory/assistant-memory.service';
 import { ROLE_LABELS } from './tools/role-labels';
 
 const clean = (s: string | null | undefined, max: number): string =>
@@ -19,11 +20,14 @@ const clean = (s: string | null | undefined, max: number): string =>
  */
 @Injectable()
 export class AssistantPersonService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly memory: AssistantMemoryService,
+  ) {}
 
   async of(user: AuthUser): Promise<AssistantPerson> {
     const role = ROLE_LABELS[user.role] ?? user.role;
-    const [row, company] = await Promise.all([
+    const [row, company, memories] = await Promise.all([
       this.dataSource.getRepository(User).findOne({
         where: { id: user.userId || user.sub },
         select: ['id', 'fullName'],
@@ -34,11 +38,13 @@ export class AssistantPersonService {
             select: ['id', 'name'],
           })
         : null,
-    ]).catch(() => [null, null] as const);
+      this.memory.list(user),
+    ]).catch(() => [null, null, []] as const);
     return {
       name: clean(row?.fullName ?? user.fullName, 60),
       role,
       company: clean(company?.name, 60),
+      memories: memories.map((m) => clean(m.text, 200)),
     };
   }
 }

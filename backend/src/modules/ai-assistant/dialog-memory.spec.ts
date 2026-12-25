@@ -20,9 +20,16 @@ describe('suhbat xotirasi', () => {
   });
 
   it('ismi noma’lum bo‘lsa — yozilmaydi', () => {
-    expect(personLines({ name: '', role: 'operator', company: '' })).toBe('');
     expect(
-      personLines({ name: 'Abbos', role: 'rahbar', company: 'Chisto' }),
+      personLines({ name: '', role: 'operator', company: '', memories: [] }),
+    ).toBe('');
+    expect(
+      personLines({
+        name: 'Abbos',
+        role: 'rahbar',
+        company: 'Chisto',
+        memories: [],
+      }),
     ).toMatch(/Abbos[^]*Chisto/);
   });
 });
