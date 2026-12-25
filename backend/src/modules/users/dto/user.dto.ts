@@ -12,6 +12,7 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { COMPANY_ASSIGNABLE_ROLES, UserRole } from '../../../common/enums';
+import { IsNotCommonPassword } from '../../../common/decorators/is-not-common-password.decorator';
 
 export class CreateUserDto {
   @ApiProperty()
@@ -29,6 +30,7 @@ export class CreateUserDto {
   @ApiProperty()
   @IsString()
   @MinLength(6)
+  @IsNotCommonPassword()
   password: string;
 
   // Faqat korxona rollari: `super_admin` bu yerdan berilmaydi.
@@ -63,6 +65,7 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   @MinLength(6)
+  @IsNotCommonPassword()
   password?: string;
 
   @ApiPropertyOptional({ enum: COMPANY_ASSIGNABLE_ROLES })

@@ -20,6 +20,7 @@ import {
   LOGIN_PHONE_PATTERN,
   normalizeLoginPhone,
 } from '../../../common/utils/login-phone.util';
+import { IsNotCommonPassword } from '../../../common/decorators/is-not-common-password.decorator';
 
 export class CreateCompanyDto {
   @ApiProperty()
@@ -80,6 +81,7 @@ export class CreateCompanyDto {
   @IsOptional()
   @IsString()
   @MinLength(6)
+  @IsNotCommonPassword()
   adminPassword?: string;
 }
 

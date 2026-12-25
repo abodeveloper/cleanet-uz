@@ -12,6 +12,7 @@ import {
   LOGIN_PHONE_PATTERN,
   normalizeLoginPhone,
 } from '../../../common/utils/login-phone.util';
+import { IsNotCommonPassword } from '../../../common/decorators/is-not-common-password.decorator';
 
 /**
  * Korxonaga rahbar tayinlash (super admin).
@@ -44,6 +45,7 @@ export class CreateCompanyAdminDto {
   @IsString()
   @MinLength(6)
   @MaxLength(72)
+  @IsNotCommonPassword()
   password?: string;
 }
 
@@ -63,5 +65,6 @@ export class ResetCompanyAdminPasswordDto {
   @IsString()
   @MinLength(6)
   @MaxLength(72)
+  @IsNotCommonPassword()
   password?: string;
 }

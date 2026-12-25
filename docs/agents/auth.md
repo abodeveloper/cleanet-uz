@@ -188,8 +188,12 @@ setting are web-only. Pure layer shared by web and mobile:
   Rejected: locking the account for everybody, because a stranger could then keep an
   employee out on purpose. An unknown phone gets the same answer.
 - Kept in memory (one backend instance); a deploy resets it.
+- **Common passwords** (`isCommonPassword`): refused wherever a password is SET
+  (`IsNotCommonPassword` on the DTO) — ten tries are enough for `123456`. Not checked at
+  login, so nobody with an old simple password is shut out. Rejected: requiring capitals
+  and symbols, because staff type the password on a phone.
 - Guards: `auth-security.int.spec.ts` (real Postgres, run it yourself),
-  `login-attempts.spec.ts`.
+  `login-attempts.spec.ts`, `common-password.spec.ts`.
 
 ## Device sessions: a password change signs the others OUT
 

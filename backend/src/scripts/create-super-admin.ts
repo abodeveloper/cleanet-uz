@@ -21,6 +21,7 @@ import { AppDataSource } from '../data-source';
 import { Company } from '../entities/company.entity';
 import { User } from '../entities/user.entity';
 import { SubscriptionStatus, UserRole } from '../common/enums';
+import { isCommonPassword } from '../common/utils/common-password.util';
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
@@ -40,6 +41,10 @@ async function main() {
 
   if (password.length < 8) {
     console.error("✖ Parol kamida 8 belgidan iborat bo'lsin.");
+    process.exit(1);
+  }
+  if (isCommonPassword(password, phone)) {
+    console.error('✖ Bu parolni topish oson. Boshqasini tanlang.');
     process.exit(1);
   }
 
