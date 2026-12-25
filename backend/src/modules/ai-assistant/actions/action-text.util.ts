@@ -261,3 +261,21 @@ export function restoreScript(latin: string, original: string): string {
   }
   return out.join(' ');
 }
+
+/** Buyruqning o'zi: raqam, «shoshilinch qil» va xushmuomalalik so'zlari. */
+const URGENT_ORDER_WORDS =
+  /№|\d+|(?<![a-z])(ni|ning|ga|chi|nchi|buyurtma\S*|zakaz\S*|gilam\S*|shoshilinch\S*|tezkor\S*|tez|srochn\S*|sdela\S*|qil\S*|qiling\S*|belgila\S*|deb|qoy\S*|ot(?:kaz)?\S*|iltimos|bu|shu|uni|shuni|hozir|zakaz)(?![a-z])/g;
+
+/**
+ * Shoshilinchlik sababi — nizoda dalil. Ilgari sabab aytilmasa buyruqning o'zi
+ * («№ 12 ni shoshilinch qil») sabab bo'lib yozilardi: buyurtma sahifasida u
+ * hech narsa aytmaydi, sabab bordek ko'rinadi (2026-12-25).
+ */
+export function urgentReasonOf(message: string): string {
+  const rest = foldText(message)
+    .replace(URGENT_ORDER_WORDS, ' ')
+    .replace(/[^a-z]+/g, '');
+  return rest.length >= 4
+    ? message.trim().replace(/\s+/g, ' ').slice(0, 300)
+    : 'Sabab aytilmadi (AI yordamchi orqali)';
+}

@@ -119,6 +119,7 @@ import {
   foldText,
   isQuestionLike,
   matchesAny,
+  urgentReasonOf,
 } from './action-text.util';
 import {
   AssistantCustomerFinderService,
@@ -1794,7 +1795,7 @@ ${message.trim()}
         return `№ ${num} yopilgan yoki bekor qilingan`;
       }
       // Sabab — nizoda dalil; model bermasa xodimning o‘z so‘zi.
-      const reason = cleanText(d.reason, 300) || cleanText(message, 300);
+      const reason = cleanText(d.reason, 300) || urgentReasonOf(message);
       return this.sign(user, 'mark_urgent', {
         orderId: order.id,
         orderNumber: order.orderNumber,
