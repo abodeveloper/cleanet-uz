@@ -74,6 +74,7 @@ import {
   channelOfRequestSource,
 } from "@/modules/follow-ups/contact-channels";
 import { useOrderFormData } from "@/modules/orders";
+import { ExpressPriceList } from "@/components/orders/ExpressPriceList";
 import { OrderAddonsPicker } from "@/components/orders/OrderAddonsPicker";
 import {
   addonGroups,
@@ -965,6 +966,12 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                               );
                             })}
                           </div>
+                          {orderType === "express" ? (
+                            <ExpressPriceList
+                              services={formData?.services ?? []}
+                              requested={botRequest?.services?.map((s) => s.id)}
+                            />
+                          ) : null}
                         </div>
                       </>
                     )}

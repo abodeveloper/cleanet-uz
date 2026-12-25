@@ -228,6 +228,7 @@ it('shablonda qayerda yuvishni rahbar tanlaydi; ikkalasida joyida narxi alohida'
         scope: ServiceFulfillmentScope.BOTH,
         pricePerUnit: 120000,
         onSitePricePerUnit: 150000,
+        expressPricePerUnit: 160000,
       },
       {
         key: 'sofa.corner',
@@ -241,6 +242,7 @@ it('shablonda qayerda yuvishni rahbar tanlaydi; ikkalasida joyida narxi alohida'
     fulfillmentScope: 'both',
     pricePerUnit: '120000',
     onSitePricePerUnit: '150000',
+    expressPricePerUnit: '160000',
   });
   // Faqat sexda — joyida narxi saqlanmaydi.
   expect(own).toMatchObject({

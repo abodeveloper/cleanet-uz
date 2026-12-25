@@ -1354,6 +1354,12 @@ bajarish doirasi (fulfillmentScope).
   narxida turgan buyumlar yangi tur narxiga o'tadi; qo'lda yoki kelishuvda
   yozilgan narx tegilmaydi. Mijoz botidagi sotuvchi AI ham standart va
   tezkor narxni yonma-yon aytadi.
+  Qayerda ko'rinadi: xizmatlar ro'yxatida standart narx ostida («Tezkor
+  narxi kiritilmagan» — tezkor ham standart narxda). «Narxlar» oynasida va
+  shablondan qo'shishda «Bo'shlarini to'ldirish» tugmasi bo'sh kataklarni
+  standartdan necha foiz qimmat deyilsa shunday to'ldiradi: bir martalik
+  yordam, doimiy foiz sozlamasi yo'q. Yangi buyurtmada «Tezkor» tanlansa,
+  xizmatlarning tezkor va standart narxi ro'yxati chiqadi.
 - Buyurtma bandlari shu katalogdan tanlanadi.
 - kg va m² da narx = o‘lchov × birlik narxi; dona da narx = soni × narx.
 - KATALOG NARXINI O‘ZGARTIRISH ESKI BUYURTMALARGA TA’SIR QILMAYDI: birlik

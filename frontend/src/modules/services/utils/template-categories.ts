@@ -49,6 +49,7 @@ export type TemplateRow = {
   variant: string;
   price: string;
   onSitePrice: string;
+  expressPrice: string;
 };
 
 /**
@@ -70,6 +71,7 @@ export function syncRows(rows: TemplateRow[], categories: TemplateCategory[], pi
             variant: t.variantName ?? '',
             price: '',
             onSitePrice: '',
+            expressPrice: '',
           },
       );
     return fromTemplate.length ? [...fromTemplate, ...rows.filter((r) => r.own && r.category === c.key)] : [];

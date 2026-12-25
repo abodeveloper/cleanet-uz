@@ -18,7 +18,7 @@ describe('Tayyor kategoriyalar', () => {
   });
 
   const row = (id: string, variant: string, p: Partial<TemplateRow> = {}): TemplateRow => ({
-    id, key: id, category: 'c', own: false, variant, price: '', onSitePrice: '', ...p,
+    id, key: id, category: 'c', own: false, variant, price: '', onSitePrice: '', expressPrice: '', ...p,
   });
 
   it('orqaga qaytib kelinsa yozilgani qoladi; kategoriya olinsa o‘zining turi ham ketadi', () => {

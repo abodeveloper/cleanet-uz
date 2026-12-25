@@ -95,6 +95,7 @@ export interface TemplateServiceInput {
   scope: 'workshop' | 'on_site' | 'both';
   pricePerUnit: number;
   onSitePricePerUnit?: number | null;
+  expressPricePerUnit?: number | null;
   washerRate?: number;
   packagerRate?: number;
   onSiteWasherRate?: number;

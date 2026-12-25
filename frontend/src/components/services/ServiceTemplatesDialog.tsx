@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import { InfoCallout, LoadingState } from '@/components/common';
+import { ExtraPricesFields } from '@/components/services/ExtraPricesFields';
 import { PriceGridFields } from '@/components/services/PriceGridFields';
 import { ScopePicker, type Scope } from '@/components/services/ScopePicker';
 import { TemplateRatesFields } from '@/components/services/TemplateRatesFields';
@@ -25,13 +26,16 @@ import { cn } from '@/lib/utils';
 import {
   buildGrid,
   existingVariants,
+  extraPriceKeys,
   gridPairs,
   gridProblem,
   groupTemplates,
   NO_RATES,
   pricedCells,
+  ratedPairs,
   rateInput,
   rowProblem,
+  setCells,
   syncRows,
   toggleCategory,
   useCreateFromTemplates,
@@ -42,6 +46,7 @@ import {
   type TemplateRates,
   type TemplateRow,
   type TemplateServiceInput,
+  type ExtraPriceKey,
 } from '@/modules/services';
 
 /**
@@ -116,6 +121,9 @@ export function ServiceTemplatesDialog({
       chosen.flatMap(({ category: c, rows: list }) => {
         const r = rates[c.key] ?? NO_RATES;
         const grid = gridOf(c);
+        // Joyi o'zgartirilgan bo'lsa ortiqcha yozilgan narx ketmasin; bo'sh — asosiy narx.
+        const extra = (key: ExtraPriceKey, value: string | undefined) =>
+          extraPriceKeys(c.scope).includes(key) ? toNumberValue(value ?? '') || null : null;
         const single = (grid ? gridPairs(grid) : list).length === 1;
         if (grid) {
           return pricedCells(grid).map(
@@ -124,6 +132,8 @@ export function ServiceTemplatesDialog({
               sizeName: x.sizeName,
               typeName: x.typeName,
               pricePerUnit: x.pricePerUnit,
+              onSitePricePerUnit: extra('onSite', grid.cells[x.key]?.onSite),
+              expressPricePerUnit: extra('express', grid.cells[x.key]?.express),
               scope: c.scope,
               ...rateInput(r, x.key, c.scope, single),
             }),
@@ -133,8 +143,8 @@ export function ServiceTemplatesDialog({
           key: x.key,
           variantName: x.variant.trim() || null,
           pricePerUnit: toNumberValue(x.price) ?? 0,
-          // Bo'sh — sexdagi narx bilan bir xil.
-          onSitePricePerUnit: c.scope === 'both' ? toNumberValue(x.onSitePrice) || null : null,
+          onSitePricePerUnit: extra('onSite', x.onSitePrice),
+          expressPricePerUnit: extra('express', x.expressPrice),
           scope: c.scope,
           ...rateInput(r, x.id, c.scope, single),
         }));
@@ -179,6 +189,7 @@ export function ServiceTemplatesDialog({
                       variant: '',
                       price: '',
                       onSitePrice: '',
+                      expressPrice: '',
                     },
                   ])
                 }
@@ -407,6 +418,29 @@ function PriceSection({
           </Button>
         </div>
       )}
+
+      <ExtraPricesFields
+        rows={
+          grid
+            ? // Narxi yozilmagan juftlik — bunday xizmat yo'q.
+              ratedPairs(grid).map((p) => ({ ...p, ...grid.cells[p.id], id: p.id, keys: extraPriceKeys(c.scope) }))
+            : rows.map((r) => ({
+                id: r.id,
+                name: r.variant.trim(),
+                price: r.price,
+                express: r.expressPrice,
+                // Joyida narxi shu qatorlarning o'zida, asosiy narx yonida.
+                keys: extraPriceKeys(c.scope).filter((k) => k === 'express'),
+              }))
+        }
+        onChange={(key, values) =>
+          grid
+            ? onGrid(setCells(grid, key, values))
+            : Object.entries(values).forEach(([id, expressPrice]) => onPatch(id, { expressPrice }))
+        }
+        unit={unit}
+        className="px-4 py-3"
+      />
 
       <TemplateRatesFields
         scope={c.scope}
