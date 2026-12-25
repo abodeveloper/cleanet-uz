@@ -18,6 +18,8 @@ export type AskErrorKind =
   | 'network'
   /** AI xizmati band (provayder kvotasi, 429). */
   | 'busy'
+  /** AI xizmati to'xtagan (hisobda pul yo'q, kalit rad etildi) — Cleanet jamoasi tuzatadi. */
+  | 'paused'
   /** Serverdagi kutilmagan xato (5xx). */
   | 'server'
   /** Boshqa — server matni ko'rsatiladi. */
@@ -72,6 +74,12 @@ export function classifyAskError(input: {
   if (code === 'AI_OWN_KEY_FAILED') {
     return { kind: 'ownKey', retryable: false, detail };
   }
+  // Cleanet kaliti: qayta urinish foyda bermaydi, super adminga xabar ketgan.
+  if (code === 'balance' || code === 'auth' || code === 'model') {
+    return { kind: 'paused', retryable: false };
+  }
+  // Provayder chegarasi 503 bilan keladi — «kutilmagan xato» emas.
+  if (code === 'quota') return { kind: 'busy', retryable: true };
   if (code === 'CLIENT_TIMEOUT') return { kind: 'timeout', retryable: true };
   if (code === 'CLIENT_NETWORK' || status === 0) {
     return { kind: 'network', retryable: true };

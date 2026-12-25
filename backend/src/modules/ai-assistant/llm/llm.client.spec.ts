@@ -1,5 +1,5 @@
 import { AI_PLATFORM_KEY_FAILED_EVENT } from '../../../common/events/ai-key.event';
-import { LlmProviderError } from './llm-errors';
+import { emptyBalanceError, LlmProviderError } from './llm-errors';
 import { LlmClient } from './llm.client';
 import type { LlmConfig, LlmGenerateInput } from './llm.types';
 
@@ -39,6 +39,15 @@ describe('LlmClient — Cleanet key failure signal', () => {
       model: 'gemini-x',
       reason: 'quota',
     });
+  });
+
+  it('empty balance is told apart from a minute limit', async () => {
+    const { client, emit } = setup(emptyBalanceError());
+    await expect(client.generateText(input('platform'))).rejects.toThrow();
+    expect(emit).toHaveBeenCalledWith(
+      AI_PLATFORM_KEY_FAILED_EVENT,
+      expect.objectContaining({ reason: 'quota', balance: true }),
+    );
   });
 
   it('own key, network error or a plain error → no event', async () => {

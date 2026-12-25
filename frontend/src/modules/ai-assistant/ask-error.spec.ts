@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { classifyAskError } from './ask-error';
 
 describe('AI xatosi turi', () => {
+  it('Cleanet hisobida pul tugadi yoki kalit rad etildi — to‘xtagan, qayta urinish yo‘q', () => {
+    for (const code of ['balance', 'auth', 'model']) {
+      expect(classifyAskError({ status: 503, code, message: 'x' })).toEqual({
+        kind: 'paused',
+        retryable: false,
+      });
+    }
+    expect(classifyAskError({ status: 503, code: 'quota' })).toMatchObject({ kind: 'busy' });
+  });
+
   it('server kodlari', () => {
     expect(classifyAskError({ status: 429, code: 'AI_LIMIT', message: 'Bugungi savollar tugadi' })).toEqual({
       kind: 'limit',

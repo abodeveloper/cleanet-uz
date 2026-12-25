@@ -4,7 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { toJsonSchema } from './json-schema';
-import { LlmProviderError } from './llm-errors';
+import { emptyBalanceError, LlmProviderError } from './llm-errors';
 import { sseData } from './sse-data';
 import type {
   LlmToolCall,
@@ -420,6 +420,9 @@ export class DeepInfraClient {
         'auth',
       );
     }
+    // 402 — hisobda pul tugagan. Ilgari «boshqa xato» sanalardi: super adminga
+    // xabar bormas, xodim inglizcha matn ko'rardi (jonli holat, 2026-12-25).
+    if (res.status === 402) throw emptyBalanceError();
     if (res.status === 429) {
       throw new LlmProviderError(
         'DeepInfra limiti tugagan yoki band. Birozdan keyin qayta urinib ko‘ring.',
@@ -436,7 +439,7 @@ export class DeepInfraClient {
       );
     }
     throw new ServiceUnavailableException(
-      `DeepInfra xato (${res.status}): ${msg}`,
+      `AI hozir javob bermadi (${res.status}). Birozdan keyin qayta urinib ko‘ring.`,
     );
   }
 
