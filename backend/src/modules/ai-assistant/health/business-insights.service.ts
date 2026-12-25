@@ -176,7 +176,10 @@ export class BusinessInsightsService {
    * manba): xodim bo'yicha jami, turi va qaysi kassadan. Qoldiq (to'lanishi
    * kerak) — boshqa tool (`payroll_balances`).
    */
-  async salaryPaid(range: { from: Date; to: Date }, label: string): Promise<InsightResult> {
+  async salaryPaid(
+    range: { from: Date; to: Date },
+    label: string,
+  ): Promise<InsightResult> {
     const c = this.company();
     const rows = await this.rows(
       `SELECT u.full_name AS worker, u.role::text AS role,
@@ -191,20 +194,24 @@ export class BusinessInsightsService {
       [c, range.from, range.to],
     );
     if (rows.length === 0) {
-      return { summary: `${label}: xodimlarga maosh berilmagan (to'lov yozuvi yo'q).` };
+      return {
+        summary: `${label}: xodimlarga maosh berilmagan (to'lov yozuvi yo'q).`,
+      };
     }
     const total = rows.reduce((s, r) => s + this.n(r.total), 0);
     const TYPE: Record<string, string> = {
       advance: 'avans',
       settlement: 'hisob-kitob',
-      reimbursement: "xarajat qoplash",
+      reimbursement: 'xarajat qoplash',
     };
     return {
       summary: [
         `${label}: ${rows.length} xodimga jami ${formatSom(total)} berildi.`,
         ...rows.map(
           (r) =>
-            `- ${this.name(r.worker)} (${(ROLE_LABELS as Record<string, string>)[r.role] ?? r.role}): ${formatSom(this.n(r.total))}, ${this.n(r.cnt)} marta (${(r.types ?? '')
+            `- ${this.name(r.worker)} (${(ROLE_LABELS as Record<string, string>)[r.role] ?? r.role}): ${formatSom(this.n(r.total))}, ${this.n(r.cnt)} marta (${(
+              r.types ?? ''
+            )
               .split(',')
               .map((t) => TYPE[t] ?? t)
               .join(', ')}), oxirgisi ${r.last_day}`,
@@ -219,7 +226,10 @@ export class BusinessInsightsService {
    * qabul qilgan to'lovlar (`isCollectedByStaff` qoidasi — yig'uvchi ≠
    * tasdiqlovchi). «Kassalar» va «Kunlik yopish» bilan bir manba.
    */
-  async cashHandovers(range: { from: Date; to: Date }, label: string): Promise<InsightResult> {
+  async cashHandovers(
+    range: { from: Date; to: Date },
+    label: string,
+  ): Promise<InsightResult> {
     const c = this.company();
     const place = (alias: string) =>
       `COALESCE(NULLIF(${alias}.name, ''), CASE ${alias}.kind::text WHEN 'cash_drawer' THEN 'Asosiy kassa' WHEN 'owner_cash' THEN 'Rahbar kassasi' WHEN 'bank' THEN 'Bank' WHEN 'click' THEN 'Click' ELSE 'Karta' END)`;
@@ -265,7 +275,7 @@ export class BusinessInsightsService {
     };
     const lines = [`${label}: pul topshirishlari.`];
     if (collected.length) {
-      lines.push('Xodim yig\'ib, kassada qabul qilingan to\'lovlar:');
+      lines.push("Xodim yig'ib, kassada qabul qilingan to'lovlar:");
       for (const r of collected) {
         lines.push(
           `- ${this.name(r.collector)} → ${this.name(r.cashier)}: ${formatSom(this.n(r.total))} (${this.n(r.cnt)} ta to'lov)`,
@@ -273,7 +283,7 @@ export class BusinessInsightsService {
       }
     }
     if (transfers.length) {
-      lines.push('Kassalar orasidagi o\'tkazmalar:');
+      lines.push("Kassalar orasidagi o'tkazmalar:");
       for (const r of transfers) {
         lines.push(
           `- ${r.at}: ${this.name(r.by_name)} ${this.name(r.from_place)} → ${this.name(r.to_place)} ${formatSom(this.n(r.amount))} — ${STATUS[r.status] ?? r.status}${r.resolver && r.status !== 'pending' ? ` (${this.name(r.resolver)})` : ''}`,
