@@ -412,6 +412,20 @@ export function saidGroups(
   return out;
 }
 
+/** Aytilgan buyumlar nomi (javob tilida, kichik harfda) va ularning xizmatlari. */
+export function saidItems(
+  services: CustomerAiService[],
+  text: string,
+  lang: 'uz' | 'ru',
+): { items: string[]; services: CustomerAiService[] } {
+  const keys = saidGroups(services, text);
+  const list = services.filter((s) => keys.has(groupKey(s)));
+  return {
+    items: [...new Set(list.map((s) => label(s, lang).item.toLowerCase()))],
+    services: list,
+  };
+}
+
 /**
  * Mijoz AYTGAN xizmat: buyum aytilgan va turi bitta yoki aytilgani aniq bitta.
  * Turi noma'lum bo'lsa — bo'sh: noto'g'ri tur kartaga tushmasin.

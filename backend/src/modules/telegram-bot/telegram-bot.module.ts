@@ -129,6 +129,8 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
     TelegramApiService,
     TelegramBotService,
     TelegramLinkService,
+    // Jim qolgan mijozga eslatma suhbatga yoziladi (`LeadNudgeService`).
+    TelegramChatService,
     // Mijoz Mini App'i bot qoidalarini qayta ishlatadi (so'rov, to'lov, baho).
     TelegramCustomerFlowService,
     CustomerBotRequestService,

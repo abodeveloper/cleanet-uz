@@ -969,6 +969,7 @@ const DECLINE_REASON_UZ: Record<string, string> = {
   went_elsewhere: 'boshqa joyga bergan',
   out_of_area: 'hududdan tashqari',
   mistake: 'xato yuborgan',
+  silent: "yozishmada javob bermay qo'ygan",
   other: 'boshqa',
 };
 

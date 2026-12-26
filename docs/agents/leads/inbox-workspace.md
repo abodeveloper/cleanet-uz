@@ -127,7 +127,8 @@ Yopilgan. The name is NOT tied to a channel («Qo'ng'iroqqa tayyor» removed). T
 category was REMOVED (column and migration `1793500000000`): it changed no action — do not
 bring it back. Owner: a reply, call or outcome takes an unowned lead
 (first wins). A final outcome comes ONLY from a human; automatic is only "order opened"
-and 3 days inactive (`autoCloseStale`, `unreachable`). If a number the AI found matches another
+and the CUSTOMER silent for 3 days (`autoCloseStale`, see «Who went silent» in
+[request-lifecycle.md](request-lifecycle.md)). If a number the AI found matches another
 customer, `customer_match_check` → «Shu odammi?».
 
 - **Assign** — `POST /order-requests/:id/assign` (`AssignRequestMenu`): an operator gives their

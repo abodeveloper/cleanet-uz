@@ -273,8 +273,17 @@ export function ClosedOutcome({ request }: { request: OrderRequest }) {
       case 'unreachable':
         return (
           <span className="flex items-center gap-1.5 font-medium">
-            <PhoneMissed className="size-4 text-muted-foreground" />
-            {t('orderRequests.closed.unreachable', { count: request.attempts })}
+            {request.declineReason === 'silent' ? (
+              <>
+                <MessageCircleOff className="size-4 text-muted-foreground" />
+                {t('orderRequests.declineReasons.silent')}
+              </>
+            ) : (
+              <>
+                <PhoneMissed className="size-4 text-muted-foreground" />
+                {t('orderRequests.closed.unreachable', { count: request.attempts })}
+              </>
+            )}
           </span>
         );
       default:

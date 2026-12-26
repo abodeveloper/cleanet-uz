@@ -70,6 +70,8 @@ export interface CustomerBotSettingsDto {
   /** Erkin matnga AI javobi (eski serverda yo'q). */
   ai?: {
     enabled: boolean;
+    /** Jim qolgan mijozga bitta eslatma (eski serverda yo'q — yoniq). */
+    nudge?: boolean;
     /** Korxonaning savol-javoblari (eski serverda yo'q). */
     faq?: Array<{ q: string; a: string }>;
     /** Korxona ochilgan yil — AI tajribani shundan aytadi (eski serverda yo'q). */
@@ -296,6 +298,7 @@ export const authApi = {
         descriptionRu: data.customerBot.descriptionRu.trim() || null,
         ai: {
           enabled: data.customerBot.aiEnabled,
+          nudge: data.customerBot.aiNudge,
           // Bo'sh qatorlar yuborilmaydi (server ham tashlaydi).
           faq: data.customerBot.aiFaq
             .map((i) => ({ q: i.q.trim(), a: i.a.trim() }))

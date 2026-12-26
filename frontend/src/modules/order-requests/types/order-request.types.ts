@@ -50,7 +50,9 @@ export const ORDER_REQUEST_DECLINE_REASONS = [
 export type OrderRequestDeclineReason =
   | (typeof ORDER_REQUEST_DECLINE_REASONS)[number]
   // Mijoz o'zi bekor qilganda (bot, Kabinet) — operator ro'yxatida yo'q.
-  | 'mistake';
+  | 'mistake'
+  // Yozishmada jim qoldi — tizim yopdi.
+  | 'silent';
 
 export type OrderRequestAttempt = {
   at: string;

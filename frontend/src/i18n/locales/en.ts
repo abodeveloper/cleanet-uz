@@ -2213,6 +2213,7 @@ export const en: TranslationSchema = {
       out_of_area: 'Out of service area',
       other: 'Other',
       mistake: 'Sent by mistake',
+      silent: 'Customer went silent',
     },
     closed: {
       converted: 'Order opened',
@@ -15814,6 +15815,8 @@ export const en: TranslationSchema = {
           title: 'AI sales assistant',
           description: 'When a customer writes a question, the AI answers from your company\'s data.',
           enabled: 'AI replies',
+          nudgeTitle: 'Reminder to a silent customer',
+          nudgeText: 'A customer who asked about a price or an order and went silent gets one AI message the next day, in daytime (bot and Instagram). If there is still no reply, the inquiry closes after 3 days.',
           aiOff: 'AI is turned off for your company — even if enabled, the bot will reply without AI.',
           openConversations: 'View AI conversations',
           openServices: 'Services',
@@ -17928,6 +17931,11 @@ export const en: TranslationSchema = {
         who: 'The operator who scheduled the call-back',
         when: 'When the time set in «Inquiries» arrives',
       },
+      order_request_owed: {
+        text: 'A customer has been waiting for your reply for a day',
+        who: 'The inquiry owner (if none, operators; if there are none, the owner and manager)',
+        when: 'The customer wrote or expected a call, but nobody replied within 1 day (and again after 3 days)',
+      },
       order_request_slow: {
         text: 'An inquiry stayed unanswered longer than set',
         who: 'Owner and manager',
@@ -18704,6 +18712,7 @@ export const en: TranslationSchema = {
     reminder_batch: { title: '{{batchTitle}}', body: 'Total: {{count}}' },
     quality_call_reminders: { title: 'Time for quality calls to {{count}} customers', body: 'Customers: {{count}}' },
     followup_reminders: { title: 'Time to follow up with {{count}} customers', body: 'Customers: {{count}}' },
+    order_request_owed: { title: '{{count}} customers are waiting for your reply', body: 'Who: {{names}} · Longest wait: {{days}} d · Reply in Inquiries' },
     order_request_slow: { title: '{{count}} inquiries unanswered for {{minutes}} min', body: 'Who: {{names}} · See Inquiries' },
     missed_call_request: { title: 'Missed call — call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
     missed_call_request_again: { title: 'Customer called again — call {{count}}, not answered', body: 'Customer: {{customer}} · Phone: {{phone}} · Call back' },

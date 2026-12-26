@@ -2213,6 +2213,7 @@ export const ru: TranslationSchema = {
       out_of_area: 'Вне зоны обслуживания',
       other: 'Другое',
       mistake: 'Отправил по ошибке',
+      silent: 'Клиент замолчал',
     },
     closed: {
       converted: 'Заказ оформлен',
@@ -15822,6 +15823,8 @@ export const ru: TranslationSchema = {
           title: 'AI-продавец',
           description: 'Когда клиент пишет боту вопрос, AI отвечает по данным вашей компании.',
           enabled: 'AI отвечает',
+          nudgeTitle: 'Напоминание замолчавшему клиенту',
+          nudgeText: 'Клиенту, который спросил цену или заказ и замолчал, AI на следующий день днём пишет одно сообщение (бот и Instagram). Если ответа нет, обращение закроется через 3 дня.',
           aiOff: 'AI в вашей компании отключён — даже если включить, бот ответит без AI.',
           openConversations: 'Открыть диалоги AI',
           openServices: 'Услуги',
@@ -17936,6 +17939,11 @@ export const ru: TranslationSchema = {
         who: 'Оператор, назначивший повторный звонок',
         when: 'Когда наступает время, указанное в «Обращения»',
       },
+      order_request_owed: {
+        text: 'Клиент уже день ждёт вашего ответа',
+        who: 'Ответственный за обращение (если его нет — операторы, если нет и их — руководитель и менеджер)',
+        when: 'Клиент написал или ждал звонка, но за 1 день (затем ещё раз через 3 дня) никто не ответил',
+      },
       order_request_slow: {
         text: 'На обращение не ответили дольше заданного времени',
         who: 'Руководитель и менеджер',
@@ -18712,6 +18720,7 @@ export const ru: TranslationSchema = {
     reminder_batch: { title: '{{batchTitle}}', body: 'Всего: {{count}}' },
     quality_call_reminders: { title: 'Пора позвонить для оценки качества: {{count}}', body: 'Клиентов: {{count}}' },
     followup_reminders: { title: 'Время повторного контакта: {{count}}', body: 'Клиентов: {{count}}' },
+    order_request_owed: { title: 'Ждут вашего ответа: {{count}}', body: 'Кто: {{names}} · Дольше всех ждёт: {{days}} дн. · Ответьте в обращениях' },
     order_request_slow: { title: '{{count}} обращ. без ответа уже {{minutes}} мин', body: 'Кто: {{names}} · Смотрите в обращениях' },
     missed_call_request: { title: 'Пропущенный звонок — перезвоните', body: 'Клиент: {{customer}} · Тел: {{phone}}' },
     missed_call_request_again: { title: 'Клиент снова звонил — {{count}}-й раз, без ответа', body: 'Клиент: {{customer}} · Тел: {{phone}} · Перезвоните' },

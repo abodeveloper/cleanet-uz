@@ -27,6 +27,7 @@ export const DECLINE_REASON_UZ: Record<OrderRequestDeclineReason, string> = {
   out_of_area: 'Hududdan tashqarida',
   other: 'Boshqa',
   mistake: 'Xato yubordi',
+  silent: 'Mijoz jim qoldi',
 };
 
 /** «12 daqiqa», «1 soat 20 daqiqa», «2 kun» — sutkadan oshsa kun bilan. */

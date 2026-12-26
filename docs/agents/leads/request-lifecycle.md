@@ -1,8 +1,8 @@
 # Lead lifecycle: outcomes, calls, missed calls
 
-Applies to: `backend/src/modules/order-requests/**`, `backend/src/entities/customer-order-request.entity.ts`, `backend/src/modules/telephony/**`, `backend/src/modules/telegram-bot/customer-bot-request.service.ts`, `backend/src/modules/follow-ups/sales-follow-up-conversion.handler.ts`, `frontend/src/components/order-requests/**`, `frontend/src/modules/order-requests/**`, `frontend/src/modules/telephony-call/**`
-Guard specs: `backend/src/modules/order-requests/operator-call-requests.int.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/order-request-href.spec.ts`, `frontend/src/modules/telephony-call/incoming-call.spec.ts`, `backend/src/modules/telegram-bot/customer-schedule-copy.spec.ts`
-Last verified: 2026-11-30
+Applies to: `backend/src/modules/meta/lead-nudge.service.ts`, `backend/src/modules/order-requests/**`, `backend/src/entities/customer-order-request.entity.ts`, `backend/src/modules/telephony/**`, `backend/src/modules/telegram-bot/customer-bot-request.service.ts`, `backend/src/modules/follow-ups/sales-follow-up-conversion.handler.ts`, `frontend/src/components/order-requests/**`, `frontend/src/modules/order-requests/**`, `frontend/src/modules/telephony-call/**`
+Guard specs: `backend/src/modules/order-requests/lead-silence.spec.ts`, `backend/src/modules/order-requests/lead-pipeline.int.spec.ts`, `backend/src/modules/meta/lead-nudge.int.spec.ts`, `backend/src/modules/order-requests/operator-call-requests.int.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/order-request-href.spec.ts`, `frontend/src/modules/telephony-call/incoming-call.spec.ts`, `backend/src/modules/telegram-bot/customer-schedule-copy.spec.ts`
+Last verified: 2026-12-26
 
 Read before changing what happens to a lead (`customer_order_requests`, page «Murojaatlar»,
 `/order-requests`, module `modules/order-requests`; until 2026-11-18 «Botdan so'rovlar»):
@@ -54,6 +54,20 @@ Customer messages carry `meta.textRu`, so they go in the customer's language.
   (`contact.user_id === from.id`) — a bot-channel limit (phone/Instagram leads follow
   [people-and-stages.md](people-and-stages.md)). One open lead per customer, guarded by an
   advisory lock (double «Yuborish» is safe).
+
+## Who went silent (owner, 2026-12-26, `lead-silence.ts`)
+- Before: any open lead untouched for 3 days closed as «mijoz javob bermadi» — even when the OPERATOR had not answered, and a
+  Telegram message did not count as activity, so a customer writing today could lose his lead.
+- **We owe the customer** (`leadOwedSql`: waits for a reply or a first call, or left his number in Instagram; `callbackOwedSql`: a
+  promised call is overdue) → the lead NEVER closes by itself. `owedReminders` tells the owner of the lead (else operators) after
+  1 day and again after 3 days, one merged message `order_request_owed`, 9:00–19:00 and only in working hours.
+- **The customer is silent** → `LeadNudgeService` sends ONE warm message the next day, 9:00–20:00, before 24 hours pass (Instagram
+  forbids automatic messages later). Ready text (`nudgeText`), no model call. Only while the AI runs the talk, the item is known, he
+  did not refuse (`refusedIn`), has no open order; once per person in 30 days. Switch: `customerBotSettings.ai.nudge`, on by default.
+- Still silent 3 days after the last message → `autoCloseStale` closes it quietly; reason code `silent` («Mijoz jim qoldi») only if
+  there was a chat, so the report shows it apart from unanswered calls.
+- Rejected: «javob bermasangiz, murojaatingiz yopiladi» — fits a help desk, cools a buyer. Rejected: a nudge while an operator runs
+  the talk — they may have agreed by phone.
 
 ## Where the lead was filled, and who sees it
 

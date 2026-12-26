@@ -33,7 +33,7 @@ call log) was removed: the percentage exists only in the funnel.
 1. Period (against the previous equal period; a plan lead — `outreach` — is not "keldi").
 2. Funnel (new / returned).
 3. Channels (sum of orders opened from those leads).
-4. Loss reasons.
+4. Loss reasons (`LOSS_REASON_SQL`: declined, cancelled and `silent` — closed after 3 days of silence in a chat).
 5. Response speed (≤ 5 / 5–30 / 30+ minutes → order percent).
 6. Operators (taken, talked, ordered, first answer, MISSED callbacks — no result within 1 hour of
    the agreed time and no human reply in the chat) · returns of new customers · winback result.

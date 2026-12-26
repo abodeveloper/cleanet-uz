@@ -200,6 +200,7 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'missed_call_request_new',
   'missed_call_request_again',
   'order_request_slow',
+  'order_request_owed',
   'express_waiting',
   // Nazorat varianti: operator/rahbar ishni O'ZI bajarmaydi — unga boshqa matn
   'express_waiting_watch',

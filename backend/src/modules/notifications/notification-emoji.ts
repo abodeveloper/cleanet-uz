@@ -111,6 +111,7 @@ const TYPE_EMOJI: Record<string, string> = {
   order_request_callback: '📞',
   missed_call_request: '📵',
   order_request_slow: '⏰',
+  order_request_owed: '⏰',
   expense_pending: '🧾',
   expense_cash_ack: '🧾',
   money_transfer_pending: '💵',

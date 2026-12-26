@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  BellRing,
   BookOpen,
   Building2,
   Check,
@@ -43,7 +44,9 @@ import { addressText } from '@/modules/customers/address-details';
 import { joinLabels } from '@/modules/text/join-text';
 import { cn } from '@/lib/utils';
 import { customerBotHref } from './customer-bot-sections';
+import { ToggleRow } from './CustomerBotFeaturesCard';
 import { SettingsLinkRow } from './SettingsLinkRow';
+import { useInstagramStatus } from '@/modules/instagram';
 
 const K = 'settings.company.customerBot.ai';
 
@@ -60,6 +63,9 @@ export function CustomerBotAiCard({
   const { t } = useTranslation();
   const aiAllowed = useAiEnabled();
   const enabled = form.watch('customerBot.aiEnabled');
+  // Eslatma Instagram'da ham ishlaydi — botda AI o'chiq bo'lsa ham boshqarilsin.
+  const { data: instagram } = useInstagramStatus(!enabled);
+  const nudges = enabled || Boolean(instagram?.aiEnabled && instagram.accounts.length);
 
   return (
     <Card>
@@ -96,6 +102,18 @@ export function CustomerBotAiCard({
       {enabled && !aiAllowed ? (
         <CardContent>
           <InfoCallout tone="warning">{t(`${K}.aiOff`)}</InfoCallout>
+        </CardContent>
+      ) : null}
+      {nudges ? (
+        <CardContent>
+          <ToggleRow
+            form={form}
+            name="customerBot.aiNudge"
+            icon={BellRing}
+            label={t(`${K}.nudgeTitle`)}
+            hint={t(`${K}.nudgeText`)}
+            bare
+          />
         </CardContent>
       ) : null}
     </Card>

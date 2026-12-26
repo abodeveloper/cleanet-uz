@@ -2211,6 +2211,7 @@ export const uzLatn = {
       out_of_area: 'Hududdan tashqarida',
       other: 'Boshqa',
       mistake: 'Xato yubordi',
+      silent: 'Mijoz jim qoldi',
     },
     closed: {
       converted: 'Buyurtma ochildi',
@@ -15882,6 +15883,8 @@ export const uzLatn = {
           title: 'AI sotuvchi',
           description: 'Mijoz botga savol yozsa, AI korxonangiz ma\'lumoti bilan javob beradi.',
           enabled: 'AI javob beradi',
+          nudgeTitle: 'Jim qolgan mijozga eslatma',
+          nudgeText: 'Narx yoki buyurtma so\'rab jim qolgan mijozga AI ertasi kuni kunduzi bitta xabar yozadi (bot va Instagram). Yana jim qolsa, murojaat 3 kundan keyin yopiladi.',
           aiOff: 'Korxonangizda AI o\'chirilgan — yoqsangiz ham bot AI\'siz javob beradi.',
           openConversations: 'AI suhbatlarni ko\'rish',
           openServices: 'Xizmatlar',
@@ -17996,6 +17999,11 @@ export const uzLatn = {
         who: 'Qayta qo\'ng\'iroqni belgilagan operator',
         when: '«Murojaatlar» da belgilangan vaqt kelganda',
       },
+      order_request_owed: {
+        text: 'Mijoz bir kundan beri javobingizni kutyapti',
+        who: 'Murojaat mas\'uli (bo\'lmasa — operatorlar, ular yo\'q bo\'lsa rahbar va menejer)',
+        when: 'Mijoz yozgan yoki qo\'ng\'iroq kutgan, lekin 1 kun (keyin yana 3 kun) ichida hech kim javob bermaganda',
+      },
       order_request_slow: {
         text: 'Murojaatga belgilangan vaqtdan ko\'p javob berilmadi',
         who: 'Rahbar va menejer',
@@ -18772,6 +18780,7 @@ export const uzLatn = {
     reminder_batch: { title: '{{batchTitle}}', body: 'Soni: {{count}} ta' },
     quality_call_reminders: { title: '{{count}} ta mijozga sifat qo\'ng\'irog\'i vaqti keldi', body: 'Mijozlar soni: {{count}} ta' },
     followup_reminders: { title: '{{count}} ta mijozga qayta aloqa vaqti keldi', body: 'Mijozlar soni: {{count}} ta' },
+    order_request_owed: { title: '{{count}} ta mijoz javobingizni kutyapti', body: 'Kimlar: {{names}} · Eng ko\'p kutgani: {{days}} kun · Murojaatlarda javob bering' },
     order_request_slow: { title: '{{count}} ta murojaatga {{minutes}} daqiqadan beri javob berilmadi', body: 'Kimlar: {{names}} · Murojaatlarda ko\'ring' },
     missed_call_request: { title: 'Javobsiz qo\'ng\'iroq — qayta qo\'ng\'iroq qiling', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
     missed_call_request_again: { title: 'Mijoz yana qo\'ng\'iroq qildi — {{count}}-marta, javob berilmadi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Qayta qo\'ng\'iroq qiling' },

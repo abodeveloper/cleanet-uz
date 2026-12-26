@@ -141,7 +141,7 @@ export function CustomerBotFeaturesCard({ form }: Props) {
   );
 }
 
-function ToggleRow({
+export function ToggleRow({
   form,
   name,
   icon: Icon,
@@ -150,7 +150,12 @@ function ToggleRow({
   bare = false,
 }: {
   form: UseFormReturn<CompanySettingsFormData>;
-  name: 'customerBot.ordering' | 'customerBot.rating' | 'customerBot.staffName' | 'customerBot.hoursEnabled';
+  name:
+    | 'customerBot.ordering'
+    | 'customerBot.rating'
+    | 'customerBot.staffName'
+    | 'customerBot.hoursEnabled'
+    | 'customerBot.aiNudge';
   icon: typeof Clock;
   label: string;
   hint: string;
