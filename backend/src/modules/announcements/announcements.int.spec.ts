@@ -57,7 +57,9 @@ beforeAll(async () => {
       return Promise.resolve(r);
     },
   } as unknown as TelegramApiService;
-  queue = new AnnouncementBroadcastService(ds, api);
+  queue = new AnnouncementBroadcastService(ds, api, {
+    has: () => Promise.resolve(true),
+  } as never);
   for (let i = 0; i < 4; i += 1) {
     await ds.getRepository(Customer).save(
       ds.getRepository(Customer).create({

@@ -81,7 +81,9 @@ export class TelegramWebhookController {
     @Headers('x-telegram-bot-api-secret-token') headerSecret?: string,
     @Query('token') queryToken?: string,
   ) {
-    const company = await this.companyRepo.findOne({ where: { id: companyId } });
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+    });
     if (!company || !companyHasCustomerBot(company)) {
       throw new NotFoundException('Korxona boti sozlanmagan');
     }
@@ -111,6 +113,7 @@ export class TelegramWebhookController {
       token: company.telegramBotToken!.trim(),
       botUsername: company.telegramBotUsername?.trim() ?? null,
       kind: 'company',
+      kabinet: await this.features.has(company.id, 'kabinet'),
     };
     void telegramBotAls.run(runtime, () => this.bot.handleUpdate(body));
     return { ok: true };

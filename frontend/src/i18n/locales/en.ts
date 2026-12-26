@@ -20751,6 +20751,7 @@ export const en: TranslationSchema = {
       defaultLabel: "New companies get this plan",
       defaultHint: "Only one plan has it — turning it on moves it from another. This plan can't be deleted.",
       defaultLocked: "To move it, turn it on for another plan.",
+      comesWith: "Comes with “{{name}}”",
       needsAll: "Needs: {{list}}",
       needsAny: "Needs: {{a}} or {{b}}",
       fixNeeds: "Turn on what the feature marked in yellow needs",

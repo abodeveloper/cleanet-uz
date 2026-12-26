@@ -1159,17 +1159,15 @@ export const CUSTOMER_COPY = {
             'Напишите чуть позже или выберите раздел в меню. Если срочно — «Контакты».',
           ),
     ].join('\n'),
-  /** Qarz xabaridagi yo'l: Kabinet bo'lsa — tugmasi shu xabar ostida. */
+  /**
+   * Qarz xabaridagi yo'l — menyu nomisiz: Kabinet bor korxonada tugmasi shu
+   * xabar ostida, yo'g'ida pastki «Hisobim». Ikkalasida ham rost gap.
+   */
   debtWhere: () =>
-    kabinetOn()
-      ? L(
-          'Qarz holati va to‘lov Kabinetda.',
-          'Состояние долга и оплата — в Кабинете.',
-        )
-      : L(
-          `Qarz holati va to‘lov — «${cbtn('ACCOUNT')}» bo‘limida.`,
-          `Состояние долга и оплата — в разделе «${cbtn('ACCOUNT')}».`,
-        ),
+    L(
+      'Qarz holatini istalgan paytda shu botda ko‘rasiz.',
+      'Состояние долга всегда можно посмотреть в этом боте.',
+    ),
   pricesCalcBtn: () => L('Narxlar va hisoblash', 'Цены и расчёт'),
   aiMyAccountBtn: () => `💳 ${L('Hisobim', 'Мой счёт')}`,
 

@@ -755,7 +755,9 @@ export class CustomerBotAiReplyService {
       socials: contact.socials.map((s) => SOCIAL_NAME[s.kind]),
       rating,
       hasPortfolio: portfolioCount > 0,
-      cabinet: !!customerAppUrl(process.env.FRONTEND_URL, companyId),
+      cabinet:
+        !!customerAppUrl(process.env.FRONTEND_URL, companyId) &&
+        (await this.flow.hasKabinet(companyId)),
       serviceAreaKm: serviceAreaKmOf(company),
       faq: settings.ai.faq,
       hours: contact.hours ? hoursText(contact.hours) : null,

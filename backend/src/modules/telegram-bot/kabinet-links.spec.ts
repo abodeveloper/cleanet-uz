@@ -1,3 +1,5 @@
+import { TelegramChannel } from '../notifications/channels/telegram.channel';
+import { telegramBotAls } from './telegram-bot-context';
 import { withKabinetButton } from '../notifications/channels/customer-kabinet-button';
 import { buttonsFor } from './customer-bot-ai-reply.service';
 import { kabinetButton, kabinetOn } from './kabinet-links';
@@ -118,6 +120,73 @@ describe('bot Kabinetga yo‘naltiradi', () => {
       expect(w({ intro: 'Bugun aksiya' })).toContain('Bugun aksiya');
       expect(w({ fullName: 'Ali' })).toContain('Assalomu alaykum, Ali!');
     });
+  });
+
+  it('tarifda Kabinet yo‘q — HTTPS bo‘lsa ham eski menyu va tugmalar', () => {
+    process.env.FRONTEND_URL = 'https://app.test';
+    const runtime = {
+      botKey: 'company:c1',
+      companyId: C,
+      token: 't',
+      botUsername: null,
+      kind: 'company' as const,
+    };
+    telegramBotAls.run({ ...runtime, kabinet: false }, () => {
+      expect(kabinetOn()).toBe(false);
+      expect(customerKeyboard({ ordering: true })).toHaveProperty('keyboard');
+      expect(
+        buttonsFor(reply('order'), facts, true, [], C)[0][0],
+      ).toMatchObject({ callback_data: 'ai:order' });
+    });
+    telegramBotAls.run({ ...runtime, kabinet: true }, () =>
+      expect(kabinetOn()).toBe(true),
+    );
+  });
+
+  it('xabar tugmasi ham tarifga bog‘liq (kanal)', async () => {
+    process.env.FRONTEND_URL = 'https://app.test';
+    const sent: Record<string, unknown>[] = [];
+    const old = global.fetch;
+    global.fetch = ((_u: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body) as Record<string, unknown>);
+      return Promise.resolve({ ok: true });
+    }) as never;
+    try {
+      for (const has of [true, false]) {
+        await new TelegramChannel(
+          {} as never,
+          {
+            findOne: () =>
+              Promise.resolve({
+                telegramBotToken: 't',
+                telegramBotUsername: 'b',
+              }),
+          } as never,
+          { findOne: () => Promise.resolve(null) } as never,
+          { record: () => Promise.resolve() } as never,
+          { has: () => Promise.resolve(has) } as never,
+        ).send({
+          channel: 'telegram',
+          topic: 'customer_ready',
+          to: '1',
+          text: 'x',
+          companyId: C,
+          meta: {
+            audience: 'customer',
+            feed: {
+              customerId: 'k',
+              orderNumber: 25,
+              kind: 'ready',
+              title: { uz: 'x', ru: 'x' },
+            },
+          },
+        } as never);
+      }
+    } finally {
+      global.fetch = old;
+    }
+    expect(JSON.stringify(sent[0])).toContain(`${BASE}/o/25`);
+    expect(sent[1]).not.toHaveProperty('reply_markup');
   });
 
   it('HTTPS yo‘q — eski tugmalar (zaxira)', () => {

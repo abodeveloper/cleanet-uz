@@ -50,13 +50,17 @@ import {
 import { Order } from '../../entities/order.entity';
 import { Service } from '../../entities/service.entity';
 import { PortfolioItem } from '../../entities/portfolio-item.entity';
-import { customerAppUrl } from '../companies/company-telegram.util';
 import { esc } from './telegram-copy';
 import {
   TelegramApiService,
   type TelegramInlineButton,
 } from './telegram-api.service';
-import { kabinetButton, kabinetOn, type KabinetPlace } from './kabinet-links';
+import {
+  kabinetButton,
+  kabinetOn,
+  kabinetUrl,
+  type KabinetPlace,
+} from './kabinet-links';
 import {
   localizedService,
   SERVICE_ITEM_KINDS,
@@ -1495,7 +1499,7 @@ export class TelegramCustomerBotService {
       return;
     }
     await this.api.sendMediaGroup(chatId, photos);
-    const appUrl = customerAppUrl(process.env.FRONTEND_URL, companyId);
+    const appUrl = kabinetUrl(companyId);
     await this.api.sendMessage(
       chatId,
       CUSTOMER_COPY.worksFooter(photos.length, total),

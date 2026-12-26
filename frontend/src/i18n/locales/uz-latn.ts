@@ -20822,6 +20822,7 @@ export const uzLatn = {
       defaultLabel: "Yangi korxonalar shu tarifga tushadi",
       defaultHint: "Faqat bitta tarifda bo'ladi — yoqilsa, boshqasidan olinadi. Bu tarifni o'chirib bo'lmaydi.",
       defaultLocked: "Belgini boshqa tarifga o'tkazish uchun o'sha tarifda yoqing.",
+      comesWith: "«{{name}}» bilan birga keladi",
       needsAll: "Kerak: {{list}}",
       needsAny: "Kerak: {{a}} yoki {{b}}",
       fixNeeds: "Sariq yozilgan imkoniyatga kerakli funksiyani yoqing",

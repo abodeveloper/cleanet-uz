@@ -43,6 +43,16 @@ export const FEATURE_REQUIRES: Partial<
   promo_sms: { all: ['customer_sms'] },
 };
 
+/**
+ * Bot bor joyda Kabinet ham bor (egasi, 2026-12-26: «hammanikini kabinetga
+ * o'tkazgan ma'qul»): bot ishlarni Kabinetda ochadi, Kabinetsiz tarifda esa
+ * mijoz boshqa, eskicha bot ko'rardi. Tarifda alohida o'chirilmaydi; bitta
+ * korxonadan super admin baribir olib qo'ya oladi (`revoke`).
+ */
+export const FEATURE_INCLUDES: Partial<
+  Record<CompanyFeature, CompanyFeature[]>
+> = { customer_bot: ['kabinet'] };
+
 /** Yoqilgan, lekin kerakli funksiyasi yo'q funksiyalar. */
 export function unmetRequirements(
   features: readonly string[],

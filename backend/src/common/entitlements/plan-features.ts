@@ -1,5 +1,6 @@
 import {
   COMPANY_FEATURES,
+  FEATURE_INCLUDES,
   unmetRequirements,
   type CompanyFeature,
 } from './features';
@@ -29,9 +30,15 @@ export function isCompanyFeature(v: unknown): v is CompanyFeature {
   return typeof v === 'string' && KNOWN.has(v);
 }
 
-/** Bazadagi ro'yxatdan faqat ma'lum kodlar, takrorsiz, katalog tartibida. */
+/**
+ * Bazadagi ro'yxatdan faqat ma'lum kodlar, takrorsiz, katalog tartibida;
+ * birga keladiganlari qo'shiladi (`FEATURE_INCLUDES`) — eski saqlangan tarif
+ * ham migratsiyasiz yangi qoidada ishlaydi.
+ */
 export function sanitizePlanFeatures(stored: unknown): CompanyFeature[] {
-  const set = new Set(Array.isArray(stored) ? stored : []);
+  const set = new Set<unknown>(Array.isArray(stored) ? stored : []);
+  for (const [f, list] of Object.entries(FEATURE_INCLUDES))
+    if (set.has(f)) list.forEach((x) => set.add(x));
   return COMPANY_FEATURES.filter((f) => set.has(f));
 }
 
@@ -53,7 +60,14 @@ export function featureSource(
   const o = access.overrides[feature];
   if (o === 'revoke') return 'revoke';
   if (access.features.includes(feature)) return 'plan';
-  return o === 'grant' ? 'grant' : 'none';
+  if (o === 'grant') return 'grant';
+  // Bot korxonaga alohida berilgan — birga keladigani ham o'sha yo'l bilan.
+  for (const f of access.features.concat(
+    Object.keys(access.overrides) as CompanyFeature[],
+  ))
+    if (FEATURE_INCLUDES[f]?.includes(feature) && hasFeature(access, f))
+      return 'grant';
+  return 'none';
 }
 
 export function hasFeature(

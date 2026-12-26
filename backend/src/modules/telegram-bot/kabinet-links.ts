@@ -1,4 +1,5 @@
 import { customerAppUrl } from '../companies/company-telegram.util';
+import { getTelegramBotRuntime } from './telegram-bot-context';
 import type { TelegramInlineButton } from './telegram-api.service';
 import { L } from './telegram-locale';
 
@@ -10,10 +11,16 @@ import { L } from './telegram-locale';
  * Telegram faqat HTTPS manzilni ochadi: `FRONTEND_URL` HTTPS bo'lmasa bot
  * eski tugmalar va chatdagi oqim bilan ishlayveradi (zaxira).
  *
+ * TARIFDA Kabinet bo'lmasa ham — zaxira: server Kabinetni ochmaydi
+ * (`CustomerAppService.assertServing`), mijoz esa ochilmaydigan tugmani
+ * ko'rardi (2026-12-26). Bot ichida belgi `TelegramBotRuntime.kabinet` dan;
+ * botdan tashqarida (xabar, e'lon) chaqiruvchi tarifni O'ZI tekshiradi.
+ *
  * Tugmalar INLINE: pastki klaviaturadagi `web_app` imzoli `initData` bermaydi,
  * Kabinet esa mijozni faqat shu imzodan taniydi.
  */
 export function kabinetUrl(companyId: string, path = ''): string | null {
+  if (getTelegramBotRuntime()?.kabinet === false) return null;
   const base = customerAppUrl(process.env.FRONTEND_URL, companyId);
   return base ? `${base}${path}` : null;
 }

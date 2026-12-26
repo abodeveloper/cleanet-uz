@@ -37,6 +37,16 @@ export const FEATURE_REQUIRES: Partial<Record<CompanyFeature, FeatureRequirement
   promo_sms: { all: ['customer_sms'] },
 };
 
+/** Bot bilan birga keladi — serverdagi `FEATURE_INCLUDES` nusxasi. */
+export const FEATURE_INCLUDES: Partial<Record<CompanyFeature, CompanyFeature[]>> = {
+  customer_bot: ['kabinet'],
+};
+
+/** Qaysi yoqilgan funksiya bilan birga keladi (alohida o'chirilmaydi). */
+export function includedBy(on: CompanyFeature[], f: CompanyFeature): CompanyFeature | null {
+  return on.find((x) => FEATURE_INCLUDES[x]?.includes(f)) ?? null;
+}
+
 const unmetIn = (on: Set<CompanyFeature>, f: CompanyFeature) => {
   const req = FEATURE_REQUIRES[f];
   if (!on.has(f) || !req) return false;
@@ -79,6 +89,7 @@ export function toggleFeatures(
       }
     }
   }
+  for (const f of [...set]) for (const x of FEATURE_INCLUDES[f] ?? []) set.add(x);
   return COMPANY_FEATURES.filter((f) => set.has(f));
 }
 

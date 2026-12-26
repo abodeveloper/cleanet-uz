@@ -1093,8 +1093,10 @@ export class CompaniesService {
       companyId,
     );
     if (!url) return;
+    // Tarifda Kabinet yo'q — odatiy buyruqlar menyusi (`null`).
+    const open = await this.features.has(companyId, 'kabinet');
     const res = await this.telegramApi.setChatMenuButton(
-      url,
+      open ? url : null,
       CUSTOMER_APP_MENU_TEXT,
       token,
     );

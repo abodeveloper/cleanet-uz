@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { overrideBreaks, toggleFeatures, unmetFeatures } from './index';
+import { includedBy, overrideBreaks, toggleFeatures, unmetFeatures } from './index';
 
 describe('tarif funksiyalari bog‘liqligi', () => {
   it('yoqilganda `all` keraklisi qo‘shiladi', () => {
     expect(toggleFeatures([], ['customer_bot_ai'], true)).toEqual([
       'customer_bot',
       'customer_bot_ai',
+      'kabinet',
     ]);
+  });
+
+  it('Kabinet bot bilan birga keladi, alohida o‘chirilmaydi', () => {
+    expect(toggleFeatures([], ['customer_bot'], true)).toEqual(['customer_bot', 'kabinet']);
+    const on = toggleFeatures(['customer_bot', 'kabinet'], ['kabinet'], false);
+    expect(on).toContain('kabinet');
+    expect(includedBy(on, 'kabinet')).toBe('customer_bot');
+    expect(includedBy(['customer_sms', 'kabinet'], 'kabinet')).toBeNull();
   });
 
   it('`any` da tanlash egasiniki — ogohlantirish qoladi', () => {

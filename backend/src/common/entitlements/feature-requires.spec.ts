@@ -1,8 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FEATURE_REQUIRES, unmetRequirements } from './features';
+import {
+  FEATURE_INCLUDES,
+  FEATURE_REQUIRES,
+  unmetRequirements,
+} from './features';
 import {
   brokenByOverride,
+  featureSource,
+  sanitizePlanFeatures,
   withOverride,
   type PlanAccess,
 } from './plan-features';
@@ -30,6 +36,50 @@ describe('FEATURE_REQUIRES', () => {
       };
     }
     expect(front).toEqual(JSON.parse(JSON.stringify(FEATURE_REQUIRES)));
+  });
+});
+
+describe('FEATURE_INCLUDES — Kabinet bot bilan birga', () => {
+  const access = (
+    features: string[],
+    overrides: PlanAccess['overrides'] = {},
+  ): PlanAccess => ({
+    code: 'p',
+    features: sanitizePlanFeatures(features),
+    overrides,
+  });
+
+  it('eski saqlangan tarifda bot bor — Kabinet ham ochiq', () => {
+    expect(sanitizePlanFeatures(['customer_bot'])).toEqual([
+      'customer_bot',
+      'kabinet',
+    ]);
+    expect(sanitizePlanFeatures(['customer_sms'])).toEqual(['customer_sms']);
+  });
+
+  it('bot korxonaga alohida berilsa — Kabinet ham; ataylab olib qo‘yilsa — yo‘q', () => {
+    expect(
+      featureSource(access([], { customer_bot: 'grant' }), 'kabinet'),
+    ).toBe('grant');
+    expect(featureSource(access([]), 'kabinet')).toBe('none');
+    expect(
+      featureSource(access(['customer_bot'], { kabinet: 'revoke' }), 'kabinet'),
+    ).toBe('revoke');
+  });
+
+  it('frontend nusxasi server bilan bir xil', () => {
+    const src = readFileSync(
+      join(__dirname, '../../../../frontend/src/modules/entitlements/index.ts'),
+      'utf8',
+    );
+    const block = /FEATURE_INCLUDES[^=]*= \{([\s\S]*?)\n\};/.exec(src)![1];
+    const front = Object.fromEntries(
+      [...block.matchAll(/(\w+): \[([^\]]*)\]/g)].map((m) => [
+        m[1],
+        m[2].split(',').map((x) => x.trim().slice(1, -1)),
+      ]),
+    );
+    expect(front).toEqual(FEATURE_INCLUDES);
   });
 });
 

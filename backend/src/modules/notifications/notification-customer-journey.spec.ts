@@ -343,7 +343,7 @@ describe('Mijozga «yakunlandi» — qarz bilan', () => {
     expect(msg.text).toContain('To‘landi: <b>20 000');
     expect(msg.text).toContain('Qarz: <b>260 000');
     expect(msg.text).toContain('To‘lash muddati');
-    expect(msg.text).toContain('Hisobim');
+    expect(msg.text).toContain('istalgan paytda shu botda');
     expect(String(msg.meta?.textRu)).toContain('Срок оплаты');
   });
 });
