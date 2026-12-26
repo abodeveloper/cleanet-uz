@@ -1,3 +1,4 @@
+import { businessDateKey } from '../../common/utils/business-time.util';
 import {
   CUSTOMER_PHOTO_MAX_BYTES,
   photoChatText,
@@ -957,6 +958,11 @@ export class InstagramAiAgentService {
       (request.preferredWhen === 'agree' || dayNamedIn(question) === o.when)
     ) {
       patch.preferredWhen = o.when;
+      // «Ertaga» — murojaat ochilgan kundan emas, HOZIRDAN.
+      patch.preferredOn = businessDateKey(
+        new Date(Date.now() + (o.when === 'tomorrow' ? 86_400_000 : 0)),
+      );
+      patch.preferredTime = null;
     }
     if (o.mode && !request.fulfillmentMode) patch.fulfillmentMode = o.mode;
     if (Object.keys(patch).length) {

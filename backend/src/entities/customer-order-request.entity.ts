@@ -165,6 +165,20 @@ export type OrderRequestService = {
   addons?: { id: string; name: string; price: number; leg: AddonLeg }[];
 };
 
+/** AI operatorga: yozishma mazmuni va AI to'ldirgan maydonlar (`lead-brief-rules.ts`). */
+export type OrderRequestAiBrief = {
+  /** Oxirgi o'qilgan xabar vaqti (ISO). */
+  covers: string;
+  at: string;
+  summary: {
+    wants: string | null;
+    agreed: string | null;
+    open: string | null;
+  } | null;
+  /** AI yozgan qiymatlar: keyin faqat O'ZI yozganini yangilaydi. */
+  filled: { services?: string; addressText?: string; on?: string };
+};
+
 @Entity('customer_order_requests')
 @Index(['companyId', 'status', 'createdAt'])
 @Index(['companyId', 'customerId'])
@@ -327,6 +341,21 @@ export class CustomerOrderRequest extends BaseTenantEntity {
     default: 'agree',
   })
   preferredWhen: OrderRequestWhen;
+
+  /**
+   * Yozishmada aytilgan ANIQ kun (Toshkent, `YYYY-MM-DD`) va soat (`HH:MM`).
+   * `preferredWhen` («bugun / ertaga») so'rov yuborilgan kunga nisbatan — bir
+   * necha kunlik suhbatda u o'tib ketgan kunni ko'rsatardi.
+   */
+  @Column({ name: 'preferred_on', type: 'date', nullable: true })
+  preferredOn: string | null;
+
+  @Column({ name: 'preferred_time', type: 'varchar', length: 5, nullable: true })
+  preferredTime: string | null;
+
+  /** AI yig'gan qisqa mazmun va u to'ldirgan maydonlar. */
+  @Column({ name: 'ai_brief', type: 'jsonb', nullable: true })
+  aiBrief: OrderRequestAiBrief | null;
 
   @Column({ type: 'text', nullable: true })
   comment: string | null;

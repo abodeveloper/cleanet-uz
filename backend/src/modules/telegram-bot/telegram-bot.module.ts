@@ -45,6 +45,7 @@ import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
 import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
 import { TelegramChatController } from './telegram-chat.controller';
 import { TelegramChatService } from './telegram-chat.service';
+import { LeadBriefService } from './lead-brief.service';
 import { TelegramChatMessage } from '../../entities/telegram-chat-message.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { CustomerAddress } from '../../entities/customer-address.entity';
@@ -114,6 +115,7 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
     CustomerBotAiBridge,
     CustomerBotAiReplyService,
     TelegramChatService,
+    LeadBriefService,
   ],
   exports: [
     // AI yordamchi: «mijozga ayt, 10 daqiqada boraman».

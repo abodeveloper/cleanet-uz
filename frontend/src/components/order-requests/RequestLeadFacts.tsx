@@ -418,7 +418,7 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
   // «Qachon» — faqat mijoz botda o'zi tanlagan bo'lsa; boshqa kanalda
   // `agree` — tizim qo'ygan standart, mijoz aytgani emas.
   const when =
-    request.preferredWhen !== 'agree' || request.source === 'telegram'
+    request.preferredOn || request.preferredWhen !== 'agree' || request.source === 'telegram'
       ? request.preferredWhen
       : null;
   const byPhone = ['call', 'missed_call', 'outreach'].includes(request.source);
@@ -431,6 +431,13 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
     !!request.comment;
   return (
     <FactCard title={t(`${K}.want.title`)}>
+      {/* AI yig'gani mijozning o'zi to'ldirgan forma emas — operator bilsin. */}
+      {any && request.brief?.filled ? (
+        <p className="flex items-center gap-1.5 pb-1 text-xs text-muted-foreground">
+          <Sparkles className="size-3.5 shrink-0 text-primary" />
+          {t(`${K}.brief.filled`)}
+        </p>
+      ) : null}
       {any ? (
         <div>
           {request.fulfillmentMode ? (
@@ -446,7 +453,12 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
           ) : null}
           {when ? (
             <FactRow icon={CalendarClock} label={t(`${K}.fact.when`)}>
-              <WhenFact when={when} createdAt={request.submittedAt ?? request.createdAt} />
+              <WhenFact
+                when={when}
+                createdAt={request.submittedAt ?? request.createdAt}
+                on={request.preferredOn}
+                time={request.preferredTime}
+              />
             </FactRow>
           ) : null}
           {address ? (
@@ -519,18 +531,30 @@ export function RequestServiceLines({ services }: { services: OrderRequest['serv
  * «Qachon» — aniq SANA bilan: botdagi «Bugun» so'rov kunining bugunisi, 6
  * kundan keyin ham «Bugun» deb yozilardi. O'tib ketgan bo'lsa shuni aytadi.
  */
-export function WhenFact({ when, createdAt }: { when: string; createdAt: string }) {
+export function WhenFact({
+  when,
+  createdAt,
+  on,
+  time,
+}: {
+  when: string;
+  createdAt: string;
+  /** Yozishmada aytilgan aniq kun va soat — ustun. */
+  on?: string | null;
+  time?: string | null;
+}) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
-  if (when !== 'today' && when !== 'tomorrow') return <>{t(`orderRequests.when.${when}`)}</>;
+  if (!on && when !== 'today' && when !== 'tomorrow') return <>{t(`orderRequests.when.${when}`)}</>;
   const day = businessDayKey(createdAt);
-  const target = new Date(`${day}T12:00:00+05:00`);
-  if (when === 'tomorrow') target.setUTCDate(target.getUTCDate() + 1);
+  const target = new Date(`${on ?? day}T12:00:00+05:00`);
+  if (!on && when === 'tomorrow') target.setUTCDate(target.getUTCDate() + 1);
   const targetKey = businessDayKey(target.toISOString());
   const past = targetKey < businessDayKey(new Date().toISOString());
   return (
     <>
       {formatDate(target.toISOString())}
+      {on && time ? `, ${t(`${K}.brief.at`, { time })}` : null}
       {past ? (
         <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">
           ({t(`${K}.nextStep.passed`)})

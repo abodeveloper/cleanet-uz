@@ -61,6 +61,14 @@ export type OrderRequestAttempt = {
   callbackAt?: string | null;
 };
 
+export interface OrderRequestBrief {
+  /** Shu paytgacha bo'lgan xabarlar o'qilgan. */
+  covers: string;
+  summary: { wants: string | null; agreed: string | null; open: string | null } | null;
+  /** «Nima xohlaydi» ni AI to'ldirgan — operator tekshirsin. */
+  filled: boolean;
+}
+
 export interface OrderRequest {
   id: string;
   status: OrderRequestStatus;
@@ -121,6 +129,11 @@ export interface OrderRequest {
   outsideAreaKm?: number | null;
   addressText: string | null;
   preferredWhen: OrderRequestWhen;
+  /** Yozishmada aytilgan aniq kun (`YYYY-MM-DD`) va soat — `preferredWhen` dan ustun. */
+  preferredOn?: string | null;
+  preferredTime?: string | null;
+  /** AI yozishmadan yig'gani (`POST :id/ai-brief`). */
+  brief?: OrderRequestBrief | null;
   /** Mijoz so'rovda yozgan promokod — buyurtma ochilganda o'zi qo'llanadi. */
   promoCode?: string | null;
   comment: string | null;

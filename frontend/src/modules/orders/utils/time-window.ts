@@ -447,7 +447,11 @@ export function requestWhenDraft(
   when: 'today' | 'tomorrow' | 'agree',
   createdAt: string,
   now: Date = new Date(),
+  /** Yozishmada aytilgan aniq kun va soat — ustun. */
+  said: { on?: string | null; time?: string | null } = {},
 ): TimeWindowDraft | null {
+  if (said.on && said.on >= businessDayKey(now))
+    return { kind: said.time ? 'exact' : 'day', date: said.on, from: said.time ?? '', to: '' };
   const created = toDate(createdAt);
   if (when === 'agree' || !created) return null;
   const date = addDaysKey(businessDayKey(created), when === 'tomorrow' ? 1 : 0);

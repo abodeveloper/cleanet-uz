@@ -274,7 +274,12 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
   // Botdagi «Bugun / Ertaga» — «kun davomida» taklifi (operator o'zgartiradi).
   useEffect(() => {
     if (!botRequest || form.getValues("pickupWindow")) return;
-    const draft = requestWhenDraft(botRequest.preferredWhen, botRequest.createdAt);
+    const draft = requestWhenDraft(
+      botRequest.preferredWhen,
+      botRequest.submittedAt ?? botRequest.createdAt,
+      undefined,
+      { on: botRequest.preferredOn, time: botRequest.preferredTime },
+    );
     if (draft) form.setValue("pickupWindow", draft);
   }, [botRequest, form]);
   const serviceAddons = useWatch({ control: form.control, name: "serviceAddons" });

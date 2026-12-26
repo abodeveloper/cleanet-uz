@@ -146,6 +146,12 @@ export async function mergeLeads(
           WHEN ${SUBMITTED} AND o.preferred_when <> 'agree' THEN o.preferred_when
           WHEN t.preferred_when = 'agree' THEN o.preferred_when
           ELSE t.preferred_when END,
+        preferred_on = COALESCE(t.preferred_on, o.preferred_on),
+        preferred_time = CASE WHEN t.preferred_on IS NULL
+          THEN o.preferred_time ELSE t.preferred_time END,
+        -- Qo'shilgan yozishma o'qilmagan: AI keyingi ochilishda boshidan o'qiydi.
+        ai_brief = CASE WHEN t.ai_brief IS NULL THEN NULL
+          ELSE jsonb_set(t.ai_brief, '{covers}', '"1970-01-01T00:00:00.000Z"') END,
         callback_at = COALESCE(t.callback_at, o.callback_at),
         defer_reason = COALESCE(t.defer_reason, o.defer_reason),
         campaign_id = COALESCE(t.campaign_id, o.campaign_id),

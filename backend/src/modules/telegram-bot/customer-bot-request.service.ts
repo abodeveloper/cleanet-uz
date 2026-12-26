@@ -538,6 +538,9 @@ export class CustomerBotRequestService {
           locationLng: input.location ? input.location.lng.toFixed(7) : null,
           addressText: input.addressText,
           preferredWhen: input.when,
+          // Mijoz kunni formada endi o'zi tanladi — suhbatdan olingani eskirdi.
+          preferredOn: null,
+          preferredTime: null,
           comment: input.comment ?? reuse?.comment ?? null,
           campaignId: reuse?.campaignId ?? campaign?.id ?? null,
         }),

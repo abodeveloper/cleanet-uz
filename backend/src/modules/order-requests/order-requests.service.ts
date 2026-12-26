@@ -3223,6 +3223,9 @@ export class OrderRequestsService {
       outsideAreaKm: areaCheck?.outside ? areaCheck.distanceKm : null,
       addressText: r.addressText,
       preferredWhen: r.preferredWhen,
+      preferredOn: r.preferredOn,
+      preferredTime: r.preferredTime,
+      brief: briefView(r.aiBrief),
       promoCode: r.promoCode ?? null,
       comment: r.comment,
       note: r.rejectReason,
@@ -3297,6 +3300,17 @@ type LeadContext = {
 };
 
 const INBOX_PAGE_SIZE = 40;
+
+/** AI mazmuni ekranga: `filled` — AI nimani yozishmadan to'ldirgani. */
+function briefView(b: CustomerOrderRequest['aiBrief']) {
+  return b
+    ? {
+        covers: b.covers,
+        summary: b.summary,
+        filled: Object.keys(b.filled).length > 0,
+      }
+    : null;
+}
 
 const inboxListWhere = (view: InboxListView) =>
   view === INBOX_ACTIVE

@@ -20,6 +20,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { CustomerBotAiReplyService } from './customer-bot-ai-reply.service';
+import { LeadBriefService } from './lead-brief.service';
 import {
   TELEGRAM_REPLY_MAX,
   TelegramChatService,
@@ -39,6 +40,13 @@ class TelegramAiModeDto {
   active: boolean;
 }
 
+class LeadBriefDto {
+  /** Operator ekranining tili; notanishi — o'zbek lotin (`briefLang`). */
+  @IsString()
+  @MaxLength(16)
+  locale: string;
+}
+
 @ApiTags('Murojaatlar')
 @ApiBearerAuth()
 @Controller('order-requests')
@@ -47,6 +55,7 @@ export class TelegramChatController {
   constructor(
     private readonly chat: TelegramChatService,
     private readonly ai: CustomerBotAiReplyService,
+    private readonly briefs: LeadBriefService,
   ) {}
 
   @Get(':id/telegram')
@@ -74,6 +83,16 @@ export class TelegramChatController {
       disposition: f.disposition,
       length: f.body.length,
     });
+  }
+
+  @Post(':id/ai-brief')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(...HANDLERS)
+  @ApiOperation({
+    summary: 'AI: yozishmadan qoralama va qisqa mazmun (mijozga yuborilmaydi)',
+  })
+  brief(@Param('id', ParseUUIDPipe) id: string, @Body() dto: LeadBriefDto) {
+    return this.briefs.refresh(id, dto.locale);
   }
 
   @Post(':id/telegram/ai-draft')
