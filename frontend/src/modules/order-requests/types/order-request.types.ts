@@ -121,6 +121,10 @@ export interface OrderRequest {
     name: string;
     itemName?: string | null;
     detail?: string | null;
+    sizes?: { w: number; l: number }[];
+    count?: number;
+    /** Kilogrammli xizmatda aytilgan dona. */
+    pieces?: number;
     /** Mijoz belgilagan qo'shimcha xizmatlar (nomi `detail` da ham bor). */
     addons?: { id: string; name: string }[];
   }[];

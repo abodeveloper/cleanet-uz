@@ -6,6 +6,7 @@ import {
   dayOf,
   judgeBrief,
   timeOf,
+  withRealDay,
   type BriefRow,
 } from './lead-brief-rules';
 
@@ -94,6 +95,40 @@ describe('suhbatdan qoralama — faqat mijoz aytgani', () => {
     expect(judge(raw, [c('salom'), c('narxlar qanday?')]).services).toEqual([]);
   });
 
+  it('haqiqiy model o‘lchamni tashlab ketsa — matndan; «bittasini»; kg xizmatda dona', () => {
+    const one = (count: number, text: string) =>
+      judge({ items: [{ serviceId: 'g1', count, sizes: [] }] }, [c(text)])
+        .services[0];
+    expect(one(2, '2 ta gilam, biri 3x4 biri 2x3')).toMatchObject({
+      count: 2,
+      detail: '2 ta, 3×4; 2×3 m',
+    });
+    // Soni kamaygan — qaysi o'lcham qolgani noma'lum.
+    expect(one(1, '3x4 va 2x3 gilam, yo‘q, bittasini')).toMatchObject({
+      count: 1,
+      detail: '1 ta',
+    });
+    expect(
+      judgeBrief(
+        { items: [{ serviceId: 'p', count: 2, sizes: [] }] },
+        {
+          services: [
+            {
+              id: 'p',
+              name: 'Parda yuvish',
+              itemName: 'Parda',
+              unitType: 'kg',
+            },
+          ],
+          rows: [c('ikkita parda bor')],
+          now: NOW,
+        },
+      ).services,
+    ).toEqual([
+      { id: 'p', name: 'Parda', itemName: 'Parda', detail: '2 ta', pieces: 2 },
+    ]);
+  });
+
   it('bitta buyumning ikki turi — bitta qator; operator va AI gapi manba emas', () => {
     expect(
       judge(
@@ -119,7 +154,16 @@ describe('suhbatdan qoralama — faqat mijoz aytgani', () => {
       judge({ items: [{ serviceId: 'g1', count: 2, sizes: [] }] }, [
         c('Ассалому алайкум, иккита гилам бор эди'),
       ]).services,
-    ).toHaveLength(1);
+    ).toMatchObject([{ count: 2 }]);
+    expect(
+      agreedDay(
+        [op('Ertaga soat 10 da boramiz'), c('ҳўп, кутаман', 26, 7)],
+        NOW,
+      ),
+    ).toMatchObject({ on: '2026-12-27' });
+    expect(
+      agreedDay([op('Завтра в 10 приедем'), c('Да, хорошо', 26, 7)], NOW),
+    ).toEqual({ on: '2026-12-27', time: '10:00' });
     expect(
       judge({ items: [{ serviceId: 'g1', count: 2, sizes: [] }] }, [
         c('Здравствуйте, нужно почистить два ковра завтра в 15 часов'),
@@ -149,7 +193,9 @@ describe('kun va soat', () => {
     expect(timeOf('soat 3 da')).toBe('15:00');
     expect(timeOf('Yunusobod 4-kvartal, 12-uy')).toBeNull();
     expect(timeOf('10 ta gilam')).toBeNull();
+    expect(timeOf('в 10 приедем')).toBe('10:00');
     expect(timeOf('в 2-подъезде')).toBeNull();
+    expect(timeOf('в 9 квартале, в 12 доме')).toBeNull();
     expect(timeOf('soat 23 da')).toBeNull();
   });
 
@@ -191,6 +237,42 @@ describe('mazmun', () => {
       ).summary,
     ).toEqual({ wants: '2 ta gilam yuvdirmoqchi', agreed: null, open: null });
   });
+  it('haqiqiy model (2026-12-26): «ertaga» saqlanmaydi — sana; noto‘g‘ri kun tushadi', () => {
+    const talk = [
+      ...rows,
+      op('Ertaga soat 10 da boramiz'),
+      c('ha mayli', 26, 7),
+    ];
+    const out = judge(
+      {
+        wants: 'Gilamni ertaga olib ketish',
+        agreed: 'Indinga olib ketishga kelishildi',
+        open: 'Bugun kelish mumkinmi',
+      },
+      talk,
+    );
+    expect(out.summary).toEqual({
+      wants: 'Gilamni 27-dekabr olib ketish',
+      agreed: null,
+      open: null,
+    });
+    expect(withRealDay('забрать завтра', '2026-12-27', NOW, 'ru')).toBe(
+      'забрать 27 декабря',
+    );
+    expect(withRealDay('эртага', '2026-12-27', NOW, 'uz-cyrl')).toBe(
+      '27-декабр',
+    );
+  });
+
+  it('rozilik bo‘lmasa «kelishildi» yo‘q; AI javobi rozilik emas', () => {
+    const ai: BriefRow = { who: 'ai', text: 'Ha, yuvamiz', at: at(26, 6) };
+    const raw = { wants: '2 ta gilam', agreed: 'Manzil aytildi', open: '' };
+    expect(judge(raw, [...rows, ai]).summary?.agreed).toBeNull();
+    expect(judge(raw, [...rows, op('Xo‘p, yozib oldim')]).summary?.agreed).toBe(
+      'Manzil aytildi',
+    );
+  });
+
   it('salomlashuv uchun AI chaqirilmaydi', () => {
     expect(briefWorthIt([c('salom')])).toBe(false);
     expect(briefWorthIt([c('salom'), c('gilam bor')])).toBe(true);

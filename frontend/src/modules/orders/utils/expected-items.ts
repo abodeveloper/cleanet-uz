@@ -38,6 +38,8 @@ type RequestLine = {
   itemName?: string | null;
   sizes?: unknown[];
   count?: number;
+  /** Kilogrammli xizmatda aytilgan dona (`count` — kilogramm). */
+  pieces?: number;
 };
 
 /**
@@ -53,7 +55,7 @@ export function expectedFromRequest(
     const service = services.find((s) => s.id === line.id);
     const name = service?.itemName?.trim() || line.itemName?.trim() || service?.name || line.name;
     const pieces =
-      service?.unitType === 'kg' ? 1 : Math.max(line.sizes?.length ?? 0, Math.round(line.count ?? 0), 1);
+      service?.unitType === 'kg' ? Math.max(1, Math.round(line.pieces ?? 1)) : Math.max(line.sizes?.length ?? 0, Math.round(line.count ?? 0), 1);
     const before = list.find((i) => norm(i.name) === norm(name))?.count ?? 0;
     return setExpectedCount(list, { name, kind: service?.itemKind }, before + pieces);
   }, []);

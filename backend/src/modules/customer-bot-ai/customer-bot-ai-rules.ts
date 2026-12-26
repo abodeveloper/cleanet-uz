@@ -632,6 +632,8 @@ export function factsText(f: CustomerBotAiFacts): string {
 /** Mijozning bonusi va sovg'alari — xodim ko'radigan manbadan (`customerPerks`). */
 export type CustomerAiPerks = {
   bonusOn: boolean;
+  /** Yakunlangan buyurtmadan bonusga qaytadigan foiz; 0 — qaytmaydi. */
+  cashbackPercent: number;
   bonus: number;
   /** Eng yaqin yonadigan qismi: «45 000 — 3-yanvar 2027». */
   burns: { amount: number; date: string } | null;
@@ -645,6 +647,7 @@ export function perksForAi(p: CustomerPerks): CustomerAiPerks | null {
   const day = (iso: string) => businessDateLabel(new Date(iso));
   return {
     bonusOn: p.bonusOn,
+    cashbackPercent: p.bonusOn ? p.cashbackPercent : 0,
     bonus: p.bonus,
     burns:
       p.bonus > 0 && p.bonusExpiry
@@ -671,7 +674,16 @@ export function perkFactLines(p: CustomerAiPerks | null | undefined): string[] {
         ? `- Bonusi: ${fmt(p.bonus)} so'm${p.burns ? ` · shundan ${fmt(p.burns.amount)} so'm ${p.burns.date} kuni yonadi` : ''} · keyingi buyurtmada o'zi hisobga olinadi, buyurtma summasining ko'pi bilan ${p.maxPercent}% qismini to'laydi (bu chegirma foizi EMAS)`
         : "- Bonusi: hozir yo'q",
     );
+    if (p.cashbackPercent > 0)
+      lines.push(
+        `- Bonus qanday yig'iladi: buyurtma yakunlangach to'langan summaning ${p.cashbackPercent}% i bonusga qaytadi (chegirma EMAS)`,
+      );
   }
+  // Bo'sh qoldirilsa model shartini o'zi to'qiydi («faqat aksiyada beriladi»).
+  if (!p.gifts.length)
+    lines.push(
+      "- Sovg'asi: hozir yo'q. Sovg'a kimga va qachon berilishi — ma'lumot YO'Q: so'rasa «buni operator aytadi» deng (intent operator)",
+    );
   for (const g of p.gifts) {
     lines.push(
       g.code
@@ -687,7 +699,7 @@ export function perkRules(f: CustomerBotAiFacts): string[] {
   const p = f.customer?.perks;
   if (!p) return [];
   return [
-    "- BONUS va SOVG'A («bonusim bormi?», «bonusni qanday ishlataman?», «chegirma bormi?») — faqat «BONUS VA SOVG'ALARI» blokidan, summasi va muddatini AYNAN ayting. Chegirma so'rasa ham avval shu blokda borini eslating; u yerda yo'q yangi chegirmani va'da qilmang (intent operator). Buyurtmadan qancha ayrilishini o'zingiz HISOBLAMANG: aniq summa buyurtma hisoblanganda chiqadi. Mijoz so'ramagan bo'lsa bonusni bir suhbatda ko'pi bilan bir marta, buyurtma haqida gap ketganda eslating.",
+    "- BONUS va SOVG'A («bonusim bormi?», «bonusni qanday ishlataman?», «chegirma bormi?») — faqat «BONUS VA SOVG'ALARI» blokidan, summasi va muddatini AYNAN ayting. Chegirma so'rasa ham avval shu blokda borini eslating; u yerda yo'q yangi chegirmani va'da qilmang (intent operator). Buyurtmadan qancha ayrilishini o'zingiz HISOBLAMANG: aniq summa buyurtma hisoblanganda chiqadi. Bonus va sovg'a QANDAY berilishini faqat shu blokdagi qator bilan ayting; unda yo'q shartni o'ylab topmang («buyurtma bersangiz sovg'a beramiz» DEMANG). Mijoz so'ramagan bo'lsa bonusni bir suhbatda ko'pi bilan bir marta, buyurtma haqida gap ketganda eslating.",
   ];
 }
 
@@ -701,26 +713,34 @@ export function bonusLimitAsDiscount(
   f: CustomerBotAiFacts,
 ): string | null {
   const p = f.customer?.perks;
-  if (!p?.bonusOn || p.bonus <= 0) return null;
-  const n = String(p.maxPercent);
-  const real =
-    p.gifts.some((g) => g.value.startsWith(`${n}%`)) ||
-    [
-      f.about,
-      ...(f.announcements ?? []),
-      ...(f.faq ?? []).map((q) => q.a),
-    ].some((t) =>
-      new RegExp(`(^|\\D)${n}\\s*(%|foiz|процент)`, 'iu').test(t ?? ''),
-    );
-  if (real) return null;
-  const pct = `${n}\\s*(?:%|foiz\\p{L}*|фоиз\\p{L}*|процент\\p{L}*)`;
-  const off = '(?:chegirma|чегирма|скидк)';
-  return new RegExp(
-    `(?:^|\\D)${pct}[\\s-]*(?:lik|li|лик|ли|ную|ной|-ная)?\\s*${off}|${off}\\p{L}*[\\s:—–-]*(?:в\\s+|до\\s+)?${pct}`,
-    'iu',
-  ).test(answer)
-    ? `${n}%`
-    : null;
+  if (!p?.bonusOn) return null;
+  // Rad etish — to'g'ri gap: «30% chegirma emas / bo'lmaydi» (haqiqiy model shunday
+  // javob bergan va bekorga qayta yozdirilgan).
+  const claimed = answer.replace(
+    /(?:chegirma|чегирма)\p{L}*[^.,!?;]{0,20}(?:emas|bo['‘’`]?lmaydi|yo['‘’`]?q|эмас|бўлмайди|йўқ)|не\s+(?:это\s+)?скидк\p{L}*/giu,
+    ' ',
+  );
+  const written = [
+    ...p.gifts.map((g) => g.value),
+    f.about,
+    ...(f.announcements ?? []),
+    ...(f.faq ?? []).map((q) => q.a),
+  ].join('\n');
+  for (const n of [p.bonus > 0 ? p.maxPercent : 0, p.cashbackPercent]) {
+    if (!n) continue;
+    const real = new RegExp(`(^|\\D)${n}\\s*(%|foiz|процент)`, 'iu');
+    if (real.test(written)) continue;
+    const pct = `${n}\\s*(?:%|foiz\\p{L}*|фоиз\\p{L}*|процент\\p{L}*)`;
+    const off = '(?:chegirma|чегирма|скидк)';
+    if (
+      new RegExp(
+        `(?:^|\\D)${pct}[\\s-]*(?:lik|li|лик|ли|ную|ной|-ная)?\\s*${off}|${off}\\p{L}*[\\s:—–-]*(?:в\\s+|до\\s+)?${pct}`,
+        'iu',
+      ).test(claimed)
+    )
+      return `${n}%`;
+  }
+  return null;
 }
 
 /** «· to'lash muddati: 20-dekabr (muddati o'tgan — 12 kun)». */
@@ -1884,6 +1904,14 @@ export function groundedEstimate(
   if (dims.some((d) => !said.has(d))) return null;
   const latest = customerSizes(question);
   if (latest.some((u) => !used.includes(u))) return null;
+  // Oxirgi xabarda o'lcham yo'q («ertaga olib keting») — hisob suhbatdagi HAMMA
+  // o'lcham bilan bo'lsin: haqiqiy modelda bitta gilam tushib qolib, mijoz oldin
+  // 32 m², keyin 12 m² ga hisob olgan (2026-12-26).
+  if (
+    !latest.length &&
+    customerSizes(customerText).some((u) => !used.includes(u))
+  )
+    return null;
   return e;
 }
 
@@ -2096,7 +2124,13 @@ export function judgeCustomerAnswer(
   // « · » — faktlar ro'yxatidagi belgi: model uni mijozga ko'chirmasin.
   const answer = withoutFillerClosing(
     withoutDots(
-      typeof raw.answer === 'string' ? withoutTurnMark(raw.answer.trim()) : '',
+      typeof raw.answer === 'string'
+        ? withListLines(
+            replyLang === 'ru'
+              ? russianMoneyWords(withoutTurnMark(raw.answer.trim()))
+              : withoutTurnMark(raw.answer.trim()),
+          )
+        : '',
     ).replace(/(^|[\s(«"'*|,;:—–-])[#№]\s?(\d{1,8})\b/g, '$1№\u00a0$2'),
   );
   if (answer.length < 2) return { reject: 'empty', detail: null };
@@ -2152,7 +2186,7 @@ export function judgeCustomerAnswer(
   if (
     requireServiceName &&
     (!replyLang || replyLang === 'uz-latn') &&
-    unnamedPrice(answer, facts.services, question)
+    unnamedPrice(answer, facts.services, question, ownSums(facts))
   ) {
     return { reject: 'unnamed_price', detail: answer.slice(0, 200) };
   }
@@ -2275,6 +2309,25 @@ function priceOf(
   };
 }
 
+/** Mijozning o'z summalari — katalog narxi bilan tasodifan bir xil bo'lishi mumkin. */
+function ownSums(f: CustomerBotAiFacts): number[] {
+  const c = f.customer;
+  return [
+    c?.debt ?? 0,
+    c?.perks?.bonus ?? 0,
+    c?.perks?.burns?.amount ?? 0,
+    ...(c?.openOrders ?? []).map((o) => o.remaining),
+  ];
+}
+
+/** «… : • Oddiy — … • Jun — …» bitta qatorda kelsa — har biri o'z qatorida. */
+export function withListLines(answer: string): string {
+  return (answer.match(/ • /g) ?? []).length >= 2 ||
+    /^[^\n]*:\s*•[^\n]* • /.test(answer)
+    ? answer.replace(/[ \u00a0]+•[ \u00a0]+/g, '\n• ')
+    : answer;
+}
+
 /**
  * Javobda katalog narxi bor, lekin birorta xizmat nomi yo'q — «1 m² uchun
  * 12 000 so'm» (rahbar, 2026-12-01: «boshida nimani narxi ekanini aytmagan»).
@@ -2289,12 +2342,14 @@ export function unnamedPrice(
   services: CustomerBotAiFacts['services'],
   /** Mijoz savolida buyum nomi bo'lsa («3x4 gilam qancha?») — javobda shart emas. */
   question = '',
+  /** Narx EMAS, tasodifan bir xil summa: bonusi, sovg'asi, qarzi. */
+  notPrices: number[] = [],
 ): boolean {
   const digits = (v: number) => String(Math.round(v));
   const prices = new Set(
     services
       .flatMap((s) => [s.price, s.expressPrice ?? 0, s.onSitePrice ?? 0])
-      .filter((v) => v > 0)
+      .filter((v) => v > 0 && !notPrices.includes(v))
       .map(digits),
   );
   const said = (answer.match(/\d[\d\s\u00a0.,]*\d|\d/g) ?? []).map((n) =>
@@ -2841,6 +2896,17 @@ export function estimateTotalText(
   locale: 'uz' | 'ru',
 ): string {
   return `${fmt(e.total)} ${locale === 'ru' ? 'сум' : "so'm"}`;
+}
+
+/** Ruscha javobda lotincha qolgan pul so'zlari («32 000 so'm bonusov»). */
+export function russianMoneyWords(answer: string): string {
+  const end: Record<string, string> = { ov: 'ов', a: 'а', y: 'ы', ami: 'ами' };
+  return answer
+    .replace(/(?<!\p{L})so['‘’`ʻ]?m(?!\p{L})/giu, 'сум')
+    .replace(
+      /(?<!\p{L})bonus(ov|ami|a|y)?(?!\p{L})/giu,
+      (_m, e?: string) => `бонус${e ? end[e.toLowerCase()] : ''}`,
+    );
 }
 
 /** Model tarixdagi «(Operator, Instagram'da)» belgisini ko'chirsa — olinadi. */

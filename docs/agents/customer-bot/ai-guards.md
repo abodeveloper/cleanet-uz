@@ -72,7 +72,11 @@ through the rules below (a lead / handoff, a draft that the customer confirms).
   promo codes. Program off and no gifts → neither the block nor the rule (`perkRules`) exists; program on and 0 → «hozir yo'q».
 - The AI never computes how much comes off an order: the server does it at recalculation.
 - `bonusLimitAsDiscount` (reject `bonus_limit`): the pay-with-bonus cap («30%») is a number in the facts, so the number guard
-  would pass «sizga 30% chegirma» — a promise nobody made. Passes when a gift or an announcement really has that percent.
+  would pass «sizga 30% chegirma» — a promise nobody made. Passes when a gift or an announcement really has that percent, or
+  when the answer DENIES it («30% chegirma bo'lmaydi»). Cashback percent — the same rule.
+- Real model run, 2026-12-26: with no gift it invented when gifts are given → the facts now say «ma'lumot yo'q»; the bonus sum
+  equal to a catalog price was taken for an unnamed price (`ownSums`); a message without sizes got an estimate missing one rug
+  (`groundedEstimate` now needs ALL sizes of the chat); Russian replies kept «so'm bonusov» (`russianMoneyWords`).
 
 ## Whose data (2026-12-26)
 - Telegram: only the contact Telegram itself verified. Cabinet: the signed-in customer. **Instagram: anyone can type a number**,

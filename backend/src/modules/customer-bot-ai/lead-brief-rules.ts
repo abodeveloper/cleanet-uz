@@ -4,7 +4,11 @@
  * har maydon mijozning o'z so'zidan tekshiriladi, kun va soatni server topadi.
  * Mijozga hech narsa yuborilmaydi, buyurtmani operator o'zi tasdiqlaydi.
  */
-import { businessDateKey } from '../../common/utils/business-time.util';
+import {
+  businessDateKey,
+  businessDateLabel,
+} from '../../common/utils/business-time.util';
+import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
 import { plainUzbek } from '../../common/utils/uz-dialect.util';
 import { requestItemDetail } from '../../common/utils/request-item-detail.util';
 import type {
@@ -19,6 +23,7 @@ import {
   ungroundedNumbers,
   withoutDeniedDays,
 } from './customer-bot-ai-rules';
+import { toLatin } from '../driver-tracking/geo-place-rules';
 import { mentionsItem } from './estimate-options';
 import { withoutPhotoNote } from './customer-photo-rules';
 
@@ -91,7 +96,7 @@ export function briefSchema(serviceIds: string[]): Record<string, unknown> {
       ),
       wants: text("Mijoz nima so'radi yoki nima xohlaydi — bitta qisqa gap."),
       agreed: text(
-        "Ikki tomon nimaga kelishdi — bitta qisqa gap; kelishuv yo'q bo'lsa bo'sh.",
+        "Nima ANIQ kelishildi: bir tomon taklif qilib, ikkinchisi rozi bo'lgani (kun, narx, manzil). Mijozning o'zi aytib qo'ygani kelishuv emas — bunda bo'sh.",
       ),
       open: text(
         "Nima hali aniqlanmagan yoki mijoz qaysi savoliga javob olmagan — bitta qisqa gap; yo'q bo'lsa bo'sh.",
@@ -151,7 +156,13 @@ const WEEKDAYS: [RegExp, number][] = [
 ];
 const AFTER_TOMORROW_RE = /(?<!\p{L})(?:indin|индин|послезавтра)/iu;
 const YES_RE =
-  /^\s*(ha|xa|xo['‘’`]?p|mayli|bo['‘’`]?ladi|yaxshi|kelishdik|ok|okey|да|хорошо|ладно|договорились|ок)(?!\p{L})/iu;
+  /^\s*(ha|xa|[xh]o['‘’`]?p|mayli|bo['‘’`]?ladi|yaxshi|kelishdik|ok|okey|да|хорошо|ладно|договорились|ок)(?!\p{L})/iu;
+
+/** Rus «да» asl yozuvda, o'zbek kirill «хўп» lotinda topiladi. */
+function saysYes(text: string): boolean {
+  const plain = plainUzbek(text);
+  return YES_RE.test(plain) || YES_RE.test(toLatin(plain));
+}
 
 const addDays = (key: string, n: number) => {
   const d = new Date(`${key}T12:00:00Z`);
@@ -180,7 +191,9 @@ export function timeOf(text: string): string | null {
     /(?<![\d-])(\d{1,2})\s*(?:larda|larga|ларда|часов|часа|час)(?!\p{L})/iu.exec(
       text,
     ) ??
-    /(?<!\p{L})(?:в|к)\s+(\d{1,2})(?!\d|\s*[-\p{L}])/iu.exec(text);
+    /(?<!\p{L})(?:в|к)\s+(\d{1,2})(?!\d|\s*-|\s*(?:под|этаж|кв|дом|мкр|микро|корп|раз|шт|ков|м(?!\p{L})))/iu.exec(
+      text,
+    );
   if (!m) return null;
   let hour = Number(m[1]);
   const minute = Number(m[2] ?? 0);
@@ -205,7 +218,7 @@ export function agreedDay(
     if (!on) continue;
     if (r.who === 'operator') {
       const answer = rows.slice(i + 1).find((x) => x.who === 'customer');
-      if (!answer || !YES_RE.test(plainUzbek(answer.text))) continue;
+      if (!answer || !saysYes(answer.text)) continue;
     }
     if (on < businessDateKey(now)) return null;
     // Soat keyingi xabarda aytilishi mumkin: «ertaga» … «soat 10 larda».
@@ -224,9 +237,9 @@ export function agreedDay(
 }
 
 const NUMBER_WORDS: Record<number, RegExp> = {
-  1: /\b(bitta|bir|один|одна|одно|одну)(?!\p{L})/iu,
+  1: /\bbitta|\bbir(?!\p{L})|(?<!\p{L})(один|одна|одно|одну)(?!\p{L})/iu,
   2: /\b(ikkita|ikki)|(?<!\p{L})(два|две)(?!\p{L})/iu,
-  3: /\b(uchta|uch)(?!\p{L})|(?<!\p{L})три(?!\p{L})/iu,
+  3: /\buchta|\buch(?!\p{L})|(?<!\p{L})три(?!\p{L})/iu,
   4: /\bto['‘’`]?rt|(?<!\p{L})четыре(?!\p{L})/iu,
   5: /\bbesh|(?<!\p{L})пять(?!\p{L})/iu,
   6: /\bolti|(?<!\p{L})шесть(?!\p{L})/iu,
@@ -237,6 +250,82 @@ const NUMBER_WORDS: Record<number, RegExp> = {
 };
 const saidNumber = (n: number, text: string) =>
   new RegExp(`(?<!\\d)${n}(?!\\d)`).test(text) || !!NUMBER_WORDS[n]?.test(text);
+
+/**
+ * Model o'lchamlarni ko'pincha tashlab ketadi (haqiqiy sinov, 2026-12-26), mijoz
+ * esa aytgan. Bitta m² buyum bo'lsa — matnning o'zidan; ikkitasi bo'lsa qaysiniki
+ * ekani noma'lum, qo'yilmaydi.
+ */
+function addSaidSizes(
+  items: OrderRequestService[],
+  services: BriefService[],
+  said: string,
+): void {
+  const sqm = items.filter(
+    (x) => services.find((s) => s.id === x.id)?.unitType === 'sq_meter',
+  );
+  if (sqm.length !== 1 || sqm[0].sizes?.length) return;
+  const sizes = customerSizes(said).map((k) => {
+    const [w, l] = k.split('x').map(Number);
+    return { w, l };
+  });
+  const item = sqm[0];
+  if (!sizes.length || (item.count && sizes.length > item.count)) return;
+  item.sizes = sizes;
+  item.count = Math.max(item.count ?? 0, sizes.length);
+  item.detail = requestItemDetail(item, 'sq_meter');
+}
+
+/** Odamlar orasida rozilik bo'lganmi: biri aytgan, ikkinchisi «ha / xo'p» degan. */
+function hasAgreement(rows: BriefRow[]): boolean {
+  const people = rows.filter((r) => r.who !== 'ai');
+  return people.some(
+    (r, i) => i > 0 && people[i - 1].who !== r.who && saysYes(r.text),
+  );
+}
+
+const RELATIVE_DAY_RE =
+  /(?<!\p{L})(?:bugun|ertaga|indinga|бугун|эртага|индинга|сегодня|послезавтра|завтра|today|tomorrow)(?!\p{L})/giu;
+
+function dayLabel(key: string, locale: string): string {
+  const date = new Date(`${key}T12:00:00Z`);
+  if (locale === 'ru' || locale === 'en')
+    return new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'en-GB', {
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(date);
+  const uz = businessDateLabel(date).replace(/ \d{4}$/, '');
+  return locale === 'uz-cyrl' ? toCyrillic(uz) : uz;
+}
+
+/**
+ * Mazmun bazada SAQLANADI: «ertaga» ertasi kuni boshqa kun bo'lib qoladi —
+ * o'rniga sana yoziladi. Modelning kuni server topganiga to'g'ri kelmasa
+ * («indinga» ni «ertaga» deb yozgan) butun qator tushadi.
+ */
+export function withRealDay(
+  text: string,
+  on: string | null,
+  now: Date,
+  locale: string,
+): string | null {
+  const named = text.match(RELATIVE_DAY_RE);
+  if (!named) return text;
+  const today = businessDateKey(now);
+  const right = named.every((w) => {
+    const low = w.toLowerCase();
+    const shift = /^(?:bugun|бугун|сегодня|today)$/.test(low)
+      ? 0
+      : /^(?:ertaga|эртага|завтра|tomorrow)$/.test(low)
+        ? 1
+        : 2;
+    return addDays(today, shift) === on;
+  });
+  return right && on
+    ? text.replace(RELATIVE_DAY_RE, dayLabel(on, locale))
+    : null;
+}
 
 type RawBrief = {
   items?: unknown;
@@ -254,6 +343,7 @@ export function judgeBrief(
     rows: BriefRow[];
     submittedAt?: Date | null;
     now: Date;
+    locale?: string;
   },
 ): LeadBrief {
   const { services, rows } = input;
@@ -261,7 +351,8 @@ export function judgeBrief(
     .filter((r) => r.who === 'customer')
     .map((r) => withoutPhotoNote(r.text))
     .join('\n');
-  const plain = plainUzbek(said);
+  // Kirillcha «иккита гилам» ham topilsin: son so'zlari lotinda.
+  const plain = `${plainUzbek(said)}\n${toLatin(said)}`;
   const russian = detectReplyLang(said) === 'ru';
   const sizesSaid = new Set(customerSizes(said));
 
@@ -291,19 +382,29 @@ export function judgeBrief(
       .slice(0, 20);
     const n = Math.round(Number(item.count));
     const count = n >= 1 && n <= 50 && saidNumber(n, plain) ? n : sizes.length;
-    const amount = {
-      ...(count ? { count: Math.max(count, sizes.length) } : {}),
-      ...(sizes.length ? { sizes } : {}),
+    const pieces = Math.max(count, sizes.length);
+    // Kilogrammli xizmatda `count` — KILOGRAMM: donasi alohida maydonda.
+    const kg = s.unitType === 'kg';
+    const amount: { count?: number; sizes?: { w: number; l: number }[] } = {
+      ...(pieces && !kg ? { count: pieces } : {}),
+      ...(sizes.length && !kg ? { sizes } : {}),
     };
     out.push({
       id: s.id,
       // Turini mijoz aytmagan — «Gilam (Oddiy)» emas, buyumning o'zi.
       name: itemName,
       itemName,
-      detail: requestItemDetail(amount, s.unitType),
+      detail: kg
+        ? pieces
+          ? `${pieces} ta`
+          : null
+        : requestItemDetail(amount, s.unitType),
+      ...(kg && pieces ? { pieces } : {}),
       ...amount,
     });
   }
+
+  addSaidSizes(out, services, said);
 
   const addr = typeof raw.address === 'string' ? raw.address.trim() : '';
   // Formadagi kun mijozning o'z tanlovi: undan oldingi gap uni bosmaydi.
@@ -313,14 +414,16 @@ export function judgeBrief(
     input.now,
   );
   const source = briefTranscript(rows);
+  const locale = briefLang(input.locale);
   const line = (v: unknown) => {
     const t = typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
     if (t.length < 3 || t.length > 200) return null;
-    return ungroundedNumbers(t, source).length ? null : t;
+    if (ungroundedNumbers(t, source).length) return null;
+    return withRealDay(t, day?.on ?? null, input.now, locale);
   };
   const summary: BriefSummary = {
     wants: line(raw.wants),
-    agreed: line(raw.agreed),
+    agreed: hasAgreement(rows) ? line(raw.agreed) : null,
     open: line(raw.open),
   };
   return {

@@ -19,6 +19,12 @@ describe('mijoz aytgan taxminiy buyumlar', () => {
     expect(setExpectedCount(one, { name: 'Gilam' }, 500)[0]!.count).toBe(99);
   });
 
+  it('kilogrammli xizmatda AI aytilgan donani beradi', () => {
+    expect(
+      expectedFromRequest([{ id: 'tyul', name: 'Parda', pieces: 2 }], services),
+    ).toMatchObject([{ name: 'Parda', count: 2 }]);
+  });
+
   it('Kabinet so‘rovi: turlari qo‘shiladi, kilogramm dona deb olinmaydi', () => {
     expect(
       expectedFromRequest(
