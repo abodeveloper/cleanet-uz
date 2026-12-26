@@ -12,8 +12,9 @@ import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
 import type { CompanySettingsFormData } from '@/modules/auth';
 import { paymentsApi } from '@/modules/payments/api/payments.api';
+import { ITEM_KIND_OPTIONS, useServiceCatalog } from '@/modules/services';
 import type { BotTextLocale } from './CustomerBotSections';
-import { BOT_PREVIEW } from './customer-bot-preview';
+import { BOT_PREVIEW, previewAbout } from './customer-bot-preview';
 
 const K = 'settings.company.customerBot.welcome';
 
@@ -139,18 +140,36 @@ function WelcomePhoto({ form }: { form: Props['form'] }) {
   );
 }
 
+/** Salomdagi buyumlar — botdagi tartibda (`catalogItems`: turi, keyin nomi). */
+function useBotItems(locale: BotTextLocale): string[] {
+  const { data = [] } = useServiceCatalog();
+  const rank = (kind?: string | null) =>
+    (ITEM_KIND_OPTIONS as readonly string[]).indexOf(kind ?? 'other');
+  return [
+    ...new Set(
+      data
+        .filter((s) => s.isActive)
+        .sort((a, b) => rank(a.itemKind) - rank(b.itemKind) || a.name.localeCompare(b.name))
+        .map((s) => (locale === 'ru' && s.translations?.ru?.itemName) || s.itemName || s.name),
+    ),
+  ];
+}
+
 /** Mijoz Telegram'da oladigan xabar — saqlanmagan matn bilan ham. */
 function WelcomePreview({ form, locale }: Props) {
   const name = form.watch('name')?.trim() ?? '';
   const bot = form.watch('customerBot');
   const intro = (locale === 'uz' ? bot.welcomeUz : bot.welcomeRu).trim();
+  const items = useBotItems(locale);
   const p = BOT_PREVIEW[locale];
-  const rows = [
-    ...(bot.ordering ? [[p.buttons.order]] : []),
-    [p.buttons.share],
-    [p.buttons.prices, p.buttons.contact],
-    [p.buttons.language],
-  ];
+  const buttons = [...(bot.ordering ? [p.buttons.order] : []), p.buttons.prices];
+  const next = bot.aiEnabled
+    ? bot.ordering
+      ? p.ask
+      : p.askOnly
+    : bot.ordering
+      ? p.order
+      : p.pricesOnly;
   return (
     <div className="rounded-xl bg-[#d7e3ec] p-3 dark:bg-[#0e1621]">
       <div className="overflow-hidden rounded-2xl rounded-bl-md bg-white text-sm leading-snug text-[#0f1419] shadow-sm dark:bg-[#182533] dark:text-[#e8eef3]">
@@ -158,39 +177,29 @@ function WelcomePreview({ form, locale }: Props) {
           <img src={mediaUrl(bot.welcomePhoto) ?? undefined} alt="" className="max-h-48 w-full object-cover" />
         ) : null}
         <div className="space-y-3 px-3 py-2.5">
-          <div>
-            <p className="font-semibold">{p.hello}</p>
-            <p className="whitespace-pre-line break-words">
-              <mark className="rounded-sm bg-emerald-200/70 text-inherit dark:bg-emerald-500/25">
-                {intro || `${name}${p.fallback}`}
-              </mark>
-            </p>
-          </div>
-          <div>
-            <p>{bot.ordering ? p.order.join(p.buttons.order) : p.noOrder}</p>
-            <p className="italic opacity-75">{bot.ordering ? p.orderNote : p.noOrderNote}</p>
-          </div>
-          {bot.aiEnabled ? <p>{p.ai}</p> : null}
+          <p className="font-semibold">{p.hello}</p>
+          <p className="whitespace-pre-line break-words">
+            <mark className="rounded-sm bg-emerald-200/70 text-inherit dark:bg-emerald-500/25">
+              {intro || previewAbout(locale, name, items)}
+            </mark>
+          </p>
+          <p>{next}</p>
         </div>
       </div>
       <div className="mt-2 space-y-1.5">
-        {rows.map((row) => (
-          <div key={row.join()} className="flex gap-1.5">
-            {row.map((label) => (
-              <span
-                key={label}
-                className={cn(
-                  'flex-1 rounded-lg px-2 py-2 text-center text-[13px] font-medium',
-                  // Botda yagona yashil — asosiy harakat.
-                  label === p.buttons.order
-                    ? 'bg-emerald-700 text-white'
-                    : 'bg-white/75 text-[#0f1419] dark:bg-[#2b5278]/60 dark:text-[#e8eef3]',
-                )}
-              >
-                {label}
-              </span>
-            ))}
-          </div>
+        {buttons.map((label) => (
+          <span
+            key={label}
+            className={cn(
+              'block rounded-lg px-2 py-2 text-center text-[13px] font-medium',
+              // Botda yagona yashil — asosiy harakat.
+              label === p.buttons.order
+                ? 'bg-emerald-700 text-white'
+                : 'bg-white/75 text-[#0f1419] dark:bg-[#2b5278]/60 dark:text-[#e8eef3]',
+            )}
+          >
+            {label}
+          </span>
         ))}
       </div>
     </div>

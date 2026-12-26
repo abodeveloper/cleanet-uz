@@ -33,7 +33,18 @@ import {
   mentionsItem,
   withoutPriceList,
   sizesFromText,
+  variantSaid,
+  variantsOf,
 } from './estimate-options';
+import {
+  namesCatalogPrice,
+  priceAnswerText,
+  pricesIn,
+  priceListServices,
+  splitPriceAnswer,
+  type PriceAnswer,
+} from './price-list';
+import type { ServiceTranslations } from '../../common/settings/service-catalog';
 import { numbersIn } from '../ai-assistant/analytics/weekly-brief-rules';
 
 /** Model qaytaradigan niyat — tugma shundan tanlanadi. */
@@ -145,6 +156,13 @@ export type CustomerAiService = {
   description?: string | null;
   /** Qo'shimcha xizmatlar («Solib berish» +2 000) — faqat sexda. */
   addons?: ServiceAddon[];
+  /** Buyum va turi alohida — narxlar ro'yxati uchun (`price-list.ts`). */
+  itemName?: string | null;
+  itemKind?: string | null;
+  variantName?: string | null;
+  sizeName?: string | null;
+  typeName?: string | null;
+  translations?: ServiceTranslations | null;
 };
 
 export type CustomerAiOrder = {
@@ -773,9 +791,9 @@ export function experienceOf(
  * Tugma nomlari `customerKeyboard` / `CUSTOMER_COPY` bilan bir xil.
  */
 export function howToLines(f: CustomerBotAiFacts): string[] {
-  const cab = !!f.cabinet;
+  if (f.cabinet) return botWithKabinetLines(f);
   const out = [
-    "BOT VA KABINETDA QANDAY QILINADI (so'rasa — shu bo'yicha 1–3 qadam, tugma nomi «» ichida; bu yerda yo'q funksiyani aytmang). Emoji bilan yozilgan tugmalar — BOTNING pastki menyusida; Kabinet ichida ular YO'Q, Kabinetning o'z bo'limlari bor (oxirgi qator):",
+    "BOT VA KABINETDA QANDAY QILINADI (so'rasa — shu bo'yicha 1–3 qadam, tugma nomi «» ichida; bu yerda yo'q funksiyani aytmang). Tugmalar — botning pastki menyusida; Kabinet bu korxonada YO'Q:",
   ];
   if (!f.customer) {
     out.push(
@@ -784,35 +802,48 @@ export function howToLines(f: CustomerBotAiFacts): string[] {
   }
   out.push(
     f.orderingEnabled
-      ? `- Buyurtma: «🧺 Buyurtma berish» tugmasi yoki shu chatga yozish (nima, nechta, manzil)${cab ? '; Kabinetda pastdagi «+»' : ''}. Avvalgi buyurtmani takrorlash${cab ? ' — Kabinet → Buyurtmalar → «Buyurtmani takrorlash»' : ' — chatga yozing'}.`
+      ? `- Buyurtma: «🧺 Buyurtma berish» tugmasi yoki shu chatga yozish (nima, nechta, manzil). Avvalgi buyurtmani takrorlash — chatga yozing.`
       : '- Buyurtma: botda yo‘q — operator bilan, «📞 Aloqa» (intent contact).',
     "- Holat va summa: «📦 Buyurtmalarim». Botga o'zi xabar keladi: haydovchi yo'lga chiqqanda, buyurtma tayyor bo'lganda, yetkazish vaqti belgilanganda va buyurtma yopilganda.",
     `- Qarz va to'lov: «💳 Hisobim» — yopilgan buyurtmalar qarzi va joriy buyurtmalar qoldig'i alohida ko'rinadi. ${
       f.canPayOnline
         ? "Onlayn (Click): «💳 Hisobim» ostidagi «💳 № …: summa» tugmasi — summasi yakuniy buyurtmaga va qarzga; yuvilayotgan (o'lchanmagan) buyurtmaga hali emas"
         : "Onlayn to'lov yo'q — naqd; qarzni qanday to'lashni operator kelishadi"
-    }${cab ? '. Kabinet → Profil → «To‘lovlarim» — to‘lovlar tarixi' : ''}.`,
-    `- Manzil: «📍 Manzilim» — joylashuvni yuborib saqlaydi${cab ? '; bir nechta manzil (uy, ishxona, podyezd, qavat, mo‘ljal) — Kabinet → Profil → «Manzillarim»' : ''}.`,
-    `- Til: «📖 Yordam» ostidagi til tugmalari${cab ? ' yoki Kabinet → Profil → «Til»' : ''}.`,
+    }.`,
+    `- Manzil: «📍 Manzilim» — joylashuvni yuborib saqlaydi.`,
+    `- Til: «📖 Yordam» ostidagi til tugmalari.`,
     '- Shikoyat: «📦 Buyurtmalarim» → buyurtma → «⚠️ Shikoyat qilish» (yakunlanganiga 30 kun ichida); buyurtma yopilganda xabar ostida baho tugmalari bor.',
   );
-  if (cab && f.customer?.perks) {
-    out.push(
-      "- Bonus va sovg'alar: Kabinet → Profil → «Bonus» (summasi, tarixi).",
-    );
-  }
   if (f.hasPortfolio) {
     out.push(
-      '- Ishlarimiz (oldin / keyin rasmlari): «💰 Narxlar» xabari ostida (intent prices)' +
-        (cab ? '; Kabinetda — bosh sahifa va Profil → «Ishlarimiz».' : '.'),
-    );
-  }
-  if (cab) {
-    out.push(
-      "- Kabinet (mini ilova): chat pastidagi «Kabinet» tugmasi (yozish maydonining chap tomonida). Kabinetning pastki menyusi (bot tugmalari EMAS): «Bosh» — faol buyurtmalar va bosqichi, qarz; «Buyurtmalar» — faol va tarix, «Buyurtmani takrorlash»; o'rtadagi «+» — yangi buyurtma; «Xizmatlar» — narxlar va kalkulyator; «Profil» — bonus, to'lovlarim, manzillarim, til, ishlarimiz, aloqa, «Yaqinimning buyurtmalarini kuzatish». Kabinetdan yuborilgan so'rovni operator olmaguncha tahrirlash mumkin. Kabinetda chat yo'q — savol shu yerga yoziladi.",
+      '- Ishlarimiz (oldin / keyin rasmlari): «💰 Narxlar» xabari ostida (intent prices).',
     );
   }
   return out;
+}
+
+/**
+ * Kabinet bor korxona boti (egasi, 2026-12-26): pastki menyu YO'Q, ishlar
+ * Kabinetda. Kabinet bo'limlari — suhbatdagi bilan bitta matn.
+ */
+function botWithKabinetLines(f: CustomerBotAiFacts): string[] {
+  const [, ...sections] = kabinetHowToLines(f);
+  return [
+    "BOT VA KABINETDA QANDAY QILINADI (so'rasa — 1–3 qadam, bo'lim nomi «» ichida; yo'q funksiyani aytmang). Botda pastki tugmalar YO'Q. Kabinet (mini ilova) — yozish maydoni yonidagi «Kabinet» tugmasi; javobingiz ostiga kerakli tugmani tizim o'zi qo'yadi:",
+    ...(f.customer
+      ? []
+      : [
+          "- Raqam ulanmagan: Kabinetni ochib, «Telegram raqami bilan kirish» ni bosadi — shundan keyin buyurtmalari, qarzi va to'lov ko'rinadi (intent orders).",
+        ]),
+    ...(f.orderingEnabled
+      ? [
+          '- Buyurtma: shu chatga yozish (nima, nechta, manzil) yoki Kabinetda «+».',
+        ]
+      : []),
+    "- Botga o'zi xabar keladi: haydovchi yo'lga chiqqanda, buyurtma tayyor bo'lganda, yetkazish vaqti belgilanganda va buyurtma yopilganda (ostida baho tugmalari).",
+    '- KABINET ICHIDA:',
+    ...sections,
+  ];
 }
 
 /**
@@ -948,6 +979,12 @@ export function customerAiSchema(
         description: 'Mijozga javob, uning tilida, 1–4 qisqa gap.',
       },
       intent: { type: 'STRING', enum: [...CUSTOMER_AI_INTENTS] },
+      priceList: {
+        type: 'ARRAY',
+        items: { type: 'STRING', enum: ['all', ...serviceIds] },
+        description:
+          "Mijoz NARX yoki «qanday xizmatlar bor» deb so'rasa: umumiy savol — ['all']; buyumni aytgan — shu buyumning istalgan bir turi id si (bir nechta buyum — har biridan bitta). Turini ham, o'lchamini ham aytgan bo'lsa yoki narx so'ralmagan bo'lsa — [].",
+      },
       estimateServiceId: {
         type: 'STRING',
         enum: [...serviceIds, 'none'],
@@ -1011,6 +1048,7 @@ export function customerAiSchema(
     required: [
       'answer',
       'intent',
+      'priceList',
       'estimateServiceId',
       'widthM',
       'lengthM',
@@ -1161,7 +1199,7 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
     "NAMUNA (uslub uchun, so'zma-so'z ko'chirmang; narxni MA'LUMOT dan oling):",
     "  Mijoz: «gilam yuvasizlarmi?» → «Ha, yuvamiz! Gilamni uyingizdan olib ketamiz, o‘zimizda yuvib quritamiz. Nechta gilam bor va o'lchami taxminan qancha?»",
     "  Mijoz: «joyida yuvish bilan farqi nima?» → «Olib ketib yuvishda — gilamni olib ketib, o‘zimizda yuvib quritamiz. Joyida — yuvuvchimiz uyingizga kelib, o'sha yerda tozalaydi; divan va kreslo uchun qulay. Sizga qaysi biri ma'qul?»",
-    "  Mijoz: «narxlar qanday?» (buyum aytilmagan, katalogda bir nechta xizmat) → «Narxlarimiz:\n• Gilam yuvish — 1 m² uchun … so'm\n• Ko'rpa yuvish — donasi … so'm\nAniq summa buyum o'lchangandan keyin chiqadi. Nimani yuvdirmoqchisiz?»",
+    "  Mijoz: «narxlar qanday?» → priceList: ['all'], answer: «Nimani yuvdirmoqchisiz?» (ro'yxatni tizim qo'shadi)",
     ...(hasTariffs(f)
       ? [
           "  Mijoz: «gilam yuvish qancha?» (katalogda gilamning «tezkor:» narxi bor) → «Gilam yuvishda ikki xil tarif bor: standart va tezkor. Farqi — tayyor bo'lish muddatida: standart … ish kunida, tezkor … ish kunida tayyor bo'ladi.\n• Gilam, standart — 1 m² uchun … so'm\n• Gilam, tezkor — 1 m² uchun … so'm\nSizga qaysi biri qulay?»",
@@ -1295,8 +1333,8 @@ function priceRules(f: CustomerBotAiFacts): string[] {
   const rules = [
     "- NARX (eng ko'p so'raladigan savol — aniq va tartibli):",
     "  • HAR narx yonida XIZMAT NOMI bo'lsin («• Gilam yuvish — 1 m² uchun … so'm»). Nomsiz «1 m² uchun … so'm» YOZMANG — mijoz nimaning narxi ekanini bilmay qoladi.",
-    "  • Mijoz buyumni AYTMAGAN bo'lsa («narx qanday?», «qancha turadi?») va XIZMATLAR da bir nechta xizmat bo'lsa — har xizmat ALOHIDA qatorda, nomi va asosiy (standart) narxi bilan, ko'pi bilan 6 qator, so'ng bitta savol: «Nimani yuvdirmoqchisiz?». Bu javobda tarif ham, olib ketib/joyida farqi ham TUSHUNTIRILMAYDI — avval buyumni bilib oling.",
-    "  • Mijoz buyumni aytgan bo'lsa — faqat o'sha xizmat, nomi bilan. Bir javobda ko'pi bilan BITTA yangi tushuncha (tarif YOKI olib ketib/joyida); mijoz so'ramagan farqni o'zingizdan qo'shmang.",
+    "  • RO'YXATNI TIZIM YOZADI. Mijoz umumiy so'rasa («narxlar qanday?», «qanday xizmatlar bor?») — priceList: ['all'], intent prices; buyumni aytib turini aytmasa («gilam qancha?») — priceList ga shu buyumning istalgan bir turi id si. Bunda narx ham, turlar va xizmatlar ro'yxati ham YOZMANG, «narxlar quyida» ham DEMANG: tizim hamma turini narxi bilan javobingizga o'zi qo'shadi. Siz faqat boshqa savoliga javob (bo'lsa) va BITTA savol yozing («Nimani yuvdirmoqchisiz?» yoki «Gilamingiz qaysi turdan va o'lchami taxminan qancha?»).",
+    "  • Umumiy narx savolida tarif ham, olib ketib/joyida farqi ham TUSHUNTIRILMAYDI — avval buyumni bilib oling. Mijoz turini ham aytgan bo'lsa («ipak gilam qancha?») — priceList: [], faqat o'sha turning narxini nomi bilan ayting. Bir javobda ko'pi bilan BITTA yangi tushuncha (tarif YOKI olib ketib/joyida); mijoz so'ramagan farqni o'zingizdan qo'shmang.",
     "  • Narxni faqat katalogdagi birlik narxi bilan ayting. Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring (har xil o'lchamlar — sizes, har biri alohida), summani tizim o'zi qo'shadi. Buyumning katalogda bir nechta turi bo'lib («Gilam yuvish (Oddiy)», «(Jun)»…) mijoz TURINI AYTMAGAN bo'lsa ham o'lchamlarni to'ldiring va estimateServiceId ga shu buyumning istalgan bir turini qo'ying: tizim HAR TUR bo'yicha jami summani javob ostiga o'zi yozadi — turlarning narxini sanamang, turni o'zingiz tanlab aytmang, faqat qaysi turi ekanini so'rang. Bir marta ayting: aniq summa buyum o'lchangandan keyin chiqadi (mijoz o'lcham aytgan bo'lsa yozmang — tizim taxmin qo'shadi).",
     '  • Narxni gap ichiga tiqib, vergul bilan sanab chiqmang.',
   ];
@@ -1347,7 +1385,7 @@ export function systemPrompt(
     "- SHIKOYAT (norozi, dog' qolgan, hid, shikastlangan, yo'qolgan buyum, kech qoldi, muomala, pul qaytarish) — intent 'operator'. Avval samimiy uzr va hamdardlik («Kechirasiz, bunday bo'lmasligi kerak edi»), keyin BITTA savol: qaysi buyurtma yoki buyumda va nima bo'ldi (rasm bo'lsa yuborishi mumkin). Operator / rahbar ko'rib chiqib bog'lanishini ayting" +
       (ig
         ? ''
-        : kab
+        : kab || f.cabinet
           ? "; buyurtma yakunlangan bo'lsa Kabinet → «Buyurtmalar» → buyurtma ichida shikoyat yozish ham mumkin"
           : "; buyurtma yakunlangan bo'lsa «📦 Buyurtmalarim» → «⚠️ Shikoyat qilish» orqali ham yozish mumkin") +
       ". Qayta yuvish, chegirma, pul qaytarish yoki tovonni O'ZINGIZ va'da qilmang — rahbar ko'rib hal qiladi. Bahslashmang, mijozni yoki xodimni ayblamang, oqlanmang; sotuv taklif qilmang.",
@@ -1362,7 +1400,7 @@ export function systemPrompt(
     "- QARZ va TO'LOV yo'li («qarzim bormi?», «qarzni qanday to'layman?», «kartaga o'tkazsam bo'ladimi?») — MA'LUMOT dagi qarz summasi va muddatini ayting; yopilgan buyurtmalar qarzi bilan joriy buyurtma qoldig'ini aralashtirmang. Onlayn to'lash mumkin bo'lsa — intent pay (tugma o'zi chiqadi)" +
       (ig
         ? ''
-        : kab
+        : kab || f.cabinet
           ? ', aks holda naqd / operator'
           : ', aks holda «💳 Hisobim» va naqd / operator') +
       ". Ma'lumotda yo'q to'lov usuli (karta raqamiga o'tkazma, Payme va h.k.) — mavjud deb aytmang, operator aniqlaydi. Qarz haqida uyaltirmang, jarima yoki tahdid aytmang. Raqam ulanmagan mijozning qarzi noma'lum — raqamini ulashini so'rang.",
@@ -1410,6 +1448,7 @@ export function systemPrompt(
 export type RawCustomerAiReply = {
   answer?: unknown;
   intent?: unknown;
+  priceList?: unknown;
   estimateServiceId?: unknown;
   widthM?: unknown;
   lengthM?: unknown;
@@ -1476,6 +1515,11 @@ export type CustomerAiReply = {
   order: AiOrderPrefill | null;
   /** Javob tili (karta va tugmalar ham shu tilda chiziladi). */
   lang?: ReplyLang;
+  /**
+   * Narxlar ro'yxati (server tuzgan). `answer` da u oddiy matnda ALLAQACHON
+   * bor; bot qalin yozuv, Instagram esa qisqa shakl uchun shundan chizadi.
+   */
+  prices?: PriceAnswer | null;
 };
 
 const TODAY_RE = /\b(bugun|hozir|today)\b|сегодня|сейчас|бугун|ҳозир/i;
@@ -2183,7 +2227,16 @@ export function judgeCustomerAnswer(
       detail: `${assured.join(', ')} · ${answer.slice(0, 200)}`,
     };
   }
+  const priced = priceOf(raw, facts, question, customerText, priorAnswers, {
+    answer,
+    ru: replyLang === 'ru',
+  });
+  const prices =
+    priced.options || priced.estimate
+      ? null
+      : priceAnswerOf(raw, facts, question, customerText, answer, replyLang);
   if (
+    !prices &&
     requireServiceName &&
     (!replyLang || replyLang === 'uz-latn') &&
     unnamedPrice(answer, facts.services, question, ownSums(facts))
@@ -2219,17 +2272,16 @@ export function judgeCustomerAnswer(
   if (!order && intent === 'order' && promised.test(answer)) {
     return { reject: 'order_text', detail: answer.slice(0, 200) };
   }
-  const priced = priceOf(raw, facts, question, customerText, priorAnswers, {
-    answer,
-    ru: replyLang === 'ru',
-  });
   return {
     reply: {
       answer: fixWeekdays(
         priced.options
           ? `${withoutPriceList(answer)}\n\n${inScript(priced.options, replyLang ?? undefined)}`
-          : answer,
+          : prices
+            ? priceAnswerText(prices, replyLang ?? undefined)
+            : answer,
       ),
+      prices,
       // Narx aytildi — keyingi qadam buyurtma: «Buyurtma berish» tugmasi va
       // murojaat (`leadNeedOf`). Ochiq so'rovi bor mijozda o'zgarmaydi.
       intent:
@@ -2247,10 +2299,55 @@ export function judgeCustomerAnswer(
               facts.orderingEnabled &&
               !facts.customer?.hasOpenRequest
             ? 'order'
-            : intent,
+            : prices && intent === 'answer'
+              ? 'prices'
+              : intent,
       estimate: priced.estimate,
       order,
     },
+  };
+}
+
+/**
+ * Narxlar ro'yxati kerakmi (`price-list.ts`). Mijoz turini o'zi aytgan bo'lsa
+ * ro'yxat ortiqcha — model o'sha turning narxini aytadi. Tarifi bor buyumda
+ * ham modelning tushuntirishi qoladi («standart va tezkor»). Ikkalasi ham
+ * faqat model narxni HAQIQATAN yozgan bo'lsa: aks holda javob narxsiz qolardi.
+ */
+function priceAnswerOf(
+  raw: RawCustomerAiReply,
+  facts: CustomerBotAiFacts,
+  question: string,
+  customerText: string,
+  answer: string,
+  replyLang: ReplyLang | null | undefined,
+): PriceAnswer | null {
+  const { services } = facts;
+  const wanted = priceListServices(raw.priceList, services, question, {
+    general: raw.intent === 'prices' && !mentionsItem(services, customerText),
+    answer,
+  });
+  if (!wanted) return null;
+  if (
+    !wanted.all &&
+    namesCatalogPrice(answer, wanted.services) &&
+    (wanted.services.some((s) => s.expressPrice != null) ||
+      // «bo'ladi» ham «Bolalar uchun» ga o'xshaydi — bitta narx yozilgani shart.
+      (pricesIn(answer, services).size < 2 &&
+        wanted.services.some(
+          (s) => variantsOf(s, services).length > 1 && variantSaid(s, question),
+        )))
+  )
+    return null;
+  return {
+    ...wanted,
+    ...splitPriceAnswer(
+      answer,
+      services,
+      wanted.services,
+      wanted.all,
+      replyLang === 'ru' ? 'ru' : 'uz',
+    ),
   };
 }
 

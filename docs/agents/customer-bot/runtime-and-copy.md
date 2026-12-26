@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/telegram-bot/**`, `backend/src/modules/companies/customer-bot-healer.ts`, `backend/src/common/settings/customer-bot.ts`
 Guard specs: `backend/src/modules/telegram-bot/telegram-bot-split.spec.ts`, `backend/src/modules/telegram-bot/telegram-customer-copy.spec.ts`, `backend/src/modules/telegram-bot/order-flow-panel.spec.ts`, `backend/src/modules/telegram-bot/telegram-customer-format.spec.ts`, `backend/src/modules/companies/customer-bot-healer.spec.ts`, `backend/src/modules/notifications/notification-activity-coverage.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-26
 
 Read before touching bot text, buttons, the order flow, webhook setup or saving bot
 settings. Terms follow [glossary](../glossary.md). Rationale: [ADR 0007](../../decisions/0007-customer-channels.md).
@@ -86,6 +86,21 @@ settings. Terms follow [glossary](../glossary.md). Rationale: [ADR 0007](../../d
 - «So'rovingiz yuborildi» (not «qabul qilindi» — not true yet).
 - AI down: «Hozir javob bera olmadim» (`aiUnavailable`); «Tushunmadim» only for a
   company with AI off.
+
+## The bot opens the Kabinet (owner, 2026-12-26, `kabinet-links.ts`)
+- Owner: «botda mini app ga yo'naltiradigan qilish kerak». Rule: the CHAT is for talking (AI, operator, notifications,
+  rating, number and location), the KABINET is for doing (order, prices, orders, debt, bonus).
+- `kabinetOn()` = `FRONTEND_URL` is HTTPS. Then: no bottom menu (`customerKeyboard` / `prospectKeyboard` return
+  `remove_keyboard`), short `/start` (`welcomeKabinet`, item names from the catalog) with two `web_app` buttons, AI answer
+  buttons open Kabinet screens (`buttonsFor` with `companyId`), an old bottom button answers `menuMoved` once.
+- NOT HTTPS (local) → the old menu and the step-by-step order in the chat stay as the fallback: never delete them.
+- Buttons are INLINE: a `web_app` button in the bottom keyboard gives no signed `initData`, and the Kabinet knows the customer
+  only by it.
+- A customer notification gets its Kabinet button in ONE place — the channel (`withKabinetButton`): order → that order,
+  debt → account, gift → bonus. Own buttons (rating, pay) come first; family copies get none.
+- «Raqamingizni ulashing» still needs the number button: `linkKeyboard` / `contactOnlyKeyboard`.
+- The settings preview mirrors `welcomeKabinet` (`customer-bot-preview.ts`, guard reads the server file).
+- Rejected: moving the AI chat into the app — many customers never fill a form, they write «2 ta gilam bor».
 
 ## Order flow: ONE panel (`OrderDraft.panelId`, `showPanel`)
 - A button step (type, services, time, map choice) EDITS the same message in place.

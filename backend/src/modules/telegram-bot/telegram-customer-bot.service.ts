@@ -52,7 +52,16 @@ import { Service } from '../../entities/service.entity';
 import { PortfolioItem } from '../../entities/portfolio-item.entity';
 import { customerAppUrl } from '../companies/company-telegram.util';
 import { esc } from './telegram-copy';
-import { TelegramApiService } from './telegram-api.service';
+import {
+  TelegramApiService,
+  type TelegramInlineButton,
+} from './telegram-api.service';
+import { kabinetButton, kabinetOn, type KabinetPlace } from './kabinet-links';
+import {
+  localizedService,
+  SERVICE_ITEM_KINDS,
+  serviceItemKind,
+} from '../../common/settings/service-catalog';
 import {
   CustomerPayLinkService,
   PAY_REQUEST_CALLBACK_PREFIX,
@@ -75,6 +84,7 @@ import {
   RATE_REASON_CALLBACK_PREFIX,
   REQUEST_CANCEL_REASON_PREFIX,
   contactOnlyKeyboard,
+  type CustomerButton,
 } from './telegram-customer-copy';
 import {
   isFlowState,
@@ -110,6 +120,15 @@ import {
   KabinetWebLoginService,
   tgLoginNonceFromStart,
 } from './kabinet-web-login.service';
+
+/** Eski pastki menyu tugmalari — endi Kabinetda. */
+const MOVED_BUTTONS = new Set<CustomerButton>([
+  'ORDER',
+  'MY_ORDERS',
+  'ACCOUNT',
+  'PRICES',
+  'CONTACT',
+]);
 
 /** Albomda shuncha ish — qolgani Mini App'da. */
 const WORKS_IN_ALBUM = 5;
@@ -287,6 +306,14 @@ export class TelegramCustomerBotService {
       return;
     }
 
+    // Ekranda eski pastki menyu qolgan — bir marta yig'amiz (inline tugmali
+    // xabar klaviaturani yig'a olmaydi, shuning uchun alohida xabar).
+    if (button && kabinetOn() && MOVED_BUTTONS.has(button)) {
+      await this.api.sendMessage(chatId, CUSTOMER_COPY.menuMoved(), {
+        replyMarkup: await this.keyboardFor(chatId),
+      });
+    }
+
     // Buyurtma so'rovi / baho izohi oqimi: menyu tugmasi bo'lmagan har
     // qanday xabar (kontakt, lokatsiya, matn) avval oqimga.
     const flowSession = await this.sessions.get(chatId);
@@ -314,15 +341,12 @@ export class TelegramCustomerBotService {
     }
 
     if (text === '/buyurtma_berish' || button === 'ORDER') {
-      await this.flow.startOrder(chatId, {
-        companyId: this.companyId(),
-        customer: await this.findLinked(chatId),
-        keyboard: await this.keyboardFor(chatId),
-      });
+      await this.startOrder(chatId);
       return;
     }
     if (text.startsWith('/buyurtma') || button === 'MY_ORDERS') {
-      await this.sendOrders(chatId, text);
+      if (!(await this.openKabinet(chatId, 'orders')))
+        await this.sendOrders(chatId, text);
       return;
     }
     if (button === 'CONTACT' || text === '/aloqa') {
@@ -338,10 +362,20 @@ export class TelegramCustomerBotService {
       return;
     }
     if (button === 'ACCOUNT' || text === '/hisob') {
-      await this.sendAccount(chatId);
+      if (!(await this.openKabinet(chatId, 'account')))
+        await this.sendAccount(chatId);
       return;
     }
 
+    // Kabinet bor: raqam ulashgan yangi odam ham darhol ulanadi — chatda ism
+    // so'raydigan buyurtma oqimi ochilmaydi (buyurtma Kabinetda).
+    if (
+      message.contact &&
+      kabinetOn() &&
+      (await this.linkForKabinet(chatId, message, tgUsername))
+    ) {
+      return;
+    }
     if (message.contact) {
       await this.handleContact(chatId, message.contact.phone_number, {
         username: tgUsername,
@@ -743,20 +777,49 @@ export class TelegramCustomerBotService {
   private async handleAiCallback(chatId: string, data: string): Promise<void> {
     const target = data.slice(AI_CALLBACK_PREFIX.length);
     if (target === 'order') {
-      await this.flow.startOrder(chatId, {
-        companyId: this.companyId(),
-        customer: await this.findLinked(chatId),
-        keyboard: await this.keyboardFor(chatId),
-      });
+      await this.startOrder(chatId);
     } else if (target === 'prices') {
       await this.sendServiceCatalog(chatId);
     } else if (target === 'contact') {
       await this.sendCompanyContact(chatId);
     } else if (target === 'orders') {
-      await this.sendOrders(chatId, '');
+      if (!(await this.openKabinet(chatId, 'orders')))
+        await this.sendOrders(chatId, '');
     } else if (target === 'account') {
-      await this.sendAccount(chatId);
+      if (!(await this.openKabinet(chatId, 'account')))
+        await this.sendAccount(chatId);
     }
+  }
+
+  /** Bo'lim Kabinetda — bitta gap va tugma. Kabinet yo'q bo'lsa `false`. */
+  private async openKabinet(
+    chatId: string,
+    place: KabinetPlace,
+  ): Promise<boolean> {
+    const button = kabinetButton(this.companyId(), place);
+    if (!button) return false;
+    await this.api.sendMessage(chatId, CUSTOMER_COPY.opensInKabinet(place), {
+      replyMarkup: this.api.inlineKeyboard([[button]]),
+    });
+    return true;
+  }
+
+  /**
+   * «Buyurtma berish»: Kabinetdagi bitta forma. Chatdagi bosqichma-bosqich
+   * oqim — zaxira (Kabinet yo'q) va buyurtma yopiq paytdagi izoh uchun.
+   */
+  private async startOrder(chatId: string): Promise<void> {
+    if (
+      (await this.flow.orderingFor(this.companyId(), chatId)) &&
+      (await this.openKabinet(chatId, 'order'))
+    ) {
+      return;
+    }
+    await this.flow.startOrder(chatId, {
+      companyId: this.companyId(),
+      customer: await this.findLinked(chatId),
+      keyboard: await this.keyboardFor(chatId),
+    });
   }
 
   // ─── Tugma (inline) ─────────────────────────────────────────────────
@@ -939,7 +1002,28 @@ export class TelegramCustomerBotService {
     const works = await this.flow.hasWorks(companyId);
     const ai = await this.flow.aiChatOn(companyId);
     const linkedCustomer = await this.findLinked(chatId);
-    if (linkedCustomer) {
+    if (kabinetOn()) {
+      // Raqam so'ralmaydi — Kabinet o'zi so'raydi; seans ham ochilmaydi
+      // (aks holda oddiy savol «raqam noto'g'ri» bo'lib qaytardi).
+      const ordering = await this.flow.orderingFor(companyId, chatId);
+      await this.sendWelcome(
+        chatId,
+        CUSTOMER_COPY.welcomeKabinet(name, {
+          items: await this.catalogItems(companyId),
+          ordering,
+          intro,
+          ai,
+          fullName: linkedCustomer?.fullName,
+        }),
+        this.api.inlineKeyboard(
+          [
+            ordering ? kabinetButton(companyId, 'order') : null,
+            kabinetButton(companyId, 'prices'),
+          ].flatMap((b) => (b ? [[b]] : [])),
+        ),
+        settings.welcomePhoto,
+      );
+    } else if (linkedCustomer) {
       await this.sendWelcome(
         chatId,
         CUSTOMER_COPY.alreadyLinked(
@@ -1253,6 +1337,8 @@ export class TelegramCustomerBotService {
 
   /** «Buyurtma berish» inline tugmasi (AI tugmasi bilan bir yo'l). */
   private orderButtonRows() {
+    const kabinet = kabinetButton(this.companyId(), 'order');
+    if (kabinet) return [[kabinet]];
     return [
       [
         {
@@ -1268,7 +1354,7 @@ export class TelegramCustomerBotService {
     const customer = await this.findLinked(chatId);
     if (!customer) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
-        replyMarkup: await this.keyboardFor(chatId),
+        replyMarkup: await this.linkKeyboard(chatId),
       });
       return;
     }
@@ -1290,10 +1376,15 @@ export class TelegramCustomerBotService {
     );
     // Operator yozgan eski manzil izsiz yo'qolmasin — nazorat jurnalida.
     if (moved) {
-      await this.profile.recordAddressMove(customer.companyId, customer.id, before, {
-        address,
-        addressDetails: null,
-      });
+      await this.profile.recordAddressMove(
+        customer.companyId,
+        customer.id,
+        before,
+        {
+          address,
+          addressDetails: null,
+        },
+      );
     }
     // Kartadagi nuqta (haydovchi uchun) yuqorida yozildi; mijozga esa
     // «Manzillarim» — Kabinet bilan BITTA ro'yxat: nomi so'raladi.
@@ -1441,11 +1532,25 @@ export class TelegramCustomerBotService {
           'unitType',
           'fulfillmentScope',
           'itemName',
+          'itemKind',
           'variantName',
+          'sizeName',
+          'typeName',
           'translations',
         ],
       }),
     ]);
+    const calc = kabinetButton(
+      companyId,
+      'prices',
+      CUSTOMER_COPY.pricesCalcBtn(),
+    );
+    const rows: TelegramInlineButton[][] = [
+      ...(calc && services.length ? [[calc]] : []),
+      ...((await this.flow.hasWorks(companyId))
+        ? [[{ text: cbtn('WORKS'), callback_data: WORKS_CALLBACK }]]
+        : []),
+    ];
     await this.api.sendMessage(
       chatId,
       formatServiceCatalog(
@@ -1455,20 +1560,35 @@ export class TelegramCustomerBotService {
       {
         // Portfolio bo'lsa — «Ishlarimiz» shu yerda (menyuda emas): narxni
         // ko'rgan odam natijani ham ko'rmoqchi bo'ladi.
-        replyMarkup: (await this.flow.hasWorks(companyId))
-          ? this.api.inlineKeyboard([
-              [{ text: cbtn('WORKS'), callback_data: WORKS_CALLBACK }],
-            ])
+        replyMarkup: rows.length
+          ? this.api.inlineKeyboard(rows)
           : await this.keyboardFor(chatId),
       },
     );
+  }
+
+  /** Salomdagi buyum nomlari — katalogdan, ro'yxat tartibida (gilam birinchi). */
+  private async catalogItems(companyId: string): Promise<string[]> {
+    const services = await this.serviceRepo.find({
+      where: { companyId, isActive: true },
+      select: ['id', 'name', 'itemName', 'itemKind', 'translations'],
+    });
+    const locale = getBotLocale();
+    const rank = (s: Service) => SERVICE_ITEM_KINDS.indexOf(serviceItemKind(s));
+    return [
+      ...new Set(
+        [...services]
+          .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+          .map((s) => localizedService(s, locale).baseItemName),
+      ),
+    ];
   }
 
   private async sendAccount(chatId: string): Promise<void> {
     const customer = await this.findLinked(chatId);
     if (!customer) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
-        replyMarkup: await this.keyboardFor(chatId),
+        replyMarkup: await this.linkKeyboard(chatId),
       });
       return;
     }
@@ -1528,7 +1648,7 @@ export class TelegramCustomerBotService {
     const customer = await this.findLinked(chatId);
     if (!customer) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
-        replyMarkup: await this.keyboardFor(chatId),
+        replyMarkup: await this.linkKeyboard(chatId),
       });
       return;
     }
@@ -1687,6 +1807,11 @@ export class TelegramCustomerBotService {
       where: { telegramChatId: chatId, companyId: this.companyId() },
       relations: ['company'],
     });
+  }
+
+  /** «Raqamingizni ulashing» — Kabinet rejimida pastki menyu yo'q, tugma shu yerda. */
+  private async linkKeyboard(chatId: string): Promise<Record<string, unknown>> {
+    return kabinetOn() ? contactOnlyKeyboard() : this.keyboardFor(chatId);
   }
 
   /**

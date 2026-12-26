@@ -6,6 +6,7 @@ import {
   estimateTotalText,
   type CustomerAiReply,
 } from '../customer-bot-ai/customer-bot-ai-rules';
+import { priceAnswerText } from '../customer-bot-ai/price-list';
 
 /**
  * Instagram AI agenti — SOF qoidalar (`InstagramAiAgentService` ishlatadi).
@@ -281,19 +282,31 @@ function phoneFromLine(text: string, current: string | null): string | null {
   return next === current ? null : next;
 }
 
+/** Xabar 1000 bayt; ovoz matni va telefonga joy qoladi. */
+const PRICE_LIST_MAX_BYTES = 850;
+
 /**
  * Instagram javobi — ODDIY matn (HTML yo'q, tugma yo'q). Taxminiy narx va
  * kerak bo'lsa korxona telefoni SERVER tomonidan qo'shiladi (model raqam
  * yozmaydi — Telegram'dagi «Aloqa» tugmasining o'rni).
  */
 export function instagramReplyText(
-  reply: Pick<CustomerAiReply, 'answer' | 'intent' | 'estimate' | 'lang'>,
+  reply: Pick<
+    CustomerAiReply,
+    'answer' | 'intent' | 'estimate' | 'lang' | 'prices'
+  >,
   locale: 'uz' | 'ru',
   companyPhone: string | null,
   /** To'lov havolalari (`pay` niyati, server `resolvePayLink` dan). */
   payLinks: { orderNumber: number; amount: number; url: string }[] = [],
 ): string {
-  const parts = [reply.answer.trim()];
+  const parts = [
+    reply.prices
+      ? priceAnswerText(reply.prices, reply.lang, {
+          fits: (t) => Buffer.byteLength(t, 'utf8') <= PRICE_LIST_MAX_BYTES,
+        })
+      : reply.answer.trim(),
+  ];
   if (payLinks.length) {
     const som = locale === 'ru' ? 'сум' : 'so‘m';
     parts.push('');

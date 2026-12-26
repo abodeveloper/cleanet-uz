@@ -1612,7 +1612,8 @@ describe('mijoz boti AI — muomala va uslub', () => {
     const p = systemPrompt(facts());
     expect(p).toMatch(/«usta» DEMANG — «yuvuvchi»/);
     expect(p).not.toMatch(/usta uy/);
-    expect(p).toMatch(/har xizmat ALOHIDA qatorda/);
+    expect(p).toMatch(/RO'YXATNI TIZIM YOZADI/);
+    expect(p).not.toMatch(/6 qator/);
     expect(p).toMatch(/UMUMIY gap QO'SHMANG/);
     expect(p).toMatch(/olib ketib yuvish — olib ketamiz/);
   });
@@ -1901,9 +1902,7 @@ describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxo
   });
 
   it('yo‘riqnoma — tugma nomlari botdagi bilan bir xil, faqat Telegram’da', () => {
-    const lines = howToLines(facts({ cabinet: true, hasPortfolio: true })).join(
-      '\n',
-    );
+    const lines = howToLines(facts({ hasPortfolio: true })).join('\n');
     for (const btn of [
       '«🧺 Buyurtma berish»',
       '«📦 Buyurtmalarim»',
@@ -1911,7 +1910,6 @@ describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxo
       '«📍 Manzilim»',
       '«📖 Yordam»',
       '«⚠️ Shikoyat qilish»',
-      '«Kabinet»',
       '«💰 Narxlar»',
     ]) {
       expect(lines).toContain(btn);
@@ -1919,6 +1917,18 @@ describe('mijoz boti AI — sotuvdan tashqari bilim (qarz, Kabinet, sifat, korxo
     expect(factsText(facts())).toContain('BOT VA KABINETDA QANDAY QILINADI');
     expect(factsText(facts({ channel: 'instagram' }))).not.toContain(
       'BOT VA KABINETDA QANDAY QILINADI',
+    );
+  });
+
+  it('Kabinet bor — pastki menyu tugmalari aytilmaydi, bo‘limlar Kabinetniki', () => {
+    const f = facts({ cabinet: true, hasPortfolio: true });
+    const lines = howToLines(f).join('\n');
+    expect(lines).toContain('«Kabinet» tugmasi');
+    expect(lines).toContain('«Buyurtmalar»');
+    for (const old of ['«📦', '«💳', '«🧺', '«📍', '«📖', '«💰'])
+      expect(systemPrompt(f)).not.toContain(old);
+    expect(howToLines({ ...f, customer: null }).join('\n')).toContain(
+      'Telegram raqami bilan kirish',
     );
   });
 
@@ -2043,7 +2053,7 @@ describe('mijoz boti AI — narx xizmat nomisiz yuborilmaydi', () => {
   it('faqat birinchi urinishda va lotin javobida rad etiladi', () => {
     const raw = {
       answer: "Standart — 1 m² uchun 15 000 so'm. Qaysi biri qulay?",
-      intent: 'prices',
+      intent: 'answer',
     };
     const first = judgeCustomerAnswer(
       raw,

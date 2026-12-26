@@ -82,7 +82,7 @@ PHONE — owner's decision, `comingFacts`; for delivery and on-site too) → **o
 (count of live items + remaining amount; a self-pickup customer: «olib ketishingiz mumkin», a delivery customer: «vaqtni kelishish uchun bog'lanamiz») → delivery time set
 (ONLY when there is a time) / changed → on the way (with the amount to pay) → completed
 (total, paid, debt and DUE DATE in the card — «Jami» AFTER the waiver; with debt the
-customer is pointed to «Hisobim»; rating buttons). The debt reminder has the same shape
+customer is pointed to the Kabinet; rating buttons, then «Buyurtmani ko'rish»). The debt reminder has the same shape
 (debt + due date in the card). The warehouse reminder reaches the customer only on a
 self-pickup order.
 

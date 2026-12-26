@@ -72,7 +72,7 @@ import {
   esc,
   fact,
 } from '../telegram-bot/telegram-copy';
-import { cbtn } from '../telegram-bot/telegram-customer-copy';
+import { CUSTOMER_COPY } from '../telegram-bot/telegram-customer-copy';
 import { L, withBotLocale } from '../telegram-bot/telegram-locale';
 import {
   formatBusinessDay,
@@ -434,10 +434,7 @@ export class NotificationSchedulerService {
             ),
           ]),
           esc(
-            L(
-              `Qarz holati va to‘lov — «${cbtn('ACCOUNT')}» bo‘limida.`,
-              `Состояние долга и оплата — в разделе «${cbtn('ACCOUNT')}».`,
-            ),
+            CUSTOMER_COPY.debtWhere(),
           ),
         ].join('\n\n'),
       );

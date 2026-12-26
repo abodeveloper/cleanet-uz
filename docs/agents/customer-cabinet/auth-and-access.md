@@ -11,6 +11,7 @@ browser login: [../sms/kabinet-web-login](../sms/kabinet-web-login.md); family:
 [family-profile](family-profile.md). Rationale: [ADR 0007](../../decisions/0007-customer-channels.md).
 
 ## What stays in the chat and what the cabinet takes
+- Since 2026-12-26 the bot OPENS the Kabinet: [runtime-and-copy](../customer-bot/runtime-and-copy.md).
 - Chat keeps what it does well: notifications and number sharing. The cabinet takes what a
   chat does badly. Tabs: Bosh, Buyurtmalar, Narxlar, Profil, with a «+» in the middle (new
   order); inner screens (order detail, new order, works, contact, payments, addresses)
