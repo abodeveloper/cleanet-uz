@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/telegram-bot/telegram-chat.service.ts`, `backend/src/modules/telegram-bot/telegram-media.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-learning.service.ts`, `backend/src/modules/meta/instagram-ai-agent.service.ts`, `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`, `backend/src/modules/telegram-bot/kabinet-ai-chat.service.ts`, `frontend/src/pages/customer-app/ask.tsx`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`
-Last verified: 2026-12-25
+Last verified: 2026-12-26
 
 Read before touching «Operator kerak», the lead (request) rule for AI chats, chat
 memory, consecutive messages or the Instagram AI agent. Facts, price checks and limits
@@ -191,6 +191,10 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
   `conversationMemory`): the customer's OWN lines 7–90 days old (`PAST_CHAT_DAYS`,
   `PAST_CHAT_LINES`), small talk dropped. Rejected: old AI/operator replies — an old price
   or promise would become a number source and be repeated as current.
+
+## One person, one memory (2026-12-26, owner)
+`otherChannelRows` adds the bot chat, browser Cabinet and Instagram of the SAME customer to `aiMemory`, `conversationMemory`,
+`pastChat`: only as HISTORY («(Instagram'da) …»), never as the current question; at most `OTHER_CHANNEL_MESSAGES`; only confirmed Instagram accounts. Guard: `person-memory.int.spec.ts`.
 
 ## A lead only when needed (owner's choice, 2026-11-22; `leadNeedOf`)
 - `sales` — order intent, prices, estimate, draft. `human` — operator intent, AI could

@@ -28,6 +28,7 @@ import {
   systemPrompt,
   buildChatMemory,
   perksForAi,
+  withoutTurnMark,
   leadNeedOf,
   requestFactsText,
   tashkentWhenText,
@@ -1141,6 +1142,63 @@ describe('mijoz boti AI — suhbat xotirasi yozishmadan (Telegram va Instagram)'
     expect(m.history[3].text).toBe('(Operator) Chegirmani aniqlab aytaman');
     expect(m.customerText).toContain('3x4 gilam');
     expect(m.operatorSaid).toEqual(['Chegirmani aniqlab aytaman']);
+  });
+
+  it('boshqa kanaldagi gap — tarixda belgisi bilan, hozirgi savolga qo‘shilmaydi', () => {
+    const m = buildChatMemory(
+      [
+        {
+          direction: 'in',
+          text: 'qancha bo‘ladi?',
+          sentAt: at(29),
+          byAi: false,
+        },
+      ],
+      now,
+      [
+        {
+          direction: 'in',
+          text: '3 ta gilam, Yunusobod 4',
+          sentAt: at(5),
+          byAi: false,
+          channel: 'instagram',
+        },
+        {
+          direction: 'out',
+          text: 'Ertaga olib ketamiz',
+          sentAt: at(6),
+          byAi: false,
+          channel: 'instagram',
+        },
+        // Hali javobsiz — baribir shu kanalning savoli emas.
+        {
+          direction: 'in',
+          text: 'rahmat',
+          sentAt: at(28),
+          byAi: false,
+          channel: 'kabinet',
+        },
+      ],
+    );
+    expect(m.pending).toBe('qancha bo‘ladi?');
+    expect(m.history).toEqual([
+      { role: 'user', text: "(Instagram'da) 3 ta gilam, Yunusobod 4" },
+      {
+        role: 'assistant',
+        text: "(Operator, Instagram'da) Ertaga olib ketamiz",
+      },
+      { role: 'user', text: '(Kabinetda) rahmat' },
+    ]);
+    // Manzil va son mijoz so'zi — belgisiz.
+    expect(m.customerText).toBe('3 ta gilam, Yunusobod 4\nrahmat');
+    expect(m.operatorSaid).toEqual(['Ertaga olib ketamiz']);
+  });
+
+  it('model tarix belgisini ko‘chirsa — mijozga bormaydi', () => {
+    expect(withoutTurnMark("(Operator, Instagram'da) Ertaga boramiz")).toBe(
+      'Ertaga boramiz',
+    );
+    expect(withoutTurnMark('(taxminan) 3 kun')).toBe('(taxminan) 3 kun');
   });
 
   it('eski javobsiz xabarlar savolga qo‘shilmaydi (shablon javobdan keyin)', () => {

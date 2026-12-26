@@ -36,6 +36,10 @@ import { NotificationRecipientsService } from '../notifications/notification-rec
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
 import { aiPausedNow, humanTookOver } from '../meta/instagram-ai-rules';
+import {
+  memoryStart,
+  otherChannelRows,
+} from '../customer-bot-ai/person-memory';
 import { CustomerBotRequestService } from './customer-bot-request.service';
 import {
   CHAT_MEMORY_DAYS,
@@ -116,7 +120,9 @@ export class TelegramChatService {
   }
 
   /** Murojaatning butun yozishmasi: chati bo'yicha va boshqa chatdan biriktirilgani. */
-  private messagesOf(request: Pick<CustomerOrderRequest, 'id' | 'companyId' | 'chatId'>) {
+  private messagesOf(
+    request: Pick<CustomerOrderRequest, 'id' | 'companyId' | 'chatId'>,
+  ) {
     return [
       { companyId: request.companyId, chatId: request.chatId! },
       { companyId: request.companyId, requestId: request.id },
@@ -301,7 +307,12 @@ export class TelegramChatService {
    * xabarlari ham (`buildChatMemory`). Yozishma bo'lmasa (eski chat) —
    * `null`: AI o'z jurnalidan eslaydi.
    */
-  async aiMemory(companyId: string, chatId: string) {
+  async aiMemory(
+    companyId: string,
+    chatId: string,
+    /** Mijoz ma'lum — boshqa kanalda yozgani ham (`otherChannelRows`). */
+    customerId: string | null = null,
+  ) {
     const rows = await this.messages.find({
       where: {
         companyId,
@@ -313,8 +324,24 @@ export class TelegramChatService {
       take: CHAT_MEMORY_MESSAGES,
     });
     if (!rows.length) return null;
+    const others = customerId
+      ? await otherChannelRows(
+          this.messages.manager,
+          companyId,
+          customerId,
+          { chatId },
+          { from: memoryStart() },
+        ).catch((err) => {
+          this.logger.warn(
+            `AI xotirasi: boshqa kanal o'qilmadi — ${String(err)}`,
+          );
+          return [];
+        })
+      : [];
     return buildChatMemory(
       rows.map((r) => ({ ...r, text: withoutVoiceMark(r.text) })),
+      Date.now(),
+      others,
     );
   }
 
@@ -323,7 +350,11 @@ export class TelegramChatService {
    * qaytgan odamni eslasin (`pastChatText`). Xotira (`aiMemory`) 7 kun:
    * ikki haftadan keyin yozgan mijoz butunlay «yangi» bo'lib qolardi.
    */
-  async pastChat(companyId: string, chatId: string): Promise<string[]> {
+  async pastChat(
+    companyId: string,
+    chatId: string,
+    customerId: string | null = null,
+  ): Promise<string[]> {
     const now = Date.now();
     const rows = await this.messages.find({
       where: {
@@ -339,10 +370,23 @@ export class TelegramChatService {
       select: ['id', 'text', 'sentAt'],
       take: PAST_CHAT_LINES * 3,
     });
+    const others = customerId
+      ? await otherChannelRows(
+          this.messages.manager,
+          companyId,
+          customerId,
+          { chatId },
+          {
+            from: new Date(now - PAST_CHAT_DAYS * 86_400_000),
+            to: memoryStart(now),
+            onlyCustomer: true,
+          },
+        ).catch(() => [])
+      : [];
     return pastChatText(
-      rows.map((r) => ({
-        ...r,
-        text: withoutPhotoNote(withoutVoiceMark(r.text)),
+      [...rows, ...others].map((r) => ({
+        sentAt: r.sentAt,
+        text: withoutPhotoNote(withoutVoiceMark(r.text ?? '')),
       })),
     );
   }
@@ -610,7 +654,11 @@ export class TelegramChatService {
     // Mijoz kim yozayotganini bilsin; bazada esa operatorning o'z matni qoladi
     // (AI xotirasi va tez javoblar imzosiz o'qiydi).
     const lastIn = await this.messages.findOne({
-      where: { companyId: request.companyId, chatId: request.chatId!, direction: 'in' },
+      where: {
+        companyId: request.companyId,
+        chatId: request.chatId!,
+        direction: 'in',
+      },
       order: { sentAt: 'DESC' },
       select: ['id', 'text'],
     });
