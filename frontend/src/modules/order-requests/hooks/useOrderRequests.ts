@@ -253,7 +253,6 @@ export function useMyTodo() {
     /** Bugunga va'da qilingan, vaqti hali kelmagan qo'ng'iroqlar. */
     today: own.filter((r) => r.kind === 'later'),
     todo: mine.data?.counts.todo ?? { mine: 0, unowned: 0, all: 0 },
-    slaMinutes: mine.data?.slaMinutes ?? 0,
     now,
     isLoading: mine.isLoading || unowned.isLoading,
   };
@@ -324,6 +323,8 @@ export function useInboxCounts(enabled: boolean) {
     queryFn: orderRequestsApi.inboxCounts,
     enabled,
     refetchInterval: 30_000,
+    // Brauzer yorlig'idagi son boshqa oynada ishlayotganda ham to'g'ri tursin.
+    refetchIntervalInBackground: true,
   });
 }
 

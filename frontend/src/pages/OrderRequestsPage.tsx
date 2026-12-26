@@ -320,7 +320,6 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
                           <InboxRow
                             key={item.id}
                             item={item}
-                            slaMinutes={slaMinutes}
                             active={item.id === selectedId}
                             showOwner={scope === 'all'}
                             checked={picked ? picked.has(item.id) : undefined}
@@ -353,9 +352,7 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
             {selectedId ? (
               <RequestWorkspace
                 id={selectedId}
-                waitingSince={
-                  items.find((i) => i.id === selectedId)?.inbox.waitingSince ?? null
-                }
+                wait={items.find((i) => i.id === selectedId)?.inbox ?? null}
                 slaMinutes={slaMinutes}
                 person={params.get('person') === '1'}
                 onPerson={(on) => set({ person: on ? '1' : null }, on)}

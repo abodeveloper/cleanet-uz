@@ -57,6 +57,7 @@ export {
   type InboxCounts,
   type InboxTeam,
   type TodoLead,
+  type ReplyTimes,
   type BoardItem,
   type InboxGroup,
   type InboxItem,
@@ -92,6 +93,6 @@ export {
   type WinbackState,
 } from './types/order-request.types';
 export { requestDisplayName, requestPreview } from './utils/request-text';
-export { leadDecisions, lateCount, roughMinutes, todoName, waitTone, type LeadDecision } from './utils/lead-overview';
+export { leadDecisions, lateCount, minutesLeft, roughMinutes, todoName, waitTone, type LeadDecision } from './utils/lead-overview';
 export { myTodoSince, type MyTodoRow } from './utils/my-todo';
 export { buildOrderRequestOrderHref } from './utils/order-request-href';

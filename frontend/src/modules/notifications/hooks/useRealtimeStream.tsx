@@ -8,6 +8,9 @@ import { useAuthStore } from '@/stores/auth-store';
 import { translate } from '@/i18n/translate';
 import { NotificationToast } from '@/components/notifications/NotificationToast';
 import { authApi } from '@/modules/auth/api/auth.api';
+import { orderRequestKeys } from '@/modules/order-requests/hooks/useOrderRequests';
+import { lookingAt, ringOnce } from '../lead-signal';
+import { leadSignalOf } from '../lead-signal-rules';
 import { useRenderNotification } from '../lib/render-notification';
 import {
   ASSISTANT_ASK_PROMPT_KEY,
@@ -213,6 +216,14 @@ export function useRealtimeStream() {
       }
 
       const notification = event.notification;
+      // Mijoz yozdi yoki muddat tugayapti: ro'yxat, menyu va yorliqdagi son shu
+      // zahoti; ovoz va uzoqroq turadigan oynacha — ishni o'zi qiladigan odamga.
+      const signal = leadSignalOf(notification.type, event.watch === true);
+      if (signal) {
+        void queryClient.invalidateQueries({ queryKey: orderRequestKeys.all });
+        if (lookingAt(notification.data?.url)) return;
+        if (signal.ring) ringOnce(notification.id);
+      }
       const rendered = renderRef.current(notification);
       const href = resolveNotificationHref(notification.data);
       const ask = notificationAssistantAsk(notification.data);
@@ -239,10 +250,13 @@ export function useRealtimeStream() {
             }
             onDismiss={() => toast.dismiss(id)}
             onOpen={open}
+            actionLabel={
+              signal?.ring && open ? translate(`operatorHome.todo.${signal.action}`) : undefined
+            }
           />
         ),
         {
-          duration: 5500,
+          duration: signal?.ring ? 15_000 : 5500,
           unstyled: true,
         },
       );

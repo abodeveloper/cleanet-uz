@@ -289,10 +289,17 @@ export type InboxItem = OrderRequest & {
       at: string;
       hasAttachment: boolean;
     } | null;
-  };
+  } & ReplyTimes;
 };
 
 /** «Kimda qancha» qatori — ochiq murojaatlar bitta mas'ul bo'yicha. */
+/**
+ * Qachongacha javob kerak (server, `reply-deadline.ts`): muddat faqat ish vaqtida
+ * yuradi. `warnAt` — sariq va operatorga xabar, `replyBy` — qizil va rahbarga xabar;
+ * `null` — kutmayapti yoki muddat o'chiq.
+ */
+export type ReplyTimes = { warnAt: string | null; replyBy: string | null };
+
 /** Javob kerak bo'lgan murojaat («Umumiy»). */
 export type TodoLead = {
   id: string;
@@ -302,7 +309,7 @@ export type TodoLead = {
   kind: 'waiting' | 'due';
   /** Qachondan beri kutyapti yoki va'da qilingan qo'ng'iroq vaqti. */
   since: string;
-};
+} & ReplyTimes;
 
 export type InboxTeamLine = {
   open: number;
@@ -463,12 +470,10 @@ export const BOARD_COLUMNS = ['new', 'ai', 'working', 'later', 'converted', 'los
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
 /** `waitingSince` — mijoz javob kutyapti (`null` — kutmayapti). */
-export type BoardItem = OrderRequest & { waitingSince: string | null };
+export type BoardItem = OrderRequest & { waitingSince: string | null } & ReplyTimes;
 
 export interface InboxBoard {
   days: number;
-  /** Javob muddati, daqiqa (0 — o'chiq). */
-  slaMinutes: number;
   columns: Array<{ key: BoardColumn; count: number; items: BoardItem[] }>;
 }
 

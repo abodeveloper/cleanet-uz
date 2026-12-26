@@ -21,7 +21,6 @@ export type TeamToday = Map<string, { took: number; converted: number }>;
  */
 export function LeadTeamTable({ team, today, now }: { team: InboxTeam; today: TeamToday | null; now: number }) {
   const { t } = useTranslation();
-  const sla = team.slaMinutes;
   const minutes = (iso: string) => Math.max(1, Math.round((now - Date.parse(iso)) / 60_000));
   const rows = [
     {
@@ -62,12 +61,13 @@ export function LeadTeamTable({ team, today, now }: { team: InboxTeam; today: Te
         today: today?.get(m.owner.id) ?? { took: 0, converted: 0 },
       })),
   ].map((r) => {
-    const late = lateCount(r.line, now, sla);
-    const oldest = r.line.oldestWaitingSince;
+    const late = lateCount(r.line, now);
+    const first = r.line.leads.find((l) => l.kind === 'waiting');
+    const oldest = first?.since;
     return {
       ...r,
       wait: oldest ? formatDurationMinutes(minutes(oldest), t) : null,
-      waitTone: oldest ? WAIT_TONE[waitTone(oldest, now, sla)] : '',
+      waitTone: first ? WAIT_TONE[waitTone(first, now)] : '',
       state: late ? (
         <Badge variant={late > r.line.dueOverdue ? 'danger' : 'warning'} className="whitespace-nowrap">
           {t(`${K}.late`, { count: late })}

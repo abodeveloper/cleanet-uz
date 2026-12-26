@@ -9,6 +9,7 @@ import { useFormatDate, useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { cn } from '@/lib/utils';
 import {
+  minutesLeft,
   myTodoSince,
   requestDisplayName,
   requestPreview,
@@ -34,7 +35,7 @@ const SHOWN = 6;
 export function OperatorTodo({ data }: { data: ReturnType<typeof useMyTodo> }) {
   const { t } = useTranslation();
   const [calling, setCalling] = useState<OrderRequest | null>(null);
-  const { mine, unowned, today, todo, now, slaMinutes, isLoading } = data;
+  const { mine, unowned, today, todo, now, isLoading } = data;
   const groups = [
     { key: 'mine', scope: 'mine', rows: mine, total: todo.mine },
     { key: 'unowned', scope: 'unowned', rows: unowned, total: todo.unowned },
@@ -58,7 +59,6 @@ export function OperatorTodo({ data }: { data: ReturnType<typeof useMyTodo> }) {
                   row={row}
                   scope={g.scope}
                   now={now}
-                  slaMinutes={slaMinutes}
                   onCall={() => setCalling(row.item)}
                 />
               ))}
@@ -89,13 +89,11 @@ function TodoRow({
   row,
   scope,
   now,
-  slaMinutes,
   onCall,
 }: {
   row: MyTodoRow;
   scope: string;
   now: number;
-  slaMinutes: number;
   onCall: () => void;
 }) {
   const { t } = useTranslation();
@@ -107,14 +105,14 @@ function TodoRow({
   const waited = since ? Math.max(1, Math.round((now - Date.parse(since)) / 60_000)) : 0;
   const time = formatDurationMinutes(waited, t);
   const at = item.callbackAt ? lowerFirst(formatDateTime(item.callbackAt)) : '';
-  const tone = kind === 'due' ? 'late' : kind === 'waiting' && since ? waitTone(since, now, slaMinutes) : 'ok';
+  const tone = kind === 'due' ? 'late' : kind === 'waiting' ? waitTone(item.inbox, now) : 'ok';
   const wait =
     kind === 'later'
       ? t(`${K}.later`, { at })
       : kind === 'due'
         ? t(`${K}.due`, { at, time })
         : tone === 'soon'
-          ? t(`${K}.left`, { time, left: formatDurationMinutes(Math.max(1, slaMinutes - waited), t) })
+          ? t(`${K}.left`, { time, left: formatDurationMinutes(minutesLeft(item.inbox.replyBy, now), t) })
           : t(`${K}.waits`, { time });
   // O'ziniki — yashil; hech kim olmagani va bugungi reja — oddiy: avval o'z ishi.
   const variant = scope === 'mine' && kind !== 'later' ? 'default' : 'outline';

@@ -237,7 +237,7 @@ const TIMING_GROUPS = [
       "debt_notice_days",
       "quality_call_delay_hours",
       "quality_call_hour",
-      // Murojaat javobsiz qolsa — rahbarga xabar (0 — o'chiq).
+      // Mijozga javob muddati: oldin operatorga, o'tsa rahbarga xabar (0 — o'chiq).
       "lead_response_minutes",
       // Yo'qotish tergovi muddati ham shu guruhda: qiymatning yagona
       // ta'siri — eslatma qachon ketishi.
@@ -316,7 +316,7 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   quality_call_hour: 10,
   quality_call_delay_hours: 18,
   loss_investigation_days: 3,
-  lead_response_minutes: 0,
+  lead_response_minutes: 15,
   logistics_in_van_minutes: 120,
   logistics_en_route_minutes: 120,
   logistics_handover_minutes: 30,

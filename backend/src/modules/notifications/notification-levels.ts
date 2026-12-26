@@ -93,7 +93,7 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   instagram_request: 'routine',
   // Javobsiz qo'ng'iroqdan so'rov — qayta qo'ng'iroqni operator qiladi.
   missed_call_request: 'routine',
-  // Murojaat javobsiz qolib ketdi — nazorat (sozlama, standart o'chiq).
+  // Mijozga javob muddati o'tdi — nazorat; rahbar o'zi uchun o'chira oladi.
   order_request_slow: 'problem',
   order_claimed: 'routine',
   pickup_driver_assigned: 'routine',

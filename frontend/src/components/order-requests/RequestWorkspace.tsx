@@ -51,9 +51,11 @@ import {
   buildOrderRequestOrderHref,
   useMarkOrderRequestCalling,
   useOrderRequest,
+  minutesLeft,
   roughMinutes,
   waitTone,
   type OrderRequest,
+  type ReplyTimes,
 } from '@/modules/order-requests';
 import {
   requestDisplayName,
@@ -63,6 +65,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 
 const K = 'orderRequests.inbox';
+type LeadWait = { waitingSince: string | null } & ReplyTimes;
 
 /**
  * Bitta odam bilan ish joyi (egasi tasdiqlagan maket, 2026-12-25). Kompyuterda
@@ -71,7 +74,7 @@ const K = 'orderRequests.inbox';
  */
 export function RequestWorkspace({
   id,
-  waitingSince,
+  wait,
   slaMinutes,
   person,
   onPerson,
@@ -84,7 +87,8 @@ export function RequestWorkspace({
   onOrderClosed,
 }: {
   id: string;
-  waitingSince: string | null;
+  /** Mijoz qachondan beri kutyapti va qachongacha javob kerak (ro'yxat qatoridan). */
+  wait: LeadWait | null;
   slaMinutes: number;
   /** Tor ekranda odam haqidagi ekran ochiq. */
   person: boolean;
@@ -196,7 +200,7 @@ export function RequestWorkspace({
           {call}
         </header>
 
-        <WaitStrip since={waitingSince} slaMinutes={slaMinutes} />
+        <WaitStrip wait={wait} slaMinutes={slaMinutes} />
 
         {/* Tor ekranda odam haqida eng kerakligi va uning ekraniga yo'l. */}
         <button
@@ -300,8 +304,7 @@ export function RequestWorkspace({
           <Notices
             request={request}
             canWork={canWork}
-            waitingSince={waitingSince}
-            slaMinutes={slaMinutes}
+            wait={wait}
             onOpen={onOpen}
           />
           <RequestWhoFacts request={request} canWork={canWork} />
@@ -347,13 +350,13 @@ export function RequestWorkspace({
 }
 
 /** Javob muddati yaqinlashgan yoki o'tgan bo'lsa — suhbatning tepasida (maket, 2026-12-26). */
-function WaitStrip({ since, slaMinutes }: { since: string | null; slaMinutes: number }) {
+function WaitStrip({ wait, slaMinutes }: { wait: LeadWait | null; slaMinutes: number }) {
   const { t } = useTranslation();
   const now = useNow();
-  if (!since) return null;
-  const tone = waitTone(since, now, slaMinutes);
+  if (!wait?.waitingSince) return null;
+  const tone = waitTone(wait, now);
   if (tone === 'ok') return null;
-  const waited = Math.max(1, Math.round((now - Date.parse(since)) / 60_000));
+  const waited = Math.max(1, Math.round((now - Date.parse(wait.waitingSince)) / 60_000));
   const time = formatDurationMinutes(roughMinutes(waited), t);
   return (
     <p
@@ -370,7 +373,7 @@ function WaitStrip({ since, slaMinutes }: { since: string | null; slaMinutes: nu
           ? t(`${K}.strip.late`, { time, limit: formatDurationMinutes(slaMinutes, t) })
           : t('operatorHome.todo.left', {
               time,
-              left: formatDurationMinutes(Math.max(1, slaMinutes - waited), t),
+              left: formatDurationMinutes(minutesLeft(wait.replyBy, now), t),
             })}
       </span>
     </p>
@@ -381,14 +384,12 @@ function WaitStrip({ since, slaMinutes }: { since: string | null; slaMinutes: nu
 function Notices({
   request,
   canWork,
-  waitingSince,
-  slaMinutes,
+  wait,
   onOpen,
 }: {
   request: OrderRequest;
   canWork: boolean;
-  waitingSince: string | null;
-  slaMinutes: number;
+  wait: LeadWait | null;
   onOpen: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -410,8 +411,8 @@ function Notices({
         <div className="grid gap-1.5 rounded-xl border border-border/60 bg-card p-4 xl:p-3">
           <RequestStateLine
             request={request}
-            waitingSince={waitingSince}
-            slaMinutes={slaMinutes}
+            waitingSince={wait?.waitingSince ?? null}
+            replyBy={wait?.replyBy ?? null}
           />
           <OpenState request={request} />
         </div>

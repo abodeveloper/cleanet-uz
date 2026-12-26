@@ -4,6 +4,12 @@ import {
   inboxWaitingSql,
 } from './request-inbox';
 import type { InboxGroup } from './request-inbox';
+import {
+  NO_REPLY_TIMES,
+  replyTimes,
+  type ReplyClock,
+  type ReplyTimes,
+} from './reply-deadline';
 
 /**
  * «Murojaatlar → Umumiy» (egasi tasdiqlagan maket, 2026-12-26): ochiq
@@ -46,7 +52,7 @@ export type TodoLead = {
   phone: string | null;
   kind: 'waiting' | 'due';
   since: string;
-};
+} & ReplyTimes;
 
 export type OwnerLine = {
   open: number;
@@ -57,7 +63,7 @@ export type OwnerLine = {
   leads: TodoLead[];
 };
 
-export function todoLead(row: OpenLeadRow): TodoLead | null {
+export function todoLead(row: OpenLeadRow, clock: ReplyClock): TodoLead | null {
   if (row.grp !== 'waiting' && row.grp !== 'due') return null;
   const since = row.grp === 'waiting' ? row.waiting_since : row.callback_at;
   if (!since) return null;
@@ -68,13 +74,14 @@ export function todoLead(row: OpenLeadRow): TodoLead | null {
     phone: row.phone,
     kind: row.grp,
     since: new Date(since).toISOString(),
+    ...(row.grp === 'waiting' ? replyTimes(since, clock) : NO_REPLY_TIMES),
   };
 }
 
 /** Bitta mas'ulning (yoki hech kim olmaganlarning) qatori. */
-export function ownerLine(rows: OpenLeadRow[]): OwnerLine {
+export function ownerLine(rows: OpenLeadRow[], clock: ReplyClock): OwnerLine {
   const leads = rows
-    .map(todoLead)
+    .map((r) => todoLead(r, clock))
     .filter((l): l is TodoLead => l !== null)
     .sort((a, b) => a.since.localeCompare(b.since));
   const waiting = leads.filter((l) => l.kind === 'waiting');
@@ -86,3 +93,24 @@ export function ownerLine(rows: OpenLeadRow[]): OwnerLine {
     leads,
   };
 }
+
+/**
+ * Signal uchun: `OPEN_LEADS_SQL` ustiga urinish va javob izlari. Operator
+ * urinib ko'rgan, gaplashib natijasini yozmagan yoki va'da vaqtidan keyin javob
+ * bergan murojaat signal bermaydi — odam ishlayapti.
+ */
+export const LEAD_SIGNALS_SQL = `
+  SELECT l.*
+    FROM (${OPEN_LEADS_SQL}) l
+    JOIN customer_order_requests r ON r.id = l.id
+   WHERE (l.grp = 'waiting'
+          AND NOT (r.source = 'call' AND r.first_contact_at IS NULL)
+          AND NOT (r.attempts > 0 AND COALESCE(r.handled_at, 'infinity'::timestamptz) >= l.waiting_since))
+      OR (l.grp = 'due'
+          AND COALESCE(r.handled_at, '-infinity'::timestamptz) < r.callback_at
+          AND NOT EXISTS (SELECT 1 FROM instagram_messages im
+                           WHERE im.request_id = r.id AND im.direction = 'out'
+                             AND NOT im.by_ai AND im.sent_at >= r.callback_at)
+          AND NOT EXISTS (SELECT 1 FROM telegram_chat_messages tm
+                           WHERE tm.request_id = r.id AND tm.direction = 'out'
+                             AND NOT tm.by_ai AND tm.sent_at >= r.callback_at))`;

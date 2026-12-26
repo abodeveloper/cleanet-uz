@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxTeam, InboxTeamLine, TodoLead } from '../types/order-request.types';
-import { lateCount, leadDecisions, todoName, waitTone } from './lead-overview';
+import { lateCount, leadDecisions, minutesLeft, todoName, waitTone } from './lead-overview';
 
 const NOW = Date.parse('2026-12-26T09:20:00Z');
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
@@ -13,6 +13,9 @@ const lead = (id: string, kind: TodoLead['kind'], min: number): TodoLead => ({
   phone: null,
   kind,
   since: ago(min),
+  // Muddat 15 daqiqa, operator 10-daqiqada ogohlantiriladi (paytlarni server beradi).
+  warnAt: kind === 'waiting' ? ago(min - 10) : null,
+  replyBy: kind === 'waiting' ? ago(min - 15) : null,
 });
 const line = (leads: TodoLead[] = []): InboxTeamLine => ({
   open: leads.length,
@@ -86,11 +89,12 @@ describe('«Qaror kerak» — rahbar nima qilishi mumkin', () => {
   });
 
   it('javob muddati o‘chiq bo‘lsa kutish bo‘yicha hukm yo‘q, va’da qilingan qo‘ng‘iroq bo‘yicha bor', () => {
-    const l = line([lead('A', 'waiting', 500), lead('B', 'due', 1)]);
-    expect(lateCount(l, NOW, 0)).toBe(1);
-    expect(lateCount(l, NOW, 15)).toBe(2);
-    expect(waitTone(ago(500), NOW, 0)).toBe('ok');
-    expect([7, 8, 15].map((m) => waitTone(ago(m), NOW, 15))).toEqual(['ok', 'soon', 'late']);
+    const off = { ...lead('A', 'waiting', 500), warnAt: null, replyBy: null };
+    expect(lateCount(line([off, lead('B', 'due', 1)]), NOW)).toBe(1);
+    expect(lateCount(line([lead('A', 'waiting', 500), lead('B', 'due', 1)]), NOW)).toBe(2);
+    expect(waitTone(off, NOW)).toBe('ok');
+    expect([9, 10, 14, 15].map((m) => waitTone(lead('A', 'waiting', m), NOW))).toEqual(['ok', 'soon', 'soon', 'late']);
+    expect([minutesLeft(ago(-3), NOW), minutesLeft(ago(5), NOW)]).toEqual([3, 1]);
   });
 
   it('ism: bazadagi ism, Instagram nomi, raqam', () => {

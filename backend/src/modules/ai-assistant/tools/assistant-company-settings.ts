@@ -66,7 +66,7 @@ const TIMING_LINES: Array<[string, string, string]> = [
   ],
   [
     'lead_response_minutes',
-    'Murojaat javobsiz qolsa rahbarga xabar',
+    'Mijozga javob muddati (o‘tsa rahbarga xabar)',
     'daqiqa (0 — o‘chiq)',
   ],
 ];

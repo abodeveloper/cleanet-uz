@@ -44,7 +44,7 @@ describe('murojaat holati — bitta jumla', () => {
             aiHandoffReason: 'limit',
           },
         },
-        { now: NOW, waitingSince: '2026-11-19T13:00:00Z', slaMinutes: 30 },
+        { now: NOW, waitingSince: '2026-11-19T13:00:00Z', replyBy: '2026-11-19T13:30:00Z' },
       ),
     ).toMatchObject({ key: 'aiStopped', late: true });
   });
