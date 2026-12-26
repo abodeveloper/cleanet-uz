@@ -175,12 +175,6 @@ export function useLabels() {
         value,
         label: t(`followUpDeferReasons.${value}`),
       })),
-      operatorDeclineReasonOptions: (
-        ['price', 'schedule', 'not_needed', 'went_elsewhere', 'other'] as const
-      ).map((value) => ({
-        value,
-        label: t(`operatorDeclineReasons.${value}`),
-      })),
       followUpUrgencyFilterOptions: (
         ['overdue', 'today', 'upcoming'] as const
       ).map((value) => ({

@@ -100,8 +100,6 @@ export function requestChannelSql(alias = 'r'): string {
 /** Mijozning O'ZI yuborgan so'rovlar — botda/Kabinetda faqat shular ko'rinadi. */
 export const CUSTOMER_SUBMITTED_SOURCES: OrderRequestSource[] = ['telegram'];
 
-/** Shuncha javobsiz urinishdan keyin so'rov o'zi yopiladi. */
-export const ORDER_REQUEST_MAX_ATTEMPTS = 3;
 /** «Hozir qo'ng'iroq qilyapti» belgisi shuncha daqiqa ko'rinadi. */
 export const ORDER_REQUEST_CALLING_MINUTES = 10;
 /** Soxta so'rovdan keyin Telegram akkaunt shuncha kun to'siladi. */
@@ -135,6 +133,9 @@ export type OrderRequestDeclineReason =
   | 'mistake'
   /** Yozishmada jim qoldi — tizim yopdi (`SILENT_REASON`). */
   | 'silent';
+
+/** Korxona o'zi qo'shgan sabab (`common/settings/lead-decline-reasons.ts`). */
+export type OwnDeclineReasonCode = `own_${string}`;
 
 /** Har qo'ng'iroq urinishi — tarix (kim, qachon, nima bo'ldi). */
 export type OrderRequestAttempt = {
@@ -395,7 +396,7 @@ export class CustomerOrderRequest extends BaseTenantEntity {
     length: 32,
     nullable: true,
   })
-  declineReason: OrderRequestDeclineReason | null;
+  declineReason: OrderRequestDeclineReason | OwnDeclineReasonCode | null;
 
   @Column({ type: 'int', default: 0 })
   attempts: number;

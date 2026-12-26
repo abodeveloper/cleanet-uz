@@ -19,6 +19,10 @@ import {
   withWorkshopLocation,
 } from '../../common/settings/attendance-rules';
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
+import {
+  mergeLeadDeclineReasons,
+  readLeadDeclineReasons,
+} from '../../common/settings/lead-decline-reasons';
 import { createHash, randomBytes } from 'crypto';
 import {
   BadRequestException,
@@ -308,6 +312,7 @@ export class CompaniesService {
       workCalendar: workCalendarView(company.attendanceRules),
       navigationApp: sanitizeNavigationApp(company.navigationApp),
       leadAutoAssign: company.leadAutoAssign,
+      leadDeclineReasons: readLeadDeclineReasons(company.leadDeclineReasons),
       printLocale: sanitizePrintLocale(company.printLocale),
       serviceArea: sanitizeServiceArea(company.serviceArea),
       logoUrl: company.logoUrl,
@@ -649,6 +654,8 @@ export class CompaniesService {
       // Maydon rejimlari — dialoglarda maydonni ko'rsatish/majburlash uchun.
       fieldRules: resolveAllFieldModes(company.fieldRules),
       timingRules: resolveAllTimings(company.timingRules),
+      // Voz kechish sabablari: operator tanlovi va hisobotdagi nomlar.
+      leadDeclineReasons: readLeadDeclineReasons(company.leadDeclineReasons),
       // Menyu bandi va marshrut shu bayroqqa qaraydi.
       internalRulesEnabled: company.internalRulesEnabled,
       addonPricing: normalizeAddonPricing(company.addonPricing),
@@ -856,6 +863,12 @@ export class CompaniesService {
 
     if (dto.leadAutoAssign !== undefined) {
       company.leadAutoAssign = dto.leadAutoAssign;
+    }
+    if (dto.leadDeclineReasons !== undefined) {
+      company.leadDeclineReasons = mergeLeadDeclineReasons(
+        company.leadDeclineReasons,
+        dto.leadDeclineReasons,
+      );
     }
     if (dto.navigationApp !== undefined) {
       company.navigationApp = sanitizeNavigationApp(dto.navigationApp);
@@ -1479,6 +1492,7 @@ export class CompaniesService {
       workCalendar: workCalendarView(company.attendanceRules),
       navigationApp: sanitizeNavigationApp(company.navigationApp),
       leadAutoAssign: company.leadAutoAssign,
+      leadDeclineReasons: readLeadDeclineReasons(company.leadDeclineReasons),
       printLocale: sanitizePrintLocale(company.printLocale),
       serviceArea: sanitizeServiceArea(company.serviceArea),
       logoUrl: company.logoUrl,

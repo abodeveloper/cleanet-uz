@@ -44,9 +44,7 @@ import { addressText } from '@/modules/customers/address-details';
 import { joinLabels } from '@/modules/text/join-text';
 import { cn } from '@/lib/utils';
 import { customerBotHref } from './customer-bot-sections';
-import { ToggleRow } from './CustomerBotFeaturesCard';
 import { SettingsLinkRow } from './SettingsLinkRow';
-import { useInstagramStatus } from '@/modules/instagram';
 
 const K = 'settings.company.customerBot.ai';
 
@@ -63,9 +61,6 @@ export function CustomerBotAiCard({
   const { t } = useTranslation();
   const aiAllowed = useAiEnabled();
   const enabled = form.watch('customerBot.aiEnabled');
-  // Eslatma Instagram'da ham ishlaydi — botda AI o'chiq bo'lsa ham boshqarilsin.
-  const { data: instagram } = useInstagramStatus(!enabled);
-  const nudges = enabled || Boolean(instagram?.aiEnabled && instagram.accounts.length);
 
   return (
     <Card>
@@ -104,15 +99,14 @@ export function CustomerBotAiCard({
           <InfoCallout tone="warning">{t(`${K}.aiOff`)}</InfoCallout>
         </CardContent>
       ) : null}
-      {nudges ? (
+      {enabled ? (
         <CardContent>
-          <ToggleRow
-            form={form}
-            name="customerBot.aiNudge"
+          <SettingsLinkRow
             icon={BellRing}
-            label={t(`${K}.nudgeTitle`)}
-            hint={t(`${K}.nudgeText`)}
-            bare
+            label={t('settings.company.leadRules.close.nudge')}
+            value={t(`${K}.${form.watch('customerBot.aiNudge') ? 'on' : 'off'}`)}
+            to="/settings?tab=rules-leads"
+            action={t('settings.company.customerBot.schedule.open')}
           />
         </CardContent>
       ) : null}

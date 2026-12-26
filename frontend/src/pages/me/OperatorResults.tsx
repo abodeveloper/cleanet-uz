@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { ChevronDown } from 'lucide-react';
 import { LoadingState } from '@/components/common';
 import type { DateRangeValue } from '@/components/common/DateRangeFilter';
@@ -171,7 +172,7 @@ function LossReasons({ data }: { data: MyLeadReport }) {
   const rows = data.declineReasons;
   const total = rows.reduce((n, r) => n + r.count, 0);
   const max = Math.max(1, ...rows.map((r) => r.count));
-  const name = (reason: string) => t(`orderRequests.declineReasons.${reason}`);
+  const { name } = useDeclineReasons();
   // Ikki sabab teng bo'lsa «eng ko'p» deb bittasi aytilmaydi.
   const top = rows[0] && rows[0].count > (rows[1]?.count ?? 0) ? rows[0] : null;
   return (

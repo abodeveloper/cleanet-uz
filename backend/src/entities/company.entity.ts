@@ -25,6 +25,7 @@ import type {
   WashLine,
 } from '../common/settings/place-areas';
 import type { CompanyTimingRules } from '../common/settings/timing-rules';
+import type { LeadDeclineReasons } from '../common/settings/lead-decline-reasons';
 import type {
   ExpressSlotLayout,
   PackagingRackLayout,
@@ -382,6 +383,14 @@ export class Company {
    */
   @Column({ name: 'lead_auto_assign', type: 'boolean', default: false })
   leadAutoAssign: boolean;
+
+  /** Voz kechish sabablari: yashirilgan tayyorlari va o'zi qo'shganlari (`readLeadDeclineReasons`). */
+  @Column({
+    name: 'lead_decline_reasons',
+    type: 'jsonb',
+    default: () => "'{}'::jsonb",
+  })
+  leadDeclineReasons: Partial<LeadDeclineReasons>;
 
   @Column({
     name: 'quick_replies',

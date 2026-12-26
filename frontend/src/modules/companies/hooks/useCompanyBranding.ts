@@ -1,3 +1,4 @@
+import type { LeadDeclineReasons } from '@/modules/order-requests/utils/decline-reasons';
 import type { AddonPricing } from '@/modules/services/utils/addon-pricing';
 import type { ActiveServiceArea } from '@/modules/customers/service-area';
 import { useEffect, useMemo } from 'react';
@@ -63,6 +64,8 @@ export interface CompanyBranding {
   serviceArea?: ActiveServiceArea | null;
   /** Muddat sozlamalari (quritish, eslatmalar va boshqalar). */
   timingRules?: Record<string, number>;
+  /** Voz kechish sabablari — faqat `useDeclineReasons` orqali o'qiladi. */
+  leadDeclineReasons?: LeadDeclineReasons;
 }
 
 export function useCompanyBranding() {

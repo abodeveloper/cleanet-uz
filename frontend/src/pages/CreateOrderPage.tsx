@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { useCustomerOrderRequests } from '@/modules/order-requests';
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -197,8 +198,8 @@ export type EmbeddedOrderForm = {
 export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } = {}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { followUpDeferReasonOptions, operatorDeclineReasonOptions, orderStatus } =
-    useLabels();
+  const { followUpDeferReasonOptions, orderStatus } = useLabels();
+  const declineReasons = useDeclineReasons();
   const navigate = useNavigate();
   const [urlParams] = useSearchParams();
   const searchParams = embedded?.params ?? urlParams;
@@ -1491,15 +1492,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                       name="declinedReasonCategory"
                       label={t("operatorCall.fields.declinedReasonCategory")}
                       placeholder={t("common.actions.select")}
-                      options={operatorDeclineReasonOptions}
-                      hint={
-                        declinedReasonCategory &&
-                        declinedReasonCategory !== "other"
-                          ? t(
-                              `operatorDeclineReasonHints.${declinedReasonCategory}`,
-                            )
-                          : undefined
-                      }
+                      options={declineReasons.options}
                     />
                     {declinedReasonCategory === "other" ? (
                       <FormTextarea<OperatorCallFormData>

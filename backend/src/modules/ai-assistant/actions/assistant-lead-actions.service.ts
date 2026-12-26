@@ -2,11 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { activeDeclineReasons } from '../../../common/settings/lead-decline-reasons';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
-import {
-  CustomerOrderRequest,
-  ORDER_REQUEST_MAX_ATTEMPTS,
-} from '../../../entities/customer-order-request.entity';
+import { CustomerOrderRequest } from '../../../entities/customer-order-request.entity';
 import { OrderRequestsService } from '../../order-requests/order-requests.service';
 import { extractUzPhone } from './action-text.util';
 import { peopleIn, wordsOf } from './people-in-text';
@@ -21,7 +19,11 @@ import type {
   LeadOutcomeParams,
   ProposeOutcome,
 } from './assistant-actions';
-import { matchLeads, type LeadOutcomeRequest } from './lead-outcome-rules';
+import {
+  matchLeads,
+  pickDeclineReason,
+  type LeadOutcomeRequest,
+} from './lead-outcome-rules';
 
 const none = (reason: string): ProposeOutcome => ({
   proposals: [],
@@ -113,9 +115,13 @@ export class AssistantLeadActionsService {
       };
     }
     if (req.result === 'declined') {
-      if (!req.reason) {
+      const active = activeDeclineReasons(
+        await this.requests.declineReasons(user.companyId!),
+      );
+      const reason = pickDeclineReason(message, req.reason, active);
+      if (!reason) {
         return none(
-          'Nega voz kechgani aytilmagan: narx qimmat, vaqt to‘g‘ri kelmadi, kerak emas, boshqa joyga berdi, hududdan tashqarida yoki «boshqa sabab»',
+          `Nega voz kechgani aytilmagan. Sabablar: ${active.map((a) => a.name).join(', ')}`,
         );
       }
       return {
@@ -123,7 +129,8 @@ export class AssistantLeadActionsService {
           await sign('lead_outcome', {
             ...base,
             result: 'declined',
-            declineReason: req.reason,
+            declineReason: reason.code,
+            declineReasonName: reason.name,
             tells: lead.hasBot,
           }),
         ],
@@ -136,7 +143,9 @@ export class AssistantLeadActionsService {
           ...base,
           result: 'no_answer',
           attempt: lead.attempts + 1,
-          closes: lead.attempts + 1 >= ORDER_REQUEST_MAX_ATTEMPTS,
+          closes:
+            lead.attempts + 1 >=
+            (await this.requests.callAttempts(user.companyId!)),
           tells: lead.hasBot,
         }),
       ],

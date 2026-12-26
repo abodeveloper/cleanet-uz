@@ -1,6 +1,6 @@
 import type { ReportsService } from '../../reports/reports.service';
 import { formatSom } from '../../../common/utils/money.util';
-import { DECLINE_REASON_UZ, minutesText } from '../health/lead-health-rules';
+import { minutesText } from '../health/lead-health-rules';
 import {
   RATING_REASON_UZ,
   isRatingReason,
@@ -78,10 +78,7 @@ export function summarizeLeadResults(r: LeadResults, period: string): string {
     if (channels.length) lines.push(`- Kanallar: ${channels.join('; ')}`);
     const reasons = r.declineReasons
       .slice(0, 4)
-      .map(
-        (x) =>
-          `${DECLINE_REASON_UZ[x.reason as keyof typeof DECLINE_REASON_UZ] ?? x.reason} — ${x.count}`,
-      );
+      .map((x) => `${x.name} — ${x.count}`);
     lines.push(
       reasons.length
         ? `- Voz kechish sabablari: ${reasons.join(', ')}`

@@ -107,10 +107,17 @@ describe('murojaat topilmalari (lead)', () => {
   it('yo‘qotish sababi: 5+ ta va 2 baravar', () => {
     expect(judgeLossReason(null)).toBeNull();
     expect(
-      judgeLossReason({ reason: 'price', count: 6, prevCount: 4, lost: 9 }),
+      judgeLossReason({
+        reason: 'price',
+        label: 'Narx qimmat',
+        count: 6,
+        prevCount: 4,
+        lost: 9,
+      }),
     ).toBeNull();
     const f = judgeLossReason({
       reason: 'price',
+      label: 'Narx qimmat',
       count: 6,
       prevCount: 2,
       lost: 9,
@@ -193,7 +200,7 @@ describe('murojaat topilmalari (lead)', () => {
             revenue: 0,
           },
         ],
-        declineReasons: [{ reason: 'price', count: 1 }],
+        declineReasons: [{ reason: 'price', name: 'Narx qimmat', count: 1 }],
         speed: [
           { bucket: 'fast', total: 1, converted: 1 },
           { bucket: 'mid', total: 0, converted: 0 },

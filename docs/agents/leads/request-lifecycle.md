@@ -30,9 +30,9 @@ customer nobody is talking to looks "busy" for 10 minutes.
 | Outcome | Effect |
 |---|---|
 | «Kelishildi» | Order form opens with the lead (`customerId`, `phone`, `fulfillmentMode`, `requestId` in the URL). When the order is saved the lead becomes `converted` BY ITSELF (`OrderRequestsService.convertForOrder`, called from the sales-call handler `sales-follow-up-conversion.handler.ts`), and the customer is told the order opened (text: [message-copy-and-journey.md](../notifications/message-copy-and-journey.md), «№ N buyurtmangiz ochildi») |
-| «Javob bermadi» | `attempts` + `attempt_log`; customer gets a bot message; after `ORDER_REQUEST_MAX_ATTEMPTS` (3) → `unreachable` + message |
+| «Javob bermadi» | `attempts` + `attempt_log`; customer gets a bot message; after `LEAD_CALL_ATTEMPTS` (company setting, default 3) → `unreachable` + message |
 | «Keyinroq» | `callback_at`; when due, the operator who set it gets `order_request_callback` (cron, claim key with the time); reason in `defer_reason` (`FollowUpDeferReason` codes) |
-| «Voz kechdi» | `declined` + `decline_reason` code; customer gets a polite message |
+| «Voz kechdi» | `declined` + `decline_reason` code (the company's list, see «Lead settings»); customer gets a polite message |
 | «Soxta» | `fake`; the chat is blocked `ORDER_REQUEST_BLOCK_DAYS` (30) days (`blocked_until`: the bot hides «Buyurtma berish» AND the server refuses). The customer created by this lead and without orders is DELETED (`customer_id` → SET NULL; name/number copy stays on the lead); the customer is told nothing. Only the owner lifts the block |
 | «Boshqa masala» (`not_order`) | Not about a new order: an existing order, a question, a complaint. Until 2026-11-21 «Buyurtma emas» (the owner did not understand it). Without it operators pressed «voz kechdi»/«soxta» and broke the funnel. Customer is told nothing. Never counts as sales — see [reports-and-marketing.md](reports-and-marketing.md) (`otherMatters`) |
 
@@ -64,10 +64,26 @@ Customer messages carry `meta.textRu`, so they go in the customer's language.
 - **The customer is silent** → `LeadNudgeService` sends ONE warm message the next day, 9:00–20:00, before 24 hours pass (Instagram
   forbids automatic messages later). Ready text (`nudgeText`), no model call. Only while the AI runs the talk, the item is known, he
   did not refuse (`refusedIn`), has no open order; once per person in 30 days. Switch: `customerBotSettings.ai.nudge`, on by default.
-- Still silent 3 days after the last message → `autoCloseStale` closes it quietly; reason code `silent` («Mijoz jim qoldi») only if
+- Still silent `LEAD_SILENT_DAYS` (company setting, default 3) after the last message → `autoCloseStale` closes it quietly; reason code `silent` («Mijoz jim qoldi») only if
   there was a chat, so the report shows it apart from unanswered calls.
 - Rejected: «javob bermasangiz, murojaatingiz yopiladi» — fits a help desk, cools a buyer. Rejected: a nudge while an operator runs
   the talk — they may have agreed by phone.
+
+## Lead settings: «Ish qoidalari → Murojaatlar» (owner, 2026-12-27)
+- One page (`LeadRulesCards`, `?tab=rules-leads`) for who takes leads, the reply deadline, customer working hours, staff name in
+  replies, how a lead closes and the decline reasons. Before, they were on three pages and the closing numbers were constants. The
+  old places keep a link row (`SettingsLinkRow`), never a second control.
+- **Numbers** live in `timing_rules`: `lead_call_attempts` (1–10), `lead_silent_days` (2–30; not 1, the nudge goes out the next
+  day). `leadSilentDaysSql` reads them in one query for all companies; a broken value means the default. A lowered attempt count
+  closes the lead on the NEXT unanswered call, never by itself.
+- **Decline reasons** (`companies.lead_decline_reasons`, pure `lead-decline-reasons.ts`): standard ones can be hidden, own ones
+  added (`own_…` code, name as typed, no translation). «Boshqa» cannot be hidden. The lead keeps the CODE, so a rename reaches old
+  leads and reports; a removed reason stays stored as `removed` for its name, and adding the same name again revives the code.
+- ONE list everywhere: the outcome dialog, «Yangi buyurtma» (declined), planned calls and the AI (`pickDeclineReason`). The server
+  checks it (`checkDeclineReason`). On screen names come only from `useDeclineReasons`: a raw translation key would show for an own
+  reason. The customer AI does not hear own reasons (internal wording).
+- Deliberately NOT settings: a lead we owe an answer never closes by itself; the AI is quiet when an operator writes; one open
+  lead per person; technical minutes (`missed-call-rules.ts`).
 
 ## Where the lead was filled, and who sees it
 

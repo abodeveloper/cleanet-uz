@@ -14,7 +14,6 @@ import { optionalPhoneSchema, phoneSchema } from '@/schemas/common';
 import { CONTACT_CHANNELS } from '@/modules/follow-ups/contact-channels';
 import {
   FOLLOW_UP_DEFER_REASONS,
-  OPERATOR_DECLINE_REASONS,
 } from '@/modules/follow-ups/operator-call-reasons';
 
 const servicePriceOverrideSchema = servicePriceRuleRowSchema;
@@ -79,7 +78,7 @@ export const operatorCallSchema = z
     followUpScheduledAt: z.string(),
     followUpReasonCategory: z.enum(FOLLOW_UP_DEFER_REASONS).or(z.literal('')),
     followUpNotes: z.string(),
-    declinedReasonCategory: z.enum(OPERATOR_DECLINE_REASONS).or(z.literal('')),
+    declinedReasonCategory: z.string(),
     declinedNote: z.string(),
     followUpId: z.string(),
   })

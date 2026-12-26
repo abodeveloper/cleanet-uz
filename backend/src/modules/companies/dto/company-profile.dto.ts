@@ -203,6 +203,15 @@ export class UpdateCompanyProfileDto {
   @IsBoolean()
   leadAutoAssign?: boolean;
 
+  /**
+   * Voz kechish sabablari: `{ hidden: ['schedule'], own: [{ code?, name, hidden }] }`
+   * (`mergeLeadDeclineReasons`).
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsObject()
+  leadDeclineReasons?: Record<string, unknown>;
+
   /** «Yo'l» tugmasi qaysi ilovani ochadi. */
   @ApiPropertyOptional({ enum: NAVIGATION_APPS })
   @IsOptional()

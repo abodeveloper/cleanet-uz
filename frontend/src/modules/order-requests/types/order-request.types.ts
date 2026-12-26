@@ -52,7 +52,9 @@ export type OrderRequestDeclineReason =
   // Mijoz o'zi bekor qilganda (bot, Kabinet) — operator ro'yxatida yo'q.
   | 'mistake'
   // Yozishmada jim qoldi — tizim yopdi.
-  | 'silent';
+  | 'silent'
+  // Korxona o'zi qo'shgan sabab (nomi — `useDeclineReasons`).
+  | `own_${string}`;
 
 export type OrderRequestAttempt = {
   at: string;

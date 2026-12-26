@@ -1,4 +1,9 @@
 import { businessHour } from '../../common/utils/business-time.util';
+import {
+  COMPANY_TIMINGS,
+  COMPANY_TIMING_DEFAULTS,
+  COMPANY_TIMING_LIMITS,
+} from '../../common/settings/timing-rules';
 import { inboxWaitingSql } from './request-inbox';
 
 /**
@@ -7,13 +12,22 @@ import { inboxWaitingSql } from './request-inbox';
  *  - BIZ qarzdormiz (mijoz javob yoki qo'ng'iroq kutyapti) → murojaat o'zi
  *    yopilmaydi, operatorga eslatiladi. Ilgari operator 3 kun yozmasa ham
  *    «mijoz javob bermadi» deb yopilardi.
- *  - MIJOZ jim → kunduzi bitta iliq xabar, yana jim bo'lsa 3 kundan keyin
- *    jimgina yopiladi (`SILENT_REASON`).
+ *  - MIJOZ jim → kunduzi bitta iliq xabar, yana jim bo'lsa korxona
+ *    belgilagan kundan (standart 3) keyin jimgina yopiladi (`SILENT_REASON`).
  *
  * Rad etilgan: «javob bermasangiz murojaatingiz yopiladi» degan ogohlantirish —
  * u texnik yordam uchun, xaridorni esa sovitadi.
  */
 export const SILENT_REASON = 'silent';
+
+/** Korxonaning «necha kun kutiladi» si; bitta so'rov hamma korxona uchun. */
+export function leadSilentDaysSql(co = 'co'): string {
+  const code = COMPANY_TIMINGS.LEAD_SILENT_DAYS;
+  const { min, max } = COMPANY_TIMING_LIMITS[code];
+  return `(CASE WHEN jsonb_typeof(${co}.timing_rules->'${code}') = 'number'
+    THEN LEAST(${max}, GREATEST(${min}, round((${co}.timing_rules->>'${code}')::numeric)))::int
+    ELSE ${COMPANY_TIMING_DEFAULTS[code]} END)`;
+}
 
 const NEVER = `'-infinity'::timestamptz`;
 

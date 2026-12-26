@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { CircleHelp, Clock3, Info } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState, HintTooltip, LoadingState, PageHeader } from '@/components/common';
@@ -181,6 +182,7 @@ export function LeadStagesPage() {
 
 function BoardCard({ r, onOpen }: { r: BoardItem; onOpen: () => void }) {
   const { t } = useTranslation();
+  const { name: reasonName } = useDeclineReasons();
   const now = useNow();
   const { formatDate, locale } = useFormatDate();
   const name = requestDisplayName(r, t);
@@ -188,7 +190,7 @@ function BoardCard({ r, onOpen }: { r: BoardItem; onOpen: () => void }) {
     new Date(iso).toDateString() === new Date(now).toDateString()
       ? formatTimeOfDay(iso, locale)
       : formatDate(iso);
-  const meta = cardMeta(r, now, t, when);
+  const meta = cardMeta(r, now, t, when, reasonName);
   const owner = r.owner?.fullName ?? null;
   return (
     <button
@@ -253,6 +255,7 @@ function cardMeta(
   now: number,
   t: T,
   when: (iso: string) => string,
+  reasonName: (code: string) => string,
 ): { text: string; tone?: string; strong?: boolean; icon?: boolean } | null {
   if (r.status === 'converted') {
     return r.order?.orderNumber != null
@@ -263,7 +266,7 @@ function cardMeta(
   if (r.status === 'declined') {
     return {
       text: r.declineReason
-        ? t(`orderRequests.declineReasons.${r.declineReason}`)
+        ? reasonName(r.declineReason)
         : t('orderRequests.closed.declined'),
     };
   }
@@ -278,7 +281,7 @@ function cardMeta(
   if (r.status === 'cancelled') {
     return {
       text: r.declineReason
-        ? `${t('orderRequests.closed.cancelled')} — ${t(`orderRequests.declineReasons.${r.declineReason}`)}`
+        ? `${t('orderRequests.closed.cancelled')} — ${reasonName(r.declineReason)}`
         : t('orderRequests.closed.cancelled'),
     };
   }

@@ -18,7 +18,6 @@ import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-acto
 import { OperationsService } from '../../operations/operations.service';
 import { DriverTripService } from '../../orders/driver-trip.service';
 import { ReportsService } from '../../reports/reports.service';
-import { DECLINE_REASON_UZ } from '../health/lead-health-rules';
 import { OrderQueryService } from '../../orders/order-query.service';
 import type { DriverTasksQueryDto } from '../../orders/dto/driver-tasks-query.dto';
 import { PayrollService } from '../../payroll/payroll.service';
@@ -506,10 +505,7 @@ export class AssistantOwnToolsService {
         r.declineReasons.length
           ? `- Voz kechish sabablari: ${r.declineReasons
               .slice(0, 4)
-              .map(
-                (d) =>
-                  `${(DECLINE_REASON_UZ as Record<string, string>)[d.reason] ?? 'boshqa'} ${d.count}`,
-              )
+              .map((d) => `${d.name} ${d.count}`)
               .join(', ')}.`
           : '',
       ]

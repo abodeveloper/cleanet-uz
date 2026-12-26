@@ -9,27 +9,17 @@ export const FOLLOW_UP_DEFER_REASONS = [
 
 export type FollowUpDeferReason = (typeof FOLLOW_UP_DEFER_REASONS)[number];
 
-export const OPERATOR_DECLINE_REASONS = [
-  'price',
-  'schedule',
-  'not_needed',
-  'went_elsewhere',
-  'other',
-] as const;
-
-export type OperatorDeclineReason = (typeof OPERATOR_DECLINE_REASONS)[number];
-
-type ReasonLabelPrefix = 'followUpDeferReasons' | 'operatorDeclineReasons';
 
 export function formatOperatorCallReason(
   category: string | null | undefined,
   note: string | null | undefined,
   t: (key: string) => string,
-  prefix: ReasonLabelPrefix,
+  /** Tarjima guruhi yoki kod → nom (voz kechish sababi — `useDeclineReasons`). */
+  names: 'followUpDeferReasons' | ((code: string) => string),
 ): string | null {
   const detail = note?.trim();
   if (!category) return detail || null;
-  const label = t(`${prefix}.${category}`);
+  const label = typeof names === 'function' ? names(category) : t(`${names}.${category}`);
   if (category === 'other') return detail || label;
   return detail ? `${label} — ${detail}` : label;
 }

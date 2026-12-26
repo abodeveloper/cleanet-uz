@@ -15,11 +15,11 @@ import {
   FollowUpKind,
   NotificationCategory,
   OperatorCallOutcome,
-  OperatorDeclineReason,
   OrderFulfillmentMode,
   OrderType,
   QualityCallResult,
 } from '../../common/enums';
+import { DECLINE_OTHER } from '../../common/settings/lead-decline-reasons';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import {
@@ -270,6 +270,16 @@ export class FollowUpsService {
       await this.ordersService.assertPromoUsable(
         dto.promoCode,
         customerId ?? null,
+      );
+    }
+
+    if (
+      dto.outcome === OperatorCallOutcome.DECLINED &&
+      dto.declinedReasonCategory
+    ) {
+      await this.orderRequests.checkDeclineReason(
+        companyId,
+        dto.declinedReasonCategory,
       );
     }
 
@@ -525,7 +535,7 @@ export class FollowUpsService {
           throw new BadRequestException('Rad etish sababi tanlanishi shart');
         }
         if (
-          dto.declinedReasonCategory === OperatorDeclineReason.OTHER &&
+          dto.declinedReasonCategory === DECLINE_OTHER &&
           !dto.declinedNote?.trim()
         ) {
           throw new BadRequestException(
@@ -534,7 +544,7 @@ export class FollowUpsService {
         }
 
         const declinedNote =
-          dto.declinedReasonCategory === OperatorDeclineReason.OTHER
+          dto.declinedReasonCategory === DECLINE_OTHER
             ? dto.declinedNote?.trim() || null
             : null;
 
@@ -648,8 +658,12 @@ export class FollowUpsService {
         if (!dto.declinedReasonCategory) {
           throw new BadRequestException('Rad etish sababi tanlanishi shart');
         }
+        await this.orderRequests.checkDeclineReason(
+          companyId,
+          dto.declinedReasonCategory,
+        );
         if (
-          dto.declinedReasonCategory === OperatorDeclineReason.OTHER &&
+          dto.declinedReasonCategory === DECLINE_OTHER &&
           !dto.declinedNote?.trim()
         ) {
           throw new BadRequestException(
@@ -658,7 +672,7 @@ export class FollowUpsService {
         }
 
         const declinedNote =
-          dto.declinedReasonCategory === OperatorDeclineReason.OTHER
+          dto.declinedReasonCategory === DECLINE_OTHER
             ? dto.declinedNote?.trim() || null
             : null;
 

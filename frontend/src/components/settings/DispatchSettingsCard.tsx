@@ -1,10 +1,9 @@
-import { Clock3, Minus, PackageOpen, Plus, Shuffle, Sunrise, Truck, type LucideIcon } from 'lucide-react';
+import { Clock3, PackageOpen, Shuffle, Sunrise, Truck, type LucideIcon } from 'lucide-react';
 import { ChoiceRow, InfoCallout, SectionHeader } from '@/components/common';
 import { TimeField } from '@/components/ui/time-field';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/i18n';
+import { CountStepper } from './CountStepper';
 import {
   DISPATCH_DELIVERY_PER_TRIP_LIMIT,
   DISPATCH_MODES,
@@ -149,58 +148,6 @@ function RuleRow({
         </div>
       </div>
       <div className="shrink-0">{children}</div>
-    </div>
-  );
-}
-
-/** − 4 + — son 1 dan `max` gacha; klaviaturadan ham yoziladi. */
-function CountStepper({
-  value,
-  max,
-  label,
-  onChange,
-}: {
-  value: number;
-  max: number;
-  label: string;
-  onChange: (value: number) => void;
-}) {
-  const { t } = useTranslation();
-  const clamp = (n: number) => Math.min(max, Math.max(1, Math.round(n) || 1));
-  return (
-    <div className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="size-9"
-        aria-label={t('dispatch.settings.less')}
-        disabled={value <= 1}
-        onClick={() => onChange(clamp(value - 1))}
-      >
-        <Minus className="size-4" />
-      </Button>
-      <Input
-        type="number"
-        inputMode="numeric"
-        min={1}
-        max={max}
-        aria-label={label}
-        className="h-9 w-14 text-center tabular-nums"
-        value={value}
-        onChange={(e) => onChange(clamp(Number(e.target.value)))}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="size-9"
-        aria-label={t('dispatch.settings.more')}
-        disabled={value >= max}
-        onClick={() => onChange(clamp(value + 1))}
-      >
-        <Plus className="size-4" />
-      </Button>
     </div>
   );
 }

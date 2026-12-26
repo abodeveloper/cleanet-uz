@@ -56,7 +56,6 @@ import {
   CustomerOrderRequest,
   ORDER_REQUEST_BLOCK_DAYS,
   ORDER_REQUEST_CALLING_MINUTES,
-  ORDER_REQUEST_MAX_ATTEMPTS,
   type ContactChannel,
   type OrderRequestAttempt,
   type OrderRequestDeclineReason,
@@ -66,7 +65,6 @@ import { NotificationReminder } from '../../entities/notification-reminder.entit
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
 import {
-  LEAD_AUTO_CLOSE_DAYS,
   OPEN_LEAD_STAGES,
   leadStage,
   leadStageSql,
@@ -76,6 +74,7 @@ import {
   callbackOwedSql,
   leadLastTouchSql,
   leadOwedSql,
+  leadSilentDaysSql,
   SILENT_REASON,
 } from './lead-silence';
 import { notificationEmoji } from '../notifications/notification-emoji';
@@ -92,7 +91,17 @@ import { phoneMatchKey } from '../telephony/phone-match.util';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import { serviceAreaCheck } from '../../common/settings/service-area';
 import { loadServiceArea } from '../../common/settings/service-area.query';
-import { type CompanyTimingRules } from '../../common/settings/timing-rules';
+import {
+  COMPANY_TIMINGS,
+  COMPANY_TIMING_DEFAULTS,
+  resolveTiming,
+  type CompanyTimingRules,
+} from '../../common/settings/timing-rules';
+import {
+  activeDeclineReasons,
+  readLeadDeclineReasons,
+  type LeadDeclineReasons,
+} from '../../common/settings/lead-decline-reasons';
 import { customerSchedule } from '../../common/settings/customer-schedule';
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { workCalendarOf } from '../../common/settings/work-calendar';
@@ -122,7 +131,7 @@ const CALLBACK_REMINDER_WINDOW_MS = 2 * 60 * 60_000;
  * - kelishildi → buyurtma formasi; buyurtma saqlanganda so'rov O'ZI
  *   `converted` bo'ladi (`convertForOrder`, navbat handler'idan);
  * - javob bermadi → urinish yoziladi, mijozga botda xabar;
- *   `ORDER_REQUEST_MAX_ATTEMPTS` dan keyin `unreachable` bo'lib yopiladi;
+ *   `LEAD_CALL_ATTEMPTS` (sozlama) dan keyin `unreachable` bo'lib yopiladi;
  * - keyinroq → qayta qo'ng'iroq vaqti, o'sha payt eslatma;
  * - voz kechdi → sabab kodi bilan yopiladi, mijozga xushmuomala xabar;
  * - soxta → yopiladi, chat `ORDER_REQUEST_BLOCK_DAYS` kun to'siladi va shu
@@ -447,7 +456,40 @@ export class OrderRequestsService {
       );
       for (const r of rows) aiReplied.add(r.request_id);
     }
-    return { owners, ownerAvatars, aiReplied };
+    const callAttempts = items.length
+      ? await this.callAttempts(items[0].companyId)
+      : undefined;
+    return { owners, ownerAvatars, aiReplied, callAttempts };
+  }
+
+  /** Mijoz necha marta ko'tarmasa murojaat yopiladi (sozlama). */
+  async callAttempts(companyId: string): Promise<number> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'timingRules'],
+    });
+    return resolveTiming(
+      COMPANY_TIMINGS.LEAD_CALL_ATTEMPTS,
+      company?.timingRules,
+    );
+  }
+
+  async declineReasons(companyId: string): Promise<LeadDeclineReasons> {
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'leadDeclineReasons'],
+    });
+    return readLeadDeclineReasons(company?.leadDeclineReasons);
+  }
+
+  /** Oyna ochiq turganda sabab o'chirilgan yoki begona kod — saqlanmaydi. */
+  async checkDeclineReason(companyId: string, code: string): Promise<void> {
+    const active = activeDeclineReasons(await this.declineReasons(companyId));
+    if (!active.some((a) => a.code === code)) {
+      throw new BadRequestException(
+        'Bu sabab sozlamalarda o‘chirilgan. Sahifani yangilab, boshqasini tanlang',
+      );
+    }
   }
 
   /**
@@ -1810,7 +1852,7 @@ export class OrderRequestsService {
   }
 
   /**
-   * MIJOZ 3 kun jim qolgan ochiq lead — jimgina yopiladi (`unreachable`, sababi
+   * MIJOZ sozlamadagi kun (standart 3) jim qolgan ochiq lead — jimgina yopiladi (`unreachable`, sababi
    * `silent`). Harakat: murojaat o'zgargani va ikkala kanaldagi oxirgi xabar.
    * Kelajakdagi qayta qo'ng'iroq vaqti bor yoki mijoz BIZDAN kutayotgan lead
    * yopilmaydi — uni operatorga eslatamiz (`owedReminders`).
@@ -1822,26 +1864,23 @@ export class OrderRequestsService {
       await this.repo.query(
         `UPDATE customer_order_requests r
           SET status = 'unreachable',
-              reject_reason = $2,
+              reject_reason = ${leadSilentDaysSql('co')} || ' kun jim, avtomatik yopildi',
               -- «Jim qoldi» faqat YOZISHMADA: qo'ng'iroq ko'tarilmagan yoki
               -- natijasi yozilmagan bo'lsa — «bog'lanib bo'lmadi».
               decline_reason = CASE WHEN r.attempts = 0 AND (
                   EXISTS (SELECT 1 FROM instagram_messages im WHERE im.request_id = r.id)
                   OR EXISTS (SELECT 1 FROM telegram_chat_messages tm WHERE tm.request_id = r.id))
-                THEN $3 ELSE r.decline_reason END,
+                THEN $1 ELSE r.decline_reason END,
               calling_by_id = NULL, calling_at = NULL,
               updated_at = now()
-        WHERE r.status = 'pending'
+         FROM companies co
+        WHERE co.id = r.company_id AND r.status = 'pending'
           AND (r.callback_at IS NULL OR r.callback_at < now())
-          AND ${leadLastTouchSql('r')} < now() - ($1 || ' days')::interval
+          AND ${leadLastTouchSql('r')} < now() - make_interval(days => ${leadSilentDaysSql('co')})
           AND ${leadOwedSql('r')} IS NULL
           AND NOT ${callbackOwedSql('r')}
         RETURNING r.id`,
-        [
-          String(LEAD_AUTO_CLOSE_DAYS),
-          `${LEAD_AUTO_CLOSE_DAYS} kun jim, avtomatik yopildi`,
-          SILENT_REASON,
-        ],
+        [SILENT_REASON],
       );
     const rows = Array.isArray(res[0])
       ? (res[0] as { id: string }[])
@@ -1904,7 +1943,7 @@ export class OrderRequestsService {
             result: 'no_answer',
           },
         ];
-        const final = attempts >= ORDER_REQUEST_MAX_ATTEMPTS;
+        const final = attempts >= (await this.callAttempts(companyId));
         await this.repo.update(
           { id, status: 'pending' },
           {
@@ -1960,13 +1999,14 @@ export class OrderRequestsService {
         if (!dto.declineReason) {
           throw new BadRequestException('Voz kechish sababini tanlang');
         }
+        await this.checkDeclineReason(companyId, dto.declineReason);
         await this.repo.update(
           { id, status: 'pending' },
           {
             ...base,
             ...spoke,
             status: 'declined',
-            declineReason: dto.declineReason,
+            declineReason: dto.declineReason as OrderRequestDeclineReason,
             rejectReason: note,
           },
         );
@@ -3449,7 +3489,12 @@ export class OrderRequestsService {
       note: r.rejectReason,
       declineReason: r.declineReason,
       attempts: r.attempts,
-      maxAttempts: ORDER_REQUEST_MAX_ATTEMPTS,
+      // Sozlama kamaytirilgan bo'lsa «4/3-urinish» chiqmasin.
+      maxAttempts: Math.max(
+        lead.callAttempts ??
+          COMPANY_TIMING_DEFAULTS[COMPANY_TIMINGS.LEAD_CALL_ATTEMPTS],
+        r.attempts + (r.status === 'pending' ? 1 : 0),
+      ),
       attemptLog: r.attemptLog ?? [],
       callbackAt: r.callbackAt,
       deferReason: r.deferReason,
@@ -3520,6 +3565,8 @@ type LeadContext = {
   /** Mas'ul rasmi (`users.avatar_url`) — ro'yxat va doskada avatar. */
   ownerAvatars?: Map<string, string | null>;
   aiReplied: Set<string>;
+  /** Korxonaning «necha marta qo'ng'iroq qilinadi» si. */
+  callAttempts?: number;
 };
 
 const INBOX_PAGE_SIZE = 40;

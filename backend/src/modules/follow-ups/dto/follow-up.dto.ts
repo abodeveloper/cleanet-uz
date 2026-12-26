@@ -42,9 +42,9 @@ import {
   OrderFulfillmentMode,
   FollowUpCallResult,
   FollowUpDeferReason,
-  OperatorDeclineReason,
   QualityCallResult,
 } from '../../../common/enums';
+import { DECLINE_OTHER } from '../../../common/settings/lead-decline-reasons';
 import {
   CreateCustomerDto,
   UpdateCustomerLocationDto,
@@ -372,19 +372,20 @@ export class HandleOperatorCallDto {
   @MaxLength(2000)
   followUpNotes?: string;
 
-  @ApiProperty({ enum: OperatorDeclineReason })
+  @ApiProperty({ example: 'price' })
   @ValidateIf(
     (dto: HandleOperatorCallDto) =>
       dto.outcome === OperatorCallOutcome.DECLINED,
   )
-  @IsEnum(OperatorDeclineReason)
-  declinedReasonCategory?: OperatorDeclineReason;
+  @IsString()
+  @MaxLength(32)
+  declinedReasonCategory?: string;
 
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: HandleOperatorCallDto) =>
       dto.outcome === OperatorCallOutcome.DECLINED &&
-      dto.declinedReasonCategory === OperatorDeclineReason.OTHER,
+      dto.declinedReasonCategory === DECLINE_OTHER,
   )
   @IsString()
   @IsNotEmpty()
@@ -449,18 +450,19 @@ export class CompleteFollowUpDto {
   @MaxLength(2000)
   followUpNotes?: string;
 
-  @ApiPropertyOptional({ enum: OperatorDeclineReason })
+  @ApiPropertyOptional({ example: 'price' })
   @ValidateIf(
     (dto: CompleteFollowUpDto) => dto.result === FollowUpCallResult.DECLINED,
   )
-  @IsEnum(OperatorDeclineReason)
-  declinedReasonCategory?: OperatorDeclineReason;
+  @IsString()
+  @MaxLength(32)
+  declinedReasonCategory?: string;
 
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: CompleteFollowUpDto) =>
       dto.result === FollowUpCallResult.DECLINED &&
-      dto.declinedReasonCategory === OperatorDeclineReason.OTHER,
+      dto.declinedReasonCategory === DECLINE_OTHER,
   )
   @IsString()
   @IsNotEmpty()

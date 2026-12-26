@@ -101,7 +101,9 @@ it('voronka: manba bo‘yicha sonlar, soxta yo‘q, javob tezligi faqat kiruvchi
   expect(by.walk_in.total).toBe(1);
   expect(by.call.medianFirstContactMin).toBeNull();
   expect(by.missed_call.medianFirstContactMin).toBeGreaterThanOrEqual(29);
-  expect(res.declineReasons).toEqual([{ reason: 'price', count: 1 }]);
+  expect(res.declineReasons).toEqual([
+    { reason: 'price', name: 'Narx qimmat', count: 1 },
+  ]);
   expect(res.operators[0]).toMatchObject({
     name: 'Operator Ali',
     contacted: 3,
@@ -205,7 +207,9 @@ it('mijoz o‘zi bekor qilgan: sababli — yo‘qotilgan, «Xato yubordim» — 
   const tg = res.sources.find((s) => s.source === 'telegram')!;
   expect(tg.total).toBe((tgBefore?.total ?? 0) + 1);
   expect(tg.lost).toBe((tgBefore?.lost ?? 0) + 1);
-  expect(res.declineReasons).toContainEqual({ reason: 'schedule', count: 1 });
+  expect(res.declineReasons).toContainEqual(
+    expect.objectContaining({ reason: 'schedule', count: 1 }),
+  );
   expect(res.declineReasons.find((r) => r.reason === 'mistake')).toBeUndefined();
 });
 
@@ -282,6 +286,8 @@ it('yozishmada jim qolgan mijoz — sabablarda alohida, ko‘tarilmagan qo‘ng�
     [COMPANY],
   );
   const res = await service.getLeadFunnel({});
-  expect(res.declineReasons).toContainEqual({ reason: 'silent', count: 1 });
+  expect(res.declineReasons).toContainEqual(
+    expect.objectContaining({ reason: 'silent', count: 1 }),
+  );
   expect(res.declineReasons.length).toBe(before.declineReasons.length + 1);
 });

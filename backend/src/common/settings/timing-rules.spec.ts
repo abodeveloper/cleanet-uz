@@ -45,6 +45,9 @@ describe('korxona vaqt sozlamalari', () => {
       logistics_signal_minutes: 15,
       // Mijozga javob muddati — standart YOQIQ (egasi, 2026-12-26).
       lead_response_minutes: 15,
+      // Murojaat qachon yopiladi — ilgari kodda qotgan sonlar.
+      lead_call_attempts: 3,
+      lead_silent_days: 3,
     });
     expect(resolved).toEqual(COMPANY_TIMING_DEFAULTS);
   });

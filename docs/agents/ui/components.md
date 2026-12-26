@@ -101,9 +101,9 @@ the `section` of its topic (`inSection`). Rejected: one «Menyu» label over 50+
   (`LEGACY_TAB_ALIASES`); link to the exact `rules-*` page instead.
 
 Put a new card into the section of ITS topic, not at the end of the list.
-- **«Ish qoidalari» has four PAGES** (`components/settings/WorkRulesSections.tsx`,
-  ids `who`, `orders`, `control`, `logistics`; tabs `rules-<id>`):
-  «Kim nima qiladi» · «Buyurtma va muddatlar» · «Nazorat» · «Logistika». All four
+- **«Ish qoidalari» has five PAGES** (`components/settings/WorkRulesSections.tsx`,
+  ids `who`, `orders`, `leads`, `control`, `logistics`; tabs `rules-<id>`):
+  «Kim nima qiladi» · «Buyurtma va muddatlar» · «Murojaatlar» · «Nazorat» · «Logistika». All
   share ONE form and one save bar. (Doc term: Work rules.) Places left on 2026-12-21
   for «Tsex sozlamalari → Joylar»; `rules-places` redirects there (`SETTINGS_TAB_REDIRECTS`).
 - **«Mijoz boti» has five SECTIONS, one visible at a time**
@@ -115,7 +115,7 @@ Put a new card into the section of ITS topic, not at the end of the list.
   2. Telegram bot: bot description, greeting, preview in a dialog.
   3. Kabinet: look, home page line, «Biz haqimizda» (founding year and landmark live here:
      inside the AI section they vanished while the AI was off), «Ishlarimiz».
-  4. Buyurtma va vaqt: features, working hours; the workshop working days and the
+  4. Buyurtma va vaqt: features; customer working hours, the workshop working days and the
      service area are a SHORT view of the data in «Ish qoidalari» with a link
      (`SettingsLinkRow`), NOT a second copy.
   5. AI sotuvchi: the switch and «AI suhbatlarni ko'rish»; when on — new suggestions, Q&A

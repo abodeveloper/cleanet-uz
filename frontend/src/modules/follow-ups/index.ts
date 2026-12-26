@@ -23,7 +23,6 @@ export {
 } from './types/follow-up.types';
 export {
   FOLLOW_UP_DEFER_REASONS,
-  OPERATOR_DECLINE_REASONS,
   formatOperatorCallReason,
 } from './operator-call-reasons';
 export { qualityCompletionLabelKey } from './utils/quality-completion-label';
@@ -43,7 +42,6 @@ export { resolvePendingFollowUpBanner } from './utils/pending-follow-up-banner';
 export { buildFollowUpOrderHref } from './utils/follow-up-order-navigation';
 export type {
   FollowUpDeferReason,
-  OperatorDeclineReason,
 } from './operator-call-reasons';
 export {
   operatorCallSchema,

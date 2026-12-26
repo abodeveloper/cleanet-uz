@@ -1,3 +1,4 @@
+import type { LeadDeclineReasons } from '@/modules/order-requests/utils/decline-reasons';
 import type { AddonPricing } from '@/modules/services/utils/addon-pricing';
 import { serializeServiceAreaForm } from '@/modules/customers/service-area';
 import { api } from '@/api';
@@ -110,6 +111,8 @@ interface CompanyProfile {
   navigationApp?: 'yandex' | 'google';
   /** Murojaatlarni tizim taqsimlaydi (eski serverda yo'q). */
   leadAutoAssign?: boolean;
+  /** Voz kechish sabablari (eski serverda yo'q). */
+  leadDeclineReasons?: LeadDeclineReasons;
   /** Yorliq va chek tili — korxona bo'yicha (eski serverda yo'q). */
   printLocale?: string;
   /** Xizmat hududi (eski serverda yo'q). */
@@ -224,6 +227,7 @@ export const authApi = {
       contactLinks: serializeContactLinksForm(data.contactLinks),
       ...(data.navigationApp ? { navigationApp: data.navigationApp } : {}),
       ...(data.leadAutoAssign !== undefined ? { leadAutoAssign: data.leadAutoAssign } : {}),
+      ...(data.leadDeclineReasons ? { leadDeclineReasons: data.leadDeclineReasons } : {}),
       ...(data.printLocale ? { printLocale: data.printLocale } : {}),
       ...(data.serviceArea
         ? { serviceArea: serializeServiceAreaForm(data.serviceArea) }

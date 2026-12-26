@@ -1,3 +1,7 @@
+import {
+  companyDeclineReasons,
+  declineReasonName,
+} from '../../../common/settings/lead-decline-reasons';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -768,7 +772,11 @@ export class BusinessHealthService {
     return judgeLossReason(
       top
         ? {
-            reason: top.reason as LossReasonMetrics['reason'],
+            reason: top.reason,
+            label: declineReasonName(
+              top.reason,
+              await companyDeclineReasons(this.db, c),
+            ),
             count: this.n(top.cur),
             prevCount: this.n(top.prev),
             lost,
