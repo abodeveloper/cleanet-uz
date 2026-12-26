@@ -40,7 +40,9 @@ import {
   type CustomerAiReply,
   type CustomerAiService,
   type CustomerBotAiFacts,
+  perksForAi,
 } from '../customer-bot-ai/customer-bot-ai-rules';
+import { customerPerks } from '../bonus/customer-perks';
 import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
 import { CustomerBotRequestService } from './customer-bot-request.service';
 import { withPendingWaivers } from './customer-balance';
@@ -503,6 +505,8 @@ export class CustomerBotAiReplyService {
     profileName?: string | null;
     operatorSaid?: string[];
     customerPhone?: string | null;
+    /** «Shu odammi?» tasdiqlanmagan — `customer` berilmaydi. */
+    identityPending?: boolean;
   }): Promise<CustomerBotAiFacts | null> {
     const facts = await this.facts(
       input.companyId,
@@ -516,6 +520,7 @@ export class CustomerBotAiReplyService {
       customerPhoneKnown: input.customerPhoneKnown,
       profileName: input.profileName?.trim() || null,
       customerPhone: input.customerPhone ?? null,
+      identityPending: input.identityPending,
       operatorSaid: input.operatorSaid?.length ? input.operatorSaid : undefined,
       orderingEnabled: true,
       customer: facts.customer
@@ -541,6 +546,7 @@ export class CustomerBotAiReplyService {
       pastChat: string[];
       channel: 'instagram';
       phone: string | null;
+      identityPending?: boolean;
     };
   }): Promise<OperatorDraft> {
     if (!input.talk && !(await this.flow.aiChatOn(input.companyId))) {
@@ -573,6 +579,7 @@ export class CustomerBotAiReplyService {
               channel: input.talk.channel,
               customerPhoneKnown: !!input.talk.phone,
               customerPhone: input.talk.phone,
+              identityPending: input.talk.identityPending,
             }
           : {}),
         continuing: !!memory?.history.length,
@@ -836,8 +843,20 @@ export class CustomerBotAiReplyService {
             reason: closed.declineReason ?? null,
           }
         : null;
+    // Bonus bilinmasa ham AI ishlayveradi: so'ralsa «operator aytadi».
+    const perks = await customerPerks(
+      this.orderRepo.manager,
+      customer.companyId,
+      customer.id,
+    )
+      .then(perksForAi)
+      .catch((err) => {
+        this.logger.warn(`Mijoz AI: bonus o'qilmadi — ${String(err)}`);
+        return null;
+      });
     return {
       name: customer.fullName,
+      perks,
       debt: Number(customer.debtBalance) || 0,
       debtDue:
         Number(customer.debtBalance) > 0 && customer.debtDueAt

@@ -13,6 +13,8 @@ import { availableGifts } from './order-gift';
  * qo'llanmaydi (`settleOrderBonus`), mijozga bo'lmagan narsa va'da qilinardi.
  */
 export type CustomerPerks = {
+  /** Bonus dasturi yoqilgan (o'chiq bo'lsa «bonusingiz yo'q» ham deyilmaydi). */
+  bonusOn: boolean;
   bonus: number;
   bonusExpiry: { amount: number; at: string } | null;
   /** Buyurtmaga eng ko'pi shuncha foizi bonusdan to'lanadi. */
@@ -68,6 +70,7 @@ export async function customerPerks(
     : { available: 0, nextExpiry: null };
   const debt = Math.max(0, Number(rows[0]?.debt_balance) || 0);
   return {
+    bonusOn: program.enabled,
     bonus: balance.available,
     bonusExpiry: balance.nextExpiry,
     bonusMaxPercent: program.maxPayPercent,

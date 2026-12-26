@@ -275,11 +275,7 @@ export class InstagramAiAgentService {
       request =
         (await this.requests.findOne({ where: { id: requestId } })) ?? request;
     }
-    const customer = request.customerId
-      ? await this.customers.findOne({
-          where: { id: request.customerId, companyId: request.companyId },
-        })
-      : null;
+    const customer = await this.confirmedCustomer(request);
 
     const chatId = chatIdOf(
       request.instagramAccountId!,
@@ -321,8 +317,9 @@ export class InstagramAiAgentService {
       companyId: request.companyId,
       chatId,
       customer,
-      customerPhoneKnown: !!customer?.phoneNumber,
-      customerPhone: customer?.phoneNumber ?? null,
+      customerPhoneKnown: !!(customer?.phoneNumber ?? request.customerPhone),
+      customerPhone: customer?.phoneNumber ?? request.customerPhone ?? null,
+      identityPending: request.customerMatchCheck,
       profileName: request.customerName,
       operatorSaid: await this.operatorSaid(request.id),
     });
@@ -661,11 +658,7 @@ export class InstagramAiAgentService {
     }
     const { pending } = await this.pendingOf(request.id);
     const memory = await this.conversationMemory(request);
-    const customer = request.customerId
-      ? await this.customers.findOne({
-          where: { id: request.customerId, companyId: request.companyId },
-        })
-      : null;
+    const customer = await this.confirmedCustomer(request);
     return this.replies.operatorDraft({
       companyId: request.companyId,
       chatId: chatIdOf(request.instagramAccountId!, request.instagramSenderId!),
@@ -673,12 +666,28 @@ export class InstagramAiAgentService {
       talk: {
         ...memory,
         channel: 'instagram',
+        identityPending: request.customerMatchCheck,
         phone: customer?.phoneNumber ?? request.customerPhone ?? null,
         pending: pending
           .map((r) => withoutVoiceMark(r.text?.trim() ?? ''))
           .filter(Boolean)
           .join('\n'),
       },
+    });
+  }
+
+  /**
+   * Shaxsiy ma'lumoti (qarz, buyurtma, bonus) aytilishi mumkin bo'lgan odam.
+   * Yozilgan raqam bazadagi boshqa odamga tushib, «Shu odammi?» hali
+   * tasdiqlanmagan bo'lsa — hech kim: Instagram'da raqamni istalgan kishi
+   * yozishi mumkin (botda esa Telegram o'zi tasdiqlagan kontakt).
+   */
+  private async confirmedCustomer(
+    request: CustomerOrderRequest,
+  ): Promise<Customer | null> {
+    if (!request.customerId || request.customerMatchCheck) return null;
+    return this.customers.findOne({
+      where: { id: request.customerId, companyId: request.companyId },
     });
   }
 

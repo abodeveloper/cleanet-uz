@@ -27,6 +27,7 @@ import {
   aboutText,
   systemPrompt,
   buildChatMemory,
+  perksForAi,
   leadNeedOf,
   requestFactsText,
   tashkentWhenText,
@@ -1724,7 +1725,9 @@ describe('mijoz boti AI — tezkor narxi katalogdan', () => {
       "Gilam yuvish (olib ketib yuvish — olib ketamiz) — standart 15 000 so'm/m² · tezkor: 22 000 so'm/m²",
     );
     // Tezkor narxi yo'q xizmat — eskicha, «standart» so'zisiz.
-    expect(t).toMatch(/Ko'rpa yuvish \(olib ketib yuvish — olib ketamiz\) — 40 000 so'm/);
+    expect(t).toMatch(
+      /Ko'rpa yuvish \(olib ketib yuvish — olib ketamiz\) — 40 000 so'm/,
+    );
     expect(t).toContain('narxi — XIZMATLAR dagi «tezkor:» narx');
     expect(t).not.toContain('tezkor narxini operator tasdiqlaydi');
   });
@@ -2088,46 +2091,100 @@ describe('Kabinet AI suhbati (brauzer)', () => {
 
 // Egasi, 2026-12-08: mijoz «solib berasizlarmi?» desa AI narxini ayta olmasdi.
 describe('mijoz boti AI — qo‘shimcha xizmatlar', () => {
-  const collect = { id: 'a-col', name: 'Yig‘ib olish', price: 1500, leg: 'pickup' as const };
-  const lay = { id: 'a-lay', name: 'Solib berish', price: 2000, leg: 'delivery' as const };
+  const collect = {
+    id: 'a-col',
+    name: 'Yig‘ib olish',
+    price: 1500,
+    leg: 'pickup' as const,
+  };
+  const lay = {
+    id: 'a-lay',
+    name: 'Solib berish',
+    price: 2000,
+    leg: 'delivery' as const,
+  };
   const services = SERVICES.map((s) =>
     s.id === 'svc-carpet'
-      ? { ...s, expressPrice: 22000, onSite: true, onSitePrice: 25000, addons: [collect, lay] }
+      ? {
+          ...s,
+          expressPrice: 22000,
+          onSite: true,
+          onSitePrice: 25000,
+          addons: [collect, lay],
+        }
       : s,
   );
   const f = facts({ services });
-  const size = { estimateServiceId: 'svc-carpet', widthM: 3, lengthM: 4, count: 1 };
+  const size = {
+    estimateServiceId: 'svc-carpet',
+    widthM: 3,
+    lengthM: 4,
+    count: 1,
+  };
 
   it('ma’lumotda bir xil qo‘shimcha bir qatorda; yo‘q korxonada blok ham, qoida ham yo‘q', () => {
     const two = facts({
-      services: [...services, { ...services[0], id: 'x', name: 'Ipak gilam yuvish', addons: [lay] }],
+      services: [
+        ...services,
+        { ...services[0], id: 'x', name: 'Ipak gilam yuvish', addons: [lay] },
+      ],
     });
     expect(factsText(two)).toContain(
       "- Solib berish: +2 000 so'm/m², haydovchi qaytarib olib kelganda bajaradi — Gilam yuvish, Ipak gilam yuvish",
     );
     expect(systemPrompt(f)).toMatch(/Ikki narxni O'ZINGIZ QO'SHMANG/);
-    expect(systemPrompt(facts())).not.toMatch(/QO'SHIMCHA XIZMAT —|QO'SHIMCHA XIZMATLAR \(/);
+    expect(systemPrompt(facts())).not.toMatch(
+      /QO'SHIMCHA XIZMAT —|QO'SHIMCHA XIZMATLAR \(/,
+    );
   });
 
   it('narxini aytgan javob o‘tadi, modelning o‘zi qo‘shgan summasi — yo‘q', () => {
     const judge = (answer: string) =>
-      judgeCustomerAnswer({ answer, intent: 'prices' }, f, 'gilamni solib berasizlarmi?');
-    expect('reply' in judge("Ha, gilamni solib beramiz — yuvish narxiga 1 m² uchun 2 000 so'm qo'shiladi.")).toBe(true);
-    expect(judge("Ha, solib berish bilan gilam 1 m² uchun 17 000 so'm.")).toMatchObject({ reject: 'numbers' });
+      judgeCustomerAnswer(
+        { answer, intent: 'prices' },
+        f,
+        'gilamni solib berasizlarmi?',
+      );
+    expect(
+      'reply' in
+        judge(
+          "Ha, gilamni solib beramiz — yuvish narxiga 1 m² uchun 2 000 so'm qo'shiladi.",
+        ),
+    ).toBe(true);
+    expect(
+      judge("Ha, solib berish bilan gilam 1 m² uchun 17 000 so'm."),
+    ).toMatchObject({ reject: 'numbers' });
   });
 
   it('hisob: mijoz xohlagani qo‘shiladi, o‘zi aytmagani va joyida yuvishda — yo‘q', () => {
     const e = estimateTotal(
-      { ...size, addonNames: ["Solib berish", "Yig'ib olish"] },
+      { ...size, addonNames: ['Solib berish', "Yig'ib olish"] },
       services,
       '3x4 gilam, solib ham bering',
     )!;
-    expect([e.unitPrice, e.total, e.serviceName]).toEqual([17000, 204000, 'Gilam yuvish + Solib berish']);
-    const price = (raw: object, text: string) => estimateTotal({ ...size, ...raw }, services, text)!.unitPrice;
-    expect(price({ addonNames: ['Solib berish'], orderType: 'express' }, 'tezkor, solib bering')).toBe(24000);
-    expect(price({ addonNames: ['Solib berish'] }, '3x4 gilam qancha?')).toBe(15000);
+    expect([e.unitPrice, e.total, e.serviceName]).toEqual([
+      17000,
+      204000,
+      'Gilam yuvish + Solib berish',
+    ]);
+    const price = (raw: object, text: string) =>
+      estimateTotal({ ...size, ...raw }, services, text)!.unitPrice;
+    expect(
+      price(
+        { addonNames: ['Solib berish'], orderType: 'express' },
+        'tezkor, solib bering',
+      ),
+    ).toBe(24000);
+    expect(price({ addonNames: ['Solib berish'] }, '3x4 gilam qancha?')).toBe(
+      15000,
+    );
     expect(price({ addonNames: [] }, 'solib berasizmi?')).toBe(15000);
-    expect(price({ addonNames: ['Solib berish'], orderMode: 'on_site' }, 'joyida, solib bering')).toBe(25000);
+    expect(
+      price(
+        { addonNames: ['Solib berish'], orderMode: 'on_site' },
+        'joyida, solib bering',
+      ),
+    ).toBe(25000);
   });
 
   it('qoralama: rus va kirill so‘zi ham; faqat shu xizmatning qo‘shimchasi', () => {
@@ -2144,10 +2201,120 @@ describe('mijoz boti AI — qo‘shimcha xizmatlar', () => {
         text,
       )!;
     const pick = (addonId: string) => ({ serviceId: 'svc-carpet', addonId });
-    expect(draft(['Solib berish'], '2 ковра, заберите и постелите потом').addons).toEqual([pick('a-lay')]);
-    expect(draft(['Yig‘ib olish'], 'гиламни ўзингиз йиғиб олиб кетинг').addons).toEqual([pick('a-col')]);
-    expect(draft(['Solib berish'], '2 ta gilamni olib keting').addons).toEqual([]);
-    expect(draft(['Solib berish'], 'solib bering, olib keting', { orderMode: 'on_site' }).addons).toEqual([]);
-    expect(draft([], 'tezkor olib keting', { orderType: 'express' }).express).toBe(true);
+    expect(
+      draft(['Solib berish'], '2 ковра, заберите и постелите потом').addons,
+    ).toEqual([pick('a-lay')]);
+    expect(
+      draft(['Yig‘ib olish'], 'гиламни ўзингиз йиғиб олиб кетинг').addons,
+    ).toEqual([pick('a-col')]);
+    expect(draft(['Solib berish'], '2 ta gilamni olib keting').addons).toEqual(
+      [],
+    );
+    expect(
+      draft(['Solib berish'], 'solib bering, olib keting', {
+        orderMode: 'on_site',
+      }).addons,
+    ).toEqual([]);
+    expect(
+      draft([], 'tezkor olib keting', { orderType: 'express' }).express,
+    ).toBe(true);
+  });
+});
+
+describe('mijoz AI — bonus va sovg‘a (customerPerks dan)', () => {
+  const perks = {
+    bonusOn: true,
+    bonus: 45000,
+    bonusExpiry: { amount: 45000, at: '2027-01-03T10:00:00.000Z' },
+    bonusMaxPercent: 30,
+    gifts: [
+      {
+        id: 'g1',
+        rewardType: 'percent',
+        rewardValue: 10,
+        code: null,
+        expiresAt: '2027-01-14T10:00:00.000Z',
+      },
+      {
+        id: 'g2',
+        rewardType: 'fixed',
+        rewardValue: 20000,
+        code: 'KAMOLA20',
+        expiresAt: null,
+      },
+    ],
+    debt: 0,
+    debtDueAt: null,
+  };
+  const withPerks = (p: Partial<typeof perks> = {}) =>
+    facts({
+      customer: { ...facts().customer!, perks: perksForAi({ ...perks, ...p }) },
+    });
+  const say = (answer: string, f = withPerks()) =>
+    judgeCustomerAnswer({ answer, intent: 'answer' }, f, 'bonusim bormi?');
+
+  it('summa, muddat, sovg‘a va promokod ma’lumotda; javobda aytilsa o‘tadi', () => {
+    const text = factsText(withPerks());
+    expect(text).toContain(
+      "Bonusi: 45 000 so'm · shundan 45 000 so'm 3-yanvar 2027 kuni yonadi",
+    );
+    expect(text).toContain(
+      "Sovg'asi: keyingi buyurtmaga 10% chegirma · 14-yanvar 2027 gacha",
+    );
+    expect(text).toContain(
+      "Shaxsiy promokodi: KAMOLA20 — 20 000 so'm chegirma",
+    );
+    expect(
+      say(
+        'Sizda 45 000 so‘m bonus bor, 3-yanvar 2027 kuni yonadi. Keyingi buyurtmangizga 10% chegirma ham bor.',
+      ),
+    ).toHaveProperty('reply');
+    // Yo'q chegirma — avvalgidek rad.
+    expect(say('Sizga 15% chegirma beramiz.')).toMatchObject({
+      reject: 'numbers',
+    });
+  });
+
+  it('bonus chegarasi (30%) chegirma deb aytilsa — rad, uch tilda', () => {
+    for (const answer of [
+      'Sizga 30% chegirma bor.',
+      'Sizga 30 foizlik chegirma bor.',
+      'Сизга 30% чегирма бор.',
+      'У вас скидка 30%.',
+      'У вас 30%-ная скидка.',
+    ])
+      expect([answer, say(answer)]).toEqual([
+        answer,
+        expect.objectContaining({ reject: 'bonus_limit' }),
+      ]);
+    expect(
+      say(
+        'Bonusingiz 45 000 so‘m, u buyurtma summasining ko‘pi bilan 30% qismini to‘laydi.',
+      ),
+    ).toHaveProperty('reply');
+  });
+
+  it('korxona haqiqatan 30% aksiya e’lon qilgan bo‘lsa — aytish mumkin', () => {
+    const f = {
+      ...withPerks(),
+      announcements: ['Yangi yil aksiyasi: 30% chegirma, 31-dekabrgacha'],
+    };
+    expect(say('Hozir 30% chegirma aksiyamiz bor.', f)).toHaveProperty('reply');
+  });
+
+  it('dastur o‘chiq va sovg‘a yo‘q — blok ham, qoida ham yo‘q; bonus 0 — «hozir yo‘q»', () => {
+    const off = withPerks({ bonusOn: false, bonus: 0, gifts: [] });
+    expect(systemPrompt(off)).not.toMatch(/BONUS/);
+    expect(
+      factsText(withPerks({ bonus: 0, bonusExpiry: null, gifts: [] })),
+    ).toContain("Bonusi: hozir yo'q");
+  });
+
+  it('raqam egasi tasdiqlanmagan — shaxsiy ma’lumot yo‘q, raqam qayta so‘ralmaydi', () => {
+    const text = factsText(
+      facts({ channel: 'instagram', customer: null, identityPending: true }),
+    );
+    expect(text).toContain('TASDIQLANMAGAN');
+    expect(text).not.toContain('telefon raqamini so');
   });
 });
