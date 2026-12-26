@@ -27,6 +27,12 @@ is not washed here». Owner's wish: «turlari bilan aniq narsa aytsa, tartib bil
   standard / express explanation stays if it wrote the prices.
 - `reply.answer` always holds the full plain text; `reply.prices` is only for a channel's own look.
 
+## Free pickup and delivery (owner, 2026-12-26: «bepul deb aytib o'tsin»)
+- The system charges the customer nothing for a trip, so the bot says it WITHOUT being asked: under «Olib ketib yuvish» with the
+  lead time, below one item's prices, and in the AI's own words — once per chat (`freeTrip`, `ServiceTerms`).
+- `tripIsFree`: the company's own FAQ or texts name a charge or a condition («200 ming so'mdan bepul») → not said; the AI gives
+  the company's words exactly. On-site: whether the washer's visit is free is NOT known — the operator answers.
+
 ## Rejected
 - Only ranges («12 000 – 40 000») for everybody — shown in the mockup, the owner asked for types.
 - A stricter prompt instead of server code: the model skipped items even when told to list all.

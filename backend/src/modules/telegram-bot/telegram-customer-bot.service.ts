@@ -27,7 +27,9 @@ import { withPendingWaiver, withPendingWaivers } from './customer-balance';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
-import { OrderLifecycleStatus } from '../../common/enums';
+import { OrderLifecycleStatus, OrderType } from '../../common/enums';
+import { customerLeadDays } from '../../common/utils/promise-deadline.util';
+import { tripIsFree } from '../customer-bot-ai/price-list';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import {
@@ -104,6 +106,7 @@ import {
   formatCustomerAccount,
   formatServiceCatalog,
   companyContactOf,
+  companyTexts,
 } from './telegram-customer-format';
 import {
   findCustomersByPhone,
@@ -1562,7 +1565,13 @@ export class TelegramCustomerBotService {
     const [company, services] = await Promise.all([
       this.companyRepo.findOne({
         where: { id: companyId },
-        select: ['id', 'name'],
+        select: [
+          'id',
+          'name',
+          'timingRules',
+          'autoPromiseEnabled',
+          'telegramBotDescription',
+        ],
       }),
       this.serviceRepo.find({
         where: { companyId, isActive: true },
@@ -1583,6 +1592,7 @@ export class TelegramCustomerBotService {
         ],
       }),
     ]);
+    const settings = await this.flow.settingsFor(companyId);
     const calc = kabinetButton(
       companyId,
       'prices',
@@ -1599,6 +1609,15 @@ export class TelegramCustomerBotService {
       formatServiceCatalog(
         company?.name?.trim() || L('Korxona', 'Компания'),
         services,
+        {
+          freeTrip: tripIsFree(
+            settings.ai.faq,
+            companyTexts(settings, company),
+          ),
+          leadDays: company
+            ? customerLeadDays(company, OrderType.STANDARD)
+            : null,
+        },
       ),
       {
         // Portfolio bo'lsa — «Ishlarimiz» shu yerda (menyuda emas): narxni

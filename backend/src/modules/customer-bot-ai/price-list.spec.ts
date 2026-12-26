@@ -8,6 +8,7 @@ import {
   priceListServices,
   priceListText,
   saidGroups,
+  tripIsFree,
 } from './price-list';
 
 const svc = (
@@ -63,13 +64,18 @@ const facts = (over: Partial<CustomerBotAiFacts> = {}) =>
     ...over,
   }) as CustomerBotAiFacts;
 
-const ask = (raw: Record<string, unknown>, question: string) => {
+const ask = (
+  raw: Record<string, unknown>,
+  question: string,
+  over: Partial<CustomerBotAiFacts> = {},
+  prior = '',
+) => {
   const r = judgeCustomerAnswer(
     { intent: 'prices', estimateServiceId: 'none', ...raw },
-    facts(),
+    facts(over),
     question,
     question,
-    '',
+    prior,
     /[а-я]/i.test(question) ? 'ru' : 'uz-latn',
   );
   if (!('reply' in r)) throw new Error(JSON.stringify(r));
@@ -281,6 +287,37 @@ describe('narxlar ro‘yxati', () => {
     });
     expect(tight).not.toContain('ikki xil');
     for (const x of ['Gilam', 'Matras', 'Divan']) expect(tight).toContain(x);
+  });
+
+  it('bepul olib ketish va muddat — so‘ralmasa ham aytiladi, suhbatda bir marta', () => {
+    const all = ask(
+      { priceList: ['all'], answer: 'Nimani yuvdirmoqchisiz?' },
+      'narxlar qanaqa',
+      { freeTrip: true },
+    ).answer;
+    expect(all).toContain(
+      'Olib ketish va yetkazib berish bepul. Odatda 3 ish kunida tayyor bo‘ladi.',
+    );
+    const raw = { priceList: ['Gilam-Jun'], answer: 'Qaysi turdan?' };
+    const one = (free: boolean, prior = '') =>
+      ask(raw, 'gilam qancha?', { freeTrip: free }, prior).answer;
+    expect(one(true)).toContain('yetkazib berish bepul');
+    expect(one(true, 'Olib ketish bepul.')).not.toContain('bepul');
+    expect(one(false)).not.toContain('bepul');
+  });
+
+  it('korxona haq yoki shart yozgan bo‘lsa — bepul deyilmaydi', () => {
+    const faq = (q: string, a: string) => tripIsFree([{ q, a }], []);
+    expect(tripIsFree([], [])).toBe(true);
+    // Savolning o'zidagi «pullikmi» — haq degani emas.
+    expect(faq('Olib ketish pullikmi?', 'Yo‘q, bepul')).toBe(true);
+    expect(faq('Olib ketish pullikmi?', 'Ha, 20 000 so‘m')).toBe(false);
+    expect(faq('Yetkazish bepulmi?', '200 ming so‘mdan bepul')).toBe(false);
+    expect(faq('Gilam qancha?', '15 000 so‘m')).toBe(true);
+    expect(tripIsFree([], ['Доставка платная.'])).toBe(false);
+    expect(
+      tripIsFree([], ['Gilam 12 000 so‘mdan. Uyingizdan olib ketamiz.']),
+    ).toBe(true);
   });
 
   it('ruscha va HTML', () => {
