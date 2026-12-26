@@ -1026,6 +1026,23 @@ export const CUSTOMER_COPY = {
         ),
       ),
     ]),
+  aiAgreed: () =>
+    L(
+      'Zo‘r, olib ketishni o‘zimiz tashkil qilamiz!',
+      'Отлично, мы всё организуем!',
+    ),
+  /** Rozi bo'ldi, raqami yo'q — bitta tugma qoldi. */
+  aiOrderNeedsPhone: () =>
+    L(
+      `Bir qadam qoldi: pastdagi «${cbtn('SHARE_CONTACT')}» tugmasini bosing. Yozganlaringiz tayyor turibdi, qayta kiritmaysiz.`,
+      `Остался один шаг: нажмите «${cbtn('SHARE_CONTACT')}» ниже. Всё, что вы написали, уже готово, вводить заново не нужно.`,
+    ),
+  /** Raqam keldi — ostidan darhol so'rov kartasi chiqadi. */
+  phoneThanks: (fullName: string) =>
+    L(
+      `Rahmat, ${esc(fullName)}! So‘rovingizni tekshirib, yuborsangiz bo‘ldi.`,
+      `Спасибо, ${esc(fullName)}! Проверьте заявку и отправьте.`,
+    ),
   /** Odam kerak bo'lgan savol — aloqa tugmasi bilan. */
   aiOperatorHint: () =>
     muted(

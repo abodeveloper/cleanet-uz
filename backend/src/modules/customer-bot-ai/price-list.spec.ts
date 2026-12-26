@@ -8,7 +8,9 @@ import {
   priceListServices,
   priceListText,
   saidGroups,
+  saidServiceIds,
   tripIsFree,
+  visitIsFree,
 } from './price-list';
 
 const svc = (
@@ -304,6 +306,134 @@ describe('narxlar ro‘yxati', () => {
     expect(one(true)).toContain('yetkazib berish bepul');
     expect(one(true, 'Olib ketish bepul.')).not.toContain('bepul');
     expect(one(false)).not.toContain('bepul');
+  });
+
+  it('joyida yuvish: yuvuvchining kelishi ham bepul', () => {
+    const sofa = svc('Divan', null, 250000, 'piece', {
+      workshop: false,
+      onSite: true,
+      onSitePrice: 250000,
+    });
+    const over = { services: [...LIST, sofa], freeTrip: true, freeVisit: true };
+    const all = ask(
+      { priceList: ['all'], answer: 'Nimani yuvdirmoqchisiz?' },
+      'narxlar qanaqa',
+      over,
+    ).answer;
+    expect(all.split('2. Joyida yuvish')[1]).toContain(
+      'Yuvuvchining kelishi bepul.',
+    );
+    const one = ask(
+      { priceList: [sofa.id], answer: 'Nechta divan?' },
+      'divan qancha?',
+      over,
+    ).answer;
+    expect(one).toContain('Yuvuvchining kelishi bepul.');
+    expect(one).not.toContain('Olib ketish');
+    // Oldin yetkazish aytilgan — yuvuvchi haqida baribir aytiladi, bir marta.
+    const after = (prior: string) =>
+      ask(
+        { priceList: [sofa.id], answer: 'Nechta divan?' },
+        'divan qancha?',
+        over,
+        prior,
+      ).answer;
+    expect(after('Olib ketish va yetkazib berish bepul.')).toContain('kelishi');
+    expect(after('Yuvuvchining kelishi bepul.')).not.toContain('kelishi');
+    expect(
+      visitIsFree([{ q: 'Usta kelishi pullikmi?', a: 'Ha, 30 000 so‘m' }], []),
+    ).toBe(false);
+    expect(visitIsFree([], ['Divan 250 000 so‘mdan'])).toBe(true);
+  });
+
+  it('mijoz aytgan xizmat: turi aniq bitta bo‘lsa — id, noaniq — bo‘sh', () => {
+    expect(saidServiceIds(LIST, 'ipak gilam bor, olib keting')).toEqual([
+      'Gilam-Ipak',
+    ]);
+    expect(saidServiceIds(LIST, 'gilam bor, olib keting')).toEqual([]);
+    expect(saidServiceIds(LIST, 'bitta kreslo')).toEqual(['Kreslo-']);
+  });
+
+  it('raqamsiz mehmon: ochiq rozilikda karta tayyor turadi, narx so‘raganda yo‘q', () => {
+    const judge = (
+      question: string,
+      over: Partial<CustomerBotAiFacts> = {},
+    ) => {
+      const r = judgeCustomerAnswer(
+        {
+          intent: 'order',
+          answer: 'Zo‘r, olib ketishni tashkil qilamiz!',
+          orderServiceIds: ['Gilam-Ipak'],
+          orderWhen: 'tomorrow',
+        },
+        facts(over),
+        question,
+        `ipak gilam 3x4 bitta\n${question}`,
+        '',
+        'uz-latn',
+      );
+      return 'reply' in r ? r.reply : null;
+    };
+    const go = judge('mayli, ertaga olib keting');
+    expect(go?.order).toBeNull();
+    expect(go?.guestOrder).toMatchObject({
+      serviceIds: ['Gilam-Ipak'],
+      when: 'tomorrow',
+    });
+    expect(judge('ipak gilam 3x4 bitta')?.guestOrder).toBeNull();
+    expect(
+      judge('mayli, olib keting', { channel: 'instagram' })?.guestOrder ?? null,
+    ).toBeNull();
+  });
+
+  it('ruscha «прямой диван» — model xizmatni qoldirsa ham kartada bor', () => {
+    const sofa = (v: string, ru: string) =>
+      svc('Divan', v, 250000, 'piece', {
+        workshop: false,
+        onSite: true,
+        onSitePrice: 250000,
+        translations: { ru: { itemName: 'Диван', variantName: ru } },
+      });
+    const services = [
+      ...LIST,
+      sofa('To‘g‘ri', 'Прямой'),
+      sofa('Burchakli', 'Угловой'),
+    ];
+    const r = judgeCustomerAnswer(
+      { intent: 'order', answer: 'Отлично!', orderServiceIds: [] },
+      facts({ services }),
+      'хорошо, приезжайте завтра',
+      'прямой диван чистите?\nхорошо, приезжайте завтра',
+      '',
+      'ru',
+    );
+    expect('reply' in r && r.reply.guestOrder?.serviceIds).toEqual([
+      'Divan-To‘g‘ri',
+    ]);
+  });
+
+  it('ikkilansa karta chiqmaydi, rozi bo‘lsa chiqadi', () => {
+    const linked = {
+      name: 'Ali',
+      debt: 0,
+      hasOpenRequest: false,
+      openOrders: [],
+    } as unknown as CustomerBotAiFacts['customer'];
+    const card = (question: string) => {
+      const r = judgeCustomerAnswer(
+        { intent: 'order', answer: 'Ajoyib!', orderServiceIds: ['Gilam-Ipak'] },
+        facts({ customer: linked }),
+        question,
+        `ipak gilam 3x4 bitta\n${question}`,
+        '',
+        'uz-latn',
+      );
+      return 'reply' in r ? r.reply.order : null;
+    };
+    expect(card('qimmatmi')).toBeNull();
+    expect(card('erimdan so‘rab ko‘ray')).toBeNull();
+    expect(card('mayli olib keting')).not.toBeNull();
+    expect(card('qimmat bo‘lsa ham olib keting')).not.toBeNull();
   });
 
   it('korxona haq yoki shart yozgan bo‘lsa — bepul deyilmaydi', () => {
