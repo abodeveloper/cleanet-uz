@@ -206,6 +206,8 @@ beforeAll(async () => {
         locale: 'uz',
         channel: 'instagram',
         customerPhoneKnown: i.customerPhoneKnown,
+        customerGiven: !!(i as { customer?: unknown }).customer,
+        identityPending: (i as { identityPending?: boolean }).identityPending,
         customerPhone: (i as { customerPhone?: string | null }).customerPhone,
         operatorSaid: i.operatorSaid,
         companyName: 'Sinov',
@@ -587,6 +589,53 @@ describe('Instagram AI agenti', () => {
       .findOneOrFail({ where: { id: row.id } });
     expect(linked.customerPhone).toBe('+998907654321');
     expect(ask.mock.calls[0][0].facts.customerPhoneKnown).toBe(true);
+  });
+
+  it('begona raqam yozsa — tasdiqlanmaguncha AI’ga o‘sha odam berilmaydi, keyingi murojaatda ham', async () => {
+    const owner = await ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Begona odam',
+        phoneNumber: '+998907654321',
+        debtBalance: '408000',
+      }),
+    );
+    ask.mockResolvedValue(reply('Operatorimiz tekshirib aytadi.'));
+    sendText.mockResolvedValue('ai-mid-who');
+    const facts = () =>
+      (
+        ask.mock.calls.at(-1) as [{ customerId: string | null; facts: object }]
+      )[0];
+    await aiInbox.handleWebhook(
+      webhook('w1', { text: 'raqamim 90 765 43 21, qarzim qancha?' }),
+    );
+    const [row] = await allRequests();
+    await runAgent(row.id);
+    const repo = ds.getRepository(CustomerOrderRequest);
+    expect(await repo.findOneByOrFail({ id: row.id })).toMatchObject({
+      customerId: owner.id,
+      customerMatchCheck: true,
+    });
+    expect(facts()).toMatchObject({
+      customerId: null,
+      facts: {
+        identityPending: true,
+        customerGiven: false,
+        customerPhoneKnown: true,
+      },
+    });
+    // Savol javobsiz yopildi — yangi murojaatda ham so'raladi.
+    await repo.update({ id: row.id }, { status: 'not_order' });
+    await aiInbox.handleWebhook(webhook('w2', { text: 'qarzim qancha?' }));
+    const next = (await allRequests()).find((r) => r.status === 'pending')!;
+    expect(next.customerMatchCheck).toBe(true);
+    // «Ha, shu odam» — endi beriladi.
+    await repo.update({ id: next.id }, { customerMatchCheck: false });
+    await runAgent(next.id);
+    expect(facts()).toMatchObject({
+      customerId: owner.id,
+      facts: { customerGiven: true },
+    });
   });
 
   it("qo'ng'iroqda «Keyinroq» kelishildi, mijoz yana yozdi — AI jim, xabar mas'ulga", async () => {

@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/customer-bot-ai/**`, `backend/src/modules/telegram-bot/customer-bot-ai-reply.service.ts`, `backend/src/modules/telegram-bot/telegram-customer-bot.service.ts`, `backend/src/common/settings/customer-schedule.ts`, `backend/scripts/customer-bot-dialogs.ts`, `backend/src/modules/ai-assistant/gemini.client.ts`, `backend/src/modules/ai-assistant/llm/deepinfra.client.ts`
 Guard specs: `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.spec.ts`, `backend/src/modules/customer-bot-ai/customer-bot-ai.service.spec.ts`, `backend/src/common/settings/customer-schedule.spec.ts`, `backend/src/modules/telegram-bot/confirm-by-text.spec.ts`
-Last verified: 2026-12-25
+Last verified: 2026-12-26
 
 Read before touching the free-text AI answer, price/number checks, language, limits,
 the schedule (hours / days off) or the order draft from chat. The sales behavior
@@ -66,6 +66,20 @@ through the rules below (a lead / handoff, a draft that the customer confirms).
   the operator). `completedOrders` = new / returning / regular customer. Internal terms
   («tizimda qayd etilgansiz») are not spoken. «#12» / «№12» in a reply is normalized to
   «№ 12». The current time is a number source but does not justify a percent/term.
+
+## Bonus and gifts (2026-12-26, owner)
+- `perksForAi` ← `customerPerks`, the same numbers as staff see: bonus and the part that burns next, automatic gifts, personal
+  promo codes. Program off and no gifts → neither the block nor the rule (`perkRules`) exists; program on and 0 → «hozir yo'q».
+- The AI never computes how much comes off an order: the server does it at recalculation.
+- `bonusLimitAsDiscount` (reject `bonus_limit`): the pay-with-bonus cap («30%») is a number in the facts, so the number guard
+  would pass «sizga 30% chegirma» — a promise nobody made. Passes when a gift or an announcement really has that percent.
+
+## Whose data (2026-12-26)
+- Telegram: only the contact Telegram itself verified. Cabinet: the signed-in customer. **Instagram: anyone can type a number**,
+  so while «Shu odammi?» is unanswered (`customer_match_check`) the AI gets no customer at all (`confirmedCustomer`,
+  `identityPending`): before, a stranger who typed someone's number was told that person's debt and orders.
+- The question survives closing: a new Instagram lead inherits `customer_match_check` until a person confirms it or an order is
+  opened. Guard: `instagram-inbox.int.spec.ts`.
 
 ## Reply language — from the customer's MESSAGE, not the bot language
 - `detectReplyLang`: Russian, Uzbek Latin, Uzbek CYRILLIC (ў/қ/ғ/ҳ and words); with no

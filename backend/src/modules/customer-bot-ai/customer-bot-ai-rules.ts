@@ -12,6 +12,8 @@
  *    (`acceptCustomerAnswer`), aks holda shablon javob;
  *  - tugmani model emas, server qo'yadi (`intent` → mavjud oqim).
  */
+import { businessDateLabel } from '../../common/utils/business-time.util';
+import type { CustomerPerks } from '../bonus/customer-perks';
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
 import { plainUzbek } from '../../common/utils/uz-dialect.util';
 import { fixWeekdays } from '../../common/utils/weekday-fix.util';
@@ -365,7 +367,15 @@ export type CustomerBotAiFacts = {
      * yopilgan. Mijozga AYTILMAYDI, faqat hisobga olinadi (`lastRequestFactsText`).
      */
     lastRequest?: CustomerAiLastRequest | null;
+    /** Bonusi va sovg'alari (`perksForAi`); `null` — bunday narsa yo'q. */
+    perks?: CustomerAiPerks | null;
   } | null;
+  /**
+   * Instagram: yozilgan raqam bazadagi boshqa odamniki, «Shu odammi?» hali
+   * tasdiqlanmagan. Shaxsiy ma'lumot berilmaydi: begona raqamni yozgan kishi
+   * uning qarzi, buyurtmasi va bonusini bilib olardi (2026-12-26).
+   */
+  identityPending?: boolean;
   orderingEnabled: boolean;
   /** Hozirgi xabarda rasm bor — rasm qoidasi promptga qo'shiladi. */
   photo?: boolean;
@@ -541,7 +551,11 @@ export function factsText(f: CustomerBotAiFacts): string {
   }
 
   lines.push('');
-  if (!f.customer && ig) {
+  if (!f.customer && f.identityPending) {
+    lines.push(
+      `MIJOZ: telefon raqamini yozgan, lekin u shu raqam egasi ekani hali TASDIQLANMAGAN${f.profileName ? `, Instagram'dagi ismi: ${f.profileName}` : ''}. Raqamni qayta so'ramang. Qarzi, buyurtmasi, bonusi yoki manzilini so'rasa — «operator tekshirib aytadi» deng (intent operator); narx va xizmat haqida odatdagidek javob bering.`,
+    );
+  } else if (!f.customer && ig) {
     lines.push(
       `MIJOZ: yangi (telefoni hali yo'q)${f.profileName ? `, Instagram'dagi ismi: ${f.profileName}` : ''}. Eski buyurtmalari haqida so'rasa — telefon raqamini so'rang.`,
     );
@@ -573,6 +587,7 @@ export function factsText(f: CustomerBotAiFacts): string {
         ? `Yopilgan buyurtmalar qarzi: ${fmt(f.customer.debt)} so'm${debtDueText(f.customer)}${f.canPayOnline ? (ig ? ' — onlayn to‘lash mumkin (intent pay, havolani tizim qo‘shadi)' : ' — onlayn to‘lash mumkin (intent pay, tugma chiqadi)') : ''}`
         : "Qarz: yo'q",
     );
+    lines.push(...perkFactLines(f.customer.perks));
     if (f.customer.hasOpenRequest) {
       lines.push(
         f.customer.openRequest
@@ -612,6 +627,100 @@ export function factsText(f: CustomerBotAiFacts): string {
     for (const t of f.pastChat) lines.push(`- ${t}`);
   }
   return lines.join('\n');
+}
+
+/** Mijozning bonusi va sovg'alari — xodim ko'radigan manbadan (`customerPerks`). */
+export type CustomerAiPerks = {
+  bonusOn: boolean;
+  bonus: number;
+  /** Eng yaqin yonadigan qismi: «45 000 — 3-yanvar 2027». */
+  burns: { amount: number; date: string } | null;
+  maxPercent: number;
+  gifts: { value: string; code: string | null; until: string | null }[];
+};
+
+/** `null` — aytadigan narsa yo'q: dastur o'chiq va sovg'a ham yo'q. */
+export function perksForAi(p: CustomerPerks): CustomerAiPerks | null {
+  if (!p.bonusOn && !p.gifts.length) return null;
+  const day = (iso: string) => businessDateLabel(new Date(iso));
+  return {
+    bonusOn: p.bonusOn,
+    bonus: p.bonus,
+    burns:
+      p.bonus > 0 && p.bonusExpiry
+        ? { amount: p.bonusExpiry.amount, date: day(p.bonusExpiry.at) }
+        : null,
+    maxPercent: p.bonusMaxPercent,
+    gifts: p.gifts.map((g) => ({
+      value:
+        g.rewardType === 'percent'
+          ? `${g.rewardValue}% chegirma`
+          : `${fmt(g.rewardValue)} so'm chegirma`,
+      code: g.code,
+      until: g.expiresAt ? day(g.expiresAt) : null,
+    })),
+  };
+}
+
+export function perkFactLines(p: CustomerAiPerks | null | undefined): string[] {
+  if (!p) return [];
+  const lines = ["BONUS VA SOVG'ALARI (faqat shu mijozniki):"];
+  if (p.bonusOn) {
+    lines.push(
+      p.bonus > 0
+        ? `- Bonusi: ${fmt(p.bonus)} so'm${p.burns ? ` · shundan ${fmt(p.burns.amount)} so'm ${p.burns.date} kuni yonadi` : ''} · keyingi buyurtmada o'zi hisobga olinadi, buyurtma summasining ko'pi bilan ${p.maxPercent}% qismini to'laydi (bu chegirma foizi EMAS)`
+        : "- Bonusi: hozir yo'q",
+    );
+  }
+  for (const g of p.gifts) {
+    lines.push(
+      g.code
+        ? `- Shaxsiy promokodi: ${g.code} — ${g.value}${g.until ? ` · ${g.until} gacha` : ''} · buyurtma berishda kodni aytadi yoki yozadi`
+        : `- Sovg'asi: keyingi buyurtmaga ${g.value}${g.until ? ` · ${g.until} gacha` : ''} · o'zi qo'llanadi, kod kerak emas`,
+    );
+  }
+  return lines;
+}
+
+/** Bonus va sovg'a qoidasi — faqat ma'lumot bor bo'lsa promptga kiradi. */
+export function perkRules(f: CustomerBotAiFacts): string[] {
+  const p = f.customer?.perks;
+  if (!p) return [];
+  return [
+    "- BONUS va SOVG'A («bonusim bormi?», «bonusni qanday ishlataman?», «chegirma bormi?») — faqat «BONUS VA SOVG'ALARI» blokidan, summasi va muddatini AYNAN ayting. Chegirma so'rasa ham avval shu blokda borini eslating; u yerda yo'q yangi chegirmani va'da qilmang (intent operator). Buyurtmadan qancha ayrilishini o'zingiz HISOBLAMANG: aniq summa buyurtma hisoblanganda chiqadi. Mijoz so'ramagan bo'lsa bonusni bir suhbatda ko'pi bilan bir marta, buyurtma haqida gap ketganda eslating.",
+  ];
+}
+
+/**
+ * Bonus bilan to'lash CHEGARASI (30%) — chegirma emas. Raqam ma'lumotda bor,
+ * shuning uchun raqam tekshiruvi «sizga 30% chegirma» ni o'tkazib yuborardi,
+ * mijoz esa uni korxona va'dasi deb biladi.
+ */
+export function bonusLimitAsDiscount(
+  answer: string,
+  f: CustomerBotAiFacts,
+): string | null {
+  const p = f.customer?.perks;
+  if (!p?.bonusOn || p.bonus <= 0) return null;
+  const n = String(p.maxPercent);
+  const real =
+    p.gifts.some((g) => g.value.startsWith(`${n}%`)) ||
+    [
+      f.about,
+      ...(f.announcements ?? []),
+      ...(f.faq ?? []).map((q) => q.a),
+    ].some((t) =>
+      new RegExp(`(^|\\D)${n}\\s*(%|foiz|процент)`, 'iu').test(t ?? ''),
+    );
+  if (real) return null;
+  const pct = `${n}\\s*(?:%|foiz\\p{L}*|фоиз\\p{L}*|процент\\p{L}*)`;
+  const off = '(?:chegirma|чегирма|скидк)';
+  return new RegExp(
+    `(?:^|\\D)${pct}[\\s-]*(?:lik|li|лик|ли|ную|ной|-ная)?\\s*${off}|${off}\\p{L}*[\\s:—–-]*(?:в\\s+|до\\s+)?${pct}`,
+    'iu',
+  ).test(answer)
+    ? `${n}%`
+    : null;
 }
 
 /** «· to'lash muddati: 20-dekabr (muddati o'tgan — 12 kun)». */
@@ -667,6 +776,11 @@ export function howToLines(f: CustomerBotAiFacts): string[] {
     `- Til: «📖 Yordam» ostidagi til tugmalari${cab ? ' yoki Kabinet → Profil → «Til»' : ''}.`,
     '- Shikoyat: «📦 Buyurtmalarim» → buyurtma → «⚠️ Shikoyat qilish» (yakunlanganiga 30 kun ichida); buyurtma yopilganda xabar ostida baho tugmalari bor.',
   );
+  if (cab && f.customer?.perks) {
+    out.push(
+      "- Bonus va sovg'alar: Kabinet → Profil → «Bonus» (summasi, tarixi).",
+    );
+  }
   if (f.hasPortfolio) {
     out.push(
       '- Ishlarimiz (oldin / keyin rasmlari): «💰 Narxlar» xabari ostida (intent prices)' +
@@ -675,7 +789,7 @@ export function howToLines(f: CustomerBotAiFacts): string[] {
   }
   if (cab) {
     out.push(
-      "- Kabinet (mini ilova): chat pastidagi «Kabinet» tugmasi (yozish maydonining chap tomonida). Kabinetning pastki menyusi (bot tugmalari EMAS): «Bosh» — faol buyurtmalar va bosqichi, qarz; «Buyurtmalar» — faol va tarix, «Buyurtmani takrorlash»; o'rtadagi «+» — yangi buyurtma; «Narxlar» — narx kalkulyatori; «Profil» — to'lovlarim, manzillarim, til, ishlarimiz, aloqa, «Yaqinimning buyurtmalarini kuzatish». Kabinetdan yuborilgan so'rovni operator olmaguncha tahrirlash mumkin. Kabinetda chat yo'q — savol shu yerga yoziladi.",
+      "- Kabinet (mini ilova): chat pastidagi «Kabinet» tugmasi (yozish maydonining chap tomonida). Kabinetning pastki menyusi (bot tugmalari EMAS): «Bosh» — faol buyurtmalar va bosqichi, qarz; «Buyurtmalar» — faol va tarix, «Buyurtmani takrorlash»; o'rtadagi «+» — yangi buyurtma; «Xizmatlar» — narxlar va kalkulyator; «Profil» — bonus, to'lovlarim, manzillarim, til, ishlarimiz, aloqa, «Yaqinimning buyurtmalarini kuzatish». Kabinetdan yuborilgan so'rovni operator olmaguncha tahrirlash mumkin. Kabinetda chat yo'q — savol shu yerga yoziladi.",
     );
   }
   return out;
@@ -689,11 +803,14 @@ export function howToLines(f: CustomerBotAiFacts): string[] {
 export function kabinetHowToLines(f: CustomerBotAiFacts): string[] {
   return [
     "KABINETDA QANDAY QILINADI (so'rasa — 1–3 qadam, bo'lim nomi «» ichida; bot tugmalari bu yerda YO'Q, emoji tugmalarni aytmang; yo'q funksiyani o'ylab topmang):",
-    '- Pastki menyu: «Bosh» — faol buyurtmalar va bosqichi, qarz; «Buyurtmalar» — faol va tarix; o‘rtadagi «+» — yangi buyurtma; «Narxlar»; «Profil».',
+    '- Pastki menyu: «Bosh» — faol buyurtmalar va bosqichi, qarz; «Buyurtmalar» — faol va tarix; o‘rtadagi «+» — yangi buyurtma; «Xizmatlar» — narxlar; «Profil».',
     f.orderingEnabled
       ? '- Buyurtma: o‘rtadagi «+» yoki shu suhbatda nima, nechta, qayerdan ekanini yozish — javob ostida «Buyurtma berish» chiqadi.'
       : '- Buyurtma: Kabinetda yo‘q — operator bilan (intent contact).',
     `- Qarz va to'lov: «Bosh» dagi qarz kartasi${f.canPayOnline ? ' — onlayn (Click) to‘lash tugmasi bilan; yuvilayotgan (o‘lchanmagan) buyurtmaga hali emas' : " — onlayn to'lov yo'q, naqd; qanday to'lashni operator kelishadi"}; to'lovlar tarixi — Profil → «To‘lovlarim».`,
+    ...(f.customer?.perks
+      ? ["- Bonus va sovg'alar — Profil → «Bonus» (summasi, tarixi)."]
+      : []),
     '- Manzillar — Profil → «Manzillarim»; til — Profil → «Til»; aloqa, manzil va xarita — Profil → «Biz haqimizda».',
     '- Shikoyat: «Buyurtmalar» → yakunlangan buyurtma → shikoyat (yakunlanganiga 30 kun ichida).',
     ...(f.hasPortfolio
@@ -1196,6 +1313,7 @@ export function systemPrompt(
     "FAQAT pastdagi MA'LUMOT dan foydalaning. Unda yo'q narsani (xizmat, narx, sana, chegirma, aksiya, vaqt, va'da) O'YLAB TOPMANG. Bilmasangiz — «operator aniqlab beradi» deng va intent 'operator'.",
     'Qoidalar:',
     "- Chegirma, narxni tushirish, aniq tayyor bo'lish sanasi yoki soatini HECH QACHON o'zingizdan va'da qilmang — intent 'operator'. Aksiya/chegirma faqat korxona o'zi yozgan joyda bo'lsa aytiladi — «AMALDAGI E'LONLAR», «KORXONA O'ZI HAQIDA» yoki «SAVOL-JAVOBLAR» da — AYNAN o'sha shart va muddat bilan; bu bloklarda yo'q chegirma — intent 'operator'. Buyurtmada vaqt (yetkazish, tashrif, tayyor bo'lish) MA'LUMOT da yozilgan bo'lsa — AYNAN o'shani ayting, o'zingiz o'zgartirmang.",
+    ...perkRules(f),
     "- «Bugun», «ertaga», «hozir ochiqmi» — MA'LUMOT dagi hozirgi vaqt va ish vaqtidan. Yopiq paytda (dam olish kuni, bayram, ish vaqtidan keyin) mijozni QAYTARMANG: so'rovni hozir qabul qilamiz — nega bugun bo'lmasligini va operator qachon bog'lanishini MA'LUMOT dagidek ayting, buyurtma bermoqchi bo'lsa intent 'order'.",
     ...priceRules(f),
     ig
@@ -1780,6 +1898,7 @@ export type CustomerAiRejectReason =
   | 'too_long'
   | 'link'
   | 'numbers'
+  | 'bonus_limit'
   | 'language'
   | 'order_text'
   | 'claim'
@@ -2010,6 +2129,8 @@ export function judgeCustomerAnswer(
       detail: `${bad.join(', ')} · ${answer.slice(0, 200)}`,
     };
   }
+  const limit = bonusLimitAsDiscount(answer, facts);
+  if (limit) return { reject: 'bonus_limit', detail: answer.slice(0, 200) };
   const intent = (CUSTOMER_AI_INTENTS as readonly unknown[]).includes(
     raw.intent,
   )
@@ -2352,6 +2473,9 @@ export function retryInstruction(
     const nums = (detail ?? '').split(' · ')[0];
     return `${head} Unda MA'LUMOT da ham, mijoz xabarida ham yo'q raqam bor: ${nums}. Shu raqamlarsiz, faqat MA'LUMOT dagi raqamlar bilan qayta yozing; jami summani yozmang.]`;
   }
+  if (reject === 'bonus_limit') {
+    return `${head} Bonus chegirma EMAS: foiz — buyurtma summasining bonus bilan to'lanadigan eng ko'p qismi. «… foiz chegirma» demang: bonus summasini ayting, u keyingi buyurtmada o'zi hisobga olinishini ayting va qayta yozing.]`;
+  }
   if (reject === 'too_long') {
     return `${head} Juda uzun — 1–4 qisqa gap bilan qayta yozing.]`;
   }
@@ -2439,6 +2563,7 @@ export const CUSTOMER_AI_SALVAGEABLE: readonly CustomerAiRejectReason[] = [
 /** Qayta yozdirishga arziydigan sabablar — hammasi model xatosi. */
 export const CUSTOMER_AI_RETRYABLE: readonly CustomerAiRejectReason[] = [
   'numbers',
+  'bonus_limit',
   'language',
   'too_long',
   'link',

@@ -178,8 +178,16 @@ export class InstagramInboxService {
         customer_id: string;
         full_name: string;
         phone_number: string;
+        unsure: boolean;
       }[] = await m.query(
-        `SELECT r.customer_id, c.full_name, c.phone_number
+        // «Shu odammi?» javobsiz qolib murojaat yopilgan bo'lsa — savol yangi
+        // murojaatga ham o'tadi: aks holda begona raqam yozgan kishi keyingi
+        // safar tasdiqlangan bo'lib, AI unga o'sha odamning qarzini aytardi.
+        `SELECT r.customer_id, c.full_name, c.phone_number,
+                NOT EXISTS (SELECT 1 FROM customer_order_requests k
+                             WHERE k.company_id = r.company_id AND k.customer_id = r.customer_id
+                               AND k.instagram_sender_id = r.instagram_sender_id
+                               AND (NOT k.customer_match_check OR k.status = 'converted')) AS unsure
              FROM customer_order_requests r
              JOIN customers c ON c.id = r.customer_id
             WHERE r.company_id = $1 AND r.instagram_sender_id = $2
@@ -190,17 +198,18 @@ export class InstagramInboxService {
       const person = known[0];
       // Bitta odam — bitta murojaat: shu odamning boshqa kanaldagi ochiq
       // murojaati (Telegram, qo'ng'iroq) bo'lsa yozishma o'shanga qo'shiladi.
-      const open = person
-        ? await repo.findOne({
-            where: {
-              companyId,
-              customerId: person.customer_id,
-              status: 'pending',
-              instagramSenderId: IsNull(),
-            },
-            order: { createdAt: 'DESC' },
-          })
-        : null;
+      const open =
+        person && !person.unsure
+          ? await repo.findOne({
+              where: {
+                companyId,
+                customerId: person.customer_id,
+                status: 'pending',
+                instagramSenderId: IsNull(),
+              },
+              order: { createdAt: 'DESC' },
+            })
+          : null;
       if (open) {
         await repo.update(
           { id: open.id },
@@ -218,6 +227,7 @@ export class InstagramInboxService {
             customerId: person?.customer_id ?? null,
             customerName: person?.full_name ?? null,
             customerPhone: person?.phone_number ?? null,
+            customerMatchCheck: person?.unsure ?? false,
             newCustomer: false,
             services: [],
             preferredWhen: 'agree',
