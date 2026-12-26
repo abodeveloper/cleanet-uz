@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsBooleanString,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -24,4 +25,9 @@ export class NotificationsQueryDto {
   @IsOptional()
   @IsBooleanString()
   unreadOnly?: string;
+
+  /** Operator qo'ng'iroqchasining yorlig'i; berilmasa — hammasi. */
+  @IsOptional()
+  @IsIn(['mine', 'shared'])
+  tab?: 'mine' | 'shared';
 }

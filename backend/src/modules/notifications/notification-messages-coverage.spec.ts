@@ -128,6 +128,11 @@ const SAMPLE: Record<string, string> = {
   names: 'Umid Qodirov, Doston Mahmudov',
   // Javob muddati (`order_request_soon`, `order_request_slow_one`).
   left: '5',
+  // Operatorning ertalabki xulosasi va oldingi mas'ulga xabar.
+  waiting: '1',
+  calls: '2',
+  attention: '4',
+  by: 'Nilufar Xolmatova',
   owner: 'Dilnoza Yusupova',
   minutes: '30',
   count: '2',

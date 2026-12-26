@@ -258,6 +258,16 @@ export function useMyTodo() {
   };
 }
 
+/** Bo'sh ro'yxat o'rnida va bosh sahifada: murojaatlar hozir kimda. */
+export function useLeadHolders(enabled: boolean) {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'inbox', 'holders'] as const,
+    queryFn: orderRequestsApi.inboxHolders,
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
 /** «Umumiy holat» — ochiq murojaatlar mas'ul bo'yicha (rahbar, menejer). */
 export function useInboxTeam(enabled: boolean) {
   return useQuery({

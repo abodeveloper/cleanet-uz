@@ -272,6 +272,24 @@ export type InboxCounts = {
   start?: { scope: InboxScope; view: InboxView };
 };
 
+/** Ochiq murojaatlar hozir kimda (`GET /order-requests/inbox/holders`). */
+export type LeadHolder = {
+  kind: 'ai' | 'person' | 'nobody';
+  ownerId: string | null;
+  fullName: string | null;
+  avatarUrl: string | null;
+  open: number;
+  /** Yagona murojaat bo'lsa — uning o'zi. */
+  onlyId: string | null;
+  names: string[];
+};
+export type LeadHolders = {
+  open: number;
+  need: number;
+  holders: LeadHolder[];
+  morePeople: number;
+};
+
 /** Ro'yxat qatori: oddiy murojaat + ro'yxat qo'shimchasi. */
 export type InboxItem = OrderRequest & {
   inbox: {

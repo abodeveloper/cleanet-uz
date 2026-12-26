@@ -1080,6 +1080,8 @@ export class NotificationSchedulerService {
       category: NotificationCategory.TASK,
       type,
       watch: true,
+      // Har kuni o'sha buyurtmalar — operatorda bitta qator yangilanib turadi.
+      ...(stage === 'overdue' ? { repeatKey: 'promise_overdue' } : {}),
       title,
       body: [
         customer ? `Mijoz: ${customer}` : null,
@@ -1094,6 +1096,7 @@ export class NotificationSchedulerService {
         url: `/orders/${order.id}`,
         msg,
         scheduledAt: order.promisedAt!.toISOString(),
+        ...(order.operatorId ? { openedById: order.operatorId } : {}),
         ...(customer ? { customerName: customer } : {}),
       },
     }));

@@ -12,6 +12,7 @@ import type {
   InboxCounts,
   InboxList,
   InboxTeam,
+  LeadHolders,
   InboxScope,
   InboxView,
   OrderRequestNote,
@@ -156,6 +157,9 @@ export const orderRequestsApi = {
 
   inboxTeam: () =>
     api.get<InboxTeam>('/order-requests/inbox/team').then((r) => r.data),
+
+  inboxHolders: () =>
+    api.get<LeadHolders>('/order-requests/inbox/holders').then((r) => r.data),
 
   inboxCounts: () =>
     api.get<InboxCounts>('/order-requests/inbox/counts').then((r) => r.data),

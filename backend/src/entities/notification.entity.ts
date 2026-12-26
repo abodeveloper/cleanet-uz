@@ -14,6 +14,9 @@ import { User } from './user.entity';
   ['sourceActivityId', 'recipientId', 'type'],
   { unique: true, where: '"source_activity_id" IS NOT NULL' },
 )
+@Index('IDX_notifications_repeat_key', ['recipientId', 'repeatKey'], {
+  where: '"repeat_key" IS NOT NULL',
+})
 export class Notification extends BaseTenantEntity {
   /**
    * Xabarni yuzaga keltirgan jurnal yozuvi (`order_activity_logs.id`).
@@ -59,4 +62,12 @@ export class Notification extends BaseTenantEntity {
 
   @Column({ name: 'read_at', type: 'timestamptz', nullable: true })
   readAt: Date | null;
+
+  /** Operatorning «Umumiy» yorlig'i — qo'ng'iroqcha soniga kirmaydi (`operator-tab.ts`). */
+  @Column({ type: 'boolean', default: false })
+  shared: boolean;
+
+  /** Takrorlanadigan holat kaliti: yangi qator o'rniga shu qator yangilanadi. */
+  @Column({ name: 'repeat_key', type: 'varchar', length: 60, nullable: true })
+  repeatKey: string | null;
 }

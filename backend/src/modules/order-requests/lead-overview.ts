@@ -19,11 +19,12 @@ import {
  */
 export const OPEN_LEADS_SQL = `
   SELECT x.id, x.owner_id, x.name, x.username, x.phone, ${inboxGroupSql('x')} AS grp,
-         x.waiting_since, x.callback_at
+         x.waiting_since, x.callback_at, x.can_write
     FROM (
       SELECT r.id, r.owner_id, r.callback_at,
              CASE WHEN c.name_unknown OR (c.id IS NULL AND r.source = 'missed_call') THEN NULL ELSE COALESCE(c.full_name, r.customer_name) END AS name,
              r.instagram_username AS username,
+             (r.chat_id IS NOT NULL OR r.instagram_sender_id IS NOT NULL) AS can_write,
              COALESCE(c.phone_number, r.customer_phone) AS phone,
              ${inboxWaitingSql('r')} AS waiting_since,
              ${inboxAiActiveSql('r', 'co')} AS ai_active
@@ -42,6 +43,8 @@ export type OpenLeadRow = {
   grp: InboxGroup;
   waiting_since: Date | null;
   callback_at: Date | null;
+  /** Yozib bo'ladi (chat bor); yo'q bo'lsa faqat qo'ng'iroq. */
+  can_write?: boolean;
 };
 
 /** Javob kerak bo'lgan bitta murojaat: yozib kutyapti yoki qo'ng'iroq va'da qilingan. */
@@ -91,6 +94,64 @@ export function ownerLine(rows: OpenLeadRow[], clock: ReplyClock): OwnerLine {
     oldestWaitingSince: waiting[0]?.since ?? null,
     dueOverdue: leads.length - waiting.length,
     leads,
+  };
+}
+
+/** Ochiq murojaat hozir kimda: AI, xodim yoki hech kimda (`ownerId: null`). */
+export type LeadHolder = {
+  kind: 'ai' | 'person' | 'nobody';
+  ownerId: string | null;
+  open: number;
+  /** Yagona murojaat bo'lsa — to'g'ridan-to'g'ri ochiladi. */
+  onlyId: string | null;
+  /** Ko'pi bilan ikkita ism. */
+  names: string[];
+};
+
+export const HOLDERS_SHOWN = 5;
+
+/**
+ * Ro'yxat bo'sh bo'lganda «murojaatlar kimda» (egasi, 2026-12-27): operator «Hammasi 0»
+ * ni ko'rib ish yo'q deb o'ylardi, aslida AI va boshqa xodim gaplashayotgan edi.
+ * Katta korxonada — eng ko'p murojaati bor besh xodim, qolgani soni bilan.
+ */
+export function leadHolders(rows: OpenLeadRow[]): {
+  open: number;
+  need: number;
+  holders: LeadHolder[];
+  /** Ro'yxatga sig'magan xodimlar. */
+  morePeople: number;
+} {
+  const groups = new Map<string, OpenLeadRow[]>();
+  for (const r of rows) {
+    const key = r.owner_id ?? (r.grp === 'ai' ? 'ai' : 'nobody');
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const holder = (key: string, list: OpenLeadRow[]): LeadHolder => ({
+    kind: key === 'ai' || key === 'nobody' ? key : 'person',
+    ownerId: list[0].owner_id,
+    open: list.length,
+    onlyId: list.length === 1 ? list[0].id : null,
+    names: list
+      .slice(0, 2)
+      .map(
+        (r) =>
+          r.name ?? (r.username ? `@${r.username}` : null) ?? r.phone ?? '',
+      ),
+  });
+  const rank = { ai: 0, nobody: 1, person: 2 };
+  const all = [...groups]
+    .map(([key, list]) => holder(key, list))
+    .sort((a, b) => rank[a.kind] - rank[b.kind] || b.open - a.open);
+  const people = all.filter((h) => h.kind === 'person');
+  return {
+    open: rows.length,
+    need: rows.filter((r) => r.grp === 'waiting' || r.grp === 'due').length,
+    holders: [
+      ...all.filter((h) => h.kind !== 'person'),
+      ...people.slice(0, HOLDERS_SHOWN),
+    ],
+    morePeople: Math.max(0, people.length - HOLDERS_SHOWN),
   };
 }
 

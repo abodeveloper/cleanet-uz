@@ -11,6 +11,14 @@ describe('murojaat signali', () => {
     expect(leadSignalOf('order_request_slow', true)).toMatchObject({ ring: false });
   });
 
+  it('javob kechikdi — jiringlaydi; yozib bo‘lmaydigan mijozda «Javob yozish» emas', () => {
+    expect(leadSignalOf('order_request_late', false)).toEqual({ action: 'write', ring: true });
+    expect(leadSignalOf('order_request_late', false, { noChat: true })).toMatchObject({ action: 'open' });
+    expect(leadSignalOf('order_request_late', false, { msg: 'order_request_late_call' })).toMatchObject({ action: 'open' });
+    for (const type of ['order_request_taken', 'order_request_silent', 'ai_lead_started'])
+      expect(leadSignalOf(type, false)).toEqual({ action: 'open', ring: false });
+  });
+
   it('boshqa ish xabarlari jiringlamaydi', () => {
     for (const type of ['order_created', 'item_washed', 'customer_rating_low', 'assistant_reminder']) {
       expect(leadSignalOf(type, false)).toBeNull();
@@ -23,8 +31,9 @@ describe('murojaat signali', () => {
       'utf8',
     );
     const types = [...topics.matchAll(/^ {2}(\w+): 'followup',$/gm)].map((m) => m[1]!);
-    // Shaxsiy qayta aloqa eslatmasi — murojaat emas.
-    const missing = types.filter((x) => x !== 'followup_reminder' && !leadSignalOf(x, false));
+    // Shaxsiy qayta aloqa eslatmasi va ertalabki xulosa — murojaat emas.
+    const other = ['followup_reminder', 'operator_day_start'];
+    const missing = types.filter((x) => !other.includes(x) && !leadSignalOf(x, false));
     expect(types.length).toBeGreaterThan(8);
     expect(missing).toEqual([]);
   });

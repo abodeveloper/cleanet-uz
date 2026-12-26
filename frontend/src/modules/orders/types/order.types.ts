@@ -1109,6 +1109,21 @@ export interface OpsQueueCounts {
   lossesOverdue?: number;
 }
 
+/** «Siz ochgan buyurtmalar»: nega e'tibor kerak (`GET /orders/my-attention`). */
+export type OwnOrderKind = 'late' | 'delivery' | 'pickup' | 'visit' | 'complaint' | 'unscheduled';
+export type OwnOrder = {
+  id: string;
+  orderNumber: number;
+  kind: OwnOrderKind;
+  status: string;
+  dueAt: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  rating: number | null;
+  reason: string | null;
+};
+export type OwnOrders = { total: number; items: OwnOrder[] };
+
 export interface OperatorReadyCounts {
   unscheduled: number;
   scheduled: number;

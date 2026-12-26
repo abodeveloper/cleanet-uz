@@ -60,6 +60,11 @@ import {
   Moon,
   Car,
   Shirt,
+  ClockAlert,
+  UserRoundCheck,
+  MessageCircleOff,
+  CalendarCheck,
+  Star,
 } from 'lucide-react';
 import type { NotificationCategory } from './types/notification.types';
 
@@ -205,6 +210,12 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   order_request_slow: CalendarClock,
   order_request_soon: CalendarClock,
   order_request_owed: CalendarClock,
+  order_request_late: ClockAlert,
+  order_request_taken: UserRoundCheck,
+  order_request_silent: MessageCircleOff,
+  ai_lead_started: Sparkles,
+  operator_day_start: CalendarCheck,
+  own_order_rating_low: Star,
   // Qarz muddati
   debt_reminder: CalendarClock,
   // Chiqim tasdig'i
@@ -343,6 +354,11 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   payroll_bonus_deleted: 'danger',
   quality_complaint: 'danger',
   customer_rating_low: 'danger',
+  own_order_rating_low: 'warning',
+  order_request_late: 'danger',
+  order_request_taken: 'info',
+  order_request_silent: 'muted',
+  operator_day_start: 'success',
   expense_rejected: 'danger',
   security_login_bruteforce: 'danger',
   security_face_rejected: 'danger',

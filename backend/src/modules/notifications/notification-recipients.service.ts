@@ -67,6 +67,21 @@ export class NotificationRecipientsService {
     return { name: work.name, ids: service ? doers(work, service) : [] };
   }
 
+  /** Buyurtmani ochgan odam — hozir ham faol OPERATOR bo'lsa. */
+  async openerOf(order: Pick<Order, 'companyId' | 'operatorId'>) {
+    if (!order.operatorId) return null;
+    const user = await this.userRepo.findOne({
+      where: {
+        id: order.operatorId,
+        companyId: order.companyId,
+        role: UserRole.OPERATOR,
+        isActive: true,
+      },
+      select: ['id'],
+    });
+    return user?.id ?? null;
+  }
+
   async byRoles(companyId: string, roles: UserRole[]): Promise<string[]> {
     const users = await this.userRepo.find({
       where: { companyId, role: In(roles), isActive: true },

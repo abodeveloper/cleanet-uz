@@ -65,6 +65,7 @@ const OPS_QUERY_KEYS: Record<OpsStreamTopic, unknown[][]> = {
     ['orders', 'intake-count'],
     ['orders', 'operator-ready'],
     ['orders', 'operator-ready-counts'],
+    ['orders', 'my-attention'],
     ['orders', 'warehouse'],
     ['orders', 'warehouse-counts'],
     ['orders', 'packaging-racks'],
@@ -218,12 +219,14 @@ export function useRealtimeStream() {
       const notification = event.notification;
       // Mijoz yozdi yoki muddat tugayapti: ro'yxat, menyu va yorliqdagi son shu
       // zahoti; ovoz va uzoqroq turadigan oynacha — ishni o'zi qiladigan odamga.
-      const signal = leadSignalOf(notification.type, event.watch === true);
+      const signal = leadSignalOf(notification.type, event.watch === true, notification.data);
       if (signal) {
         void queryClient.invalidateQueries({ queryKey: orderRequestKeys.all });
-        if (lookingAt(notification.data?.url)) return;
+        if (event.quiet || lookingAt(notification.data?.url)) return;
         if (signal.ring) ringOnce(notification.id);
       }
+      // «Umumiy» va yangilangan xabar jim: qo'ng'iroqchada turadi, oynacha chiqmaydi.
+      if (event.quiet) return;
       const rendered = renderRef.current(notification);
       const href = resolveNotificationHref(notification.data);
       const ask = notificationAssistantAsk(notification.data);

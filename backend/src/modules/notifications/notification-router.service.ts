@@ -2474,6 +2474,28 @@ export class NotificationRouterService {
         const comment = this.metaStr(event, 'comment');
         const reasonCode = this.metaStr(event, 'reason');
         const reason = isRatingReason(reasonCode) ? reasonCode : null;
+        // Buyurtmani ochgan operator ham bilsin (egasi, 2026-12-27): mijoz bilan
+        // gaplashgan odam past bahoni faqat rahbardan eshitardi.
+        const opener = await this.recipients.openerOf(order);
+        if (opener) {
+          this.addAll(result, [opener], {
+            category: NotificationCategory.SYSTEM,
+            type: 'own_order_rating_low',
+            title: `№ ${n} buyurtmangiz past baho oldi`,
+            body: facts(
+              `Baho: ${rating}/5`,
+              reason ? `Sabab: ${RATING_REASON_UZ[reason]}` : null,
+              customerLine,
+              comment ? `Izoh: ${comment}` : null,
+            ),
+            data: data('own_order_rating_low', {
+              url: `/follow-ups/complaints?order=${order.id}`,
+              rating,
+              ...(reason ? { ratingReason: reason } : {}),
+              ...(comment ? { comment } : {}),
+            }),
+          });
+        }
         const staff = await this.recipients.byRoles(companyId, [
           UserRole.COMPANY_ADMIN,
           UserRole.MANAGER,

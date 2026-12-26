@@ -84,6 +84,16 @@ export class OrderRequestsController {
     return this.service.inboxTeam();
   }
 
+  @Get('inbox/holders')
+  @Roles(...HANDLERS)
+  @ApiOperation({
+    summary:
+      'Bo‘sh ro‘yxat o‘rnida: ochiq murojaatlar hozir kimda (AI, xodimlar)',
+  })
+  inboxHolders() {
+    return this.service.inboxHolders();
+  }
+
   @Get('board')
   @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({

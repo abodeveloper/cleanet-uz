@@ -1,3 +1,4 @@
+import { ownOrdersAttention } from '../../common/utils/own-orders-attention';
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import {
   DRYING_FOR_SQL,
@@ -4716,6 +4717,15 @@ export class OrderQueryService {
       OrderLifecycleStatus.PACKAGED,
       OrderLifecycleStatus.READY_FOR_DELIVERY,
     ];
+  }
+
+  /** Bosh sahifadagi «Siz ochgan buyurtmalar» (`ownOrdersAttention`). */
+  myOrdersAttention(user: AuthUser) {
+    return ownOrdersAttention(this.dataSource.manager, {
+      companyId: this.tenantService.requireCompanyId(),
+      operatorId: user.userId,
+      now: new Date(),
+    });
   }
 
   /**
