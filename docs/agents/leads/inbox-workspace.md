@@ -99,7 +99,8 @@ Before: two tab rows, six state tabs; the operator searched which tab had work, 
   only when the URL has no choice, then written to the URL so the list does not jump while working.
   On a desktop the first waiting (or due) conversation is opened at once and written to the URL; opening does not claim it.
   Before, the operator always landed on «Meniki» and saw «no one is waiting» under a menu number of 4.
-- **Scope — whose** (`INBOX_SCOPES`): Meniki · Mas'ulsiz · Hammasi. Without work the operator gets
+- **Scope — whose** (`INBOX_SCOPES`): Meniki · Mas'ulsiz · Hammasi. The tabs stand on top of the LIST they filter, never beside the
+  title: the page top is only title, description and buttons (owner, 2026-12-27). Without work the operator gets
   «Meniki», owner/manager «Hammasi»; the «Mas'ul» filter only in «Hammasi».
 - **State — what to do** (`INBOX_VIEWS`, still used for counts, home page and old links: `waiting`, `due`, `later`, `ai`, `working`, `closed`).
   Open views do NOT overlap (`inboxViewWhere`, precedence order); counts are inside the scope

@@ -1578,6 +1578,7 @@ export const uzLatn = {
       hint: 'So\'rov ma\'lumoti bilan to\'ldirilgan. Saqlangach murojaat yopiladi va keyingisi ochiladi.',
     },
     inbox: {
+      about: "Mijozlar bilan yozishmalar va qo'ng'iroqlar. Javob kutayotgani birinchi turadi.",
       brief: { title: "Qisqacha", wants: "So'radi", agreed: "Kelishildi", open: "Aniqlanmagan", filled: "AI yozishmadan yig'di, tekshirib oling", at: "soat {{time}}" },
       compose: {
         plus: "Izoh, tez javob va boshqalar",
