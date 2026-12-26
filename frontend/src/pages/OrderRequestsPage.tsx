@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MessagesSquare, MessageSquareText, PhoneCall, Search, SearchX, X } from 'lucide-react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { EmptyState } from '@/components/common';
+import { EmptyState, PageHeader } from '@/components/common';
 import {
   segmentTabsCountBadge,
   segmentTabsList,
@@ -40,13 +40,13 @@ const K = 'orderRequests.inbox';
 const PAGE = 40;
 /** Tabdagi son — JAVOB KERAK bo'lganlar, shuning uchun qizil; 0 yozilmaydi: «Hammasi 0» ochiq murojaat yo'q deb o'qilardi. */
 const NEED_BADGE =
-  'min-w-[1.5rem] bg-destructive text-white group-data-[state=active]:bg-destructive group-data-[state=active]:text-white dark:group-data-[state=active]:bg-destructive dark:group-data-[state=active]:text-white';
+  'min-w-[1.25rem] px-1 bg-destructive text-white group-data-[state=active]:bg-destructive group-data-[state=active]:text-white dark:group-data-[state=active]:bg-destructive dark:group-data-[state=active]:text-white';
 
 /**
  * «Murojaatlar» — mijoz bilan ishlashning BITTA joyi (2026-11-19); rahbar va
  * menejer menyusida «Suhbatlar»: nazorat (`LeadOverviewPage`, `LeadStagesPage`)
  * 2026-12-26 da alohida sahifalarga chiqdi. Ko'rinishi egasi tasdiqlagan maket
- * bo'yicha (2026-12-25): tepada BITTA tab qatori — kimniki, sonlari — JAVOB KERAK
+ * bo'yicha (2026-12-25): ro'yxat ustida BITTA tab qatori — kimniki, sonlari — JAVOB KERAK
  * bo'lganlar (menyudagi son bilan bitta qoida); holatlar tab emas, ro'yxat ichida sarlavha, birinchi navbatdagi ish
  * doim tepada; kanal va yopilganlar filtr tugmasida. Ilgari ikki tab qatori
  * oltita holat bilan: operator qaysi tabda ish borligini qidirib yurardi.
@@ -80,8 +80,6 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
 
   const { customers: canWork } = useManagerAccess();
   const phone = useMediaQuery('(max-width: 767px)');
-
-  const TitleIcon = supervisor ? MessageSquareText : MessagesSquare;
 
   // Eski havolalardagi `view=waiting|due|open…` — endi bitta ochiq ro'yxat.
   const closed = params.get('view') === 'closed';
@@ -215,69 +213,74 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
         'h-[calc(100dvh-5.5rem-var(--tabbar-height))] lg:h-[calc(100dvh-6rem)]',
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <h1 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-semibold tracking-tight md:flex-none">
-          <TitleIcon className="size-5 shrink-0 text-primary max-md:hidden" />
-          <span className="truncate">{t(supervisor ? 'nav.leadChats' : 'orderRequests.title')}</span>
-        </h1>
-        <div className="flex shrink-0 gap-2 md:order-last md:ml-auto">
-          {phone ? (
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label={t(`${K}.search`)}
-              aria-expanded={searching}
-              onClick={() => {
-                if (searching) setQ('');
-                setSearching((v) => !v);
-              }}
-            >
-              {searching ? <X className="size-5" /> : <Search className="size-5" />}
-            </Button>
-          ) : null}
-          {phone ? filter : null}
-          {canWork ? (
-            <Button
-              className="h-11 max-md:size-11 max-md:p-0"
-              aria-label={t(`${K}.callStart.button`)}
-              onClick={() => setCallOpen(true)}
-            >
-              <PhoneCall className="size-[18px]" />
-              <span className="max-md:sr-only">{t(`${K}.callStart.button`)}</span>
-            </Button>
-          ) : null}
-        </div>
-        {phone && searching ? (
-          <div className="flex w-full">{search}</div>
-        ) : null}
-        <div className={cn(segmentTabsShell, 'max-md:w-full')}>
-          <Tabs value={scope} onValueChange={pickTab}>
-            <TabsList aria-label={t(`${K}.scope.label`)} className={segmentTabsList}>
-              {INBOX_SCOPES.map((s) => (
-                <TabsTrigger key={s} value={s} className={cn(segmentTabsTrigger, 'max-sm:gap-1 max-sm:px-1.5')}>
-                  {t(`${K}.scope.${s}`)}
-                  {data?.counts.todo[s] ? (
-                    <span className={cn(segmentTabsCountBadge, NEED_BADGE)}>{data.counts.todo[s]}</span>
-                  ) : null}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
+      {/* Balandlik hisobli sahifa: oradagi masofa `gap` dan, sarlavhaning o'z pastki joyi ortiqcha. */}
+      <div className="[&>div]:mb-0">
+        <PageHeader
+          title={t(supervisor ? 'nav.leadChats' : 'orderRequests.title')}
+          description={t(`${K}.about`)}
+          icon={supervisor ? MessageSquareText : MessagesSquare}
+          inline={
+            <>
+              {phone ? (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-11"
+                  aria-label={t(`${K}.search`)}
+                  aria-expanded={searching}
+                  onClick={() => {
+                    if (searching) setQ('');
+                    setSearching((v) => !v);
+                  }}
+                >
+                  {searching ? <X className="size-5" /> : <Search className="size-5" />}
+                </Button>
+              ) : null}
+              {phone ? filter : null}
+              {canWork ? (
+                <Button
+                  className="h-11 max-md:size-11 max-md:p-0"
+                  aria-label={t(`${K}.callStart.button`)}
+                  onClick={() => setCallOpen(true)}
+                >
+                  <PhoneCall className="size-[18px]" />
+                  <span className="max-md:sr-only">{t(`${K}.callStart.button`)}</span>
+                </Button>
+              ) : null}
+            </>
+          }
+        />
       </div>
 
       <Card className="flex min-h-0 flex-1 overflow-hidden p-0 max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
             <section
               aria-label={t('orderRequests.title')}
-              className="flex w-full shrink-0 flex-col border-r border-border/60 md:w-[19rem] 2xl:w-[22rem]"
+              className="flex w-full shrink-0 flex-col border-r border-border/60 md:w-[21rem] 2xl:w-[22rem]"
             >
-              {!phone ? (
-                <div className="flex items-center gap-2 border-b border-border/60 p-3">
-                  {search}
-                  {filter}
-                </div>
-              ) : null}
+              {/* Tab ro'yxatni saralaydi — joyi ro'yxat ustida (egasi, 2026-12-27);
+                  sarlavha yonida u sahifa bo'limidek o'qilardi. */}
+              <div className="space-y-2.5 border-b border-border/60 p-2.5">
+                <Tabs value={scope} onValueChange={pickTab}>
+                  <div className={cn(segmentTabsShell, 'sm:w-full shadow-none')}>
+                    <TabsList aria-label={t(`${K}.scope.label`)} className={cn(segmentTabsList, 'gap-0.5')}>
+                      {INBOX_SCOPES.map((s) => (
+                        <TabsTrigger key={s} value={s} className={cn(segmentTabsTrigger, 'gap-1 px-1 text-[13px] max-sm:gap-1 max-sm:px-1 sm:px-1')}>
+                          {t(`${K}.scope.${s}`)}
+                          {data?.counts.todo[s] ? (
+                            <span className={cn(segmentTabsCountBadge, NEED_BADGE)}>{data.counts.todo[s]}</span>
+                          ) : null}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </div>
+                </Tabs>
+                {!phone || searching ? (
+                  <div className="flex items-center gap-2">
+                    {search}
+                    {phone ? null : filter}
+                  </div>
+                ) : null}
+              </div>
               {picked ? (
                 <div className="border-b border-border/60 px-4 py-2">
                   <BulkAssignBar
