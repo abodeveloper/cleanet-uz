@@ -478,7 +478,7 @@ export function factsText(f: CustomerBotAiFacts): string {
   );
   if (f.continuing) {
     lines.push(
-      "SUHBAT DAVOMI: siz bu mijoz bilan ilgari gaplashgansiz (tarix yuqorida). Qayta salomlashmang, o'zingizni va korxonani qayta tanishtirmang — gapni davom ettiring. Mijoz salom bersa qisqa alik oling va so'rovi haqida gapiring.",
+      "SUHBAT DAVOMI: siz bu mijoz bilan ilgari gaplashgansiz (tarix yuqorida). Qayta salomlashmang, o'zingizni va korxonani qayta tanishtirmang — gapni davom ettiring. Mijoz salom bersa qisqa alik oling va so'rovi haqida gapiring. Tarixdagi «(Instagram'da)», «(Telegramda)», «(Kabinetda)» — SHU mijoz bizga boshqa joyda yozgani yoki u yerda javob berganimiz: u aytgan narsani (nima, nechta, o'lcham, manzil, kun) QAYTA SO'RAMANG, bilib turib davom eting. Bu belgilarning o'zini javobga yozmang.",
     );
   }
   if (ig && f.requestSummary) {
@@ -2096,7 +2096,7 @@ export function judgeCustomerAnswer(
   // « · » — faktlar ro'yxatidagi belgi: model uni mijozga ko'chirmasin.
   const answer = withoutFillerClosing(
     withoutDots(
-      typeof raw.answer === 'string' ? raw.answer.trim() : '',
+      typeof raw.answer === 'string' ? withoutTurnMark(raw.answer.trim()) : '',
     ).replace(/(^|[\s(«"'*|,;:—–-])[#№]\s?(\d{1,8})\b/g, '$1№\u00a0$2'),
   );
   if (answer.length < 2) return { reject: 'empty', detail: null };
@@ -2843,6 +2843,14 @@ export function estimateTotalText(
   return `${fmt(e.total)} ${locale === 'ru' ? 'сум' : "so'm"}`;
 }
 
+/** Model tarixdagi «(Operator, Instagram'da)» belgisini ko'chirsa — olinadi. */
+export function withoutTurnMark(answer: string): string {
+  return answer.replace(
+    /^(?:\((?:Operator|Telegramda|Kabinetda|Instagram['‘’`]?da)(?:,\s*(?:Telegramda|Kabinetda|Instagram['‘’`]?da))?\)\s*)+/i,
+    '',
+  );
+}
+
 /** Suhbat xotirasi — shuncha kun va shuncha xabar (Telegram va Instagram bir xil). */
 export const CHAT_MEMORY_DAYS = 7;
 export const CHAT_MEMORY_MESSAGES = 20;
@@ -2859,7 +2867,15 @@ export type ChatMemoryRow = {
   text: string | null;
   sentAt: Date;
   byAi: boolean;
+  /** Boshqa kanaldan kelgan qator (`person-memory.ts`); shu suhbatniki — yo'q. */
+  channel?: 'telegram' | 'kabinet' | 'instagram';
 };
+
+const CHANNEL_MARK = {
+  telegram: 'Telegramda',
+  kabinet: 'Kabinetda',
+  instagram: "Instagram'da",
+} as const;
 
 /**
  * Kanal yozishmasidan AI xotirasi — SOF. Oxirgi javobimizgacha bo'lgani —
@@ -2873,6 +2889,11 @@ export type ChatMemoryRow = {
 export function buildChatMemory(
   rows: ChatMemoryRow[],
   now = Date.now(),
+  /**
+   * Shu odam boshqa kanalda yozgani. Faqat TARIXGA qo'shiladi, hozirgi savolga
+   * emas: u yerdagi javobsiz xabarga o'sha kanalda javob beriladi.
+   */
+  others: ChatMemoryRow[] = [],
 ): {
   history: { role: 'user' | 'assistant'; text: string }[];
   customerText: string;
@@ -2884,13 +2905,21 @@ export function buildChatMemory(
   );
   let cut = sorted.length;
   while (cut > 0 && sorted[cut - 1].direction === 'in') cut--;
-  const past = sorted.slice(0, cut);
+  const past = [...sorted.slice(0, cut), ...others].sort(
+    (a, b) => a.sentAt.getTime() - b.sentAt.getTime(),
+  );
   const turns: { role: 'user' | 'assistant'; text: string }[] = [];
   for (const r of past) {
     const text = r.text?.trim();
     if (!text) continue;
     const role = r.direction === 'in' ? 'user' : 'assistant';
-    const line = r.direction === 'out' && !r.byAi ? `(Operator) ${text}` : text;
+    const mark = [
+      r.direction === 'out' && !r.byAi ? 'Operator' : null,
+      r.channel ? CHANNEL_MARK[r.channel] : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const line = mark ? `(${mark}) ${text}` : text;
     const last = turns[turns.length - 1];
     if (last && last.role === role) last.text += `\n${line}`;
     else turns.push({ role, text: line });

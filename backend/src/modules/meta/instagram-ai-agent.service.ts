@@ -30,9 +30,14 @@ import {
   pastChatText,
   CHAT_MEMORY_DAYS,
   CHAT_MEMORY_MESSAGES,
+  type ChatMemoryRow,
   type CustomerAiReply,
   type CustomerBotAiFacts,
 } from '../customer-bot-ai/customer-bot-ai-rules';
+import {
+  memoryStart,
+  otherChannelRows,
+} from '../customer-bot-ai/person-memory';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OrderRequestsService } from '../order-requests/order-requests.service';
@@ -618,6 +623,8 @@ export class InstagramAiAgentService {
         text: r.text ? withoutVoiceMark(r.text) : r.text,
         byAi: !!r.byAi,
       })),
+      Date.now(),
+      await this.otherChannels(request, { from: memoryStart() }),
     );
     // 7 kundan eski — mijozning o'z gaplari (Telegram bilan bir qoida,
     // `pastChatText`): qaytgan odam «yangi» bo'lib qolmasin.
@@ -643,12 +650,41 @@ export class InstagramAiAgentService {
       history,
       customerText,
       pastChat: pastChatText(
-        old.map((r) => ({
-          ...r,
+        [
+          ...old,
+          ...(await this.otherChannels(request, {
+            from: new Date(now - PAST_CHAT_DAYS * 86_400_000),
+            to: memoryStart(now),
+            onlyCustomer: true,
+          })),
+        ].map((r) => ({
+          sentAt: r.sentAt,
           text: r.text ? withoutVoiceMark(r.text) : r.text,
         })),
       ),
     };
+  }
+
+  /** Shu odam botda va Kabinetda yozgani — faqat tasdiqlangan mijozda. */
+  private otherChannels(
+    request: CustomerOrderRequest,
+    range: Parameters<typeof otherChannelRows>[4],
+  ): Promise<ChatMemoryRow[]> {
+    if (!request.customerId || request.customerMatchCheck)
+      return Promise.resolve([]);
+    return otherChannelRows(
+      this.messages.manager,
+      request.companyId,
+      request.customerId,
+      {
+        igAccountId: request.instagramAccountId!,
+        igsid: request.instagramSenderId!,
+      },
+      range,
+    ).catch((err) => {
+      this.logger.warn(`AI xotirasi: boshqa kanal o'qilmadi — ${String(err)}`);
+      return [];
+    });
   }
 
   /** Operator so'ragan qoralama — bot bilan bir qoida (`operatorDraft`). */

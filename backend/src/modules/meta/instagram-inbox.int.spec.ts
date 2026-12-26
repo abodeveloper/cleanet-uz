@@ -629,6 +629,17 @@ describe('Instagram AI agenti', () => {
     await aiInbox.handleWebhook(webhook('w2', { text: 'qarzim qancha?' }));
     const next = (await allRequests()).find((r) => r.status === 'pending')!;
     expect(next.customerMatchCheck).toBe(true);
+    await ds.query(
+      `INSERT INTO telegram_chat_messages (company_id, chat_id, direction, text, sent_at, by_ai)
+       VALUES ($1, '777', 'in', '3 ta gilam, Yunusobod 4', now() - interval '1 hour', false)`,
+      [COMPANY],
+    );
+    await ds
+      .getRepository(Customer)
+      .update({ id: owner.id }, { telegramChatId: '777' });
+    await runAgent(next.id);
+    expect(JSON.stringify(ask.mock.calls.at(-1))).not.toContain('Yunusobod');
+    await aiInbox.handleWebhook(webhook('w3', { text: 'qarzim-chi?' }));
     // «Ha, shu odam» — endi beriladi.
     await repo.update({ id: next.id }, { customerMatchCheck: false });
     await runAgent(next.id);
@@ -636,6 +647,10 @@ describe('Instagram AI agenti', () => {
       customerId: owner.id,
       facts: { customerGiven: true },
     });
+    // Endi Telegram'da aytgani ham ma'lum.
+    expect(JSON.stringify(ask.mock.calls.at(-1))).toContain(
+      '(Telegramda) 3 ta gilam, Yunusobod 4',
+    );
   });
 
   it("qo'ng'iroqda «Keyinroq» kelishildi, mijoz yana yozdi — AI jim, xabar mas'ulga", async () => {

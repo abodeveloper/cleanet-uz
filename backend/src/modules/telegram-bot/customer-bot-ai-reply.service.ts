@@ -322,8 +322,12 @@ export class CustomerBotAiReplyService {
     // ketma-ket xabarlar («salom» + «gilam qancha?») — BITTA savol.
     const readAt = new Date();
     const [memory, pastChat] = await Promise.all([
-      this.chat.aiMemory(input.companyId, input.chatId).catch(() => null),
-      this.chat.pastChat(input.companyId, input.chatId).catch(() => []),
+      this.chat
+        .aiMemory(input.companyId, input.chatId, input.customer?.id ?? null)
+        .catch(() => null),
+      this.chat
+        .pastChat(input.companyId, input.chatId, input.customer?.id ?? null)
+        .catch(() => []),
     ]);
     if (input.onlyPending && memory && !memory.pending) return 'nothing';
     if (memory?.pending) question = cleanQuestion(memory.pending);
@@ -406,8 +410,12 @@ export class CustomerBotAiReplyService {
     if (!(await this.flow.aiChatOn(input.companyId))) return null;
     const readAt = new Date();
     const [memory, pastChat] = await Promise.all([
-      this.chat.aiMemory(input.companyId, input.chatId).catch(() => null),
-      this.chat.pastChat(input.companyId, input.chatId).catch(() => []),
+      this.chat
+        .aiMemory(input.companyId, input.chatId, input.customer.id)
+        .catch(() => null),
+      this.chat
+        .pastChat(input.companyId, input.chatId, input.customer.id)
+        .catch(() => []),
     ]);
     const question = cleanQuestion(memory?.pending ?? '');
     if (question.length < 2) return 'unavailable';
@@ -555,8 +563,16 @@ export class CustomerBotAiReplyService {
     const [memory, past] = input.talk
       ? [input.talk, input.talk.pastChat]
       : await Promise.all([
-          this.chat.aiMemory(input.companyId, input.chatId),
-          this.chat.pastChat(input.companyId, input.chatId),
+          this.chat.aiMemory(
+            input.companyId,
+            input.chatId,
+            input.customer?.id ?? null,
+          ),
+          this.chat.pastChat(
+            input.companyId,
+            input.chatId,
+            input.customer?.id ?? null,
+          ),
         ]);
     const question = cleanQuestion(memory?.pending ?? '');
     if (question.length < 2) return { text: null, reason: 'answered' };
