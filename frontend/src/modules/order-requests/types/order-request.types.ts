@@ -239,6 +239,7 @@ export const INBOX_SCOPES = ['mine', 'unowned', 'all'] as const;
 export type InboxScope = (typeof INBOX_SCOPES)[number];
 export const INBOX_VIEWS = ['waiting', 'due', 'later', 'ai', 'working', 'closed'] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
+export type InboxGroup = Exclude<InboxView, 'closed'>;
 /** Kanal filtri: Telegram (bot so'rovi + AI suhbati), Instagram, telefon. */
 export const INBOX_CHANNELS = ['telegram', 'instagram', 'phone'] as const;
 export type InboxChannel = (typeof INBOX_CHANNELS)[number];
@@ -264,6 +265,8 @@ export type InboxItem = OrderRequest & {
     waitingSince: string | null;
     /** Suhbatni AI olib boryapti. */
     aiActive: boolean;
+    /** Ro'yxat sarlavhasi (`view=active`); yopilganlarda `null`. */
+    group?: InboxGroup | null;
     /** Oxirgi xabar (Instagram yoki botdagi AI suhbati); boshqa kanalda yo'q. */
     lastMessage: {
       text: string | null;

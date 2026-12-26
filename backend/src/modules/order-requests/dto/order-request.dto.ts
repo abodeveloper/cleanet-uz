@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   Matches,
@@ -25,13 +26,14 @@ import {
 } from '../../../entities/customer-order-request.entity';
 
 import {
+  INBOX_ACTIVE,
+  type InboxListView,
   INBOX_CHANNELS,
   INBOX_SCOPES,
   INBOX_VIEWS,
   LEGACY_INBOX_VIEWS,
   type InboxScope,
   type InboxChannel,
-  type InboxView,
 } from '../request-inbox';
 
 export class OrderRequestsQueryDto extends PaginationQueryDto {
@@ -165,10 +167,21 @@ export class OrderRequestMatchDto {
 
 /** «Murojaatlar» ro'yxati (`request-inbox.ts`). */
 export class OrderRequestInboxQueryDto {
-  @ApiPropertyOptional({ enum: [...INBOX_VIEWS, ...LEGACY_INBOX_VIEWS] })
+  @ApiPropertyOptional({
+    enum: [INBOX_ACTIVE, ...INBOX_VIEWS, ...LEGACY_INBOX_VIEWS],
+  })
   @IsOptional()
-  @IsIn([...INBOX_VIEWS, ...LEGACY_INBOX_VIEWS])
-  view?: InboxView | (typeof LEGACY_INBOX_VIEWS)[number];
+  @IsIn([INBOX_ACTIVE, ...INBOX_VIEWS, ...LEGACY_INBOX_VIEWS])
+  view?: InboxListView | (typeof LEGACY_INBOX_VIEWS)[number];
+
+  /** Nechta qator («Yana ko'rsatish» shuni oshiradi). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
 
   /** Kimniki: meniki, mas'ulsiz yoki hammasi. */
   @ApiPropertyOptional({ enum: INBOX_SCOPES })
@@ -190,7 +203,9 @@ export class OrderRequestInboxQueryDto {
   /** Mas'ul bo'yicha: xodim id si yoki `none` — mas'ulsiz («Jamoa» dan «Ko'rish»). */
   @ApiPropertyOptional({ description: "Xodim id si yoki 'none'" })
   @IsOptional()
-  @Matches(/^(none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+  @Matches(
+    /^(none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i,
+  )
   owner?: string;
 
   @ApiPropertyOptional()

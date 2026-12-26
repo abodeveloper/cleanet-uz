@@ -76,7 +76,10 @@ import { NotificationRecipientsService } from '../notifications/notification-rec
 import { NotificationsService } from '../notifications/notifications.service';
 import type { RoutedNotification } from '../notifications/notification.types';
 import { COPY, esc } from '../telegram-bot/telegram-copy';
-import { formatBusinessDate, formatOrderWindow } from '../telegram-bot/telegram-order-format';
+import {
+  formatBusinessDate,
+  formatOrderWindow,
+} from '../telegram-bot/telegram-order-format';
 import type { CustomerFeedDraft } from '../notifications/customer-feed.service';
 import { phoneMatchKey } from '../telephony/phone-match.util';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
@@ -125,9 +128,14 @@ const CALLBACK_REMINDER_WINDOW_MS = 2 * 60 * 60_000;
  * qorong'ida qolardi (foydalanuvchi rad etgan).
  */
 import {
+  INBOX_ACTIVE,
   INBOX_CHANNELS,
+  INBOX_GROUPS,
   INBOX_SCOPES,
   INBOX_VIEWS,
+  inboxGroupSql,
+  type InboxGroup,
+  type InboxListView,
   inboxScopeWhere,
   type InboxScope,
   channelWaitingSql,
@@ -177,7 +185,9 @@ export function callbackReminderNotification(
     category: NotificationCategory.TASK,
     type: 'order_request_callback',
     title: `${items.length} ta mijozga qayta qo'ng'iroq vaqti keldi`,
-    body: names.slice(0, 8).join(' · ') + (names.length > 8 ? ` · yana ${names.length - 8} kishi` : ''),
+    body:
+      names.slice(0, 8).join(' · ') +
+      (names.length > 8 ? ` · yana ${names.length - 8} kishi` : ''),
     data: {
       url: '/order-requests?scope=mine&view=due',
       msg: 'order_request_callbacks',
@@ -454,7 +464,9 @@ export class OrderRequestsService {
       channelWaiting: await this.channelWaitingOf(r),
       // «Kim bu?» — murojaat kartasining o'ng ustuni (2026-11-20): bosqich,
       // oxirgi buyurtma, qarz, qayerdan kelgani va bahosi bir joyda.
-      profile: r.customer ? await this.customerProfile(companyId, r.customer) : null,
+      profile: r.customer
+        ? await this.customerProfile(companyId, r.customer)
+        : null,
     };
   }
 
@@ -475,7 +487,10 @@ export class OrderRequestsService {
     return row ?? null;
   }
 
-  private async inboxViewOf(companyId: string, id: string): Promise<InboxView | null> {
+  private async inboxViewOf(
+    companyId: string,
+    id: string,
+  ): Promise<InboxView | null> {
     const cases = INBOX_VIEWS.map(
       (v) => `WHEN ${inboxViewWhere(v, '$3::uuid')} THEN '${v}'`,
     ).join(' ');
@@ -603,23 +618,31 @@ export class OrderRequestsService {
     const customer = call.customer_id
       ? await this.customerRepo.findOne({
           where: { id: call.customer_id, companyId },
-          select: ['id', 'fullName', 'phoneNumber', 'phoneNumber2', 'nameUnknown'],
+          select: [
+            'id',
+            'fullName',
+            'phoneNumber',
+            'phoneNumber2',
+            'nameUnknown',
+          ],
         })
       : null;
-    const open = customer
-      ? await this.findOpenFor(companyId, customer)
-      : null;
-    const [orders]: { n: string; last_id: string | null; last_no: number | null; last_status: string | null }[] =
-      customer
-        ? await this.repo.manager.query(
-            `SELECT COUNT(*) FILTER (WHERE status <> 'cancelled') AS n,
+    const open = customer ? await this.findOpenFor(companyId, customer) : null;
+    const [orders]: {
+      n: string;
+      last_id: string | null;
+      last_no: number | null;
+      last_status: string | null;
+    }[] = customer
+      ? await this.repo.manager.query(
+          `SELECT COUNT(*) FILTER (WHERE status <> 'cancelled') AS n,
                     (ARRAY_AGG(id ORDER BY created_at DESC))[1] AS last_id,
                     (ARRAY_AGG(order_number ORDER BY created_at DESC))[1] AS last_no,
                     (ARRAY_AGG(status ORDER BY created_at DESC))[1] AS last_status
                FROM orders WHERE company_id = $1 AND customer_id = $2`,
-            [companyId, customer.id],
-          )
-        : [{ n: '0', last_id: null, last_no: null, last_status: null }];
+          [companyId, customer.id],
+        )
+      : [{ n: '0', last_id: null, last_no: null, last_status: null }];
     return {
       callId: call.id,
       phone: call.caller_number,
@@ -638,7 +661,11 @@ export class OrderRequestsService {
         : null,
       ordersCount: Number(orders?.n ?? 0),
       lastOrder: orders?.last_id
-        ? { id: orders.last_id, orderNumber: orders.last_no, status: orders.last_status }
+        ? {
+            id: orders.last_id,
+            orderNumber: orders.last_no,
+            status: orders.last_status,
+          }
         : null,
     };
   }
@@ -674,7 +701,11 @@ export class OrderRequestsService {
             name: customer.nameUnknown ? null : customer.fullName,
             ordersCount: Number(orders?.n ?? 0),
             lastOrderNumber: orders?.last_no ?? null,
-            perks: await customerPerks(this.repo.manager, companyId, customer.id),
+            perks: await customerPerks(
+              this.repo.manager,
+              companyId,
+              customer.id,
+            ),
           }
         : null,
       openRequest: open
@@ -895,12 +926,13 @@ export class OrderRequestsService {
    * (`toView`) va ro'yxat uchun qo'shimcha: kutish, AI holati, oxirgi xabar.
    */
   async inbox(query: {
-    view: InboxView;
+    view: InboxListView;
     scope?: InboxScope;
     channel?: InboxChannel;
     q?: string;
     owner?: string;
     page?: number;
+    limit?: number;
     userId: string;
     role?: UserRole;
   }) {
@@ -939,15 +971,25 @@ export class OrderRequestsService {
       extra += ` AND r.source = ANY($${params.length})`;
     }
     const page = Math.max(1, Math.floor(query.page ?? 1));
-    params.push(INBOX_PAGE_SIZE + 1, (page - 1) * INBOX_PAGE_SIZE);
-    const order =
-      query.view === 'closed'
-        ? 'r.updated_at DESC'
+    const size = query.limit ?? INBOX_PAGE_SIZE;
+    params.push(size + 1, (page - 1) * size);
+    const active = query.view === INBOX_ACTIVE;
+    const group = inboxGroupSql('x');
+    const last = 'x.last_at DESC';
+    const order = active
+      ? `array_position(ARRAY[${INBOX_GROUPS.map((g) => `'${g}'`).join(', ')}], ${group}),
+         CASE WHEN ${group} = 'waiting' THEN x.waiting_since
+              WHEN ${group} IN ('due', 'later') THEN x.callback_at END ASC NULLS LAST, ${last}`
+      : query.view === 'closed'
+        ? 'x.updated_at DESC'
         : query.view === 'due'
-          ? 'r.callback_at ASC'
-          : 'waiting_since ASC NULLS LAST, COALESCE(im.sent_at, am.created_at, r.last_missed_call_at, r.created_at) DESC';
+          ? 'x.callback_at ASC'
+          : `x.waiting_since ASC NULLS LAST, ${last}`;
     const rows: InboxRow[] = await this.repo.query(
-      `SELECT r.id, ${inboxWaitingSql('r')} AS waiting_since,
+      `SELECT x.*, ${active ? group : 'NULL'} AS grp FROM (
+       SELECT r.id, r.callback_at, r.updated_at,
+              COALESCE(im.sent_at, am.created_at, r.last_missed_call_at, r.created_at) AS last_at,
+              ${inboxWaitingSql('r')} AS waiting_since,
               ${inboxAiActiveSql('r', 'co')} AS ai_active,
               im.text AS ig_text, im.direction AS ig_direction, im.by_ai AS ig_by_ai,
               im.sent_at AS ig_at, im.att AS ig_att,
@@ -957,13 +999,14 @@ export class OrderRequestsService {
               am.sent_by_id AS bot_by_id, am.by_name AS bot_by_name
          ${INBOX_FROM}
         WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)
-          AND ${inboxViewWhere(query.view, '$2::uuid')}${extra}
-        ORDER BY ${order}
+          AND ${inboxListWhere(query.view)}${extra}
+       ) x
+        ORDER BY ${order}, x.id
         LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params,
     );
-    const hasMore = rows.length > INBOX_PAGE_SIZE;
-    const pageRows = rows.slice(0, INBOX_PAGE_SIZE);
+    const hasMore = rows.length > size;
+    const pageRows = rows.slice(0, size);
     const ids = pageRows.map((r) => r.id);
     const entities = ids.length
       ? await this.repo.find({
@@ -996,7 +1039,7 @@ export class OrderRequestsService {
 
   /** Joriy ko'rinishdagi murojaatlar soni kanal bo'yicha va jami. */
   private async inboxViewChannels(
-    view: InboxView,
+    view: InboxListView,
     extra: string,
     params: unknown[],
   ): Promise<{ total: number } & Record<InboxChannel, number>> {
@@ -1011,7 +1054,7 @@ export class OrderRequestsService {
       `SELECT COUNT(*) AS total, ${sql}
          ${INBOX_FROM}
         WHERE r.company_id = $1 AND ($2::uuid IS NULL OR true)
-          AND ${inboxViewWhere(view, '$2::uuid')}${extra}`,
+          AND ${inboxListWhere(view)}${extra}`,
       params,
     );
     return {
@@ -1032,7 +1075,11 @@ export class OrderRequestsService {
   async inboxCounts(
     companyId: string,
     userId: string,
-    opts: { scopeExtra?: string; scopeParams?: unknown[]; role?: UserRole } = {},
+    opts: {
+      scopeExtra?: string;
+      scopeParams?: unknown[];
+      role?: UserRole;
+    } = {},
   ) {
     const views = INBOX_VIEWS.filter((v) => v !== 'closed');
     const channels = Object.keys(INBOX_CHANNELS) as InboxChannel[];
@@ -1140,7 +1187,9 @@ export class OrderRequestsService {
     const line = (row: (typeof rows)[number] | undefined) => ({
       open: Number(row?.open ?? 0),
       waiting: Number(row?.waiting ?? 0),
-      oldestWaitingSince: row?.oldest ? new Date(row.oldest).toISOString() : null,
+      oldestWaitingSince: row?.oldest
+        ? new Date(row.oldest).toISOString()
+        : null,
       dueOverdue: Number(row?.due ?? 0),
     });
     const members = [
@@ -1163,7 +1212,9 @@ export class OrderRequestsService {
       }))
       .sort(
         (a, b) =>
-          (a.oldestWaitingSince ?? '9999').localeCompare(b.oldestWaitingSince ?? '9999') ||
+          (a.oldestWaitingSince ?? '9999').localeCompare(
+            b.oldestWaitingSince ?? '9999',
+          ) ||
           b.open - a.open ||
           (a.owner.fullName ?? '').localeCompare(b.owner.fullName ?? ''),
       );
@@ -1175,7 +1226,9 @@ export class OrderRequestsService {
   }
 
   inboxCountsForTenant(userId: string, role?: UserRole) {
-    return this.inboxCounts(this.tenantService.requireCompanyId(), userId, { role });
+    return this.inboxCounts(this.tenantService.requireCompanyId(), userId, {
+      role,
+    });
   }
 
   /** Javob muddati — `lead_response_minutes` (0 = o'chiq, ro'yxatda rang yo'q). */
@@ -1349,8 +1402,10 @@ export class OrderRequestsService {
       );
     let given = 0;
     for (const row of rows) {
-      if (!(await this.claim(row.company_id, `reqPrevOwner:${row.id}`))) continue;
-      if (!(await this.claimIfFree(row.company_id, row.id, row.prev_id))) continue;
+      if (!(await this.claim(row.company_id, `reqPrevOwner:${row.id}`)))
+        continue;
+      if (!(await this.claimIfFree(row.company_id, row.id, row.prev_id)))
+        continue;
       given += 1;
       await this.notifyAssigned(row.company_id, row.id, row.prev_id);
     }
@@ -1611,7 +1666,12 @@ export class OrderRequestsService {
    * istalganini. Oluvchi — shu korxonaning faol operatori, menejeri yoki
    * rahbari; unga «Sizga murojaat berildi» xabari boradi.
    */
-  async assignLead(id: string, toUserId: string, user: AuthUser, canAny: boolean) {
+  async assignLead(
+    id: string,
+    toUserId: string,
+    user: AuthUser,
+    canAny: boolean,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const request = await this.repo.findOne({
       where: { id, companyId, status: 'pending' },
@@ -1627,12 +1687,18 @@ export class OrderRequestsService {
     });
     if (
       !target ||
-      ![UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN].includes(target.role)
+      ![UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN].includes(
+        target.role,
+      )
     ) {
       throw new BadRequestException('Bu xodimga murojaat berib bo‘lmaydi');
     }
-    await this.repo.update({ id, companyId }, { ownerId: target.id, ownerAt: new Date() });
-    if (target.id !== user.userId) await this.notifyAssigned(companyId, id, target.id);
+    await this.repo.update(
+      { id, companyId },
+      { ownerId: target.id, ownerAt: new Date() },
+    );
+    if (target.id !== user.userId)
+      await this.notifyAssigned(companyId, id, target.id);
     return this.findOne(id);
   }
 
@@ -1934,7 +2000,11 @@ export class OrderRequestsService {
    * topiladi yoki yaratiladi va murojaatga bog'lanadi. Shundan keyin oddiy
    * oqim ishlaydi — «Kelishildi» → buyurtma, `convertForOrder` uni topadi.
    */
-  async attachPhone(id: string, rawPhone: string, userId: string | null = null) {
+  async attachPhone(
+    id: string,
+    rawPhone: string,
+    userId: string | null = null,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     await this.attachPhoneFor(companyId, id, rawPhone);
     // Raqamni operator o'zi yozdi — odam aniq, tasdiq so'ralmaydi.
@@ -2336,7 +2406,10 @@ export class OrderRequestsService {
     );
     // O'zi «hozir» ga rejalashtirgan odamga «vaqti keldi» eslatmasi
     // yuborilmaydi — o'zi hozirgina qilgan ishi; murojaat «Vaqti keldi» da.
-    if (owner === input.userId && input.callbackAt.getTime() <= Date.now() + 60_000) {
+    if (
+      owner === input.userId &&
+      input.callbackAt.getTime() <= Date.now() + 60_000
+    ) {
       await this.claim(
         companyId,
         `orderReqCallback:${saved.id}:${input.callbackAt.getTime()}`,
@@ -2366,7 +2439,11 @@ export class OrderRequestsService {
           id: ownerId,
           companyId,
           isActive: true,
-          role: In([UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN]),
+          role: In([
+            UserRole.OPERATOR,
+            UserRole.MANAGER,
+            UserRole.COMPANY_ADMIN,
+          ]),
         },
       });
       if (!ok) throw new BadRequestException("Mas'ul xodim topilmadi");
@@ -2457,7 +2534,11 @@ export class OrderRequestsService {
         [companyId, ids],
       );
       for (const r of rows) {
-        info.set(r.id, { phone: r.phone, address: r.address, lastAt: r.last_at });
+        info.set(r.id, {
+          phone: r.phone,
+          address: r.address,
+          lastAt: r.last_at,
+        });
       }
       // Oxirgi 180 kundagi eng so'nggi murojaat: ochiq bo'lsa — o'sha,
       // aks holda oxirgi qaytarish murojaati (natijasi bilan).
@@ -2465,7 +2546,7 @@ export class OrderRequestsService {
         customer_id: string;
       };
       const rq: ReqRow[] = await this.repo.query(
-          `SELECT DISTINCT ON (r.customer_id) r.customer_id, r.id, r.status, r.winback,
+        `SELECT DISTINCT ON (r.customer_id) r.customer_id, r.id, r.status, r.winback,
                   r.first_contact_at, r.callback_at, r.decline_reason, r.defer_reason,
                   r.created_at, u.full_name AS owner_name
              FROM customer_order_requests r
@@ -2475,8 +2556,8 @@ export class OrderRequestsService {
               AND (r.status = 'pending'
                    OR (r.winback AND r.created_at >= now() - interval '180 days'))
             ORDER BY r.customer_id, (r.status = 'pending') DESC, r.created_at DESC`,
-          [companyId, ids],
-        );
+        [companyId, ids],
+      );
       for (const r of rq) reqs.set(r.customer_id, r);
     }
     const items = lapsed.map((c) => {
@@ -2485,7 +2566,11 @@ export class OrderRequestsService {
       let state: 'none' | 'planned' | 'talked' | 'declined' | 'open' = 'none';
       if (r) {
         if (r.status === 'pending') {
-          state = !r.winback ? 'open' : r.first_contact_at ? 'talked' : 'planned';
+          state = !r.winback
+            ? 'open'
+            : r.first_contact_at
+              ? 'talked'
+              : 'planned';
         } else if (r.status === 'declined' || r.status === 'not_order') {
           state = 'declined';
         } else if (r.status === 'unreachable' || r.status === 'fake') {
@@ -2981,9 +3066,18 @@ export class OrderRequestsService {
         };
     const card = (text: string, lang: 'uz' | 'ru') =>
       [
-        COPY.notify(company?.name ?? null, text, null, notificationEmoji({ topic })),
+        COPY.notify(
+          company?.name ?? null,
+          text,
+          null,
+          notificationEmoji({ topic }),
+        ),
         when ? `${esc(whenLabel[lang])}: <b>${esc(when)}</b>` : '',
-        esc(lang === 'uz' ? 'Holatini «Buyurtmalarim» da kuzating.' : 'Статус — в «Мои заказы».'),
+        esc(
+          lang === 'uz'
+            ? 'Holatini «Buyurtmalarim» da kuzating.'
+            : 'Статус — в «Мои заказы».',
+        ),
       ]
         .filter(Boolean)
         .join('\n\n');
@@ -3010,7 +3104,10 @@ export class OrderRequestsService {
                     kind: 'opened',
                     title,
                     facts: when
-                      ? { uz: [[whenLabel.uz, when]], ru: [[whenLabel.ru, when]] }
+                      ? {
+                          uz: [[whenLabel.uz, when]],
+                          ru: [[whenLabel.ru, when]],
+                        }
                       : null,
                     dedupeKey: `opened:${order.id}`,
                   } satisfies CustomerFeedDraft,
@@ -3072,7 +3169,9 @@ export class OrderRequestsService {
       announcement: r.announcementId
         ? { id: r.announcementId, title: r.announcementTitle ?? '' }
         : null,
-      article: r.articleId ? { id: r.articleId, title: r.articleTitle ?? '' } : null,
+      article: r.articleId
+        ? { id: r.articleId, title: r.articleTitle ?? '' }
+        : null,
       // Lead jarayoni — bosqich va toifa maydonlardan (`lead-pipeline.ts`).
       stage: leadStage({
         status: r.status,
@@ -3198,6 +3297,11 @@ type LeadContext = {
 };
 
 const INBOX_PAGE_SIZE = 40;
+
+const inboxListWhere = (view: InboxListView) =>
+  view === INBOX_ACTIVE
+    ? `r.status = 'pending'`
+    : inboxViewWhere(view, '$2::uuid');
 /** Murojaatga eslatma — shuncha kungacha oldinga. */
 const REMINDER_MAX_DAYS = 30;
 /** Avtomatik taqsimlashda «ishda» — shuncha daqiqada tizimda bo'lgan operator. */
@@ -3229,6 +3333,7 @@ const INBOX_FROM = `FROM customer_order_requests r
 
 type InboxRow = {
   id: string;
+  grp: InboxGroup | null;
   waiting_since: Date | null;
   ai_active: boolean | null;
   ig_text: string | null;
@@ -3251,8 +3356,7 @@ function inboxExtras(row: InboxRow) {
   const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
   // Ikki kanalli murojaatda — qaysi biri KEYIN bo'lsa.
   const igLast =
-    row.ig_at &&
-    (!row.bot_at || new Date(row.ig_at) >= new Date(row.bot_at));
+    row.ig_at && (!row.bot_at || new Date(row.ig_at) >= new Date(row.bot_at));
   const lastMessage = igLast
     ? {
         text: row.ig_text,
@@ -3279,6 +3383,8 @@ function inboxExtras(row: InboxRow) {
   return {
     waitingSince: iso(row.waiting_since),
     aiActive: !!row.ai_active,
+    /** Ro'yxat sarlavhasi (faqat `view=active`). */
+    group: row.grp,
     lastMessage,
   };
 }

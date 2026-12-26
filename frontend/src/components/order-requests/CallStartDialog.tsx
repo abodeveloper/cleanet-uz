@@ -36,7 +36,7 @@ const K = 'orderRequests.inbox.callStart';
  * - raqam bazada, murojaati yo'q — shu odamga yangi murojaat;
  * - raqam yo'q — bugun/kecha raqamsiz yozganlar taklif qilinadi
  *   («Shu odam» — raqam o'sha Instagram/Telegram murojaatiga bog'lanadi).
- * Natija bu yerda yozilmaydi — ish joyidagi «Natijani yozish» oynasida.
+ * Natija bu yerda yozilmaydi — ish joyidagi tugmalarda.
  */
 export function CallStartDialog({
   initialPhone = '',

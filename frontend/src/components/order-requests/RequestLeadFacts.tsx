@@ -1,18 +1,25 @@
 import { addressText } from '@/modules/customers/address-details';
-import { lowerFirst } from '@/modules/text/join-text';
+import { lowerFirst, upperFirst } from '@/modules/text/join-text';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useAttachOrderRequestPhone } from '@/modules/order-requests';
 import {
   AlertCircle,
   CalendarClock,
+  ChevronRight,
   Clock,
   Coins,
   Gift,
   Link2,
   MapPin,
   Megaphone,
+  MessageSquareText,
+  PackageCheck,
   Phone,
   Send as TelegramGlyph,
-  ShoppingBag,
   Sparkles,
   Star,
   TicketPercent,
@@ -22,13 +29,13 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { perkGiftValue } from '@/modules/customers/utils/perks';
 import { RequestPromo } from '@/components/order-requests/RequestPromo';
-import { LeadAvatar } from '@/components/order-requests/LeadAvatar';
 import { areaKmText } from '@/modules/customers/service-area';
 import { businessDayKey } from '@/lib/format-date';
 import {
-  requestDisplayName,
   requestItemText,
   requestServiceName,
+  requestSourceLabel,
+  whoLine,
 } from '@/modules/order-requests/utils/request-text';
 import { InstagramGlyph } from '@/components/common/social-icons';
 import { useNow } from '@/hooks/useNow';
@@ -90,27 +97,22 @@ export function RequestStateLine({
 }
 
 /**
- * O'ng ustun BO'LIMI — o'z kartasida (2026-11-21, rahbar: «ma'lumotlar
- * ko'rinishi yoqmayapti»): sarlavha ikonka bilan, ostida faktlar.
+ * O'ng ustun bo'limi (egasi tasdiqlagan maket, 2026-12-25): telefonda karta,
+ * kompyuterda — ustun bo'ylab, bo'limlar orasida kulrang yo'l.
  */
 export function FactCard({
   title,
-  icon: Icon,
   action,
   children,
 }: {
   title: string;
-  icon?: LucideIcon;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="grid gap-2.5 rounded-xl border border-border/60 bg-card p-3 shadow-sm">
-      <div className="flex items-center gap-2">
-        {Icon ? <Icon className="size-3.5 text-muted-foreground" /> : null}
-        <h3 className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          {title}
-        </h3>
+    <section className="rounded-xl border border-border/60 bg-card px-4 py-3 xl:rounded-none xl:border-0 xl:border-b-8 xl:border-muted">
+      <div className="flex min-h-8 items-center gap-2">
+        <h3 className="min-w-0 flex-1 text-[15px] font-semibold">{title}</h3>
         {action}
       </div>
       {children}
@@ -118,39 +120,38 @@ export function FactCard({
   );
 }
 
-/**
- * Bitta fakt: ikonka, ustida kichik yorliq, ostida qiymat. Ikki ustunli
- * jadval tor ustunda yorliqni ham, qiymatni ham ikki-uch qatorga bo'lardi.
- */
-function FactRow({
+/** Bitta fakt: belgi, ustida nomi, ostida qiymati. */
+export function FactRow({
   icon: Icon,
   label,
   tone,
   children,
 }: {
   icon: LucideIcon;
-  label: string;
-  tone?: 'late' | 'bonus' | 'gift';
+  label?: string;
+  tone?: 'late' | 'bonus' | 'gift' | 'order';
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="flex items-start gap-3 border-t border-border/60 py-2.5 first:border-t-0">
       <span
         className={cn(
-          'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg',
+          'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg',
           tone === 'late'
-            ? 'bg-destructive/10 text-destructive'
+            ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
             : tone === 'bonus'
               ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
               : tone === 'gift'
                 ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300'
-                : 'bg-muted text-muted-foreground',
+                : tone === 'order'
+                  ? 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                  : 'bg-muted text-muted-foreground',
         )}
       >
-        <Icon className="size-3.5" />
+        <Icon className="size-[18px]" />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] text-muted-foreground">{label}</p>
+      <div className="min-w-0 flex-1 self-center">
+        {label ? <p className="text-xs text-muted-foreground">{label}</p> : null}
         <div className="break-words text-sm">{children}</div>
       </div>
     </div>
@@ -161,123 +162,77 @@ function Muted({ children }: { children: React.ReactNode }) {
   return <span className="text-muted-foreground">{children}</span>;
 }
 
-const STAGE_TONE: Record<string, string> = {
-  lead: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-  customer: 'bg-primary/10 text-primary',
-  regular: 'bg-primary/15 text-primary',
-  lapsed: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-};
+const ORDER_CLOSED = ['completed', 'cancelled', 'lost'];
 
-/** «Kim bu?» — odam kartasi: kim, holati, telefoni; ostida faktlar. */
-export function RequestWhoFacts({ request }: { request: OrderRequest }) {
+/** Odam haqida operator suhbat paytida ayta olishi kerak bo'lgan narsalar. */
+export function RequestWhoFacts({
+  request,
+  canWork,
+}: {
+  request: OrderRequest;
+  canWork: boolean;
+}) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
   const { orderStatus } = useLabels();
   const now = useNow();
   const p = request.profile;
   const c = request.customer;
-  const name = requestDisplayName(request, t);
-  const phone = c.phoneNumber ? formatPhoneOrDash(c.phoneNumber) : null;
-  const tel = toTelHref(c.phoneNumber);
   const debtLate = p?.debtDueAt ? new Date(p.debtDueAt).getTime() < now : false;
+  const last = p?.lastOrder ?? null;
+  const running = last && !ORDER_CLOSED.includes(last.status) ? last : null;
+  const orderLink = (o: { id: string; orderNumber: number }) => (
+    <Link
+      to={`/orders/${o.id}`}
+      className="font-semibold underline-offset-2 hover:underline"
+    >
+      №{' '}
+      {o.orderNumber}
+    </Link>
+  );
   return (
-    <FactCard title={t(`${K}.who.title`)}>
-      <div className="flex items-center gap-3">
-        <LeadAvatar
-          name={name}
-          src={request.instagram?.profilePic ?? null}
-          source={request.source}
-          size="lg"
-        />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="truncate font-semibold">{name}</p>
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            {p ? (
-              <>
-                <span
-                  className={cn(
-                    'rounded-full px-2 py-0.5 font-medium',
-                    STAGE_TONE[p.stage] ?? 'bg-muted text-muted-foreground',
-                  )}
-                >
-                  {t(`customers.stageBadge.${p.stage}`)}
-                </span>
-                <Muted>
-                  {p.ordersCount > 0
-                    ? t(`${K}.who.orders`, { count: p.ordersCount })
-                    : t(`${K}.who.noOrders`)}
-                </Muted>
-              </>
-            ) : (
-              <Muted>{t(`${K}.who.notInBase`)}</Muted>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {phone ? (
-        <div className="grid gap-1">
-          <a
-            href={tel ?? undefined}
-            className="flex items-center gap-2 rounded-lg bg-muted/60 px-2.5 py-2 text-sm font-medium tabular-nums transition-colors hover:bg-muted"
+    <FactCard
+      title={whoLine(request, t)}
+      action={
+        c.id ? (
+          <Link
+            to={`/customers/${c.id}`}
+            className="-my-1.5 inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-emerald-800 hover:underline dark:text-emerald-300"
           >
-            <Phone className="size-3.5 text-primary" />
-            <span className="min-w-0 flex-1 truncate">{phone}</span>
-          </a>
-          {/* Ikkinchi raqam — o'z qatorida (yonma-yon qo'yilganda qirqilardi). */}
-          {p?.phone2 ? (
-            <a
-              href={toTelHref(p.phone2) ?? undefined}
-              className="flex items-center gap-2 rounded-lg px-2.5 py-1 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-            >
-              <Phone className="size-3 opacity-70" />
-              {formatPhoneOrDash(p.phone2)}
-            </a>
-          ) : null}
-        </div>
-      ) : (
-        <p className="rounded-lg bg-muted/60 px-2.5 py-2 text-sm text-muted-foreground">
-          {t(`${K}.fact.phone`)}: {t(`${K}.fact.none`)}
-        </p>
-      )}
-
-      <div className="grid gap-2.5">
-        {p?.lastOrder ? (
-          <FactRow icon={ShoppingBag} label={t(`${K}.who.lastOrder`)}>
-            <Link
-              to={`/orders/${p.lastOrder.id}`}
-              className="font-semibold text-primary underline-offset-2 hover:underline"
-            >
-              №{' '}{p.lastOrder.orderNumber}
-            </Link>
-            <span className="block text-xs text-muted-foreground">
-              {orderStatus[p.lastOrder.status as keyof typeof orderStatus] ?? p.lastOrder.status}
-              {', '}
-              {formatDate(p.lastOrder.createdAt)}
-            </span>
-          </FactRow>
-        ) : null}
+            {t(`${K}.who.page`)}
+            <ChevronRight className="size-4" />
+          </Link>
+        ) : null
+      }
+    >
+      <div>
         {/* Bonus va sovg'a — suhbat paytida ko'z oldida (egasi, 2026-12-25). */}
         {p?.perks && p.perks.bonus > 0 ? (
           <FactRow icon={Coins} label={t('customers.perks.bonusLabel')} tone="bonus">
-            <span className="font-semibold tabular-nums">{formatMoney(p.perks.bonus)}</span>
+            <span className="text-base font-semibold tabular-nums">
+              {formatMoney(p.perks.bonus)}
+            </span>
             {p.perks.bonusExpiry ? (
-              <span className="block text-xs text-muted-foreground">
-                {t('customers.perks.burns', {
-                  amount:
-                    p.perks.bonusExpiry.amount < p.perks.bonus
-                      ? `${formatMoney(p.perks.bonusExpiry.amount)} `
-                      : '',
-                  date: formatDate(p.perks.bonusExpiry.at),
-                })}
+              <span className="block text-xs text-amber-700 dark:text-amber-400">
+                {upperFirst(
+                  t('customers.perks.burns', {
+                    amount:
+                      p.perks.bonusExpiry.amount < p.perks.bonus
+                        ? `${formatMoney(p.perks.bonusExpiry.amount)} `
+                        : '',
+                    date: formatDate(p.perks.bonusExpiry.at),
+                  }),
+                )}
               </span>
             ) : null}
           </FactRow>
         ) : null}
         {p?.perks?.gifts.map((g) => (
           <FactRow key={g.id} icon={Gift} label={t('createOrder.quick.gift')} tone="gift">
-            <span className="font-semibold">
-              {g.code ? t('customers.perks.code', { code: g.code, value: perkGiftValue(g, t) }) : perkGiftValue(g, t)}
+            <span className="text-base font-semibold">
+              {g.code
+                ? t('customers.perks.code', { code: g.code, value: perkGiftValue(g, t) })
+                : perkGiftValue(g, t)}
             </span>
             {g.expiresAt ? (
               <span className="block text-xs text-muted-foreground">
@@ -287,15 +242,142 @@ export function RequestWhoFacts({ request }: { request: OrderRequest }) {
           </FactRow>
         ))}
         {p && p.debt > 0 ? (
-          <FactRow icon={Wallet} label={t(`${K}.who.debt`)} tone={debtLate ? 'late' : undefined}>
-            <span className={cn('font-semibold', debtLate && 'text-destructive')}>
+          <FactRow icon={Wallet} label={t(`${K}.who.debt`)} tone="late">
+            <span className="text-base font-semibold tabular-nums text-destructive">
               {formatMoney(p.debt)}
             </span>
             {p.debtDueAt ? (
-              <span className={cn('block text-xs', debtLate ? 'text-destructive' : 'text-muted-foreground')}>
+              <span
+                className={cn(
+                  'block text-xs',
+                  debtLate ? 'text-destructive' : 'text-muted-foreground',
+                )}
+              >
                 {t(debtLate ? `${K}.who.debtDuePassed` : `${K}.who.debtDue`, {
                   date: formatDate(p.debtDueAt),
                 })}
+              </span>
+            ) : null}
+          </FactRow>
+        ) : null}
+        {p ? (
+          <FactRow
+            icon={PackageCheck}
+            label={t(`${K}.who.openOrder`)}
+            tone={running ? 'order' : undefined}
+          >
+            {running ? (
+              <>
+                <span className="text-base">{orderLink(running)}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {orderStatus[running.status as keyof typeof orderStatus] ?? running.status}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-base font-semibold">{t(`${K}.who.noOpenOrder`)}</span>
+                {last ? (
+                  <span className="block text-xs text-muted-foreground">
+                    {t(`${K}.who.last`)} {orderLink(last)}, {formatDate(last.createdAt)}
+                  </span>
+                ) : null}
+              </>
+            )}
+          </FactRow>
+        ) : null}
+        {c.phoneNumber ? (
+          <FactRow icon={Phone} label={t(`${K}.fact.phone`)}>
+            <a
+              href={toTelHref(c.phoneNumber) ?? undefined}
+              className="font-medium tabular-nums underline-offset-2 hover:underline"
+            >
+              {formatPhoneOrDash(c.phoneNumber)}
+            </a>
+            {p?.phone2 ? (
+              <a
+                href={toTelHref(p.phone2) ?? undefined}
+                className="block tabular-nums text-muted-foreground underline-offset-2 hover:underline"
+              >
+                {formatPhoneOrDash(p.phone2)}
+              </a>
+            ) : null}
+          </FactRow>
+        ) : request.status === 'pending' && canWork ? (
+          <PhoneEntry requestId={request.id} />
+        ) : null}
+      </div>
+    </FactCard>
+  );
+}
+
+/** Raqami yo'q odam (Instagram, bot mehmoni): aytgan raqami shu yerda yoziladi. */
+function PhoneEntry({ requestId }: { requestId: string }) {
+  const { t } = useTranslation();
+  const attach = useAttachOrderRequestPhone();
+  const [phone, setPhone] = useState('');
+  const save = async () => {
+    try {
+      await attach.mutateAsync({ id: requestId, phone });
+      toast.success(t('orderRequests.instagram.phoneSaved'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <FactRow icon={Phone} label={t('orderRequests.instagram.phoneLabel')}>
+      <div className="mt-1 flex gap-2">
+        <Input
+          type="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="+998 90 123 45 67"
+          aria-label={t(`${K}.fact.phone`)}
+          className="min-w-0"
+        />
+        <Button
+          variant="outline"
+          className="h-auto shrink-0"
+          disabled={phone.replace(/\D/g, '').length < 9 || attach.isPending}
+          onClick={() => void save()}
+        >
+          {t('orderRequests.instagram.phoneSave')}
+        </Button>
+      </div>
+    </FactRow>
+  );
+}
+
+/** Kam kerak bo'ladigani: qayerdan bilgan, bahosi, ulangan hisoblari. */
+export function RequestMoreFacts({ request }: { request: OrderRequest }) {
+  const { t } = useTranslation();
+  const p = request.profile;
+  const username = request.instagram?.username;
+  const from = [
+    requestSourceLabel(request, t),
+    request.announcement
+      ? t('orderRequests.fromAnnouncement', { title: request.announcement.title })
+      : null,
+    request.article ? t('orderRequests.fromArticle', { title: request.article.title }) : null,
+  ]
+    .filter(Boolean)
+    .join('. ');
+  return (
+    <FactCard title={t(`${K}.who.more`)}>
+      <div>
+        <FactRow icon={MessageSquareText} label={t(`${K}.who.from`)}>
+          {from}
+        </FactRow>
+        {username || p?.telegramLinked ? (
+          <FactRow icon={Link2} label={t(`${K}.who.linked`)}>
+            {username ? (
+              <span className="flex items-center gap-1.5">
+                <InstagramGlyph className="size-3.5 text-muted-foreground" />@{username}
+              </span>
+            ) : null}
+            {p?.telegramLinked ? (
+              <span className="flex items-center gap-1.5">
+                <TelegramGlyph className="size-3.5 text-muted-foreground" />
+                {t(`${K}.who.telegramBot`)}
               </span>
             ) : null}
           </FactRow>
@@ -319,24 +401,6 @@ export function RequestWhoFacts({ request }: { request: OrderRequest }) {
             })}
           </FactRow>
         ) : null}
-        {request.instagram?.username || p?.telegramLinked ? (
-          <FactRow icon={Link2} label={t(`${K}.who.linked`)}>
-            <span className="flex flex-wrap gap-x-3 gap-y-0.5">
-              {request.instagram?.username ? (
-                <span className="inline-flex items-center gap-1">
-                  <InstagramGlyph className="size-3.5 text-muted-foreground" />@
-                  {request.instagram.username}
-                </span>
-              ) : null}
-              {p?.telegramLinked ? (
-                <span className="inline-flex items-center gap-1">
-                  <TelegramGlyph className="size-3.5 text-muted-foreground" />
-                  {t(`${K}.who.telegramBot`)}
-                </span>
-              ) : null}
-            </span>
-          </FactRow>
-        ) : null}
       </div>
     </FactCard>
   );
@@ -358,11 +422,17 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
       ? request.preferredWhen
       : null;
   const byPhone = ['call', 'missed_call', 'outreach'].includes(request.source);
-  const any = !!request.fulfillmentMode || request.services.length > 0 || !!when || !!address || !!request.promoCode;
+  const any =
+    !!request.fulfillmentMode ||
+    request.services.length > 0 ||
+    !!when ||
+    !!address ||
+    !!request.promoCode ||
+    !!request.comment;
   return (
     <FactCard title={t(`${K}.want.title`)}>
       {any ? (
-        <div className="grid gap-2.5">
+        <div>
           {request.fulfillmentMode ? (
             <FactRow icon={Truck} label={t('orderRequests.rows.mode')}>
               {t(`orderRequests.mode.${request.fulfillmentMode}`)}
@@ -393,6 +463,11 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
           {request.promoCode ? (
             <FactRow icon={TicketPercent} label={t('orderRequests.promo.label')}>
               <RequestPromo request={request} />
+            </FactRow>
+          ) : null}
+          {request.comment ? (
+            <FactRow icon={MessageSquareText} label={t('orderRequests.rows.comment')}>
+              <span className="whitespace-pre-wrap">{request.comment}</span>
             </FactRow>
           ) : null}
         </div>

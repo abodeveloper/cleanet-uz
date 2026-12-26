@@ -56,6 +56,7 @@ export {
   type InboxChannel,
   type InboxCounts,
   type InboxTeam,
+  type InboxGroup,
   type InboxItem,
   type InboxList,
   type InboxScope,

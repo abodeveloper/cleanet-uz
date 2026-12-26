@@ -36,6 +36,22 @@ export const INBOX_VIEWS = [
   'closed',
 ] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
+/**
+ * «Hammasi ochiq» — holat tablarisiz BITTA ro'yxat (egasi tasdiqlagan maket,
+ * 2026-12-25): holatlar ro'yxat ichida sarlavha bo'ladi. Tartibi — ish tartibi:
+ * birinchi navbatdagi ish doim tepada, kelishilgan kun kutayotganlar oxirida.
+ */
+export const INBOX_ACTIVE = 'active';
+export type InboxListView = InboxView | typeof INBOX_ACTIVE;
+export const INBOX_GROUPS = [
+  'waiting',
+  'due',
+  'working',
+  'ai',
+  'later',
+] as const;
+export type InboxGroup = (typeof INBOX_GROUPS)[number];
+
 /** Eski havolalar (`?view=mine`, `?view=open`) — bildirishnoma va xabarlarda qolgan. */
 export const LEGACY_INBOX_VIEWS = ['mine', 'open'] as const;
 
@@ -151,7 +167,9 @@ export function channelWaitingSql(
   channel: 'telegram' | 'instagram',
   r = 'r',
 ): string {
-  return channel === 'telegram' ? telegramWaitingSql(r) : instagramWaitingSql(r);
+  return channel === 'telegram'
+    ? telegramWaitingSql(r)
+    : instagramWaitingSql(r);
 }
 
 /** Qayta qo'ng'iroq kelishilgan payt (rejalashtirilganida — ochilgan payt). */
@@ -283,6 +301,21 @@ export function inboxViewWhere(
       // Birlashtirilgan murojaat — boshqasining nusxasi, yopilganlarda ko'rinmaydi.
       return `${r}.status NOT IN ('pending', 'merged')`;
   }
+}
+
+/**
+ * Murojaat ro'yxatning qaysi guruhida — `inboxViewWhere` ning o'zi, lekin
+ * tayyor ustunlardan (`waiting_since`, `ai_active`, `callback_at`): og'ir ichki
+ * so'rovlar har guruh uchun qayta hisoblanmaydi. Tengligi bazali testda.
+ */
+export function inboxGroupSql(x = 'x'): string {
+  return `(CASE
+    WHEN ${x}.waiting_since IS NOT NULL AND (NOT ${x}.ai_active
+      OR ${x}.waiting_since < now() - make_interval(mins => ${AI_REPLY_GRACE_MINUTES})) THEN 'waiting'
+    WHEN ${x}.callback_at <= now() THEN 'due'
+    WHEN ${x}.callback_at IS NOT NULL THEN 'later'
+    WHEN ${x}.ai_active THEN 'ai'
+    ELSE 'working' END)`;
 }
 
 /**

@@ -54,7 +54,8 @@ export class OrderRequestsController {
     @CurrentUser() user: AuthUser,
   ) {
     // Eski havolalar: `view=mine` → «Meniki», `view=open` → «Hammasi · Ishlanmoqda».
-    const legacy = query.view === 'mine' ? 'mine' : query.view === 'open' ? 'all' : null;
+    const legacy =
+      query.view === 'mine' ? 'mine' : query.view === 'open' ? 'all' : null;
     return this.service.inbox({
       view:
         query.view === 'mine'
@@ -68,13 +69,16 @@ export class OrderRequestsController {
       q: query.q,
       owner: query.owner,
       page: query.page,
+      limit: query.limit,
       userId: user.userId,
     });
   }
 
   @Get('inbox/team')
   @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: '«Jamoa» — ochiq murojaatlar mas‘ul bo‘yicha (rahbar, menejer)' })
+  @ApiOperation({
+    summary: '«Jamoa» — ochiq murojaatlar mas‘ul bo‘yicha (rahbar, menejer)',
+  })
   inboxTeam() {
     return this.service.inboxTeam();
   }
@@ -104,7 +108,10 @@ export class OrderRequestsController {
 
   @Get('call-context/:callId')
   @Roles(...HANDLERS)
-  @ApiOperation({ summary: 'Kiruvchi qo‘ng‘iroq kartasi: kim, ochiq murojaat, oxirgi buyurtma' })
+  @ApiOperation({
+    summary:
+      'Kiruvchi qo‘ng‘iroq kartasi: kim, ochiq murojaat, oxirgi buyurtma',
+  })
   callContext(@Param('callId', ParseUUIDPipe) callId: string) {
     return this.service.callContext(callId);
   }
@@ -138,14 +145,16 @@ export class OrderRequestsController {
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
-    summary: 'Bir nechta qaytmagan mijozga qaytarish qo‘ng‘irog‘ini rejalashtirish',
+    summary:
+      'Bir nechta qaytmagan mijozga qaytarish qo‘ng‘irog‘ini rejalashtirish',
   })
   planCalls(
     @Body() dto: OrderRequestPlanCallsDto,
     @CurrentUser() user: AuthUser,
   ) {
     // Operator faqat o'ziga rejalashtiradi; boshqaga berish — rahbar/menejer.
-    const owner = user.role === UserRole.OPERATOR ? null : (dto.ownerId ?? null);
+    const owner =
+      user.role === UserRole.OPERATOR ? null : (dto.ownerId ?? null);
     return this.service.planCallsFor(dto.customerIds, user, owner);
   }
 
@@ -153,7 +162,8 @@ export class OrderRequestsController {
   @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
   @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
-    summary: 'Qaytmagan mijozga qo‘ng‘iroq rejalashtirish — murojaat ochiladi (reja)',
+    summary:
+      'Qaytmagan mijozga qo‘ng‘iroq rejalashtirish — murojaat ochiladi (reja)',
   })
   planCall(
     @Body() dto: OrderRequestPlanCallDto,
@@ -330,7 +340,12 @@ export class OrderRequestsController {
     @Body() dto: OrderRequestAssignDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.service.assignLead(id, dto.userId, user, user.role !== UserRole.OPERATOR);
+    return this.service.assignLead(
+      id,
+      dto.userId,
+      user,
+      user.role !== UserRole.OPERATOR,
+    );
   }
 
   @Post(':id/release')

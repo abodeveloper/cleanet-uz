@@ -1,6 +1,6 @@
 # Meta app, Instagram Direct and the Instagram AI agent
 
-Applies to: `backend/src/modules/meta/**`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/entities/company-instagram-account.entity.ts`, `backend/src/entities/instagram-message.entity.ts`, `frontend/src/components/instagram/**`, `frontend/src/components/platform/PlatformMetaTab.tsx`, `frontend/src/components/order-requests/InstagramChatPanel.tsx`, `frontend/src/pages/InstagramCallbackPage.tsx`
+Applies to: `backend/src/modules/meta/**`, `backend/src/modules/customer-bot-ai/customer-bot-ai-rules.ts`, `backend/src/entities/company-instagram-account.entity.ts`, `backend/src/entities/instagram-message.entity.ts`, `frontend/src/components/instagram/**`, `frontend/src/components/platform/PlatformMetaTab.tsx`, `frontend/src/components/order-requests/ConversationPanel.tsx`, `frontend/src/pages/InstagramCallbackPage.tsx`
 Guard specs: `backend/src/modules/meta/meta-webhook-rules.spec.ts`, `backend/src/modules/meta/instagram-ai-rules.spec.ts`, `backend/src/modules/meta/instagram-inbox.int.spec.ts`
 Last verified: 2026-11-30
 
@@ -57,7 +57,7 @@ user 2026-11-19: the App Secret goes through the panel, NOT the server `.env`.
   When the operator types a number (`POST /order-requests/:id/phone`, `attachPhone`) the person is
   found or created (source INSTAGRAM). «Kelishildi» is NOT clickable without a number — otherwise
   the lead would not close after the order opens. Why: [ADR 0008 E](../../decisions/0008-leads-notifications.md#e-marketing-and-instagram-scope).
-- **Reply — from the lead card** (`InstagramChatPanel`, `GET|POST /order-requests/:id/instagram`):
+- **Reply — from the lead card** (`ConversationPanel`, `GET|POST /order-requests/:id/instagram`):
   only within 24 hours after the customer's last message (`replyWindowOpen`; `HUMAN_AGENT`, 7 days,
   is DELIBERATELY not used), ≤ 1000 bytes; in a closed window the reason shows on screen.
 

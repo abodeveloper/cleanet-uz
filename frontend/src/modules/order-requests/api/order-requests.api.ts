@@ -141,13 +141,14 @@ export const orderRequestsApi = {
 
   /** «Murojaatlar» ish joyi — hamma kanal bitta ro'yxatda. */
   inbox: (params: {
-    view: InboxView;
+    view: InboxView | 'active';
     scope?: InboxScope;
     channel?: InboxChannel;
     q?: string;
     /** Xodim id si yoki `none` — mas'ulsiz. */
     owner?: string;
     page?: number;
+    limit?: number;
   }) =>
     api.get<InboxList>('/order-requests/inbox', { params }).then((r) => r.data),
 

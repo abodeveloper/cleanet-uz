@@ -200,19 +200,28 @@ export function useUnblockOrderRequest() {
 }
 
 /** «Murojaatlar» ro'yxati — yangi xabar tez ko'rinsin (10 s). */
-export function useInbox(
-  view: InboxView,
-  channel: InboxChannel | '',
-  q: string,
-  owner = '',
-  scope: InboxScope = 'all',
-) {
+export function useInbox({
+  view,
+  channel,
+  q,
+  owner,
+  scope,
+  limit,
+}: {
+  view: InboxView | 'active';
+  channel: InboxChannel | '';
+  q: string;
+  owner: string;
+  scope: InboxScope;
+  limit: number;
+}) {
   return useQuery({
-    queryKey: [...orderRequestKeys.all, 'inbox', scope, view, channel, q, owner] as const,
+    queryKey: [...orderRequestKeys.all, 'inbox', scope, view, channel, q, owner, limit] as const,
     queryFn: () =>
       orderRequestsApi.inbox({
         view,
         scope,
+        limit,
         ...(channel ? { channel } : {}),
         ...(q ? { q } : {}),
         ...(owner ? { owner } : {}),
