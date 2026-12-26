@@ -11,6 +11,8 @@ import {
   ExternalChannel,
   OutboundMessage,
 } from './notification-channel.interface';
+import { withBotLocale } from '../../telegram-bot/telegram-locale';
+import { withKabinetButton } from './customer-kabinet-button';
 
 /**
  * Telegram kanali.
@@ -42,13 +44,23 @@ export class TelegramChannel implements ExternalChannel {
     const textRu = message.meta?.textRu;
     const markupRu = message.meta?.replyMarkupRu;
     const hasRu = (typeof textRu === 'string' && !!textRu) || !!markupRu;
-    if (!hasRu) return message;
-    const pref = await this.prefRepo.findOne({ where: { chatId: message.to } });
-    if (pref?.locale !== 'ru') return message;
+    const pref = hasRu
+      ? await this.prefRepo.findOne({ where: { chatId: message.to } })
+      : null;
+    const ru = pref?.locale === 'ru';
+    const feed = message.meta?.feed;
+    const own = ru && markupRu ? markupRu : message.meta?.replyMarkup;
+    const replyMarkup = withBotLocale(ru ? 'ru' : 'uz', () =>
+      withKabinetButton(
+        own,
+        message.companyId,
+        !message.meta?.family && isFeedDraft(feed) ? feed : null,
+      ),
+    );
     return {
       ...message,
-      text: typeof textRu === 'string' && textRu ? textRu : message.text,
-      meta: { ...message.meta, ...(markupRu ? { replyMarkup: markupRu } : {}) },
+      text: ru && typeof textRu === 'string' && textRu ? textRu : message.text,
+      meta: { ...message.meta, ...(replyMarkup ? { replyMarkup } : {}) },
     };
   }
 

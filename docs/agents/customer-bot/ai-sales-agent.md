@@ -142,8 +142,7 @@ every reply ended with «gilam bo'yicha savolingiz bo'lsa…».
 - No generic closing: the prompt forbids it AND the server drops it
   (`withoutFillerClosing`, last sentence only, never a sentence with a digit or the only
   sentence). Rejected: prompt-only — the model kept adding it.
-- Price / service list: one service per line («• … — 1 m² uchun … so'm»), ≤ 6 lines; the
-  1–3 sentence limit does not apply to it.
+- Price / service list: written by the SERVER, see [price-list](price-list.md).
 - Service types in customer words, also in the catalog lines of `factsText`: «sexda —
   olib ketamiz», «joyida — yuvuvchi uyga keladi». «usta» is never said («yuvuvchi»,
   owner 2026-11-23) — it was still in the prompt.

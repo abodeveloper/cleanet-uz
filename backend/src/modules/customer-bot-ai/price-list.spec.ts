@@ -1,0 +1,249 @@
+import {
+  judgeCustomerAnswer,
+  type CustomerAiService,
+  type CustomerBotAiFacts,
+} from './customer-bot-ai-rules';
+import {
+  priceAnswerText,
+  priceListServices,
+  priceListText,
+  saidGroups,
+} from './price-list';
+
+const svc = (
+  item: string,
+  variant: string | null,
+  price: number,
+  unitType = 'piece',
+  over: Partial<CustomerAiService> = {},
+): CustomerAiService => ({
+  id: `${item}-${variant ?? ''}`,
+  name: `${item} yuvish${variant ? ` (${variant})` : ''}`,
+  itemName: item,
+  variantName: variant,
+  unitType,
+  price,
+  onSitePrice: null,
+  workshop: true,
+  onSite: false,
+  ...over,
+});
+const quilt = (size: string, type: string, price: number) =>
+  svc('Ko‘rpa', `${size}, ${type.toLowerCase()}`, price, 'piece', {
+    sizeName: size,
+    typeName: type,
+  });
+
+const LIST = [
+  svc('Gilam', 'Ipak', 40000, 'sq_meter'),
+  svc('Gilam', 'Palos', 12000, 'sq_meter'),
+  svc('Gilam', 'Jun', 25000, 'sq_meter'),
+  quilt('Bolalar uchun', 'Qalin', 50000),
+  quilt('Bolalar uchun', 'Yupqa', 40000),
+  quilt('1 kishilik', 'Yupqa', 60000),
+  quilt('1 kishilik', 'Qalin', 80000),
+  svc('Ko‘rpacha', 'Yupqa', 30000),
+  svc('Ko‘rpacha', 'Qalin', 40000),
+  svc('Kreslo', null, 100000),
+  svc('Avto chexol', 'To‘liq komplekt', 300000),
+  svc('Avto chexol', 'Bitta o‘rindiq', 50000),
+  svc('Yumshoq o‘yinchoq', 'Kichik', 20000),
+];
+const plain = (t: string) => t.replace(/\u00a0/g, ' ');
+
+const facts = (over: Partial<CustomerBotAiFacts> = {}) =>
+  ({
+    locale: 'uz',
+    companyName: 'Chisto',
+    services: LIST,
+    customer: null,
+    orderingEnabled: true,
+    leadDays: 3,
+    canPayOnline: false,
+    ...over,
+  }) as CustomerBotAiFacts;
+
+const ask = (raw: Record<string, unknown>, question: string) => {
+  const r = judgeCustomerAnswer(
+    { intent: 'prices', estimateServiceId: 'none', ...raw },
+    facts(),
+    question,
+    question,
+    '',
+    /[а-я]/i.test(question) ? 'ru' : 'uz-latn',
+  );
+  if (!('reply' in r)) throw new Error(JSON.stringify(r));
+  return { ...r.reply, answer: plain(r.reply.answer) };
+};
+
+describe('narxlar ro‘yxati', () => {
+  it('hamma buyum, turlari aniq narxi bilan, arzonidan qimmatiga', () => {
+    expect(plain(priceListText(LIST, 'uz'))).toBe(
+      [
+        'Gilam, 1 m² uchun',
+        '• Palos: 12 000 so‘m',
+        '• Jun: 25 000 so‘m',
+        '• Ipak: 40 000 so‘m',
+        '',
+        'Ko‘rpa, donasi',
+        '• Bolalar uchun: yupqa 40 000, qalin 50 000 so‘m',
+        '• 1 kishilik: yupqa 60 000, qalin 80 000 so‘m',
+        '',
+        'Ko‘rpacha, donasi',
+        '• Yupqa: 30 000 so‘m',
+        '• Qalin: 40 000 so‘m',
+        '',
+        'Kreslo, donasi: 100 000 so‘m',
+        '',
+        'Avto chexol, donasi',
+        '• Bitta o‘rindiq: 50 000 so‘m',
+        '• To‘liq komplekt: 300 000 so‘m',
+        '',
+        'Yumshoq o‘yinchoq, donasi',
+        '• Kichik: 20 000 so‘m',
+      ].join('\n'),
+    );
+  });
+
+  it('sig‘masa — har buyumga bitta qator, birortasi ham tushib qolmaydi', () => {
+    const text = plain(
+      priceListText(LIST, 'uz', { fits: (t) => t.length < 400 }),
+    );
+    expect(text).toContain('• Gilam, 1 m² uchun: 12 000 – 40 000 so‘m');
+    expect(text.split('\n')).toHaveLength(6);
+  });
+
+  it('«ko‘rpacha» — ko‘rpa emas', () => {
+    expect([...saidGroups(LIST, "ko'rpacha qancha")]).toHaveLength(1);
+    expect([...saidGroups(LIST, "ko'rpa qancha")]).toHaveLength(1);
+  });
+
+  it('umumiy savol — hammasi; bitta buyum aytilgan bo‘lsa «all» torayadi', () => {
+    const all = priceListServices(['all'], LIST, 'narxlar qanaqa');
+    expect(all?.services).toHaveLength(LIST.length);
+    const one = priceListServices(['all'], LIST, 'gilam qancha turadi');
+    expect(one?.services.map((s) => s.itemName)).toEqual([
+      'Gilam',
+      'Gilam',
+      'Gilam',
+    ]);
+    // Model belgilamagan, niyat esa narx — baribir ro'yxat.
+    expect(priceListServices([], LIST, 'qancha', { general: true })?.all).toBe(
+      true,
+    );
+    expect(priceListServices([], LIST, 'gilam qachon tayyor')).toBeNull();
+  });
+
+  it('AI javobi: model sanagan chala ro‘yxat o‘rniga server ro‘yxati, savol oxirida', () => {
+    // Haqiqiy model, 2026-12-26: 12 buyumdan 6 tasi, faqat eng arzoni.
+    const { answer, intent } = ask(
+      {
+        intent: 'answer',
+        priceList: ['all'],
+        answer:
+          "Narxlarimiz:\n• Gilam yuvish — 1 m² uchun 12 000 so'mdan\n• Ko'rpa yuvish — donasi 40 000 so'mdan\n\nAniq summa buyum o'lchangandan keyin chiqadi. Nimani yuvdirmoqchisiz?",
+      },
+      'Sizlarda qanday xizmatlar mavjud narxlar qanaqa bulyabdi',
+    );
+    expect(answer.startsWith('Narxlarimiz\n\nGilam, 1 m² uchun\n• Palos')).toBe(
+      true,
+    );
+    expect(answer).toContain('Yumshoq o‘yinchoq');
+    expect(answer).not.toContain('so‘mdan');
+    expect(answer.endsWith('Nimani yuvdirmoqchisiz?')).toBe(true);
+    expect(answer.match(/chiqadi/g)).toHaveLength(1);
+    expect(intent).toBe('prices');
+  });
+
+  it('bitta buyum — faqat uning turlari; boshqa savoliga javob saqlanadi', () => {
+    const { answer } = ask(
+      {
+        priceList: ['Gilam-Jun'],
+        answer: 'Ha, gilamni uyingizdan olib ketamiz. Qaysi turdan?',
+      },
+      'gilam qancha, olib ketasizlarmi?',
+    );
+    expect(answer.startsWith('Ha, gilamni uyingizdan olib ketamiz.')).toBe(
+      true,
+    );
+    expect(answer).toContain('• Ipak: 40 000 so‘m');
+    expect(answer).not.toContain('Kreslo');
+    expect(answer.endsWith('Qaysi turdan?')).toBe(true);
+  });
+
+  it('turini ham aytgan — modelning bitta narxi qoladi', () => {
+    const text = "Ipak gilam — 1 m² uchun 40 000 so'm.";
+    expect(
+      ask({ priceList: ['Gilam-Ipak'], answer: text }, 'ipak gilam qancha?')
+        .answer,
+    ).toBe(text);
+  });
+
+  it('model ro‘yxatni o‘zi sanab yuborsa ham — server ro‘yxati, birortasi tushmaydi', () => {
+    // Haqiqiy model, 2026-12-26: priceList bo'sh, bolalar ko'rpasi yo'q.
+    const { answer } = ask(
+      {
+        priceList: [],
+        answer:
+          'Ko‘rpa yuvish narxi turiga qarab: 1 kishilik yupqa — 60 000 so‘m, qalin — 80 000 so‘m (dona uchun). Odatda 3 ish kuni ichida tayyor bo‘ladi. Nechta ko‘rpangiz bor?',
+      },
+      // «bo'ladi» — «Bolalar uchun» turi emas.
+      'ko‘rpa narxi va qachon tayyor bo‘ladi?',
+    );
+    expect(answer).toBe(
+      [
+        'Odatda 3 ish kuni ichida tayyor bo‘ladi.',
+        '',
+        'Ko‘rpa, donasi',
+        '• Bolalar uchun: yupqa 40 000, qalin 50 000 so‘m',
+        '• 1 kishilik: yupqa 60 000, qalin 80 000 so‘m',
+        '',
+        'Nechta ko‘rpangiz bor?',
+      ].join('\n'),
+    );
+  });
+
+  it('umumiy ro‘yxatda «bizda … bor», «narxlar quyida» takrorlanmaydi', () => {
+    const { answer } = ask(
+      {
+        priceList: ['all'],
+        answer:
+          'Bizda gilam, ko‘rpa va kreslo yuvish bor. Narxlar quyida — nimani yuvdirmoqchisiz?',
+      },
+      'qanday xizmatlar bor',
+    );
+    expect(answer.startsWith('Narxlarimiz\n\nGilam')).toBe(true);
+    expect(answer.endsWith('chiqadi. Nimani yuvdirmoqchisiz?')).toBe(true);
+  });
+
+  it('ikkala usulda narxi bir xil buyum bir marta; faqat joyidagisi — alohida', () => {
+    const both = svc('Matras', '1 kishilik', 150000, 'piece', {
+      onSite: true,
+      onSitePrice: 150000,
+    });
+    const sofa = svc('Divan', 'To‘g‘ri', 250000, 'piece', {
+      workshop: false,
+      onSite: true,
+      onSitePrice: 250000,
+    });
+    const text = plain(priceListText([both, sofa], 'uz'));
+    expect(text.match(/Matras/g)).toHaveLength(1);
+    expect(text).toContain('Matras, donasi, joyida ham yuvamiz');
+    expect(text.split('JOYIDA YUVISH')[1]).toContain('Divan');
+    expect(priceListText([both], 'uz')).not.toContain('OLIB KETIB');
+  });
+
+  it('ruscha va HTML', () => {
+    const { answer, prices } = ask(
+      { priceList: ['all'], answer: 'Что хотите почистить?' },
+      'какие у вас цены',
+    );
+    expect(answer).toContain('Наши цены');
+    expect(answer).toContain('за 1 м²');
+    expect(
+      priceAnswerText(prices!, 'ru', { html: true }).startsWith(
+        '<b>Наши цены</b>\n\n<b>',
+      ),
+    ).toBe(true);
+  });
+});

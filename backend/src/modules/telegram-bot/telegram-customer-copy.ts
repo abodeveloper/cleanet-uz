@@ -26,6 +26,7 @@ import type { PromotionRejection } from '../promotions/promotion-rules';
 import { formatSom } from './telegram-order-format';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { getBotLocale, L, getAppLocale } from './telegram-locale';
+import { kabinetOn, type KabinetPlace } from './kabinet-links';
 import type { TgMediaKind, VoiceMiss } from './telegram-media';
 
 // ─── Tugmalar ──────────────────────────────────────────────────────────
@@ -180,7 +181,10 @@ export function customerKeyboard(opts: {
   ordering: boolean;
   works?: boolean;
   ai?: boolean;
-}) {
+}): Record<string, unknown> {
+  // Kabinet bor — pastki menyu yo'q (`kabinet-links.ts`); eski mijozda
+  // qolgan klaviatura ham shu bilan yig'iladi.
+  if (kabinetOn()) return { remove_keyboard: true };
   const rows: ReplyButton[][] = [];
   if (opts.ordering) rows.push([{ text: cbtn('ORDER'), style: 'success' }]);
   rows.push([{ text: cbtn('MY_ORDERS') }, { text: cbtn('ACCOUNT') }]);
@@ -208,7 +212,8 @@ export function prospectKeyboard(opts: {
   ordering: boolean;
   works?: boolean;
   ai?: boolean;
-}) {
+}): Record<string, unknown> {
+  if (kabinetOn()) return { remove_keyboard: true };
   const rows: ReplyButton[][] = [];
   if (opts.ordering) rows.push([{ text: cbtn('ORDER'), style: 'success' }]);
   rows.push([{ text: cbtn('SHARE_CONTACT'), request_contact: true }]);
@@ -440,9 +445,23 @@ function menuGuide(ordering: boolean): string[] {
  * korxonada. MISOL bilan: odam nima so'rash mumkinligini ko'radi.
  */
 function aiHintLine(): string {
+  if (kabinetOn())
+    return L('Savolingizni shu yerga yozing.', 'Напишите ваш вопрос сюда.');
   return L(
     'Savolingizni shu yerga yozing yoki pastdagi menyudan tanlang.',
     'Напишите вопрос сюда или выберите в меню ниже.',
+  );
+}
+
+/** Menyu qayerda: Kabinet bo'lsa — yozish maydoni yonida, aks holda pastda. */
+function menuHintLine(): string {
+  return muted(
+    kabinetOn()
+      ? L(
+          'Buyurtma, narxlar va hisob — yozish maydoni yonidagi «Kabinet» tugmasida.',
+          'Заказ, цены и счёт — в кнопке «Kabinet» рядом с полем ввода.',
+        )
+      : L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.'),
   );
 }
 
@@ -459,6 +478,86 @@ function aiExamplesLine(): string {
 // ─── Matnlar ───────────────────────────────────────────────────────────
 
 export const CUSTOMER_COPY = {
+  /**
+   * `/start`, Kabinet bor korxonada: qisqa salom, ostida ikki tugma. Buyum
+   * nomlari KATALOGDAN — yo'q xizmat va'da qilinmasin.
+   */
+  welcomeKabinet: (
+    brandName: string,
+    opts: {
+      items: string[];
+      ordering: boolean;
+      intro?: string | null;
+      ai?: boolean;
+      fullName?: string | null;
+    },
+  ) => {
+    const name = opts.fullName?.trim();
+    const some = opts.items.slice(0, 4).map((x) => x.toLowerCase());
+    const more = opts.items.length > some.length;
+    const about = !some.length
+      ? L(
+          `${brandName} — mijozlar uchun bot.`,
+          `${brandName} — бот для клиентов.`,
+        )
+      : L(
+          `${brandName} ${some.join(', ')}${more ? ' va boshqa buyumlarni' : 'ni'} yuvadi.`,
+          `${brandName} принимает в чистку: ${some.join(', ')}${more ? ' и другое' : ''}.`,
+        );
+    return [
+      head(
+        name
+          ? L(`Assalomu alaykum, ${name}!`, `Здравствуйте, ${name}!`)
+          : L('Assalomu alaykum!', 'Здравствуйте!'),
+      ),
+      '',
+      esc(opts.intro?.trim() || about),
+      '',
+      opts.ai
+        ? opts.ordering
+          ? L(
+              'Savolingizni shu yerga yozing yoki buyurtmani o‘zingiz rasmiylashtiring.',
+              'Напишите вопрос сюда или оформите заказ сами.',
+            )
+          : aiHintLine()
+        : opts.ordering
+          ? L(
+              'Buyurtma berish uchun pastdagi tugmani bosing.',
+              'Чтобы оформить заказ, нажмите кнопку ниже.',
+            )
+          : L('Narxlarni pastdagi tugmada ko‘rasiz.', 'Цены — по кнопке ниже.'),
+    ].join('\n');
+  },
+
+  /** Eski pastki tugma bosildi — u shu xabar bilan yig'iladi. */
+  menuMoved: () =>
+    [
+      head(L('Menyu Kabinetga ko‘chdi', 'Меню теперь в Кабинете')),
+      L(
+        'Uni yozish maydoni yonidagi «Kabinet» tugmasi ochadi.',
+        'Его открывает кнопка «Kabinet» рядом с полем ввода.',
+      ),
+    ].join('\n'),
+
+  /** Bo'lim Kabinetda ochiladi — ostida tugmasi. */
+  opensInKabinet: (place: KabinetPlace) =>
+    ({
+      order: L(
+        'Buyurtmani Kabinetda berasiz: buyum, manzil va vaqtni tanlaysiz.',
+        'Заказ оформляется в Кабинете: вещи, адрес и время.',
+      ),
+      orders: L(
+        'Buyurtmalaringiz holati va summasi Kabinetda.',
+        'Статус и сумма заказов — в Кабинете.',
+      ),
+      account: L(
+        'Qarzingiz va to‘lovlaringiz Kabinetda.',
+        'Долг и оплаты — в Кабинете.',
+      ),
+      prices: L('Hamma narxlar Kabinetda.', 'Все цены — в Кабинете.'),
+      bonus: L('Bonusingiz Kabinetda.', 'Ваши бонусы — в Кабинете.'),
+    })[place],
+
   /**
    * `/start` — tuzilma qat'iy (nom, ulashish chaqirig'i, izoh), o'rtadagi
    * matn KORXONANIKI (`customer_bot_settings.welcome`). Ilgari bu yerda
@@ -527,27 +626,32 @@ export const CUSTOMER_COPY = {
       head(L('Raqamingiz ulandi', 'Номер подключён')),
       fresh
         ? ordering
-          ? L(
-              `${esc(fullName)}, xush kelibsiz! Buyurtma berish uchun pastdagi «${esc(cbtn('ORDER'))}» tugmasini bosing — operator qo‘ng‘iroq qilib vaqtni kelishadi.`,
-              `${esc(fullName)}, добро пожаловать! Чтобы оформить заказ, нажмите «${esc(cbtn('ORDER'))}» ниже — оператор перезвонит и согласует время.`,
-            )
+          ? kabinetOn()
+            ? L(
+                `${esc(fullName)}, xush kelibsiz! Buyurtma berish uchun yozish maydoni yonidagi «Kabinet» tugmasini bosing.`,
+                `${esc(fullName)}, добро пожаловать! Чтобы оформить заказ, нажмите «Kabinet» рядом с полем ввода.`,
+              )
+            : L(
+                `${esc(fullName)}, xush kelibsiz! Buyurtma berish uchun pastdagi «${esc(cbtn('ORDER'))}» tugmasini bosing — operator qo‘ng‘iroq qilib vaqtni kelishadi.`,
+                `${esc(fullName)}, добро пожаловать! Чтобы оформить заказ, нажмите «${esc(cbtn('ORDER'))}» ниже — оператор перезвонит и согласует время.`,
+              )
           : L(
               `${esc(fullName)}, xush kelibsiz! Buyurtma bersangiz, uning holati shu yerda ko‘rinadi.`,
               `${esc(fullName)}, добро пожаловать! Когда оформите заказ, его статус будет здесь.`,
             )
-        : L(
-            `${esc(fullName)}, endi <b>${esc(companyName)}</b> dagi buyurtmalaringiz va hisobingiz shu yerda.`,
-            `${esc(fullName)}, теперь ваши заказы и счёт в <b>${esc(companyName)}</b> — здесь.`,
-          ),
+        : kabinetOn()
+          ? L(
+              `${esc(fullName)}, endi <b>${esc(companyName)}</b> dagi buyurtmalaringiz va hisobingiz Kabinetda ko‘rinadi.`,
+              `${esc(fullName)}, теперь ваши заказы и счёт в <b>${esc(companyName)}</b> видны в Кабинете.`,
+            )
+          : L(
+              `${esc(fullName)}, endi <b>${esc(companyName)}</b> dagi buyurtmalaringiz va hisobingiz shu yerda.`,
+              `${esc(fullName)}, теперь ваши заказы и счёт в <b>${esc(companyName)}</b> — здесь.`,
+            ),
       // Yangi mijozga yo'riqnoma yuqorida bor — «menyudan tanlang» takror.
       ...(fresh && ordering && !ai
         ? []
-        : [
-            '',
-            ai
-              ? aiHintLine()
-              : muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
-          ]),
+        : ['', ai ? aiHintLine() : menuHintLine()]),
     ].join('\n'),
 
   alreadyLinked: (
@@ -577,9 +681,7 @@ export const CUSTOMER_COPY = {
           ),
       ),
       '',
-      ai
-        ? aiHintLine()
-        : muted(L('Pastdagi menyudan tanlang.', 'Выберите в меню ниже.')),
+      ai ? aiHintLine() : menuHintLine(),
     ].join('\n'),
 
   help: (
@@ -596,30 +698,43 @@ export const CUSTOMER_COPY = {
       head(L('Yordam', 'Помощь')),
       '',
       ...(opts.ai ? [aiHintLine(), aiExamplesLine(), ''] : []),
-      ...(linked
-        ? [card(menuGuide(opts.ordering))]
-        : [
+      ...(kabinetOn()
+        ? [
             card([
-              esc(
-                L(
-                  '1. Telefon raqamingizni ulashing yoki yozing',
-                  '1. Поделитесь номером или напишите его',
-                ),
-              ),
-              esc(
-                L(
-                  '2. Buyurtmalaringiz va hisobingiz shu yerda chiqadi',
-                  '2. Здесь появятся ваши заказы и счёт',
-                ),
-              ),
+              `«Kabinet» — ${esc(L('buyurtma berish, holati, narxlar, qarz va to‘lov', 'заказ, его статус, цены, долг и оплата'))}`,
+              `/aloqa — ${esc(L('telefon, manzil, xarita', 'телефон, адрес, карта'))}`,
             ]),
             muted(
               L(
-                'Narxlar va aloqa ulashmasdan ham ochiladi.',
-                'Цены и контакты доступны и без номера.',
+                '«Kabinet» tugmasi — yozish maydoni yonida.',
+                'Кнопка «Kabinet» — рядом с полем ввода.',
               ),
             ),
-          ]),
+          ]
+        : linked
+          ? [card(menuGuide(opts.ordering))]
+          : [
+              card([
+                esc(
+                  L(
+                    '1. Telefon raqamingizni ulashing yoki yozing',
+                    '1. Поделитесь номером или напишите его',
+                  ),
+                ),
+                esc(
+                  L(
+                    '2. Buyurtmalaringiz va hisobingiz shu yerda chiqadi',
+                    '2. Здесь появятся ваши заказы и счёт',
+                  ),
+                ),
+              ]),
+              muted(
+                L(
+                  'Narxlar va aloqa ulashmasdan ham ochiladi.',
+                  'Цены и контакты доступны и без номера.',
+                ),
+              ),
+            ]),
       '',
       phone
         ? L(
@@ -845,17 +960,22 @@ export const CUSTOMER_COPY = {
         `<code>${esc(phone)}</code> — с этим номером заказов ещё не было.`,
       ),
       '',
-      opts?.ordering
+      opts?.ordering && kabinetOn()
         ? L(
-            'Birinchi buyurtmani shu yerdan bering — «Buyurtma berish» tugmasi.',
-            'Оформите первый заказ прямо здесь — кнопка «Оформить заказ».',
+            'Birinchi buyurtmani Kabinetda bering — tugmasi yozish maydoni yonida.',
+            'Оформите первый заказ в Кабинете — кнопка рядом с полем ввода.',
           )
-        : muted(
-            L(
-              'Birinchi buyurtmada operator sizni ro‘yxatga oladi — keyin shu raqam bilan bog‘lanasiz.',
-              'При первом заказе оператор внесёт вас в базу — затем подключитесь по этому номеру.',
+        : opts?.ordering
+          ? L(
+              'Birinchi buyurtmani shu yerdan bering — «Buyurtma berish» tugmasi.',
+              'Оформите первый заказ прямо здесь — кнопка «Оформить заказ».',
+            )
+          : muted(
+              L(
+                'Birinchi buyurtmada operator sizni ro‘yxatga oladi — keyin shu raqam bilan bog‘lanasiz.',
+                'При первом заказе оператор внесёт вас в базу — затем подключитесь по этому номеру.',
+              ),
             ),
-          ),
     ].join('\n'),
 
   accountTaken: () =>
@@ -867,24 +987,28 @@ export const CUSTOMER_COPY = {
         ),
       ),
       L(
-        'Raqamni almashtirish uchun «Aloqa» dagi telefonga qo‘ng‘iroq qiling.',
-        'Чтобы сменить номер, позвоните по телефону из «Контакты».',
+        `Raqamni almashtirish uchun ${kabinetOn() ? '/aloqa' : '«Aloqa»'} dagi telefonga qo‘ng‘iroq qiling.`,
+        `Чтобы сменить номер, позвоните по телефону из ${kabinetOn() ? '/aloqa' : '«Контакты»'}.`,
       ),
     ].join('\n'),
 
   cancelled: () =>
     [
       head(L('Bekor qilindi', 'Отменено')),
-      muted(L('Menyudan davom eting.', 'Продолжайте из меню.')),
+      kabinetOn()
+        ? menuHintLine()
+        : muted(L('Menyudan davom eting.', 'Продолжайте из меню.')),
     ].join('\n'),
 
   unknown: () =>
     [
       head(L('Buni tushuna olmadim', 'Не удалось понять сообщение')),
-      L(
-        'Kerakli bo‘limni pastdagi menyudan tanlang.',
-        'Выберите нужный раздел в меню ниже.',
-      ),
+      kabinetOn()
+        ? menuHintLine()
+        : L(
+            'Kerakli bo‘limni pastdagi menyudan tanlang.',
+            'Выберите нужный раздел в меню ниже.',
+          ),
     ].join('\n'),
 
   // ─── AI javobi (`customer-bot-ai.reply.ts`) ───
@@ -922,10 +1046,12 @@ export const CUSTOMER_COPY = {
           'На этот вопрос ответит оператор',
         ),
       ),
-      L(
-        'Pastdagi «Aloqa» orqali qo‘ng‘iroq qiling yoki menyudan tanlang.',
-        'Позвоните через «Контакты» ниже или выберите в меню.',
-      ),
+      kabinetOn()
+        ? L('Telefon va manzilimiz: /aloqa', 'Наш телефон и адрес: /aloqa')
+        : L(
+            'Pastdagi «Aloqa» orqali qo‘ng‘iroq qiling yoki menyudan tanlang.',
+            'Позвоните через «Контакты» ниже или выберите в меню.',
+          ),
     ].join('\n'),
   /**
    * AI yoqilgan, lekin javob bo'lmadi (model band, javob tekshiruvdan
@@ -954,10 +1080,15 @@ export const CUSTOMER_COPY = {
       head(
         L('Xabaringiz operatorga yetkazildi', 'Сообщение передано оператору'),
       ),
-      L(
-        'Tez orada shu yerda javob beramiz. Buyurtma bermoqchi bo‘lsangiz — menyudagi «Buyurtma berish».',
-        'Скоро ответим здесь. Если хотите оформить заказ — «Оформить заказ» в меню.',
-      ),
+      kabinetOn()
+        ? [
+            L('Tez orada shu yerda javob beramiz.', 'Скоро ответим здесь.'),
+            menuHintLine(),
+          ].join('\n')
+        : L(
+            'Tez orada shu yerda javob beramiz. Buyurtma bermoqchi bo‘lsangiz — menyudagi «Buyurtma berish».',
+            'Скоро ответим здесь. Если хотите оформить заказ — «Оформить заказ» в меню.',
+          ),
     ].join('\n'),
   /**
    * Ovozli xabar qanday eshitilgani — javobdan OLDIN. Undagi o'lcham narx
@@ -1018,11 +1149,28 @@ export const CUSTOMER_COPY = {
   aiUnavailable: () =>
     [
       head(L('Hozir javob bera olmadim', 'Сейчас не получилось ответить')),
-      L(
-        'Birozdan keyin qayta yozing yoki kerakli bo‘limni menyudan tanlang. Shoshilinch bo‘lsa — «Aloqa».',
-        'Напишите чуть позже или выберите раздел в меню. Если срочно — «Контакты».',
-      ),
+      kabinetOn()
+        ? L(
+            'Birozdan keyin qayta yozing. Shoshilinch bo‘lsa — /aloqa',
+            'Напишите чуть позже. Если срочно — /aloqa',
+          )
+        : L(
+            'Birozdan keyin qayta yozing yoki kerakli bo‘limni menyudan tanlang. Shoshilinch bo‘lsa — «Aloqa».',
+            'Напишите чуть позже или выберите раздел в меню. Если срочно — «Контакты».',
+          ),
     ].join('\n'),
+  /** Qarz xabaridagi yo'l: Kabinet bo'lsa — tugmasi shu xabar ostida. */
+  debtWhere: () =>
+    kabinetOn()
+      ? L(
+          'Qarz holati va to‘lov Kabinetda.',
+          'Состояние долга и оплата — в Кабинете.',
+        )
+      : L(
+          `Qarz holati va to‘lov — «${cbtn('ACCOUNT')}» bo‘limida.`,
+          `Состояние долга и оплата — в разделе «${cbtn('ACCOUNT')}».`,
+        ),
+  pricesCalcBtn: () => L('Narxlar va hisoblash', 'Цены и расчёт'),
   aiMyAccountBtn: () => `💳 ${L('Hisobim', 'Мой счёт')}`,
 
   // ─── Til ───

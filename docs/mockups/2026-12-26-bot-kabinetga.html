@@ -1,0 +1,43 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><title>Bot va Kabinet</title><style>
+*{box-sizing:border-box;margin:0}body{font:15.5px/1.36 -apple-system,"SF Pro Text",Inter,system-ui,sans-serif;background:#e9eeef;color:#0b1a1d;-webkit-font-smoothing:antialiased}
+main{display:flex;gap:36px;padding:36px;width:max-content;align-items:flex-start}
+.w{width:376px}.w h2{font-size:19px;font-weight:700;margin-bottom:14px}
+.tel{height:800px;border-radius:30px;overflow:hidden;border:1px solid #aebcbf;display:flex;flex-direction:column;background:#bfd7a6}
+.top{height:60px;background:#fff;display:flex;align-items:center;gap:11px;padding:0 14px;flex:none}
+.top svg{width:22px;height:22px;stroke:#2489d8;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.av{width:40px;height:40px;border-radius:50%;background:#002a30;display:grid;place-items:center;flex:none}.av svg{width:17px;height:23px;fill:#14d34b;stroke:none}
+.top b{font-size:16.5px;font-weight:600;display:block;line-height:1.2}.top small{font-size:13px;color:#667a7f}
+.chat{flex:1;padding:12px 10px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;background:linear-gradient(160deg,#cfe0ab,#a9cda0 60%,#93c1a0)}
+.d{align-self:center;background:rgb(60 95 55/.42);color:#fff;font-size:13px;font-weight:600;border-radius:99px;padding:3px 11px}
+.b{background:#fff;border-radius:16px;padding:9px 12px 7px;width:340px}.b.me{align-self:flex-end;background:#e4fccb;width:auto;max-width:290px}
+.b p+p{margin-top:9px}.t{display:block;text-align:right;font-size:12px;color:#7d8c8f;margin-top:2px}.me .t{color:#4f9a45}
+.k{width:340px;display:grid;gap:4px;margin-top:-3px}.k span{height:44px;border-radius:11px;background:rgb(70 105 70/.62);color:#fff;font-weight:600;font-size:15.5px;display:flex;align-items:center;justify-content:center;position:relative}
+.k .g{background:#2f9e44}.k svg{position:absolute;right:8px;top:7px;width:11px;height:11px;stroke:#fff;fill:none;stroke-width:2;opacity:.85}
+.g2 b{font-weight:600}.gr{margin-top:9px}.gr i{display:block}
+.q{border-left:3px solid #2f9e44;background:#eaf6ec;border-radius:6px;padding:7px 10px;margin:9px 0 3px}.q div+div{margin-top:3px}
+.in{background:#fff;height:58px;display:flex;align-items:center;gap:9px;padding:0 10px;flex:none}.in .m{background:#2a95e5;color:#fff;font-weight:600;font-size:15px;border-radius:99px;height:36px;padding:0 14px;display:flex;align-items:center;gap:7px}
+.in .m svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round}.in .f{flex:1;height:38px;border:1px solid #d3dcde;border-radius:99px;display:flex;align-items:center;padding:0 14px;color:#75878b;font-size:15.5px}
+.n{margin-top:14px;font-size:15px;line-height:1.45;color:#23393e}.n b{font-weight:600}.n p+p{margin-top:6px}
+</style></head><body><main id="m"></main><script>
+const win='<svg viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" rx="2.4"/><path d="M1 4h10"/></svg>';
+const top_=`<div class="top"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><div class="av"><svg viewBox="0 0 24 32"><path d="M12 1C8 8 2 14 2 21a10 10 0 0 0 20 0C22 14 16 8 12 1Z"/></svg></div><div><b>Chisto Cleaning</b><small>bot</small></div></div>`;
+const inp=`<div class="in"><div class="m"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Kabinet</div><div class="f">Savolingizni yozing…</div></div>`;
+const tel=(h,body,note)=>`<div class="w"><h2>${h}</h2><div class="tel">${top_}<div class="chat"><span class="d">Bugun</span>${body}</div>${inp}</div><div class="n">${note}</div></div>`;
+const row=(a,b)=>`<div>${a}: <b>${b}\u00a0so‘m</b></div>`;
+m.innerHTML=
+tel('1. Salom',`<div class="b me">/start<span class="t">17:53</span></div>
+<div class="b"><p><b>Assalomu alaykum!</b></p><p>Chisto Cleaning gilam, ko‘rpa, parda, divan va boshqa buyumlarni yuvadi.</p><p>Savolingizni shu yerga yozing yoki buyurtmani o‘zingiz rasmiylashtiring.</p><span class="t">17:53</span></div>
+<div class="k"><span class="g">Buyurtma berish${win}</span><span>Narxlar${win}</span></div>`,
+`<p><b>Buyurtma berish:</b> Kabinetda buyurtma formasi ochiladi.</p><p><b>Narxlar:</b> Kabinetda hamma xizmat narxi ochiladi.</p>`)+
+tel('2. Narx javobi',`<div class="b me">Sizlarda qanday xizmatlar mavjud, narxlar qanaqa?<span class="t">17:55</span></div>
+<div class="b g2"><p><b>Narxlarimiz</b></p>
+<div class="gr"><i>1 m² uchun</i>${row('Gilam','12 000 – 40 000')}</div>
+<div class="gr"><i>1 kg uchun</i>${row('Parda','15 000 – 20 000')}</div>
+<div class="gr"><i>1 donasi</i>${row('Ko‘rpa','40 000 – 130 000')}${row('Ko‘rpacha','30 000 – 40 000')}${row('Adyol','35 000 – 90 000')}${row('To‘shak','60 000 – 80 000')}${row('Yostiq','20 000 – 40 000')}${row('Matras','100 000 – 200 000')}${row('Divan','250 000 – 350 000')}${row('Kreslo','100 000')}${row('Avto chexol','50 000 – 300 000')}${row('Yumshoq o‘yinchoq','20 000 – 50 000')}</div>
+<p style="margin-top:9px">Narx buyumning turi va o‘lchamiga bog‘liq. Nimani yuvdirmoqchisiz?</p><span class="t">17:55</span></div>
+<div class="k"><span>Narxlar va hisoblash${win}</span></div>`,
+`<p><b>Narxlar va hisoblash:</b> Kabinetda kalkulyator ochiladi, mijoz o‘zi summani hisoblaydi.</p><p>Mijoz chatda «gilam» deb yozsa, AI turlarining narxini aytadi.</p>`)+
+tel('3. Buyurtmangiz tayyor',`<div class="b"><p>🧺 <b>Chisto Cleaning</b></p><p>✅ <b>№ 25 buyurtmangiz tayyor</b></p><div class="q"><div>Buyumlar soni: <b>3 ta</b></div><div>Yetkazish vaqti: <b>28-dekabr, <span style="white-space:nowrap">10:00–12:00</span></b></div><div>To‘lanadi: <b>268 000 so‘m</b></div></div><span class="t">16:20</span></div>
+<div class="k"><span class="g">Buyurtmani ko‘rish${win}</span></div>`,
+`<p><b>Buyurtmani ko‘rish:</b> Kabinetda shu buyurtma ochiladi: buyumlar, narxi va holati.</p><p>Xabarning matni hozirgidek qoladi, faqat tugma qo‘shiladi.</p>`);
+</script></body></html>

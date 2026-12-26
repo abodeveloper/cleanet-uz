@@ -42,6 +42,7 @@ import {
   type CustomerBotAiFacts,
   perksForAi,
 } from '../customer-bot-ai/customer-bot-ai-rules';
+import { priceAnswerText } from '../customer-bot-ai/price-list';
 import { customerPerks } from '../bonus/customer-perks';
 import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
 import { CustomerBotRequestService } from './customer-bot-request.service';
@@ -52,14 +53,16 @@ import { customerAppUrl } from '../companies/company-telegram.util';
 import { overdueDays } from '../customer-app/customer-app-view';
 import { businessDateLabel } from '../../common/utils/business-time.util';
 import type { SocialKind } from '../../common/settings/contact-links';
-import { esc } from './telegram-copy';
+import { esc, typeset } from './telegram-copy';
 import { CUSTOMER_COPY, cbtn, hoursText } from './telegram-customer-copy';
 import {
   companyContactOf,
   offersOnSite,
   offersWorkshop,
   orderRemaining,
+  toAiService,
 } from './telegram-customer-format';
+import { kabinetButton, kabinetUrl, type KabinetPlace } from './kabinet-links';
 import type { LlmTurn } from '../ai-assistant/llm/llm.types';
 import {
   PAYABLE_STATUSES,
@@ -98,6 +101,9 @@ export const AI_CALLBACKS = [
 const MEASURE_NOTE_RE = /o['‘’`ʻ]?lchan|ўлчан|замер|измер/i;
 /** Javob operatorni allaqachon tilga olgan — izoh qatori ortiqcha. */
 const OPERATOR_MENTION_RE = /operator|оператор|«aloqa»|«контакт|«алоқа»/i;
+
+/** Telegram xabari 4096 belgigacha — taxmin va izohga ham joy qolsin. */
+const PRICE_LIST_MAX = 3600;
 
 export type AiCallback = (typeof AI_CALLBACKS)[number];
 
@@ -385,6 +391,7 @@ export class CustomerBotAiReplyService {
           question,
           readAt,
           payRows,
+          input.companyId,
         ),
       );
     } catch (err) {
@@ -708,9 +715,16 @@ export class CustomerBotAiReplyService {
         'fulfillmentScope',
         'description',
         'addons',
+        'itemName',
+        'itemKind',
+        'variantName',
+        'sizeName',
+        'typeName',
+        'translations',
       ],
       order: { name: 'ASC' },
-      take: 40,
+      // 40 edi: 42 xizmatli korxonada oxirgi ikkitasini AI bilmasdi (2026-12-26).
+      take: 120,
     });
     const [ordering, canPayOnline, rating, portfolioCount] = await Promise.all([
       this.flow.orderingFor(companyId, chatId),
@@ -961,8 +975,18 @@ export class CustomerBotAiReplyService {
     question: string,
     readAt: Date,
     payRows: TelegramInlineButton[][] = [],
+    companyId?: string,
   ): AiBotReply {
-    const parts = [esc(reply.answer)];
+    const parts = [
+      reply.prices
+        ? typeset(
+            priceAnswerText(reply.prices, reply.lang, {
+              html: true,
+              fits: (t) => t.length <= PRICE_LIST_MAX,
+            }),
+          )
+        : esc(reply.answer),
+    ];
     if (reply.estimate) {
       parts.push(
         '',
@@ -982,7 +1006,7 @@ export class CustomerBotAiReplyService {
       parts.push('', inScript(CUSTOMER_COPY.aiOperatorHint(), reply.lang));
     return {
       html: parts.join('\n'),
-      buttons: buttonsFor(reply, facts, linked, payRows),
+      buttons: buttonsFor(reply, facts, linked, payRows, companyId),
       order: linked ? reply.order : null,
       locale: facts.locale,
       intent: reply.intent,
@@ -1032,47 +1056,6 @@ function serviceAreaKmOf(
     : null;
 }
 
-function toAiService(
-  s: Pick<
-    Service,
-    | 'id'
-    | 'name'
-    | 'pricePerUnit'
-    | 'onSitePricePerUnit'
-    | 'expressPricePerUnit'
-    | 'unitType'
-    | 'fulfillmentScope'
-    | 'description'
-  > &
-    Partial<Pick<Service, 'addons'>>,
-): CustomerAiService {
-  const onSitePrice =
-    s.onSitePricePerUnit != null && s.onSitePricePerUnit !== ''
-      ? Number(s.onSitePricePerUnit)
-      : null;
-  return {
-    id: s.id,
-    name: s.name,
-    unitType: String(s.unitType),
-    price: Number(s.pricePerUnit) || 0,
-    onSitePrice: offersOnSite(s)
-      ? (onSitePrice ?? (Number(s.pricePerUnit) || 0))
-      : null,
-    // Faqat sexda; standartga teng yoki kiritilmagan — yo'q (`catalogUnitPrice`).
-    expressPrice:
-      offersWorkshop(s) &&
-      s.expressPricePerUnit != null &&
-      s.expressPricePerUnit !== '' &&
-      Number(s.expressPricePerUnit) !== Number(s.pricePerUnit)
-        ? Number(s.expressPricePerUnit)
-        : null,
-    workshop: offersWorkshop(s),
-    onSite: offersOnSite(s),
-    description: s.description?.trim() || null,
-    addons: s.addons ?? [],
-  };
-}
-
 /**
  * Niyat → tugma. Har tugma mavjud bo'limga (`ai:*` → bot servisi); to'lov
  * «Hisobim» orqali — u yerda to'lov tugmalari `resolvePayLink` qoidasi bilan.
@@ -1084,16 +1067,24 @@ export function buttonsFor(
   linked: boolean,
   /** To'lanadigan buyurtmalar tugmalari (`payButtons`) — `pay` niyatida. */
   payRows: TelegramInlineButton[][] = [],
+  /** Kabinet bo'lsa tugmalar o'sha sahifani ochadi (`kabinet-links.ts`). */
+  companyId?: string,
 ): TelegramInlineButton[][] {
+  const app = (
+    place: KabinetPlace,
+    fallback: TelegramInlineButton,
+    text?: string,
+  ): TelegramInlineButton =>
+    (companyId ? kabinetButton(companyId, place, text) : null) ?? fallback;
   if (reply.intent === 'pay' && linked && payRows.length) {
     // Ko'pi bilan 3 ta to'g'ridan-to'g'ri; ko'p bo'lsa — qolgani «Hisobim» da.
     const rows = payRows.slice(0, 3);
     if (payRows.length > 3) {
       rows.push([
-        {
+        app('account', {
           text: CUSTOMER_COPY.aiMyAccountBtn(),
           callback_data: `${AI_CALLBACK_PREFIX}account`,
-        },
+        }),
       ]);
     }
     return rows;
@@ -1109,14 +1100,26 @@ export function buttonsFor(
     !facts.customer?.hasOpenRequest;
   // Qoralama bo'lsa tasdiqlash kartasi o'zi chiqadi — tugma ortiqcha.
   if (wantsOrder && facts.orderingEnabled && !reply.order) {
-    row.push({ ...btn(cbtn('ORDER'), 'order'), style: 'success' });
+    row.push(
+      app('order', { ...btn(cbtn('ORDER'), 'order'), style: 'success' }),
+    );
   }
-  if (reply.intent === 'prices') row.push(btn(cbtn('PRICES'), 'prices'));
-  if (reply.intent === 'pay' && linked) {
-    row.push(btn(CUSTOMER_COPY.aiMyAccountBtn(), 'account'));
+  if (reply.intent === 'prices')
+    row.push(
+      app(
+        'prices',
+        btn(cbtn('PRICES'), 'prices'),
+        CUSTOMER_COPY.pricesCalcBtn(),
+      ),
+    );
+  // Raqami ulanmagan odam: Kabinetning o'zi kirishni so'raydi, botda esa
+  // pastki «Raqamni ulashish» endi yo'q — tugmasiz «ulashing» quruq gap edi.
+  const canOpen = linked || !!(companyId && kabinetUrl(companyId));
+  if (reply.intent === 'pay' && canOpen) {
+    row.push(app('account', btn(CUSTOMER_COPY.aiMyAccountBtn(), 'account')));
   }
-  if (reply.intent === 'orders' && linked)
-    row.push(btn(cbtn('MY_ORDERS'), 'orders'));
+  if (reply.intent === 'orders' && canOpen)
+    row.push(app('orders', btn(cbtn('MY_ORDERS'), 'orders')));
   if (
     reply.intent === 'contact' ||
     reply.intent === 'operator' ||

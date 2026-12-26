@@ -15,43 +15,49 @@ const svc = (over: Partial<CatalogService>): CatalogService => ({
   ...over,
 });
 
+const plain = (t: string) => t.replace(/\u00a0/g, ' ');
+
 describe('formatServiceCatalog', () => {
   it('bitta bajarish turida bo‘limlarga ajratmaydi', () => {
-    const text = formatServiceCatalog('Pok', [svc({})]);
-    expect(text).toContain('12 000 so‘m/m²');
-    expect(text).not.toContain('Sexda yuvish');
+    const text = plain(formatServiceCatalog('Pok', [svc({})]));
+    expect(text).toContain('<b>Gilam</b>, 1 m² uchun: 12 000 so‘m');
+    expect(text).not.toContain('OLIB KETIB');
   });
 
   it('ikkala turda joyida yuvish O‘Z narxi bilan chiqadi', () => {
-    const text = formatServiceCatalog('Pok', [
-      svc({
-        fulfillmentScope: ServiceFulfillmentScope.BOTH,
-        onSitePricePerUnit: '15000',
-      }),
-      svc({
-        name: 'Divan',
-        unitType: ServiceUnitType.PIECE,
-        pricePerUnit: '80000',
-        fulfillmentScope: ServiceFulfillmentScope.ON_SITE,
-      }),
-    ]);
-    const [workshop, onSite] = text.split('Joyida yuvish');
-    expect(workshop).toContain('12 000 so‘m/m²');
+    const text = plain(
+      formatServiceCatalog('Pok', [
+        svc({
+          fulfillmentScope: ServiceFulfillmentScope.BOTH,
+          onSitePricePerUnit: '15000',
+        }),
+        svc({
+          name: 'Divan',
+          unitType: ServiceUnitType.PIECE,
+          pricePerUnit: '80000',
+          fulfillmentScope: ServiceFulfillmentScope.ON_SITE,
+        }),
+      ]),
+    );
+    const [workshop, onSite] = text.split('JOYIDA YUVISH');
+    expect(workshop).toContain('1 m² uchun: 12 000 so‘m');
     expect(workshop).not.toContain('Divan');
-    expect(onSite).toContain('15 000 so‘m/m²');
-    expect(onSite).toContain('80 000 so‘m/dona');
+    expect(onSite).toContain('1 m² uchun: 15 000 so‘m');
+    expect(onSite).toContain('<b>Divan</b>, donasi: 80 000 so‘m');
   });
 
   it('sexda tezkor narxi yonida; joyida bo‘limida tezkor yo‘q', () => {
-    const text = formatServiceCatalog('Pok', [
-      svc({
-        fulfillmentScope: ServiceFulfillmentScope.BOTH,
-        onSitePricePerUnit: '15000',
-        expressPricePerUnit: '18000',
-      }),
-    ]);
-    const [workshop, onSite] = text.split('Joyida yuvish');
-    expect(workshop).toContain('12 000 so‘m/m²</b>, tezkor: <b>18 000 so‘m/m²');
+    const text = plain(
+      formatServiceCatalog('Pok', [
+        svc({
+          fulfillmentScope: ServiceFulfillmentScope.BOTH,
+          onSitePricePerUnit: '15000',
+          expressPricePerUnit: '18000',
+        }),
+      ]),
+    );
+    const [workshop, onSite] = text.split('JOYIDA YUVISH');
+    expect(workshop).toContain('12 000 so‘m, tezkor 18 000 so‘m');
     expect(onSite).not.toContain('tezkor');
   });
 

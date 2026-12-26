@@ -56,7 +56,6 @@ import {
 } from '../telegram-bot/telegram-copy';
 import {
   CUSTOMER_COPY,
-  cbtn,
   ratingKeyboard,
 } from '../telegram-bot/telegram-customer-copy';
 import { getBotLocale, L, withBotLocale } from '../telegram-bot/telegram-locale';
@@ -1729,12 +1728,12 @@ export class NotificationRouterService {
                     uz: withBotLocale(
                       'uz',
                       () =>
-                        `${debtDueAt ? 'Qarzni muddatigacha to‘lashingizni so‘raymiz.' : 'Qarzni to‘lash vaqtini xodimimiz siz bilan kelishadi.'} Qarz holati — «${cbtn('ACCOUNT')}» bo‘limida.`,
+                        `${debtDueAt ? 'Qarzni muddatigacha to‘lashingizni so‘raymiz.' : 'Qarzni to‘lash vaqtini xodimimiz siz bilan kelishadi.'} ${CUSTOMER_COPY.debtWhere()}`,
                     ),
                     ru: withBotLocale(
                       'ru',
                       () =>
-                        `${debtDueAt ? 'Просим оплатить долг до срока.' : 'Время оплаты долга согласует наш сотрудник.'} Состояние долга — в разделе «${cbtn('ACCOUNT')}».`,
+                        `${debtDueAt ? 'Просим оплатить долг до срока.' : 'Время оплаты долга согласует наш сотрудник.'} ${CUSTOMER_COPY.debtWhere()}`,
                     ),
                   }
                 : {

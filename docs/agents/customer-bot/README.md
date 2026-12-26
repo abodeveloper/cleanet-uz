@@ -12,6 +12,7 @@ decisions in this area go into the matching file below; the cross-area rationale
 | File | Read when |
 |---|---|
 | [runtime-and-copy](runtime-and-copy.md) | Bot text, buttons, order-flow panel, language, webhook, healer, saving bot settings |
+| [price-list](price-list.md) | How prices are named: the server-made list, order, types, channel limits |
 | [profile-content](profile-content.md) | `/start` greeting, portfolio «Ishlarimiz», contact links, workshop map point, bot avatar |
 | [rating-quality](rating-quality.md) | Rating, «Baho va shikoyatlar», complaints, the quality call, «Kimning ishiga» |
 | [payments-balance](payments-balance.md) | Customer-facing balance / discount, pay buttons, Click link state |

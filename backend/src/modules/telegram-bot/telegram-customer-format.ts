@@ -11,23 +11,18 @@ import {
   type SocialKind,
   type SocialLink,
 } from '../../common/settings/contact-links';
-import {
-  OrderFulfillmentMode,
-  OrderType,
-  ServiceFulfillmentScope,
-} from '../../common/enums';
+import { ServiceFulfillmentScope } from '../../common/enums';
+import type { ServiceAddon } from '../../common/utils/service-addons.util';
+import type { CustomerAiService } from '../customer-bot-ai/customer-bot-ai-rules';
+import { priceListText } from '../customer-bot-ai/price-list';
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
 import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import type { Company } from '../../entities/company.entity';
-import { catalogUnitPrice } from '../../common/utils/order-pricing.util';
-import { card, esc, fact, head, muted } from './telegram-copy';
+import { card, esc, fact, head, muted, typeset } from './telegram-copy';
 import { hoursText } from './telegram-customer-copy';
 import { L, getBotLocale } from './telegram-locale';
-import {
-  localizedService,
-  type ServiceTranslations,
-} from '../../common/settings/service-catalog';
-import { formatSom, formatUnitRate } from './telegram-order-format';
+import type { ServiceTranslations } from '../../common/settings/service-catalog';
+import { formatSom } from './telegram-order-format';
 
 export type CatalogService = {
   name: string;
@@ -38,7 +33,10 @@ export type CatalogService = {
   unitType: string;
   fulfillmentScope: ServiceFulfillmentScope;
   itemName?: string | null;
+  itemKind?: string | null;
   variantName?: string | null;
+  sizeName?: string | null;
+  typeName?: string | null;
   translations?: ServiceTranslations | null;
 };
 
@@ -54,50 +52,58 @@ export function offersOnSite(
   return s.fulfillmentScope !== ServiceFulfillmentScope.WORKSHOP;
 }
 
-/** Mijozga buyum nomi, uning tilida (`localizedService`). */
-function catalogName(s: CatalogService): string {
-  return localizedService(s, getBotLocale()).itemName;
-}
-
-function priceLine(s: CatalogService, mode: OrderFulfillmentMode): string {
-  const price = catalogUnitPrice(s, mode);
-  if (!Number.isFinite(price) || price <= 0) {
-    return `${esc(catalogName(s))} — ${esc(L('narxi kelishiladi', 'цена по договорённости'))}`;
-  }
-  // Sexda tezkor narxi alohida bo'lsa — yonida (joyida yuvishda tur yo'q).
-  const express =
-    mode === OrderFulfillmentMode.WORKSHOP
-      ? catalogUnitPrice(s, {
-          fulfillmentMode: mode,
-          orderType: OrderType.EXPRESS,
-        })
-      : price;
-  const tail =
-    express !== price && express > 0
-      ? `, ${esc(L('tezkor', 'срочно'))}: <b>${esc(formatUnitRate(express, s.unitType))}</b>`
-      : '';
-  return `${esc(catalogName(s))} — <b>${esc(formatUnitRate(price, s.unitType))}</b>${tail}`;
+/** Katalog qatori → AI ma'lumoti va narxlar ro'yxati (bitta shakl). */
+export function toAiService(
+  s: CatalogService & {
+    id?: string;
+    description?: string | null;
+    addons?: ServiceAddon[] | null;
+  },
+): CustomerAiService {
+  const onSitePrice =
+    s.onSitePricePerUnit != null && s.onSitePricePerUnit !== ''
+      ? Number(s.onSitePricePerUnit)
+      : null;
+  return {
+    id: s.id ?? '',
+    name: s.name,
+    unitType: String(s.unitType),
+    price: Number(s.pricePerUnit) || 0,
+    onSitePrice: offersOnSite(s)
+      ? (onSitePrice ?? (Number(s.pricePerUnit) || 0))
+      : null,
+    // Faqat sexda; standartga teng yoki kiritilmagan — yo'q (`catalogUnitPrice`).
+    expressPrice:
+      offersWorkshop(s) &&
+      s.expressPricePerUnit != null &&
+      s.expressPricePerUnit !== '' &&
+      Number(s.expressPricePerUnit) !== Number(s.pricePerUnit)
+        ? Number(s.expressPricePerUnit)
+        : null,
+    workshop: offersWorkshop(s),
+    onSite: offersOnSite(s),
+    description: s.description?.trim() || null,
+    addons: s.addons ?? [],
+    itemName: s.itemName,
+    itemKind: s.itemKind,
+    variantName: s.variantName,
+    sizeName: s.sizeName,
+    typeName: s.typeName,
+    translations: s.translations,
+  };
 }
 
 /**
- * Xizmatlar va narxlar. Korxonada ikkala bajarish turi bo'lsa narxlar
- * ikki bo'limga ajraladi — joyida yuvishning narxi boshqacha bo'lishi
- * mumkin (`catalogUnitPrice`), bitta ro'yxatda esa qaysi narx qaysi
- * xizmatniki ekani noaniq bo'lardi. Har bo'lim — alohida karta.
+ * Xizmatlar va narxlar — AI javobidagi ro'yxat bilan BITTA manba
+ * (`price-list.ts`): buyum, ostida turlari aniq narxi bilan.
  */
 export function formatServiceCatalog(
   companyName: string,
   services: CatalogService[],
 ): string {
-  const sorted = [...services].sort((a, b) => a.name.localeCompare(b.name));
-  const workshop = sorted.filter(offersWorkshop);
-  const onSite = sorted.filter(offersOnSite);
-
-  const lines: string[] = [head(L('Narxlar', 'Цены')), muted(companyName)];
-
-  if (sorted.length === 0) {
+  const lines: string[] = [head(L('Narxlar', 'Цены')), muted(companyName), ''];
+  if (services.length === 0) {
     lines.push(
-      '',
       L(
         'Narxlar hali kiritilmagan. Aniq narxni telefon orqali so‘rang.',
         'Цены ещё не внесены. Уточните по телефону.',
@@ -105,25 +111,15 @@ export function formatServiceCatalog(
     );
     return lines.join('\n');
   }
-
-  const split = workshop.length > 0 && onSite.length > 0;
-  if (!split) {
-    const mode =
-      workshop.length > 0
-        ? OrderFulfillmentMode.WORKSHOP
-        : OrderFulfillmentMode.ON_SITE;
-    lines.push('', card(sorted.map((s) => priceLine(s, mode))));
-  } else {
-    lines.push(
-      '',
-      `<b>${esc(L('Olib ketib yuvish', 'Стирка в цехе'))}</b>: ${esc(L('olib ketamiz, yuvib qaytaramiz', 'заберём и вернём чистым'))}`,
-      card(workshop.map((s) => priceLine(s, OrderFulfillmentMode.WORKSHOP))),
-      `<b>${esc(L('Joyida yuvish', 'Стирка на месте'))}</b>: ${esc(L('yuvuvchi manzilingizga keladi', 'мойщик приедет к вам'))}`,
-      card(onSite.map((s) => priceLine(s, OrderFulfillmentMode.ON_SITE))),
-    );
-  }
-
   lines.push(
+    typeset(
+      priceListText(
+        services.map((s) => toAiService(s)),
+        getBotLocale(),
+        { html: true, fits: (t) => t.length <= 3600 },
+      ),
+    ),
+    '',
     muted(
       L(
         'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.',
