@@ -90,10 +90,12 @@ settings. Terms follow [glossary](../glossary.md). Rationale: [ADR 0007](../../d
 ## The bot opens the Kabinet (owner, 2026-12-26, `kabinet-links.ts`)
 - Owner: «botda mini app ga yo'naltiradigan qilish kerak». Rule: the CHAT is for talking (AI, operator, notifications,
   rating, number and location), the KABINET is for doing (order, prices, orders, debt, bonus).
-- `kabinetOn()` = `FRONTEND_URL` is HTTPS. Then: no bottom menu (`customerKeyboard` / `prospectKeyboard` return
+- `kabinetOn()` = `FRONTEND_URL` is HTTPS AND the company has the `kabinet` feature — it comes with the bot in every plan ([platform](../platform.md)) (`TelegramBotRuntime.kabinet`, set by the
+  webhook; outside the bot — `TelegramChannel`, announcements, the menu button — the caller asks `CompanyFeaturesService`).
+  First version forgot the plan: a customer would get buttons to a Kabinet the server refuses to open. Then: no bottom menu (`customerKeyboard` / `prospectKeyboard` return
   `remove_keyboard`), short `/start` (`welcomeKabinet`, item names from the catalog) with two `web_app` buttons, AI answer
   buttons open Kabinet screens (`buttonsFor` with `companyId`), an old bottom button answers `menuMoved` once.
-- NOT HTTPS (local) → the old menu and the step-by-step order in the chat stay as the fallback: never delete them.
+- NOT HTTPS (local) or not in the plan → the old menu and the step-by-step order in the chat stay as the fallback: never delete them.
 - Buttons are INLINE: a `web_app` button in the bottom keyboard gives no signed `initData`, and the Kabinet knows the customer
   only by it.
 - A customer notification gets its Kabinet button in ONE place — the channel (`withKabinetButton`): order → that order,

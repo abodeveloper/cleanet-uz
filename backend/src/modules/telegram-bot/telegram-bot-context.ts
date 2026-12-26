@@ -10,6 +10,8 @@ export type TelegramBotRuntime = {
   botUsername: string | null;
   /** platform = faqat xodimlar; company = faqat shu korxona mijozlari */
   kind: 'platform' | 'company';
+  /** Tarifda Kabinet bor; `false` — bot eski menyu bilan (`kabinet-links.ts`). */
+  kabinet?: boolean;
 };
 
 export const telegramBotAls = new AsyncLocalStorage<TelegramBotRuntime>();

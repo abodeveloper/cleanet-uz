@@ -1,3 +1,4 @@
+import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
@@ -52,6 +53,7 @@ export class AnnouncementBroadcastService {
   constructor(
     private readonly db: DataSource,
     private readonly api: TelegramApiService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   private enabled(): boolean {
@@ -163,7 +165,9 @@ export class AnnouncementBroadcastService {
       return;
     }
     const locales = await this.localesOf(batch.map((b) => b.chat_id));
-    const appUrl = customerAppUrl(process.env.FRONTEND_URL, a.company_id);
+    const appUrl = (await this.features.has(a.company_id, 'kabinet'))
+      ? customerAppUrl(process.env.FRONTEND_URL, a.company_id)
+      : null;
     const photoPath = resolveLocalUploadPath(a.photo);
     const ann = {
       id: a.id,

@@ -43,6 +43,7 @@ import { usePlatformSettings } from '@/modules/platform-settings/hooks';
 import {
   FEATURE_GROUPS,
   FEATURE_REQUIRES,
+  includedBy,
   toggleFeatures,
   unmetFeatures,
   useCreatePlan,
@@ -530,6 +531,7 @@ function PlanSheet({
     setFeatures((cur) => toggleFeatures(cur, [f], on));
   const setGroup = (list: CompanyFeature[], on: boolean) =>
     setFeatures((cur) => toggleFeatures(cur, list, on));
+  const withBot = (f: CompanyFeature) => includedBy(features, f);
   const featureName = (f: CompanyFeature) => t(`${K}.features.${f}`);
   const needsText = (f: CompanyFeature) => {
     const req = FEATURE_REQUIRES[f];
@@ -680,9 +682,11 @@ function PlanSheet({
                       <span className="min-w-0">
                         <span className="block text-sm">{t(`${K}.features.${f}`)}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {t(`${K}.hints.${f}`)}
+                          {withBot(f)
+                            ? t(`${K}.plans.comesWith`, { name: featureName(withBot(f)!) })
+                            : t(`${K}.hints.${f}`)}
                         </span>
-                        {needsText(f) && (
+                        {needsText(f) && !withBot(f) && (
                           <span
                             className={cn(
                               'block text-xs',
@@ -697,6 +701,7 @@ function PlanSheet({
                       </span>
                       <Switch
                         checked={has(f)}
+                        disabled={withBot(f) !== null}
                         onCheckedChange={(v) => setFeature(f, v)}
                         aria-label={t(`${K}.features.${f}`)}
                       />

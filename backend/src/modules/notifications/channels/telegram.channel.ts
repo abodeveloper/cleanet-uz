@@ -12,6 +12,7 @@ import {
   OutboundMessage,
 } from './notification-channel.interface';
 import { withBotLocale } from '../../telegram-bot/telegram-locale';
+import { CompanyFeaturesService } from '../../../common/services/company-features.service';
 import { withKabinetButton } from './customer-kabinet-button';
 
 /**
@@ -33,6 +34,7 @@ export class TelegramChannel implements ExternalChannel {
     @InjectRepository(TelegramChatPref)
     private readonly prefRepo: Repository<TelegramChatPref>,
     private readonly feed: CustomerFeedService,
+    private readonly features: CompanyFeaturesService,
   ) {}
 
   /**
@@ -50,11 +52,15 @@ export class TelegramChannel implements ExternalChannel {
     const ru = pref?.locale === 'ru';
     const feed = message.meta?.feed;
     const own = ru && markupRu ? markupRu : message.meta?.replyMarkup;
+    // Tarifda Kabinet yo'q — tugma ochilmaydigan sahifaga olib borardi.
+    const kabinet =
+      !!message.companyId &&
+      (await this.features.has(message.companyId, 'kabinet'));
     const replyMarkup = withBotLocale(ru ? 'ru' : 'uz', () =>
       withKabinetButton(
         own,
         message.companyId,
-        !message.meta?.family && isFeedDraft(feed) ? feed : null,
+        kabinet && !message.meta?.family && isFeedDraft(feed) ? feed : null,
       ),
     );
     return {

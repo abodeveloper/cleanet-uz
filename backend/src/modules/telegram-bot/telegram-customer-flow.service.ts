@@ -310,6 +310,11 @@ export class TelegramCustomerFlowService {
     return !(await this.requests.isChatBlocked(companyId, chatId));
   }
 
+  /** Tarifda Kabinet bor (server ham shu bilan ochadi — `assertServing`). */
+  hasKabinet(companyId: string): Promise<boolean> {
+    return this.features.has(companyId, 'kabinet');
+  }
+
   /**
    * Mijoz botida AI javob beradimi: korxona sozlamasi VA super admin
    * o'chirgichi. Faqat shunda mijozga «oddiy yozing» deyiladi — o'chiq
