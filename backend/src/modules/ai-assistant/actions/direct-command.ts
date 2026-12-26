@@ -35,6 +35,7 @@ import {
   createOrderAt,
   isCancelOrderCommand,
   isCreateOrderCommand,
+  looksLikeNewOrder,
   nameAnswerOf,
   nameTokens,
 } from './order-action-rules';
@@ -49,6 +50,7 @@ export type DirectCommandKind = 'money' | 'create_order' | 'cancel_order';
 
 /** Yetishmagan bitta narsa — karta o'rniga savol; javobi keyingi xabarda. */
 export const ASK_IDS = [
+  'create_confirm',
   'create_customer',
   'create_not_found',
   'create_many',
@@ -77,6 +79,13 @@ const ASK_TEXT: Record<AskId, Record<AskLang, string>> = {
     cyrl: 'Хўп, тўхтатдим. Тасдиқланмаган карта ҳеч нарса ёзмайди.',
     ru: 'Хорошо, остановился. Неподтверждённая карточка ничего не записывает.',
     en: 'OK, stopped. A card you did not confirm records nothing.',
+  },
+  // Birinchi gap o'zgarsa `CONFIRM_HEADS` ham o'zi ergashadi.
+  create_confirm: {
+    uz: 'Yangi buyurtma ochaymi? «Ha» desangiz, aytganlaringizdan karta tayyorlayman.',
+    cyrl: 'Янги буюртма очайми? «Ҳа» десангиз, айтганларингиздан карта тайёрлайман.',
+    ru: 'Открыть новый заказ? Ответьте «да», и я подготовлю карточку из того, что вы сказали.',
+    en: 'Shall I open a new order? Say “yes” and I will prepare a card from what you told me.',
   },
   create_fix: {
     uz: 'Nimasini va qanday o‘zgartiramiz? Masalan: «vaqti 13:00», «manzili Chilonzor 5» yoki «raqami 90 123 45 67».',
@@ -220,7 +229,12 @@ const DETAIL_TEXT: Record<DetailKey, Record<AskLang, string>> = {
 };
 
 /** Bosiladigan tayyor javoblar — terish shart bo'lmasin. */
-const CHIP: Record<'skip' | 'today' | 'tomorrow', Record<AskLang, string>> = {
+const CHIP: Record<
+  'skip' | 'today' | 'tomorrow' | 'yes' | 'no',
+  Record<AskLang, string>
+> = {
+  yes: { uz: 'Ha, och', cyrl: 'Ҳа, оч', ru: 'Да, открой', en: 'Yes, open it' },
+  no: { uz: 'Yo‘q', cyrl: 'Йўқ', ru: 'Нет', en: 'No' },
   skip: {
     uz: 'Bilmayman, shundayligicha och',
     cyrl: 'Билмайман, шундайлигича оч',
@@ -264,6 +278,7 @@ export function askSuggestions(ask: Ask, locale: string): string[] {
   if (ask.id === 'create_many' || ask.id === 'money_debtor') {
     return ask.options ?? [];
   }
+  if (ask.id === 'create_confirm') return [CHIP.yes[lang], CHIP.no[lang]];
   if (ask.id !== 'create_details' && ask.id !== 'create_time') return [];
   // Kun tugmasi faqat VAQT so'ralganda: manzil ham kerak bo'lsa, tugma
   // uni o'tkazib yuborardi.
@@ -276,12 +291,17 @@ export function askSuggestions(ask: Ask, locale: string): string[] {
   ];
 }
 
+/** «Yangi buyurtma ochaymi?» ni MODEL ham o'z javobida so'raydi (prompt, 5-qoida). */
+const CONFIRM_HEADS = Object.values(ASK_TEXT.create_confirm).map(
+  (s) => s.split('?')[0] + '?',
+);
+
 /** Oldingi javob shu savollardan birimi (til suhbat ichida almashgan bo'lishi mumkin). */
 export function askIdOf(text: string): AskId | null {
   return (
     ASK_IDS.find((id) =>
       Object.values(ASK_TEXT[id]).some((s) => text.startsWith(s)),
-    ) ?? null
+    ) ?? (CONFIRM_HEADS.some((s) => text.includes(s)) ? 'create_confirm' : null)
   );
 }
 
@@ -423,6 +443,18 @@ function answers(ask: AskId, text: string): boolean {
   )
     return false;
   switch (ask) {
+    // Rozilik, tafsilot yoki so'rovning boshqacha qaytarilishi (ovozli suhbat
+    // modeli «ha» o'rniga butun gapni takrorlaydi).
+    case 'create_confirm':
+      return (
+        isYes(text) ||
+        looksLikeNewOrder(text) ||
+        (!isQuestionLike(text) &&
+          !isOtherWork(text) &&
+          // «Keyinroq, ertaga» — vaqt aytilgani rozilik emas.
+          !/^(?:keyin|hozir\s+emas)/.test(foldText(text)) &&
+          (isOrderCorrection(text) || /^ha(?![a-z])/.test(foldText(text))))
+      );
     case 'create_customer':
     case 'create_not_found':
     case 'create_phone':
@@ -492,6 +524,10 @@ function answers(ask: AskId, text: string): boolean {
 /** Tugallanmagan buyurtma shuncha xabar ichida davom ettiriladi. */
 const RESUME_TURNS = 10;
 
+const startsOrder = (text: string, answer: string | undefined): boolean =>
+  baseKind(text) === 'create_order' ||
+  (answer !== undefined && askIdOf(answer) === 'create_confirm');
+
 /**
  * Xodim (yoki ovozli suhbat modeli) ochilmagan buyurtma buyrug'ini boshqacha
  * qaytardi: «Akrom Komilovga, Yangiobod 31-uyga och» → «… 93-527-61-91 raqami
@@ -512,8 +548,14 @@ function resumedOrder(
       if (askIdOf(text) === 'stopped' || cardSettled(text)) break;
       continue;
     }
-    if (baseKind(text) !== 'create_order') continue;
-    if (!samePersonSaid(message, text)) break;
+    if (!startsOrder(text, history[i + 1]?.text)) continue;
+    // «Ochaymi?» — «ha, yangi buyurtma och»: kimligi hozirgina aytilgan.
+    const agreed =
+      i === history.length - 2 &&
+      askIdOf(history[i + 1].text) === 'create_confirm' &&
+      !extractUzPhone(message) &&
+      !namesSomeone(message);
+    if (!agreed && !samePersonSaid(message, text)) break;
     start = i;
   }
   if (start < 0) return null;
@@ -586,7 +628,9 @@ export function directCommandOf(
     open &&
     open !== 'cancel_reason' &&
     open !== 'stopped' &&
-    STOP.test(foldText(message))
+    (STOP.test(foldText(message)) ||
+      (open === 'create_confirm' &&
+        /^(?:yoq|нет|no|net)[\s.!]*$/.test(foldText(message))))
   ) {
     return {
       kind: 'create_order',
@@ -620,7 +664,8 @@ export function directCommandOf(
       return null;
     chain.unshift({ ask, text });
     text = history[i - 1].text;
-    const k = baseKind(text);
+    // «Yangi buyurtma ochaymi?» — «ha»: undan oldingi gap buyruq bo'ladi.
+    const k = ask === 'create_confirm' ? 'create_order' : baseKind(text);
     if (k) {
       // Buyruq avvalroq boshqacha aytilgan bo'lsa — undagi manzil ham kerak.
       const earlier =

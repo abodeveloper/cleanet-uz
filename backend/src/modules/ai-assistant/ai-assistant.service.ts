@@ -25,6 +25,12 @@ import { isRemindersAsk } from './actions/quick-asks';
 import { workReportAnswer } from './actions/work-report';
 import { withoutPhantomCard } from './actions/phantom-claim';
 import {
+  asksForOrder,
+  deniesNewOrder,
+  withoutFalseDenial,
+} from './actions/order-offer';
+import { looksLikeNewOrder } from './actions/order-action-rules';
+import {
   NO_PROGRESS,
   type AssistantAnswerStream,
   type AssistantProgress,
@@ -182,6 +188,8 @@ type AnswerContext = {
   explicit: ProposeOutcome | null;
   /** Savol chegarasi tugagan — buyruq modelsiz davom etadi. */
   noModel: boolean;
+  /** Shu xodim yangi buyurtma ocha oladi — model «ocholmayman» demasin. */
+  canOpenOrder: boolean;
 };
 
 type AnswerOutcome = {
@@ -421,8 +429,12 @@ export class AiAssistantService {
       !wantsAction &&
       (parseCustomerMove(command) !== null ||
         movedReminder(command, dialog) !== null);
+    const canOpenOrder =
+      !wantsAction && (await this.actionService.canOpenOrder(user));
+    const orderGuess =
+      canOpenOrder && !maybeMove && looksLikeNewOrder(dto.message);
     const cached =
-      history.length === 0 && !wantsAction && !maybeMove
+      history.length === 0 && !wantsAction && !maybeMove && !orderGuess
         ? this.answerCache.get(cacheKey)
         : null;
     if (cached) {
@@ -483,7 +495,13 @@ export class AiAssistantService {
       ? { proposals: [urgent], rejected: [] }
       : (wantsAction || maybeMove) && !directCommand
         ? await this.actionService.proposeExplicit(command, user, dialog)
-        : null;
+        : orderGuess
+          ? {
+              proposals: [],
+              rejected: [],
+              ask: { id: 'create_confirm' as const },
+            }
+          : null;
     if (limit && !directCommand && !explicit) throw limit as Error;
     // Bilim qidiruvi va korxona qoidalari bir-biriga bog‘liq emas — parallel.
     const [retrieval, companyRules] =
@@ -512,7 +530,7 @@ export class AiAssistantService {
     // «Mashinam buzildi» — maslahat ostida idoraga xabar kartasi: model buni
     // oldindan biladi, aks holda «o'zingiz rahbarga ayting» derdi.
     const officeCard =
-      wantsAction || urgent
+      wantsAction || urgent || orderGuess
         ? null
         : await this.actionService
             .officeCard(dto.message, user)
@@ -543,6 +561,7 @@ export class AiAssistantService {
       signal,
       explicit,
       noModel: limit !== null,
+      canOpenOrder,
     };
     if (answerStream && dto.richUi) {
       ctx.answerStream = streamWithVisual(
@@ -608,7 +627,14 @@ export class AiAssistantService {
       const visual = dto.richUi
         ? this.visualOf(ctx, rich.block, okResults)
         : null;
-      const ui = visual?.ui ?? null;
+      // Model «buyurtma ocholmayman» dedi, xodimning esa huquqi bor.
+      const falseDenial =
+        canOpenOrder &&
+        outcome.model !== 'template' &&
+        !outcome.actions?.length &&
+        deniesNewOrder(split.answer);
+      const orderAsk = falseDenial && asksForOrder(dto.message);
+      const ui = orderAsk ? null : (visual?.ui ?? null);
       const charts = dto.richUi
         ? []
         : pickServerCharts(
@@ -626,7 +652,11 @@ export class AiAssistantService {
       // Blok model yozgan JOYDA; yozmagan bo'lsa (faqat server grafigi) — matn
       // oxirida. Bloki tekshiruvdan o'tmay o'rniga server grafigi qo'yilganda
       // ham o'sha joyda: ekranda unga joy allaqachon ajratilgan.
-      const { text: rawAnswer } = placed;
+      const rawAnswer = orderAsk
+        ? askText({ id: 'create_confirm' }, locale)
+        : falseDenial
+          ? withoutFalseDenial(placed.text, locale)
+          : placed.text;
       // Karta yo'q-u «pastdagi tugmani bosing», «eslatma qo'ydim» — yolg'on.
       const answer =
         outcome.actions?.length ||
@@ -639,11 +669,13 @@ export class AiAssistantService {
               outcome.toolResults.some((r) => r.ok),
             );
       // Matn o'zgarsa blok joyi ham siljiydi — blok oxiriga tushadi.
-      const uiAt = answer === rawAnswer ? placed.uiAt : answer.length;
+      const uiAt = answer === placed.text ? placed.uiAt : answer.length;
       // Savolning tayyor javoblari («Bilmayman», «Ertaga kun davomida»).
-      const suggestions = outcome.suggestions?.length
-        ? outcome.suggestions
-        : suggestionsFor(split.suggestions.map(humanizeCodes), user.role);
+      const suggestions = orderAsk
+        ? askSuggestions({ id: 'create_confirm' }, locale)
+        : outcome.suggestions?.length
+          ? outcome.suggestions
+          : suggestionsFor(split.suggestions.map(humanizeCodes), user.role);
 
       const dataToolNames = outcome.toolResults
         .filter((r) => r.ok)
@@ -718,6 +750,8 @@ export class AiAssistantService {
       // ko'rsatib turardi.
       if (
         !wantsAction &&
+        !explicit &&
+        !falseDenial &&
         outcome.toolResults.length === 0 &&
         !outcome.planFailed &&
         history.length === 0 &&
@@ -1053,7 +1087,14 @@ QOIDALAR:
    qilinganini bir jumlada ayting va «Bajarish» tugmasini bosishni so‘rang. «Bajarildi/qildim» DEMANG.
    Amal so‘ralgan-u blok yo‘q bo‘lsa — amalni taklif qila olmaganingizni ayting (huquq yo‘q, buyurtma
    topilmadi yoki holati mos emas) va uni qaysi sahifada qilish mumkinligini ayting.
-6) Javob qisqa, tiniq va amaliy:
+${
+  ctx.canOpenOrder
+    ? `   YANGI BUYURTMA — bundan mustasno: siz uni tasdiq kartasi bilan ocha olasiz, mijoz bazada bo‘lmasa ham
+   (yangi mijoz buyurtma bilan birga qo‘shiladi). «Ocholmayman», «bunday amal yo‘q», «sahifada o‘zingiz oching»
+   DEMANG. Xodim yangi buyurtma xohlayotganga o‘xshasa — AYNAN shunday so‘rang: «Yangi buyurtma ochaymi?».
+`
+    : ''
+}6) Javob qisqa, tiniq va amaliy:
    - 1-qator: bitta xulosa jumla (**muhim raqamlar qalin**).
    - Keyin savol talab qilgancha: «-» belgili ro‘yxat yoki «1.» raqamli qadamlar (odatda qisqa — xodim ish joyida o‘qiydi).
    - Muqaddima yo‘q («Albatta», «Yaxshi savol»).

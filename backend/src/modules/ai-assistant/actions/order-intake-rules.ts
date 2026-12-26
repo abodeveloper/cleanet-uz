@@ -9,6 +9,7 @@ import {
 import { parseWindow, type SpokenWindow } from './action-when';
 import {
   isCreateOrderCommand,
+  isOrderTalk,
   nameAnswerOf,
   nameTokens,
 } from './order-action-rules';
@@ -48,7 +49,7 @@ const ITEM_COUNT = new RegExp(
   `(\\d+|bir|ikki|uch|tort|besh|olti|yetti|sakkiz|toqqiz|on)\\s*(ta|dona|шт)?\\s*(\\S+\\s+){0,2}(${GOODS})|(${GOODS})\\S*\\s*[-–—:]?\\s*\\d+\\s*(ta|dona|шт)`,
 );
 const PLACE =
-  /(?<![a-zа-я])(manzil|adres|tuman|rayon|mavze|mahalla|maxalla|kocha|kochasi|kvartal|dom|xonadon|podyezd|podezd|etaj|massiv|daha|qishloq|shahar|yonida|yonidagi|oldida|roparasi|orqasida|moljal|orientir|bozori|maktab|\d+\s*-?\s*uy|uy\s*\d+|адрес|район|улиц|ул\.|дом|квартир|кв\.|квартал|массив|мкр|подъезд|этаж|рядом|напротив)/;
+  /(?<![a-zа-я])(manzil|adres|tuman|rayon|mfy|mavze|mahalla|maxalla|kocha|kochasi|kvartal|dom|xonadon|podyezd|podezd|etaj|massiv|daha|qishloq|shahar|yonida|yonidagi|oldida|roparasi|orqasida|moljal|orientir|bozori|maktab|\d+\s*-?\s*uy|uy\s*\d+|адрес|район|улиц|ул\.|дом|квартир|кв\.|квартал|массив|мкр|подъезд|этаж|рядом|напротив)/;
 const SKIP =
   /(?<![a-zа-я])(bilma|bilmi|malum emas|nomalum|aytmadi|aytmagan|keyin (aniq|ayt|bil|yoz|toldir|soray)|sorab (kor|bil)|shunday(ligicha|icha)? (och|yarat|qoldir)|hozircha (yoq|shu)|не знаю|неизвестно|не сказал|уточн|потом|don.?t know|not sure|unknown|skip|later)/;
 
@@ -201,6 +202,7 @@ function withoutCommand(note: string | null): string | null {
         !isSkipAnswer(p) &&
         dropSize(p).trim() !== '' &&
         !isCreateOrderCommand(p) &&
+        !isOrderTalk(p) &&
         !(p.split(/\s+/).length <= 6 && matchesAny(ON_CARD, p)),
     );
   return parts.length ? parts.join(', ') : null;
@@ -238,6 +240,25 @@ export function detailsFromModel(
 const LABEL =
   /^(?:va\s+)?(?:manzili?|adresi?|manzil|izohi?ga\s+yoz|izohi?|vaqti?|адрес|address|мўлжал)\s*[:—–-]?\s*/iu;
 
+/**
+ * Gapning KIM va buyruq qismi — manzil emas: «Jasur ismli mijozning telefon
+ * raqami va Olmazor tumani», «12-uy manzili bilan kartasini ochib» (2026-12-27).
+ */
+const NOT_PLACE = [
+  /(?<!\p{L})(?:mijoz\s+)?(?:\p{Lu}[\p{L}‘'`’ʻ-]+\s+){1,3}ismli(?:\s+mijoz\p{L}*)?/gu,
+  /(?<!\p{L})(?:telefon\s+)?raqam(?:i|li)?\s+(?:va|bilan|orqali)(?!\p{L})/giu,
+  /\s+manzil(?:i|da|ida|iga)?(?:\s+(?:bilan|bo[‘'`’ʻ]?yicha))?(?=\s*$|\s+(?:mijoz|karta))/giu,
+  /(?<!\p{L})(?:mijoz\p{L}*\s+)?karta(?:si)?(?:ni)?\s+(?:och|yarat)\p{L}*/giu,
+];
+const withoutWho = (part: string): string =>
+  NOT_PLACE.reduce((t, re) => t.replace(re, ' '), part);
+
+/** «Yangi buyurtma och: Jasur, …» — ikki nuqtadan keyingisi tafsilot. */
+const afterCommand = (text: string): string =>
+  text.replace(/^([^:\n]{0,60}):\s+/, (all, head: string) =>
+    isCreateOrderCommand(head) ? `${head}\n` : all,
+  );
+
 const isOnlyName = (text: string, words: string[]): boolean =>
   !/\d/.test(text) &&
   nameTokens(text).every((t) => t.variants.some((v) => words.includes(v)));
@@ -262,12 +283,13 @@ export function ruleDetails(
   const items: string[] = [];
   const address: string[] = [];
   const note: string[] = [];
-  const parts = withoutPhones(dropSize(text))
+  const parts = withoutPhones(afterCommand(dropSize(text)))
     .split(/[,;\n]+|[.!?]+(?=\s|$)/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-  for (const part of parts) {
-    const command = isCreateOrderCommand(part);
+  for (const raw of parts) {
+    const command = isCreateOrderCommand(raw);
+    const part = command ? raw : withoutWho(raw).replace(/\s+/g, ' ').trim();
     if (!command && (isSkipAnswer(part) || !/\p{L}{2}|\d/u.test(part)))
       continue;
     const w = windowOf(part, now, !!(opts.placeAsked || opts.timeAsked));
@@ -303,7 +325,7 @@ export function ruleDetails(
     else if (opts.placeAsked && !w.window) address.push(rest);
     // Manzil vergul bilan davom etadi: «Chilonzor, 9-kvartal, 12».
     else if (address.length && /^\d+\S*$/.test(folded)) address.push(rest);
-    else note.push(rest);
+    else if (!isOrderTalk(rest)) note.push(rest);
   }
   out.items = items.length ? items.join(', ').slice(0, 300) : null;
   out.address = address.length ? address.join(', ').slice(0, 300) : null;

@@ -161,11 +161,13 @@ stored on the server.
   Two cards must not open two orders: `openedWithin` refuses the older card, and a correction written
   after the press names the opened order. The comparison runs on the database clock because
   `created_at` has no time zone.
-- The card warns when the customer already has an order waiting for pickup and when the stated name
-  differs from the one on file.
+- The card warns about an order already waiting for pickup and a stated name that differs from the file.
 - «bekor qil», «keyin ochamiz» as an answer stop the dialog (`stopped`) without calling the model. A
   question in the middle («necha pul bo'ladi?») does not lose the order: the next concrete detail
   continues it.
+- **Not recognised (owner 2026-12-27):** the model answered «menda bunday amal yo'q». Now `looksLikeNewOrder` (phone +
+  order word + an IMPERATIVE) asks «Yangi buyurtma ochaymi?» (`create_confirm`), «ha» makes the PREVIOUS message the command;
+  `order-offer.ts` replaces a false «ocholmayman» if `canOpenOrder`. Rejected: bare «yoz» as a verb, a prompt rule alone.
 
 ## Telegram staff bot (2026-12-22)
 
