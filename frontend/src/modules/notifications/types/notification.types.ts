@@ -32,7 +32,8 @@ export interface NotificationsPage {
 export type OpsStreamTopic = 'workshop' | 'logistics' | 'queues';
 
 export type NotificationStreamEvent =
-  | { kind: 'notification'; notification: AppNotification; unreadCount: number }
+  /** `watch` — kuzatuvchi nusxasi: ishni boshqa odam qiladi. */
+  | { kind: 'notification'; notification: AppNotification; unreadCount: number; watch?: boolean }
   | { kind: 'unread'; unreadCount: number }
   | { kind: 'ops'; topic: OpsStreamTopic }
   /** Shu qurilma chiqarildi (parol o'zgardi, rahbar chiqardi) — oqim uziladi. */

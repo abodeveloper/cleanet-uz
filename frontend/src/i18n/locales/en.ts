@@ -15386,11 +15386,6 @@ export const en: TranslationSchema = {
             hint: "If the call falls earlier or in the evening, it moves to this hour.",
             unit: '',
           },
-          lead_response_minutes: {
-            label: 'Unanswered inquiry',
-            hint: 'If a new inquiry stays unanswered this many minutes, the owner and manager are notified (during operator hours). 0 — off.',
-            unit: 'min',
-          },
           loss_investigation_days: {
             label: 'Missing item search',
             hint: 'Decision expected within this many days. 0 — no deadline or reminder.',
@@ -15465,6 +15460,11 @@ export const en: TranslationSchema = {
             label: 'Express stuck in stage',
             hint: 'Alert if stuck in one stage this long.',
             unit: 'min',
+          },
+          lead_response_minutes: {
+            label: "Time to answer a customer",
+            hint: "Shortly before the limit the operator is told, once it has passed the owner and manager are. Only working hours count. 0 turns it off.",
+            unit: "min",
           },
         },
       },
@@ -15975,6 +15975,10 @@ export const en: TranslationSchema = {
     minutesAgo: '{{count}} min ago',
     hoursAgo: '{{count}} h ago',
     daysAgo: '{{count}} d ago',
+    leadSound: {
+      on: "Sound on",
+      off: "Sound off",
+    },
   },
   myNotifications: {
     tab: 'My notifications',
@@ -18000,11 +18004,6 @@ export const en: TranslationSchema = {
         who: 'The inquiry owner (if none, operators; if there are none, the owner and manager)',
         when: 'The customer wrote or expected a call, but nobody replied within 1 day (and again after 3 days)',
       },
-      order_request_slow: {
-        text: 'An inquiry stayed unanswered longer than set',
-        who: 'Owner and manager',
-        when: 'When «Unanswered inquiry» is on and a new inquiry stays unanswered that many minutes during operator hours or when a «Later» time passed and nobody recorded a result',
-      },
       missed_call_request: {
         text: 'A call to the company number went unanswered — call back',
         who: 'Operators (if there are none — owner and manager)',
@@ -18615,6 +18614,16 @@ export const en: TranslationSchema = {
         who: 'The employee who earned it',
         when: 'After the period ends (after 00:05)',
       },
+      order_request_slow: {
+        text: "A customer is waiting too long",
+        who: "Owner and manager",
+        when: "When the «Time to answer a customer» has passed (working hours) or a promised call is overdue by as much. At most one message per quarter of an hour",
+      },
+      order_request_soon: {
+        text: "A few minutes left to answer a customer",
+        who: "The person assigned (otherwise the operators, without them the owner and manager)",
+        when: "5 minutes before the «Time to answer a customer» ends, if the customer is still waiting",
+      },
     },
   },
   notif: {
@@ -18777,7 +18786,6 @@ export const en: TranslationSchema = {
     quality_call_reminders: { title: 'Time for quality calls to {{count}} customers', body: 'Customers: {{count}}' },
     followup_reminders: { title: 'Time to follow up with {{count}} customers', body: 'Customers: {{count}}' },
     order_request_owed: { title: '{{count}} customers are waiting for your reply', body: 'Who: {{names}} · Longest wait: {{days}} d · Reply in Inquiries' },
-    order_request_slow: { title: '{{count}} inquiries unanswered for {{minutes}} min', body: 'Who: {{names}} · See Inquiries' },
     missed_call_request: { title: 'Missed call — call back', body: 'Customer: {{customer}} · Phone: {{phone}}' },
     missed_call_request_again: { title: 'Customer called again — call {{count}}, not answered', body: 'Customer: {{customer}} · Phone: {{phone}} · Call back' },
     missed_call_request_new: { title: 'Missed call from an unknown number', body: 'Phone: {{phone}} · Call back' },
@@ -18980,6 +18988,10 @@ export const en: TranslationSchema = {
     promise_recalculated: { title: 'Ready-by date changed — № {{n}}', body: 'Customer: {{customer}} · New deadline: {{when}}' },
 
     incentive_goal_reached: { title: 'Target hit: {{threshold}} {{unit}}', body: '{{rule}} · {{period}} · So far: +{{amount}} UZS · Credited after the period ends' },
+    order_request_slow: { title: "{{count}} customers are waiting too long", body: "Who: {{names}}" },
+    order_request_slow_one: { title: "{{customer}} is waiting too long", body: "Assigned to: {{owner}}" },
+    order_request_soon: { title: "{{customer}}: {{left}} min left to answer", body: "The customer is waiting for your answer" },
+    order_request_soon_many: { title: "{{left}} min left to answer {{count}} customers", body: "Who: {{names}}" },
   },
   assistant: {
     start: {

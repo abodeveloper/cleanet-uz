@@ -92,11 +92,7 @@ import { phoneMatchKey } from '../telephony/phone-match.util';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 import { serviceAreaCheck } from '../../common/settings/service-area';
 import { loadServiceArea } from '../../common/settings/service-area.query';
-import {
-  COMPANY_TIMINGS,
-  resolveTiming,
-  type CompanyTimingRules,
-} from '../../common/settings/timing-rules';
+import { type CompanyTimingRules } from '../../common/settings/timing-rules';
 import { customerSchedule } from '../../common/settings/customer-schedule';
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { workCalendarOf } from '../../common/settings/work-calendar';
@@ -155,7 +151,20 @@ import {
   inboxStart,
   type InboxTodo,
 } from './request-inbox';
-import { OPEN_LEADS_SQL, ownerLine, type OpenLeadRow } from './lead-overview';
+import {
+  LEAD_SIGNALS_SQL,
+  OPEN_LEADS_SQL,
+  ownerLine,
+  todoLead,
+  type OpenLeadRow,
+  type TodoLead,
+} from './lead-overview';
+import {
+  replyClockOf,
+  replyOpen,
+  replyTimes,
+  type ReplyClock,
+} from './reply-deadline';
 import { isUserOnline } from '../../common/utils/user-presence.util';
 
 /**
@@ -343,9 +352,11 @@ export class OrderRequestsService {
           : null,
       ]),
     );
+    const clock = await this.replyClock(companyId);
     const views = all.map((r) => ({
       ...this.toView(r, history, area, lead),
       waitingSince: since.get(r.id) ?? null,
+      ...replyTimes(since.get(r.id), clock),
     }));
     const COLS = [
       'new',
@@ -370,7 +381,6 @@ export class OrderRequestsService {
     }
     return {
       days: span,
-      slaMinutes: await this.slaMinutes(companyId),
       columns: COLS.map((key) => ({
         key,
         count: groups[key].length,
@@ -1043,11 +1053,16 @@ export class OrderRequestsService {
     const history = await this.customerHistory(companyId, entities);
     const area = await loadServiceArea(this.repo.manager, companyId);
     const lead = await this.leadContext(entities);
+    const clock = await this.replyClock(companyId);
     const items = pageRows
       .filter((row) => byId.has(row.id))
       .map((row) => ({
         ...this.toView(byId.get(row.id)!, history, area, lead),
-        inbox: inboxExtras(row),
+        inbox: {
+          ...inboxExtras(row),
+          // Qachongacha javob kerak — rang va «qancha qoldi» shundan.
+          ...replyTimes(row.waiting_since, clock),
+        },
       }));
     return {
       items,
@@ -1058,7 +1073,7 @@ export class OrderRequestsService {
         scopeParams,
         role: query.role,
       }),
-      slaMinutes: await this.slaMinutes(companyId),
+      slaMinutes: clock.minutes,
     };
   }
 
@@ -1198,7 +1213,9 @@ export class OrderRequestsService {
           select: ['id', 'fullName', 'role', 'avatarUrl', 'lastSeenAt'],
         })
       : [];
-    const line = (owner: string | null) => ownerLine(byOwner.get(owner) ?? []);
+    const clock = await this.replyClock(companyId);
+    const line = (owner: string | null) =>
+      ownerLine(byOwner.get(owner) ?? [], clock);
     const members = [
       ...people,
       ...others.map((u) => ({
@@ -1232,7 +1249,7 @@ export class OrderRequestsService {
     return {
       unassigned: line(null),
       members,
-      slaMinutes: await this.slaMinutes(companyId),
+      slaMinutes: clock.minutes,
     };
   }
 
@@ -1242,16 +1259,13 @@ export class OrderRequestsService {
     });
   }
 
-  /** Javob muddati — `lead_response_minutes` (0 = o'chiq, ro'yxatda rang yo'q). */
-  private async slaMinutes(companyId: string): Promise<number> {
+  /** Javob muddati va ish vaqti (`reply-deadline.ts`); 0 — muddat o'chiq. */
+  private async replyClock(companyId: string): Promise<ReplyClock> {
     const company = await this.companyRepo.findOne({
       where: { id: companyId },
-      select: ['id', 'timingRules'],
+      select: ['id', 'timingRules', 'customerBotSettings', 'attendanceRules'],
     });
-    return resolveTiming(
-      COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES,
-      company?.timingRules,
-    );
+    return replyClockOf(company ?? {});
   }
 
   /**
@@ -2902,20 +2916,19 @@ export class OrderRequestsService {
   // ─── Javob tezligi ogohlantirishi ────────────────────────────────────
 
   /**
-   * Yangi murojaat (bot, javobsiz qo'ng'iroq) `lead_response_minutes` dan
-   * ko'p javobsiz qolsa — rahbar va menejerga BITTA xabar (korxona bo'yicha
-   * yig'ilgan). Sozlama 0 — o'chiq (standart). Operator ish vaqtidan
-   * tashqarida (`customerSchedule.openNow === false`) jim: kechasi kelgan
-   * so'rovga kechasi javob kutilmaydi. Har murojaat bir marta sanaladi
-   * (claim kaliti). Operator o'zi yozgan qo'ng'iroq va reja kirmaydi.
+   * Javob muddati signallari (egasi, 2026-12-26): tugashiga oz qolganda —
+   * operatorning O'ZIGA, o'tib ketganda — rahbar va menejerga. Qachonligi
+   * `reply-deadline.ts` dan (ekrandagi rang bilan bitta), faqat ish vaqtida.
+   * Bir odamga bir yurishda bitta xabar; rahbarga 15 daqiqada ko'pi bilan
+   * bitta. Har kutish bir marta aytiladi: mijoz keyin yana yozib kutsa — yangi.
    */
-  @Cron(CronExpression.EVERY_5_MINUTES)
+  @Cron(CronExpression.EVERY_MINUTE)
   async slowResponseTick(): Promise<void> {
     if (process.env.NODE_ENV === 'test') return;
     await this.slowResponseAlerts(new Date());
   }
 
-  /** Bir yurish — test va qo'lda chaqirish uchun ochiq. */
+  /** Bir yurish — test va qo'lda chaqirish uchun ochiq. Rahbarga aytilganlar soni. */
   async slowResponseAlerts(now: Date): Promise<number> {
     let sent = 0;
     try {
@@ -2926,86 +2939,140 @@ export class OrderRequestsService {
         attendance_rules: unknown;
       }[] = await this.repo.query(
         `SELECT id, timing_rules, customer_bot_settings, attendance_rules
-           FROM companies
+           FROM companies c
           WHERE is_active = true
-            AND COALESCE((timing_rules->>'lead_response_minutes')::numeric, 0) > 0`,
+            AND EXISTS (SELECT 1 FROM customer_order_requests r
+                         WHERE r.company_id = c.id AND r.status = 'pending')`,
       );
       for (const c of companies) {
-        const minutes = resolveTiming(
-          COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES,
-          c.timing_rules,
-        );
-        if (minutes <= 0) continue;
-        const hours = sanitizeCustomerBotSettings(
-          c.customer_bot_settings,
-        ).hours;
-        const calendar = workCalendarOf(c.attendance_rules);
-        const schedule = customerSchedule({ hours, calendar, at: now });
-        if (schedule.openNow === false) continue;
-        // Kutish BUGUNGI ochilishdan sanaladi: kechasi kelgan so'rov ertalab
-        // ochilgan zahoti «10 soat kechikdi» bo'lib chiqmasin.
-        const openedAt =
-          hours || calendar ? todayOpening(now, hours?.open ?? 0) : null;
-        sent += await this.alertSlowFor(c.id, minutes, now, openedAt);
+        const clock = replyClockOf({
+          timingRules: c.timing_rules,
+          customerBotSettings: c.customer_bot_settings,
+          attendanceRules: c.attendance_rules,
+        });
+        if (clock.minutes <= 0 || !replyOpen(now, clock)) continue;
+        // Bittasi yiqilsa qolgan korxonalar signalsiz qolmasin.
+        try {
+          sent += await this.signalLeads(c.id, clock, now);
+        } catch (err) {
+          this.logger.warn(`Javob muddati signali (${c.id}): ${String(err)}`);
+        }
       }
     } catch (err) {
-      this.logger.warn(`Javobsiz murojaat ogohlantirishi: ${String(err)}`);
+      this.logger.warn(`Javob muddati signali: ${String(err)}`);
     }
     return sent;
   }
 
-  private async alertSlowFor(
+  private async signalLeads(
     companyId: string,
-    minutes: number,
+    clock: ReplyClock,
     now: Date,
-    openedAt: Date | null,
   ): Promise<number> {
-    const rows: {
-      id: string;
-      customer_name: string | null;
-      customer_phone: string | null;
-      since: Date;
-      callback_at: Date | null;
-    }[] = await this.repo.query(
-      `SELECT r.id, r.customer_name, r.customer_phone, r.callback_at,
-              COALESCE(r.callback_at, r.created_at::timestamptz) AS since
-         FROM customer_order_requests r
-        WHERE r.company_id = $1 AND r.status = 'pending'
-          AND (
-            -- Yangi murojaat javobsiz. Operator qo'ng'iroq qilib javob
-            -- olmagan bo'lsa (urinish bor) — u ishlayapti.
-            (r.first_contact_at IS NULL AND r.attempts = 0
-              AND r.source IN ('telegram', 'missed_call', 'instagram'))
-            -- «Keyinroq» vaqti o'tdi va undan keyin hech kim natija yozmadi
-            -- (2026-11-20, 3-bosqich: va'da qilingan qo'ng'iroq unutilmasin).
-            -- Chatda (Instagram, bot) odam javob yozgan bo'lsa ham ishlangan:
-            -- mijoz o'zi yozib qo'ygan, operator chatda javob bergan (2026-11-21).
-            OR (r.callback_at IS NOT NULL AND r.callback_at <= $2::timestamptz
-              AND COALESCE(r.handled_at, '-infinity'::timestamptz) < r.callback_at
-              AND NOT EXISTS (SELECT 1 FROM instagram_messages im
-                               WHERE im.request_id = r.id AND im.direction = 'out'
-                                 AND NOT im.by_ai AND im.sent_at >= r.callback_at)
-              AND NOT EXISTS (SELECT 1 FROM telegram_chat_messages tm
-                               WHERE tm.request_id = r.id AND tm.direction = 'out'
-                                 AND NOT tm.by_ai AND tm.sent_at >= r.callback_at))
-          )
-          AND GREATEST(
-                COALESCE(r.callback_at, r.created_at::timestamptz),
-                COALESCE($4::timestamptz, '-infinity'::timestamptz)
-              ) <= $2::timestamptz - make_interval(mins => $3)
-          AND COALESCE(r.callback_at, r.created_at::timestamptz)
-              >= $2::timestamptz - interval '2 days'
-        ORDER BY since ASC
-        LIMIT 50`,
-      [companyId, now, minutes, openedAt],
+    const rows: OpenLeadRow[] = await this.repo.query(LEAD_SIGNALS_SQL, [
+      companyId,
+    ]);
+    const signals = rows
+      .flatMap((row) => {
+        const lead = todoLead(row, clock);
+        if (!lead) return [];
+        // Va'da qilingan qo'ng'iroq: vaqti kelganda operatorga eslatma bor
+        // (`callbackReminders`), bu yerda faqat o'tib ketgani.
+        const times =
+          lead.kind === 'due'
+            ? { warnAt: null, replyBy: replyTimes(lead.since, clock).replyBy }
+            : { warnAt: lead.warnAt, replyBy: lead.replyBy };
+        return [{ ...lead, ...times, ownerId: row.owner_id }];
+      })
+      // Juda eskisi — boshqa eslatmaning ishi (`owedReminders`).
+      .filter((l) => now.getTime() - Date.parse(l.since) < 2 * 86_400_000)
+      .sort((a, b) => a.since.localeCompare(b.since));
+    const passed = (iso: string | null) =>
+      !!iso && Date.parse(iso) <= now.getTime();
+
+    const soon = signals.filter((l) => passed(l.warnAt) && !passed(l.replyBy));
+    await this.warnOperators(companyId, soon, now);
+    return this.warnSupervisors(
+      companyId,
+      signals.filter((l) => passed(l.replyBy)),
+      now,
     );
-    const fresh: typeof rows = [];
-    for (const r of rows) {
-      // «Keyinroq» har yangi vaqti uchun alohida (operator qayta surgan bo'lsa).
-      const key = r.callback_at
-        ? `orderReqSlow:${r.id}:${new Date(r.callback_at).toISOString()}`
-        : `orderReqSlow:${r.id}`;
-      if (await this.claim(companyId, key)) fresh.push(r);
+  }
+
+  /** «Kamolaga 5 daqiqa qoldi» — mas'ulga, hech kim olmagan bo'lsa operatorlarga. */
+  private async warnOperators(
+    companyId: string,
+    leads: (TodoLead & { ownerId: string | null })[],
+    now: Date,
+  ): Promise<void> {
+    const byPerson = new Map<string, typeof leads>();
+    for (const l of leads) {
+      const key = `orderReqSoon:${l.id}:${l.since}`;
+      if (!(await this.claim(companyId, key))) continue;
+      const { doers } = await this.recipients.forLead(companyId, l.ownerId);
+      for (const id of doers)
+        byPerson.set(id, [...(byPerson.get(id) ?? []), l]);
+    }
+    const inApp = [...byPerson].map(([recipientId, items]) => {
+      const one = items.length === 1 ? items[0] : null;
+      const left = Math.max(
+        1,
+        Math.round(
+          (Math.min(...items.map((l) => Date.parse(l.replyBy!))) -
+            now.getTime()) /
+            60_000,
+        ),
+      );
+      const names = signalNames(items);
+      return {
+        recipientId,
+        category: NotificationCategory.TASK,
+        type: 'order_request_soon',
+        title: one
+          ? `${names}: javob berishga ${left} daqiqa qoldi`
+          : `${items.length} ta mijozga javob berishga ${left} daqiqa qoldi`,
+        body: one ? null : `Kimlar: ${names}`,
+        data: {
+          url: one
+            ? `/order-requests?scope=all&id=${one.id}`
+            : '/order-requests',
+          msg: one ? 'order_request_soon' : 'order_request_soon_many',
+          count: items.length,
+          left,
+          ...(one ? { customer: names } : { names }),
+        },
+      } satisfies RoutedNotification;
+    });
+    if (inApp.length) {
+      await this.notifications.deliver(companyId, inApp, [], null);
+    }
+  }
+
+  /** Muddat o'tdi — rahbar va menejerga bitta yig'ma xabar. */
+  private async warnSupervisors(
+    companyId: string,
+    leads: (TodoLead & { ownerId: string | null })[],
+    now: Date,
+  ): Promise<number> {
+    if (!leads.length) return 0;
+    const keyOf = (l: TodoLead) => `orderReqSlow:${l.id}:${l.since}`;
+    const known = new Set(
+      (
+        await this.reminderRepo.find({
+          where: { companyId, reminderKey: In(leads.map(keyOf)) },
+          select: ['id', 'reminderKey'],
+        })
+      ).map((r) => r.reminderKey),
+    );
+    const waiting = leads.filter((l) => !known.has(keyOf(l)));
+    if (!waiting.length) return 0;
+    // Chorak soatda bitta: band kunda har daqiqada alohida xabar shovqin bo'lardi.
+    // Navbat band bo'lsa murojaatlar belgilanmaydi — keyingi xabarga tushadi.
+    const slot = Math.floor(now.getTime() / (15 * 60_000));
+    if (!(await this.claim(companyId, `orderReqSlowSlot:${slot}`))) return 0;
+    const fresh: typeof waiting = [];
+    for (const l of waiting) {
+      if (await this.claim(companyId, keyOf(l))) fresh.push(l);
     }
     if (!fresh.length) return 0;
     const recipients = await this.recipients.byRoles(companyId, [
@@ -3013,24 +3080,37 @@ export class OrderRequestsService {
       UserRole.MANAGER,
     ]);
     if (!recipients.length) return 0;
-    const shown = fresh
-      .slice(0, 3)
-      .map((r) => r.customer_name || r.customer_phone)
-      .filter(Boolean)
-      .join(', ');
+    const one = fresh.length === 1 ? fresh[0] : null;
+    const names = signalNames(fresh);
+    const owner = one?.ownerId
+      ? await this.userRepo.findOne({
+          where: { id: one.ownerId, companyId },
+          select: ['id', 'fullName'],
+        })
+      : null;
     const inApp: RoutedNotification[] = recipients.map((recipientId) => ({
       recipientId,
       watch: true,
       category: NotificationCategory.TASK,
       type: 'order_request_slow',
-      title: `${fresh.length} ta murojaatga ${minutes} daqiqadan beri javob berilmadi`,
-      body: shown ? `Kimlar: ${shown}` : null,
+      title: one
+        ? `${names}: javob kechikdi`
+        : `${fresh.length} ta mijozga javob kechikdi`,
+      body: one
+        ? owner?.fullName
+          ? `Mas'ul: ${owner.fullName}`
+          : null
+        : `Kimlar: ${names}`,
       data: {
-        url: '/order-requests',
-        msg: 'order_request_slow',
+        url: '/order-requests/overview',
+        msg: one ? 'order_request_slow_one' : 'order_request_slow',
         count: fresh.length,
-        minutes,
-        ...(shown ? { names: shown } : {}),
+        ...(one
+          ? {
+              customer: names,
+              ...(owner?.fullName ? { owner: owner.fullName } : {}),
+            }
+          : { names }),
       },
     }));
     await this.notifications.deliver(companyId, inApp, [], null);
@@ -3421,13 +3501,18 @@ export class OrderRequestsService {
   }
 }
 
-/** Bugungi (Toshkent) ochilish payti: kun boshidan `openMinute` daqiqa. */
-function todayOpening(now: Date, openMinute: number): Date {
-  const local = new Date(now.getTime() + 5 * 60 * 60_000);
-  const day = local.toISOString().slice(0, 10);
-  return new Date(
-    Date.parse(`${day}T00:00:00Z`) + (openMinute - 5 * 60) * 60_000,
-  );
+/** Xabardagi ismlar: ko'pi bilan uchta. */
+function signalNames(leads: TodoLead[]): string {
+  return leads
+    .slice(0, 3)
+    .map(
+      (l) =>
+        l.name ||
+        (l.username ? `@${l.username}` : null) ||
+        l.phone ||
+        'Telegram mehmoni',
+    )
+    .join(', ');
 }
 
 type LeadContext = {

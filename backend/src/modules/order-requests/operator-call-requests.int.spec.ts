@@ -205,141 +205,198 @@ describe("operator qo'ng'irog'i → murojaat", () => {
   });
 });
 
-describe('javob tezligi ogohlantirishi', () => {
-  it('sozlama yoqilganda — javobsiz murojaat bir marta xabar beradi; gaplashilgani va operator yozgani yo‘q', async () => {
-    await ds.query(
-      `UPDATE companies SET timing_rules = '{"lead_response_minutes": 30}'::jsonb WHERE id = $1`,
-      [COMPANY],
-    );
-    const deliver = jest.fn();
-    const alerts = new OrderRequestsService(
-      ds.getRepository(CustomerOrderRequest),
-      ds.getRepository(Company),
-      ds.getRepository(Order),
-      ds.getRepository(Customer),
-      ds.getRepository(User),
-      ds.getRepository(NotificationReminder),
-      { requireCompanyId: () => COMPANY } as never,
-      { deliver } as never,
-      { byRoles: jest.fn().mockResolvedValue(['boss']) } as never,
-    );
-    await ds.query('DELETE FROM notification_reminders');
-    await ds.query(
-      `INSERT INTO customer_order_requests
-         (company_id, customer_id, source, status, created_at, first_contact_at)
-       VALUES
-         ($1, $2, 'missed_call', 'pending', now() - interval '45 minutes', NULL),
-         ($1, $2, 'telegram', 'pending', now() - interval '45 minutes', now()),
-         ($1, $2, 'call', 'pending', now() - interval '45 minutes', NULL),
-         ($1, $2, 'telegram', 'pending', now() - interval '10 minutes', NULL)`,
-      [COMPANY, customer.id],
-    );
-    expect(await alerts.slowResponseAlerts(new Date())).toBe(1);
-    expect(deliver).toHaveBeenCalledTimes(1);
-    expect(deliver.mock.calls[0][1][0]).toMatchObject({
-      type: 'order_request_slow',
-      watch: true,
-      data: { count: 1, minutes: 30 },
-    });
-    // Qayta yurish — o'sha murojaat yana sanalmaydi.
-    expect(await alerts.slowResponseAlerts(new Date())).toBe(0);
-    await ds.query(
-      `UPDATE companies SET timing_rules = '{}'::jsonb WHERE id = $1`,
-      [COMPANY],
-    );
-  });
-});
+describe('javob muddati signallari', () => {
+  // Tun-kun ochiq: test qaysi soatda yurgizilsa ham bir xil.
+  const ROUND_CLOCK =
+    '{"hours": {"days": [1,2,3,4,5,6,7], "open": 0, "close": 1440}}';
+  let deliver: jest.Mock;
+  let service: OrderRequestsService;
 
-describe('javob tezligi — soxta ogohlantirish yo‘q', () => {
-  const make = (deliver: jest.Mock) =>
-    new OrderRequestsService(
-      ds.getRepository(CustomerOrderRequest),
-      ds.getRepository(Company),
-      ds.getRepository(Order),
-      ds.getRepository(Customer),
-      ds.getRepository(User),
-      ds.getRepository(NotificationReminder),
-      { requireCompanyId: () => COMPANY } as never,
-      { deliver } as never,
-      { byRoles: jest.fn().mockResolvedValue(['boss']) } as never,
+  const setup = (minutes: number, bot = ROUND_CLOCK) =>
+    ds.query(
+      `UPDATE companies SET timing_rules = $2::jsonb, customer_bot_settings = $3::jsonb WHERE id = $1`,
+      [COMPANY, JSON.stringify({ lead_response_minutes: minutes }), bot],
     );
-
-  afterEach(async () => {
+  /** `ago` — necha daqiqa oldin so'rov qoldirgan. */
+  const lead = async (
+    ago: number,
+    patch: Partial<CustomerOrderRequest> = {},
+  ) => {
+    const repo = ds.getRepository(CustomerOrderRequest);
+    const row = await repo.save(
+      repo.create({
+        companyId: COMPANY,
+        source: 'telegram',
+        status: 'pending',
+        services: [],
+        customerName: `Mijoz ${ago}`,
+        customerPhone: `+9989011${String(ago).padStart(5, '0')}`,
+        ...patch,
+      } as Partial<CustomerOrderRequest>),
+    );
     await ds.query(
-      `UPDATE companies SET timing_rules = '{}'::jsonb,
-         customer_bot_settings = '{}'::jsonb WHERE id = $1`,
-      [COMPANY],
+      `UPDATE customer_order_requests SET created_at = now() - make_interval(mins => $2) WHERE id = $1`,
+      [row.id, ago],
     );
-  });
+    return row;
+  };
+  const sent = (type: string) =>
+    deliver.mock.calls
+      .flatMap(
+        (c) =>
+          c[1] as {
+            recipientId: string;
+            type: string;
+            data: Record<string, unknown>;
+          }[],
+      )
+      .filter((n) => n.type === type);
 
-  it('«Keyinroq» vaqti o‘tib, hech kim natija yozmagan — rahbarga bir marta', async () => {
-    await ds.query(
-      `UPDATE companies SET timing_rules = '{"lead_response_minutes": 30}'::jsonb WHERE id = $1`,
-      [COMPANY],
-    );
+  beforeEach(async () => {
     await ds.query('DELETE FROM notification_reminders');
     await ds.query('DELETE FROM customer_order_requests');
-    await ds.query(
-      `INSERT INTO customer_order_requests
-         (company_id, customer_id, source, status, created_at, first_contact_at,
-          handled_at, callback_at)
-       VALUES
-         -- va'da 45 daqiqa oldin edi, keyin hech narsa yozilmagan
-         ($1, $2, 'call', 'pending', now() - interval '1 day', now() - interval '1 day',
-          now() - interval '1 day', now() - interval '45 minutes'),
-         -- vaqti o'tdi, lekin operator undan keyin natija yozgan
-         ($1, $2, 'call', 'pending', now() - interval '1 day', now() - interval '1 day',
-          now() - interval '5 minutes', now() - interval '45 minutes'),
-         -- vaqti hali kelmagan
-         ($1, $2, 'call', 'pending', now() - interval '1 day', now() - interval '1 day',
-          now() - interval '1 day', now() + interval '1 hour')`,
-      [COMPANY, customer.id],
+    deliver = jest.fn();
+    service = new OrderRequestsService(
+      ds.getRepository(CustomerOrderRequest),
+      ds.getRepository(Company),
+      ds.getRepository(Order),
+      ds.getRepository(Customer),
+      ds.getRepository(User),
+      ds.getRepository(NotificationReminder),
+      { requireCompanyId: () => COMPANY } as never,
+      { deliver } as never,
+      {
+        byRoles: jest.fn().mockResolvedValue(['boss']),
+        forLead: jest.fn((_c: string, owner: string | null) =>
+          Promise.resolve({
+            doers: owner ? [owner] : ['op1', 'op2'],
+            watchers: [],
+          }),
+        ),
+      } as never,
     );
-    const deliver = jest.fn();
-    expect(await make(deliver).slowResponseAlerts(new Date())).toBe(1);
-    expect(await make(jest.fn()).slowResponseAlerts(new Date())).toBe(0);
+  });
+  afterEach(() =>
+    ds.query(
+      `UPDATE companies SET timing_rules = '{}'::jsonb, customer_bot_settings = '{}'::jsonb WHERE id = $1`,
+      [COMPANY],
+    ),
+  );
+
+  it('tugashiga oz qolganda — mas’ulga, hech kim olmagan bo‘lsa operatorlarga; rahbarga emas', async () => {
+    await setup(15);
+    await lead(11);
+    await lead(12, { ownerId: operatorId });
+    await lead(3);
+    expect(await service.slowResponseAlerts(new Date())).toBe(0);
+    const soon = sent('order_request_soon');
+    expect(soon.map((n) => n.recipientId).sort()).toEqual(
+      ['op1', 'op2', operatorId].sort(),
+    );
+    expect(soon.find((n) => n.recipientId === operatorId)!.data).toMatchObject({
+      msg: 'order_request_soon',
+      customer: 'Mijoz 12',
+      left: 3,
+    });
+    // Har kutish bir marta aytiladi.
+    deliver.mockClear();
+    await service.slowResponseAlerts(new Date());
+    expect(deliver).not.toHaveBeenCalled();
   });
 
-  it('operator urinib ko‘rgan (javob bermadi) murojaat — sanalmaydi', async () => {
-    await ds.query(
-      `UPDATE companies SET timing_rules = '{"lead_response_minutes": 30}'::jsonb WHERE id = $1`,
-      [COMPANY],
-    );
-    await ds.query('DELETE FROM notification_reminders');
-    await ds.query(
-      `INSERT INTO customer_order_requests
-         (company_id, customer_id, source, status, created_at, attempts)
-       VALUES ($1, $2, 'missed_call', 'pending', now() - interval '45 minutes', 1)`,
-      [COMPANY, customer.id],
-    );
-    expect(await make(jest.fn()).slowResponseAlerts(new Date())).toBe(0);
+  it('muddat o‘tdi — rahbarga bitta yig‘ma xabar; keyingisi chorak soatdan oldin emas', async () => {
+    await setup(15);
+    await lead(45);
+    await lead(20, { source: 'missed_call' });
+    const now = new Date();
+    expect(await service.slowResponseAlerts(now)).toBe(2);
+    expect(sent('order_request_slow')).toHaveLength(1);
+    expect(sent('order_request_slow')[0]).toMatchObject({
+      recipientId: 'boss',
+      watch: true,
+      data: { count: 2, url: '/order-requests/overview' },
+    });
+    // Yangi kechikkan — navbat band, lekin yo'qolmaydi: keyingi xabarga tushadi.
+    await lead(16);
+    expect(await service.slowResponseAlerts(now)).toBe(0);
+    expect(
+      await service.slowResponseAlerts(new Date(now.getTime() + 15 * 60_000)),
+    ).toBe(1);
+    expect(sent('order_request_slow').at(-1)!.data).toMatchObject({
+      msg: 'order_request_slow_one',
+      customer: 'Mijoz 16',
+    });
   });
 
-  it('kechasi kelgan murojaat — kutish ochilishdan sanaladi', async () => {
+  it('odam ishlayotgan murojaat signal bermaydi', async () => {
+    await setup(15);
+    const past = (min: number) => new Date(Date.now() - min * 60_000);
+    // Gaplashilgan; natijasi yozilmagan qo'ng'iroq; urinib ko'rilgan.
+    await lead(45, { firstContactAt: past(1) });
+    await lead(46, { source: 'call' });
+    await lead(47, { source: 'missed_call', attempts: 1, handledAt: past(5) });
+    // Va'da vaqti: biri keyin natija yozilgan, biri hali kelmagan.
+    const call = { source: 'call' as const, firstContactAt: past(1440) };
+    await lead(1440, { ...call, callbackAt: past(45), handledAt: past(5) });
+    await lead(1441, { ...call, callbackAt: past(-60), handledAt: past(1440) });
+    expect(await service.slowResponseAlerts(new Date())).toBe(0);
+    expect(deliver).not.toHaveBeenCalled();
+    // Va'da 45 daqiqa oldin edi, keyin hech narsa yozilmagan — rahbarga.
+    await lead(1442, { ...call, callbackAt: past(45), handledAt: past(1440) });
+    expect(await service.slowResponseAlerts(new Date())).toBe(1);
+    expect(sent('order_request_soon')).toHaveLength(0);
+  });
+
+  it('mijoz suhbat davomida yana yozib kutsa ham signal bor', async () => {
+    await setup(15);
+    const row = await lead(300, {
+      chatId: 'signal-chat',
+      ownerId: operatorId,
+      firstContactAt: new Date(Date.now() - 200 * 60_000),
+    });
+    const say = (direction: string, ago: number) =>
+      ds.query(
+        `INSERT INTO telegram_chat_messages (company_id, chat_id, request_id, direction, text, by_ai, sent_at)
+         VALUES ($1, 'signal-chat', $2, $3, 'x', false, now() - make_interval(mins => $4))`,
+        [COMPANY, row.id, direction, ago],
+      );
+    await say('out', 200);
+    await say('in', 30);
+    expect(await service.slowResponseAlerts(new Date())).toBe(1);
+    expect(sent('order_request_slow')[0]!.data).toMatchObject({
+      customer: 'Mijoz 300',
+      owner: expect.any(String),
+    });
     await ds.query(
-      `UPDATE companies SET
-         timing_rules = '{"lead_response_minutes": 30}'::jsonb,
-         customer_bot_settings = '{"hours": {"days": [1,2,3,4,5,6,7], "open": 540, "close": 1080}}'::jsonb
-       WHERE id = $1`,
-      [COMPANY],
+      `DELETE FROM telegram_chat_messages WHERE chat_id = 'signal-chat'`,
     );
-    await ds.query('DELETE FROM notification_reminders');
+  });
+
+  it('kechasi kelgan murojaat — vaqti ertalab ochilganda ketadi, kechasi xabar yo‘q', async () => {
+    await setup(
+      30,
+      '{"hours": {"days": [1,2,3,4,5,6,7], "open": 540, "close": 1080}}',
+    );
+    const row = await lead(1);
     // Toshkent 23:00 (kecha).
     await ds.query(
-      `INSERT INTO customer_order_requests
-         (company_id, customer_id, source, status, created_at)
-       VALUES ($1, $2, 'telegram', 'pending', $3::timestamptz)`,
-      [COMPANY, customer.id, '2026-11-18T18:00:00Z'],
+      `UPDATE customer_order_requests SET created_at = $2::timestamptz WHERE id = $1`,
+      [row.id, '2026-11-18T18:00:00Z'],
     );
-    const service = make(jest.fn());
-    // 09:20 — ochilganiga 20 daqiqa: hali erta.
-    expect(
-      await service.slowResponseAlerts(new Date('2026-11-19T04:20:00Z')),
-    ).toBe(0);
-    // 10:10 — ochilganiga 70 daqiqa: ogohlantirish.
-    expect(
-      await service.slowResponseAlerts(new Date('2026-11-19T05:10:00Z')),
-    ).toBe(1);
+    const run = (iso: string) => service.slowResponseAlerts(new Date(iso));
+    expect(await run('2026-11-18T19:30:00Z')).toBe(0); // 00:30
+    expect(await run('2026-11-19T04:20:00Z')).toBe(0); // 09:20
+    expect(deliver).not.toHaveBeenCalled();
+    expect(await run('2026-11-19T04:26:00Z')).toBe(0); // 09:26 — operatorga
+    expect(sent('order_request_soon')).toHaveLength(2);
+    expect(await run('2026-11-19T04:31:00Z')).toBe(1); // 09:31 — rahbarga
+  });
+
+  it('muddat 0 — signal ham yo‘q', async () => {
+    await setup(0);
+    await lead(500);
+    expect(await service.slowResponseAlerts(new Date())).toBe(0);
+    expect(deliver).not.toHaveBeenCalled();
   });
 });
 

@@ -1,6 +1,6 @@
 import { formatPhoneOrDash } from '@/lib/phone';
 import { formatDurationMinutes } from '@/lib/stage-duration';
-import type { InboxTeam, InboxTeamLine, TodoLead } from '../types/order-request.types';
+import type { InboxTeam, InboxTeamLine, ReplyTimes, TodoLead } from '../types/order-request.types';
 
 type T = (k: string, p?: Record<string, string | number>) => string;
 const K = 'orderRequests.overview';
@@ -22,20 +22,21 @@ export function todoName(l: Pick<TodoLead, 'name' | 'username' | 'phone'>, t: T)
  * Kechikkanmi: yozib kutayotgan — javob muddati o'tgan (muddat o'chiq bo'lsa hukm
  * yo'q), qo'ng'iroq — va'da qilingan vaqt o'tgan.
  */
-export function isLate(l: Pick<TodoLead, 'kind' | 'since'>, now: number, slaMinutes: number): boolean {
-  if (l.kind === 'due') return true;
-  return slaMinutes > 0 && now - Date.parse(l.since) >= slaMinutes * 60_000;
+export const isLate = (l: Pick<TodoLead, 'kind' | 'warnAt' | 'replyBy'>, now: number): boolean =>
+  l.kind === 'due' || waitTone(l, now) === 'late';
+
+export const lateCount = (line: Pick<InboxTeamLine, 'leads'>, now: number) =>
+  line.leads.filter((l) => isLate(l, now)).length;
+
+/** Kutish rangi — ro'yxat, bosh sahifa va «Bosqichlar» da bitta: paytlar serverdan. */
+export function waitTone({ warnAt, replyBy }: ReplyTimes, now: number): 'late' | 'soon' | 'ok' {
+  if (replyBy && now >= Date.parse(replyBy)) return 'late';
+  return warnAt && now >= Date.parse(warnAt) ? 'soon' : 'ok';
 }
 
-export const lateCount = (line: Pick<InboxTeamLine, 'leads'>, now: number, slaMinutes: number) =>
-  line.leads.filter((l) => isLate(l, now, slaMinutes)).length;
-
-/** Kutish rangi — ro'yxat, bosh sahifa va «Bosqichlar» da bitta qoida: yarmi o'tsa sariq, oshsa qizil. */
-export function waitTone(since: string, now: number, slaMinutes: number): 'late' | 'soon' | 'ok' {
-  if (slaMinutes <= 0) return 'ok';
-  const waited = (now - Date.parse(since)) / 60_000;
-  return waited >= slaMinutes ? 'late' : waited >= slaMinutes / 2 ? 'soon' : 'ok';
-}
+/** Muddat tugashiga necha daqiqa qoldi (kamida 1). */
+export const minutesLeft = (replyBy: string | null, now: number) =>
+  replyBy ? Math.max(1, Math.round((Date.parse(replyBy) - now) / 60_000)) : 1;
 
 export type LeadDecision = {
   key: string;
@@ -58,7 +59,6 @@ export function leadDecisions(
   opts: { canAssign: boolean; date: (iso: string) => string },
   t: T,
 ): LeadDecision[] {
-  const sla = team.slaMinutes;
   // «Kutyapti: Gulnora 2 soat, Malika 37 daqiqa va yana 4 ta mijoz.» — fe'l bir marta.
   const people = (kind: TodoLead['kind'], leads: TodoLead[]) => {
     const list = leads.filter((l) => l.kind === kind);
@@ -95,7 +95,7 @@ export function leadDecisions(
     rows.push({
       key: 'free',
       icon: 'person',
-      tone: lateCount(team.unassigned, now, sla) ? 'danger' : 'warning',
+      tone: lateCount(team.unassigned, now) ? 'danger' : 'warning',
       title: t(`${K}.decision.free`, { count: free.length }),
       detail: detail(free),
       action: give(free, null, 'assign'),
@@ -122,7 +122,7 @@ export function leadDecisions(
   }
   for (const m of busy.filter((x) => !isAway(x))) {
     const name = m.owner.fullName ?? '—';
-    const waits = m.leads.filter((l) => l.kind === 'waiting' && isLate(l, now, sla));
+    const waits = m.leads.filter((l) => l.kind === 'waiting' && isLate(l, now));
     const calls = m.leads.filter((l) => l.kind === 'due');
     if (waits.length) {
       rows.push({

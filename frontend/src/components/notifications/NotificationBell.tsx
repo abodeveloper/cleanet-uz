@@ -8,7 +8,7 @@ import {
 import type { AlertKind } from "@/modules/ai-assistant";
 import { useNavigate } from "react-router-dom";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { AlarmClock, Bell, BellOff, CheckCheck, Loader2 } from "lucide-react";
+import { AlarmClock, Bell, BellOff, CheckCheck, Loader2, Volume2, VolumeX } from "lucide-react";
 import { appToast } from "@/lib/app-toast";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
@@ -34,7 +34,10 @@ import {
   ASSISTANT_ASK_PROMPT_KEY,
   notificationAssistantAsk,
 } from "@/modules/notifications/notification-href";
+import { canAccessOrderRequests } from "@/lib/role-access";
+import { leadSoundOn, playLeadSound, setLeadSound } from "@/modules/notifications/lead-signal";
 import { useAssistantUiStore } from "@/stores/assistant-ui-store";
+import { useAuthStore } from "@/stores/auth-store";
 import {
   isUrgentNotification,
   notificationIcon,
@@ -254,6 +257,35 @@ function NotificationRow({
   );
 }
 
+/** Yangi mijoz ovozi — shu qurilmada yoqish/o'chirish. Murojaat bilan ishlaydiganlarga. */
+function LeadSoundButton() {
+  const { t } = useTranslation();
+  const role = useAuthStore((s) => s.user?.role);
+  const [on, setOn] = useState(leadSoundOn);
+  if (!canAccessOrderRequests(role)) return null;
+  const label = t(on ? "notifications.leadSound.on" : "notifications.leadSound.off");
+  const Icon = on ? Volume2 : VolumeX;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="ml-auto size-8 shrink-0 text-muted-foreground"
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        setLeadSound(!on);
+        setOn(!on);
+        // Yoqilganda darrov eshitiladi: qanday ovoz ekani bilinsin.
+        if (!on) playLeadSound();
+        appToast.success(t(on ? "notifications.leadSound.off" : "notifications.leadSound.on"));
+      }}
+    >
+      <Icon className="size-4" />
+    </Button>
+  );
+}
+
 function NotificationPanel({
   unreadCount,
   items,
@@ -282,6 +314,7 @@ function NotificationPanel({
           <p className="truncate text-sm font-semibold">
             {t("notifications.title")}
           </p>
+          <LeadSoundButton />
           {unreadCount > 0 && (
             <Button
               variant="ghost"

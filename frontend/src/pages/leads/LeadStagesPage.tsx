@@ -79,7 +79,7 @@ export function LeadStagesPage() {
         <p className="py-6 text-center text-xs text-muted-foreground">{t(`${K}.empty`)}</p>
       ) : (
         col.items.map((r) => (
-          <BoardCard key={r.id} r={r} slaMinutes={data.slaMinutes} onOpen={() => openLead(r)} />
+          <BoardCard key={r.id} r={r} onOpen={() => openLead(r)} />
         ))
       )}
       {col.count > col.items.length ? (
@@ -179,7 +179,7 @@ export function LeadStagesPage() {
   );
 }
 
-function BoardCard({ r, slaMinutes, onOpen }: { r: BoardItem; slaMinutes: number; onOpen: () => void }) {
+function BoardCard({ r, onOpen }: { r: BoardItem; onOpen: () => void }) {
   const { t } = useTranslation();
   const now = useNow();
   const { formatDate, locale } = useFormatDate();
@@ -188,7 +188,7 @@ function BoardCard({ r, slaMinutes, onOpen }: { r: BoardItem; slaMinutes: number
     new Date(iso).toDateString() === new Date(now).toDateString()
       ? formatTimeOfDay(iso, locale)
       : formatDate(iso);
-  const meta = cardMeta(r, now, slaMinutes, t, when);
+  const meta = cardMeta(r, now, t, when);
   const owner = r.owner?.fullName ?? null;
   return (
     <button
@@ -251,7 +251,6 @@ function BoardCard({ r, slaMinutes, onOpen }: { r: BoardItem; slaMinutes: number
 function cardMeta(
   r: BoardItem,
   now: number,
-  slaMinutes: number,
   t: T,
   when: (iso: string) => string,
 ): { text: string; tone?: string; strong?: boolean; icon?: boolean } | null {
@@ -289,7 +288,7 @@ function cardMeta(
     const minutes = Math.max(1, Math.round((now - Date.parse(r.waitingSince)) / 60_000));
     return {
       text: t(`${K}.waits`, { time: formatDurationMinutes(roughMinutes(minutes), t) }),
-      tone: WAIT_TONE[waitTone(r.waitingSince, now, slaMinutes)],
+      tone: WAIT_TONE[waitTone(r, now)],
       icon: true,
     };
   }

@@ -1,8 +1,8 @@
 # Lead inbox: the one workspace for customer work
 
-Applies to: `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/order-requests/lead-pipeline.ts`, `backend/src/modules/order-requests/order-requests.service.ts`, `backend/src/modules/order-requests/order-requests.controller.ts`, `backend/src/modules/telegram-bot/telegram-chat.*`, `backend/src/modules/notifications/notification-recipients.service.ts`, `backend/src/modules/order-requests/lead-overview.ts`, `frontend/src/pages/OrderRequestsPage.tsx`, `frontend/src/pages/leads/**`, `frontend/src/pages/dashboard/OperatorHome.tsx`, `frontend/src/components/order-requests/**`, `frontend/src/modules/order-requests/**`, `frontend/src/lib/role-access.ts`
-Guard specs: `backend/src/modules/order-requests/request-inbox.int.spec.ts`, `backend/src/modules/order-requests/lead-pipeline.int.spec.ts`, `backend/src/modules/order-requests/callback-reminder.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/inbox-row-state.spec.ts`, `frontend/src/modules/order-requests/utils/conversation.spec.ts`, `frontend/src/modules/order-requests/utils/quick-replies.spec.ts`, `frontend/src/modules/order-requests/utils/lead-overview.spec.ts`, `frontend/src/modules/order-requests/utils/my-todo.spec.ts`
-Last verified: 2026-12-26
+Applies to: `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/order-requests/lead-pipeline.ts`, `backend/src/modules/order-requests/order-requests.service.ts`, `backend/src/modules/order-requests/order-requests.controller.ts`, `backend/src/modules/telegram-bot/telegram-chat.*`, `backend/src/modules/notifications/notification-recipients.service.ts`, `backend/src/modules/order-requests/lead-overview.ts`, `backend/src/modules/order-requests/reply-deadline.ts`, `frontend/src/modules/notifications/lead-signal*.ts`, `frontend/src/pages/OrderRequestsPage.tsx`, `frontend/src/pages/leads/**`, `frontend/src/pages/dashboard/OperatorHome.tsx`, `frontend/src/components/order-requests/**`, `frontend/src/modules/order-requests/**`, `frontend/src/lib/role-access.ts`
+Guard specs: `backend/src/modules/order-requests/request-inbox.int.spec.ts`, `backend/src/modules/order-requests/lead-pipeline.int.spec.ts`, `backend/src/modules/order-requests/callback-reminder.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/inbox-row-state.spec.ts`, `frontend/src/modules/order-requests/utils/conversation.spec.ts`, `frontend/src/modules/order-requests/utils/quick-replies.spec.ts`, `frontend/src/modules/order-requests/utils/lead-overview.spec.ts`, `frontend/src/modules/order-requests/utils/my-todo.spec.ts`, `backend/src/modules/order-requests/reply-deadline.spec.ts`, `backend/src/modules/order-requests/operator-call-requests.int.spec.ts` («javob muddati signallari»), `frontend/src/modules/notifications/lead-signal-rules.spec.ts`
+Last verified: 2026-12-27
 
 Read before changing the «Murojaatlar» list (`/order-requests`), scope/view tabs, assignment,
 who gets a lead notification, when the AI goes quiet, quick replies, or the menu group. What a
@@ -105,7 +105,7 @@ Before: two tab rows, six state tabs; the operator searched which tab had work, 
     Instagram rule `aiShouldAnswer` is equal in an int test) — and when the AI is silent for
     more than `AI_REPLY_GRACE_MINUTES` (3) the lead moves to «Javob kutmoqda». **Yopilgan**.
 - **Channel is a FILTER** (`INBOX_CHANNELS`: Telegram, Instagram, Qo'ng'iroq). Never a separate page.
-- **Response deadline** — `lead_response_minutes` (over = red, half = yellow; 0 = no color).
+- **Response deadline** — over = red, almost over = yellow; when exactly: «Response-speed alert» below.
 - **Menu badge** is computed on the server by role (`inboxCounts.badge`): operator — own
   and unowned (waiting + due); owner/manager — the whole company.
 
@@ -141,7 +141,7 @@ request), `inbox-row-state.spec.ts`.
 - **«Kelishildi» opens the order form in a SIDE PANEL** (`OrderFormSheet`,
   `CreateOrderPage embedded`); outcome and channel are not asked again; after saving the next
   lead opens (before: leave the page, show the outcome again, go to the order page).
-- **A strip above the conversation** (`WaitStrip`) appears when half of the response deadline has passed (yellow) or all of it (red).
+- **A strip above the conversation** (`WaitStrip`) appears when the response deadline is almost over (yellow) or has passed (red).
 
 ## Lead status and owner
 
@@ -195,13 +195,25 @@ Instagram-specific pause/resume mechanics: [meta-instagram.md](meta-instagram.md
 
 ## Response-speed alert and callback reminder
 
-- **`timing_rules.lead_response_minutes`** (default 0 = off, range 0–240; «Muddat va eslatma sozlamalari → Eslatmalar»): a new `telegram`/`missed_call` lead left untalked this many minutes
-  → ONE merged message `order_request_slow` to owner and manager (watcher, «muammo» level), once per
-  lead (`orderReqSlow:<id>`), quiet outside operator working hours (`customerSchedule.openNow`), a
-  lead older than 2 days is not taken.
-- **Overdue «Keyinroq»** is part of the same warning (`alertSlowFor`): this many minutes after
-  `callback_at` with no `handled_at`; the key is separate for each new time. Setting off → no
-  message.
+(Rebuilt 2026-12-26, owner: «signallar qayerda berilishi ham noma'lum».) One rule for the colour on screen and for the messages:
+`reply-deadline.ts` turns «waiting since» into two moments, and every list row, team line and board card carries them.
+- **The deadline** is `timing_rules.lead_response_minutes` («Mijozga javob muddati», 0–240, 0 = off), default 15 since 2026-12-26.
+  Before, the default was 0 and nobody had turned it on. The settings form saves every timing, so a stored 0 was only a
+  copy of the old default: migration `LeadResponseDefaultOn1800300000000` removed it.
+- **Only working hours count** (`replyTimes`): bot hours, days off and holidays; without hours 9:00–20:00. A customer who writes at
+  night is due after the opening, not «10 hours late». Rejected: colouring by plain elapsed time — every morning opened red.
+- **`warnAt`** (5 minutes before the end, `warnLead`) → `order_request_soon` to the person responsible (`forLead`); yellow.
+  **`replyBy`** → `order_request_slow` to owner and manager, opens the overview; red. It never rings before the operator was told.
+- **Once per wait** (`orderReqSoon:` / `orderReqSlow:` + lead + since): a customer who waits again in the middle of a talk signals again.
+  One merged message per person per run; to owner and manager at most one per quarter of an hour, the rest go into the next one.
+- **No signal when somebody is working on it** (`LEAD_SIGNALS_SQL`): tried to call, a call without a saved result, a reply after the
+  promised time. A promised call has no «soon» (its reminder is the callback one), only «late». Older than 2 days → `owedReminders`.
+- The owner turns the late message off for themselves in the personal notification settings («muammo» level) — no second switch.
+- **In the browser** (`leadSignalOf`, `useRealtimeStream`): a message about a lead refreshes lists and counts at once, rings
+  (`ringOnce`: one of several open windows) and stays 15 seconds with a button. A watcher's copy (`watch` in the stream) does not ring;
+  neither does the conversation already open on screen. The tab title shows the count (`tabTitle`), also while the window is in the
+  background. The sound is switched per device in the bell panel. A new lead message type goes into `lead-signal-rules.ts` (guard:
+  `lead-signal-rules.spec.ts`).
 - **Callback reminder → ONE message** (2026-11-22, `callbackReminderNotification`): one person at a
   tick with one lead — name and phone (`order_request_callback`); several — one
   `order_request_callbacks` (count, `data.people`, «Vaqti keldi» opens). No reminder for «Hozir»

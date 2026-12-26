@@ -67,16 +67,17 @@ function agoText(since: string, now: number, t: T) {
 export function RequestStateLine({
   request,
   waitingSince,
-  slaMinutes,
+  replyBy,
 }: {
   request: OrderRequest;
   waitingSince?: string | null;
-  slaMinutes?: number;
+  /** Javob muddati tugaydigan payt. */
+  replyBy?: string | null;
 }) {
   const { t } = useTranslation();
   const { formatDate, locale } = useFormatDate();
   const now = useNow();
-  const state = requestState(request, { now, waitingSince, slaMinutes });
+  const state = requestState(request, { now, waitingSince, replyBy });
   if (!state) return null;
   const sameDay = new Date(state.since).toDateString() === new Date(now).toDateString();
   const time = sameDay

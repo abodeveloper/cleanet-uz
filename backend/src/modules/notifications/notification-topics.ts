@@ -914,7 +914,13 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'order_request_slow',
         text: "Murojaatga belgilangan vaqtdan ko'p javob berilmadi",
         who: 'Rahbar va menejer',
-        when: "«Murojaat javobsiz qolsa» sozlamasi yoqilgan va operatorlar ish vaqtida yangi murojaat shuncha daqiqa javobsiz qolganda yoki «Keyinroq» vaqti o'tib, hech kim natija yozmaganda",
+        when: "«Mijozga javob muddati» o'tib ketganda (ish vaqtida, standart 15 daqiqa) yoki va'da qilingan qo'ng'iroq vaqti shuncha o'tib, hech kim natija yozmaganda; chorak soatda ko'pi bilan bitta xabar",
+      },
+      {
+        id: 'order_request_soon',
+        text: "Mijozga javob berishga bir necha daqiqa qoldi",
+        who: "Murojaat mas'uli (bo'lmasa — operatorlar, ular yo'q bo'lsa rahbar va menejer)",
+        when: "«Mijozga javob muddati» tugashiga 5 daqiqa qolganda, mijoz hali javob kutayotgan bo'lsa",
       },
     ],
   },
@@ -1843,6 +1849,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   order_request_callback: 'followup',
   missed_call_request: 'followup',
   order_request_slow: 'followup',
+  order_request_soon: 'followup',
   order_request_owed: 'followup',
 
   quality_call_reminder: 'quality',

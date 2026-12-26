@@ -379,7 +379,7 @@ export class NotificationsService {
       // ekranga uzatish va push ishlamasdi.)
       const saved = await this.repo.findOne({ where: { id: insertedId } });
       if (!saved) return false;
-      await this.pushCreated(companyId, routed.recipientId, saved);
+      await this.pushCreated(companyId, routed.recipientId, saved, routed.watch);
       if (phone) await this.sendPush(companyId, routed);
       return true;
     }
@@ -397,7 +397,7 @@ export class NotificationsService {
       readAt: null,
     });
     const saved = await this.repo.save(entity);
-    await this.pushCreated(companyId, routed.recipientId, saved);
+    await this.pushCreated(companyId, routed.recipientId, saved, routed.watch);
     if (phone) await this.sendPush(companyId, routed);
     return true;
   }
@@ -407,12 +407,15 @@ export class NotificationsService {
     companyId: string,
     recipientId: string,
     saved: Notification,
+    watch = false,
   ): Promise<void> {
     const unreadCount = await this.unreadCount(companyId, recipientId);
     this.stream.pushToUser(recipientId, {
       kind: 'notification',
       notification: this.toDto(saved),
       unreadCount,
+      // Kuzatuvchi nusxasi: ekran jiringlamaydi, ishni boshqa odam qiladi.
+      ...(watch ? { watch: true } : {}),
     });
   }
 

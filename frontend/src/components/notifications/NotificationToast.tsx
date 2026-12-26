@@ -41,6 +41,8 @@ export interface NotificationToastProps {
   msg?: string | null;
   onDismiss: () => void;
   onOpen?: () => void;
+  /** Yashil tugma nomi («Javob yozish») — bosilsa `onOpen`. */
+  actionLabel?: string;
 }
 
 /**
@@ -55,6 +57,7 @@ export function NotificationToast({
   msg,
   onDismiss,
   onOpen,
+  actionLabel,
 }: NotificationToastProps) {
   const { t } = useTranslation();
   const urgent = isUrgentNotification(type, msg);
@@ -118,6 +121,12 @@ export function NotificationToast({
                   {line}
                 </span>
               ))}
+            </span>
+          ) : null}
+          {actionLabel ? (
+            // Butun xabar bosiladi — bu ichki tugma emas, ko'rinishi.
+            <span className="mt-2.5 inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">
+              {actionLabel}
             </span>
           ) : null}
         </span>

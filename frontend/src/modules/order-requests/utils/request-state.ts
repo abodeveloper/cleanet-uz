@@ -36,8 +36,8 @@ export function requestState(
     now: number;
     /** Ro'yxatdagi «javob kutmoqda» payti (server `waitingSince`). */
     waitingSince?: string | null;
-    /** Javob muddati, daqiqa (`lead_response_minutes`); 0 — sozlanmagan. */
-    slaMinutes?: number;
+    /** Javob muddati tugaydigan payt (server, faqat ish vaqti); `null` — hukm yo'q. */
+    replyBy?: string | null;
   },
 ): RequestState | null {
   if (r.status !== 'pending') return null;
@@ -48,8 +48,7 @@ export function requestState(
   const waiting =
     opts.waitingSince ?? (r.firstContactAt ? null : r.stage === 'ai' ? null : r.createdAt);
   if (waiting) {
-    const minutes = (now - new Date(waiting).getTime()) / 60_000;
-    const late = (opts.slaMinutes ?? 0) > 0 && minutes >= (opts.slaMinutes ?? 0);
+    const late = !!opts.replyBy && now >= Date.parse(opts.replyBy);
     if (handoff && (reason === 'limit' || reason === 'failed')) {
       return { key: 'aiStopped', since: waiting, late };
     }

@@ -29,14 +29,12 @@ function waitText(since: string, now: number, t: T) {
  */
 export function InboxRow({
   item,
-  slaMinutes,
   active,
   checked,
   showOwner,
   onPick,
 }: {
   item: InboxItem;
-  slaMinutes: number;
   active: boolean;
   /** Belgilash rejimida — tanlanganmi (`undefined` — rejim o'chiq). */
   checked?: boolean;
@@ -59,9 +57,9 @@ export function InboxRow({
   const waiting = inbox.group === 'waiting' && inbox.waitingSince ? inbox.waitingSince : null;
   const planned =
     (inbox.group === 'due' || inbox.group === 'later') && item.callbackAt ? item.callbackAt : null;
-  // Javob muddati sozlangan bo'lsa: oshgan — qizil, yarmidan o'tgan — sariq.
+  // Javob muddati o'tgan — qizil, tugashiga oz qolgan — sariq (`reply-deadline.ts`).
   // Va'da qilingan qo'ng'iroq vaqti o'tgan bo'lsa ham qizil.
-  const tone = WAIT_TONE[inbox.group === 'due' ? 'late' : waiting ? waitTone(waiting, now, slaMinutes) : 'ok'];
+  const tone = WAIT_TONE[inbox.group === 'due' ? 'late' : waiting ? waitTone(inbox, now) : 'ok'];
   const time = waiting
     ? waitText(waiting, now, t)
     : clock(

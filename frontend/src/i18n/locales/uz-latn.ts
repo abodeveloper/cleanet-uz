@@ -15454,11 +15454,6 @@ export const uzLatn = {
             hint: "Qo‘ng‘iroq shu soatdan oldin yoki kechqurun tushsa, shu soatga suriladi.",
             unit: '',
           },
-          lead_response_minutes: {
-            label: 'Murojaat javobsiz qolsa',
-            hint: 'Yangi murojaat shuncha daqiqa javobsiz qolsa, rahbar va menejerga xabar boradi (operatorlar ish vaqtida). 0 — o\'chiq.',
-            unit: 'daqiqa',
-          },
           loss_investigation_days: {
             label: 'Topilmagan buyumni izlash',
             hint: 'Qaror shuncha kun ichida kutiladi. 0 — muddat va eslatma yo‘q.',
@@ -15533,6 +15528,11 @@ export const uzLatn = {
             label: 'Tezkor bosqichda',
             hint: 'Bir bosqichda shuncha daqiqa qotib qolsa — ogohlantirish.',
             unit: 'daqiqa',
+          },
+          lead_response_minutes: {
+            label: "Mijozga javob muddati",
+            hint: "Muddat tugashiga oz qolsa operatorning o'ziga, o'tib ketsa rahbar va menejerga xabar boradi. Faqat ish vaqtida hisoblanadi. 0 qo'yilsa, o'chadi.",
+            unit: "daqiqa",
           },
         },
       },
@@ -16043,6 +16043,10 @@ export const uzLatn = {
     minutesAgo: '{{count}} daqiqa oldin',
     hoursAgo: '{{count}} soat oldin',
     daysAgo: '{{count}} kun oldin',
+    leadSound: {
+      on: "Ovoz yoniq",
+      off: "Ovoz o'chiq",
+    },
   },
   myNotifications: {
     tab: 'Bildirishnomalarim',
@@ -18068,11 +18072,6 @@ export const uzLatn = {
         who: 'Murojaat mas\'uli (bo\'lmasa — operatorlar, ular yo\'q bo\'lsa rahbar va menejer)',
         when: 'Mijoz yozgan yoki qo\'ng\'iroq kutgan, lekin 1 kun (keyin yana 3 kun) ichida hech kim javob bermaganda',
       },
-      order_request_slow: {
-        text: 'Murojaatga belgilangan vaqtdan ko\'p javob berilmadi',
-        who: 'Rahbar va menejer',
-        when: '«Murojaat javobsiz qolsa» sozlamasi yoqilgan va operatorlar ish vaqtida yangi murojaat shuncha daqiqa javobsiz qolganda yoki «Keyinroq» vaqti o\'tib, hech kim natija yozmaganda',
-      },
       missed_call_request: {
         text: 'Korxona raqamiga qo\'ng\'iroq javobsiz qoldi — qayta qo\'ng\'iroq qiling',
         who: 'Operatorlar (operator bo\'lmasa — rahbar va menejer)',
@@ -18683,6 +18682,16 @@ export const uzLatn = {
         who: 'Rag‘bat olgan xodim',
         when: 'Davr tugagach (00:05 dan keyin)',
       },
+      order_request_slow: {
+        text: "Mijozga javob kechikdi",
+        who: "Rahbar va menejer",
+        when: "«Mijozga javob muddati» o'tib ketganda (ish vaqtida) yoki va'da qilingan qo'ng'iroq vaqti shuncha o'tib, hech kim natija yozmaganda. Chorak soatda ko'pi bilan bitta xabar",
+      },
+      order_request_soon: {
+        text: "Mijozga javob berishga bir necha daqiqa qoldi",
+        who: "Murojaat mas'uli (bo'lmasa operatorlar, ular yo'q bo'lsa rahbar va menejer)",
+        when: "«Mijozga javob muddati» tugashiga 5 daqiqa qolganda, mijoz hali kutayotgan bo'lsa",
+      },
     },
   },
   notif: {
@@ -18845,7 +18854,6 @@ export const uzLatn = {
     quality_call_reminders: { title: '{{count}} ta mijozga sifat qo\'ng\'irog\'i vaqti keldi', body: 'Mijozlar soni: {{count}} ta' },
     followup_reminders: { title: '{{count}} ta mijozga qayta aloqa vaqti keldi', body: 'Mijozlar soni: {{count}} ta' },
     order_request_owed: { title: '{{count}} ta mijoz javobingizni kutyapti', body: 'Kimlar: {{names}} · Eng ko\'p kutgani: {{days}} kun · Murojaatlarda javob bering' },
-    order_request_slow: { title: '{{count}} ta murojaatga {{minutes}} daqiqadan beri javob berilmadi', body: 'Kimlar: {{names}} · Murojaatlarda ko\'ring' },
     missed_call_request: { title: 'Javobsiz qo\'ng\'iroq — qayta qo\'ng\'iroq qiling', body: 'Mijoz: {{customer}} · Tel: {{phone}}' },
     missed_call_request_again: { title: 'Mijoz yana qo\'ng\'iroq qildi — {{count}}-marta, javob berilmadi', body: 'Mijoz: {{customer}} · Tel: {{phone}} · Qayta qo\'ng\'iroq qiling' },
     missed_call_request_new: { title: 'Notanish raqamdan javobsiz qo\'ng\'iroq', body: 'Tel: {{phone}} · Qayta qo\'ng\'iroq qiling' },
@@ -19048,6 +19056,10 @@ export const uzLatn = {
     promise_recalculated: { title: 'Tayyor bo‘lish muddati o‘zgardi — № {{n}}', body: 'Mijoz: {{customer}} · Yangi muddat: {{when}}' },
 
     incentive_goal_reached: { title: 'Rejangizga yetdingiz: {{threshold}} {{unit}}', body: '{{rule}} · {{period}} · Hozircha: +{{amount}} so‘m · Davr tugagach hisobingizga tushadi' },
+    order_request_slow: { title: "{{count}} ta mijozga javob kechikdi", body: "Kimlar: {{names}}" },
+    order_request_slow_one: { title: "{{customer}}: javob kechikdi", body: "Mas'ul: {{owner}}" },
+    order_request_soon: { title: "{{customer}}: javob berishga {{left}} daqiqa qoldi", body: "Mijoz javobingizni kutyapti" },
+    order_request_soon_many: { title: "{{count}} ta mijozga javob berishga {{left}} daqiqa qoldi", body: "Kimlar: {{names}}" },
   },
   assistant: {
     start: {

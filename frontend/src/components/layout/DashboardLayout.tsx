@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useFocusTarget } from '@/hooks/useFocusTarget';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
+import { tabTitle } from '@/modules/notifications/lead-signal-rules';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   useCompanyBranding,
@@ -646,6 +647,14 @@ export function DashboardLayout() {
     workshopLines: lines.isError && !lines.data ? undefined : (lines.data ?? []),
   });
   const badges = useNavBadges();
+  // Javob kutayotgan mijozlar soni brauzer yorlig'ida ham (menyudagi son bilan bitta).
+  const waitingLeads = badges.orderRequests?.count ?? 0;
+  useEffect(() => {
+    document.title = tabTitle(waitingLeads);
+    return () => {
+      document.title = tabTitle(0);
+    };
+  }, [waitingLeads]);
 
   // Real vaqt bildirishnoma oqimini (SSE) ochamiz — butun ilova bo'ylab bitta ulanish.
   useRealtimeStream();
