@@ -1,3 +1,4 @@
+import { WhenFact } from '@/components/order-requests/RequestLeadFacts';
 import { addressText } from '@/modules/customers/address-details';
 import { Bot, PhoneMissed, Plus } from 'lucide-react';
 import { InfoCallout } from '@/components/common';
@@ -91,7 +92,16 @@ export function OrderRequestReference({ request, notes, onAddToNotes }: Props) {
           <>
             <dt>{t(`orderRequests.whenLabel.${mode}`)}</dt>
             <dd className="font-medium text-foreground">
-              {t(`orderRequests.when.${request.preferredWhen}`)}
+              {request.preferredOn ? (
+                <WhenFact
+                  when={request.preferredWhen}
+                  createdAt={request.submittedAt ?? request.createdAt}
+                  on={request.preferredOn}
+                  time={request.preferredTime}
+                />
+              ) : (
+                t(`orderRequests.when.${request.preferredWhen}`)
+              )}
             </dd>
           </>
         )}

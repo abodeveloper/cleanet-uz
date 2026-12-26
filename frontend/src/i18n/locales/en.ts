@@ -1580,6 +1580,7 @@ export const en: TranslationSchema = {
       hint: 'Prefilled from the request. After saving, the request closes and the next one opens.',
     },
     inbox: {
+      brief: { title: "In short", wants: "Asked for", agreed: "Agreed", open: "Not clear yet", filled: "Collected by AI from the chat, please check", at: "at {{time}}" },
       compose: {
         plus: "Note, quick reply and more",
         channelLabel: "Where the reply goes",

@@ -110,6 +110,17 @@ describe('kelishilgan vaqt oralig‘i (web/mobil)', () => {
     });
     expect(requestWhenDraft('today', at('20:00', '2026-10-26').toISOString(), NOW)).toBeNull();
     expect(requestWhenDraft('agree', at('20:00').toISOString(), NOW)).toBeNull();
+    // Yozishmada aytilgan aniq kun va soat — ustun; o'tib ketgani — yo'q.
+    const said = (on: string, time?: string) =>
+      requestWhenDraft('agree', at('20:00').toISOString(), NOW, { on, time });
+    expect(said('2099-01-05', '10:00')).toEqual({
+      kind: 'exact',
+      date: '2099-01-05',
+      from: '10:00',
+      to: '',
+    });
+    expect(said('2099-01-05')).toMatchObject({ kind: 'day' });
+    expect(said('2020-01-05', '10:00')).toBeNull();
     expect(retrievalDayDraft(at('10:00', '2026-10-20').toISOString(), NOW)?.date).toBe('2026-10-28');
   });
 

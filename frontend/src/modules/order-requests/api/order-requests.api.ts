@@ -175,6 +175,11 @@ export const orderRequestsApi = {
   aiDraft: (id: string, channel: 'telegram' | 'instagram') =>
     api.post<AiDraft>(`/order-requests/${id}/${channel}/ai-draft`).then((r) => r.data),
 
+  refreshBrief: (id: string, locale: string) =>
+    api
+      .post<{ updated: boolean }>(`/order-requests/${id}/ai-brief`, { locale })
+      .then((r) => r.data),
+
   telegramSend: (id: string, text: string) =>
     api
       .post<TelegramThread>(`/order-requests/${id}/telegram`, { text })

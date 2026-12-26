@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { orderRequestsApi } from '../api/order-requests.api';
 import { myTodoRows } from '../utils/my-todo';
@@ -5,6 +6,7 @@ import type {
   InboxChannel,
   InboxScope,
   InboxView,
+  OrderRequest,
   QuickReply,
   OrderRequestOutcomeInput,
 } from '../types/order-request.types';
@@ -353,6 +355,42 @@ export function useTelegramMedia(id: string, messageId: string, enabled: boolean
     gcTime: 5 * 60_000,
     retry: false,
   });
+}
+
+/**
+ * AI yozishmani o'qib «Nima xohlaydi» ni to'ldiradi va qisqacha mazmun yozadi.
+ * Operator murojaatni OCHGANDA va o'qilmagan xabar bo'lsa so'raladi; qolgan
+ * shartlar (AI yoqilganmi, pul, takror) serverda. Xato ko'rsatilmaydi: bu yordam,
+ * ish busiz ham davom etadi.
+ */
+export function useLeadBrief(
+  request: Pick<OrderRequest, 'id' | 'status' | 'brief'>,
+  lastMessageAt: string | null,
+  enabled: boolean,
+  /** Mazmun operator tilida yoziladi. */
+  locale: string,
+) {
+  const queryClient = useQueryClient();
+  const { mutate, isPending } = useMutation({
+    mutationFn: (id: string) => orderRequestsApi.refreshBrief(id, locale),
+    onSuccess: (r, id) => {
+      if (r.updated)
+        void queryClient.invalidateQueries({ queryKey: [...orderRequestKeys.all, 'one', id] });
+    },
+  });
+  const covers = request.brief?.covers ?? null;
+  const stale =
+    enabled &&
+    request.status === 'pending' &&
+    !!lastMessageAt &&
+    (!covers || Date.parse(covers) < Date.parse(lastMessageAt));
+  useEffect(() => {
+    if (!stale) return;
+    // Ketma-ket yozilgan xabarlar bitta so'rov bo'lsin.
+    const timer = setTimeout(() => mutate(request.id), 1200);
+    return () => clearTimeout(timer);
+  }, [stale, lastMessageAt, request.id, mutate]);
+  return { reading: isPending };
 }
 
 /** «AI javob yozsin» — matn maydonga tushadi, hech narsa yuborilmaydi. */

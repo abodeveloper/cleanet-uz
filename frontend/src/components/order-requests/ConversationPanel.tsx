@@ -16,6 +16,7 @@ import { ChatAuthorLine } from '@/components/order-requests/ChatAuthorLine';
 import { ChatComposer } from '@/components/order-requests/ChatComposer';
 import { ChatMedia } from '@/components/order-requests/ChatMedia';
 import { ChatThreadLoading } from '@/components/order-requests/InboxListLoading';
+import { LeadSummary } from '@/components/order-requests/LeadSummary';
 import { RequestCardEntry } from '@/components/order-requests/RequestCardEntry';
 import { Button } from '@/components/ui/button';
 import { useFormatDate, useTranslation } from '@/i18n';
@@ -27,6 +28,7 @@ import {
   useBotChat,
   useInstagramAiMode,
   useInstagramThread,
+  useLeadBrief,
   useOrderRequestNotes,
   useSendInstagramMessage,
   useSendTelegramMessage,
@@ -113,6 +115,15 @@ export function ConversationPanel({
       .mutateAsync({ id, active })
       .catch((err) => toast.error(err instanceof Error ? err.message : String(err)));
 
+  const lastMessageAt =
+    [...entries].reverse().find((e) => e.kind === 'message' && e.text)?.at ?? null;
+  const { reading } = useLeadBrief(
+    request,
+    loading ? null : lastMessageAt,
+    canWork,
+    locale,
+  );
+
   const count = entries.length;
   const typing = aiOn && !!ig?.aiTyping;
   useEffect(() => {
@@ -181,6 +192,8 @@ export function ConversationPanel({
           ) : null}
         </div>
       ) : null}
+
+      <LeadSummary summary={open ? (request.brief?.summary ?? null) : null} reading={reading} />
 
       <div
         ref={listRef}

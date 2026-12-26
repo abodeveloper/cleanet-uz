@@ -1,4 +1,4 @@
-import { requestItemDetail } from './customer-app.service';
+import { requestItemDetail } from '../../common/utils/request-item-detail.util';
 
 describe('requestItemDetail', () => {
   it('o‘lchamsiz gilam — faqat soni', () => {

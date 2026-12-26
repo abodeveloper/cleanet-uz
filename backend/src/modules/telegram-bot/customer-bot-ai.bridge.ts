@@ -1,6 +1,11 @@
 import type { LlmTurn } from '../ai-assistant/llm/llm.types';
 import { Injectable } from '@nestjs/common';
 import type {
+  BriefRow,
+  BriefService,
+  LeadBrief,
+} from '../customer-bot-ai/lead-brief-rules';
+import type {
   CustomerAiReply,
   CustomerBotAiFacts,
 } from '../customer-bot-ai/customer-bot-ai-rules';
@@ -51,7 +56,10 @@ export type CustomerVoiceInput = {
   load: () => Promise<Buffer | null>;
 };
 /** Mijozning rasmi: turi fayl boshidan aniqlanadi. */
-export type CustomerPhotoInput = Omit<CustomerVoiceInput, 'mimeType' | 'locale'>;
+export type CustomerPhotoInput = Omit<
+  CustomerVoiceInput,
+  'mimeType' | 'locale'
+>;
 export type CustomerPhotoHandler = (
   v: CustomerPhotoInput,
 ) => Promise<string | null>;
@@ -60,6 +68,18 @@ export type CustomerVoiceHandler = (
   v: CustomerVoiceInput,
 ) => Promise<string | null>;
 
+/** Operatorga qoralama va mazmun (`lead-brief-rules.ts`). */
+export type LeadBriefInput = {
+  companyId: string;
+  services: BriefService[];
+  rows: BriefRow[];
+  /** So'rov formasi yuborilgan payt: kun faqat undan KEYINGI gapdan olinadi. */
+  submittedAt: Date | null;
+  locale: string;
+  now: Date;
+};
+export type LeadBriefHandler = (q: LeadBriefInput) => Promise<LeadBrief | null>;
+
 @Injectable()
 export class CustomerBotAiBridge {
   private handler: CustomerBotAiHandler | null = null;
@@ -67,13 +87,16 @@ export class CustomerBotAiBridge {
 
   private voiceHandler: CustomerVoiceHandler | null = null;
   private photoHandler: CustomerPhotoHandler | null = null;
+  private briefHandler: LeadBriefHandler | null = null;
 
   register(
     handler: CustomerBotAiHandler,
     skipLogger?: CustomerBotAiSkipLogger,
     voiceHandler?: CustomerVoiceHandler,
     photoHandler?: CustomerPhotoHandler,
+    briefHandler?: LeadBriefHandler,
   ): void {
+    this.briefHandler = briefHandler ?? null;
     this.photoHandler = photoHandler ?? null;
     this.voiceHandler = voiceHandler ?? null;
     this.handler = handler;
@@ -95,9 +118,11 @@ export class CustomerBotAiBridge {
 
   /** Rasm tavsifi. Bo'lmasa `null` — rasm operatorga boradi. */
   async look(v: CustomerPhotoInput): Promise<string | null> {
-    return this.photoHandler
-      ? this.photoHandler(v).catch(() => null)
-      : null;
+    return this.photoHandler ? this.photoHandler(v).catch(() => null) : null;
+  }
+
+  async brief(q: LeadBriefInput): Promise<LeadBrief | null> {
+    return this.briefHandler ? this.briefHandler(q) : null;
   }
 
   async ask(q: CustomerBotAiQuestion): Promise<CustomerBotAiAnswer> {

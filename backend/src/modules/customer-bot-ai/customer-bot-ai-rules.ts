@@ -1516,7 +1516,7 @@ function normText(s: string): string {
  * yozadi, model esa vergul qo'yadi va manzil kartadan tushib qolardi, javobda
  * esa «qo'shdim» deyilardi (jonli sinov, 2026-12-25).
  */
-const looseText = (s: string) =>
+export const looseText = (s: string) =>
   normText(s)
     .replace(/[.,;:()\-–—]+/g, ' ')
     .replace(/\s+/g, ' ')

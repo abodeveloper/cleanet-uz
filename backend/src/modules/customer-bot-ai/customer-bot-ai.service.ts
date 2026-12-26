@@ -22,7 +22,15 @@ import {
   type CustomerBotAiQuestion,
   type CustomerPhotoInput,
   type CustomerVoiceInput,
+  type LeadBriefInput,
 } from '../telegram-bot/customer-bot-ai.bridge';
+import {
+  briefPrompt,
+  briefSchema,
+  briefTranscript,
+  judgeBrief,
+  type LeadBrief,
+} from './lead-brief-rules';
 import {
   CUSTOMER_AI_HISTORY_TURNS,
   CUSTOMER_AI_LOG_DAYS,
@@ -93,6 +101,7 @@ export class CustomerBotAiService implements OnModuleInit {
       (q, detail) => this.log(q, 'skipped', null, null, detail),
       (v) => this.hear(v),
       (v) => this.look(v),
+      (q) => this.brief(q),
     );
   }
 
@@ -414,6 +423,39 @@ export class CustomerBotAiService implements OnModuleInit {
       }
       return null;
     }
+  }
+
+  /**
+   * Operatorga: yozishma → qoralama va mazmun. Mijozning kunlik chegarasiga
+   * kirmaydi (u savol bermagan), lekin sarf va oylik hisob — shu yerda.
+   */
+  async brief(q: LeadBriefInput): Promise<LeadBrief | null> {
+    const config = await this.companyAi
+      .resolveLlmConfig(q.companyId, 'customer_bot_ai')
+      .catch(() => null);
+    if (!config) return null;
+    if (
+      config.keySource === 'platform' &&
+      (await this.usage.budgetExhausted(q.companyId).catch(() => false))
+    )
+      return null;
+    const result = await this.llm.generateJson({
+      llm: config,
+      systemInstruction: briefPrompt(q.services, q.locale, q.now),
+      userText: `YOZISHMA:\n<<<\n${briefTranscript(q.rows)}\n>>>`,
+      responseSchema: briefSchema(q.services.map((s) => s.id)),
+      maxOutputTokens: 1024,
+      timeoutMs: CUSTOMER_AI_TIMEOUT_MS,
+      loopBudgetMs: CUSTOMER_AI_TIMEOUT_MS,
+      lowThinking: true,
+    });
+    await this.usage.recordCustomerBot(
+      q.companyId,
+      result.model,
+      result.usage,
+      config.keySource,
+    );
+    return judgeBrief((result.data ?? {}) as object, q);
   }
 
   /** Rahbar uchun: oxirgi savollar va har birining natijasi/sababi. */
