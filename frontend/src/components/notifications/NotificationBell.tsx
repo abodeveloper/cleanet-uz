@@ -29,6 +29,8 @@ import {
   useMarkNotificationRead,
 } from "@/modules/notifications";
 import type { AppNotification } from "@/modules/notifications";
+import { leadSignalOf } from "@/modules/notifications/lead-signal-rules";
+import type { NotificationTab } from "@/modules/notifications/types/notification.types";
 import { useRenderNotification } from "@/modules/notifications";
 import {
   ASSISTANT_ASK_PROMPT_KEY,
@@ -160,6 +162,7 @@ function NotificationRow({
   notification: AppNotification;
   onClick: (n: AppNotification) => void;
 }) {
+  const { t } = useTranslation();
   const relativeTime = useRelativeTime();
   const render = useRenderNotification();
   const { title, lines } = render(notification);
@@ -181,7 +184,13 @@ function NotificationRow({
   const snoozable =
     notification.type === "assistant_reminder" &&
     typeof reminderId === "string";
-  const hasButtons = stoppable || snoozable;
+  // Muddat o'tgan mijoz: javob shu yerdan bir bosishda.
+  const reply =
+    notification.type === "order_request_late" && !notification.isRead
+      ? leadSignalOf(notification.type, false, notification.data)
+      : null;
+  const hasButtons = stoppable || snoozable || !!reply;
+  const times = Number(notification.data?.times) || 1;
 
   const row = (
     <button
@@ -231,7 +240,12 @@ function NotificationRow({
           </span>
         )}
         <span className="mt-1 block text-xs text-muted-foreground">
-          {relativeTime(notification.createdAt)}
+          {times > 1
+            ? t("notifications.refreshed", {
+                time: relativeTime(notification.createdAt),
+                count: times,
+              })
+            : relativeTime(notification.createdAt)}
         </span>
       </span>
 
@@ -248,6 +262,11 @@ function NotificationRow({
       {row}
       {/* Tugma qator TUGMASI ichida bo'la olmaydi — alohida, matn chizig'ida. */}
       <div className="-mt-1 flex flex-wrap items-center gap-2 pb-2.5 pl-15 pr-4">
+        {reply && (
+          <Button size="sm" className="max-lg:h-11" onClick={() => onClick(notification)}>
+            {t(`operatorHome.todo.${reply.action}`)}
+          </Button>
+        )}
         {snoozable && <SnoozeButton id={reminderId} />}
         {stoppable && (
           <AlertStopButton kind={alertKind as AlertKind} id={alertId} />
@@ -286,6 +305,23 @@ function LeadSoundButton() {
   );
 }
 
+/** Operatorda «Menga tegishli» / «Umumiy» (egasi, 2026-12-27), boshqalarda avvalgidek. */
+type BellView = "all" | "unread" | NotificationTab;
+const COMMON_VIEWS = ["all", "unread"] as const;
+const OPERATOR_VIEWS = ["mine", "shared"] as const;
+const TAB_LABEL: Record<BellView, string> = {
+  all: "notifications.tabAll",
+  unread: "notifications.tabUnread",
+  mine: "notifications.tabMine",
+  shared: "notifications.tabShared",
+};
+const EMPTY_LABEL: Record<BellView, string> = {
+  all: "notifications.empty",
+  unread: "notifications.emptyUnread",
+  mine: "notifications.emptyMine",
+  shared: "notifications.emptyShared",
+};
+
 function NotificationPanel({
   unreadCount,
   items,
@@ -293,11 +329,13 @@ function NotificationPanel({
   listQuery,
   markAllRead,
   onItemClick,
-  unreadOnly,
-  onUnreadOnlyChange,
+  view,
+  views,
+  onViewChange,
 }: {
-  unreadOnly: boolean;
-  onUnreadOnlyChange: (value: boolean) => void;
+  view: BellView;
+  views: readonly BellView[];
+  onViewChange: (value: BellView) => void;
   unreadCount: number;
   items: AppNotification[];
   isLoading: boolean;
@@ -329,18 +367,23 @@ function NotificationPanel({
           )}
         </div>
         <Tabs
-          value={unreadOnly ? "unread" : "all"}
-          onValueChange={(v) => onUnreadOnlyChange(v === "unread")}
+          value={view}
+          onValueChange={(v) => onViewChange(v as BellView)}
           className="mt-2"
         >
           <TabsList className="h-8 overflow-hidden rounded-lg bg-muted p-0.5">
-            {(["all", "unread"] as const).map((tab) => (
+            {views.map((tab) => (
               <TabsTrigger
                 key={tab}
                 value={tab}
                 className="h-7 min-h-0 flex-1 gap-1.5 rounded-md px-2 py-0 text-xs data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:data-[state=active]:bg-white/15"
               >
-                {t(tab === "all" ? "notifications.tabAll" : "notifications.tabUnread")}
+                {t(TAB_LABEL[tab])}
+                {tab === "mine" && unreadCount > 0 && (
+                  <span className="min-w-[18px] rounded-full bg-destructive px-1 text-[10px] font-bold leading-[18px] text-white tabular-nums">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
                 {tab === "unread" && unreadCount > 0 && (
                   <span className="tabular-nums text-muted-foreground">
                     {unreadCount > 99 ? "99+" : unreadCount}
@@ -373,7 +416,7 @@ function NotificationPanel({
               <BellOff className="size-5" />
             </span>
             <p className="text-sm text-muted-foreground">
-              {t(unreadOnly ? "notifications.emptyUnread" : "notifications.empty")}
+              {t(EMPTY_LABEL[view])}
             </p>
           </div>
         ) : (
@@ -445,11 +488,14 @@ export function NotificationBell({ className }: { className?: string }) {
   const navigate = useNavigate();
   const openChat = useAssistantUiStore((s) => s.openChat);
   const [open, setOpen] = useState(false);
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const operator = useAuthStore((s) => s.user?.role) === "operator";
+  const views = operator ? OPERATOR_VIEWS : COMMON_VIEWS;
+  const [picked, setPicked] = useState<BellView | null>(null);
+  const view = picked && (views as readonly BellView[]).includes(picked) ? picked : views[0];
   const isMobile = useMediaQuery("(max-width: 1023px)");
 
   const { data: unreadCount = 0 } = useUnreadCount();
-  const listQuery = useNotificationsList(open, unreadOnly);
+  const listQuery = useNotificationsList(open, view);
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
 
@@ -480,8 +526,9 @@ export function NotificationBell({ className }: { className?: string }) {
       listQuery={listQuery}
       markAllRead={markAllRead}
       onItemClick={handleClick}
-      unreadOnly={unreadOnly}
-      onUnreadOnlyChange={setUnreadOnly}
+      view={view}
+      views={views}
+      onViewChange={setPicked}
     />
   );
 

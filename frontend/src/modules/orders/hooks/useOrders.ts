@@ -1577,6 +1577,15 @@ export function useOrderViewCounts(params: Record<string, unknown>) {
   });
 }
 
+/** Operatorning bosh sahifasi: o'zi ochgan, e'tibor kerak buyurtmalar. */
+export function useOwnOrders() {
+  return useQuery({
+    queryKey: ['orders', 'my-attention'],
+    queryFn: () => ordersApi.myAttention(),
+    refetchInterval: 60_000,
+  });
+}
+
 export function useOperatorReadyCounts(enabled = true) {
   return useQuery({
     queryKey: ['orders', 'operator-ready-counts'],

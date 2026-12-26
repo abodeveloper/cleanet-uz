@@ -73,6 +73,14 @@ also written.
 qilasiz» (`OperatorTodo`, `useMyTodo`, `myTodoRows`) with one button per row: he wrote last → write, otherwise → call. Then today,
 other work, pay. Removed: the greeting banner and the company counts (in progress, in the warehouse, customers) — they give an
 operator nothing to do.
+Added 2026-12-27 (mockup `docs/mockups/2026-12-27-operator-*.png`): **«Siz ochgan buyurtmalar»** (`OwnOrdersCard`, `GET /orders/my-attention`,
+`ownOrdersAttention`) — late, delivery/pickup/visit time passed, open complaint, ready without a time; one row per order with its worst
+reason. When no customer waits, the title moves to these orders: «Hamma mijozga javob berilgan» used to stand above seven late ones.
+
+### An empty tab says who has the leads
+(2026-12-27, owner: an operator saw «Hammasi 0» while two leads were open.) A tab shows its number only when somebody needs an answer; the
+line above the list says both numbers (need an answer, open in total). With an empty tab `LeadHoldersPanel` (`GET /order-requests/inbox/holders`,
+`leadHolders`) lists AI, nobody, then up to five employees with the most leads. No open lead at all — the ordinary empty scene.
 
 ## One list: SCOPE is the tab, STATE is a heading
 
@@ -203,7 +211,9 @@ Instagram-specific pause/resume mechanics: [meta-instagram.md](meta-instagram.md
 - **Only working hours count** (`replyTimes`): bot hours, days off and holidays; without hours 9:00–20:00. A customer who writes at
   night is due after the opening, not «10 hours late». Rejected: colouring by plain elapsed time — every morning opened red.
 - **`warnAt`** (5 minutes before the end, `warnLead`) → `order_request_soon` to the person responsible (`forLead`); yellow.
-  **`replyBy`** → `order_request_slow` to owner and manager, opens the overview; red. It never rings before the operator was told.
+  **`replyBy`** → `order_request_late` to the person responsible (2026-12-27; an owner or manager who holds the lead gets only the next one),
+  and `order_request_slow` to owner and manager, opens the overview; red. It never rings before the operator was told.
+  Own customer — at once; unowned ones go to every operator, so at most one message per quarter of an hour.
 - **Once per wait** (`orderReqSoon:` / `orderReqSlow:` + lead + since): a customer who waits again in the middle of a talk signals again.
   One merged message per person per run; to owner and manager at most one per quarter of an hour, the rest go into the next one.
 - **No signal when somebody is working on it** (`LEAD_SIGNALS_SQL`): tried to call, a call without a saved result, a reply after the
@@ -214,6 +224,10 @@ Instagram-specific pause/resume mechanics: [meta-instagram.md](meta-instagram.md
   neither does the conversation already open on screen. The tab title shows the count (`tabTitle`), also while the window is in the
   background. The sound is switched per device in the bell panel. A new lead message type goes into `lead-signal-rules.ts` (guard:
   `lead-signal-rules.spec.ts`).
+- **The operator also hears** (2026-12-27): `order_request_taken` (someone else took, gave away or released their lead; many at once — only
+  the first reaches the phone), `order_request_silent` (the customer went silent and the lead closed; quiet), `ai_lead_started` (AI began with a
+  new customer; quiet, one row), `own_order_rating_low`, and every working morning `operator_day_start` (`OperatorDayService`: own waiting customers,
+  today's calls, own orders; nothing to do — no message). Guard: `operator-signals.int.spec.ts`.
 - **Callback reminder → ONE message** (2026-11-22, `callbackReminderNotification`): one person at a
   tick with one lead — name and phone (`order_request_callback`); several — one
   `order_request_callbacks` (count, `data.people`, «Vaqti keldi» opens). No reminder for «Hozir»

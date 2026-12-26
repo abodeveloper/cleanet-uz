@@ -204,6 +204,17 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'order_request_soon',
   'order_request_soon_many',
   'order_request_owed',
+  // Operatorning o'z ishi (egasi, 2026-12-27).
+  'order_request_late',
+  'order_request_late_call',
+  'order_request_late_many',
+  'order_request_taken',
+  'order_request_released',
+  'order_request_silent',
+  'order_request_silent_many',
+  'ai_lead_started',
+  'operator_day_start',
+  'own_order_rating_low',
   'express_waiting',
   // Nazorat varianti: operator/rahbar ishni O'ZI bajarmaydi — unga boshqa matn
   'express_waiting_watch',

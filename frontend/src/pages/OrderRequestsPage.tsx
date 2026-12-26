@@ -13,6 +13,7 @@ import { CallStartDialog } from '@/components/order-requests/CallStartDialog';
 import { InboxFilter } from '@/components/order-requests/InboxFilter';
 import { InboxListLoading } from '@/components/order-requests/InboxListLoading';
 import { InboxRow } from '@/components/order-requests/InboxRow';
+import { LeadHoldersPanel } from '@/components/order-requests/LeadHoldersPanel';
 import { RequestWorkspace } from '@/components/order-requests/RequestWorkspace';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -37,6 +38,9 @@ import { useAuthStore } from '@/stores/auth-store';
 
 const K = 'orderRequests.inbox';
 const PAGE = 40;
+/** Tabdagi son — JAVOB KERAK bo'lganlar, shuning uchun qizil; 0 yozilmaydi: «Hammasi 0» ochiq murojaat yo'q deb o'qilardi. */
+const NEED_BADGE =
+  'min-w-[1.5rem] bg-destructive text-white group-data-[state=active]:bg-destructive group-data-[state=active]:text-white dark:group-data-[state=active]:bg-destructive dark:group-data-[state=active]:text-white';
 
 /**
  * «Murojaatlar» — mijoz bilan ishlashning BITTA joyi (2026-11-19); rahbar va
@@ -153,6 +157,14 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
     set({ owner: null, channel: null, view: null });
   };
 
+  // Bu tabda ochiq murojaat yo'q: bo'sh rasm o'rniga ular hozir kimda ekani.
+  const idle = !filtered && !listLoading && items.length === 0;
+  // Korxonada bitta ham ochiq murojaat bo'lmasa «kimda» ro'yxati ham yo'q.
+  const elsewhere = idle && !!data?.counts.scopes.all;
+  const holders = (
+    <LeadHoldersPanel onOpen={({ scope: to, id }) => set({ scope: to, id, person: null }, phone && !!id)} />
+  );
+
   const pickTab = (v: string) => {
     setPicked(null);
     set({ scope: v, owner: null, id: null, person: null });
@@ -245,9 +257,9 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
               {INBOX_SCOPES.map((s) => (
                 <TabsTrigger key={s} value={s} className={cn(segmentTabsTrigger, 'max-sm:gap-1 max-sm:px-1.5')}>
                   {t(`${K}.scope.${s}`)}
-                  <span className={cn(segmentTabsCountBadge, 'min-w-[1.5rem]')}>
-                    {data ? data.counts.todo[s] : '\u00a0'}
-                  </span>
+                  {data?.counts.todo[s] ? (
+                    <span className={cn(segmentTabsCountBadge, NEED_BADGE)}>{data.counts.todo[s]}</span>
+                  ) : null}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -275,17 +287,31 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
                   />
                 </div>
               ) : null}
+              {!closed && !filtered && !listLoading && items.length && data ? (
+                <p className="border-b border-border/60 px-4 py-2 text-[13px] text-muted-foreground">
+                  {data.counts.todo[scope] ? (
+                    <span className="font-semibold text-red-700 dark:text-red-400">
+                      {t(`${K}.openLine.need`, { count: data.counts.todo[scope] })}
+                    </span>
+                  ) : (
+                    t(`${K}.openLine.none`)
+                  )}
+                  , {t(`${K}.openLine.open`, { count: data.counts.scopes[scope] })}
+                </p>
+              ) : null}
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {listLoading ? (
                   <ul className="divide-y divide-border/50">
                     <InboxListLoading />
                   </ul>
+                ) : phone && elsewhere ? (
+                  <div className="px-4 py-5">{holders}</div>
                 ) : items.length === 0 ? (
                   <EmptyState
                     bare
                     icon={filtered ? SearchX : undefined}
                     title={t(closed ? `${K}.empty.closed` : `${K}.empty.${scope}`)}
-                    description={filtered ? t(`${K}.emptyFiltered`) : undefined}
+                    description={filtered ? t(`${K}.emptyFiltered`) : idle ? t(`${K}.newSound`) : undefined}
                     action={
                       filtered ? (
                         <Button variant="outline" size="sm" onClick={clearFilters}>
@@ -376,13 +402,17 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
                 }
               />
             ) : (
-              <div className="hidden flex-1 items-center justify-center bg-muted/20 p-6 md:flex">
+              <div className="hidden min-w-0 flex-1 items-center justify-center overflow-y-auto bg-muted/20 p-6 md:flex">
+                {elsewhere ? (
+                  holders
+                ) : (
                 <EmptyState
                   bare
                   scene="pickChat"
-                  title={t(`${K}.pick`)}
-                  description={t(`${K}.pickHint`)}
+                  title={t(idle ? `${K}.holders.clear` : `${K}.pick`)}
+                  description={t(idle ? 'operatorHome.clear' : `${K}.pickHint`)}
                 />
+                )}
               </div>
             )}
       </Card>

@@ -14,6 +14,16 @@ export interface RoutedNotification {
    * bajaruvchining o'z vazifasi haqidagi xabar hech qachon o'chmaydi.
    */
   watch?: boolean;
+  /** Hamma operatorga bir xil: qo'ng'iroqchada «Umumiy» yorlig'ida (`operator-tab.ts`). */
+  shared?: boolean;
+  /**
+   * Takrorlanadigan holat («haydovchi yetmayapti») — yangi qator emas, borining
+   * o'zi yangilanadi va telefonga qayta ketmaydi. `repeatFor` yo'q — faqat operatorda.
+   */
+  repeatKey?: string;
+  repeatFor?: 'operator' | 'all';
+  /** Faqat qo'ng'iroqcha ro'yxatida: oynacha, push va Telegram yo'q. */
+  quiet?: boolean;
   /** Telegram tugmasi matni — `data.url` sahifasini ochadi (`staffLinkButton`). */
   button?: string;
 }

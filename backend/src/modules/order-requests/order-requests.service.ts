@@ -162,6 +162,7 @@ import {
 } from './request-inbox';
 import {
   LEAD_SIGNALS_SQL,
+  leadHolders,
   OPEN_LEADS_SQL,
   ownerLine,
   todoLead,
@@ -1229,6 +1230,35 @@ export class OrderRequestsService {
     };
   }
 
+  /** Bo'sh ro'yxat o'rnida — `leadHolders`; hamma ishlovchi rolga ochiq. */
+  async inboxHolders() {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows: OpenLeadRow[] = await this.repo.query(OPEN_LEADS_SQL, [
+      companyId,
+    ]);
+    const { holders, ...rest } = leadHolders(rows);
+    const ids = holders
+      .map((h) => h.ownerId)
+      .filter((id): id is string => !!id);
+    const people = ids.length
+      ? await this.userRepo.find({
+          where: { companyId, id: In(ids) },
+          select: ['id', 'fullName', 'avatarUrl'],
+        })
+      : [];
+    return {
+      ...rest,
+      holders: holders.map((h) => {
+        const user = people.find((p) => p.id === h.ownerId);
+        return {
+          ...h,
+          fullName: user?.fullName ?? null,
+          avatarUrl: user?.avatarUrl ?? null,
+        };
+      }),
+    };
+  }
+
   /**
    * «Umumiy holat» (rahbar, menejer) — ochiq murojaatlar MAS'UL bo'yicha: nechta
    * ochiq, nechtasi javob kutmoqda (`inboxWaitingSql` — ro'yxat bilan bir
@@ -1576,6 +1606,86 @@ export class OrderRequestsService {
     }
   }
 
+  /**
+   * Murojaat boshqaga o'tdi yoki navbatga qaytdi — OLDINGI mas'ulga (egasi,
+   * 2026-12-27): ilgari mijozi ro'yxatidan sababsiz yo'qolib qolardi. O'zi bergan
+   * bo'lsa aytilmaydi. Bir yo'la ko'p murojaat o'tsa telefonga faqat birinchisi
+   * boradi, qolgani qo'ng'iroqchada.
+   */
+  private async notifyTaken(
+    companyId: string,
+    requestId: string,
+    previousId: string | null,
+    actor: AuthUser,
+    nextId: string | null,
+  ): Promise<void> {
+    if (!previousId || previousId === actor.userId || previousId === nextId)
+      return;
+    try {
+      const people = await this.userRepo.find({
+        where: {
+          companyId,
+          id: In([previousId, actor.userId, nextId ?? previousId]),
+        },
+        select: ['id', 'fullName', 'isActive'],
+      });
+      const person = (id: string | null) => people.find((p) => p.id === id);
+      if (!person(previousId)?.isActive) return;
+      const r = await this.repo.findOne({
+        where: { id: requestId, companyId },
+        relations: ['customer'],
+      });
+      if (!r) return;
+      const customer =
+        (r.customer?.nameUnknown ? null : r.customer?.fullName) ??
+        r.customerName ??
+        r.instagramUsername ??
+        r.customer?.phoneNumber ??
+        r.customerPhone ??
+        'Telegram mehmoni';
+      const assignee = person(nextId)?.fullName ?? null;
+      const by =
+        nextId === actor.userId ? null : person(actor.userId)?.fullName;
+      const bucket = Math.floor(Date.now() / (10 * 60_000));
+      const first = await this.claim(
+        companyId,
+        `leadTaken:${previousId}:${bucket}`,
+      );
+      await this.notifications.deliver(
+        companyId,
+        [
+          {
+            recipientId: previousId,
+            category: NotificationCategory.TASK,
+            type: 'order_request_taken',
+            ...(first ? {} : { quiet: true }),
+            title: assignee
+              ? `${customer}: murojaat boshqa xodimga o'tdi`
+              : `${customer}: murojaat navbatga qaytarildi`,
+            body: [
+              assignee ? `Endi mas'ul: ${assignee}` : null,
+              by ? `Kim o'tkazdi: ${by}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            data: {
+              msg: assignee ? 'order_request_taken' : 'order_request_released',
+              requestId,
+              url: `/order-requests?scope=all&id=${requestId}`,
+              customer,
+              ...(assignee ? { assignee } : {}),
+              ...(by ? { by } : {}),
+            },
+          },
+        ],
+        [],
+        null,
+      );
+    } catch (err) {
+      this.logger.warn(`Oldingi mas'ulga xabar ketmadi: ${String(err)}`);
+    }
+  }
+
   // ─── Eslatmalar (vazifa) ─────────────────────────────────────────
 
   /**
@@ -1724,6 +1834,7 @@ export class OrderRequestsService {
       { id, companyId },
       { ownerId: user.userId, ownerAt: new Date() },
     );
+    await this.notifyTaken(companyId, id, request.ownerId, user, user.userId);
     return this.findOne(id);
   }
 
@@ -1766,6 +1877,7 @@ export class OrderRequestsService {
     );
     if (target.id !== user.userId)
       await this.notifyAssigned(companyId, id, target.id);
+    await this.notifyTaken(companyId, id, request.ownerId, user, target.id);
     return this.findOne(id);
   }
 
@@ -1794,6 +1906,10 @@ export class OrderRequestsService {
   /** Bo'shatish — navbatga qaytadi (o'z leadi yoki rahbar/menejer). */
   async releaseLead(id: string, user: AuthUser, canAny: boolean) {
     const companyId = this.tenantService.requireCompanyId();
+    const before = await this.repo.findOne({
+      where: { id, companyId, status: 'pending' },
+      select: ['id', 'ownerId'],
+    });
     const res = await this.repo.update(
       canAny
         ? { id, companyId, status: 'pending' }
@@ -1801,6 +1917,7 @@ export class OrderRequestsService {
       { ownerId: null, ownerAt: null },
     );
     if (!res.affected) throw this.notOpen();
+    await this.notifyTaken(companyId, id, before?.ownerId ?? null, user, null);
     return this.findOne(id);
   }
 
@@ -1879,15 +1996,76 @@ export class OrderRequestsService {
           AND ${leadLastTouchSql('r')} < now() - make_interval(days => ${leadSilentDaysSql('co')})
           AND ${leadOwedSql('r')} IS NULL
           AND NOT ${callbackOwedSql('r')}
-        RETURNING r.id`,
+        RETURNING r.id, r.company_id, r.owner_id, ${leadSilentDaysSql('co')} AS days,
+                  COALESCE((SELECT c.full_name FROM customers c
+                             WHERE c.id = r.customer_id AND NOT c.name_unknown),
+                           r.customer_name, r.instagram_username, r.customer_phone) AS name`,
         [SILENT_REASON],
       );
     const rows = Array.isArray(res[0])
-      ? (res[0] as { id: string }[])
-      : (res as { id: string }[]);
+      ? (res[0] as SilentRow[])
+      : (res as SilentRow[]);
     if (rows.length)
       this.logger.log(`Lead: ${rows.length} ta eski murojaat yopildi`);
+    await this.notifySilentClosed(rows);
     return rows.length;
+  }
+
+  /**
+   * Mas'ulga: mijozi jim qolib, murojaat o'zi yopildi. Odamga bitta xabar va
+   * jim — bu yurish kechasi ham ishlaydi, hozir qiladigan ish esa yo'q.
+   */
+  private async notifySilentClosed(rows: SilentRow[]): Promise<void> {
+    const byOwner = new Map<string, SilentRow[]>();
+    for (const r of rows)
+      if (r.owner_id)
+        byOwner.set(r.owner_id, [...(byOwner.get(r.owner_id) ?? []), r]);
+    if (!byOwner.size) return;
+    const active = await this.userRepo.find({
+      where: { id: In([...byOwner.keys()]), isActive: true },
+      select: ['id'],
+    });
+    for (const { id: recipientId } of active) {
+      const items = byOwner.get(recipientId)!;
+      const one = items.length === 1 ? items[0] : null;
+      const names = items
+        .slice(0, 3)
+        .map((r) => r.name || 'Telegram mehmoni')
+        .join(', ');
+      const days = Number(items[0].days);
+      try {
+        await this.notifications.deliver(
+          items[0].company_id,
+          [
+            {
+              recipientId,
+              category: NotificationCategory.TASK,
+              type: 'order_request_silent',
+              quiet: true,
+              title: one
+                ? `${names} javob bermadi, murojaat yopildi`
+                : `${items.length} ta mijoz javob bermadi, murojaatlar yopildi`,
+              body: one
+                ? `${days} kun jim turdi`
+                : `Kimlar: ${names} · ${days} kun jim turdi`,
+              data: {
+                msg: one ? 'order_request_silent' : 'order_request_silent_many',
+                url: one
+                  ? `/order-requests?scope=all&view=closed&id=${one.id}`
+                  : '/order-requests?scope=mine&view=closed',
+                count: items.length,
+                days,
+                ...(one ? { customer: names } : { names }),
+              },
+            },
+          ],
+          [],
+          null,
+        );
+      } catch (err) {
+        this.logger.warn(`Jim qolgan murojaat xabari: ${String(err)}`);
+      }
+    }
   }
 
   /**
@@ -3022,7 +3200,14 @@ export class OrderRequestsService {
           lead.kind === 'due'
             ? { warnAt: null, replyBy: replyTimes(lead.since, clock).replyBy }
             : { warnAt: lead.warnAt, replyBy: lead.replyBy };
-        return [{ ...lead, ...times, ownerId: row.owner_id }];
+        return [
+          {
+            ...lead,
+            ...times,
+            ownerId: row.owner_id,
+            canWrite: !!row.can_write,
+          },
+        ];
       })
       // Juda eskisi — boshqa eslatmaning ishi (`owedReminders`).
       .filter((l) => now.getTime() - Date.parse(l.since) < 2 * 86_400_000)
@@ -3032,17 +3217,15 @@ export class OrderRequestsService {
 
     const soon = signals.filter((l) => passed(l.warnAt) && !passed(l.replyBy));
     await this.warnOperators(companyId, soon, now);
-    return this.warnSupervisors(
-      companyId,
-      signals.filter((l) => passed(l.replyBy)),
-      now,
-    );
+    const late = signals.filter((l) => passed(l.replyBy));
+    await this.warnLate(companyId, late, now);
+    return this.warnSupervisors(companyId, late, now);
   }
 
   /** «Kamolaga 5 daqiqa qoldi» — mas'ulga, hech kim olmagan bo'lsa operatorlarga. */
   private async warnOperators(
     companyId: string,
-    leads: (TodoLead & { ownerId: string | null })[],
+    leads: SignalLead[],
     now: Date,
   ): Promise<void> {
     const byPerson = new Map<string, typeof leads>();
@@ -3079,7 +3262,9 @@ export class OrderRequestsService {
           msg: one ? 'order_request_soon' : 'order_request_soon_many',
           count: items.length,
           left,
-          ...(one ? { customer: names } : { names }),
+          ...(one
+            ? { customer: names, ...(one.canWrite ? {} : { noChat: true }) }
+            : { names }),
         },
       } satisfies RoutedNotification;
     });
@@ -3088,10 +3273,94 @@ export class OrderRequestsService {
     }
   }
 
+  /**
+   * Muddat o'tdi — ishni qiladigan operatorga (egasi, 2026-12-27): ilgari buni faqat
+   * rahbar va menejer bilardi. Rahbar yoki menejer mas'ul bo'lsa unga
+   * `order_request_slow` boradi, ikkinchisi kerak emas. O'z mijozi — darrov; hech kim
+   * olmaganlari hamma operatorga ketadi, shuning uchun chorak soatda bitta xabarda.
+   */
+  private async warnLate(
+    companyId: string,
+    leads: SignalLead[],
+    now: Date,
+  ): Promise<void> {
+    if (!leads.length) return;
+    const keyOf = (l: TodoLead) => `orderReqLate:${l.id}:${l.since}`;
+    const bosses = new Set(
+      await this.recipients.byRoles(companyId, [
+        UserRole.COMPANY_ADMIN,
+        UserRole.MANAGER,
+      ]),
+    );
+    const known = new Set(
+      (
+        await this.reminderRepo.find({
+          where: { companyId, reminderKey: In(leads.map(keyOf)) },
+          select: ['id', 'reminderKey'],
+        })
+      ).map((r) => r.reminderKey),
+    );
+    const fresh = leads.filter((l) => !known.has(keyOf(l)));
+    const slot = Math.floor(now.getTime() / (15 * 60_000));
+    const shared =
+      fresh.some((l) => !l.ownerId) &&
+      (await this.claim(companyId, `orderReqLateSlot:${slot}`));
+    const byPerson = new Map<string, typeof leads>();
+    for (const l of fresh) {
+      if (!l.ownerId && !shared) continue;
+      if (!(await this.claim(companyId, keyOf(l)))) continue;
+      const { doers } = await this.recipients.forLead(companyId, l.ownerId);
+      for (const id of doers)
+        if (!bosses.has(id)) byPerson.set(id, [...(byPerson.get(id) ?? []), l]);
+    }
+    const inApp = [...byPerson].map(([recipientId, items]) => {
+      const one = items.length === 1 ? items[0] : null;
+      const names = signalNames(items);
+      const call = one?.kind === 'due';
+      const minutes = one
+        ? Math.max(
+            1,
+            Math.round((now.getTime() - Date.parse(one.since)) / 60_000),
+          )
+        : 0;
+      return {
+        recipientId,
+        category: NotificationCategory.TASK,
+        type: 'order_request_late',
+        title: !one
+          ? `${items.length} ta mijozga javob kechikdi`
+          : call
+            ? `${names}: va'da qilingan qo'ng'iroq kechikdi`
+            : `${names}: javob kechikdi`,
+        body: one ? null : `Kimlar: ${names}`,
+        data: {
+          url: one
+            ? `/order-requests?scope=all&id=${one.id}`
+            : '/order-requests',
+          msg: !one
+            ? 'order_request_late_many'
+            : call
+              ? 'order_request_late_call'
+              : 'order_request_late',
+          count: items.length,
+          ...(one
+            ? {
+                customer: names,
+                minutes,
+                ...(one.canWrite ? {} : { noChat: true }),
+              }
+            : { names }),
+        },
+      } satisfies RoutedNotification;
+    });
+    if (inApp.length)
+      await this.notifications.deliver(companyId, inApp, [], null);
+  }
+
   /** Muddat o'tdi — rahbar va menejerga bitta yig'ma xabar. */
   private async warnSupervisors(
     companyId: string,
-    leads: (TodoLead & { ownerId: string | null })[],
+    leads: SignalLead[],
     now: Date,
   ): Promise<number> {
     if (!leads.length) return 0;
@@ -3545,6 +3814,16 @@ export class OrderRequestsService {
     };
   }
 }
+
+type SignalLead = TodoLead & { ownerId: string | null; canWrite: boolean };
+
+type SilentRow = {
+  id: string;
+  company_id: string;
+  owner_id: string | null;
+  days: number | string;
+  name: string | null;
+};
 
 /** Xabardagi ismlar: ko'pi bilan uchta. */
 function signalNames(leads: TodoLead[]): string {

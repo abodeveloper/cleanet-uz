@@ -60,6 +60,7 @@ export class NotificationsController {
       limit: query.limit ?? 20,
       cursor: query.cursor,
       unreadOnly: query.unreadOnly === 'true',
+      tab: query.tab,
     });
   }
 

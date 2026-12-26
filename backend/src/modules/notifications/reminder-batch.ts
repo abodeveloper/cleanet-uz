@@ -116,6 +116,11 @@ export function batchStaffNotifications(items: RoutedNotification[]): RoutedNoti
     const first = list[0];
     const kind = reminderBatchKind(first.data?.msg)!;
     const lines = list.map(lineOf);
+    // Ro'yxatda O'ZI ochgani bormi — operator «8 ta buyurtma» ichidan
+    // o'zinikini qidirmasin (ekran faqat operatorga ko'rsatadi).
+    const own = list
+      .filter((n) => n.data?.openedById === n.recipientId)
+      .map((n) => String(n.data?.orderNumber));
     out.push({
       recipientId: first.recipientId,
       category: first.category,
@@ -131,7 +136,11 @@ export function batchStaffNotifications(items: RoutedNotification[]): RoutedNoti
         count: list.length,
         url: BATCH_URL[kind] ?? '/orders',
         people: lines.map((name) => ({ name })),
+        ...(own.length
+          ? { ownCount: own.length, ownOrders: `№ ${own.slice(0, 8).join(', ')}` }
+          : {}),
       },
+      ...(first.repeatKey ? { repeatKey: first.repeatKey } : {}),
     });
   }
   return out;

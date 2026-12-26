@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import type {
   NotificationsPage,
+  NotificationTab,
   NotificationSettingsResponse,
   NotificationPreferences,
   MyNotificationPreferences,
@@ -8,13 +9,14 @@ import type {
 } from '../types/notification.types';
 
 export const notificationsApi = {
-  list: (params?: { cursor?: string; limit?: number; unreadOnly?: boolean }) =>
+  list: (params?: { cursor?: string; limit?: number; unreadOnly?: boolean; tab?: NotificationTab }) =>
     api
       .get<NotificationsPage>('/notifications', {
         params: {
           cursor: params?.cursor,
           limit: params?.limit,
           unreadOnly: params?.unreadOnly ? 'true' : undefined,
+          tab: params?.tab,
         },
       })
       .then((r) => r.data),

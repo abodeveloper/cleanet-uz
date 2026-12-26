@@ -227,6 +227,15 @@ export class OrdersController {
     return this.query.getOperatorReadyCounts(user);
   }
 
+  @Get('my-attention')
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: '«Siz ochgan buyurtmalar» — kechikkani, shikoyat, vaqti kelishilmagani',
+  })
+  myAttention(@CurrentUser() user: AuthUser) {
+    return this.query.myOrdersAttention(user);
+  }
+
   // Shoshilinch sonini hamma rol ko'radi (sidebar badge'i), qolgan sonlar
   // ichkarida ruxsat bo'yicha filtrlanadi.
   @Get('ops-counts')

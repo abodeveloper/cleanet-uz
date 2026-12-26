@@ -9,6 +9,7 @@ import { CustomerOrderRequest } from '../../entities/customer-order-request.enti
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrderRequestsController } from './order-requests.controller';
 import { OrderRequestsService } from './order-requests.service';
+import { OperatorDayService } from './operator-day.service';
 import { MissedCallRequestsService } from './missed-call-requests.service';
 
 @Module({
@@ -24,7 +25,11 @@ import { MissedCallRequestsService } from './missed-call-requests.service';
     NotificationsModule,
   ],
   controllers: [OrderRequestsController],
-  providers: [OrderRequestsService, MissedCallRequestsService],
+  providers: [
+    OrderRequestsService,
+    MissedCallRequestsService,
+    OperatorDayService,
+  ],
   exports: [OrderRequestsService],
 })
 export class OrderRequestsModule {}

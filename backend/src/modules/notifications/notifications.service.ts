@@ -3,7 +3,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { familyChatsFor, type FamilyChat } from '../customer-family/family-chats';
 import { familyHeading } from '../customer-family/family-rules';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, LessThan, Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { NotificationChannel } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Notification } from '../../entities/notification.entity';
@@ -19,6 +19,8 @@ import {
   topicForType,
 } from './notification-topics';
 import { RoutedNotification, RoutedOutbound } from './notification.types';
+import { asksForOpener, sharedForOperator } from './operator-tab';
+import { businessDateKey } from '../../common/utils/business-time.util';
 import { COPY, NOTIFY_SEP } from '../telegram-bot/telegram-copy';
 import { notificationEmoji } from './notification-emoji';
 
@@ -26,7 +28,19 @@ interface ListParams {
   limit: number;
   cursor?: string;
   unreadOnly?: boolean;
+  /** Operator yorlig'i (`operator-tab.ts`). */
+  tab?: 'mine' | 'shared';
 }
+
+/** Takror qator: bugun nechanchi marta (`timesDay` — biznes kuni). */
+const repeatData = (routed: RoutedNotification, times: number) => ({
+  ...(routed.data ?? {}),
+  times,
+  timesDay: businessDateKey(new Date()),
+});
+
+/** Yoziladigan qatorning joyi: operator yorlig'i va takror kaliti. */
+type InAppPlace = { shared: boolean; repeatKey: string | null };
 
 /**
  * Xodimga havola tugmasi. Telegram faqat https manzilni qabul qiladi — aks
@@ -76,6 +90,9 @@ export class NotificationsService {
     if (params.unreadOnly) {
       where.isRead = false;
     }
+    if (params.tab) {
+      where.shared = params.tab === 'shared';
+    }
     if (params.cursor) {
       where.createdAt = LessThan(new Date(params.cursor));
     }
@@ -99,9 +116,15 @@ export class NotificationsService {
     };
   }
 
+  /** Qo'ng'iroqcha soni: operatorda «Umumiy» yorlig'i sanalmaydi (boshqada u bo'sh). */
   unreadCount(companyId: string, userId: string): Promise<number> {
     return this.repo.count({
-      where: { companyId, recipientId: userId, isRead: false },
+      where: {
+        companyId,
+        recipientId: userId,
+        isRead: false,
+        shared: false,
+      },
     });
   }
 
@@ -152,6 +175,7 @@ export class NotificationsService {
       companyId,
       inApp.filter((r) => r.watch).map((r) => r.recipientId),
     );
+    const tabs = await this.operatorTabs(companyId, inApp);
     for (const routed of inApp) {
       // Korxona sozlamasi bo'yicha shu tur ichki bildirishnomasi o'chirilgan bo'lsa — o'tkazamiz.
       if (!(await this.settings.isTypeEnabled(companyId, routed.type)))
@@ -159,16 +183,18 @@ export class NotificationsService {
       // Shaxsiy sozlama — faqat KUZATUVCHI nusxasiga (bajaruvchiniki emas).
       const personal = this.personalChannels(routed, watchPrefs);
       if (!personal.inApp) continue;
+      const phone = personal.phone && !routed.quiet;
       const created = await this.createInApp(
         companyId,
         routed,
+        tabs.of(routed),
         actorId,
         sourceActivityId,
-        personal.phone,
+        phone,
       );
-      // Takror urinish: xabar allaqachon bor — Telegramga qayta yubormaymiz.
-      if (!created) continue;
-      if (personal.phone) {
+      // Takror urinish yoki yangilangan qator — Telegramga qayta yubormaymiz.
+      if (created !== 'new') continue;
+      if (phone) {
         await this.maybeSendStaffTelegram(companyId, routed, actorId);
       }
     }
@@ -276,6 +302,67 @@ export class NotificationsService {
     return mine[level];
   }
 
+  /**
+   * Oluvchi operator bo'lsa: «Umumiy» yorlig'imi va takror holat qatorini
+   * yangilaydimi. Boshqa rolda ikkalasi ham yo'q — qo'ng'iroqchasi bitta ro'yxat.
+   */
+  private async operatorTabs(
+    companyId: string,
+    inApp: RoutedNotification[],
+  ): Promise<{ of: (r: RoutedNotification) => InAppPlace }> {
+    const asks = inApp.filter((r) => r.watch || r.shared || r.repeatKey);
+    const rows: { id: string }[] = asks.length
+      ? await this.repo.manager.query(
+          `SELECT id FROM users WHERE company_id = $1 AND role = 'operator' AND id = ANY($2)`,
+          [companyId, [...new Set(asks.map((r) => r.recipientId))]],
+        )
+      : [];
+    const operators = new Set(rows.map((r) => r.id));
+    const orderIds = [
+      ...new Set(
+        asks
+          .filter((r) => operators.has(r.recipientId))
+          .filter(asksForOpener)
+          .map((r) => r.data.orderId),
+      ),
+    ];
+    const openers: { id: string; opener: string | null }[] = orderIds.length
+      ? await this.repo.manager.query(
+          `SELECT o.id, u.id AS opener FROM orders o
+             LEFT JOIN users u ON u.id = o.operator_id AND u.is_active = true AND u.role = 'operator'
+            WHERE o.company_id = $1 AND o.id = ANY($2)`,
+          [companyId, orderIds],
+        )
+      : [];
+    const openerOf = new Map(openers.map((o) => [o.id, o.opener]));
+    return {
+      of: (r) => {
+        const operator = operators.has(r.recipientId);
+        const orderId = r.data?.orderId;
+        const opener =
+          typeof orderId === 'string' ? openerOf.get(orderId) : undefined;
+        return {
+          shared:
+            operator &&
+            sharedForOperator(
+              r,
+              opener === undefined
+                ? null
+                : opener === null
+                  ? 'none'
+                  : opener === r.recipientId
+                    ? 'me'
+                    : 'other',
+            ),
+          repeatKey:
+            r.repeatKey && (operator || r.repeatFor === 'all')
+              ? r.repeatKey
+              : null,
+        };
+      },
+    };
+  }
+
   /** Xodimda telegram_chat_id va mavzu TELEGRAM yoqilgan bo'lsa — yuboradi. */
   private async maybeSendStaffTelegram(
     companyId: string,
@@ -328,19 +415,25 @@ export class NotificationsService {
   }
 
   /**
-   * Ichki xabarni yozadi. `false` qaytarsa — yozilmadi: yo aktyorning o'z
+   * Ichki xabarni yozadi (`updated` — takror holat qatori yangilandi). `false` qaytarsa — yozilmadi: yo aktyorning o'z
    * amali, yo shu hodisadan shu odamga allaqachon yozilgan (navbat qayta
    * urinmoqda).
    */
   private async createInApp(
     companyId: string,
     routed: RoutedNotification,
+    place: InAppPlace,
     actorId?: string | null,
     sourceActivityId?: string | null,
     phone = true,
-  ): Promise<boolean> {
+  ): Promise<'new' | 'updated' | false> {
     // O'z amali uchun bildirishnoma yaratmaymiz.
     if (actorId && routed.recipientId === actorId) return false;
+
+    if (place.repeatKey) {
+      const updated = await this.refreshRepeated(companyId, routed, place);
+      if (updated) return 'updated';
+    }
 
     // Manba bo'lsa — takrorlanmaslik bazada hal qilinadi: qayta urinishda
     // `ON CONFLICT DO NOTHING` ishlaydi va hech narsa qo'shilmaydi.
@@ -357,9 +450,12 @@ export class NotificationsService {
           title: routed.title,
           body: routed.body ?? null,
           // QueryBuilder jsonb ustunni funksiya deb o'qib qolmasin.
-          data: (routed.data ?? null) as never,
+          data: (place.repeatKey
+            ? repeatData(routed, 1)
+            : (routed.data ?? null)) as never,
           actorId: actorId ?? null,
           sourceActivityId,
+          ...place,
           isRead: false,
           readAt: null,
         })
@@ -379,9 +475,9 @@ export class NotificationsService {
       // ekranga uzatish va push ishlamasdi.)
       const saved = await this.repo.findOne({ where: { id: insertedId } });
       if (!saved) return false;
-      await this.pushCreated(companyId, routed.recipientId, saved, routed.watch);
+      await this.pushCreated(companyId, routed, saved);
       if (phone) await this.sendPush(companyId, routed);
-      return true;
+      return 'new';
     }
 
     const entity = this.repo.create({
@@ -391,31 +487,78 @@ export class NotificationsService {
       type: routed.type,
       title: routed.title,
       body: routed.body ?? null,
-      data: routed.data ?? null,
+      data: place.repeatKey ? repeatData(routed, 1) : (routed.data ?? null),
       actorId: actorId ?? null,
       isRead: false,
       readAt: null,
+      ...place,
     });
     const saved = await this.repo.save(entity);
-    await this.pushCreated(companyId, routed.recipientId, saved, routed.watch);
+    await this.pushCreated(companyId, routed, saved);
     if (phone) await this.sendPush(companyId, routed);
+    return 'new';
+  }
+
+  /**
+   * Takror holat: shu odamdagi oldingi qator yangi matn bilan tepaga chiqadi
+   * va yana o'qilmagan bo'ladi. `times` — bugun nechanchi marta. Bir xil gap
+   * uch qator bo'lib turganda boshqa xabarlar ko'rinmay qolardi.
+   */
+  private async refreshRepeated(
+    companyId: string,
+    routed: RoutedNotification,
+    place: InAppPlace,
+  ): Promise<boolean> {
+    const last = await this.repo.findOne({
+      where: {
+        companyId,
+        recipientId: routed.recipientId,
+        repeatKey: place.repeatKey!,
+      },
+      order: { createdAt: 'DESC' },
+    });
+    if (!last) return false;
+    const seen = Number(last.data?.times) || 1;
+    await this.repo
+      .createQueryBuilder()
+      .update()
+      .set({
+        type: routed.type,
+        category: routed.category,
+        title: routed.title,
+        body: routed.body ?? null,
+        data: repeatData(
+          routed,
+          last.data?.timesDay === businessDateKey(new Date()) ? seen + 1 : 1,
+        ) as never,
+        shared: place.shared,
+        // Baza soati: ustun mintaqasiz, brauzerga ketadigan vaqt siljimasin.
+        createdAt: () => 'now()',
+        isRead: false,
+        readAt: null,
+      })
+      .where('id = :id', { id: last.id })
+      .execute();
+    const saved = await this.repo.findOneOrFail({ where: { id: last.id } });
+    await this.pushCreated(companyId, { ...routed, quiet: true }, saved);
     return true;
   }
 
   /** Yangi xabarni ochiq oynaga (SSE) uzatadi va o'qilmaganlar sonini yangilaydi. */
   private async pushCreated(
     companyId: string,
-    recipientId: string,
+    routed: RoutedNotification,
     saved: Notification,
-    watch = false,
   ): Promise<void> {
-    const unreadCount = await this.unreadCount(companyId, recipientId);
-    this.stream.pushToUser(recipientId, {
+    const unreadCount = await this.unreadCount(companyId, routed.recipientId);
+    this.stream.pushToUser(routed.recipientId, {
       kind: 'notification',
       notification: this.toDto(saved),
       unreadCount,
       // Kuzatuvchi nusxasi: ekran jiringlamaydi, ishni boshqa odam qiladi.
-      ...(watch ? { watch: true } : {}),
+      ...(routed.watch ? { watch: true } : {}),
+      // «Umumiy» va yangilangan xabar oynacha chiqarmaydi — ro'yxatda turadi.
+      ...(routed.quiet || saved.shared ? { quiet: true } : {}),
     });
   }
 
@@ -457,6 +600,7 @@ export class NotificationsService {
       body: n.body,
       data: n.data,
       isRead: n.isRead,
+      shared: n.shared ?? false,
       createdAt: n.createdAt.toISOString(),
     };
   }

@@ -196,6 +196,56 @@ export class TelegramChatService {
     return request.id;
   }
 
+  /**
+   * AI yangi mijoz bilan gaplasha boshladi — ishni qiladiganlarga, JIM
+   * (egasi, 2026-12-27): ilgari operator bunday suhbat borligini faqat AI
+   * topshirganda bilardi. Bitta qator yangilanib turadi, telefonga bormaydi.
+   */
+  async notifyAiStarted(
+    companyId: string,
+    requestId: string,
+    question: string,
+  ): Promise<void> {
+    const request = await this.requests.findOne({
+      where: { id: requestId, companyId },
+      relations: ['customer'],
+    });
+    // Odamning eski murojaatiga qo'shilgan bo'lsa — yangi mijoz emas.
+    if (!request || request.ownerId || request.source !== 'bot_chat') return;
+    if (Date.now() - request.createdAt.getTime() > 5 * 60_000) return;
+    const { doers } = await this.recipients.forLead(companyId, null);
+    const customer =
+      (request.customer?.nameUnknown ? null : request.customer?.fullName) ??
+      request.customerName ??
+      'Telegram mehmoni';
+    const text = question.slice(0, 140);
+    await this.notifications.deliver(
+      companyId,
+      doers.map((recipientId) => ({
+        recipientId,
+        category: NotificationCategory.TASK,
+        type: 'ai_lead_started',
+        shared: true,
+        quiet: true,
+        repeatKey: 'ai_lead_started',
+        repeatFor: 'all' as const,
+        title: 'AI yangi mijoz bilan gaplashyapti',
+        body: [`Mijoz: ${customer}`, text ? `Savol: ${text}` : null]
+          .filter(Boolean)
+          .join(' · '),
+        data: {
+          msg: 'ai_lead_started',
+          requestId,
+          url: `/order-requests?scope=all&id=${requestId}`,
+          customerName: customer,
+          ...(text ? { text } : {}),
+        },
+      })),
+      [],
+      null,
+    );
+  }
+
   /** AI (yoki bot shabloni) javobi — suhbatda ko'rinsin. */
   async outboundAi(
     companyId: string,

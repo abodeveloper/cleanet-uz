@@ -263,6 +263,9 @@ export function buildDriverShortageNotification(demand: DriverDemand): Built | n
   return {
     category: NotificationCategory.TASK,
     type,
+    // Operatorda «Umumiy» yorlig'ida bitta qator: kuniga uch marta yangisi kelardi.
+    shared: true,
+    repeatKey: 'driver_shortage',
     title: `Haydovchi yetmayapti — yana ${demand.missing} kishi kerak`,
     body: [
       `Bugun ${demand.stops} ta manzil qoldi`,

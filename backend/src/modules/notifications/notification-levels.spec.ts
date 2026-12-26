@@ -117,6 +117,7 @@ describe('notification levels', () => {
           return Promise.resolve({ ...x, id: 'n', createdAt: new Date() });
         },
         count: () => Promise.resolve(0),
+        manager: { query: () => Promise.resolve([]) },
       };
       const service = new NotificationsService(
         repo as never,

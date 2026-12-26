@@ -40,6 +40,7 @@ import type {
   WorkshopLocationItem,
   WorkshopLocationCounts,
   OperatorReadyCounts,
+  OwnOrders,
   OpsQueueCounts,
   OrderViewCounts,
 } from '../types/order.types';
@@ -132,6 +133,9 @@ export const ordersApi = {
     api
       .get<OrderViewCounts>('/orders/counts', { params })
       .then((r) => r.data),
+
+  myAttention: () =>
+    api.get<OwnOrders>('/orders/my-attention').then((r) => r.data),
 
   getOperatorReadyCounts: () =>
     api

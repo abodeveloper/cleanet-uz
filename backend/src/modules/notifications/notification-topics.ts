@@ -922,6 +922,36 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: "Murojaat mas'uli (bo'lmasa — operatorlar, ular yo'q bo'lsa rahbar va menejer)",
         when: "«Mijozga javob muddati» tugashiga 5 daqiqa qolganda, mijoz hali javob kutayotgan bo'lsa",
       },
+      {
+        id: 'order_request_late',
+        text: 'Mijozga javob kechikdi',
+        who: "Murojaat mas'uli (bo'lmasa — operatorlar)",
+        when: "«Mijozga javob muddati» o'tishi bilan, ish vaqtida; rahbar va menejerga alohida xabar boradi",
+      },
+      {
+        id: 'order_request_taken',
+        text: "Murojaat boshqa xodimga o'tdi yoki navbatga qaytarildi",
+        who: "Murojaatning oldingi mas'uli",
+        when: "Murojaatni undan boshqa odam olganda, bergan yoki bo'shatganda",
+      },
+      {
+        id: 'order_request_silent',
+        text: "Mijoz javob bermadi, murojaat o'zi yopildi",
+        who: "Murojaat mas'uli",
+        when: "Mijoz sozlamadagi kundan ko'p jim tursa; faqat qo'ng'iroqchada, telefonga bormaydi",
+      },
+      {
+        id: 'ai_lead_started',
+        text: 'AI yangi mijoz bilan gaplashyapti',
+        who: "Operatorlar (ular yo'q bo'lsa rahbar va menejer)",
+        when: "Mijoz botiga yozgan yangi odam narx yoki buyurtma so'raganda; faqat qo'ng'iroqchada, telefonga bormaydi",
+      },
+      {
+        id: 'operator_day_start',
+        text: 'Bugun sizda 5 ta ish bor',
+        who: "Har operatorga o'z ishi",
+        when: "Ish kuni ertalab, «Kunlik eslatma soati» da; ishi bo'lmasa kelmaydi",
+      },
     ],
   },
   {
@@ -951,6 +981,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'customer_rating_low',
         text: "Mijoz botda past baho qo'ydi (1–3)",
         who: 'Rahbar va menejer',
+        when: 'Buyurtma yopilgach mijoz botda 3 yoki undan past baho berganda',
+      },
+      {
+        id: 'own_order_rating_low',
+        text: 'Siz ochgan buyurtma past baho oldi',
+        who: 'Buyurtmani ochgan operator',
         when: 'Buyurtma yopilgach mijoz botda 3 yoki undan past baho berganda',
       },
       {
@@ -1851,11 +1887,17 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   order_request_slow: 'followup',
   order_request_soon: 'followup',
   order_request_owed: 'followup',
+  order_request_late: 'followup',
+  order_request_taken: 'followup',
+  order_request_silent: 'followup',
+  ai_lead_started: 'followup',
+  operator_day_start: 'followup',
 
   quality_call_reminder: 'quality',
   quality_complaint: 'quality',
   quality_complaint_overdue: 'quality',
   customer_rating_low: 'quality',
+  own_order_rating_low: 'quality',
   customer_gift_given: 'quality',
 
   debt_reminder: 'debt',

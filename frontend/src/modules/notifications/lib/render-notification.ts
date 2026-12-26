@@ -85,6 +85,7 @@ const TYPE_TO_MSG: Record<string, string> = {
   order_request_slow: 'order_request_slow',
   order_request_soon: 'order_request_soon',
   order_request_owed: 'order_request_owed',
+  order_request_late: 'order_request_late',
   express_waiting: 'express_waiting',
   urgent_waiting: 'urgent_waiting',
   order_marked_urgent: 'order_marked_urgent',
@@ -225,7 +226,7 @@ function resolveNotifMsg(
 /** Ro'yxatda ko'pi bilan shuncha odam; qolgani «yana N kishi». */
 export const NOTIFICATION_PEOPLE_MAX = 8;
 
-export function peopleLines(raw: unknown, t: TFn): string[] | null {
+export function peopleLines(raw: unknown, t: TFn, moreKey = 'notif.fmt.andMore'): string[] | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const people = raw
     .map((p) =>
@@ -247,7 +248,7 @@ export function peopleLines(raw: unknown, t: TFn): string[] | null {
   const rest = people.length - shown.length;
   return [
     ...shown.map((p) => `• ${p}`),
-    ...(rest > 0 ? [t('notif.fmt.andMore', { count: rest })] : []),
+    ...(rest > 0 ? [t(moreKey, { count: rest })] : []),
   ];
 }
 
@@ -640,7 +641,16 @@ export function useRenderNotification() {
     // Odamlar RO'YXATI (masalan, ishga kelmaganlar) — har kishi o'z
     // qatorida, lavozimi bilan. Vergul bilan tizilgan ismlar bitta
     // xatboshiga o'ralib, kim qayerda tugashi bilinmasdi.
-    const people = peopleLines(data.people, t);
+    const people = peopleLines(
+      data.people,
+      t,
+      // Ro'yxatda buyurtmalar — «yana 158 kishi» emas.
+      data.batchKind ? 'notif.fmt.andMoreItems' : undefined,
+    );
+    // «8 ta buyurtma» ichidan operatorning o'zinikilari — birinchi qatorda.
+    if (people && n.shared && typeof data.ownOrders === 'string' && typeof data.ownCount === 'number') {
+      people.unshift(t('notif.fmt.ownOfBatch', { count: data.ownCount, orders: data.ownOrders }));
+    }
     // Ertalabki tahlil: sonlar qatori, ostida topilmalar ro'yxati.
     const findings = healthFindingLines(data.findings, t);
     // Shablon to'ldirilmasa (eski yozuvda parametr yo'q) — saqlangan matn.

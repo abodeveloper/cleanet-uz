@@ -684,6 +684,10 @@ export class TelegramCustomerBotService {
           );
           return null;
         });
+      if (requestId && need === 'sales')
+        void this.chat
+          .notifyAiStarted(companyId, requestId, text)
+          .catch(() => undefined);
     }
     // Ochiq murojaatga qo'shimcha ma'lumot / o'zgarish («manzil o'zgardi»,
     // «yana 1 ta ko'rpa») — AI «operatorga yetkazdim» deydi, xabar SHU yerda

@@ -1,7 +1,7 @@
 # Notification topics and personal watch levels
 
 Applies to: `backend/src/modules/notifications/notification-topics.ts`, `backend/src/modules/notifications/notification-levels.ts`, `backend/src/modules/notifications/notifications.service.ts`, `backend/src/modules/notifications/notification-settings.service.ts`, `backend/src/modules/notifications/notification-router.service.ts`, `frontend/src/modules/notifications/**`, `frontend/src/components/notifications/**`, `mobile/app/settings/my-notifications.tsx`
-Guard specs: `backend/src/modules/notifications/notification-topics-coverage.spec.ts`, `backend/src/modules/notifications/notification-levels.spec.ts`, `frontend/src/modules/notifications/watch-levels.spec.ts`
+Guard specs: `backend/src/modules/notifications/operator-tab.spec.ts`, `backend/src/modules/order-requests/operator-signals.int.spec.ts`, `backend/src/modules/notifications/notification-topics-coverage.spec.ts`, `backend/src/modules/notifications/notification-levels.spec.ts`, `frontend/src/modules/notifications/watch-levels.spec.ts`
 Last verified: 2026-11-30
 
 Read before adding a notification type, topic, or watch level. Text of the message:
@@ -81,6 +81,23 @@ and add the type to `WATCH_LEVEL_BY_TYPE`. If it needs the owner's DECISION, do 
 in the list (it always arrives). Guards: `notification-levels.spec.ts` (checks from source
 text that every router branch with a watcher list uses `addWatchers`),
 `watch-levels.spec.ts`.
+
+## The operator's bell: «Menga tegishli» / «Umumiy»
+
+(2026-12-27, owner: «operatorlar bilib turishi kerakku o'zlarini ishlariga tegishli qismni». An operator had 50 unread
+messages, all about logistics and the workshop, none about their own customers.)
+- Rule: `sharedForOperator` (`operator-tab.ts`), written once at delivery into `notifications.shared`. Mine = the operator does the
+  work, or a `problem` in an order THEY opened. Shared = every other watcher copy. An order opened by the owner or the bot belongs to no
+  operator, so its problem stays «mine» for all of them.
+- `shared` is true only for operators, so `unreadCount` needs no role: the bell counts «mine». Other roles keep «Hammasi / O'qilmagan».
+- A shared message is `quiet` in the stream: no toast, no sound. The phone follows the personal watch levels as before.
+- **`repeatKey`** — a lasting state (`driver_shortage`, `promise_overdue`, `ai_lead_started`) updates ONE row instead of adding rows and
+  does not go to the phone again; `data.times` counts today's repeats. Only for operators unless `repeatFor: 'all'`: the owner's
+  messages did not change.
+- **`quiet`** on the routed message — bell only: no toast, push or Telegram.
+- Rejected: hiding logistics messages from operators (in many companies they dispatch).
+
+A new signal, summary or overview for owner and manager: ask who DOES the work and whether they know.
 
 ## Checklist for a new notification
 

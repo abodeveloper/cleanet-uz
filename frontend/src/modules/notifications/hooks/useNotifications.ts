@@ -9,6 +9,7 @@ import { notificationsApi } from '../api/notifications.api';
 import type {
   MyNotificationPreferences,
   NotificationPreferences,
+  NotificationTab,
 } from '../types/notification.types';
 
 // O'qilmaganlar soni — qo'ng'iroq nishoni (badge) uchun. SSE uni real vaqtda yangilaydi,
@@ -22,15 +23,16 @@ export function useUnreadCount() {
 }
 
 // Bildirishnomalar ro'yxati (infinite scroll, kursorli).
-export function useNotificationsList(enabled: boolean, unreadOnly = false) {
+export function useNotificationsList(enabled: boolean, view: 'all' | 'unread' | NotificationTab = 'all') {
   return useInfiniteQuery({
     // `list` bilan boshlanadi — yangi xabar kelganda ikkala ro'yxat ham yangilanadi.
-    queryKey: [...queryKeys.notifications.list, unreadOnly ? 'unread' : 'all'],
+    queryKey: [...queryKeys.notifications.list, view],
     queryFn: ({ pageParam }) =>
       notificationsApi.list({
         cursor: pageParam as string | undefined,
         limit: 20,
-        unreadOnly,
+        unreadOnly: view === 'unread',
+        tab: view === 'mine' || view === 'shared' ? view : undefined,
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

@@ -208,6 +208,10 @@ export class KabinetAiChatService {
         });
       // «Murojaatlar» da kanal — Kabinet (bot suhbati emas).
       if (requestId) await this.markKabinet(requestId);
+      if (requestId && need === 'sales')
+        void this.chat
+          .notifyAiStarted(companyId, requestId, text)
+          .catch(() => undefined);
     }
     if (requestId && reply && typeof reply === 'object') {
       if (

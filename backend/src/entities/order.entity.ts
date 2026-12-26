@@ -47,6 +47,7 @@ import { User } from './user.entity';
 // e'lon qilinmagan edi (drift) — shu yerga ko'chirildi.
 @Index('IDX_orders_company_promised_at', ['companyId', 'promisedAt'])
 @Index('IDX_orders_company_fulfillment_mode', ['companyId', 'fulfillmentMode'])
+@Index('IDX_orders_company_operator', ['companyId', 'operatorId'])
 @Index('IDX_orders_company_urgent', ['companyId'], { where: '"is_urgent"' })
 @Index('IDX_orders_on_site_washer_id', ['onSiteWasherId'])
 export class Order extends BaseTenantEntity {

@@ -18,8 +18,13 @@ export interface AppNotification {
     [key: string]: unknown;
   } | null;
   isRead: boolean;
+  /** Operatorning «Umumiy» yorlig'i (boshqa rolda doim `false`). */
+  shared?: boolean;
   createdAt: string;
 }
+
+/** Operator qo'ng'iroqchasining yorliqlari. */
+export type NotificationTab = 'mine' | 'shared';
 
 export interface NotificationsPage {
   items: AppNotification[];
@@ -32,8 +37,8 @@ export interface NotificationsPage {
 export type OpsStreamTopic = 'workshop' | 'logistics' | 'queues';
 
 export type NotificationStreamEvent =
-  /** `watch` — kuzatuvchi nusxasi: ishni boshqa odam qiladi. */
-  | { kind: 'notification'; notification: AppNotification; unreadCount: number; watch?: boolean }
+  /** `watch` — kuzatuvchi nusxasi: ishni boshqa odam qiladi; `quiet` — oynachasiz. */
+  | { kind: 'notification'; notification: AppNotification; unreadCount: number; watch?: boolean; quiet?: boolean }
   | { kind: 'unread'; unreadCount: number }
   | { kind: 'ops'; topic: OpsStreamTopic }
   /** Shu qurilma chiqarildi (parol o'zgardi, rahbar chiqardi) — oqim uziladi. */
