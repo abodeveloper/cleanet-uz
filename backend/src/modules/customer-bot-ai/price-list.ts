@@ -157,12 +157,16 @@ const escHtml = (s: string) =>
 export type ServiceTerms = {
   /** Olib ketish va yetkazib berish bepul (`tripIsFree`). */
   freeTrip: boolean;
+  /** Joyida yuvishda yuvuvchining kelishi bepul (`visitIsFree`). */
+  freeVisit?: boolean;
   /** Tayyor bo'lish muddati (ish kuni); `null` — operator aytadi. */
   leadDays: number | null;
 };
 
 const TRIP_RE =
   /olib\s+(ket|kel)|yetkaz|eltib|олиб\s+(кет|кел)|етказ|элтиб|доставк|вывоз|забор|забер|привоз/iu;
+const VISIT_RE =
+  /(yuvuvchi|usta|xodim)\p{L}*\s+(kel|bor|chiq)|joyida\s+yuvish|ювувчи\p{L}*\s+(кел|бор)|выезд|при[её]зд|мойщик|мастер/iu;
 const PAID_RE =
   /pullik|haq\s+ol|пуллик|платн|\d[\d\s\u00a0]*\s*(so['‘’`ʻ]?m|ming|сўм|сум|минг|тыс)/iu;
 
@@ -175,8 +179,24 @@ export function tripIsFree(
   faq: { q: string; a: string }[],
   texts: (string | null | undefined)[],
 ): boolean {
+  return notCharged(TRIP_RE, faq, texts);
+}
+
+/** Yuvuvchining kelishi — xizmat narxi ichida (egasi, 2026-12-26); shart bir xil. */
+export function visitIsFree(
+  faq: { q: string; a: string }[],
+  texts: (string | null | undefined)[],
+): boolean {
+  return notCharged(VISIT_RE, faq, texts);
+}
+
+function notCharged(
+  what: RegExp,
+  faq: { q: string; a: string }[],
+  texts: (string | null | undefined)[],
+): boolean {
   const paid = (about: string, text: string) =>
-    TRIP_RE.test(about) && PAID_RE.test(text);
+    what.test(about) && PAID_RE.test(text);
   return !(
     faq.some((x) => paid(`${x.q} ${x.a}`, x.a)) ||
     texts.some((t) =>
@@ -191,6 +211,9 @@ export const freeTripText = (lang: Lang): string =>
     'Olib ketish va yetkazib berish bepul.',
     'Вывоз и доставка бесплатно.',
   );
+
+export const freeVisitText = (lang: Lang): string =>
+  pick(lang, 'Yuvuvchining kelishi bepul.', 'Выезд мойщика бесплатный.');
 
 /**
  * Xizmat TURLARI va har birida nimalar yuvilishi — narxlardan OLDIN (egasi,
@@ -243,7 +266,7 @@ export function serviceKindsText(
         'Yuvuvchi uyingizga kelib, buyumni o‘sha yerda yuvadi.',
         'Мойщик приедет к вам и почистит прямо дома.',
       ),
-      more: [] as string[],
+      more: terms.freeVisit ? [freeVisitText(lang)] : [],
     },
   ].filter((k) => k.list.length);
   const what = pick(lang, 'Yuvamiz', 'Чистим');
@@ -389,6 +412,28 @@ export function saidGroups(
 }
 
 /**
+ * Mijoz AYTGAN xizmat: buyum aytilgan va turi bitta yoki aytilgani aniq bitta.
+ * Turi noma'lum bo'lsa — bo'sh: noto'g'ri tur kartaga tushmasin.
+ */
+export function saidServiceIds(
+  services: CustomerAiService[],
+  text: string,
+): string[] {
+  const said = words(text);
+  const named = (s: CustomerAiService) =>
+    (['uz', 'ru'] as const).some((lang) =>
+      words(label(s, lang).variant ?? '')
+        .filter((w) => w.length >= 4)
+        .some((w) => said.some((x) => x.startsWith(w.slice(0, 5)))),
+    );
+  return [...saidGroups(services, text)].flatMap((key) => {
+    const list = services.filter((s) => groupKey(s) === key);
+    const match = list.length === 1 ? list : list.filter(named);
+    return match.length === 1 ? [match[0].id] : [];
+  });
+}
+
+/**
  * Qaysi xizmatlar ro'yxati kerak. Model `priceList` da belgilaydi ('all' yoki
  * xizmat id lari), server tekshiradi: mijoz bitta buyumni aytgan bo'lsa «all»
  * ham shu buyumga torayadi. Belgilamay, narxlarni o'zi sanab yuborsa (haqiqiy
@@ -449,6 +494,10 @@ export const namesCatalogPrice = (
 const ABOUT_LIST_RE =
   /narx|quyida|ikki xil|нарх|қуйида|куйида|икки хил|цен[аыу]|ниже|два вида/iu;
 
+/** «Sonini yozing, hisoblab beraman» — taklif, ro'yxatdan KEYIN turadi. */
+const OFFER_RE =
+  /yozing|yozsangiz|yuboring|ayting|aytsangiz|hisoblab|ёзинг|ёзсангиз|ҳисоблаб|хисоблаб|напишите|посчита|скажите/iu;
+
 /**
  * Model matnidan narxlar olib tashlanadi (ro'yxat ostida turadi), savol va
  * «aniq summa o'lchangandan keyin» — ro'yxatdan KEYIN.
@@ -470,7 +519,10 @@ export function splitPriceAnswer(
       if (namesCatalogPrice(t, services)) continue;
       if (ABOUT_LIST_RE.test(t) || (all && saidGroups(services, t).size > 1))
         continue;
-      (t.endsWith('?') || MEASURE.test(t) ? tail : lead).push(t);
+      (t.endsWith('?') || MEASURE.test(t) || OFFER_RE.test(t)
+        ? tail
+        : lead
+      ).push(t);
     }
   }
   if (

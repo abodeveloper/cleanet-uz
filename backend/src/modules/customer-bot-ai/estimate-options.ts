@@ -40,6 +40,9 @@ const RU_VARIANT: Array<[RegExp, RegExp]> = [
   [/ворс|пушист/, /tukli|qalin/],
   [/толст|плотн/, /qalin/],
   [/тонк/, /yupqa/],
+  [/прям/, /to.?g.?ri/],
+  [/углов/, /burchak/],
+  [/детск/, /bolalar/],
 ];
 
 const words = (text: string) => foldText(text).split(/[^\p{L}\d]+/u);

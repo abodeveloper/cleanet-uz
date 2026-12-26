@@ -1,3 +1,4 @@
+import { normalizeBonusProgram } from '../../common/settings/bonus-program';
 import {
   CUSTOMER_VOICE_MAX_BYTES,
   CUSTOMER_VOICE_MAX_SECONDS,
@@ -42,7 +43,11 @@ import {
   type CustomerBotAiFacts,
   perksForAi,
 } from '../customer-bot-ai/customer-bot-ai-rules';
-import { priceAnswerText, tripIsFree } from '../customer-bot-ai/price-list';
+import {
+  priceAnswerText,
+  tripIsFree,
+  visitIsFree,
+} from '../customer-bot-ai/price-list';
 import { customerPerks } from '../bonus/customer-perks';
 import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
 import { CustomerBotRequestService } from './customer-bot-request.service';
@@ -119,6 +124,8 @@ export type AiBotReply = {
    * kartasini ochadi (`TelegramCustomerFlowService.startOrderFromAi`).
    */
   order: AiOrderPrefill | null;
+  /** Raqami ulanmagan odam rozi bo'ldi — raqam kelgach shu karta ochiladi. */
+  guestOrder: AiOrderPrefill | null;
   /** Javob tili — buyurtma kartasi ham shu tilda chiziladi. */
   locale: 'uz' | 'ru';
   /** Model niyati — `operator` bo'lsa murojaatga «Operator kerak» belgisi. */
@@ -699,9 +706,11 @@ export class CustomerBotAiReplyService {
         'timingRules',
         'autoPromiseEnabled',
         'serviceArea',
+        'bonusProgram',
       ],
     });
     if (!company) return null;
+    const bonus = normalizeBonusProgram(company.bonusProgram);
     const settings = await this.flow.settingsFor(companyId);
     const contact = companyContactOf(company, settings.hours);
     const services = await this.serviceRepo.find({
@@ -762,6 +771,7 @@ export class CustomerBotAiReplyService {
       serviceAreaKm: serviceAreaKmOf(company),
       faq: settings.ai.faq,
       freeTrip: tripIsFree(settings.ai.faq, companyTexts(settings, company)),
+      freeVisit: visitIsFree(settings.ai.faq, companyTexts(settings, company)),
       hours: contact.hours ? hoursText(contact.hours) : null,
       address: contact.address,
       hasPhone: !!contact.phone || contact.phones.length > 0,
@@ -769,6 +779,10 @@ export class CustomerBotAiReplyService {
       expressLeadDays: customerLeadDays(company, OrderType.EXPRESS),
       services: services.map(toAiService),
       customer: customer ? await this.customerFacts(customer) : null,
+      welcomeGift:
+        !customer && bonus.enabled && bonus.kabinetGift > 0
+          ? { amount: bonus.kabinetGift, maxPercent: bonus.maxPayPercent }
+          : null,
       announcements: await this.announcementLines(companyId, customer),
       orderingEnabled: ordering,
       canPayOnline,
@@ -989,7 +1003,12 @@ export class CustomerBotAiReplyService {
               fits: (t) => t.length <= PRICE_LIST_MAX,
             }),
           )
-        : esc(reply.answer),
+        : esc(
+            !linked && reply.guestOrder
+              ? agreedLead(reply.answer) ||
+                  inScript(CUSTOMER_COPY.aiAgreed(), reply.lang)
+              : reply.answer,
+          ),
     ];
     if (reply.estimate) {
       parts.push(
@@ -1004,6 +1023,8 @@ export class CustomerBotAiReplyService {
         ),
       );
     }
+    if (!linked && reply.guestOrder)
+      parts.push('', inScript(CUSTOMER_COPY.aiOrderNeedsPhone(), reply.lang));
     // Model o'zi «operator / Aloqa» desa — izoh takrorlanmaydi (jonli
     // sinovda har shikoyat javobida bir gap ikki marta turardi).
     if (reply.intent === 'operator' && !OPERATOR_MENTION_RE.test(reply.answer))
@@ -1012,6 +1033,7 @@ export class CustomerBotAiReplyService {
       html: parts.join('\n'),
       buttons: buttonsFor(reply, facts, linked, payRows, companyId),
       order: linked ? reply.order : null,
+      guestOrder: linked ? null : (reply.guestOrder ?? null),
       locale: facts.locale,
       intent: reply.intent,
       estimate: reply.estimate,
@@ -1021,6 +1043,21 @@ export class CustomerBotAiReplyService {
       readAt,
     };
   }
+}
+
+const ASKS_AGAIN_RE =
+  /\?$|raqam|tugma|karta|manzilingiz|рақам|тугма|манзилингиз|номер|кнопк|адрес/iu;
+
+/**
+ * Rozi bo'lgan odamga yana savol berilmaydi — bitta qadam qoldi: raqami, uni
+ * ostidagi qator so'raydi. Modelning shu haqdagi gaplari takror bo'lardi.
+ */
+export function agreedLead(answer: string): string {
+  return answer
+    .split(/(?<=[.!?])\s+/)
+    .filter((x) => !ASKS_AGAIN_RE.test(x.trim()))
+    .join(' ')
+    .trim();
 }
 
 /** Yopiq paytda: sabab + keyingi ish vaqti (botdagi xabar bilan bir qoida). */

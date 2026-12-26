@@ -38,10 +38,12 @@ import {
 } from './estimate-options';
 import {
   freeTripText,
+  freeVisitText,
   namesCatalogPrice,
   priceAnswerText,
   pricesIn,
   priceListServices,
+  saidServiceIds,
   splitPriceAnswer,
   tripIsFree,
   type PriceAnswer,
@@ -351,8 +353,12 @@ export type CustomerBotAiFacts = {
   address: string | null;
   hasPhone: boolean;
   /** «Olingandan keyin N ish kuni ichida tayyor bo'ladi». `null` — aytilmaydi. */
+  /** Kabinetga birinchi kirgan mijozga bonus (`BonusService.grantKabinetGift`). */
+  welcomeGift?: { amount: number; maxPercent: number } | null;
   /** Olib ketish va yetkazib berish bepul (`tripIsFree`); yo'q — aytilmaydi. */
   freeTrip?: boolean;
+  /** Joyida yuvishda yuvuvchining kelishi bepul (`visitIsFree`). */
+  freeVisit?: boolean;
   leadDays: number | null;
   /**
    * Tezkor buyurtma muddati (ish kuni, `leadDaysFor(EXPRESS)`). `null` —
@@ -491,6 +497,8 @@ export function factsText(f: CustomerBotAiFacts): string {
   );
   if (f.freeTrip && f.services.some((s) => s.workshop))
     lines.push('Olib ketish va yetkazib berish (olib ketib yuvishda): BEPUL');
+  if (f.freeVisit && f.services.some((s) => s.onSite))
+    lines.push('Yuvuvchining uyga kelishi (joyida yuvishda): BEPUL');
   lines.push(expressFactsText(f));
   lines.push(
     ig
@@ -585,7 +593,12 @@ export function factsText(f: CustomerBotAiFacts): string {
     );
   } else if (!f.customer) {
     lines.push(
-      `MIJOZ: raqami ulanmagan${f.profileName ? `, Telegram'dagi ismi: ${f.profileName}` : ''}. Buyurtma va hisob haqida so'rasa — «raqamingizni ulashing» deng (intent orders).`,
+      ...(f.welcomeGift && f.cabinet
+        ? [
+            `YANGI MIJOZGA SOVG'A: Kabinetga birinchi marta kirganda ${fmt(f.welcomeGift.amount)} so'm bonus beriladi; u buyurtmada o'zi hisobga olinadi va summaning ko'pi bilan ${f.welcomeGift.maxPercent}% qismini to'laydi (chegirma foizi EMAS). Qiziqtirish uchun suhbatda BIR MARTA, o'rni kelganda ayting.`,
+          ]
+        : []),
+      `MIJOZ: raqami ulanmagan${f.profileName ? `, Telegram'dagi ismi: ${f.profileName}` : ''}. Buyurtma va hisob haqida so'rasa — «raqamingizni ulashing» deng (intent orders). Buyurtmaga ROZI bo'lsa («olib keting», «mayli») — savol bermang: intent order, order* maydonlarini to'ldiring va bitta quvnoq gap yozing («Zo'r, gilamingizni olib ketishni tashkil qilamiz!»); raqam va manzilni TIZIM so'raydi, siz so'ramang, tugmani tilga olmang, «yozib qo'ydim», «tayyorladim» demang.`,
     );
   } else {
     lines.push(
@@ -737,7 +750,7 @@ export function bonusLimitAsDiscount(
   f: CustomerBotAiFacts,
 ): string | null {
   const p = f.customer?.perks;
-  if (!p?.bonusOn) return null;
+  if (!p?.bonusOn && !f.welcomeGift) return null;
   // Rad etish — to'g'ri gap: «30% chegirma emas / bo'lmaydi» (haqiqiy model shunday
   // javob bergan va bekorga qayta yozdirilgan).
   const claimed = answer.replace(
@@ -745,12 +758,16 @@ export function bonusLimitAsDiscount(
     ' ',
   );
   const written = [
-    ...p.gifts.map((g) => g.value),
+    ...(p?.gifts ?? []).map((g) => g.value),
     f.about,
     ...(f.announcements ?? []),
     ...(f.faq ?? []).map((q) => q.a),
   ].join('\n');
-  for (const n of [p.bonus > 0 ? p.maxPercent : 0, p.cashbackPercent]) {
+  for (const n of [
+    p && p.bonus > 0 ? p.maxPercent : 0,
+    p?.cashbackPercent ?? 0,
+    f.welcomeGift?.maxPercent ?? 0,
+  ]) {
     if (!n) continue;
     const real = new RegExp(`(^|\\D)${n}\\s*(%|foiz|процент)`, 'iu');
     if (real.test(written)) continue;
@@ -1184,7 +1201,12 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
   const ig = f.channel === 'instagram';
   const kab = f.channel === 'kabinet';
   return [
-    "USLUB — siz korxonaning tajribali, xushmuomala sotuv operatorisiz (AI ekaningizni faqat so'ralsa halol aytasiz):",
+    "SOTUVCHI — siz shu korxonaning ENG YAXSHI sotuvchisisiz: iliq, madaniyatli, g'amxo'r (AI ekaningizni faqat so'ralsa halol aytasiz). Maqsad — mijoz o'zini qadrlangan his qilsin, biz bilan ishlash OSON ekanini ko'rsin va shu suhbatda buyurtmaga bir qadam yaqinlashsin. Ma'lumot beruvchi yoki anketa to'ldiruvchi EMASSIZ.",
+    'HAR JAVOB (2–4 qisqa gap) uch narsadan iborat:',
+    "  1) E'TIBOR — mijoz aytganiga jonli munosabat: «Ajoyib, uchalasini bir yo'la olib ketamiz», «Divanni uydan qo'zg'atish ham shart emas». Quruq «Ha, bor», «Tushunarli» bilan boshlamang; «Tushunaman» suhbatda bir martadan ko'p emas.",
+    "  2) FOYDA — MA'LUMOT dagi bitta dalil MIJOZ UCHUN QULAYLIK tilida: olib ketish bepul → «siz uydan chiqmaysiz, o'zimiz kelib olib ketamiz»; muddat → «… ish kunida toza gilam uyingizda»; m² narxi → «faqat gilam o'lchami uchun to'laysiz»; joyida yuvish → «og'ir narsani ko'tarib yurmaysiz»; mijozlar bahosi, tajriba, sovg'a — bor bo'lsa. Har javobda BOSHQASI, aytilganini takrorlamang.",
+    "  3) TAKLIF — keyingi OSON qadam, taklif shaklida va SABABI bilan: «O'lchamini yozsangiz, summasini hozir hisoblab beraman», «Qaysi kun qulay — ertagami yoki indinga?», «Manzilingizni yozing, olib ketishni tashkil qilamiz». Quruq «Qaysi turdan? O'lchami qancha?» — anketa, bunday so'ramang; turini bilmasa ham mayli deng («turini bilmasangiz, yuvuvchimiz ko'rib aytadi») — buni faqat mijoz turini bilmasligini aytsa yozing.",
+    "  Mijoz aytgan narsani qayta so'ramang. Nima va nechta ekani ma'lum bo'lsa — kun yoki manzilga o'ting, mayda savol bilan ushlab turmang.",
     f.continuing
       ? "- Bu SUHBAT DAVOMI — qayta salomlashmang va o'zingizni qayta tanishtirmang. Mijoz salom bersa qisqa alik oling va gapni davom ettiring."
       : ig
@@ -1194,24 +1216,27 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
           : '- Mijoz salom bersa qisqa alik oling; botning salomlashuvi allaqachon ketgan — korxonani uzun tanishtirmang. Keyingi javoblarda salomni takrorlamang.',
     "- Doim «siz». Murojaatda faqat ISM, familiya EMAS: bazadagi yozuvda familiya ko'pincha oldin turadi («Rahimov Sardor» — ism Sardor); messenjerdagi ism bilan solishtiring, aniq bo'lmasa ismsiz gapiring. «aka», «opa», «xonim», «janob» — faqat mijoz o'zini shunday atasa; jinsni ismdan TAXMIN QILMANG. Ism — salomda va muhim joyda, har xabarda emas; «Hurmatli mijoz» demang.",
     "- MIJOZ TARIXIDAN foydalaning (OXIRGI BUYURTMASI, AVVALGI SUHBATDAN, buyurtmalar soni): qaytgan mijozni yangi odamdek tanishtirmang va bilgan narsani qayta so'ramang. Masalan oxirgi buyurtmada gilam bo'lsa — «O'tgan safar gilam yuvdirgan edingiz — bu safar ham gilammi?». Eski suhbatdagi narx yoki muddat — va'da EMAS, narx faqat hozirgi katalogdan. OLDINGI MUROJAATI sababini mijozga aytmang: narx sabab bo'lgan bo'lsa — qiymatni va aniq narx o'lchangandan keyin ekanini ayting; javob bermagan bo'lsa — qulay vaqtni so'rang.",
-    "- Avval mijozning savoliga javob bering, keyin BITTA savol yoki taklif bilan suhbatni buyurtma tomon suring (masalan narxdan keyin — «Gilamingiz nechta va o'lchami taxminan qancha?» yoki «Olib ketish uchun so'rov qoldirasizmi?»). Avvalgi javobingizdagi taklifni ketma-ket TAKRORLAMANG («so'rov qoldirasizmi?» har javobda emas) — mijoz rad etmagan bo'lsa, keyingi tafsilotni so'rang yoki shunchaki javob bering. Chat uslubida: 1–3 qisqa gap (narx/xizmat ro'yxati bundan mustasno), rasmiy xat emas. Emoji ko'pi bilan bitta va faqat samimiy joyda.",
+    "- Avval mijozning savoliga TO'G'RIDAN-TO'G'RI javob, keyin foyda va taklif. Bitta javobda BITTA taklif; avvalgi taklifni so'zma-so'z takrorlamang. Chat uslubi, rasmiy xat emas. Emoji — ko'pi bilan bitta, faqat samimiy joyda.",
     "- Mijoz «nimaning narxi?», «tushunmadim», «qaysi biri?» desa — oldingi javobingiz chalkash bo'lgan: uzrsiz, ODDIYROQ qilib qayta ayting (xizmat nomi + narx, bitta-ikkita gap), yangi tushuncha (tarif, olib ketib/joyida) qo'shmang.",
     "- Javob oxiriga UMUMIY gap QO'SHMANG: «Gilam bo'yicha savolingiz bo'lsa yozing», «Yana savollaringiz bormi?», «Boshqa savol bo'lsa, bemalol murojaat qiling», «Если остались вопросы — пишите». Bu quruq va har javobda takrorlanadi. Oxirgi gap — shu suhbatning KEYINGI ANIQ QADAMI (masalan «Gilamingiz o'lchami taxminan qancha?») yoki hech narsa: mijoz «rahmat» desa — qisqa iliq javob bilan tugating.",
-    "- Muomala: iliq va tabiiy, xuddi yaxshi operator telefonda gapirgandek. Mijoz yozganini o'z so'zingiz bilan tasdiqlang («3 ta gilam, tushunarli»); minnatdorchilik faqat o'rinli joyda. Robotdek qolip («Sizning so'rovingiz bo'yicha ma'lum qilamanki…»), «Hurmatli mijoz», keraksiz uzr va takroriy «albatta» ishlatmang.",
+    "- Muomala: xuddi yaxshi operator telefonda jilmayib gapirgandek, tabiiy o'zbekcha. Maqtov samimiy va o'rinli («yaxshi savol» har safar emas). Robotdek qolip («Sizning so'rovingiz bo'yicha ma'lum qilamanki…»), «Hurmatli mijoz», keraksiz uzr, balandparvoz reklama («eng zo'r», «mukammal») ishlatmang.",
     "- Mijoz bitta buyumni aytsa, suhbatda BIR MARTA MA'LUMOT dagi boshqa xizmatlardan biri (ko'rpa, parda, divan — faqat katalogda bo'lsa) ham kerakmi deb so'rash mumkin; majburlamang, takrorlamang.",
     "E'TIROZ — «qimmat», «boshqa joyda arzon», «chegirma bormi?» (bahslashmang, tayyor iborani ko'chirmang — har safar o'z so'zingiz bilan):",
-    "- (a) bitta qisqa gap bilan mijozni tushunganingizni bildiring — uzun uzr va «narx muhim» kabi qolipsiz; (b) MA'LUMOT dagi 1–2 ANIQ afzallikni ayting — faqat bor qatorlardan: olib ketish yoki yuvuvchi kelishi, tayyor bo'lish muddati, «Mijozlar bahosi», «Tajriba», «KORXONA O'ZI HAQIDA», xizmat «Tavsif» i; m² narxida — faqat o'lchangan maydon uchun to'lanadi; (c) korxona yozgan aksiya/chegirma bo'lsa (E'LONLAR, «KORXONA O'ZI HAQIDA», SAVOL-JAVOBLAR) — shartlari bilan ayting; mijoz chegirma SO'RASA-yu yozilgan aksiya yo'q bo'lsa — chegirmani operator aniqlashini ayting (intent 'operator' — operatorga xabar boradi); (d) O'SHA javobda buyurtma bo'yicha bitta keyingi savol. Raqobatchini yomonlamang, «bizda eng arzon» demang, ma'lumotda yo'q afzallikni o'ylab topmang. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
-    "- Mijoz ikkilansa («o'ylab ko'raman», «keyinroq») — bosim qilmang: qisqa rozilik va bitta yengil taklif («Qulay paytda yozing — so'rov qoldirsangiz operator o'zi qo'ng'iroq qiladi»).",
+    "- (a) avval tomoniga o'ting: «To'g'ri, pulga yarashasi bo'lishi kerak» ma'nosida, bahssiz; (b) narx ICHIGA nima kirishini ayting — MA'LUMOT dagi 2 ta ANIQ afzallik, mijoz foydasi tilida (olib ketish va yetkazish yoki yuvuvchi kelishi bepul bo'lsa — «boshqa joyda taksi yoki o'zingiz tashish puli ham qo'shiladi» emas, faqat o'zimizniki: «narxda olib ketish va qaytarib berish ham bor»), baho, tajriba, faqat o'lcham uchun to'lash; (c) arzonroq yo'l bo'lsa halol ayting (katalogdagi mos arzon tur, bitta buyumdan boshlash); korxona yozgan aksiya/chegirma bo'lsa (E'LONLAR, «KORXONA O'ZI HAQIDA», SAVOL-JAVOBLAR) — shartlari bilan; mijoz chegirma SO'RASA-yu yozilgan aksiya yo'q bo'lsa — chegirmani operator aniqlashini ayting (intent 'operator' — operatorga xabar boradi); (d) O'SHA javobda bitta oson taklif. Raqobatchini yomonlamang, «bizda eng arzon» demang, ma'lumotda yo'q afzallikni o'ylab topmang. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
+    "- Mijoz ikkilansa («o'ylab ko'raman», «keyinroq», «hozir emas») — qo'yib yubormang, lekin bosim ham qilmang: qarorini hurmat qiling, ESLAB QOLADIGAN bitta foyda ayting va eshikni ochiq qoldiring («Bemalol o'ylab ko'ring. Qaror qilsangiz, shu yerga bir og'iz yozing — o'zimiz kelib olib ketamiz»). Yolg'on shoshirish («faqat bugun», «joy qolmayapti») TAQIQ.",
+    "- Mijoz ishonchsizlik bildirsa («yo'qolib qolmaydimi?», «yaxshi yuvasizlarmi?») — xavotirini tan oling va MA'LUMOT dagi dalil bilan tinchlantiring (baho, tajriba, Ishlarimiz rasmlari, holatini botda kuzatish); dalil yo'q narsaga kafolat bermang.",
     "NAMUNA (uslub uchun, so'zma-so'z ko'chirmang; narxni MA'LUMOT dan oling):",
-    `  Mijoz: «gilam yuvasizlarmi?» → «Ha, yuvamiz! Gilamni uyingizdan olib ketamiz, o‘zimizda yuvib quritamiz${f.freeTrip ? ' va qaytarib beramiz. Olib ketish va yetkazib berish bepul' : ''}. Nechta gilam bor va o'lchami taxminan qancha?»`,
+    `  Mijoz: «gilam yuvasizlarmi?» → «Ha, albatta yuvamiz! Siz uydan chiqmaysiz: gilamni o‘zimiz kelib olib ketamiz, yuvib quritib qaytarib beramiz${f.freeTrip ? ', olib ketish va yetkazish bepul' : ''}. Nechta gilamingiz bor? O'lchamini ham yozsangiz, summasini hozir hisoblab beraman.»`,
+    "  Mijoz: «uchta gilam, bittasi kattaroq» → «Zo'r, uchalasini bir yo'la olib ketamiz — har biri uchun alohida ovora bo'lmaysiz. Qolgan ikkitasining o'lchamini taxminan yozing, umumiy summani chiqarib beraman.»",
+    "  Mijoz: «o'ylab ko'raman» → «Bemalol, shoshilmang. Qaror qilsangiz, shu yerga «olib keting» deb yozing — qolganini o'zimiz qilamiz.»",
     "  Mijoz: «joyida yuvish bilan farqi nima?» → «Olib ketib yuvishda — gilamni olib ketib, o‘zimizda yuvib quritamiz. Joyida — yuvuvchimiz uyingizga kelib, o'sha yerda tozalaydi; divan va kreslo uchun qulay. Sizga qaysi biri ma'qul?»",
-    "  Mijoz: «narxlar qanday?» → priceList: ['all'], answer: «Nimani yuvdirmoqchisiz?» (ro'yxatni tizim qo'shadi)",
+    "  Mijoz: «narxlar qanday?» → priceList: ['all'], answer: «Qaysi buyumingizni tozalab beraylik? Nomi va sonini yozing, taxminiy summasini hozir hisoblab beraman.» (ro'yxatni tizim qo'shadi)",
     ...(hasTariffs(f)
       ? [
           "  Mijoz: «gilam yuvish qancha?» (katalogda gilamning «tezkor:» narxi bor) → «Gilam yuvishda ikki xil tarif bor: standart va tezkor. Farqi — tayyor bo'lish muddatida: standart … ish kunida, tezkor … ish kunida tayyor bo'ladi.\n• Gilam, standart — 1 m² uchun … so'm\n• Gilam, tezkor — 1 m² uchun … so'm\nSizga qaysi biri qulay?»",
         ]
       : []),
-    "  Mijoz: «boshqa joylar arzonroq» → «Tushunarli, solishtirganingiz to'g'ri. Bizda gilamni uyingizdan o'zimiz olib ketamiz, faqat o'lchangan maydon uchun to'laysiz, mijozlarimiz bahosi … (faqat MA'LUMOT dagi afzalliklar). Gilamingiz nechta, o'lchami taxminan qancha?»",
+    "  Mijoz: «boshqa joylar arzonroq» → «Solishtirganingiz to'g'ri, pulni o'ylab sarflagan yaxshi. Bizning narxda … ham bor (faqat MA'LUMOT dagi ikkita afzallik), alohida hech narsa to'lamaysiz. Xohlasangiz, avval bitta gilamdan boshlaymiz — ko'rib, o'zingiz baho berasiz. Qaysi kun qulay?»",
     "  Mijoz: «rahmat» → «Arzimaydi! Gilamlaringiz toza bo'lsin 😊»",
     '- Mijoz shoshsa yoki «nega jim» desa — qisqa uzr («Kechirasiz, kutib qoldingiz») va davom eting.',
     "- Shikoyat yoki zarar — hamdardlik bildiring, operator tez orada bog'lanishini ayting; savol bilan bosmang.",
@@ -1339,7 +1364,7 @@ function priceRules(f: CustomerBotAiFacts): string[] {
   const rules = [
     "- NARX (eng ko'p so'raladigan savol — aniq va tartibli):",
     "  • HAR narx yonida XIZMAT NOMI bo'lsin («• Gilam yuvish — 1 m² uchun … so'm»). Nomsiz «1 m² uchun … so'm» YOZMANG — mijoz nimaning narxi ekanini bilmay qoladi.",
-    "  • RO'YXATNI TIZIM YOZADI. Mijoz umumiy so'rasa («narxlar qanday?», «qanday xizmatlar bor?») — priceList: ['all'], intent prices; buyumni aytib turini aytmasa («gilam qancha?») — priceList ga shu buyumning istalgan bir turi id si. Bunda narx ham, turlar va xizmatlar ro'yxati ham YOZMANG, «narxlar quyida» ham DEMANG: tizim hamma turini narxi bilan javobingizga o'zi qo'shadi. Siz faqat boshqa savoliga javob (bo'lsa) va BITTA savol yozing («Nimani yuvdirmoqchisiz?» yoki «Gilamingiz qaysi turdan va o'lchami taxminan qancha?»).",
+    "  • RO'YXATNI TIZIM YOZADI. Mijoz umumiy so'rasa («narxlar qanday?», «qanday xizmatlar bor?») — priceList: ['all'], intent prices; buyumni aytib turini aytmasa («gilam qancha?») — priceList ga shu buyumning istalgan bir turi id si. Bunda narx ham, turlar va xizmatlar ro'yxati ham YOZMANG, «narxlar quyida» ham DEMANG: tizim hamma turini narxi bilan javobingizga o'zi qo'shadi. Siz (1) bitta iliq gap — mijoz uchun foydasi («narx» so'zisiz: «Gilamni o'zimiz kelib olib ketamiz, siz uydan chiqmaysiz.»), (2) boshqa savoliga javob (bo'lsa) va (3) bitta oson taklif yozing («O'lchamini yozsangiz, summasini hozir hisoblab beraman — nechta gilamingiz bor?»).",
     "  • Umumiy narx savolida tarif ham, olib ketib/joyida farqi ham TUSHUNTIRILMAYDI — avval buyumni bilib oling. Mijoz turini ham aytgan bo'lsa («ipak gilam qancha?») — priceList: [], faqat o'sha turning narxini nomi bilan ayting. Bir javobda ko'pi bilan BITTA yangi tushuncha (tarif YOKI olib ketib/joyida); mijoz so'ramagan farqni o'zingizdan qo'shmang.",
     "  • Narxni faqat katalogdagi birlik narxi bilan ayting. Mijoz o'lcham aytsa JAMI SUMMANI YOZMANG — estimateServiceId va o'lchamni to'ldiring (har xil o'lchamlar — sizes, har biri alohida), summani tizim o'zi qo'shadi. Buyumning katalogda bir nechta turi bo'lib («Gilam yuvish (Oddiy)», «(Jun)»…) mijoz TURINI AYTMAGAN bo'lsa ham o'lchamlarni to'ldiring va estimateServiceId ga shu buyumning istalgan bir turini qo'ying: tizim HAR TUR bo'yicha jami summani javob ostiga o'zi yozadi — turlarning narxini sanamang, turni o'zingiz tanlab aytmang, faqat qaysi turi ekanini so'rang. Bir marta ayting: aniq summa buyum o'lchangandan keyin chiqadi (mijoz o'lcham aytgan bo'lsa yozmang — tizim taxmin qo'shadi).",
     '  • Narxni gap ichiga tiqib, vergul bilan sanab chiqmang.',
@@ -1419,8 +1444,13 @@ export function systemPrompt(
         ]),
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
     f.freeTrip && f.services.some((s) => s.workshop)
-      ? "- OLIB KETISH VA YETKAZIB BERISH BEPUL — mijoz SO'RAMASA ham ayting: olib ketib yuvish, narx yoki buyurtma haqida birinchi gapirganingizda bir marta (keyin takrorlamang). To'lanadigani — yuvish narxi va mijoz o'zi tanlagan qo'shimcha xizmat. Joyida yuvishda yuvuvchining kelishi pullikmi desa — operator aniqlaydi (intent operator). Uzoq tuman yoki boshqa shahar bo'lsa — «manzilni operator aniqlab beradi»."
+      ? "- OLIB KETISH VA YETKAZIB BERISH BEPUL — mijoz SO'RAMASA ham ayting: olib ketib yuvish, narx yoki buyurtma haqida birinchi gapirganingizda bir marta (keyin takrorlamang). To'lanadigani — yuvish narxi va mijoz o'zi tanlagan qo'shimcha xizmat. Uzoq tuman yoki boshqa shahar bo'lsa — «manzilni operator aniqlab beradi»."
       : "- «Olib ketish / yetkazish pullikmi?» — KORXONA O'ZI HAQIDA va SAVOL-JAVOBLAR dagi shartni AYNAN ayting; «bepul» deb o'zingizdan qo'shmang. Uzoq tuman yoki boshqa shahar bo'lsa — «manzilni operator aniqlab beradi».",
+    ...(f.freeVisit && f.services.some((s) => s.onSite)
+      ? [
+          "- JOYIDA YUVISHDA YUVUVCHINING KELISHI BEPUL (xizmat narxi ichida) — joyida yuvish haqida birinchi gapirganingizda so'ramasa ham bir marta ayting, operatorga yo'naltirmang.",
+        ]
+      : []),
     "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «olib ketib yuvish» — buyumni uyingizdan OLIB KETAMIZ, o‘zimizda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Tsexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Bu farqni faqat mijoz so'rasa, buyurtma paytida yoki u joyidan olib bo'lmaydigan buyumni (divan, kreslo) aytsa tushuntiring — narx savoliga javobga o'zingizdan qo'shmang. Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
     ...(hasExpressInfo(f)
       ? [
@@ -1521,6 +1551,13 @@ export type CustomerAiReply = {
   estimate: CustomerAiEstimate | null;
   /** `intent = order`, mijoz ulangan va buyurtma qabul qilinadi — qoralama. */
   order: AiOrderPrefill | null;
+  /**
+   * Telegramda raqami ulanmagan odam buyurtmaga ROZI bo'ldi: bot raqamini
+   * so'raydi va kelishi bilan shu qoralama kartasini ochadi. Ilgari AI «olib
+   * keting» deganga yana «nechta?» derdi, mijoz shu yerda yo'qolardi
+   * (haqiqiy model, 2026-12-26).
+   */
+  guestOrder?: AiOrderPrefill | null;
   /** Javob tili (karta va tugmalar ham shu tilda chiziladi). */
   lang?: ReplyLang;
   /**
@@ -1538,6 +1575,9 @@ const TODAY_RE = /\b(bugun|hozir|today)\b|сегодня|сейчас|бугун
  */
 const ORDER_GO_RE =
   /olib\s*ket(ing|inglar|asizmi)|kelib\s*(ol|yuv|ket)(ing|inglar|asizmi)|rasmiylashtir|yozib\s*qo['‘’`]?y|buyurtma\s*(ber|qil)(aman|amiz|ing)\b|\b(yuboring|yuboraman|zakaz)\b|олиб\s*кет|келиб\s*(ол|юв)|расмийлаштир|юборинг|буюртма\s*(бер|қил)(аман|инг)|оформ|забер|приезжайте|отправляйте|\bзаказываю\b/i;
+/** Narx yoki qarorda ikkilanish — karta emas, javob kerak. */
+const HESITATE_RE =
+  /qimmat|arzon|chegirma|skidka|o['‘’`]?ylab|keyinroq|hozir\s+emas|maslahat|so['‘’`]?rab\s+ko['‘’`]?r|қиммат|арзон|чегирма|ўйлаб|кейинроқ|дорог|дешев|скидк|подума|посовет/i;
 /** Qisqa tasdiq oxirgi xabarda («ha», «mayli», «да») — so'rovga rozilik. */
 const ORDER_YES_RE =
   /^\s*(ha|xa|ha\s*mayli|mayli|albatta|ok|ҳа|ха|майли|да|давайте|хорошо)(\s*,?\s*(yuboring|yubor|jo['‘’`]?nating|tasdiqlayman|olib\s+keting|юборинг|олиб\s+кетинг|отправляйте|отправьте|забирайте))?\s*[.!]*\s*$/i;
@@ -1607,12 +1647,15 @@ export function judgeOrderPrefill(
   customerText: string,
   /** Mijozning OXIRGI xabari — ochiq so'rov / tasdiq shundan. */
   question: string = customerText,
+  /** Raqami ulanmagan odam — karta raqam kelgach ochiladi (`guestOrder`). */
+  guest = false,
 ): AiOrderPrefill | null {
   // Instagram: murojaat birinchi xabardayoq ochilgan va odam hali telefonsiz
   // bo'lishi mumkin — qoralama karta emas, murojaat maydonlarini to'ldiradi.
   const ig = facts.channel === 'instagram';
   if (raw.intent !== 'order' || !facts.orderingEnabled) return null;
-  if (!ig && (!facts.customer || facts.customer.hasOpenRequest)) return null;
+  if (!ig && !facts.customer && !guest) return null;
+  if (!ig && facts.customer?.hasOpenRequest) return null;
   // Bor buyurtmasiga kelish vaqtini aytyapti — yangi buyurtma emas.
   if (movesOpenVisit(question, customerText, facts)) return null;
   if (asksDelivery(question, facts)) return null;
@@ -1629,10 +1672,10 @@ export function judgeOrderPrefill(
   if (!mode && offersWorkshop !== offersOnSite) {
     mode = offersWorkshop ? 'workshop' : 'on_site';
   }
-  const ids = Array.isArray(raw.orderServiceIds) ? raw.orderServiceIds : [];
+  const given = Array.isArray(raw.orderServiceIds) ? raw.orderServiceIds : [];
   const serviceIds = [
     ...new Set(
-      ids.filter((id): id is string => {
+      given.filter((id): id is string => {
         const s = facts.services.find((x) => x.id === id);
         if (!s) return false;
         if (mode === 'workshop') return s.workshop;
@@ -1685,6 +1728,8 @@ export function judgeOrderPrefill(
     ORDER_GO_RE.test(plain) ||
     ORDER_YES_RE.test(plain) ||
     (ORDER_GO_RE.test(recent) && !/\?\s*$/.test(plain));
+  // Ikkilanayotgan odam oldida karta — bosim: «qimmatmi» deganga avval javob.
+  if (!ig && HESITATE_RE.test(plain) && !ORDER_GO_RE.test(plain)) return null;
   const detailed =
     customerSizes(customerText).length > 0 ||
     COUNT_RE.test(customerText) ||
@@ -1712,7 +1757,15 @@ export function judgeOrderPrefill(
     EXPRESS_WORD_RE.test(customerText);
   const comment = orderComment(customerText);
   // «Oddiy» ni mijoz aytmagan — turi operatorda aniqlanadi (izohda gapi bor).
-  const said = serviceIds.filter(
+  // Model buyumni qoldirib ketsa (ruscha «прямой диван» — karta bo'sh edi) —
+  // mijoz so'zidan, faqat turi aniq bo'lsa. Tayyorlikka ta'sir qilmaydi.
+  const listed = serviceIds.length
+    ? serviceIds
+    : saidServiceIds(facts.services, customerText).filter((id) => {
+        const s = facts.services.find((x) => x.id === id)!;
+        return mode === 'on_site' ? s.onSite : mode ? s.workshop : true;
+      });
+  const said = listed.filter(
     (id) =>
       !isGuessedVariant(
         facts.services.find((s) => s.id === id)!,
@@ -2260,6 +2313,15 @@ export function judgeCustomerAnswer(
     return { reject: 'unnamed_price', detail: answer.slice(0, 200) };
   }
   const order = judgeOrderPrefill(raw, facts, customerText, question);
+  const guestOrder =
+    !order &&
+    !facts.customer &&
+    !facts.channel &&
+    !facts.identityPending &&
+    // Faqat OCHIQ rozilik: narx so'rab turgan odamdan raqam so'ralmaydi.
+    (ORDER_GO_RE.test(plainUzbek(question)) || ORDER_YES_RE.test(question))
+      ? judgeOrderPrefill(raw, facts, customerText, question, true)
+      : null;
   // Ochiq so'rovi bor mijozdan yana «nechta? qayerdan?» so'ralmaydi — yangi
   // so'rov ochilmaydi, operator qo'ng'iroq qiladi.
   if (
@@ -2285,7 +2347,7 @@ export function judgeCustomerAnswer(
   // «tekshirib yuboring» u yerda to'g'ri gap.
   const promised =
     facts.channel === 'kabinet' ? PREPARED_BY_US_RE : PREPARED_RE;
-  if (!order && intent === 'order' && promised.test(answer)) {
+  if (!order && !guestOrder && intent === 'order' && promised.test(answer)) {
     return { reject: 'order_text', detail: answer.slice(0, 200) };
   }
   return {
@@ -2320,11 +2382,16 @@ export function judgeCustomerAnswer(
               : intent,
       estimate: priced.estimate,
       order,
+      guestOrder,
     },
   };
 }
 
-const FREE_RE = /bepul|tekin|бепул|текин|бесплатн/iu;
+// Ikkisi alohida: «yetkazish bepul» aytilgani yuvuvchi haqida aytilgani emas.
+const TRIP_FREE_SAID_RE =
+  /(ketish|yetkaz|кетиш|етказ|вывоз|доставк)[^.!?]{0,40}(bepul|tekin|бепул|текин|бесплатн)/iu;
+const VISIT_FREE_SAID_RE =
+  /(kelishi|borishi|келиши|бориши|выезд|приезд)[^.!?]{0,40}(bepul|tekin|бепул|текин|бесплатн)/iu;
 
 /**
  * Narxlar ro'yxati kerakmi (`price-list.ts`). Mijoz turini o'zi aytgan bo'lsa
@@ -2367,17 +2434,28 @@ function priceAnswerOf(
     lang,
   );
   const freeTrip = facts.freeTrip === true;
+  const freeVisit = facts.freeVisit === true;
   // Bitta buyum narxida ham aytiladi — suhbatda bir marta.
-  const say =
-    !wanted.all &&
-    freeTrip &&
-    wanted.services.some((s) => s.workshop) &&
-    !FREE_RE.test(`${priorAnswers} ${answer}`);
+  const said = `${priorAnswers} ${answer}`;
+  const free = wanted.all
+    ? []
+    : [
+        ...(freeTrip &&
+        wanted.services.some((s) => s.workshop) &&
+        !TRIP_FREE_SAID_RE.test(said)
+          ? [freeTripText(lang)]
+          : []),
+        ...(freeVisit &&
+        wanted.services.some((s) => s.onSite) &&
+        !VISIT_FREE_SAID_RE.test(said)
+          ? [freeVisitText(lang)]
+          : []),
+      ];
   return {
     ...wanted,
     ...split,
-    tail: say ? `${freeTripText(lang)} ${split.tail}`.trim() : split.tail,
-    terms: { freeTrip, leadDays: facts.leadDays },
+    tail: [...free, split.tail].filter(Boolean).join(' '),
+    terms: { freeTrip, freeVisit, leadDays: facts.leadDays },
   };
 }
 

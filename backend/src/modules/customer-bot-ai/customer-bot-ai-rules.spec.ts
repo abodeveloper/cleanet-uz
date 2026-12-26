@@ -1218,7 +1218,8 @@ describe('mijoz boti AI — suhbat xotirasi yozishmadan (Telegram va Instagram)'
 describe('mijoz boti AI — sotuvchi uslubi ikkala kanalda', () => {
   it('Telegram promptida ham e‘tiroz va keyingi qadam qoidalari bor', () => {
     const tg = systemPrompt(facts());
-    expect(tg).toContain('USLUB');
+    expect(tg).toContain('ENG YAXSHI sotuvchisisiz');
+    expect(tg).toMatch(/E'TIBOR[\s\S]*FOYDA[\s\S]*TAKLIF/);
     expect(tg).toContain("E'TIROZ — «qimmat», «boshqa joyda arzon»");
     expect(tg).toMatch(/Raqobatchini yomonlamang/);
     expect(systemPrompt(facts({ continuing: true }))).toContain(
@@ -1764,10 +1765,10 @@ describe('mijoz boti AI — tezkor so‘rov va sotuvchi tartibi', () => {
 
   // Rahbar (2026-12-01): «boshida nimani narxi ekanini aytmagan — gilammi,
   // palosmi, divanmi». Buyum aytilmagan savolga — nomli ro'yxat va savol.
-  it('prompt: har narx yonida xizmat nomi; buyum aytilmasa — ro‘yxat va «Nimani yuvdirmoqchisiz?»', () => {
+  it('prompt: har narx yonida xizmat nomi; buyum aytilmasa — ro‘yxat va taklif', () => {
     const p = systemPrompt(facts());
     expect(p).toMatch(/HAR narx yonida XIZMAT NOMI/);
-    expect(p).toMatch(/Nimani yuvdirmoqchisiz\?/);
+    expect(p).toMatch(/Qaysi buyumingizni tozalab beraylik\?/);
     expect(p).toMatch(/ko'pi bilan BITTA yangi tushuncha/);
     expect(p).not.toMatch(/MAJBURIY/);
   });

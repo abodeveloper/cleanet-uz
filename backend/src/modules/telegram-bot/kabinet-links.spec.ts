@@ -2,7 +2,7 @@ import { TelegramChannel } from '../notifications/channels/telegram.channel';
 import { telegramBotAls } from './telegram-bot-context';
 import { TelegramCustomerBotService } from './telegram-customer-bot.service';
 import { withKabinetButton } from '../notifications/channels/customer-kabinet-button';
-import { buttonsFor } from './customer-bot-ai-reply.service';
+import { agreedLead, buttonsFor } from './customer-bot-ai-reply.service';
 import { kabinetButton, kabinetOn } from './kabinet-links';
 import {
   CUSTOMER_COPY,
@@ -16,6 +16,17 @@ const BASE = 'https://app.test/tg/c1';
 const facts = { orderingEnabled: true, canPayOnline: true };
 const reply = (intent: string) =>
   ({ answer: 'x', intent, estimate: null, order: null }) as never;
+
+describe('rozi bo‘lgan mehmonga javob', () => {
+  it('raqam, manzil va savol takrorlanmaydi', () => {
+    expect(
+      agreedLead(
+        'Zo‘r, ertaga olib ketamiz! Raqamingizni ulashing. Nechta gilam bor?',
+      ),
+    ).toBe('Zo‘r, ertaga olib ketamiz!');
+    expect(agreedLead('Manzilingizni yozing.')).toBe('');
+  });
+});
 
 describe('bot Kabinetga yo‘naltiradi', () => {
   const old = process.env.FRONTEND_URL;

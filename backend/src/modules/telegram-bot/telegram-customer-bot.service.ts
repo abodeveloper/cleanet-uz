@@ -29,10 +29,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { OrderLifecycleStatus, OrderType } from '../../common/enums';
 import { customerLeadDays } from '../../common/utils/promise-deadline.util';
-import { tripIsFree } from '../customer-bot-ai/price-list';
+import { tripIsFree, visitIsFree } from '../customer-bot-ai/price-list';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import {
+  type AiOrderPrefill,
   saysPassedOn,
   leadNeedOf,
 } from '../customer-bot-ai/customer-bot-ai-rules';
@@ -142,6 +143,8 @@ const MOVED_BUTTONS = new Set<CustomerButton>([
 const WORKS_IN_ALBUM = 5;
 
 const AWAIT_CUSTOMER_CONTACT = 'await_customer_contact';
+/** AI suhbatida rozi bo'lgan odamdan raqam kutilmoqda; `payload.order` — qoralama. */
+const AI_ORDER_CONTACT = 'ai_order_contact';
 
 /**
  * KORXONA mijoz boti — faqat mijoz bilan ishlaydi.
@@ -376,6 +379,31 @@ export class TelegramCustomerBotService {
       if (!(await this.openKabinet(chatId, 'account')))
         await this.sendAccount(chatId);
       return;
+    }
+
+    // AI suhbatida rozi bo'lgan odam raqamini yubordi — aytganlari bilan
+    // so'rov kartasi darhol ochiladi, hech narsa qayta so'ralmaydi.
+    if (message.contact && flowSession?.state === AI_ORDER_CONTACT) {
+      const order = flowSession.payload?.order as AiOrderPrefill | undefined;
+      // Karta suhbat tilida: ruscha yozgan odamning boti o'zbekcha bo'lishi mumkin.
+      const locale = flowSession.payload?.locale === 'ru' ? 'ru' : 'uz';
+      const opened =
+        !!order &&
+        (await withBotLocale(locale, async () => {
+          if (!(await this.linkForKabinet(chatId, message, tgUsername, true)))
+            return false;
+          await this.flow.startOrderFromAi(
+            chatId,
+            {
+              companyId: this.companyId(),
+              customer: await this.findLinked(chatId),
+              keyboard: await this.keyboardFor(chatId),
+            },
+            order,
+          );
+          return true;
+        }));
+      if (opened) return;
     }
 
     // Kabinet bor: raqam ulashgan yangi odam ham darhol ulanadi — chatda ism
@@ -734,6 +762,16 @@ export class TelegramCustomerBotService {
           reply.html,
         ),
       );
+      return;
+    }
+    if (reply.guestOrder) {
+      await this.sessions.set(chatId, AI_ORDER_CONTACT, {
+        order: reply.guestOrder,
+        locale: reply.locale,
+      });
+      await this.api.sendMessage(chatId, reply.html, {
+        replyMarkup: withBotLocale(reply.locale, () => contactOnlyKeyboard()),
+      });
       return;
     }
     await this.api.sendMessage(chatId, reply.html, {
@@ -1199,6 +1237,8 @@ export class TelegramCustomerBotService {
     chatId: string,
     message: TgMessage,
     username: string | null,
+    /** So'rov kartasi ortidan chiqadi — «Kabinetni oching» deyilmaydi. */
+    forOrder = false,
   ): Promise<boolean> {
     const contact = message.contact!;
     if (!message.from || contact.user_id !== message.from.id) return false;
@@ -1229,6 +1269,7 @@ export class TelegramCustomerBotService {
       username,
       linkedPhone: phone,
       suggestedName,
+      forOrder,
     });
     return true;
   }
@@ -1300,6 +1341,7 @@ export class TelegramCustomerBotService {
       username?: string | null;
       linkedPhone: string;
       suggestedName?: string;
+      forOrder?: boolean;
     },
   ): Promise<void> {
     // Band bo'lishi faqat SHU korxona ichida: boshqa korxonada shu odamning
@@ -1332,13 +1374,15 @@ export class TelegramCustomerBotService {
     const ai = await this.flow.aiChatOn(customer.companyId);
     await this.api.sendMessage(
       chatId,
-      CUSTOMER_COPY.linked(
-        customer.fullName,
-        companyName,
-        ordering,
-        ai,
-        await this.isFreshCustomer(customer),
-      ),
+      meta.forOrder
+        ? CUSTOMER_COPY.phoneThanks(customer.fullName)
+        : CUSTOMER_COPY.linked(
+            customer.fullName,
+            companyName,
+            ordering,
+            ai,
+            await this.isFreshCustomer(customer),
+          ),
       {
         replyMarkup: customerKeyboard({
           ordering,
@@ -1611,6 +1655,10 @@ export class TelegramCustomerBotService {
         services,
         {
           freeTrip: tripIsFree(
+            settings.ai.faq,
+            companyTexts(settings, company),
+          ),
+          freeVisit: visitIsFree(
             settings.ai.faq,
             companyTexts(settings, company),
           ),
