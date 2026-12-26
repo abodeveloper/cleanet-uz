@@ -55,6 +55,7 @@ import {
   TelegramApiService,
   type TelegramInlineButton,
 } from './telegram-api.service';
+import { CUSTOMER_APP_MENU_TEXT } from '../companies/company-telegram.util';
 import {
   kabinetButton,
   kabinetOn,
@@ -166,6 +167,9 @@ export class TelegramCustomerBotService {
    */
   private readonly aiBusy = new Set<string>();
   private readonly aiAgain = new Set<string>();
+
+  /** Yangi menyusi qo'yilgan suhbatlar (`openKabinetMenu`). */
+  private readonly menuReady = new Set<string>();
 
   constructor(
     private readonly api: TelegramApiService,
@@ -1007,6 +1011,7 @@ export class TelegramCustomerBotService {
     const ai = await this.flow.aiChatOn(companyId);
     const linkedCustomer = await this.findLinked(chatId);
     if (kabinetOn()) {
+      await this.openKabinetMenu(chatId, !firstVisit);
       // Raqam so'ralmaydi — Kabinet o'zi so'raydi; seans ham ochilmaydi
       // (aks holda oddiy savol «raqam noto'g'ri» bo'lib qaytardi).
       const ordering = await this.flow.orderingFor(companyId, chatId);
@@ -1061,6 +1066,40 @@ export class TelegramCustomerBotService {
       await this.flow.saveLocale(chatId, getBotLocale());
       await this.flow.sendLanguagePicker(chatId);
     }
+  }
+
+  /**
+   * `/start` — yondagi tugma shu suhbatda darhol «Kabinet» bo'ladi va eski
+   * pastki menyu yig'iladi. Salomda inline tugmalar bor, bitta xabar esa
+   * klaviaturani ham yig'ib, ham inline tugma bera olmaydi: shuning uchun
+   * vaqtincha xabar yuborilib, darhol o'chiriladi. Ilgari eski tugmalar
+   * mijoz ulardan birini bosmaguncha turardi (egasi, 2026-12-26).
+   * Har suhbatga server ishlab turgan davrda bir marta.
+   */
+  private async openKabinetMenu(
+    chatId: string,
+    hadMenu: boolean,
+  ): Promise<void> {
+    const key = `${this.companyId()}:${chatId}`;
+    if (this.menuReady.has(key)) return;
+    if (this.menuReady.size > 5000) this.menuReady.clear();
+    this.menuReady.add(key);
+    await this.api
+      .setChatMenuButton(
+        kabinetUrl(this.companyId()),
+        CUSTOMER_APP_MENU_TEXT,
+        undefined,
+        chatId,
+      )
+      .catch(() => undefined);
+    if (!hadMenu) return;
+    const id = await this.api.sendMessageId(
+      chatId,
+      CUSTOMER_COPY.menuMoved(),
+      this.api.removeKeyboard(),
+    );
+    if (id != null)
+      await this.api.deleteMessage(chatId, id).catch(() => undefined);
   }
 
   /**

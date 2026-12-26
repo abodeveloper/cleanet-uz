@@ -1,5 +1,6 @@
 import { TelegramChannel } from '../notifications/channels/telegram.channel';
 import { telegramBotAls } from './telegram-bot-context';
+import { TelegramCustomerBotService } from './telegram-customer-bot.service';
 import { withKabinetButton } from '../notifications/channels/customer-kabinet-button';
 import { buttonsFor } from './customer-bot-ai-reply.service';
 import { kabinetButton, kabinetOn } from './kabinet-links';
@@ -187,6 +188,50 @@ describe('bot Kabinetga yo‘naltiradi', () => {
     }
     expect(JSON.stringify(sent[0])).toContain(`${BASE}/o/25`);
     expect(sent[1]).not.toHaveProperty('reply_markup');
+  });
+
+  it('/start: shu suhbatning tugmasi yangilanadi, eski menyu bir marta yig‘iladi', async () => {
+    process.env.FRONTEND_URL = 'https://app.test';
+    const calls: unknown[][] = [];
+    const log =
+      (name: string, result: unknown = true) =>
+      (...args: unknown[]) => {
+        calls.push([name, ...args]);
+        return Promise.resolve(result);
+      };
+    const bot = Object.assign(
+      Object.create(TelegramCustomerBotService.prototype) as {
+        openKabinetMenu(chatId: string, hadMenu: boolean): Promise<void>;
+      },
+      {
+        menuReady: new Set<string>(),
+        api: {
+          setChatMenuButton: log('menu', { ok: true }),
+          sendMessageId: log('send', 77),
+          deleteMessage: log('delete'),
+          removeKeyboard: () => ({ remove_keyboard: true }),
+        },
+      },
+    );
+    await telegramBotAls.run(
+      {
+        botKey: 'company:c1',
+        companyId: C,
+        token: 't',
+        botUsername: null,
+        kind: 'company',
+        kabinet: true,
+      },
+      async () => {
+        await bot.openKabinetMenu('5', true);
+        await bot.openKabinetMenu('5', true);
+        await bot.openKabinetMenu('6', false);
+      },
+    );
+    expect(calls.map((c) => c[0])).toEqual(['menu', 'send', 'delete', 'menu']);
+    expect(calls[0]).toEqual(['menu', BASE, 'Kabinet', undefined, '5']);
+    expect(calls[1][3]).toEqual({ remove_keyboard: true });
+    expect(calls[2]).toEqual(['delete', '5', 77]);
   });
 
   it('HTTPS yo‘q — eski tugmalar (zaxira)', () => {

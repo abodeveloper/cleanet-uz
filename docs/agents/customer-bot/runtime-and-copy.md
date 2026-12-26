@@ -95,6 +95,8 @@ settings. Terms follow [glossary](../glossary.md). Rationale: [ADR 0007](../../d
   First version forgot the plan: a customer would get buttons to a Kabinet the server refuses to open. Then: no bottom menu (`customerKeyboard` / `prospectKeyboard` return
   `remove_keyboard`), short `/start` (`welcomeKabinet`, item names from the catalog) with two `web_app` buttons, AI answer
   buttons open Kabinet screens (`buttonsFor` with `companyId`), an old bottom button answers `menuMoved` once.
+- `/start` also sets the menu button for THIS chat and removes the old bottom keyboard (`openKabinetMenu`, a temporary
+  message, deleted at once): the Telegram app caches the default button, and a greeting with inline buttons cannot remove a keyboard.
 - NOT HTTPS (local) or not in the plan → the old menu and the step-by-step order in the chat stay as the fallback: never delete them.
 - Buttons are INLINE: a `web_app` button in the bottom keyboard gives no signed `initData`, and the Kabinet knows the customer
   only by it.

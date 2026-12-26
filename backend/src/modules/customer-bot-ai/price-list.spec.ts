@@ -145,9 +145,10 @@ describe('narxlar ro‘yxati', () => {
       },
       'Sizlarda qanday xizmatlar mavjud narxlar qanaqa bulyabdi',
     );
-    expect(answer.startsWith('Narxlarimiz\n\nGilam, 1 m² uchun\n• Palos')).toBe(
+    expect(answer.startsWith('Olib ketib yuvish\nBuyumni uyingizdan')).toBe(
       true,
     );
+    expect(answer).toContain('Narxlari\n\nGilam, 1 m² uchun\n• Palos');
     expect(answer).toContain('Yumshoq o‘yinchoq');
     expect(answer).not.toContain('so‘mdan');
     expect(answer.endsWith('Nimani yuvdirmoqchisiz?')).toBe(true);
@@ -212,7 +213,8 @@ describe('narxlar ro‘yxati', () => {
       },
       'qanday xizmatlar bor',
     );
-    expect(answer.startsWith('Narxlarimiz\n\nGilam')).toBe(true);
+    expect(answer.startsWith('Olib ketib yuvish')).toBe(true);
+    expect(answer).not.toContain('Bizda gilam');
     expect(answer.endsWith('chiqadi. Nimani yuvdirmoqchisiz?')).toBe(true);
   });
 
@@ -233,16 +235,64 @@ describe('narxlar ro‘yxati', () => {
     expect(priceListText([both], 'uz')).not.toContain('OLIB KETIB');
   });
 
+  it('tartib: ikki xil xizmat, har birida buyumlar, keyin narxlar (egasi, 2026-12-26)', () => {
+    const list = [
+      svc('Gilam', 'Palos', 12000, 'sq_meter'),
+      svc('Matras', null, 150000, 'piece', {
+        onSite: true,
+        onSitePrice: 150000,
+      }),
+      svc('Divan', null, 250000, 'piece', {
+        workshop: false,
+        onSite: true,
+        onSitePrice: 250000,
+      }),
+    ];
+    expect(plain(priceListText(list, 'uz', { intro: true }))).toBe(
+      [
+        'Bizda ikki xil xizmat bor:',
+        '',
+        '1. Olib ketib yuvish',
+        'Buyumni uyingizdan olib ketamiz, yuvib quritamiz va qaytarib beramiz.',
+        'Yuvamiz: gilam, matras.',
+        '',
+        '2. Joyida yuvish',
+        'Yuvuvchi uyingizga kelib, buyumni o‘sha yerda yuvadi.',
+        'Yuvamiz: divan, matras.',
+        '',
+        'Narxlari',
+        '',
+        'OLIB KETIB YUVISH',
+        '',
+        'Gilam, 1 m² uchun',
+        '• Palos: 12 000 so‘m',
+        '',
+        'Matras, donasi, joyida ham yuvamiz: 150 000 so‘m',
+        '',
+        'JOYIDA YUVISH',
+        '',
+        'Divan, donasi: 250 000 so‘m',
+      ].join('\n'),
+    );
+    // Sig'masa avval turlari qisqaradi, keyin tushuntirish; buyum tushmaydi.
+    const tight = priceListText(list, 'uz', {
+      intro: true,
+      fits: (t) => t.length < 260,
+    });
+    expect(tight).not.toContain('ikki xil');
+    for (const x of ['Gilam', 'Matras', 'Divan']) expect(tight).toContain(x);
+  });
+
   it('ruscha va HTML', () => {
     const { answer, prices } = ask(
       { priceList: ['all'], answer: 'Что хотите почистить?' },
       'какие у вас цены',
     );
-    expect(answer).toContain('Наши цены');
+    expect(answer).toContain('Чистим: ');
     expect(answer).toContain('за 1 м²');
     expect(
       priceAnswerText(prices!, 'ru', { html: true }).startsWith(
-        '<b>Наши цены</b>\n\n<b>',
+        '<b>Стирка с вывозом</b>\n',
       ),
     ).toBe(true);
   });

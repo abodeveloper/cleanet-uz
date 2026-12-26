@@ -122,9 +122,7 @@ export class TelegramApiService {
     const body: Record<string, unknown> = { chat_id: chatId, text };
     if (options?.replyMarkup) body.reply_markup = options.replyMarkup;
     const parseMode =
-      options?.parseMode === null
-        ? undefined
-        : (options?.parseMode ?? 'HTML');
+      options?.parseMode === null ? undefined : (options?.parseMode ?? 'HTML');
     if (parseMode) body.parse_mode = parseMode;
     const result = await this.callApi('sendMessage', body, options?.token);
     if (!result.ok && !result.description?.includes('Token')) {
@@ -229,7 +227,9 @@ export class TelegramApiService {
     },
   ): Promise<'sent' | 'blocked' | 'slow' | 'retry' | 'failed'> {
     const { token } = input;
-    const cacheKey = input.photoPath ? `${token.slice(0, 12)}:${input.photoPath}` : null;
+    const cacheKey = input.photoPath
+      ? `${token.slice(0, 12)}:${input.photoPath}`
+      : null;
     const cached = cacheKey ? this.photoFileIds.get(cacheKey) : undefined;
     try {
       let res: Response;
@@ -264,7 +264,11 @@ export class TelegramApiService {
         form.append('caption', input.caption);
         form.append('parse_mode', 'HTML');
         form.append('reply_markup', JSON.stringify(input.replyMarkup));
-        form.append('photo', new Blob([new Uint8Array(buf)], { type: 'image/jpeg' }), 'announcement.jpg');
+        form.append(
+          'photo',
+          new Blob([new Uint8Array(buf)], { type: 'image/jpeg' }),
+          'announcement.jpg',
+        );
         res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
           method: 'POST',
           body: form,
@@ -286,7 +290,8 @@ export class TelegramApiService {
       if (json.error_code === 429) return 'slow';
       if ((json.error_code ?? 0) >= 500) return 'retry';
       // Chat topilmadi (400 chat not found) — bloklangandek: qayta urinish befoyda.
-      if (/chat not found|user is deactivated/i.test(json.description ?? '')) return 'blocked';
+      if (/chat not found|user is deactivated/i.test(json.description ?? ''))
+        return 'blocked';
       this.logger.warn(`E'lon yuborilmadi: ${json.description}`);
       return 'failed';
     } catch (err) {
@@ -307,7 +312,12 @@ export class TelegramApiService {
     const token = options?.token ?? (await this.getToken());
     if (!token || photos.length === 0) return false;
     if (photos.length === 1) {
-      return this.sendPhoto(chatId, photos[0].filePath, photos[0].caption ?? '', { token });
+      return this.sendPhoto(
+        chatId,
+        photos[0].filePath,
+        photos[0].caption ?? '',
+        { token },
+      );
     }
     const { readFile } = await import('fs/promises');
     const { basename } = await import('path');
@@ -333,15 +343,20 @@ export class TelegramApiService {
       media.push({
         type: 'photo',
         media: ref,
-        ...(p.caption ? { caption: p.caption.slice(0, 1024), parse_mode: 'HTML' } : {}),
+        ...(p.caption
+          ? { caption: p.caption.slice(0, 1024), parse_mode: 'HTML' }
+          : {}),
       });
     }
     form.append('media', JSON.stringify(media));
     try {
-      const res = await fetch(`https://api.telegram.org/bot${token}/sendMediaGroup`, {
-        method: 'POST',
-        body: form,
-      });
+      const res = await fetch(
+        `https://api.telegram.org/bot${token}/sendMediaGroup`,
+        {
+          method: 'POST',
+          body: form,
+        },
+      );
       const json = (await res.json()) as {
         ok: boolean;
         description?: string;
@@ -509,16 +524,20 @@ export class TelegramApiService {
 
   /**
    * Bot menyusi tugmasi: `url` bo'lsa Mini App'ni ochadi, `null` bo'lsa
-   * odatiy buyruqlar menyusiga qaytadi.
+   * odatiy buyruqlar menyusiga qaytadi. `chatId` bilan — faqat shu suhbatda:
+   * umumiy tugma o'zgarsa Telegram ilovasi eskisini uzoq eslab turadi, shu
+   * suhbatga qo'yilgani esa darhol yangilanadi.
    */
   async setChatMenuButton(
     url: string | null,
     text: string,
     tokenOverride?: string | null,
+    chatId?: string,
   ): Promise<{ ok: boolean; description?: string }> {
     const result = await this.callApi(
       'setChatMenuButton',
       {
+        ...(chatId ? { chat_id: Number(chatId) } : {}),
         menu_button: url
           ? { type: 'web_app', text, web_app: { url } }
           : { type: 'commands' },
@@ -677,8 +696,13 @@ export class TelegramApiService {
     const me = await this.callApi('getMe', {}, tokenOverride);
     const id = (me.result as { id?: number } | undefined)?.id;
     if (!me.ok || !id) return null;
-    const res = await this.callApi('getUserProfilePhotos', { user_id: id, limit: 1 }, tokenOverride);
-    const total = (res.result as { total_count?: number } | undefined)?.total_count;
+    const res = await this.callApi(
+      'getUserProfilePhotos',
+      { user_id: id, limit: 1 },
+      tokenOverride,
+    );
+    const total = (res.result as { total_count?: number } | undefined)
+      ?.total_count;
     return res.ok && typeof total === 'number' ? total : null;
   }
 
@@ -693,9 +717,7 @@ export class TelegramApiService {
   }
 
   contactKeyboard(buttonText = BTN.SHARE_CONTACT): Record<string, unknown> {
-    const label = buttonText.startsWith('📱')
-      ? buttonText
-      : `📱 ${buttonText}`;
+    const label = buttonText.startsWith('📱') ? buttonText : `📱 ${buttonText}`;
     return {
       keyboard: [[{ text: label, request_contact: true }]],
       resize_keyboard: true,
@@ -724,10 +746,7 @@ export class TelegramApiService {
     if (caps.search) mid.push({ text: `🔎 ${BTN.SEARCH}` });
     if (mid.length) keyboard.push(mid);
 
-    keyboard.push([
-      { text: `📖 ${BTN.HELP}` },
-      { text: `↩️ ${BTN.CANCEL}` },
-    ]);
+    keyboard.push([{ text: `📖 ${BTN.HELP}` }, { text: `↩️ ${BTN.CANCEL}` }]);
 
     return {
       keyboard,

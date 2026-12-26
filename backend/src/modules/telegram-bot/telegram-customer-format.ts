@@ -101,7 +101,11 @@ export function formatServiceCatalog(
   companyName: string,
   services: CatalogService[],
 ): string {
-  const lines: string[] = [head(L('Narxlar', 'Цены')), muted(companyName), ''];
+  const lines: string[] = [
+    head(L('Xizmatlar va narxlar', 'Услуги и цены')),
+    muted(companyName),
+    '',
+  ];
   if (services.length === 0) {
     lines.push(
       L(
@@ -116,7 +120,7 @@ export function formatServiceCatalog(
       priceListText(
         services.map((s) => toAiService(s)),
         getBotLocale(),
-        { html: true, fits: (t) => t.length <= 3600 },
+        { html: true, intro: true, fits: (t) => t.length <= 3600 },
       ),
     ),
     '',

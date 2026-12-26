@@ -14,8 +14,10 @@ is not washed here». Owner's wish: «turlari bilan aniq narsa aytsa, tartib bil
 ## Rules
 - ONE source for every channel: `priceListText`. Items in catalog-kind order, types under the item, cheapest first, exact
   price. Item with size × type — one line per size («Bolalar uchun: yupqa 40 000, qalin 50 000 so'm»).
+- A general question (`intro`, also `/narxlar`) is answered in the owner's order (2026-12-26): the two service kinds with one
+  sentence each (`serviceKindsText`), what is washed in each, THEN the prices. One item asked → its prices only.
 - Workshop and on-site prices are two sections only when they differ; same price → the item once, «joyida ham yuvamiz».
-- Too long for the channel (Telegram 4096 characters, Instagram 1000 bytes) → one line per item with the range. An item is
+- Too long for the channel (Telegram 4096 characters, Instagram 1000 bytes) → one line per item with the range, then without the kinds. An item is
   never dropped while the short form fits.
 - The model only MARKS the list (`priceList`: 'all' or an id of the item); `priceListServices` checks it: a named item
   narrows 'all'; prices the model listed itself (≥ 2) are replaced too — it dropped the children's quilt.
