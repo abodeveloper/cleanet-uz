@@ -193,9 +193,8 @@ berishda qiynalyapti». Before, the AI knew only the COUNT of completed orders a
   or promise would become a number source and be repeated as current.
 
 ## One person, one memory (2026-12-26, owner)
-`otherChannelRows` adds the bot chat, browser Cabinet and Instagram of the SAME customer to `aiMemory`, `conversationMemory` and
-`pastChat`, so the AI does not ask again. Only as HISTORY («(Instagram'da) …»), never as the current question; at most
-`OTHER_CHANNEL_MESSAGES`; only confirmed Instagram accounts, both ways. Guard: `person-memory.int.spec.ts`.
+`otherChannelRows` adds the bot chat, browser Cabinet and Instagram of the SAME customer to `aiMemory`, `conversationMemory`,
+`pastChat`: only as HISTORY («(Instagram'da) …»), never as the current question; at most `OTHER_CHANNEL_MESSAGES`; only confirmed Instagram accounts. Guard: `person-memory.int.spec.ts`.
 
 ## A lead only when needed (owner's choice, 2026-11-22; `leadNeedOf`)
 - `sales` — order intent, prices, estimate, draft. `human` — operator intent, AI could
