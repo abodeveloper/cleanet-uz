@@ -32,7 +32,7 @@ describe('HintedLabel', () => {
       // Tugma yonida — nom emas.
       'components/platform/PlatformSmsTab.tsx',
       // Bosilganda oyna ochadigan, ustun boshidagi alohida tugma.
-      'components/order-requests/InboxBoardView.tsx',
+      'pages/leads/LeadStagesPage.tsx',
     ]);
     const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx'));
     const bad = files.filter(

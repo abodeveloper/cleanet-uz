@@ -20,15 +20,6 @@ export const orderRequestKeys = {
   counts: ['order-requests', 'counts'] as const,
 };
 
-export function useOrderRequestCounts(enabled = true) {
-  return useQuery({
-    queryKey: orderRequestKeys.counts,
-    queryFn: orderRequestsApi.counts,
-    enabled,
-    refetchInterval: 60_000,
-  });
-}
-
 /** Odamning murojaatlari (mijoz kartasi). */
 /** Kiruvchi qo'ng'iroq kartasi ma'lumoti. */
 export function useIncomingCallContext(callId: string | null) {
@@ -235,39 +226,40 @@ export function useInbox({
   });
 }
 
-/** O'ziniki — «Natijalarim» va bosh sahifa: ro'yxat ochiq turganida ham kamroq so'raladi. */
-function useMyInbox(view: InboxView) {
+/** Bosh sahifadagi ro'yxat: ish tartibida, kutayotganlar doim tepada. */
+function useTodoInbox(scope: InboxScope) {
   return useQuery({
-    queryKey: [...orderRequestKeys.all, 'inbox', 'mine', view, 'todo'] as const,
-    queryFn: () => orderRequestsApi.inbox({ view, scope: 'mine' }),
-    refetchInterval: 60_000,
+    queryKey: [...orderRequestKeys.all, 'inbox', scope, 'todo'] as const,
+    queryFn: () => orderRequestsApi.inbox({ view: 'active', scope, limit: 60 }),
+    refetchInterval: 30_000,
   });
 }
 
 /**
- * «Hozir qilish kerak»: o'zimning murojaatlarim, sonlari bilan. `now` — oxirgi
- * javob kelgan payt: kutish vaqti shu paytga nisbatan aytiladi.
+ * Operatorning bosh sahifasi: javob kerak bo'lgan mijozlar — avval o'ziniki, keyin
+ * hech kim olmagani. Sonlar serverdan (`counts.todo`), menyudagi bilan bitta. `now` —
+ * oxirgi javob kelgan payt: kutish vaqti shu paytga nisbatan aytiladi.
  */
 export function useMyTodo() {
-  const waiting = useMyInbox('waiting');
-  const due = useMyInbox('due');
-  const later = useMyInbox('later');
-  const now = Math.max(waiting.dataUpdatedAt, due.dataUpdatedAt, later.dataUpdatedAt);
+  const mine = useTodoInbox('mine');
+  const unowned = useTodoInbox('unowned');
+  const now = Math.max(mine.dataUpdatedAt, unowned.dataUpdatedAt);
   const today = businessDay(now);
+  const isToday = (iso: string) => businessDay(new Date(iso).getTime()) === today;
+  const own = myTodoRows(mine.data?.items ?? [], isToday);
   return {
-    rows: myTodoRows(
-      { waiting: waiting.data?.items, due: due.data?.items, later: later.data?.items },
-      (iso) => businessDay(new Date(iso).getTime()) === today,
-    ),
-    open: waiting.data?.counts.scopes.mine ?? 0,
-    unowned: waiting.data?.counts.scopes.unowned ?? 0,
-    unownedWaiting: waiting.data?.counts.unownedWaiting ?? 0,
+    mine: own.filter((r) => r.kind !== 'later'),
+    unowned: myTodoRows(unowned.data?.items ?? [], isToday).filter((r) => r.kind !== 'later'),
+    /** Bugunga va'da qilingan, vaqti hali kelmagan qo'ng'iroqlar. */
+    today: own.filter((r) => r.kind === 'later'),
+    todo: mine.data?.counts.todo ?? { mine: 0, unowned: 0, all: 0 },
+    slaMinutes: mine.data?.slaMinutes ?? 0,
     now,
-    isLoading: waiting.isLoading || due.isLoading || later.isLoading,
+    isLoading: mine.isLoading || unowned.isLoading,
   };
 }
 
-/** «Jamoa» — ochiq murojaatlar mas'ul bo'yicha (rahbar, menejer). */
+/** «Umumiy holat» — ochiq murojaatlar mas'ul bo'yicha (rahbar, menejer). */
 export function useInboxTeam(enabled: boolean) {
   return useQuery({
     queryKey: [...orderRequestKeys.all, 'inbox', 'team'] as const,

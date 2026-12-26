@@ -1,8 +1,8 @@
 # Lead inbox: the one workspace for customer work
 
-Applies to: `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/order-requests/lead-pipeline.ts`, `backend/src/modules/order-requests/order-requests.service.ts`, `backend/src/modules/order-requests/order-requests.controller.ts`, `backend/src/modules/telegram-bot/telegram-chat.*`, `backend/src/modules/notifications/notification-recipients.service.ts`, `frontend/src/pages/OrderRequestsPage.tsx`, `frontend/src/components/order-requests/**`, `frontend/src/modules/order-requests/**`, `frontend/src/lib/role-access.ts`
-Guard specs: `backend/src/modules/order-requests/request-inbox.int.spec.ts`, `backend/src/modules/order-requests/lead-pipeline.int.spec.ts`, `backend/src/modules/order-requests/callback-reminder.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/inbox-row-state.spec.ts`, `frontend/src/modules/order-requests/utils/conversation.spec.ts`, `frontend/src/modules/order-requests/utils/quick-replies.spec.ts`
-Last verified: 2026-12-25
+Applies to: `backend/src/modules/order-requests/request-inbox.ts`, `backend/src/modules/order-requests/lead-pipeline.ts`, `backend/src/modules/order-requests/order-requests.service.ts`, `backend/src/modules/order-requests/order-requests.controller.ts`, `backend/src/modules/telegram-bot/telegram-chat.*`, `backend/src/modules/notifications/notification-recipients.service.ts`, `backend/src/modules/order-requests/lead-overview.ts`, `frontend/src/pages/OrderRequestsPage.tsx`, `frontend/src/pages/leads/**`, `frontend/src/pages/dashboard/OperatorHome.tsx`, `frontend/src/components/order-requests/**`, `frontend/src/modules/order-requests/**`, `frontend/src/lib/role-access.ts`
+Guard specs: `backend/src/modules/order-requests/request-inbox.int.spec.ts`, `backend/src/modules/order-requests/lead-pipeline.int.spec.ts`, `backend/src/modules/order-requests/callback-reminder.spec.ts`, `backend/src/modules/order-requests/missed-call-requests.int.spec.ts`, `frontend/src/modules/order-requests/utils/inbox-row-state.spec.ts`, `frontend/src/modules/order-requests/utils/conversation.spec.ts`, `frontend/src/modules/order-requests/utils/quick-replies.spec.ts`, `frontend/src/modules/order-requests/utils/lead-overview.spec.ts`, `frontend/src/modules/order-requests/utils/my-todo.spec.ts`
+Last verified: 2026-12-26
 
 Read before changing the «Murojaatlar» list (`/order-requests`), scope/view tabs, assignment,
 who gets a lead notification, when the AI goes quiet, quick replies, or the menu group. What a
@@ -12,8 +12,8 @@ call outcome does: [request-lifecycle.md](request-lifecycle.md). Instagram inter
 ## ONE place for customer work
 
 «Murojaatlar» (`/order-requests`) is the single workspace (2026-11-19, agreed with the owner;
-Kommo "Chat inbox" + Bitrix24 "leadless plain CRM" pattern). RULE: a new channel or view is
-added to THIS page, never as a separate menu item. Before adding a page, show the whole menu
+Kommo "Chat inbox" + Bitrix24 "leadless plain CRM" pattern). RULE: a new channel or view of the
+CONVERSATIONS is added to THIS page, never as a separate menu item (control is separate, next section). Before adding a page, show the whole menu
 block and the table of company states (nothing / bot / AI / Instagram / telephony). Why and the
 rejected four-place layout: [ADR 0008 D](../../decisions/0008-leads-notifications.md#d-the-inbox-is-the-one-workspace).
 
@@ -26,7 +26,7 @@ planned call.
 
 **Menu places** (owner, 2026-12-23; `customerNavItems`, `marketingNavItems`, `reportsNavGroup`).
 Customer work has no group of its own; every item sits by WHAT it is:
-- «Kundalik ish»: «Murojaatlar» (shown when `NavFlags.orderRequests === true` — every company
+- «Kundalik ish»: «Murojaatlar» (for owner and manager a group of three pages, for the operator one item; shown when `NavFlags.orderRequests === true` — every company
   since 2026-11-19, via `useOrderRequestsEnabled`; mobile passes no flag), «Mijozlar», «Baho va
   shikoyatlar», «Telefoniya» (ONLY when connected, `NavFlags.telephony`). The operator's order is by
   work: leads, rating calls, orders, ready orders, customers.
@@ -35,7 +35,8 @@ Customer work has no group of its own; every item sits by WHAT it is:
 - «Hisobotlar»: «Murojaatlar bo'yicha» (`/customer-results`), «Baholar bo'yicha» (`/reports/ratings`).
 - «Shaxsiy» (operator, manager): own pay and results come after the work.
 
-Phone bottom bar: `getMobileTabs` picks the role's main work pages; it used to take the first
+Phone bottom bar: `getMobileTabs` picks the role's main work pages (owner and manager: «Murojaatlar» → the overview, in
+place of «Tahlil», 2026-12-26); it used to take the first
 ungrouped items, so an operator had «Hisobim» and «Natijalarim» there and no lead page.
 Rejected: ~~`customerWorkNavGroup`~~, one group for everything (2026-11-21 to 2026-12-23) — work,
 ads, SMS settings and reports in one list, «operators do not know their work»; the section name
@@ -43,6 +44,35 @@ ads, SMS settings and reports in one list, «operators do not know their work»;
 
 Not in the menu: the call log (`/follow-ups/logs`, on the customer card), `/conversations` →
 `/order-requests?channel=instagram`; an incoming call goes through «Qo'ng'iroq keldi».
+
+## Work and control are different pages
+
+(2026-12-26, owner: «tepada ikkita bir-biriga bog'liq bo'lmagan narsa bitta tabda». Mockup
+`docs/mockups/2026-12-26-murojaatlar-tuzilish.html`, approved.) The tab row mixed a list filter (whose) with two other
+screens (stages, team); on a phone those two were hidden inside the filter. Now, for owner and manager:
+- **«Umumiy holat»** `/order-requests/overview` (`LeadOverviewPage`): the title is the answer (how many customers need one, the
+  longest wait), then «Qaror kerak» (`leadDecisions`, pure): nobody took them → give to an operator; an employee offline for
+  `AWAY_MINUTES` whose customers wait → give to someone else; late replies and overdue promised calls of people at work. Someone who
+  works on time is NOT listed. Then «Kimda qancha» (`LeadTeamTable`) and today against yesterday at the same hour, taken
+  from the report (`useLeadResultsReport`, period today), not from a second query. The menu name is not plain «Umumiy»:
+  «Tsex» has one, and two equal names make the AI's page links ambiguous (`assistant-pages-sync.spec.ts`).
+- **«Suhbatlar»** `/order-requests`: the list and the conversation. Tabs are only «kimniki». The operator sees the same page as
+  «Murojaatlar».
+- **«Bosqichlar»** `/order-requests/stages` (`LeadStagesPage`): the board; a card says how long the customer waits. The conversion
+  percent left it: a result belongs to the report. Dragging is deliberately ABSENT — the stage moves when an outcome is written.
+Old `?mode=team|stages` links redirect.
+
+**ONE number: «javob kerak»** (`inboxNeed`, `counts.todo`) = waiting + due, per scope. The menu badge, the tabs, both home pages
+and the overview read it; the operator's badge = mine + unowned (unowned due calls included). Before, one operator saw 11 (menu),
+7 (tab, all open), 3 and 33 (home) at the same time: 33 counted every open lead as a «callback». Tabs no longer show the number of
+open leads. `OPEN_LEADS_SQL` groups by `inboxGroupSql`, so the team table cannot count a call twice when the customer has
+also written.
+
+### The operator's home is the work
+`OperatorHome`: the title says how many customers need an answer, then «Sizniki», «Hali hech kim olmagan», «Bugun qo'ng'iroq
+qilasiz» (`OperatorTodo`, `useMyTodo`, `myTodoRows`) with one button per row: he wrote last → write, otherwise → call. Then today,
+other work, pay. Removed: the greeting banner and the company counts (in progress, in the warehouse, customers) — they give an
+operator nothing to do.
 
 ## One list: SCOPE is the tab, STATE is a heading
 
@@ -54,11 +84,12 @@ Before: two tab rows, six state tabs; the operator searched which tab had work, 
   `inbox.group` and the page draws a heading when it changes. `inboxGroupSql` computes it from ready columns; it must equal
   `inboxViewWhere` — compared in `request-inbox.int.spec.ts` (`openIds` checks it in every scenario).
 - **Filters sit under one button** (`InboxFilter`: channel, closed, owner, assign several): a bottom sheet on a phone, a popover
-  on desktop. The owner's «Bosqichlar» and «Jamoa» are in the same tab row; on a phone inside the filter.
+  on desktop. 
 - Old links with `?view=waiting|due|…` still open the page: everything except `closed` means the open list.
 - **Where the page opens** (2026-12-23, `inboxStart`, `counts.start`): on the work the menu number
   counts. Operator: own waiting, own due, then unowned waiting; owner/manager: «Hammasi». Applied once,
   only when the URL has no choice, then written to the URL so the list does not jump while working.
+  On a desktop the first waiting (or due) conversation is opened at once and written to the URL; opening does not claim it.
   Before, the operator always landed on «Meniki» and saw «no one is waiting» under a menu number of 4.
 - **Scope — whose** (`INBOX_SCOPES`): Meniki · Mas'ulsiz · Hammasi. Without work the operator gets
   «Meniki», owner/manager «Hammasi»; the «Mas'ul» filter only in «Hammasi».
@@ -76,7 +107,7 @@ Before: two tab rows, six state tabs; the operator searched which tab had work, 
 - **Channel is a FILTER** (`INBOX_CHANNELS`: Telegram, Instagram, Qo'ng'iroq). Never a separate page.
 - **Response deadline** — `lead_response_minutes` (over = red, half = yellow; 0 = no color).
 - **Menu badge** is computed on the server by role (`inboxCounts.badge`): operator — own
-  (waiting + due) and unowned waiting; owner/manager — the whole company.
+  and unowned (waiting + due); owner/manager — the whole company.
 
 Guards: `request-inbox.int.spec.ts` («doira va holat», views, channels, bot AI chat → lead →
 request), `inbox-row-state.spec.ts`.
@@ -110,14 +141,7 @@ request), `inbox-row-state.spec.ts`.
 - **«Kelishildi» opens the order form in a SIDE PANEL** (`OrderFormSheet`,
   `CreateOrderPage embedded`); outcome and channel are not asked again; after saving the next
   lead opens (before: leave the page, show the outcome again, go to the order page).
-- Owner and manager views (`mode`: `list`, `stages`, `team`):
-  - **«Bosqichlar»** → `InboxBoardView` (`GET /order-requests/board?days=7`: open — by `leadStage`,
-    closed — by outcome; ≤ 30 cards per column; dragging is deliberately ABSENT — the stage moves
-    by itself when an outcome is written).
-  - **«Jamoa»** (`?mode=team`, `InboxTeamView`, `GET /order-requests/inbox/team`): a summary
-    sentence first, then each owner's row — open, waiting (`inboxWaitingSql` — ONE rule with the
-    list, equal in an int test), the longest wait, overdue callbacks; an employee with no leads
-    also shows (zero). «Ko'rish» → the list with the owner filter (`?owner=<id>|none`).
+- **A strip above the conversation** (`WaitStrip`) appears when half of the response deadline has passed (yellow) or all of it (red).
 
 ## Lead status and owner
 

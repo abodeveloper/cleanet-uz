@@ -151,9 +151,12 @@ import {
   inboxWaitingSql,
   type InboxChannel,
   type InboxView,
+  inboxNeed,
   inboxStart,
   type InboxTodo,
 } from './request-inbox';
+import { OPEN_LEADS_SQL, ownerLine, type OpenLeadRow } from './lead-overview';
+import { isUserOnline } from '../../common/utils/user-presence.util';
 
 /**
  * Qayta qo'ng'iroq eslatmasi: bitta murojaat — ismi va telefoni bilan,
@@ -329,7 +332,21 @@ export class OrderRequestsService {
     const history = await this.customerHistory(companyId, all);
     const area = await loadServiceArea(this.repo.manager, companyId);
     const lead = await this.leadContext(all);
-    const views = all.map((r) => this.toView(r, history, area, lead));
+    // Kim kutib qolgani kartaning o'zida ko'rinsin.
+    const since = new Map(
+      (
+        (await this.repo.query(OPEN_LEADS_SQL, [companyId])) as OpenLeadRow[]
+      ).map((r) => [
+        r.id,
+        r.grp === 'waiting' && r.waiting_since
+          ? new Date(r.waiting_since).toISOString()
+          : null,
+      ]),
+    );
+    const views = all.map((r) => ({
+      ...this.toView(r, history, area, lead),
+      waitingSince: since.get(r.id) ?? null,
+    }));
     const COLS = [
       'new',
       'ai',
@@ -353,6 +370,7 @@ export class OrderRequestsService {
     }
     return {
       days: span,
+      slaMinutes: await this.slaMinutes(companyId),
       columns: COLS.map((key) => ({
         key,
         count: groups[key].length,
@@ -1116,7 +1134,8 @@ export class OrderRequestsService {
       COUNT(*) FILTER (WHERE ${due}) AS t_all_due,
       COUNT(*) FILTER (WHERE ${waiting} AND ${mine}) AS t_mine_waiting,
       COUNT(*) FILTER (WHERE ${due} AND ${mine}) AS t_mine_due,
-      COUNT(*) FILTER (WHERE ${waiting} AND ${unowned}) AS t_unowned_waiting`;
+      COUNT(*) FILTER (WHERE ${waiting} AND ${unowned}) AS t_unowned_waiting,
+      COUNT(*) FILTER (WHERE ${due} AND ${unowned}) AS t_unowned_due`;
     const [row]: Record<string, string>[] = await this.repo.query(
       // Hamma son faqat ochiqlardan: yopilgan murojaatlar uchun og'ir ichki
       // so'rovlar bekorga hisoblanib, sahifa 1 soniyada javob berardi (2026-12-23).
@@ -1132,7 +1151,9 @@ export class OrderRequestsService {
       mineWaiting: Number(row?.t_mine_waiting ?? 0),
       mineDue: Number(row?.t_mine_due ?? 0),
       unownedWaiting: Number(row?.t_unowned_waiting ?? 0),
+      unownedDue: Number(row?.t_unowned_due ?? 0),
     };
+    const need = inboxNeed(todo);
     return {
       views: Object.fromEntries(
         views.map((v) => [v, Number(row?.[v] ?? 0)]),
@@ -1143,17 +1164,16 @@ export class OrderRequestsService {
       channels: Object.fromEntries(
         channels.map((ch) => [ch, Number(row?.[`ch_${ch}`] ?? 0)]),
       ) as Record<InboxChannel, number>,
-      badge: operatorLike
-        ? todo.mineWaiting + todo.mineDue + todo.unownedWaiting
-        : todo.allWaiting + todo.allDue,
-      /** Hech kim olmagan, javob kutayotganlar — operator bosh sahifasi uchun. */
-      unownedWaiting: todo.unownedWaiting,
+      // «Javob kerak» — menyu, tablar, bosh sahifa va «Umumiy» shu sondan
+      // (2026-12-26): ilgari bitta operator 11, 7, 3 va 33 ni ko'rardi.
+      todo: need,
+      badge: operatorLike ? need.mine + need.unowned : need.all,
       start: inboxStart(operatorLike, todo),
     };
   }
 
   /**
-   * «Jamoa» (rahbar, menejer) — ochiq murojaatlar MAS'UL bo'yicha: nechta
+   * «Umumiy holat» (rahbar, menejer) — ochiq murojaatlar MAS'UL bo'yicha: nechta
    * ochiq, nechtasi javob kutmoqda (`inboxWaitingSql` — ro'yxat bilan bir
    * qoida), eng uzog'i qachondan, nechta qayta qo'ng'iroq vaqti o'tgan.
    * Murojaati yo'q faol xodimlar ham (nol bilan) — kim bo'shligi ko'rinsin;
@@ -1161,44 +1181,24 @@ export class OrderRequestsService {
    */
   async inboxTeam() {
     const companyId = this.tenantService.requireCompanyId();
-    const ws = inboxWaitingSql('r');
-    const rows: {
-      owner_id: string | null;
-      open: string;
-      waiting: string;
-      oldest: Date | null;
-      due: string;
-    }[] = await this.repo.query(
-      `SELECT r.owner_id,
-              COUNT(*) AS open,
-              COUNT(*) FILTER (WHERE ${ws} IS NOT NULL) AS waiting,
-              MIN(${ws}) AS oldest,
-              COUNT(*) FILTER (WHERE r.callback_at IS NOT NULL AND r.callback_at <= now()) AS due
-         FROM customer_order_requests r
-        WHERE r.company_id = $1 AND r.status = 'pending'
-        GROUP BY r.owner_id`,
-      [companyId],
-    );
+    const rows: OpenLeadRow[] = await this.repo.query(OPEN_LEADS_SQL, [
+      companyId,
+    ]);
     const people = await this.assignees();
-    const byOwner = new Map(rows.map((r) => [r.owner_id, r]));
+    const byOwner = new Map<string | null, OpenLeadRow[]>();
+    for (const r of rows)
+      byOwner.set(r.owner_id, [...(byOwner.get(r.owner_id) ?? []), r]);
     // Ishdan ketgan yoki roli o'zgargan xodimda qolgan murojaatlar ham ko'rinsin.
-    const missing = rows
-      .map((r) => r.owner_id)
-      .filter((id): id is string => !!id && !people.some((p) => p.id === id));
+    const missing = [...byOwner.keys()].filter(
+      (id): id is string => !!id && !people.some((p) => p.id === id),
+    );
     const others = missing.length
       ? await this.userRepo.find({
           where: { companyId, id: In(missing) },
-          select: ['id', 'fullName', 'role', 'avatarUrl'],
+          select: ['id', 'fullName', 'role', 'avatarUrl', 'lastSeenAt'],
         })
       : [];
-    const line = (row: (typeof rows)[number] | undefined) => ({
-      open: Number(row?.open ?? 0),
-      waiting: Number(row?.waiting ?? 0),
-      oldestWaitingSince: row?.oldest
-        ? new Date(row.oldest).toISOString()
-        : null,
-      dueOverdue: Number(row?.due ?? 0),
-    });
+    const line = (owner: string | null) => ownerLine(byOwner.get(owner) ?? []);
     const members = [
       ...people,
       ...others.map((u) => ({
@@ -1206,6 +1206,7 @@ export class OrderRequestsService {
         fullName: u.fullName,
         role: u.role,
         avatarUrl: u.avatarUrl ?? null,
+        lastSeenAt: u.lastSeenAt ?? null,
       })),
     ]
       .map((p) => ({
@@ -1214,8 +1215,11 @@ export class OrderRequestsService {
           fullName: p.fullName,
           role: p.role,
           avatarUrl: p.avatarUrl,
+          // Tizimda yo'q odamda turgan mijoz kutaveradi — «Umumiy» shuni aytadi.
+          online: isUserOnline(p.lastSeenAt),
+          lastSeenAt: p.lastSeenAt,
         },
-        ...line(byOwner.get(p.id)),
+        ...line(p.id),
       }))
       .sort(
         (a, b) =>
@@ -1226,7 +1230,7 @@ export class OrderRequestsService {
           (a.owner.fullName ?? '').localeCompare(b.owner.fullName ?? ''),
       );
     return {
-      unassigned: line(byOwner.get(null)),
+      unassigned: line(null),
       members,
       slaMinutes: await this.slaMinutes(companyId),
     };
@@ -1718,7 +1722,7 @@ export class OrderRequestsService {
         isActive: true,
         role: In([UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN]),
       },
-      select: ['id', 'fullName', 'role', 'avatarUrl'],
+      select: ['id', 'fullName', 'role', 'avatarUrl', 'lastSeenAt'],
       order: { fullName: 'ASC' },
     });
     return users.map((u) => ({
@@ -1726,6 +1730,8 @@ export class OrderRequestsService {
       fullName: u.fullName,
       role: u.role,
       avatarUrl: u.avatarUrl ?? null,
+      online: isUserOnline(u.lastSeenAt),
+      lastSeenAt: u.lastSeenAt ?? null,
     }));
   }
 

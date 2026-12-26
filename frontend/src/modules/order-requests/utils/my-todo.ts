@@ -10,37 +10,28 @@ export type MyTodoRow = {
 
 const CHAT_SOURCES = ['instagram', 'bot_chat'];
 
+/** Oxirgi gap mijozniki va o'sha yerga yozib bo'ladi: qo'ng'iroq emas, javob kutyapti. */
+const wroteLast = (i: InboxItem) =>
+  CHAT_SOURCES.includes(i.source) || (!!i.chatId && i.inbox.lastMessage?.direction === 'in');
+
 /**
- * Operatorning «Hozir qilish kerak» ro'yxati — «Murojaatlar → Meniki» dagi
- * holatlardan: javob kutayotganlar va vaqti o'tgan qo'ng'iroqlar, keyin bugungi qo'ng'iroqlar.
+ * «Murojaatlar» ro'yxatidan ish: javob kutayotganlar va vaqti kelgan qo'ng'iroqlar
+ * (turidan qat'i nazar eng uzoq kutgani tepada), keyin bugungi kelgusi qo'ng'iroqlar.
  */
-export function myTodoRows(
-  lists: Partial<Record<MyTodoKind, InboxItem[]>>,
-  isToday: (iso: string) => boolean,
-): MyTodoRow[] {
-  const row = (kind: MyTodoKind) => (item: InboxItem): MyTodoRow => ({
-    item,
-    kind,
-    action:
-      kind === 'later'
-        ? 'open'
-        : kind === 'waiting' && CHAT_SOURCES.includes(item.source)
-          ? 'write'
-          : item.customer.phoneNumber
-            ? 'call'
-            : 'open',
+export function myTodoRows(items: InboxItem[], isToday: (iso: string) => boolean): MyTodoRow[] {
+  const rows = items.flatMap((item): MyTodoRow[] => {
+    const kind = item.inbox.group;
+    if (kind !== 'waiting' && kind !== 'due' && kind !== 'later') return [];
+    if (kind === 'later')
+      return item.callbackAt && isToday(item.callbackAt) ? [{ item, kind, action: 'open' }] : [];
+    const action =
+      kind === 'waiting' && wroteLast(item) ? 'write' : item.customer.phoneNumber ? 'call' : 'open';
+    return [{ item, kind, action }];
   });
-  const at = (i: InboxItem) => new Date(i.callbackAt ?? 0).getTime();
-  const urgent = [...(lists.waiting ?? []).map(row('waiting')), ...(lists.due ?? []).map(row('due'))];
   const since = (r: MyTodoRow) => new Date(myTodoSince(r) ?? 0).getTime();
-  return [
-    // Turidan qat'i nazar eng uzoq kutgani tepada.
-    ...urgent.sort((a, b) => since(a) - since(b)),
-    ...(lists.later ?? [])
-      .filter((i) => i.callbackAt && isToday(i.callbackAt))
-      .sort((a, b) => at(a) - at(b))
-      .map(row('later')),
-  ];
+  return rows.sort(
+    (a, b) => Number(a.kind === 'later') - Number(b.kind === 'later') || since(a) - since(b),
+  );
 }
 
 /** Mijoz qachondan beri kutyapti: xabaridan yoki kelishilgan vaqtdan. */

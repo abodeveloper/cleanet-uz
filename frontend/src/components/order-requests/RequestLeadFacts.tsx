@@ -485,7 +485,9 @@ export function RequestWantFacts({ request }: { request: OrderRequest }) {
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {byPhone ? t(`${K}.want.emptyCall`) : t(`${K}.want.emptyChat`)}
+          {request.source === 'missed_call' && !request.firstContactAt
+            ? t(`${K}.want.emptyMissed`)
+            : byPhone ? t(`${K}.want.emptyCall`) : t(`${K}.want.emptyChat`)}
         </p>
       )}
     </FactCard>

@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Columns3,
-  MessagesSquare,
-  PhoneCall,
-  Search,
-  SearchX,
-  UsersRound,
-  X,
-} from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { MessagesSquare, MessageSquareText, PhoneCall, Search, SearchX, X } from 'lucide-react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '@/components/common';
 import {
   segmentTabsCountBadge,
@@ -18,11 +10,9 @@ import {
 } from '@/components/common/segment-tabs';
 import { BulkAssignBar } from '@/components/order-requests/AssignRequestMenu';
 import { CallStartDialog } from '@/components/order-requests/CallStartDialog';
-import { InboxBoardView } from '@/components/order-requests/InboxBoardView';
-import { InboxFilter, type InboxMode } from '@/components/order-requests/InboxFilter';
+import { InboxFilter } from '@/components/order-requests/InboxFilter';
 import { InboxListLoading } from '@/components/order-requests/InboxListLoading';
 import { InboxRow } from '@/components/order-requests/InboxRow';
-import { InboxTeamView } from '@/components/order-requests/InboxTeamView';
 import { RequestWorkspace } from '@/components/order-requests/RequestWorkspace';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -49,9 +39,11 @@ const K = 'orderRequests.inbox';
 const PAGE = 40;
 
 /**
- * «Murojaatlar» — mijoz bilan ishlashning BITTA joyi (2026-11-19). Ko'rinishi
- * egasi tasdiqlagan maket bo'yicha (2026-12-25): tepada BITTA tab qatori —
- * kimniki; holatlar tab emas, ro'yxat ichida sarlavha, birinchi navbatdagi ish
+ * «Murojaatlar» — mijoz bilan ishlashning BITTA joyi (2026-11-19); rahbar va
+ * menejer menyusida «Suhbatlar»: nazorat (`LeadOverviewPage`, `LeadStagesPage`)
+ * 2026-12-26 da alohida sahifalarga chiqdi. Ko'rinishi egasi tasdiqlagan maket
+ * bo'yicha (2026-12-25): tepada BITTA tab qatori — kimniki, sonlari — JAVOB KERAK
+ * bo'lganlar (menyudagi son bilan bitta qoida); holatlar tab emas, ro'yxat ichida sarlavha, birinchi navbatdagi ish
  * doim tepada; kanal va yopilganlar filtr tugmasida. Ilgari ikki tab qatori
  * oltita holat bilan: operator qaysi tabda ish borligini qidirib yurardi.
  *
@@ -59,6 +51,17 @@ const PAGE = 40;
  * odamni ochish — tarixga yangi qadam: «orqaga» ro'yxatga qaytaradi.
  */
 export function OrderRequestsPage() {
+  const [params] = useSearchParams();
+  const role = useAuthStore((s) => s.user?.role);
+  const supervisor = role === 'company_admin' || role === 'manager';
+  // «Jamoa» va «Bosqichlar» shu sahifaning ko'rinishi edi — eski havolalar.
+  const mode = params.get('mode');
+  if (supervisor && mode === 'team') return <Navigate to="/order-requests/overview" replace />;
+  if (supervisor && mode === 'stages') return <Navigate to="/order-requests/stages" replace />;
+  return <LeadChats supervisor={supervisor} />;
+}
+
+function LeadChats({ supervisor }: { supervisor: boolean }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   // Menyudan ochilganda (manzilda tanlov yo'q) server aytgan doiraga BIR MARTA
@@ -71,10 +74,10 @@ export function OrderRequestsPage() {
   }, [start, setParams]);
   const landingPending = bare && (landing.isPending || Boolean(start));
 
-  const role = useAuthStore((s) => s.user?.role);
-  const supervisor = role === 'company_admin' || role === 'manager';
   const { customers: canWork } = useManagerAccess();
   const phone = useMediaQuery('(max-width: 767px)');
+
+  const TitleIcon = supervisor ? MessageSquareText : MessagesSquare;
 
   // Eski havolalardagi `view=waiting|due|open…` — endi bitta ochiq ro'yxat.
   const closed = params.get('view') === 'closed';
@@ -83,9 +86,6 @@ export function OrderRequestsPage() {
     ? (rawChannel as InboxChannel)
     : '';
   const selectedId = params.get('id');
-  const rawMode = params.get('mode');
-  const mode: InboxMode =
-    supervisor && (rawMode === 'team' || rawMode === 'stages') ? rawMode : 'list';
   const rawScope = params.get('scope') ?? (params.get('view') === 'mine' ? 'mine' : '');
   const scope: InboxScope = (INBOX_SCOPES as readonly string[]).includes(rawScope)
     ? (rawScope as InboxScope)
@@ -147,19 +147,27 @@ export function OrderRequestsPage() {
     if (scope === 'unowned') set({ scope: 'mine' });
   }, [scope, set]);
 
-  const setMode = (m: InboxMode) => set({ mode: m === 'list' ? null : m, id: null, person: null });
   const filtered = !!(q.trim() || owner || channel || closed);
   const clearFilters = () => {
     setQ('');
     set({ owner: null, channel: null, view: null });
   };
 
-  const tab = mode === 'list' ? scope : mode;
   const pickTab = (v: string) => {
-    if (v === 'stages' || v === 'team') return setMode(v);
     setPicked(null);
-    set({ mode: null, scope: v, owner: null, id: null, person: null });
+    set({ scope: v, owner: null, id: null, person: null });
   };
+  // Kompyuterda sahifa bo'sh ochilmaydi: birinchi navbatdagi mijozning yozishmasi
+  // tayyor turadi. Manzilga yoziladi — ro'yxat har 10 soniyada qayta tartiblanganda
+  // ochiq suhbat almashib ketmasin. Ochish murojaatni OLMAYDI.
+  const first = items[0];
+  const autoOpen =
+    !phone && !selectedId && !filtered && !picked && (first?.inbox.group === 'waiting' || first?.inbox.group === 'due')
+      ? first.id
+      : null;
+  useEffect(() => {
+    if (autoOpen) set({ id: autoOpen });
+  }, [autoOpen, set]);
   const filter = (
     <InboxFilter
       closed={closed}
@@ -167,10 +175,8 @@ export function OrderRequestsPage() {
       owner={owner}
       supervisor={supervisor}
       canPickOwner={scope === 'all'}
-      mode={mode}
       data={data}
       onChange={(patch) => set({ ...patch, id: null, person: null } as Record<string, string | null>)}
-      onMode={setMode}
       onPick={
         supervisor && !closed && items.length > 1 ? () => setPicked(new Set()) : undefined
       }
@@ -199,11 +205,11 @@ export function OrderRequestsPage() {
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <h1 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-semibold tracking-tight md:flex-none">
-          <MessagesSquare className="size-5 shrink-0 text-primary max-md:hidden" />
-          <span className="truncate">{t('orderRequests.title')}</span>
+          <TitleIcon className="size-5 shrink-0 text-primary max-md:hidden" />
+          <span className="truncate">{t(supervisor ? 'nav.leadChats' : 'orderRequests.title')}</span>
         </h1>
         <div className="flex shrink-0 gap-2 md:order-last md:ml-auto">
-          {phone && mode === 'list' ? (
+          {phone ? (
             <Button
               variant="outline"
               size="icon"
@@ -230,71 +236,26 @@ export function OrderRequestsPage() {
             </Button>
           ) : null}
         </div>
-        {phone && searching && mode === 'list' ? (
+        {phone && searching ? (
           <div className="flex w-full">{search}</div>
         ) : null}
         <div className={cn(segmentTabsShell, 'max-md:w-full')}>
-          <Tabs value={tab} onValueChange={pickTab}>
+          <Tabs value={scope} onValueChange={pickTab}>
             <TabsList aria-label={t(`${K}.scope.label`)} className={segmentTabsList}>
               {INBOX_SCOPES.map((s) => (
-                <TabsTrigger key={s} value={s} className={segmentTabsTrigger}>
+                <TabsTrigger key={s} value={s} className={cn(segmentTabsTrigger, 'max-sm:gap-1 max-sm:px-1.5')}>
                   {t(`${K}.scope.${s}`)}
                   <span className={cn(segmentTabsCountBadge, 'min-w-[1.5rem]')}>
-                    {data ? data.counts.scopes[s] : '\u00a0'}
+                    {data ? data.counts.todo[s] : '\u00a0'}
                   </span>
                 </TabsTrigger>
               ))}
-              {supervisor && !phone
-                ? (['stages', 'team'] as const).map((m) => {
-                    const Icon = m === 'stages' ? Columns3 : UsersRound;
-                    return (
-                      <TabsTrigger key={m} value={m} className={segmentTabsTrigger}>
-                        <Icon className="size-4" />
-                        {t(`${K}.team.mode.${m}`)}
-                      </TabsTrigger>
-                    );
-                  })
-                : null}
             </TabsList>
           </Tabs>
         </div>
       </div>
 
       <Card className="flex min-h-0 flex-1 overflow-hidden p-0 max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0">
-        {mode === 'stages' ? (
-          <InboxBoardView
-            onOpen={(id, isClosed) =>
-              set(
-                {
-                  mode: null,
-                  scope: 'all',
-                  view: isClosed ? 'closed' : null,
-                  owner: null,
-                  channel: null,
-                  id,
-                },
-                true,
-              )
-            }
-          />
-        ) : mode === 'team' ? (
-          <InboxTeamView
-            onOpen={(o) =>
-              set(
-                {
-                  mode: null,
-                  scope: o === 'none' ? 'unowned' : 'all',
-                  view: null,
-                  owner: o === 'none' ? null : o,
-                  channel: null,
-                  id: null,
-                },
-                true,
-              )
-            }
-          />
-        ) : (
-          <>
             <section
               aria-label={t('orderRequests.title')}
               className="flex w-full shrink-0 flex-col border-r border-border/60 md:w-[19rem] 2xl:w-[22rem]"
@@ -330,9 +291,9 @@ export function OrderRequestsPage() {
                         <Button variant="outline" size="sm" onClick={clearFilters}>
                           {t(`${K}.clearFilters`)}
                         </Button>
-                      ) : scope === 'mine' && data?.counts.scopes.unowned ? (
+                      ) : scope === 'mine' && data?.counts.todo.unowned ? (
                         <Button variant="outline" size="sm" onClick={() => pickTab('unowned')}>
-                          {t(`${K}.empty.toUnowned`, { count: data.counts.scopes.unowned })}
+                          {t(`${K}.empty.toUnowned`, { count: data.counts.todo.unowned })}
                         </Button>
                       ) : undefined
                     }
@@ -427,8 +388,6 @@ export function OrderRequestsPage() {
                 />
               </div>
             )}
-          </>
-        )}
       </Card>
 
       {callOpen || (callParam && canWork) ? (
@@ -446,7 +405,6 @@ export function OrderRequestsPage() {
               {
                 call: null,
                 auto: null,
-                mode: null,
                 scope: 'all',
                 view: null,
                 channel: null,

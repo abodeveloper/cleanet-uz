@@ -627,7 +627,7 @@ export function DashboardLayout() {
   /** AI sahifasida suzuvchi panel yo'q — chat sahifaning o'zida. */
   const onAssistantPage = location.pathname.startsWith('/assistant');
   /** «Murojaatlar» — ekran balandligida, ustunlar o'zi aylanadi. */
-  const onConversationsPage = location.pathname.startsWith('/order-requests');
+  const onConversationsPage = location.pathname === '/order-requests';
   const orderRequests = useOrderRequestsEnabled();
   const telephony = useTelephonyEnabled();
   const workshopWorker = isWorkshopWorker(user?.role);
@@ -655,7 +655,7 @@ export function DashboardLayout() {
   const mobileTabs = getMobileTabs(navItems, user?.role, MOBILE_TAB_COUNT);
 
   const onMoreTab = !mobileTabs.some((tab) =>
-    isNavItemActive(tab.to, location.pathname, tab.excludeActivePaths),
+    isNavItemActive(tab.to, location.pathname, tab.excludeActivePaths, tab.alsoActivePaths),
   );
 
   // Ctrl/⌘+B — `code` bo'yicha: kirill klaviaturasida ham ishlasin.
@@ -839,11 +839,12 @@ export function DashboardLayout() {
               gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))`,
             }}
           >
-            {mobileTabs.map(({ to, labelKey, label: ownLabel, icon: Icon, excludeActivePaths, badgeKey, count }) => {
+            {mobileTabs.map(({ to, labelKey, label: ownLabel, icon: Icon, excludeActivePaths, alsoActivePaths, badgeKey, count }) => {
               const isActive = isNavItemActive(
                 to,
                 location.pathname,
                 excludeActivePaths,
+                alsoActivePaths,
               );
               const label = ownLabel ?? mobileNavLabel(labelKey, t);
               const badge = count ? { count, overdue: false } : badgeKey ? badges[badgeKey] : undefined;

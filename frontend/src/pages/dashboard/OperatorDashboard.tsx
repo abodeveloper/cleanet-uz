@@ -16,34 +16,36 @@ import { InsightsSummaryCard } from '@/components/insights/InsightsSummaryCard';
 import { useDashboardStats } from '@/modules/reports';
 import { useOperatorReadyCounts, useWarehouseCounts } from '@/modules/orders';
 import { useQualityStats } from '@/modules/follow-ups';
-import { useOrderRequestCounts } from '@/modules/order-requests';
+import { useInboxCounts } from '@/modules/order-requests';
 import { useTranslation } from '@/i18n';
+import { OperatorHome } from './OperatorHome';
 import {
   DashboardHero,
   MetricCard,
   AttentionCard,
+  LeadsAttentionCard,
   SectionHeading,
   MyStatsHeading,
   MyPayCard,
-  MyPayLine,
-  MyLeadsTodayCard,
 } from './_components';
 
 export function OperatorDashboard() {
+  const role = useAuthStore((s) => s.user?.role);
+  return role === 'operator' ? <OperatorHome /> : <ManagerDashboard />;
+}
+
+function ManagerDashboard() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const name = user?.fullName?.split(' ')[0] ?? '';
   const allowedActions = useCompanyAllowedActions();
-  const operator = user?.role === 'operator';
 
   const stats = useDashboardStats(true).data;
   const ready = useOperatorReadyCounts().data;
   const warehouse = useWarehouseCounts().data;
-  const { data: requestCounts } = useOrderRequestCounts();
+  const { data: inbox } = useInboxCounts(true);
   const qualityStats = useQualityStats().data;
 
-  // Qayta qo'ng'iroqlar endi murojaatlarda (vaqti kelgan + yangi).
-  const callbacksDue = requestCounts?.due ?? 0;
   const qualityCallsDue =
     (qualityStats?.queue.overdue ?? 0) + (qualityStats?.queue.today ?? 0);
 
@@ -52,18 +54,14 @@ export function OperatorDashboard() {
       <DashboardHero
         scene="heroOperator"
         title={t('dashboard.welcome.title', { name })}
-        subtitle={t(
-          user?.role === 'manager'
-            ? 'dashboard.operator.managerHeroSubtitle'
-            : 'dashboard.operator.heroSubtitle',
-        )}
+        subtitle={t('dashboard.operator.managerHeroSubtitle')}
         icon={Phone}
         cta={
           canCreateOrder(user?.role, allowedActions)
             ? { to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Phone }
             : undefined
         }
-        secondaryCta={{ to: '/order-requests', label: t('nav.orderRequests'), icon: PhoneCall }}
+        secondaryCta={{ to: '/order-requests/overview', label: t('nav.orderRequests'), icon: PhoneCall }}
         aside={
           <div className="rounded-xl bg-white/10 px-6 py-4 text-center ring-1 ring-white/20">
             <p className="text-4xl font-bold tabular-nums">{stats?.todayOrders ?? 0}</p>
@@ -74,13 +72,8 @@ export function OperatorDashboard() {
         }
       />
 
-      {/* Menejerga biznes tahlili (operatorda o'zi chizilmaydi). */}
       <InsightsSummaryCard />
 
-      {operator ? <MyLeadsTodayCard /> : null}
-
-      <div className="space-y-3">
-      {operator ? <SectionHeading>{t('myLeads.company')}</SectionHeading> : null}
       <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label={t('dashboard.metric.ordersInProgress')}
@@ -115,11 +108,11 @@ export function OperatorDashboard() {
           to="/customers"
         />
       </div>
-      </div>
 
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <LeadsAttentionCard count={inbox?.badge ?? 0} />
           <AttentionCard
             icon={Truck}
             label={t('dashboard.attention.overdueDelivery')}
@@ -139,15 +132,6 @@ export function OperatorDashboard() {
             emptyLabel={t('dashboard.attention.onTrack')}
           />
           <AttentionCard
-            icon={PhoneCall}
-            label={t('dashboard.attention.callbacksDue')}
-            count={callbacksDue}
-            hint={t('dashboard.attentionHints.callbacksDue')}
-            to="/order-requests"
-            tone="amber"
-            emptyLabel={t('dashboard.attention.noCallbacks')}
-          />
-          <AttentionCard
             icon={Sparkles}
             label={t('dashboard.attention.qualityCallsDue')}
             count={qualityCallsDue}
@@ -159,14 +143,10 @@ export function OperatorDashboard() {
         </div>
       </div>
 
-      {operator ? (
-        <MyPayLine />
-      ) : (
-        <div className="space-y-3">
-          <MyStatsHeading />
-          <MyPayCard />
-        </div>
-      )}
+      <div className="space-y-3">
+        <MyStatsHeading />
+        <MyPayCard />
+      </div>
     </div>
   );
 }

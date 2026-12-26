@@ -108,6 +108,8 @@ const RulesPage = lazyPage(() => import('@/pages/RulesPage').then((m) => m.Rules
 const LossesPage = lazyPage(() => import('@/pages/LossesPage').then((m) => m.LossesPage));
 const InsightsPage = lazyPage(() => import('@/pages/InsightsPage').then((m) => m.InsightsPage));
 const AssistantPage = lazyPage(() => import('@/pages/AssistantPage').then((m) => m.AssistantPage));
+const LeadOverviewPage = lazyPage(() => import('@/pages/leads/LeadOverviewPage').then((m) => m.LeadOverviewPage));
+const LeadStagesPage = lazyPage(() => import('@/pages/leads/LeadStagesPage').then((m) => m.LeadStagesPage));
 const OrderRequestsPage = lazyPage(() => import('@/pages/OrderRequestsPage').then((m) => m.OrderRequestsPage));
 const AttendancePage = lazyPage(() => import('@/pages/AttendancePage').then((m) => m.AttendancePage));
 const KioskPage = lazyPage(() => import('@/pages/KioskPage').then((m) => m.KioskPage), { fullScreen: true });
@@ -373,6 +375,14 @@ const ROUTES = createRoutesFromElements(
               element={<FollowUpsPage section="logs" />}
             />
           }
+        />
+        <Route
+          path="order-requests/overview"
+          element={<GuardedPage path="/order-requests/overview" element={<LeadOverviewPage />} />}
+        />
+        <Route
+          path="order-requests/stages"
+          element={<GuardedPage path="/order-requests/stages" element={<LeadStagesPage />} />}
         />
         <Route
           path="order-requests"

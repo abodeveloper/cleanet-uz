@@ -19,6 +19,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { useDashboardStats } from '@/modules/reports';
 import { useDebtorsSummary } from '@/modules/customers';
+import { useInboxCounts } from '@/modules/order-requests';
 import { useExpenseSummary } from '@/modules/expenses';
 import { usePendingHandovers } from '@/modules/payments';
 import { useIntakeCount } from '@/modules/orders';
@@ -29,6 +30,7 @@ import {
   DashboardHero,
   MetricCard,
   AttentionCard,
+  LeadsAttentionCard,
   SectionHeading,
 } from './_components';
 
@@ -41,6 +43,7 @@ export function AdminDashboard() {
   const debtors = useDebtorsSummary().data;
   const expenses = useExpenseSummary().data;
   const handovers = usePendingHandovers().data ?? [];
+  const leads = useInboxCounts(true).data;
   const intakeCount = useIntakeCount().data?.count ?? 0;
 
   const handoverCount = handovers.length;
@@ -134,7 +137,11 @@ export function AdminDashboard() {
       {/* Diqqat */}
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Birinchisi ikki katak: besh karta qatorda yolg'iz qolmasin, kutayotgan mijoz esa oldinda. */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="sm:col-span-2">
+            <LeadsAttentionCard count={leads?.badge ?? 0} />
+          </div>
           <AttentionCard
             icon={Inbox}
             label={t('dashboard.attention.pendingIntake')}

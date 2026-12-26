@@ -14,7 +14,6 @@ import {
 } from '@/modules/order-requests';
 
 const K = 'orderRequests.inbox';
-export type InboxMode = 'list' | 'stages' | 'team';
 
 /**
  * Hamma filtr BITTA tugma ostida (egasi tasdiqlagan maket, 2026-12-25):
@@ -27,10 +26,8 @@ export function InboxFilter({
   owner,
   supervisor,
   canPickOwner,
-  mode,
   data,
   onChange,
-  onMode,
   onPick,
 }: {
   closed: boolean;
@@ -40,14 +37,12 @@ export function InboxFilter({
   supervisor: boolean;
   /** «Mas'ul» faqat «Hammasi» doirasida: qolganida doiraning o'zi belgilaydi. */
   canPickOwner: boolean;
-  mode: InboxMode;
   data: InboxList | undefined;
   onChange: (patch: {
     view?: 'closed' | null;
     channel?: InboxChannel | null;
     owner?: string | null;
   }) => void;
-  onMode: (m: InboxMode) => void;
   /** Bir nechtasini birdan boshqa xodimga berish. */
   onPick?: () => void;
 }) {
@@ -61,24 +56,6 @@ export function InboxFilter({
 
   const body = (
     <div className="grid gap-4">
-      {supervisor && phone ? (
-        <FilterSection title={t(`${K}.team.modeLabel`)}>
-          {(['list', 'stages', 'team'] as const).map((m) => (
-            <FilterChoice
-              key={m}
-              active={m === mode}
-              onClick={() => {
-                onMode(m);
-                setOpen(false);
-              }}
-            >
-              {t(`${K}.team.mode.${m}`)}
-            </FilterChoice>
-          ))}
-        </FilterSection>
-      ) : null}
-      {mode === 'list' ? (
-        <>
           <FilterSection title={t(`${K}.channelLabel`)}>
             {(['', ...INBOX_CHANNELS] as const).map((ch) => (
               <FilterChoice
@@ -127,8 +104,6 @@ export function InboxFilter({
               {t(`${K}.filter.pick`)}
             </Button>
           ) : null}
-        </>
-      ) : null}
     </div>
   );
 
@@ -156,7 +131,7 @@ export function InboxFilter({
         <FilterSheet
           open={open}
           onOpenChange={setOpen}
-          total={mode === 'list' ? count(channel) : undefined}
+          total={count(channel)}
           canClear={active > 0}
           onClear={() => onChange({ view: null, channel: null, owner: null })}
         >

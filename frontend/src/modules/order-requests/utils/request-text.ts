@@ -1,5 +1,5 @@
 import { formatPhoneOrDash } from '@/lib/phone';
-import type { OrderRequest } from '../types/order-request.types';
+import type { InboxItem, OrderRequest } from '../types/order-request.types';
 
 const K = 'orderRequests.inbox';
 type T = (k: string, p?: Record<string, string | number>) => string;
@@ -94,5 +94,28 @@ export function whoLine(request: OrderRequest, t: (key: string, params?: Record<
     p.ordersCount > 0
       ? t(`orderRequests.inbox.who.orders`, { count: p.ordersCount })
       : t(`orderRequests.inbox.who.noOrders`)
+  }`;
+}
+
+/**
+ * Ro'yxat qatoridagi ikkinchi satr: oxirgi gap yoki nima bo'lgani. «Siz» — faqat
+ * o'zi yozgan bo'lsa; muallifi noma'lum (Instagram ilovasidan) — bo'sh.
+ */
+export function requestPreview(item: InboxItem, userId: string | undefined, t: T): string {
+  const { inbox } = item;
+  // Mijoz oxirgi xabardan KEYIN so'rov yuborgan — qatorda yangi so'rov turadi.
+  const submitted = item.source === 'telegram' ? item.submittedAt : null;
+  const last = submitted && inbox.lastMessage && submitted > inbox.lastMessage.at ? null : inbox.lastMessage;
+  if (!last) return requestSummary(item, t);
+  const author =
+    last.direction === 'in'
+      ? null
+      : last.byAi
+        ? t(`${K}.prefixAi`)
+        : last.by?.id === userId
+          ? t(`${K}.prefixYou`)
+          : (last.by?.fullName ?? null);
+  return `${author ? `${author}: ` : ''}${
+    last.text || (last.hasAttachment ? t('orderRequests.instagram.attachment') : '')
   }`;
 }

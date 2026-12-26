@@ -417,9 +417,23 @@ describe('doira va holat — ikki o‘q', () => {
         await service.inboxCountsForTenant(randomUUID(), UserRole.OPERATOR),
       ).toMatchObject({
         badge: 1,
-        unownedWaiting: 1,
+        todo: { mine: 0, unowned: 1, all: 3 },
         start: { scope: 'unowned', view: 'waiting' },
       });
+      // Hech kim olmagan qayta qo'ng'iroq ham operatorning ishi: belgi, tablar va
+      // ro'yxat bitta songa keladi.
+      const planned = await make({
+        source: 'outreach',
+        customerPhone: '+998901117006',
+        callbackAt: minutesAgo(3),
+      });
+      const mine = await service.inboxCountsForTenant(op.id, UserRole.OPERATOR);
+      expect(mine.todo).toEqual({ mine: 1, unowned: 2, all: 4 });
+      expect(mine.badge).toBe(mine.todo.mine + mine.todo.unowned);
+      expect(
+        await service.inboxCountsForTenant(randomUUID(), UserRole.OPERATOR),
+      ).toMatchObject({ start: { scope: 'unowned', view: 'waiting' } });
+      await repo().delete({ id: planned.id });
       // Rahbar belgisi: butun korxona — kutayotgan 2 + vaqti kelgan 1.
       expect(
         (await service.inboxCountsForTenant(op.id, UserRole.COMPANY_ADMIN))
@@ -529,6 +543,35 @@ describe('«Jamoa» — mas‘ul bo‘yicha', () => {
       });
       const ali = team.members.find((m) => m.owner.id === op.id)!;
       expect(ali).toMatchObject({ open: 2, waiting: 1, dueOverdue: 1 });
+      // «Umumiy» gapida kim kutayotgani aytiladi: eng uzoq kutgani birinchi.
+      expect(ali.leads.map((l) => [l.id, l.kind])).toEqual([
+        [a1.id, 'waiting'],
+        [a2.id, 'due'],
+      ]);
+      expect(ali.owner).toMatchObject({ online: false });
+      // Va'da vaqti o'tgan, lekin mijoz keyin yozgan: bitta ish, ikki marta sanalmaydi.
+      await ds.query(
+        `INSERT INTO telegram_chat_messages (company_id, chat_id, request_id, direction, text, by_ai, sent_at)
+         VALUES ($1, 'team-chat', $2, 'in', 'Qachon kelasiz?', false, now() - interval '2 minutes')`,
+        [COMPANY, a2.id],
+      );
+      const again = (await service.inboxTeam()).members.find(
+        (m) => m.owner.id === op.id,
+      )!;
+      expect(again).toMatchObject({ waiting: 2, dueOverdue: 0 });
+      const total = await service.inboxCountsForTenant(
+        op.id,
+        UserRole.COMPANY_ADMIN,
+      );
+      expect(total.todo.mine).toBe(again.leads.length);
+      // «Bosqichlar» kartasi ham shu kutishni ko'rsatadi.
+      const card = (await service.board(7)).columns
+        .flatMap((col) => col.items)
+        .find((i) => i.id === a1.id)!;
+      expect(card.waitingSince).toBe(ali.oldestWaitingSince);
+      await ds.query(
+        `DELETE FROM telegram_chat_messages WHERE chat_id = 'team-chat'`,
+      );
       expect(new Date(ali.oldestWaitingSince!).getTime()).toBeLessThan(
         minutesAgo(35).getTime(),
       );

@@ -18,16 +18,12 @@ import type {
   QuickReply,
   QuickReplyVars,
   OrderRequest,
-  OrderRequestCounts,
   OrderRequestOutcomeInput,
   InstagramThread,
   IncomingCallContext,
 } from '../types/order-request.types';
 
 export const orderRequestsApi = {
-  counts: () =>
-    api.get<OrderRequestCounts>('/order-requests/counts').then((r) => r.data),
-
   /** Kiruvchi qo'ng'iroq kartasi: kim, ochiq murojaat, oxirgi buyurtma. */
   callContext: (callId: string) =>
     api
@@ -94,7 +90,7 @@ export const orderRequestsApi = {
   assignees: () =>
     api
       .get<
-        { id: string; fullName: string; role: string; avatarUrl?: string | null }[]
+        { id: string; fullName: string; role: string; avatarUrl?: string | null; online?: boolean }[]
       >('/order-requests/assignees')
       .then((r) => r.data),
   confirmMatch: (id: string, confirm: boolean) =>

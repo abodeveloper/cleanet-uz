@@ -77,7 +77,8 @@ export class OrderRequestsController {
   @Get('inbox/team')
   @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
-    summary: '«Jamoa» — ochiq murojaatlar mas‘ul bo‘yicha (rahbar, menejer)',
+    summary:
+      '«Umumiy holat» — ochiq murojaatlar mas‘ul bo‘yicha (rahbar, menejer)',
   })
   inboxTeam() {
     return this.service.inboxTeam();
@@ -234,13 +235,6 @@ export class OrderRequestsController {
       ...query,
       mine: query.mine ? user.userId : undefined,
     });
-  }
-
-  @Get('counts')
-  @Roles(...HANDLERS)
-  @ApiOperation({ summary: "Yangi va ko'rib chiqilgan so'rovlar soni" })
-  counts() {
-    return this.service.counts();
   }
 
   @Get('stage-counts')

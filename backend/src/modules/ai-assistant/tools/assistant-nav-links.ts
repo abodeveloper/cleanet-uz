@@ -53,7 +53,24 @@ const PAGES: PageDef[] = [
   { href: '/orders', label: 'Buyurtmalar', roles: ALL_COMPANY },
   // Mijoz botidan kelgan buyurtma so'rovlari (korxona botda buyurtma
   // qabulini o'chirsa menyuda yo'q — server ro'yxati shunga qaraydi).
-  { href: '/order-requests', label: 'Murojaatlar', roles: ADMIN_OP },
+  // Rahbar va menejerda uch sahifa (menyuda «Murojaatlar» guruhi, 2026-12-26),
+  // operatorda bitta band.
+  {
+    href: '/order-requests/overview',
+    label: 'Umumiy holat',
+    roles: ADMIN_MANAGER,
+  },
+  { href: '/order-requests', label: 'Suhbatlar', roles: ADMIN_MANAGER },
+  {
+    href: '/order-requests/stages',
+    label: 'Bosqichlar',
+    roles: ADMIN_MANAGER,
+  },
+  {
+    href: '/order-requests',
+    label: 'Murojaatlar',
+    roles: [UserRole.OPERATOR],
+  },
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
   { href: '/tasks', label: 'Hozir', roles: [UserRole.DRIVER] },
   { href: '/tasks/plan', label: 'Reja', roles: [UserRole.DRIVER] },

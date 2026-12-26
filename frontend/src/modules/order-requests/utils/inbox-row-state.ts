@@ -12,6 +12,13 @@ export const INBOX_VIEW_DOT: Record<Exclude<InboxView, 'closed'>, string> = {
   working: 'bg-sky-500',
 };
 
+/** Kutish vaqti rangi (`waitTone`) — ro'yxat, «Bosqichlar» va bosh sahifada bitta. */
+export const WAIT_TONE = {
+  late: 'font-medium text-destructive',
+  soon: 'font-medium text-amber-700 dark:text-amber-400',
+  ok: 'text-muted-foreground',
+} as const;
+
 /**
  * Ro'yxat qatoridagi holat — TABNING O'ZI bilan bir qoida (backend
  * `inboxViewWhere`, 2026-11-21): ochiq murojaat aynan bitta holatda.

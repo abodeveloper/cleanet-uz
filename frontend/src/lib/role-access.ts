@@ -72,6 +72,7 @@ import {
   TicketPercent,
   Shirt,
   Gauge,
+  Columns3,
   Split,
   Star,
 } from 'lucide-react';
@@ -579,7 +580,7 @@ function payrollNavGroup(): NavGroup {
 function customerNavItems(
   role: UserRole | undefined,
   flags?: NavFlags,
-): Record<'requests' | 'customers' | 'quality' | 'telephony', NavItem[]> {
+): Record<'requests', NavEntry[]> & Record<'customers' | 'quality' | 'telephony', NavItem[]> {
   return {
     requests: withOrderRequests(role, flags),
     customers: [{ to: '/customers', labelKey: 'nav.customers', icon: Users }],
@@ -1112,20 +1113,40 @@ export function canAccessOrderRequests(role: UserRole | undefined): boolean {
 function withOrderRequests(
   role: UserRole | undefined,
   flags?: NavFlags,
-): NavItem[] {
-  if (!canAccessOrderRequests(role)) return [];
+): NavEntry[] {
+  if (!canAccessOrderRequests(role) || flags?.orderRequests !== true) return [];
+  const item: NavItem = {
+    to: '/order-requests',
+    labelKey: 'nav.orderRequests',
+    icon: MessagesSquare,
+    badgeKey: 'orderRequests',
+  };
+  if (!canSuperviseLeads(role)) return [item];
+  // Rahbar va menejerda uch savol — uch sahifa, «Tsex» kabi (egasi, 2026-12-26).
+  // Ilgari nazorat («Jamoa», «Bosqichlar») ro'yxat tablari orasida, telefonda esa
+  // filtr oynasining ichida edi. Son bitta bandda: guruh yopilganda o'ziga ko'chadi.
   return [
-    ...(flags?.orderRequests === true
-      ? [
-          {
-            to: '/order-requests',
-            labelKey: 'nav.orderRequests',
-            icon: MessagesSquare,
-            badgeKey: 'orderRequests' as const,
-          },
-        ]
-      : []),
+    {
+      labelKey: 'nav.orderRequests',
+      icon: MessagesSquare,
+      mobileItem: { ...item, to: '/order-requests/overview', alsoActivePaths: ['/order-requests'] },
+      children: [
+        { to: '/order-requests/overview', labelKey: 'nav.leadOverview', icon: Gauge },
+        {
+          ...item,
+          labelKey: 'nav.leadChats',
+          icon: MessageSquareText,
+          excludeActivePaths: ['/order-requests/overview', '/order-requests/stages'],
+        },
+        { to: '/order-requests/stages', labelKey: 'nav.leadStages', icon: Columns3 },
+      ],
+    },
   ];
+}
+
+/** Murojaatlar nazorati — kimda qancha, bosqichlar: rahbar va menejer (serverda ham). */
+export function canSuperviseLeads(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'manager';
 }
 
 /** Kun taxtasi, tabel va qo'lda tuzatish — rahbar va menejer (serverda ham). */
@@ -1444,7 +1465,10 @@ export function getNavItems(
  */
 const MOBILE_TAB_PATHS: Partial<Record<UserRole, string[]>> = {
   operator: ['/', '/order-requests', '/orders'],
-  manager: ['/', '/insights', '/orders'],
+  // Rahbar va menejerda «Murojaatlar» — har kuni qaraladigan son shunda; «Tahlil» menyuda
+  // (egasi tasdiqlagan maket, 2026-12-26).
+  company_admin: ['/', '/order-requests/overview', '/orders'],
+  manager: ['/', '/order-requests/overview', '/orders'],
   cashier: ['/', '/cash-handover', '/orders'],
 };
 
@@ -1453,7 +1477,10 @@ export function getMobileTabs(
   role: UserRole | undefined,
   count: number,
 ): NavItem[] {
-  const leaves = entries.flatMap((e) => (isNavGroup(e) ? e.children : [e]));
+  // Guruhning telefon uchun bandi o'z sahifasidan oldin: nomi «Murojaatlar», «Umumiy holat» emas.
+  const leaves = entries.flatMap((e) =>
+    isNavGroup(e) ? [...(e.mobileItem ? [e.mobileItem] : []), ...e.children] : [e],
+  );
   const chosen = ((role && MOBILE_TAB_PATHS[role]) ?? [])
     .map((to) => leaves.find((i) => i.to === to))
     .filter((i): i is NavItem => Boolean(i));
@@ -1608,6 +1635,7 @@ export function canAccessRoute(
     return canViewCustomers(role);
   }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
+  if (/^\/order-requests\/(overview|stages)/.test(pathname)) return canSuperviseLeads(role);
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
   if (pathname.startsWith('/announcements')) return role === 'company_admin';

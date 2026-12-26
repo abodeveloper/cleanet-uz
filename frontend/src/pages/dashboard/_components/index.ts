@@ -8,4 +8,4 @@ export { MyTodayCard } from './MyTodayCard';
 export { WorkTodayCard } from './WorkTodayCard';
 export { MyPayCard } from './MyPayCard';
 export { MyPayLine } from './MyPayLine';
-export { MyLeadsTodayCard } from './MyLeadsTodayCard';
+export { LeadsAttentionCard } from './LeadsAttentionCard';

@@ -63,8 +63,8 @@ missed callbacks (`MISSED_CALLBACK_SQL` — one query with «Murojaatlar bo'yich
 ## The operator's own page: «Natijalarim»
 
 Owner, 2026-12-23: operators saw nothing about themselves. Mockups `docs/mockups/2026-12-23-operator-*.png`; the page is
-`frontend/src/pages/me/OperatorResults.tsx` (operator and manager, `/my-work`), the short form on the operator home is
-`MyLeadsTodayCard` («Bugungi ishim»).
+`frontend/src/pages/me/OperatorResults.tsx` (operator and manager, `/my-work`), the short form is «Bugungi ishim» on the
+operator home (`OperatorHome`, [inbox-workspace.md](inbox-workspace.md#the-operators-home-is-the-work)).
 
 - `GET /reports/me/lead-results` → `getMyLeadResults`: the SAME definition as the owner's operator page
   (`leadOperatorKpi`), plus the previous period. The page used to take conversion from the call log, so a person with 52
@@ -73,9 +73,8 @@ Owner, 2026-12-23: operators saw nothing about themselves. Mockups `docs/mockups
   compared with themselves. The list of late replies stays on the owner's page.
 - Words are pure (`modules/reports/my-lead-verdict.ts`): under `VERDICT_MIN_SAMPLE` leads no verdict; faster / slower only
   from 5 minutes AND 20%.
-- «Hozir qilish kerak» (`MyTodoList`) is built from the «Murojaatlar → Meniki» inbox (`useMyTodo`), not from its own query:
-  two places must not show two numbers. The longest wait is on top whatever its kind; the call button opens the same
-  `CallDialog`, so the result is written in one way.
+- **Results only** (2026-12-26): the to-do list («Hozir qilish kerak») moved to the operator home — nobody looks for work in a
+  report.
 - `inboxCounts` counts OPEN leads only in its WHERE: without it the heavy waiting / AI subqueries ran for every closed lead
   and the inbox answered in over a second.
 
