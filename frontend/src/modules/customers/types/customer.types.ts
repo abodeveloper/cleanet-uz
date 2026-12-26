@@ -37,6 +37,10 @@ export interface Customer {
   lastLocationAt?: string | null;
   /** Botdagi baholar: o'rtacha, soni, oxirgi 5 tasi (izoh bilan). */
   ratings?: CustomerRatingSummary | null;
+  /** Bekor qilinganlarsiz (faqat bitta mijoz javobida). */
+  ordersCount?: number;
+  /** Hozir ochiq buyurtmalari, yangisi birinchi. */
+  openOrders?: { id: string; orderNumber: number; status: string }[];
   createdAt: string;
   updatedAt: string;
 }

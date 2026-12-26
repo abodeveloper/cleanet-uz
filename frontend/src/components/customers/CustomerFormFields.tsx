@@ -11,9 +11,11 @@ import { useTranslation } from '@/i18n';
 
 interface CustomerFormFieldsProps {
   excludeCustomerId?: string;
+  /** Mijoz sahifasida manzil o'z kartasida («Manzillari») — bu yerda yo'q. */
+  hideAddress?: boolean;
 }
 
-export function CustomerFormFields({ excludeCustomerId }: CustomerFormFieldsProps) {
+export function CustomerFormFields({ excludeCustomerId, hideAddress = false }: CustomerFormFieldsProps) {
   const { t } = useTranslation();
   const form = useFormContext<CreateCustomerFormData>();
   const source = useWatch({ control: form.control, name: 'source' });
@@ -35,10 +37,12 @@ export function CustomerFormFields({ excludeCustomerId }: CustomerFormFieldsProp
         />
       </div>
       {/* Manzil — buyurtma ochishdagi bilan BITTA blok (Kabinet uslubi). */}
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium">{t('common.fields.address')}</p>
-        <OrderAddressBlock customerId={excludeCustomerId ?? null} />
-      </div>
+      {hideAddress ? null : (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">{t('common.fields.address')}</p>
+          <OrderAddressBlock customerId={excludeCustomerId ?? null} />
+        </div>
+      )}
       <FormSelect<CreateCustomerFormData>
         name="segment"
         label={t('customers.fields.segment')}

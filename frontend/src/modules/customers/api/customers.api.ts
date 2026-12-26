@@ -13,11 +13,33 @@ export type CustomerSavedAddress = {
   label: 'home' | 'work' | 'other';
   name: string | null;
   address: string;
-  location: { lat: number; lng: number };
+  location: { lat: number; lng: number } | null;
+  /** Nuqta aniqmi (mijoz, haydovchi) yoki taxminiy (xodim xaritada qo'ygan). */
+  exact: boolean;
+  /** Asosiy — haydovchi odatda shu yerga boradi. */
+  main: boolean;
   entrance: string | null;
   floor: string | null;
   apartment: string | null;
   landmark: string | null;
+  full: string;
+};
+
+export type CustomerAddressInput = Pick<
+  CustomerSavedAddress,
+  'label' | 'name' | 'address' | 'entrance' | 'floor' | 'apartment' | 'landmark'
+> & {
+  lat: number | null;
+  lng: number | null;
+  pinSource: 'search' | 'map' | 'office' | null;
+};
+
+/** Ulangan hisoblar — mijoz ilovasidagi «Ulangan hisoblarim» bilan bir manba. */
+export type CustomerLinks = {
+  telegram: { username: string | null } | null;
+  instagram: string[];
+  /** Brauzerdagi ilovaga oxirgi kirish. */
+  appSeenAt: string | null;
 };
 
 function serializeCustomerPayload(
@@ -105,6 +127,23 @@ export const customersApi = {
   /** Mijozning Kabinetda saqlagan manzillari (Uy, Ishxona …). */
   savedAddresses: (id: string) =>
     api.get<CustomerSavedAddress[]>(`/customers/${id}/addresses`).then((r) => r.data),
+
+  links: (id: string) =>
+    api.get<CustomerLinks>(`/customers/${id}/links`).then((r) => r.data),
+
+  saveAddress: (id: string, input: CustomerAddressInput, addressId?: string) =>
+    (addressId
+      ? api.put<CustomerSavedAddress>(`/customers/${id}/addresses/${addressId}`, input)
+      : api.post<CustomerSavedAddress>(`/customers/${id}/addresses`, input)
+    ).then((r) => r.data),
+
+  makeMainAddress: (id: string, addressId: string) =>
+    api
+      .put<CustomerSavedAddress>(`/customers/${id}/addresses/${addressId}/main`)
+      .then((r) => r.data),
+
+  removeAddress: (id: string, addressId: string) =>
+    api.delete<{ ok: true }>(`/customers/${id}/addresses/${addressId}`).then((r) => r.data),
 
   getLocationHistory: (id: string) =>
     api

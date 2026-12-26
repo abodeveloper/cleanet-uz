@@ -12,6 +12,7 @@ is documented with SMS: [../sms/kabinet-web-login](../sms/kabinet-web-login.md).
 | File | Read when |
 |---|---|
 | [auth-and-access](auth-and-access.md) | Cabinet token, guest mode, linking a number, the write path (requests / payment / rating), the frontend isolation |
+| [addresses](addresses.md) | Addresses (one list for staff and the customer), the main address, linked accounts |
 | [screens-and-announcements](screens-and-announcements.md) | Screens, status texts, look, menu, calculator, addresses, «Xabarlar» feed, cabinet languages, announcements (`/announcements`) |
 | [articles](articles.md) | «Maqolalar»: evergreen tips, samples, AI draft, bot message, results |
 | [family-profile](family-profile.md) | A relative following orders («yaqin»), the customer editing his profile, changing the main phone number |

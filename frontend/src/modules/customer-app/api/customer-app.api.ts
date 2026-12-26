@@ -12,6 +12,7 @@ import type {
   CustomerAppMessages,
   CustomerAppGeoHit,
   CustomerAppSavedAddress,
+  CustomerAppLinks,
   CustomerAppSavedAddressInput,
   CustomerAppPayment,
   CustomerAppRatingReason,
@@ -237,6 +238,14 @@ export const customerAppApi = {
       ? client.put<CustomerAppSavedAddress>(`/customer-app/addresses/${id}`, input)
       : client.post<CustomerAppSavedAddress>('/customer-app/addresses', input)
     ).then((r) => r.data),
+
+  makeMainAddress: (id: string) =>
+    client
+      .put<CustomerAppSavedAddress>(`/customer-app/addresses/${id}/main`)
+      .then((r) => r.data),
+
+  /** «Ulangan hisoblarim» — xodim mijoz sahifasida ko'radigan ro'yxatning o'zi. */
+  links: () => client.get<CustomerAppLinks>('/customer-app/links').then((r) => r.data),
 
   removeAddress: (id: string) =>
     client.delete<{ ok: true }>(`/customer-app/addresses/${id}`).then((r) => r.data),

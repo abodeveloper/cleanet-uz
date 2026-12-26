@@ -217,20 +217,7 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   NO «buyurtmalaringiz va hisobingiz», «Qarzingiz yo'q», «rahmat»: greeting, number linked, «Hisobim»
   (`accountFresh`), «Buyurtmalarim» and cabinet Profil give one call to action and «Buyurtma berish»
   (`ai:order`).
-- **Address in ONE place — «Manzillarim»** (`customer_addresses`, migration `1793660000000`,
-  `CustomerAddressesService`, at most `CUSTOMER_ADDRESS_LIMIT` = 10): Uy / Ishxona / own name, podyezd,
-  qavat, xonadon, mo'ljal; NO lift question (owner's decision). The service lives in the bot module (the
-  cabinet imports it). An address on the card shows in the cabinet as «Asosiy manzil» (earlier «Oldingi buyurtmadagi» — «from the previous order»). A point is shown
-  only when EXACT (`pinQuality`; else the app sent a guess as «mijoz yuborgan»).
-- Bot side: each saved address is a bottom button in the order step (`savedAddressButtons`, matched by
-  text); the menu «📍» also writes the place on the card (for the driver, meaning unchanged) and asks
-  «Uy / Ishxona / Boshqa nom» to save to the list (`saveFromBot`; Uy and Ishxona are one each — the point
-  updates).
-- Map: `AddressEditor` (over the WHOLE screen, the form is kept), a fixed center point with a moving map,
-  the address name from `GET /customer-app/geo/reverse` (the staff form's SAME `GeocodeService`; before,
-  the customer app called a staff endpoint and the name did not refresh), search `geo/search`. Saved
-  addresses are one tap in the form (`AddressChooser`); the request gets the `full` text.
-
+- **Addresses** — [addresses.md](addresses.md).
 ## Messages feed («Xabarlar»)
 - Replaces the earlier «notifications only in chat» («bildirishnomalar faqat chatda») decision (2026-11-22). A copy of each message
   sent to the customer is stored in `customer_app_messages` (`CustomerFeedService`, migration

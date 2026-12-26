@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
   UseInterceptors,
@@ -21,6 +22,8 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import { CustomersService } from './customers.service';
+import { CustomerStaffAddressesService } from './customer-staff-addresses.service';
+import { CustomerAddressDto } from './dto/customer-address.dto';
 import {
   CreateCustomerDto,
   MergeCustomerDto,
@@ -46,7 +49,10 @@ import {
 @Controller('customers')
 @UseGuards(RolesGuard, ActionPermissionGuard)
 export class CustomersController {
-  constructor(private readonly customersService: CustomersService) {}
+  constructor(
+    private readonly customersService: CustomersService,
+    private readonly addresses: CustomerStaffAddressesService,
+  ) {}
 
   @Get()
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.CASHIER)
@@ -143,8 +149,62 @@ export class CustomersController {
 
   @Get(':id/addresses')
   @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
-  savedAddresses(@Param('id') id: string) {
-    return this.customersService.savedAddresses(id);
+  @ApiOperation({ summary: 'Manzillari — mijoz ilovasidagi ro‘yxatning o‘zi' })
+  savedAddresses(@Param('id', ParseUUIDPipe) id: string) {
+    return this.addresses.list(id);
+  }
+
+  @Get(':id/links')
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Ulangan hisoblari — Telegram, Instagram, ilova' })
+  links(@Param('id', ParseUUIDPipe) id: string) {
+    return this.addresses.links(id);
+  }
+
+  @Post(':id/addresses')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  createAddress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CustomerAddressDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.addresses.create(id, dto, user.userId);
+  }
+
+  @Put(':id/addresses/:addressId')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  updateAddress(
+    @Param('id', ParseUUIDPipe) id: string,
+    // `card` — kartadagi, hali nomi yozilmagan manzil.
+    @Param('addressId') addressId: string,
+    @Body() dto: CustomerAddressDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.addresses.update(id, addressId, dto, user.userId);
+  }
+
+  @Put(':id/addresses/:addressId/main')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  makeMainAddress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('addressId', ParseUUIDPipe) addressId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.addresses.makeMain(id, addressId, user.userId);
+  }
+
+  @Delete(':id/addresses/:addressId')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_CUSTOMERS)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  removeAddress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('addressId') addressId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.addresses.remove(id, addressId, user.userId);
   }
 
   @Get(':id')

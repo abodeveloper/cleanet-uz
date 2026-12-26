@@ -59,7 +59,7 @@ export function hasOrderServiceAddress(
 }
 
 /** Solishtirish uchun: harf, bo'shliq va « · » / «,» farqi manzilni o'zgartirmaydi. */
-function addressKey(...parts: (string | null | undefined)[]): string {
+export function addressKey(...parts: (string | null | undefined)[]): string {
   return parts
     .flatMap((p) => (p ?? '').split(/\s*[·,]\s*/))
     .map((p) => p.toLowerCase().replace(/\s+/g, ' ').trim())

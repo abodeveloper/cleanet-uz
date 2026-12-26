@@ -51,10 +51,11 @@ export function AddressEditor({
    */
   local?: boolean;
 }) {
-  const [step, setStep] = useState<'map' | 'details'>(initial ? 'details' : 'map');
+  // Nuqtasiz manzil (xodim yozgan) — avval xaritada belgilanadi.
+  const [step, setStep] = useState<'map' | 'details'>(initial?.location ? 'details' : 'map');
   const [point, setPoint] = useState<Point | null>(initial?.location ?? null);
   const [address, setAddress] = useState(initial?.address ?? '');
-  const back = useCallback(() => (step === 'details' && !initial ? setStep('map') : onClose()), [step, initial, onClose]);
+  const back = useCallback(() => (step === 'details' && !initial?.location ? setStep('map') : onClose()), [step, initial?.location, onClose]);
   useBackButton(back);
 
   return (
@@ -366,7 +367,9 @@ function DetailsStep({
   const [name, setName] = useState(initial?.name ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const placeChanged = Boolean(initial) && (initial!.location.lat !== point.lat || initial!.location.lng !== point.lng);
+  const placeChanged =
+    Boolean(initial) &&
+    (initial!.location?.lat !== point.lat || initial!.location?.lng !== point.lng);
   if (placeChanged && address === initial!.address && startAddress !== initial!.address) setAddress(startAddress);
 
   const save = async () => {

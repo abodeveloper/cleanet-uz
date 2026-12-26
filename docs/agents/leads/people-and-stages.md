@@ -61,8 +61,8 @@ people. A person created by a missed call is deleted by «Soxta» (see lifecycle
   - the trace is an audit-log entry `note: 'merge'` (with a copy of the deleted card);
   - two different linked Telegram accounts → rejected.
   Guard: `customers/customer-merge.int.spec.ts`.
-- **No separate "contact addresses" table — on purpose.** The «Bog'langan» line on the card (the table was «Aloqa manzillari» — «contact addresses»)
-  (`LinkedChannels`) is built from Telegram and the Instagram accounts of the leads; an Instagram
+- **No separate "contact addresses" table — on purpose.** The «Bog'lanish» block on the customer page (the table was «Aloqa manzillari» — «contact addresses»)
+  (`CustomerContactCard`, `customerLinks`) is built from Telegram and the Instagram accounts of the leads; an Instagram
   sender reaches the same person through an earlier lead. Revisit when WhatsApp is added. Why:
   [ADR 0008 C](../../decisions/0008-leads-notifications.md#c-people-base-is-contact-plus-lead).
 - Lead-to-lead merging (`GET :id/duplicates`, `POST :id/merge` on a lead) is a different thing:
@@ -70,9 +70,14 @@ people. A person created by a missed call is deleted by «Soxta» (see lifecycle
 
 ## Person card
 
-- **«Murojaatlar» tab** (`CustomerRequestsCard`, `GET /order-requests/customer/:id`; the cashier
-  does not see it); the header shows the stage badge.
-- An open-lead line on top of the card (`OpenRequestLine`).
+(2026-12-25, mockup approved by the owner: `docs/mockups/2026-12-25-mijoz-bilan-ishlash.html`, screen 4.)
+- Header: «Qo'ng'iroq», «Yozish» (`WriteButton`, only with an open lead — otherwise there is nothing to write to),
+  «Buyurtma ochish», «⋯». Four numbers: debt, bonus, open order, total. Rare facts (source, consents, location
+  history) are in `CustomerInfoDialog` under «⋯».
+- Tabs: «Umumiy» (`CustomerAddressesCard`, gifts, `CustomerContactCard`, ratings), orders, payments, and ONE
+  «Yozishma va qo'ng'iroqlar» tab (`CustomerRequestsCard`, not for the cashier, and the call log); old `?tab=requests|calls`
+  links lead there. The edit form has no address: it lives in «Manzillari»
+  ([addresses.md](../customer-cabinet/addresses.md)).
 - If the person has an OPEN lead, the order form warns (`operatorCall.openRequest`) — the outcome
   closes/updates it.
 
