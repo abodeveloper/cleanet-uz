@@ -14,8 +14,14 @@ import {
 import { ServiceFulfillmentScope } from '../../common/enums';
 import type { ServiceAddon } from '../../common/utils/service-addons.util';
 import type { CustomerAiService } from '../customer-bot-ai/customer-bot-ai-rules';
-import { priceListText } from '../customer-bot-ai/price-list';
-import type { CustomerBotHours } from '../../common/settings/customer-bot';
+import {
+  priceListText,
+  type ServiceTerms,
+} from '../customer-bot-ai/price-list';
+import type {
+  CustomerBotHours,
+  CustomerBotSettings,
+} from '../../common/settings/customer-bot';
 import { resolveAttendanceRules } from '../../common/settings/attendance-rules';
 import type { Company } from '../../entities/company.entity';
 import { card, esc, fact, head, muted, typeset } from './telegram-copy';
@@ -93,6 +99,23 @@ export function toAiService(
   };
 }
 
+/** Korxona mijozga o'zi yozgan matnlar — shartlar shu yerdan ham qidiriladi. */
+export function companyTexts(
+  settings: Pick<CustomerBotSettings, 'welcome' | 'cabinet'>,
+  company: { telegramBotDescription?: string | null } | null,
+): (string | null)[] {
+  const { welcome, cabinet } = settings;
+  return [
+    welcome.uz,
+    welcome.ru,
+    cabinet.about.uz,
+    cabinet.about.ru,
+    cabinet.tagline.uz,
+    cabinet.tagline.ru,
+    company?.telegramBotDescription ?? null,
+  ];
+}
+
 /**
  * Xizmatlar va narxlar — AI javobidagi ro'yxat bilan BITTA manba
  * (`price-list.ts`): buyum, ostida turlari aniq narxi bilan.
@@ -100,6 +123,7 @@ export function toAiService(
 export function formatServiceCatalog(
   companyName: string,
   services: CatalogService[],
+  terms?: ServiceTerms,
 ): string {
   const lines: string[] = [
     head(L('Xizmatlar va narxlar', 'Услуги и цены')),
@@ -120,7 +144,7 @@ export function formatServiceCatalog(
       priceListText(
         services.map((s) => toAiService(s)),
         getBotLocale(),
-        { html: true, intro: true, fits: (t) => t.length <= 3600 },
+        { html: true, intro: true, terms, fits: (t) => t.length <= 3600 },
       ),
     ),
     '',

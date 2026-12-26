@@ -153,6 +153,45 @@ export function priceGroups(
 const escHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** Mijoz so'ramasdan bilishi kerak bo'lgan shartlar. */
+export type ServiceTerms = {
+  /** Olib ketish va yetkazib berish bepul (`tripIsFree`). */
+  freeTrip: boolean;
+  /** Tayyor bo'lish muddati (ish kuni); `null` — operator aytadi. */
+  leadDays: number | null;
+};
+
+const TRIP_RE =
+  /olib\s+(ket|kel)|yetkaz|eltib|олиб\s+(кет|кел)|етказ|элтиб|доставк|вывоз|забор|забер|привоз/iu;
+const PAID_RE =
+  /pullik|haq\s+ol|пуллик|платн|\d[\d\s\u00a0]*\s*(so['‘’`ʻ]?m|ming|сўм|сум|минг|тыс)/iu;
+
+/**
+ * Tizimda olib ketish uchun mijozdan alohida haq olinmaydi — bepul (egasi,
+ * 2026-12-26: «bepul deb aytib o'tsin»). Korxona O'Z matnida haq yoki shart
+ * yozgan bo'lsa («100 ming so'mdan ko'p buyurtmada bepul») — bepul DEYILMAYDI.
+ */
+export function tripIsFree(
+  faq: { q: string; a: string }[],
+  texts: (string | null | undefined)[],
+): boolean {
+  const paid = (about: string, text: string) =>
+    TRIP_RE.test(about) && PAID_RE.test(text);
+  return !(
+    faq.some((x) => paid(`${x.q} ${x.a}`, x.a)) ||
+    texts.some((t) =>
+      (t ?? '').split(/(?<=[.!?])\s+|\n/).some((line) => paid(line, line)),
+    )
+  );
+}
+
+export const freeTripText = (lang: Lang): string =>
+  pick(
+    lang,
+    'Olib ketish va yetkazib berish bepul.',
+    'Вывоз и доставка бесплатно.',
+  );
+
 /**
  * Xizmat TURLARI va har birida nimalar yuvilishi — narxlardan OLDIN (egasi,
  * 2026-12-26: «birinchi xizmat turlari haqida ma'lumot, keyin xizmatlar, keyin
@@ -163,6 +202,7 @@ export function serviceKindsText(
   services: CustomerAiService[],
   lang: Lang,
   html = false,
+  terms: ServiceTerms = { freeTrip: false, leadDays: null },
 ): string {
   const b = (s: string) => (html ? `<b>${escHtml(s)}</b>` : s);
   const items = (list: CustomerAiService[], mode: Mode) =>
@@ -181,6 +221,18 @@ export function serviceKindsText(
         'Buyumni uyingizdan olib ketamiz, yuvib quritamiz va qaytarib beramiz.',
         'Заберём вещи из дома, постираем, высушим и привезём обратно.',
       ),
+      more: [
+        ...(terms.freeTrip ? [freeTripText(lang)] : []),
+        ...(terms.leadDays
+          ? [
+              pick(
+                lang,
+                `Odatda ${terms.leadDays} ish kunida tayyor bo‘ladi.`,
+                `Срок: обычно ${terms.leadDays} раб. дн.`,
+              ),
+            ]
+          : []),
+      ],
     },
     {
       list: services.filter((s) => s.onSite),
@@ -191,6 +243,7 @@ export function serviceKindsText(
         'Yuvuvchi uyingizga kelib, buyumni o‘sha yerda yuvadi.',
         'Мойщик приедет к вам и почистит прямо дома.',
       ),
+      more: [] as string[],
     },
   ].filter((k) => k.list.length);
   const what = pick(lang, 'Yuvamiz', 'Чистим');
@@ -198,6 +251,7 @@ export function serviceKindsText(
     [
       b(kinds.length > 1 ? `${i + 1}. ${k.title}` : k.title),
       k.about,
+      ...(k.more.length ? [b(k.more.join(' '))] : []),
       (html ? escHtml : String)(`${what}: ${items(k.list, k.mode)}.`),
     ].join('\n'),
   );
@@ -221,13 +275,14 @@ export function priceListText(
     fits?: (text: string) => boolean;
     /** Umumiy savol: narxdan oldin xizmat turlari (`serviceKindsText`). */
     intro?: boolean;
+    terms?: ServiceTerms;
   } = {},
 ): string {
   const e = opts.html ? escHtml : (s: string) => s;
   const b = (s: string) => (opts.html ? `<b>${escHtml(s)}</b>` : s);
   const fits = opts.fits ?? (() => true);
   const intro = opts.intro
-    ? `${serviceKindsText(services, lang, opts.html)}\n\n${b(pick(lang, 'Narxlari', 'Цены'))}\n\n`
+    ? `${serviceKindsText(services, lang, opts.html, opts.terms)}\n\n${b(pick(lang, 'Narxlari', 'Цены'))}\n\n`
     : '';
   const workshop = services.filter((s) => s.workshop);
   // Ikkala usulda narxi bir xil buyum ikki marta yozilmaydi (matras ikki
@@ -304,6 +359,7 @@ export type PriceAnswer = {
   /** Ro'yxatdan keyingi gap va savol. */
   tail: string;
   all: boolean;
+  terms?: ServiceTerms;
 };
 
 const words = (text: string) => foldText(text).split(/[^\p{L}\d]+/u);
@@ -449,6 +505,7 @@ export function priceAnswerText(
     priceListText(p.services, lang, {
       html: opts.html,
       intro: p.all,
+      terms: p.terms,
       fits: opts.fits ? (t) => opts.fits!(wrap(t)) : undefined,
     }),
   );

@@ -37,11 +37,13 @@ import {
   variantsOf,
 } from './estimate-options';
 import {
+  freeTripText,
   namesCatalogPrice,
   priceAnswerText,
   pricesIn,
   priceListServices,
   splitPriceAnswer,
+  tripIsFree,
   type PriceAnswer,
 } from './price-list';
 import type { ServiceTranslations } from '../../common/settings/service-catalog';
@@ -349,6 +351,8 @@ export type CustomerBotAiFacts = {
   address: string | null;
   hasPhone: boolean;
   /** «Olingandan keyin N ish kuni ichida tayyor bo'ladi». `null` — aytilmaydi. */
+  /** Olib ketish va yetkazib berish bepul (`tripIsFree`); yo'q — aytilmaydi. */
+  freeTrip?: boolean;
   leadDays: number | null;
   /**
    * Tezkor buyurtma muddati (ish kuni, `leadDaysFor(EXPRESS)`). `null` —
@@ -485,6 +489,8 @@ export function factsText(f: CustomerBotAiFacts): string {
         ? "Tayyor bo'lish: odatda buyum olingan kuni"
         : `Tayyor bo'lish: odatda buyum olingandan keyin ${f.leadDays} ish kuni ichida`,
   );
+  if (f.freeTrip && f.services.some((s) => s.workshop))
+    lines.push('Olib ketish va yetkazib berish (olib ketib yuvishda): BEPUL');
   lines.push(expressFactsText(f));
   lines.push(
     ig
@@ -1197,7 +1203,7 @@ function salesStyleRules(f: CustomerBotAiFacts): string[] {
     "- (a) bitta qisqa gap bilan mijozni tushunganingizni bildiring — uzun uzr va «narx muhim» kabi qolipsiz; (b) MA'LUMOT dagi 1–2 ANIQ afzallikni ayting — faqat bor qatorlardan: olib ketish yoki yuvuvchi kelishi, tayyor bo'lish muddati, «Mijozlar bahosi», «Tajriba», «KORXONA O'ZI HAQIDA», xizmat «Tavsif» i; m² narxida — faqat o'lchangan maydon uchun to'lanadi; (c) korxona yozgan aksiya/chegirma bo'lsa (E'LONLAR, «KORXONA O'ZI HAQIDA», SAVOL-JAVOBLAR) — shartlari bilan ayting; mijoz chegirma SO'RASA-yu yozilgan aksiya yo'q bo'lsa — chegirmani operator aniqlashini ayting (intent 'operator' — operatorga xabar boradi); (d) O'SHA javobda buyurtma bo'yicha bitta keyingi savol. Raqobatchini yomonlamang, «bizda eng arzon» demang, ma'lumotda yo'q afzallikni o'ylab topmang. «Va'da bera olmayman» kabi quruq rad so'zini ishlatmang, suhbatni to'xtatmang.",
     "- Mijoz ikkilansa («o'ylab ko'raman», «keyinroq») — bosim qilmang: qisqa rozilik va bitta yengil taklif («Qulay paytda yozing — so'rov qoldirsangiz operator o'zi qo'ng'iroq qiladi»).",
     "NAMUNA (uslub uchun, so'zma-so'z ko'chirmang; narxni MA'LUMOT dan oling):",
-    "  Mijoz: «gilam yuvasizlarmi?» → «Ha, yuvamiz! Gilamni uyingizdan olib ketamiz, o‘zimizda yuvib quritamiz. Nechta gilam bor va o'lchami taxminan qancha?»",
+    `  Mijoz: «gilam yuvasizlarmi?» → «Ha, yuvamiz! Gilamni uyingizdan olib ketamiz, o‘zimizda yuvib quritamiz${f.freeTrip ? ' va qaytarib beramiz. Olib ketish va yetkazib berish bepul' : ''}. Nechta gilam bor va o'lchami taxminan qancha?»`,
     "  Mijoz: «joyida yuvish bilan farqi nima?» → «Olib ketib yuvishda — gilamni olib ketib, o‘zimizda yuvib quritamiz. Joyida — yuvuvchimiz uyingizga kelib, o'sha yerda tozalaydi; divan va kreslo uchun qulay. Sizga qaysi biri ma'qul?»",
     "  Mijoz: «narxlar qanday?» → priceList: ['all'], answer: «Nimani yuvdirmoqchisiz?» (ro'yxatni tizim qo'shadi)",
     ...(hasTariffs(f)
@@ -1412,7 +1418,9 @@ export function systemPrompt(
             : "- BOT, KABINET (mini ilova), tugma, «qanday qilaman?» savoli — «BOT VA KABINETDA QANDAY QILINADI» blokidan 1–3 qisqa qadam, tugma nomi bilan. U yerda yo'q funksiya yoki tugmani o'ylab topmang; ishlamayapti desa — operator (intent operator).",
         ]),
     "- intent: answer — oddiy javob; order — buyurtma bermoqchi; pay — to'lamoqchi; prices — narxlar ro'yxati; contact — telefon/manzil/ish vaqti; orders — buyurtmalari va hisobi; operator — odam kerak.",
-    "- «Olib ketish / yetkazish pullikmi?» — alohida olib ketish yoki yetkazish haqi YO'Q: to'lanadigani yuvish narxi va mijoz o'zi tanlagan qo'shimcha xizmat. Uzoq tuman yoki boshqa shahar bo'lsa — «manzilni operator aniqlab beradi». KORXONA O'ZI HAQIDA yoki SAVOL-JAVOBLAR da boshqacha yozilgan bo'lsa — o'sha.",
+    f.freeTrip && f.services.some((s) => s.workshop)
+      ? "- OLIB KETISH VA YETKAZIB BERISH BEPUL — mijoz SO'RAMASA ham ayting: olib ketib yuvish, narx yoki buyurtma haqida birinchi gapirganingizda bir marta (keyin takrorlamang). To'lanadigani — yuvish narxi va mijoz o'zi tanlagan qo'shimcha xizmat. Joyida yuvishda yuvuvchining kelishi pullikmi desa — operator aniqlaydi (intent operator). Uzoq tuman yoki boshqa shahar bo'lsa — «manzilni operator aniqlab beradi»."
+      : "- «Olib ketish / yetkazish pullikmi?» — KORXONA O'ZI HAQIDA va SAVOL-JAVOBLAR dagi shartni AYNAN ayting; «bepul» deb o'zingizdan qo'shmang. Uzoq tuman yoki boshqa shahar bo'lsa — «manzilni operator aniqlab beradi».",
     "- Ikki xil xizmat turi, mijozga oddiy so'z bilan: «olib ketib yuvish» — buyumni uyingizdan OLIB KETAMIZ, o‘zimizda yuvib quritamiz, tayyor bo'lgach xabar beramiz; «joyida» — YUVUVCHI uyingizga kelib, buyumni o'sha yerda tozalaydi (joyidan olib bo'lmaydigan divan, kreslo, katta gilam uchun qulay — faqat katalogda joyida xizmati bo'lsa). «usta» DEMANG — «yuvuvchi». «Tsexda yuvamizmi yoki olib ketamizmi?» deb so'ramang (bu bitta narsa); korxona ikkalasini ham qilsa — «Olib ketaylikmi yoki yuvuvchimiz uyingizga kelsinmi?». Bu farqni faqat mijoz so'rasa, buyurtma paytida yoki u joyidan olib bo'lmaydigan buyumni (divan, kreslo) aytsa tushuntiring — narx savoliga javobga o'zingizdan qo'shmang. Farqini so'rasa — ikkalasini qisqa solishtiring, joyida narxi boshqacha bo'lsa ikkala narxni ham ayting.",
     ...(hasExpressInfo(f)
       ? [
@@ -2234,7 +2242,15 @@ export function judgeCustomerAnswer(
   const prices =
     priced.options || priced.estimate
       ? null
-      : priceAnswerOf(raw, facts, question, customerText, answer, replyLang);
+      : priceAnswerOf(
+          raw,
+          facts,
+          question,
+          customerText,
+          answer,
+          replyLang,
+          priorAnswers,
+        );
   if (
     !prices &&
     requireServiceName &&
@@ -2308,6 +2324,8 @@ export function judgeCustomerAnswer(
   };
 }
 
+const FREE_RE = /bepul|tekin|бепул|текин|бесплатн/iu;
+
 /**
  * Narxlar ro'yxati kerakmi (`price-list.ts`). Mijoz turini o'zi aytgan bo'lsa
  * ro'yxat ortiqcha — model o'sha turning narxini aytadi. Tarifi bor buyumda
@@ -2321,6 +2339,7 @@ function priceAnswerOf(
   customerText: string,
   answer: string,
   replyLang: ReplyLang | null | undefined,
+  priorAnswers: string,
 ): PriceAnswer | null {
   const { services } = facts;
   const wanted = priceListServices(raw.priceList, services, question, {
@@ -2339,15 +2358,26 @@ function priceAnswerOf(
         )))
   )
     return null;
+  const lang = replyLang === 'ru' ? 'ru' : 'uz';
+  const split = splitPriceAnswer(
+    answer,
+    services,
+    wanted.services,
+    wanted.all,
+    lang,
+  );
+  const freeTrip = facts.freeTrip === true;
+  // Bitta buyum narxida ham aytiladi — suhbatda bir marta.
+  const say =
+    !wanted.all &&
+    freeTrip &&
+    wanted.services.some((s) => s.workshop) &&
+    !FREE_RE.test(`${priorAnswers} ${answer}`);
   return {
     ...wanted,
-    ...splitPriceAnswer(
-      answer,
-      services,
-      wanted.services,
-      wanted.all,
-      replyLang === 'ru' ? 'ru' : 'uz',
-    ),
+    ...split,
+    tail: say ? `${freeTripText(lang)} ${split.tail}`.trim() : split.tail,
+    terms: { freeTrip, leadDays: facts.leadDays },
   };
 }
 

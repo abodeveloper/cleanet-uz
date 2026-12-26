@@ -42,7 +42,7 @@ import {
   type CustomerBotAiFacts,
   perksForAi,
 } from '../customer-bot-ai/customer-bot-ai-rules';
-import { priceAnswerText } from '../customer-bot-ai/price-list';
+import { priceAnswerText, tripIsFree } from '../customer-bot-ai/price-list';
 import { customerPerks } from '../bonus/customer-perks';
 import { CustomerBotAiBridge } from './customer-bot-ai.bridge';
 import { CustomerBotRequestService } from './customer-bot-request.service';
@@ -60,6 +60,7 @@ import {
   offersOnSite,
   offersWorkshop,
   orderRemaining,
+  companyTexts,
   toAiService,
 } from './telegram-customer-format';
 import { kabinetButton, kabinetUrl, type KabinetPlace } from './kabinet-links';
@@ -760,6 +761,7 @@ export class CustomerBotAiReplyService {
         (await this.flow.hasKabinet(companyId)),
       serviceAreaKm: serviceAreaKmOf(company),
       faq: settings.ai.faq,
+      freeTrip: tripIsFree(settings.ai.faq, companyTexts(settings, company)),
       hours: contact.hours ? hoursText(contact.hours) : null,
       address: contact.address,
       hasPhone: !!contact.phone || contact.phones.length > 0,
