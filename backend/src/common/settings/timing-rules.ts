@@ -104,6 +104,16 @@ export const COMPANY_TIMINGS = {
    * bir korxona yoqmagan, kutib qolgan mijozni hech kim bilmasdi.
    */
   LEAD_RESPONSE_MINUTES: 'lead_response_minutes',
+  /**
+   * Mijoz shuncha marta qo'ng'iroqni ko'tarmasa murojaat «Bog'lanib bo'lmadi»
+   * deb yopiladi. Muddat emas, lekin shu katalogda: chegara va saqlash bir xil.
+   */
+  LEAD_CALL_ATTEMPTS: 'lead_call_attempts',
+  /**
+   * Yozishmada mijoz shuncha kun jim qolsa murojaat yopiladi (biz qarzdor
+   * bo'lsak — yo'q, `lead-silence.ts`). Kamida 2: eslatma ertasi kuni ketadi.
+   */
+  LEAD_SILENT_DAYS: 'lead_silent_days',
 } as const;
 
 export type CompanyTimingCode =
@@ -132,6 +142,8 @@ export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
   [COMPANY_TIMINGS.LOGISTICS_EN_ROUTE_MINUTES]: 120,
   [COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES]: 15,
   [COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES]: 15,
+  [COMPANY_TIMINGS.LEAD_CALL_ATTEMPTS]: 3,
+  [COMPANY_TIMINGS.LEAD_SILENT_DAYS]: 3,
 };
 
 /** Ruxsat etilgan oraliq — sozlamada bema'ni qiymat saqlanib qolmasin. */
@@ -161,6 +173,8 @@ export const COMPANY_TIMING_LIMITS: Record<
   [COMPANY_TIMINGS.LOGISTICS_EN_ROUTE_MINUTES]: { min: 15, max: 720 },
   [COMPANY_TIMINGS.LOGISTICS_SIGNAL_MINUTES]: { min: 5, max: 240 },
   [COMPANY_TIMINGS.LEAD_RESPONSE_MINUTES]: { min: 0, max: 240 },
+  [COMPANY_TIMINGS.LEAD_CALL_ATTEMPTS]: { min: 1, max: 10 },
+  [COMPANY_TIMINGS.LEAD_SILENT_DAYS]: { min: 2, max: 30 },
 };
 
 export const COMPANY_TIMING_CODES = Object.keys(

@@ -48,7 +48,8 @@ settings. Terms follow [glossary](../glossary.md). Rationale: [ADR 0007](../../d
 - `rating: true` is a deliberate exception to the general "defaults keep today's
   behavior" rule: it changes no flow, it only adds a record. Defaults change only
   by that rule elsewhere; here only the values are listed.
-- UI: «Sozlamalar → Mijoz boti → Buyurtma va vaqt» (`CustomerBotFeaturesCard`).
+- UI: «Sozlamalar → Mijoz boti → Buyurtma va vaqt» (`CustomerBotFeaturesCard`); `hours`, `staffName` and `ai.nudge` —
+  «Ish qoidalari → Murojaatlar» (`LeadRulesCards`, 2026-12-27).
 - Greeting, portfolio and contact settings: [profile-content](profile-content.md).
 
 ## Saving settings must not disconnect customers

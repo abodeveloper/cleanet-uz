@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Ban,
@@ -49,7 +50,6 @@ import { OutcomeOptionGrid } from '@/components/follow-ups/OutcomeOptionGrid';
 import { useAuthStore } from '@/stores/auth-store';
 import { requestDisplayName } from '@/modules/order-requests/utils/request-text';
 import {
-  ORDER_REQUEST_DECLINE_REASONS,
   buildOrderRequestOrderHref,
   useMarkOrderRequestCalling,
   useOrderRequestOutcome,
@@ -213,6 +213,7 @@ export function OpenState({ request }: { request: OrderRequest }) {
 /** Mijoz kartasidagi «Murojaatlar» tabi ham shu ko'rinishni ishlatadi. */
 export function ClosedOutcome({ request }: { request: OrderRequest }) {
   const { t } = useTranslation();
+  const { name: reasonName } = useDeclineReasons();
   const { formatDateTime, formatDateAbsolute } = useFormatDate();
   const role = useAuthStore((s) => s.user?.role);
   const unblock = useUnblockOrderRequest();
@@ -244,7 +245,7 @@ export function ClosedOutcome({ request }: { request: OrderRequest }) {
             {t('orderRequests.closed.declined')}
             {request.declineReason ? (
               <span className="font-normal text-muted-foreground">
-                {t(`orderRequests.declineReasons.${request.declineReason}`)}
+                {reasonName(request.declineReason)}
               </span>
             ) : null}
           </span>
@@ -294,7 +295,7 @@ export function ClosedOutcome({ request }: { request: OrderRequest }) {
             {/* Mijoz bekor qilgach ixtiyoriy tanlagan sabab (botda / Kabinetda). */}
             {request.declineReason ? (
               <span className="font-normal text-muted-foreground">
-                — {t(`orderRequests.declineReasons.${request.declineReason}`)}
+                — {reasonName(request.declineReason)}
               </span>
             ) : null}
           </span>
@@ -534,6 +535,7 @@ export function CallDialog({
   onAgreed?: (href: string) => void;
 }) {
   const { t } = useTranslation();
+  const declineReasons = useDeclineReasons();
   const { formatDateTime } = useFormatDate();
   const navigate = useNavigate();
   const markCalling = useMarkOrderRequestCalling();
@@ -782,9 +784,9 @@ export function CallDialog({
                     <SelectValue placeholder={t('common.actions.select')} />
                   </SelectTrigger>
                   <SelectContent>
-                    {ORDER_REQUEST_DECLINE_REASONS.map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {t(`orderRequests.declineReasons.${r}`)}
+                    {declineReasons.options.map((r) => (
+                      <SelectItem key={r.value} value={r.value}>
+                        {r.label}
                       </SelectItem>
                     ))}
                   </SelectContent>

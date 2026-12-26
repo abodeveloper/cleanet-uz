@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import {
   TableIndexCell,
   TableIndexHead,
@@ -30,6 +31,7 @@ export function CallLogsTable({
   showCustomer = false,
 }: CallLogsTableProps) {
   const { t } = useTranslation();
+  const { name: reasonName } = useDeclineReasons();
   const { formatDateTime } = useFormatDate();
 
   return (
@@ -53,7 +55,7 @@ export function CallLogsTable({
           const companyLog = log as CompanyCallLog;
           const notePrefix =
             log.type === 'declined'
-              ? 'operatorDeclineReasons'
+              ? reasonName
               : log.type === 'follow_up_scheduled'
                 ? 'followUpDeferReasons'
                 : null;

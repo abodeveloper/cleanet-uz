@@ -329,23 +329,6 @@ export const FOLLOW_UP_DEFER_REASONS: FollowUpDeferReason[] = [
   FollowUpDeferReason.OTHER,
 ];
 
-/** Operator qo'ng'irog'ida rad etish sababi. */
-export enum OperatorDeclineReason {
-  PRICE = 'price',
-  SCHEDULE = 'schedule',
-  NOT_NEEDED = 'not_needed',
-  WENT_ELSEWHERE = 'went_elsewhere',
-  OTHER = 'other',
-}
-
-export const OPERATOR_DECLINE_REASONS: OperatorDeclineReason[] = [
-  OperatorDeclineReason.PRICE,
-  OperatorDeclineReason.SCHEDULE,
-  OperatorDeclineReason.NOT_NEEDED,
-  OperatorDeclineReason.WENT_ELSEWHERE,
-  OperatorDeclineReason.OTHER,
-];
-
 /** Qo'ng'iroq turi — sotuv (qo'lda) yoki sifat nazorati (yetkazishdan keyin avtomatik). */
 export enum FollowUpKind {
   SALES = 'sales',

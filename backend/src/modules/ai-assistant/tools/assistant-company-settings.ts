@@ -69,6 +69,16 @@ const TIMING_LINES: Array<[string, string, string]> = [
     'Mijozga javob muddati (o‘tsa rahbarga xabar)',
     'daqiqa (0 — o‘chiq)',
   ],
+  [
+    'lead_call_attempts',
+    'Mijoz qo‘ng‘iroqni ko‘tarmasa, murojaat yopilguncha urinishlar',
+    'marta',
+  ],
+  [
+    'lead_silent_days',
+    'Yozishmada jim qolgan mijozning murojaati yopilguncha',
+    'kun',
+  ],
 ];
 
 const FIELD_LABELS: Record<string, string> = {
@@ -99,6 +109,8 @@ export type CompanySettingsInput = {
   workDays: number[] | null;
   holidays: string[];
   dispatch: { mode: string; from: string; to: string };
+  /** Murojaatlar: tizim taqsimlaydimi va voz kechish sabablari (nomlari). */
+  leads: { autoAssign: boolean; declineReasons: string[] };
   flags: {
     autoPromise: boolean;
     attendance: boolean;
@@ -150,6 +162,8 @@ export function formatCompanySettings(s: CompanySettingsInput): string {
         : 'kiritilmagan (muddat har kun sanaladi)'
     }${s.holidays.length ? `; bayramlar: ${s.holidays.slice(0, 12).join(', ')}` : ''}`,
     `Haydovchilarga taqsimlash: ${DISPATCH_MODE_UZ[s.dispatch.mode] ?? s.dispatch.mode}; mijozga borish vaqti ${s.dispatch.from}–${s.dispatch.to}`,
+    `Murojaatlarni kim oladi: ${s.leads.autoAssign ? 'tizim taqsimlaydi' : 'operatorlar o‘zi oladi'}`,
+    `Voz kechish sabablari: ${s.leads.declineReasons.join(', ')}`,
     '',
     'Modullar:',
     `- Davomat (yuz bilan keldim/ketdim): ${onOff(s.flags.attendance)}`,

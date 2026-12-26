@@ -31,6 +31,7 @@ describe('company_settings matni', () => {
     workDays: [1, 2, 3, 4, 5, 6],
     holidays: ['2026-12-31'],
     dispatch: { mode: 'suggest', from: '09:00', to: '19:00' },
+    leads: { autoAssign: false, declineReasons: ['Narx qimmat', 'Boshqa'] },
     flags: {
       autoPromise: true,
       attendance: false,

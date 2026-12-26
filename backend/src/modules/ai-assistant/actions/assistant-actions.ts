@@ -2,8 +2,6 @@ import type { AttendanceAbsenceKind } from '../../../common/settings/attendance-
 import { isLeadAssign, parseAbsence } from './staff-day-rules';
 import { EXPENSE_CATEGORY_LABEL_UZ } from '../../notifications/notification-actor';
 import { parseApproval } from './approval-rules';
-import type { OrderRequestDeclineReason } from '../../../entities/customer-order-request.entity';
-import { DECLINE_REASON_UZ } from '../health/lead-health-rules';
 import { parseLeadOutcome } from './lead-outcome-rules';
 import { isTypeChange } from './order-subject';
 import {
@@ -422,7 +420,9 @@ export type LeadOutcomeParams = {
   name: string;
   result: 'no_answer' | 'callback' | 'declined';
   callbackAt?: string;
-  declineReason?: OrderRequestDeclineReason;
+  declineReason?: string;
+  /** Sabab nomi: korxona o'zi qo'shgan bo'lsa ham kartada to'g'ri chiqsin. */
+  declineReasonName?: string;
   /** Nechanchi urinish; `closes` — shu bilan murojaat yopiladi. */
   attempt?: number;
   closes?: boolean;
@@ -1334,7 +1334,7 @@ export function describeProposalUz(a: AssistantActionProposal): string {
       return `${p.name} murojaati: gaplashildi, qayta qo‘ng‘iroq ${tashkentWhen(p.callbackAt!)}`;
     }
     return p.result === 'declined'
-      ? `${p.name} murojaatini yopish: voz kechdi, sababi: ${DECLINE_REASON_UZ[p.declineReason!]}${told}`
+      ? `${p.name} murojaatini yopish: voz kechdi, sababi: ${p.declineReasonName ?? 'boshqa'}${told}`
       : `${p.name} murojaati: javob bermadi, ${p.attempt}-urinish${p.closes ? '. Bu oxirgi urinish, murojaat yopiladi' : ''}${told}`;
   }
   if (a.type === 'open_complaint') {

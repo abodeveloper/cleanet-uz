@@ -1,6 +1,10 @@
 import { pieceWorksSql } from '../../common/utils/service-addons.util';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { requestChannelSql } from '../../entities/customer-order-request.entity';
+import {
+  companyDeclineReasons,
+  declineReasonName,
+} from '../../common/settings/lead-decline-reasons';
 import { lapsedForStage } from '../ai-assistant/health/customer-health-rules';
 import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
 import { windowDeadlineSql } from '../../common/utils/time-window.util';
@@ -4218,6 +4222,7 @@ export class ReportsService {
             AND po.status <> 'cancelled' AND po.created_at < r.created_at
             AND (r.order_id IS NULL OR po.id <> r.order_id))`;
     const q = (sql: string) => this.customerRepo.query(sql, params);
+    const reasonNames = await companyDeclineReasons(this.customerRepo, companyId);
     const [bySource, reasons, operators, split, overall] = await Promise.all([
       q(`SELECT ${requestChannelSql('r')} AS source,
                 COUNT(*) AS total,
@@ -4288,6 +4293,8 @@ export class ReportsService {
       })),
       declineReasons: (reasons as { reason: string; n: string }[]).map((r) => ({
         reason: r.reason,
+        // AI matni uchun; ekran nomni o'z tilida o'zi topadi.
+        name: declineReasonName(r.reason, reasonNames),
         count: n(r.n),
       })),
       operators: (operators as Record<string, unknown>[]).map((r) => ({
@@ -4631,6 +4638,7 @@ export class ReportsService {
     const q = (sql: string) => this.customerRepo.query(sql, params);
     const n = (v: unknown) => Number(v ?? 0) || 0;
     const min = (v: unknown) => (v == null ? null : Math.round(Number(v)));
+    const reasonNames = await companyDeclineReasons(this.customerRepo, companyId);
     const [kpi, team, weekly, reasons, attention, missed] = await Promise.all([
       this.leadOperatorKpi(companyId, userId, range),
       q(`SELECT COUNT(*) FILTER (WHERE r.first_contact_at IS NOT NULL) AS contacted,
@@ -4710,6 +4718,8 @@ export class ReportsService {
       })),
       declineReasons: (reasons as { reason: string; n: string }[]).map((r) => ({
         reason: r.reason,
+        // AI matni uchun; ekran nomni o'z tilida o'zi topadi.
+        name: declineReasonName(r.reason, reasonNames),
         count: n(r.n),
       })),
       attention: [

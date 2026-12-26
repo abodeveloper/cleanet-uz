@@ -13,7 +13,7 @@
  * foydalanuvchi «ishlatayotgan odam tushunmaydi» degan.
  *
  * Yakuniy natijani faqat ODAM yozadi; avtomatik — buyurtma ochilsa
- * (`convertForOrder`) va MIJOZ 3 kun jim qolsa (`LEAD_AUTO_CLOSE_DAYS`,
+ * (`convertForOrder`) va MIJOZ sozlamadagi kun jim qolsa (`LEAD_SILENT_DAYS`,
  * `lead-silence.ts`); biz javob bermagan murojaat o'zi yopilmaydi.
  */
 
@@ -24,9 +24,6 @@ export type LeadStage = (typeof LEAD_STAGES)[number];
 export const OPEN_LEAD_STAGES = LEAD_STAGES.filter(
   (s): s is Exclude<LeadStage, 'closed'> => s !== 'closed',
 );
-
-/** Mijoz shuncha kun jim qolsa yopiladi (biz qarzdor bo'lsak — yo'q). */
-export const LEAD_AUTO_CLOSE_DAYS = 3;
 
 export type LeadStageInput = {
   status: string;

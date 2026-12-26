@@ -181,6 +181,61 @@ describe('mas’ul va avtomatik yopish', () => {
     });
   });
 
+  describe('korxona sozlamasi: urinishlar va sabablar', () => {
+    const set = (sql: string, v: unknown) =>
+      ds.query(`UPDATE companies SET ${sql} = $2 WHERE id = $1`, [
+        COMPANY,
+        JSON.stringify(v),
+      ]);
+    afterEach(async () => {
+      await set('timing_rules', {});
+      await set('lead_decline_reasons', {});
+    });
+
+    it('«necha marta qo‘ng‘iroq» — shuncha urinishda yopiladi', async () => {
+      await set('timing_rules', { lead_call_attempts: 2 });
+      const r = await make({ customerPhone: '+998901112250' });
+      const miss = () =>
+        service.outcome(r.id, { result: 'no_answer' }, authOf(op1));
+      expect(await miss()).toMatchObject({ status: 'pending', attempts: 1 });
+      const view = await service.findOne(r.id);
+      expect(view.maxAttempts).toBe(2);
+      expect(await miss()).toMatchObject({
+        status: 'unreachable',
+        attempts: 2,
+      });
+    });
+
+    it('son kamaytirilsa «4/2-urinish» chiqmaydi, keyingisi yopadi', async () => {
+      await set('timing_rules', { lead_call_attempts: 2 });
+      const r = await make({ customerPhone: '+998901112251', attempts: 3 });
+      expect((await service.findOne(r.id)).maxAttempts).toBe(4);
+      expect(
+        await service.outcome(r.id, { result: 'no_answer' }, authOf(op1)),
+      ).toMatchObject({ status: 'unreachable' });
+    });
+
+    it('o‘z sababi yoziladi, o‘chirilgani va begona kod — yo‘q', async () => {
+      await set('lead_decline_reasons', {
+        hidden: ['schedule'],
+        own: [{ code: 'own_0000000a', name: 'Hidi yoqmadi' }],
+      });
+      const r = await make({ customerPhone: '+998901112252' });
+      const say = (declineReason: string) =>
+        service.outcome(
+          r.id,
+          { result: 'declined', declineReason },
+          authOf(op1),
+        );
+      await expect(say('schedule')).rejects.toThrow(/o‘chirilgan/);
+      await expect(say('own_ffffffff')).rejects.toThrow(/o‘chirilgan/);
+      await expect(say('silent')).rejects.toThrow(/o‘chirilgan/);
+      expect(await say('own_0000000a')).toMatchObject({ status: 'declined' });
+      const row = await repo().findOneOrFail({ where: { id: r.id } });
+      expect(row.declineReason).toBe('own_0000000a');
+    });
+  });
+
   describe('3 kun jimlik: kim jim qolganiga qarab', () => {
     const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
     const backdate = (ids: string[], days = 5) =>
@@ -252,6 +307,29 @@ describe('mas’ul va avtomatik yopish', () => {
         ).toBeNull();
       expect(await statusOf(waiting.id)).toBe('pending');
       expect(await statusOf(request.id)).toBe('pending');
+    });
+
+    it('necha kun kutilishi — korxonaning sozlamasi', async () => {
+      const wait = (v: unknown) =>
+        ds.query(`UPDATE companies SET timing_rules = $2 WHERE id = $1`, [
+          COMPANY,
+          JSON.stringify(v == null ? {} : { lead_silent_days: v }),
+        ]);
+      const r = await chat();
+      await say(r.id, 'in', 5);
+      await say(r.id, 'out', 4.9);
+      await backdate([r.id]);
+      try {
+        await wait(7);
+        expect(await service.autoCloseStale()).toBe(0);
+        // Buzuq qiymat butun yopishni to'xtatmaydi — standart 3 kun.
+        await wait('besh');
+        expect(await service.autoCloseStale()).toBe(1);
+        const row = await repo().findOneOrFail({ where: { id: r.id } });
+        expect(row.rejectReason).toBe('3 kun jim, avtomatik yopildi');
+      } finally {
+        await wait(null);
+      }
     });
 
     it('bugun yozishgan mijozning eski murojaati yopilmaydi', async () => {

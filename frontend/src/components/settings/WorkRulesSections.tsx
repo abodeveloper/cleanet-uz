@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
+  MessagesSquare,
   Route,
   ShieldCheck,
   Timer,
@@ -14,7 +15,7 @@ import { VehicleRulesDialog } from "@/components/vehicles/VehicleRulesDialog";
 import { useTranslation } from "@/i18n";
 
 /**
- * «Ish qoidalari» — 20 dan ortiq karta MAVZU bo'yicha to'rt bo'limda
+ * «Ish qoidalari» — 20 dan ortiq karta MAVZU bo'yicha besh bo'limda
  * (joylar 2026-12-21 da «Tsex sozlamalari → Joylar»ga ko'chdi).
  * Ilgari ular qo'shilgan vaqti bo'yicha bitta uzun ro'yxat edi: huquq
  * kartalari orasida QR yorliq, muddatlar orasida joylar turardi.
@@ -27,6 +28,7 @@ import { useTranslation } from "@/i18n";
 const WORK_RULES_SECTIONS = [
   { id: "who", icon: UsersRound },
   { id: "orders", icon: Timer },
+  { id: "leads", icon: MessagesSquare },
   { id: "control", icon: ShieldCheck },
   { id: "logistics", icon: Truck },
 ] as const satisfies ReadonlyArray<{ id: string; icon: LucideIcon }>;

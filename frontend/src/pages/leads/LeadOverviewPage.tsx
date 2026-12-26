@@ -1,4 +1,5 @@
 import { ChevronRight, MessageSquareText } from 'lucide-react';
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { Link } from 'react-router-dom';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
 import { AssignManyMenu } from '@/components/order-requests/AssignRequestMenu';
@@ -127,11 +128,12 @@ function overviewVerdict(
 /** Bugungi natija — hisobotning «Bugun» davridagi sonlarning o'zi, kechagi shu payt bilan. */
 function TodayStrip({ data }: { data: LeadResultsReport }) {
   const { t } = useTranslation();
+  const { name: reasonName } = useDeclineReasons();
   const { summary: s, previous: p } = data;
   const count = (n: number) => t('myLeads.count', { count: formatNumber(n) });
   const time = (m: number | null) => (m == null ? '—' : formatDurationMinutes(Math.round(m), t));
   const yesterday = (value: string) => t(`${K}.today.yesterday`, { value });
-  const reasons = data.declineReasons.slice(0, 2).map((r) => t(`orderRequests.declineReasons.${r.reason}`));
+  const reasons = data.declineReasons.slice(0, 2).map((r) => reasonName(r.reason));
   const facts = [
     { key: 'requests', value: count(s.requests), sub: yesterday(count(p.requests)) },
     { key: 'converted', value: count(s.converted), sub: yesterday(count(p.converted)) },

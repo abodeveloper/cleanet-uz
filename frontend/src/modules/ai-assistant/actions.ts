@@ -184,6 +184,8 @@ export type AssistantActionProposal =
         result: 'no_answer' | 'callback' | 'declined';
         callbackAt?: string;
         declineReason?: string;
+        /** Korxona o'zi qo'shgan sabab nomi — tarjimasi yo'q. */
+        declineReasonName?: string;
         attempt?: number;
         closes?: boolean;
         tells?: boolean;
@@ -705,7 +707,11 @@ export function actionCardText(
         t('assistant.actions.reschedule.customer', { name: p.name }),
         p.callbackAt ? t(`${k}.when`, { when: formatDateTime(p.callbackAt) }) : null,
         p.declineReason
-          ? t(`${k}.reason`, { reason: t(`orderRequests.declineReasons.${p.declineReason}`) })
+          ? t(`${k}.reason`, {
+              reason:
+                (p.declineReason.startsWith('own_') && p.declineReasonName) ||
+                t(`orderRequests.declineReasons.${p.declineReason}`),
+            })
           : null,
         p.attempt ? t(`${k}.attempt`, { n: p.attempt }) : null,
         p.closes ? t(`${k}.closes`) : null,

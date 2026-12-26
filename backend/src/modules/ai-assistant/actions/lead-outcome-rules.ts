@@ -66,6 +66,23 @@ export function parseLeadOutcome(
   return has(NO_ANSWER) ? { result: 'no_answer' } : null;
 }
 
+/**
+ * Aytilgan sabab korxona ro'yxatidan. Avval korxonaning O'Z sababi («kimyoviy
+ * vositadan qo'rqdi») — nomi gapda bo'lsa; keyin tayyor sabab. O'chirilgan
+ * sabab tanlanmaydi: ekranda ham yo'q, saqlashda rad etiladi.
+ */
+export function pickDeclineReason(
+  message: string,
+  said: OrderRequestDeclineReason | null,
+  active: { code: string; name: string }[],
+): { code: string; name: string } | null {
+  const text = foldText(message);
+  const own = active
+    .filter((a) => a.code.startsWith('own_') && text.includes(foldText(a.name)))
+    .sort((a, b) => b.name.length - a.name.length)[0];
+  return own ?? active.find((a) => a.code === said) ?? null;
+}
+
 export type OpenLead = {
   id: string;
   name: string | null;

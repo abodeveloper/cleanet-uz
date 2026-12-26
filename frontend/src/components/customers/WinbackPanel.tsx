@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { Link, useNavigate } from 'react-router-dom';
 import { PhoneCall, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -65,6 +66,7 @@ function matches(item: WinbackItem, f: StateFilter) {
  */
 export function WinbackPanel() {
   const { t } = useTranslation();
+  const { name: reasonName } = useDeclineReasons();
   const { formatDate } = useFormatDate();
   const navigate = useNavigate();
   const role = useAuthStore((s) => s.user?.role);
@@ -349,7 +351,7 @@ export function WinbackPanel() {
                           ) : null}
                           {i.state === 'declined' && i.request?.declineReason ? (
                             <span className="block text-xs text-muted-foreground">
-                              {t(`orderRequests.declineReasons.${i.request.declineReason}`)}
+                              {reasonName(i.request.declineReason)}
                             </span>
                           ) : null}
                         </span>

@@ -92,6 +92,11 @@ export const companySettingsSchema = z
     navigationApp: z.enum(['yandex', 'google']).optional(),
     /** Murojaatlarni operatorlarga tizim taqsimlaydi. */
     leadAutoAssign: z.boolean().optional(),
+    /** Voz kechish sabablari; `code` bo'sh — hali saqlanmagan yangi sabab. */
+    leadDeclineReasons: z.object({
+      hidden: z.array(z.string()),
+      own: z.array(z.object({ code: z.string(), name: z.string(), hidden: z.boolean() })),
+    }),
     /** Yorliq va chek tili (korxona bo'yicha bitta). */
     printLocale: z.enum(['uz-Latn', 'uz-New', 'uz-Cyrl', 'ru', 'en']).optional(),
     /** Xizmat hududi: radius (bo'sh — belgilanmagan) va hududdan tashqari rejim. */
@@ -256,6 +261,8 @@ export const companySettingsSchema = z
       quality_call_delay_hours: numberInRange(1, 72),
       loss_investigation_days: numberInRange(0, 60),
       lead_response_minutes: numberInRange(0, 240),
+      lead_call_attempts: numberInRange(1, 10),
+      lead_silent_days: numberInRange(2, 30),
       logistics_in_van_minutes: numberInRange(15, 720),
       logistics_en_route_minutes: numberInRange(15, 720),
       logistics_handover_minutes: numberInRange(5, 480),

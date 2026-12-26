@@ -151,14 +151,14 @@ Yopilgan. The name is NOT tied to a channel («Qo'ng'iroqqa tayyor» removed). T
 category was REMOVED (column and migration `1793500000000`): it changed no action — do not
 bring it back. Owner: a reply, call or outcome takes an unowned lead
 (first wins). A final outcome comes ONLY from a human; automatic is only "order opened"
-and the CUSTOMER silent for 3 days (`autoCloseStale`, see «Who went silent» in
+and the CUSTOMER silent for the set number of days (`autoCloseStale`, see «Who went silent» in
 [request-lifecycle.md](request-lifecycle.md)). If a number the AI found matches another
 customer, `customer_match_check` → «Shu odammi?».
 
 - **Assign** — `POST /order-requests/:id/assign` (`AssignRequestMenu`): an operator gives their
   own or unowned lead, owner/manager any; the receiver is an active operator/manager/owner and
   gets `order_request_assigned`.
-- **Auto-assign** — `companies.lead_auto_assign` (default off; «Ish qoidalari → Kim nima qiladi →
+- **Auto-assign** — `companies.lead_auto_assign` (default off; «Ish qoidalari → Murojaatlar →
   Murojaatlarni kim oladi»), `autoAssignTick` every minute: a waiting / due, unowned lead the AI
   is not talking, to the operator who was in the system in the last 20 minutes (`last_seen_at`)
   with the fewest open leads; atomic (`owner_id IS NULL`), message `order_request_assigned`. If
@@ -245,8 +245,8 @@ Instagram-specific pause/resume mechanics: [meta-instagram.md](meta-instagram.md
   `customer_phone` — the lead would be closed by the card owner's order (matching is by number).
 - Every staff reply shows its author (`sentBy`, `ChatAuthorLine`); a reply typed in the Instagram app has no author and
   says so. The customer sees «Dilnoza Yusupova, operator:» on top (`replySignature`, both channels, in the customer's
-  language; owner and manager — name only). Switch: `customerBotSettings.staffName`, on by default, «Mijoz boti →
-  Buyurtma va vaqt». The database keeps the text WITHOUT the signature (AI memory and learning read it).
+  language; owner and manager — name only). Switch: `customerBotSettings.staffName`, on by default, «Ish qoidalari →
+  Murojaatlar». The database keeps the text WITHOUT the signature (AI memory and learning read it).
 - Taking a lead from «Mas'ulsiz» (first reply or call) moves the operator to «Meniki» with the lead still open; a link with `?id=` opens «Hammasi».
 
 ## One person, one lead: when leads join by themselves (2026-12-25, owner's phase 2)

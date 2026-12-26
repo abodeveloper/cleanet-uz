@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from "react";
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -271,6 +272,7 @@ export function CustomerResultsPage() {
 
 function SummarySection({ data }: { data: LeadResultsReport }) {
   const { t } = useTranslation();
+  const { name: reasonName } = useDeclineReasons();
   const s = data.summary;
   const p = data.previous;
   const rate = pct(s.converted, s.requests);
@@ -299,7 +301,7 @@ function SummarySection({ data }: { data: LeadResultsReport }) {
                 : t(`${K}.summary.same`),
           top
             ? t(`${K}.summary.topReason`, {
-                reason: t(`orderRequests.declineReasons.${top.reason}`),
+                reason: reasonName(top.reason),
                 count: top.count,
               })
             : null,
@@ -592,6 +594,7 @@ function ChannelsSection({ data }: { data: LeadResultsReport }) {
 
 function ReasonsSection({ data }: { data: LeadResultsReport }) {
   const { t } = useTranslation();
+  const { name: reasonName } = useDeclineReasons();
   const reasons = data.declineReasons;
   const total = reasons.reduce((a, r) => a + r.count, 0);
   const max = reasons[0]?.count ?? 0;
@@ -604,7 +607,7 @@ function ReasonsSection({ data }: { data: LeadResultsReport }) {
             {reasons.slice(0, 3).map((r) => (
               <MiniRow
                 key={r.reason}
-                label={t(`orderRequests.declineReasons.${r.reason}`)}
+                label={reasonName(r.reason)}
                 share={max ? (r.count / max) * 100 : 0}
                 barClass="bg-amber-500"
                 value={r.count}
@@ -616,12 +619,12 @@ function ReasonsSection({ data }: { data: LeadResultsReport }) {
       verdict={
         total && reasons.length === 1
           ? t(`${K}.reasons.verdictAll`, {
-              reason: t(`orderRequests.declineReasons.${reasons[0].reason}`),
+              reason: reasonName(reasons[0].reason),
               total,
             })
           : total
             ? t(`${K}.reasons.verdict`, {
-                reason: t(`orderRequests.declineReasons.${reasons[0].reason}`),
+                reason: reasonName(reasons[0].reason),
                 count: reasons[0].count,
                 total,
               })
@@ -630,13 +633,13 @@ function ReasonsSection({ data }: { data: LeadResultsReport }) {
     >
       {total ? (
         <div className="space-y-2.5">
-          {reasons.slice(0, 6).map((r) => (
+          {reasons.slice(0, 10).map((r) => (
             <div
               key={r.reason}
               className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2rem] items-center gap-3 text-sm"
             >
-              <span className="truncate">
-                {t(`orderRequests.declineReasons.${r.reason}`)}
+              <span className="break-words leading-tight">
+                {reasonName(r.reason)}
               </span>
               <Bar
                 value={max ? (r.count / max) * 100 : 0}

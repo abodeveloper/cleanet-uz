@@ -1,3 +1,7 @@
+import {
+  activeDeclineReasons,
+  readLeadDeclineReasons,
+} from '../../../common/settings/lead-decline-reasons';
 import { nearStaffText } from './near-staff';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -213,6 +217,12 @@ export class AssistantExploreToolsService {
         workDays: calendar?.workDays ?? null,
         holidays: calendar?.holidays ?? [],
         dispatch,
+        leads: {
+          autoAssign: company.leadAutoAssign,
+          declineReasons: activeDeclineReasons(
+            readLeadDeclineReasons(company.leadDeclineReasons),
+          ).map((r) => r.name),
+        },
         flags: {
           autoPromise: company.autoPromiseEnabled,
           attendance: company.attendanceEnabled,

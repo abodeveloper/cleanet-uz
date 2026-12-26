@@ -19,9 +19,7 @@ import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { LEAD_STAGES, type LeadStage } from '../lead-pipeline';
 import { FOLLOW_UP_DEFER_REASONS } from '../../../common/enums';
 import {
-  ORDER_REQUEST_DECLINE_REASONS,
   ORDER_REQUEST_SOURCES,
-  type OrderRequestDeclineReason,
   type OrderRequestSource,
 } from '../../../entities/customer-order-request.entity';
 
@@ -86,10 +84,12 @@ export class OrderRequestOutcomeDto {
   @IsIn([...FOLLOW_UP_DEFER_REASONS])
   deferReason?: string;
 
-  @ApiPropertyOptional({ enum: ORDER_REQUEST_DECLINE_REASONS })
+  /** Tayyor yoki korxonaning o'z sababi — ro'yxati serverda tekshiriladi. */
+  @ApiPropertyOptional({ example: 'price' })
   @IsOptional()
-  @IsIn([...ORDER_REQUEST_DECLINE_REASONS])
-  declineReason?: OrderRequestDeclineReason;
+  @IsString()
+  @MaxLength(32)
+  declineReason?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

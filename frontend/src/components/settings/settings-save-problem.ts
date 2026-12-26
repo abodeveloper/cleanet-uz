@@ -28,6 +28,7 @@ const TAB_FIELDS: Record<string, readonly FieldName[]> = {
     'addonPricing',
     'workCalendar',
   ],
+  'rules-leads': ['leadAutoAssign', 'leadDeclineReasons'],
   'rules-control': ['itemLabelBadLimit', 'itemLabelBadWindowMinutes'],
   'rules-logistics': ['serviceArea', 'navigationApp', 'dispatchRules'],
   retention: ['auditRetentionDays', 'orderHistoryRetentionDays', 'attendancePhotoRetentionDays'],
@@ -42,9 +43,19 @@ const BOT_FIELDS: Partial<Record<FieldName, CustomerBotSectionId>> = {
 
 const BOT_SECTION_FIELDS: Record<Exclude<CustomerBotSectionId, 'connect' | 'kabinet'>, readonly BotField[]> = {
   bot: ['welcomeUz', 'welcomeRu', 'welcomePhoto', 'descriptionRu'],
-  orders: ['ordering', 'rating', 'hoursEnabled', 'days', 'open', 'close'],
-  ai: ['aiEnabled', 'aiNudge', 'aiFaq'],
+  orders: ['ordering', 'rating'],
+  ai: ['aiEnabled', 'aiFaq'],
 };
+
+/** Bot sozlamasida saqlanadi, lekin «Ish qoidalari → Murojaatlar» da turadi. */
+const LEAD_BOT_FIELDS: readonly BotField[] = [
+  'staffName',
+  'hoursEnabled',
+  'days',
+  'open',
+  'close',
+  'aiNudge',
+];
 
 function firstMessage(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null;
@@ -66,10 +77,14 @@ export function settingsErrorPlace(
   const message = firstMessage(errors[field]);
   if (field === 'customerBot') {
     const sub = Object.keys(errors.customerBot ?? {})[0] as BotField;
+    if (LEAD_BOT_FIELDS.includes(sub)) return { tab: 'rules-leads', message };
     const section = (['bot', 'orders', 'ai'] as const).find((s) =>
       BOT_SECTION_FIELDS[s].includes(sub),
     );
     return { tab: 'customer-bot', section: section ?? 'kabinet', message };
+  }
+  if (field === 'timingRules' && Object.keys(errors.timingRules ?? {})[0]?.startsWith('lead_')) {
+    return { tab: 'rules-leads', message };
   }
   const botSection = BOT_FIELDS[field];
   if (botSection) return { tab: 'customer-bot', section: botSection, message };

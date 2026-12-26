@@ -4,7 +4,11 @@ import {
 } from '../../../common/utils/business-time.util';
 import { isActionRequest } from './assistant-actions';
 import { resolveCallAt } from './action-when';
-import { matchLeads, parseLeadOutcome } from './lead-outcome-rules';
+import {
+  matchLeads,
+  parseLeadOutcome,
+  pickDeclineReason,
+} from './lead-outcome-rules';
 
 const NOW = new Date('2026-12-24T07:00:00Z'); // Toshkent 12:00
 const parse = (q: string) => parseLeadOutcome(q, NOW);
@@ -83,5 +87,30 @@ describe('murojaatni topish', () => {
     expect(ids('Kamola Oripovaga ertaga qayta qo‘ng‘iroq qil dedi')).toEqual([]);
     expect(ids('Ali Sherzod javob bermadi')).toEqual([]);
     expect(ids('90 555 55 55 javob bermadi')).toEqual([]);
+  });
+});
+
+describe('voz kechish sababi — korxona ro‘yxatidan', () => {
+  const active = [
+    { code: 'price', name: 'Narx qimmat' },
+    { code: 'own_0000000a', name: 'Kimyoviy vositadan qo‘rqdi' },
+    { code: 'other', name: 'Boshqa' },
+  ];
+  it('o‘z sababi nomi aytilsa — o‘sha', () => {
+    expect(
+      pickDeclineReason(
+        "Kamola voz kechdi, kimyoviy vositadan qo'rqdi",
+        null,
+        active,
+      )?.code,
+    ).toBe('own_0000000a');
+  });
+  it('tayyor sabab; o‘chirilgani tanlanmaydi', () => {
+    expect(pickDeclineReason('qimmat ekan', 'price', active)?.code).toBe(
+      'price',
+    );
+    expect(
+      pickDeclineReason('vaqti to‘g‘ri kelmadi', 'schedule', active),
+    ).toBeNull();
   });
 });

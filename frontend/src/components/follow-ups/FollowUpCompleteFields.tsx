@@ -1,4 +1,5 @@
 import { CalendarClock, PhoneMissed, PhoneOff, ShoppingBag } from 'lucide-react';
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { DateTimeField } from '@/components/ui/date-field';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -35,7 +36,8 @@ export function FollowUpCompleteFields({
   allowOrder = true,
 }: Props) {
   const { t } = useTranslation();
-  const { followUpDeferReasonOptions, operatorDeclineReasonOptions } = useLabels();
+  const { followUpDeferReasonOptions } = useLabels();
+  const declineReasons = useDeclineReasons();
 
   const resultOptions = (
     allowOrder
@@ -145,19 +147,13 @@ export function FollowUpCompleteFields({
                 <SelectValue placeholder={t('common.actions.select')} />
               </SelectTrigger>
               <SelectContent>
-                {operatorDeclineReasonOptions.map((option) => (
+                {declineReasons.options.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {value.declinedReasonCategory &&
-            value.declinedReasonCategory !== 'other' ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t(`operatorDeclineReasonHints.${value.declinedReasonCategory}`)}
-              </p>
-            ) : null}
           </div>
           {value.declinedReasonCategory === 'other' ? (
             <div>

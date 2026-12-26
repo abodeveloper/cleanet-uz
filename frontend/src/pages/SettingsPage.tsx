@@ -3,6 +3,8 @@ import { DEFAULT_ADDON_PRICING } from '@/modules/services/utils/addon-pricing';
 import { PlanFeatureNotice } from "@/components/settings/PlanFeatureNotice";
 import { WorkCalendarCard } from "@/components/settings/WorkCalendarCard";
 import { SettingsNav } from "@/components/settings/SettingsNav";
+import { LeadRulesCards } from "@/components/settings/LeadRulesCards";
+import { readLeadReasonsForm } from "@/components/settings/lead-reasons-form";
 import {
   COMPANY_SETTINGS_GROUPS,
   PERSONAL_SETTINGS,
@@ -33,7 +35,6 @@ import {
   Coins,
   History,
   Navigation,
-  Inbox,
   Timer,
   ImagePlus,
   KeyRound,
@@ -237,8 +238,6 @@ const TIMING_GROUPS = [
       "debt_notice_days",
       "quality_call_delay_hours",
       "quality_call_hour",
-      // Mijozga javob muddati: oldin operatorga, o'tsa rahbarga xabar (0 — o'chiq).
-      "lead_response_minutes",
       // Yo'qotish tergovi muddati ham shu guruhda: qiymatning yagona
       // ta'siri — eslatma qachon ketishi.
       "loss_investigation_days",
@@ -283,7 +282,6 @@ const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
   quality_call_hour: { min: 0, max: 23 },
   quality_call_delay_hours: { min: 1, max: 72 },
   loss_investigation_days: { min: 0, max: 60 },
-  lead_response_minutes: { min: 0, max: 240 },
   logistics_in_van_minutes: { min: 15, max: 720 },
   logistics_en_route_minutes: { min: 15, max: 720 },
   logistics_handover_minutes: { min: 5, max: 480 },
@@ -302,11 +300,23 @@ const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({
   label: `${String(hour).padStart(2, "0")}:00`,
 }));
 
-const TIMING_FIELDS = TIMING_GROUPS.flatMap(
-  (group) => group.fields,
-) as unknown as readonly (typeof TIMING_GROUPS)[number]["fields"][number][];
+/** «Murojaatlar» sahifasida turadigan sonlar (`LeadRulesCards`), saqlashi bir xil. */
+const LEAD_TIMING_FIELDS = [
+  "lead_response_minutes",
+  "lead_call_attempts",
+  "lead_silent_days",
+] as const;
 
-const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
+type TimingField =
+  | (typeof TIMING_GROUPS)[number]["fields"][number]
+  | (typeof LEAD_TIMING_FIELDS)[number];
+
+const TIMING_FIELDS: readonly TimingField[] = [
+  ...TIMING_GROUPS.flatMap((group): readonly TimingField[] => group.fields),
+  ...LEAD_TIMING_FIELDS,
+];
+
+const TIMING_DEFAULTS: Record<TimingField, number> = {
   reminder_first_minutes: 60,
   reminder_last_minutes: 15,
   day_reminder_hour: 9,
@@ -317,6 +327,8 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   quality_call_delay_hours: 18,
   loss_investigation_days: 3,
   lead_response_minutes: 15,
+  lead_call_attempts: 3,
+  lead_silent_days: 3,
   logistics_in_van_minutes: 120,
   logistics_en_route_minutes: 120,
   logistics_handover_minutes: 30,
@@ -332,7 +344,7 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
 
 function readTimingRules(
   stored?: Record<string, number>,
-): Record<(typeof TIMING_FIELDS)[number], string> {
+): Record<TimingField, string> {
   return TIMING_FIELDS.reduce(
     (acc, code) => {
       // Sozlama yo'q, null yoki buzuq bo'lsa — katalogdagi default. Aks holda
@@ -341,7 +353,7 @@ function readTimingRules(
       acc[code] = String(Number.isFinite(raw) ? raw : TIMING_DEFAULTS[code]);
       return acc;
     },
-    {} as Record<(typeof TIMING_FIELDS)[number], string>,
+    {} as Record<TimingField, string>,
   );
 }
 
@@ -522,6 +534,7 @@ export function SettingsPage() {
       workCalendarTouched: false,
       navigationApp: "yandex",
       leadAutoAssign: false,
+      leadDeclineReasons: readLeadReasonsForm(),
       printLocale: "uz-Latn",
       serviceArea: EMPTY_SERVICE_AREA_FORM,
       waiverMaxAmount: "",
@@ -596,6 +609,7 @@ export function SettingsPage() {
           : undefined,
         navigationApp: resolveNavigationApp(companyInfo.navigationApp),
         leadAutoAssign: companyInfo.leadAutoAssign === true,
+        leadDeclineReasons: readLeadReasonsForm(companyInfo.leadDeclineReasons),
         printLocale: resolvePrintLocale(companyInfo.printLocale),
         serviceArea: readServiceAreaForm(companyInfo.serviceArea),
         workshopLocationTouched: false,
@@ -1352,34 +1366,6 @@ export function SettingsPage() {
                         />
                       </CardContent>
                     </Card>
-
-                    {/* Murojaatlarni kim oladi — operator o'zi yoki tizim. */}
-                    <Card>
-                      <SectionHeader
-                        icon={Inbox}
-                        title={t("settings.company.leadAssign.title")}
-                        description={t("settings.company.leadAssign.description")}
-                      />
-                      <CardContent>
-                        <Controller
-                          control={companyForm.control}
-                          name="leadAutoAssign"
-                          render={({ field }) => (
-                            <div role="radiogroup" className="space-y-2">
-                              {([false, true] as const).map((on) => (
-                                <ChoiceRow
-                                  key={String(on)}
-                                  checked={(field.value ?? false) === on}
-                                  title={t(`settings.company.leadAssign.${on ? "auto" : "claim"}`)}
-                                  hint={t(`settings.company.leadAssign.${on ? "autoHint" : "claimHint"}`)}
-                                  onSelect={() => field.onChange(on)}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        />
-                      </CardContent>
-                    </Card>
                   </WorkRulesSection>
                   )}
 
@@ -1587,6 +1573,12 @@ export function SettingsPage() {
                         />
                       </CardContent>
                     </Card>
+                  </WorkRulesSection>
+                  )}
+
+                  {rulesTab === "rules-leads" && (
+                  <WorkRulesSection id="leads">
+                    <LeadRulesCards form={companyForm} />
                   </WorkRulesSection>
                   )}
 

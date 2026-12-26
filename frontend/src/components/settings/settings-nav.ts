@@ -11,6 +11,7 @@ import {
   History,
   KeyRound,
   MapPin,
+  MessagesSquare,
   MonitorSmartphone,
   PhoneCall,
   ScanFace,
@@ -69,6 +70,7 @@ export const PERSONAL_SETTINGS_TABS = PERSONAL_SETTINGS.map((i) => i.value);
 export const WORK_RULES_TABS = [
   "rules-who",
   "rules-orders",
+  "rules-leads",
   "rules-control",
   "rules-logistics",
 ] as const;
@@ -102,10 +104,7 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
         value: "rules-who",
         labelKey: `${WR}.who.title`,
         icon: UsersRound,
-        keywordKeys: [
-          `${C}.managerPermissions.title`,
-          `${C}.leadAssign.title`,
-        ],
+        keywordKeys: [`${C}.managerPermissions.title`],
       },
       {
         value: "rules-orders",
@@ -117,6 +116,21 @@ export const COMPANY_SETTINGS_GROUPS: readonly SettingsNavGroup[] = [
           `${C}.addonPricing.title`,
           `${C}.qualityCall.title`,
           `${C}.waiver.title`,
+        ],
+      },
+      {
+        value: "rules-leads",
+        labelKey: `${WR}.leads.title`,
+        icon: MessagesSquare,
+        keywordKeys: [
+          `${C}.leadAssign.title`,
+          `${C}.leadRules.reply.title`,
+          `${C}.leadRules.reply.deadline`,
+          `${C}.leadRules.reply.hours`,
+          `${C}.leadRules.reply.staffName`,
+          `${C}.leadRules.close.title`,
+          `${C}.leadRules.close.nudge`,
+          `${C}.leadRules.reasons.title`,
         ],
       },
       {

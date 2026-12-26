@@ -1,4 +1,3 @@
-import type { OrderRequestDeclineReason } from '../../../entities/customer-order-request.entity';
 import { num, type HealthFinding } from './business-health-rules';
 
 /**
@@ -17,18 +16,6 @@ export const MISSED_CALLBACK_WINDOW_DAYS = 7;
 export const LEAD_MIN_CLOSED = 15;
 /** Javob tezligi hukmi uchun kamida shuncha murojaat. */
 export const LEAD_MIN_RESPONSES = 8;
-
-/** Sabab nomi — ekrandagi bilan bir xil (`orderRequests.declineReasons`). */
-export const DECLINE_REASON_UZ: Record<OrderRequestDeclineReason, string> = {
-  price: 'Narx qimmat',
-  schedule: 'Vaqt to‘g‘ri kelmadi',
-  not_needed: 'Kerak emas',
-  went_elsewhere: 'Boshqa joyga berdi',
-  out_of_area: 'Hududdan tashqarida',
-  other: 'Boshqa',
-  mistake: 'Xato yubordi',
-  silent: 'Mijoz jim qoldi',
-};
 
 /** «12 daqiqa», «1 soat 20 daqiqa», «2 kun» — sutkadan oshsa kun bilan. */
 export function minutesText(min: number): string {
@@ -155,7 +142,9 @@ export function judgeMissedCallbacks(
 }
 
 export type LossReasonMetrics = {
-  reason: OrderRequestDeclineReason;
+  reason: string;
+  /** Ekrandagi nomi — korxona o'zi qo'shgan sabab ham bo'lishi mumkin. */
+  label: string;
   count: number;
   prevCount: number;
   /** Shu davrda sababi yozilgan jami yo'qotish. */
@@ -167,7 +156,7 @@ export function judgeLossReason(
   m: LossReasonMetrics | null,
 ): HealthFinding | null {
   if (!m || m.count < 5 || m.count < m.prevCount * 2) return null;
-  const label = DECLINE_REASON_UZ[m.reason] ?? m.reason;
+  const { label } = m;
   return {
     id: 'loss_reason',
     area: 'customers',

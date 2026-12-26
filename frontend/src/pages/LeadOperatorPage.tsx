@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { Link, useParams } from 'react-router-dom';
 import {
   BarChart3,
@@ -69,6 +70,7 @@ export function LeadOperatorPage() {
 
 function OperatorBody({ data }: { data: LeadOperatorReport }) {
   const { t } = useTranslation();
+  const { name: reasonName } = useDeclineReasons();
   const { formatDateTime } = useFormatDate();
   const k = data.kpi;
   const tm = data.team;
@@ -164,7 +166,7 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
           verdict={
             data.declineReasons.length
               ? t(`${K}.reasonsVerdict`, {
-                  reason: t(`orderRequests.declineReasons.${data.declineReasons[0].reason}`),
+                  reason: reasonName(data.declineReasons[0].reason),
                   count: data.declineReasons[0].count,
                 })
               : t(`${K}.reasonsNone`)
@@ -175,7 +177,7 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
               const max = data.declineReasons[0].count || 1;
               return (
                 <div key={r.reason} className="grid grid-cols-[10rem_1fr_2rem] items-center gap-3 text-sm">
-                  <span className="break-words leading-tight">{t(`orderRequests.declineReasons.${r.reason}`)}</span>
+                  <span className="break-words leading-tight">{reasonName(r.reason)}</span>
                   <Bar value={(r.count / max) * 100} className="bg-amber-500" />
                   <span className="text-right tabular-nums">{r.count}</span>
                 </div>
@@ -225,7 +227,7 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
                     </TableCell>
                     <TableCell>
                       {a.status === 'declined' && a.declineReason
-                        ? t(`orderRequests.declineReasons.${a.declineReason}`)
+                        ? reasonName(a.declineReason)
                         : t(`${K}.status.${a.status}`)}
                     </TableCell>
                   </TableRow>
