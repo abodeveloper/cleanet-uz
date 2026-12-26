@@ -2213,6 +2213,7 @@ export const uzCyrl: TranslationSchema = {
       out_of_area: 'Ҳудуддан ташқарида',
       other: 'Бошқа',
       mistake: 'Хато юборди',
+      silent: 'Мижоз жим қолди',
     },
     closed: {
       converted: 'Буюртма очилди',
@@ -15848,6 +15849,8 @@ export const uzCyrl: TranslationSchema = {
           title: 'AI сотувчи',
           description: 'Мижоз ботга савол ёзса, AI корхонангиз маълумоти билан жавоб беради.',
           enabled: 'AI жавоб беради',
+          nudgeTitle: 'Жим қолган мижозга эслатма',
+          nudgeText: 'Нарх ёки буюртма сўраб жим қолган мижозга AI эртаси куни кундузи битта хабар ёзади (бот ва Instagram). Яна жим қолса, мурожаат 3 кундан кейин ёпилади.',
           aiOff: 'Корхонангизда AI ўчирилган — ёқсангиз ҳам бот AI\'сиз жавоб беради.',
           openConversations: 'AI суҳбатларни кўриш',
           openServices: 'Хизматлар',
@@ -17962,6 +17965,11 @@ export const uzCyrl: TranslationSchema = {
         who: 'Қайта қўнғироқни белгилаган оператор',
         when: '«Мурожаатлар» да белгиланган вақт келганда',
       },
+      order_request_owed: {
+        text: 'Мижоз бир кундан бери жавобингизни кутяпти',
+        who: 'Мурожаат масъули (бўлмаса — операторлар, улар йўқ бўлса раҳбар ва менежер)',
+        when: 'Мижоз ёзган ёки қўнғироқ кутган, лекин 1 кун (кейин яна 3 кун) ичида ҳеч ким жавоб бермаганда',
+      },
       order_request_slow: {
         text: 'Мурожаатга белгиланган вақтдан кўп жавоб берилмади',
         who: 'Раҳбар ва менежер',
@@ -18738,6 +18746,7 @@ export const uzCyrl: TranslationSchema = {
     reminder_batch: { title: '{{batchTitle}}', body: 'Сони: {{count}} та' },
     quality_call_reminders: { title: '{{count}} та мижозга сифат қўнғироғи вақти келди', body: 'Мижозлар сони: {{count}} та' },
     followup_reminders: { title: '{{count}} та мижозга қайта алоқа вақти келди', body: 'Мижозлар сони: {{count}} та' },
+    order_request_owed: { title: '{{count}} та мижоз жавобингизни кутяпти', body: 'Кимлар: {{names}} · Энг кўп кутгани: {{days}} кун · Мурожаатларда жавоб беринг' },
     order_request_slow: { title: '{{count}} та мурожаатга {{minutes}} дақиқадан бери жавоб берилмади', body: 'Кимлар: {{names}} · Мурожаатларда кўринг' },
     missed_call_request: { title: 'Жавобсиз қўнғироқ — қайта қўнғироқ қилинг', body: 'Мижоз: {{customer}} · Тел: {{phone}}' },
     missed_call_request_again: { title: 'Мижоз яна қўнғироқ қилди — {{count}}-марта, жавоб берилмади', body: 'Мижоз: {{customer}} · Тел: {{phone}} · Қайта қўнғироқ қилинг' },

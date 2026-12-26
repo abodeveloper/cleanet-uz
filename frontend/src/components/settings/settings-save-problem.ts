@@ -43,7 +43,7 @@ const BOT_FIELDS: Partial<Record<FieldName, CustomerBotSectionId>> = {
 const BOT_SECTION_FIELDS: Record<Exclude<CustomerBotSectionId, 'connect' | 'kabinet'>, readonly BotField[]> = {
   bot: ['welcomeUz', 'welcomeRu', 'welcomePhoto', 'descriptionRu'],
   orders: ['ordering', 'rating', 'hoursEnabled', 'days', 'open', 'close'],
-  ai: ['aiEnabled', 'aiFaq'],
+  ai: ['aiEnabled', 'aiNudge', 'aiFaq'],
 };
 
 function firstMessage(error: unknown): string | null {

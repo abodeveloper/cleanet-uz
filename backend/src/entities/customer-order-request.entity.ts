@@ -26,7 +26,7 @@ export const ORDER_REQUEST_STATUSES = [
   'declined',
   /** Soxta yoki xato so'rov — Telegram akkaunt `blocked_until` gacha to'silgan. */
   'fake',
-  /** 3 urinishda ham javob bermadi — avtomatik yopildi. */
+  /** 3 urinishda ham javob bermadi yoki yozishmada jim qoldi — avtomatik yopildi. */
   'unreachable',
   /** Mijozning o'zi botda bekor qildi. */
   'cancelled',
@@ -132,7 +132,9 @@ export type CustomerCancelReason = (typeof CUSTOMER_CANCEL_REASONS)[number];
 
 export type OrderRequestDeclineReason =
   | (typeof ORDER_REQUEST_DECLINE_REASONS)[number]
-  | 'mistake';
+  | 'mistake'
+  /** Yozishmada jim qoldi — tizim yopdi (`SILENT_REASON`). */
+  | 'silent';
 
 /** Har qo'ng'iroq urinishi — tarix (kim, qachon, nima bo'ldi). */
 export type OrderRequestAttempt = {
@@ -358,6 +360,10 @@ export class CustomerOrderRequest extends BaseTenantEntity {
   /** AI yig'gan qisqa mazmun va u to'ldirgan maydonlar. */
   @Column({ name: 'ai_brief', type: 'jsonb', nullable: true })
   aiBrief: OrderRequestAiBrief | null;
+
+  /** Jim qolgan mijozga yuborilgan bitta eslatma payti (`LeadNudgeService`). */
+  @Column({ name: 'nudged_at', type: 'timestamptz', nullable: true })
+  nudgedAt: Date | null;
 
   @Column({ type: 'text', nullable: true })
   comment: string | null;

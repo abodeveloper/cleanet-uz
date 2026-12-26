@@ -199,6 +199,7 @@ export const companySettingsSchema = z
         descriptionRu: z.string().max(512),
         // Erkin matnga AI javobi — standartda o'chiq (pul bilan bog'liq).
         aiEnabled: z.boolean(),
+        aiNudge: z.boolean(),
         // Savol-javoblar — chegaralar backend bilan bir xil
         // (`CUSTOMER_BOT_FAQ_*`).
         aiFaq: z

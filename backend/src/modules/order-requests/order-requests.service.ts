@@ -1,4 +1,5 @@
 import { customerPerks } from '../bonus/customer-perks';
+import { businessHour } from '../../common/utils/business-time.util';
 import {
   joinKnownPeople,
   joinPersonLeads,
@@ -71,6 +72,12 @@ import {
   leadStageSql,
   type LeadStage,
 } from './lead-pipeline';
+import {
+  callbackOwedSql,
+  leadLastTouchSql,
+  leadOwedSql,
+  SILENT_REASON,
+} from './lead-silence';
 import { notificationEmoji } from '../notifications/notification-emoji';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -1783,9 +1790,10 @@ export class OrderRequestsService {
   }
 
   /**
-   * 3 kun hech kim harakat qilmagan ochiq lead — «Yo'qotildi: javob bermadi»
-   * (`unreachable`). Harakat: murojaat o'zgargan payt va Instagram xabarlari.
-   * Kelajakdagi qayta qo'ng'iroq vaqti bor lead yopilmaydi.
+   * MIJOZ 3 kun jim qolgan ochiq lead — jimgina yopiladi (`unreachable`, sababi
+   * `silent`). Harakat: murojaat o'zgargani va ikkala kanaldagi oxirgi xabar.
+   * Kelajakdagi qayta qo'ng'iroq vaqti bor yoki mijoz BIZDAN kutayotgan lead
+   * yopilmaydi — uni operatorga eslatamiz (`owedReminders`).
    */
   @Cron(CronExpression.EVERY_HOUR)
   async autoCloseStale(): Promise<number> {
@@ -1795,18 +1803,24 @@ export class OrderRequestsService {
         `UPDATE customer_order_requests r
           SET status = 'unreachable',
               reject_reason = $2,
+              -- «Jim qoldi» faqat YOZISHMADA: qo'ng'iroq ko'tarilmagan yoki
+              -- natijasi yozilmagan bo'lsa — «bog'lanib bo'lmadi».
+              decline_reason = CASE WHEN r.attempts = 0 AND (
+                  EXISTS (SELECT 1 FROM instagram_messages im WHERE im.request_id = r.id)
+                  OR EXISTS (SELECT 1 FROM telegram_chat_messages tm WHERE tm.request_id = r.id))
+                THEN $3 ELSE r.decline_reason END,
               calling_by_id = NULL, calling_at = NULL,
               updated_at = now()
         WHERE r.status = 'pending'
           AND (r.callback_at IS NULL OR r.callback_at < now())
-          AND GREATEST(r.updated_at, r.created_at,
-                COALESCE((SELECT MAX(m.sent_at) FROM instagram_messages m
-                           WHERE m.request_id = r.id), r.created_at))
-              < now() - ($1 || ' days')::interval
+          AND ${leadLastTouchSql('r')} < now() - ($1 || ' days')::interval
+          AND ${leadOwedSql('r')} IS NULL
+          AND NOT ${callbackOwedSql('r')}
         RETURNING r.id`,
         [
           String(LEAD_AUTO_CLOSE_DAYS),
-          `${LEAD_AUTO_CLOSE_DAYS} kun javobsiz — avtomatik yopildi`,
+          `${LEAD_AUTO_CLOSE_DAYS} kun jim, avtomatik yopildi`,
+          SILENT_REASON,
         ],
       );
     const rows = Array.isArray(res[0])
@@ -2759,6 +2773,124 @@ export class OrderRequestsService {
     } catch (err) {
       this.logger.warn(`Qayta qo'ng'iroq eslatmasi: ${String(err)}`);
     }
+  }
+
+  // ─── Mijoz bizdan kutib qoldi ────────────────────────────────────────
+
+  /**
+   * Bir kundan beri javob kutayotgan mijozlar — ish qiladigan odamga BITTA
+   * xabar (mas'ul, bo'lmasa operatorlar). Bunday murojaat o'zi yopilmaydi
+   * (`autoCloseStale`), shuning uchun eslatma sozlamasiz ishlaydi; «Murojaat
+   * javobsiz qolsa» (`slowResponseAlerts`) esa rahbarga, daqiqalar bo'yicha.
+   * Har kutish ikki marta: 1 kunda va 3 kunda — har kuni eslatish shovqin.
+   */
+  @Cron(CronExpression.EVERY_HOUR)
+  async owedReminderTick(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') return;
+    await this.owedReminders(new Date()).catch((err) =>
+      this.logger.warn(`Javob kutayotgan mijoz eslatmasi: ${String(err)}`),
+    );
+  }
+
+  /** Bir yurish — test uchun ochiq. Qaytaradi: nechta xabar ketdi. */
+  async owedReminders(now: Date): Promise<number> {
+    const hour = businessHour(now);
+    if (hour < 9 || hour >= 19) return 0;
+    const rows: {
+      id: string;
+      company_id: string;
+      owner_id: string | null;
+      customer_name: string | null;
+      customer_phone: string | null;
+      since: Date;
+      customer_bot_settings: unknown;
+      attendance_rules: unknown;
+    }[] = await this.repo.query(
+      `SELECT x.* FROM (
+         SELECT r.id, r.company_id, r.owner_id, r.customer_name, r.customer_phone,
+                ${leadOwedSql('r')} AS since,
+                co.customer_bot_settings, co.attendance_rules
+           FROM customer_order_requests r
+           JOIN companies co ON co.id = r.company_id AND co.is_active = true
+          WHERE r.status = 'pending') x
+        WHERE x.since < $1::timestamptz - interval '1 day'
+          AND x.since > $1::timestamptz - interval '14 days'
+        ORDER BY x.since ASC
+        LIMIT 500`,
+      [now],
+    );
+    const byPerson = new Map<
+      string,
+      { companyId: string; recipientId: string; items: typeof rows }
+    >();
+    const open = new Map<string, boolean>();
+    for (const r of rows) {
+      if (!open.has(r.company_id)) {
+        const schedule = customerSchedule({
+          hours: sanitizeCustomerBotSettings(r.customer_bot_settings).hours,
+          calendar: workCalendarOf(r.attendance_rules),
+          at: now,
+        });
+        open.set(r.company_id, schedule.openNow !== false);
+      }
+      if (!open.get(r.company_id)) continue;
+      const since = new Date(r.since);
+      const step = now.getTime() - since.getTime() >= 3 * 86_400_000 ? 3 : 1;
+      const key = `orderReqOwed:${r.id}:${since.toISOString()}:${step}`;
+      if (!(await this.claim(r.company_id, key))) continue;
+      const { doers } = await this.recipients.forLead(r.company_id, r.owner_id);
+      for (const recipientId of doers) {
+        const k = `${r.company_id}:${recipientId}`;
+        const g = byPerson.get(k) ?? {
+          companyId: r.company_id,
+          recipientId,
+          items: [],
+        };
+        g.items.push(r);
+        byPerson.set(k, g);
+      }
+    }
+    for (const g of byPerson.values()) {
+      const names = g.items
+        .slice(0, 3)
+        .map((r) => r.customer_name || r.customer_phone)
+        .filter(Boolean)
+        .join(', ');
+      const days = Math.floor(
+        (now.getTime() - new Date(g.items[0].since).getTime()) / 86_400_000,
+      );
+      const count = g.items.length;
+      await this.notifications.deliver(
+        g.companyId,
+        [
+          {
+            recipientId: g.recipientId,
+            category: NotificationCategory.TASK,
+            type: 'order_request_owed',
+            title: `${count} ta mijoz javobingizni kutyapti`,
+            body: [
+              names ? `Kimlar: ${names}` : null,
+              `Eng ko'p kutgani: ${days} kun`,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            data: {
+              url:
+                count === 1
+                  ? `/order-requests?scope=all&view=waiting&id=${g.items[0].id}`
+                  : '/order-requests',
+              msg: 'order_request_owed',
+              count,
+              days,
+              ...(names ? { names } : {}),
+            },
+          },
+        ],
+        [],
+        null,
+      );
+    }
+    return byPerson.size;
   }
 
   // ─── Javob tezligi ogohlantirishi ────────────────────────────────────

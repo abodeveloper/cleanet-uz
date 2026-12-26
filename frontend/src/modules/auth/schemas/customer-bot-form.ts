@@ -27,6 +27,7 @@ export function readCustomerBotForm(
     welcomePhoto: stored?.welcomePhoto ?? null,
     descriptionRu: stored?.descriptionRu ?? '',
     aiEnabled: stored?.ai?.enabled ?? false,
+    aiNudge: stored?.ai?.nudge ?? true,
     aiFaq: stored?.ai?.faq ?? [],
     aiFoundedYear: stored?.ai?.foundedYear ? String(stored.ai.foundedYear) : '',
     aiLandmark: stored?.ai?.landmark ?? '',

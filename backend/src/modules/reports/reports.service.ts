@@ -112,6 +112,10 @@ const WORK_LOG_STATUS_PERIOD_PARAMS = {
   wlReturned: WorkLogStatus.RETURNED,
 };
 
+/** Yo'qotish sababi bor murojaat: voz kechdi, bekor qildi yoki yozishmada jim qoldi. */
+const LOSS_REASON_SQL = `((r.status IN ('declined', 'cancelled') AND r.decline_reason IS NOT NULL)
+  OR (r.status = 'unreachable' AND r.decline_reason = 'silent'))`;
+
 /**
  * Bitta operator murojaatlari: `$1` korxona, `$2`–`$3` davr, `$4` xodim.
  * Rahbar ko'radigan sahifa va operatorning o'z sahifasi BITTA ta'rifdan.
@@ -4231,7 +4235,7 @@ export class ReportsService {
           GROUP BY 1`),
       q(`SELECT r.decline_reason AS reason, COUNT(*) AS n
            FROM customer_order_requests r
-          WHERE ${scope} AND r.status IN ('declined', 'cancelled') AND r.decline_reason IS NOT NULL
+          WHERE ${scope} AND ${LOSS_REASON_SQL}
           GROUP BY r.decline_reason
           ORDER BY n DESC`),
       q(`SELECT u.id, u.full_name AS name,
@@ -4652,7 +4656,7 @@ export class ReportsService {
       ),
       q(`SELECT r.decline_reason AS reason, COUNT(*) AS n
            FROM customer_order_requests r
-          WHERE ${scope} AND ${mine} AND r.status IN ('declined', 'cancelled') AND r.decline_reason IS NOT NULL
+          WHERE ${scope} AND ${mine} AND ${LOSS_REASON_SQL}
           GROUP BY 1 ORDER BY n DESC`),
       // Kech javob (30 daqiqadan ko'p) — kiruvchi murojaatlar.
       q(`SELECT r.id, COALESCE(r.customer_name, r.instagram_username, r.customer_phone) AS name,

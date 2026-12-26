@@ -2514,7 +2514,7 @@ export function keepStoredCabinet(
  * bilmaydigan eski forma `ai` ni faqat `enabled` bilan yuborsa, saqlangani
  * qoladi. Kalit berilgan bo'lsa (bo'sh / `null` ham) — o'sha yoziladi.
  */
-const AI_KEPT_KEYS = ['faq', 'foundedYear', 'landmark'] as const;
+const AI_KEPT_KEYS = ['faq', 'foundedYear', 'landmark', 'nudge'] as const;
 
 export function keepStoredFaq(
   incoming: Record<string, unknown>,

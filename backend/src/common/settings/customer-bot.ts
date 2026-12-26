@@ -96,6 +96,12 @@ export const CABINET_ABOUT_LINES_MAX = 8;
 export interface CustomerBotAiSettings {
   enabled: boolean;
   /**
+   * Narx yoki buyurtma so'rab jim qolgan mijozga ertasi kuni BITTA eslatma
+   * (`LeadNudgeService`; bot va Instagram uchun bitta sozlama). Matni tayyor,
+   * AI hisobiga yozilmaydi — shuning uchun standartda yoniq.
+   */
+  nudge: boolean;
+  /**
    * Korxonaning savol-javoblari — AI ko'p so'raladigan savolga AYNAN shu
    * javob bilan javob beradi (dog', quritish, kafolat, nima kiradi).
    * Bitta tilda yoziladi — model mijoz tiliga o'giradi.
@@ -178,7 +184,13 @@ export const CUSTOMER_BOT_DEFAULTS: CustomerBotSettings = {
   welcome: { uz: null, ru: null },
   welcomePhoto: null,
   descriptionRu: null,
-  ai: { enabled: false, faq: [], foundedYear: null, landmark: null },
+  ai: {
+    enabled: false,
+    nudge: true,
+    faq: [],
+    foundedYear: null,
+    landmark: null,
+  },
   cabinet: {
     logo: 'auto',
     color: null,
@@ -372,6 +384,10 @@ function sanitizeAi(v: unknown): CustomerBotAiSettings {
       typeof raw.enabled === 'boolean'
         ? raw.enabled
         : CUSTOMER_BOT_DEFAULTS.ai.enabled,
+    nudge:
+      typeof raw.nudge === 'boolean'
+        ? raw.nudge
+        : CUSTOMER_BOT_DEFAULTS.ai.nudge,
     faq: sanitizeFaq(raw.faq),
     foundedYear: sanitizeFoundedYear(raw.foundedYear),
     landmark: sanitizeLandmark(raw.landmark),

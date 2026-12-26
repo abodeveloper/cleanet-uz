@@ -861,6 +861,11 @@ export class InstagramAiAgentService {
     }
   }
 
+  /** Jim qolgan mijozga eslatma (`LeadNudgeService`) — AI xabari sifatida. */
+  sendNudge(request: CustomerOrderRequest, text: string): Promise<boolean> {
+    return this.send(request, text);
+  }
+
   private async send(
     request: CustomerOrderRequest,
     text: string,

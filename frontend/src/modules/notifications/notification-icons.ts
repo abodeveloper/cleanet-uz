@@ -203,6 +203,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   order_request_callback: PhoneCall,
   missed_call_request: PhoneMissed,
   order_request_slow: CalendarClock,
+  order_request_owed: CalendarClock,
   // Qarz muddati
   debt_reminder: CalendarClock,
   // Chiqim tasdig'i

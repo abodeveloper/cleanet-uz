@@ -272,3 +272,16 @@ it('operatorning o‘zi: rahbar ko‘rgan raqam, oldingi davr, jamoa ismsiz', as
   expect(JSON.stringify(mine)).not.toContain('Operator Ali');
   expect(mine).not.toHaveProperty('attention');
 });
+
+it('yozishmada jim qolgan mijoz — sabablarda alohida, ko‘tarilmagan qo‘ng‘iroq — yo‘q', async () => {
+  const before = await service.getLeadFunnel({});
+  await ds.query(
+    `INSERT INTO customer_order_requests (company_id, source, status, decline_reason, created_at)
+     VALUES ($1, 'bot_chat', 'unreachable', 'silent', now()),
+            ($1, 'missed_call', 'unreachable', NULL, now())`,
+    [COMPANY],
+  );
+  const res = await service.getLeadFunnel({});
+  expect(res.declineReasons).toContainEqual({ reason: 'silent', count: 1 });
+  expect(res.declineReasons.length).toBe(before.declineReasons.length + 1);
+});

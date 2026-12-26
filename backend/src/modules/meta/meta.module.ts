@@ -16,6 +16,7 @@ import { InstagramConversationsService } from './instagram-conversations.service
 import { InstagramController } from './instagram.controller';
 import { InstagramInboxService } from './instagram-inbox.service';
 import { InstagramThreadService } from './instagram-thread.service';
+import { LeadNudgeService } from './lead-nudge.service';
 import { MetaGraphClient } from './meta-graph.client';
 import { MetaWebhookController } from './meta-webhook.controller';
 import { MetaWebhookJournal } from './meta-webhook-journal';
@@ -46,6 +47,7 @@ import { MetaWebhookJournal } from './meta-webhook-journal';
     InstagramConversationsService,
     MetaWebhookJournal,
     InstagramAiAgentService,
+    LeadNudgeService,
   ],
 })
 export class MetaModule {}
