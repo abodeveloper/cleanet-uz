@@ -8634,7 +8634,7 @@ export const uzCyrl: TranslationSchema = {
       followUp: 'Қайта қўнғироқ',
       followUpHint: 'Қачон қайта боғланиш кераклигини белгиланг',
       declined: 'Рад этиш',
-      declinedHint: 'Ихтиёрий изоҳ қолдиринг',
+      declinedHint: 'Мижоз нега рад этганини танланг',
     },
     outcomes: {
       order: 'Буюртма',

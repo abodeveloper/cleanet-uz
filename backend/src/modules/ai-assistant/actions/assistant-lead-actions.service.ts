@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { activeDeclineReasons } from '../../../common/settings/lead-decline-reasons';
+import {
+  activeDeclineReasons,
+  DECLINE_REASON_UZ,
+} from '../../../common/settings/lead-decline-reasons';
 import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { CustomerOrderRequest } from '../../../entities/customer-order-request.entity';
 import { OrderRequestsService } from '../../order-requests/order-requests.service';
@@ -120,8 +123,11 @@ export class AssistantLeadActionsService {
       );
       const reason = pickDeclineReason(message, req.reason, active);
       if (!reason) {
+        const names = active.map((a) => a.name).join(', ');
         return none(
-          `Nega voz kechgani aytilmagan. Sabablar: ${active.map((a) => a.name).join(', ')}`,
+          req.reason
+            ? `«${DECLINE_REASON_UZ[req.reason]}» sababi sozlamalarda o‘chirilgan. Hozirgi sabablar: ${names}`
+            : `Nega voz kechgani aytilmagan. Sabablar: ${names}`,
         );
       }
       return {

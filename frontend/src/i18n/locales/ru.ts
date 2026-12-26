@@ -8611,7 +8611,7 @@ export const ru: TranslationSchema = {
       followUp: 'Обратный звонок',
       followUpHint: 'Когда перезвонить',
       declined: 'Отказ',
-      declinedHint: 'Необязательное примечание',
+      declinedHint: 'Выберите, почему клиент отказался',
     },
     outcomes: {
       order: 'Заказ',

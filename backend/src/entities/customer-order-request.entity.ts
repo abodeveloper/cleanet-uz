@@ -187,6 +187,15 @@ export type OrderRequestAiBrief = {
 @Entity('customer_order_requests')
 @Index(['companyId', 'status', 'createdAt'])
 @Index(['companyId', 'customerId'])
+// Odamni chat va Instagram bo'yicha topish — migratsiya `LeadPersonIndexes`.
+@Index('IDX_order_requests_company_chat', ['companyId', 'chatId'], {
+  where: '"chat_id" IS NOT NULL',
+})
+@Index(
+  'IDX_order_requests_company_instagram',
+  ['companyId', 'instagramSenderId'],
+  { where: '"instagram_sender_id" IS NOT NULL' },
+)
 export class CustomerOrderRequest extends BaseTenantEntity {
   /** Soxta so'rov bilan yaratilgan mijoz o'chirilsa — null (so'rov tarixda qoladi). */
   @Column({ name: 'customer_id', type: 'uuid', nullable: true })

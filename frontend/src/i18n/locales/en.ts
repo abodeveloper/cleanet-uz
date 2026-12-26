@@ -8608,7 +8608,7 @@ export const en: TranslationSchema = {
       followUp: 'Callback',
       followUpHint: 'When to call back',
       declined: 'Declined',
-      declinedHint: 'Optional note',
+      declinedHint: 'Choose why the customer declined',
     },
     outcomes: {
       order: 'Order',

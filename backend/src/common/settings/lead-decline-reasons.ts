@@ -84,8 +84,8 @@ export function readLeadDeclineReasons(stored: unknown): LeadDeclineReasons {
 
 /**
  * Sozlamadan kelgan ro'yxat saqlanganining ustiga. Kodi yo'q — yangi; kelmay
- * qolgani — olib tashlangan. Olib tashlangan nom qayta qo'shilsa o'sha kod
- * tiriladi: hisobotda bitta sabab ikki qator bo'lib ketmasin.
+ * qolgani — olib tashlangan. Tanish nom kodsiz kelsa (olib tashlangani ham)
+ * o'sha kod qoladi: hisobotda bitta sabab ikki qator bo'lib ketmasin.
  */
 export function mergeLeadDeclineReasons(
   stored: unknown,
@@ -97,8 +97,10 @@ export function mergeLeadDeclineReasons(
   const names = new Set(
     ORDER_REQUEST_DECLINE_REASONS.map((c) => nameKey(DECLINE_REASON_UZ[c])),
   );
+  const list: unknown[] = Array.isArray(raw.own) ? raw.own : [];
+  const sent = new Set(list.map((x) => objectOf(x).code));
   const own: OwnDeclineReason[] = [];
-  for (const x of Array.isArray(raw.own) ? raw.own : []) {
+  for (const x of list) {
     const o = objectOf(x);
     const name = cleanName(o.name);
     if (!name) throw new BadRequestException('Sabab nomini yozing');
@@ -106,9 +108,13 @@ export function mergeLeadDeclineReasons(
       throw new BadRequestException(`«${name}» degan sabab allaqachon bor`);
     }
     names.add(nameKey(name));
+    // Kodsiz kelgan tanish nom ham o'sha kod: «Saqlash» ikki marta bosilsa
+    // (javob formaga yetguncha) hisobotda bitta sabab ikkiga bo'linardi.
     const known =
       before.own.find((b) => b.code === o.code) ??
-      before.own.find((b) => b.removed && nameKey(b.name) === nameKey(name));
+      before.own.find(
+        (b) => !sent.has(b.code) && nameKey(b.name) === nameKey(name),
+      );
     const code = known?.code ?? newCode();
     if (own.some((k) => k.code === code)) continue;
     own.push({ code, name, hidden: o.hidden === true, removed: false });
