@@ -22,7 +22,12 @@ type Event = [string, unknown];
 
 function setup(
   answer: string,
-  opts: { fail?: Error; card?: unknown; sent?: jest.Mock } = {},
+  opts: {
+    fail?: Error;
+    card?: unknown;
+    sent?: jest.Mock;
+    canOpenOrder?: boolean;
+  } = {},
 ) {
   const step = jest.fn(
     (
@@ -72,6 +77,7 @@ function setup(
     } as never,
     {
       proposeExplicit: () => Promise.resolve(null),
+      canOpenOrder: () => Promise.resolve(opts.canOpenOrder ?? true),
       withOrder: (message: string) => Promise.resolve(message),
       officeCard: () => Promise.resolve(opts.card ?? null),
     } as never,
@@ -210,5 +216,54 @@ describe('AI kim bilan gaplashayotganini va suhbat boshini biladi', () => {
     )[0][0];
     expect(input.systemInstruction).toContain('Abbos Ibragimov');
     expect(input.history[0].text).toContain('Yangiobod 31-uy');
+  });
+});
+
+describe('yangi buyurtma: yolg‘on «ocholmayman» o‘rniga savol', () => {
+  const DENIAL =
+    'Bazada bunday mijoz yo‘q — kartani ham, buyurtmani ham o‘zim ocholmayman (menda bunday amal yo‘q).';
+  const say = async (message: string, canOpenOrder: boolean) =>
+    (await setup(DENIAL, { canOpenOrder }).ask(
+      { message, richUi: true },
+      user,
+    )) as { answer: string; suggestions: string[]; model: string };
+
+  it('tanilmagan so‘rov — modelsiz so‘raladi', async () => {
+    const r = await say(
+      '90 123 45 67 raqamiga buyurtma qabul qiling, Jasur',
+      true,
+    );
+    expect(r.answer).toMatch(/^Yangi buyurtma ochaymi\?/);
+    expect(r.model).toBe('template');
+    expect(r.suggestions).toEqual(['Ha, och', 'Yo‘q']);
+  });
+
+  it('model rad etsa ham xodimga savol chiqadi', async () => {
+    const r = await say(
+      'Jasur degan mijozga buyurtma kerakligini hisobga ol',
+      true,
+    );
+    expect(r.answer).toMatch(/^Yangi buyurtma ochaymi\?/);
+    expect(r.model).toBe('soxta');
+    expect(r.suggestions).toEqual(['Ha, och', 'Yo‘q']);
+  });
+
+  it('oqimda yolg‘on gap chiqib ulgursa ham yakuniy javob — savol', async () => {
+    const streamed: string[] = [];
+    // Ekran va ovozli suhbat YAKUNIY `answer` ni oladi, oqim matnini emas.
+    const r = (await setup(DENIAL).ask(
+      { message: 'Jasur degan mijozga buyurtma kerakligini hisobga ol' },
+      user,
+      undefined,
+      { onText: (d) => streamed.push(d), onReset: () => undefined },
+    )) as { answer: string };
+    expect(streamed.join('')).toContain('ocholmayman');
+    expect(r.answer).not.toContain('ocholmayman');
+    expect(r.answer).toMatch(/^Yangi buyurtma ochaymi\?/);
+  });
+
+  it('huquqi yo‘q xodimga «ocholmayman» — rost, o‘zgarmaydi', async () => {
+    const r = await say('90 123 45 67 raqamiga buyurtma qabul qiling', false);
+    expect(r.answer).toContain('ocholmayman');
   });
 });

@@ -20,10 +20,18 @@ const ORDER = '(?:buyurtma|buyrutma|zakaz|zakas)';
 /** Buyruq shakli: «och», «ochib ber», «ochish kerak» — «ochilgan», «ochiq» emas. */
 const FORM =
   '(?:ing|gin|vor|aylik|amiz|sang\\S*|moqchi\\S*|ib\\s+(?:ber|qoy|yubor)\\S*|i?sh\\s+kerak)?(?![a-z])';
+const INTO = '(?:baza|tizim|dastur|programma|sistema|royxat)(?:miz)?ga';
+const RECORD = '(?:yoz|kirit|qosh|qoy|sol|tushir)';
 const CREATE_UZ = new RegExp(
   [
     `${ORDER}\\S*(?:\\s+[^.?!]{0,30}?)?\\s(?:och|yarat|rasmiylashtir)${FORM}`,
-    `(?<![a-z])(?:och|yarat|rasmiylashtir)${FORM}\\s+[^.?!]{0,25}?${ORDER}`,
+    // «Kamola kartasini ochib ber, buyurtmalari …» — karta ochiladi, buyurtma emas.
+    `(?<![a-z])(?<!kartasi(?:ni)?\\s)(?:och|yarat|rasmiylashtir)${FORM}\\s+[^.?!]{0,25}?${ORDER}`,
+    // «Buyurtmani bazaga yozing», «tizimga buyurtma kiriting» — «yangi» so'zisiz
+    // (ovozli suhbat, 2026-12-27). Yalang «yoz» olinmadi: «izohiga yoz», «xabar yoz».
+    `${ORDER}(?:ni|si|sini)?\\s+${INTO}\\s+${RECORD}${FORM}`,
+    `(?<![a-z])${INTO}\\s+(?:\\S+\\s+){0,3}?${ORDER}(?:ni|si|sini)?\\s+${RECORD}${FORM}`,
+    `${ORDER}(?:ni|si|sini)?\\s+(?:kirit|shakllantir|royxatga\\s+ol|qayd\\s+(?:et|qil))${FORM}`,
     `yangi\\s+${ORDER}(?:ni)?\\s+(?:qosh|kirit|yoz|qabul\\s+qil)${FORM}`,
     // «Sardorga yangi buyurtma: 2 ta gilam» — fe'lsiz.
     `(?:ga|ka|qa|uchun)\\s+yangi\\s+${ORDER}\\s*(?:$|[:,—–-])`,
@@ -33,7 +41,7 @@ const CREATE_RU_EN =
   /(открой|откройте|создай|создайте|оформи|оформите|сделай|добавь)\s+(\S+\s+){0,3}?заказ(?![а-я])|(?:create|open|make|add)\s+(?:an?\s+|new\s+)*order\b/;
 /** «Buyurtma» bor, lekin so'ralgani boshqa narsa (hisobot, izoh, aksiya…). */
 const CREATE_NOT =
-  /hisobot|jadval|grafik|diagramma|excel|eksel|aksiya|promokod|elon|izoh|eslat|xabar|havola|qoida|kartasi/;
+  /hisobot|jadval|grafik|diagramma|excel|eksel|aksiya|promokod|elon|izoh|eslat|xabar|havola|qoida|(?:buyurtma|zakaz)\S*\s+kartasi/;
 
 /**
  * «Buyurtma» so'zisiz aytilgani ham yangi buyurtma: «901234567 gilam
@@ -45,7 +53,7 @@ const WANTS_WASH =
 const PICKUP_WANTED =
   /(?:gilam|palos|korpa|parda|adyol)\S*\s+(?:\S+\s+){0,4}olib\s+ket(?:ish\s+kerak|ish\S*\s+(?:sora|ayt|kerak)\S*|sin|ing)/;
 const ORDER_CAME = new RegExp(
-  `${ORDER}\\s+(?:kerak(?!\\s+emas)|yozib\\s+(?:qoy|ber)\\S*|qilib\\s+ber\\S*)(?![a-z])|yangi\\s+${ORDER}\\s+(?:bor|keldi|tushdi)(?![a-z])|${ORDER}\\s+(?:bermoqchi|qilmoqchi|bermoqda|berar\\s+ekan)` +
+  `${ORDER}\\s+(?:kerak(?!\\s+emas)|yozib\\s+(?:qoy|ber)\\S*|qilib\\s+ber\\S*)(?![a-z])|yangi\\s+${ORDER}\\s+(?:bor|keldi|tushdi)(?![a-z])|${ORDER}\\s+(?:bermoqchi|qilmoqchi|bermoqda|berar\\s+ekan)(?!\\s+emas)` +
     // «Bitta ayol zakaz berdi» — hozir kelgan odam; «Sardor kecha zakaz berdi» emas.
     `|(?:bir|bitta|yangi)\\s+(?:odam|ayol|kishi|mijoz|erkak|qiz|bola|klient)\\S*\\s+(?:\\S+\\s+){0,2}${ORDER}\\s+(?:berdi|qildi|beryapti)(?![a-z])`,
 );
@@ -90,6 +98,9 @@ export function createOrderAt(message: string): number {
   return WANTS_WASH_RU.exec(raw)?.index ?? -1;
 }
 
+const INTO_LIST =
+  /(?<!\p{L})(?:ro[‘'`’ʻ]?yxat|рўйхат|руйхат)(?:ga|га)\s+(?=ol|qo|kirit|yoz|ол|қў|кирит|ёз)/giu;
+
 export function isCreateOrderCommand(message: string): boolean {
   const at = createOrderAt(message);
   if (at < 0) return false;
@@ -97,13 +108,62 @@ export function isCreateOrderCommand(message: string): boolean {
   // bilmayman» ham buyruq. Bitta gap bo'lsa — butun xabar.
   const parts = message.split(/[.!;\n]+(?=\s|$)/).filter((p) => p.trim());
   const own = parts.find((p) => createOrderAt(p) >= 0) ?? message;
-  if (isQuestionLike(own)) return false;
+  // «Ro'yxatga oling» — buyruq; «ro'yxatni ko'rsat» — savol.
+  if (isQuestionLike(own.replace(INTO_LIST, ' '))) return false;
   // «Izohiga yoz: it bor» buyruqdan KEYIN kelsa — shu buyurtmaning izohi.
   const before = foldText(stripPhones(message)).slice(0, at);
   const clause = foldText(stripPhones(own.split(/[,:]/)[0]));
   if (CREATE_NOT.test(before) || CREATE_NOT.test(clause)) return false;
   // «№ 12 buyurtmani och» — mavjud buyurtmani KO'RSATISH, yangisi emas.
   return extractOrderRef(stripPhones(message)) === null;
+}
+
+/**
+ * Buyurtma ustidagi ish — faqat BUYRUQ shaklida (yoki ruschasi, lotinga
+ * o'girilgan). «Buyurtma bermadi, qimmat dedi», «kecha buyurtma bergan edi»,
+ * «buyurtmasini olib ketdi» — xabar, so'rov emas.
+ */
+const DO_ORDER = new RegExp(
+  `(?<![a-z])(?:(?:yoz|kirit|qosh|och|yarat|rasmiylashtir|shakllantir|joylashtir|tuz|qil|qayd\\s+et)${FORM}|(?:zapishi|vnesi|oformi|primi|sozday)(?:te)?(?![a-z]))`,
+);
+const DONE_OR_NOT =
+  /(?:ber|qoy|yubor|och|yoz|qil)(?:di|gan|il)\S*|(?<![a-z])emas(?![a-z])|voz\s+kech/;
+const ORDER_TALK_WORD =
+  /^(?:ha|yangi|bitta|shu|unga|uchun|mijozga|iltimos|(?:buyurtma|buyrutma|zakaz)\S*|(?:qil|joylashtir|yoz|kirit|qosh|qoy|ber|och|yarat|rasmiylashtir|shakllantir|tuz|et)\S*|qabul|qayd|ol|oling|olib|bazaga|tizimga|royxatga)$/;
+/**
+ * «Buyurtma qilib joylashtirib qo'ysangiz» — so'rovning o'zi, izoh emas. HAR
+ * so'zi buyruqniki bo'lsagina: «buyurtmani alohida qadoqlab bering» — izoh.
+ */
+export const isOrderTalk = (part: string): boolean => {
+  const words = foldText(part).match(/[a-z]+/g) ?? [];
+  return (
+    !/\d/.test(part) &&
+    words.some((w) => new RegExp(ORDER).test(w)) &&
+    words.every((w) => ORDER_TALK_WORD.test(w))
+  );
+};
+/** Bor buyurtma yoki boshqa ish haqida — yangi buyurtma deb so'ralmaydi. */
+const OTHER_ORDER_WORK =
+  /bekor|qayta|ochir|ozgart|kochir|surib|biriktir|tayinla|shikoyat|norozi|haqida|qongiroq|chegirma|havola|kartasi(?:ni)?\s+(?:och|kor)|otmen|izmeni|perenes/;
+
+/**
+ * Buyruq qoidasiga tushmadi, lekin yangi buyurtma so'ralganga o'xshaydi:
+ * telefon + «buyurtma» + ish so'zi. Modelga ketsa «ocholmayman» derdi
+ * (2026-12-27) — «Yangi buyurtma ochaymi?» deb so'raladi. Ataylab tor: xato
+ * moslik xodimni haqiqiy javobdan mahrum qiladi.
+ */
+export function looksLikeNewOrder(message: string): boolean {
+  const t = foldText(stripPhones(message));
+  return (
+    extractUzPhone(message) !== null &&
+    new RegExp(ORDER).test(t) &&
+    DO_ORDER.test(t) &&
+    !isQuestionLike(message.replace(INTO_LIST, ' ')) &&
+    ![NOT_NEW, WASH_NOT, CREATE_NOT, OTHER_ORDER_WORK, DONE_OR_NOT].some((re) =>
+      re.test(t),
+    ) &&
+    extractOrderRef(stripPhones(message)) === null
+  );
 }
 
 const CANCEL_UZ =
@@ -299,15 +359,38 @@ export function newCustomerNameOf(message: string): string | null {
   return tokens.length <= 3 ? tokens.map((t) => t.text).join(' ') : null;
 }
 
-/** «901112233 Davron. 6 ta gilam» — raqamdan keyingi bosh harfli 1–3 so'z. */
+/** «Olmazor tumani», «Gulzor MFY» — bosh harfli, lekin joy nomi. */
+const PLACE_AFTER =
+  /^\p{L}+\s+(?:tuman|rayon|shahar|viloyat|mfy|mahalla|maxalla|mavze|kocha|kvartal|massiv|daha|qishloq)/u;
+
+/**
+ * Mijoz ismi aniq aytilgan: «Jasur ismli mijozning», «901112233 Davron. 6 ta
+ * gilam», «Jasur, 90 123 45 67, Olmazor tumani» — raqam yonidagi bosh harfli
+ * 1–3 so'z. Raqamdan keyin vergul bilan joy nomi kelishi mumkin, shuning uchun
+ * unda oldingi so'z ustun.
+ */
 export function nameBesidePhone(message: string): string | null {
+  const named =
+    /((?:\p{Lu}[\p{L}‘'`’ʻ-]+\s+){1,3})(?:ismli|исмли)(?!\p{L})/u.exec(message);
+  if (named) {
+    const own = nameTokens(named[1]);
+    if (own.length) return own.map((t) => t.text).join(' ');
+  }
   const phone = stripPhones(message, '\u0001');
   const m =
-    /\u0001\s*[,;:—–-]?\s*(\p{Lu}[\p{L}‘'`’ʻ-]+(?:\s+[\p{L}‘'`’ʻ-]+){0,2})/u.exec(
+    /\u0001\s*([,;:—–-]?)\s*(\p{Lu}[\p{L}‘'`’ʻ-]+(?:\s+[\p{L}‘'`’ʻ-]+){0,2})/u.exec(
       phone,
     );
-  if (!m) return null;
-  const tokens = nameTokens(m[1]);
+  const place = m !== null && PLACE_AFTER.test(foldText(m[2]));
+  if (!m || place || m[1]) {
+    const before = /((?:\p{Lu}[\p{L}‘'`’ʻ-]+\s*){1,3})[,:—–-]?\s*\u0001/u.exec(
+      phone,
+    );
+    const own = before ? nameTokens(before[1]) : [];
+    if (own.length) return own.map((t) => t.text).join(' ');
+  }
+  if (!m || place) return null;
+  const tokens = nameTokens(m[2]);
   const own: NameToken[] = [];
   for (const t of tokens) {
     // Ism bosh harf bilan; «opa», «aka» kichik bo'lishi mumkin.

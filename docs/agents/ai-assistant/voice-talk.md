@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/ai-assistant/talk/**`, `backend/src/entities/ai-talk-session.entity.ts`, `frontend/src/modules/ai-assistant/talk/**`, `frontend/src/stores/assistant-talk-store.ts`, `frontend/src/components/ai/AssistantTalkBar.tsx`, `frontend/src/components/ai/AssistantTalkPill.tsx`, `frontend/src/components/ai/AssistantTalkStage.tsx`, `frontend/src/components/ai/AssistantTalkLog.tsx`, `frontend/src/components/ai/TalkSphere.tsx`, `frontend/src/components/ai/TalkSoundBlocked.tsx`
 Guard specs: `backend/src/modules/ai-assistant/talk/talk-rules.spec.ts`, `backend/src/modules/ai-assistant/talk/assistant-talk.int.spec.ts` (run it yourself), `frontend/src/modules/ai-assistant/talk/talk-events.spec.ts`, `frontend/src/modules/ai-assistant/talk/lead-number.spec.ts`, `frontend/src/modules/ai-assistant/talk/step-talk.spec.ts`
-Last verified: 2026-12-25
+Last verified: 2026-12-27
 
 Why Gemini Live and not the alternatives:
 [ADR 0005](../../decisions/0005-ai-assistant.md#live-voice-talk-gemini-live-is-only-the-voice).
@@ -31,6 +31,11 @@ Why Gemini Live and not the alternatives:
 - Blocked sound shows «Ovozni yoqish» (`TalkSoundBlocked`); the screen stays on during a talk (wake lock).
 - An order number said in words becomes «№ 12» twice: the live model is told to, and the server does it for
   every question (`spokenOrderToDigits`). «Birinchi buyurtmasi» is left alone: that is a position.
+- **A new order always goes in one fixed form** (`NEW_ORDER_LEAD`, 2026-12-27): «Yangi buyurtma och: name, phone,
+  address, items, time». The live model used to reword the request every time and the command was not
+  recognised. Only new orders: other actions keep the person's own words, a template would change their meaning.
+  The form is tested up to the card; whether the live model obeys was NOT checked with a real voice — if it
+  does not, the layers in `actions-alerts.md` «Not recognised» catch it.
 - Thinking level is `minimal`: `low` answered in about 11 s, `minimal` in 3–4 s.
 
 ## Fallback chain (2026-12-25)

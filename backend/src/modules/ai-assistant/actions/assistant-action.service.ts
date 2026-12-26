@@ -1761,6 +1761,15 @@ ${message.trim()}
   }
 
   /** Rol + korxona sozlamasi bo‘yicha — karta faqat bajara oladiganga chiqsin. */
+  /** Yangi buyurtma ochishga huquqi bormi (rol va menejer ruxsati). */
+  async canOpenOrder(user: AuthUser): Promise<boolean> {
+    return (
+      !!user.companyId &&
+      actionsForRole(user.role).includes('create_order_draft') &&
+      (await this.managerMay(user, 'create_order_draft'))
+    );
+  }
+
   private async allowedActions(user: AuthUser): Promise<AssistantActionType[]> {
     const out: AssistantActionType[] = [];
     for (const type of actionsForRole(user.role)) {

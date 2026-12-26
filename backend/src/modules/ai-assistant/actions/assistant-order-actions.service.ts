@@ -91,6 +91,8 @@ const many = (found: FoundCustomer[]): ProposeOutcome =>
   });
 /** Javobi KIM ekanini aytadigan savollar; tuzatishda ham raqam aytilishi mumkin. */
 const WHO_ASKS: ReadonlySet<AskId> = new Set([
+  // «Ha» o'rniga butun so'rov qaytarilsa — ichida kim ekani ham bor.
+  'create_confirm',
   'create_customer',
   'create_not_found',
   'create_many',
