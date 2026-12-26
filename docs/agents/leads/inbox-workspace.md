@@ -284,3 +284,11 @@ working hours from the bot settings, two languages). Optional `textRu` for a cus
 Russian (`customerLang`). Storage `companies.quick_replies`. An empty list shows 6 samples
 (`QUICK_REPLY_SAMPLES`; price and deadline are never written — guard); the input has «Tez javob qilib saqlash» (owner, manager); the edit button shows when Instagram OR the bot is on. Guard:
 `quick-replies.spec.ts`.
+
+## Speed in a large company (measured 2026-12-27)
+Tried on a copy with 60 000 leads (3 000 open), 120 000 messages and 40 operators; every lead page answers under 0.6 s.
+- **Postgres JIT is off for the app** (`database.config.ts`, guard `database.config.spec.ts`). The inbox SQL has many nested
+  subqueries; past a cost limit Postgres compiled them first, which took 2–20 s per query and the pages never opened.
+- A person's earlier lead is looked up by customer, chat or Instagram id: each needs its index (`LeadPersonIndexes1800500000000`).
+  Without them `returnToPreviousOwner` read every lead of the company once a minute (11 s, now 0.02 s).
+- A new condition on leads or messages: check it with that much data, not on the demo company.

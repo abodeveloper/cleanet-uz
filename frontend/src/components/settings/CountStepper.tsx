@@ -63,7 +63,8 @@ export function CountStepper({
         min={min}
         max={max}
         aria-label={unit ? `${label}, ${unit}` : label}
-        className="h-9 w-14 text-center tabular-nums"
+        // Brauzerning o'q tugmalari joy olib, «15» ni kesib qo'yardi; − va + bor.
+        className="h-9 w-14 px-1 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         value={draft ?? value}
         onChange={(e) => type(e.target.value)}
         onBlur={() => {

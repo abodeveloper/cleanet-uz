@@ -81,6 +81,24 @@ describe('voz kechish sabablari', () => {
     ]);
   });
 
+  it('ikki marta saqlansa (kodsiz) yangi sabab ochilmaydi', () => {
+    const one = mergeLeadDeclineReasons(
+      {},
+      { own: [{ name: 'Hidi yoqmadi' }] },
+    );
+    expect(
+      mergeLeadDeclineReasons(one, { own: [{ name: 'Hidi yoqmadi' }] }).own,
+    ).toEqual(one.own);
+    // Nomi almashtirilgan sababning eski nomi bilan yangisi — alohida sabab.
+    const code = one.own[0].code;
+    const two = mergeLeadDeclineReasons(one, {
+      own: [{ code, name: 'Rangi ketdi' }, { name: 'Hidi yoqmadi' }],
+    }).own;
+    expect(two).toHaveLength(2);
+    expect(two[0]).toMatchObject({ code, name: 'Rangi ketdi' });
+    expect(two[1].code).not.toBe(code);
+  });
+
   it('takror va bo‘sh nom rad etiladi', () => {
     const add = (...names: string[]) =>
       mergeLeadDeclineReasons({}, { own: names.map((name) => ({ name })) });

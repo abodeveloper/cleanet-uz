@@ -8643,7 +8643,7 @@ export const uzLatn = {
       followUp: 'Qayta qo\'ng\'iroq',
       followUpHint: 'Qachon qayta bog\'lanish kerakligini belgilang',
       declined: 'Rad etish',
-      declinedHint: 'Ixtiyoriy izoh qoldiring',
+      declinedHint: 'Mijoz nega rad etganini tanlang',
     },
     outcomes: {
       order: 'Buyurtma',
