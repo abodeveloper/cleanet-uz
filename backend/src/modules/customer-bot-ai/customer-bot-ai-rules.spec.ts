@@ -29,6 +29,8 @@ import {
   buildChatMemory,
   perksForAi,
   withoutTurnMark,
+  withListLines,
+  russianMoneyWords,
   leadNeedOf,
   requestFactsText,
   tashkentWhenText,
@@ -2282,6 +2284,7 @@ describe('mijoz boti AI — qo‘shimcha xizmatlar', () => {
 describe('mijoz AI — bonus va sovg‘a (customerPerks dan)', () => {
   const perks = {
     bonusOn: true,
+    cashbackPercent: 3,
     bonus: 45000,
     bonusExpiry: { amount: 45000, at: '2027-01-03T10:00:00.000Z' },
     bonusMaxPercent: 30,
@@ -2350,6 +2353,82 @@ describe('mijoz AI — bonus va sovg‘a (customerPerks dan)', () => {
         'Bonusingiz 45 000 so‘m, u buyurtma summasining ko‘pi bilan 30% qismini to‘laydi.',
       ),
     ).toHaveProperty('reply');
+  });
+
+  it('haqiqiy model (2026-12-26): to‘g‘ri rad etish qaytarilmaydi, keshbek chegirma emas', () => {
+    expect(
+      say(
+        '30% chegirma bo‘lmaydi: bonus summaning ko‘pi bilan 30% qismini to‘laydi.',
+      ),
+    ).toHaveProperty('reply');
+    expect(say('Нет, это не скидка 30%.')).toHaveProperty('reply');
+    // Yonidagi boshqa «emas» va'dani oqlamaydi.
+    expect(say('Sizga 30% chegirma, qimmat emas.')).toMatchObject({
+      reject: 'bonus_limit',
+    });
+    expect(say('Sizga 3% chegirma bor.')).toMatchObject({
+      reject: 'bonus_limit',
+    });
+    expect(factsText(withPerks())).toContain('3% i bonusga qaytadi');
+  });
+
+  it('bonus summasi katalog narxi bilan bir xil — «narx nomsiz» emas', () => {
+    const f = withPerks({
+      bonus: SERVICES[0].price,
+      bonusExpiry: null,
+      gifts: [],
+    });
+    const answer = "Ha, sizda 15 000 so'm bonus bor.";
+    expect(
+      judgeCustomerAnswer(
+        { answer, intent: 'answer' },
+        f,
+        'bonusim bormi?',
+        undefined,
+        '',
+        'uz-latn',
+        true,
+      ),
+    ).toHaveProperty('reply');
+  });
+
+  it('ruscha javobda «so‘m bonusov» — «сум бонусов»; sovg‘a sharti to‘qilmasin', () => {
+    expect(russianMoneyWords('У вас 32 000 so‘m bonusov')).toBe(
+      'У вас 32 000 сум бонусов',
+    );
+    expect(factsText(withPerks({ gifts: [] }))).toContain(
+      "Sovg'asi: hozir yo'q",
+    );
+  });
+
+  it('narxlar ro‘yxati bitta qatorda kelsa — qatorlarga bo‘linadi', () => {
+    expect(
+      withListLines(
+        'Narxi turiga qarab: • Oddiy — 15 000 • Jun — 25 000 • Ipak — 40 000.',
+      ),
+    ).toBe(
+      'Narxi turiga qarab:\n• Oddiy — 15 000\n• Jun — 25 000\n• Ipak — 40 000.',
+    );
+    expect(withListLines('Oddiy gap.')).toBe('Oddiy gap.');
+  });
+
+  it('o‘lchamsiz xabarda hisob — suhbatdagi hamma o‘lcham bilan, aks holda yo‘q', () => {
+    const e = (parts: [number, number][]) => ({
+      unitType: 'sq_meter',
+      parts: parts.map(([widthM, lengthM]) => ({ widthM, lengthM, count: 1 })),
+    });
+    const talk = '3 ta gilam: 4x5, qolgani 2x3\nErtaga olib keting';
+    const check = (parts: [number, number][], q = 'Ertaga olib keting') =>
+      groundedEstimate(e(parts) as never, `${talk}\n${q}`, q);
+    expect(check([[2, 3]])).toBeNull();
+    expect(
+      check([
+        [4, 5],
+        [2, 3],
+      ]),
+    ).not.toBeNull();
+    // O'zi bittasini so'rasa — faqat o'sha.
+    expect(check([[2, 3]], '2x3 ning o‘zi qancha?')).not.toBeNull();
   });
 
   it('korxona haqiqatan 30% aksiya e’lon qilgan bo‘lsa — aytish mumkin', () => {

@@ -22,5 +22,10 @@ summary (two calls would double the cost). Nothing is sent to the customer; the 
 - **Written into the lead's own empty fields** (`briefPatch`), so «Nima xohlaydi» and the order window fill with no second
   place. The customer's form and staff edits win; the AI updates only what it wrote itself (`filled`). The block says
   «AI yozishmadan yig'di, tekshirib oling».
+- **Checked with the real model, 2026-12-26** (DeepInfra, about $0.001 per call), what the code adds because of it:
+  sizes the model leaves out are taken from the text when there is one m² item (`addSaidSizes`); pieces of a per-kilogram
+  service go to `pieces` (`count` there is kilograms); «kelishildi» needs a human offer and a human «ha» (`hasAgreement`).
+- **No «ertaga» in a stored summary** (`withRealDay`): it means another day tomorrow, so a date is written; if the model's day
+  differs from the server's («indinga» written as «ertaga») the line is dropped.
 - Summary: three short lines (asked, agreed, not clear), only from `BRIEF_SUMMARY_MIN` messages; a line with a number that is
   not in the chat is dropped. One line on a phone, opens on tap. Internal notes are NOT given to the AI.

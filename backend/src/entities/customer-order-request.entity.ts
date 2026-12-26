@@ -161,6 +161,8 @@ export type OrderRequestService = {
   /** Tahrir formasi uchun xom miqdor (Kabinet). */
   sizes?: { w: number; l: number }[];
   count?: number;
+  /** Kilogrammli xizmatda mijoz aytgan DONA (`count` u yerda — kilogramm). */
+  pieces?: number;
   /** Mijoz belgilagan qo'shimcha xizmatlar (nomi va narxi u ko'rgan paytdagi). */
   addons?: { id: string; name: string; price: number; leg: AddonLeg }[];
 };

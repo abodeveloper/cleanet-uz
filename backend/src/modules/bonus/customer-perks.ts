@@ -19,6 +19,8 @@ export type CustomerPerks = {
   bonusExpiry: { amount: number; at: string } | null;
   /** Buyurtmaga eng ko'pi shuncha foizi bonusdan to'lanadi. */
   bonusMaxPercent: number;
+  /** Yakunlangan buyurtmadan bonusga qaytadigan foiz. */
+  cashbackPercent: number;
   gifts: {
     id: string;
     rewardType: string;
@@ -74,6 +76,7 @@ export async function customerPerks(
     bonus: balance.available,
     bonusExpiry: balance.nextExpiry,
     bonusMaxPercent: program.maxPayPercent,
+    cashbackPercent: program.cashbackPercent,
     gifts: gifts.map((g) => ({
       id: g.id,
       rewardType: g.rewardType,
