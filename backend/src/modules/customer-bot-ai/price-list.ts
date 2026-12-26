@@ -154,17 +154,81 @@ const escHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
+ * Xizmat TURLARI va har birida nimalar yuvilishi — narxlardan OLDIN (egasi,
+ * 2026-12-26: «birinchi xizmat turlari haqida ma'lumot, keyin xizmatlar, keyin
+ * narxlari»): yangi mijoz «olib ketib» va «joyida» farqini bilmay turib
+ * narxlarni o'qirdi. Korxonada bitta tur bo'lsa — faqat o'sha.
+ */
+export function serviceKindsText(
+  services: CustomerAiService[],
+  lang: Lang,
+  html = false,
+): string {
+  const b = (s: string) => (html ? `<b>${escHtml(s)}</b>` : s);
+  const items = (list: CustomerAiService[], mode: Mode) =>
+    [
+      ...new Set(
+        priceGroups(list, mode, lang).map((g) => g.item.toLowerCase()),
+      ),
+    ].join(', ');
+  const kinds = [
+    {
+      list: services.filter((s) => s.workshop),
+      mode: 'workshop' as const,
+      title: pick(lang, 'Olib ketib yuvish', 'Стирка с вывозом'),
+      about: pick(
+        lang,
+        'Buyumni uyingizdan olib ketamiz, yuvib quritamiz va qaytarib beramiz.',
+        'Заберём вещи из дома, постираем, высушим и привезём обратно.',
+      ),
+    },
+    {
+      list: services.filter((s) => s.onSite),
+      mode: 'on_site' as const,
+      title: pick(lang, 'Joyida yuvish', 'Чистка на месте'),
+      about: pick(
+        lang,
+        'Yuvuvchi uyingizga kelib, buyumni o‘sha yerda yuvadi.',
+        'Мойщик приедет к вам и почистит прямо дома.',
+      ),
+    },
+  ].filter((k) => k.list.length);
+  const what = pick(lang, 'Yuvamiz', 'Чистим');
+  const blocks = kinds.map((k, i) =>
+    [
+      b(kinds.length > 1 ? `${i + 1}. ${k.title}` : k.title),
+      k.about,
+      (html ? escHtml : String)(`${what}: ${items(k.list, k.mode)}.`),
+    ].join('\n'),
+  );
+  return [
+    ...(kinds.length > 1
+      ? [pick(lang, 'Bizda ikki xil xizmat bor:', 'У нас два вида услуг:')]
+      : []),
+    ...blocks,
+  ].join('\n\n');
+}
+
+/**
  * Ro'yxat matni. `fits` — xabar chegarasi: to'lig'i sig'masa har buyumga bitta
  * qator (oraliq), u ham sig'masa — sig'gancha (chala gap emas, butun qatorlar).
  */
 export function priceListText(
   services: CustomerAiService[],
   lang: Lang,
-  opts: { html?: boolean; fits?: (text: string) => boolean } = {},
+  opts: {
+    html?: boolean;
+    fits?: (text: string) => boolean;
+    /** Umumiy savol: narxdan oldin xizmat turlari (`serviceKindsText`). */
+    intro?: boolean;
+  } = {},
 ): string {
   const e = opts.html ? escHtml : (s: string) => s;
   const b = (s: string) => (opts.html ? `<b>${escHtml(s)}</b>` : s);
   const fits = opts.fits ?? (() => true);
+  const intro = opts.intro
+    ? `${serviceKindsText(services, lang, opts.html)}\n\n${b(pick(lang, 'Narxlari', 'Цены'))}\n\n`
+    : '';
   const workshop = services.filter((s) => s.workshop);
   // Ikkala usulda narxi bir xil buyum ikki marta yozilmaydi (matras ikki
   // bo'limda bir xil turardi) — sarlavhasida «joyida ham».
@@ -187,11 +251,11 @@ export function priceListText(
     workshop.length && onSite.length
       ? [
           {
-            title: pick(lang, 'Olib ketib yuvish', 'Стирка в цехе'),
+            title: pick(lang, 'Olib ketib yuvish', 'Стирка с вывозом'),
             groups: mark(priceGroups(workshop, 'workshop', lang)),
           },
           {
-            title: pick(lang, 'Joyida yuvish', 'Стирка на месте'),
+            title: pick(lang, 'Joyida yuvish', 'Чистка на месте'),
             groups: priceGroups(onSite, 'on_site', lang),
           },
         ]
@@ -220,13 +284,13 @@ export function priceListText(
           ].join('\n'),
     '\n\n',
   ).join('\n\n');
-  if (fits(full)) return full;
-  const lines = build(
+  if (fits(intro + full)) return intro + full;
+  const short = build(
     (g) => `• ${e(g.item)}, ${e(g.unit)}: ${e(g.range)}`,
     '\n',
-  )
-    .join('\n\n')
-    .split('\n');
+  ).join('\n\n');
+  if (fits(intro + short)) return intro + short;
+  const lines = short.split('\n');
   while (lines.length > 1 && !fits(lines.join('\n'))) lines.pop();
   return lines.join('\n');
 }
@@ -326,7 +390,8 @@ export const namesCatalogPrice = (
 ): boolean => pricesIn(text, services).size > 0;
 
 /** «Narxlarni yubordim», «bizda gilam, ko'rpa … bor» — ro'yxat ostida turibdi. */
-const ABOUT_LIST_RE = /narx|quyida|нарх|қуйида|куйида|цен[аыу]|ниже/iu;
+const ABOUT_LIST_RE =
+  /narx|quyida|ikki xil|нарх|қуйида|куйида|икки хил|цен[аыу]|ниже|два вида/iu;
 
 /**
  * Model matnidan narxlar olib tashlanadi (ro'yxat ostida turadi), savol va
@@ -376,20 +441,14 @@ export function priceAnswerText(
 ): string {
   const lang: Lang = replyLang === 'ru' ? 'ru' : 'uz';
   const e = opts.html ? escHtml : (s: string) => s;
-  const title = p.all && !p.lead ? pick(lang, 'Narxlarimiz', 'Наши цены') : '';
   const wrap = (list: string) =>
-    [
-      p.lead
-        ? e(p.lead)
-        : title && inScript(opts.html ? `<b>${title}</b>` : title, replyLang),
-      inScript(list, replyLang),
-      e(inScript(p.tail, replyLang)),
-    ]
+    [e(p.lead), inScript(list, replyLang), e(inScript(p.tail, replyLang))]
       .filter(Boolean)
       .join('\n\n');
   return wrap(
     priceListText(p.services, lang, {
       html: opts.html,
+      intro: p.all,
       fits: opts.fits ? (t) => opts.fits!(wrap(t)) : undefined,
     }),
   );
