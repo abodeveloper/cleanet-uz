@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { appToast } from "@/lib/app-toast";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -127,16 +127,23 @@ export function RequestOwnerMenu({
  * Bir nechta murojaatni birdan boshqa xodimga berish (rahbar, menejer;
  * smena tugadi, operator kasal). Har biri oddiy «berish» yo'lidan —
  * qoida va xabar bir xil; biri yiqilsa qolgani to'xtamaydi, natija aytiladi.
+ * Ro'yxatdagi belgilash ham, «Umumiy» dagi «Qaror kerak» ham shu menyudan.
  */
-export function BulkAssignBar({
+export function AssignManyMenu({
   ids,
+  label,
+  exclude,
   onDone,
-  onCancel,
+  onBusy,
+  ...button
 }: {
   ids: string[];
-  onDone: () => void;
-  onCancel: () => void;
-}) {
+  label: string;
+  /** Hozirgi mas'ul — ro'yxatda chiqmaydi. */
+  exclude?: string | null;
+  onDone?: () => void;
+  onBusy?: (busy: boolean) => void;
+} & Pick<ComponentProps<typeof Button>, "variant" | "size" | "className">) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { data: people } = useOrderRequestAssignees(open);
@@ -144,6 +151,7 @@ export function BulkAssignBar({
   const [busy, setBusy] = useState(false);
   const run = async (userId: string) => {
     setBusy(true);
+    onBusy?.(true);
     let ok = 0;
     let lastError = "";
     for (const id of ids) {
@@ -155,6 +163,7 @@ export function BulkAssignBar({
       }
     }
     setBusy(false);
+    onBusy?.(false);
     if (ok) appToast.success(t("orderRequests.inbox.bulk.done", { count: ok }));
     if (ok < ids.length) {
       appToast.error(
@@ -164,41 +173,70 @@ export function BulkAssignBar({
         }),
       );
     }
-    onDone();
+    onDone?.();
   };
   return (
-    <div className="flex items-center gap-2">
-      <span className="flex-1 text-xs font-medium">
-        {t("orderRequests.inbox.bulk.picked", { count: ids.length })}
-      </span>
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button size="sm" className="h-7" disabled={!ids.length || busy}>
-            {t("orderRequests.inbox.bulk.assign")}
-            <ChevronDown className="size-3.5" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="max-h-80 w-56 overflow-y-auto"
-        >
-          <DropdownMenuLabel>
-            {t("orderRequests.assign.title")}
-          </DropdownMenuLabel>
-          {(people ?? []).map((p) => (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <Button {...button} disabled={!ids.length || busy}>
+          {label}
+          <ChevronDown className="size-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
+        <DropdownMenuLabel>{t("orderRequests.assign.title")}</DropdownMenuLabel>
+        {(people ?? [])
+          .filter((p) => p.id !== exclude)
+          .map((p) => (
             <DropdownMenuItem
               key={p.id}
               disabled={busy}
               onSelect={() => void run(p.id)}
             >
-              <span className="flex-1">{p.fullName}</span>
-              <span className="text-xs text-muted-foreground">
-                {t(`roles.${p.role}`)}
+              <span className="min-w-0 flex-1 truncate">{p.fullName}</span>
+              {/* Tizimda bo'lmagan odamga berilsa mijoz yana kutib qoladi. */}
+              <span
+                className={cn(
+                  "text-xs",
+                  p.online ? "text-primary" : "text-muted-foreground",
+                )}
+              >
+                {p.online
+                  ? t("orderRequests.overview.online")
+                  : t(`roles.${p.role}`)}
               </span>
             </DropdownMenuItem>
           ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Ro'yxatda belgilanganlar ustidagi qator. */
+export function BulkAssignBar({
+  ids,
+  onDone,
+  onCancel,
+}: {
+  ids: string[];
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex-1 text-xs font-medium">
+        {t("orderRequests.inbox.bulk.picked", { count: ids.length })}
+      </span>
+      <AssignManyMenu
+        ids={ids}
+        label={t("orderRequests.inbox.bulk.assign")}
+        size="sm"
+        className="h-7"
+        onBusy={setBusy}
+        onDone={onDone}
+      />
       <Button
         size="sm"
         variant="ghost"

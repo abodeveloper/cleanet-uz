@@ -340,8 +340,18 @@ export interface InboxTodo {
   mineWaiting: number;
   mineDue: number;
   unownedWaiting: number;
+  unownedDue: number;
   allWaiting: number;
   allDue: number;
+}
+
+/** Doirada nechta mijozga JAVOB KERAK: yozib kutayotgani va qo'ng'iroq vaqti kelgani. */
+export function inboxNeed(n: InboxTodo): Record<InboxScope, number> {
+  return {
+    mine: n.mineWaiting + n.mineDue,
+    unowned: n.unownedWaiting + n.unownedDue,
+    all: n.allWaiting + n.allDue,
+  };
 }
 
 /**
@@ -362,5 +372,7 @@ export function inboxStart(
   }
   if (n.mineWaiting) return { scope: 'mine', view: 'waiting' };
   if (n.mineDue) return { scope: 'mine', view: 'due' };
-  return { scope: n.unownedWaiting ? 'unowned' : 'mine', view: 'waiting' };
+  if (n.unownedWaiting) return { scope: 'unowned', view: 'waiting' };
+  if (n.unownedDue) return { scope: 'unowned', view: 'due' };
+  return { scope: 'mine', view: 'waiting' };
 }

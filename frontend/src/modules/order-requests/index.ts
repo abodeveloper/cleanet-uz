@@ -7,7 +7,6 @@ export {
   useIncomingCallContext,
   useAssignOrderRequest,
   useOrderRequestAssignees,
-  useOrderRequestCounts,
   useOrderRequestSourceCounts,
   useOrderRequestOutcome,
   useReleaseOrderRequestCalling,
@@ -57,6 +56,8 @@ export {
   type InboxChannel,
   type InboxCounts,
   type InboxTeam,
+  type TodoLead,
+  type BoardItem,
   type InboxGroup,
   type InboxItem,
   type InboxList,
@@ -76,7 +77,6 @@ export {
   type LeadStage,
   type OrderRequest,
   type OrderRequestAttempt,
-  type OrderRequestCounts,
   type OrderRequestDeclineReason,
   type OrderRequestOutcomeInput,
   type OrderRequestStatus,
@@ -91,6 +91,7 @@ export {
   type WinbackList,
   type WinbackState,
 } from './types/order-request.types';
-export { requestDisplayName } from './utils/request-text';
+export { requestDisplayName, requestPreview } from './utils/request-text';
+export { leadDecisions, lateCount, roughMinutes, todoName, waitTone, type LeadDecision } from './utils/lead-overview';
 export { myTodoSince, type MyTodoRow } from './utils/my-todo';
 export { buildOrderRequestOrderHref } from './utils/order-request-href';

@@ -196,13 +196,6 @@ export interface OrderRequestProfile {
   perks?: CustomerPerks;
 }
 
-export interface OrderRequestCounts {
-  open: number;
-  closed: number;
-  /** Hozir qilinadigan (kelajakdagi qayta qo'ng'iroqsiz) — badge shu. */
-  due: number;
-}
-
 export type OrderRequestOutcomeInput = (
   | { result: 'no_answer' }
   | {
@@ -269,10 +262,10 @@ export type InboxCounts = {
   /** Doiralar — ochiq murojaatlar. */
   scopes: Record<InboxScope, number>;
   channels: Record<InboxChannel, number>;
+  /** JAVOB KERAK: yozib kutayotganlar va qo'ng'iroq vaqti kelganlar. Hamma joydagi son shu. */
+  todo: Record<InboxScope, number>;
   /** Menyu belgisi — rolga qarab (operatorga o'ziniki va mas'ulsiz). */
   badge: number;
-  /** Hech kim olmagan, javob kutayotganlar. */
-  unownedWaiting?: number;
   /** Sahifa shu yerda ochiladi — belgi sanagan ish ko'rinadigan joy. */
   start?: { scope: InboxScope; view: InboxView };
 };
@@ -299,7 +292,18 @@ export type InboxItem = OrderRequest & {
   };
 };
 
-/** «Jamoa» qatori — ochiq murojaatlar bitta mas'ul bo'yicha. */
+/** «Kimda qancha» qatori — ochiq murojaatlar bitta mas'ul bo'yicha. */
+/** Javob kerak bo'lgan murojaat («Umumiy»). */
+export type TodoLead = {
+  id: string;
+  name: string | null;
+  username: string | null;
+  phone: string | null;
+  kind: 'waiting' | 'due';
+  /** Qachondan beri kutyapti yoki va'da qilingan qo'ng'iroq vaqti. */
+  since: string;
+};
+
 export type InboxTeamLine = {
   open: number;
   waiting: number;
@@ -307,9 +311,11 @@ export type InboxTeamLine = {
   oldestWaitingSince: string | null;
   /** Qayta qo'ng'iroq vaqti o'tganlar. */
   dueOverdue: number;
+  /** Javob kerak bo'lganlar, eng uzoq kutgani birinchi. */
+  leads: TodoLead[];
 };
 
-/** «Jamoa» (rahbar, menejer) — `GET /order-requests/inbox/team`. */
+/** «Umumiy holat» (rahbar, menejer) — `GET /order-requests/inbox/team`. */
 export type InboxTeam = {
   unassigned: InboxTeamLine;
   members: (InboxTeamLine & {
@@ -318,6 +324,8 @@ export type InboxTeam = {
       fullName: string | null;
       role: string;
       avatarUrl?: string | null;
+      online: boolean;
+      lastSeenAt: string | null;
     };
   })[];
   slaMinutes: number;
@@ -454,9 +462,14 @@ export interface PhoneLookup {
 export const BOARD_COLUMNS = ['new', 'ai', 'working', 'later', 'converted', 'lost'] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
+/** `waitingSince` — mijoz javob kutyapti (`null` — kutmayapti). */
+export type BoardItem = OrderRequest & { waitingSince: string | null };
+
 export interface InboxBoard {
   days: number;
-  columns: Array<{ key: BoardColumn; count: number; items: OrderRequest[] }>;
+  /** Javob muddati, daqiqa (0 — o'chiq). */
+  slaMinutes: number;
+  columns: Array<{ key: BoardColumn; count: number; items: BoardItem[] }>;
 }
 
 /** «Mijozlar → Yo'qotilgan» — qaytarish holati. */

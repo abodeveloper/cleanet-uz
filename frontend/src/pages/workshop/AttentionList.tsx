@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { CircleAlert, CircleCheck, ClockAlert, Split, UserRoundX, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { CircleAlert, CircleCheck, ClockAlert, Phone, Split, UserRoundX, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { AttentionIcon, AttentionRow } from '@/modules/operations';
 
-const ICON: Record<AttentionIcon, LucideIcon> = {
+const ICON: Record<AttentionIcon | 'phone', LucideIcon> = {
   alert: CircleAlert,
+  phone: Phone,
   clock: ClockAlert,
   person: UserRoundX,
   split: Split,
@@ -20,18 +21,26 @@ const TONE = {
 /** Bir qarashda shuncha; qolgani bosilganda ochiladi — sahifa faqat signaldan iborat bo'lib qolmasin. */
 const SHOWN = 5;
 
-/** «E'tibor kerak»: nima bo'ldi, nega va bitta tugma. Sex «Asosiy» va «Umumiy» sahifalarida. */
-export function AttentionList({
+/** Tugmasi sahifaga xos bo'lishi mumkin («Operatorga berish» menyusi) — `renderAction`. */
+type Row = Omit<AttentionRow, 'icon' | 'action'> & { icon: keyof typeof ICON };
+
+/**
+ * «E'tibor kerak»: nima bo'ldi, nega va bitta tugma. Tsex «Asosiy» va «Umumiy»,
+ * «Murojaatlar → Umumiy holat» sahifalarida.
+ */
+export function AttentionList<R extends Row = AttentionRow>({
   rows,
   title,
   none,
   onSolve,
+  renderAction,
 }: {
-  rows: AttentionRow[];
+  rows: R[];
   title?: string;
   /** Ro'yxat bo'sh bo'lganda. */
   none?: string;
   onSolve?: (orderId: string) => void;
+  renderAction?: (row: R) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
@@ -55,13 +64,7 @@ export function AttentionList({
                       <p className="mt-0.5 text-sm text-muted-foreground">{row.detail}</p>
                     </div>
                   </div>
-                  {'to' in row.action ? (
-                    <Button asChild variant="outline" className="max-sm:w-full">
-                      <Link to={row.action.to}>{row.action.label}</Link>
-                    </Button>
-                  ) : (
-                    <SolveButton action={row.action} onSolve={onSolve} />
-                  )}
+                  {renderAction ? renderAction(row) : <RowAction row={row as unknown as AttentionRow} onSolve={onSolve} />}
                 </li>
               );
             })}
@@ -86,8 +89,12 @@ export function AttentionList({
   );
 }
 
-function SolveButton({ action, onSolve }: { action: { label: string; solve: string }; onSolve?: (orderId: string) => void }) {
-  return (
+function RowAction({ row: { action }, onSolve }: { row: AttentionRow; onSolve?: (orderId: string) => void }) {
+  return 'to' in action ? (
+    <Button asChild variant="outline" className="max-sm:w-full">
+      <Link to={action.to}>{action.label}</Link>
+    </Button>
+  ) : (
     <Button type="button" variant="outline" className="max-sm:w-full" onClick={() => onSolve?.(action.solve)}>
       {action.label}
     </Button>

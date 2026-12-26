@@ -28,7 +28,7 @@ describe('mijozlar bilan ish — menyudagi joyi', () => {
   it('kundalik ishda reklama, SMS va hisobot yo‘q', () => {
     expect(section('company_admin', 'daily', OWNER)).toEqual([
       '/orders',
-      '/order-requests',
+      'nav.orderRequests',
       '/customers',
       '/follow-ups/quality',
       'nav.operations',
@@ -74,10 +74,35 @@ describe('mijozlar bilan ish — menyudagi joyi', () => {
 
   it('telefon panelida ish sahifalari; band yuklanmasa ham uchtadan kam emas', () => {
     expect(tabs('operator')).toEqual(['/', '/order-requests', '/orders']);
-    expect(tabs('manager')).toEqual(['/', '/insights', '/orders']);
+    expect(tabs('manager')).toEqual(['/', '/order-requests/overview', '/orders']);
     expect(tabs('cashier')).toEqual(['/', '/cash-handover', '/orders']);
-    expect(tabs('company_admin')).toEqual(['/', '/insights', '/orders']);
+    expect(tabs('company_admin')).toEqual(['/', '/order-requests/overview', '/orders']);
     expect(new Set(tabs('operator', { orderRequests: false })).size).toBe(3);
+  });
+
+  it('«Murojaatlar» — rahbarda uch sahifa, operatorda bitta band; nazorat operatorga yopiq', () => {
+    const group = menu('company_admin').find((e) => isNavGroup(e) && e.labelKey === 'nav.orderRequests');
+    if (!group || !isNavGroup(group)) throw new Error('guruh yo‘q');
+    expect(group.children.map((c) => c.to)).toEqual([
+      '/order-requests/overview',
+      '/order-requests',
+      '/order-requests/stages',
+    ]);
+    // Son bitta joyda: guruh yopilganda ikki marta sanalmasin.
+    expect(group.children.filter((c) => c.badgeKey)).toHaveLength(1);
+    const lit = (path: string) =>
+      group.children
+        .filter((c) => isNavItemActive(c.to, path, c.excludeActivePaths, c.alsoActivePaths))
+        .map((c) => c.to);
+    for (const c of group.children) expect(lit(c.to)).toEqual([c.to]);
+    const tab = getMobileTabs(menu('manager'), 'manager', 3)[1]!;
+    expect(tab).toMatchObject({ labelKey: 'nav.orderRequests', badgeKey: 'orderRequests' });
+    expect(isNavItemActive(tab.to, '/order-requests/stages', undefined, tab.alsoActivePaths)).toBe(true);
+    for (const path of ['/order-requests/overview', '/order-requests/stages']) {
+      expect(canAccessRoute('manager', path)).toBe(true);
+      expect(canAccessRoute('operator', path)).toBe(false);
+    }
+    expect(canAccessRoute('operator', '/order-requests')).toBe(true);
   });
 
   it('baholar hisoboti — rahbar va menejerga, operatorga emas', () => {

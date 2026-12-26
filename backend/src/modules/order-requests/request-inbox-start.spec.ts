@@ -4,6 +4,7 @@ const todo = (n: Partial<InboxTodo> = {}): InboxTodo => ({
   mineWaiting: 0,
   mineDue: 0,
   unownedWaiting: 0,
+  unownedDue: 0,
   allWaiting: 0,
   allDue: 0,
   ...n,

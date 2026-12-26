@@ -5,11 +5,14 @@ import { useNow } from '@/hooks/useNow';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { businessDayKey, formatTimeOfDay } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
-import type { InboxItem } from '@/modules/order-requests';
-import { requestDisplayName, requestSummary } from '@/modules/order-requests/utils/request-text';
+import { requestPreview, waitTone, type InboxItem } from '@/modules/order-requests';
+import { WAIT_TONE } from '@/modules/order-requests/utils/inbox-row-state';
+import { requestDisplayName } from '@/modules/order-requests/utils/request-text';
 import { useAuthStore } from '@/stores/auth-store';
 
 const K = 'orderRequests.inbox';
+/** Ikki vaqtdan keyingisi: mijoz oxirgi xabardan keyin so'rov ham yuborgan bo'lishi mumkin. */
+const latest = (a?: string | null, b?: string | null) => (a && b ? (a > b ? a : b) : (a ?? b ?? null));
 type T = (k: string, p?: Record<string, string | number>) => string;
 
 function waitText(since: string, now: number, t: T) {
@@ -46,25 +49,8 @@ export function InboxRow({
   const userId = useAuthStore((s) => s.user?.id);
   const now = useNow();
   const { inbox } = item;
-  // Mijoz oxirgi xabardan KEYIN so'rov yuborgan — qatorda yangi so'rov turadi.
-  const submitted = item.source === 'telegram' ? item.submittedAt : null;
-  const last =
-    submitted && inbox.lastMessage && submitted > inbox.lastMessage.at ? null : inbox.lastMessage;
   const name = requestDisplayName(item, t);
-  // «Siz» — faqat o'zi yozgan bo'lsa. Muallifi noma'lum (Instagram ilovasidan) — bo'sh.
-  const author =
-    !last || last.direction === 'in'
-      ? null
-      : last.byAi
-        ? t(`${K}.prefixAi`)
-        : last.by?.id === userId
-          ? t(`${K}.prefixYou`)
-          : (last.by?.fullName ?? null);
-  const preview = last
-    ? `${author ? `${author}: ` : ''}${
-        last.text || (last.hasAttachment ? t('orderRequests.instagram.attachment') : '')
-      }`
-    : requestSummary(item, t);
+  const preview = requestPreview(item, userId, t);
 
   const clock = (iso: string) =>
     businessDayKey(iso) === businessDayKey(new Date(now).toISOString())
@@ -73,17 +59,17 @@ export function InboxRow({
   const waiting = inbox.group === 'waiting' && inbox.waitingSince ? inbox.waitingSince : null;
   const planned =
     (inbox.group === 'due' || inbox.group === 'later') && item.callbackAt ? item.callbackAt : null;
-  const waited = waiting ? (now - Date.parse(waiting)) / 60_000 : 0;
   // Javob muddati sozlangan bo'lsa: oshgan — qizil, yarmidan o'tgan — sariq.
-  const tone =
-    slaMinutes > 0 && waited >= slaMinutes
-      ? 'font-medium text-destructive'
-      : slaMinutes > 0 && waited >= slaMinutes / 2
-        ? 'font-medium text-amber-700 dark:text-amber-400'
-        : 'text-muted-foreground';
+  // Va'da qilingan qo'ng'iroq vaqti o'tgan bo'lsa ham qizil.
+  const tone = WAIT_TONE[inbox.group === 'due' ? 'late' : waiting ? waitTone(waiting, now, slaMinutes) : 'ok'];
   const time = waiting
     ? waitText(waiting, now, t)
-    : clock(planned ?? last?.at ?? submitted ?? item.lastMissedCallAt ?? item.createdAt);
+    : clock(
+        planned ??
+          latest(inbox.lastMessage?.at, item.source === 'telegram' ? item.submittedAt : null) ??
+          item.lastMissedCallAt ??
+          item.createdAt,
+      );
 
   return (
     <li>

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ChevronRight,
   Clock,
+  ClockAlert,
   IdCard,
   MoreHorizontal,
   PhoneCall,
@@ -39,8 +40,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useNow } from '@/hooks/useNow';
 import { useTranslation } from '@/i18n';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
+import { formatDurationMinutes } from '@/lib/stage-duration';
 import { useManagerAccess } from '@/lib/use-manager-access';
 import { cn } from '@/lib/utils';
 import { hasPerks } from '@/modules/customers/utils/perks';
@@ -48,6 +51,8 @@ import {
   buildOrderRequestOrderHref,
   useMarkOrderRequestCalling,
   useOrderRequest,
+  roughMinutes,
+  waitTone,
   type OrderRequest,
 } from '@/modules/order-requests';
 import {
@@ -190,6 +195,8 @@ export function RequestWorkspace({
           </div>
           {call}
         </header>
+
+        <WaitStrip since={waitingSince} slaMinutes={slaMinutes} />
 
         {/* Tor ekranda odam haqida eng kerakligi va uning ekraniga yo'l. */}
         <button
@@ -336,6 +343,37 @@ export function RequestWorkspace({
         }}
       />
     </div>
+  );
+}
+
+/** Javob muddati yaqinlashgan yoki o'tgan bo'lsa — suhbatning tepasida (maket, 2026-12-26). */
+function WaitStrip({ since, slaMinutes }: { since: string | null; slaMinutes: number }) {
+  const { t } = useTranslation();
+  const now = useNow();
+  if (!since) return null;
+  const tone = waitTone(since, now, slaMinutes);
+  if (tone === 'ok') return null;
+  const waited = Math.max(1, Math.round((now - Date.parse(since)) / 60_000));
+  const time = formatDurationMinutes(roughMinutes(waited), t);
+  return (
+    <p
+      className={cn(
+        'flex items-center gap-2 px-4 py-2 text-sm font-medium',
+        tone === 'late'
+          ? 'bg-red-500/10 text-red-700 dark:text-red-300'
+          : 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+      )}
+    >
+      <ClockAlert className="size-4 shrink-0" aria-hidden />
+      <span className="min-w-0">
+        {tone === 'late'
+          ? t(`${K}.strip.late`, { time, limit: formatDurationMinutes(slaMinutes, t) })
+          : t('operatorHome.todo.left', {
+              time,
+              left: formatDurationMinutes(Math.max(1, slaMinutes - waited), t),
+            })}
+      </span>
+    </p>
   );
 }
 

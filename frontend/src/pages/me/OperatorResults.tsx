@@ -5,7 +5,6 @@ import type { DateRangeValue } from '@/components/common/DateRangeFilter';
 import { HintedLabel } from '@/components/common/HintedLabel';
 import { GrowthPill } from '@/components/charts';
 import { WeeklySpeedChart } from '@/components/customer-results/WeeklySpeedChart';
-import { MyTodoList } from '@/components/order-requests/MyTodoList';
 import { compactRange } from '@/components/reports/compact-range';
 import { OperatorProductivityCharts } from '@/components/reports/OperatorProductivityCharts';
 import { Button } from '@/components/ui/button';
@@ -28,8 +27,8 @@ const pct = (part: number, total: number) => (total > 0 ? `${Math.round((part / 
 
 /**
  * Operatorning «Natijalarim» sahifasi (maket `2026-12-23-operator-*.png`):
- * xulosa → hozir kim kutyapti → javob tezligi va sabablar → o'zi ochgan
- * buyurtmalar. Murojaat raqamlari rahbar ko'radigani bilan bir hisobdan.
+ * xulosa → javob tezligi va sabablar → o'zi ochgan buyurtmalar. Kutayotgan mijozlar
+ * bosh sahifada (`OperatorTodo`): bu yer hisobot, ish joyi emas. Murojaat raqamlari rahbar ko'radigani bilan bir hisobdan.
  */
 export function OperatorResults({ range }: { range: DateRangeValue }) {
   const leads = useMyLeadResults(range).data;
@@ -37,7 +36,6 @@ export function OperatorResults({ range }: { range: DateRangeValue }) {
   return (
     <div className="space-y-6">
       {leads ? <Verdict data={leads} /> : <LoadingState kind="data" />}
-      <MyTodoList />
       {leads && leads.kpi.took + leads.kpi.contacted > 0 ? (
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <WeeklySpeed data={leads} />
