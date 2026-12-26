@@ -1,4 +1,5 @@
 import { foldText } from '../ai-assistant/actions/action-text.util';
+import { localizedService } from '../../common/settings/service-catalog';
 import type {
   CustomerAiEstimate,
   CustomerAiService,
@@ -47,6 +48,38 @@ const RU_VARIANT: Array<[RegExp, RegExp]> = [
 
 const words = (text: string) => foldText(text).split(/[^\p{L}\d]+/u);
 
+/**
+ * Og'zaki va ruscha nomlar → katalogdagi so'z. «odeyal 1 ta, Sergeli, indinga»
+ * degan mijozda buyum topilmay, buyurtma jimgina yo'qolgan (haqiqiy model,
+ * 2026-12-26). Birinchi mos kelgani olinadi: adyol yo'q joyda — ko'rpa.
+ */
+const ITEM_SYNONYMS: Array<[RegExp, string[]]> = [
+  [/^(odeyal|adeyal|odial|adyal|odeal)/, ['adyol', 'korpa']],
+  [/^(shtor|gardin)/, ['parda']],
+  [/^(kovyor|kover|kovr|kilim)/, ['gilam']],
+  [/^(palas|palos)/, ['palos', 'gilam']],
+  [/^(podushk)/, ['yostiq']],
+  [/^(sofa)/, ['divan']],
+];
+
+/** Mijoz so'zlari + katalogdagi nomlari («shtor» → «shtor, parda»). */
+export function itemWords(
+  text: string,
+  services: Pick<CustomerAiService, 'name'>[],
+): string[] {
+  const said = words(text);
+  const firsts = services.map((s) => words(s.name)[0] ?? '');
+  const more = said.flatMap((w) => {
+    const names = ITEM_SYNONYMS.find(([re]) => re.test(w))?.[1] ?? [];
+    const hit = names.find((n) => firsts.some((f) => f.startsWith(n)));
+    return hit ? [firsts.find((f) => f.startsWith(hit))!] : [];
+  });
+  return [...said, ...more];
+}
+
+/** «tuki baland», «uzun tukli» — katalogda «Qalin tukli». */
+const PILE_RE = /\btuk\w*\s+(baland|uzun|qalin)|\b(baland|uzun)\s+tuk|\bpatli/;
+
 /** Mijoz aynan shu turni aytganmi («oddiy», «jun gilam», «шерстяной»). */
 export function variantSaid(service: CustomerAiService, text: string): boolean {
   const variant = variantOf(service.name);
@@ -58,7 +91,8 @@ export function variantSaid(service: CustomerAiService, text: string): boolean {
     words(variant)
       .filter((w) => w.length >= 3)
       .some((w) => said.some((x) => x.startsWith(w.slice(0, 4)))) ||
-    RU_VARIANT.some(([ru, uz]) => uz.test(name) && ru.test(low))
+    RU_VARIANT.some(([ru, uz]) => uz.test(name) && ru.test(low)) ||
+    (/tukli/.test(name) && PILE_RE.test(foldText(text)))
   );
 }
 
@@ -75,22 +109,24 @@ export function isGuessedVariant(
 }
 
 /**
- * Model xizmatni tanlamagan («none»), lekin mijoz bitta m² buyumni aytgan —
- * shu buyumning birinchi turi (hisob baribir har tur bo'yicha chiqadi).
+ * Model xizmatni tanlamagan («none»), lekin mijoz bitta buyumni (m² yoki kg)
+ * aytgan — shu buyumning birinchi turi (hisob baribir har tur bo'yicha chiqadi).
  */
-export function mentionedSqmService(
+export function mentionedService(
   services: CustomerAiService[],
   customerText: string,
+  unit: 'sq_meter' | 'kg' | 'piece',
 ): CustomerAiService | null {
-  const said = words(customerText);
-  const hits = services.filter((s) => {
+  const said = itemWords(customerText, services);
+  const named = services.filter((s) => {
     const first = words(s.name)[0] ?? '';
     return (
-      s.unitType === 'sq_meter' &&
-      first.length >= 4 &&
-      said.some((w) => w.startsWith(first.slice(0, 5)))
+      first.length >= 4 && said.some((w) => w.startsWith(first.slice(0, 5)))
     );
   });
+  const hits = named.filter((s) => s.unitType === unit);
+  // Donada son qaysi buyumniki ekani noaniq bo'lsa («2 ta gilam va divan») — yo'q.
+  if (unit === 'piece' && hits.length !== named.length) return null;
   return new Set(hits.map((s) => baseOf(s.name))).size === 1 ? hits[0] : null;
 }
 
@@ -127,6 +163,43 @@ export function sizesFromText(
     : null;
 }
 
+/**
+ * Yakuniy summa qachon — birlikka qarab: divan yoki ko'rpa donasiga
+ * narxlanadi, uni «o'lchangandan keyin» deyish mijozni chalkashtirardi.
+ */
+export function finalSumNote(unitType: string, locale: 'uz' | 'ru'): string {
+  const ru = locale === 'ru';
+  if (unitType === 'piece')
+    return ru
+      ? 'Итоговая сумма — после осмотра изделия.'
+      : 'Yakuniy summa buyum ko‘rilgandan keyin tasdiqlanadi.';
+  if (unitType === 'kg')
+    return ru
+      ? 'Итоговая сумма — после взвешивания.'
+      : 'Yakuniy summa buyum tortilgandan keyin aniqlanadi.';
+  return ru
+    ? 'Итоговая сумма — после замера изделия.'
+    : 'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.';
+}
+
+/** Xizmat nomi javob tilida: ruscha javobda «Gilam yuvish (Oddiy)» turardi. */
+export function estimateNameIn(
+  e: Pick<CustomerAiEstimate, 'serviceId' | 'serviceName'>,
+  services: CustomerAiService[],
+  locale: 'uz' | 'ru',
+): string {
+  const s = services.find((x) => x.id === e.serviceId);
+  if (locale !== 'ru' || !s) return e.serviceName;
+  const t = localizedService(s, 'ru');
+  const name = t.variantName
+    ? `${t.baseItemName} (${t.variantName.toLowerCase()})`
+    : t.baseItemName;
+  return e.serviceName
+    .replace(s.name, name)
+    .replace('(tezkor)', '(срочно)')
+    .replace('(standart narxda)', '(по стандартной цене)');
+}
+
 /** Har tur bo'yicha jami — arzonidan qimmatiga; matn serverniki. */
 export function estimateOptionsText(
   e: CustomerAiEstimate,
@@ -145,9 +218,10 @@ export function estimateOptionsText(
   const group = variantsOf(service, services);
   // Tezkor narx hamma turda kiritilgan bo'lsagina; aks holda standart — nomi bilan.
   const express = o.express && group.every((s) => s.expressPrice != null);
+  const ru = o.locale === 'ru';
   const rows = group
     .map((s) => ({
-      name: variantOf(s.name)!,
+      name: (ru && localizedService(s, 'ru').variantName) || variantOf(s.name)!,
       total: Math.round(
         e.quantity *
           (express
@@ -161,9 +235,10 @@ export function estimateOptionsText(
     .sort((a, b) => a.total - b.total)
     .slice(0, ROWS_MAX);
   if (rows.length < 2) return null;
-  const ru = o.locale === 'ru';
   const som = ru ? 'сум' : 'so‘m';
-  const base = VARIANT.exec(service.name)?.[1]?.trim() ?? service.name;
+  const base = ru
+    ? localizedService(service, 'ru').baseItemName
+    : (VARIANT.exec(service.name)?.[1]?.trim() ?? service.name);
   const tariff = express
     ? ru
       ? ', срочно'
@@ -178,13 +253,7 @@ export function estimateOptionsText(
       ? `${base}${tariff}, ${o.area} — примерно, в зависимости от вида:`
       : `${base}${tariff}, ${o.area} — turiga qarab taxminan:`,
     ...rows.map((r) => `• ${r.name} — ${o.money(r.total)} ${som}`),
-    ...(o.note
-      ? [
-          ru
-            ? 'Итоговая сумма — после замера изделия.'
-            : 'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.',
-        ]
-      : []),
+    ...(o.note ? [finalSumNote(service.unitType, o.locale)] : []),
   ].join('\n');
 }
 
@@ -193,7 +262,7 @@ export function mentionsItem(
   services: CustomerAiService[],
   customerText: string,
 ): boolean {
-  const said = words(customerText);
+  const said = itemWords(customerText, services);
   return services.some((s) => {
     const first = words(s.name)[0] ?? '';
     return (

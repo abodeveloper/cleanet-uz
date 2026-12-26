@@ -84,7 +84,7 @@ settings. Terms follow [glossary](../glossary.md). Rationale: [ADR 0007](../../d
 - «Ishlarimiz» is NOT in the menu; it sits under the «Narxlar» message
   ([profile-content](profile-content.md)).
 - «So'rovingiz yuborildi» (not «qabul qilindi» — not true yet).
-- AI down: «Hozir javob bera olmadim» (`aiUnavailable`); «Tushunmadim» only for a
+- AI down: «Savolingiz operatorga yuborildi» (`aiUnavailable`); «Tushunmadim» only for a
   company with AI off.
 
 ## The bot opens the Kabinet (owner, 2026-12-26, `kabinet-links.ts`)

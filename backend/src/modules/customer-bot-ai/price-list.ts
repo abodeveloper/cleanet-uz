@@ -6,6 +6,7 @@ import {
   serviceItemKind,
 } from '../../common/settings/service-catalog';
 import { inScript } from './customer-bot-ai-rules';
+import { itemWords, variantSaid } from './estimate-options';
 import type { CustomerAiService, ReplyLang } from './customer-bot-ai-rules';
 
 /**
@@ -403,7 +404,7 @@ export function saidGroups(
     }
   }
   const out = new Set<string>();
-  for (const w of words(text)) {
+  for (const w of itemWords(text, services)) {
     const hits = [...names].filter(([, n]) => w.startsWith(n));
     const best = Math.max(0, ...hits.map(([, n]) => n.length));
     for (const [k, n] of hits) if (n.length === best) out.add(k.slice(3));
@@ -428,7 +429,12 @@ export function saidServiceIds(
     );
   return [...saidGroups(services, text)].flatMap((key) => {
     const list = services.filter((s) => groupKey(s) === key);
-    const match = list.length === 1 ? list : list.filter(named);
+    const match =
+      list.length === 1
+        ? list
+        : list.filter(
+            (s) => named(s) || (VARIANT.test(s.name) && variantSaid(s, text)),
+          );
     return match.length === 1 ? [match[0].id] : [];
   });
 }
@@ -464,7 +470,7 @@ export function priceListServices(
 }
 
 const SUM = /\d{1,3}(?:[\s\u00a0]\d{3})+/g;
-const MEASURE = /o['‘’`ʻ]?lchan|ўлчан|замер|измер/i;
+const MEASURE = /o['‘’`ʻ]?lchan|tortilgan|ўлчан|тортилган|замер|измер|взвеш/i;
 
 /** Matnda katalogdagi qaysi narxlar yozilgan («15 000»). */
 export function pricesIn(
@@ -525,15 +531,19 @@ export function splitPriceAnswer(
       ).push(t);
     }
   }
-  if (
-    !tail.some((t) => MEASURE.test(t)) &&
-    listed.some((s) => s.unitType !== 'piece')
-  )
+  // «Aniq summa o'lchangandan keyin» — ro'yxat ostida BIR marta.
+  const measured = tail.filter((t) => MEASURE.test(t));
+  for (const t of measured.slice(1)) tail.splice(tail.lastIndexOf(t), 1);
+  if (!measured.length && listed.some((s) => s.unitType !== 'piece'))
     tail.unshift(
       pick(
         lang,
-        'Aniq summa buyum o‘lchangandan keyin chiqadi.',
-        'Итоговая сумма — после замера.',
+        listed.every((s) => s.unitType === 'kg')
+          ? 'Aniq summa buyum tortilgandan keyin chiqadi.'
+          : 'Aniq summa buyum o‘lchangandan keyin chiqadi.',
+        listed.every((s) => s.unitType === 'kg')
+          ? 'Итоговая сумма — после взвешивания.'
+          : 'Итоговая сумма — после замера.',
       ),
     );
   if (all && !tail.some((t) => t.endsWith('?')))

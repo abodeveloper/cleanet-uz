@@ -26,7 +26,8 @@ import type { PromotionRejection } from '../promotions/promotion-rules';
 import { formatSom } from './telegram-order-format';
 import { card, esc, fact, head, muted } from './telegram-copy';
 import { getBotLocale, L, getAppLocale } from './telegram-locale';
-import { kabinetOn, type KabinetPlace } from './kabinet-links';
+import { orderWaysText } from './button-hints';
+import { kabinetOn, kabinetText, type KabinetPlace } from './kabinet-links';
 import type { TgMediaKind, VoiceMiss } from './telegram-media';
 
 // ─── Tugmalar ──────────────────────────────────────────────────────────
@@ -453,6 +454,32 @@ function aiHintLine(): string {
   );
 }
 
+/**
+ * Salom: buyurtmaning IKKI yo'li (egasi, 2026-12-26). Ilgari faqat «savolingizni
+ * yozing» deyilardi — chatning o'zida buyurtma berish mumkinligini mijoz bilmasdi.
+ */
+function orderWaysIntro(): string {
+  return [
+    L(
+      'Buyurtmani ikki xil yo‘l bilan berasiz:',
+      'Заказать можно двумя способами:',
+    ),
+    L(
+      '1. Shu yerga yozing: nima yuvdirasiz va manzilingiz. Qolganini biz rasmiylashtiramiz.',
+      '1. Напишите сюда, что почистить и адрес. Остальное оформим мы.',
+    ),
+    L(
+      '2. Yoki «Buyurtma berish» tugmasini bosib, o‘zingiz to‘ldiring.',
+      '2. Или нажмите «Оформить заказ» и заполните сами.',
+    ),
+    '',
+    L(
+      'Narx yoki boshqa savolingiz bo‘lsa, shu yerga yozavering.',
+      'Вопросы о цене и любые другие тоже пишите сюда.',
+    ),
+  ].join('\n');
+}
+
 /** Menyu qayerda: Kabinet bo'lsa — yozish maydoni yonida, aks holda pastda. */
 function menuHintLine(): string {
   return muted(
@@ -476,6 +503,32 @@ function aiExamplesLine(): string {
 }
 
 // ─── Matnlar ───────────────────────────────────────────────────────────
+
+/**
+ * AI javob bera olmadi (chegara, oylik hisob, model band). Savol operatorga
+ * HAQIQATAN ketgan (`handOff`), lekin mijozga «keyinroq yozing» deyilardi —
+ * u ketib qolardi. Buyurtma esa AI siz ham beriladi.
+ */
+function aiPassedOn(order: boolean): string {
+  return [
+    head(L('Savolingiz operatorga yuborildi', 'Ваш вопрос передан оператору')),
+    L('Javobini shu yerga yozadi.', 'Он ответит здесь.'),
+    order
+      ? L(
+          'Kutmasdan buyurtma berish uchun pastdagi «Buyurtma berish» tugmasini bosing.',
+          'Чтобы оформить заказ не дожидаясь, нажмите «Оформить заказ» ниже.',
+        )
+      : '',
+    muted(
+      L(
+        'Shoshilinch bo‘lsa, telefon va manzilimiz: /aloqa',
+        'Если срочно, телефон и адрес: /aloqa',
+      ),
+    ),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
 
 export const CUSTOMER_COPY = {
   /**
@@ -515,10 +568,7 @@ export const CUSTOMER_COPY = {
       '',
       opts.ai
         ? opts.ordering
-          ? L(
-              'Savolingizni shu yerga yozing yoki buyurtmani o‘zingiz rasmiylashtiring.',
-              'Напишите вопрос сюда или оформите заказ сами.',
-            )
+          ? orderWaysIntro()
           : aiHintLine()
         : opts.ordering
           ? L(
@@ -540,12 +590,14 @@ export const CUSTOMER_COPY = {
     ].join('\n'),
 
   /** Bo'lim Kabinetda ochiladi — ostida tugmasi. */
-  opensInKabinet: (place: KabinetPlace) =>
+  opensInKabinet: (place: KabinetPlace, chatOrder = false) =>
     ({
-      order: L(
-        'Buyurtmani Kabinetda berasiz: buyum, manzil va vaqtni tanlaysiz.',
-        'Заказ оформляется в Кабинете: вещи, адрес и время.',
-      ),
+      order: chatOrder
+        ? orderWaysText(kabinetText('order'), false)
+        : L(
+            'Buyurtmani Kabinetda berasiz: buyum, manzil va vaqtni tanlaysiz.',
+            'Заказ оформляется в Кабинете: вещи, адрес и время.',
+          ),
       orders: L(
         'Buyurtmalaringiz holati va summasi Kabinetda.',
         'Статус и сумма заказов — в Кабинете.',
@@ -750,6 +802,16 @@ export const CUSTOMER_COPY = {
       muted(L('Tilni almashtirish — pastda.', 'Сменить язык — ниже.')),
     ].join('\n');
   },
+
+  /** Buyurtmasini so'rab raqamini berdi, bu raqamda esa yo'q. */
+  ordersNotFound: () =>
+    [
+      head(L('Bu raqamda buyurtma topilmadi', 'По этому номеру заказов нет')),
+      L(
+        'Buyurtmani boshqa raqam bilan bergan bo‘lsangiz, o‘sha raqamni shu yerga yozing, operatorimiz topib beradi.',
+        'Если заказ оформлен на другой номер, напишите его сюда, оператор найдёт.',
+      ),
+    ].join('\n'),
 
   ordersEmpty: () =>
     [
@@ -1013,18 +1075,18 @@ export const CUSTOMER_COPY = {
 
   // ─── AI javobi (`customer-bot-ai.reply.ts`) ───
   /** Taxminiy narx kartasi: hisob server qilgan, yakuniy emasligi aytiladi. */
-  aiEstimate: (serviceName: string, total: string, calc: string) =>
+  aiEstimate: (
+    serviceName: string,
+    total: string,
+    calc: string,
+    note: string,
+  ) =>
     card([
       // Yorliq — xizmat, qiymat — summa. Ilgari «Taxminiy narx: Gilam
       // yuvish» edi: yorliq narx deydi, qiymat esa xizmat nomi.
       `${esc(serviceName)} — ${esc(L('taxminan', 'примерно'))} <b>${esc(total)}</b>`,
       `<i>${esc(calc)}</i>`,
-      muted(
-        L(
-          'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.',
-          'Итоговая сумма — после замера изделия.',
-        ),
-      ),
+      muted(note),
     ]),
   aiAgreed: () =>
     L(
@@ -1043,33 +1105,27 @@ export const CUSTOMER_COPY = {
       `Rahmat, ${esc(fullName)}! So‘rovingizni tekshirib, yuborsangiz bo‘ldi.`,
       `Спасибо, ${esc(fullName)}! Проверьте заявку и отправьте.`,
     ),
-  /** Odam kerak bo'lgan savol — aloqa tugmasi bilan. */
-  aiOperatorHint: () =>
-    muted(
-      L(
-        'Bu savolni operator aniqlab beradi — pastdagi «Aloqa» orqali bog‘laning.',
-        'Этот вопрос уточнит оператор — свяжитесь через «Контакты» ниже.',
-      ),
-    ),
+  /** Telefon so'raldi — raqam shu javobning o'zida, yana tugma bosilmaydi. */
+  aiPhones: (phones: string[]) =>
+    `${L('Telefon', 'Телефон')}: ${phones.map((p) => `<b>${esc(p)}</b>`).join(', ')}`,
+  /** Buyurtmasi yoki hisobini so'radi, raqami yo'q. */
+  aiNeedsPhone: (what: 'orders' | 'account') =>
+    what === 'orders'
+      ? L(
+          `Buyurtmangizni raqamingiz orqali topaman. Pastdagi «${cbtn('SHARE_CONTACT')}» tugmasini bosing, holatini shu yerda ko‘rsataman.`,
+          `Найду ваш заказ по номеру. Нажмите «${cbtn('SHARE_CONTACT')}» ниже, и я покажу его статус здесь.`,
+        )
+      : L(
+          `Hisobingizni raqamingiz orqali topaman. Pastdagi «${cbtn('SHARE_CONTACT')}» tugmasini bosing, qoldiqni shu yerda ko‘rsataman.`,
+          `Найду ваш счёт по номеру. Нажмите «${cbtn('SHARE_CONTACT')}» ниже, и я покажу остаток здесь.`,
+        ),
+  phoneThanksShort: (fullName: string) =>
+    L(`Rahmat, ${esc(fullName)}!`, `Спасибо, ${esc(fullName)}!`),
   /**
    * Kunlik chegara tugadi — ichki «chegara» haqida gapirilmaydi (mijozga
    * ma'nosiz), faqat davom etish yo'li: menyu va operator.
    */
-  aiLimit: () =>
-    [
-      head(
-        L(
-          'Bu savolni operator aniqlab beradi',
-          'На этот вопрос ответит оператор',
-        ),
-      ),
-      kabinetOn()
-        ? L('Telefon va manzilimiz: /aloqa', 'Наш телефон и адрес: /aloqa')
-        : L(
-            'Pastdagi «Aloqa» orqali qo‘ng‘iroq qiling yoki menyudan tanlang.',
-            'Позвоните через «Контакты» ниже или выберите в меню.',
-          ),
-    ].join('\n'),
+  aiLimit: (order = false) => aiPassedOn(order),
   /**
    * AI yoqilgan, lekin javob bo'lmadi (model band, javob tekshiruvdan
    * o'tmadi). «Tushunmadim» EMAS — mijoz aniq yozgan, gap bizda.
@@ -1163,19 +1219,7 @@ export const CUSTOMER_COPY = {
         ),
       ),
     ].join('\n'),
-  aiUnavailable: () =>
-    [
-      head(L('Hozir javob bera olmadim', 'Сейчас не получилось ответить')),
-      kabinetOn()
-        ? L(
-            'Birozdan keyin qayta yozing. Shoshilinch bo‘lsa — /aloqa',
-            'Напишите чуть позже. Если срочно — /aloqa',
-          )
-        : L(
-            'Birozdan keyin qayta yozing yoki kerakli bo‘limni menyudan tanlang. Shoshilinch bo‘lsa — «Aloqa».',
-            'Напишите чуть позже или выберите раздел в меню. Если срочно — «Контакты».',
-          ),
-    ].join('\n'),
+  aiUnavailable: (order = false) => aiPassedOn(order),
   /**
    * Qarz xabaridagi yo'l — menyu nomisiz: Kabinet bor korxonada tugmasi shu
    * xabar ostida, yo'g'ida pastki «Hisobim». Ikkalasida ham rost gap.

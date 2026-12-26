@@ -122,7 +122,7 @@ describe('Instagram AI — prompt kanalga mos', () => {
   it('Telegram prompti o‘zgarmagan', () => {
     const p = systemPrompt({ ...facts, channel: undefined });
     expect(p).toContain('Telegram botidagi');
-    expect(p).toContain('«Aloqa» tugmasi chiqadi');
+    expect(p).toContain("tizim javobingiz ostiga O'ZI yozadi");
   });
 });
 

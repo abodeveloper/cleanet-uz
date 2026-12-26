@@ -72,13 +72,13 @@ function setup(replies: Array<Record<string, unknown> | Error>) {
     repo as never,
     {} as never,
   );
-  const ask = () =>
+  const ask = (facts = FACTS, question = '3x4 gilam qancha, tez bo‘ladimi?') =>
     service.answer({
       companyId: 'c1',
       chatId: '42',
       customerId: null,
-      question: '3x4 gilam qancha, tez bo‘ladimi?',
-      facts: FACTS,
+      question,
+      facts,
     });
   return { ask, inserts, calls, usage };
 }
@@ -110,6 +110,28 @@ describe('mijoz boti AI — qayta yozdirish', () => {
     const t = setup([BAD, new Error('503')]);
     expect(await t.ask()).toBeNull();
     expect(t.inserts.map((r) => r.outcome)).toEqual(['failed']);
+  });
+
+  it('ochiq so‘rovga o‘zgarish: kesilgan gap emas, «yetkazdim» deyiladi', async () => {
+    const lie = {
+      intent: 'order',
+      answer:
+        'Manzilni 14-uyga o‘zgartirdim. Yana o‘zgarish bo‘lsa, shu yerga yozib qo‘ying.',
+    };
+    const t = setup([lie, lie]);
+    const open = {
+      ...FACTS,
+      customer: {
+        name: 'Ali',
+        debt: 0,
+        openOrders: [],
+        hasOpenRequest: true,
+      } as unknown as NonNullable<CustomerBotAiFacts['customer']>,
+    };
+    const r = await t.ask(open, 'manzil o‘zgardi, 14-uy');
+    expect(r && typeof r === 'object' && r.answer).toContain(
+      'operatorga yetkazdim',
+    );
   });
 
   it('birinchi javob o‘tsa — bitta chaqiruv', async () => {

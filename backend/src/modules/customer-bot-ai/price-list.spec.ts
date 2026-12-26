@@ -12,6 +12,7 @@ import {
   tripIsFree,
   visitIsFree,
 } from './price-list';
+import { estimateNameIn } from './estimate-options';
 
 const svc = (
   item: string,
@@ -384,6 +385,138 @@ describe('narxlar ro‘yxati', () => {
     expect(
       judge('mayli, olib keting', { channel: 'instagram' })?.guestOrder ?? null,
     ).toBeNull();
+  });
+
+  describe('jonli sinovda topilgan kamchiliklar (2026-12-26)', () => {
+    const services = [
+      ...LIST,
+      svc('Gilam', 'Qalin tukli', 20000, 'sq_meter', {
+        translations: {
+          ru: { itemName: 'Ковёр', variantName: 'С длинным ворсом' },
+        },
+      }),
+      svc('Adyol', '1 kishilik', 50000),
+      svc('Adyol', '2 kishilik', 70000),
+      svc('Parda', 'Oddiy', 15000, 'kg'),
+      svc('Parda', 'Tyul', 18000, 'kg'),
+    ];
+    const judge = (
+      raw: Record<string, unknown>,
+      question: string,
+      before = '',
+      lang: 'uz-latn' | 'ru' = 'uz-latn',
+    ) => {
+      const r = judgeCustomerAnswer(
+        { intent: 'order', answer: 'Zo‘r, tashkil qilamiz!', ...raw },
+        facts({ services }),
+        question,
+        [before, question].filter(Boolean).join('\n'),
+        '',
+        lang,
+      );
+      return r;
+    };
+    const got = (r: ReturnType<typeof judge>) =>
+      'reply' in r ? r.reply : null;
+
+    it('manzilini yozgan mehmon — rozi: raqam so‘raladi (buyurtma yo‘qolgan edi)', () => {
+      const r = got(
+        judge(
+          { orderAddress: 'Sergeli 5-mavze 3-uy' },
+          'Sergeli 5-mavze 3-uy, indinga',
+          'buyurtma bermoqchiman\nodeyal\noddiy odeyal 1 ta',
+        ),
+      );
+      expect(r?.guestOrder).toMatchObject({
+        addressText: 'Sergeli 5-mavze 3-uy',
+      });
+      // «Buyurtma bermoqchiman» — operatorga ma'lumot emas.
+      expect(r?.guestOrder?.comment).toMatch(/^odeyal/);
+    });
+
+    it('nima yuvdirishini aytmagan «mayli» — raqam hali so‘ralmaydi', () => {
+      expect(got(judge({}, 'mayli', 'narxlar\nqimmat ekan'))?.guestOrder).toBe(
+        null,
+      );
+    });
+
+    it('raqami yo‘q odamga «operator qo‘ng‘iroq qiladi» deyilmaydi', () => {
+      expect(
+        judge(
+          { answer: 'Operator qo‘ng‘iroq qilib vaqtni kelishadi.' },
+          'gilam yuvdirmoqchi edim',
+        ),
+      ).toMatchObject({ reject: 'order_text' });
+    });
+
+    it('hech narsa yubormagan odamga «operator bog‘lanadi» ham yolg‘on', () => {
+      expect(
+        judge(
+          {
+            intent: 'answer',
+            answer: 'Arzimaydi! Buyurtmangiz bo‘yicha operator bog‘lanadi.',
+          },
+          'rahmat',
+        ),
+      ).toMatchObject({ reject: 'order_text' });
+    });
+
+    it('«operatorimiz shu yerga yozib beradi» — operatorga xabar ham ketadi', () => {
+      expect(
+        got(
+          judge(
+            {
+              intent: 'contact',
+              answer: 'Buni operatorimiz shu yerga yozib beradi.',
+            },
+            'manzil qayerda',
+          ),
+        )?.intent,
+      ).toBe('operator');
+    });
+
+    it('«adyol 2 ta» — turlar bo‘yicha summa; ikki buyum bo‘lsa hisob yo‘q', () => {
+      const answer = 'Zo‘r, o‘zimiz kelib olib ketamiz.';
+      expect(plain(got(judge({ answer }, 'adyol 2 ta bor'))!.answer)).toContain(
+        '2 kishilik — 140 000 so‘m',
+      );
+      expect(
+        got(judge({ answer }, '2 ta gilam va kreslo bor'))?.priced,
+      ).toBeFalsy();
+    });
+
+    it('«5 kg chiqsa kerak» — buyum oldin aytilgan, summa turlar bo‘yicha', () => {
+      const r = got(
+        judge(
+          { answer: 'Yaxshi, pardangizni olib ketamiz.' },
+          '5 kg chiqsa kerak',
+          'shtor ham yuvasizlarmi',
+        ),
+      );
+      expect(plain(r!.answer)).toContain('Oddiy — 75 000 so‘m');
+      expect(plain(r!.answer)).toContain('Tyul — 90 000 so‘m');
+      expect(r!.answer).toContain('tortilgandan keyin');
+      expect(r!.priced).toBe(true);
+    });
+
+    it('«tuki baland» — «Qalin tukli»; ruscha javobda nomi ruscha', () => {
+      const r = got(
+        judge(
+          {
+            estimateServiceId: 'Gilam-Qalin tukli',
+            sizes: [{ widthM: 4, lengthM: 5, count: 1 }],
+          },
+          'gilam 4x5, tuki baland',
+        ),
+      );
+      expect(r?.estimate?.total).toBe(400000);
+      expect(estimateNameIn(r!.estimate!, services, 'ru')).toBe(
+        'Ковёр (с длинным ворсом)',
+      );
+      expect(estimateNameIn(r!.estimate!, services, 'uz')).toBe(
+        'Gilam yuvish (Qalin tukli)',
+      );
+    });
   });
 
   it('ruscha «прямой диван» — model xizmatni qoldirsa ham kartada bor', () => {

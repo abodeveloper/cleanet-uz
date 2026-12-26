@@ -1,3 +1,8 @@
+import {
+  operatorToldIn,
+  orderWaysSaid,
+  withoutButtonHints,
+} from './button-hints';
 import { replyChatId } from '../order-requests/lead-merge';
 import {
   chatAuthors,
@@ -66,6 +71,10 @@ const NOTIFY_EVERY_MINUTES = 10;
  * soatlik oyna YO'Q: mijoz botni ishga tushirgan bo'lsa, istalgan vaqtda yozish
  * mumkin (botni bloklagan bo'lsa Telegram rad etadi va sababi aytiladi).
  */
+/** Ikki yo'l shuncha oxirgi gapda aytilgan bo'lsa qayta to'liq aytilmaydi. */
+const ORDER_WAY_TURNS = 8;
+const OPERATOR_TOLD_TURNS = 4;
+
 @Injectable()
 export class TelegramChatService {
   private readonly logger = new Logger(TelegramChatService.name);
@@ -338,11 +347,26 @@ export class TelegramChatService {
           return [];
         })
       : [];
-    return buildChatMemory(
+    const memory = buildChatMemory(
       rows.map((r) => ({ ...r, text: withoutVoiceMark(r.text) })),
       Date.now(),
       others,
     );
+    // Tugma izohlari — tizim gapi: model ko'rsa o'z gapi deb takrorlaydi.
+    return {
+      ...memory,
+      orderWaySaid: memory.history
+        .slice(-ORDER_WAY_TURNS)
+        .some((h) => h.role === 'assistant' && orderWaysSaid(h.text)),
+      operatorTold: memory.history
+        .slice(-OPERATOR_TOLD_TURNS)
+        .some((h) => h.role === 'assistant' && operatorToldIn(h.text)),
+      history: memory.history.map((h) =>
+        h.role === 'assistant'
+          ? { ...h, text: withoutButtonHints(h.text) || h.text }
+          : h,
+      ),
+    };
   }
 
   /**

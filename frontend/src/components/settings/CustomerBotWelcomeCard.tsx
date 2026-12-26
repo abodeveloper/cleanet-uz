@@ -165,7 +165,7 @@ function WelcomePreview({ form, locale }: Props) {
   const buttons = [...(bot.ordering ? [p.buttons.order] : []), p.buttons.prices];
   const next = bot.aiEnabled
     ? bot.ordering
-      ? p.ask
+      ? p.ask.join('\n')
       : p.askOnly
     : bot.ordering
       ? p.order
@@ -183,7 +183,7 @@ function WelcomePreview({ form, locale }: Props) {
               {intro || previewAbout(locale, name, items)}
             </mark>
           </p>
-          <p>{next}</p>
+          <p className="whitespace-pre-line">{next}</p>
         </div>
       </div>
       <div className="mt-2 space-y-1.5">

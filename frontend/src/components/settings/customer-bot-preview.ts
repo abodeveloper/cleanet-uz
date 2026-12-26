@@ -14,7 +14,7 @@ type Preview = {
   /** `[oldi, bittasi, ko'pi, oxiri]` — o'rtasida buyum nomlari. */
   about: readonly [string, string, string, string];
   /** AI yoniq: buyurtma qabul qilinadi / qilinmaydi. */
-  ask: string;
+  ask: string[];
   askOnly: string;
   /** AI o'chiq. */
   order: string;
@@ -27,7 +27,13 @@ export const BOT_PREVIEW: Record<BotTextLocale, Preview> = {
     hello: 'Assalomu alaykum!',
     fallback: ' — mijozlar uchun bot.',
     about: [' ', 'ni', ' va boshqa buyumlarni', ' yuvadi.'],
-    ask: 'Savolingizni shu yerga yozing yoki buyurtmani o‘zingiz rasmiylashtiring.',
+    ask: [
+      'Buyurtmani ikki xil yo‘l bilan berasiz:',
+      '1. Shu yerga yozing: nima yuvdirasiz va manzilingiz. Qolganini biz rasmiylashtiramiz.',
+      '2. Yoki «Buyurtma berish» tugmasini bosib, o‘zingiz to‘ldiring.',
+      '',
+      'Narx yoki boshqa savolingiz bo‘lsa, shu yerga yozavering.',
+    ],
     askOnly: 'Savolingizni shu yerga yozing.',
     order: 'Buyurtma berish uchun pastdagi tugmani bosing.',
     pricesOnly: 'Narxlarni pastdagi tugmada ko‘rasiz.',
@@ -37,7 +43,13 @@ export const BOT_PREVIEW: Record<BotTextLocale, Preview> = {
     hello: 'Здравствуйте!',
     fallback: ' — бот для клиентов.',
     about: [' принимает в чистку: ', '', ' и другое', '.'],
-    ask: 'Напишите вопрос сюда или оформите заказ сами.',
+    ask: [
+      'Заказать можно двумя способами:',
+      '1. Напишите сюда, что почистить и адрес. Остальное оформим мы.',
+      '2. Или нажмите «Оформить заказ» и заполните сами.',
+      '',
+      'Вопросы о цене и любые другие тоже пишите сюда.',
+    ],
     askOnly: 'Напишите ваш вопрос сюда.',
     order: 'Чтобы оформить заказ, нажмите кнопку ниже.',
     pricesOnly: 'Цены — по кнопке ниже.',
