@@ -59,6 +59,7 @@ import {
   type TelegramInlineButton,
 } from './telegram-api.service';
 import { CUSTOMER_APP_MENU_TEXT } from '../companies/company-telegram.util';
+import { pricesHintText } from './button-hints';
 import {
   kabinetButton,
   kabinetOn,
@@ -387,11 +388,18 @@ export class TelegramCustomerBotService {
       const order = flowSession.payload?.order as AiOrderPrefill | undefined;
       // Karta suhbat tilida: ruscha yozgan odamning boti o'zbekcha bo'lishi mumkin.
       const locale = flowSession.payload?.locale === 'ru' ? 'ru' : 'uz';
+      const show = flowSession.payload?.show;
       const opened =
-        !!order &&
+        (!!order || !!show) &&
         (await withBotLocale(locale, async () => {
-          if (!(await this.linkForKabinet(chatId, message, tgUsername, true)))
+          const next = order ? 'order' : 'account';
+          if (!(await this.linkForKabinet(chatId, message, tgUsername, next)))
             return false;
+          if (!order) {
+            if (show === 'account') await this.sendAccount(chatId);
+            else await this.sendOrders(chatId, '', true);
+            return true;
+          }
           await this.flow.startOrderFromAi(
             chatId,
             {
@@ -711,16 +719,24 @@ export class TelegramCustomerBotService {
         )
         .catch(() => undefined);
     }
-    if (reply === 'limit') {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.aiLimit(), {
-        replyMarkup: await this.keyboardFor(chatId),
-      });
-      return;
-    }
-    if (reply === 'unavailable') {
-      await this.api.sendMessage(chatId, CUSTOMER_COPY.aiUnavailable(), {
-        replyMarkup: await this.keyboardFor(chatId),
-      });
+    if (reply === 'limit' || reply === 'unavailable') {
+      // Raqami ulangan mijozda ochiq so'rov bo'lishi mumkin — tugma takror
+      // so'rov ochardi; yangi odam esa kutib qolmasin.
+      const order =
+        kabinetOn() &&
+        !customer &&
+        (await this.flow.orderingFor(companyId, chatId));
+      await this.api.sendMessage(
+        chatId,
+        reply === 'limit'
+          ? CUSTOMER_COPY.aiLimit(order)
+          : CUSTOMER_COPY.aiUnavailable(order),
+        {
+          replyMarkup: order
+            ? this.api.inlineKeyboard(this.orderButtonRows())
+            : await this.keyboardFor(chatId),
+        },
+      );
       return;
     }
     if (!reply) {
@@ -767,6 +783,16 @@ export class TelegramCustomerBotService {
     if (reply.guestOrder) {
       await this.sessions.set(chatId, AI_ORDER_CONTACT, {
         order: reply.guestOrder,
+        locale: reply.locale,
+      });
+      await this.api.sendMessage(chatId, reply.html, {
+        replyMarkup: withBotLocale(reply.locale, () => contactOnlyKeyboard()),
+      });
+      return;
+    }
+    if (reply.askPhone) {
+      await this.sessions.set(chatId, AI_ORDER_CONTACT, {
+        show: reply.askPhone,
         locale: reply.locale,
       });
       await this.api.sendMessage(chatId, reply.html, {
@@ -847,9 +873,16 @@ export class TelegramCustomerBotService {
   ): Promise<boolean> {
     const button = kabinetButton(this.companyId(), place);
     if (!button) return false;
-    await this.api.sendMessage(chatId, CUSTOMER_COPY.opensInKabinet(place), {
-      replyMarkup: this.api.inlineKeyboard([[button]]),
-    });
+    // AI yoniq — buyurtmani shu chatga yozib ham bersa bo'ladi.
+    const chatOrder =
+      place === 'order' && (await this.flow.aiChatOn(this.companyId()));
+    await this.api.sendMessage(
+      chatId,
+      CUSTOMER_COPY.opensInKabinet(place, chatOrder),
+      {
+        replyMarkup: this.api.inlineKeyboard([[button]]),
+      },
+    );
     return true;
   }
 
@@ -1237,8 +1270,8 @@ export class TelegramCustomerBotService {
     chatId: string,
     message: TgMessage,
     username: string | null,
-    /** So'rov kartasi ortidan chiqadi — «Kabinetni oching» deyilmaydi. */
-    forOrder = false,
+    /** Ortidan so'rov kartasi yoki so'ragani chiqadi — «Kabinetni oching» emas. */
+    next?: 'order' | 'account',
   ): Promise<boolean> {
     const contact = message.contact!;
     if (!message.from || contact.user_id !== message.from.id) return false;
@@ -1269,7 +1302,7 @@ export class TelegramCustomerBotService {
       username,
       linkedPhone: phone,
       suggestedName,
-      forOrder,
+      next,
     });
     return true;
   }
@@ -1341,7 +1374,7 @@ export class TelegramCustomerBotService {
       username?: string | null;
       linkedPhone: string;
       suggestedName?: string;
-      forOrder?: boolean;
+      next?: 'order' | 'account';
     },
   ): Promise<void> {
     // Band bo'lishi faqat SHU korxona ichida: boshqa korxonada shu odamning
@@ -1374,8 +1407,10 @@ export class TelegramCustomerBotService {
     const ai = await this.flow.aiChatOn(customer.companyId);
     await this.api.sendMessage(
       chatId,
-      meta.forOrder
-        ? CUSTOMER_COPY.phoneThanks(customer.fullName)
+      meta.next
+        ? meta.next === 'order'
+          ? CUSTOMER_COPY.phoneThanks(customer.fullName)
+          : CUSTOMER_COPY.phoneThanksShort(customer.fullName)
         : CUSTOMER_COPY.linked(
             customer.fullName,
             companyName,
@@ -1648,33 +1683,31 @@ export class TelegramCustomerBotService {
         ? [[{ text: cbtn('WORKS'), callback_data: WORKS_CALLBACK }]]
         : []),
     ];
-    await this.api.sendMessage(
-      chatId,
-      formatServiceCatalog(
-        company?.name?.trim() || L('Korxona', 'Компания'),
-        services,
-        {
-          freeTrip: tripIsFree(
-            settings.ai.faq,
-            companyTexts(settings, company),
-          ),
-          freeVisit: visitIsFree(
-            settings.ai.faq,
-            companyTexts(settings, company),
-          ),
-          leadDays: company
-            ? customerLeadDays(company, OrderType.STANDARD)
-            : null,
-        },
-      ),
+    const catalog = formatServiceCatalog(
+      company?.name?.trim() || L('Korxona', 'Компания'),
+      services,
       {
-        // Portfolio bo'lsa — «Ishlarimiz» shu yerda (menyuda emas): narxni
-        // ko'rgan odam natijani ham ko'rmoqchi bo'ladi.
-        replyMarkup: rows.length
-          ? this.api.inlineKeyboard(rows)
-          : await this.keyboardFor(chatId),
+        freeTrip: tripIsFree(settings.ai.faq, companyTexts(settings, company)),
+        freeVisit: visitIsFree(
+          settings.ai.faq,
+          companyTexts(settings, company),
+        ),
+        leadDays: company
+          ? customerLeadDays(company, OrderType.STANDARD)
+          : null,
       },
     );
+    const text =
+      calc && services.length
+        ? `${catalog}\n\n${esc(pricesHintText(calc.text))}`
+        : catalog;
+    await this.api.sendMessage(chatId, text, {
+      // Portfolio bo'lsa — «Ishlarimiz» shu yerda (menyuda emas): narxni
+      // ko'rgan odam natijani ham ko'rmoqchi bo'ladi.
+      replyMarkup: rows.length
+        ? this.api.inlineKeyboard(rows)
+        : await this.keyboardFor(chatId),
+    });
   }
 
   /** Salomdagi buyum nomlari — katalogdan, ro'yxat tartibida (gilam birinchi). */
@@ -1754,7 +1787,12 @@ export class TelegramCustomerBotService {
   }
 
   /** «Buyurtmalarim» va `/buyurtmalar 12`. */
-  private async sendOrders(chatId: string, text: string): Promise<void> {
+  private async sendOrders(
+    chatId: string,
+    text: string,
+    /** «Buyurtmam qayerda?» deb raqamini berdi — bo'sh ro'yxat javob emas. */
+    looking = false,
+  ): Promise<void> {
     const customer = await this.findLinked(chatId);
     if (!customer) {
       await this.api.sendMessage(chatId, CUSTOMER_COPY.needLink(), {
@@ -1786,7 +1824,11 @@ export class TelegramCustomerBotService {
     });
 
     if (orders.length === 0) {
-      if (!hasRequest) {
+      if (!hasRequest && looking) {
+        await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersNotFound(), {
+          replyMarkup: await this.keyboardFor(chatId),
+        });
+      } else if (!hasRequest) {
         const { ordering } = await this.flow.settingsFor(customer.companyId);
         await this.api.sendMessage(chatId, CUSTOMER_COPY.ordersEmpty(), {
           replyMarkup: ordering

@@ -42,7 +42,13 @@ import {
   type CustomerAiService,
   type CustomerBotAiFacts,
   perksForAi,
+  saysPassedOn,
 } from '../customer-bot-ai/customer-bot-ai-rules';
+import {
+  estimateNameIn,
+  finalSumNote,
+  mentionsItem,
+} from '../customer-bot-ai/estimate-options';
 import {
   priceAnswerText,
   tripIsFree,
@@ -57,7 +63,10 @@ import { PortfolioItem } from '../../entities/portfolio-item.entity';
 import { customerAppUrl } from '../companies/company-telegram.util';
 import { overdueDays } from '../customer-app/customer-app-view';
 import { businessDateLabel } from '../../common/utils/business-time.util';
-import type { SocialKind } from '../../common/settings/contact-links';
+import {
+  prettyPhone,
+  type SocialKind,
+} from '../../common/settings/contact-links';
 import { esc, typeset } from './telegram-copy';
 import { CUSTOMER_COPY, cbtn, hoursText } from './telegram-customer-copy';
 import {
@@ -68,6 +77,7 @@ import {
   companyTexts,
   toAiService,
 } from './telegram-customer-format';
+import { explainButtons, operatorHintText } from './button-hints';
 import { kabinetButton, kabinetUrl, type KabinetPlace } from './kabinet-links';
 import type { LlmTurn } from '../ai-assistant/llm/llm.types';
 import {
@@ -104,9 +114,19 @@ export const AI_CALLBACKS = [
   'account',
 ] as const;
 /** Javob yakuniy summa o'lchovdan keyin ekanini allaqachon aytgan. */
-const MEASURE_NOTE_RE = /o['‘’`ʻ]?lchan|ўлчан|замер|измер/i;
-/** Javob operatorni allaqachon tilga olgan — izoh qatori ortiqcha. */
-const OPERATOR_MENTION_RE = /operator|оператор|«aloqa»|«контакт|«алоқа»/i;
+const MEASURE_NOTE_RE =
+  /o['‘’`ʻ]?lchan|tortilgan|(aniq|yakuniy)\s+summa|ўлчан|тортилган|(аниқ|якуний)\s+сумма|замер|измер|взвеш|(точн|итогов)\p{L}+\s+сумм/iu;
+
+/** O'z qarzi yoki to'lovi haqida — umumiy «karta bo'ladimi?» emas. */
+const MY_MONEY_RE =
+  /qarz|hisobim|to['‘’`ʻ]?la(moq|yman|y\s+ol|shim)|qancha\s+to['‘’`ʻ]?lay|қарз|ҳисобим|тўла(моқ|йман|шим)|долг|мой\s+счет|мой\s+счёт|сколько\s+я\s+долж|хочу\s+оплат/iu;
+
+/** Server o'zi «yakuniy summa …» deb yozadi — modelning shu gapi takror. */
+export function withoutMeasureNote(answer: string): string {
+  const parts = answer.split(/(?<=[.!?])\s+/);
+  const kept = parts.filter((x) => !MEASURE_NOTE_RE.test(x));
+  return kept.length ? kept.join(' ') : answer;
+}
 
 /** Telegram xabari 4096 belgigacha — taxmin va izohga ham joy qolsin. */
 const PRICE_LIST_MAX = 3600;
@@ -126,6 +146,8 @@ export type AiBotReply = {
   order: AiOrderPrefill | null;
   /** Raqami ulanmagan odam rozi bo'ldi — raqam kelgach shu karta ochiladi. */
   guestOrder: AiOrderPrefill | null;
+  /** Raqami ulanmagan odam buyurtmasini / hisobini so'radi — raqam tugmasi. */
+  askPhone: 'orders' | 'account' | null;
   /** Javob tili — buyurtma kartasi ham shu tilda chiziladi. */
   locale: 'uz' | 'ru';
   /** Model niyati — `operator` bo'lsa murojaatga «Operator kerak» belgisi. */
@@ -400,6 +422,7 @@ export class CustomerBotAiReplyService {
           readAt,
           payRows,
           input.companyId,
+          memory,
         ),
       );
     } catch (err) {
@@ -478,16 +501,12 @@ export class CustomerBotAiReplyService {
         const e = answer.estimate;
         lines.push(
           '',
-          `${e.serviceName} — ${ui === 'ru' ? 'примерно' : 'taxminan'} ${estimateTotalText(e, ui)}`,
+          `${estimateNameIn(e, facts.services, ui)} — ${ui === 'ru' ? 'примерно' : 'taxminan'} ${estimateTotalText(e, ui)}`,
           estimateCalc(e, ui),
         );
         // Model o'zi «o'lchangandan keyin» degan bo'lsa — takrorlanmaydi.
         if (!MEASURE_NOTE_RE.test(answer.answer)) {
-          lines.push(
-            ui === 'ru'
-              ? 'Итоговая сумма — после замера.'
-              : 'Yakuniy summa buyum o‘lchangandan keyin aniqlanadi.',
-          );
+          lines.push(finalSumNote(e.unitType, ui));
         }
       }
       const actions = kabinetActionsFor(answer, facts);
@@ -713,6 +732,11 @@ export class CustomerBotAiReplyService {
     const bonus = normalizeBonusProgram(company.bonusProgram);
     const settings = await this.flow.settingsFor(companyId);
     const contact = companyContactOf(company, settings.hours);
+    const contactMore =
+      !!contact.address ||
+      !!contact.location ||
+      !!contact.hours ||
+      contact.socials.length > 0;
     const services = await this.serviceRepo.find({
       where: { companyId, isActive: true },
       select: [
@@ -775,6 +799,11 @@ export class CustomerBotAiReplyService {
       hours: contact.hours ? hoursText(contact.hours) : null,
       address: contact.address,
       hasPhone: !!contact.phone || contact.phones.length > 0,
+      phones: [contact.phone, ...contact.phones].filter(
+        (p): p is string => !!p,
+      ),
+      contactEmpty: !contact.phone && !contact.phones.length && !contactMore,
+      contactMore,
       leadDays: customerLeadDays(company, OrderType.STANDARD),
       expressLeadDays: customerLeadDays(company, OrderType.EXPRESS),
       services: services.map(toAiService),
@@ -994,30 +1023,50 @@ export class CustomerBotAiReplyService {
     readAt: Date,
     payRows: TelegramInlineButton[][] = [],
     companyId?: string,
+    memory: {
+      orderWaySaid: boolean;
+      operatorTold: boolean;
+      customerText: string;
+    } | null = null,
   ): AiBotReply {
+    // Kimligini bilmaymiz: Kabinetga yuborish o'rniga raqami shu yerda
+    // so'raladi va javob darhol chiqadi (`AI_ORDER_CONTACT`).
+    const askPhone =
+      linked || facts.identityPending
+        ? null
+        : reply.intent === 'orders'
+          ? ('orders' as const)
+          : reply.intent === 'pay' && MY_MONEY_RE.test(question)
+            ? ('account' as const)
+            : null;
     const parts = [
-      reply.prices
-        ? typeset(
-            priceAnswerText(reply.prices, reply.lang, {
-              html: true,
-              fits: (t) => t.length <= PRICE_LIST_MAX,
-            }),
-          )
-        : esc(
-            !linked && reply.guestOrder
-              ? agreedLead(reply.answer) ||
-                  inScript(CUSTOMER_COPY.aiAgreed(), reply.lang)
-              : reply.answer,
-          ),
+      askPhone
+        ? inScript(CUSTOMER_COPY.aiNeedsPhone(askPhone), reply.lang)
+        : reply.prices
+          ? typeset(
+              priceAnswerText(reply.prices, reply.lang, {
+                html: true,
+                fits: (t) => t.length <= PRICE_LIST_MAX,
+              }),
+            )
+          : esc(
+              !linked && reply.guestOrder
+                ? agreedLead(reply.answer) ||
+                    inScript(CUSTOMER_COPY.aiAgreed(), reply.lang)
+                : reply.estimate
+                  ? withoutMeasureNote(reply.answer)
+                  : reply.answer,
+            ),
     ];
     if (reply.estimate) {
       parts.push(
         '',
         inScript(
           CUSTOMER_COPY.aiEstimate(
-            reply.estimate.serviceName,
+            estimateNameIn(reply.estimate, facts.services, facts.locale),
             estimateTotalText(reply.estimate, facts.locale),
             estimateCalc(reply.estimate, facts.locale),
+            finalSumNote(reply.estimate.unitType, facts.locale),
           ),
           reply.lang,
         ),
@@ -1025,13 +1074,69 @@ export class CustomerBotAiReplyService {
     }
     if (!linked && reply.guestOrder)
       parts.push('', inScript(CUSTOMER_COPY.aiOrderNeedsPhone(), reply.lang));
-    // Model o'zi «operator / Aloqa» desa — izoh takrorlanmaydi (jonli
-    // sinovda har shikoyat javobida bir gap ikki marta turardi).
-    if (reply.intent === 'operator' && !OPERATOR_MENTION_RE.test(reply.answer))
-      parts.push('', inScript(CUSTOMER_COPY.aiOperatorHint(), reply.lang));
+    // Operatorga o'tdi: kim va qayerda javob beradi — bot servisi xabarni
+    // HAQIQATAN yuboradi (`handOff`). Raqam bor bo'lsa shu yerda: «Aloqa» ni
+    // bosib, yana bitta xabar kutish kerak emas.
+    const phones = (facts.phones ?? []).slice(0, 2).map(prettyPhone);
+    if (reply.intent === 'operator' && !memory?.operatorTold)
+      parts.push(
+        '',
+        inScript(
+          operatorHintText({
+            linked,
+            told: saysPassedOn(reply.answer),
+            phone: phones[0] ?? null,
+          }),
+          reply.lang,
+        ),
+      );
+    const phoneShown =
+      phones.length > 0 &&
+      (reply.intent === 'contact' || reply.intent === 'operator');
+    if (
+      reply.intent === 'contact' &&
+      // Model raqamni suhbat tarixidan o'zi yozgan — ikkinchi marta emas.
+      phones.length &&
+      !reply.answer
+        .replace(/\D/g, '')
+        .includes(phones[0].replace(/\D/g, '').slice(-9))
+    )
+      parts.push('', inScript(CUSTOMER_COPY.aiPhones(phones), reply.lang));
+    // Karta yoki raqam so'rovi chiqsa inline tugma yo'q — izoh ham.
+    const card = linked ? reply.order : reply.guestOrder;
+    const { rows, hints } =
+      card || askPhone
+        ? { rows: [], hints: [] }
+        : explainButtons({
+            rows: buttonsFor(
+              reply,
+              // Raqam shu yerda yozildi: «Aloqa» faqat undan boshqa narsa
+              // (manzil, xarita, ijtimoiy tarmoq) bo'lsa kerak.
+              phoneShown && !facts.contactMore
+                ? { ...facts, contactEmpty: true }
+                : facts,
+              linked,
+              payRows,
+              companyId,
+            ),
+            answer: parts.join('\n'),
+            priced: !!reply.priced,
+            known: mentionsItem(
+              facts.services,
+              `${memory?.customerText ?? ''}\n${question}`,
+            ),
+            orderWaySaid: !!memory?.orderWaySaid,
+            operator: reply.intent === 'operator',
+            phoneShown,
+          });
+    for (const h of hints) parts.push('', inScript(esc(h), reply.lang));
     return {
       html: parts.join('\n'),
-      buttons: buttonsFor(reply, facts, linked, payRows, companyId),
+      // Kirillda yozgan mijozga tugma ham kirillda — gapdagi nomi bilan bir xil.
+      buttons: rows.map((row) =>
+        row.map((b) => ({ ...b, text: inScript(b.text, reply.lang) })),
+      ),
+      askPhone,
       order: linked ? reply.order : null,
       guestOrder: linked ? null : (reply.guestOrder ?? null),
       locale: facts.locale,
@@ -1046,7 +1151,7 @@ export class CustomerBotAiReplyService {
 }
 
 const ASKS_AGAIN_RE =
-  /\?$|raqam|tugma|karta|manzilingiz|рақам|тугма|манзилингиз|номер|кнопк|адрес/iu;
+  /\?$|raqam|tugma|karta|tayyorla|tekshir|тайёрла|текшир|подготов|проверьте|manzilingiz|рақам|тугма|манзилингиз|номер|кнопк|адрес/iu;
 
 /**
  * Rozi bo'lgan odamga yana savol berilmaydi — bitta qadam qoldi: raqami, uni
@@ -1104,7 +1209,7 @@ function serviceAreaKmOf(
 export function buttonsFor(
   reply: CustomerAiReply,
   facts: Pick<CustomerBotAiFacts, 'orderingEnabled' | 'canPayOnline'> &
-    Partial<Pick<CustomerBotAiFacts, 'customer'>>,
+    Partial<Pick<CustomerBotAiFacts, 'customer' | 'contactEmpty'>>,
   linked: boolean,
   /** To'lanadigan buyurtmalar tugmalari (`payButtons`) — `pay` niyatida. */
   payRows: TelegramInlineButton[][] = [],
@@ -1156,15 +1261,17 @@ export function buttonsFor(
   // Raqami ulanmagan odam: Kabinetning o'zi kirishni so'raydi, botda esa
   // pastki «Raqamni ulashish» endi yo'q — tugmasiz «ulashing» quruq gap edi.
   const canOpen = linked || !!(companyId && kabinetUrl(companyId));
-  if (reply.intent === 'pay' && canOpen) {
+  // «Karta bilan to'lasa bo'ladimi?» — hali mijoz emas, hisobi yo'q.
+  if (reply.intent === 'pay' && linked) {
     row.push(app('account', btn(CUSTOMER_COPY.aiMyAccountBtn(), 'account')));
   }
   if (reply.intent === 'orders' && canOpen)
     row.push(app('orders', btn(cbtn('MY_ORDERS'), 'orders')));
   if (
-    reply.intent === 'contact' ||
-    reply.intent === 'operator' ||
-    (wantsOrder && !facts.orderingEnabled)
+    !facts.contactEmpty &&
+    (reply.intent === 'contact' ||
+      reply.intent === 'operator' ||
+      (wantsOrder && !facts.orderingEnabled))
   ) {
     row.push(btn(cbtn('CONTACT'), 'contact'));
   }

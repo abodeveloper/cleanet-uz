@@ -368,7 +368,15 @@ export class CustomerBotAiService implements OnModuleInit {
           CUSTOMER_AI_TOTAL_BUDGET_MS - (Date.now() - startedAt) >=
             CUSTOMER_AI_RETRY_MIN_MS;
         if (!canRetry) {
+          // Ochiq so'rovga o'zgarish — tayyor ROST gap ustun: yolg'on gapi
+          // kesilgan javobdan «yana bo'lsa yozing» qolib, mijoz «manzilim
+          // yetib bordimi?» deb qolardi (jonli sinov, 2026-12-26).
+          const noted =
+            judged.reject === 'claim'
+              ? openRequestNoted(result.data ?? {}, q.facts, replyLang)
+              : null;
           const saved =
+            !noted &&
             typeof raw.answer === 'string' &&
             CUSTOMER_AI_SALVAGEABLE.includes(judged.reject)
               ? withoutBadSentences(raw.answer, judged.reject, (answer) =>
@@ -385,10 +393,6 @@ export class CustomerBotAiService implements OnModuleInit {
             );
             return { ...saved.reply, lang: replyLang };
           }
-          const noted =
-            judged.reject === 'claim'
-              ? openRequestNoted(result.data ?? {}, q.facts, replyLang)
-              : null;
           if (noted) {
             await this.log(
               q,

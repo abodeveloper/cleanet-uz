@@ -12,7 +12,7 @@ const links = server('kabinet-links.ts');
 describe('salomlashuv namunasi — bot matni bilan bir xil', () => {
   it.each(['uz', 'ru'] as const)('%s', (locale) => {
     const { buttons, about, ...lines } = BOT_PREVIEW[locale];
-    for (const text of [...Object.values(lines), ...about.filter(Boolean)])
+    for (const text of [...Object.values(lines).flat(), ...about.filter(Boolean)])
       expect(copy).toContain(text);
     for (const button of Object.values(buttons)) expect(links).toContain(`'${button}'`);
   });
