@@ -513,7 +513,10 @@ export interface CustomerAppSavedAddress {
   label: 'home' | 'work' | 'other';
   name: string | null;
   address: string;
-  location: { lat: number; lng: number };
+  /** Xodim telefonda yozgan manzilda nuqta bo'lmasligi mumkin. */
+  location: { lat: number; lng: number } | null;
+  /** Asosiy — haydovchi odatda shu yerga boradi (eski serverda yo'q). */
+  main?: boolean;
   entrance: string | null;
   floor: string | null;
   apartment: string | null;
@@ -523,7 +526,12 @@ export interface CustomerAppSavedAddress {
   full: string;
 }
 
-export type CustomerAppSavedAddressInput = Omit<CustomerAppSavedAddress, 'id' | 'location' | 'full' | 'hasLift'> & {
+export interface CustomerAppLinks {
+  telegram: { username: string | null } | null;
+  instagram: string[];
+}
+
+export type CustomerAppSavedAddressInput = Omit<CustomerAppSavedAddress, 'id' | 'location' | 'full' | 'hasLift' | 'main'> & {
   lat: number;
   lng: number;
 };

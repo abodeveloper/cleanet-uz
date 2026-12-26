@@ -6,10 +6,10 @@ import { Customer } from './customer.entity';
 export type CustomerAddressLabel = 'home' | 'work' | 'other';
 
 /**
- * Mijozning saqlangan manzillari (Kabinet — «Manzillarim»). Nuqta mijozning
- * O'ZI xaritada belgilagan joyi; matn — o'sha nuqtaning manzili (xaritadan)
- * va qo'lda kiritilgan tafsilotlar (podyezd, qavat, xonadon, mo'ljal).
- * Mijoz kartasidagi `address` bilan aralashmaydi — u xodim yozuvi.
+ * Mijozning manzillari — xodim (mijoz sahifasi) ham, mijoz (Kabinet, bot) ham
+ * ko'radigan va o'zgartiradigan BITTA ro'yxat (egasi, 2026-12-25). Asosiysi
+ * mijoz kartasida ham turadi (`customers.address` va nuqta) — haydovchi va
+ * marshrut o'shandan o'qiydi; ikkalasini `CustomerAddressesService` birga yozadi.
  */
 @Entity('customer_addresses')
 @Index('IDX_customer_addresses_customer', ['companyId', 'customerId'])
@@ -35,11 +35,16 @@ export class CustomerAddress extends BaseTenantEntity {
   @Column({ type: 'varchar', length: 300 })
   address: string;
 
-  @Column({ type: 'numeric', precision: 10, scale: 7 })
-  lat: string;
+  /** Nuqta — ixtiyoriy: xodim telefonda faqat matnni yozishi mumkin. */
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  lat: string | null;
 
-  @Column({ type: 'numeric', precision: 10, scale: 7 })
-  lng: string;
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  lng: string | null;
+
+  /** Nuqta manbasi (`pin-source.util.ts`); `null` — mijozning o'zi belgilagan. */
+  @Column({ name: 'pin_source', type: 'varchar', length: 16, nullable: true })
+  pinSource: string | null;
 
   @Column({ type: 'varchar', length: 10, nullable: true })
   entrance: string | null;

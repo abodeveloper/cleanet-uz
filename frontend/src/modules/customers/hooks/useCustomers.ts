@@ -2,7 +2,7 @@ import type { FormPinSource } from '../pin-source';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import { customersApi } from '../api/customers.api';
+import { customersApi, type CustomerAddressInput } from '../api/customers.api';
 import type {
   CreateCustomerFormData,
   UpdateCustomerFormData,
@@ -246,3 +246,48 @@ export function useUpdateDebtDue(id: string) {
   });
 }
 
+export const customerAddressesKey = (id: string | null | undefined) =>
+  ['customers', id, 'saved-addresses'] as const;
+
+/** Mijoz manzillari — sahifa, buyurtma formasi va mijoz ilovasi bitta ro'yxat. */
+export function useCustomerAddresses(id: string | null | undefined) {
+  return useQuery({
+    queryKey: customerAddressesKey(id),
+    queryFn: () => customersApi.savedAddresses(id!),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  });
+}
+
+export function useCustomerLinks(id: string, enabled = true) {
+  return useQuery({
+    queryKey: ['customers', id, 'links'] as const,
+    queryFn: () => customersApi.links(id),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** Manzil amallari. Asosiysi kartada ham turadi — mijoz ham yangilanadi. */
+export function useCustomerAddressActions(id: string) {
+  const queryClient = useQueryClient();
+  const done = {
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.customers.all }),
+    onError: appToast.fromError,
+  };
+  return {
+    save: useMutation({
+      mutationFn: (v: { input: CustomerAddressInput; addressId?: string }) =>
+        customersApi.saveAddress(id, v.input, v.addressId),
+      ...done,
+    }),
+    makeMain: useMutation({
+      mutationFn: (addressId: string) => customersApi.makeMainAddress(id, addressId),
+      ...done,
+    }),
+    remove: useMutation({
+      mutationFn: (addressId: string) => customersApi.removeAddress(id, addressId),
+      ...done,
+    }),
+  };
+}

@@ -997,7 +997,8 @@ export const en: TranslationSchema = {
     referral: { title: 'Invite a friend', sub: 'They get {{friend}}, you get a {{mine}} discount', rewardTitle: 'You have a {{amount}} discount', rewardText: 'Applied to your next order automatically. Valid until {{until}}', step1: 'Send the link to your friend.', step2: 'If your friend places a first order in the bot through this link, they get {{friend}}.', step3: 'When their order is completed, you get {{mine}} on your next order, valid for {{days}} days.', note: 'Only for people who have not ordered yet. If your friend calls directly, it does not count.', send: 'Send the link', message: '{{company}}: {{friend}} on your first order — order through this link:', friends: 'People you invited', visited: 'Opened the bot: {{count}}', status: { visited: 'No order yet', ordered: 'Order in progress', rewarded: 'Discount given' } },
     stage: { of: '{{n}}/{{total}}', next: 'Next: {{title}}', now: 'Now' },
     sloganDefault: 'Your rug will shine like new again',
-    address: { home: 'Home', work: 'Work', other: 'Address', otherName: 'Other', pinHint: 'We will pick up here', back: 'Back', searchPlaceholder: 'Street, area or place', clear: 'Clear', title: 'Address', moveMap: 'Move the map — put the pin on your home', resolving: 'Finding the address…', unnamed: 'Unnamed place — add it on the next step', mapHint: 'Move the map — the pin stays in the centre, the address updates itself', confirm: 'Use this address', detailsTitle: 'Address details', onMap: 'On map', entrance: 'Entrance', floor: 'Floor', apartment: 'Apartment', landmark: 'Landmark (optional)', nameQ: 'Name this address', namePlaceholder: 'For example: Mum’s place', save: 'Save address', useForRequest: 'Use this address', saveError: 'Could not save — please try again', needAddress: 'Enter the address', add: 'Add an address', addShort: 'New', edit: 'Edit', remove: 'Delete', removeConfirm: 'Delete this address?', saved: 'Saved addresses', previous: 'From past orders', pickOnMap: 'Pick the address on the map', pickHint: 'Save it once — next time choose it in one tap', limit: 'You can save up to 10 addresses' },
+    links: { title: "My linked accounts", linked: "Linked" },
+    address: { main: "Main", makeMain: "Make main", makeMainText: "The driver usually comes here", actions: "Actions", home: 'Home', work: 'Work', other: 'Address', otherName: 'Other', pinHint: 'We will pick up here', back: 'Back', searchPlaceholder: 'Street, area or place', clear: 'Clear', title: 'Address', moveMap: 'Move the map — put the pin on your home', resolving: 'Finding the address…', unnamed: 'Unnamed place — add it on the next step', mapHint: 'Move the map — the pin stays in the centre, the address updates itself', confirm: 'Use this address', detailsTitle: 'Address details', onMap: 'On map', entrance: 'Entrance', floor: 'Floor', apartment: 'Apartment', landmark: 'Landmark (optional)', nameQ: 'Name this address', namePlaceholder: 'For example: Mum’s place', save: 'Save address', useForRequest: 'Use this address', saveError: 'Could not save — please try again', needAddress: 'Enter the address', add: 'Add an address', addShort: 'New', edit: 'Edit', remove: 'Delete', removeConfirm: 'Delete this address?', saved: 'Saved addresses', previous: 'From past orders', pickOnMap: 'Pick the address on the map', pickHint: 'Save it once — next time choose it in one tap', limit: 'You can save up to 10 addresses' },
     messages: { title: 'Messages', all: 'All', unread: 'Unread', unreadCount: 'Unread ({{count}})', markAll: 'Mark all read', noUnread: "You're all caught up", noUnreadText: 'New messages will appear here.', today: 'Today', yesterday: 'Yesterday', empty: 'No messages yet', emptyText: 'Order updates appear here.', footer: 'Same as in the bot chat, kept for 90 days.', bell: 'Messages, {{count}} unread', openOrder: 'Open order № {{number}}', openPayments: 'View payments', staleNote: 'The time changed later — see the order for the current one.' },
     blank: { openTitle: 'No orders in progress', openText: 'Place an order — we agree the time by phone.', closedTitle: 'No completed orders yet', closedText: 'Completed orders will appear here — with receipt and rating.', paymentsText: 'Your payments will appear here: when, how much and for which order.', addressesText: 'Your address is saved here when you place an order.', pricesText: 'The operator will tell you the prices — write in the chat.', contactText: 'The company has not added contacts yet — write in the chat.', notFoundTitle: 'Page not found', notFoundText: 'The link may be outdated or wrong.', orderNotFoundTitle: 'Order not found', orderNotFoundText: 'Wrong number, or the order belongs to another customer.', toHome: 'Go home', toOrders: 'My orders', outsideTitle: 'Open in Telegram' },
     greet: { active: '{{name}}, active orders: {{count}}', hello: 'Hello, {{name}}', guest: 'Hello!' },
@@ -8516,7 +8517,7 @@ export const en: TranslationSchema = {
   operatorCall: {
     promoSms: 'Customer agrees to promo SMS',
     promoSmsHint: 'Ask the customer: «May we send you SMS about discounts and promos?» If not, untick it.',
-    addr: { requestPoint: 'The point the customer marked on the map', textLabel: 'Address text — the driver reads it', textHint: 'Only the text changes — the map point stays. To move the place, use “Change on map”.', home: 'Home', work: 'Work', other: 'Address', savedHint: 'saved by the customer in the cabinet', changeOnMap: 'Change on map', pickOnMap: 'Mark on map', editText: 'Edit text', typeText: 'Type address', noText: 'No address text', noPin: 'No point on the map', approx: 'Approximate point — the driver marks the exact spot', exact: 'Exact spot', emptyHint: 'No address yet — mark it on the map or type it. The driver marks the exact spot at the customer’s door.', entrance: 'Entrance', floor: 'Floor', apartment: 'Apartment', landmark: 'Landmark', landmarkPlaceholder: 'E.g. green gate', rest: 'Other note', driverSees: 'Driver sees:', overrideHint: 'Saved for this order only — the customer’s main address stays the same.' },
+    addr: { requestPoint: 'The point the customer marked on the map', textLabel: 'Address text — the driver reads it', textHint: 'Only the text changes — the map point stays. To move the place, use “Change on map”.', home: 'Home', work: 'Work', other: 'Address', savedHint: 'the customer’s addresses', changeOnMap: 'Change on map', pickOnMap: 'Mark on map', editText: 'Edit text', typeText: 'Type address', noText: 'No address text', noPin: 'No point on the map', approx: 'Approximate point — the driver marks the exact spot', exact: 'Exact spot', emptyHint: 'No address yet — mark it on the map or type it. The driver marks the exact spot at the customer’s door.', entrance: 'Entrance', floor: 'Floor', apartment: 'Apartment', landmark: 'Landmark', landmarkPlaceholder: 'E.g. green gate', rest: 'Other note', driverSees: 'Driver sees:', overrideHint: 'Saved for this order only — the customer’s main address stays the same.' },
     mapPick: { clear: 'Clear', search: 'Street, neighbourhood or place', pinLabel: 'Customer is here', myLocation: 'My location', selected: 'Selected place', resolving: 'Finding the address…', unnamed: 'Unnamed place', hint: 'Move the map — the point stays in the centre and the address updates itself.', confirm: 'Use this address' },
     title: 'Customer contact',
     description: 'Open an order or schedule a callback — whatever channel the customer used',
@@ -11451,6 +11452,10 @@ export const en: TranslationSchema = {
     },
   },
   customers: {
+    addresses: { title: "Addresses", add: "Add", main: "Main", makeMain: "Make main", empty: "No address yet", approx: "Approximate place", otherName: "Other", name: "Address name", namePlaceholder: "For example: at mother's", addTitle: "Add an address", editTitle: "Edit the address", needText: "Write the address or mark it on the map", removeTitle: "Delete this address?", removeText: "It is deleted from the customer's app too. Open orders keep their address." },
+    contact: { title: "Contact", mainPhone: "Main number", linked: "Linked", notLinked: "Not linked", app: "Customer app", appSeen: "Last opened {{date}}" },
+    page: { call: "Call", write: "Write", none: "None", total: "Total", paid: "paid {{amount}}", andMore: "{{count}} more open" },
+    info: { title: "Other details", pdConsent: "Personal data consent", promoSms: "Promo SMS consent", given: "Given, {{date}}", notGiven: "Not given" },
     perks: { bonusLabel: 'Bonus', bonus: 'Bonus {{amount}}', burns: '{{amount}}expires on {{date}}', gift: 'Gift: {{value}}', code: 'Promo code {{code}}: {{value}}', discount: '{{value}} off', debt: 'Debt {{amount}}', debtLate: 'Debt {{amount}}, overdue' },
     winback: {
       verdict: "{{total}} regular customers didn't come back on time — {{none}} haven't been called yet",
@@ -11768,11 +11773,11 @@ export const en: TranslationSchema = {
       updated: 'Customer details updated',
     },
     tabs: {
-      profile: 'Details',
+      profile: "Overview",
       orders: 'Orders',
       payments: 'Payments',
-      calls: 'Calls',
-      requests: 'Inquiries',
+      talks: "Messages and calls",
+      short: { profile: "Overview", orders: "Orders", payments: "Payments", talks: "Messages" },
     },
     orders: {
       empty: 'No orders for this customer',
@@ -16032,7 +16037,7 @@ export const en: TranslationSchema = {
       ownerOnly: "Only the owner changes the bonus program.",
     },
     gift: {
-      title: "Gifts",
+      title: "Bonus and gifts",
       give: "Give a gift",
       giveShort: "Gift",
       balance: "Bonus balance",

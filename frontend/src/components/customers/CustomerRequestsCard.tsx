@@ -77,7 +77,7 @@ function RequestRow({ request }: { request: OrderRequest }) {
               </p>
             ) : null}
             <Button size="sm" variant="outline" asChild>
-              <Link to="/order-requests">{t('customers.requests.goToQueue')}</Link>
+              <Link to={`/order-requests?id=${request.id}`}>{t('customers.requests.goToQueue')}</Link>
             </Button>
           </div>
         ) : (

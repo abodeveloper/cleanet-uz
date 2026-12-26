@@ -995,7 +995,8 @@ export const uzLatn = {
     referral: { title: 'Do‘stingizni taklif qiling', sub: 'Unga {{friend}}, sizga {{mine}} chegirma', rewardTitle: 'Sizda {{amount}} chegirma bor', rewardText: 'Keyingi buyurtmangizda o‘zi qo‘llanadi. {{until}} gacha amal qiladi', step1: 'Havolani do‘stingizga yuboring.', step2: 'Do‘stingiz shu havola orqali botdan birinchi buyurtma bersa — unga {{friend}}.', step3: 'Uning buyurtmasi yakunlanganda sizga keyingi buyurtmaga {{mine}}, {{days}} kun amal qiladi.', note: 'Faqat hali buyurtma bermagan odamlar uchun. Do‘stingiz to‘g‘ridan-to‘g‘ri qo‘ng‘iroq qilsa, hisobga kirmaydi.', send: 'Havolani yuborish', message: '{{company}}: birinchi buyurtmangizga {{friend}} — shu havola orqali buyurtma bering:', friends: 'Taklif qilganlaringiz', visited: 'Botga kirdi: {{count}} kishi', status: { visited: 'Hali buyurtma bermagan', ordered: 'Buyurtmasi jarayonda', rewarded: 'Chegirma berildi' } },
     stage: { of: '{{n}}/{{total}}', next: 'Keyin: {{title}}', now: 'Hozir' },
     sloganDefault: 'Gilamingiz yana yangidek yashnaydi',
-    address: { home: 'Uy', work: 'Ishxona', other: 'Manzil', otherName: 'Boshqa nom', pinHint: 'Gilamni shu yerdan olamiz', back: 'Orqaga', searchPlaceholder: 'Ko‘cha, mahalla yoki joy nomi', clear: 'Tozalash', title: 'Manzil', moveMap: 'Xaritani suring — nuqtani uyingizga qo‘ying', resolving: 'Manzil aniqlanmoqda…', unnamed: 'Nomsiz joy — keyingi qadamda yozib qo‘ying', mapHint: 'Xaritani suring — nuqta markazda turadi, manzil o‘zi yangilanadi', confirm: 'Shu manzil', detailsTitle: 'Manzil tafsilotlari', onMap: 'Xaritada', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal (ixtiyoriy)', nameQ: 'Manzilni nomlang', namePlaceholder: 'Masalan: Onamnikida', save: 'Manzilni saqlash', useForRequest: 'Shu manzilni tanlash', saveError: 'Saqlab bo‘lmadi — qayta urinib ko‘ring', needAddress: 'Manzilni yozing', add: 'Yangi manzil qo‘shish', addShort: 'Yangi', edit: 'Tahrirlash', remove: 'O‘chirish', removeConfirm: 'Bu manzil o‘chirilsinmi?', saved: 'Saqlangan manzillar', previous: 'Oldingi buyurtmalardagi', pickOnMap: 'Manzilni xaritada belgilash', pickHint: 'Bir marta saqlang — keyingi safar bir bosishda tanlaysiz', limit: 'Ko‘pi bilan 10 ta manzil saqlash mumkin' },
+    links: { title: "Ulangan hisoblarim", linked: "Ulangan" },
+    address: { main: "Asosiy", makeMain: "Asosiy qilish", makeMainText: "Haydovchi odatda shu yerga keladi", actions: "Amallar", home: 'Uy', work: 'Ishxona', other: 'Manzil', otherName: 'Boshqa nom', pinHint: 'Gilamni shu yerdan olamiz', back: 'Orqaga', searchPlaceholder: 'Ko‘cha, mahalla yoki joy nomi', clear: 'Tozalash', title: 'Manzil', moveMap: 'Xaritani suring — nuqtani uyingizga qo‘ying', resolving: 'Manzil aniqlanmoqda…', unnamed: 'Nomsiz joy — keyingi qadamda yozib qo‘ying', mapHint: 'Xaritani suring — nuqta markazda turadi, manzil o‘zi yangilanadi', confirm: 'Shu manzil', detailsTitle: 'Manzil tafsilotlari', onMap: 'Xaritada', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal (ixtiyoriy)', nameQ: 'Manzilni nomlang', namePlaceholder: 'Masalan: Onamnikida', save: 'Manzilni saqlash', useForRequest: 'Shu manzilni tanlash', saveError: 'Saqlab bo‘lmadi — qayta urinib ko‘ring', needAddress: 'Manzilni yozing', add: 'Yangi manzil qo‘shish', addShort: 'Yangi', edit: 'Tahrirlash', remove: 'O‘chirish', removeConfirm: 'Bu manzil o‘chirilsinmi?', saved: 'Saqlangan manzillar', previous: 'Oldingi buyurtmalardagi', pickOnMap: 'Manzilni xaritada belgilash', pickHint: 'Bir marta saqlang — keyingi safar bir bosishda tanlaysiz', limit: 'Ko‘pi bilan 10 ta manzil saqlash mumkin' },
     messages: { title: 'Xabarlar', all: 'Barchasi', unread: 'O‘qilmagan', unreadCount: 'O‘qilmagan ({{count}})', markAll: 'Hammasini o‘qildi', noUnread: 'Hammasi o‘qilgan', noUnreadText: 'Yangi xabar kelsa, shu yerda chiqadi.', today: 'Bugun', yesterday: 'Kecha', empty: 'Hali xabar yo‘q', emptyText: 'Buyurtma xabarlari shu yerda chiqadi.', footer: 'Bot chatidagi xabarlar bilan bir xil, 90 kun saqlanadi.', bell: 'Xabarlar, {{count}} ta o‘qilmagan', openOrder: '№ {{number}} buyurtmani ochish', openPayments: 'To‘lovlarni ko‘rish', staleNote: 'Vaqt keyin o‘zgargan — to‘g‘risi buyurtmada.' },
     blank: { openTitle: 'Hozir jarayonda buyurtma yo‘q', openText: 'Buyurtma qoldiring — vaqtni qo‘ng‘iroqda kelishamiz.', closedTitle: 'Hali yakunlangan buyurtma yo‘q', closedText: 'Yakunlangan buyurtmalar shu yerda turadi — chek va baho bilan.', paymentsText: 'To‘lovlaringiz shu yerda chiqadi: qachon, qancha va qaysi buyurtma uchun.', addressesText: 'Buyurtma berganingizda manzilingiz shu yerda saqlanadi.', pricesText: 'Narxlarni operator aytib beradi — chatga yozing.', contactText: 'Korxona hali aloqa ma’lumotini kiritmagan — chatga yozing.', notFoundTitle: 'Bu sahifa topilmadi', notFoundText: 'Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.', orderNotFoundTitle: 'Buyurtma topilmadi', orderNotFoundText: 'Raqam noto‘g‘ri yoki bu buyurtma boshqa mijozniki.', toHome: 'Bosh sahifaga', toOrders: 'Buyurtmalarimga', outsideTitle: 'Telegram orqali oching' },
     greet: { active: '{{name}}, sizda {{count}} ta faol buyurtma', hello: 'Assalomu alaykum, {{name}}', guest: 'Assalomu alaykum!' },
@@ -8551,7 +8552,7 @@ export const uzLatn = {
   operatorCall: {
     promoSms: 'Mijoz aksiya SMS’iga rozi',
     promoSmsHint: 'Mijozdan so‘rang: «Chegirma va aksiyalar haqida SMS yuborsak bo‘ladimi?» Rozi bo‘lmasa belgini olib tashlang.',
-    addr: { requestPoint: 'Mijoz xaritada belgilagan joy', textLabel: 'Manzil matni — haydovchi o‘qiydi', textHint: 'Faqat yozuv o‘zgaradi — xaritadagi nuqta o‘z joyida qoladi. Joyni o‘zgartirish — «Xaritada o‘zgartirish».', home: 'Uy', work: 'Ishxona', other: 'Manzil', savedHint: 'mijoz Kabinetda saqlagan', changeOnMap: 'Xaritada o‘zgartirish', pickOnMap: 'Xaritada belgilash', editText: 'Matnni tahrirlash', typeText: 'Manzilni yozish', noText: 'Manzil matni yo‘q', noPin: 'Xaritada nuqta yo‘q', approx: 'Taxminiy nuqta — aniq joyni haydovchi belgilaydi', exact: 'Aniq joy', emptyHint: 'Manzil hali yo‘q — xaritada belgilang yoki yozing. Aniq joyni haydovchi mijoz oldida belgilaydi.', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal', landmarkPlaceholder: 'Masalan: yashil darvoza', rest: 'Boshqa izoh', driverSees: 'Haydovchi ko‘radi:', overrideHint: 'Faqat shu buyurtmaga yoziladi — mijozning asosiy manzili o‘zgarmaydi.' },
+    addr: { requestPoint: 'Mijoz xaritada belgilagan joy', textLabel: 'Manzil matni — haydovchi o‘qiydi', textHint: 'Faqat yozuv o‘zgaradi — xaritadagi nuqta o‘z joyida qoladi. Joyni o‘zgartirish — «Xaritada o‘zgartirish».', home: 'Uy', work: 'Ishxona', other: 'Manzil', savedHint: 'mijozning manzillari', changeOnMap: 'Xaritada o‘zgartirish', pickOnMap: 'Xaritada belgilash', editText: 'Matnni tahrirlash', typeText: 'Manzilni yozish', noText: 'Manzil matni yo‘q', noPin: 'Xaritada nuqta yo‘q', approx: 'Taxminiy nuqta — aniq joyni haydovchi belgilaydi', exact: 'Aniq joy', emptyHint: 'Manzil hali yo‘q — xaritada belgilang yoki yozing. Aniq joyni haydovchi mijoz oldida belgilaydi.', entrance: 'Podyezd', floor: 'Qavat', apartment: 'Xonadon', landmark: 'Mo‘ljal', landmarkPlaceholder: 'Masalan: yashil darvoza', rest: 'Boshqa izoh', driverSees: 'Haydovchi ko‘radi:', overrideHint: 'Faqat shu buyurtmaga yoziladi — mijozning asosiy manzili o‘zgarmaydi.' },
     mapPick: { clear: 'Tozalash', search: 'Ko‘cha, mahalla yoki joy nomi', pinLabel: 'Mijoz shu yerda', myLocation: 'Joriy joyim', selected: 'Tanlangan joy', resolving: 'Manzil aniqlanmoqda…', unnamed: 'Nomsiz joy', hint: 'Xaritani suring — nuqta markazda turadi, manzil o‘zi yangilanadi.', confirm: 'Shu manzil' },
     title: 'Mijoz bilan aloqa',
     description: 'Buyurtma oching yoki qayta qo\'ng\'iroq vaqtini yozing — mijoz qaysi kanaldan bog\'langan bo\'lsa ham',
@@ -11514,6 +11515,10 @@ export const uzLatn = {
     },
   },
   customers: {
+    addresses: { title: "Manzillari", add: "Qo'shish", main: "Asosiy", makeMain: "Asosiy qilish", empty: "Manzili hali yozilmagan", approx: "Taxminiy joy", otherName: "Boshqa", name: "Manzil nomi", namePlaceholder: "Masalan: Onasinikida", addTitle: "Manzil qo'shish", editTitle: "Manzilni o'zgartirish", needText: "Manzilni yozing yoki xaritada belgilang", removeTitle: "Manzil o'chirilsinmi?", removeText: "U mijozning ilovasidan ham o'chadi. Ochiq buyurtmalar manzili o'zgarmaydi." },
+    contact: { title: "Bog'lanish", mainPhone: "Asosiy raqam", linked: "Ulangan", notLinked: "Ulanmagan", app: "Mijoz ilovasi", appSeen: "Oxirgi marta {{date}} da kirgan" },
+    page: { call: "Qo'ng'iroq", write: "Yozish", none: "Yo'q", total: "Jami", paid: "{{amount}} to'lagan", andMore: "yana {{count}} ta ochiq" },
+    info: { title: "Boshqa ma'lumotlar", pdConsent: "Shaxsiy ma'lumotlarga rozilik", promoSms: "Aksiya SMS'iga rozilik", given: "Berilgan, {{date}}", notGiven: "Berilmagan" },
     perks: { bonusLabel: 'Bonus', bonus: 'Bonus {{amount}}', burns: '{{amount}}{{date}} kuni yonadi', gift: 'Sovg‘a: {{value}}', code: 'Promokod {{code}}: {{value}}', discount: '{{value}} chegirma', debt: 'Qarz {{amount}}', debtLate: 'Qarz {{amount}}, muddati o‘tgan' },
     winback: {
       verdict: "{{total}} ta doimiy mijoz odatdagi vaqtida qaytmadi — {{none}} tasiga hali hech kim qo'ng'iroq qilmagan",
@@ -11832,11 +11837,11 @@ export const uzLatn = {
       updated: "Mijoz ma'lumotlari yangilandi",
     },
     tabs: {
-      profile: 'Ma\'lumotlar',
+      profile: "Umumiy",
       orders: 'Buyurtmalar',
       payments: 'To\'lovlar',
-      calls: 'Qo\'ng\'iroqlar',
-      requests: 'Murojaatlar',
+      talks: "Yozishma va qo'ng'iroqlar",
+      short: { profile: "Umumiy", orders: "Buyurtma", payments: "To'lov", talks: "Yozishma" },
     },
     orders: {
       empty: 'Bu mijoz uchun buyurtmalar yo\'q',
@@ -16100,7 +16105,7 @@ export const uzLatn = {
       ownerOnly: "Bonus dasturini faqat rahbar o‘zgartiradi.",
     },
     gift: {
-      title: "Sovg‘alar",
+      title: "Bonus va sovg‘alar",
       give: "Sovg‘a berish",
       giveShort: "Sovg‘a",
       balance: "Bonus balansi",

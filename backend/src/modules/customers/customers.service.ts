@@ -1,5 +1,4 @@
 import { customerPerks } from '../bonus/customer-perks';
-import { CustomerAddress } from '../../entities/customer-address.entity';
 import { PROMO_SMS_CONSENT_CLEARED } from '../sms/promo-sms-rules';
 import {
   BadRequestException,
@@ -114,33 +113,6 @@ export class CustomersService {
     @Inject(forwardRef(() => PaymentsService))
     private readonly paymentsService: PaymentsService,
   ) {}
-
-  /**
-   * Mijozning Kabinetda saqlagan manzillari (Uy, Ishxona …) — operator
-   * buyurtma ochganda bir bosishda tanlaydi. Faqat o'qish; yozish Kabinet
-   * va botda (`CustomerAddressesService`).
-   */
-  async savedAddresses(id: string) {
-    const companyId = this.tenantService.requireCompanyId();
-    const rows = await this.customerRepo.manager.find(CustomerAddress, {
-      where: { companyId, customerId: id },
-      order: { createdAt: 'ASC' },
-    });
-    const rank: Record<string, number> = { home: 0, work: 1, other: 2 };
-    return rows
-      .sort((a, b) => (rank[a.label] ?? 3) - (rank[b.label] ?? 3))
-      .map((a) => ({
-        id: a.id,
-        label: a.label,
-        name: a.name,
-        address: a.address,
-        location: { lat: Number(a.lat), lng: Number(a.lng) },
-        entrance: a.entrance,
-        floor: a.floor,
-        apartment: a.apartment,
-        landmark: a.landmark,
-      }));
-  }
 
   private customerSnapshot(customer: Customer): Record<string, unknown> {
     return {
@@ -728,7 +700,23 @@ export class CustomersService {
   async findOneForCard(id: string) {
     const customer = await this.findOne(id);
     const stages = await this.stagesFor(customer.companyId, [customer.id], null);
-    return { ...customer, stage: stages.get(customer.id) ?? 'lead' };
+    // Sahifa tepasidagi raqamlar: nechta buyurtma va hozir ochiq turgani.
+    const orders: { id: string; orderNumber: number; status: string }[] =
+      await this.orderRepo.query(
+        `SELECT id, order_number AS "orderNumber", status::text AS status
+           FROM orders
+          WHERE company_id = $1 AND customer_id = $2 AND status::text <> 'cancelled'
+          ORDER BY created_at DESC`,
+        [customer.companyId, customer.id],
+      );
+    return {
+      ...customer,
+      stage: stages.get(customer.id) ?? 'lead',
+      ordersCount: orders.length,
+      openOrders: orders.filter(
+        (o) => !['completed', 'lost'].includes(o.status),
+      ),
+    };
   }
 
   /**

@@ -59,6 +59,7 @@ import { CustomerAppAnnouncementsService } from './customer-app-announcements.se
 import { CustomerAppArticlesService } from './customer-app-articles.service';
 import { CustomerAppService, requestLocale, type CustomerAppViewer } from './customer-app.service';
 import { CustomerAddressesService } from './customer-addresses.service';
+import { customerLinks } from '../customers/customer-links';
 import { GeocodeService } from '../driver-tracking/geocode.service';
 import { CustomerAppLoginService } from './customer-app-login.service';
 
@@ -839,7 +840,8 @@ export class CustomerAppController {
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Manzilni o‘zgartirish' })
   async updateAddress(
-    @Param('id', ParseUUIDPipe) id: string,
+    // `card` — kartadagi, hali nomi yozilmagan manzil (`CARD_ADDRESS_ID`).
+    @Param('id') id: string,
     @Body() dto: CustomerAppAddressDto,
     @Headers('authorization') auth?: string,
   ) {
@@ -848,9 +850,30 @@ export class CustomerAppController {
     return this.addresses.update(ctx.companyId, ctx.customerId, id, dto);
   }
 
+  @Put('addresses/:id/main')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOperation({ summary: 'Asosiy manzil qilish' })
+  async makeMainAddress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('authorization') auth?: string,
+  ) {
+    const ctx = await this.app.resolve(auth);
+    this.app.assertOwnCard(ctx);
+    return this.addresses.makeMain(ctx.companyId, ctx.customerId, id);
+  }
+
+  @Get('links')
+  @ApiOperation({ summary: 'Ulangan hisoblarim — Telegram va Instagram' })
+  async links(@Headers('authorization') auth?: string) {
+    const ctx = await this.app.resolve(auth);
+    this.app.assertOwnCard(ctx);
+    const links = await customerLinks(this.addresses.manager, ctx.companyId, ctx.customerId);
+    return { telegram: links.telegram, instagram: links.instagram };
+  }
+
   @Delete('addresses/:id')
   @ApiOperation({ summary: 'Manzilni o‘chirish' })
-  async removeAddress(@Param('id', ParseUUIDPipe) id: string, @Headers('authorization') auth?: string) {
+  async removeAddress(@Param('id') id: string, @Headers('authorization') auth?: string) {
     const ctx = await this.app.resolve(auth);
     this.app.assertOwnCard(ctx);
     return this.addresses.remove(ctx.companyId, ctx.customerId, id);

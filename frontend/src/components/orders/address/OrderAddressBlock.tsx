@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Briefcase, Home, MapPin, Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { hasMapCoordinates, parseMapCoordinate } from '@/lib/map-utils';
-import { customersApi, type CustomerSavedAddress } from '@/modules/customers/api/customers.api';
+import type { CustomerSavedAddress } from '@/modules/customers/api/customers.api';
+import { useCustomerAddresses } from '@/modules/customers/hooks/useCustomers';
 import { isApproxPin } from '@/modules/customers/pin-source';
 import {
   addressHeadline,
@@ -67,12 +67,7 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
 
-  const { data: saved = [] } = useQuery({
-    queryKey: ['customers', customerId, 'saved-addresses'],
-    queryFn: () => customersApi.savedAddresses(customerId!),
-    enabled: Boolean(customerId),
-    staleTime: 60_000,
-  });
+  const { data: saved = [] } = useCustomerAddresses(customerId);
 
   const set = (name: 'address' | 'addressDetails', v: string) =>
     form.setValue(name, v, { shouldDirty: true, shouldValidate: true });
@@ -94,11 +89,18 @@ export function OrderAddressBlock({ customerId }: { customerId?: string | null }
         rest: '',
       }),
     );
-    // Mijoz Kabinetda O'ZI belgilagan nuqta — aniq joy.
-    setPin(a.location, 'office');
+    // Mijoz yoki haydovchi belgilagan nuqta — aniq; xodim qo'ygani — taxminiy.
+    if (a.location) return setPin(a.location, a.exact ? 'office' : 'map');
+    // Nuqtasiz manzil: oldingi manzilning nuqtasi unga yopishib qolmasin.
+    form.setValue('locationLat', undefined, { shouldDirty: true });
+    form.setValue('locationLng', undefined, { shouldDirty: true });
   };
   const isPicked = (a: CustomerSavedAddress) =>
-    hasPin && Math.abs(a.location.lat - (lat ?? 0)) < 1e-6 && Math.abs(a.location.lng - (lng ?? 0)) < 1e-6;
+    a.location
+      ? hasPin &&
+        Math.abs(a.location.lat - (lat ?? 0)) < 1e-6 &&
+        Math.abs(a.location.lng - (lng ?? 0)) < 1e-6
+      : !hasPin && a.address === address;
   const titleOf = (a: CustomerSavedAddress) =>
     a.label === 'home' ? t('operatorCall.addr.home') : a.label === 'work' ? t('operatorCall.addr.work') : a.name || t('operatorCall.addr.other');
 

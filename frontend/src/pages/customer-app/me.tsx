@@ -13,6 +13,9 @@ import {
   UserRound,
   Plus,
   Trash2,
+  MoreHorizontal,
+  Pencil,
+  Star,
   ReceiptText,
   Wallet,
   HandCoins,
@@ -24,7 +27,8 @@ import {
 import { CodeSheet } from './code-login';
 import { localeName, useLanguagePicker } from './language';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { addressText } from '@/modules/customers/address-details';
+import { addressText, osmTileOf } from '@/modules/customers/address-details';
+import { InstagramGlyph } from '@/components/common/social-icons';
 import { CUSTOMER_FAMILY_ENABLED, customerAppApi, type CustomerAppOverview, type CustomerAppSavedAddress } from '@/modules/customer-app';
 import { ADDRESS_ICON, AddressEditor, addressTitle, addressesKey } from './address-editor';
 import { useCatalog } from './info';
@@ -562,12 +566,45 @@ function PaymentsScreenInner() {
  * Ishxona…): tahrirlash, o'chirish, yangi qo'shish. Saqlangan manzil yo'q
  * bo'lsa — oldingi buyurtmalardagi manzillar (faqat ko'rish).
  */
+function Linked() {
+  const { t } = useApp();
+  return (
+    <span className="text-[13.5px] font-semibold text-emerald-700 dark:text-emerald-400">
+      {t('customerApp.links.linked')}
+    </span>
+  );
+}
+
+/** Kichik xarita; nuqtasiz manzilda — nomining belgisi. */
+function AddressThumb({ address: a }: { address: CustomerAppSavedAddress }) {
+  if (!a.location) return <IconBadge icon={ADDRESS_ICON[a.label]} tone="slate" size={56} />;
+  const tile = osmTileOf(a.location.lat, a.location.lng);
+  return (
+    <span aria-hidden className="relative size-14 shrink-0 overflow-hidden rounded-[14px] bg-(--card-2)">
+      <img
+        src={tile.url}
+        alt=""
+        className="pointer-events-none absolute left-1/2 top-1/2 max-w-none"
+        style={{ width: 256, height: 256, marginLeft: -tile.dx, marginTop: -tile.dy }}
+      />
+      <span className="absolute left-1/2 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-(--accent) shadow" />
+    </span>
+  );
+}
+
 function AddressesScreenInner() {
   const { t, locale, go, webApp, family } = useApp();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<CustomerAppSavedAddress | 'new' | null>(null);
-  const back = useCallback(() => go('me'), [go]);
+  const [acting, setActing] = useState<CustomerAppSavedAddress | null>(null);
+  const back = useCallback(() => (acting ? setActing(null) : go('me')), [acting, go]);
   useBackButton(back, editing === null);
+  // Yaqinining kartasida hisoblari ko'rsatilmaydi — ular uniki.
+  const { data: links } = useQuery({
+    queryKey: ['customer-app', 'links'],
+    queryFn: () => customerAppApi.links(),
+    enabled: !family,
+  });
   const { data, isError, refetch } = useQuery({ queryKey: addressesKey, queryFn: () => customerAppApi.addresses() });
   const { data: overview } = useQuery({
     queryKey: overviewKey(locale),
@@ -583,6 +620,12 @@ function AddressesScreenInner() {
     haptic(webApp, 'success');
     await qc.invalidateQueries({ queryKey: addressesKey });
   };
+  const makeMain = async (a: CustomerAppSavedAddress) => {
+    setActing(null);
+    await customerAppApi.makeMainAddress(a.id);
+    haptic(webApp, 'success');
+    await qc.invalidateQueries({ queryKey: addressesKey });
+  };
 
   return (
     <div className="pb-16">
@@ -594,30 +637,46 @@ function AddressesScreenInner() {
         {data.length ? (
           <Card className="px-4 py-1">
             {data.map((a, i) => {
-              const Icon = ADDRESS_ICON[a.label];
               return (
                 <div key={a.id}>
                   {i > 0 ? <Divider /> : null}
-                  {/* Ikonka, matn va o'chirish TEPADAN tekis: o'rtada nom, darhol
-                      ostida manzil tafsiloti (foydalanuvchi tanlagan). Markazlash
-                      ikonkani uzun manzil o'rtasida suzdirardi, tafsilotni ikonka
-                      ostiga tushirish esa nom bilan manzilni ajratib yuborardi. */}
+                  {/* Nom, belgi va manzil TEPADAN tekis: markazlash rasmni uzun
+                      manzil o'rtasida suzdirardi. */}
                   <div className="flex items-start gap-3 py-3">
-                    <button type="button" disabled={family} onClick={() => setEditing(a)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
-                      <IconBadge icon={Icon} tone={a.label === 'home' ? 'brand' : 'slate'} size={42} />
+                    <button
+                      type="button"
+                      disabled={family}
+                      onClick={() => setEditing(a)}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                    >
+                      <AddressThumb address={a} />
                       <span className="min-w-0 pt-0.5">
-                        <span className="block text-[15.5px] font-extrabold leading-snug">{addressTitle(t, a)}</span>
-                        <span className="mt-0.5 block text-[13px] leading-snug text-(--muted)">{addressText([a.full])}</span>
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15.5px] font-extrabold leading-snug">
+                          {addressTitle(t, a)}
+                          {a.main ? (
+                            <span className="rounded-[8px] bg-(--card-2) px-2 py-0.5 text-[12px] font-semibold text-(--muted)">
+                              {t('customerApp.address.main')}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-(--muted)">
+                          {addressText([a.full])}
+                        </span>
                       </span>
                     </button>
-                    {family ? null : <button
-                      type="button"
-                      onClick={() => void remove(a)}
-                      aria-label={t('customerApp.address.remove')}
-                      className="ca-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-(--card-2) text-(--muted)"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>}
+                    {family ? null : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptic(webApp, 'tap');
+                          setActing(a);
+                        }}
+                        aria-label={`${addressTitle(t, a)}: ${t('customerApp.address.actions')}`}
+                        className="ca-press -mr-1 flex size-11 shrink-0 items-center justify-center rounded-[12px] text-(--muted)"
+                      >
+                        <MoreHorizontal className="size-5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -661,7 +720,72 @@ function AddressesScreenInner() {
             </Card>
           </>
         ) : null}
+        {links && (links.telegram || links.instagram.length) ? (
+          <Card className="px-4 py-1">
+            <p className="pb-1 pt-3 text-[15.5px] font-extrabold">{t('customerApp.links.title')}</p>
+            {links.telegram ? (
+              <Row
+                before={<IconBadge icon={Send} tone="slate" size={40} />}
+                title="Telegram"
+                subtitle={links.telegram.username ? `@${links.telegram.username}` : undefined}
+                after={<Linked />}
+              />
+            ) : null}
+            {links.instagram.map((name, i) => (
+              <div key={name}>
+                {i > 0 || links.telegram ? <Divider /> : null}
+                <Row
+                  before={
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-(--card-2) text-(--muted)">
+                      <InstagramGlyph className="size-[19px]" />
+                    </span>
+                  }
+                  title="Instagram"
+                  subtitle={`@${name}`}
+                  after={<Linked />}
+                />
+              </div>
+            ))}
+          </Card>
+        ) : null}
       </div>
+      {acting ? (
+        <BottomSheet onClose={() => setActing(null)}>
+          <SheetHeader
+            title={addressTitle(t, acting)}
+            text={addressText([acting.full])}
+            onClose={() => setActing(null)}
+          />
+          <Row
+            before={<IconBadge icon={Pencil} tone="slate" size={40} />}
+            title={t('customerApp.address.edit')}
+            onClick={() => {
+              setEditing(acting);
+              setActing(null);
+            }}
+          />
+          {acting.main ? null : (
+            <>
+              <Divider />
+              <Row
+                before={<IconBadge icon={Star} tone="slate" size={40} />}
+                title={t('customerApp.address.makeMain')}
+                subtitle={t('customerApp.address.makeMainText')}
+                onClick={() => void makeMain(acting)}
+              />
+            </>
+          )}
+          <Divider />
+          <Row
+            before={<IconBadge icon={Trash2} tone="slate" size={40} />}
+            title={t('customerApp.address.remove')}
+            onClick={() => {
+              setActing(null);
+              void remove(acting);
+            }}
+          />
+        </BottomSheet>
+      ) : null}
       {editing ? (
         <AddressEditor
           initial={editing === 'new' ? null : editing}

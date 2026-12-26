@@ -1232,7 +1232,7 @@ export class TelegramCustomerFlowService {
   ): Promise<CustomerAddressView[]> {
     if (!draft.customerId) return [];
     return this.savedAddresses
-      .list(draft.companyId, draft.customerId)
+      .named(draft.companyId, draft.customerId)
       .catch((): CustomerAddressView[] => []);
   }
 

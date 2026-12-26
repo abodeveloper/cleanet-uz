@@ -5,29 +5,25 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
-  Inbox,
   ArrowLeft,
   Eye,
-  MapPin,
   Pencil,
   Phone,
   ShoppingBag,
-  Handshake,
-  User,
   Banknote,
-  Calendar,
-  CreditCard,
   Coins,
   Ban,
   CircleCheck,
   Trash2,
   ShieldAlert,
   MoreHorizontal,
-  Star,
   Megaphone,
   MessageSquareOff,
-  IdCard,
   Wallet,
+  Info,
+  MessagesSquare,
+  PackageCheck,
+  type LucideIcon,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
 import {
@@ -35,7 +31,6 @@ import {
   useCustomer,
   useCustomerDuplicates,
   useMergeCustomer,
-  useCustomerLocationHistory,
   useUpdateCustomer,
   useDeleteCustomer,
   useToggleCustomerActive,
@@ -63,7 +58,6 @@ import { DetailHeader, DetailSection,
   SortableTableHead,
   TableIndexHead,
   TableIndexCell,
-  TelegramLinkCell,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
@@ -82,9 +76,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge, StatusBadge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Table,
@@ -96,8 +89,6 @@ import {
 } from '@/components/ui/table';
 import { formatMoney } from '@/lib/utils';
 import { formatPhoneOrDash } from '@/lib/phone';
-import { formatCustomerSource } from '@/lib/customer-display';
-import { buildMapLink } from '@/lib/map-utils';
 import { getErrorMessage } from '@/lib/app-toast';
 import type { CustomerCallLog } from '@/modules/follow-ups';
 import { CallLogsTable } from '@/components/follow-ups/CallLogsTable';
@@ -111,13 +102,25 @@ import { canManageCustomers, canCreateOrder, canDeleteCustomer,
   canAccessOrderRequests, canGiveCustomerGift,
 } from '@/lib/role-access';
 import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
+import { CustomerAddressesCard } from '@/components/customers/CustomerAddressesCard';
+import { CustomerContactCard } from '@/components/customers/CustomerContactCard';
+import { CustomerInfoDialog } from '@/components/customers/CustomerInfoDialog';
+import { useCustomerBonus } from '@/modules/bonus';
+import type { CustomerRatingSummary } from '@/modules/customers/types/customer.types';
 import { CustomerGiftsCard } from '@/components/customers/CustomerGiftsCard';
 import { CustomerFamilyCard } from '@/components/customers/CustomerFamilyCard';
 import { CUSTOMER_FAMILY_ENABLED } from '@/modules/customer-app';
-import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
 import { useCustomerPayments, type CustomerPayment } from '@/modules/payments';
 import { cn } from '@/lib/utils';
 
+const TABS = ['profile', 'orders', 'payments', 'talks'] as const;
+const TAB_ALIASES = { requests: 'talks', calls: 'talks' } as const;
+
+/**
+ * Mijoz sahifasi (egasi tasdiqlagan maket, 2026-12-25): tepada amallar va to'rt
+ * raqam, «Umumiy» da manzillari, bonusi va bog'lanish — mijoz ilovasidagining
+ * o'zi. Kam kerakligi «⋯ → Boshqa ma'lumotlar» da.
+ */
 export function CustomerDetailPage() {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = useFormatDate();
@@ -150,7 +153,6 @@ export function CustomerDetailPage() {
   const canSeePayments = canManageDebt || role === 'operator';
   const { data: payments } = useCustomerPayments(id ?? '', canSeePayments && !!id);
   const { data: customer, isLoading, error } = useCustomer(id);
-  const { data: locationHistory = [] } = useCustomerLocationHistory(id);
   const updateCustomer = useUpdateCustomer(id ?? '');
   const deleteCustomer = useDeleteCustomer();
   const toggleActive = useToggleCustomerActive();
@@ -174,9 +176,13 @@ export function CustomerDetailPage() {
   });
   const [tab, setTab] = useUrlTabs(
     'tab',
-    ['profile', 'orders', 'payments', 'requests', 'calls'] as const,
+    TABS,
     'profile',
+    // Bo'lingan tablar birlashdi — eski havolalar shu yerga keladi.
+    TAB_ALIASES,
   );
+  const [infoOpen, setInfoOpen] = useState(false);
+  const { data: bonus } = useCustomerBonus(id ?? '');
   const [editing, setEditing] = useState(false);
 
   const form = useForm<UpdateCustomerFormData>({
@@ -191,7 +197,14 @@ export function CustomerDetailPage() {
   }, [customer, form]);
 
   const handleSave = async (data: UpdateCustomerFormData) => {
-    await updateCustomer.mutateAsync(data);
+    // Manzil bu formada yo'q — ochiq turgan formadagi eskisi qaytib yozilmasin.
+    await updateCustomer.mutateAsync({
+      ...data,
+      address: '',
+      addressDetails: '',
+      locationLat: undefined,
+      locationLng: undefined,
+    });
     setEditing(false);
   };
 
@@ -240,24 +253,23 @@ export function CustomerDetailPage() {
     ?.filter((p) => p.status === 'completed')
     .reduce((sum, p) => sum + Number(p.amount), 0);
 
-  return (
-    <div className="mx-auto space-y-6">
-      <DetailHeader
-        back={{ to: '/customers', label: t('nav.customers') }}
-        title={customer.nameUnknown ? t('customers.unknownName') : customer.fullName}
-        description={t('customers.detail.headerHint')}
-        icon={User}
-        actions={
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            {canEditCustomer || canDelete ? (
-              <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="phone-icon gap-2">
-                  <MoreHorizontal className="size-4" />
-                  <span>{t('common.fields.actions')}</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-11"
+          aria-label={t('common.fields.actions')}
+        >
+          <MoreHorizontal className="size-5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuItem onClick={() => setInfoOpen(true)}>
+          <Info className="size-4" />
+          {t('customers.info.title')}
+        </DropdownMenuItem>
                 {canEditCustomer ? (
                   <DropdownMenuItem
                     onClick={() => {
@@ -334,204 +346,145 @@ export function CustomerDetailPage() {
                     </DropdownMenuItem>
                   </>
                 ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const callLink = (
+    <a href={`tel:${customer.phoneNumber}`} aria-label={t('common.actions.call')}>
+      <Phone className="size-[18px]" />
+      <span className="max-sm:sr-only">{t('customers.page.call')}</span>
+    </a>
+  );
+  const orderHref = `/orders/new?customerId=${customer.id}&phone=${encodeURIComponent(customer.phoneNumber)}`;
+  const mayOrder = canCreate && customer.isActive;
+  const running = customer.openOrders ?? [];
+
+  return (
+    <div className="mx-auto space-y-4 sm:space-y-5">
+      <DetailHeader
+        back={{ to: '/customers', label: t('nav.customers') }}
+        title={customer.nameUnknown ? t('customers.unknownName') : customer.fullName}
+        badges={
+          <>
+            {customer.stage && customer.stage !== 'customer' ? (
+              <Badge
+                variant={
+                  customer.stage === 'lapsed'
+                    ? 'warning'
+                    : customer.stage === 'lead'
+                      ? 'info'
+                      : 'success'
+                }
+              >
+                {t(`customers.stageBadge.${customer.stage}`)}
+              </Badge>
             ) : null}
+            {customer.segment ? <CustomerSegmentBadge segment={customer.segment} /> : null}
+            {customer.isBlacklisted ? <CustomerBlacklistBadge /> : null}
+            {!customer.isActive ? (
+              <Badge variant="danger">{t('common.status.inactive')}</Badge>
+            ) : null}
+          </>
+        }
+        actions={
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="flex gap-2 max-sm:hidden">
+              <Button variant="outline" className="h-11" asChild>
+                {callLink}
+              </Button>
+              {canSeeRequests ? <WriteButton customerId={customer.id} /> : null}
+              {mayOrder ? (
+                <Button className="h-11" asChild>
+                  <Link to={orderHref}>
+                    <ShoppingBag className="size-[18px]" />
+                    {t('orderRequests.inbox.action.order')}
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+            {menu}
           </div>
         }
       />
 
-      {/* Belgilar va aloqa — ism sarlavhada, takrorlanmaydi. */}
-      <Card className="overflow-hidden shadow-(--shadow-card)">
-        <CardContent className="p-5">
-          <div className="flex flex-wrap items-start gap-4">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/10">
-              <User className="size-7" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                {customer.stage && customer.stage !== 'customer' ? (
-                  <Badge variant={customer.stage === 'lapsed' ? 'warning' : customer.stage === 'lead' ? 'info' : 'muted'}>
-                    {t(`customers.stageBadge.${customer.stage}`)}
-                  </Badge>
-                ) : null}
-                <CustomerSegmentBadge segment={customer.segment} />
-                {customer.isBlacklisted && <CustomerBlacklistBadge />}
-                {customer.smsOptOut && (
-                  <Badge variant="muted">{t('customers.smsOptOut.label')}</Badge>
-                )}
-                {!customer.smsOptOut && customer.promoSmsConsentAt ? (
-                  <Badge variant="muted">{t('customers.promoSms.label')}</Badge>
-                ) : null}
-                {/* Faqat ko'rsatiladi — rozilikni xodim yozolmaydi (mijozning o'zi, Kabinetda). */}
-                {customer.pdConsentAt ? (
-                  <Badge variant="muted" title={t('customers.pdConsent.title')}>
-                    {t('customers.pdConsent.label')}
-                  </Badge>
-                ) : null}
-                {!customer.isActive && (
-                  <Badge variant="danger">{t('common.status.inactive')}</Badge>
-                )}
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-                <a
-                  href={`tel:${customer.phoneNumber}`}
-                  className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
-                >
-                  <Phone className="size-3.5 text-primary" />
-                  {formatPhoneOrDash(customer.phoneNumber)}
-                </a>
-                {customer.phoneNumber2 && (
-                  <a
-                    href={`tel:${customer.phoneNumber2}`}
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
-                  >
-                    <Phone className="size-3.5 text-primary" />
-                    {formatPhoneOrDash(customer.phoneNumber2)}
-                  </a>
-                )}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t('operatorCall.sourceLabel')}: {formatCustomerSource(customer, t)}
-              </p>
-              {canSeeRequests ? <LinkedChannels customer={customer} /> : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <a href={`tel:${customer.phoneNumber}`}>
-                  <Phone className="size-4" />
-                  {t('common.actions.call')}
-                </a>
+      {/* Telefonda qarz va bonus doim; qolgan ikkitasi ochiq buyurtma bo'lsa. */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+        <Metric
+          icon={Wallet}
+          tone={debt > 0 ? 'red' : 'default'}
+          label={t('common.fields.debt')}
+          value={debt > 0 ? formatMoney(debt) : t('customers.page.none')}
+          sub={debt > 0 && customer.debtDueAt ? t('orderRequests.inbox.who.debtDue', { date: formatDate(customer.debtDueAt) }) : null}
+          action={
+            debt > 0 && canManageDebt ? (
+              <Button size="sm" variant="outline" onClick={() => setDebtDialogOpen(true)}>
+                {t('customers.debt.repay')}
               </Button>
-              {canCreate && customer.isActive && (
-                <Button size="sm" asChild>
-                  <Link
-                    to={`/orders/new?customerId=${customer.id}&phone=${encodeURIComponent(customer.phoneNumber)}`}
-                  >
-                    <Handshake className="size-4" />
-                    {t('nav.customerContact')}
-                  </Link>
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+            ) : null
+          }
+        />
+        <Metric
+          icon={Coins}
+          tone={bonus?.available ? 'green' : 'default'}
+          label={t('customers.perks.bonusLabel')}
+          value={bonus?.available ? formatMoney(bonus.available) : t('customers.page.none')}
+        />
+        <Metric
+          icon={PackageCheck}
+          tone={running.length ? 'blue' : 'default'}
+          className={running.length ? undefined : 'max-sm:hidden'}
+          label={t('orderRequests.inbox.who.openOrder')}
+          value={
+            running.length ? (
+              <Link to={`/orders/${running[0].id}`} className="underline-offset-2 hover:underline">
+                №{'\u00a0'}
+                {running[0].orderNumber}
+              </Link>
+            ) : (
+              t('customers.page.none')
+            )
+          }
+          sub={
+            running.length > 1
+              ? t('customers.page.andMore', { count: running.length - 1 })
+              : running.length
+                ? (orderStatus[running[0].status as keyof typeof orderStatus] ?? null)
+                : null
+          }
+        />
+        <Metric
+          icon={ShoppingBag}
+          className={running.length ? undefined : 'max-sm:hidden'}
+          label={t('customers.page.total')}
+          value={t('orderRequests.inbox.who.orders', { count: customer.ordersCount ?? 0 })}
+          sub={
+            canSeePayments && totalPaid
+              ? t('customers.page.paid', { amount: formatMoney(totalPaid) })
+              : null
+          }
+        />
+      </div>
 
-      {canSeeRequests ? <OpenRequestLine customerId={customer.id} /> : null}
+      <div className="flex gap-2 sm:hidden">
+        {mayOrder ? (
+          <Button className="h-11 min-w-0 flex-1" asChild>
+            <Link to={orderHref}>
+              <ShoppingBag className="size-[18px]" />
+              {t('orderRequests.inbox.action.order')}
+            </Link>
+          </Button>
+        ) : null}
+        {canSeeRequests ? <WriteButton customerId={customer.id} /> : null}
+        <Button variant="outline" size="icon" className="size-11 shrink-0" asChild>
+          {callLink}
+        </Button>
+      </div>
+
       {canSeeRequests ? (
         <DuplicateCards customerId={customer.id} canMerge={role === 'company_admin'} />
       ) : null}
-
-      {/* Statistika kartalari */}
-      <div
-        className={cn(
-          'grid gap-3',
-          (canSeePayments ? 1 : 0) + (customer.ratings ? 1 : 0) === 2
-            ? 'sm:grid-cols-2 lg:grid-cols-4'
-            : canSeePayments || customer.ratings
-              ? 'sm:grid-cols-3'
-              : 'sm:grid-cols-2',
-        )}
-      >
-        <FinanceSummaryCard
-          icon={Coins}
-          label={t('common.fields.debt')}
-          value={formatMoney(customer.debtBalance)}
-          tone={debt > 0 ? 'amber' : 'green'}
-          footer={
-            debt > 0 ? (
-              <div className="space-y-2">
-                {customer.debtDueAt && (
-                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Calendar className="size-3" />
-                    {formatDate(customer.debtDueAt)}
-                  </p>
-                )}
-                {canManageDebt && (
-                  <Button
-                    size="sm"
-                    className="h-7 w-full text-xs"
-                    onClick={() => setDebtDialogOpen(true)}
-                  >
-                    {t('customers.debt.repay')}
-                  </Button>
-                )}
-              </div>
-            ) : undefined
-          }
-        />
-        {canSeePayments ? (
-          <FinanceSummaryCard
-            icon={Banknote}
-            label={t('customers.detail.totalPaid')}
-            value={totalPaid == null ? '…' : formatMoney(totalPaid)}
-            tone="green"
-          />
-        ) : null}
-        <FinanceSummaryCard
-          icon={Calendar}
-          label={t('customers.detail.registeredAt')}
-          value={formatDate(customer.createdAt)}
-          tone="blue"
-        />
-        {customer.ratings ? (
-          <FinanceSummaryCard
-            icon={Star}
-            label={t('customerRating.title')}
-            value={`${customer.ratings.average.toFixed(1)} / 5`}
-            tone={customer.ratings.average < 4 ? 'red' : 'amber'}
-            footer={
-              <p className="text-xs text-muted-foreground">
-                {t('customerRating.count', { count: customer.ratings.count })}
-              </p>
-            }
-          />
-        ) : null}
-      </div>
-
-      <CustomerGiftsCard
-        customerId={customer.id}
-        customerName={customer.fullName}
-        customerPhone={customer.phoneNumber}
-        canGive={canGiveCustomerGift(role, allowedActions)}
-        isOwner={role === 'company_admin'}
-      />
-
-      {/* Oxirgi baholar — mijoz botda nima degani (izoh bilan). */}
-      {customer.ratings?.recent.length ? (
-        <DetailSection icon={Star} title={t('customerRating.recentTitle')}>
-          <div className="divide-y divide-border/60">
-            {customer.ratings.recent.map((r) => (
-              <div
-                key={r.orderId}
-                className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <RatingStars rating={r.rating} />
-                    <Link
-                      to={`/orders/${r.orderId}`}
-                      className="text-sm font-medium text-primary hover:underline"
-                    >
-                      № {r.orderNumber}
-                    </Link>
-                  </div>
-                  {r.comment ? (
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      «{r.comment}»
-                    </p>
-                  ) : null}
-                </div>
-                {r.ratedAt ? (
-                  <span className="text-xs text-muted-foreground">
-                    {formatDate(r.ratedAt)}
-                  </span>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        </DetailSection>
+      {infoOpen ? (
+        <CustomerInfoDialog customer={customer} onClose={() => setInfoOpen(false)} />
       ) : null}
 
       {canManageDebt && id && (
@@ -559,30 +512,21 @@ export function CustomerDetailPage() {
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
         <div className={segmentTabsShell}>
           <TabsList className={segmentTabsList}>
-            <TabsTrigger value="profile" className={segmentTabsTrigger}>
-              <User className="size-4" />
-              {t('customers.tabs.profile')}
-            </TabsTrigger>
-            <TabsTrigger value="orders" className={segmentTabsTrigger}>
-              <ShoppingBag className="size-4" />
-              {t('customers.tabs.orders')}
-            </TabsTrigger>
-            {canSeePayments ? (
-              <TabsTrigger value="payments" className={segmentTabsTrigger}>
-                <CreditCard className="size-4" />
-                {t('customers.tabs.payments')}
-              </TabsTrigger>
-            ) : null}
-            {canSeeRequests ? (
-              <TabsTrigger value="requests" className={segmentTabsTrigger}>
-                <Inbox className="size-4" />
-                {t('customers.tabs.requests')}
-              </TabsTrigger>
-            ) : null}
-            <TabsTrigger value="calls" className={segmentTabsTrigger}>
-              <Phone className="size-4" />
-              {t('customers.tabs.calls')}
-            </TabsTrigger>
+            {(
+              [
+                ['profile', true],
+                ['orders', true],
+                ['payments', canSeePayments],
+                ['talks', true],
+              ] as const
+            ).map(([key, shown]) =>
+              shown ? (
+                <TabsTrigger key={key} value={key} className={segmentTabsTrigger}>
+                  <span className="sm:hidden">{t(`customers.tabs.short.${key}`)}</span>
+                  <span className="max-sm:hidden">{t(`customers.tabs.${key}`)}</span>
+                </TabsTrigger>
+              ) : null,
+            )}
           </TabsList>
         </div>
 
@@ -600,7 +544,7 @@ export function CustomerDetailPage() {
                     onSubmit={form.handleSubmit(handleSave)}
                     className="space-y-4"
                   >
-                    <CustomerFormFields excludeCustomerId={customer.id} />
+                    <CustomerFormFields excludeCustomerId={customer.id} hideAddress />
                     <div className="flex gap-3 pt-2">
                       <Button type="submit" disabled={updateCustomer.isPending}>
                         {updateCustomer.isPending
@@ -622,161 +566,28 @@ export function CustomerDetailPage() {
                 </Form>
               </div>
             </DetailSection>
-          ) : (
-            <DetailSection
-              icon={IdCard}
-              tone="primary"
-              title={t('customers.detail.title')}
-              action={
-                canEditCustomer ? (
-                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                    <Pencil className="size-4" />
-                    {t('common.actions.edit')}
-                  </Button>
-                ) : undefined
-              }
-            >
-              <div className="space-y-3">
-                {[
-                  [t('common.fields.fullName'), customer.fullName],
-                  [t('customers.fields.segment'), null],
-                  [t('common.fields.phone'), formatPhoneOrDash(customer.phoneNumber)],
-                  [
-                    t('customers.fields.phone2'),
-                    customer.phoneNumber2
-                      ? formatPhoneOrDash(customer.phoneNumber2)
-                      : t('common.empty.notProvided'),
-                  ],
-                  [
-                    t('common.fields.address'),
-                    customer.address ?? t('common.empty.notProvided'),
-                  ],
-                  [t('customers.fields.source'), formatCustomerSource(customer, t)],
-                  [
-                    t('customers.fields.telegram'),
-                    customer.telegramChatId
-                      ? t('customers.telegram.linked')
-                      : t('customers.telegram.notLinked'),
-                  ],
-                  ...(customer.lastLocationSource
-                    ? ([
-                        [
-                          t('customers.fields.lastLocationSource'),
-                          t(
-                            `customers.locationSource.${customer.lastLocationSource}`,
-                          ),
-                        ],
-                      ] as [string, string][])
-                    : []),
-                ].map(([label, value]) => (
-                  <div
-                    key={String(label)}
-                    className="flex items-center justify-between gap-4 rounded-md bg-muted/50 px-4 py-3 text-sm"
-                  >
-                    <span className="text-muted-foreground">{label}</span>
-                    {label === t('customers.fields.segment') && !customer.segment ? (
-                      <span className="text-right text-muted-foreground">{t('customerSegment.none')}</span>
-                    ) : label === t('customers.fields.segment') ? (
-                      <CustomerSegmentBadge segment={customer.segment} />
-                    ) : label === t('customers.fields.telegram') ? (
-                      <TelegramLinkCell
-                        linked={Boolean(customer.telegramChatId)}
-                        username={customer.telegramUsername}
-                        linkedPhone={customer.telegramLinkedPhone}
-                      />
-                    ) : (
-                      <span className="text-right font-medium">{value}</span>
-                    )}
-                  </div>
-                ))}
-                {customer.locationLat && customer.locationLng ? (
-                  <div className="flex items-center justify-between gap-4 rounded-md bg-muted/50 px-4 py-3 text-sm">
-                    <span className="text-muted-foreground">{t('customers.location.title')}</span>
-                    <Button variant="link" size="sm" className="h-auto px-0" asChild>
-                      <a
-                        href={buildMapLink(
-                          Number(customer.locationLat),
-                          Number(customer.locationLng),
-                        )}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {t('customers.location.openInMaps')}
-                      </a>
-                    </Button>
-                  </div>
-                ) : null}
-                <Separator />
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="size-4 text-primary" />
-                    <h3 className="text-sm font-semibold">
-                      {t('customers.locationHistory.title')}
-                    </h3>
-                  </div>
-                  {locationHistory.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t('customers.locationHistory.empty')}
-                    </p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {locationHistory.map((row) => (
-                        <li
-                          key={row.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-4 py-3 text-sm"
-                        >
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-medium">
-                                {row.actorName ??
-                                  (row.source === 'erp'
-                                    ? t('customers.locationHistory.unknownStaff')
-                                    : t('customers.locationHistory.customerSelf'))}
-                              </p>
-                              {row.actorRole ? (
-                                <Badge variant="muted" className="font-normal">
-                                  {t(
-                                    `roles.${row.actorRole}` as 'roles.driver',
-                                  )}
-                                </Badge>
-                              ) : null}
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              {t(`customers.locationSource.${row.source}`)}
-                              {', '}
-                              {formatDateTime(row.createdAt)}
-                            </p>
-                          </div>
-                          <Button variant="link" size="sm" className="h-auto px-0" asChild>
-                            <a
-                              href={buildMapLink(
-                                Number(row.locationLat),
-                                Number(row.locationLng),
-                              )}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {t('customers.location.openInMaps')}
-                            </a>
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between gap-4 text-sm">
-                  <span className="text-muted-foreground">
-                    {t('customers.detail.updatedAt')}
-                  </span>
-                  <span className="font-medium">{formatDateTime(customer.updatedAt)}</span>
-                </div>
-              </div>
-            </DetailSection>
-          )}
-          {canSeeFamily && CUSTOMER_FAMILY_ENABLED ? (
-            <CustomerFamilyCard customerId={customer.id} canEdit={canEditCustomer} />
           ) : null}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <div className="grid min-w-0 gap-4">
+              {canSeeRequests ? (
+                <CustomerAddressesCard customerId={customer.id} canEdit={canEditCustomer} />
+              ) : null}
+              <CustomerGiftsCard
+                customerId={customer.id}
+                customerName={customer.fullName}
+                customerPhone={customer.phoneNumber}
+                canGive={canGiveCustomerGift(role, allowedActions)}
+                isOwner={role === 'company_admin'}
+              />
+            </div>
+            <div className="grid min-w-0 gap-4">
+              <CustomerContactCard customer={customer} withLinks={canSeeRequests} />
+              {customer.ratings ? <RatingsCard ratings={customer.ratings} /> : null}
+              {canSeeFamily && CUSTOMER_FAMILY_ENABLED ? (
+                <CustomerFamilyCard customerId={customer.id} canEdit={canEditCustomer} />
+              ) : null}
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="orders" className="mt-4 space-y-4">
@@ -929,12 +740,10 @@ export function CustomerDetailPage() {
           </DetailSection>
         </TabsContent>
 
-        <TabsContent value="requests" className="mt-4">
+        <TabsContent value="talks" className="mt-4 space-y-4">
           {canSeeRequests ? <CustomerRequestsCard customerId={customer.id} /> : null}
-        </TabsContent>
-
-        <TabsContent value="calls" className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <h2 className="font-semibold">{t('customers.calls.title')}</h2>
             <Button size="sm" asChild>
               <Link
                 to={`/orders/new?customerId=${customer.id}&phone=${encodeURIComponent(customer.phoneNumber)}`}
@@ -1105,69 +914,122 @@ function PaymentRow({
 }
 
 /**
- * Ochiq murojaat kartaning TEPASIDA (2026-11-20): kartani ochgan odam shu
- * mijoz bilan hozir ish borligini bilsin — ilgari u oxirgi tablardan birida
- * yashirin edi.
+ * «Yozish» — shu odamning ochiq suhbati. Ochiq murojaati yo'q bo'lsa tugma ham
+ * yo'q: yoziladigan joy bo'lmaydi.
  */
-function OpenRequestLine({ customerId }: { customerId: string }) {
+function WriteButton({ customerId }: { customerId: string }) {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
   const { data } = useCustomerOrderRequests(customerId);
   const open = data?.find((r) => r.status === 'pending');
   if (!open) return null;
   return (
-    <InfoCallout
-      tone="primary"
-      title={t('operatorCall.openRequest.title', {
-        source: t(`orderRequests.sources.${open.source}`),
-        date: formatDateTime(open.createdAt),
-      })}
-    >
-      <Link
-        to={`/order-requests?id=${open.id}`}
-        className="font-medium underline underline-offset-2"
-      >
-        {t('operatorCall.openRequest.open')}
+    <Button variant="outline" className="h-11 shrink-0 max-sm:size-11 max-sm:p-0" asChild>
+      <Link to={`/order-requests?id=${open.id}`}>
+        <MessagesSquare className="size-[18px]" />
+        <span className="max-sm:sr-only">{t('customers.page.write')}</span>
       </Link>
-    </InfoCallout>
+    </Button>
   );
 }
 
-/**
- * «Bog'langan» — odam qaysi kanallardan bizga yozgan (2026-11-20, 3-bosqich):
- * telefonlar, Telegram, murojaatlaridagi Instagram akkauntlari. «Qayerdan
- * bildi» (manba) bilan aralashmaydi — u yuqoridagi qatorda.
- */
-function LinkedChannels({
-  customer,
+const METRIC_TONE = {
+  default: 'bg-muted text-muted-foreground',
+  red: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+  green: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  blue: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+} as const;
+
+function Metric({
+  icon: Icon,
+  tone = 'default',
+  label,
+  value,
+  sub,
+  action,
+  className,
 }: {
-  customer: { id: string; telegramChatId?: string | null; telegramUsername?: string | null };
+  icon: LucideIcon;
+  tone?: keyof typeof METRIC_TONE;
+  label: string;
+  value: React.ReactNode;
+  sub?: string | null;
+  action?: React.ReactNode;
+  className?: string;
 }) {
-  const { t } = useTranslation();
-  const { data } = useCustomerOrderRequests(customer.id);
-  const instagram = [
-    ...new Set(
-      (data ?? [])
-        .map((r) => r.instagram?.username)
-        .filter((u): u is string => !!u),
-    ),
-  ];
-  const chips = [
-    customer.telegramChatId
-      ? `Telegram${customer.telegramUsername ? ` @${customer.telegramUsername}` : ''}`
-      : null,
-    ...instagram.map((u) => `Instagram @${u}`),
-  ].filter((c): c is string => !!c);
-  if (!chips.length) return null;
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-      <span className="text-muted-foreground">{t('customers.linkedChannels')}:</span>
-      {chips.map((c) => (
-        <span key={c} className="rounded-full border border-border bg-muted/40 px-2 py-0.5">
-          {c}
-        </span>
-      ))}
-    </div>
+    // Telefonda summa belgi ostida, butun enda: yonida turganda kartadan chiqardi.
+    <Card
+      className={cn(
+        'grid grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-x-2.5 p-3 sm:gap-x-3 sm:p-4',
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          'flex size-8 items-center justify-center rounded-lg sm:row-span-2 sm:size-10',
+          METRIC_TONE[tone],
+        )}
+      >
+        <Icon className="size-[18px]" />
+      </span>
+      <p className="text-xs text-muted-foreground sm:self-end">{label}</p>
+      <div className="max-sm:col-span-2 max-sm:mt-1.5 sm:self-start">
+        <p
+          className={cn(
+            'text-base font-semibold leading-snug tabular-nums sm:text-lg',
+            tone === 'red' && 'text-destructive',
+          )}
+        >
+          {value}
+        </p>
+        {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
+        {action ? <div className="mt-2">{action}</div> : null}
+      </div>
+    </Card>
+  );
+}
+
+/** Baholari — o'rtachasi va oxirgilari (mijoz botda nima degani). */
+function RatingsCard({ ratings }: { ratings: CustomerRatingSummary }) {
+  const { t } = useTranslation();
+  const { formatDate } = useFormatDate();
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex min-h-9 flex-wrap items-center gap-x-3">
+        <h2 className="flex-1 font-semibold">{t('customerRating.title')}</h2>
+        <p className="text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {ratings.average.toFixed(1).replace('.', ',')} / 5
+          </span>
+          {', '}
+          {t('customerRating.count', { count: ratings.count })}
+        </p>
+      </div>
+      <ul className="divide-y divide-border/60">
+        {ratings.recent.map((r) => (
+          <li key={r.orderId} className="py-2.5 last:pb-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <RatingStars rating={r.rating} />
+              <Link
+                to={`/orders/${r.orderId}`}
+                className="text-sm font-medium underline-offset-2 hover:underline"
+              >
+                №{'\u00a0'}
+                {r.orderNumber}
+              </Link>
+              {r.ratedAt ? (
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {formatDate(r.ratedAt)}
+                </span>
+              ) : null}
+            </div>
+            {r.comment ? (
+              <p className="mt-1 text-sm text-muted-foreground">«{r.comment}»</p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
