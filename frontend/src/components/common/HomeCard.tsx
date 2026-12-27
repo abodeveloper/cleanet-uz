@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 
 export type HomeCardTone = 'red' | 'amber' | 'green' | 'blue' | 'none';
@@ -20,7 +21,7 @@ const NOTE: Record<HomeCardTone, string> = {
 };
 
 /**
- * Operator bosh sahifasidagi sonli karta (maket `2026-12-27-operator-2-*.png`).
+ * Bosh sahifadagi sonli karta (maket `2026-12-27-operator-2-*.png`).
  * `MetricCard` dan farqi: ostidagi gap rang bilan nima qilishni aytadi («Mijozga
  * yangi kunni ayting»), karta esa ro'yxatni saralaydigan tugma ham bo'la oladi.
  */
@@ -38,7 +39,7 @@ export function HomeCard({
 }: {
   label: string;
   /** Hali yuklanmagan bo'lsa — chiziqcha. */
-  value: number | undefined;
+  value: number | string | undefined;
   note: string;
   icon: LucideIcon;
   tone: HomeCardTone;
@@ -64,8 +65,15 @@ export function HomeCard({
           <Icon className="size-4" aria-hidden />
         </span>
       </span>
-      <span className="mt-0.5 text-2xl font-bold leading-tight tracking-tight tabular-nums sm:text-[27px]">
-        {value ?? '—'}
+      <span
+        className={cn(
+          'mt-0.5 font-bold leading-tight tracking-tight tabular-nums',
+          // Pul uzun: telefonda ikki ustunli kartaga sig'sin. «0 so'm» ham shu
+          // kattalikda — yonma-yon kartalar har xil bo'lib qolardi.
+          typeof value === 'string' && /\p{L}/u.test(value) ? 'text-[17px] sm:text-[21px]' : 'text-2xl sm:text-[27px]',
+        )}
+      >
+        {typeof value === 'number' ? formatNumber(value) : (value ?? '—')}
       </span>
       <span className={cn('mt-0.5 break-words text-[13px] leading-snug', NOTE[noteTone])}>{value === undefined ? '\u00a0' : note}</span>
     </>

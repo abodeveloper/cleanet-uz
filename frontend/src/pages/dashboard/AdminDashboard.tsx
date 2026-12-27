@@ -1,191 +1,179 @@
-import { lowerFirst } from '@/modules/text/join-text';
-import { Link } from 'react-router-dom';
+import { CircleCheck, Coins, Droplets, HandCoins, Plus, ShoppingBag, TrendingUp, Users, Wallet } from 'lucide-react';
+import { HOME_CARDS, HomeCard } from '@/components/common/HomeCard';
 import { IncentiveDashboardSummary } from '@/components/incentives/IncentiveDashboardSummary';
 import { ReadinessCard } from '@/components/readiness/ReadinessCard';
-import { InsightsSummaryCard } from '@/components/insights/InsightsSummaryCard';
-import {
-  Plus,
-  Wallet,
-  TrendingUp,
-  Coins,
-  ShoppingBag,
-  CheckCircle2,
-  Users,
-  Sparkles,
-  Banknote,
-  ReceiptText,
-  Inbox,
-} from 'lucide-react';
-import { useAuthStore } from '@/stores/auth-store';
-import { useDashboardStats } from '@/modules/reports';
-import { useDebtorsSummary } from '@/modules/customers';
-import { useInboxCounts } from '@/modules/order-requests';
-import { useExpenseSummary } from '@/modules/expenses';
-import { usePendingHandovers } from '@/modules/payments';
-import { useIntakeCount } from '@/modules/orders';
-import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
-import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
-import {
-  DashboardHero,
-  MetricCard,
-  AttentionCard,
-  LeadsAttentionCard,
-  SectionHeading,
-} from './_components';
+import { formatNumber } from '@/lib/number-format';
+import { formatMoney } from '@/lib/utils';
+import { useDebtorsSummary } from '@/modules/customers';
+import { useMoneyPlaces } from '@/modules/money';
+import { usePendingHandovers } from '@/modules/payments';
+import { readinessHref, useReadiness } from '@/modules/readiness';
+import { useDashboardStats } from '@/modules/reports';
+import { lowerFirst } from '@/modules/text/join-text';
+import { useAuthStore } from '@/stores/auth-store';
+import { DashboardHero } from './_components';
+import { HomeSection } from './_components/HomeSection';
+import { NoNumbersYet } from './_components/NoNumbersYet';
+import { TodoList } from './_components/TodoList';
+import { useOfficeTodo } from './use-office-todo';
 
+/** Naqd turadigan joylar: karta va bank «kassadagi pul» emas. */
+const CASH = new Set(['cash_drawer', 'owner_cash']);
+
+/**
+ * Rahbarning bosh sahifasi (maket `2026-12-27-bosh-sahifalar-rahbar-*`): eng muhim
+ * ish, bugungi pul, hal qilinadigan ishlar, bugungi ish. «Ishga tayyorlik» faqat
+ * ishni to'xtatib turgan narsa bo'lsa tepada — aks holda bugungi pul telefonda
+ * uchinchi ekranga tushib ketardi.
+ */
 export function AdminDashboard() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
-  const name = user?.fullName?.split(' ')[0] ?? '';
+  const { rows, clear, loading } = useOfficeTodo(true);
+  const statsQ = useDashboardStats(true);
+  const stats = statsQ.data;
+  const readinessQ = useReadiness(true);
+  const readiness = readinessQ.data;
+  const blockers = readiness?.items.filter((i) => !i.done && i.level === 'blocker') ?? [];
+  // Hali birorta buyurtma yo'q: nol kartalar emas, bitta gap.
+  const fresh = stats?.totalOrders === 0;
+  const waiting = loading || statsQ.isLoading || readinessQ.isLoading;
 
-  const stats = useDashboardStats(true).data;
-  const debtors = useDebtorsSummary().data;
-  const expenses = useExpenseSummary().data;
-  const handovers = usePendingHandovers().data ?? [];
-  const leads = useInboxCounts(true).data;
-  const intakeCount = useIntakeCount().data?.count ?? 0;
-
-  const handoverCount = handovers.length;
-  const handoverSum = handovers.reduce((s, p) => s + Number(p.amount), 0);
-
+  const hello = t('dashboard.welcome.title', { name: user?.fullName?.split(' ')[0] ?? '' });
+  const first = rows[0];
+  const newOrder = { to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Plus };
+  const hero = waiting
+    ? { title: hello, cta: newOrder }
+    : blockers.length
+      ? {
+          title: t('roleHome.setup', { count: blockers.length }),
+          subtitle: blockers.map((b) => t(`readiness.items.${b.key}.title`)).join(', '),
+          cta: { to: readinessHref(blockers[0]), label: t('readiness.actions.open') },
+          secondaryCta: fresh ? undefined : newOrder,
+        }
+      : first
+        ? {
+            title: t('roleHome.waiting', { count: rows.length }),
+            subtitle: t('roleHome.mostImportant', { title: lowerFirst(first.title) }),
+            cta: { to: first.to, label: first.action, icon: first.icon },
+            secondaryCta: newOrder,
+          }
+        : { title: t(fresh ? 'roleHome.firstOrder' : 'roleHome.calm'), subtitle: t(fresh ? 'roleHome.empty.text' : 'roleHome.calmHint'), cta: newOrder };
   return (
     <div className="space-y-6">
-      <DashboardHero
-        scene="heroOwner"
-        title={t('dashboard.welcome.title', { name })}
-        subtitle={t('dashboard.admin.heroSubtitle')}
-        icon={Sparkles}
-        cta={{ to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Plus }}
-        secondaryCta={{ to: '/finance/income', label: t('nav.finance'), icon: Wallet }}
-      />
-
-      {/* Ishga tayyorlik — hammasi sozlangach o'zi yo'qoladi. */}
-      <ReadinessCard />
-
-      {/* Biznes tahlili — muammo bo'lsagina; batafsili «Tahlil» sahifasida. */}
-      <InsightsSummaryCard />
-
-      {/* Moliya */}
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.section.finance')}</SectionHeading>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Link to="/finance/income" className="block">
-            <FinanceSummaryCard
-              icon={TrendingUp}
-              label={t('dashboard.metric.todayIncome')}
-              value={formatMoney(stats?.todayRevenue ?? 0)}
-              hint={t('dashboard.metricHints.todayIncome')}
-              tone="green"
+      <DashboardHero scene="heroOwner" eyebrow={waiting ? undefined : hello} sideBySide {...hero} />
+      {blockers.length ? <ReadinessCard /> : null}
+      {fresh ? (
+        blockers.length ? <NoNumbersYet text={t('roleHome.empty.text')} /> : null
+      ) : (
+        <MoneyCards revenue={stats?.todayRevenue} before={stats?.yesterday?.todayRevenue} />
+      )}
+      {rows.length ? (
+        <HomeSection
+          title={t('roleHome.todoTitle')}
+          hint={t('roleHome.todoCount', { count: rows.length })}
+          link={{ to: '/insights', label: t('nav.insights') }}
+        >
+          <TodoList rows={rows} clear={clear} />
+        </HomeSection>
+      ) : null}
+      {fresh ? null : (
+        <HomeSection title={t('roleHome.todayWork')} link={{ to: '/orders', label: t('nav.orders') }}>
+          <div className={HOME_CARDS}>
+            <HomeCard
+              label={t('dashboard.metric.ordersInProgress')}
+              value={stats?.pendingOrders}
+              note={
+                stats?.pendingOnSite
+                  ? `${t('fulfillmentMode.workshop')} ${stats.pendingWorkshop ?? 0}, ${lowerFirst(t('fulfillmentMode.on_site'))} ${stats.pendingOnSite}`
+                  : t('roleHome.card.newToday', { count: stats?.todayOrders ?? 0 })
+              }
+              icon={ShoppingBag}
+              tone={stats?.pendingOrders ? 'blue' : 'none'}
+              to="/orders"
             />
-          </Link>
-          <Link to="/debtors" className="block">
-            <FinanceSummaryCard
-              icon={Coins}
-              label={t('dashboard.metric.totalDebt')}
-              value={formatMoney(stats?.totalDebt ?? 0)}
-              hint={t('dashboard.metricHints.totalDebt')}
-              tone="amber"
+            <HomeCard
+              label={t('roleHome.card.washed')}
+              value={stats ? (stats.todayWashed ?? 0) : undefined}
+              note={t('roleHome.card.yesterday', { value: stats?.yesterday?.washed ?? 0 })}
+              icon={Droplets}
+              tone={stats?.todayWashed ? 'green' : 'none'}
+              to="/workshop/overview"
             />
-          </Link>
-        </div>
-      </div>
-
-      {/* Ishlab chiqarish / operatsiya */}
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.section.operations')}</SectionHeading>
-        <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard
-            label={t('dashboard.metric.ordersInProgress')}
-            value={stats?.pendingOrders ?? 0}
-            hint={t('dashboard.metricHints.ordersInProgress')}
-            icon={ShoppingBag}
-            tone="blue"
-            sub={
-              stats?.pendingWorkshop != null || stats?.pendingOnSite != null
-                ? `${t('fulfillmentMode.workshop')}: ${stats?.pendingWorkshop ?? 0}, ${lowerFirst(t('fulfillmentMode.on_site'))}: ${stats?.pendingOnSite ?? 0}`
-                : t('dashboard.metric.todaySub', { count: stats?.todayOrders ?? 0 })
-            }
-            to="/orders"
-          />
-          <MetricCard
-            label={t('dashboard.metric.completedToday')}
-            value={stats?.todayCompleted ?? 0}
-            hint={t('dashboard.metricHints.completedToday')}
-            icon={CheckCircle2}
-            tone="green"
-          />
-          <MetricCard
-            label={t('dashboard.metric.washedItems')}
-            value={stats?.washerKpiItems ?? 0}
-            hint={t('dashboard.metricHints.washedItems')}
-            icon={Sparkles}
-            tone="teal"
-          />
-          <MetricCard
-            label={t('dashboard.stats.customers')}
-            value={stats?.totalCustomers ?? 0}
-            hint={t('dashboard.metricHints.customers')}
-            icon={Users}
-            tone="violet"
-            sub={t('dashboard.metric.todaySub', { count: stats?.todayNewCustomers ?? 0 })}
-            to="/customers"
-          />
-        </div>
-      </div>
-
-      {/* Diqqat */}
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
-        {/* Birinchisi ikki katak: besh karta qatorda yolg'iz qolmasin, kutayotgan mijoz esa oldinda. */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="sm:col-span-2">
-            <LeadsAttentionCard count={leads?.badge ?? 0} />
+            <HomeCard
+              label={t('dashboard.metric.completedToday')}
+              value={stats?.todayCompleted}
+              note={t('roleHome.card.yesterday', { value: stats?.yesterday?.completed ?? 0 })}
+              icon={CircleCheck}
+              tone={stats?.todayCompleted ? 'green' : 'none'}
+              to="/orders?stage=closed"
+            />
+            <HomeCard
+              label={t('roleHome.card.newCustomers')}
+              value={stats?.todayNewCustomers}
+              note={t('roleHome.card.customersTotal', { count: formatNumber(stats?.totalCustomers ?? 0) })}
+              icon={Users}
+              tone={stats?.todayNewCustomers ? 'green' : 'none'}
+              to="/customers"
+            />
           </div>
-          <AttentionCard
-            icon={Inbox}
-            label={t('dashboard.attention.pendingIntake')}
-            count={intakeCount}
-            hint={t('dashboard.attentionHints.pendingIntake')}
-            to="/intake"
-            tone="amber"
-            emptyLabel={t('dashboard.attention.noIntake')}
-          />
-          <AttentionCard
-            icon={Banknote}
-            label={t('dashboard.attention.pendingHandover')}
-            count={handoverCount}
-            amount={formatMoney(handoverSum)}
-            hint={t('dashboard.attentionHints.pendingHandover')}
-            to="/cash-handover"
-            tone="amber"
-            emptyLabel={t('dashboard.attention.allSettled')}
-          />
-          <AttentionCard
-            icon={ReceiptText}
-            label={t('dashboard.attention.pendingExpenses')}
-            count={expenses?.pendingCount ?? 0}
-            amount={formatMoney(expenses?.pendingAmount ?? 0)}
-            hint={t('dashboard.attentionHints.pendingExpenses')}
-            to="/finance/expenses"
-            tone="amber"
-            emptyLabel={t('dashboard.attention.noPending')}
-          />
-          <AttentionCard
-            icon={Coins}
-            label={t('dashboard.attention.overdueDebtors')}
-            count={debtors?.overdueCount ?? 0}
-            amount={formatMoney(debtors?.overdueAmount ?? 0)}
-            hint={t('dashboard.attentionHints.overdueDebtors')}
-            to="/debtors"
-            tone="red"
-            emptyLabel={t('dashboard.attention.noDebtors')}
-          />
-        </div>
-      </div>
-
-      {/* Rag'bat — kuzatuv, ish emas: shuning uchun «Diqqat» dan keyin, ixcham. */}
+        </HomeSection>
+      )}
+      {blockers.length ? null : <ReadinessCard />}
+      {/* Rag'bat — kuzatuv, ish emas: shuning uchun oxirida, ixcham. */}
       <IncentiveDashboardSummary />
     </div>
+  );
+}
+
+function MoneyCards({ revenue, before }: { revenue: string | undefined; before: string | undefined }) {
+  const { t } = useTranslation();
+  const places = useMoneyPlaces().data?.filter((p) => CASH.has(p.kind) && p.balance !== null);
+  const handovers = usePendingHandovers().data;
+  const debtors = useDebtorsSummary().data;
+  const cash = places?.reduce((n, p) => n + Number(p.balance), 0);
+  const noOpening = places?.some((p) => p.openingConfirmed === false);
+  const held = handovers?.reduce((n, p) => n + Number(p.amount), 0);
+  const holders = new Set(handovers?.map((p) => p.collectedBy?.id ?? p.id)).size;
+  return (
+    <HomeSection title={t('roleHome.todayMoney')} link={{ to: '/finance/cashboxes', label: t('nav.cashboxes') }}>
+      <div className={HOME_CARDS}>
+        <HomeCard
+          label={t('dashboard.metric.todayIncome')}
+          value={revenue && formatMoney(revenue)}
+          note={t('roleHome.card.yesterday', { value: formatMoney(before ?? 0) })}
+          icon={TrendingUp}
+          tone={Number(revenue) ? 'green' : 'none'}
+          to="/finance/income"
+        />
+        <HomeCard
+          label={t('roleHome.card.cash')}
+          value={cash === undefined ? undefined : formatMoney(cash)}
+          note={noOpening ? t('roleHome.card.noOpening') : t('roleHome.card.places', { count: places?.length ?? 0 })}
+          icon={Wallet}
+          tone={noOpening ? 'amber' : cash ? 'blue' : 'none'}
+          noteTone={noOpening ? 'amber' : 'none'}
+          to="/finance/cashboxes"
+        />
+        <HomeCard
+          label={t('roleHome.card.held')}
+          value={held === undefined ? undefined : formatMoney(held)}
+          note={held ? t('roleHome.card.heldBy', { count: holders }) : t('roleHome.card.heldNone')}
+          icon={HandCoins}
+          tone={held ? 'amber' : 'none'}
+          noteTone={held ? 'amber' : 'none'}
+          to="/cash-handover"
+        />
+        <HomeCard
+          label={t('roleHome.card.debt')}
+          value={debtors && formatMoney(debtors.totalDebt)}
+          note={debtors?.debtorCount ? t('roleHome.card.debtors', { count: debtors.debtorCount }) : t('roleHome.card.debtNone')}
+          icon={Coins}
+          tone={debtors?.overdueCount ? 'red' : debtors?.debtorCount ? 'blue' : 'none'}
+          to="/debtors"
+        />
+      </div>
+    </HomeSection>
   );
 }

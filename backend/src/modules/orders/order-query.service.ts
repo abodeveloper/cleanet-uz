@@ -40,6 +40,7 @@ import {
   Repository,
   Brackets,
   SelectQueryBuilder,
+  MoreThanOrEqual,
 } from 'typeorm';
 import {
   UserRole,
@@ -1816,6 +1817,14 @@ export class OrderQueryService {
      */
     if (query.open && !query.sortBy) {
       this.applyQueueDeadlineOrder(qb, this.effectiveDeadlineSql('order'));
+    } else if (query.sortBy === 'deadline') {
+      // Sof muddat tartibi: navbat tartibida shoshilinch buyurtma muddatidan qat'i
+      // nazar oldinda turadi va «eng eski kechikkan» deb o'sha ko'rsatilardi.
+      qb.addSelect(this.effectiveDeadlineSql('order'), 'deadline_only').orderBy(
+        'deadline_only',
+        query.sortOrder === 'desc' ? 'DESC' : 'ASC',
+        'NULLS LAST',
+      );
     } else {
       applyListSort(
         qb,
@@ -3300,7 +3309,17 @@ export class OrderQueryService {
             workerId: user.userId,
           })
           .getRawOne<{ cnt: string; amt: string }>(),
-      ]).then(([pool, assigned, enRoute, working, done, pendingHandover]) => ({
+        this.orderRepo.count({
+          where: {
+            companyId,
+            onSiteWasherId: user.userId,
+            fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+            status: OrderLifecycleStatus.COMPLETED,
+            completedAt: MoreThanOrEqual(todayStart),
+          },
+        }),
+      ]).then(([pool, assigned, enRoute, working, done, pendingHandover, doneToday]) => ({
+        doneToday,
         pickupTasks: 0,
         pickupDoneTasks: 0,
         deliveryTasks: 0,

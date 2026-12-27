@@ -168,7 +168,7 @@ describe('rag‘bat — ekranlar (manba guard)', () => {
     expect(queue).not.toContain('<IncentiveProgressCard');
     // Xodim bosh sahifasida — bir qatorli «Bugun» xulosasi; to'liq kartalar
     // «Natijalarim → Rag'bat» da (bosh sahifa to'lib ketardi).
-    const washer = src('pages', 'dashboard', '_components', 'MyResultCard.tsx');
+    const washer = src('pages', 'dashboard', '_components', 'MyResultSection.tsx');
     expect(washer).toContain('<MyTodayCard');
     expect(washer).not.toContain('<IncentiveProgressCard');
     expect(src('pages', 'MyWorkPage.tsx')).toContain('<IncentiveProgressCard');

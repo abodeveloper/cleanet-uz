@@ -2,7 +2,8 @@ import { workshopJobsOf } from '@/lib/role-access';
 import { useAuthStore } from '@/stores/auth-store';
 import { SuperAdminDashboard } from './dashboard/SuperAdminDashboard';
 import { AdminDashboard } from './dashboard/AdminDashboard';
-import { OperatorDashboard } from './dashboard/OperatorDashboard';
+import { ManagerDashboard } from './dashboard/ManagerDashboard';
+import { OperatorHome } from './dashboard/OperatorHome';
 import { CashierDashboard } from './dashboard/CashierDashboard';
 import { DriverDashboard } from './dashboard/DriverDashboard';
 import { OnSiteWasherDashboard } from './dashboard/OnSiteWasherDashboard';
@@ -18,8 +19,9 @@ export function DashboardPage() {
     case 'company_admin':
       return <AdminDashboard />;
     case 'manager':
+      return <ManagerDashboard />;
     case 'operator':
-      return <OperatorDashboard />;
+      return <OperatorHome />;
     case 'cashier':
       return <CashierDashboard />;
     case 'driver':

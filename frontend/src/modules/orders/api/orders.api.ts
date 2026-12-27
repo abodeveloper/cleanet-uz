@@ -134,6 +134,12 @@ export const ordersApi = {
       .get<OrderViewCounts>('/orders/counts', { params })
       .then((r) => r.data),
 
+  /** Muddati eng oldin o'tgan ochiq buyurtma. */
+  oldestLate: () =>
+    api
+      .get<{ data: Order[] }>('/orders', { params: { open: 'true', deadline: 'overdue', sortBy: 'deadline', sortOrder: 'asc', limit: 1 } })
+      .then((r) => r.data.data[0] ?? null),
+
   myAttention: () =>
     api.get<OwnOrders>('/orders/my-attention').then((r) => r.data),
 

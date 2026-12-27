@@ -747,7 +747,9 @@ function workshopLinePages(line: NavLine, office: boolean): NavItem[] {
     labelKey: step.kind === 'wash' ? 'nav.workshopWash' : step.kind === 'pack' ? 'nav.workshopPack' : 'nav.itemWorks',
     ...(step.name ? { label: step.name } : {}),
     icon: LINE_STEP_ICON[step.kind],
-    count: step.waiting + step.active,
+    // Xodimda — faqat kutayotgani: bosh sahifadagi «Sizni 7 ta yuvish kutyapti» bilan
+    // bir son (menyuda 12 turardi, 2026-12-27). Ishlayotgani «Qo'limda» bandida.
+    count: office ? step.waiting + step.active : step.waiting,
   }));
   // Bir nechta ish qiladigan xodim: qaysi ishdaligidan qat'i nazar qo'lidagisi.
   if (!office && steps.length > 1) {
@@ -789,7 +791,7 @@ function workerLineItems(lines: NavLine[]): NavEntry[] {
     ...title(line),
     icon: Split,
     pinned: true,
-    mobileItem: { ...title(line), to: `/workshop/line/${line.id}`, icon: Split, count: line.count },
+    mobileItem: { ...title(line), to: `/workshop/line/${line.id}`, icon: Split, count: line.steps.reduce((n, s) => n + s.waiting, 0) },
     children: workshopLinePages(line, false),
   }));
 }
