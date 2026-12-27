@@ -7,7 +7,7 @@ import {
   type VisitFailedReason,
 } from '../../common/settings/dispatch-rules';
 import { clearVisitFailed } from './driver-return';
-import { forgetVisit, leavesCurrentStop } from './postponed-stop';
+import { forgetPreviousVisit, leavesCurrentStop } from './postponed-stop';
 import { endOpenPause } from './trip-state.query';
 import { DriverTripService } from './driver-trip.service';
 import {
@@ -1143,6 +1143,7 @@ export class OrderIntakeService {
         user.userId,
         orderId,
       );
+      await forgetPreviousVisit(manager, order.companyId, orderId, 'pickup');
       const result = await manager.update(
         Order,
         {
@@ -1229,7 +1230,6 @@ export class OrderIntakeService {
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
       if (releasesStop) {
-        await forgetVisit(manager, companyId, orderId, 'pickup');
         await this.activityLogService.log(
           {
             orderId,

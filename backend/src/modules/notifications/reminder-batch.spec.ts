@@ -48,6 +48,27 @@ describe("vaqtli eslatmalar — bir tekshiruvda bir odamga bitta xabar", () => {
     expect(out).toHaveLength(3);
   });
 
+  it('logistika: `_mine` ham yig‘iladi va o‘z sahifasini ochadi; yuqoriga chiqqani aralashmaydi', () => {
+    const own = (num: number) => ({
+      ...n('drv', 'logistics_driver_overdue_mine', num),
+      data: { msg: 'logistics_driver_overdue_mine', orderNumber: num, customer: `Mijoz ${num}`, url: '/tasks' },
+    });
+    const [mine] = batchStaffNotifications([own(1), own(2)]);
+    expect(mine.data).toMatchObject({
+      batchKind: 'logistics_driver_overdue',
+      url: '/tasks',
+      people: [{ name: '№ 1, Mijoz 1' }, { name: '№ 2, Mijoz 2' }],
+    });
+    const told = n('boss', 'logistics_driver_overdue', 3, true);
+    const out = batchStaffNotifications([
+      n('boss', 'logistics_driver_overdue', 1, true),
+      n('boss', 'logistics_driver_overdue', 2, true),
+      { ...told, data: { ...told.data, toldTo: 'office', toldMinutes: 30 } },
+    ]);
+    expect(out).toHaveLength(2);
+    expect(out[0].data?.url).toBe('/operations/logistics');
+  });
+
   it('har tur uchun to‘rt tilda matn bor', () => {
     for (const loc of ['uz-latn', 'uz-cyrl', 'ru', 'en']) {
       const src = readFileSync(

@@ -1,13 +1,10 @@
 import { NotificationCategory } from '../../common/enums';
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
+import { DRIVER_RETURN_REASON_UZ } from '../notifications/notification-actor';
+import { logisticsDurationUz, toldLineUz } from '../notifications/told-line';
 import type { RoutedNotification } from '../notifications/notification.types';
+import type { LogisticsParty } from './logistics-escalation';
 import type { AttentionItem, AttentionKind, DriverDemand } from './logistics-rules';
-
-/**
- * Bitta skanda bir korxonaga shunchadan ortiq YANGI xabar ketmasin; qolgani
- * keyingi skanda ketadi (`LogisticsAttentionNotifier.scanCompany`).
- */
-export const LOGISTICS_NOTIFY_MAX = 12;
 
 const PHASE_UZ: Record<'pickup' | 'delivery', string> = {
   pickup: 'Olib kelish',
@@ -21,15 +18,6 @@ const PAUSE_REASON_UZ: Record<string, string> = {
   repair: 'Ta’mir',
   other: 'Boshqa',
 };
-
-/** Push/Telegram uchun qisqa vaqt. */
-export function logisticsDurationUz(minutes: number): string {
-  const m = Math.max(1, Math.round(minutes));
-  if (m < 60) return `${m} daqiqa`;
-  const h = Math.floor(m / 60);
-  const rem = m % 60;
-  return rem === 0 ? `${h} soat` : `${h} soat ${rem} daqiqa`;
-}
 
 /**
  * Takrorlanmaslik kaliti — bir xil holat qayta yuborilmasin. Kalit DOIMIY
@@ -54,22 +42,38 @@ export function logisticsAttentionClaimKey(
       return item.driverId
         ? `logistics:${item.kind}:${item.driverId}:${businessDayKeyOf(now)}`
         : null;
+    case 'missing_coords':
+      return item.orderId
+        ? `logistics:missing_coords:${item.orderId}${item.phase ? `:${item.phase}` : ''}`
+        : null;
     case 'unassigned_overdue':
     case 'driver_overdue':
     case 'stuck_en_route':
     case 'stuck_in_van':
     case 'stuck_handover':
-    case 'missing_coords':
-      // Kechadan qolgani — yangi hodisa: kechagi xabardan keyin ham aytiladi.
+      // Yangi muddat yoki yangi haydovchi — yangi hodisa: javobgarga qaytadan
+      // aytiladi. Aks holda ikkinchi marta kechikkani eski kalit bilan jim
+      // qolar yoki darrov rahbarga chiqib ketardi. Kechadan qolgani ham yangi.
       return item.orderId
-        ? `logistics:${item.kind}:${item.orderId}${item.phase ? `:${item.phase}` : ''}${item.overnight ? ':overnight' : ''}`
+        ? [
+            `logistics:${item.kind}`,
+            item.orderId,
+            item.phase,
+            item.startedAt
+              ? Math.floor(new Date(item.startedAt).getTime() / 60_000).toString(36)
+              : null,
+            item.driverId?.slice(0, 8),
+            item.overnight ? 'overnight' : null,
+          ]
+            .filter(Boolean)
+            .join(':')
         : null;
     default:
       return null;
   }
 }
 
-type Built = Omit<RoutedNotification, 'recipientId'>;
+export type Built = Omit<RoutedNotification, 'recipientId'>;
 
 /**
  * Logistika «Diqqat» bandidan ichki xabar. Matn o‘zbekcha (Telegram/push);
@@ -256,6 +260,69 @@ export function buildDriverOwnNotification(item: AttentionItem): Built | null {
     default:
       return null;
   }
+}
+
+/** Topshirilgan gilamni QABUL QILADIGAN xodimga — bajaruvchi nusxasi. */
+export function buildIntakeOwnNotification(item: AttentionItem): Built | null {
+  const base = buildLogisticsAttentionNotification(item);
+  if (item.kind !== 'stuck_handover' || !base || item.minutes == null) return null;
+  const { watch: _watch, ...rest } = base;
+  return {
+    ...rest,
+    title: `Gilam qabulni kutmoqda — № ${item.orderNumber}`,
+    body: [
+      `${logisticsDurationUz(item.minutes)}dan beri kutmoqda`,
+      `Olib kelgan: ${item.driverName}`,
+      'Gilamni sanab, qabul qiling',
+    ].join(' · '),
+    data: {
+      ...base.data,
+      msg: 'logistics_stuck_handover_intake',
+      url: item.step === 'returning' ? '/returned-orders' : '/intake',
+    },
+  };
+}
+
+/** Haydovchi so'rovi javobsiz — rahbarga (birinchi xabar ofisga darhol ketgan). */
+export function buildReturnRequestNotification(item: AttentionItem): Built | null {
+  if (item.kind !== 'return_request' || item.orderNumber == null || !item.driverName) return null;
+  const reason = item.returnReason
+    ? (DRIVER_RETURN_REASON_UZ[item.returnReason] ?? item.returnReason)
+    : null;
+  return {
+    category: NotificationCategory.TASK,
+    type: 'driver_return_request',
+    title: `Haydovchi ${item.driverName} № ${item.orderNumber} ni qaytarmoqchi`,
+    body: [
+      item.customerName ? `Mijoz: ${item.customerName}` : null,
+      reason ? `Sabab: ${reason}` : null,
+      item.returnNote ? `Izoh: ${item.returnNote}` : null,
+      'Boshqa haydovchiga bering yoki vaqtni o‘zgartiring.',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    data: {
+      msg: 'driver_return_request',
+      url: '/operations/logistics',
+      orderId: item.orderId,
+      orderNumber: item.orderNumber,
+      actorRole: 'driver',
+      actorName: item.driverName,
+      ...(item.customerName ? { customer: item.customerName, customerName: item.customerName } : {}),
+      ...(item.returnReason ? { returnReason: item.returnReason } : {}),
+      ...(item.returnNote ? { returnNote: item.returnNote } : {}),
+    },
+  };
+}
+
+/** Yuqoriga chiqqan nusxa: kimga va qachon aytilgani — nega unga kelgani shundan bilinadi. */
+export function withTold(n: Built, party: LogisticsParty, minutes: number): Built {
+  if (party === 'owner') return n;
+  return {
+    ...n,
+    body: [n.body, toldLineUz(party, minutes)].filter(Boolean).join(' · '),
+    data: { ...n.data, toldTo: party, toldMinutes: Math.max(1, Math.round(minutes)) },
+  };
 }
 
 /** Tashrif mos kelmadi — amal paytida haydovchi mijozdan uzoqda. */

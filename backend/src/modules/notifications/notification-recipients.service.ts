@@ -20,6 +20,17 @@ import {
 } from '../../common/utils/workshop-worker';
 import { User } from '../../entities/user.entity';
 
+/** Logistika muammosi kimdan kimga chiqadi (`operations/logistics-escalation.ts`). */
+export interface LogisticsChain {
+  /** Topshirilgan gilamni qabul qiladiganlar. */
+  workshop: string[];
+  /** Operator va menejerlar; ofisda hal qiladigan odam yo'q bo'lsa — rahbar ham. */
+  office: string[];
+  owner: string[];
+  /** Ofisdagi operatorlar — ularda «Menga tegishli» yorlig'i bor. */
+  operators: string[];
+}
+
 // Rol bo'yicha qabul qiluvchilarni aniqlaydi. Router ham, scheduler ham shu servisdan foydalanadi (DRY).
 @Injectable()
 export class NotificationRecipientsService {
@@ -149,6 +160,36 @@ export class NotificationRecipientsService {
       UserRole.MANAGER,
       UserRole.COMPANY_ADMIN,
     ]);
+  }
+
+  /**
+   * Menejer standart holatda faqat KO'RADI (`MANAGER_ORDERS` o'chiq): operator
+   * ham bo'lmasa ofisda muammoni hal qiladigan odam yo'q — rahbar shu
+   * bosqichning o'zida biladi, yana yarim soat kutmaydi.
+   */
+  async logisticsChain(companyId: string): Promise<LogisticsChain> {
+    const [operators, managers, owner, intake, orderRoles] = await Promise.all([
+      this.byRole(companyId, UserRole.OPERATOR),
+      this.byRole(companyId, UserRole.MANAGER),
+      this.admins(companyId),
+      this.intakeReceivers(companyId),
+      this.companyPermissions.rolesFor(companyId, COMPANY_ACTIONS.MANAGER_ORDERS),
+    ]);
+    const someoneActs =
+      operators.length > 0 || (managers.length > 0 && orderRoles.includes(UserRole.MANAGER));
+    // Rahbar qabul huquqiga doim ega, lekin tsexda odam bo'lsa ish o'shaniki.
+    const staff = intake.filter((id) => !owner.includes(id));
+    return {
+      workshop: staff.length > 0 ? staff : owner,
+      office: [...operators, ...managers, ...(someoneActs ? [] : owner)],
+      owner,
+      operators,
+    };
+  }
+
+  /** Haydovchi yoki tizim ofisdan qaror kutyapti — birinchi bosqich. */
+  async logisticsOffice(companyId: string): Promise<string[]> {
+    return (await this.logisticsChain(companyId)).office;
   }
 
   /**

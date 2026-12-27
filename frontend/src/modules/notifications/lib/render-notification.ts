@@ -662,6 +662,13 @@ export function useRenderNotification() {
         : lines.length > 0
           ? lines
           : splitLines(n.body);
+    // Yuqoriga chiqqan muammo: avval kimga va qachon aytilgani — nega endi
+    // menga keldi degan savolga javob (`logistics-escalation.ts`).
+    const told =
+      typeof data.toldTo === 'string' && typeof data.toldMinutes === 'number' && lines.length + (people?.length ?? 0) > 0
+        ? t(`notif.fmt.told.${data.toldTo}`, { time: formatRemaining(data.toldMinutes, t) })
+        : null;
+    if (told) finalLines.push(told);
 
     return {
       title,

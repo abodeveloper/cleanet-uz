@@ -254,6 +254,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'logistics_stuck_en_route_mine',
   'logistics_stuck_in_van_mine',
   'logistics_pause_overrun_mine',
+  // Tsexda qabul qiladigan xodimga
+  'logistics_stuck_handover_intake',
   'logistics_driver_shortage',
   'logistics_driver_shortage_none',
   'logistics_drivers_called',

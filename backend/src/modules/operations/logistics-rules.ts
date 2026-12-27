@@ -345,6 +345,8 @@ export type AttentionItem = {
   driverPhone?: string;
   /** Kechikish / qadamda turgan / signalsiz o'tgan daqiqalar. */
   minutes?: number;
+  /** Hodisa boshlangan payt (muddat o'tgan / qadam boshlangan) — claim kaliti. */
+  startedAt?: string;
   /** `stuck_in_van`: gilam kechadan beri mashinada. */
   overnight?: boolean;
   orderNumbers?: number[];
@@ -471,6 +473,7 @@ export function logisticsAttention(input: {
       customerName: o.customerName,
       phase: o.phase,
       minutes: mins(o.deadlineAt),
+      startedAt: o.deadlineAt?.toISOString(),
     });
   }
 
@@ -555,6 +558,7 @@ export function logisticsAttention(input: {
           ...who,
           ...order,
           minutes: mins(o.deadlineAt),
+          startedAt: o.deadlineAt?.toISOString(),
         });
         continue;
       }
@@ -570,6 +574,7 @@ export function logisticsAttention(input: {
           ...who,
           ...order,
           minutes: inStep,
+          startedAt: o.since.toISOString(),
         });
       } else if (
         // Yo'lga chiqdi, lekin shuncha vaqtda mijozga yetib kelmadi. Ilgari
@@ -587,6 +592,7 @@ export function logisticsAttention(input: {
           ...who,
           ...order,
           minutes: inStep,
+          startedAt: o.since.toISOString(),
         });
       } else if (
         o.step === 'in_van' &&
@@ -612,6 +618,7 @@ export function logisticsAttention(input: {
           ...who,
           ...order,
           minutes: inStep,
+          startedAt: o.since.toISOString(),
         });
       }
     }

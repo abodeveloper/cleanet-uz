@@ -17,6 +17,7 @@ import { NotificationRouterService } from './notification-router.service';
 describe('mijoz topilmadi — ofisga', () => {
   const router = new NotificationRouterService(
     {
+      logisticsOffice: () => Promise.resolve(['boss']),
       operatorsAndAdmins: () => Promise.resolve(['boss']),
       actorById: () =>
         Promise.resolve({ name: 'Bekzod', role: UserRole.DRIVER }),

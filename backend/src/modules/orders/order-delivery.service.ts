@@ -83,7 +83,7 @@ import {
   recordDriverReturn,
   type DriverReturnInput,
 } from './driver-return';
-import { forgetVisit, leavesCurrentStop } from './postponed-stop';
+import { forgetPreviousVisit, leavesCurrentStop } from './postponed-stop';
 import { IsArray, ArrayMinSize, IsIn, IsUUID } from 'class-validator';
 
 export class ReorderDeliveryStopsDto {
@@ -1091,7 +1091,6 @@ export class OrderDeliveryService {
           { orderId, companyId, itemStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY },
           { itemStatus: OrderLifecycleStatus.READY_FOR_DELIVERY },
         );
-        await forgetVisit(manager, companyId, orderId, 'delivery');
         await this.activityLogService.log(
           {
             orderId,
@@ -1230,6 +1229,7 @@ export class OrderDeliveryService {
         user.userId,
         order.id,
       );
+      await forgetPreviousVisit(manager, order.companyId, order.id, 'delivery');
       await manager.update(
         OrderItem,
         {

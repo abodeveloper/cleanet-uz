@@ -1,4 +1,5 @@
 import type { RoutedNotification } from './notification.types';
+import { toldLineUz, type ToldParty } from './told-line';
 
 /**
  * Vaqtli eslatmalar BIR TEKSHIRUVDA bir odamga bitta xabar bo'lib boradi
@@ -33,6 +34,14 @@ export const REMINDER_BATCH_KINDS = [
   'urgent_stuck_wash',
   'urgent_stuck_pack',
   'urgent_stuck_ready',
+  // Logistika muammolari (`LogisticsAttentionNotifier`)
+  'logistics_unassigned_overdue',
+  'logistics_driver_overdue',
+  'logistics_stuck_en_route',
+  'logistics_stuck_in_van',
+  'logistics_stuck_handover',
+  'logistics_missing_coords',
+  'logistics_visit_failed',
 ] as const;
 export type ReminderBatchKind = (typeof REMINDER_BATCH_KINDS)[number];
 
@@ -60,6 +69,13 @@ const BATCH_TITLE_UZ: Record<ReminderBatchKind, (n: number) => string> = {
   urgent_stuck_wash: (n) => `${n} ta shoshilinch buyurtma yuvishni kutmoqda`,
   urgent_stuck_pack: (n) => `${n} ta shoshilinch buyurtma qadoqlashni kutmoqda`,
   urgent_stuck_ready: (n) => `${n} ta shoshilinch buyurtma yetkazishni kutmoqda`,
+  logistics_unassigned_overdue: (n) => `${n} ta kechikkan ish hech kimga berilmagan`,
+  logistics_driver_overdue: (n) => `${n} ta ish kelishilgan vaqtdan kechikdi`,
+  logistics_stuck_en_route: (n) => `${n} ta mijozga hali yetib borilmadi`,
+  logistics_stuck_in_van: (n) => `${n} ta buyurtma gilami mashinada qolib ketdi`,
+  logistics_stuck_handover: (n) => `${n} ta buyurtma tsexda qabulni kutmoqda`,
+  logistics_missing_coords: (n) => `${n} ta mijozning xaritada nuqtasi yo‘q`,
+  logistics_visit_failed: (n) => `${n} ta mijoz topilmadi`,
 };
 
 /** Ro'yxat ochiladigan sahifa (bitta buyurtma emas). */
@@ -80,7 +96,7 @@ const BATCH_URL: Partial<Record<ReminderBatchKind, string>> = {
 /** `promise_overdue` ← `promise_overdue`; `pickup_reminder_open` → `pickup_reminder`. */
 export function reminderBatchKind(msg: unknown): ReminderBatchKind | null {
   if (typeof msg !== 'string') return null;
-  const base = msg.replace(/_watch$/, '').replace(/_open$/, '');
+  const base = msg.replace(/_(watch|open|mine|intake)$/, '');
   return (REMINDER_BATCH_KINDS as readonly string[]).includes(base)
     ? (base as ReminderBatchKind)
     : null;
@@ -90,8 +106,17 @@ export function reminderBatchKind(msg: unknown): ReminderBatchKind | null {
 function lineOf(n: RoutedNotification): string {
   const d = n.data ?? {};
   const num = d.orderNumber != null ? `№ ${String(d.orderNumber)}` : null;
-  const who = typeof d.customerName === 'string' && d.customerName ? d.customerName : null;
+  const name = d.customerName ?? d.customer;
+  const who = typeof name === 'string' && name ? name : null;
   return [num, who].filter(Boolean).join(', ') || n.title;
+}
+
+/** Logistikada bajaruvchining ro'yxati o'z sahifasida, ofisniki — taxtada. */
+function batchUrl(kind: ReminderBatchKind, first: RoutedNotification): string {
+  if (!kind.startsWith('logistics_')) return BATCH_URL[kind] ?? '/orders';
+  return !first.watch && typeof first.data?.url === 'string'
+    ? first.data.url
+    : '/operations/logistics';
 }
 
 export function batchStaffNotifications(items: RoutedNotification[]): RoutedNotification[] {
@@ -103,7 +128,9 @@ export function batchStaffNotifications(items: RoutedNotification[]): RoutedNoti
       out.push(n);
       continue;
     }
-    const key = `${n.recipientId}|${kind}|${n.watch ? 1 : 0}`;
+    // Yuqoriga chiqqani alohida: «ofisga aytilgan» faqat o'shalarga tegishli.
+    // Operatorda o'ziniki ham alohida — boshqa yorliqda turadi (`operator-tab.ts`).
+    const key = `${n.recipientId}|${kind}|${n.watch ? 1 : 0}|${String(n.data?.toldTo ?? '')}|${String(n.mine ?? '')}`;
     const list = groups.get(key) ?? [];
     list.push(n);
     groups.set(key, list);
@@ -129,17 +156,25 @@ export function batchStaffNotifications(items: RoutedNotification[]): RoutedNoti
       title: BATCH_TITLE_UZ[kind](list.length),
       body:
         lines.slice(0, 8).join(' · ') +
-        (lines.length > 8 ? ` · yana ${lines.length - 8} ta` : ''),
+        (lines.length > 8 ? ` · yana ${lines.length - 8} ta` : '') +
+        (first.data?.toldTo
+          ? ` · ${toldLineUz(first.data.toldTo as ToldParty, Number(first.data.toldMinutes))}`
+          : ''),
       data: {
         msg: 'reminder_batch',
         batchKind: kind,
         count: list.length,
-        url: BATCH_URL[kind] ?? '/orders',
+        url: batchUrl(kind, first),
+        ...(first.data?.toldTo
+          ? { toldTo: first.data.toldTo, toldMinutes: first.data.toldMinutes }
+          : {}),
         people: lines.map((name) => ({ name })),
         ...(own.length
           ? { ownCount: own.length, ownOrders: `№ ${own.slice(0, 8).join(', ')}` }
           : {}),
       },
+      ...(first.mine !== undefined ? { mine: first.mine } : {}),
+      ...(list.every((n) => n.quiet) ? { quiet: true } : {}),
       ...(first.repeatKey ? { repeatKey: first.repeatKey } : {}),
     });
   }

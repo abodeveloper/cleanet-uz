@@ -112,13 +112,31 @@ an order — with its stage; «to'xtashdan qaytmadi» —
 with the pause's start time. Before, the key was only `driverId` and «joy kelmayapti» went to each
 driver once in their life.
 
-## Who hears about a problem (`LogisticsAttentionNotifier`, 2026-12-27)
-- Watchers: `operatorsAndAdmins`. The driver gets their OWN copy (`buildDriverOwnNotification`, key
-  `…_mine`, no `watch` — cannot be switched off) for what they can solve: `driver_overdue`,
-  `stuck_en_route`, `stuck_in_van`, `pause_overrun`. Not `signal_lost` (it may be the vehicle's
-  tracker) and not `stuck_handover` (the workshop's job). A carpet left overnight is found right after
-  midnight, so that copy is `quiet`.
-- `LOGISTICS_NOTIFY_MAX` limits NEW messages per scan: already sent ones are dropped first
-  (`unsent`), the rest wait for the next scan. Before, the list was cut first and the same 12 were
-  taken every time — with 55 problems 33 were never announced.
+## Who hears about a problem, and when (2026-12-27, agreed with the owner)
+Rule: the RESPONSIBLE person first, then up — `operations/logistics-escalation.ts` (pure),
+`LogisticsAttentionNotifier` (every 5 minutes), recipients `logisticsChain`.
+- Driver or workshop → 15 minutes (`OFFICE_AFTER_MINUTES`) → operators and managers → 30 minutes
+  (`OWNER_AFTER_MINUTES`) → owner. A solved problem leaves the board, so it never goes up; there is
+  no separate "closed" mark. Each step counts from when the previous one was really sent.
+- Who is first — `RESPONSIBLE_PARTY`: the driver for what they can solve (late, not arrived, left in
+  the van, pause overrun); the workshop's intake staff for a carpet waiting for intake; the office
+  for the rest. `signal_lost` is the office's: the position may come from the vehicle's tracker.
+- The size of the company is not a setting. When nobody in the office can act (no operator, and the
+  manager has no `MANAGER_ORDERS`), the owner stands in the OFFICE step: driver → 15 minutes →
+  owner. A person already told is not told again.
+- `missing_coords` never reaches the owner: the driver sets the pin at the door anyway.
+- Going up happens only 07:00–22:00 (Tashkent); the first message is immediate at any hour. A carpet
+  left overnight is found right after midnight — the driver's copy is `quiet`.
+- «Mijoz topilmadi» (`logistics_visit_failed`) and a driver's return request reach the office at the
+  event itself; the scan only takes them to the owner. The first is a `problem`, not the routine
+  «voz kechdi»: routine messages are off for the owner and manager.
+- The doer's copy (`…_mine`, `…_intake`) has no `watch`, so it cannot be switched off. The copy that
+  went up says who was told and when (`withTold`, `notif.fmt.told`).
+- Problems of one kind reach one person as ONE list (`batchStaffNotifications`), so there is no limit
+  per scan. An operator gets two lists: orders they opened (or no operator did) in «Menga tegishli»,
+  the rest in «Umumiy» (`mine`). ~~`LOGISTICS_NOTIFY_MAX`~~ cut the list to 12 and could leave the rest unannounced.
+- State is in `notification_reminders`: key = event + step. The event includes the deadline or step
+  start and the driver, so a new time or a new driver starts the chain again.
+- Rejected: telling everybody at once (nobody felt responsible: 27 problems made 108 messages);
+  configurable minutes (no company asked; two constants in one file).
 - A delivery agreed for a later day is not `stuck_in_van` today; left overnight it is.

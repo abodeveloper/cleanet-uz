@@ -3,7 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { User } from '../../entities/user.entity';
-import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OperationsController } from './operations.controller';
 import { OperationsService } from './operations.service';
@@ -12,7 +11,7 @@ import { LogisticsAttentionNotifier } from './logistics-attention-notifier.servi
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Order, OrderItem, User, NotificationReminder]),
+    TypeOrmModule.forFeature([Order, OrderItem, User]),
     NotificationsModule,
   ],
   controllers: [OperationsController],

@@ -35,10 +35,12 @@ export function asksForOpener(
  * uni hech kim o'ziniki deb ko'rmasdi.
  */
 export function sharedForOperator(
-  routed: Pick<RoutedNotification, 'watch' | 'shared' | 'type' | 'data'>,
+  routed: Pick<RoutedNotification, 'watch' | 'shared' | 'mine' | 'type' | 'data'>,
   opener: OrderOpener | null,
 ): boolean {
   if (routed.shared) return true;
+  // Ro'yxat — bitta buyurtmasi yo'q, kimniki ekanini tuzgan tomon aytadi.
+  if (routed.mine !== undefined) return !routed.mine;
   if (!routed.watch) return false;
   if (!asksForOpener(routed)) return true;
   return opener === 'other' || opener === null;

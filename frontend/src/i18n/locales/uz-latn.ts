@@ -17871,52 +17871,52 @@ export const uzLatn = {
       },
       logistics_unassigned_overdue: {
         text: 'Haydovchisiz kechikkan buyurtma',
-        who: 'Operator, menejer va rahbar',
+        who: 'Avval operator va menejer, hal bo‘lmasa rahbar',
         when: 'Logistika taxtasida kechikkan va haydovchisiz buyurtma paydo bo‘lganda',
       },
       logistics_absent_holds: {
         text: 'Ishda bo‘lmagan haydovchida buyurtma',
-        who: 'Operator, menejer va rahbar',
+        who: 'Avval operator va menejer, hal bo‘lmasa rahbar',
         when: 'Haydovchi ishda emas, lekin uning nomida ochiq buyurtma bor',
       },
       logistics_driver_overdue: {
         text: 'Haydovchidagi kechikkan vazifa',
-        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
+        who: 'Avval haydovchi, keyin operator va menejer, oxirida rahbar',
         when: 'Biriktirilgan haydovchining vazifasi muddatidan o‘tganda',
       },
       logistics_stuck_en_route: {
         text: 'Haydovchi mijozga yetib bormadi',
-        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
+        who: 'Avval haydovchi, keyin operator va menejer, oxirida rahbar',
         when: 'Yo‘lga chiqqanidan beri korxona sozlagan muddatda yetib kelmasa',
       },
       logistics_stuck_in_van: {
         text: 'Buyurtma mashinada tiqilib qoldi',
-        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
+        who: 'Avval haydovchi, keyin operator va menejer, oxirida rahbar',
         when: 'Korxona sozlagan muddatdan beri mashinada siljimasa',
       },
       logistics_stuck_handover: {
         text: 'Topshirish uzoq kutmoqda',
-        who: 'Operator, menejer va rahbar',
+        who: 'Avval tsexda qabul qiladiganlar, keyin operator va menejer, oxirida rahbar',
         when: 'Tsex ↔ haydovchi topshirishi uzoq ochiq qolganda',
       },
       logistics_signal_lost: {
         text: 'Haydovchidan joy kelmayapti',
-        who: 'Operator, menejer va rahbar',
+        who: 'Avval operator va menejer, hal bo‘lmasa rahbar',
         when: 'Gilam qo‘lida, lekin GPS signali yo‘qolganda',
       },
       logistics_pause_overrun: {
         text: 'Haydovchi to‘xtashdan qaytmadi',
-        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
+        who: 'Avval haydovchi, keyin operator va menejer, oxirida rahbar',
         when: 'Aytgan to‘xtash vaqtidan 15 daqiqa o‘tib ham yo‘lga tushmasa',
       },
       logistics_missing_coords: {
         text: 'Mijozda xarita nuqtasi yo‘q',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator va menejer',
         when: 'Ochiq logistika buyurtmasida mijoz koordinatasi bo‘lmasa',
       },
       logistics_visit_failed: {
         text: 'Haydovchi mijozni topa olmadi',
-        who: 'Operator, menejer va rahbar',
+        who: 'Avval operator va menejer, hal bo‘lmasa rahbar',
         when: 'Haydovchi «Bajarilmadi» deb belgilaganda',
       },
       logistics_visit_mismatch: {
@@ -17926,7 +17926,7 @@ export const uzLatn = {
       },
       logistics_driver_shortage: {
         text: 'Haydovchi yetmayapti',
-        who: 'Operator, menejer va rahbar',
+        who: 'Avval operator va menejer, hal bo‘lmasa rahbar',
         when: 'Qolgan manzillarga ishdagi haydovchilar ish oxirigacha ulgurmasa',
       },
       off_hours_order_open: {
@@ -18925,7 +18925,8 @@ export const uzLatn = {
     fmt: {
       gift: { code: "{{code}} promokodi, {{value}} chegirma", percent: "keyingi buyurtmaga {{value}}% chegirma", amount: "keyingi buyurtmaga {{value}} so‘m chegirma", bonus: "{{value}} so‘m bonus" },
       botWhen: { today: 'Bugun', tomorrow: 'Ertaga', agree: 'operator bilan kelishadi' },
-      batch: { loss_case_overdue: '{{count}} ta topilmagan buyum ishining muddati o‘tdi', debt_prior: '{{count}} ta mijozning qarz muddati ertaga tugaydi', debt_today: '{{count}} ta mijozning qarz muddati bugun tugaydi', pickup_reminder: '{{count}} ta buyurtmani olib kelish vaqti yaqinlashdi', onsite_reminder: '{{count}} ta tashrif vaqti yaqinlashdi', delivery_reminder: '{{count}} ta buyurtmani yetkazish vaqti yaqinlashdi', storage_prior: '{{count}} ta buyurtmani ertaga ombordan topshirish kerak', storage_today: '{{count}} ta buyurtmani bugun ombordan topshirish kerak', promise_prior: '{{count}} ta buyurtma ertaga tayyor bo‘lishi kerak', promise_today: '{{count}} ta buyurtma bugun tayyor bo‘lishi kerak', promise_overdue: '{{count}} ta buyurtmaning tayyor bo‘lish muddati o‘tdi', item_dry_ready: '{{count}} ta buyum qurigan bo‘lishi mumkin', item_work_dry_ready: '{{count}} ta buyum qurigan bo‘lishi mumkin, ish kutmoqda', express_waiting: '{{count}} ta tezkor buyurtma hali olinmadi', urgent_waiting: '{{count}} ta shoshilinch buyurtma hali olinmadi', express_stuck_wash: '{{count}} ta tezkor buyurtma yuvishni kutmoqda', express_stuck_pack: '{{count}} ta tezkor buyurtma qadoqlashni kutmoqda', express_stuck_ready: '{{count}} ta tezkor buyurtma yetkazishni kutmoqda', urgent_stuck_wash: '{{count}} ta shoshilinch buyurtma yuvishni kutmoqda', urgent_stuck_pack: '{{count}} ta shoshilinch buyurtma qadoqlashni kutmoqda', urgent_stuck_ready: '{{count}} ta shoshilinch buyurtma yetkazishni kutmoqda' },
+      batch: { loss_case_overdue: '{{count}} ta topilmagan buyum ishining muddati o‘tdi', debt_prior: '{{count}} ta mijozning qarz muddati ertaga tugaydi', debt_today: '{{count}} ta mijozning qarz muddati bugun tugaydi', pickup_reminder: '{{count}} ta buyurtmani olib kelish vaqti yaqinlashdi', onsite_reminder: '{{count}} ta tashrif vaqti yaqinlashdi', delivery_reminder: '{{count}} ta buyurtmani yetkazish vaqti yaqinlashdi', storage_prior: '{{count}} ta buyurtmani ertaga ombordan topshirish kerak', storage_today: '{{count}} ta buyurtmani bugun ombordan topshirish kerak', promise_prior: '{{count}} ta buyurtma ertaga tayyor bo‘lishi kerak', promise_today: '{{count}} ta buyurtma bugun tayyor bo‘lishi kerak', promise_overdue: '{{count}} ta buyurtmaning tayyor bo‘lish muddati o‘tdi', item_dry_ready: '{{count}} ta buyum qurigan bo‘lishi mumkin', item_work_dry_ready: '{{count}} ta buyum qurigan bo‘lishi mumkin, ish kutmoqda', express_waiting: '{{count}} ta tezkor buyurtma hali olinmadi', urgent_waiting: '{{count}} ta shoshilinch buyurtma hali olinmadi', express_stuck_wash: '{{count}} ta tezkor buyurtma yuvishni kutmoqda', express_stuck_pack: '{{count}} ta tezkor buyurtma qadoqlashni kutmoqda', express_stuck_ready: '{{count}} ta tezkor buyurtma yetkazishni kutmoqda', urgent_stuck_wash: '{{count}} ta shoshilinch buyurtma yuvishni kutmoqda', urgent_stuck_pack: '{{count}} ta shoshilinch buyurtma qadoqlashni kutmoqda', urgent_stuck_ready: '{{count}} ta shoshilinch buyurtma yetkazishni kutmoqda', logistics_unassigned_overdue: '{{count}} ta kechikkan ish hech kimga berilmagan', logistics_driver_overdue: '{{count}} ta ish kelishilgan vaqtdan kechikdi', logistics_stuck_en_route: '{{count}} ta mijozga hali yetib borilmadi', logistics_stuck_in_van: '{{count}} ta buyurtma gilami mashinada qolib ketdi', logistics_stuck_handover: '{{count}} ta buyurtma tsexda qabulni kutmoqda', logistics_missing_coords: '{{count}} ta mijozning xaritada nuqtasi yo‘q', logistics_visit_failed: '{{count}} ta mijoz topilmadi' },
+      told: { driver: 'Haydovchiga {{time}} oldin aytilgan, hal bo‘lmadi', workshop: 'Tsexga {{time}} oldin aytilgan, hal bo‘lmadi', office: 'Ofisga {{time}} oldin aytilgan, hal bo‘lmadi' },
       botVia: { bot: 'Botdagi forma', app: 'Mijoz ilovasi (Kabinet)', ai: 'Botdagi AI suhbati' },
       andMore: '… va yana {{count}} kishi',
       healthFinding: {
@@ -19276,6 +19277,7 @@ export const uzLatn = {
     logistics_stuck_en_route_mine: { title: 'Mijozga hali yetib bormadingiz — № {{n}}', body: '{{phase}}: {{duration}}dan beri yo‘lda · Mijoz: {{customer}} · Yetib borgan bo‘lsangiz, «Yetib keldim»ni bosing' },
     logistics_stuck_in_van_mine: { title: 'Gilam hali mashinangizda — № {{n}}', body: '{{duration}}dan beri mashinada · Mijoz: {{customer}} · Topshirgan bo‘lsangiz, buyurtmada belgilang' },
     logistics_pause_overrun_mine: { title: 'To‘xtash vaqtingiz tugadi', body: '{{planned}} degandingiz · {{duration}} o‘tdi · Yo‘lga tushsangiz, «Davom etish»ni bosing' },
+    logistics_stuck_handover_intake: { title: 'Gilam qabulni kutmoqda — № {{n}}', body: '{{duration}}dan beri kutmoqda · Olib kelgan: {{driver}} · Gilamni sanab, qabul qiling' },
     logistics_driver_shortage: { title: 'Haydovchi yetmayapti — yana {{missing}} kishi kerak', body: 'Bugun {{stops}} ta manzil qoldi · Ishda: {{onDuty}} kishi · Logistikada «Haydovchilarni chaqirish»' },
     logistics_driver_shortage_none: { title: 'Haydovchi yetmayapti — yana {{missing}} kishi kerak', body: 'Bugun {{stops}} ta manzil qoldi · Ishda: {{onDuty}} kishi · Chaqiradigan haydovchi yo‘q' },
     off_hours_order_open: { title: 'Vaqtdan tashqari buyurtma — № {{n}}', body: '{{when}} · Olmoqchi bo\'lsangiz, «Reja → Navbat» dan oling' },

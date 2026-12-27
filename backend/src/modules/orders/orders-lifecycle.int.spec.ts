@@ -2560,9 +2560,17 @@ describe('Logistika', () => {
       expect((await itemsOf(id)).map((i) => i.itemStatus)).toEqual([
         OrderLifecycleStatus.READY_FOR_DELIVERY,
       ]);
-      // Ertaga «Yetib keldim» yana bosiladi va mijozga xabar ketadi.
-      expect(await visits().countBy({ orderId: id })).toBe(0);
       await expect(nextCustomer()).resolves.toBeDefined();
+    });
+
+    it('oldingi yetib kelish belgisi keyingi borishga o‘tmaydi', async () => {
+      const id = await onTheWay('pickup');
+      await asUser(driver, () => intake.failPickupVisit(id, driver, { reason: 'not_home' }));
+      // Ofis qaror qilguncha dalil turadi: haydovchi haqiqatan borgan.
+      expect(await visits().countBy({ orderId: id })).toBe(1);
+      await ds.getRepository(Order).update(id, { driverId: DRIVER_ID, visitFailedAt: null });
+      await asUser(driver, () => intake.confirmEnRoute(id, driver));
+      expect(await visits().countBy({ orderId: id })).toBe(0);
     });
 
     it('ertaga surilgan olib kelish ham yo‘lni to‘smaydi', async () => {
