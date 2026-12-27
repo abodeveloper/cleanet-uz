@@ -1121,17 +1121,21 @@ function withOrderRequests(
     icon: MessagesSquare,
     badgeKey: 'orderRequests',
   };
-  if (!canSuperviseLeads(role)) return [item];
-  // Rahbar va menejerda uch savol — uch sahifa, «Tsex» kabi (egasi, 2026-12-26).
-  // Ilgari nazorat («Jamoa», «Bosqichlar») ro'yxat tablari orasida, telefonda esa
-  // filtr oynasining ichida edi. Son bitta bandda: guruh yopilganda o'ziga ko'chadi.
+  // Uch savol — uch sahifa, «Tsex» kabi (egasi, 2026-12-26). Operatorda ikkitasi:
+  // suhbatlar va bosqichlar (2026-12-27); «kimda qancha» — nazorat, u rahbar va
+  // menejerniki. Son bitta bandda: guruh yopilganda o'ziga ko'chadi.
+  const supervisor = canSuperviseLeads(role);
   return [
     {
       labelKey: 'nav.orderRequests',
       icon: MessagesSquare,
-      mobileItem: { ...item, to: '/order-requests/overview', alsoActivePaths: ['/order-requests'] },
+      mobileItem: supervisor
+        ? { ...item, to: '/order-requests/overview', alsoActivePaths: ['/order-requests'] }
+        : item,
       children: [
-        { to: '/order-requests/overview', labelKey: 'nav.leadOverview', icon: Gauge },
+        ...(supervisor
+          ? [{ to: '/order-requests/overview', labelKey: 'nav.leadOverview', icon: Gauge }]
+          : []),
         {
           ...item,
           labelKey: 'nav.leadChats',
@@ -1144,7 +1148,7 @@ function withOrderRequests(
   ];
 }
 
-/** Murojaatlar nazorati — kimda qancha, bosqichlar: rahbar va menejer (serverda ham). */
+/** Murojaatlar nazorati — kimda qancha: rahbar va menejer (serverda ham). */
 export function canSuperviseLeads(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'manager';
 }
@@ -1635,7 +1639,7 @@ export function canAccessRoute(
     return canViewCustomers(role);
   }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
-  if (/^\/order-requests\/(overview|stages)/.test(pathname)) return canSuperviseLeads(role);
+  if (pathname.startsWith('/order-requests/overview')) return canSuperviseLeads(role);
   if (pathname.startsWith('/order-requests')) return canAccessOrderRequests(role);
   if (pathname.startsWith('/customer-results')) return canAccessCustomerResults(role);
   if (pathname.startsWith('/announcements')) return role === 'company_admin';

@@ -19,6 +19,15 @@ export class OrdersListQueryDto extends SearchPaginationQueryDto {
   @IsUUID()
   customerId?: string;
 
+  @ApiPropertyOptional({
+    description: 'Faqat so‘rov yuborgan xodim ochgan buyurtmalar',
+    type: Boolean,
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  mine?: boolean;
+
   @ApiPropertyOptional({ enum: OrderLifecycleStatus })
   @IsOptional()
   @IsEnum(OrderLifecycleStatus)

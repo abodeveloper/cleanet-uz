@@ -3,14 +3,19 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { SceneIllustration, type SceneName } from "@/components/illustrations";
+import { cn } from "@/lib/utils";
 
 export interface HeroCta {
-  to: string;
+  /** Sahifa yoki oyna: bittasi beriladi. */
+  to?: string;
+  onClick?: () => void;
   label: string;
   icon?: LucideIcon;
 }
 
 export interface DashboardHeroProps {
+  /** Sarlavha ustidagi kichik gap (salom) — sarlavhaning o'zi ishni aytganda. */
+  eyebrow?: string;
   title: string;
   subtitle?: string;
   icon?: LucideIcon;
@@ -24,9 +29,12 @@ export interface DashboardHeroProps {
    * tugmalar birinchi ekranda qolsin.
    */
   scene?: SceneName;
+  /** Telefonda ikki tugma yonma-yon. */
+  sideBySide?: boolean;
 }
 
 export function DashboardHero({
+  eyebrow,
   title,
   subtitle,
   icon: Icon,
@@ -34,6 +42,7 @@ export function DashboardHero({
   secondaryCta,
   aside,
   scene,
+  sideBySide = false,
 }: DashboardHeroProps) {
   return (
     <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#002a30] to-[#0a7a32] p-5 text-white shadow-lg shadow-[rgb(0_42_48_/0.2)] dark:border dark:border-border dark:from-card dark:to-[#14432a] dark:shadow-none sm:p-8">
@@ -44,6 +53,7 @@ export function DashboardHero({
               <Icon className="mt-0.5 size-5 shrink-0 text-white/85" />
             ) : null}
             <div className="min-w-0">
+              {eyebrow ? <p className="mb-0.5 text-sm text-white/80">{eyebrow}</p> : null}
               <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
                 {title}
               </h2>
@@ -71,33 +81,31 @@ export function DashboardHero({
             <p className="mt-2 text-sm text-white/75 sm:hidden">{subtitle}</p>
           ) : null}
           {(cta || secondaryCta) && (
-            <div className="mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:flex-wrap sm:gap-2.5">
+            <div
+              className={cn(
+                'mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:flex-wrap sm:gap-2.5',
+                // Ikki qisqa tugma telefonda yonma-yon: birinchi ekranda ish ham ko'rinsin.
+                sideBySide && 'max-sm:grid max-sm:grid-cols-2',
+              )}
+            >
               {cta ? (
-                <Button
-                  asChild
-                  size="default"
-                  className="h-10 w-full bg-white text-[#002a30] hover:bg-white/90 sm:h-11 sm:w-auto sm:px-6"
-                >
-                  <Link to={cta.to}>
-                    {cta.icon ? <cta.icon className="size-4" /> : null}
-                    {cta.label}
-                  </Link>
-                </Button>
+                <HeroButton
+                  cta={cta}
+                  className={cn(
+                    'h-10 w-full bg-white text-[#002a30] hover:bg-white/90 sm:h-11 sm:w-auto sm:px-6',
+                    sideBySide && 'max-sm:h-11 max-sm:gap-1.5 max-sm:px-1.5 max-sm:text-[13px]',
+                  )}
+                />
               ) : null}
               {secondaryCta ? (
-                <Button
-                  asChild
-                  size="default"
+                <HeroButton
+                  cta={secondaryCta}
                   variant="outline"
-                  className="h-10 w-full border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white sm:h-11 sm:w-auto sm:px-6 dark:border-white/20 dark:bg-white/10 dark:hover:bg-white/15"
-                >
-                  <Link to={secondaryCta.to}>
-                    {secondaryCta.icon ? (
-                      <secondaryCta.icon className="size-4" />
-                    ) : null}
-                    {secondaryCta.label}
-                  </Link>
-                </Button>
+                  className={cn(
+                    'h-10 w-full border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white sm:h-11 sm:w-auto sm:px-6 dark:border-white/20 dark:bg-white/10 dark:hover:bg-white/15',
+                    sideBySide && 'max-sm:h-11 max-sm:gap-1.5 max-sm:px-1.5 max-sm:text-[13px]',
+                  )}
+                />
               ) : null}
             </div>
           )}
@@ -118,5 +126,31 @@ export function DashboardHero({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function HeroButton({
+  cta,
+  variant,
+  className,
+}: {
+  cta: HeroCta;
+  variant?: "outline";
+  className: string;
+}) {
+  const body = (
+    <>
+      {cta.icon ? <cta.icon className="size-4" /> : null}
+      {cta.label}
+    </>
+  );
+  return cta.to ? (
+    <Button asChild variant={variant} className={className}>
+      <Link to={cta.to}>{body}</Link>
+    </Button>
+  ) : (
+    <Button type="button" variant={variant} className={className} onClick={cta.onClick}>
+      {body}
+    </Button>
   );
 }

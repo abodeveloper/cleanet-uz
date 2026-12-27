@@ -54,9 +54,9 @@ describe('mijozlar bilan ish — menyudagi joyi', () => {
     expect(section('operator', 'marketing', ['promotions_manage'])).toEqual(['nav.promoGroup']);
   });
 
-  it('operator — ishi oldinda va guruhsiz, o‘z hisobi oxirida', () => {
+  it('operator — ishi oldinda, o‘z hisobi oxirida', () => {
     expect(section('operator', 'daily').slice(0, 5)).toEqual([
-      '/order-requests',
+      'nav.orderRequests',
       '/follow-ups/quality',
       '/orders',
       '/ready-orders',
@@ -80,7 +80,7 @@ describe('mijozlar bilan ish — menyudagi joyi', () => {
     expect(new Set(tabs('operator', { orderRequests: false })).size).toBe(3);
   });
 
-  it('«Murojaatlar» — rahbarda uch sahifa, operatorda bitta band; nazorat operatorga yopiq', () => {
+  it('«Murojaatlar» — rahbarda uch sahifa, operatorda ikkitasi; nazorat operatorga yopiq', () => {
     const group = menu('company_admin').find((e) => isNavGroup(e) && e.labelKey === 'nav.orderRequests');
     if (!group || !isNavGroup(group)) throw new Error('guruh yo‘q');
     expect(group.children.map((c) => c.to)).toEqual([
@@ -98,10 +98,13 @@ describe('mijozlar bilan ish — menyudagi joyi', () => {
     const tab = getMobileTabs(menu('manager'), 'manager', 3)[1]!;
     expect(tab).toMatchObject({ labelKey: 'nav.orderRequests', badgeKey: 'orderRequests' });
     expect(isNavItemActive(tab.to, '/order-requests/stages', undefined, tab.alsoActivePaths)).toBe(true);
-    for (const path of ['/order-requests/overview', '/order-requests/stages']) {
-      expect(canAccessRoute('manager', path)).toBe(true);
-      expect(canAccessRoute('operator', path)).toBe(false);
-    }
+    expect(canAccessRoute('manager', '/order-requests/overview')).toBe(true);
+    expect(canAccessRoute('operator', '/order-requests/overview')).toBe(false);
+    for (const role of ['manager', 'operator'] as const) expect(canAccessRoute(role, '/order-requests/stages')).toBe(true);
+    // Operatorda ikki sahifa: suhbatlar va bosqichlar (egasi, 2026-12-27).
+    const own = menu('operator').find((e) => isNavGroup(e) && e.labelKey === 'nav.orderRequests');
+    if (!own || !isNavGroup(own)) throw new Error('operator guruhi yo‘q');
+    expect(own.children.map((c) => c.to)).toEqual(['/order-requests', '/order-requests/stages']);
     expect(canAccessRoute('operator', '/order-requests')).toBe(true);
   });
 

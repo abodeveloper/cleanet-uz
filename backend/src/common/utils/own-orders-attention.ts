@@ -38,9 +38,13 @@ export type OwnOrderRow = {
   customerPhone: string | null;
   rating: number | null;
   reason: string | null;
+  /** Ochiq shikoyati bor: kechikkan buyurtma shikoyat kartasida ham chiqsin. */
+  complaint: boolean;
+  unscheduled: boolean;
 };
 
-const LIMIT = 100;
+/** Kartalar shu ro'yxatni saralaydi: eng og'iri oldinda, dumi ham kelsin. */
+const LIMIT = 300;
 const DRIVER = (leg: 'pickup' | 'delivery') =>
   `(o.${leg}_mode IS NULL OR o.${leg}_mode = 'driver')`;
 
@@ -84,6 +88,7 @@ type Raw = {
   status: string;
   late_kind: 'late' | 'delivery' | 'pickup' | 'visit' | null;
   open_complaint: boolean;
+  unscheduled: boolean;
   promised_at: Date | null;
   delivery_due: Date | null;
   pickup_due: Date | null;
@@ -144,8 +149,49 @@ export async function ownOrdersAttention(
         customerPhone: r.phone_number,
         rating: r.open_complaint ? r.customer_rating : null,
         reason: r.open_complaint ? r.reason : null,
+        complaint: r.open_complaint,
+        unscheduled: r.unscheduled,
       };
     }),
+  };
+}
+
+export type OwnOrderCounts = {
+  /** Yopilmaganlari (ro'yxatdagi «Jarayonda» bilan bir xil). */
+  open: number;
+  late: number;
+  /** Tayyor, yetkazish vaqti kelishilmagan. */
+  unscheduled: number;
+  complaint: number;
+};
+
+/**
+ * Bosh sahifadagi kartalar. Kechikkan va shikoyatli buyurtma ikkala kartada
+ * ham sanaladi; ro'yxatda bir marta turadi, karta bosilganda ikkalasida ham
+ * chiqadi (`complaint`, `unscheduled` belgilari).
+ */
+export async function ownOrderCounts(
+  manager: EntityManager,
+  input: { companyId: string; operatorId: string; now: Date },
+): Promise<OwnOrderCounts> {
+  const [row]: Record<string, string | number>[] = await manager.query(
+    `SELECT c.open, a.late, a.unscheduled, a.complaint
+       FROM (SELECT COUNT(*) AS open
+               FROM orders
+              WHERE company_id = $1 AND operator_id = $3
+                AND status NOT IN ('completed', 'cancelled')) c,
+            (SELECT COUNT(*) FILTER (WHERE x.late_kind IS NOT NULL
+                       AND x.status NOT IN ('completed', 'cancelled')) AS late,
+                    COUNT(*) FILTER (WHERE x.unscheduled) AS unscheduled,
+                    COUNT(*) FILTER (WHERE x.open_complaint) AS complaint
+               FROM (${attentionSql('o.operator_id = $3')}) x) a`,
+    [input.companyId, businessDayStartUtc(input.now), input.operatorId],
+  );
+  return {
+    open: Number(row.open),
+    late: Number(row.late),
+    unscheduled: Number(row.unscheduled),
+    complaint: Number(row.complaint),
   };
 }
 

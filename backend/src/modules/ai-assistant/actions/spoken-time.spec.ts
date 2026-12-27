@@ -138,9 +138,13 @@ describe('kartani tuzatish', () => {
   it('kun aytilmagan tuzatishda oldingi KUN qoladi', () => {
     const first = ruleDetails('indinga soat 10 da', { now: NOW });
     const fix = ruleDetails("vaqtni 13:00 ga o'zgartirish kerak", { now: NOW });
-    expect(local(mergeDetails([first, fix]).window?.at)).toBe('12-27T13:00');
+    expect(local(mergeDetails([first, fix], NOW).window?.at)).toBe(
+      '12-27T13:00',
+    );
     const day = ruleDetails('ertaga 15:00 bo‘lsin', { now: NOW });
-    expect(local(mergeDetails([first, day]).window?.at)).toBe('12-26T15:00');
+    expect(local(mergeDetails([first, day], NOW).window?.at)).toBe(
+      '12-26T15:00',
+    );
   });
 
   it('vaqt tuzatilgach manzil tuzatilsa — kun yana saqlanadi', () => {

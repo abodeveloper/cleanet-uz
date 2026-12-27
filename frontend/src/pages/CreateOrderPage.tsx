@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { useCustomerOrderRequests } from '@/modules/order-requests';
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  PhoneCall,
   CalendarClock,
   Clock3,
   Factory,
   MapPin,
-  PhoneOff,
   ShoppingBag,
   Truck,
   User,
@@ -38,7 +35,6 @@ import { useCustomer } from "@/modules/customers";
 import {
   FormInput,
   FormSearchableSelect,
-  FormSelect,
   FormTextarea,
 } from "@/components/forms";
 import { DateTimeField } from "@/components/ui/date-field";
@@ -104,48 +100,6 @@ import { expectedFromRequest, expectedItemsText } from "@/modules/orders/utils/e
 import { promoRejectionOf, type PromotionRejection } from "@/modules/promotions";
 import { useTranslation, useLabels, useFormatDate } from "@/i18n";
 
-type OutcomeTone = "primary" | "amber" | "red";
-
-const OUTCOME_OPTIONS = [
-  {
-    value: "order" as const,
-    icon: ShoppingBag,
-    labelKey: "operatorCall.outcomes.order",
-    tone: "primary" as OutcomeTone,
-  },
-  {
-    value: "follow_up" as const,
-    icon: CalendarClock,
-    labelKey: "operatorCall.outcomes.followUp",
-    tone: "amber" as OutcomeTone,
-  },
-  {
-    value: "declined" as const,
-    icon: PhoneOff,
-    labelKey: "operatorCall.outcomes.declined",
-    tone: "red" as OutcomeTone,
-  },
-];
-
-const outcomeSelectedCard: Record<OutcomeTone, string> = {
-  primary: "border-primary/50 bg-primary/5 ring-1 ring-primary/20",
-  amber:
-    "border-amber-300 bg-amber-50 ring-1 ring-amber-200 dark:border-amber-700/50 dark:bg-amber-400/8 dark:ring-amber-800/40",
-  red: "border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-400/8 dark:ring-red-800/40",
-};
-
-const outcomeSelectedChip: Record<OutcomeTone, string> = {
-  primary: "bg-primary text-primary-foreground",
-  amber: "bg-amber-100 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400",
-  red: "bg-red-100 text-red-600 dark:bg-red-400/12 dark:text-red-400",
-};
-
-const outcomeSelectedText: Record<OutcomeTone, string> = {
-  primary: "text-primary",
-  amber: "text-amber-700 dark:text-amber-400",
-  red: "text-red-700 dark:text-red-400",
-};
-
 const MODES = [
   { value: "workshop", icon: Factory, hintKey: "createOrder.fields.fulfillmentModeWorkshopHint" },
   { value: "on_site", icon: MapPin, hintKey: "createOrder.fields.fulfillmentModeOnSiteHint" },
@@ -167,14 +121,6 @@ const TYPES = [
 const PRICE_LAYOUT = "@4xl:grid-cols-[minmax(0,1fr)_20rem] @5xl:grid-cols-[minmax(0,1fr)_24rem] @4xl:gap-x-5 @4xl:[&>*]:col-start-1";
 const PRICE_COLUMN =
   "@4xl:sticky @4xl:top-20 @4xl:!col-start-2 @4xl:row-span-6 @4xl:row-start-1 @4xl:max-h-[calc(100dvh-11rem)] @4xl:self-start @4xl:overflow-y-auto";
-
-function defaultFollowUpDatetime() {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  date.setHours(10, 0, 0, 0);
-  const pad = (v: number) => String(v).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 /**
  * Forma boshqa sahifa ICHIDA (murojaatdagi yon panel, 2026-11-20): URL o'rniga
@@ -198,8 +144,7 @@ export type EmbeddedOrderForm = {
 export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } = {}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { followUpDeferReasonOptions, orderStatus } = useLabels();
-  const declineReasons = useDeclineReasons();
+  const { orderStatus } = useLabels();
   const navigate = useNavigate();
   const [urlParams] = useSearchParams();
   const searchParams = embedded?.params ?? urlParams;
@@ -236,7 +181,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       ...(searchParams.get("orderType") === "express"
         ? { orderType: "express" as const }
         : {}),
-      followUpScheduledAt: defaultFollowUpDatetime(),
       channelRequired: true,
       // Yetkazuvchi bu yerda so'ralmaydi: olib keluvchi unga ham yozilib qolmasin.
       sameAsPickupDriver: false,
@@ -252,7 +196,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     control: form.control,
     name: "customerNameUnknown",
   });
-  const outcome = useWatch({ control: form.control, name: "outcome" });
   const channel = useWatch({ control: form.control, name: "channel" });
   const channelError = form.formState.errors.channel;
   const fulfillmentMode = useWatch({
@@ -312,10 +255,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     if (!botRequest || !formData || form.getValues("expectedItems")) return;
     form.setValue("expectedItems", expectedFromRequest(botRequest.services, formData.services));
   }, [botRequest, formData, form]);
-  const followUpScheduledAt = useWatch({
-    control: form.control,
-    name: "followUpScheduledAt",
-  });
   const pickupMode = useWatch({ control: form.control, name: "pickupMode" });
   const deliveryMode = useWatch({
     control: form.control,
@@ -369,14 +308,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       express: leadDaysFor("express", rules),
     };
   }, [formData?.promiseRules]);
-  const followUpReasonCategory = useWatch({
-    control: form.control,
-    name: "followUpReasonCategory",
-  });
-  const declinedReasonCategory = useWatch({
-    control: form.control,
-    name: "declinedReasonCategory",
-  });
   const debouncedPhone = useDebouncedValue(lookupPhone ?? "", 400);
   const isValidPhone = phoneSchema.safeParse(debouncedPhone).success;
 
@@ -600,11 +531,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
       navigate(`/orders/${result.order.id}`);
       return;
     }
-    if (result.outcome === "follow_up") {
-      // «Keyinroq» endi murojaat — qayta qo'ng'iroq «Murojaatlar» da turadi.
-      navigate("/order-requests");
-      return;
-    }
     navigate("/orders");
   };
 
@@ -637,7 +563,8 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     pendingFollowUp,
   });
 
-  const isOrder = outcome === "order";
+  // Nofaol mijozga buyurtma ochilmaydi — sababi tepada yozilgan.
+  const isOrder = !isInactiveCustomer;
   /** Hech kim mijoznikiga bormaydigan tomondagi uydagi ishlar. */
   const skippedLegs: AddonLeg[] = isOnSite
     ? []
@@ -1091,9 +1018,9 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
     <div className="space-y-6 select-none">
       {embedded ? null : (
       <PageHeader
-        title={t("operatorCall.title")}
+        title={t("nav.newOrder")}
         description={t("operatorCall.description")}
-        icon={PhoneCall}
+        icon={ShoppingBag}
         back={{ to: "/orders", label: t("nav.orders") }}
       />
       )}
@@ -1292,55 +1219,17 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                       </p>
                     ) : null}
                   </div>
-                  <p className="text-sm font-medium">
-                    {t("operatorCall.resultLabel")}
+                  {/* Sahifa faqat buyurtma ochadi (egasi, 2026-12-27): «Keyinroq» va «Rad etdi»
+                      shu odamning murojaatida yoziladi, u yerda suhbati ham turadi. */}
+                  <p className="text-sm text-muted-foreground">
+                    {t("operatorCall.noOrder")}{" "}
+                    <Link
+                      to={`/order-requests?call=${encodeURIComponent(lookupPhone)}&auto=1`}
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      {t("operatorCall.writeResult")}
+                    </Link>
                   </p>
-                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                    {OUTCOME_OPTIONS.map((option) => {
-                      const Icon = option.icon;
-                      const selected = outcome === option.value;
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          disabled={
-                            option.value === "order" && isInactiveCustomer
-                          }
-                          onClick={() => form.setValue("outcome", option.value)}
-                          className={cn(
-                            "group flex flex-col items-center gap-2.5 rounded-xl border px-1.5 py-3.5 text-center text-sm transition-all sm:p-4",
-                            option.value === "order" &&
-                              isInactiveCustomer &&
-                              "cursor-not-allowed opacity-50",
-                            selected
-                              ? outcomeSelectedCard[option.tone]
-                              : "border-border hover:border-muted-foreground/30 hover:bg-muted/40",
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "flex size-11 items-center justify-center rounded-full transition-colors",
-                              selected
-                                ? outcomeSelectedChip[option.tone]
-                                : "bg-muted text-muted-foreground group-hover:bg-muted/70",
-                            )}
-                          >
-                            <Icon size={20} />
-                          </span>
-                          <span
-                            className={cn(
-                              "font-medium",
-                              selected
-                                ? outcomeSelectedText[option.tone]
-                                : "text-foreground",
-                            )}
-                          >
-                            {t(option.labelKey)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
                 </>
               ) : null}
             </CardContent>
@@ -1432,80 +1321,6 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
                 </>
               ) : null}
 
-              {outcome === "follow_up" ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t("operatorCall.sections.followUp")}</CardTitle>
-                    <CardDescription>
-                      {t("operatorCall.sections.followUpHint")}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
-                    <div>
-                      <label className="mb-1 block text-sm font-medium">
-                        {t("operatorCall.fields.scheduledAt")}
-                      </label>
-                      <DateTimeField
-                        value={followUpScheduledAt}
-                        onChange={(next) =>
-                          form.setValue("followUpScheduledAt", next)
-                        }
-                      />
-                    </div>
-                    <FormSelect<OperatorCallFormData>
-                      name="followUpReasonCategory"
-                      label={t("operatorCall.fields.followUpReasonCategory")}
-                      placeholder={t("common.actions.select")}
-                      options={followUpDeferReasonOptions}
-                      hint={
-                        followUpReasonCategory &&
-                        followUpReasonCategory !== "other"
-                          ? t(
-                              `followUpDeferReasonHints.${followUpReasonCategory}`,
-                            )
-                          : undefined
-                      }
-                    />
-                    {followUpReasonCategory === "other" ? (
-                      <FormTextarea<OperatorCallFormData>
-                        name="followUpNotes"
-                        label={t("common.fields.notes")}
-                        placeholder={t(
-                          "operatorCall.fields.followUpNotesPlaceholder",
-                        )}
-                      />
-                    ) : null}
-                  </CardContent>
-                </Card>
-              ) : null}
-
-              {outcome === "declined" ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t("operatorCall.sections.declined")}</CardTitle>
-                    <CardDescription>
-                      {t("operatorCall.sections.declinedHint")}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid gap-4">
-                    <FormSelect<OperatorCallFormData>
-                      name="declinedReasonCategory"
-                      label={t("operatorCall.fields.declinedReasonCategory")}
-                      placeholder={t("common.actions.select")}
-                      options={declineReasons.options}
-                    />
-                    {declinedReasonCategory === "other" ? (
-                      <FormTextarea<OperatorCallFormData>
-                        name="declinedNote"
-                        label={t("operatorCall.fields.declinedNote")}
-                        placeholder={t(
-                          "operatorCall.fields.declinedNotePlaceholder",
-                        )}
-                      />
-                    ) : null}
-                  </CardContent>
-                </Card>
-              ) : null}
             </>
           ) : null}
           </>
@@ -1544,12 +1359,12 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
               </Button>
               <Button
                 type="submit"
-                disabled={handleCall.isPending}
+                disabled={handleCall.isPending || !isOrder}
                 className="max-sm:flex-[1.6]"
               >
                 {handleCall.isPending
                   ? t("common.actions.saving")
-                  : t(isOrder ? "createOrder.actions.save" : "operatorCall.actions.submit")}
+                  : t("createOrder.actions.save")}
               </Button>
             </div>
           ) : null}

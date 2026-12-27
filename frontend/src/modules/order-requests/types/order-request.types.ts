@@ -492,6 +492,16 @@ export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 /** `waitingSince` — mijoz javob kutyapti (`null` — kutmayapti). */
 export type BoardItem = OrderRequest & { waitingSince: string | null } & ReplyTimes;
 
+/** Operatorning o'z sonlari (`GET /order-requests/my-stages`); `new` — hamma uchun umumiy. */
+export interface MyStages {
+  new: number;
+  working: number;
+  workingNeed: number;
+  later: number;
+  nextCallAt: string | null;
+  converted: number;
+}
+
 export interface InboxBoard {
   days: number;
   columns: Array<{ key: BoardColumn; count: number; items: BoardItem[] }>;

@@ -112,7 +112,7 @@ type Props = {
 const HREF_NAV_KEY: Record<string, string> = {
   '/': 'nav.dashboard',
   '/orders': 'nav.orders',
-  '/orders/new': 'nav.customerContact',
+  '/orders/new': 'nav.newOrder',
   '/customers': 'nav.customers',
   '/customers/new': 'nav.newCustomer',
   '/debtors': 'nav.debtors',

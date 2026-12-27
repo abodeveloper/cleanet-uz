@@ -559,4 +559,68 @@ describe("«Qo'ng'iroq keldi» — bitta odam, bitta murojaat", () => {
     expect(col('lost').count).toBe(1);
     expect(col('converted').count).toBe(0);
   });
+
+  it('«Bosqichlar → Meniki»: o‘ziniki va hech kim olmagani; sonlar kartalardan ko‘p bo‘lsa ham to‘liq', async () => {
+    const other = await ds.getRepository(User).save(
+      ds.getRepository(User).create({
+        companyId: COMPANY,
+        fullName: 'Boshqa Operator',
+        phone: '+998905550077',
+        passwordHash: 'x',
+        role: UserRole.OPERATOR,
+      }),
+    );
+    const mine = await service.startCall({ phone: '+998935550011' }, actor());
+    await request({ source: 'call', ownerId: other.id });
+    await request({
+      source: 'call',
+      ownerId: operatorId,
+      callbackAt: new Date(Date.now() + 3_600_000),
+    });
+    await request({
+      source: 'call',
+      ownerId: other.id,
+      status: 'converted',
+    });
+    await request({
+      source: 'call',
+      ownerId: null,
+      handledById: operatorId,
+      status: 'converted',
+    });
+    // Nusxa va «boshqa masala» hech qaysi ustunda sanalmaydi.
+    await request({ source: 'call', ownerId: operatorId, status: 'merged' });
+    await request({ source: 'call', ownerId: operatorId, status: 'not_order' });
+    for (let n = 0; n < 34; n++)
+      await request({
+        source: 'missed_call',
+        customerId: null,
+        customerPhone: `+9989077700${String(n).padStart(2, '0')}`,
+      });
+    const cols = (board: Awaited<ReturnType<typeof service.board>>) =>
+      Object.fromEntries(board.columns.map((c) => [c.key, c.count]));
+    const own = await service.board(7, operatorId);
+    expect(cols(own)).toEqual({
+      new: 34,
+      ai: 0,
+      working: 1,
+      later: 1,
+      converted: 1,
+      lost: 0,
+    });
+    expect(own.columns[0].items).toHaveLength(30);
+    expect(own.columns[2].items.map((i) => i.id)).toEqual([mine.id]);
+    expect(cols(await service.board(7))).toMatchObject({
+      working: 2,
+      converted: 2,
+    });
+    // Bosh sahifadagi kartalar shu ustunlar bilan bir xil sonni aytadi.
+    expect(await service.myStages(operatorId)).toMatchObject({
+      new: 34,
+      working: 1,
+      later: 1,
+      converted: 1,
+      nextCallAt: expect.any(String),
+    });
+  });
 });
