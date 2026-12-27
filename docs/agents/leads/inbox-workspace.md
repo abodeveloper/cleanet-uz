@@ -56,10 +56,12 @@ screens (stages, team); on a phone those two were hidden inside the filter. Now,
   works on time is NOT listed. Then «Kimda qancha» (`LeadTeamTable`) and today against yesterday at the same hour, taken
   from the report (`useLeadResultsReport`, period today), not from a second query. The menu name is not plain «Umumiy»:
   «Tsex» has one, and two equal names make the AI's page links ambiguous (`assistant-pages-sync.spec.ts`).
-- **«Suhbatlar»** `/order-requests`: the list and the conversation. Tabs are only «kimniki». The operator sees the same page as
-  «Murojaatlar».
+- **«Suhbatlar»** `/order-requests`: the list and the conversation. Tabs are only «kimniki». The operator has the
+  group with two pages: «Suhbatlar» and «Bosqichlar» (2026-12-27).
 - **«Bosqichlar»** `/order-requests/stages` (`LeadStagesPage`): the board; a card says how long the customer waits. The conversion
   percent left it: a result belongs to the report. Dragging is deliberately ABSENT — the stage moves when an outcome is written.
+  Counts come from SQL (`lead-board.ts`); before, only the newest 300 leads were counted and a big company saw wrong numbers.
+  An operator may open it (owner, 2026-12-27): «Meniki» = his own plus the new ones nobody took, «Hammasi» = the company.
 Old `?mode=team|stages` links redirect.
 
 **ONE number: «javob kerak»** (`inboxNeed`, `counts.todo`) = waiting + due, per scope. The menu badge, the tabs, both home pages
@@ -68,14 +70,18 @@ and the overview read it; the operator's badge = mine + unowned (unowned due cal
 open leads. `OPEN_LEADS_SQL` groups by `inboxGroupSql`, so the team table cannot count a call twice when the customer has
 also written.
 
-### The operator's home is the work
-`OperatorHome`: the title says how many customers need an answer, then «Sizniki», «Hali hech kim olmagan», «Bugun qo'ng'iroq
-qilasiz» (`OperatorTodo`, `useMyTodo`, `myTodoRows`) with one button per row: he wrote last → write, otherwise → call. Then today,
-other work, pay. Removed: the greeting banner and the company counts (in progress, in the warehouse, customers) — they give an
-operator nothing to do.
-Added 2026-12-27 (mockup `docs/mockups/2026-12-27-operator-*.png`): **«Siz ochgan buyurtmalar»** (`OwnOrdersCard`, `GET /orders/my-attention`,
-`ownOrdersAttention`) — late, delivery/pickup/visit time passed, open complaint, ready without a time; one row per order with its worst
-reason. When no customer waits, the title moves to these orders: «Hamma mijozga javob berilgan» used to stand above seven late ones.
+### The operator's home
+`OperatorHome` (mockup `docs/mockups/2026-12-27-operator-2-*.png`, owner 2026-12-27). Order: `DashboardHero` (greeting, the most
+urgent job as the title, «Yangi buyurtma» and «Qo'ng'iroq keldi») → waiting customers (`OperatorTodo`, one button per row: he wrote
+last → write, otherwise → call) → **«Murojaatlarim»** stage cards (`GET /order-requests/my-stages`, same SQL as «Bosqichlar» → «Meniki»;
+a card opens `/order-requests/stages?stage=…`; «Yangi» is shared: nobody took them) → **«Buyurtmalarim»** (`OwnOrdersCard`,
+`GET /orders/my-attention`: `ownOrderCounts` + `ownOrdersAttention`, one row per order with its worst reason; a card narrows the list
+in place, so the number and the list cannot differ) → shared work, today's result, pay.
+- **Rejected 2026-12-27:** the 2026-12-26 version without the hero and the number cards («they give an operator nothing to do») —
+  the owner: a bare list. The numbers are now the operator's OWN, not the company's.
+- An overdue order gets **«Yangi kun belgilash»** (`NewReadyDayDialog` → `promisedAt`, same hour; three nearest WORKING days). The
+  first date stays in the report (`original_promised_at`). A bare «Qo'ng'iroq qilish» left the agreed day with no place to write it.
+- `/orders?mine=true` — only the orders the asking person created (the server takes the person from the token).
 
 ### An empty tab says who has the leads
 (2026-12-27, owner: an operator saw «Hammasi 0» while two leads were open.) A tab shows its number only when somebody needs an answer; the

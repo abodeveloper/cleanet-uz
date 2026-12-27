@@ -32,13 +32,22 @@ export function useIncomingCallContext(callId: string | null) {
 }
 
 /** «Bosqichlar» ko'rinishi — har daqiqada yangilanadi. */
-export function useInboxBoard(enabled = true, days = 7) {
+export function useInboxBoard(enabled = true, days = 7, mine = false) {
   return useQuery({
-    queryKey: [...orderRequestKeys.all, 'board', days] as const,
-    queryFn: () => orderRequestsApi.board(days),
+    queryKey: [...orderRequestKeys.all, 'board', days, mine] as const,
+    queryFn: () => orderRequestsApi.board(days, mine),
     placeholderData: (prev) => prev,
     enabled,
     refetchInterval: 60_000,
+  });
+}
+
+/** Operator bosh sahifasidagi bosqich kartalari. */
+export function useMyStages() {
+  return useQuery({
+    queryKey: [...orderRequestKeys.all, 'my-stages'] as const,
+    queryFn: orderRequestsApi.myStages,
+    refetchInterval: 30_000,
   });
 }
 

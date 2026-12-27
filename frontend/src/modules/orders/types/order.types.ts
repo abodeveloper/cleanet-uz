@@ -1121,8 +1121,14 @@ export type OwnOrder = {
   customerPhone: string | null;
   rating: number | null;
   reason: string | null;
+  complaint: boolean;
+  unscheduled: boolean;
 };
-export type OwnOrders = { total: number; items: OwnOrder[] };
+export type OwnOrders = {
+  total: number;
+  items: OwnOrder[];
+  counts: { open: number; late: number; unscheduled: number; complaint: number };
+};
 
 export interface OperatorReadyCounts {
   unscheduled: number;

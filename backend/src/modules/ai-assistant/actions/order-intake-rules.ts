@@ -355,14 +355,20 @@ export function sameDay(
   return (moved.end ?? moved.at) > now ? moved : w;
 }
 
-/** Keyingi javob oldingisini almashtiradi; izohlar qo'shiladi. */
-export function mergeDetails(list: OrderDetails[]): OrderDetails {
+/**
+ * Keyingi javob oldingisini almashtiradi; izohlar qo'shiladi. `now` — «o'tib
+ * ketmaganmi» tekshiruvi uchun (testda qotirilgan kun haqiqiy soatga bog'lanmasin).
+ */
+export function mergeDetails(
+  list: OrderDetails[],
+  now = new Date(),
+): OrderDetails {
   return list.reduce(
     (a, b) => ({
       name: b.name ?? a.name,
       items: b.items ?? a.items,
       address: b.address ?? a.address,
-      window: sameDay(b, a.window),
+      window: sameDay(b, a.window, now),
       dayNamed: b.window
         ? b.dayNamed !== false || a.dayNamed === true
         : a.dayNamed,

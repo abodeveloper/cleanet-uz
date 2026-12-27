@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
-import { CircleHelp, Clock3, Info } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { CircleHelp, Clock3, Columns3 } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState, HintTooltip, LoadingState, PageHeader } from '@/components/common';
 import {
   segmentTabsList,
@@ -16,6 +16,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNow } from '@/hooks/useNow';
 import { useFormatDate, useTranslation } from '@/i18n';
+import { canSuperviseLeads } from '@/lib/role-access';
+import { useAuthStore } from '@/stores/auth-store';
 import { formatTimeOfDay } from '@/lib/format-date';
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { cn } from '@/lib/utils';
@@ -28,9 +30,11 @@ const K = 'orderRequests.inbox.board';
 const BOARD_DAYS = [7, 30, 90] as const;
 type T = (k: string, p?: Record<string, string | number>) => string;
 
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
 /**
- * «Murojaatlar → Bosqichlar» (rahbar va menejer; 2026-12-26 dan alohida sahifa,
- * ilgari ro'yxat tablari orasida edi). Murojaatlar holat bo'yicha ustunlarda:
+ * «Murojaatlar → Bosqichlar» (2026-12-26 dan alohida sahifa, ilgari ro'yxat tablari
+ * orasida edi; operatorga 2026-12-27 da ochildi — avval o'ziniki). Murojaatlar holat bo'yicha ustunlarda:
  * qayerda tiqilib qolmoqda. Ustun serverdagi `leadStage` dan (ro'yxatdagi bilan BIR
  * qoida). Kartani sudrab bo'lmaydi va bu ATAYLAB: murojaat bosqichdan bosqichga
  * natija yozilganda o'zi o'tadi, aks holda «Buyurtma ochildi» ustunida buyurtmasiz
@@ -43,15 +47,31 @@ export function LeadStagesPage() {
   const phone = useMediaQuery('(max-width: 767px)');
   // Yopilganlar davri (ochiqlari doim hammasi): 7 kun — kundalik ish,
   // 30/90 — oylik natija (2026-11-21, rahbar: «nega faqat 7 kun?»).
+  const role = useAuthStore((st) => st.user?.role);
+  // Operator avval o'zinikini ko'radi; rahbar va menejerda «Meniki» yo'q — ular nazorat qiladi.
+  const canPick = !canSuperviseLeads(role);
+  const [params, setParams] = useSearchParams();
+  const mine = canPick && params.get('scope') !== 'all';
+  const setParam = (key: string, value: string | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
   const [days, setDays] = useState<(typeof BOARD_DAYS)[number]>(7);
-  const { data, isError, refetch } = useInboxBoard(true, days);
+  const { data, isError, refetch } = useInboxBoard(true, days, mine);
   // «Qanday ishlaydi?» — tugmadan (hammasi) yoki ustundan (o'sha bosqich).
   const [guide, setGuide] = useState<{ focus: BoardColumn | null } | null>(null);
-  const [picked, setPicked] = useState<BoardColumn | null>(null);
+  // Bosh sahifadagi kartadan kelinsa — o'sha ustun (`?stage=working`).
+  const picked = params.get('stage');
   if (!data) {
     return (
       <>
-        <PageHeader title={t('nav.leadStages')} />
+        <PageHeader title={t('nav.leadStages')} icon={Columns3} />
         {isError ? (
           <EmptyState
             title={t('orderRequests.overview.loadError')}
@@ -91,24 +111,13 @@ export function LeadStagesPage() {
     </>
   );
   const shown = columns.find((c) => c.key === picked) ?? columns.find((c) => c.count > 0) ?? columns[0]!;
+  const showPeriod = !phone || shown.key === 'converted' || shown.key === 'lost';
   return (
     <div className="space-y-4">
       <PageHeader
-        title={title}
-        description={t(`${K}.hint`)}
-        action={
-            <Tabs value={String(days)} onValueChange={(v) => setDays(Number(v) as (typeof BOARD_DAYS)[number])}>
-              <div className={segmentTabsShell}>
-                <TabsList aria-label={t(`${K}.periodLabel`)} className={segmentTabsList}>
-                  {BOARD_DAYS.map((d) => (
-                    <TabsTrigger key={d} value={String(d)} className={segmentTabsTrigger}>
-                      {t(`${K}.period`, { days: d })}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </div>
-            </Tabs>
-        }
+        title={t('nav.leadStages')}
+        description={`${title}. ${t(`${K}.hint`)}`}
+        icon={Columns3}
         help={(compact) => (
           <Button
             variant={compact ? 'ghost' : 'outline'}
@@ -121,6 +130,40 @@ export function LeadStagesPage() {
           </Button>
         )}
       />
+      {canPick || showPeriod ? (
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        {canPick ? (
+          <Tabs value={mine ? 'mine' : 'all'} onValueChange={(v) => setParam('scope', v === 'all' ? 'all' : null)} className="max-sm:w-full">
+            <div className={segmentTabsShell}>
+              <TabsList aria-label={t('orderRequests.inbox.scope.label')} className={segmentTabsList}>
+                {(['mine', 'all'] as const).map((s) => (
+                  <TabsTrigger key={s} value={s} className={segmentTabsTrigger}>
+                    {t(`orderRequests.inbox.scope.${s}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          </Tabs>
+        ) : null}
+        {/* Davr faqat yopilganlarga tegishli: telefonda bitta bosqich ko'rinadi, ochig'ida kerak emas. */}
+        {showPeriod ? (
+        <div className="ml-auto flex items-center gap-3 max-md:w-full max-md:justify-between">
+          <span className="text-[13px] text-muted-foreground sm:text-sm">{t(`${K}.closedFor`)}</span>
+          <Tabs value={String(days)} onValueChange={(v) => setDays(Number(v) as (typeof BOARD_DAYS)[number])}>
+            <div className={segmentTabsShell}>
+              <TabsList aria-label={t(`${K}.periodLabel`)} className={segmentTabsList}>
+                {BOARD_DAYS.map((d) => (
+                  <TabsTrigger key={d} value={String(d)} className={segmentTabsTrigger}>
+                    {t(`${K}.period`, { days: d })}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          </Tabs>
+        </div>
+        ) : null}
+      </div>
+      ) : null}
       {phone ? (
         <div className="space-y-3">
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -128,8 +171,10 @@ export function LeadStagesPage() {
               <button
                 key={c.key}
                 type="button"
+                // Bosh sahifadagi kartadan kelinsa tanlangan bosqich chetda, ko'rinmay qolmasin.
+                ref={c.key === shown.key ? intoView : undefined}
                 aria-pressed={c.key === shown.key}
-                onClick={() => setPicked(c.key)}
+                onClick={() => setParam('stage', c.key)}
                 className={cn(
                   'flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-medium',
                   c.key === shown.key ? 'border-foreground bg-foreground text-background' : 'border-border bg-card',
@@ -150,22 +195,27 @@ export function LeadStagesPage() {
             style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
           >
             {columns.map((col) => (
-              <section key={col.key} className="flex min-h-0 min-w-0 flex-col rounded-xl bg-muted/70 dark:bg-muted/40">
-                {/* Bosqich nomi to'liq: ikki qatorga tushsa ham hamma ustun boshi bir balandlikda. */}
-                <h2 className="flex min-h-13 items-center gap-1.5 py-2 pl-3 pr-2 text-xs font-semibold leading-tight">
-                  <span className={cn('size-2 shrink-0 rounded-full', STAGE_DOT[col.key])} />
-                  <span className="min-w-0 flex-1 break-words">{t(`${K}.col.${col.key}`)}</span>
+              <section
+                key={col.key}
+                aria-current={col.key === picked || undefined}
+                className={cn(
+                  'flex min-h-0 min-w-0 flex-col rounded-xl bg-muted/70 dark:bg-muted/40',
+                  col.key === picked && 'ring-2 ring-inset ring-foreground/50',
+                )}
+              >
+                {/* Nom so'z o'rtasidan bo'linmaydi: yonida faqat soni turadi, izohi — nomni bosganda. */}
+                <h2 className="flex min-h-13 items-center gap-2 px-3 py-2 text-[13px] font-semibold leading-tight">
+                  <span className={cn('size-2 shrink-0 rounded-full', STAGE_DOT[col.key])} aria-hidden />
                   <HintTooltip label={t('orderRequests.inbox.guide.columnHint')}>
                     <button
                       type="button"
-                      aria-label={t('orderRequests.inbox.guide.columnHint')}
                       onClick={() => setGuide({ focus: col.key })}
-                      className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                      className="min-w-0 flex-1 rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Info className="size-3.5" />
+                      {t(`${K}.col.${col.key}`)}
                     </button>
                   </HintTooltip>
-                  <span className="rounded-full bg-background px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground shadow-sm">
+                  <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-[12px] tabular-nums text-muted-foreground shadow-sm">
                     {col.count}
                   </span>
                 </h2>

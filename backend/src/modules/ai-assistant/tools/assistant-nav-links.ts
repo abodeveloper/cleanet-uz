@@ -53,23 +53,22 @@ const PAGES: PageDef[] = [
   { href: '/orders', label: 'Buyurtmalar', roles: ALL_COMPANY },
   // Mijoz botidan kelgan buyurtma so'rovlari (korxona botda buyurtma
   // qabulini o'chirsa menyuda yo'q — server ro'yxati shunga qaraydi).
-  // Rahbar va menejerda uch sahifa (menyuda «Murojaatlar» guruhi, 2026-12-26),
-  // operatorda bitta band.
+  // Menyuda «Murojaatlar» guruhi: rahbar va menejerda uch sahifa (2026-12-26),
+  // operatorda ikkitasi — «Umumiy holat» nazorat (2026-12-27).
   {
     href: '/order-requests/overview',
     label: 'Umumiy holat',
     roles: ADMIN_MANAGER,
   },
-  { href: '/order-requests', label: 'Suhbatlar', roles: ADMIN_MANAGER },
+  {
+    href: '/order-requests',
+    label: 'Suhbatlar',
+    roles: [...ADMIN_MANAGER, UserRole.OPERATOR],
+  },
   {
     href: '/order-requests/stages',
     label: 'Bosqichlar',
-    roles: ADMIN_MANAGER,
-  },
-  {
-    href: '/order-requests',
-    label: 'Murojaatlar',
-    roles: [UserRole.OPERATOR],
+    roles: [...ADMIN_MANAGER, UserRole.OPERATOR],
   },
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
   { href: '/tasks', label: 'Hozir', roles: [UserRole.DRIVER] },
@@ -428,7 +427,7 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
 const PREFIX_TO_HREF: Record<string, string> = {
   '/': '/',
   '/orders': '/orders',
-  // «Mijoz bilan aloqa» menyuda yo'q (2026-11-21) — «Buyurtmalar» dagi tugma.
+  // «Yangi buyurtma» menyuda yo'q (2026-11-21) — «Buyurtmalar» dagi tugma.
   '/orders/new': '/orders',
   '/order-requests': '/order-requests',
   '/bot-conversations': '/order-requests',

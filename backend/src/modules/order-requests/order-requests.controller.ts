@@ -95,12 +95,27 @@ export class OrderRequestsController {
   }
 
   @Get('board')
-  @Roles(UserRole.MANAGER, UserRole.COMPANY_ADMIN)
+  @Roles(...HANDLERS)
   @ApiOperation({
-    summary: '«Bosqichlar» — murojaatlar holat bo‘yicha (rahbar, menejer)',
+    summary:
+      '«Bosqichlar» — murojaatlar holat bo‘yicha; scope=mine — o‘ziniki va hech kim olmagani',
   })
-  board(@Query('days') days?: string) {
-    return this.service.board(Number(days) || 7);
+  board(
+    @CurrentUser() user: AuthUser,
+    @Query('days') days?: string,
+    @Query('scope') scope?: string,
+  ) {
+    return this.service.board(
+      Number(days) || 7,
+      scope === 'mine' ? user.userId : null,
+    );
+  }
+
+  @Get('my-stages')
+  @Roles(...HANDLERS)
+  @ApiOperation({ summary: 'Operator bosh sahifasi: bosqichlardagi sonlari' })
+  myStages(@CurrentUser() user: AuthUser) {
+    return this.service.myStages(user.userId);
   }
 
   @Get('inbox/counts')

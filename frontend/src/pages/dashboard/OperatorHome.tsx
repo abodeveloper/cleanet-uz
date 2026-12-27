@@ -1,95 +1,117 @@
 import { useState } from 'react';
-import { Archive, BadgeCheck, ChevronRight, PackageCheck, PhoneCall, Plus, Sparkles, Truck, type LucideIcon } from 'lucide-react';
+import {
+  Archive,
+  BadgeCheck,
+  BellPlus,
+  CalendarClock,
+  ChevronRight,
+  MessagesSquare,
+  PackageCheck,
+  PhoneCall,
+  Plus,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+  type LucideIcon,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { PageHeader } from '@/components/common';
+import { HOME_CARDS, HomeCard } from '@/components/common/HomeCard';
 import { CallStartDialog } from '@/components/order-requests/CallStartDialog';
-import { OwnOrdersCard } from '@/components/orders/OwnOrdersCard';
 import { OperatorTodo } from '@/components/order-requests/OperatorTodo';
-import { Button } from '@/components/ui/button';
-import { useTranslation } from '@/i18n';
+import { OwnOrdersCard } from '@/components/orders/OwnOrdersCard';
+import { useFormatDate, useTranslation } from '@/i18n';
 import { canCreateOrder } from '@/lib/role-access';
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { cn } from '@/lib/utils';
 import { useCompanyAllowedActions } from '@/modules/companies';
 import { useQualityStats } from '@/modules/follow-ups';
-import { useLeadHolders, useMyTodo } from '@/modules/order-requests';
+import {
+  myTodoSince,
+  requestDisplayName,
+  useLeadHolders,
+  useMyStages,
+  useMyTodo,
+  type MyTodoRow,
+} from '@/modules/order-requests';
+import { STAGE_DOT } from '@/modules/order-requests/utils/lead-steps';
 import { useOperatorReadyCounts, useOwnOrders, useWarehouseCounts } from '@/modules/orders';
 import { useMyLeadResults } from '@/modules/reports';
-import { MyPayLine } from './_components';
+import { lowerFirst } from '@/modules/text/join-text';
+import { useAuthStore } from '@/stores/auth-store';
+import { DashboardHero, MyPayLine } from './_components';
 
 const K = 'operatorHome';
 const TODAY = { period: 'today', dateFrom: '', dateTo: '' };
 
 /**
- * Operatorning bosh sahifasi (maket `2026-12-26-murojaatlar-tuzilish.html`, 5-ekran).
- * Sarlavhaning o'zi — ish: nechta mijozga javob kerak; menyudagi son bilan bitta.
- * Ilgari tepada salomlashuv va korxona sonlari turar, kutayotgan mijozlar esa
- * «Natijalarim» ichida edi. Mijoz kutmasa sarlavha o'zi ochgan buyurtmalarga o'tadi
- * (2026-12-27): «Hamma mijozga javob berilgan» ostida 7 ta kechikkan buyurtma yashirin edi. «Jarayonda», «Omborda» va mijozlar soni olib tashlandi:
- * ular operatorga ish bermaydi.
+ * Operatorning bosh sahifasi (maket `2026-12-27-operator-2-*.png`). Asosiy karta
+ * salom va eng muhim ishni aytadi, keyin kutayotgan mijozlar, bosqichlar va o'zi
+ * ochgan buyurtmalar.
+ *
+ * 2026-12-26 da rasmli karta va sonli kartalar «operatorga ish bermaydi» deb olib
+ * tashlangan edi — egasi rad etdi: sahifa quruq ro'yxatga aylangan. Endi sonlar
+ * KORXONANIKI emas, operatorning O'ZINIKI va har biri o'sha ishni ochadi.
  */
 export function OperatorHome() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   const allowedActions = useCompanyAllowedActions();
   const todo = useMyTodo();
   const [callOpen, setCallOpen] = useState(false);
   const own = useOwnOrders();
-  const { mine, unowned } = todo.todo;
-  const need = mine + unowned;
+  const need = todo.todo.mine + todo.todo.unowned;
+  const late = own.data?.counts.late ?? 0;
   const orders = own.data?.total ?? 0;
   const loading = todo.isLoading || own.isLoading;
-  const who = mine && unowned
-    ? t(`${K}.both`, { mine, unowned })
-    : mine
-      ? t(`${K}.onlyMine`)
-      : t(`${K}.onlyUnowned`);
+  const hello = t('dashboard.welcome.title', { name: user?.fullName?.split(' ')[0] ?? '' });
+
+  // Eng uzoq kutgani: o'ziniki ham, hech kim olmagani ham.
+  const oldest = [...todo.mine, ...todo.unowned]
+    .map((row) => ({ row, since: myTodoSince(row) }))
+    .filter((r): r is { row: MyTodoRow; since: string } => Boolean(r.since))
+    .sort((a, b) => a.since.localeCompare(b.since))[0];
+  const waited = oldest ? Math.max(1, Math.round((todo.now - Date.parse(oldest.since)) / 60_000)) : 0;
+  const lateText = late ? t(`${K}.alsoLate`, { count: late }) : '';
+  const text = need
+    ? [
+        oldest
+          ? t(`${K}.oldest`, {
+              name: requestDisplayName(oldest.row.item, t),
+              time: formatDurationMinutes(waited, t),
+            })
+          : '',
+        lateText,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : late
+      ? t(`${K}.nextLate`, { count: late })
+      : orders
+        ? t(`${K}.nextOrders`, { count: orders })
+        : t(`${K}.clear`);
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={
-          loading
-            ? t('nav.dashboard')
-            : need
-              ? t(`${K}.title`, { count: need })
-              : orders
-                ? t(`${K}.titleOrders`, { count: orders })
-                : t(`${K}.titleClear`)
+      <DashboardHero
+        scene="heroOperator"
+        eyebrow={loading ? undefined : hello}
+        title={loading ? hello : need ? t(`${K}.title`, { count: need }) : t(`${K}.titleClear`)}
+        subtitle={loading ? undefined : text}
+        sideBySide
+        cta={
+          canCreateOrder('operator', allowedActions)
+            ? { to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Plus }
+            : undefined
         }
-        description={
-          loading
-            ? undefined
-            : need
-              ? orders
-                ? `${who} ${t(`${K}.alsoOrders`, { count: orders })}`
-                : who
-              : orders
-                ? t(`${K}.clearOrders`)
-                : t(`${K}.clear`)
-        }
-        action={
-          <>
-            {canCreateOrder('operator', allowedActions) ? (
-              <Button asChild variant="outline">
-                <Link to="/orders/new">
-                  <Plus aria-hidden />
-                  {t('dashboard.actions.newOrder')}
-                </Link>
-              </Button>
-            ) : null}
-            <Button variant="outline" onClick={() => setCallOpen(true)}>
-              <PhoneCall aria-hidden />
-              {t('orderRequests.inbox.callStart.button')}
-            </Button>
-          </>
-        }
+        secondaryCta={{ onClick: () => setCallOpen(true), label: t('orderRequests.inbox.callStart.button'), icon: PhoneCall }}
       />
-      {/* Kutayotgan mijoz yo'q, lekin buyurtma bor: «hech kim yo'q» degan karta ortiqcha. */}
-      {need || todo.today.length || loading || !orders ? <OperatorTodo data={todo} /> : null}
+      {/* Kutayotgan mijoz kartalardan ham oldin: birinchi ish shu. */}
+      {need || todo.today.length ? <OperatorTodo data={todo} /> : null}
       {!need && !loading ? <AiTalks /> : null}
-      {own.data ? <OwnOrdersCard data={own.data} /> : null}
-      <TodayStrip />
+      <StageCards />
+      <OwnOrdersCard data={own.data} />
       <OtherWork />
+      <TodayStrip />
       <MyPayLine />
       {callOpen ? (
         <CallStartDialog
@@ -99,6 +121,87 @@ export function OperatorHome() {
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * «Murojaatlarim» — «Bosqichlar» sahifasining o'z sonlari, bosilsa o'sha bosqich
+ * ochiladi. «Yangi» hali hech kimniki emas: u hamma operatorga bir xil ko'rinadi.
+ */
+function StageCards() {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const { data } = useMyStages();
+  const S = `${K}.stageCards`;
+  const to = (stage: string) => `/order-requests/stages?stage=${stage}`;
+  const label = (stage: string) => t(`orderRequests.inbox.board.col.${stage}`);
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold">{t(`${S}.title`)}</h2>
+        <MoreLink to="/order-requests/stages">{t('nav.leadStages')}</MoreLink>
+      </div>
+      <div className={HOME_CARDS}>
+        <HomeCard
+          label={label('new')}
+          dot={STAGE_DOT.new}
+          value={data?.new}
+          note={t(data?.new ? `${S}.new` : `${S}.noNew`)}
+          icon={BellPlus}
+          tone={data?.new ? 'amber' : 'none'}
+          noteTone={data?.new ? 'amber' : 'none'}
+          to={to('new')}
+        />
+        <HomeCard
+          label={label('working')}
+          dot={STAGE_DOT.working}
+          value={data?.working}
+          note={
+            data?.workingNeed
+              ? t(`${S}.need`, { count: data.workingNeed })
+              : t(data?.working ? `${S}.answered` : `${S}.none`)
+          }
+          icon={MessagesSquare}
+          tone={data?.working ? 'blue' : 'none'}
+          noteTone={data?.workingNeed ? 'red' : 'none'}
+          to={to('working')}
+        />
+        <HomeCard
+          label={label('later')}
+          dot={STAGE_DOT.later}
+          value={data?.later}
+          note={
+            data?.nextCallAt
+              ? t(`${S}.nextCall`, { at: lowerFirst(formatDateTime(data.nextCallAt)) })
+              : t(`${S}.none`)
+          }
+          icon={CalendarClock}
+          tone={data?.later ? 'blue' : 'none'}
+          to={to('later')}
+        />
+        <HomeCard
+          label={label('converted')}
+          dot={STAGE_DOT.converted}
+          value={data?.converted}
+          note={t(`${S}.week`)}
+          icon={ShoppingBag}
+          tone={data?.converted ? 'green' : 'none'}
+          to={to('converted')}
+        />
+      </div>
+    </section>
+  );
+}
+
+function MoreLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline max-sm:-my-3 max-sm:py-3"
+    >
+      {children}
+      <ChevronRight className="size-4" aria-hidden />
+    </Link>
   );
 }
 
@@ -142,10 +245,7 @@ function TodayStrip() {
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold">{t(`${K}.today.title`)}</h2>
-        <Link to="/my-work" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          {t('nav.myWork')}
-          <ChevronRight className="size-4" aria-hidden />
-        </Link>
+        <MoreLink to="/my-work">{t('nav.myWork')}</MoreLink>
       </div>
       <dl className="grid grid-cols-3 divide-x divide-divider overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)]">
         {facts.map((f) => (

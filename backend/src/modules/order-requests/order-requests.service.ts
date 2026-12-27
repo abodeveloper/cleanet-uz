@@ -161,6 +161,15 @@ import {
   type InboxTodo,
 } from './request-inbox';
 import {
+  BOARD_COLUMNS,
+  boardCardsSql,
+  boardCountsSql,
+  boardDays,
+  type BoardCardRow,
+  type BoardColumnKey,
+  type BoardCountRow,
+} from './lead-board';
+import {
   LEAD_SIGNALS_SQL,
   leadHolders,
   OPEN_LEADS_SQL,
@@ -314,88 +323,79 @@ export class OrderRequestsService {
   }
 
   /**
-   * «Bosqichlar» ko'rinishi (rahbar va menejer, 2026-11-21). Ochiq murojaatlar
-   * holati bo'yicha (`leadStage` — ro'yxatdagi bilan BIR qoida), yopilganlar
-   * oxirgi `days` kunda natijasi bo'yicha: buyurtma ochildi / boshqa natija.
-   * Ustunda ko'pi bilan 30 ta karta; soni — to'liq.
+   * «Bosqichlar» ko'rinishi. Ochiq murojaatlar holati bo'yicha (`leadStage` —
+   * ro'yxatdagi bilan BIR qoida), yopilganlar oxirgi `days` kunda natijasi
+   * bo'yicha: buyurtma ochildi / boshqa natija. `me` — operatorning «Meniki» si
+   * (`lead-board.ts`); operatorga 2026-12-27 da ochildi, «Hammasi» ni u ro'yxatda
+   * baribir ko'rardi.
    */
-  async board(days = 7) {
+  async board(days = 7, me: string | null = null) {
     const companyId = this.tenantService.requireCompanyId();
-    const span = Math.min(Math.max(Math.trunc(days) || 7, 1), 90);
-    const base = () =>
-      this.repo
-        .createQueryBuilder('r')
-        .leftJoinAndSelect('r.customer', 'customer')
-        .leftJoinAndSelect('r.order', 'order')
-        .leftJoinAndSelect('r.handledBy', 'handledBy')
-        .leftJoinAndSelect('r.callingBy', 'callingBy')
-        .where('r.companyId = :companyId', { companyId });
-    const open = await base()
-      .andWhere("r.status = 'pending'")
-      .orderBy('r.createdAt', 'DESC')
-      .take(300)
-      .getMany();
-    // «Boshqa masala» — savdo murojaati emas: «Buyurtmasiz yopildi» ustuniga
-    // va konversiyaga tushmaydi («Yopilgan» ro'yxatida bor).
-    const closed = await base()
-      .andWhere('r.status IN (:...statuses)', {
-        statuses: CLOSED.filter((s) => s !== 'not_order'),
-      })
-      .andWhere(`r.updatedAt >= now() - (:span || ' days')::interval`, {
-        span: String(span),
-      })
-      .orderBy('r.updatedAt', 'DESC')
-      .take(300)
-      .getMany();
-    const all = [...open, ...closed];
-    const history = await this.customerHistory(companyId, all);
-    const area = await loadServiceArea(this.repo.manager, companyId);
-    const lead = await this.leadContext(all);
-    // Kim kutib qolgani kartaning o'zida ko'rinsin.
-    const since = new Map(
-      (
-        (await this.repo.query(OPEN_LEADS_SQL, [companyId])) as OpenLeadRow[]
-      ).map((r) => [
-        r.id,
-        r.grp === 'waiting' && r.waiting_since
-          ? new Date(r.waiting_since).toISOString()
-          : null,
-      ]),
+    const span = boardDays(days);
+    const cards: BoardCardRow[] = await this.repo.query(
+      boardCardsSql(Boolean(me)),
+      [companyId, span, me],
     );
+    const found = cards.length
+      ? await this.repo.find({
+          where: { companyId, id: In(cards.map((c) => c.id)) },
+          relations: {
+            customer: true,
+            order: true,
+            handledBy: true,
+            callingBy: true,
+          },
+        })
+      : [];
+    const history = await this.customerHistory(companyId, found);
+    const area = await loadServiceArea(this.repo.manager, companyId);
+    const lead = await this.leadContext(found);
     const clock = await this.replyClock(companyId);
-    const views = all.map((r) => ({
-      ...this.toView(r, history, area, lead),
-      waitingSince: since.get(r.id) ?? null,
-      ...replyTimes(since.get(r.id), clock),
-    }));
-    const COLS = [
-      'new',
-      'ai',
-      'working',
-      'later',
-      'converted',
-      'lost',
-    ] as const;
-    type Col = (typeof COLS)[number];
-    const groups = Object.fromEntries(
-      COLS.map((c) => [c, []]),
-    ) as unknown as Record<Col, typeof views>;
-    for (const v of views) {
-      const col: Col =
-        v.status === 'pending'
-          ? (v.stage as Exclude<LeadStage, 'closed'>)
-          : v.status === 'converted'
-            ? 'converted'
-            : 'lost';
-      groups[col].push(v);
-    }
+    const views = new Map(
+      found.map((r) => [r.id, this.toView(r, history, area, lead)]),
+    );
     return {
       days: span,
-      columns: COLS.map((key) => ({
-        key,
-        count: groups[key].length,
-        items: groups[key].slice(0, 30),
-      })),
+      columns: BOARD_COLUMNS.map((key) => {
+        const rows = cards.filter((c) => c.col === key);
+        return {
+          key,
+          count: Number(rows[0]?.total ?? 0),
+          items: rows.flatMap((c) => {
+            const view = views.get(c.id);
+            if (!view) return [];
+            // Kim kutib qolgani kartaning o'zida ko'rinsin.
+            const since = c.waiting_since
+              ? new Date(c.waiting_since).toISOString()
+              : null;
+            return [
+              { ...view, waitingSince: since, ...replyTimes(since, clock) },
+            ];
+          }),
+        };
+      }),
+    };
+  }
+
+  /** Operator bosh sahifasidagi bosqich kartalari: o'zining sonlari. */
+  async myStages(userId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows: BoardCountRow[] = await this.repo.query(boardCountsSql(true), [
+      companyId,
+      boardDays(7),
+      userId,
+    ]);
+    const of = (key: BoardColumnKey) => rows.find((r) => r.col === key);
+    const total = (key: BoardColumnKey) => Number(of(key)?.total ?? 0);
+    const next = of('later')?.next_call;
+    return {
+      new: total('new'),
+      working: total('working'),
+      /** «Ishlanmoqda» dan nechtasiga javob yoki qo'ng'iroq kerak. */
+      workingNeed: Number(of('working')?.need ?? 0),
+      later: total('later'),
+      nextCallAt: next ? new Date(next).toISOString() : null,
+      converted: total('converted'),
     };
   }
 

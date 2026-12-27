@@ -41,17 +41,25 @@ export function OperatorTodo({ data }: { data: ReturnType<typeof useMyTodo> }) {
     { key: 'unowned', scope: 'unowned', rows: unowned, total: todo.unowned },
     { key: 'today', scope: 'mine', rows: today, total: today.length },
   ].filter((g) => g.rows.length);
+  const need = todo.mine + todo.unowned;
   return (
-    <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)]">
+    <section className="space-y-3">
+      {need ? (
+        <div className="flex flex-wrap items-baseline gap-x-2.5">
+          <h2 className="text-base font-semibold">{t(`${K}.title`)}</h2>
+          <span className="text-[13px] text-muted-foreground">{t(`${K}.count`, { count: need })}</span>
+        </div>
+      ) : null}
+      <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)]">
       {isLoading ? (
         <LoadingState kind="data" />
       ) : groups.length ? (
         groups.map((g) => (
           <section key={g.key} className="border-divider [&+&]:border-t">
-            <h2 className="flex flex-wrap items-baseline gap-x-2 border-b border-divider bg-muted/40 px-4 py-2.5 text-sm font-semibold sm:px-5">
+            <h3 className="flex flex-wrap items-baseline gap-x-2 border-b border-divider bg-muted/40 px-4 py-2.5 text-sm font-semibold sm:px-5">
               {t(`${K}.${g.key}.title`)}
               <span className="font-normal text-muted-foreground">{t(`${K}.${g.key}.hint`, { count: g.total })}</span>
-            </h2>
+            </h3>
             <ul className="divide-y divide-divider">
               {g.rows.slice(0, SHOWN).map((row) => (
                 <TodoRow
@@ -80,8 +88,9 @@ export function OperatorTodo({ data }: { data: ReturnType<typeof useMyTodo> }) {
           {t(`${K}.none`)}
         </p>
       )}
+      </div>
       {calling ? <CallDialog request={calling} onClose={() => setCalling(null)} /> : null}
-    </div>
+    </section>
   );
 }
 

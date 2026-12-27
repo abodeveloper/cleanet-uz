@@ -109,6 +109,8 @@ export function OrdersPage() {
       urgent: "",
       deadline: "",
       fulfillmentMode: "",
+      // «Buyurtmalarim» — operator bosh sahifasidagi kartalardan (2026-12-27).
+      mine: "",
       period: "",
       dateFrom: "",
       dateTo: "",
@@ -259,6 +261,16 @@ export function OrdersPage() {
       });
     }
 
+    if (user?.role === "operator" || filters.mine) {
+      list.push({
+        key: "mine",
+        label: t("orders.openedBy"),
+        value: filters.mine,
+        options: [{ value: "true", label: t("orders.onlyMine") }],
+        onChange: (value: string) => setFilter("mine", value),
+      });
+    }
+
     // «Holat» filtri YO'Q (egasi, 2026-12-20): bosqich tablari va «Diqqat»
     // yetadi, holat qatorning o'zida. Eski havola (`?status=`) bilan kelinsa
     // ko'rinadi — ro'yxat bildirmasdan qisqarib turmasin.
@@ -312,6 +324,8 @@ export function OrdersPage() {
     return list;
   }, [
     t,
+    user?.role,
+    filters.mine,
     filters.status,
     filters.fulfillmentMode,
     statusFilterOptions,
@@ -347,6 +361,7 @@ export function OrdersPage() {
       urgent: "",
       deadline: "",
       fulfillmentMode: "",
+      mine: "",
       period: "",
       dateFrom: "",
       dateTo: "",

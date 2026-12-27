@@ -167,7 +167,7 @@ only for `name_unknown`). Guard: `operator-call-requests.int.spec.ts`.
 
 (2026-11-21, agreed with the owner.) Customers often see the business on Instagram/Telegram
 and then PHONE. Before, an incoming call hit two screens (a person with an open lead →
-«Murojaatlar», otherwise the «Mijoz bilan aloqa» form), and a number-less Instagram writer who
+«Murojaatlar», otherwise the order form, then titled «Mijoz bilan aloqa»), and a number-less Instagram writer who
 called became a new person while the Instagram lead stayed «javob kutmoqda». Now the
 «Qo'ng'iroq keldi» button in the «Murojaatlar» header (`CallStartDialog`,
 `GET /order-requests/phone-lookup`, `POST /order-requests/call-start`):
@@ -187,6 +187,8 @@ called became a new person while the Instagram lead stayed «javob kutmoqda». N
   card (`incomingCallActionHref`) → `/order-requests?call=<number>&auto=1`: when nothing needs
   choosing the dialog continues by itself. «Mijoz bilan aloqa» was removed from the menu
   (`/orders/new` stays — «Yangi buyurtma» in «Buyurtmalar», a walk-in customer).
-- History: the «Yangi buyurtma» menu item had become «Mijoz bilan aloqa» (`nav.customerContact`, the page title too; the «Yangi buyurtma» button in the orders list stayed) before it was removed from the menu.
+- **`/orders/new` only creates an order** (owner, 2026-12-27): its title is «Yangi buyurtma», the same as the button. The old title
+  «Mijoz bilan aloqa» and the «Natija» choice (order / later / declined) are gone; a customer who did not order → «Qo'ng'iroq
+  natijasini yozish» → `/order-requests?call=<number>&auto=1`, the outcome is written in his lead.
 - The outcome dialog preselects nothing; its title follows the channel («Qo'ng'iroq natijasi» /
   «Murojaat natijasi»). Rejected variant: [ADR 0008 D](../../decisions/0008-leads-notifications.md#d-the-inbox-is-the-one-workspace).

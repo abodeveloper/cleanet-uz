@@ -4,6 +4,7 @@ import type {
   WinbackList,
   PhoneLookup,
   InboxBoard,
+  MyStages,
   OrderRequestReminder,
   OrderRequestDuplicate,
   AiDraft,
@@ -149,11 +150,13 @@ export const orderRequestsApi = {
   }) =>
     api.get<InboxList>('/order-requests/inbox', { params }).then((r) => r.data),
 
-  /** «Bosqichlar» — rahbar va menejer. */
-  board: (days = 7) =>
+  /** «Bosqichlar»; `mine` — o'ziniki va hech kim olmagan yangilari. */
+  board: (days = 7, mine = false) =>
     api
-      .get<InboxBoard>('/order-requests/board', { params: { days } })
+      .get<InboxBoard>('/order-requests/board', { params: { days, scope: mine ? 'mine' : 'all' } })
       .then((r) => r.data),
+
+  myStages: () => api.get<MyStages>('/order-requests/my-stages').then((r) => r.data),
 
   inboxTeam: () =>
     api.get<InboxTeam>('/order-requests/inbox/team').then((r) => r.data),

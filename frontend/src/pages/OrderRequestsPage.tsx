@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MessagesSquare, MessageSquareText, PhoneCall, Search, SearchX, X } from 'lucide-react';
+import { MessageSquareText, PhoneCall, Search, SearchX, X } from 'lucide-react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { EmptyState, PageHeader } from '@/components/common';
 import {
@@ -43,8 +43,8 @@ const NEED_BADGE =
   'min-w-[1.25rem] px-1 bg-destructive text-white group-data-[state=active]:bg-destructive group-data-[state=active]:text-white dark:group-data-[state=active]:bg-destructive dark:group-data-[state=active]:text-white';
 
 /**
- * «Murojaatlar» — mijoz bilan ishlashning BITTA joyi (2026-11-19); rahbar va
- * menejer menyusida «Suhbatlar»: nazorat (`LeadOverviewPage`, `LeadStagesPage`)
+ * «Murojaatlar» — mijoz bilan ishlashning BITTA joyi (2026-11-19); menyuda
+ * «Suhbatlar»: nazorat (`LeadOverviewPage`, `LeadStagesPage`)
  * 2026-12-26 da alohida sahifalarga chiqdi. Ko'rinishi egasi tasdiqlagan maket
  * bo'yicha (2026-12-25): ro'yxat ustida BITTA tab qatori — kimniki, sonlari — JAVOB KERAK
  * bo'lganlar (menyudagi son bilan bitta qoida); holatlar tab emas, ro'yxat ichida sarlavha, birinchi navbatdagi ish
@@ -61,7 +61,7 @@ export function OrderRequestsPage() {
   // «Jamoa» va «Bosqichlar» shu sahifaning ko'rinishi edi — eski havolalar.
   const mode = params.get('mode');
   if (supervisor && mode === 'team') return <Navigate to="/order-requests/overview" replace />;
-  if (supervisor && mode === 'stages') return <Navigate to="/order-requests/stages" replace />;
+  if (mode === 'stages') return <Navigate to="/order-requests/stages" replace />;
   return <LeadChats supervisor={supervisor} />;
 }
 
@@ -216,9 +216,9 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
       {/* Balandlik hisobli sahifa: oradagi masofa `gap` dan, sarlavhaning o'z pastki joyi ortiqcha. */}
       <div className="[&>div]:mb-0">
         <PageHeader
-          title={t(supervisor ? 'nav.leadChats' : 'orderRequests.title')}
+          title={t('nav.leadChats')}
           description={t(`${K}.about`)}
-          icon={supervisor ? MessageSquareText : MessagesSquare}
+          icon={MessageSquareText}
           inline={
             <>
               {phone ? (
@@ -422,7 +422,8 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
 
       {callOpen || (callParam && canWork) ? (
         <CallStartDialog
-          initialPhone={callParam ?? ''}
+          // `new` — raqamsiz havola (qo'ng'iroqlar jurnalidagi tugma): oyna bo'sh ochiladi.
+          initialPhone={callParam === 'new' ? '' : (callParam ?? '')}
           auto={!!callParam && params.get('auto') === '1'}
           onClose={() => {
             setCallOpen(false);

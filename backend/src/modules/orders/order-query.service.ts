@@ -1,4 +1,7 @@
-import { ownOrdersAttention } from '../../common/utils/own-orders-attention';
+import {
+  ownOrderCounts,
+  ownOrdersAttention,
+} from '../../common/utils/own-orders-attention';
 import { dryReadyAtOf } from '../../common/utils/drying-ready.util';
 import {
   DRYING_FOR_SQL,
@@ -1538,7 +1541,7 @@ export class OrderQueryService {
    * Qidiruv va sana oralig'i hamma songa taalluqli — ular ro'yxatning
    * umumiy doirasi.
    */
-  async countViews(query: OrdersListQueryDto) {
+  async countViews(query: OrdersListQueryDto, operatorId?: string) {
     const companyId = this.tenantService.requireCompanyId();
     const closedStatuses = [
       OrderLifecycleStatus.COMPLETED,
@@ -1552,6 +1555,9 @@ export class OrderQueryService {
         .leftJoin('order.customer', 'customer')
         .where('order.companyId = :companyId', { companyId });
 
+      if (operatorId) {
+        qb.andWhere('order.operatorId = :operatorId', { operatorId });
+      }
       if (query.customerId) {
         qb.andWhere('order.customerId = :customerId', {
           customerId: query.customerId,
@@ -1688,7 +1694,8 @@ export class OrderQueryService {
     };
   }
 
-  async findAll(query: OrdersListQueryDto) {
+  /** `operatorId` — «Buyurtmalarim»: kim so'rayotganini controller aytadi. */
+  async findAll(query: OrdersListQueryDto, operatorId?: string) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
 
@@ -1701,6 +1708,9 @@ export class OrderQueryService {
       .leftJoinAndSelect('order.operator', 'operator')
       .where('order.companyId = :companyId', { companyId });
 
+    if (operatorId) {
+      qb.andWhere('order.operatorId = :operatorId', { operatorId });
+    }
     if (query.customerId) {
       qb.andWhere('order.customerId = :customerId', {
         customerId: query.customerId,
@@ -4720,12 +4730,17 @@ export class OrderQueryService {
   }
 
   /** Bosh sahifadagi «Siz ochgan buyurtmalar» (`ownOrdersAttention`). */
-  myOrdersAttention(user: AuthUser) {
-    return ownOrdersAttention(this.dataSource.manager, {
+  async myOrdersAttention(user: AuthUser) {
+    const input = {
       companyId: this.tenantService.requireCompanyId(),
       operatorId: user.userId,
       now: new Date(),
-    });
+    };
+    const [list, counts] = await Promise.all([
+      ownOrdersAttention(this.dataSource.manager, input),
+      ownOrderCounts(this.dataSource.manager, input),
+    ]);
+    return { ...list, counts };
   }
 
   /**

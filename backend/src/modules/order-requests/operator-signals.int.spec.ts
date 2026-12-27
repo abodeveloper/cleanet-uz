@@ -2,6 +2,7 @@ import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import {
+  ownOrderCounts,
   ownOrdersAttention,
   ownOrdersAttentionCounts,
 } from '../../common/utils/own-orders-attention';
@@ -468,6 +469,14 @@ describe('«Siz ochgan buyurtmalar»', () => {
       new Date(),
     );
     expect([counts.get(ali.id), counts.get(vali.id)]).toEqual([5, 1]);
+    // Bosh sahifadagi kartalar: ochiqlari 1, 2, 3, 4 va 6.
+    expect(
+      await ownOrderCounts(ds.manager, {
+        companyId: COMPANY,
+        operatorId: ali.id,
+        now: new Date(),
+      }),
+    ).toEqual({ open: 5, late: 3, unscheduled: 1, complaint: 1 });
     // Bittasi ko'rsatilsa ham jami son to'liq.
     const one = await ownOrdersAttention(ds.manager, {
       companyId: COMPANY,

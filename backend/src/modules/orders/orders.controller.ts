@@ -157,8 +157,11 @@ export class OrdersController {
     UserRole.PACKAGER,
     UserRole.ON_SITE_WASHER,
   )
-  findAll(@Query() query: OrdersListQueryDto) {
-    return this.query.findAll(query);
+  findAll(
+    @Query() query: OrdersListQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.query.findAll(query, query.mine ? user.userId : undefined);
   }
 
   @Get('counts')
@@ -175,8 +178,11 @@ export class OrdersController {
     UserRole.PACKAGER,
     UserRole.ON_SITE_WASHER,
   )
-  countViews(@Query() query: OrdersListQueryDto) {
-    return this.query.countViews(query);
+  countViews(
+    @Query() query: OrdersListQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.query.countViews(query, query.mine ? user.userId : undefined);
   }
 
   @Get('tasks/summary')
