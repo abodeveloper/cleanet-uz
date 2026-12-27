@@ -258,10 +258,11 @@ function MessageRow({ m, first, stale, onOpen }: { m: CustomerAppMessage; first:
  * ekranga tushib qolardi. Tegishli ekran bo'lsa — oynada BITTA tugma.
  */
 function MessageSheet({ m, stale, onClose, onGo }: { m: CustomerAppMessage; stale: boolean; onClose: () => void; onGo: (target: string) => void }) {
-  const { t, locale, webApp } = useApp();
+  const { t, locale, webApp, family } = useApp();
   const k = KIND[m.kind] ?? { icon: Bell, tone: 'slate' as const };
   const facts = factsOf(m);
-  const target = messageTarget(m);
+  // Yaqinining kartasida bonus ko'rinmaydi (`BonusSection`) — tugma bo'sh ekranga olib borardi.
+  const target = family && m.kind === 'gift' ? null : messageTarget(m);
   return (
     <BottomSheet onClose={onClose}>
       <div className="flex items-start gap-3 px-1">
