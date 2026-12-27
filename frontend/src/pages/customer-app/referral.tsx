@@ -4,7 +4,7 @@ import { Gift, Ticket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { customerAppApi, type CustomerAppReferral } from '@/modules/customer-app';
 import { promotionRewardText } from '@/modules/promotions';
-import { dayLabel, haptic, money, useApp, type T } from './shared';
+import { farDayLabel, haptic, money, useApp, type T } from './shared';
 import { BottomSheet, SheetHeader } from './ui';
 
 type Program = Extract<CustomerAppReferral, { link: string }>;
@@ -74,7 +74,7 @@ function RewardCard({ reward }: { reward: NonNullable<Program['reward']> }) {
           {t('customerApp.referral.rewardTitle', { amount: money(t, Number(reward.amount) || 0) })}
         </span>
         <span className="block text-[12.5px] text-(--muted)">
-          {t('customerApp.referral.rewardText', { until: dayLabel(reward.until, locale) })}
+          {t('customerApp.referral.rewardText', { until: farDayLabel(reward.until, locale) })}
         </span>
       </span>
     </div>

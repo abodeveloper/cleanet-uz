@@ -175,14 +175,19 @@ export class BonusService {
   }
 
   /**
-   * Kabinetga kirgani uchun sovg'a — bir marta. Eski mijoz ham oladi:
-   * dastur yoqilgandan keyin Kabinetni birinchi ochganida (rahbar
-   * 2026-12-03 — sovg'a mijozni ilovaga olib kelish uchun).
+   * Kabinetda ro'yxatdan o'tgani uchun sovg'a — bir marta. Eski mijoz ham
+   * oladi: dastur yoqilgandan keyin Kabinetni birinchi ochganida (rahbar
+   * 2026-12-03 — sovg'a mijozni ilovaga olib kelish uchun). Yangi tushgan
+   * lot `id` si yoki `null` (oldin olgan). Xabar bilan berish —
+   * `CustomerGiftsService.giveKabinetGift`.
    */
-  async grantKabinetGift(companyId: string, customerId: string): Promise<void> {
+  async grantKabinetGift(
+    companyId: string,
+    customerId: string,
+  ): Promise<string | null> {
     const program = await this.program(companyId);
-    if (!program.enabled || program.kabinetGift <= 0) return;
-    await this.grant(this.lotRepo.manager, {
+    if (!program.enabled || program.kabinetGift <= 0) return null;
+    return this.grant(this.lotRepo.manager, {
       companyId,
       customerId,
       kind: 'kabinet',

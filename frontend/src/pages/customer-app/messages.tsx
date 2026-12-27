@@ -203,6 +203,7 @@ const isPhone = (v: string) => /^\+?[\d\s()-]{9,}$/.test(v.trim());
 function messageTarget(m: Pick<CustomerAppMessage, 'kind' | 'orderNumber'>): string | null {
   if (m.orderNumber) return `o/${m.orderNumber}`;
   if (m.kind === 'debt' || m.kind === 'paid' || m.kind === 'refund') return 'payments';
+  if (m.kind === 'gift') return 'bonus';
   return null;
 }
 
@@ -257,10 +258,11 @@ function MessageRow({ m, first, stale, onOpen }: { m: CustomerAppMessage; first:
  * ekranga tushib qolardi. Tegishli ekran bo'lsa — oynada BITTA tugma.
  */
 function MessageSheet({ m, stale, onClose, onGo }: { m: CustomerAppMessage; stale: boolean; onClose: () => void; onGo: (target: string) => void }) {
-  const { t, locale, webApp } = useApp();
+  const { t, locale, webApp, family } = useApp();
   const k = KIND[m.kind] ?? { icon: Bell, tone: 'slate' as const };
   const facts = factsOf(m);
-  const target = messageTarget(m);
+  // Yaqinining kartasida bonus ko'rinmaydi (`BonusSection`) — tugma bo'sh ekranga olib borardi.
+  const target = family && m.kind === 'gift' ? null : messageTarget(m);
   return (
     <BottomSheet onClose={onClose}>
       <div className="flex items-start gap-3 px-1">
@@ -302,7 +304,11 @@ function MessageSheet({ m, stale, onClose, onGo }: { m: CustomerAppMessage; stal
             onGo(target);
           }}
         >
-          {target === 'payments' ? t('customerApp.messages.openPayments') : t('customerApp.messages.openOrder', { number: m.orderNumber ?? '' })}
+          {target === 'payments'
+            ? t('customerApp.messages.openPayments')
+            : target === 'bonus'
+              ? t('customerApp.messages.openBonus')
+              : t('customerApp.messages.openOrder', { number: m.orderNumber ?? '' })}
           <ChevronRight className="size-[18px]" />
         </PrimaryButton>
       ) : null}

@@ -359,7 +359,7 @@ export type CustomerBotAiFacts = {
   /** Telefondan tashqari ham bor: manzil, xarita, ish vaqti, tarmoqlar. */
   contactMore?: boolean;
   /** «Olingandan keyin N ish kuni ichida tayyor bo'ladi». `null` — aytilmaydi. */
-  /** Kabinetga birinchi kirgan mijozga bonus (`BonusService.grantKabinetGift`). */
+  /** Kabinetda ro'yxatdan o'tgan mijozga bonus (`BonusService.grantKabinetGift`). */
   welcomeGift?: { amount: number; maxPercent: number } | null;
   /** Olib ketish va yetkazib berish bepul (`tripIsFree`); yo'q — aytilmaydi. */
   freeTrip?: boolean;
@@ -609,7 +609,7 @@ export function factsText(f: CustomerBotAiFacts): string {
     lines.push(
       ...(f.welcomeGift && f.cabinet
         ? [
-            `YANGI MIJOZGA SOVG'A: Kabinetga birinchi marta kirganda ${fmt(f.welcomeGift.amount)} so'm bonus beriladi; u buyurtmada o'zi hisobga olinadi va summaning ko'pi bilan ${f.welcomeGift.maxPercent}% qismini to'laydi (chegirma foizi EMAS). Qiziqtirish uchun suhbatda BIR MARTA, o'rni kelganda ayting.`,
+            `YANGI MIJOZGA SOVG'A: Kabinetda ro'yxatdan o'tgani uchun ${fmt(f.welcomeGift.amount)} so'm bonus beriladi; u buyurtmada o'zi hisobga olinadi va summaning ko'pi bilan ${f.welcomeGift.maxPercent}% qismini to'laydi (chegirma foizi EMAS). Qiziqtirish uchun suhbatda BIR MARTA, o'rni kelganda ayting.`,
           ]
         : []),
       `MIJOZ: raqami ulanmagan${f.profileName ? `, Telegram'dagi ismi: ${f.profileName}` : ''}. Buyurtma va hisob haqida so'rasa — «raqamingizni ulashing» deng (intent orders). Buyurtmaga ROZI bo'lsa («olib keting», «mayli») — savol bermang: intent order, order* maydonlarini to'ldiring va bitta quvnoq gap yozing («Zo'r, gilamingizni olib ketishni tashkil qilamiz!»); raqam va manzilni TIZIM so'raydi, siz so'ramang, tugmani tilga olmang, «yozib qo'ydim», «tayyorladim» demang.`,

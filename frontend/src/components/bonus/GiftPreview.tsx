@@ -52,7 +52,7 @@ export function GiftPreview({
       ...used.map((u): [string, string] => [t(`${K}.usedIn`, { number: u.orderNumber }), formatMoney(u.amount)]),
       ...(left ? ([[t(`${K}.balance`), formatMoney(balance)], [t(`${K}.valid`), date]] as Array<[string, string]>) : []),
     ];
-    note = t(`${K}.${!used.length ? 'bonusAuto' : left ? 'bonusRest' : 'bonusAll'}`);
+    note = t(`${K}.${!used.length ? 'bonusAuto' : left ? 'bonusRest' : 'bonusAll'}`, { percent: data.maxGiftPercent });
   }
 
   if (!d.notify) {

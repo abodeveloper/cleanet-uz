@@ -46,7 +46,7 @@ import { PromotionsModule } from '../promotions/promotions.module';
     DriverTrackingModule,
     // Promokod tekshiruvi va kanal bonusi — xodim va bot bilan BITTA qoida.
     PromotionsModule,
-    // Bonus balansi va «Kabinetga kirgani uchun» sovg'asi.
+    // Bonus balansi va ro'yxatdan o'tgani uchun sovg'a.
     BonusModule,
     TypeOrmModule.forFeature([Company, Customer, Order, Service, TelegramChatPref, CustomerAppMessage, CustomerAddress, CustomerAppCode, CustomerAppSession, Announcement, Article]),
   ],

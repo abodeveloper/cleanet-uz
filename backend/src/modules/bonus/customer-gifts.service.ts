@@ -208,6 +208,71 @@ export class CustomerGiftsService {
     return this.view(customerId);
   }
 
+  /**
+   * Kabinetda ro'yxatdan o'tgani uchun bonus va u haqida xabar (bot +
+   * «Xabarlar»). Ilgari bonus jim tushardi: mijoz balansda 20 000 so'mni
+   * ko'rib, nima uchunligini bilmasdi (egasi 2026-12-27). Soat cheklovi yo'q —
+   * mijoz shu payt Kabinetda turibdi. Xabar KUTILMAYDI: Telegram sekin
+   * bo'lsa «Bonus» ekrani ochilmay turardi.
+   */
+  async giveKabinetGift(companyId: string, customerId: string): Promise<void> {
+    const lotId = await this.bonus.grantKabinetGift(companyId, customerId);
+    if (!lotId) return;
+    void this.notifyKabinetGift(companyId, customerId, lotId).catch((err) =>
+      this.logger.warn(`Ro'yxatdan o'tish sovg'asi xabari: ${String(err)}`),
+    );
+  }
+
+  private async notifyKabinetGift(
+    companyId: string,
+    customerId: string,
+    lotId: string,
+  ): Promise<void> {
+    const m = this.dataSource.manager;
+    const [[row], program, view, usedIn] = await Promise.all([
+      m.query<
+        {
+          company_name: string;
+          telegram_chat_id: string | null;
+          amount: string;
+          expires_at: Date;
+        }[]
+      >(
+        `SELECT co.name AS company_name, c.telegram_chat_id, l.amount, l.expires_at
+           FROM bonus_lots l
+           JOIN customers c ON c.id = l.customer_id
+           JOIN companies co ON co.id = l.company_id
+          WHERE l.id = $1 AND l.company_id = $2`,
+        [lotId, companyId],
+      ),
+      this.bonus.program(companyId),
+      this.bonus.viewFor(companyId, customerId),
+      lotUses(m, lotId),
+    ]);
+    if (!row) return;
+    await this.notifications.deliver(
+      companyId,
+      [],
+      [
+        bonusArrivedNotice({
+          companyName: row.company_name,
+          customer: { id: customerId, telegramChatId: row.telegram_chat_id },
+          lotId,
+          kind: 'kabinet',
+          amount: Number(row.amount),
+          balance: view.available,
+          usedIn,
+          maxPayPercent: program.maxPayPercent,
+          expiresAt: new Date(row.expires_at),
+        }),
+      ],
+    );
+    await m.query(`UPDATE bonus_lots SET notified = $2 WHERE id = $1`, [
+      lotId,
+      JSON.stringify({ telegram: Boolean(row.telegram_chat_id), app: true }),
+    ]);
+  }
+
   /** Mijozga va (boshqa xodim bergan bo'lsa) rahbarga xabar. */
   private async afterGive(
     companyId: string,
@@ -247,6 +312,7 @@ export class CustomerGiftsService {
             amount: Number(g.rewardValue),
             balance,
             usedIn: await lotUses(this.dataSource.manager, r.lotId),
+            maxPayPercent: (await this.bonus.program(companyId)).maxPayPercent,
             expiresAt: g.expiresAt!,
           }),
         );

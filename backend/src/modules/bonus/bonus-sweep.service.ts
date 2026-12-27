@@ -170,7 +170,7 @@ export class BonusSweepService {
         );
         birthday += rows.length;
         await this.applyToOpenOrders(c.id, rows, now);
-        await this.notifyBirthday(c.id, rows).catch((err) =>
+        await this.notifyBirthday(c.id, rows, p.maxPayPercent).catch((err) =>
           this.logger.warn(`Tug'ilgan kun xabari: ${String(err)}`),
         );
       }
@@ -238,6 +238,7 @@ export class BonusSweepService {
       amount: string;
       expires_at: Date;
     }[],
+    maxPayPercent: number,
   ): Promise<void> {
     if (!lots.length) return;
     const now = new Date();
@@ -258,6 +259,7 @@ export class BonusSweepService {
           amount: Number(l.amount),
           balance: await this.balanceOf(p.id, now),
           usedIn: await lotUses(this.dataSource.manager, l.id),
+          maxPayPercent,
           expiresAt: new Date(l.expires_at),
         }),
       );

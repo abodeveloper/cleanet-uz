@@ -616,4 +616,75 @@ describe('mijozga sovg‘a (Postgres)', () => {
     await expect(gifts.scan(old.code)).rejects.toThrow('eskirgan');
     await expect(gifts.scan('k7m4qx')).rejects.toThrow('QR kodi emas');
   });
+
+  it('Kabinetda ro‘yxatdan o‘tgani uchun bonus: xabar BIR marta, dastur o‘chiq bo‘lsa yo‘q', async () => {
+    const program = {
+      enabled: true,
+      cashbackPercent: 3,
+      maxPayPercent: 30,
+      validMonths: 12,
+      kabinetGift: 20_000,
+      birthdayGift: 0,
+    };
+    // Xabar kutilmaydi (`giveKabinetGift`) — lot belgilanguncha qaraymiz.
+    const notified = async (customerId: string) => {
+      for (let i = 0; i < 100; i++) {
+        const lot = await ds
+          .getRepository(BonusLot)
+          .findOneBy({ customerId, kind: 'kabinet' });
+        if (lot?.notified) return lot;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      throw new Error('xabar ketmadi');
+    };
+    type Sent = {
+      to: string;
+      text: string;
+      meta: {
+        textRu: string;
+        feed: { kind: string; facts: { uz: [string, string][] } };
+      };
+    };
+    const sent = () =>
+      deliver.mock.calls.flatMap((c) => (c as unknown[])[2] as Sent[]);
+
+    await bonus.updateProgram({ ...program, enabled: false });
+    const off = await customer();
+    await gifts.giveKabinetGift(COMPANY, off.id);
+    expect(
+      await ds.getRepository(BonusLot).countBy({ customerId: off.id }),
+    ).toBe(0);
+
+    await bonus.updateProgram(program);
+    const c = await customer('880777');
+    await Promise.all([
+      gifts.giveKabinetGift(COMPANY, c.id),
+      gifts.giveKabinetGift(COMPANY, c.id),
+    ]);
+    const lot = await notified(c.id);
+    await gifts.giveKabinetGift(COMPANY, c.id);
+    expect(lot.notified).toEqual({ telegram: true, app: true });
+    expect(sent()).toHaveLength(1);
+    const [m] = sent();
+    expect(m.to).toBe('880777');
+    expect(m.text).toContain('Ro‘yxatdan o‘tganingiz uchun sovg‘a');
+    expect(m.text).toContain('summaning 30% igacha');
+    expect(m.meta.textRu).toContain('Подарок за регистрацию');
+    expect(m.meta.feed.kind).toBe('gift');
+
+    // Telegram'siz, ochiq buyurtmasi bor: xabar Kabinetga, pul qayerga ketgani aytiladi.
+    deliver.mockClear();
+    const web = await customer();
+    const open = await order(web.id);
+    await gifts.giveKabinetGift(COMPANY, web.id);
+    expect((await notified(web.id)).notified).toEqual({
+      telegram: false,
+      app: true,
+    });
+    expect(sent()[0].to).toBe('');
+    expect(sent()[0].meta.feed.facts.uz.map(([label]) => label)).toEqual([
+      'Sizga bonus',
+      `№\u00a0${open.orderNumber} buyurtmangizga ishlatildi`,
+    ]);
+  });
 });
