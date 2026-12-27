@@ -101,7 +101,7 @@ Guards: `common/utils/payout-period.spec.ts`, `frontend/src/modules/payroll/fixe
 
 ## «Mening statistikam» uses the same period
 
-Personal metrics on the home page (`MyPayCard`, `MyEarningsCards`, mobile
+Personal metrics on the home page (`MyPayLine`, `MyResultSection`, mobile
 `MyStatsSection`) and «Natijalarim → Statistika» default to the company's CURRENT
 PAY PERIOD: `GET /payroll/me/pay-period` → `getCurrentPayPeriod` (on top of
 `resolveViewPeriod`, the same decision as the account page); client `useMyPayPeriod` /

@@ -15,6 +15,10 @@ export interface DashboardStats {
   todayCompleted: number;
   todayNewCustomers: number;
   todayRevenue: string;
+  /** Bugun yuvib bo'lingan buyumlar (`washerKpiItems` — boshidan beri hammasi). */
+  todayWashed?: number;
+  /** Kecha SHU VAQTGACHA (eski serverda yo'q). */
+  yesterday?: { orders: number; completed: number; washed: number; todayRevenue: string };
 }
 
 export interface FinanceSummary {

@@ -595,6 +595,16 @@ export function logisticsAttention(input: {
       ) {
         // Kechadan qolgan gilam — oddiy kechikish emas: mijoz gilami tunab qolgan.
         const overnight = businessDayKeyOf(new Date(o.since)) < businessDayKeyOf(input.now);
+        // Mijoz bilan ertaga (yoki keyinroqqa) kelishilgan yetkazish bugun
+        // «chiqilmagan» emas. Tunab qolsa baribir aytiladi.
+        if (
+          !overnight &&
+          o.phase === 'delivery' &&
+          o.deadlineAt &&
+          businessDayKeyOf(o.deadlineAt) > businessDayKeyOf(input.now)
+        ) {
+          continue;
+        }
         out.push({
           kind: 'stuck_in_van',
           severity: overnight ? 'bad' : 'warn',

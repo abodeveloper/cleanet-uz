@@ -56,4 +56,14 @@ describe('korxona puli menejerga yopiq', () => {
       expect(src.slice(at - 260, at)).toContain('withCompanyMoney(');
     }
   });
+
+  it('bosh sahifadagi «kecha shu vaqtda» kirimi ham menejerga chiqmaydi', () => {
+    // Yashirish maydon NOMIGA qaraydi: `homeDay` pulni boshqa nom bilan bersa, bu yiqiladi.
+    const r = withoutCompanyMoney({
+      yesterday: { orders: 4, washed: 7, todayRevenue: '940000.00' },
+    });
+    expect(r.yesterday).toEqual({ orders: 4, washed: 7, todayRevenue: '0.00' });
+    const service = readFileSync(join(__dirname, 'reports.service.ts'), 'utf8');
+    expect(service).toMatch(/private async homeDay[\s\S]*todayRevenue: Number/);
+  });
 });

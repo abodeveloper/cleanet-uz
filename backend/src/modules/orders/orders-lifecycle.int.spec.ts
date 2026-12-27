@@ -56,6 +56,7 @@ import { ORDER_ACTIVITY_EVENT } from '../../common/events/order-activity.event';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
+import { OrderVisit } from '../../entities/order-visit.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
@@ -2487,6 +2488,131 @@ describe('Logistika', () => {
     expect((await readOrder(second)).status).toBe(
       OrderLifecycleStatus.IN_TRANSIT,
     );
+  });
+
+  describe('haydovchi vaqtni ko‘chirdi', () => {
+    const inHours = (h: number) => new Date(Date.now() + h * 3600_000);
+    const visits = () => ds.getRepository(OrderVisit);
+    let delivery: OrderDeliveryService;
+
+    beforeEach(async () => {
+      // Oldingi testlarning ochiq ishi «bitta mijoz» qoidasiga aralashmasin.
+      await ds.query(
+        `UPDATE orders SET driver_id = NULL, delivery_driver_id = NULL
+          WHERE driver_id = $1 OR delivery_driver_id = $1`,
+        [DRIVER_ID],
+      );
+      const deps = intake as unknown as Record<string, unknown>;
+      delivery = Object.assign(Object.create(OrderDeliveryService.prototype), {
+        orderRepo: ds.getRepository(Order),
+        itemRepo: ds.getRepository(OrderItem),
+        dataSource: ds,
+        tenantService: deps.tenantService,
+        support: deps.support,
+        activityLogService: deps.activityLogService,
+      }) as OrderDeliveryService;
+    });
+
+    async function onTheWay(leg: 'pickup' | 'delivery') {
+      const id = await newOrder([{ area: 4 }]);
+      const status =
+        leg === 'pickup'
+          ? OrderLifecycleStatus.IN_TRANSIT
+          : OrderLifecycleStatus.OUT_FOR_DELIVERY;
+      await ds.getRepository(Order).update(
+        id,
+        leg === 'pickup'
+          ? { status, driverId: DRIVER_ID, pickupEnRouteAt: new Date() }
+          : {
+              status,
+              deliveryMode: OrderLogisticsMode.DRIVER,
+              deliveryDriverId: DRIVER_ID,
+              deliveryEnRouteAt: new Date(),
+              workshopReleasedAt: new Date(),
+            },
+      );
+      if (leg === 'delivery') {
+        await ds.getRepository(OrderItem).update({ orderId: id }, { itemStatus: status });
+      }
+      await visits().insert({ companyId: COMPANY, orderId: id, leg, driverId: DRIVER_ID, buttonAt: new Date() });
+      return id;
+    }
+    const nextCustomer = async () => {
+      const id = await newOrder([{ area: 4 }]);
+      await ds
+        .getRepository(Order)
+        .update(id, { status: OrderLifecycleStatus.PENDING, driverId: DRIVER_ID });
+      return asUser(driver, () => intake.confirmEnRoute(id, driver));
+    };
+
+    it('ertaga surilgan yetkazish keyingi mijozga yo‘lni to‘smaydi, gilam mashinada qoladi', async () => {
+      const id = await onTheWay('delivery');
+      const at = inHours(26);
+      await asUser(driver, () =>
+        delivery.rescheduleByDriver(id, driver, { scheduledAt: at.toISOString(), windowKind: 'exact' }),
+      );
+      const row = await readOrder(id);
+      expect(row.status).toBe(OrderLifecycleStatus.READY_FOR_DELIVERY);
+      expect(row.deliveryDriverId).toBe(DRIVER_ID);
+      expect(row.workshopReleasedAt).not.toBeNull();
+      expect(row.deliveryEnRouteAt).toBeNull();
+      expect(row.deliveryScheduledAt).toEqual(at);
+      expect((await itemsOf(id)).map((i) => i.itemStatus)).toEqual([
+        OrderLifecycleStatus.READY_FOR_DELIVERY,
+      ]);
+      // Ertaga «Yetib keldim» yana bosiladi va mijozga xabar ketadi.
+      expect(await visits().countBy({ orderId: id })).toBe(0);
+      await expect(nextCustomer()).resolves.toBeDefined();
+    });
+
+    it('ertaga surilgan olib kelish ham yo‘lni to‘smaydi', async () => {
+      const id = await onTheWay('pickup');
+      await asUser(driver, () =>
+        intake.rescheduleByDriver(id, driver, {
+          scheduledAt: inHours(26).toISOString(),
+          windowKind: 'exact',
+        }),
+      );
+      const row = await readOrder(id);
+      expect(row.status).toBe(OrderLifecycleStatus.PENDING);
+      expect(row.driverId).toBe(DRIVER_ID);
+      await expect(nextCustomer()).resolves.toBeDefined();
+    });
+
+    it('yaqin vaqtga surilsa haydovchi yo‘lda qoladi', async () => {
+      const id = await onTheWay('delivery');
+      await asUser(driver, () =>
+        delivery.rescheduleByDriver(id, driver, {
+          scheduledAt: inHours(0.5).toISOString(),
+          windowKind: 'exact',
+        }),
+      );
+      expect((await readOrder(id)).status).toBe(OrderLifecycleStatus.OUT_FOR_DELIVERY);
+      expect(await visits().countBy({ orderId: id })).toBe(1);
+    });
+
+    it('«Tsexga qaytarish» bekor qilinsa kelishilgan vaqt tiklanadi', async () => {
+      const id = await onTheWay('delivery');
+      const at = inHours(1);
+      const end = inHours(3);
+      await ds.getRepository(Order).update(id, {
+        deliveryScheduledAt: at,
+        deliveryWindowEnd: end,
+        deliveryWindowKind: 'range',
+      });
+      const left = (await readOrder(id)).deliveryEnRouteAt;
+      await asUser(driver, () => delivery.returnToStorage(id, {} as never, driver));
+      expect((await readOrder(id)).deliveryScheduledAt).toBeNull();
+      await asUser(driver, () => delivery.undoReturnHandover(id, driver));
+      const row = await readOrder(id);
+      expect(row.status).toBe(OrderLifecycleStatus.OUT_FOR_DELIVERY);
+      expect([row.deliveryScheduledAt, row.deliveryWindowEnd, row.deliveryWindowKind]).toEqual([
+        at,
+        end,
+        'range',
+      ]);
+      expect(row.deliveryEnRouteAt).toEqual(left);
+    });
   });
 
   it('haydovchi bo‘lmagan odamga olib kelish tayinlanmaydi', async () => {

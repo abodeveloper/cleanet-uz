@@ -9,6 +9,8 @@ export interface HeroCta {
   /** Sahifa yoki oyna: bittasi beriladi. */
   to?: string;
   onClick?: () => void;
+  /** Xarita (yangi oynada) yoki `tel:`. */
+  href?: string;
   label: string;
   icon?: LucideIcon;
 }
@@ -85,7 +87,8 @@ export function DashboardHero({
               className={cn(
                 'mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:flex-wrap sm:gap-2.5',
                 // Ikki qisqa tugma telefonda yonma-yon: birinchi ekranda ish ham ko'rinsin.
-                sideBySide && 'max-sm:grid max-sm:grid-cols-2',
+                // Kengligi matniga qarab (teng emas): «Qadoqlashga o'tish» yarmiga sig'masdi.
+                sideBySide && 'max-sm:flex-row max-sm:flex-wrap max-sm:*:w-auto max-sm:*:flex-auto',
               )}
             >
               {cta ? (
@@ -93,7 +96,7 @@ export function DashboardHero({
                   cta={cta}
                   className={cn(
                     'h-10 w-full bg-white text-[#002a30] hover:bg-white/90 sm:h-11 sm:w-auto sm:px-6',
-                    sideBySide && 'max-sm:h-11 max-sm:gap-1.5 max-sm:px-1.5 max-sm:text-[13px]',
+                    sideBySide && 'max-sm:h-11 max-sm:gap-1.5 max-sm:px-3 max-sm:text-[13px]',
                   )}
                 />
               ) : null}
@@ -103,7 +106,7 @@ export function DashboardHero({
                   variant="outline"
                   className={cn(
                     'h-10 w-full border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white sm:h-11 sm:w-auto sm:px-6 dark:border-white/20 dark:bg-white/10 dark:hover:bg-white/15',
-                    sideBySide && 'max-sm:h-11 max-sm:gap-1.5 max-sm:px-1.5 max-sm:text-[13px]',
+                    sideBySide && 'max-sm:h-11 max-sm:gap-1.5 max-sm:px-3 max-sm:text-[13px]',
                   )}
                 />
               ) : null}
@@ -144,6 +147,14 @@ function HeroButton({
       {cta.label}
     </>
   );
+  if (cta.href)
+    return (
+      <Button asChild variant={variant} className={className}>
+        <a href={cta.href} {...(cta.href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>
+          {body}
+        </a>
+      </Button>
+    );
   return cta.to ? (
     <Button asChild variant={variant} className={className}>
       <Link to={cta.to}>{body}</Link>

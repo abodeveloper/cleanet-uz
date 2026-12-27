@@ -646,22 +646,17 @@ export class ReportsService {
 
     // Bugungi ko'rsatkichlar (biznes vaqt mintaqasida) — dashboard "bugun" kartalari uchun.
     const today = resolveDateRange({ period: DateRangePeriod.TODAY })!;
-    const [todayOrders, todayCompleted, todayNewCustomers, todayRevenueRow] =
-      await Promise.all([
-        this.orderRepo.count({
-          where: { companyId, createdAt: Between(today.from, today.to) },
-        }),
-        this.orderRepo.count({
-          where: {
-            companyId,
-            status: OrderLifecycleStatus.COMPLETED,
-            completedAt: Between(today.from, today.to),
-          },
-        }),
-        this.countNewCustomers(companyId, today),
-        this.revenueBetween(companyId, today),
-      ]);
-
+    const DAY_MS = 86_400_000;
+    // «Kecha SHU VAQTDA»: to'liq kecha bilan solishtirilsa har tong «kam» chiqardi.
+    const before = {
+      from: new Date(today.from.getTime() - DAY_MS),
+      to: new Date(Date.now() - DAY_MS),
+    };
+    const [now, yesterday, todayNewCustomers] = await Promise.all([
+      this.homeDay(companyId, today),
+      this.homeDay(companyId, before),
+      this.countNewCustomers(companyId, today),
+    ]);
 
     return {
       totalOrders: orders,
@@ -674,10 +669,48 @@ export class ReportsService {
       totalDebt: debtResult?.total ?? '0',
       totalWaived: Number(waivedResult?.total ?? 0).toFixed(2),
       washerKpiItems: washedItems,
-      todayOrders,
-      todayCompleted,
+      todayOrders: now.orders,
+      todayCompleted: now.completed,
       todayNewCustomers,
-      todayRevenue: Number(todayRevenueRow?.total ?? 0).toFixed(2),
+      todayRevenue: now.todayRevenue,
+      todayWashed: now.washed,
+      yesterday,
+    };
+  }
+
+  /**
+   * Bosh sahifadagi kunlik sonlar. Pul maydoni ATAYLAB `todayRevenue`: menejerdan
+   * yashiradigan ro'yxat (`company-money-visibility`) maydon NOMIGA qaraydi.
+   */
+  private async homeDay(companyId: string, range: { from: Date; to: Date }) {
+    const [orders, completed, washed, revenue] = await Promise.all([
+      this.orderRepo.count({
+        where: { companyId, createdAt: Between(range.from, range.to) },
+      }),
+      this.orderRepo.count({
+        where: {
+          companyId,
+          status: OrderLifecycleStatus.COMPLETED,
+          completedAt: Between(range.from, range.to),
+        },
+      }),
+      // Ish jurnalidan — «Tsex» sahifasidagi «bugun yuvildi» bilan bir sanoq
+      // (`workshopDoneToday`); buyumdagi `washedAt` qayta yuvishda o'chadi.
+      this.workLogRepo
+        .createQueryBuilder('log')
+        .select('COUNT(DISTINCT log.orderItemId)', 'n')
+        .where('log.companyId = :companyId', { companyId })
+        .andWhere('log.status = :counted', { counted: WorkLogStatus.COUNTED })
+        .andWhere('log.role = :washer', { washer: WorkLogRole.WASHER })
+        .andWhere('log.completedAt BETWEEN :from AND :to', range)
+        .getRawOne<{ n: string }>(),
+      this.revenueBetween(companyId, range),
+    ]);
+    return {
+      orders,
+      completed,
+      washed: Number(washed?.n ?? 0),
+      todayRevenue: Number(revenue?.total ?? 0).toFixed(2),
     };
   }
 

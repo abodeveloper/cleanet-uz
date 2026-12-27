@@ -355,10 +355,11 @@ export function useEmployeeAccounts(month?: string) {
  * «Bugun kimga to'lash kerak». Sana berilmasa serverning biznes kuni —
  * brauzer mintaqasi ro'yxatni siljitmasin.
  */
-export function usePayday(date?: string) {
+export function usePayday(date?: string, enabled = true) {
   return useQuery({
     queryKey: [KEY, 'payday', date ?? 'today'],
     queryFn: () => payrollApi.payday(date),
+    enabled,
   });
 }
 

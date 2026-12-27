@@ -271,15 +271,19 @@ export class NotificationRouterService {
 
       case OrderActivityType.PICKUP_DRIVER_ASSIGNED: {
         if (event.metadata?.released === true) {
-          await this.notifySelfReleased(
-            result,
-            order,
-            who,
-            data,
-            'pickup_released',
-            `${who} olib kelishdan voz kechdi — № ${n}`,
-            event,
-          );
+          if (event.metadata?.visitFailed === true) {
+            await this.notifyVisitFailed(result, order, who, data, event);
+          } else {
+            await this.notifySelfReleased(
+              result,
+              order,
+              who,
+              data,
+              'pickup_released',
+              `${who} olib kelishdan voz kechdi — № ${n}`,
+              event,
+            );
+          }
           // Haydovchi eshikka borib mijozni topa olmadi — mijoz kutib
           // o'tirgan bo'lishi mumkin: unga nima bo'lgani va keyingi qadam.
           // Sabab (javob bermadi, uyda yo'q …) ATAYLAB aytilmaydi.
@@ -2959,6 +2963,46 @@ export class NotificationRouterService {
         .filter(Boolean)
         .join(' · '),
       data: data(msg, {
+        ...(reason ? { returnReason: reason } : {}),
+        ...(note ? { returnNote: note } : {}),
+      }),
+    });
+  }
+
+  /**
+   * Haydovchi mijozni topa olmadi — rejadan chiqqan ish, ya'ni MUAMMO. Ilgari
+   * «voz kechdi» degan oddiy xabar bilan bir turda ketardi: rahbar va
+   * menejerda oddiy jarayon xabarlari o'chiq, operatorsiz korxonada esa buni
+   * hech kim bilmasdi (2026-12-27).
+   */
+  private async notifyVisitFailed(
+    result: RoutingResult,
+    order: Order,
+    who: string,
+    data: (
+      msg: NotificationMessageKey,
+      extra?: Record<string, unknown>,
+    ) => Record<string, unknown>,
+    event: OrderActivityEvent,
+  ): Promise<void> {
+    const staff = await this.recipients.operatorsAndAdmins(order.companyId);
+    const reason = this.metaStr(event, 'returnReason');
+    const note = this.metaStr(event, 'returnNote');
+    this.addWatchers(result, staff, {
+      category: NotificationCategory.TASK,
+      type: 'logistics_visit_failed',
+      title: `Mijoz topilmadi — № ${order.orderNumber}`,
+      body: [
+        reason ? `Sabab: ${DRIVER_RETURN_REASON_UZ[reason] ?? reason}` : null,
+        note ? `Izoh: ${note}` : null,
+        `Borgan: ${who}`,
+        'Mijoz bilan yangi vaqt kelishing',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      // Taxtada shu buyurtma tepada, «Yangi vaqt» tugmasi bilan turadi.
+      data: data('logistics_visit_failed', {
+        url: '/operations/logistics',
         ...(reason ? { returnReason: reason } : {}),
         ...(note ? { returnNote: note } : {}),
       }),

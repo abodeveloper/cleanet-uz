@@ -16,6 +16,8 @@ import {
   DUE_ORDER_SQL,
   DUE_READY_SQL,
 } from '../../../common/utils/due-orders.util';
+import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
+import { resolveDateRange } from '../../../common/utils/date-range.util';
 import { openDebt } from '../../../common/utils/open-debt.query';
 import { loadWorkshopItems } from '../../../common/utils/workshop-items.query';
 import { attendanceFacts } from './attendance-facts';
@@ -365,15 +367,18 @@ export class BusinessHealthService {
 
   private async overdueOpen(c: string) {
     // «Kechikkan» ta'rifi ro'yxat va sonlar bilan BIR XIL (`effectiveDeadlineSql`).
+    // Chegara ham: muddati BUGUN bo'lgani hali kechikkan emas — aks holda gapda 11,
+    // tugma ochgan ro'yxatda 10 ta buyurtma chiqardi.
     const deadline = this.orderQuery.effectiveDeadlineSql('o');
+    const today = resolveDateRange({ period: DateRangePeriod.TODAY })!.from;
     const r = await this.one<Record<string, string>>(
-      `SELECT COUNT(*) FILTER (WHERE d < now()) AS overdue,
+      `SELECT COUNT(*) FILTER (WHERE d < $2) AS overdue,
               COUNT(*) AS total,
-              MAX(EXTRACT(EPOCH FROM (now() - d)) / 3600) FILTER (WHERE d < now()) AS oldest
+              MAX(EXTRACT(EPOCH FROM (now() - d)) / 3600) FILTER (WHERE d < $2) AS oldest
          FROM (SELECT ${deadline} AS d FROM orders o
                 WHERE o.company_id = $1 AND o.status NOT IN ('completed','cancelled')) x
         WHERE d IS NOT NULL`,
-      [c],
+      [c, today],
     );
     return judgeOverdueOpen({
       overdue: this.n(r?.overdue),
