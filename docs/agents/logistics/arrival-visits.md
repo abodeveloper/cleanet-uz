@@ -86,10 +86,11 @@ see
   off (not returned).
 - A new time agreed by the driver frees the stop (`leavesCurrentStop`, both legs, 2026-12-27): another
   day, or more than `POSTPONED_STOP_MINUTES` from now. The order goes back to «Mashinada» /
-  «Biriktirilgan», the carpet stays in the vehicle, and today's visit row is deleted
-  (`forgetVisit`) — otherwise tomorrow's card would open at «Mijoz oldida» and «Yetib keldim» would
-  not message the customer. A nearer time keeps the driver «Yo'lda». Before, the order moved to
+  «Biriktirilgan» and the carpet stays in the vehicle. A nearer time keeps the driver «Yo'lda». Before, the order moved to
   tomorrow kept blocking the next customer.
+- Setting off clears the previous visit row of that leg (`forgetPreviousVisit`): the row is one per
+  order × leg, so the next trip used to open at «Mijoz oldida» and «Yetib keldim» did not message the
+  customer. Not cleared earlier — until then it proves the driver really went.
 - The driver CHOOSES the next stop. The dispatcher map shows «Hozir: #7 · 7 daqiqa / Mijoz oldida» and «Keyin: #4, #3» (`driverStopPlan`), the line goes only to
   the current stop.
   If several «Yo'lda» exist from before the rule, the system does not pick one.

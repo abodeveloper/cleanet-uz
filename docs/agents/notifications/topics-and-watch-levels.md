@@ -118,3 +118,7 @@ A new signal, summary or overview for owner and manager: ask who DOES the work a
   the personal setting. Doers are never marked `watch`.
 - Giving the owner a "decision needed" message a level: it must always arrive, so it stays out
   of `WATCH_LEVEL_BY_TYPE`.
+
+## Logistics problems go up step by step
+Not to every watcher at once: the responsible person first, then the office, then the owner —
+[../logistics/desk-menu-demand.md](../logistics/desk-menu-demand.md) («Who hears about a problem»).

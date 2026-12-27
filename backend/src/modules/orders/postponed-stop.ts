@@ -29,12 +29,13 @@ export function leavesCurrentStop(
 }
 
 /**
- * Bugungi yetib kelish belgisi keyingi borishga o'tmasin: qator buyurtma ×
- * bosqichga bitta, shuning uchun ertaga karta darrov «Mijoz oldida» der,
- * «Yetib keldim» esa mijozga xabar yubormasdi. Bugungi tashrif jurnalda
- * (`DRIVER_ARRIVED`) qoladi.
+ * Yangi borish boshlandi — oldingi yetib kelish belgisi unga o'tmasin: qator
+ * buyurtma × bosqichga bitta, shuning uchun karta darrov «Mijoz oldida» der,
+ * «Yetib keldim» esa mijozga xabar yubormasdi. YO'LGA CHIQISHDA tozalanadi,
+ * vaqt surilganda yoki «Bajarilmadi»da emas: ungacha u haydovchi haqiqatan
+ * borganining dalili. Oldingi tashrif jurnalda (`DRIVER_ARRIVED`) qoladi.
  */
-export async function forgetVisit(
+export async function forgetPreviousVisit(
   manager: EntityManager,
   companyId: string,
   orderId: string,

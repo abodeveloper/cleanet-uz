@@ -59,6 +59,7 @@ function event(
 
 const recipients = {
   operatorsAndAdmins: async () => ['operator-1'],
+  logisticsOffice: async () => ['operator-1'],
   financeStaffAndAdmins: async () => ['cashier-1'],
   intakeReceivers: async () => ['intake-1'],
   byRole: async () => ['washer-1'],

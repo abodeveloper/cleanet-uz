@@ -17816,52 +17816,52 @@ export const en: TranslationSchema = {
       },
       logistics_unassigned_overdue: {
         text: 'Overdue order with no driver',
-        who: 'Operator, manager and admin',
+        who: 'Operator and manager first, the owner if not solved',
         when: 'When the logistics board shows an overdue unassigned order',
       },
       logistics_absent_holds: {
         text: 'Off-duty driver still holds orders',
-        who: 'Operator, manager and admin',
+        who: 'Operator and manager first, the owner if not solved',
         when: 'When a driver is off but still has open orders',
       },
       logistics_driver_overdue: {
         text: 'Overdue task on a driver',
-        who: 'Operator, manager, owner and the driver',
+        who: 'The driver first, then operator and manager, then the owner',
         when: 'When an assigned driver’s task is past due',
       },
       logistics_stuck_en_route: {
         text: 'Driver has not reached the customer',
-        who: 'Operator, manager, owner and the driver',
+        who: 'The driver first, then operator and manager, then the owner',
         when: 'If the driver has not arrived within the company-set time after setting off',
       },
       logistics_stuck_in_van: {
         text: 'Order stuck in the van',
-        who: 'Operator, manager, owner and the driver',
+        who: 'The driver first, then operator and manager, then the owner',
         when: 'When a load sits in the van past the company threshold',
       },
       logistics_stuck_handover: {
         text: 'Handover waiting too long',
-        who: 'Operator, manager and admin',
+        who: 'Workshop intake staff first, then operator and manager, then the owner',
         when: 'When workshop ↔ driver handover stays open too long',
       },
       logistics_signal_lost: {
         text: 'Driver location missing',
-        who: 'Operator, manager and admin',
+        who: 'Operator and manager first, the owner if not solved',
         when: 'When rugs are with the driver but GPS signal is lost',
       },
       logistics_pause_overrun: {
         text: 'Driver hasn\'t resumed after a stop',
-        who: 'Operator, manager, owner and the driver',
+        who: 'The driver first, then operator and manager, then the owner',
         when: '15 minutes after the stated stop time, still not back on the road',
       },
       logistics_missing_coords: {
         text: 'Customer has no map pin',
-        who: 'Operator, manager and admin',
+        who: 'Operator and manager',
         when: 'When an open logistics order has no customer coordinates',
       },
       logistics_visit_failed: {
         text: 'Driver could not reach the customer',
-        who: 'Operator, manager and owner',
+        who: 'Operator and manager first, the owner if not solved',
         when: 'When the driver marks the visit as not done',
       },
       logistics_visit_mismatch: {
@@ -17871,7 +17871,7 @@ export const en: TranslationSchema = {
       },
       logistics_driver_shortage: {
         text: 'Not enough drivers',
-        who: 'Operator, manager and owner',
+        who: 'Operator and manager first, the owner if not solved',
         when: 'Working drivers won\'t reach the remaining stops by the end of the day',
       },
       off_hours_order_open: {
@@ -18870,7 +18870,8 @@ export const en: TranslationSchema = {
     fmt: {
       gift: { code: "promo code {{code}}, {{value}} off", percent: "{{value}}% off the next order", amount: "{{value}} UZS off the next order", bonus: "{{value}} UZS bonus" },
       botWhen: { today: 'Today', tomorrow: 'Tomorrow', agree: 'will agree with the operator' },
-      batch: { loss_case_overdue: '{{count}} missing item cases are overdue', debt_prior: '{{count}} customer debts are due tomorrow', debt_today: '{{count}} customer debts are due today', pickup_reminder: '{{count}} pickups are coming up', onsite_reminder: '{{count}} visits are coming up', delivery_reminder: '{{count}} deliveries are coming up', storage_prior: '{{count}} orders to hand over from storage tomorrow', storage_today: '{{count}} orders to hand over from storage today', promise_prior: '{{count}} orders must be ready tomorrow', promise_today: '{{count}} orders must be ready today', promise_overdue: '{{count}} orders are past their ready-by date', item_dry_ready: '{{count}} items are likely dry', item_work_dry_ready: '{{count}} items are likely dry and waiting for work', express_waiting: '{{count}} express orders not taken yet', urgent_waiting: '{{count}} urgent orders not taken yet', express_stuck_wash: '{{count}} express orders waiting for washing', express_stuck_pack: '{{count}} express orders waiting for packing', express_stuck_ready: '{{count}} express orders waiting for delivery', urgent_stuck_wash: '{{count}} urgent orders waiting for washing', urgent_stuck_pack: '{{count}} urgent orders waiting for packing', urgent_stuck_ready: '{{count}} urgent orders waiting for delivery' },
+      batch: { loss_case_overdue: '{{count}} missing item cases are overdue', debt_prior: '{{count}} customer debts are due tomorrow', debt_today: '{{count}} customer debts are due today', pickup_reminder: '{{count}} pickups are coming up', onsite_reminder: '{{count}} visits are coming up', delivery_reminder: '{{count}} deliveries are coming up', storage_prior: '{{count}} orders to hand over from storage tomorrow', storage_today: '{{count}} orders to hand over from storage today', promise_prior: '{{count}} orders must be ready tomorrow', promise_today: '{{count}} orders must be ready today', promise_overdue: '{{count}} orders are past their ready-by date', item_dry_ready: '{{count}} items are likely dry', item_work_dry_ready: '{{count}} items are likely dry and waiting for work', express_waiting: '{{count}} express orders not taken yet', urgent_waiting: '{{count}} urgent orders not taken yet', express_stuck_wash: '{{count}} express orders waiting for washing', express_stuck_pack: '{{count}} express orders waiting for packing', express_stuck_ready: '{{count}} express orders waiting for delivery', urgent_stuck_wash: '{{count}} urgent orders waiting for washing', urgent_stuck_pack: '{{count}} urgent orders waiting for packing', urgent_stuck_ready: '{{count}} urgent orders waiting for delivery', logistics_unassigned_overdue: '{{count}} overdue jobs have no driver', logistics_driver_overdue: '{{count}} jobs are past the agreed time', logistics_stuck_en_route: '{{count}} customers not reached yet', logistics_stuck_in_van: '{{count}} orders still have rugs in the van', logistics_stuck_handover: '{{count}} orders are waiting for workshop intake', logistics_missing_coords: '{{count}} customers have no map point', logistics_visit_failed: '{{count}} customers not found' },
+      told: { driver: 'The driver was told {{time}} ago, not solved', workshop: 'The workshop was told {{time}} ago, not solved', office: 'The office was told {{time}} ago, not solved' },
       botVia: { bot: 'Bot form', app: 'Customer app (Cabinet)', ai: 'AI chat in the bot' },
       andMore: '… and {{count}} more',
       healthFinding: {
@@ -19221,6 +19222,7 @@ export const en: TranslationSchema = {
     logistics_stuck_en_route_mine: { title: 'You have not reached the customer yet — № {{n}}', body: '{{phase}}: en route for {{duration}} · Customer: {{customer}} · If you are there, press “I’ve arrived”' },
     logistics_stuck_in_van_mine: { title: 'The rug is still in your van — № {{n}}', body: 'In the van for {{duration}} · Customer: {{customer}} · If you handed it over, mark it in the order' },
     logistics_pause_overrun_mine: { title: 'Your stop time is over', body: 'You planned {{planned}} · {{duration}} passed · If you are moving again, press “Continue”' },
+    logistics_stuck_handover_intake: { title: 'Rug is waiting for intake — № {{n}}', body: 'Waiting for {{duration}} · Brought by: {{driver}} · Count the rugs and accept them' },
     logistics_driver_shortage: { title: 'Not enough drivers — {{missing}} more needed', body: 'Stops left today: {{stops}} · At work: {{onDuty}} · In Logistics — “Call drivers”' },
     logistics_driver_shortage_none: { title: 'Not enough drivers — {{missing}} more needed', body: 'Stops left today: {{stops}} · At work: {{onDuty}} · Nobody to call' },
     off_hours_order_open: { title: 'Off-hours order — № {{n}}', body: '{{when}} · To take it, open Plan → Queue' },

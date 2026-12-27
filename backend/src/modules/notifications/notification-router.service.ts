@@ -80,6 +80,7 @@ import type { NotificationActor } from './notification-actor';
 import type { NotificationMessageKey } from './notification-messages';
 import { poolNotifyDriverIds } from '../operations/driver-presence.query';
 import { DRIVER_RETURN_REASON_UZ } from './notification-actor';
+import { buildVisitFailedNotification } from './visit-failed-notification';
 
 /** Sex ichidagi bosqichlar — shulardan `packaged` ga o'tish «tayyor bo'ldi». */
 const WORKSHOP_STAGES: ReadonlySet<string> = new Set([
@@ -272,7 +273,7 @@ export class NotificationRouterService {
       case OrderActivityType.PICKUP_DRIVER_ASSIGNED: {
         if (event.metadata?.released === true) {
           if (event.metadata?.visitFailed === true) {
-            await this.notifyVisitFailed(result, order, who, data, event);
+            await this.notifyVisitFailed(result, order, event);
           } else {
             await this.notifySelfReleased(
               result,
@@ -2978,35 +2979,24 @@ export class NotificationRouterService {
   private async notifyVisitFailed(
     result: RoutingResult,
     order: Order,
-    who: string,
-    data: (
-      msg: NotificationMessageKey,
-      extra?: Record<string, unknown>,
-    ) => Record<string, unknown>,
     event: OrderActivityEvent,
   ): Promise<void> {
-    const staff = await this.recipients.operatorsAndAdmins(order.companyId);
-    const reason = this.metaStr(event, 'returnReason');
-    const note = this.metaStr(event, 'returnNote');
-    this.addWatchers(result, staff, {
-      category: NotificationCategory.TASK,
-      type: 'logistics_visit_failed',
-      title: `Mijoz topilmadi — № ${order.orderNumber}`,
-      body: [
-        reason ? `Sabab: ${DRIVER_RETURN_REASON_UZ[reason] ?? reason}` : null,
-        note ? `Izoh: ${note}` : null,
-        `Borgan: ${who}`,
-        'Mijoz bilan yangi vaqt kelishing',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      // Taxtada shu buyurtma tepada, «Yangi vaqt» tugmasi bilan turadi.
-      data: data('logistics_visit_failed', {
-        url: '/operations/logistics',
-        ...(reason ? { returnReason: reason } : {}),
-        ...(note ? { returnNote: note } : {}),
+    const actor = event.performedById
+      ? await this.recipients.actorById(order.companyId, event.performedById)
+      : null;
+    // Avval ofisga: rahbarga faqat hal bo'lmasa chiqadi (`logistics-escalation.ts`).
+    this.addWatchers(
+      result,
+      await this.recipients.logisticsOffice(order.companyId),
+      buildVisitFailedNotification({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        customerName: order.customer?.fullName ?? null,
+        driverName: actor?.name ?? null,
+        reason: this.metaStr(event, 'returnReason'),
+        note: this.metaStr(event, 'returnNote'),
       }),
-    });
+    );
   }
 
   /**

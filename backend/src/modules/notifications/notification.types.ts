@@ -17,6 +17,11 @@ export interface RoutedNotification {
   /** Hamma operatorga bir xil: qo'ng'iroqchada «Umumiy» yorlig'ida (`operator-tab.ts`). */
   shared?: boolean;
   /**
+   * Operatorga: ro'yxat o'ziniki (o'zi ochgan yoki operatorsiz ochilgan buyurtmalar) — «Menga tegishli».
+   * Bitta buyurtmali xabarda kerak emas: uni `operatorTabs` buyurtmadan o'zi topadi.
+   */
+  mine?: boolean;
+  /**
    * Takrorlanadigan holat («haydovchi yetmayapti») — yangi qator emas, borining
    * o'zi yangilanadi va telefonga qayta ketmaydi. `repeatFor` yo'q — faqat operatorda.
    */

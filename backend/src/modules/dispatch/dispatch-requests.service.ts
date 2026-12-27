@@ -178,7 +178,8 @@ export class DispatchRequestsService {
       reason,
       note,
     });
-    const staff = await this.recipients.operatorsAndAdmins(companyId);
+    // Avval ofisga; javobsiz qolsa rahbarga (`logistics-escalation.ts`).
+    const staff = await this.recipients.logisticsOffice(companyId);
     const actor = await this.recipients.actorById(companyId, user.userId);
     const who = actorLabelUz(actor.role, actor.name);
     const reasonUz = reason
