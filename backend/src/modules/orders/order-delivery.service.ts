@@ -48,6 +48,7 @@ import { CompanyFieldRulesService } from '../../common/services/company-field-ru
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { OrderItem } from '../../entities/order-item.entity';
 import { Order } from '../../entities/order.entity';
+import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import type { CollectPaymentDto } from '../payments/dto/payment.dto';
 import { PaymentsService } from '../payments/payments.service';
 import { splitOrderPayments } from '../payments/split-order-payments';
@@ -82,6 +83,7 @@ import {
   recordDriverReturn,
   type DriverReturnInput,
 } from './driver-return';
+import { forgetVisit, leavesCurrentStop } from './postponed-stop';
 import { IsArray, ArrayMinSize, IsIn, IsUUID } from 'class-validator';
 
 export class ReorderDeliveryStopsDto {
@@ -465,6 +467,14 @@ export class OrderDeliveryService {
     order.expectedRetrievalAt = dto.expectedRetrievalAt
       ? new Date(dto.expectedRetrievalAt)
       : null;
+    // Qaytarish bekor qilinsa kelishilgan vaqt shu yerdan tiklanadi
+    // (`undoReturnHandover`): ilgari u butunlay yo'qolardi.
+    const previousDelivery = {
+      scheduledAt: order.deliveryScheduledAt?.toISOString() ?? null,
+      windowEnd: order.deliveryWindowEnd?.toISOString() ?? null,
+      windowKind: order.deliveryWindowKind,
+      enRouteAt: order.deliveryEnRouteAt?.toISOString() ?? null,
+    };
     order.deliveryScheduledAt = null;
     order.deliveryWindowEnd = null;
     order.deliveryWindowKind = null;
@@ -510,6 +520,7 @@ export class OrderDeliveryService {
         // Kelib chiqish — qabulda «qayerga qaytaramiz?» shu bilan hal
         // bo'ladi (ombordan chiqqan bo'lsa joy taklif qilinadi).
         previousWarehouseLocation: order.previousWarehouseLocation,
+        previousDelivery,
       },
     });
 
@@ -550,6 +561,30 @@ export class OrderDeliveryService {
       throw new BadRequestException(
         'Tsex allaqachon qabul qila boshlagan — bekor qilib bo‘lmaydi',
       );
+    }
+
+    // Mijoz bilan kelishilgan vaqt qaytadi. Eski yozuvda u yo'q — bo'sh qoladi.
+    const handover = await this.dataSource.getRepository(OrderActivityLog).findOne({
+      where: {
+        companyId: order.companyId,
+        orderId: order.id,
+        activityType: OrderActivityType.RETURNED_FROM_DELIVERY,
+      },
+      order: { createdAt: 'DESC' },
+    });
+    const kept = handover?.metadata?.previousDelivery as
+      | {
+          scheduledAt: string | null;
+          windowEnd: string | null;
+          windowKind: Order['deliveryWindowKind'];
+          enRouteAt: string | null;
+        }
+      | undefined;
+    if (kept) {
+      order.deliveryScheduledAt = kept.scheduledAt ? new Date(kept.scheduledAt) : null;
+      order.deliveryWindowEnd = kept.windowEnd ? new Date(kept.windowEnd) : null;
+      order.deliveryWindowKind = kept.windowKind;
+      order.deliveryEnRouteAt = kept.enRouteAt ? new Date(kept.enRouteAt) : null;
     }
 
     order.returnHandedAt = null;
@@ -1036,8 +1071,40 @@ export class OrderDeliveryService {
     if (!window.at) throw new BadRequestException('Yangi vaqtni tanlang');
     assertWindowNotPast(window, previous);
     Object.assign(order, windowColumns('delivery', window));
+    // Bir qismi topshirilgan buyurtma ochiq qoladi — `undoDeliveryEnRoute` bilan bir qoida.
+    const releasesStop =
+      order.status === OrderLifecycleStatus.OUT_FOR_DELIVERY &&
+      leavesCurrentStop(window) &&
+      !(await this.itemRepo.exists({
+        where: { orderId, companyId, itemStatus: OrderLifecycleStatus.COMPLETED },
+      }));
+    if (releasesStop) {
+      // Gilam mashinada qoladi (`workshopReleasedAt`), faqat «Yo'lda» yechiladi.
+      order.status = OrderLifecycleStatus.READY_FOR_DELIVERY;
+      order.deliveryEnRouteAt = null;
+    }
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
+      if (releasesStop) {
+        await manager.update(
+          OrderItem,
+          { orderId, companyId, itemStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY },
+          { itemStatus: OrderLifecycleStatus.READY_FOR_DELIVERY },
+        );
+        await forgetVisit(manager, companyId, orderId, 'delivery');
+        await this.activityLogService.log(
+          {
+            orderId,
+            activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+            fromStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY,
+            toStatus: OrderLifecycleStatus.READY_FOR_DELIVERY,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: { undo: true, undoKind: 'delivery_en_route', phase: 'delivery' },
+          },
+          manager,
+        );
+      }
       await this.activityLogService.log(
         {
           orderId,

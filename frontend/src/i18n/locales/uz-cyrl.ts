@@ -17792,17 +17792,17 @@ export const uzCyrl: TranslationSchema = {
       },
       logistics_driver_overdue: {
         text: 'Ҳайдовчидаги кечиккан вазифа',
-        who: 'Оператор, менежер ва раҳбар',
+        who: 'Оператор, менежер, раҳбар ва ҳайдовчининг ўзи',
         when: 'Бириктирилган ҳайдовчининг вазифаси муддатидан ўтганда',
       },
       logistics_stuck_en_route: {
         text: 'Ҳайдовчи мижозга етиб бормади',
-        who: 'Оператор, менежер ва раҳбар',
+        who: 'Оператор, менежер, раҳбар ва ҳайдовчининг ўзи',
         when: 'Йўлга чиққанидан бери корхона созлаган муддатда етиб келмаса',
       },
       logistics_stuck_in_van: {
         text: 'Буюртма машинада тиқилиб қолди',
-        who: 'Оператор, менежер ва раҳбар',
+        who: 'Оператор, менежер, раҳбар ва ҳайдовчининг ўзи',
         when: 'Корхона созлаган муддатдан бери машинада силжимаса',
       },
       logistics_stuck_handover: {
@@ -17817,13 +17817,18 @@ export const uzCyrl: TranslationSchema = {
       },
       logistics_pause_overrun: {
         text: 'Ҳайдовчи тўхташдан қайтмади',
-        who: 'Оператор, менежер ва раҳбар',
+        who: 'Оператор, менежер, раҳбар ва ҳайдовчининг ўзи',
         when: 'Айтган тўхташ вақтидан 15 дақиқа ўтиб ҳам йўлга тушмаса',
       },
       logistics_missing_coords: {
         text: 'Мижозда харита нуқтаси йўқ',
         who: 'Оператор, менежер ва раҳбар',
         when: 'Очиқ логистика буюртмасида мижоз координатаси бўлмаса',
+      },
+      logistics_visit_failed: {
+        text: 'Ҳайдовчи мижозни топа олмади',
+        who: 'Оператор, менежер ва раҳбар',
+        when: 'Ҳайдовчи «Бажарилмади» деб белгилаганда',
       },
       logistics_visit_mismatch: {
         text: 'Ташриф жойи мос келмади',
@@ -19177,6 +19182,11 @@ export const uzCyrl: TranslationSchema = {
     logistics_pause_overrun: { title: '{{driver}} тўхташдан қайтмади', body: 'Сабаб: {{reason}} · {{planned}} эди, {{duration}} ўтди' },
     logistics_missing_coords: { title: 'Харитада нуқта йўқ — № {{n}}', body: 'Мижоз: {{customer}} · Манзилни харитада белгиланг' },
     logistics_visit_mismatch: { title: 'Ташриф мос келмади — № {{n}}', body: '{{phase}} · {{distance}} узоқда · Ҳайдовчи: {{driver}} · Мижоз: {{customer}}' },
+    logistics_visit_failed: { title: 'Мижоз топилмади — № {{n}}', body: 'Сабаб: {{reason}} · Изоҳ: {{note}} · Борган: {{actor}} · Мижоз билан янги вақт келишинг' },
+    logistics_driver_overdue_mine: { title: 'Вазифангиз кечикди — № {{n}}', body: '{{phase}} {{duration}} кечикди · Мижоз: {{customer}} · Мижозга қўнғироқ қилиб, вақтни келишинг' },
+    logistics_stuck_en_route_mine: { title: 'Мижозга ҳали етиб бормадингиз — № {{n}}', body: '{{phase}}: {{duration}}дан бери йўлда · Мижоз: {{customer}} · Етиб борган бўлсангиз, «Етиб келдим»ни босинг' },
+    logistics_stuck_in_van_mine: { title: 'Гилам ҳали машинангизда — № {{n}}', body: '{{duration}}дан бери машинада · Мижоз: {{customer}} · Топширган бўлсангиз, буюртмада белгиланг' },
+    logistics_pause_overrun_mine: { title: 'Тўхташ вақтингиз тугади', body: '{{planned}} дегандингиз · {{duration}} ўтди · Йўлга тушсангиз, «Давом этиш»ни босинг' },
     logistics_driver_shortage: { title: 'Ҳайдовчи етмаяпти — яна {{missing}} киши керак', body: 'Бугун {{stops}} та манзил қолди · Ишда: {{onDuty}} киши · Логистикада «Ҳайдовчиларни чақириш»' },
     logistics_driver_shortage_none: { title: 'Ҳайдовчи етмаяпти — яна {{missing}} киши керак', body: 'Бугун {{stops}} та манзил қолди · Ишда: {{onDuty}} киши · Чақирадиган ҳайдовчи йўқ' },
     off_hours_order_open: { title: 'Вақтдан ташқари буюртма — № {{n}}', body: '{{when}} · Олмоқчи бўлсангиз, «Режа → Навбат» дан олинг' },

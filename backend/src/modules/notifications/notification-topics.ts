@@ -223,19 +223,19 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       {
         id: 'logistics_driver_overdue',
         text: 'Haydovchidagi kechikkan vazifa',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
         when: 'Biriktirilgan haydovchining vazifasi muddatidan o‘tganda',
       },
       {
         id: 'logistics_stuck_en_route',
         text: 'Haydovchi mijozga yetib bormadi',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
         when: 'Yo‘lga chiqqanidan beri korxona sozlagan muddatda yetib kelmasa',
       },
       {
         id: 'logistics_stuck_in_van',
         text: 'Buyurtma mashinada tiqilib qoldi',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
         when: 'Korxona sozlagan muddatdan beri mashinada siljimasa',
       },
       {
@@ -253,7 +253,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       {
         id: 'logistics_pause_overrun',
         text: 'Haydovchi to‘xtashdan qaytmadi',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
         when: 'Aytgan to‘xtash vaqtidan 15 daqiqa o‘tib ham yo‘lga tushmasa',
       },
       {
@@ -261,6 +261,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: 'Mijozda xarita nuqtasi yo‘q',
         who: 'Operator, menejer va rahbar',
         when: 'Ochiq logistika buyurtmasida mijoz koordinatasi bo‘lmasa',
+      },
+      {
+        id: 'logistics_visit_failed',
+        text: 'Haydovchi mijozni topa olmadi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Haydovchi «Bajarilmadi» deb belgilaganda',
       },
       {
         id: 'logistics_visit_mismatch',
@@ -1801,6 +1807,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   logistics_missing_coords: 'logistics',
   logistics_pause_overrun: 'logistics',
   logistics_visit_mismatch: 'logistics',
+  logistics_visit_failed: 'logistics',
   logistics_driver_shortage: 'logistics',
   logistics_drivers_called: 'logistics',
   off_hours_order_open: 'logistics',

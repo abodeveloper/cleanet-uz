@@ -289,6 +289,29 @@ describe("logisticsAttention — amal ro'yxati", () => {
     ).toEqual([]);
   });
 
+  it('ertaga kelishilgan yetkazish bugun mashinada «tiqilgan» emas, tunab qolsa — aytiladi', () => {
+    const run = (since: Date) =>
+      logisticsAttention({
+        now,
+        limits,
+        queue: [],
+        drivers: [
+          driver({
+            orders: [
+              order(5, {
+                phase: 'delivery',
+                step: 'in_van',
+                since,
+                deadlineAt: new Date('2026-10-23T10:00:00Z'),
+              }),
+            ],
+          }),
+        ],
+      }).map((x) => x.kind);
+    expect(run(ago(200))).toEqual([]);
+    expect(run(new Date('2026-10-21T10:00:00Z'))).toEqual(['stuck_in_van']);
+  });
+
   it("hech narsa bo'lmasa — bo'sh", () => {
     expect(
       logisticsAttention({

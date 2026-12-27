@@ -17826,17 +17826,17 @@ export const uzLatn = {
       },
       logistics_driver_overdue: {
         text: 'Haydovchidagi kechikkan vazifa',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
         when: 'Biriktirilgan haydovchining vazifasi muddatidan o‘tganda',
       },
       logistics_stuck_en_route: {
         text: 'Haydovchi mijozga yetib bormadi',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
         when: 'Yo‘lga chiqqanidan beri korxona sozlagan muddatda yetib kelmasa',
       },
       logistics_stuck_in_van: {
         text: 'Buyurtma mashinada tiqilib qoldi',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
         when: 'Korxona sozlagan muddatdan beri mashinada siljimasa',
       },
       logistics_stuck_handover: {
@@ -17851,13 +17851,18 @@ export const uzLatn = {
       },
       logistics_pause_overrun: {
         text: 'Haydovchi to‘xtashdan qaytmadi',
-        who: 'Operator, menejer va rahbar',
+        who: 'Operator, menejer, rahbar va haydovchining o‘zi',
         when: 'Aytgan to‘xtash vaqtidan 15 daqiqa o‘tib ham yo‘lga tushmasa',
       },
       logistics_missing_coords: {
         text: 'Mijozda xarita nuqtasi yo‘q',
         who: 'Operator, menejer va rahbar',
         when: 'Ochiq logistika buyurtmasida mijoz koordinatasi bo‘lmasa',
+      },
+      logistics_visit_failed: {
+        text: 'Haydovchi mijozni topa olmadi',
+        who: 'Operator, menejer va rahbar',
+        when: 'Haydovchi «Bajarilmadi» deb belgilaganda',
       },
       logistics_visit_mismatch: {
         text: 'Tashrif joyi mos kelmadi',
@@ -19211,6 +19216,11 @@ export const uzLatn = {
     logistics_pause_overrun: { title: '{{driver}} to‘xtashdan qaytmadi', body: 'Sabab: {{reason}} · {{planned}} edi, {{duration}} o‘tdi' },
     logistics_missing_coords: { title: 'Xaritada nuqta yo‘q — № {{n}}', body: 'Mijoz: {{customer}} · Manzilni xaritada belgilang' },
     logistics_visit_mismatch: { title: 'Tashrif mos kelmadi — № {{n}}', body: '{{phase}} · {{distance}} uzoqda · Haydovchi: {{driver}} · Mijoz: {{customer}}' },
+    logistics_visit_failed: { title: 'Mijoz topilmadi — № {{n}}', body: 'Sabab: {{reason}} · Izoh: {{note}} · Borgan: {{actor}} · Mijoz bilan yangi vaqt kelishing' },
+    logistics_driver_overdue_mine: { title: 'Vazifangiz kechikdi — № {{n}}', body: '{{phase}} {{duration}} kechikdi · Mijoz: {{customer}} · Mijozga qo‘ng‘iroq qilib, vaqtni kelishing' },
+    logistics_stuck_en_route_mine: { title: 'Mijozga hali yetib bormadingiz — № {{n}}', body: '{{phase}}: {{duration}}dan beri yo‘lda · Mijoz: {{customer}} · Yetib borgan bo‘lsangiz, «Yetib keldim»ni bosing' },
+    logistics_stuck_in_van_mine: { title: 'Gilam hali mashinangizda — № {{n}}', body: '{{duration}}dan beri mashinada · Mijoz: {{customer}} · Topshirgan bo‘lsangiz, buyurtmada belgilang' },
+    logistics_pause_overrun_mine: { title: 'To‘xtash vaqtingiz tugadi', body: '{{planned}} degandingiz · {{duration}} o‘tdi · Yo‘lga tushsangiz, «Davom etish»ni bosing' },
     logistics_driver_shortage: { title: 'Haydovchi yetmayapti — yana {{missing}} kishi kerak', body: 'Bugun {{stops}} ta manzil qoldi · Ishda: {{onDuty}} kishi · Logistikada «Haydovchilarni chaqirish»' },
     logistics_driver_shortage_none: { title: 'Haydovchi yetmayapti — yana {{missing}} kishi kerak', body: 'Bugun {{stops}} ta manzil qoldi · Ishda: {{onDuty}} kishi · Chaqiradigan haydovchi yo‘q' },
     off_hours_order_open: { title: 'Vaqtdan tashqari buyurtma — № {{n}}', body: '{{when}} · Olmoqchi bo\'lsangiz, «Reja → Navbat» dan oling' },

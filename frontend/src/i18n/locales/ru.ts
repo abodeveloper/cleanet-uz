@@ -17766,17 +17766,17 @@ export const ru: TranslationSchema = {
       },
       logistics_driver_overdue: {
         text: 'Просроченная задача у водителя',
-        who: 'Оператор, менеджер и руководитель',
+        who: 'Оператор, менеджер, руководитель и сам водитель',
         when: 'Когда задача назначенного водителя просрочена',
       },
       logistics_stuck_en_route: {
         text: 'Водитель не доехал до клиента',
-        who: 'Оператор, менеджер и руководитель',
+        who: 'Оператор, менеджер, руководитель и сам водитель',
         when: 'Если после выезда не прибыл за заданное компанией время',
       },
       logistics_stuck_in_van: {
         text: 'Заказ застрял в машине',
-        who: 'Оператор, менеджер и руководитель',
+        who: 'Оператор, менеджер, руководитель и сам водитель',
         when: 'Когда груз дольше порога компании лежит в машине',
       },
       logistics_stuck_handover: {
@@ -17791,13 +17791,18 @@ export const ru: TranslationSchema = {
       },
       logistics_pause_overrun: {
         text: 'Водитель не вернулся с остановки',
-        who: 'Оператор, менеджер и руководитель',
+        who: 'Оператор, менеджер, руководитель и сам водитель',
         when: 'Если через 15 минут после заявленного времени остановки он не продолжил путь',
       },
       logistics_missing_coords: {
         text: 'У клиента нет точки на карте',
         who: 'Оператор, менеджер и руководитель',
         when: 'Когда у открытого логистического заказа нет координат клиента',
+      },
+      logistics_visit_failed: {
+        text: 'Водитель не застал клиента',
+        who: 'Оператор, менеджер и руководитель',
+        when: 'Когда водитель отметил выезд как невыполненный',
       },
       logistics_visit_mismatch: {
         text: 'Место визита не совпало',
@@ -19151,6 +19156,11 @@ export const ru: TranslationSchema = {
     logistics_pause_overrun: { title: '{{driver}} не вернулся с остановки', body: 'Причина: {{reason}} · планировал {{planned}}, прошло {{duration}}' },
     logistics_missing_coords: { title: 'Нет точки на карте — № {{n}}', body: 'Клиент: {{customer}} · Отметьте адрес на карте' },
     logistics_visit_mismatch: { title: 'Визит не совпал — № {{n}}', body: '{{phase}} · {{distance}} · Водитель: {{driver}} · Клиент: {{customer}}' },
+    logistics_visit_failed: { title: 'Клиента не застали — № {{n}}', body: 'Причина: {{reason}} · Комментарий: {{note}} · Ездил: {{actor}} · Согласуйте с клиентом новое время' },
+    logistics_driver_overdue_mine: { title: 'Ваша задача просрочена — № {{n}}', body: '{{phase}} просрочено на {{duration}} · Клиент: {{customer}} · Позвоните клиенту и согласуйте время' },
+    logistics_stuck_en_route_mine: { title: 'Вы ещё не доехали до клиента — № {{n}}', body: '{{phase}}: в пути {{duration}} · Клиент: {{customer}} · Если вы на месте, нажмите «Я на месте»' },
+    logistics_stuck_in_van_mine: { title: 'Ковёр ещё в вашей машине — № {{n}}', body: 'Уже {{duration}} в машине · Клиент: {{customer}} · Если передали, отметьте это в заказе' },
+    logistics_pause_overrun_mine: { title: 'Время остановки вышло', body: 'Планировали {{planned}} · Прошло {{duration}} · Если поехали дальше, нажмите «Продолжить»' },
     logistics_driver_shortage: { title: 'Не хватает водителей — нужно ещё {{missing}}', body: 'Сегодня осталось адресов: {{stops}} · На работе: {{onDuty}} · В логистике — «Вызвать водителей»' },
     logistics_driver_shortage_none: { title: 'Не хватает водителей — нужно ещё {{missing}}', body: 'Сегодня осталось адресов: {{stops}} · На работе: {{onDuty}} · Вызвать некого' },
     off_hours_order_open: { title: 'Заказ вне времени выезда — № {{n}}', body: '{{when}} · Хотите взять — «План → Очередь»' },

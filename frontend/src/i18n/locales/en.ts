@@ -17758,17 +17758,17 @@ export const en: TranslationSchema = {
       },
       logistics_driver_overdue: {
         text: 'Overdue task on a driver',
-        who: 'Operator, manager and admin',
+        who: 'Operator, manager, owner and the driver',
         when: 'When an assigned driver’s task is past due',
       },
       logistics_stuck_en_route: {
         text: 'Driver has not reached the customer',
-        who: 'Operator, manager and owner',
+        who: 'Operator, manager, owner and the driver',
         when: 'If the driver has not arrived within the company-set time after setting off',
       },
       logistics_stuck_in_van: {
         text: 'Order stuck in the van',
-        who: 'Operator, manager and admin',
+        who: 'Operator, manager, owner and the driver',
         when: 'When a load sits in the van past the company threshold',
       },
       logistics_stuck_handover: {
@@ -17783,13 +17783,18 @@ export const en: TranslationSchema = {
       },
       logistics_pause_overrun: {
         text: 'Driver hasn\'t resumed after a stop',
-        who: 'Operator, manager and owner',
+        who: 'Operator, manager, owner and the driver',
         when: '15 minutes after the stated stop time, still not back on the road',
       },
       logistics_missing_coords: {
         text: 'Customer has no map pin',
         who: 'Operator, manager and admin',
         when: 'When an open logistics order has no customer coordinates',
+      },
+      logistics_visit_failed: {
+        text: 'Driver could not reach the customer',
+        who: 'Operator, manager and owner',
+        when: 'When the driver marks the visit as not done',
       },
       logistics_visit_mismatch: {
         text: 'Visit location mismatch',
@@ -19143,6 +19148,11 @@ export const en: TranslationSchema = {
     logistics_pause_overrun: { title: '{{driver}} hasn\'t resumed', body: 'Reason: {{reason}} · planned {{planned}}, {{duration}} passed' },
     logistics_missing_coords: { title: 'No map pin — № {{n}}', body: 'Customer: {{customer}} · Mark the address on the map' },
     logistics_visit_mismatch: { title: 'Visit mismatch — № {{n}}', body: '{{phase}} · {{distance}} away · Driver: {{driver}} · Customer: {{customer}}' },
+    logistics_visit_failed: { title: 'Customer not found — № {{n}}', body: 'Reason: {{reason}} · Note: {{note}} · Visited by: {{actor}} · Agree on a new time with the customer' },
+    logistics_driver_overdue_mine: { title: 'Your task is overdue — № {{n}}', body: '{{phase}} overdue by {{duration}} · Customer: {{customer}} · Call the customer and agree on a time' },
+    logistics_stuck_en_route_mine: { title: 'You have not reached the customer yet — № {{n}}', body: '{{phase}}: en route for {{duration}} · Customer: {{customer}} · If you are there, press “I’ve arrived”' },
+    logistics_stuck_in_van_mine: { title: 'The rug is still in your van — № {{n}}', body: 'In the van for {{duration}} · Customer: {{customer}} · If you handed it over, mark it in the order' },
+    logistics_pause_overrun_mine: { title: 'Your stop time is over', body: 'You planned {{planned}} · {{duration}} passed · If you are moving again, press “Continue”' },
     logistics_driver_shortage: { title: 'Not enough drivers — {{missing}} more needed', body: 'Stops left today: {{stops}} · At work: {{onDuty}} · In Logistics — “Call drivers”' },
     logistics_driver_shortage_none: { title: 'Not enough drivers — {{missing}} more needed', body: 'Stops left today: {{stops}} · At work: {{onDuty}} · Nobody to call' },
     off_hours_order_open: { title: 'Off-hours order — № {{n}}', body: '{{when}} · To take it, open Plan → Queue' },
