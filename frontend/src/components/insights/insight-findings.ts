@@ -42,6 +42,8 @@ export function useFindingPageLabel() {
   const role = useAuthStore((s) => s.user?.role);
   return (href: string) => {
     const path = href.split('?')[0];
+    // Menyuda bu sahifa «Tsex → Umumiy»: tugmada yolg'iz «Umumiy» hech narsa demaydi.
+    if (path === '/workshop/overview') return t('roleHome.workshopState');
     // Faqat NOM uchun — bayroqli bandlar («Davomat», «Mashinalar») ham
     // topilsin. Ruxsat bu yerda emas: havolani server menyudan tekshirgan.
     const page = getAssistantNavPages(

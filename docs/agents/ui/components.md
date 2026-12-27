@@ -1,6 +1,6 @@
 # Shared UI parts and settings page structure
 
-Applies to: `frontend/src/components/common/**`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/pages/audit/AuditLayout.tsx`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/pages/dashboard/**`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
+Applies to: `frontend/src/components/common/**`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/pages/audit/AuditLayout.tsx`, `frontend/src/components/illustrations/**`, `frontend/src/components/settings/WorkRulesSections.tsx`, `frontend/src/components/settings/settings-nav.ts`, `frontend/src/components/settings/SettingsNav.tsx`, `frontend/src/components/settings/customer-bot-sections.ts`, `frontend/src/components/order-requests/InboxListLoading.tsx`, `frontend/src/pages/NotFoundPage.tsx`
 Guard specs: `frontend/src/components/common/info-callout-usage.spec.ts`, `frontend/src/components/common/detail-page.spec.ts`, `frontend/src/components/common/loading-state-usage.spec.ts`, `frontend/src/components/illustrations/scene-rules.spec.ts`, `frontend/src/lib/lazy-page.spec.ts`, `frontend/src/lib/load-chunk.spec.ts`
 Last verified: 2026-12-22
 

@@ -222,10 +222,11 @@ export function useCustomerMapPoints(params: Record<string, string>, enabled = t
   });
 }
 
-export function useDebtorsSummary() {
+export function useDebtorsSummary(enabled = true) {
   return useQuery({
     queryKey: ['customers', 'debtors', 'summary'],
     queryFn: customersApi.getDebtorsSummary,
+    enabled,
   });
 }
 

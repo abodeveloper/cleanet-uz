@@ -1,6 +1,6 @@
 # What a workshop worker starts first
 
-Applies to: `backend/src/common/utils/item-start.util.ts`, `backend/src/common/utils/item-start.query.ts`, `backend/src/common/utils/workshop-starts.query.ts`, `backend/src/modules/notifications/workshop-start-reminder.ts`, `backend/src/modules/operations/workshop-about.ts`, `frontend/src/pages/workshop/line/AboutPage.tsx`, `frontend/src/pages/dashboard/_components/WorkTodayCard.tsx`, `backend/src/modules/orders/workshop-today.service.ts`, `frontend/src/pages/workshop/line/StartGroups.tsx`, `frontend/src/pages/dashboard/WorkshopWorkerDashboard.tsx`, `frontend/src/pages/workshop/line/WorkerOverview.tsx`, `backend/src/modules/operations/workshop-mine.ts`
+Applies to: `backend/src/common/utils/item-start.util.ts`, `backend/src/common/utils/item-start.query.ts`, `backend/src/common/utils/workshop-starts.query.ts`, `backend/src/modules/notifications/workshop-start-reminder.ts`, `backend/src/modules/operations/workshop-about.ts`, `frontend/src/pages/workshop/line/AboutPage.tsx`, `frontend/src/pages/dashboard/WorkshopWorkerDashboard.tsx`, `backend/src/modules/orders/workshop-today.service.ts`, `frontend/src/pages/workshop/line/StartGroups.tsx`, `frontend/src/pages/dashboard/WorkshopWorkerDashboard.tsx`, `frontend/src/pages/workshop/line/WorkerOverview.tsx`, `backend/src/modules/operations/workshop-mine.ts`
 Guard specs: `backend/src/common/utils/item-start.util.spec.ts`, `backend/src/modules/notifications/workshop-start-reminder.spec.ts`, `frontend/src/pages/tasks/start-reason.spec.ts`, `backend/src/modules/orders/orders-lifecycle.int.spec.ts` («navbat «qachongacha boshlash kerak» tartibida», «xodim bosh sahifasi: …»), `frontend/src/pages/workshop/line/worker-line.spec.ts`
 Last verified: 2026-12-23
 
@@ -19,7 +19,7 @@ Question answered: «Hozir nima qilaman?». Mockup: `docs/mockups/2026-12-22-tse
 - **Same numbers everywhere:** queue (`rankQueue`, response `groups` = the whole queue, not the page), extra works
   (`ItemWorksService`), home block (`GET /item-works/today`, `WorkshopTodayService`) and the messages all use
   `itemStartOf`. Home and messages share `loadWorkshopStarts`; the int spec compares the counts.
-- Home block `WorkTodayCard`: total to start today, the four groups, the first item and what is in the person's hands. A
+- Home (`WorkshopWorkerDashboard`): total to start today, the four groups, the first item and what is in the person's hands. A
   person with two jobs gets one total. The button opens the queue where that item is first; it does not start the work.
 - The queue stays SHARED and nothing is locked: the order is advice, the worker may take any card.
 - The list is not polled and does not refetch on focus; it refetches when workshop work changes (`OPS_QUERY_KEYS`). An
@@ -38,9 +38,13 @@ day the owner called that page «juda tartibsiz» and asked why who-does-what is
 of its own. Mockups: `docs/mockups/2026-12-23-xodim-bosh-sahifa.png`, `2026-12-23-xodim-bolim-asosiy.png`,
 `2026-12-23-xodim-telefon.png`.
 - **Home = only the person's own things** (`WorkshopWorkerDashboard`, one page for every workshop job): own work and
-  the item in hand (`WorkTodayCard`), one row per section with a sentence of what waits for THEM there (`lineTodo`, the
-  row opens the section's «Asosiy»), own result (`MyResultCard`). Intake, warehouse and dispatch cards appear only with
+  the item in hand (`useWorkshopToday`), one row per section with a sentence of what waits for THEM there (`lineTodo`, the
+  row opens the section's «Asosiy»), own result (`MyResultSection`). Intake, warehouse and dispatch cards appear only with
   that permission. Do not put the section's state, orders or colleagues back here.
+- Look: one column and the same green card as every role ([home-pages.md](../ui/home-pages.md)); the two columns of
+  2026-12-23 were rejected on 2026-12-27.
+- The worker's menu number = only what WAITS (`step.waiting`), the same as the home sentence; it used to add items already
+  in work (7 at home, 12 in the menu). The office menu still counts both.
 - **«Asosiy» = the section** (`WorkerOverview` at `/workshop/line/:lineId`), first in the worker's menu of EVERY section,
   also with one job: warning sentence, stages, orders with the nearest date, who does what.
 - **Stages** (`lineStages`): one card per job in the order the item travels — queue, longest wait, in work, done today.

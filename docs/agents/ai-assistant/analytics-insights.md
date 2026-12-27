@@ -187,9 +187,8 @@ web sets it — no mobile screen yet). Rebuilt by AREAS on 2026-12-23 (owner app
   own page (`openDebt`, `cashDifference`, `attendanceFacts`, `visitPunctuality`) — a second
   query for the same fact is how the page used to disagree with «Hisobotlar».
 - The slowest operator is named (`slowestOperator`) only with 5 replies and a clear gap.
-- Home-page block `InsightsSummaryCard` (owner and manager dashboard): drawn only when there is
-  a problem; a SHORT copy of the first problems (same colours and button names — `insight-findings.ts`):
-  top 3, the whole row is a link (a button does not fit on a phone).
+- Home page (owner and manager): findings are rows of «Hal qilish kerak» (`officeTodo`,
+  [home-pages.md](../ui/home-pages.md)); the separate block ~~`InsightsSummaryCard`~~ is gone (2026-12-27).
 - **Problem row is RESTRAINED:** colour ONLY on the dot before the title; meta
   («Jiddiy · 2 kundan beri · Pul») is grey text; the page button is neutral `outline`. Details
   open in a panel INSIDE the row.

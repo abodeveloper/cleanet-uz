@@ -170,7 +170,7 @@ export function judgeStuckStages(rows: StuckStageRow[]): HealthFinding | null {
           ),
     action:
       'Shu bosqichdagi buyumlarni ko‘rib chiqing: ish kimda qotgan yoki odam yetmayaptimi; kerak bo‘lsa buyurtmani shoshilinch qiling.',
-    href: '/orders',
+    href: '/workshop/overview',
   };
 }
 
@@ -201,7 +201,7 @@ export function judgeOverdueOpen(m: OverdueOpenMetrics): HealthFinding | null {
     ],
     action:
       'Kechikkan buyurtmalarni oching, mijozga qo‘ng‘iroq qilib yangi muddat kelishing va ishni shoshilinch qiling.',
-    href: '/orders',
+    href: '/orders?deadline=overdue',
   };
 }
 
@@ -425,7 +425,7 @@ export function judgeCancellations(
     ].filter(Boolean),
     action:
       'Bekor qilish sabablarini ko‘ring: narx, kechikish yoki haydovchi bormagani bo‘lsa — shu jarayonni tuzating.',
-    href: '/orders',
+    href: '/orders?stage=closed&status=cancelled',
   };
 }
 

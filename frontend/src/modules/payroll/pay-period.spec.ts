@@ -42,8 +42,8 @@ describe('mening statistikam — joriy to‘lov davri', () => {
 
   it('statistika ekranlari kalendar oyni o‘zi hisoblamaydi (web va mobil)', () => {
     for (const rel of [
-      '../../pages/dashboard/_components/MyPayCard.tsx',
-      '../../pages/dashboard/_components/MyEarningsCards.tsx',
+      '../../pages/dashboard/_components/MyPayLine.tsx',
+      '../../pages/dashboard/_components/MyResultSection.tsx',
       '../../pages/me/MyWorkStatsPanel.tsx',
       '../../../../mobile/src/features/dashboard/MyStatsSection.tsx',
       '../../../../mobile/src/features/payroll/MyStatsView.tsx',

@@ -38,7 +38,7 @@ The home page has no «Sof foyda» (net profit) figure — not for the owner, no
 the cashier. Pay expense is booked when a period is sealed while revenue is booked
 when money arrives, so "income minus expense" would jump; profit is not cash either
 (it stays in the profit-and-loss report). The cashier's number is today's cash
-(`TodayCashCard`). The figure had stayed on the cashier's web/mobile page and the
+(`useCashClose` in `CashierDashboard`). The figure had stayed on the cashier's web/mobile page and the
 mobile «Moliya» tab after removal from the owner's page. Guard:
 `frontend/src/modules/payroll/pay-period.spec.ts` (asserts `netProfit` is absent).
 
