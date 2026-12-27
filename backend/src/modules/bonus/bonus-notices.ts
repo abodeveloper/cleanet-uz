@@ -66,7 +66,7 @@ function outbound(
   };
 }
 
-const until = (d: Date | null, lang: Lang) => {
+export const until = (d: Date | null, lang: Lang) => {
   if (!d) return lang === 'uz' ? 'muddatsiz' : 'бессрочно';
   const day = formatBusinessDay(d) ?? '—';
   // Yil faqat boshqa yilda aytiladi: 12 oylik bonus «24-dekabr gacha» deb
@@ -140,13 +140,14 @@ export function giftDiscountNotice(input: {
   );
 }
 
-export type BonusNoticeKind = 'gift' | 'birthday';
+export type BonusNoticeKind = 'gift' | 'birthday' | 'kabinet';
 
 /**
- * Bonus tushdi (xodim sovg'asi yoki tug'ilgan kun). Ochiq buyurtmasi bor
- * mijozda bonus DARHOL o'shanga ketadi (`applyBonusToOpenOrders`) — xabar
+ * Bonus tushdi (xodim sovg'asi, tug'ilgan kun yoki Kabinetda ro'yxatdan
+ * o'tgani). Ochiq buyurtmasi bor mijozda bonus DARHOL o'shanga ketadi (`applyBonusToOpenOrders`) — xabar
  * shuni aytadi. Ilgari «Balans: 0 so'm, keyingi buyurtmada ishlatiladi»
- * derdi: mijoz bonusini yo'q deb o'ylardi.
+ * derdi: mijoz bonusini yo'q deb o'ylardi. Chegara (`maxPayPercent`) ham
+ * aytiladi: 20 000 so'm bonusdan 50 000 so'mlik buyurtmaga 15 000 ketadi.
  */
 export function bonusArrivedNotice(input: {
   companyName: string | null;
@@ -158,6 +159,8 @@ export function bonusArrivedNotice(input: {
   balance: number;
   /** Shu bonusdan ochiq buyurtmalarga ketgani. */
   usedIn: LotUse[];
+  /** Buyurtmaning ko'pi bilan shuncha foizi bonusdan to'lanadi. */
+  maxPayPercent: number;
   expiresAt: Date;
 }): RoutedOutbound {
   const { usedIn } = input;
@@ -189,17 +192,22 @@ export function bonusArrivedNotice(input: {
         title:
           input.kind === 'birthday'
             ? L('Tug‘ilgan kuningiz bilan!', 'С днём рождения!')
-            : giftHeadline(input.reason ?? 'other', lang),
+            : input.kind === 'kabinet'
+              ? L(
+                  'Ro‘yxatdan o‘tganingiz uchun sovg‘a',
+                  'Подарок за регистрацию',
+                )
+              : giftHeadline(input.reason ?? 'other', lang),
         facts,
         note: !usedIn.length
           ? L(
-              'Keyingi buyurtmada o‘zi ishlatiladi.',
-              'Спишется автоматически при следующем заказе.',
+              `Keyingi buyurtmada o‘zi ishlatiladi, summaning ${input.maxPayPercent}% igacha.`,
+              `Спишется автоматически при следующем заказе, до ${input.maxPayPercent}% суммы.`,
             )
           : left
             ? L(
-                'Qolgani keyingi buyurtmada o‘zi ishlatiladi.',
-                'Остаток спишется автоматически при следующем заказе.',
+                `Qolgani keyingi buyurtmada o‘zi ishlatiladi, summaning ${input.maxPayPercent}% igacha.`,
+                `Остаток спишется автоматически при следующем заказе, до ${input.maxPayPercent}% суммы.`,
               )
             : L(
                 'Buyurtma uchun shuncha kam to‘laysiz.',

@@ -5,11 +5,9 @@ import { NotificationChannel } from '../../common/enums';
 import type { CustomerFeedDraft } from '../notifications/customer-feed.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { card, COPY, esc, fact } from '../telegram-bot/telegram-copy';
-import {
-  formatBusinessDay,
-  formatSom,
-} from '../telegram-bot/telegram-order-format';
+import { formatSom } from '../telegram-bot/telegram-order-format';
 import { withBotLocale } from '../telegram-bot/telegram-locale';
+import { until } from '../bonus/bonus-notices';
 import { firstName } from './referral-rule';
 
 type Rewarded = {
@@ -103,7 +101,6 @@ export class ReferralRewardsService {
     const build = (lang: 'uz' | 'ru') =>
       withBotLocale(lang, () => {
         const amount = formatSom(r.reward_amount);
-        const until = formatBusinessDay(r.expires_at) ?? '—';
         const title =
           lang === 'uz'
             ? friend
@@ -121,12 +118,13 @@ export class ReferralRewardsService {
               ]
             : [
                 'Ваша скидка',
-                'Действует до',
+                'Действует',
                 'Применится к следующему заказу автоматически. Спасибо!',
               ];
         const facts: [string, string][] = [
           [labels[0], amount],
-          [labels[1], lang === 'uz' ? `${until} gacha` : until],
+          // Yili bilan (boshqa yilga o'tsa) — bonus xabarlari bilan bir qoida.
+          [labels[1], until(new Date(r.expires_at), lang)],
         ];
         return {
           title,

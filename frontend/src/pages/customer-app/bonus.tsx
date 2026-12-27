@@ -210,7 +210,7 @@ export function BonusRow() {
 /**
  * «Bonus» ekrani — Profil ichidan ochiladi, «Orqaga» Profilga qaytaradi
  * (egasi 2026-12-03: pastki menyudagi alohida tab xato edi). Balans,
- * qabulxonada ko'rsatiladigan QR, sovg'alar, qanday ishlashi va tarix.
+ * kelganda xodimga ko'rsatiladigan QR, sovg'alar, qanday ishlashi va tarix.
  */
 export function BonusScreen() {
   const { t, locale, family, go } = useApp();
@@ -250,11 +250,13 @@ export function BonusScreen() {
               )}
             </div>
           </Reveal>
-        ) : (
+        ) : gifts ? null : (
           <p className="rounded-[16px] bg-(--card) p-4 text-[14px] text-(--muted) shadow-(--shadow)">
             {t('customerApp.bonus.programOff')}
           </p>
         )}
+        {/* Dastur o'chiq bo'lsa ham xodim bergan chegirma bor: xabar tugmasi shu
+            ekranga olib keladi, «dastur yo'q» sovg'ani yo'qdek ko'rsatardi. */}
         {gifts}
         {b ? (
           <Reveal delay={90}>

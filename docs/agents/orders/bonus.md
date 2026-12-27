@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/bonus/**`, `backend/src/common/settings/bonus-program.ts`, `backend/src/entities/customer-gift.entity.ts`, `frontend/src/modules/bonus/**`, `frontend/src/pages/promotions/BonusPage.tsx`, `frontend/src/pages/promotions/BonusRulesPage.tsx`, `frontend/src/pages/customer-app/bonus.tsx`, `frontend/src/components/customers/CustomerGiftsCard.tsx`, `frontend/src/components/bonus/GiveGiftDialog.tsx`, `frontend/src/components/customers/CustomerQrScanButton.tsx`
 Guard specs: `backend/src/modules/bonus/bonus-rules.spec.ts`, `backend/src/modules/bonus/gift-rules.spec.ts`, `backend/src/modules/bonus/gift-code.spec.ts`, `backend/src/modules/bonus/bonus.int.spec.ts`, `backend/src/modules/bonus/customer-gifts.int.spec.ts`, `backend/src/modules/bonus/customer-qr.spec.ts`
-Last verified: 2026-12-24
+Last verified: 2026-12-27
 
 UI terms: «Bonus» = a customer's so'm balance (`BonusLot` rows); «Bonus dasturi» =
 the company setting `companies.bonus_program` (`BonusProgram`). Phase 3 of the
@@ -38,10 +38,16 @@ promo plan in [promotions.md](promotions.md). Owner approved the mockup 2026-12-
   customer's QR to «pay» with the bonus — that makes the bonus a payment and puts it
   in the cash model (decision above).
 - **Kabinet gift goes to the first Kabinet open** after the program is on, old
-  customers included, once (`dedupe_key = 'kabinet'`).
+  customers included, once (`dedupe_key = 'kabinet'`). Its name everywhere is «Ro'yxatdan
+  o'tganingiz uchun» (owner 2026-12-27), and the customer gets a message at once, bot and
+  Kabinet «Xabarlar» (`CustomerGiftsService.giveKabinetGift`). Rejected: «Kabinetga
+  kirganingiz uchun» — customers did not see what they had done to earn it; a silent grant —
+  the owner saw 20 000 so'm with no explanation. Customers who got it silently before this
+  date are not messaged afterwards.
 - **Birthday is entered by the customer, once, and cannot be changed**; the gift
   needs the date set at least 30 days earlier (`BonusSweepService`). Otherwise it
-  becomes a monthly gift.
+  becomes a monthly gift. The Kabinet says so next to the field (2026-12-27): before, a
+  customer who typed a near date was promised a gift that did not come.
 - Only the owner changes the program and grants a bonus by hand (`@Roles` on
   `BonusController`): a bonus equals company money.
 
@@ -168,8 +174,11 @@ damaged) and staff soften it with something for the NEXT order. Mockup approved
   `gift`), also without Telegram. Tone only — «Noqulaylik uchun uzr» / «Rahmat» —
   the reason and the staff note are never sent. Staff can give silently
   (`notify: false`); the card shows where the message went (`notified`).
-- Bonus messages: birthday bonus arrived, and «bonus burns in 7 days» once per lot
-  (`expiry_notified_at`), both only 9:00–20:59 Tashkent (`BonusSweepService`).
+- Every «bonus arrived» message names the cap («summaning 30% igacha», `maxPayPercent`):
+  20 000 so'm of bonus takes only 15 000 off a 50 000 so'm order.
+- Bonus messages: sign-up bonus arrived (at once: the customer is in the Kabinet), birthday
+  bonus arrived, and «bonus burns in 7 days» once per lot
+  (`expiry_notified_at`), the last two only 9:00–20:59 Tashkent (`BonusSweepService`).
   Cashback has NO own message — one «Keshbek» line in the «buyurtma yakunlandi»
   card (`cashbackPreview`, same formula as the sweep).
 - **One dialog, two doors** (owner 2026-12-24: «give a gift from the bonus page itself»).
@@ -211,6 +220,9 @@ The owner asked for «a separate place for bonuses» and «a QR to show». Built
   /bonus/scan`, roles as in `CustomersController`). Rejected: «bonus only when
   the QR is shown» — a customer who forgets the phone would lose the bonus, and
   the driver at the door would need a second step.
+- **The sheet says «Kelganingizda xodimga ko'rsating»** (owner 2026-12-27). Rejected:
+  «Qabulxonada ko'rsating» — the owner found it a wrong word for the place; «haydovchiga
+  ko'rsating» — drivers cannot scan it.
 - **Rotating, signed code** (`customer-qr.ts`): HMAC over company + customer +
   minute, valid for the current and the previous minute. Rejected: a fixed card
   QR — a screenshot passed around would open someone else's card. Family viewers
@@ -223,8 +235,8 @@ The owner asked for «a separate place for bonuses» and «a QR to show». Built
 - Driver scanning the QR at the door (not needed while the bonus applies by itself).
 
 - «Sovg'a SMS'lari» group on the promo SMS path (consent, promo tariff) — next PR.
-- A company whose customer bot was removed: a customer with an old chat id gets neither the
-  bot message nor the Kabinet row (`TelegramChannel` returns before the feed), yet
-  `hasTelegram` and `notified.telegram` say yes.
+- A company whose customer bot was removed: a customer with an old chat id gets only the
+  Kabinet row (`TelegramChannel` writes it since 2026-12-27), yet `hasTelegram` and
+  `notified.telegram` say yes.
 - Giving a gift from a quality complaint or a loss case page.
 - Moving the referral reward from a discount promotion to a bonus lot.

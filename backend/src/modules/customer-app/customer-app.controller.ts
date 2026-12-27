@@ -3,6 +3,7 @@ import {
   CustomerAppBonusUseDto,
 } from '../bonus/dto/bonus.dto';
 import { BonusService } from '../bonus/bonus.service';
+import { CustomerGiftsService } from '../bonus/customer-gifts.service';
 import { customerQrCode } from '../bonus/customer-qr';
 import { availableGifts } from '../bonus/order-gift';
 import {
@@ -384,6 +385,7 @@ export class CustomerAppController {
     private readonly announcements: CustomerAppAnnouncementsService,
     private readonly articles: CustomerAppArticlesService,
     private readonly bonusService: BonusService,
+    private readonly customerGifts: CustomerGiftsService,
   ) {}
 
   // ─── Brauzerda (Telegramsiz) kirish ───────────────────────────────────
@@ -708,7 +710,7 @@ export class CustomerAppController {
   /**
    * «Bonus va promokodlar». Faqat O'Z kartasida: yaqinining kartasini
    * kuzatayotgan odam uning bonusini ishlatmaydi va sovg'asini olmaydi.
-   * Kabinetga kirgani uchun sovg'a shu yerda tushadi (bir marta).
+   * Ro'yxatdan o'tgani uchun sovg'a shu yerda tushadi (bir marta, xabari bilan).
    */
   @Get('bonus')
   @ApiOperation({ summary: 'Bonus balansi va tarixi' })
@@ -733,7 +735,7 @@ export class CustomerAppController {
     }));
     const program = await this.bonusService.program(ctx.companyId);
     if (!program.enabled) return { program: null, gifts };
-    await this.bonusService.grantKabinetGift(ctx.companyId, ctx.customerId);
+    await this.customerGifts.giveKabinetGift(ctx.companyId, ctx.customerId);
     const [view, birthDate] = await Promise.all([
       this.bonusService.viewFor(ctx.companyId, ctx.customerId),
       this.bonusService.birthDateOf(ctx.companyId, ctx.customerId),
@@ -751,7 +753,7 @@ export class CustomerAppController {
   }
 
   /**
-   * «Bonus» sahifasidagi QR — qabulxonada ko'rsatiladi, xodim skanerlab
+   * «Bonus» sahifasidagi QR — mijoz kelganda ko'rsatadi, xodim skanerlab
    * mijozni topadi (`CustomerGiftsService.scan`). Faqat O'Z kartasi: yaqinini
    * kuzatayotgan odam uning nomidan kelolmaydi. Kod har daqiqada almashadi.
    */

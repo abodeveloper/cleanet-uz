@@ -203,6 +203,7 @@ const isPhone = (v: string) => /^\+?[\d\s()-]{9,}$/.test(v.trim());
 function messageTarget(m: Pick<CustomerAppMessage, 'kind' | 'orderNumber'>): string | null {
   if (m.orderNumber) return `o/${m.orderNumber}`;
   if (m.kind === 'debt' || m.kind === 'paid' || m.kind === 'refund') return 'payments';
+  if (m.kind === 'gift') return 'bonus';
   return null;
 }
 
@@ -302,7 +303,11 @@ function MessageSheet({ m, stale, onClose, onGo }: { m: CustomerAppMessage; stal
             onGo(target);
           }}
         >
-          {target === 'payments' ? t('customerApp.messages.openPayments') : t('customerApp.messages.openOrder', { number: m.orderNumber ?? '' })}
+          {target === 'payments'
+            ? t('customerApp.messages.openPayments')
+            : target === 'bonus'
+              ? t('customerApp.messages.openBonus')
+              : t('customerApp.messages.openOrder', { number: m.orderNumber ?? '' })}
           <ChevronRight className="size-[18px]" />
         </PrimaryButton>
       ) : null}

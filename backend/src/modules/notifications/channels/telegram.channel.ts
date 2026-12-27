@@ -86,6 +86,9 @@ export class TelegramChannel implements ExternalChannel {
         this.logger.debug(
           `Mijoz xabari: korxona boti yo'q — Telegram'ga yuborilmadi. To: ${message.to}`,
         );
+        // Bot uzilgan, mijozda eski chat qolgan — xabar Kabinetda baribir
+        // tursin (Telegram'siz mijozdagidek).
+        await this.record(message);
         return;
       }
       token = company!.telegramBotToken!.trim();
@@ -132,6 +135,10 @@ export class TelegramChannel implements ExternalChannel {
     }
     // Kabinetdagi «Xabarlar» — Telegram rad etsa ham (bot bloklangan):
     // Kabinet o'z kanali, mijoz u yerda ko'rsin. Takror — `dedupeKey`.
+    await this.record(message);
+  }
+
+  private async record(message: OutboundMessage): Promise<void> {
     if (message.companyId && isFeedDraft(message.meta?.feed)) {
       await this.feed.record(message.companyId, message.meta.feed);
     }
