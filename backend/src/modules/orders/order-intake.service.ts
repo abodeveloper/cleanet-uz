@@ -7,6 +7,7 @@ import {
   type VisitFailedReason,
 } from '../../common/settings/dispatch-rules';
 import { clearVisitFailed } from './driver-return';
+import { forgetVisit, leavesCurrentStop } from './postponed-stop';
 import { endOpenPause } from './trip-state.query';
 import { DriverTripService } from './driver-trip.service';
 import {
@@ -1216,9 +1217,32 @@ export class OrderIntakeService {
     if (!window.at) throw new BadRequestException('Yangi vaqtni tanlang');
     assertWindowNotPast(window, previous);
     Object.assign(order, windowColumns('pickup', window));
+    const releasesStop =
+      order.status === OrderLifecycleStatus.IN_TRANSIT && leavesCurrentStop(window);
+    if (releasesStop) {
+      order.status = OrderLifecycleStatus.PENDING;
+      order.pickupEnRouteAt = null;
+      // `undoEnRoute` bilan bir xil: yo'lda qo'yilgan avto muddat ketadi.
+      if (!order.promiseManual) order.promisedAt = null;
+    }
     const previousDriver = await this.support.findUserSummary(user.userId);
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
+      if (releasesStop) {
+        await forgetVisit(manager, companyId, orderId, 'pickup');
+        await this.activityLogService.log(
+          {
+            orderId,
+            activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+            fromStatus: OrderLifecycleStatus.IN_TRANSIT,
+            toStatus: OrderLifecycleStatus.PENDING,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: { undo: true, undoKind: 'en_route' },
+          },
+          manager,
+        );
+      }
       await this.activityLogService.log(
         {
           orderId,

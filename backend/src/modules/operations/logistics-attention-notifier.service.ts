@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { TenantContext } from '../../common/context/tenant.context';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -9,12 +9,19 @@ import { NotificationRecipientsService } from '../notifications/notification-rec
 import { OperationsService } from './operations.service';
 import {
   LOGISTICS_NOTIFY_MAX,
+  buildDriverOwnNotification,
   buildDriverShortageNotification,
   buildLogisticsAttentionNotification,
   driverShortageClaimKey,
   logisticsAttentionClaimKey,
 } from './logistics-attention-notify';
 import type { AttentionItem, DriverDemand } from './logistics-rules';
+
+interface UnsentAttention {
+  item: AttentionItem;
+  key: string;
+  routed: NonNullable<ReturnType<typeof buildLogisticsAttentionNotification>>;
+}
 
 /**
  * Logistika taxtasidagi «Diqqat» — operator/menejer/rahbarga push.
@@ -62,10 +69,7 @@ export class LogisticsAttentionNotifier {
       { companyId, userId: 'system', role: 'company_admin' },
       () => this.operations.getLogistics(),
     );
-    const items = (board.attention as AttentionItem[]).slice(
-      0,
-      LOGISTICS_NOTIFY_MAX,
-    );
+    const items = await this.unsent(companyId, board.attention as AttentionItem[]);
     const demand = board.demand as DriverDemand;
     const shortageKey = driverShortageClaimKey(demand);
     if (items.length === 0 && !shortageKey) return 0;
@@ -89,15 +93,16 @@ export class LogisticsAttentionNotifier {
         this.logger.error('Haydovchi yetishmasligi xabari yetkazilmadi', err as Error);
       }
     }
-    for (const item of items) {
-      const key = logisticsAttentionClaimKey(item);
-      if (!key || !(await this.claim(companyId, key))) continue;
-      const routed = buildLogisticsAttentionNotification(item);
-      if (!routed) continue;
+    for (const { item, key, routed } of items) {
+      if (!(await this.claim(companyId, key))) continue;
+      const own = buildDriverOwnNotification(item);
       try {
         await this.notifications.deliver(
           companyId,
-          watchers.map((recipientId) => ({ recipientId, ...routed })),
+          [
+            ...watchers.map((recipientId) => ({ recipientId, ...routed })),
+            ...(own && item.driverId ? [{ recipientId: item.driverId, ...own }] : []),
+          ],
           [],
           null,
         );
@@ -110,6 +115,30 @@ export class LogisticsAttentionNotifier {
       }
     }
     return sent;
+  }
+
+  /**
+   * Hali aytilmagan muammolar, ko'pi bilan `LOGISTICS_NOTIFY_MAX` ta. Avval
+   * yuborilganlar CHIQARIB tashlanadi, keyin kesiladi. Ilgari teskari edi:
+   * har skanda o'sha birinchi 12 tasi olinar va ular hal bo'lmaguncha
+   * qolganlari haqida hech qachon xabar ketmasdi (2026-12-27).
+   */
+  private async unsent(
+    companyId: string,
+    attention: AttentionItem[],
+  ): Promise<UnsentAttention[]> {
+    const keyed = attention.flatMap((item) => {
+      const key = logisticsAttentionClaimKey(item);
+      const routed = buildLogisticsAttentionNotification(item);
+      return key && routed ? [{ item, key, routed }] : [];
+    });
+    if (keyed.length === 0) return [];
+    const sent = await this.reminderRepo.find({
+      where: { companyId, reminderKey: In(keyed.map((k) => k.key)) },
+      select: ['reminderKey'],
+    });
+    const done = new Set(sent.map((r) => r.reminderKey));
+    return keyed.filter((k) => !done.has(k.key)).slice(0, LOGISTICS_NOTIFY_MAX);
   }
 
   private async claim(

@@ -60,6 +60,9 @@ and workshop handout stood in
 ## «Bajarilmadi» — customer not found
 `POST /orders/:id/visit-failed`, `failPickupVisit`, `VISIT_FAILED_REASONS`,
 `orders.visit_failed_at`.
+- The office is told as a PROBLEM (`logistics_visit_failed`, `notifyVisitFailed`), not as the routine
+  «voz kechdi» (2026-12-27): routine messages are off for the owner and manager, so in a company with
+  no operator nobody learned that the customer was not found.
 - Taken from the driver; lands on top of «Muammolar» (`FailedVisitTile`, `failedVisits` in the board
   response; result: a new time, an assignment
   or cancel).
@@ -108,3 +111,14 @@ driver decides. Once per 15 minutes per company (key in `notification_reminders`
 an order — with its stage; «to'xtashdan qaytmadi» —
 with the pause's start time. Before, the key was only `driverId` and «joy kelmayapti» went to each
 driver once in their life.
+
+## Who hears about a problem (`LogisticsAttentionNotifier`, 2026-12-27)
+- Watchers: `operatorsAndAdmins`. The driver gets their OWN copy (`buildDriverOwnNotification`, key
+  `…_mine`, no `watch` — cannot be switched off) for what they can solve: `driver_overdue`,
+  `stuck_en_route`, `stuck_in_van`, `pause_overrun`. Not `signal_lost` (it may be the vehicle's
+  tracker) and not `stuck_handover` (the workshop's job). A carpet left overnight is found right after
+  midnight, so that copy is `quiet`.
+- `LOGISTICS_NOTIFY_MAX` limits NEW messages per scan: already sent ones are dropped first
+  (`unsent`), the rest wait for the next scan. Before, the list was cut first and the same 12 were
+  taken every time — with 55 problems 33 were never announced.
+- A delivery agreed for a later day is not `stuck_in_van` today; left overnight it is.

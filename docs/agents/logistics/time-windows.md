@@ -33,6 +33,10 @@ the END of the range. Why: [ADR
   stale
   end and a broken range; when cleared, all three are cleared.
 
+- «Tsexga qaytarish» clears the delivery window; undoing it (`undoReturnHandover`) restores the window
+  and `delivery_en_route_at` from `previousDelivery` in the `RETURNED_FROM_DELIVERY` log entry
+  (2026-12-27: the time agreed with the customer used to be lost).
+
 ## Lateness
 - Card badge — `TimeWindowBadge` / `timeWindowStateLabel`: still early → «… dan keyin» («after …»), inside → «Hozir borish mumkin» («can go now»), within an hour of the end → «… ichida ulgurish kerak» («must make it within …»), past → «… kechikdi» («… late»).
 - Deadline = range end; for an exact time, start + `EXACT_TIME_GRACE_MINUTES`

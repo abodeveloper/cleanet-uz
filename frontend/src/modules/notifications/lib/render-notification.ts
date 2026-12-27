@@ -108,6 +108,7 @@ const TYPE_TO_MSG: Record<string, string> = {
   logistics_missing_coords: 'logistics_missing_coords',
   logistics_pause_overrun: 'logistics_pause_overrun',
   logistics_visit_mismatch: 'logistics_visit_mismatch',
+  logistics_visit_failed: 'logistics_visit_failed',
   logistics_driver_shortage: 'logistics_driver_shortage',
   logistics_drivers_called: 'logistics_drivers_called',
   off_hours_order_open: 'off_hours_order_open',

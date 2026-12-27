@@ -248,6 +248,12 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'logistics_missing_coords',
   'logistics_pause_overrun',
   'logistics_visit_mismatch',
+  'logistics_visit_failed',
+  // Haydovchining o'ziga nusxa (`buildDriverOwnNotification`)
+  'logistics_driver_overdue_mine',
+  'logistics_stuck_en_route_mine',
+  'logistics_stuck_in_van_mine',
+  'logistics_pause_overrun_mine',
   'logistics_driver_shortage',
   'logistics_driver_shortage_none',
   'logistics_drivers_called',

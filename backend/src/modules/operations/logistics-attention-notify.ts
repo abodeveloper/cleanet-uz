@@ -3,7 +3,10 @@ import { businessDayKeyOf } from '../../common/utils/business-time.util';
 import type { RoutedNotification } from '../notifications/notification.types';
 import type { AttentionItem, AttentionKind, DriverDemand } from './logistics-rules';
 
-/** Bitta skanda bir korxonaga shunchadan ortiq xabar ketmasin. */
+/**
+ * Bitta skanda bir korxonaga shunchadan ortiq YANGI xabar ketmasin; qolgani
+ * keyingi skanda ketadi (`LogisticsAttentionNotifier.scanCompany`).
+ */
 export const LOGISTICS_NOTIFY_MAX = 12;
 
 const PHASE_UZ: Record<'pickup' | 'delivery', string> = {
@@ -192,6 +195,64 @@ export function buildLogisticsAttentionNotification(
           ? `Mijoz: ${customer} · Manzilni xaritada belgilang`
           : 'Manzilni xaritada belgilang',
       };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Haydovchining O'ZIGA nusxa — u hal qila oladigan muammolar. Kuzatuvchi
+ * nusxasidan farqi: «siz» deb yoziladi, keyingi qadamni aytadi va o'chirib
+ * bo'lmaydi (`watch` yo'q). Ilgari kechikkanini 11 kishi bilardi, o'zi esa yo'q.
+ *
+ * «Joy kelmayapti» bu yerda YO'Q: joy mashina trackeridan kelsa haydovchi uni
+ * tuzata olmaydi. Topshirish kutishi — tsexning ishi, haydovchiniki emas.
+ */
+export function buildDriverOwnNotification(item: AttentionItem): Built | null {
+  const duration = item.minutes != null ? logisticsDurationUz(item.minutes) : null;
+  const n = item.orderNumber;
+  const phase = item.phase ? PHASE_UZ[item.phase] : null;
+  const customer = item.customerName ? `Mijoz: ${item.customerName}` : null;
+  const text = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ');
+  const watcher = buildLogisticsAttentionNotification(item);
+  if (!item.driverId || !watcher || !duration) return null;
+  const make = (title: string, body: string): Built => ({
+    category: watcher.category,
+    type: watcher.type,
+    title,
+    body,
+    data: { ...watcher.data, msg: `${watcher.type}_mine`, url: '/tasks' },
+  });
+  switch (item.kind) {
+    case 'driver_overdue':
+      return make(
+        `Vazifangiz kechikdi — № ${n}`,
+        text(`${phase} ${duration} kechikdi`, customer, 'Mijozga qo‘ng‘iroq qilib, vaqtni kelishing'),
+      );
+    case 'stuck_en_route':
+      return make(
+        `Mijozga hali yetib bormadingiz — № ${n}`,
+        text(`${phase}: ${duration}dan beri yo‘lda`, customer, 'Yetib borgan bo‘lsangiz, «Yetib keldim»ni bosing'),
+      );
+    case 'stuck_in_van':
+      return {
+        ...make(
+          `Gilam hali mashinangizda — № ${n}`,
+          text(`${duration}dan beri mashinada`, customer, 'Topshirgan bo‘lsangiz, buyurtmada belgilang'),
+        ),
+        // Tunab qolgani yarim tunda aniqlanadi — telefon uyg'otmasin, ertalab
+        // «Hozir» sahifasi baribir shundan boshlanadi.
+        ...(item.overnight ? { quiet: true } : {}),
+      };
+    case 'pause_overrun':
+      return make(
+        'To‘xtash vaqtingiz tugadi',
+        text(
+          item.plannedMinutes != null ? `${logisticsDurationUz(item.plannedMinutes)} degandingiz` : null,
+          `${duration} o‘tdi`,
+          'Yo‘lga tushsangiz, «Davom etish»ni bosing',
+        ),
+      );
     default:
       return null;
   }
