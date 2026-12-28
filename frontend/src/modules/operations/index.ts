@@ -48,6 +48,7 @@ export {
   suggestDriver,
   waitingOrders,
   type DeskProblem,
+  type LoadLimits,
   type ProblemAction,
   type ProblemGroup,
   type ProblemKind,

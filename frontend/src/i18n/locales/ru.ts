@@ -3386,7 +3386,7 @@ export const ru: TranslationSchema = {
         },
         tabsShort: {
           solve: "Решить",
-          waiting: "Без водителя",
+          waiting: "Ожидают",
           drivers: "Водители",
         },
         clear: "Нет просроченных, застрявших и забытых заказов",

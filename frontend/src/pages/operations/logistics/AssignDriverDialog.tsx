@@ -86,9 +86,16 @@ export function AssignDriverDialog({
   const suggestions = useDriverSuggestions(target?.id ?? null, phase, suggestOn);
   const ranked = suggestOn ? (suggestions.data?.options ?? null) : null;
   const best = ranked?.find((o) => o.best && !o.current) ?? null;
-  // O'zi tanlamagan bo'lsa — «Davronga berish» dagi odam, aks holda eng mosi:
-  // dispetcher bir bosishda tasdiqlaydi.
-  const driverId = chosenId || (target ? (preferId ?? best?.driverId ?? "") : "");
+  // «Davronga berish» dagi odam faqat tizim ham to'siq ko'rmasa oldindan
+  // tanlanadi. Aks holda hech kim: tugmada nomi aytilmagan boshqa odamga
+  // o'qilmasdan berib yuborilmasin.
+  const askedOpt = ranked?.find((o) => o.driverId === preferId) ?? null;
+  const preselected = preferId
+    ? !ranked || (askedOpt && !askedOpt.skip && askedOpt.newLate === 0 && !askedOpt.atLimit)
+      ? preferId
+      : ""
+    : (best?.driverId ?? "");
+  const driverId = chosenId || (target ? preselected : "");
   const selectedOpt = ranked?.find((o) => o.driverId === driverId) ?? null;
   const tierTitle = [t(`${L}.assignGroup.free`), t(`${L}.assignGroup.busy`), t(`${L}.offSection`)];
 

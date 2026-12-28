@@ -28,6 +28,7 @@ import { dispatchBlockKey } from "@/modules/dispatch";
 import {
   suggestDriver,
   type DeskProblem,
+  type LoadLimits,
   type LogisticsDriver,
   type LogisticsOrderCard,
   type ProblemAction,
@@ -57,18 +58,20 @@ export function ProblemRow({
   problem: p,
   alone,
   drivers,
+  limits,
   handlers: h,
 }: {
   problem: DeskProblem;
   alone: boolean;
   drivers: LogisticsDriver[];
+  limits: LoadLimits | null;
   handlers: DeskHandlers;
 }) {
   const { t } = useTranslation();
   const text = useProblemText();
   const actionOf = useActions(h);
   const o = p.order;
-  const suggestion = p.kind === "unassigned_overdue" && o ? suggestDriver(o, drivers) : null;
+  const suggestion = p.kind === "unassigned_overdue" && o ? suggestDriver(o, drivers, limits) : null;
   const make = (a: ProblemAction | null) => (a ? actionOf(a, p, suggestion?.driver ?? null) : null);
   const [primary, secondary] = [make(p.primary), make(p.secondary)];
   const driverName = p.failed?.driverName ?? p.item?.driverName;
@@ -82,6 +85,9 @@ export function ProblemRow({
       />
       <Fact order={o} bad={p.severity === "bad"} text={text.fact(p, alone)} />
       <div className="space-y-1">
+        {o && !driverName && p.failed ? (
+          <Line icon={Info}>{reasonText(t, p.failed.reason, p.failed.note)}</Line>
+        ) : null}
         {o && driverName ? (
           <Line icon={Truck}>
             {p.failed
@@ -113,18 +119,20 @@ export function ProblemRow({
 export function WaitingRow({
   order: o,
   drivers,
+  limits,
   now,
   handlers: h,
 }: {
   order: LogisticsOrderCard;
   drivers: LogisticsDriver[];
+  limits: LoadLimits | null;
   now: number;
   handlers: DeskHandlers;
 }) {
   const { t } = useTranslation();
   const when = useWhen();
   const { orders: canDispatch } = useManagerAccess();
-  const suggestion = suggestDriver(o, drivers);
+  const suggestion = suggestDriver(o, drivers, limits);
   const w = when(o, now);
   return (
     <li className={cn(ROW, "px-4 py-3.5 sm:px-5")}>
@@ -374,15 +382,16 @@ export function ActionButton({
   const body = (
     <>
       <a.icon />
-      <span className="truncate">{a.label}</span>
+      {/* Uzun nom («Hammasini boshqasiga berish») telefonda ikki qatorga tushadi. */}
+      <span className="min-w-0 max-sm:whitespace-normal">{a.label}</span>
     </>
   );
   return a.to ? (
-    <Button asChild variant={variant} className={cn("min-w-0", className)}>
+    <Button asChild variant={variant} className={cn("min-w-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1.5", className)}>
       <Link to={a.to}>{body}</Link>
     </Button>
   ) : (
-    <Button type="button" variant={variant} className={cn("min-w-0", className)} onClick={a.run}>
+    <Button type="button" variant={variant} className={cn("min-w-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1.5", className)} onClick={a.run}>
       {body}
     </Button>
   );

@@ -1153,6 +1153,7 @@ export class OrderDeliveryService {
             deliveryWindowEnd: order.deliveryWindowEnd?.toISOString() ?? null,
             deliveryWindowKind: order.deliveryWindowKind,
             isInitialSchedule: false,
+            rescheduled: true,
             ...(byDriver ? { rescheduledByDriver: true } : {}),
             leavesToday: leavesTodayRoute(window),
             ...(dto.note?.trim() ? { note: dto.note.trim() } : {}),

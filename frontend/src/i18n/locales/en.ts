@@ -3386,7 +3386,7 @@ export const en: TranslationSchema = {
         },
         tabsShort: {
           solve: "To solve",
-          waiting: "No driver",
+          waiting: "Waiting",
           drivers: "Drivers",
         },
         clear: "Nothing is late, stuck or without an owner",

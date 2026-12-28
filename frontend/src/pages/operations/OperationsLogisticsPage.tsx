@@ -14,6 +14,7 @@ import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { useFormatDate, useTranslation } from "@/i18n";
 import { getErrorMessage } from "@/lib/app-toast";
 import { cn } from "@/lib/utils";
+import { useDispatchSettings } from "@/modules/dispatch";
 import { etaText, useDriversLive } from "@/modules/driver-tracking";
 import {
   deskProblems,
@@ -69,6 +70,7 @@ export function OperationsLogisticsPage() {
   const { formatDateTime } = useFormatDate();
   const { data, isLoading, isFetching, refetch, error, dataUpdatedAt } = useLogisticsOps();
   const live = useDriversLive();
+  const dispatch = useDispatchSettings();
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useUrlTabs("tab", TABS, "solve");
   const [handOff, setHandOff] = useState<HandOff | null>(null);
@@ -163,7 +165,7 @@ export function OperationsLogisticsPage() {
     onReject: (p) => setReject(p.item),
     onOpenDriver: setOpenDriverId,
   };
-  const shared = { drivers: data.drivers, now, handlers };
+  const shared = { drivers: data.drivers, limits: dispatch.data ?? null, now, handlers };
   const drivers = (
     <DriversCard report={data} rows={rows} stateEta={stateEta} onOpen={setOpenDriverId} />
   );
@@ -240,7 +242,13 @@ export function OperationsLogisticsPage() {
       />
       {newTime ? <NewTimeDialog order={newTime} onClose={() => setNewTime(null)} /> : null}
       {pin ? <PinDialog order={pin} onClose={() => setPin(null)} /> : null}
-      {plan ? <PlanDialog orders={plan} onClose={() => setPlan(null)} /> : null}
+      {plan ? (
+        <PlanDialog
+          orders={plan}
+          waiting={[...data.unassigned.pickup, ...data.unassigned.delivery]}
+          onClose={() => setPlan(null)}
+        />
+      ) : null}
     </div>
   );
 }

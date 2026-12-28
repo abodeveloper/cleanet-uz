@@ -28,9 +28,12 @@ const P = `${L}.solve.plan`;
  */
 export function PlanDialog({
   orders,
+  waiting,
   onClose,
 }: {
   orders: LogisticsOrderCard[];
+  /** Hozir ham haydovchisiz turgan ishlar (taxta jonli yangilanadi). */
+  waiting: LogisticsOrderCard[];
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -39,7 +42,9 @@ export function PlanDialog({
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const give = useAssignMany(`${P}.done`, onClose);
   const rows = plan.data ?? [];
-  const ready = rows.filter((r) => r.driver);
+  // Oyna ochiq turganda boshqa odam bergan ish qayta berilmasin.
+  const open = new Set(waiting.map((o) => o.id));
+  const ready = rows.filter((r) => r.driver && open.has(r.orderId));
   const none = rows.filter((r) => !r.driver);
   const picked = ready.filter((r) => !off.has(r.orderId));
   // `suggestionLine` bilan bir xil so'zlar: yarim kilometrdan kami — «yo'li ustida».
@@ -57,7 +62,7 @@ export function PlanDialog({
     });
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t(`${P}.title`)}</DialogTitle>

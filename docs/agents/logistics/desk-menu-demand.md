@@ -58,10 +58,12 @@ Three tabs (`?tab=`): «Hal qilish kerak» → «Berilmagan» → «Haydovchilar
   moves (`leavesCurrentStop`), the stop is released exactly as in the driver's own «Yangi vaqt»: in
   `updateOrderByAdmin` for a pickup, in `assignDeliveryDriver` (time only, `reschedule`) for a
   delivery. Before, a delivery on the road was refused and a pickup left the driver stuck «Yo'lda».
-- «Davronga berish» opens the assign dialog with that driver on TOP: the row shows the nearest by
-  straight line (`suggestDriver`), the dialog shows the route score, and the two may differ. Not one
-  tap — the driver gets a message at once. `suggestDriver` skips those who have not started the day,
-  are on «Oxirgi buyurtmalar» or returned this order today.
+- «Davronga berish» names a driver only if they can take it now (`suggestDriver`: on duty, not on
+  «Oxirgi buyurtmalar», not returning, did not return this order today, below the company limits).
+  Otherwise the button is «Haydovchi berish». It opens the assign dialog, not one tap: the driver gets
+  a message at once. The named driver is on top and preselected only when the route score has no
+  objection (`skip`, `newLate`, `atLimit`); else nobody is preselected — quietly choosing another
+  person under that button would be worse than one more tap.
 - «Tavsiya bo'yicha berish» — `POST /dispatch/plan` (`OrderDispatchService.plan`): a plan only, nothing
   is written. Same criteria and limits as the automatic dispatch; each planned order counts as load,
   so they do not all go to one driver. The dispatcher unticks and confirms, and exactly the shown

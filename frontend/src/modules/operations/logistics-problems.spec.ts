@@ -157,6 +157,15 @@ describe('muammoni yopadigan tugma', () => {
   });
 });
 
+describe('to‘xtashdan qaytmagan haydovchi', () => {
+  it('hamma ishini olish asosiy tugma emas', () => {
+    const [p] = deskProblems(
+      board([driver('d1', [order('o1')])], [item('pause_overrun', { driverId: 'd1' })]),
+    );
+    expect(p).toMatchObject({ primary: null, menu: ['handOff', 'openDriver'] });
+  });
+});
+
 describe('kimga bersa bo‘ladi', () => {
   it('ishni boshlamagan, tugatayotgan va shu buyurtmani qaytargan odam aytilmaydi', () => {
     const o = order('o1', {
@@ -170,8 +179,18 @@ describe('kimga bersa bo‘ladi', () => {
       driver('off', [], { presence: 'off' }),
       driver('ok', [order('o7')]),
     ];
-    expect(suggestDriver(o, drivers)?.driver.workerId).toBe('ok');
-    expect(suggestDriver(o, drivers.slice(0, 4))).toBeNull();
+    expect(suggestDriver(o, drivers, null)?.driver.workerId).toBe('ok');
+    expect(suggestDriver(o, drivers.slice(0, 4), null)).toBeNull();
+  });
+
+  it('yuki to‘lgan odam yaqin bo‘lsa ham aytilmaydi', () => {
+    const o = order('o1', { step: 'pool' });
+    const full = driver('full', [order('o2'), order('o3')], {
+      location: { lat: 41.3, lng: 69.2, at: '', source: 'phone' },
+    });
+    const limits = { pickupAhead: 2 };
+    expect(suggestDriver(o, [full, driver('far')], limits)?.driver.workerId).toBe('far');
+    expect(suggestDriver(o, [full], limits)).toBeNull();
   });
 
   it('ism qo‘shimchasi', () => {

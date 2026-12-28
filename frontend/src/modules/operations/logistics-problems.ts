@@ -126,8 +126,10 @@ function actionsOf(
     case 'stuck_handover':
       return { primary: 'intake', secondary: null, menu: [...panel, ...open] };
     case 'absent_holds':
-    case 'pause_overrun':
       return { primary: handOff, secondary: null, menu: panel };
+    case 'pause_overrun':
+      // Tushlikdan kechikkan odamdan hamma ishni olish asosiy tugma emas.
+      return { primary: null, secondary: null, menu: [...(handOff ? [handOff] : []), ...panel] };
     case 'pickup_imbalance':
       return { primary: driver ? 'openDriver' : null, secondary: null, menu: [] };
     case 'missing_coords':
@@ -219,21 +221,35 @@ export function waitingOrders(report: Pick<LogisticsReport, 'unassigned'>): Logi
     .sort((a, b) => rank(a) - rank(b) || time(a) - time(b));
 }
 
+/** Korxona chegarasi (`DispatchRules`): oldinda nechta olib kelish. */
+export type LoadLimits = { pickupAhead: number };
+
+/** Server `suggestionAtLimit` bilan bir ma'no — oyna shu odamga e'tiroz bildirmasin. */
+function atLimit(d: LogisticsDriver, phase: 'pickup' | 'delivery', limits: LoadLimits): boolean {
+  if (phase === 'delivery') return d.delivery.orders.some((o) => o.step === 'assigned');
+  const ahead = d.pickup.orders.filter((o) => o.step === 'assigned' || o.step === 'en_route');
+  return ahead.length >= limits.pickupAhead;
+}
+
 /**
- * Kimga bersa bo'ladi. Faqat hozir ola oladigan odam: ishni boshlamagan,
- * oxirgi buyurtmalarini tugatayotgan yoki shu buyurtmani bugun qaytargan
- * haydovchini tavsiya qilish dispetcherni adashtirardi.
+ * Tugmada NOMI yoziladigan haydovchi. Faqat hozir ola oladigan odam: ishni
+ * boshlamagan, oxirgi buyurtmalarini tugatayotgan, shu buyurtmani bugun
+ * qaytargan yoki yuki to'lgan haydovchini aytish dispetcherni adashtirardi.
+ * Hech kim topilmasa nom aytilmaydi — oynada tizim tavsiyasi turadi.
  */
 export function suggestDriver(
   order: LogisticsOrderCard,
   drivers: LogisticsDriver[],
+  limits: LoadLimits | null,
 ): { driver: LogisticsDriver; distanceKm: number | null } | null {
   const able = drivers.filter(
     (d) =>
       d.presence === 'working' &&
       d.onDuty !== false &&
       !d.lastOrders &&
-      d.workerId !== order.returned?.driverId,
+      !d.returning &&
+      d.workerId !== order.returned?.driverId &&
+      !(limits && atLimit(d, order.phase, limits)),
   );
   const best = rankDrivers(order, able)[0];
   return best ? { driver: best.driver, distanceKm: best.distanceKm } : null;

@@ -12,6 +12,7 @@ import {
   FLAT_PROBLEMS_MAX,
   problemGroups,
   type DeskProblem,
+  type LoadLimits,
   type LogisticsDriver,
   type LogisticsOrderCard,
   type ProblemGroup,
@@ -35,7 +36,12 @@ const S = `${L}.solve`;
 const GROUP_SHOWN = 5;
 const WAITING_SHOWN = 20;
 
-type Shared = { drivers: LogisticsDriver[]; now: number; handlers: DeskHandlers };
+type Shared = {
+  drivers: LogisticsDriver[];
+  limits: LoadLimits | null;
+  now: number;
+  handlers: DeskHandlers;
+};
 
 /**
  * «Hal qilish kerak» — bir turdagi muammolar bitta guruhda (A variant, egasi
