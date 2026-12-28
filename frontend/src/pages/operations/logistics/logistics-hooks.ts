@@ -70,18 +70,20 @@ export function usePresenceText() {
 }
 
 /**
- * Haydovchining berib bo'ladigan HAMMA buyurtmasini boshqasiga (mashina
- * buzildi, haydovchi ishni davom ettira olmaydi). Har biri ODDIY tayinlash
- * yo'lidan — qoida va jurnal bir xil; biri yiqilsa qolganlari to'xtamaydi.
+ * Bir nechta buyurtmani birdan berish: haydovchining hamma ishi boshqasiga
+ * yoki kechikkanlar tavsiya bo'yicha. Har biri ODDIY tayinlash yo'lidan —
+ * qoida, jurnal va xabar bir xil; biri yiqilsa qolganlari to'xtamaydi.
  */
-export function useHandOffAll(onDone?: () => void) {
+export function useAssignMany(doneKey: string, onDone?: () => void) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   return useMutation({
-    mutationFn: async ({ orders, driverId }: { orders: LogisticsOrderCard[]; driverId: string }) => {
+    mutationFn: async (
+      pairs: { order: Pick<LogisticsOrderCard, "id" | "orderNumber" | "phase">; driverId: string }[],
+    ) => {
       const failed: { orderNumber: number; reason: string }[] = [];
       let done = 0;
-      for (const o of orders) {
+      for (const { order: o, driverId } of pairs) {
         try {
           await (o.phase === "pickup"
             ? ordersApi.assignPickupDriver(o.id, driverId)
@@ -100,7 +102,7 @@ export function useHandOffAll(onDone?: () => void) {
       queryClient.invalidateQueries({ queryKey: ["operations"] });
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       queryClient.invalidateQueries({ queryKey: ["driver-tracking"] });
-      if (done) appToast.success(`${L}.handOff.done`, { count: done });
+      if (done) appToast.success(doneKey, { count: done });
       for (const f of failed) {
         appToast.error(t(`${L}.handOff.failed`, { number: f.orderNumber, reason: f.reason }));
       }

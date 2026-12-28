@@ -12,6 +12,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { LogisticsBoardService } from './logistics-board.service';
 import { OperationsService } from './operations.service';
 
 /** «Buyumlar» va «Joylar»: ofis va tsex xodimi bitta ro'yxatni ko'radi. */
@@ -32,15 +33,18 @@ const isDateKey = (value: string) =>
 @Controller('operations')
 @UseGuards(RolesGuard)
 export class OperationsController {
-  constructor(private readonly operationsService: OperationsService) {}
+  constructor(
+    private readonly operationsService: OperationsService,
+    private readonly board: LogisticsBoardService,
+  ) {}
 
   @Get('logistics')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({
     summary: 'Logistika: haydovchilarning jonli holati (kimda nima bor)',
   })
-  getLogistics() {
-    return this.operationsService.getLogistics();
+  getLogistics(@CurrentUser() user: AuthUser) {
+    return this.board.forViewer(user);
   }
 
   @Get('workshop')

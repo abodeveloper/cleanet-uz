@@ -242,6 +242,79 @@ export class OrderDispatchService {
     };
   }
 
+  /**
+   * «Tavsiya bo'yicha berish» — bir nechta kechikkan ishni kimga berish. FAQAT
+   * reja: hech narsa yozilmaydi, dispetcher ko'rib tasdiqlaydi va har biri
+   * oddiy tayinlash yo'lidan o'tadi. Mezon va chegaralar avtomatik taqsimlash
+   * bilan bir xil; berilgani hisobga olib boriladi — hammasi eng yaqin bitta
+   * haydovchiga tushib qolmasin.
+   */
+  async plan(orders: { id: string; leg: RouteLeg }[]): Promise<DispatchPlanRow[]> {
+    const companyId = this.tenantService.requireCompanyId();
+    const idsOf = (leg: RouteLeg) => orders.filter((o) => o.leg === leg).map((o) => o.id);
+    const [pickups, deliveries, ctx, rules] = await Promise.all([
+      this.queryCandidates(
+        companyId,
+        `o.id = ANY($2::uuid[]) AND o.status = 'pending' AND o.driver_id IS NULL
+          AND o.pickup_mode = 'driver'`,
+        [idsOf('pickup')],
+        'pickup',
+      ),
+      this.queryCandidates(
+        companyId,
+        `o.id = ANY($2::uuid[]) AND o.status = 'ready_for_delivery'
+          AND o.delivery_driver_id IS NULL AND o.delivery_mode = 'driver'`,
+        [idsOf('delivery')],
+        'delivery',
+      ),
+      this.loadContext(companyId),
+      this.rulesFor(companyId),
+    ]);
+    const baseCache = new Map<string, BaseCost>();
+    const out: DispatchPlanRow[] = [];
+    for (const cand of sortForDispatch([...pickups, ...deliveries])) {
+      const row = {
+        orderId: cand.id,
+        orderNumber: cand.orderNumber,
+        customerName: cand.customerName ?? null,
+        leg: cand.leg,
+      };
+      const options = this.withCapacity(
+        await this.evaluate(companyId, cand, ctx, baseCache),
+        cand.leg,
+        ctx,
+        rules,
+      );
+      const decision = isLoose(cand)
+        ? pickLooseDriver(options)
+        : pickDriver(
+            options,
+            cand.lat != null && cand.lng != null,
+            cand.leg === 'pickup' ? ctx.onDeliveryTrip : undefined,
+          );
+      if ('block' in decision) {
+        out.push({ ...row, driver: null, block: decision.block });
+        continue;
+      }
+      const picked = options.find((o) => o.driverId === decision.driverId)!;
+      const driver = ctx.drivers.get(decision.driverId)!;
+      out.push({
+        ...row,
+        driver: {
+          id: decision.driverId,
+          name: driver.full_name,
+          extraMinutes: picked.extraMinutes,
+          extraKm: picked.extraKm,
+          open: picked.open,
+          approx: picked.approx ?? false,
+        },
+        block: null,
+      });
+      this.bumpLoad(ctx, decision.driverId, cand.leg, 1);
+    }
+    return out;
+  }
+
   // ===== Avtomatik taqsimlash =====
 
   /**
@@ -1173,6 +1246,25 @@ export interface DispatchContext {
   shiftEnd: Map<string, Date>;
   /** «Oxirgi buyurtmalar» ni bosganlar. */
   lastOrders: Set<string>;
+}
+
+/** «Tavsiya bo'yicha berish» rejasidagi bitta buyurtma. */
+export interface DispatchPlanRow {
+  orderId: string;
+  orderNumber: number;
+  customerName: string | null;
+  leg: RouteLeg;
+  driver: {
+    id: string;
+    name: string;
+    extraMinutes: number | null;
+    extraKm: number | null;
+    /** Hozir qo'lida nechta buyurtma (rejadagilar bilan). */
+    open: number;
+    approx: boolean;
+  } | null;
+  /** Haydovchi topilmadi — nega. */
+  block: DispatchBlock | null;
 }
 
 /**

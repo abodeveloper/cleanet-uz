@@ -64,6 +64,7 @@ import {
 } from '../../common/utils/deadline-urgency.util';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
+import { resolveOrderServiceLocation } from '../../common/utils/order-service-address.util';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { User } from '../../entities/user.entity';
@@ -339,6 +340,9 @@ export class OperationsService {
       orphan: boolean;
       /** Joriy qadam boshlangan payt (`stepSince`). */
       since: string | null;
+      /** «Nuqtani belgilash»: o'z manzili bo'lsa buyurtmaga, aks holda mijozga. */
+      customerId: string | null;
+      ownAddress: boolean;
       customerLat: number | null;
       customerLng: number | null;
       /** Haydovchi mijoz oldida / «Joy mos emas» — joydan (`order_visits`). */
@@ -355,6 +359,8 @@ export class OperationsService {
        * biladi (o'sha odamga qayta bermaydi).
        */
       returned?: {
+        /** Tavsiya shu odamni qayta aytmasin. */
+        driverId: string;
         driverName: string | null;
         reason: string | null;
         note: string | null;
@@ -374,6 +380,9 @@ export class OperationsService {
       // kelishilmagan yetkazishda muddat YO'Q: gilam tayyor, tayyor bo'lish
       // muddati bajarilgan — mijoz bilan vaqt kelishilmagani kechikish emas.
       const deadline = windowDeadline(window);
+      // Buyurtmaning O'Z manzili bo'lsa — o'sha: haydovchi va taqsimlash ham
+      // shuni o'qiydi, taxta esa mijoz kartasidagini ko'rsatib turardi.
+      const place = resolveOrderServiceLocation(o, o.customer);
       return {
         id: o.id,
         orderNumber: o.orderNumber,
@@ -384,8 +393,9 @@ export class OperationsService {
         promisedAt: o.promisedAt ? o.promisedAt.toISOString() : null,
         customerName: o.customer?.fullName ?? '—',
         customerPhone: o.customer?.phoneNumber ?? null,
-        address: o.customer?.address ?? null,
-        addressDetails: o.customer?.addressDetails ?? null,
+        address: place.address,
+        addressDetails: place.addressDetails,
+        ownAddress: place.isOverride,
         scheduledAt: scheduled ? scheduled.toISOString() : null,
         ...windowWire(window),
         deadlineAt: deadline ? deadline.toISOString() : null,
@@ -397,10 +407,9 @@ export class OperationsService {
         late: isLate(task, deadline, now),
         orphan,
         since: stepSince(task, o)?.toISOString() ?? null,
-        customerLat:
-          o.customer?.locationLat != null ? Number(o.customer.locationLat) : null,
-        customerLng:
-          o.customer?.locationLng != null ? Number(o.customer.locationLng) : null,
+        customerId: o.customerId ?? null,
+        customerLat: place.locationLat != null ? Number(place.locationLat) : null,
+        customerLng: place.locationLng != null ? Number(place.locationLng) : null,
         visit: visitBy.get(`${o.id}:${task.phase}`) ?? null,
         stopRank:
           (task.phase === 'pickup' ? o.pickupStopRank : o.deliveryStopRank) ?? null,
@@ -686,6 +695,7 @@ export class OperationsService {
       const r = returnedToday.get(`${c.id}:${c.phase}`);
       if (r) {
         c.returned = {
+          driverId: r.driver_id,
           driverName: nameOf.get(r.driver_id) ?? null,
           reason: r.reason,
           note: r.note,

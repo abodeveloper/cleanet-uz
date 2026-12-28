@@ -42,6 +42,18 @@ export function useDriverSuggestions(orderId: string | null, leg: DispatchLeg, e
   });
 }
 
+/** «Tavsiya bo'yicha berish» rejasi — oyna ochilganda bir marta hisoblanadi. */
+export function useDispatchPlan(orders: { id: string; leg: DispatchLeg }[]) {
+  return useQuery({
+    queryKey: ['dispatch', 'plan', orders.map((o) => `${o.id}:${o.leg}`)],
+    queryFn: () => dispatchApi.plan(orders),
+    // Dispetcher ko'rib turgan ro'yxat o'z-o'zidan almashmasin.
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useReturnRequest() {
   const qc = useQueryClient();
   return useMutation({

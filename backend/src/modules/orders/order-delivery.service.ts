@@ -105,6 +105,13 @@ export class MoveDeliveryStopDto {
  * Sexdan keyingi bosqich — bu yerda buyum ustida ish qilinmaydi, faqat uning
  * joyi va egasi o'zgaradi.
  */
+interface RescheduleInput {
+  scheduledAt: string;
+  windowEnd?: string | null;
+  windowKind?: string | null;
+  note?: string | null;
+}
+
 @Injectable()
 export class OrderDeliveryService {
   constructor(
@@ -144,6 +151,22 @@ export class OrderDeliveryService {
       throw new BadRequestException(
         'Bu buyurtmada yetkazishni mijozning o‘zi qiladi — haydovchi tayinlanmaydi',
       );
+    }
+    // Haydovchi yo'lda: ofis faqat VAQTNI o'zgartira oladi (mijoz «ertaga»
+    // dedi). Ilgari server rad etar, kechikkan yetkazishni ofisdan yopib
+    // bo'lmasdi (2026-12-28). Haydovchi va izoh baribir o'zgarmaydi.
+    if (
+      user &&
+      order.status === OrderLifecycleStatus.OUT_FOR_DELIVERY &&
+      dto.deliveryScheduledAt &&
+      dto.deliveryDriverId === undefined &&
+      dto.deliveryNotes === undefined
+    ) {
+      return this.reschedule(id, user, {
+        scheduledAt: dto.deliveryScheduledAt,
+        windowEnd: dto.deliveryWindowEnd,
+        windowKind: dto.deliveryWindowKind,
+      });
     }
 
     // Qadoqlangan yoki skladdagi (hold) buyumlar yetkazishga tayyor hisoblanadi.
@@ -1035,12 +1058,7 @@ export class OrderDeliveryService {
   async rescheduleByDriver(
     orderId: string,
     user: AuthUser,
-    dto: {
-      scheduledAt: string;
-      windowEnd?: string | null;
-      windowKind?: string | null;
-      note?: string | null;
-    },
+    dto: RescheduleInput,
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({ where: { id: orderId, companyId } });
@@ -1048,6 +1066,19 @@ export class OrderDeliveryService {
     if (order.deliveryDriverId !== user.userId) {
       throw new ForbiddenException('Bu yetkazish sizga biriktirilmagan');
     }
+    return this.reschedule(orderId, user, dto, { byDriver: true });
+  }
+
+  /** Yangi yetkazish vaqti — haydovchidan ham, ofisdan ham bitta qoida. */
+  private async reschedule(
+    orderId: string,
+    user: AuthUser,
+    dto: RescheduleInput,
+    { byDriver = false }: { byDriver?: boolean } = {},
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({ where: { id: orderId, companyId } });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
     if (
       order.status === OrderLifecycleStatus.COMPLETED ||
       order.deliveredAt
@@ -1112,8 +1143,8 @@ export class OrderDeliveryService {
           performedByRole: user.role,
           metadata: {
             phase: 'delivery',
-            driverId: user.userId,
-            previousDriverId: user.userId,
+            driverId: order.deliveryDriverId,
+            previousDriverId: order.deliveryDriverId,
             previousScheduledAt: previousScheduledAt
               ? previousScheduledAt.toISOString()
               : null,
@@ -1122,7 +1153,7 @@ export class OrderDeliveryService {
             deliveryWindowEnd: order.deliveryWindowEnd?.toISOString() ?? null,
             deliveryWindowKind: order.deliveryWindowKind,
             isInitialSchedule: false,
-            rescheduledByDriver: true,
+            ...(byDriver ? { rescheduledByDriver: true } : {}),
             leavesToday: leavesTodayRoute(window),
             ...(dto.note?.trim() ? { note: dto.note.trim() } : {}),
           },

@@ -6,6 +6,7 @@ import { User } from '../../entities/user.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OperationsController } from './operations.controller';
 import { OperationsService } from './operations.service';
+import { LogisticsBoardService } from './logistics-board.service';
 import { OpsStreamListener } from './ops-stream.listener';
 import { LogisticsAttentionNotifier } from './logistics-attention-notifier.service';
 
@@ -15,7 +16,12 @@ import { LogisticsAttentionNotifier } from './logistics-attention-notifier.servi
     NotificationsModule,
   ],
   controllers: [OperationsController],
-  providers: [OperationsService, OpsStreamListener, LogisticsAttentionNotifier],
+  providers: [
+    OperationsService,
+    LogisticsBoardService,
+    OpsStreamListener,
+    LogisticsAttentionNotifier,
+  ],
   exports: [OperationsService],
 })
 export class OperationsModule {}

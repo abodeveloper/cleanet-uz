@@ -4,6 +4,7 @@ export {
   useAnswerTransfer,
   useCallDrivers,
   useCreateTransfer,
+  useDispatchPlan,
   useDispatchSettings,
   useDutyAction,
   useLastOrders,
@@ -23,4 +24,4 @@ export {
   transferMinutesLeft,
 } from './utils/dispatch-text';
 export { isDutyActive } from './utils/duty';
-export { VISIT_FAILED_REASONS, type VisitFailedReason } from './types';
+export { DISPATCH_PLAN_MAX, VISIT_FAILED_REASONS, type VisitFailedReason } from './types';
