@@ -36,6 +36,9 @@ export type LogisticsOrderCard = {
   orphan?: boolean;
   /** Joriy qadam boshlangan payt — «qancha vaqtdan beri». */
   since: string | null;
+  customerId?: string | null;
+  /** Buyurtmaning o'z manzili — nuqta ham mijozga emas, buyurtmaga yoziladi. */
+  ownAddress?: boolean;
   customerLat: number | null;
   customerLng: number | null;
   /** Haydovchi mijoz oldida / «Joy mos emas» — joydan (server `boardVisit`). */
@@ -48,6 +51,7 @@ export type LogisticsOrderCard = {
   dispatchBlock?: string | null;
   /** Navbatda: bugun haydovchi qaytargan — kim va nega (eski serverda yo'q). */
   returned?: {
+    driverId?: string;
     driverName: string | null;
     reason: string | null;
     note: string | null;
@@ -76,6 +80,16 @@ export type LogisticsAttentionKind =
   | 'return_request'
   | 'pickup_imbalance';
 
+/**
+ * Muammo hozir kimda turibdi (server `problemHolder`, xabarlar bilan bir
+ * qoida). `minutes: null` — hali aytilmagan; `me` — faqat o'zingizda.
+ */
+export type LogisticsProblemHolder = {
+  party: 'driver' | 'workshop' | 'office' | 'owner';
+  minutes: number | null;
+  me: boolean;
+};
+
 /** Mijoz topilmagan olib kelish — hal bo'lguncha logistikada turadi. */
 export type LogisticsFailedVisit = {
   order: LogisticsOrderCard;
@@ -83,9 +97,12 @@ export type LogisticsFailedVisit = {
   failedAt: string;
   driverName: string | null;
   note: string | null;
+  holder?: LogisticsProblemHolder | null;
 };
 
 export type LogisticsAttentionItem = {
+  /** Eski serverda yo'q. */
+  holder?: LogisticsProblemHolder | null;
   /** `stuck_in_van`: gilam kechadan beri mashinada. */
   overnight?: boolean;
   kind: LogisticsAttentionKind;

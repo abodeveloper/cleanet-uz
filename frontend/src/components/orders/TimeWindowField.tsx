@@ -97,7 +97,8 @@ export function TimeWindowField({
    * o'chirgichi. Ilgari «Vaqtni olib tashlash» havolasi va alohida
    * punktir quti bor edi — ikki xil boshqaruv bitta savolga javob berardi.
    */
-  const header = (
+  // Nomi ham, o'chirgichi ham yo'q (vaqt majburiy, oynada) — bo'sh qator qolmasin.
+  const header = label || optional ? (
     <div className="mb-1.5 flex min-h-6 items-center justify-between gap-3">
       {label ? <FieldLabel className="mb-0">{label}</FieldLabel> : <span />}
       {optional ? (
@@ -112,7 +113,7 @@ export function TimeWindowField({
         </label>
       ) : null}
     </div>
-  );
+  ) : null;
 
   if (!value) {
     return (
@@ -418,7 +419,7 @@ function DayChip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'flex min-w-0 flex-col items-start rounded-lg border px-2 py-1.5 text-left transition-colors @[20rem]:px-3 @[34rem]:min-w-[5.5rem]',
+        'flex min-w-0 flex-col items-start rounded-lg border px-1.5 py-1.5 text-left transition-colors @[20rem]:px-3 @[34rem]:min-w-[5.5rem]',
         selected
           ? 'border-primary bg-primary/5 ring-1 ring-primary/20 dark:bg-primary/15'
           : 'border-border hover:bg-muted/50 dark:border-white/15 dark:hover:bg-white/5',

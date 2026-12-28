@@ -34,7 +34,7 @@ import {
 } from '@/modules/payments';
 import { useExpensePendingCount } from '@/modules/expenses';
 import { useMoneyIncomingCount } from '@/modules/money';
-import { useWorkshopOverview } from '@/modules/operations';
+import { problemCount, useLogisticsOps, useWorkshopOverview } from '@/modules/operations';
 import { useReadiness } from '@/modules/readiness';
 import { useInboxCounts } from '@/modules/order-requests';
 import { useQualityComplaintCounts } from '@/modules/quality-complaints';
@@ -90,6 +90,7 @@ export function useNavBadges(): NavBadges {
   // (ertangisi ham) sanalib, menyuda 5, sahifada 1 turardi.
   const driverRoute = useDriverRoute(role === 'driver');
   const workshop = useWorkshopOverview(canAccessOperationsBoards(role));
+  const logistics = useLogisticsOps(canAccessOperationsBoards(role));
   const followUps = useFollowUpCounts(followUpsEnabled);
   // Murojaatlar — bayroq yoqilgan korxonada, qo'ng'iroq qiladiganlarga.
   const botOrdering = useOrderRequestsEnabled();
@@ -125,10 +126,6 @@ export function useNavBadges(): NavBadges {
       if (access.canIntake && ops.data.returned) {
         badges.returned = { count: ops.data.returned, overdue: false };
       }
-      // Hal bo'lmagan ish — mijoz hamon kutmoqda, shuning uchun qizil.
-      if (ops.data.failedVisits) {
-        badges.failedVisits = { count: ops.data.failedVisits, overdue: true };
-      }
       if (access.canReady && ops.data.ready != null) {
         badges.ready = {
           count: ops.data.ready + (ops.data.readyOverdue ?? 0),
@@ -149,6 +146,13 @@ export function useNavBadges(): NavBadges {
           overdue: (ops.data.lossesOverdue ?? 0) > 0,
         };
       }
+    }
+
+    // «Haydovchilar» dagi «Hal qilish kerak» soni — sahifa bilan bir manba.
+    // Ilgari faqat topilmagan mijozlar sanalib, menyuda 2, sahifada 18 turardi.
+    const logisticsProblems = logistics.data ? problemCount(logistics.data) : 0;
+    if (logisticsProblems) {
+      badges.logisticsProblems = { count: logisticsProblems, overdue: true };
     }
 
     // «Umumiy» dagi «E'tibor kerak» qatorlari soni — sahifa bilan bir manba.
@@ -243,6 +247,7 @@ export function useNavBadges(): NavBadges {
     opsEnabled,
     ops.data,
     workshop.data,
+    logistics.data,
     tasksEnabled,
     tasks.data,
     driverRoute.data,

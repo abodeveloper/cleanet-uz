@@ -97,8 +97,8 @@ export type NavBadgeKey =
   | 'intake'
   /** Yetkazishdan qaytgan, qabul kutayotgan buyurtmalar. */
   | 'returned'
-  /** Mijoz topilmagan, hal qilinmagan olib kelishlar. */
-  | 'failedVisits'
+  /** «Haydovchilar» dagi hal qilinishi kerak bo'lgan muammolar. */
+  | 'logisticsProblems'
   | 'ready'
   | 'dispatch'
   | 'warehouse'
@@ -888,7 +888,7 @@ function logisticsNavGroup(
       labelKey: 'nav.logisticsDrivers',
       icon: IdCard,
       excludeActivePaths: ['/operations/logistics/map'],
-      ...(flags?.logisticsPages === true ? { badgeKey: 'failedVisits' as const } : {}),
+      ...(flags?.logisticsPages === true ? { badgeKey: 'logisticsProblems' as const } : {}),
     });
     if (flags?.logisticsMap === true) {
       children.push({ to: '/operations/logistics/map', labelKey: 'nav.logisticsMap', icon: MapIcon });

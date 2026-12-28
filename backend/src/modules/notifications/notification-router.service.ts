@@ -876,7 +876,10 @@ export class NotificationRouterService {
         }
 
         if (order.deliveryDriverId) {
-          if (timeChanged && !driverChanged && !isInitialSchedule) {
+          // Vaqti umuman kelishilmagan yetkazishga yo'lda vaqt berildi: haydovchi
+          // o'sha, unga «tayinlandi» emas, yangi vaqt aytiladi.
+          const newTimeOnly = timeChanged || event.metadata?.rescheduled === true;
+          if (newTimeOnly && !driverChanged && !isInitialSchedule) {
             // Haydovchi o‘zi yozgan — o‘ziga emas, dispetcherga.
             if (event.metadata?.rescheduledByDriver === true) {
               const staff = (

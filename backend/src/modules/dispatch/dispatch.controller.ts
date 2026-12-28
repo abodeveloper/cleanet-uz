@@ -6,16 +6,21 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -111,6 +116,23 @@ class LegQueryDto {
   leg: RouteLeg;
 }
 
+/** Bitta so'rovda yo'l hisobi og'ir — bir marta shuncha buyurtma. */
+const PLAN_MAX_ORDERS = 30;
+
+class DispatchPlanOrderDto extends LegQueryDto {
+  @IsUUID()
+  id: string;
+}
+
+class DispatchPlanDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(PLAN_MAX_ORDERS)
+  @ValidateNested({ each: true })
+  @Type(() => DispatchPlanOrderDto)
+  orders: DispatchPlanOrderDto[];
+}
+
 const DISPATCHERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN];
 
 /**
@@ -158,6 +180,14 @@ export class DispatchController {
   @ApiOperation({ summary: 'Buyurtmani kimga berish qulay — tavsiya' })
   suggestions(@Param('id') id: string, @Query() q: LegQueryDto) {
     return this.dispatch.suggestions(id, q.leg);
+  }
+
+  @Post('plan')
+  @ManagerGate(COMPANY_ACTIONS.MANAGER_ORDERS)
+  @Roles(...DISPATCHERS)
+  @ApiOperation({ summary: '«Tavsiya bo‘yicha berish» — reja (hech narsa yozilmaydi)' })
+  plan(@Body() dto: DispatchPlanDto) {
+    return this.dispatch.plan(dto.orders);
   }
 
   @Get('duty/me')

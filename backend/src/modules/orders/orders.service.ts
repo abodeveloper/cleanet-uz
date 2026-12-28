@@ -11,6 +11,7 @@ import {
 } from '../promotions/promotion-rules';
 import { asPinSource } from '../../common/utils/pin-source.util';
 import { clearVisitFailed } from './driver-return';
+import { leavesCurrentStop } from './postponed-stop';
 import {
   BadRequestException,
   ForbiddenException,
@@ -1687,6 +1688,7 @@ export class OrdersService {
     const before = this.orderEditSnapshot(order);
     const beforeAddons = order.serviceAddons;
     let touched = false;
+    let releasedStop = false;
 
     if (dto.notes !== undefined) {
       order.notes = dto.notes.trim() || null;
@@ -1733,6 +1735,19 @@ export class OrdersService {
         Object.assign(order, windowColumns('pickup', window));
         // Yangi vaqt kelishildi — buyurtma navbatga qaytadi.
         if (window.at) clearVisitFailed(order);
+        // Haydovchi yo'lda edi, ofis esa vaqtni surdi: `rescheduleByDriver`
+        // bilan bir qoida. Aks holda u ertangi mijozga «Yo'lda» bo'lib qolar
+        // va keyingi manzilga chiqa olmasdi.
+        if (
+          order.status === OrderLifecycleStatus.IN_TRANSIT &&
+          !order.pickupInVanAt &&
+          leavesCurrentStop(window)
+        ) {
+          order.status = OrderLifecycleStatus.PENDING;
+          order.pickupEnRouteAt = null;
+          if (!order.promiseManual) order.promisedAt = null;
+          releasedStop = true;
+        }
       }
       touched = true;
     }
@@ -1825,6 +1840,20 @@ export class OrdersService {
     // bitta atomar yozuv.
     await this.dataSource.transaction(async (manager) => {
       await manager.save(order);
+      if (releasedStop) {
+        await this.activityLogService.log(
+          {
+            orderId,
+            activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+            fromStatus: OrderLifecycleStatus.IN_TRANSIT,
+            toStatus: OrderLifecycleStatus.PENDING,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: { undo: true, undoKind: 'en_route' },
+          },
+          manager,
+        );
+      }
       // Tezkor ↔ standart: katalog narxida turgan buyum yangi tur narxiga.
       await this.support.repriceItemsAfterEdit(
         orderId,

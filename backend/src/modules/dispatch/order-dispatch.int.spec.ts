@@ -275,6 +275,32 @@ describe('avtomatik taqsimlash — navbat', () => {
   });
 });
 
+describe('«Tavsiya bo‘yicha berish» — reja', () => {
+  const plan = (ids: string[]) =>
+    TenantContext.run({ companyId: COMPANY, userId: 'op', role: UserRole.OPERATOR }, () =>
+      service.plan(ids.map((id) => ({ id, leg: 'pickup' as const }))),
+    );
+
+  it('hech narsa yozilmaydi, ishlar haydovchilarga bo‘linadi', async () => {
+    await onDuty(DRIVER_A);
+    await onDuty(DRIVER_B);
+    const ids = [await pickup({}), await pickup({}), await pickup({}), await pickup({})];
+    const rows = await plan(ids);
+    expect(rows.map((r) => r.driver?.id).sort()).toEqual([DRIVER_A, DRIVER_A, DRIVER_B, DRIVER_B]);
+    for (const id of ids) expect(await row(id)).toMatchObject({ driver_id: null, block: null });
+  });
+
+  it('haydovchi topilmagani yashirilmaydi, berib bo‘lingani rejaga kirmaydi', async () => {
+    await onDuty(DRIVER_A);
+    const noPin = await pickup({ pin: false });
+    const taken = await pickup({ driverId: DRIVER_B, source: 'manual' });
+    const rows = await plan([noPin, taken]);
+    expect(rows).toEqual([
+      expect.objectContaining({ orderId: noPin, driver: null, block: 'no_location' }),
+    ]);
+  });
+});
+
 describe('avtomatik taqsimlash — ishda yo‘q haydovchidan qaytarib olish', () => {
   // Kun o'rtasi (Toshkent 12:00): «kelmadi» chegarasi (00:00 + 1 soat) o'tgan.
   const noon = NOON;

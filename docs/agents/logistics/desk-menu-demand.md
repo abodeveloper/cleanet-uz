@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/operations/logistics-rules.ts`, `backend/src/modules/operations/logistics-attention*.ts`, `backend/src/modules/dispatch/dispatch-requests.service.ts`, `frontend/src/lib/role-access.ts`, `frontend/src/modules/operations/**`, `frontend/src/pages/operations/**`
 Guard specs: `backend/src/modules/operations/logistics-rules.spec.ts`, `backend/src/modules/operations/logistics-attention-notify.spec.ts`, `frontend/src/lib/logistics-menu.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-28
 
 The dispatcher board is «Operatsiyalar → Logistika → Haydovchilar». The map is in
 [driver-tracking-map.md](driver-tracking-map.md); assignment rules in
@@ -45,17 +45,46 @@ and workshop handout stood in
   buyurtmalar».
   `/intake?tab=returned|rework` redirects to the new page.
 
-## Problems list on the board
-- «Muammolar» has «Bajarilmadi» tiles on TOP (`FailedVisitTile`); the count is in the «Haydovchilar»
-  item (red, `ops-counts`);
-  there is NO «Bajarilmagan ishlar» page — `/failed-visits` redirects to the board.
-- Vehicle problems (`vehicleStatus().attention`: no signal, tracker silent) are also in this list,
-  at the end; «Ochish» opens the vehicle page.
-- One order — one row (`deskAttention` → `onePerOrder`: a return request first, then the more
-  serious). Before, one order made three cards from
-  three checks.
-- `return_request` rows: «Rad etish» / «Boshqaga berish» —
-  [dispatch-assignment.md](dispatch-assignment.md).
+## The page «Haydovchilar» (2026-12-28, the owner picked drawing A)
+Three tabs (`?tab=`): «Hal qilish kerak» → «Berilmagan» → «Haydovchilar». Pure layer —
+`modules/operations/logistics-problems.ts`; parts — `pages/operations/logistics/*`.
+- Problems of ONE KIND are one group (`problemGroups`, order in `GROUP_ORDER`); the first groups are
+  open. Up to `FLAT_PROBLEMS_MAX` problems there are no groups: every row is open with its button. The
+  number of problems decides, never the size of the company; there is no setting.
+- **Every problem has a button that CLOSES it** (`actionsOf`). A button is shown only in a step the
+  server accepts (`canGiveNewTime`, `canHandOff`). Where the office cannot close it (a pickup carpet
+  in the van, a lost signal) there is a call and the driver panel — no invented button.
+- «Yangi vaqt» works for both legs (`NewTimeDialog`). When the driver is on the road and the time
+  moves (`leavesCurrentStop`), the stop is released exactly as in the driver's own «Yangi vaqt»: in
+  `updateOrderByAdmin` for a pickup, in `assignDeliveryDriver` (time only, `reschedule`) for a
+  delivery. Before, a delivery on the road was refused and a pickup left the driver stuck «Yo'lda».
+- «Davronga berish» names a driver only if they can take it now (`suggestDriver`: on duty, not on
+  «Oxirgi buyurtmalar», not returning, did not return this order today, below the company limits).
+  Otherwise the button is «Haydovchi berish». It opens the assign dialog, not one tap: the driver gets
+  a message at once. The named driver is on top and preselected only when the route score has no
+  objection (`skip`, `newLate`, `atLimit`); else nobody is preselected — quietly choosing another
+  person under that button would be worse than one more tap.
+- «Tavsiya bo'yicha berish» — `POST /dispatch/plan` (`OrderDispatchService.plan`): a plan only, nothing
+  is written. Same criteria and limits as the automatic dispatch; each planned order counts as load,
+  so they do not all go to one driver. The dispatcher unticks and confirms, and exactly the shown
+  pairs go through ordinary assignment (`useAssignMany`, source `manual`).
+- «Hozir kimda» — `holder` (`problemHolder`): read from the SAME problem list and claim keys as the
+  notifier (`logistics-problems.ts` in the backend). «Sizda» when the viewer is the only person of
+  that step. A second calculation is not allowed: the screen would contradict the messages.
+- One order — one row (`onePerOrder`): a return request, then the more serious; a missing pin is
+  always last. A late order without a driver is only in «Hal qilish kerak», «Berilmagan» has the rest
+  (`waitingOrders`); before, it was in two lists. An order with no pin and no driver is in both: they
+  are two different jobs.
+- The menu number is `problemCount` — the same as the tab. Before, it counted only customers not
+  found.
+- Vehicles are one line, not counted: a silent tracker does not stop the work and is solved in
+  «Mashinalar» (rule of 2026-12-27). A driver whose position is lost is a problem (`signal_lost`).
+- The board uses the order's OWN address and pin (`resolveOrderServiceLocation`), as the driver does.
+- `/failed-visits` redirects here. `return_request` — [dispatch-assignment.md](dispatch-assignment.md).
+- `deskAttention`, `attentionActions`, `queueRows` stay for the frozen mobile app.
+- Rejected: B (list and details beside it — one click per problem, a long list); C (by driver — a job
+  without a driver belongs to nobody); two columns with a call button only (11 000 px in a company
+  with 20 drivers).
 
 ## «Bajarilmadi» — customer not found
 `POST /orders/:id/visit-failed`, `failPickupVisit`, `VISIT_FAILED_REASONS`,
@@ -63,7 +92,7 @@ and workshop handout stood in
 - The office is told as a PROBLEM (`logistics_visit_failed`, `notifyVisitFailed`), not as the routine
   «voz kechdi» (2026-12-27): routine messages are off for the owner and manager, so in a company with
   no operator nobody learned that the customer was not found.
-- Taken from the driver; lands on top of «Muammolar» (`FailedVisitTile`, `failedVisits` in the board
+- Taken from the driver; lands on top of «Hal qilish kerak» (`visit_failed`, `failedVisits` in the board
   response; result: a new time, an assignment
   or cancel).
 - NOT written to the call queue — among ordinary rows it would be lost and not tied to the order (a
@@ -84,7 +113,7 @@ Before, at 07:30 the whole team was a red problem.
 
 ## «Nechta haydovchi kerak» (driver demand)
 Pure `driverDemand`, `isPendingStop`, `stopCycleMinutes` in `operations/logistics-rules.ts`; board
-response `demand`; web `DemandStrip`,
+response `demand`; web `DemandStrip` (a shortage above the tabs, the other states in «Haydovchilar»),
 mobile `DemandCard`; text in ONE place — `logistics-board.ts` → `demandText`.
 - Owner: demand should be known at ANY time (orders grow during the day); pay is mostly per order,
   so an extra driver is NOT a worry

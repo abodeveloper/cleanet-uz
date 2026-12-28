@@ -115,7 +115,7 @@ another working driver free; the action is on the driver panel.
   `delivery_released` — before, a driver who gave up a
   delivery got «sizdan olindi» themselves).
 - The request is PERSISTED (`order_return_requests`, migration `1793030000000`, one open per order):
-  on the board «Muammolar»
+  on the board «Hal qilish kerak»
   `return_request` offers «Rad etish» (`POST /dispatch/return-requests/:id/reject`, with a comment,
   `driver_return_rejected` to the driver)
   or «Boshqaga berish» (plain assignment — once the order moves the request drops itself: only one
@@ -132,7 +132,7 @@ another working driver free; the action is on the driver panel.
 - A dispatcher-assigned order cannot be given; a driver CANNOT ASK another driver for theirs
   (deliberately — the «tortib olish» "taking away" dispute).
 - Screen: `TransferRequestsCard` above the tasks (web and mobile).
-- «Hammasini boshqasiga berish» (driver panel, `AssignDriverDialog bulk`, `useHandOffAll`): the
+- «Hammasini boshqasiga berish» (driver panel, `AssignDriverDialog bulk`, `useAssignMany`): the
   vehicle broke / the driver cannot continue —
   EVERY transferable order goes to the chosen driver in one action (each through the ordinary assign
   path — same rule and log; one failing does

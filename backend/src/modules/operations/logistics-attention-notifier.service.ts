@@ -6,45 +6,18 @@ import { TenantContext } from '../../common/context/tenant.context';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { OperationsService } from './operations.service';
+import { withTold } from './logistics-attention-notify';
+import { claimAges } from './logistics-claims.query';
+import { dueStage } from './logistics-escalation';
 import {
-  buildDriverOwnNotification,
-  buildDriverShortageNotification,
-  buildIntakeOwnNotification,
-  buildLogisticsAttentionNotification,
-  buildReturnRequestNotification,
-  driverShortageClaimKey,
-  logisticsAttentionClaimKey,
-  withTold,
-  type Built,
-} from './logistics-attention-notify';
-import { dueStage, escalationStages, type LogisticsProblemKind } from './logistics-escalation';
+  problemsOf,
+  stageKeys,
+  toldAboutEarlierOne,
+  toldAges,
+  withStages,
+} from './logistics-problems';
 import { batchStaffNotifications } from '../notifications/reminder-batch';
 import type { RoutedNotification } from '../notifications/notification.types';
-import { buildVisitFailedNotification } from '../notifications/visit-failed-notification';
-import type { AttentionItem, DriverDemand } from './logistics-rules';
-
-/** Taxtadagi bitta muammo: kimga nima deb aytiladi. */
-interface Problem {
-  kind: LogisticsProblemKind;
-  key: string;
-  driverId?: string;
-  /** Ofis va rahbar nusxasi. */
-  office: Built;
-  /** Birinchi javobgarning o'z nusxasi («siz» deb yozilgan). */
-  own?: Built | null;
-  /** Birinchi xabar hodisaning o'zida ketgan — shundan beri necha daqiqa. */
-  toldMinutesAgo?: number;
-  /** Uzilish shuncha daqiqa oldin boshlangan (`signal_lost`). */
-  lastsMinutes?: number;
-}
-
-interface FailedVisitRow {
-  order: { id: string; orderNumber: number; customerName: string };
-  reason: string;
-  failedAt: string;
-  driverName: string | null;
-  note: string | null;
-}
 
 /**
  * Logistika muammolarini javobgarga aytadi, hal bo'lmasa yuqoriga chiqaradi
@@ -91,29 +64,19 @@ export class LogisticsAttentionNotifier {
       { companyId, userId: 'system', role: 'company_admin' },
       () => this.operations.getLogistics(),
     );
-    const problems = this.problemsOf(board, now);
+    const problems = problemsOf(board, now);
     if (problems.length === 0) return 0;
 
     const chain = await this.recipients.logisticsChain(companyId);
-    const planned = problems.map((p) => ({
-      ...p,
-      stages: escalationStages(p.kind, p.driverId, chain),
-    }));
-    const ages = await this.claimAges(
-      companyId,
-      planned.flatMap((p) => p.stages.map((s) => `${p.key}:${s.party}`)),
-    );
+    const tracked = withStages(problems, chain);
+    const ages = await claimAges(this.db, companyId, stageKeys(tracked));
 
-    const due = planned.flatMap((p) => {
-      const told = p.stages.map(
-        (s, i) => ages.get(`${p.key}:${s.party}`) ?? (i === 0 ? (p.toldMinutesAgo ?? null) : null),
-      );
+    const due = tracked.flatMap((p) => {
+      const told = toldAges(p, ages);
       const index = dueStage(p.stages, told, now);
       if (index == null) return [];
       const age = index > 0 ? told[index - 1]! : 0;
-      // Joy kun ichida uzilib-ulanadi, kaliti esa kunlik: avval aytilgani
-      // boshqa uzilish bo'lsa, bu hali hech kim ulgurmagan yangi hodisa.
-      if (index > 0 && p.lastsMinutes != null && p.lastsMinutes < age) return [];
+      if (index > 0 && toldAboutEarlierOne(p, age)) return [];
       const stage = p.stages[index];
       const text =
         index === 0
@@ -148,80 +111,6 @@ export class LogisticsAttentionNotifier {
       ),
     );
     return send.length;
-  }
-
-  private problemsOf(
-    board: { attention: unknown; failedVisits?: unknown; demand?: unknown },
-    now: Date,
-  ): Problem[] {
-    const minutesSince = (iso: string) => (now.getTime() - new Date(iso).getTime()) / 60_000;
-    const out: Problem[] = [];
-
-    const demand = board.demand as DriverDemand;
-    const shortageKey = driverShortageClaimKey(demand, now);
-    const shortage = buildDriverShortageNotification(demand);
-    if (shortageKey && shortage) {
-      out.push({ kind: 'driver_shortage', key: shortageKey, office: shortage });
-    }
-
-    for (const v of (board.failedVisits ?? []) as FailedVisitRow[]) {
-      out.push({
-        kind: 'visit_failed',
-        key: `logistics:visit_failed:${v.order.id}:${Math.floor(new Date(v.failedAt).getTime() / 60_000).toString(36)}`,
-        office: buildVisitFailedNotification({
-          orderId: v.order.id,
-          orderNumber: v.order.orderNumber,
-          customerName: v.order.customerName,
-          driverName: v.driverName,
-          reason: v.reason,
-          note: v.note,
-        }),
-        toldMinutesAgo: minutesSince(v.failedAt),
-      });
-    }
-
-    for (const item of board.attention as AttentionItem[]) {
-      if (item.kind === 'return_request') {
-        const office = buildReturnRequestNotification(item);
-        if (!office || !item.requestId) continue;
-        out.push({
-          kind: item.kind,
-          key: `logistics:return_request:${item.requestId}`,
-          office,
-          toldMinutesAgo: item.minutes ?? 0,
-        });
-        continue;
-      }
-      const key = logisticsAttentionClaimKey(item, now);
-      const office = buildLogisticsAttentionNotification(item);
-      if (!key || !office) continue;
-      out.push({
-        kind: item.kind,
-        key,
-        driverId: item.driverId,
-        office,
-        own: buildDriverOwnNotification(item) ?? buildIntakeOwnNotification(item),
-        ...(item.kind === 'signal_lost' ? { lastsMinutes: item.minutes ?? 0 } : {}),
-      });
-    }
-    return out;
-  }
-
-  /**
-   * Bosqich xabari necha daqiqa oldin ketgan. Farq BAZADA hisoblanadi:
-   * `created_at` mintaqasiz ustun, JS'da o'qilsa server mintaqasiga qarab
-   * soatlab siljib ketardi.
-   */
-  private async claimAges(companyId: string, keys: string[]): Promise<Map<string, number>> {
-    if (keys.length === 0) return new Map();
-    const rows: { reminder_key: string; minutes: string }[] = await this.db.query(
-      `SELECT reminder_key,
-              EXTRACT(EPOCH FROM (now() - created_at::timestamptz)) / 60 AS minutes
-         FROM notification_reminders
-        WHERE company_id = $1 AND reminder_key = ANY($2)`,
-      [companyId, keys],
-    );
-    return new Map(rows.map((r) => [r.reminder_key, Number(r.minutes)]));
   }
 
   /** Buyurtmani ochgan faol operator (`operatorTabs` bilan bir qoida). */

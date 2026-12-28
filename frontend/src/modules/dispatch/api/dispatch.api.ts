@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import type {
   DispatchLeg,
+  DispatchPlanRow,
   DispatchRules,
   DriverDuty,
   DriverReturnReason,
@@ -18,6 +19,9 @@ export const dispatchApi = {
     api
       .get<DriverSuggestions>(`/dispatch/orders/${orderId}/suggestions`, { params: { leg } })
       .then((r) => r.data),
+
+  plan: (orders: { id: string; leg: DispatchLeg }[]) =>
+    api.post<DispatchPlanRow[]>('/dispatch/plan', { orders }).then((r) => r.data),
 
   myDuty: () => api.get<DriverDuty>('/dispatch/duty/me').then((r) => r.data),
   startDuty: (point?: { lat: number; lng: number } | null) =>

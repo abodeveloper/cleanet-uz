@@ -37,7 +37,22 @@ export type {
   WorkshopItems,
   WorkshopPlaceMap,
 } from './api/operations.api';
-export type { LogisticsFailedVisit } from './api/operations.api';
+export type { LogisticsFailedVisit, LogisticsProblemHolder } from './api/operations.api';
+export {
+  FLAT_PROBLEMS_MAX,
+  deskProblems,
+  handOffSplit,
+  nameToUz,
+  problemCount,
+  problemGroups,
+  suggestDriver,
+  waitingOrders,
+  type DeskProblem,
+  type LoadLimits,
+  type ProblemAction,
+  type ProblemGroup,
+  type ProblemKind,
+} from './logistics-problems';
 export {
   attentionActions,
   attentionCardNote,

@@ -1,5 +1,5 @@
 import { lowerFirst } from '@/modules/text/join-text';
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ import {
   useDriverSuggestions,
   type DriverSuggestion,
 } from "@/modules/dispatch";
-import { L, useAssignDriver, useDuration, useHandOffAll, usePresenceText } from "./logistics-hooks";
+import { L, useAssignDriver, useAssignMany, useDuration, usePresenceText } from "./logistics-hooks";
 import { DriverAvatar, PhaseBadge } from "./logistics-ui";
 
 /**
@@ -39,12 +39,15 @@ import { DriverAvatar, PhaseBadge } from "./logistics-ui";
  */
 export function AssignDriverDialog({
   target,
+  preferId = null,
   bulk = null,
   drivers,
   now,
   onClose,
 }: {
   target: LogisticsOrderCard | null;
+  /** «Davronga berish» bosilgan — oyna o'sha haydovchi bilan ochiladi. */
+  preferId?: string | null;
   /**
    * Haydovchining HAMMA berib bo'ladigan buyurtmasi birdan (mashina buzildi).
    * `staying` — mashinadagi gilam, berilmaydi, faqat aytiladi.
@@ -62,13 +65,13 @@ export function AssignDriverDialog({
   const { t } = useTranslation();
   const duration = useDuration();
   const presenceText = usePresenceText();
-  const [driverId, setDriverId] = useState("");
+  const [chosenId, setDriverId] = useState("");
   const close = () => {
     onClose();
     setDriverId("");
   };
   const assign = useAssignDriver(close);
-  const handOff = useHandOffAll(close);
+  const handOff = useAssignMany(`${L}.handOff.done`, close);
   // Tavsiya tartibi — bitta buyurtma bo'yicha (ko'pda birinchisi: reysdagi navbatdagi).
   const ref = target ?? bulk?.orders[0] ?? null;
   const open = !!target || !!bulk;
@@ -83,11 +86,17 @@ export function AssignDriverDialog({
   const suggestions = useDriverSuggestions(target?.id ?? null, phase, suggestOn);
   const ranked = suggestOn ? (suggestions.data?.options ?? null) : null;
   const best = ranked?.find((o) => o.best && !o.current) ?? null;
+  // «Davronga berish» dagi odam faqat tizim ham to'siq ko'rmasa oldindan
+  // tanlanadi. Aks holda hech kim: tugmada nomi aytilmagan boshqa odamga
+  // o'qilmasdan berib yuborilmasin.
+  const askedOpt = ranked?.find((o) => o.driverId === preferId) ?? null;
+  const preselected = preferId
+    ? !ranked || (askedOpt && !askedOpt.skip && askedOpt.newLate === 0 && !askedOpt.atLimit)
+      ? preferId
+      : ""
+    : (best?.driverId ?? "");
+  const driverId = chosenId || (target ? preselected : "");
   const selectedOpt = ranked?.find((o) => o.driverId === driverId) ?? null;
-  // Eng mosi oldindan tanlanadi — dispetcher bir bosishda tasdiqlaydi.
-  useEffect(() => {
-    if (best && !driverId) setDriverId(best.driverId);
-  }, [best, driverId]);
   const tierTitle = [t(`${L}.assignGroup.free`), t(`${L}.assignGroup.busy`), t(`${L}.offSection`)];
 
   return (
@@ -155,6 +164,7 @@ export function AssignDriverDialog({
               overdue={suggestions.data?.overdue ?? false}
               laterDay={suggestions.data?.laterDay ?? false}
               drivers={drivers}
+              preferId={preferId}
               selectedId={driverId}
               onSelect={setDriverId}
             />
@@ -234,7 +244,7 @@ export function AssignDriverDialog({
               {t(pinAtLimitKeys(phase).hint)}
             </InfoCallout>
           ) : null}
-          {target && driverId && !(selectedOpt?.atLimit && !selectedOpt.current) ? (
+          {target && driverId && !suggestions.isLoading && !(selectedOpt?.atLimit && !selectedOpt.current) ? (
             <InfoCallout tone="info">{t("dispatch.pin.hint")}</InfoCallout>
           ) : null}
         </DialogBody>
@@ -244,9 +254,10 @@ export function AssignDriverDialog({
           </Button>
           <Button
             type="button"
-            disabled={!driverId || !open || pending}
+            // Kim tanlangani ro'yxatda ko'rinmaguncha tasdiqlab bo'lmaydi.
+            disabled={!driverId || !open || pending || suggestions.isLoading}
             onClick={() => {
-              if (bulk) handOff.mutate({ orders: bulk.orders, driverId });
+              if (bulk) handOff.mutate(bulk.orders.map((order) => ({ order, driverId })));
               else if (target) assign.mutate({ order: target, driverId });
             }}
           >
@@ -275,6 +286,7 @@ function SuggestionList({
   overdue,
   laterDay,
   drivers,
+  preferId,
   selectedId,
   onSelect,
 }: {
@@ -284,14 +296,18 @@ function SuggestionList({
   overdue: boolean;
   laterDay: boolean;
   drivers: LogisticsDriver[];
+  preferId: string | null;
   selectedId: string;
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const atLimit = pinAtLimitKeys(phase);
   const byId = new Map(drivers.map((d) => [d.workerId, d]));
-  const fit = options.filter((o) => !o.skip);
-  const rest = options.filter((o) => o.skip);
+  // Qatordagi tugmada nomi aytilgan odam TEPADA: tizim yo'l bo'yicha boshqasini
+  // afzal ko'rsa, u ro'yxat oxirida belgilangan holda ko'rinmay qolardi.
+  const asked = options.filter((o) => o.driverId === preferId);
+  const fit = options.filter((o) => !o.skip && o.driverId !== preferId);
+  const rest = options.filter((o) => o.skip && o.driverId !== preferId);
   const row = (o: DriverSuggestion) => {
     const selected = selectedId === o.driverId;
     const d = byId.get(o.driverId);
@@ -349,6 +365,7 @@ function SuggestionList({
     <div className="space-y-3">
       {!hasLocation ? <InfoCallout tone="warning">{t("dispatch.suggest.noLocation")}</InfoCallout> : null}
       {hasLocation && laterDay ? <InfoCallout tone="info">{t("dispatch.suggest.laterDay")}</InfoCallout> : null}
+      {asked.map(row)}
       {fit.length ? (
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">{t("dispatch.suggest.title")}</p>

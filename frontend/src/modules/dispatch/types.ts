@@ -82,6 +82,27 @@ export interface DriverSuggestions {
   options: DriverSuggestion[];
 }
 
+/** «Tavsiya bo'yicha berish» rejasidagi bitta buyurtma. */
+export interface DispatchPlanRow {
+  orderId: string;
+  orderNumber: number;
+  customerName: string | null;
+  leg: DispatchLeg;
+  driver: {
+    id: string;
+    name: string;
+    extraMinutes: number | null;
+    extraKm: number | null;
+    open: number;
+    approx: boolean;
+  } | null;
+  /** Haydovchi topilmadi — nega. */
+  block: DispatchBlock | null;
+}
+
+/** Server bitta so'rovda shuncha buyurtmani hisoblaydi. */
+export const DISPATCH_PLAN_MAX = 30;
+
 export interface OrderTransfer {
   id: string;
   orderId: string;

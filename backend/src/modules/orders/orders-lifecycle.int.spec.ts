@@ -2587,6 +2587,51 @@ describe('Logistika', () => {
       await expect(nextCustomer()).resolves.toBeDefined();
     });
 
+    it('ofis surganda ham haydovchi bo‘shaydi — ikkala turda', async () => {
+      const window = { scheduledAt: inHours(26).toISOString(), kind: 'exact' as const };
+      const drop = await onTheWay('delivery');
+      await asUser(operator, () =>
+        delivery.assignDeliveryDriver(
+          drop,
+          { deliveryScheduledAt: window.scheduledAt, deliveryWindowKind: window.kind },
+          operator,
+        ),
+      );
+      expect(await readOrder(drop)).toMatchObject({
+        status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+        deliveryDriverId: DRIVER_ID,
+        deliveryEnRouteAt: null,
+      });
+
+      const take = await onTheWay('pickup');
+      await asUser(admin, () =>
+        service.updateOrderByAdmin(
+          take,
+          { pickupScheduledAt: window.scheduledAt, pickupWindowKind: window.kind } as never,
+          admin,
+        ),
+      );
+      expect(await readOrder(take)).toMatchObject({
+        status: OrderLifecycleStatus.PENDING,
+        driverId: DRIVER_ID,
+        pickupEnRouteAt: null,
+      });
+      await expect(nextCustomer()).resolves.toBeDefined();
+    });
+
+    it('yo‘ldagi yetkazishda ofis haydovchini almashtira olmaydi', async () => {
+      const id = await onTheWay('delivery');
+      await expect(
+        asUser(operator, () =>
+          delivery.assignDeliveryDriver(
+            id,
+            { deliveryDriverId: null, deliveryScheduledAt: inHours(26).toISOString() },
+            operator,
+          ),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
     it('yaqin vaqtga surilsa haydovchi yo‘lda qoladi', async () => {
       const id = await onTheWay('delivery');
       await asUser(driver, () =>
