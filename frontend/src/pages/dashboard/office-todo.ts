@@ -6,7 +6,6 @@ import {
   Coins,
   Factory,
   Inbox,
-  MapPinX,
   MessagesSquare,
   ReceiptText,
   Star,
@@ -17,7 +16,8 @@ import {
 import { formatNumber } from '@/lib/number-format';
 import { formatMoney } from '@/lib/utils';
 import type { InsightFinding } from '@/modules/insights';
-import { upperFirst } from '@/modules/text/join-text';
+import type { LogisticsSummary } from '@/modules/operations';
+import { joinLabels, joinSentences, lowerFirst, upperFirst } from '@/modules/text/join-text';
 import type { TodoRow } from './_components/TodoList';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
@@ -28,10 +28,13 @@ export type OfficeFacts = {
   payday?: { count: number; total: string };
   late?: { count: number; oldest: { orderNumber: number | string; days: number } | null };
   leads?: { count: number; waited: string | null };
-  delivery?: number;
   /** Tsexda buyum uzoq turib qolgan joylar (`WorkshopOverview.lines[].signals`). */
   workshop?: number;
-  failedVisits?: number;
+  /** «Haydovchilar» sahifasidagi muammolar: qanchasi shu odamni kutyapti, qolgani kimda. */
+  logistics?: LogisticsSummary & {
+    /** Faqat kuzatadi (buyurtma huquqi yo'q menejer): «sizni kutyapti» deyilmaydi. */
+    watching?: boolean;
+  };
   absent?: { count: number; names: string[] };
   complaints?: number;
   expenses?: { count: number; total: string };
@@ -42,6 +45,8 @@ export type OfficeFacts = {
   findings?: InsightFinding[];
 };
 type Area = Exclude<keyof OfficeFacts, 'findings'>;
+/** Qatorda eng muhim shuncha tur nomi bilan, qolgani son bilan. */
+const KINDS_SHOWN = 2;
 
 /**
  * Tahlil topgan, lekin shu ro'yxatda JONLI soni bor narsa ikkinchi marta
@@ -60,9 +65,12 @@ const COVERED: Record<string, Area> = {
 
 /** «Joyida» gapida shuncha soha: undan ko'pi o'qilmaydi. */
 const CLEAR_SHOWN = 4;
-const CLEAR_ORDER: Area[] = ['late', 'leads', 'workshop', 'delivery', 'warehouse', 'complaints', 'debtors', 'quality', 'absent'];
+const CLEAR_ORDER: Area[] = ['late', 'leads', 'workshop', 'logistics', 'warehouse', 'complaints', 'debtors', 'quality', 'absent'];
 
-const countOf = (v: OfficeFacts[Area]) => (typeof v === 'number' ? v : v?.count);
+const countOf = (v: OfficeFacts[Area]) => {
+  if (v === undefined || typeof v === 'number') return v;
+  return 'count' in v ? v.count : v.yours + v.office + v.field;
+};
 
 /** Rahbar va menejerning «Hal qilish kerak» ro'yxati: avval qizili, keyin sarig'i, keyin tahlil topgani. */
 export function officeTodo(
@@ -91,6 +99,8 @@ export function officeTodo(
     to: '/orders?deadline=overdue',
     action: t(`${K}.late.action`),
   });
+  const trips = facts.logistics;
+  if (trips?.yours) rows.push(logisticsRow(trips, t));
   add('leads', {
     icon: MessagesSquare,
     tone: 'red',
@@ -98,20 +108,12 @@ export function officeTodo(
     to: '/order-requests/overview',
     action: t('nav.orderRequests'),
   });
-  add('delivery', { icon: Truck, tone: 'red', text: t(`${K}.delivery.text`), to: '/ready-orders', action: t('nav.readyOrders') });
   add('workshop', {
     icon: Factory,
     tone: 'red',
     text: t(`${K}.workshop.text`),
     to: '/workshop/overview',
     action: t('roleHome.workshopState'),
-  });
-  add('failedVisits', {
-    icon: MapPinX,
-    tone: 'red',
-    text: t(`${K}.failedVisits.text`),
-    to: '/operations/logistics',
-    action: t('nav.logisticsDrivers'),
   });
   add('absent', {
     icon: UserRoundX,
@@ -165,10 +167,57 @@ export function officeTodo(
       action: pageLabel(to),
     });
   }
+  // Uni kutmayapti, lekin «joyida» ham emas: kulrang qator, ishlar soniga kirmaydi.
+  if (trips && !trips.yours && trips.office + trips.field) rows.push(logisticsRow(trips, t));
   const names = CLEAR_ORDER.filter((area) => countOf(facts[area]) === 0)
     .slice(0, CLEAR_SHOWN)
     .map((area) => t(`${K}.${area}.clear`));
   const last = names.pop();
   const list = last && names.length ? t('linePage.about.and', { first: names.join(', '), last }) : last;
   return { rows, clear: list ? upperFirst(t('roleHome.clear', { list })) : null };
+}
+
+/** Rahbarni kutayotgan ish — kulrang ma'lumot qatorlaridan boshqasi. */
+export const waitingRows = (rows: TodoRow[]) => rows.filter((r) => r.tone !== 'none');
+
+/**
+ * Logistika — bitta qator (A variant, egasi 2026-12-28): shu odamga aytilgani
+ * qizil, qolganini kim hal qilayotgani izohda. Ilgari ikki qator edi («mijoz
+ * topilmagan», «yetkazish kechikkan») va muammolarning ko'pi umuman ko'rinmasdi.
+ */
+function logisticsRow(s: NonNullable<OfficeFacts['logistics']>, t: T): TodoRow {
+  const L = `${K}.logistics`;
+  const base = { key: 'logistics', icon: Truck, to: '/operations/logistics', action: t('nav.logisticsDrivers') };
+  if (!s.yours) {
+    return {
+      ...base,
+      tone: 'none',
+      title: t(`${L}.others`, { count: s.office + s.field }),
+      text: joinSentences([
+        joinLabels([
+          s.office ? t(`${L}.atOffice`, { count: s.office }) : null,
+          s.field ? t(`${L}.atField`, { count: s.field }) : null,
+        ]),
+        t(`${L}.noneYours`),
+      ]),
+    };
+  }
+  const kindText = (k: LogisticsSummary['kinds'][number]) =>
+    t(`operations.logistics.solve.group.${k.kind}.title`, { count: k.count });
+  const shown = s.kinds.slice(0, KINDS_SHOWN);
+  const more = s.yours - shown.reduce((n, k) => n + k.count, 0);
+  const rest = s.office + s.field;
+  return {
+    ...base,
+    tone: 'red',
+    title: t(`${L}.${s.watching ? 'watching' : s.raised ? 'raised' : 'title'}`, { count: s.yours }),
+    hero: shown[0] && t(`${L}.hero`, { what: lowerFirst(kindText(shown[0])) }),
+    text: joinSentences([
+      joinLabels([
+        ...shown.map(kindText),
+        more ? t(`${L}.more`, { count: more }) : null,
+      ]),
+      rest ? t(s.office ? `${L}.rest` : `${L}.restField`, { count: rest }) : null,
+    ]),
+  };
 }

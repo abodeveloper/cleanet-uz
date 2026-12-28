@@ -16,6 +16,7 @@ import { DashboardHero } from './_components';
 import { HomeSection } from './_components/HomeSection';
 import { NoNumbersYet } from './_components/NoNumbersYet';
 import { TodoList } from './_components/TodoList';
+import { waitingRows } from './office-todo';
 import { useOfficeTodo } from './use-office-todo';
 
 /** Naqd turadigan joylar: karta va bank «kassadagi pul» emas. */
@@ -41,7 +42,8 @@ export function AdminDashboard() {
   const waiting = loading || statsQ.isLoading || readinessQ.isLoading;
 
   const hello = t('dashboard.welcome.title', { name: user?.fullName?.split(' ')[0] ?? '' });
-  const first = rows[0];
+  const urgent = waitingRows(rows);
+  const first = urgent[0];
   const newOrder = { to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Plus };
   const hero = waiting
     ? { title: hello, cta: newOrder }
@@ -54,12 +56,17 @@ export function AdminDashboard() {
         }
       : first
         ? {
-            title: t('roleHome.waiting', { count: rows.length }),
-            subtitle: t('roleHome.mostImportant', { title: lowerFirst(first.title) }),
+            title: t('roleHome.waiting', { count: urgent.length }),
+            subtitle: t('roleHome.mostImportant', { title: lowerFirst(first.hero ?? first.title) }),
             cta: { to: first.to, label: first.action, icon: first.icon },
             secondaryCta: newOrder,
           }
-        : { title: t(fresh ? 'roleHome.firstOrder' : 'roleHome.calm'), subtitle: t(fresh ? 'roleHome.empty.text' : 'roleHome.calmHint'), cta: newOrder };
+        : {
+            // Boshqalar hal qilayotgan ish bor — «Hammasi joyida» deyilmaydi.
+            title: t(fresh ? 'roleHome.firstOrder' : rows.length ? 'roleHome.calmForYou' : 'roleHome.calm'),
+            subtitle: fresh ? t('roleHome.empty.text') : (rows[0]?.title ?? t('roleHome.calmHint')),
+            cta: newOrder,
+          };
   return (
     <div className="space-y-6">
       <DashboardHero scene="heroOwner" eyebrow={waiting ? undefined : hello} sideBySide {...hero} />
@@ -72,7 +79,7 @@ export function AdminDashboard() {
       {rows.length ? (
         <HomeSection
           title={t('roleHome.todoTitle')}
-          hint={t('roleHome.todoCount', { count: rows.length })}
+          hint={urgent.length ? t('roleHome.todoCount', { count: urgent.length }) : undefined}
           link={{ to: '/insights', label: t('nav.insights') }}
         >
           <TodoList rows={rows} clear={clear} />

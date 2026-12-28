@@ -10,6 +10,7 @@ import {
   Undo2,
   UserCog,
   UserPlus,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -85,6 +86,7 @@ export function ProblemRow({
       />
       <Fact order={o} bad={p.severity === "bad"} text={text.fact(p, alone)} />
       <div className="space-y-1">
+        {p.opener === "me" ? <Line icon={UserRound}>{t(`${S}.yourOrder`)}</Line> : null}
         {o && !driverName && p.failed ? (
           <Line icon={Info}>{reasonText(t, p.failed.reason, p.failed.note)}</Line>
         ) : null}

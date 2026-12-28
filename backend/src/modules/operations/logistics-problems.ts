@@ -157,6 +157,11 @@ export interface ProblemHolder {
   minutes: number | null;
   /** Shu bosqichda faqat qarayotgan odamning o'zi bor. */
   me: boolean;
+  /**
+   * Qarayotgan odamga AYTILGAN. Yuqoriga chiqqani ham ofisniki bo'lib qoladi:
+   * operatorning ro'yxatidan tushib ketsa, u «hal bo'ldi» deb o'ylardi.
+   */
+  yours: boolean;
 }
 
 /** Muammo hozir kimda turibdi — oxirgi aytilgan bosqich. */
@@ -171,10 +176,14 @@ export function problemHolder(
   told.forEach((age, i) => {
     if (age != null && !toldAboutEarlierOne(p, age)) last = i;
   });
-  const stage = p.stages[Math.max(last, 0)];
+  const current = Math.max(last, 0);
+  const stage = p.stages[current];
   return {
     party: stage.party,
     minutes: last < 0 ? null : Math.max(0, Math.round(told[last]!)),
     me: stage.recipients.length === 1 && stage.recipients[0] === viewerId,
+    yours: p.stages
+      .slice(0, current + 1)
+      .some((x) => x.recipients.includes(viewerId)),
   };
 }

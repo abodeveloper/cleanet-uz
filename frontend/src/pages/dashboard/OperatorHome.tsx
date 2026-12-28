@@ -11,7 +11,6 @@ import {
   Plus,
   ShoppingBag,
   Sparkles,
-  Truck,
   type LucideIcon,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -34,11 +33,13 @@ import {
   type MyTodoRow,
 } from '@/modules/order-requests';
 import { STAGE_DOT } from '@/modules/order-requests/utils/lead-steps';
+import { operatorProblems, problemCount, useLogisticsOps } from '@/modules/operations';
 import { useOperatorReadyCounts, useOwnOrders, useWarehouseCounts } from '@/modules/orders';
 import { useMyLeadResults } from '@/modules/reports';
 import { lowerFirst } from '@/modules/text/join-text';
 import { useAuthStore } from '@/stores/auth-store';
 import { DashboardHero, MyPayLine } from './_components';
+import { LOGISTICS_HOME_SHOWN, LogisticsSection } from './_components/LogisticsSection';
 
 const K = 'operatorHome';
 const TODAY = { period: 'today', dateFrom: '', dateTo: '' };
@@ -63,7 +64,9 @@ export function OperatorHome() {
   const need = todo.todo.mine + todo.todo.unowned;
   const late = own.data?.counts.late ?? 0;
   const orders = own.data?.total ?? 0;
-  const loading = todo.isLoading || own.isLoading;
+  const trips = useLogisticsOps();
+  const problems = trips.data ? operatorProblems(trips.data) : [];
+  const loading = todo.isLoading || own.isLoading || trips.isLoading;
   const hello = t('dashboard.welcome.title', { name: user?.fullName?.split(' ')[0] ?? '' });
 
   // Eng uzoq kutgani: o'ziniki ham, hech kim olmagani ham.
@@ -87,7 +90,9 @@ export function OperatorHome() {
         .join(' ')
     : late
       ? t(`${K}.nextLate`, { count: late })
-      : orders
+      : problems.length
+        ? t(`${K}.nextLogistics`, { count: problems.length })
+        : orders
         ? t(`${K}.nextOrders`, { count: orders })
         : t(`${K}.clear`);
   return (
@@ -108,8 +113,20 @@ export function OperatorHome() {
       {/* Kutayotgan mijoz kartalardan ham oldin: birinchi ish shu. */}
       {need || todo.today.length ? <OperatorTodo data={todo} /> : null}
       {!need && !loading ? <AiTalks /> : null}
+      {trips.data && problems.length ? (
+        <LogisticsSection
+          report={trips.data}
+          problems={problems}
+          total={problemCount(trips.data)}
+          now={trips.dataUpdatedAt}
+        />
+      ) : null}
       <StageCards />
-      <OwnOrdersCard data={own.data} />
+      {/* Yuqorida turgan buyurtma pastda ikkinchi marta chiqmasin. */}
+      <OwnOrdersCard
+        data={own.data}
+        shownAbove={problems.slice(0, LOGISTICS_HOME_SHOWN).flatMap((p) => p.order?.id ?? [])}
+      />
       <OtherWork />
       <TodayStrip />
       <MyPayLine />
@@ -260,14 +277,13 @@ function TodayStrip() {
   );
 }
 
-/** Mijozga javobdan boshqa ish: yetkazish va baho qo'ng'iroqlari. */
+/** Mijozga javobdan boshqa ish. Kechikkan yetkazish bu yerda emas — «Logistika» da. */
 function OtherWork() {
   const { t } = useTranslation();
   const ready = useOperatorReadyCounts().data;
   const warehouse = useWarehouseCounts().data;
   const quality = useQualityStats().data?.queue;
   const cards: { key: string; icon: LucideIcon; to: string; count: number; tone: keyof typeof TONE }[] = [
-    { key: 'overdue', icon: Truck, to: '/ready-orders', count: ready?.urgency.overdue ?? 0, tone: 'red' },
     { key: 'ready', icon: PackageCheck, to: '/ready-orders', count: ready?.unscheduled ?? 0, tone: 'green' },
     { key: 'warehouse', icon: Archive, to: '/warehouse', count: warehouse?.overdue ?? 0, tone: 'amber' },
     {
@@ -284,7 +300,7 @@ function OtherWork() {
         <h2 className="text-base font-semibold">{t(`${K}.shared.title`)}</h2>
         <span className="text-[13px] text-muted-foreground">{t(`${K}.shared.hint`)}</span>
       </div>
-      <div className="grid gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-divider max-sm:overflow-hidden max-sm:rounded-xl max-sm:bg-card max-sm:shadow-[var(--shadow-card)] sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-divider max-sm:overflow-hidden max-sm:rounded-xl max-sm:bg-card max-sm:shadow-[var(--shadow-card)] sm:grid-cols-3">
         {cards.map(({ key, icon: Icon, to, count, tone }) => (
           <Link
             key={key}
@@ -314,7 +330,6 @@ function OtherWork() {
 }
 
 const TONE = {
-  red: 'bg-red-500/10 text-red-700 dark:text-red-400',
   green: 'bg-primary/10 text-primary',
   amber: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
 } as const;

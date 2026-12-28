@@ -51,7 +51,14 @@ const inFocus = (order: OwnOrder, focus: Focus) =>
  * bosilsa ro'yxat O'SHALARGA qisqaradi — boshqa sahifaga olib ketmaydi: son bilan
  * ro'yxat bitta javobdan, farq qila olmaydi.
  */
-export function OwnOrdersCard({ data }: { data: OwnOrders | undefined }) {
+export function OwnOrdersCard({
+  data,
+  shownAbove = [],
+}: {
+  data: OwnOrders | undefined;
+  /** Shu sahifada yuqoriroqda turgan buyurtmalar — ro'yxatda takrorlanmaydi, sonlarda qoladi. */
+  shownAbove?: string[];
+}) {
   const { t } = useTranslation();
   const phone = useMediaQuery('(max-width: 639px)');
   const [open, setOpen] = useState(false);
@@ -66,8 +73,10 @@ export function OwnOrdersCard({ data }: { data: OwnOrders | undefined }) {
         .filter((o) => inFocus(o, active))
         // Kechikkan buyurtma shikoyat kartasida shikoyati bilan ko'rinadi.
         .map((o) => (active === 'late' ? o : { ...o, kind: active }))
-    : all;
-  const total = active ? (counts?.[active] ?? 0) : (data?.total ?? 0);
+    : all.filter((o) => !shownAbove.includes(o.id));
+  const total = active
+    ? (counts?.[active] ?? 0)
+    : (data?.total ?? 0) - (all.length - items.length);
   const shown = phone ? SHOWN_PHONE : SHOWN;
   const rows = open ? items : items.slice(0, shown);
   const rest = total - shown;

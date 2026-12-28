@@ -1,8 +1,8 @@
 # Home pages by role
 
 Applies to: `frontend/src/pages/dashboard/**`, `frontend/src/components/common/HomeCard.tsx`, `frontend/src/modules/orders/hooks/useNextDriverStop.ts`
-Guard specs: `frontend/src/pages/dashboard/office-todo.spec.ts`, `frontend/src/pages/dashboard/home-lists.spec.ts`, `frontend/src/modules/payroll/pay-period.spec.ts`
-Last verified: 2026-12-27
+Guard specs: `frontend/src/pages/dashboard/office-todo.spec.ts`, `frontend/src/pages/dashboard/home-lists.spec.ts`, `frontend/src/modules/operations/logistics-home.spec.ts`, `frontend/src/modules/payroll/pay-period.spec.ts`
+Last verified: 2026-12-28
 
 Owner, 2026-12-27: asked whether every home page is ideal. Only the operator's was; the others showed zeros, two
 contradicting numbers or a button that led elsewhere. Mockups: `docs/mockups/2026-12-27-bosh-sahifalar.html` and the
@@ -33,6 +33,24 @@ contradicting numbers or a button that led elsewhere. Mockups: `docs/mockups/202
   purpose: the hiding list looks at field NAMES.
 - Owner: `ReadinessCard` is on top only when something blocks the work, otherwise near the bottom.
 - `washerKpiItems` is ALL time; the card «Bugun yuvilgan» uses `todayWashed` (the work log, as on the workshop page).
+
+## Logistics on the home page (2026-12-28, the owner picked drawing A)
+Mockups: `docs/mockups/2026-12-28-bosh-sahifada-logistika-*.png`. Pure — `modules/operations/logistics-home.ts`; the
+numbers are the board's own ([desk-menu-demand.md](../logistics/desk-menu-demand.md)).
+- Owner and manager: ONE row (`logisticsRow`). Red counts only the problems TOLD to this person (`holder.yours`); the
+  text names the two main kinds and says who is solving the rest. «sizga chiqdi» when all of them came up from the
+  office, «sizni kutyapti» when the person stands in the office step (a manager, or the owner of a company without an
+  operator). A manager without the right to act reads «ofisda turibdi»: nothing waits for a person who only watches.
+- Nothing told to them, but others are solving something: a grey row (`tone: 'none'`). It is not counted in «N ta ish
+  sizni kutyapti» (`waitingRows`), and the hero says «Sizni kutayotgan ish yo'q», not «Hammasi joyida».
+- It replaced the rows «mijoz topilmagan» and «yetkazish kechikkan»: every late delivery is among the board's problems.
+- Operator: `LogisticsSection` under the waiting customers — three rows with the button that closes them, the rest is a
+  link. Own orders first, then those without an operator, then colleagues' (`operatorProblems`, `opener`); a missing map pin is last. The hint says «79 tadan 60 tasi sizda», the menu shows 79. A problem that
+  went up to the owner STAYS here: if it vanished the operator would think it was solved. The row and the dialogs are the
+  board's (`ProblemRow`, `useDesk`). An order shown here is not repeated in «Buyurtmalarim» (`shownAbove`); its counts are
+  unchanged. The card «Yetkazish kechikkan» left «Umumiy ishlar».
+- Rejected: B, a separate section with today's stops and drivers (a longer page, no closing button); C, the chain
+  driver → office → owner in three numbers (the most space, above all on a phone).
 
 ## Cashier
 - First the money to receive, one row per person (`handoversByPerson`), then «Bugungi kassa», then pay, expenses and

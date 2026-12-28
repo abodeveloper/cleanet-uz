@@ -13,6 +13,8 @@ export type TodoRow = {
   tone: TodoTone;
   title: string;
   text?: string | null;
+  /** Asosiy kartada sarlavha o'rniga: «N ta ish sizni kutyapti» ikki marta yozilmasin. */
+  hero?: string;
   /** O'ngda qalin: «340 000 so'm». */
   amount?: string;
   to: string;

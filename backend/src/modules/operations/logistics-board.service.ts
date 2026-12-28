@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
-import { claimAges } from './logistics-claims.query';
+import { claimAges, openersOf } from './logistics-claims.query';
 import {
   problemHolder,
   problemsOf,
@@ -49,15 +50,31 @@ export class LogisticsBoardService {
         if (holder && p.source) holders.set(p.source, holder);
       }
     }
+    // Operatorga avval O'ZI ochgan buyurtmalar — xabarlardagi «Menga tegishli»
+    // bilan bir qoida. Boshqa rolda egalik tartibi yo'q.
+    const openers =
+      user.role === UserRole.OPERATOR
+        ? await openersOf(this.db, companyId, [
+            ...board.attention.map((item) => item.orderId),
+            ...board.failedVisits.map((row) => row.order.id),
+          ])
+        : new Map<string, string>();
+    const openerOf = (orderId?: string) => {
+      const opener = orderId ? openers.get(orderId) : undefined;
+      if (!opener) return null;
+      return opener === user.userId ? ('me' as const) : ('other' as const);
+    };
     return {
       ...board,
       attention: board.attention.map((item) => ({
         ...item,
         holder: holders.get(item) ?? null,
+        opener: openerOf(item.orderId),
       })),
       failedVisits: board.failedVisits.map((row) => ({
         ...row,
         holder: holders.get(row) ?? null,
+        opener: openerOf(row.order.id),
       })),
     };
   }

@@ -88,7 +88,12 @@ export type LogisticsProblemHolder = {
   party: 'driver' | 'workshop' | 'office' | 'owner';
   minutes: number | null;
   me: boolean;
+  /** Qarayotgan odamga aytilgan (yuqoriga chiqqani ham ofisda qoladi). */
+  yours: boolean;
 };
+
+/** Buyurtmani ochgan operator — faqat operator qaraganda. */
+export type LogisticsOpener = 'me' | 'other' | null;
 
 /** Mijoz topilmagan olib kelish — hal bo'lguncha logistikada turadi. */
 export type LogisticsFailedVisit = {
@@ -98,11 +103,13 @@ export type LogisticsFailedVisit = {
   driverName: string | null;
   note: string | null;
   holder?: LogisticsProblemHolder | null;
+  opener?: LogisticsOpener;
 };
 
 export type LogisticsAttentionItem = {
   /** Eski serverda yo'q. */
   holder?: LogisticsProblemHolder | null;
+  opener?: LogisticsOpener;
   /** `stuck_in_van`: gilam kechadan beri mashinada. */
   overnight?: boolean;
   kind: LogisticsAttentionKind;

@@ -11,6 +11,7 @@ import { DashboardHero, MyPayLine } from './_components';
 import { DriversSection, LinesHomeSection } from './_components/FloorSections';
 import { HomeSection } from './_components/HomeSection';
 import { TodoList } from './_components/TodoList';
+import { waitingRows } from './office-todo';
 import { useOfficeTodo } from './use-office-todo';
 
 /**
@@ -32,8 +33,9 @@ export function ManagerDashboard() {
   const hello = t('dashboard.welcome.title', { name: user?.fullName?.split(' ')[0] ?? '' });
   // Hali birorta buyurtma yo'q: nol kartalar va «hammasi joyida» emas, bitta gap.
   const fresh = stats?.totalOrders === 0 && !rows.length;
-  const first = rows[0];
-  const rest = rows.length - 1;
+  const urgent = waitingRows(rows);
+  const first = urgent[0];
+  const rest = urgent.length - 1;
   const inShop = workshop?.lines.reduce((n, l) => n + Object.values(l.steps).reduce((a, b) => a + b, 0), 0);
   const signals = workshop?.lines.reduce((n, l) => n + l.signals, 0) ?? 0;
   const day = logistics && todayProgress(logistics);
@@ -44,7 +46,7 @@ export function ManagerDashboard() {
       <DashboardHero
         scene="heroOwner"
         eyebrow={loading ? undefined : hello}
-        title={loading ? hello : first ? first.title : t(fresh ? 'roleHome.noOrders' : 'roleHome.calm')}
+        title={loading ? hello : first ? first.title : t(fresh ? 'roleHome.noOrders' : rows.length ? 'roleHome.calmForYou' : 'roleHome.calm')}
         subtitle={
           loading
             ? undefined
@@ -52,7 +54,9 @@ export function ManagerDashboard() {
               ? [first.text ? `${first.text}.`.replace(/\.\.$/, '.') : '', rest ? t('roleHome.alsoWaiting', { count: rest }) : '']
                   .filter(Boolean)
                   .join(' ')
-              : t(fresh ? 'roleHome.empty.manager' : 'roleHome.calmHint')
+              : fresh
+                ? t('roleHome.empty.manager')
+                : (rows[0]?.title ?? t('roleHome.calmHint'))
         }
         sideBySide
         cta={first && !loading ? { to: first.to, label: first.action, icon: first.icon } : loading ? undefined : workshopCta}
@@ -68,7 +72,7 @@ export function ManagerDashboard() {
       {rows.length ? (
         <HomeSection
           title={t('roleHome.todoTitle')}
-          hint={t('roleHome.todoCount', { count: rows.length })}
+          hint={urgent.length ? t('roleHome.todoCount', { count: urgent.length }) : undefined}
           link={{ to: '/insights', label: t('nav.insights') }}
         >
           <TodoList rows={rows} clear={clear} />
