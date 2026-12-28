@@ -3,6 +3,7 @@ import type {
   LogisticsAttentionKind,
   LogisticsDriver,
   LogisticsFailedVisit,
+  LogisticsOpener,
   LogisticsOrderCard,
   LogisticsProblemHolder,
   LogisticsReport,
@@ -46,6 +47,7 @@ export type DeskProblem = {
   item: LogisticsAttentionItem | null;
   failed: LogisticsFailedVisit | null;
   holder: LogisticsProblemHolder | null;
+  opener: LogisticsOpener;
   /** Muammoni yopadigan asosiy tugma; ofis yopa olmaydigan turda yo'q. */
   primary: ProblemAction | null;
   secondary: ProblemAction | null;
@@ -170,6 +172,7 @@ export function deskProblems(report: Board): DeskProblem[] {
       item: null,
       failed: f,
       holder: f.holder ?? null,
+      opener: f.opener ?? null,
       ...actionsOf('visit_failed', null, f.order, null),
     }),
   );
@@ -185,6 +188,7 @@ export function deskProblems(report: Board): DeskProblem[] {
       item,
       failed: null,
       holder: item.holder ?? null,
+      opener: item.opener ?? null,
       ...actionsOf(item.kind, item, order, driver),
     };
   });

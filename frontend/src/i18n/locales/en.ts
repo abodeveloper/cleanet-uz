@@ -3392,6 +3392,7 @@ export const en: TranslationSchema = {
         clear: "Nothing is late, stuck or without an owner",
         restOk: "Everything else is on time",
         lightest: "Fewest jobs: {{driver}}",
+        yourOrder: "You opened this order",
         waitingEmpty: "Every job has a driver",
         vehiclesOk: "Vehicles and trackers are fine",
         vehiclesSilent: "Vehicles with a silent tracker: {{count}}",
@@ -11979,6 +11980,7 @@ export const en: TranslationSchema = {
     alsoWaiting: "{{count}} more things are waiting.",
     calm: "Everything is on track",
     calmHint: "Nothing needs a decision now. New items will appear here.",
+    calmForYou: "Nothing is waiting for you",
     workshopState: "Workshop status",
     today: "Today at the company",
     todayMoney: "Money today",
@@ -12038,15 +12040,17 @@ export const en: TranslationSchema = {
         text: "The longest wait is {{time}}",
         clear: "enquiries",
       },
-      delivery: {
-        title: "{{count}} deliveries are late",
-        text: "The time agreed with the customer has passed",
-        clear: "deliveries",
-      },
-      failedVisits: {
-        title: "The customer was not found at {{count}} addresses",
-        text: "A new time has to be agreed",
-        clear: "pickups",
+      logistics: {
+        title: "Logistics: {{count}} waiting for you",
+        raised: "Logistics: {{count}} raised to you",
+        others: "Logistics: {{count}} being solved",
+        atOffice: "With the office: {{count}}",
+        atField: "With drivers and the workshop: {{count}}",
+        noneYours: "Nothing was raised to you",
+        more: "other: {{count}}",
+        rest: "The office and drivers are solving the other {{count}}",
+        restField: "The other {{count}} are with drivers and the workshop",
+        clear: "logistics",
       },
       absent: {
         title: "{{count}} employees are absent",
@@ -12190,6 +12194,10 @@ export const en: TranslationSchema = {
     noOrders: "No orders yet",
   },
   operatorHome: {
+    logistics: {
+      count: "{{count}} to solve",
+    },
+    nextLogistics: "Now {{count}} logistics jobs are waiting for you.",
     titleClear: "Every customer has been answered",
     clear: "A new customer will appear here.",
     todo: {
@@ -12229,7 +12237,6 @@ export const en: TranslationSchema = {
       orders: "{{count}} orders",
       people: "{{count}} customers",
       none: "None now",
-      overdue: "Delivery overdue",
       warehouse: "Pick up from the warehouse",
     },
     aiTalks: "AI is talking to {{count}} customers. If it cannot answer, you will get a message.",

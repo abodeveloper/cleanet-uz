@@ -7,7 +7,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { OperationsService } from './operations.service';
 import { withTold } from './logistics-attention-notify';
-import { claimAges } from './logistics-claims.query';
+import { claimAges, openersOf } from './logistics-claims.query';
 import { dueStage } from './logistics-escalation';
 import {
   problemsOf,
@@ -92,7 +92,8 @@ export class LogisticsAttentionNotifier {
       due.map((d) => d.key),
     );
     const send = due.filter((d) => claimed.has(d.key));
-    const openers = await this.openersOf(
+    const openers = await openersOf(
+      this.db,
       companyId,
       send.map((d) => d.text.data?.orderId),
     );
@@ -111,19 +112,6 @@ export class LogisticsAttentionNotifier {
       ),
     );
     return send.length;
-  }
-
-  /** Buyurtmani ochgan faol operator (`operatorTabs` bilan bir qoida). */
-  private async openersOf(companyId: string, ids: unknown[]): Promise<Map<string, string>> {
-    const orderIds = [...new Set(ids.filter((id) => typeof id === 'string'))];
-    if (orderIds.length === 0) return new Map();
-    const rows: { id: string; opener: string }[] = await this.db.query(
-      `SELECT o.id, u.id AS opener FROM orders o
-         JOIN users u ON u.id = o.operator_id AND u.is_active = true AND u.role = 'operator'
-        WHERE o.company_id = $1 AND o.id = ANY($2)`,
-      [companyId, orderIds],
-    );
-    return new Map(rows.map((r) => [r.id, r.opener]));
   }
 
   /** Faqat birinchi bo'lib yozganimiz — ikki jarayon bir xabarni ikki marta yubormasin. */

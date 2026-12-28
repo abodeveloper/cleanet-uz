@@ -3392,6 +3392,7 @@ export const uzCyrl: TranslationSchema = {
         clear: "Кечиккан, туриб қолган ёки эгасиз қолган иш йўқ",
         restOk: "Қолган ишлар вақтида",
         lightest: "Иши энг кам: {{driver}}",
+        yourOrder: "Сиз очган буюртма",
         waitingEmpty: "Ҳамма иш ҳайдовчиларга берилган",
         vehiclesOk: "Машиналар ва трекерлар жойида",
         vehiclesSilent: "{{count}} та машинанинг трекери жавоб бермаяпти",
@@ -12000,6 +12001,7 @@ export const uzCyrl: TranslationSchema = {
     alsoWaiting: "Яна {{count}} та иш ҳам сизни кутяпти.",
     calm: "Ҳаммаси жойида",
     calmHint: "Ҳозир ҳал қилинадиган иш йўқ. Янгиси чиқса, шу ерда кўрасиз.",
+    calmForYou: "Сизни кутаётган иш йўқ",
     workshopState: "Цех ҳолати",
     today: "Бугун корхонада",
     todayMoney: "Бугунги пул",
@@ -12059,15 +12061,17 @@ export const uzCyrl: TranslationSchema = {
         text: "Энг узоқ кутгани {{time}}",
         clear: "мурожаатлар",
       },
-      delivery: {
-        title: "{{count}} та етказиш кечиккан",
-        text: "Мижоз билан келишилган вақт ўтиб кетган",
-        clear: "етказиш",
-      },
-      failedVisits: {
-        title: "{{count}} та манзилда мижоз топилмаган",
-        text: "Янги вақт келишиш керак",
-        clear: "олиб келиш",
+      logistics: {
+        title: "Логистикада {{count}} та иш сизни кутяпти",
+        raised: "Логистикада {{count}} та иш сизга чиқди",
+        others: "Логистикада {{count}} та иш ҳал қилиняпти",
+        atOffice: "{{count}} таси офисда",
+        atField: "{{count}} таси ҳайдовчи ва цехда",
+        noneYours: "Сизга чиққани йўқ",
+        more: "яна бошқа {{count}} та",
+        rest: "Қолган {{count}} тасини офис ва ҳайдовчилар ҳал қиляпти",
+        restField: "Қолган {{count}} таси ҳайдовчи ва цехда",
+        clear: "логистика",
       },
       absent: {
         title: "{{count}} та ходим ишга келмаган",
@@ -12211,6 +12215,10 @@ export const uzCyrl: TranslationSchema = {
     noOrders: "Ҳали буюртма йўқ",
   },
   operatorHome: {
+    logistics: {
+      count: "{{count}} та иш",
+    },
+    nextLogistics: "Энди логистикада {{count}} та иш сизни кутяпти.",
     titleClear: "Ҳамма мижозга жавоб берилган",
     clear: "Янги мижоз ёзса, шу ерда чиқади.",
     todo: {
@@ -12250,7 +12258,6 @@ export const uzCyrl: TranslationSchema = {
       orders: "{{count}} та буюртма",
       people: "{{count}} та мижоз",
       none: "Ҳозир йўқ",
-      overdue: "Етказиш кечиккан",
       warehouse: "Омбордан олиб кетиш",
     },
     aiTalks: "AI {{count}} та мижоз билан гаплашяпти. Жавоб бера олмаса, сизга хабар келади.",

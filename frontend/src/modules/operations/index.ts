@@ -38,6 +38,7 @@ export type {
   WorkshopPlaceMap,
 } from './api/operations.api';
 export type { LogisticsFailedVisit, LogisticsProblemHolder } from './api/operations.api';
+export { logisticsSummary, operatorProblems, type LogisticsSummary } from './logistics-home';
 export {
   FLAT_PROBLEMS_MAX,
   deskProblems,

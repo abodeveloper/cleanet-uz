@@ -1,7 +1,13 @@
-import { MapPickDialog, type MapPick } from "@/components/orders/address/MapPickDialog";
+import { lazy, Suspense } from "react";
+import type { MapPick } from "@/components/orders/address/MapPickDialog";
 import { useUpdateCustomerLocation } from "@/modules/customers";
 import { useUpdateOrderServiceLocation } from "@/modules/orders/hooks/useOrders";
 import type { LogisticsOrderCard } from "@/modules/operations";
+
+// Xarita kutubxonasi og'ir: bosh sahifa uni faqat nuqta belgilanganda yuklaydi.
+const MapPickDialog = lazy(() =>
+  import("@/components/orders/address/MapPickDialog").then((m) => ({ default: m.MapPickDialog })),
+);
 
 /**
  * «Nuqtani belgilash». Ofis qo'ygan nuqta taxminiy (`map`), aniqini haydovchi
@@ -26,5 +32,9 @@ export function PinDialog({
     const target = order.ownAddress || !order.customerId ? onOrder : onCustomer;
     target.mutate(data, { onSuccess: onClose });
   };
-  return <MapPickDialog initial={null} onClose={onClose} onPick={save} />;
+  return (
+    <Suspense fallback={null}>
+      <MapPickDialog initial={null} onClose={onClose} onPick={save} />
+    </Suspense>
+  );
 }

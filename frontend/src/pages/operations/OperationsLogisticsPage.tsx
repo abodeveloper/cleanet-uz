@@ -14,45 +14,29 @@ import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { useFormatDate, useTranslation } from "@/i18n";
 import { getErrorMessage } from "@/lib/app-toast";
 import { cn } from "@/lib/utils";
-import { useDispatchSettings } from "@/modules/dispatch";
 import { etaText, useDriversLive } from "@/modules/driver-tracking";
 import {
   deskProblems,
   deskRows,
   FLAT_PROBLEMS_MAX,
-  handOffSplit,
   todayProgress,
   useLogisticsOps,
   waitingOrders,
   type DriverDeskState,
-  type LogisticsAttentionItem,
-  type LogisticsDriver,
   type LogisticsOrderCard,
 } from "@/modules/operations";
-import { AssignDriverDialog } from "./logistics/AssignDriverDialog";
 import { DemandStrip } from "./logistics/DemandStrip";
 import { DispatchModeChip } from "./logistics/DispatchModeChip";
-import { DriverDetailSheet } from "./logistics/DriverDetailSheet";
 import { DriversCard } from "./logistics/DriversCard";
 import { L } from "./logistics/logistics-hooks";
-import { NewTimeDialog } from "./logistics/NewTimeDialog";
-import { PinDialog } from "./logistics/PinDialog";
 import { PlanDialog } from "./logistics/PlanDialog";
-import type { DeskHandlers } from "./logistics/problem-actions";
 import { ProblemList, WaitingList } from "./logistics/ProblemList";
-import { RejectReturnDialog } from "./logistics/RejectReturnDialog";
+import { useDesk } from "./logistics/use-desk";
 
 const S = `${L}.solve`;
 const TABS = ["solve", "waiting", "drivers"] as const;
 /** Shuncha haydovchigacha ro'yxati muammolar ostida ham turadi: alohida bo'limga o'tish shart emas. */
 const FEW_DRIVERS = 3;
-
-type HandOff = {
-  fromId: string;
-  fromName: string;
-  orders: LogisticsOrderCard[];
-  staying: LogisticsOrderCard[];
-};
 
 /**
  * «Logistika → Haydovchilar»: nazoratchi ekrani, uch bo'lim — nima hal
@@ -70,16 +54,9 @@ export function OperationsLogisticsPage() {
   const { formatDateTime } = useFormatDate();
   const { data, isLoading, isFetching, refetch, error, dataUpdatedAt } = useLogisticsOps();
   const live = useDriversLive();
-  const dispatch = useDispatchSettings();
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useUrlTabs("tab", TABS, "solve");
-  const [handOff, setHandOff] = useState<HandOff | null>(null);
-  const [assign, setAssign] = useState<{ order: LogisticsOrderCard; preferId?: string } | null>(null);
-  const [newTime, setNewTime] = useState<LogisticsOrderCard | null>(null);
-  const [pin, setPin] = useState<LogisticsOrderCard | null>(null);
   const [plan, setPlan] = useState<LogisticsOrderCard[] | null>(null);
-  const [openDriverId, setOpenDriverId] = useState<string | null>(null);
-  const [reject, setReject] = useState<LogisticsAttentionItem | null>(null);
   // «Qancha vaqtdan beri» ma'lumot kelgan paytga nisbatan — raqamlar sakramasin.
   const now = dataUpdatedAt;
 
@@ -91,6 +68,12 @@ export function OperationsLogisticsPage() {
     }
     return m;
   }, [live.data, t]);
+
+  const stateEta = (s: DriverDeskState) =>
+    s.order && (s.key === "pickupRoad" || s.key === "deliveryRoad")
+      ? (etaByOrder.get(s.order.id) ?? null)
+      : null;
+  const desk = useDesk(data, now, stateEta);
 
   // Eski havola (`?view=map`) — xarita endi alohida sahifa.
   if (searchParams.get("view") === "map") {
@@ -148,26 +131,9 @@ export function OperationsLogisticsPage() {
   const problems = deskProblems(data);
   const waiting = waitingOrders(data);
   const rows = deskRows(data, now);
-  const openRow = rows.find((r) => r.driver.workerId === openDriverId) ?? null;
-  const stateEta = (s: DriverDeskState) =>
-    s.order && (s.key === "pickupRoad" || s.key === "deliveryRoad")
-      ? (etaByOrder.get(s.order.id) ?? null)
-      : null;
-  const startHandOff = (d: LogisticsDriver) => {
-    const { moving, staying } = handOffSplit(d);
-    setHandOff({ fromId: d.workerId, fromName: d.workerName, orders: moving, staying });
-  };
-  const handlers: DeskHandlers = {
-    onAssign: (order, preferId) => setAssign({ order, preferId }),
-    onNewTime: setNewTime,
-    onPin: setPin,
-    onHandOff: startHandOff,
-    onReject: (p) => setReject(p.item),
-    onOpenDriver: setOpenDriverId,
-  };
-  const shared = { drivers: data.drivers, limits: dispatch.data ?? null, now, handlers };
+  const shared = desk.shared;
   const drivers = (
-    <DriversCard report={data} rows={rows} stateEta={stateEta} onOpen={setOpenDriverId} />
+    <DriversCard report={data} rows={rows} stateEta={stateEta} onOpen={shared.handlers.onOpenDriver} />
   );
   // Yetishmovchilik — ish; qolgan holatlari ma'lumot, haydovchilar yonida turadi.
   const short = data.demand?.status === "short";
@@ -218,30 +184,7 @@ export function OperationsLogisticsPage() {
         </TabsContent>
       </Tabs>
 
-      <DriverDetailSheet
-        driver={openRow?.driver ?? null}
-        state={openRow?.state ?? null}
-        attention={data.attention}
-        eta={openRow ? stateEta(openRow.state) : null}
-        now={now}
-        onClose={() => setOpenDriverId(null)}
-        onReassign={(order) => setAssign({ order })}
-        onHandOff={startHandOff}
-      />
-      <RejectReturnDialog item={reject} onClose={() => setReject(null)} />
-      <AssignDriverDialog
-        target={assign?.order ?? null}
-        preferId={assign?.preferId}
-        bulk={handOff}
-        drivers={data.drivers}
-        now={now}
-        onClose={() => {
-          setAssign(null);
-          setHandOff(null);
-        }}
-      />
-      {newTime ? <NewTimeDialog order={newTime} onClose={() => setNewTime(null)} /> : null}
-      {pin ? <PinDialog order={pin} onClose={() => setPin(null)} /> : null}
+      {desk.dialogs}
       {plan ? (
         <PlanDialog
           orders={plan}

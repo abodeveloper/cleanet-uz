@@ -8,11 +8,11 @@ import { useDebtorsSummary } from '@/modules/customers';
 import { useExpenseSummary } from '@/modules/expenses';
 import { useQualityStats } from '@/modules/follow-ups';
 import { useInsightFindings } from '@/modules/insights';
-import { useWorkshopOverview } from '@/modules/operations';
+import { logisticsSummary, useLogisticsOps, useWorkshopOverview } from '@/modules/operations';
 import { useInboxCounts, useInboxTeam } from '@/modules/order-requests';
-import { useIntakeCount, useOperatorReadyCounts, useWarehouseCounts, type Order } from '@/modules/orders';
+import { useIntakeCount, useWarehouseCounts, type Order } from '@/modules/orders';
 import { ordersApi } from '@/modules/orders/api/orders.api';
-import { useOpsQueueCounts, useOrderViewCounts } from '@/modules/orders/hooks/useOrders';
+import { useOrderViewCounts } from '@/modules/orders/hooks/useOrders';
 import { daysPast } from '@/modules/orders/utils/days-past';
 import { usePayday } from '@/modules/payroll/hooks';
 import { useQualityComplaintCounts } from '@/modules/quality-complaints';
@@ -34,10 +34,9 @@ export function useOfficeTodo(owner: boolean) {
   const leadsQ = useInboxCounts(leadsOn);
   const leads = leadsQ.data?.badge;
   const team = useInboxTeam(leadsOn && Boolean(leads)).data;
-  const readyQ = useOperatorReadyCounts();
+  const tripsQ = useLogisticsOps();
   const warehouseQ = useWarehouseCounts();
   const qualityQ = useQualityStats();
-  const opsQ = useOpsQueueCounts();
   const attendanceQ = useAttendanceToday(undefined);
   const complaintsQ = useQualityComplaintCounts();
   const expensesQ = useExpenseSummary(owner);
@@ -49,7 +48,7 @@ export function useOfficeTodo(owner: boolean) {
   // Ro'yxat BIRDAN chiqadi: bo'lak-bo'lak kelganda tahlil gapi jonli sondan oldin
   // ko'rinib, keyin yo'qolardi. Xato bergan so'rov kutilmaydi — o'sha soha tushib qoladi.
   const loading = [
-    viewsQ, oldestQ, leadsQ, readyQ, warehouseQ, qualityQ, opsQ, attendanceQ,
+    viewsQ, oldestQ, leadsQ, tripsQ, warehouseQ, qualityQ, attendanceQ,
     complaintsQ, expensesQ, debtorsQ, intakeQ, paydayQ, workshopQ, findingsQ,
   ].some((q) => q.isLoading);
   const oldest = oldestQ.data;
@@ -74,9 +73,8 @@ export function useOfficeTodo(owner: boolean) {
         leads === undefined
           ? undefined
           : { count: leads, waited: since ? formatDurationMinutes(minutesFrom(since), t) : null },
-      delivery: readyQ.data?.urgency.overdue,
       workshop: workshopQ.data?.lines.reduce((n, l) => n + l.signals, 0),
-      failedVisits: opsQ.data?.failedVisits,
+      logistics: tripsQ.data && logisticsSummary(tripsQ.data),
       absent: attendance?.enabled
         ? {
             count: attendance.summary.absent,

@@ -64,6 +64,7 @@ describe('muammo hozir kimda', () => {
       party: 'driver',
       minutes: null,
       me: false,
+      yours: false,
     });
   });
 
@@ -87,7 +88,18 @@ describe('muammo hozir kimda', () => {
       party: 'office',
       minutes: 18,
       me: true,
+      yours: true,
     });
+  });
+
+  it('rahbarga chiqqani ofisniki bo‘lib qoladi, ofisdagisi esa hali rahbarniki emas', () => {
+    const yours = (told: Record<string, number>, viewer: string) =>
+      holder({ attention: [late] }, big, told, viewer)?.yours;
+    expect(yours({ driver: 5 }, 'op1')).toBe(false);
+    expect(yours({ driver: 40, office: 25 }, 'op1')).toBe(true);
+    expect(yours({ driver: 40, office: 25 }, 'boss')).toBe(false);
+    expect(yours({ driver: 70, office: 55, owner: 25 }, 'op1')).toBe(true);
+    expect(yours({ driver: 70, office: 55, owner: 25 }, 'boss')).toBe(true);
   });
 
   it('joy oldingi uzilishda aytilgan — bu yangi uzilish, vaqti ko‘rsatilmaydi', () => {
