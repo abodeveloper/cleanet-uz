@@ -50,12 +50,13 @@ describe('bosh sahifadagi logistika', () => {
   it('operator: o‘ziniki, keyin egasi yo‘g‘i, keyin hamkasbiniki; haydovchidagisi chiqmaydi', () => {
     const problems = operatorProblems(
       board([
+        item('nuqtasiz', { kind: 'missing_coords', severity: 'warn', holder: holder('office', true), opener: 'me' }),
         item('hamkasb', { holder: holder('office', true), opener: 'other' }),
         item('haydovchi', { holder: holder('driver', false), opener: 'me' }),
         item('egasiz', { holder: holder('office', true), opener: null }),
         item('meniki', { holder: holder('owner', true), opener: 'me' }),
       ]),
     );
-    expect(problems.map((p) => p.item?.orderId)).toEqual(['meniki', 'egasiz', 'hamkasb']);
+    expect(problems.map((p) => p.item?.orderId)).toEqual(['meniki', 'egasiz', 'hamkasb', 'nuqtasiz']);
   });
 });

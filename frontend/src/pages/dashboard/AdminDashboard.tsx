@@ -57,7 +57,7 @@ export function AdminDashboard() {
       : first
         ? {
             title: t('roleHome.waiting', { count: urgent.length }),
-            subtitle: t('roleHome.mostImportant', { title: lowerFirst(first.title) }),
+            subtitle: t('roleHome.mostImportant', { title: lowerFirst(first.hero ?? first.title) }),
             cta: { to: first.to, label: first.action, icon: first.icon },
             secondaryCta: newOrder,
           }

@@ -12063,6 +12063,8 @@ export const uzCyrl: TranslationSchema = {
       },
       logistics: {
         title: "Логистикада {{count}} та иш сизни кутяпти",
+        watching: "Логистикада {{count}} та иш офисда турибди",
+        hero: "логистикада {{what}}",
         raised: "Логистикада {{count}} та иш сизга чиқди",
         others: "Логистикада {{count}} та иш ҳал қилиняпти",
         atOffice: "{{count}} таси офисда",
@@ -12217,6 +12219,7 @@ export const uzCyrl: TranslationSchema = {
   operatorHome: {
     logistics: {
       count: "{{count}} та иш",
+      countOf: "{{total}} тадан {{count}} таси сизда",
     },
     nextLogistics: "Энди логистикада {{count}} та иш сизни кутяпти.",
     titleClear: "Ҳамма мижозга жавоб берилган",

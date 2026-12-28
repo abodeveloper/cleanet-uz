@@ -12042,6 +12042,8 @@ export const en: TranslationSchema = {
       },
       logistics: {
         title: "Logistics: {{count}} waiting for you",
+        watching: "Logistics: {{count}} with the office",
+        hero: "in logistics, {{what}}",
         raised: "Logistics: {{count}} raised to you",
         others: "Logistics: {{count}} being solved",
         atOffice: "With the office: {{count}}",
@@ -12196,6 +12198,7 @@ export const en: TranslationSchema = {
   operatorHome: {
     logistics: {
       count: "{{count}} to solve",
+      countOf: "{{count}} of {{total}} with you",
     },
     nextLogistics: "Now {{count}} logistics jobs are waiting for you.",
     titleClear: "Every customer has been answered",

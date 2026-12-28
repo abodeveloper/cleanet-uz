@@ -47,6 +47,11 @@ describe('logistika — bitta qator', () => {
     expect(r.text).toContain('todo.logistics.restField(1)');
   });
 
+  it('faqat kuzatadigan menejerga «sizni kutyapti» deyilmaydi', () => {
+    const logistics = { ...trips({ yours: 4 }), watching: true };
+    expect(officeTodo({ logistics }, t, label).rows[0].title).toBe('todo.logistics.watching(4)');
+  });
+
   it('boshqalar hal qilyapti: kulrang, «sizni kutyapti» soniga kirmaydi va «joyida» ham deyilmaydi', () => {
     const { rows, clear } = officeTodo({ logistics: trips({ office: 9, field: 6 }), warehouse: 0 }, t, label);
     expect(rows).toHaveLength(1);

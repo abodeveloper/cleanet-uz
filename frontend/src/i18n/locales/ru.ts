@@ -12049,6 +12049,8 @@ export const ru: TranslationSchema = {
       },
       logistics: {
         title: "Логистика: ждут вас дел {{count}}",
+        watching: "Логистика: у офиса дел {{count}}",
+        hero: "в логистике {{what}}",
         raised: "Логистика: до вас дошло дел {{count}}",
         others: "Логистика: решается дел {{count}}",
         atOffice: "У офиса: {{count}}",
@@ -12203,6 +12205,7 @@ export const ru: TranslationSchema = {
   operatorHome: {
     logistics: {
       count: "дел: {{count}}",
+      countOf: "у вас {{count}} из {{total}}",
     },
     nextLogistics: "Теперь вас ждут дела в логистике: {{count}}.",
     titleClear: "Всем клиентам ответили",

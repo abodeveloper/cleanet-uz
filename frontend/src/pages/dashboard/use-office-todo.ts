@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useFindingPageLabel } from '@/components/insights/insight-findings';
 import { useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
+import { useManagerAccess } from '@/lib/use-manager-access';
 import { useAttendanceToday } from '@/modules/attendance/hooks/useAttendance';
 import { useOrderRequestsEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 import { useDebtorsSummary } from '@/modules/customers';
@@ -35,6 +36,7 @@ export function useOfficeTodo(owner: boolean) {
   const leads = leadsQ.data?.badge;
   const team = useInboxTeam(leadsOn && Boolean(leads)).data;
   const tripsQ = useLogisticsOps();
+  const { orders: canDispatch } = useManagerAccess();
   const warehouseQ = useWarehouseCounts();
   const qualityQ = useQualityStats();
   const attendanceQ = useAttendanceToday(undefined);
@@ -74,7 +76,7 @@ export function useOfficeTodo(owner: boolean) {
           ? undefined
           : { count: leads, waited: since ? formatDurationMinutes(minutesFrom(since), t) : null },
       workshop: workshopQ.data?.lines.reduce((n, l) => n + l.signals, 0),
-      logistics: tripsQ.data && logisticsSummary(tripsQ.data),
+      logistics: tripsQ.data && { ...logisticsSummary(tripsQ.data), watching: !canDispatch },
       absent: attendance?.enabled
         ? {
             count: attendance.summary.absent,

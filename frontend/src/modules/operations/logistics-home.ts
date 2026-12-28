@@ -34,10 +34,12 @@ export function logisticsSummary(report: Board): LogisticsSummary {
 /**
  * Operatorning bosh sahifasi: unga aytilgan ishlar. Avval O'ZI ochgan
  * buyurtmalar, keyin operatori yo'qlari, oxirida hamkasbinikilar — ular ham
- * hal qilinishi kerak, lekin birinchi navbatda egasidan kutiladi.
+ * hal qilinishi kerak, lekin birinchi navbatda egasidan kutiladi. Xaritada nuqta
+ * yo'qligi har doim oxirida: o'ziniki bo'lsa ham topilmagan mijozdan muhim emas.
  */
 export function operatorProblems(report: Board): DeskProblem[] {
-  const rank = (p: DeskProblem) => (p.opener === 'me' ? 0 : p.opener ? 2 : 1);
+  const rank = (p: DeskProblem) =>
+    p.kind === 'missing_coords' ? 3 : p.opener === 'me' ? 0 : p.opener ? 2 : 1;
   return deskProblems(report)
     .filter((p) => p.holder?.yours)
     .sort((a, b) => rank(a) - rank(b));

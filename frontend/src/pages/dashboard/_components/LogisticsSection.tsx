@@ -18,10 +18,13 @@ export const LOGISTICS_HOME_SHOWN = 3;
 export function LogisticsSection({
   report,
   problems,
+  total,
   now,
 }: {
   report: LogisticsReport;
   problems: DeskProblem[];
+  /** Menyudagi va «Haydovchilar» sahifasidagi son — farqi ko'rinib tursin. */
+  total: number;
   now: number;
 }) {
   const { t } = useTranslation();
@@ -31,7 +34,10 @@ export function LogisticsSection({
     <>
       <HomeSection
         title={t('nav.operationsLogistics')}
-        hint={t('operatorHome.logistics.count', { count: problems.length })}
+        hint={t(
+          total > problems.length ? 'operatorHome.logistics.countOf' : 'operatorHome.logistics.count',
+          { count: problems.length, total },
+        )}
         link={{ to: '/operations/logistics', label: t('nav.logisticsDrivers') }}
       >
         <div className={cn(HOME_LIST, '@container')}>

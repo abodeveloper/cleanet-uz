@@ -12093,6 +12093,8 @@ export const uzLatn = {
       },
       logistics: {
         title: "Logistikada {{count}} ta ish sizni kutyapti",
+        watching: "Logistikada {{count}} ta ish ofisda turibdi",
+        hero: "logistikada {{what}}",
         raised: "Logistikada {{count}} ta ish sizga chiqdi",
         others: "Logistikada {{count}} ta ish hal qilinyapti",
         atOffice: "{{count}} tasi ofisda",
@@ -12247,6 +12249,7 @@ export const uzLatn = {
   operatorHome: {
     logistics: {
       count: "{{count}} ta ish",
+      countOf: "{{total}} tadan {{count}} tasi sizda",
     },
     nextLogistics: "Endi logistikada {{count}} ta ish sizni kutyapti.",
     titleClear: "Hamma mijozga javob berilgan",

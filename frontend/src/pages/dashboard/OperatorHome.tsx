@@ -33,7 +33,7 @@ import {
   type MyTodoRow,
 } from '@/modules/order-requests';
 import { STAGE_DOT } from '@/modules/order-requests/utils/lead-steps';
-import { operatorProblems, useLogisticsOps } from '@/modules/operations';
+import { operatorProblems, problemCount, useLogisticsOps } from '@/modules/operations';
 import { useOperatorReadyCounts, useOwnOrders, useWarehouseCounts } from '@/modules/orders';
 import { useMyLeadResults } from '@/modules/reports';
 import { lowerFirst } from '@/modules/text/join-text';
@@ -114,7 +114,12 @@ export function OperatorHome() {
       {need || todo.today.length ? <OperatorTodo data={todo} /> : null}
       {!need && !loading ? <AiTalks /> : null}
       {trips.data && problems.length ? (
-        <LogisticsSection report={trips.data} problems={problems} now={trips.dataUpdatedAt} />
+        <LogisticsSection
+          report={trips.data}
+          problems={problems}
+          total={problemCount(trips.data)}
+          now={trips.dataUpdatedAt}
+        />
       ) : null}
       <StageCards />
       {/* Yuqorida turgan buyurtma pastda ikkinchi marta chiqmasin. */}

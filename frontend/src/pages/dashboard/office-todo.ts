@@ -17,7 +17,7 @@ import { formatNumber } from '@/lib/number-format';
 import { formatMoney } from '@/lib/utils';
 import type { InsightFinding } from '@/modules/insights';
 import type { LogisticsSummary } from '@/modules/operations';
-import { joinLabels, joinSentences, upperFirst } from '@/modules/text/join-text';
+import { joinLabels, joinSentences, lowerFirst, upperFirst } from '@/modules/text/join-text';
 import type { TodoRow } from './_components/TodoList';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
@@ -31,7 +31,10 @@ export type OfficeFacts = {
   /** Tsexda buyum uzoq turib qolgan joylar (`WorkshopOverview.lines[].signals`). */
   workshop?: number;
   /** «Haydovchilar» sahifasidagi muammolar: qanchasi shu odamni kutyapti, qolgani kimda. */
-  logistics?: LogisticsSummary;
+  logistics?: LogisticsSummary & {
+    /** Faqat kuzatadi (buyurtma huquqi yo'q menejer): «sizni kutyapti» deyilmaydi. */
+    watching?: boolean;
+  };
   absent?: { count: number; names: string[] };
   complaints?: number;
   expenses?: { count: number; total: string };
@@ -182,7 +185,7 @@ export const waitingRows = (rows: TodoRow[]) => rows.filter((r) => r.tone !== 'n
  * qizil, qolganini kim hal qilayotgani izohda. Ilgari ikki qator edi («mijoz
  * topilmagan», «yetkazish kechikkan») va muammolarning ko'pi umuman ko'rinmasdi.
  */
-function logisticsRow(s: LogisticsSummary, t: T): TodoRow {
+function logisticsRow(s: NonNullable<OfficeFacts['logistics']>, t: T): TodoRow {
   const L = `${K}.logistics`;
   const base = { key: 'logistics', icon: Truck, to: '/operations/logistics', action: t('nav.logisticsDrivers') };
   if (!s.yours) {
@@ -199,16 +202,19 @@ function logisticsRow(s: LogisticsSummary, t: T): TodoRow {
       ]),
     };
   }
+  const kindText = (k: LogisticsSummary['kinds'][number]) =>
+    t(`operations.logistics.solve.group.${k.kind}.title`, { count: k.count });
   const shown = s.kinds.slice(0, KINDS_SHOWN);
   const more = s.yours - shown.reduce((n, k) => n + k.count, 0);
   const rest = s.office + s.field;
   return {
     ...base,
     tone: 'red',
-    title: t(s.raised ? `${L}.raised` : `${L}.title`, { count: s.yours }),
+    title: t(`${L}.${s.watching ? 'watching' : s.raised ? 'raised' : 'title'}`, { count: s.yours }),
+    hero: shown[0] && t(`${L}.hero`, { what: lowerFirst(kindText(shown[0])) }),
     text: joinSentences([
       joinLabels([
-        ...shown.map((k) => t(`operations.logistics.solve.group.${k.kind}.title`, { count: k.count })),
+        ...shown.map(kindText),
         more ? t(`${L}.more`, { count: more }) : null,
       ]),
       rest ? t(s.office ? `${L}.rest` : `${L}.restField`, { count: rest }) : null,

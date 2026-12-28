@@ -40,12 +40,12 @@ numbers are the board's own ([desk-menu-demand.md](../logistics/desk-menu-demand
 - Owner and manager: ONE row (`logisticsRow`). Red counts only the problems TOLD to this person (`holder.yours`); the
   text names the two main kinds and says who is solving the rest. «sizga chiqdi» when all of them came up from the
   office, «sizni kutyapti» when the person stands in the office step (a manager, or the owner of a company without an
-  operator).
+  operator). A manager without the right to act reads «ofisda turibdi»: nothing waits for a person who only watches.
 - Nothing told to them, but others are solving something: a grey row (`tone: 'none'`). It is not counted in «N ta ish
   sizni kutyapti» (`waitingRows`), and the hero says «Sizni kutayotgan ish yo'q», not «Hammasi joyida».
 - It replaced the rows «mijoz topilmagan» and «yetkazish kechikkan»: every late delivery is among the board's problems.
 - Operator: `LogisticsSection` under the waiting customers — three rows with the button that closes them, the rest is a
-  link. Own orders first, then those without an operator, then colleagues' (`operatorProblems`, `opener`). A problem that
+  link. Own orders first, then those without an operator, then colleagues' (`operatorProblems`, `opener`); a missing map pin is last. The hint says «79 tadan 60 tasi sizda», the menu shows 79. A problem that
   went up to the owner STAYS here: if it vanished the operator would think it was solved. The row and the dialogs are the
   board's (`ProblemRow`, `useDesk`). An order shown here is not repeated in «Buyurtmalarim» (`shownAbove`); its counts are
   unchanged. The card «Yetkazish kechikkan» left «Umumiy ishlar».
