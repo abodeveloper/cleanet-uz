@@ -2340,7 +2340,8 @@ ${message.trim()}
 
   async confirm(token: string, user: AuthUser): Promise<AssistantActionResult> {
     const p = await this.readToken(token, user);
-    const result = await this.execute(p, user);
+    // `readToken` korxonani token bilan solishtirgan — bu yerda u aniq bor.
+    const result = await this.execute(p, { ...user, companyId: p.cid });
     const params = p.params as {
       jti?: string;
       orderId?: string;
@@ -2385,7 +2386,7 @@ ${message.trim()}
 
   private async execute(
     p: TokenPayload,
-    user: AuthUser,
+    user: AuthUser & { companyId: string },
   ): Promise<AssistantActionResult> {
     // Pul — o'chirgich, bir martalik karta va ekrandagi o'sha servis.
     if (isMoneyAction(p.type)) {
