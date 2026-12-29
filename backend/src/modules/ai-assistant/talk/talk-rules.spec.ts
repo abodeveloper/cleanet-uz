@@ -98,6 +98,8 @@ describe('ovozli suhbat qoidalari', () => {
     // Rad etilganda sabab to'qigan, aytilmagan «bekor qil» yuborgan (2026-12-25).
     expect(text).toMatch(/never invent a condition/);
     expect(text).toMatch(/only when the person clearly asked/);
+    // Yozuvda «Tsex», ovozda «sex» (egasi, 2026-12-29).
+    expect(text).toMatch(/NEVER pronounce "ts"/);
     // Yangi buyurtma bir xil shaklda uzatiladi (2026-12-27).
     expect(text).toContain(`must start exactly with "${NEW_ORDER_LEAD.uz}"`);
   });

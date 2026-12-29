@@ -45,6 +45,17 @@ export type ToolLoopOptions = {
   deadline: number;
   now?: () => number;
   signal?: AbortSignal;
+  /**
+   * Amal tayyorlash (`prepare_action`) — ma'lumot tool'i emas: natijasi karta.
+   * `stop` — javob shablon, model boshqa yozmaydi (kartani o'z so'zi bilan
+   * qayta aytib «yozib qo'ydim» derdi).
+   */
+  action?: {
+    name: string;
+    run: (
+      args: Record<string, unknown>,
+    ) => Promise<{ content: string; ok: boolean; stop: boolean }>;
+  };
   /** Birinchi qadamda tool majburiy — ma'lumot savoli (model raqam to'qimasin). */
   requireToolFirst?: boolean;
 };
@@ -55,6 +66,8 @@ export type ToolLoopResult = {
   /** Tool chaqirilgan qadamlar soni. */
   rounds: number;
   model: string;
+  /** Amal kartasi tayyor — `text` bo'sh, javob shablon bo'ladi. */
+  stopped?: boolean;
 };
 
 /** Xodim o'zi to'xtatgan savol — jurnalda shu matn bilan yotadi. */
@@ -99,9 +112,36 @@ export async function runToolLoop(
     // Tool chaqirgan qadamning matni — javob emas, kirish so'zi.
     if (emitted) opts.onReset?.();
 
+    let stop = false;
+    const prepared = new Map<number, LlmToolReply>();
+    for (const [index, raw] of turn.calls.entries()) {
+      if (raw.name !== opts.action?.name || calls >= opts.maxCalls) continue;
+      calls += 1;
+      // Ketma-ket: ikkita karta bir vaqtda bitta ro'yxatga yozilmasin.
+      const r = await opts.action.run(raw.args);
+      stop ||= r.stop;
+      prepared.set(index, {
+        id: raw.id,
+        name: raw.name,
+        content: r.content,
+        ...(r.ok ? {} : { isError: true }),
+      });
+    }
+    if (stop) {
+      return {
+        text: '',
+        results,
+        rounds: round + 1,
+        model: turn.model,
+        stopped: true,
+      };
+    }
+
     const runnable: Array<{ index: number; call: AssistantToolCall }> = [];
     const out: Array<LlmToolReply | null> = turn.calls.map(
       (raw: LlmToolCall, index) => {
+        const done = prepared.get(index);
+        if (done) return done;
         if (calls >= opts.maxCalls) {
           return {
             id: raw.id,

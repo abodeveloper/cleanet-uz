@@ -22,11 +22,14 @@ type Event = [string, unknown];
 
 function setup(
   answer: string,
-  opts: {
+  spec: {
     fail?: Error;
     card?: unknown;
     sent?: jest.Mock;
     canOpenOrder?: boolean;
+    /** Model birinchi qadamda chaqiradigan amal bo'laklari. */
+    act?: Array<Record<string, unknown>>;
+    prepare?: jest.Mock;
   } = {},
 ) {
   const step = jest.fn(
@@ -39,7 +42,11 @@ function setup(
         opts.onText?.('Hozir qarayman. ');
         return Promise.resolve({
           text: 'Hozir qarayman. ',
-          calls: [{ id: '1', name: 'kpi_trend', args: {} }],
+          calls: spec.act?.map((args, i) => ({
+            id: String(i),
+            name: 'prepare_action',
+            args,
+          })) ?? [{ id: '1', name: 'kpi_trend', args: {} }],
           model: 'soxta',
         });
       }
@@ -60,9 +67,9 @@ function setup(
     {} as never,
     {
       openToolSession: (input: unknown) => {
-        opts.sent?.(input);
+        spec.sent?.(input);
         return {
-          step: opts.fail ? () => Promise.reject(opts.fail) : step,
+          step: spec.fail ? () => Promise.reject(spec.fail) : step,
         };
       },
     } as never,
@@ -77,9 +84,18 @@ function setup(
     } as never,
     {
       proposeExplicit: () => Promise.resolve(null),
-      canOpenOrder: () => Promise.resolve(opts.canOpenOrder ?? true),
+      canOpenOrder: () => Promise.resolve(spec.canOpenOrder ?? true),
+      prepareSpec: () =>
+        Promise.resolve({
+          name: 'prepare_action',
+          description: '',
+          parameters: { type: 'object', properties: {} },
+        }),
+      abilityState: () => Promise.resolve('yes'),
+      prepare: spec.prepare,
+      propose: () => Promise.resolve({ proposals: [], rejected: [] }),
       withOrder: (message: string) => Promise.resolve(message),
-      officeCard: () => Promise.resolve(opts.card ?? null),
+      officeCard: () => Promise.resolve(spec.card ?? null),
     } as never,
     {
       executeEach: () => Promise.resolve([RESULT]),
@@ -265,5 +281,110 @@ describe('yangi buyurtma: yolg‘on «ocholmayman» o‘rniga savol', () => {
   it('huquqi yo‘q xodimga «ocholmayman» — rost, o‘zgarmaydi', async () => {
     const r = await say('90 123 45 67 raqamiga buyurtma qabul qiling', false);
     expect(r.answer).toContain('ocholmayman');
+  });
+});
+
+describe('amal: model gapni bo‘laklaydi, kartani server chiqaradi (2026-12-29)', () => {
+  const CARD = { type: 'assign_driver', token: 't', params: {} };
+  const go = (
+    message: string,
+    act: Array<Record<string, unknown>>,
+    prepare: jest.Mock,
+    answer = 'Yozib qo‘ydim.',
+  ) =>
+    setup(answer, { act, prepare }).ask(
+      { message, richUi: true },
+      user,
+    ) as Promise<{
+      answer: string;
+      model: string;
+      actions?: unknown[];
+    }>;
+
+  it('qoidaga tushmagan buyruq — karta va shablon matn', async () => {
+    const prepare = jest
+      .fn()
+      .mockResolvedValue({ proposals: [CARD], rejected: [] });
+    const args = { kind: 'assign_worker', order: '15', person: 'Sardor' };
+    const r = await go('№ 15 ga Sardorni yubor', [args], prepare);
+    expect(r.actions).toEqual([CARD]);
+    expect(r.answer).toMatch(/^Kartani tekshiring/);
+    expect(prepare.mock.calls[0][0]).toEqual(args);
+    expect((prepare.mock.calls[0][1] as { said: string }).said).toContain(
+      'Sardorni yubor',
+    );
+  });
+
+  it('ikki ish — ikki karta, model matni ko‘rinmaydi', async () => {
+    const prepare = jest
+      .fn()
+      .mockResolvedValue({ proposals: [CARD], rejected: [] });
+    const r = await go(
+      '15 ga Sardorni, 4 ga Rustamni yubor va menga xabar ber',
+      [
+        { kind: 'assign_worker', order: '15', person: 'Sardor' },
+        { kind: 'assign_worker', order: '4', person: 'Rustam' },
+      ],
+      prepare,
+    );
+    expect(r.actions).toHaveLength(2);
+    expect(r.answer).not.toContain('Yozib');
+  });
+
+  it('yetishmagan narsa — server savoli', async () => {
+    const prepare = jest.fn().mockResolvedValue({
+      proposals: [],
+      rejected: [],
+      ask: { id: 'cancel_reason' },
+    });
+    const r = await go(
+      '15 kerakmas ekan',
+      [{ kind: 'cancel_order', order: '15' }],
+      prepare,
+    );
+    expect(r.answer).toMatch(/^Nega bekor qilinadi/);
+    expect(r.actions).toEqual([]);
+  });
+
+  it('rad — sababini model aytadi, yolg‘on «qildim» chiqmaydi', async () => {
+    const prepare = jest
+      .fn()
+      .mockResolvedValue({ proposals: [], rejected: ['№ 15 topilmadi'] });
+    const r = await go(
+      '15 ga Sardorni yubor',
+      [{ kind: 'assign_worker', order: '15', person: 'Sardor' }],
+      prepare,
+      '№ 15 buyurtma topilmadi. Raqamini tekshiring.',
+    );
+    expect(r.answer).toContain('topilmadi');
+    expect(r.actions).toEqual([]);
+  });
+
+  it('karta javobi keshlanmaydi — ikkinchi safar ham karta bor', async () => {
+    const prepare = jest
+      .fn()
+      .mockResolvedValue({ proposals: [CARD], rejected: [] });
+    const service = setup('', {
+      act: [{ kind: 'assign_worker', order: '15', person: 'Sardor' }],
+      prepare,
+    });
+    for (let i = 0; i < 2; i += 1) {
+      const r = (await service.ask(
+        { message: '№ 15 ga Sardorni yubor', richUi: true },
+        user,
+      )) as { actions?: unknown[]; cached?: boolean };
+      expect(r.actions).toEqual([CARD]);
+      expect(r.cached).toBe(false);
+    }
+  });
+
+  it('«Chiqim yoza olasanmi?» — modelsiz aniq javob', async () => {
+    const sent = jest.fn();
+    const r = (await setup('Yo‘q, qila olmayman.', { sent }).ask(
+      { message: 'CHiqim yozolasanmi ?' },
+      user,
+    )) as { answer: string };
+    expect(r.answer).toMatch(/^Ha, qila olaman/);
+    expect(sent).not.toHaveBeenCalled();
   });
 });

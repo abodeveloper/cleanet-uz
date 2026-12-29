@@ -48,6 +48,7 @@ Cyrillic is «цех» (the old «Сех» spelling was fixed); ru/en unchanged.
 - Where the place is obvious, it is not named at all: the ORDER TYPE is «Olib ketib yuvish»
   (never «Tsexda yuvish»), to the customer «bizga / bizdan olib keling», «O‘zimizda yuvamiz»,
   «Buyurtmangiz yuvilmoqda»; inside the workshop «Qabul joyi», not «Tsexdagi qabul joyi».
+- Spoken aloud it is «sex» (owner 2026-12-29): `docs/agents/ai-assistant/voice-talk.md`; the spelling does not change.
 - The word stays where two places must be told apart: «Tsexga topshirish» (the driver also hands
   over to the customer), «Tsexdan berish» next to «Ombordan berish», «Buyum tsexga yetib kelmadi».
 - Kept on purpose: website addresses (`/imkoniyatlar/sex`) and SEO `keywords` (people search
