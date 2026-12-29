@@ -15,6 +15,15 @@ import { Order } from './order.entity';
 import { OrderItem } from './order-item.entity';
 import type { WorkshopJobs } from '../common/utils/workshop-labor.util';
 
+/** Boshqa yozuv ichida ketayotgan xodimda hech qachon ko'rinmaydigan maydonlar. */
+export const USER_PRIVATE_FIELDS = [
+  'passwordHash',
+  'monthlySalary',
+  'telegramChatId',
+  'attendanceSchedule',
+  'legacyTokensInvalidBefore',
+] as const satisfies readonly (keyof User)[];
+
 @Entity('users')
 @Index(['phone'], { unique: true })
 export class User extends BaseTenantEntity {
@@ -24,7 +33,12 @@ export class User extends BaseTenantEntity {
   @Column({ length: 20 })
   phone: string;
 
-  @Column({ name: 'password_hash', length: 255 })
+  /**
+   * `select: false` — xodim buyurtma, to'lov va jurnal ichida ham ulanadi va
+   * javobga butun yozuv ketadi. Kerak joyda ANIQ so'raladi
+   * (`AuthService.passwordMatches`).
+   */
+  @Column({ name: 'password_hash', length: 255, select: false })
   passwordHash: string;
 
   @Column({ type: 'enum', enum: UserRole })
@@ -220,4 +234,18 @@ export class User extends BaseTenantEntity {
 
   @OneToMany(() => OrderItem, (item) => item.packager)
   packagedItems: OrderItem[];
+
+  /**
+   * Javobga (JSON) chiqadigan ko'rinish. Buyurtma, to'lov, jurnal ichidagi
+   * xodim butun yozuv bo'lib ketadi, u yerda faqat ism, telefon, rol kerak.
+   * Rad etilgan yo'l — har so'rovda `select` ro'yxati: 60 dan ortiq joy,
+   * bittasi unutilsa yana chiqadi. Oklad kerak bo'lgan ekran (`UsersService`)
+   * oddiy obyekt qaytaradi, unga bu tegmaydi.
+   */
+  toJSON(): Record<string, unknown> {
+    const hidden: readonly string[] = USER_PRIVATE_FIELDS;
+    return Object.fromEntries(
+      Object.entries(this).filter(([key]) => !hidden.includes(key)),
+    );
+  }
 }

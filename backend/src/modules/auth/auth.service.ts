@@ -128,6 +128,18 @@ export class AuthService {
     if (sid) await this.sessions.extend(sid, this.expiryOf(token));
   }
 
+  /** Parol xeshi odatda o'qilmaydi (`select: false`) — faqat shu yerda so'raladi. */
+  private async passwordMatches(
+    userId: string,
+    password: string,
+  ): Promise<boolean> {
+    const row = await this.userRepo.findOne({
+      where: { id: userId },
+      select: { id: true, companyId: true, passwordHash: true },
+    });
+    return !!row?.passwordHash && bcrypt.compare(password, row.passwordHash);
+  }
+
   async login(dto: LoginDto, meta: ClientRequestMeta) {
     const allowed = this.attempts.take(dto.phone);
     const user = await this.userRepo.findOne({
@@ -182,7 +194,7 @@ export class AuthService {
       throw new UnauthorizedException("Telefon yoki parol noto'g'ri");
     }
 
-    const isValid = await bcrypt.compare(dto.password, user.passwordHash);
+    const isValid = await this.passwordMatches(user.id, dto.password);
     if (!isValid) {
       await this.securityAudit.record({
         event: SecurityAuditEvent.LOGIN_FAILURE,
@@ -468,10 +480,7 @@ export class AuthService {
       throw new NotFoundException('Foydalanuvchi topilmadi');
     }
 
-    const isValid = await bcrypt.compare(
-      dto.currentPassword,
-      user.passwordHash,
-    );
+    const isValid = await this.passwordMatches(user.id, dto.currentPassword);
     if (!isValid) {
       throw new BadRequestException("Joriy parol noto'g'ri");
     }
