@@ -1962,6 +1962,7 @@ export class AssistantDataToolsService {
           ? `kechikish ${t.lateCount} marta (${t.lateMinutes} daq)`
           : null,
         t.absentDays ? `kelmagan ${t.absentDays} kun` : null,
+        t.unmarkedDays ? `belgilamasdan ishlagan ${t.unmarkedDays} kun` : null,
         t.earlyLeaveCount ? `erta ketgan ${t.earlyLeaveCount} marta` : null,
       ].filter(Boolean);
       return `- ${this.safeText(r.fullName, 28)} (${ROLE_LABELS[r.role] ?? r.role}): ${parts.join(', ')}`;

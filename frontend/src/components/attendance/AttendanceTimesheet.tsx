@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlarmClock, ChevronRight, DoorOpen, LogOut, UserX, type LucideIcon } from 'lucide-react';
+import { AlarmClock, ChevronRight, DoorOpen, LogOut, ScanFace, UserX, type LucideIcon } from 'lucide-react';
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { EmptyState, LoadingState, UserAvatar } from '@/components/common';
 import { PersonCell } from '@/components/common/PersonCell';
@@ -48,6 +48,7 @@ const METRIC_ICON: Record<MonthMetricKind, LucideIcon> = {
   late: AlarmClock,
   earlyLeave: LogOut,
   missing: DoorOpen,
+  unmarked: ScanFace,
 };
 
 const METRIC_TONE: Record<MonthMetricKind, MetricTone> = {
@@ -55,6 +56,7 @@ const METRIC_TONE: Record<MonthMetricKind, MetricTone> = {
   late: 'amber',
   earlyLeave: 'amber',
   missing: 'amber',
+  unmarked: 'amber',
 };
 
 /** Oy tanlovi — tabel va xodimning o'z oyi ulashadi. */
@@ -126,7 +128,12 @@ export function AttendanceTimesheet() {
       />
 
       {data && verdict.key !== 'attendance.month.verdictEmpty' && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div
+          className={cn(
+            'grid grid-cols-2 gap-3',
+            metrics.length > 4 ? 'lg:grid-cols-5' : 'lg:grid-cols-4',
+          )}
+        >
           {metrics.map((metric) => (
             <MetricCard
               key={metric.kind}
@@ -261,6 +268,7 @@ export function AttendanceTimesheet() {
               day,
               // Ketishi belgilanmagan kun — yagona ish ketish vaqtini yozish.
               focus: day.missingCheckout ? 'checkout' : undefined,
+              firstActivityAt: day.workedUnmarked ? day.firstActivityAt : null,
             })
           }
         />
