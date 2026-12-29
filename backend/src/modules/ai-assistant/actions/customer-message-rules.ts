@@ -50,7 +50,12 @@ function parse(message: string): CustomerMessageRequest | null {
     .replace(/\s*,?\s+(?:deb|degin|deya)[.!]?$/i, '')
     .replace(/^["«“]+|["»”]+$/g, '')
     .trim();
-  if (!head || text.length < 2 || /^(men|biz|sen|o[‘'`’ʻ]?zim)$/i.test(head)) {
+  // «№ 4 tayyor bo'lsa menga aytib qo'y» — o'ziga, mijozga emas.
+  if (
+    !head ||
+    text.length < 2 ||
+    /(?<!\p{L})(men|biz|sen|o[‘'`’ʻ]?zim)$/iu.test(head)
+  ) {
     return null;
   }
   // «№ 6 ga izoh yoz», «savatga yoz» — mijozga xabar emas.

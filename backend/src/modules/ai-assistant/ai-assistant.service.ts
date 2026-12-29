@@ -14,7 +14,14 @@ import {
   withListedOrder,
   withSubject,
 } from './actions/pronoun-rules';
-import { movedReminder } from './actions/explicit-actions';
+import { isSingleRequest, movedReminder } from './actions/explicit-actions';
+import {
+  abilityAnswer,
+  abilityOf,
+  politeCommand,
+  PREPARE_ACTION,
+  type ActionSource,
+} from './actions/action-form';
 import { parseCustomerMove } from './actions/schedule-rules';
 import { toCyrillic } from '../../common/utils/uz-cyrillic.util';
 import { plainUzbek } from '../../common/utils/uz-dialect.util';
@@ -120,6 +127,7 @@ import {
   splitSuggestions,
 } from './tools/assistant-suggestions';
 import { suggestionsFor } from './actions/suggestion-roles';
+import { spokenUzbek } from './spoken-uzbek';
 import { dictationPrompt } from './dictation-prompt';
 import { AssistantContactService } from './actions/assistant-contact.service';
 import type {
@@ -164,6 +172,10 @@ function todayLine(now: Date = new Date()): string {
 }
 const TOOL_MAX_CALLS = 8;
 const TOOL_BUDGET_MS = 40_000;
+/** Bitta gapdan ko'pi bilan shuncha karta. */
+const MAX_ACTION_CARDS = 3;
+/** Amal bo'laklari shuncha oxirgi xabardan olinishi mumkin. */
+const ACTION_SOURCE_TURNS = 8;
 
 type AnswerContext = {
   dto: AskAssistantDto;
@@ -267,6 +279,10 @@ export class AiAssistantService {
     // «O'n ikkinchi buyurtma» → «№ 12»: ovoz va diktovka raqamni so'z bilan beradi.
     // «Birinchisini …» — oldingi javobdagi ro'yxatning shu qatori.
     const before = said.history?.[said.history.length - 1];
+    // «Chiqim yoza olasanmi?» — imkoniyat savoli; «№ 12 ni shoshilinch qila
+    // olasanmi?» — odobli buyruq.
+    const ability = abilityOf(said.message);
+    const asked = ability ? said.message : politeCommand(said.message).text;
     const dto = {
       ...said,
       // «Ertan … esimga sol» — sheva: qoidalar adabiy so'zni biladi.
@@ -274,8 +290,8 @@ export class AiAssistantService {
         spokenPhoneToDigits(
           plainUzbek(
             before?.role === 'assistant'
-              ? withListedOrder(said.message, before.text)
-              : said.message,
+              ? withListedOrder(asked, before.text)
+              : asked,
           ),
         ),
       ),
@@ -351,7 +367,15 @@ export class AiAssistantService {
             resolveAvailablePages(user.role, dto.pages),
           ),
       );
-    const none = noActionAnswer(dto.message, askLang(locale));
+    const none =
+      noActionAnswer(dto.message, askLang(locale)) ??
+      (ability
+        ? abilityAnswer(
+            ability,
+            await this.actionService.abilityState(ability, user),
+            askLang(locale),
+          )
+        : null);
     // «Eslab qol: …» — xodim yozgan matnning O'ZIDAN (`said`): shevadagi so'zi
     // va raqami o'zgarmasin.
     const remembered = await this.memory
@@ -594,13 +618,13 @@ export class AiAssistantService {
           true,
         );
       };
-      if (!wantsAction && !explicit) {
+      if (!explicit && !directCommand) {
         try {
-          outcome = await this.answerWithTools(ctx);
+          outcome = await this.answerWithTools(ctx, wantsAction);
         } catch (err) {
           const reason = llmFailureReason(err);
           if (err instanceof ToolLoopAbortedError) throw err;
-          if (reason === 'auth' || reason === 'quota') {
+          if (!wantsAction && (reason === 'auth' || reason === 'quota')) {
             outcome = await cardOnly(err);
           } else {
             this.logger.warn(
@@ -838,9 +862,15 @@ export class AiAssistantService {
   /**
    * Tool rejimi: savoldagi aniq narsalar (buyurtma raqami, tahlil savoli…)
    * oldindan bajariladi, qolganini model o'zi chaqiradi (`runToolLoop`).
-   * Har chaqiruv rol huquqi bilan executor'dan o'tadi.
+   * Har chaqiruv rol huquqi bilan executor'dan o'tadi. Amal — `prepare_action`:
+   * model gapni bo'laklarga ajratadi, kartani server chiqaradi.
+   *
+   * `null` — amal so'ralgan edi, model esa vositani chaqirmadi: eski yo'l.
    */
-  private async answerWithTools(ctx: AnswerContext): Promise<AnswerOutcome> {
+  private async answerWithTools(
+    ctx: AnswerContext,
+    wantsAction = false,
+  ): Promise<AnswerOutcome | null> {
     const { dto, user, config, progress } = ctx;
     const seeds = this.toolPlanner.seedCalls(dto.message, user.role);
     let seeded: AssistantToolResult[] = [];
@@ -856,17 +886,25 @@ export class AiAssistantService {
     if (seeds.length) progress({ stage: 'writing', analysis: isAnalysis });
     const deepen = isAnalysis || matchesAny(DRILL_QUESTION, dto.message);
     // Qo'llanma savoli — tool berilmaydi, javob bilim bazasidan.
-    const guideOnly = seeds.length === 0 && isGuideOnlyQuestion(dto.message);
+    const guideOnly =
+      !wantsAction && seeds.length === 0 && isGuideOnlyQuestion(dto.message);
+    const actionSpec = guideOnly
+      ? null
+      : await this.actionService.prepareSpec(user);
     const { systemInstruction, userText } = this.buildPrompt(ctx, {
       dataContext: seeded.length
         ? this.dataTools.formatResultsForPrompt(seeded)
         : '',
       isAnalysis,
       toolMode: true,
+      canAct: actionSpec !== null,
       actions: [],
       rejected: [],
-      wantsAction: false,
+      wantsAction,
     });
+    const prepared: ProposeOutcome = { proposals: [], rejected: [] };
+    const single = isSingleRequest(dto.message);
+    let actionCalled = false;
 
     const session = this.llm.openToolSession(
       {
@@ -876,7 +914,9 @@ export class AiAssistantService {
         history: ctx.history,
         maxOutputTokens: isAnalysis ? 4096 : undefined,
       },
-      toolSpecsForRole(user.role),
+      actionSpec
+        ? [...toolSpecsForRole(user.role), actionSpec]
+        : toolSpecsForRole(user.role),
     );
 
     // Bitta tool ham chaqirilmasa — javob darhol yoziladi; chaqirilsa,
@@ -890,6 +930,41 @@ export class AiAssistantService {
         return results;
       },
       format: (r) => this.dataTools.formatResultsForPrompt([r]),
+      action: actionSpec
+        ? {
+            name: PREPARE_ACTION,
+            run: async (args) => {
+              actionCalled = true;
+              progress({ stage: 'action' });
+              const p = await this.actionService.prepare(
+                args,
+                this.actionSource(ctx),
+                user,
+                config,
+              );
+              if (p.ask) prepared.ask = p.ask;
+              for (const card of p.proposals.slice(0, MAX_ACTION_CARDS)) {
+                if (prepared.proposals.length < MAX_ACTION_CARDS) {
+                  prepared.proposals.push(card);
+                }
+              }
+              return p.proposals.length || p.ask
+                ? {
+                    ok: true,
+                    // Gapda bitta ish — karta tayyor. Bir nechta bo'lsa model
+                    // qolganini ham tayyorlaydi.
+                    stop: !!p.ask || single,
+                    content:
+                      'Tasdiq kartasi tayyor, hali BAJARILMAGAN. So‘rovda yana ish qolgan bo‘lsa — chaqiring; qolmagan bo‘lsa, «karta tayyor» deb tugating.',
+                  }
+                : {
+                    ok: false,
+                    stop: false,
+                    content: `Karta chiqmadi. Sababi: ${p.rejected.join('; ')}.`,
+                  };
+            },
+          }
+        : undefined,
       onBatch: (calls, round) => {
         progress({
           stage:
@@ -904,11 +979,40 @@ export class AiAssistantService {
       onReset: ctx.answerStream?.onReset,
       maxRounds: guideOnly ? 0 : TOOL_MAX_ROUNDS,
       // Ma'lumot savoli va hali hech narsa olinmagan — model to'qimasin.
-      requireToolFirst: seeds.length === 0 && needsLiveData(dto.message),
+      requireToolFirst:
+        seeds.length === 0 && (wantsAction || needsLiveData(dto.message)),
       maxCalls: TOOL_MAX_CALLS,
       deadline: ctx.askStarted + TOOL_BUDGET_MS,
       signal: ctx.signal,
     });
+
+    if (prepared.proposals.length || prepared.ask) {
+      // Matn — shablon: model kartani o'z so'zi bilan «yozib qo'ydim» derdi.
+      if (!result.stopped) ctx.answerStream?.onReset();
+      return {
+        text: directAnswerText(
+          prepared.proposals.length
+            ? { ...prepared, ask: undefined }
+            : prepared,
+          ctx.locale,
+        ),
+        suggestions:
+          prepared.ask && !prepared.proposals.length
+            ? askSuggestions(prepared.ask, ctx.locale)
+            : [],
+        model: 'template',
+        provider: config.provider,
+        tried: [result.model],
+        toolResults: [...seeded, ...result.results],
+        actions: prepared.proposals,
+        planFailed: false,
+        mode: 'tools',
+      };
+    }
+    if (wantsAction && !actionCalled) {
+      ctx.answerStream?.onReset();
+      return null;
+    }
 
     return {
       text: result.text,
@@ -919,6 +1023,23 @@ export class AiAssistantService {
       actions: [],
       planFailed: false,
       mode: 'tools',
+    };
+  }
+
+  /** Model bo'laklari shu gaplarga solishtiriladi (`commandOf`). */
+  private actionSource(ctx: AnswerContext): ActionSource {
+    const recent = ctx.dialog.slice(-ACTION_SOURCE_TURNS);
+    return {
+      said: [
+        ...recent.filter((t) => t.role === 'user').map((t) => t.text),
+        ctx.dto.message,
+      ].join('\n'),
+      shown: [
+        ...recent.filter((t) => t.role !== 'user').map((t) => t.text),
+        this.dataTools.formatResultsForPrompt(
+          ctx.liveResults.filter((x) => x.ok),
+        ),
+      ].join('\n'),
     };
   }
 
@@ -1063,6 +1184,8 @@ export class AiAssistantService {
       isAnalysis: boolean;
       /** Tool chaqira oladi — raqam yo'q bo'lsa «sahifaga qarang» emas, tool. */
       toolMode: boolean;
+      /** `prepare_action` berilgan: amalni model o'zi tayyorlaydi. */
+      canAct?: boolean;
       actions: ProposeOutcome['proposals'];
       rejected: string[];
       wantsAction: boolean;
@@ -1083,18 +1206,34 @@ QOIDALAR:
 3) Bilimda tegishli tushuntirish BO‘LSA — «Aniqlay olmadim» demang, undan javob yozing.
 4) Haqiqatan bilimda umuman yo‘q mavzu bo‘lsagina: "Bu bo‘yicha ichki qo‘llanmada yo‘q — admin/operator bilan aniqlang".
 5) Xodim telefon yoki buyurtma raqamini o‘zi yozsa — jonli qidiruvdan foydalaning. Javobda telefonni TO‘LIQ yozmang (faqat …4567). Telefon so‘ramang. O‘zingiz amal BAJARMAYSIZ.
-   «Taklif qilingan amallar» bloki berilsa — ular javob ostida TASDIQ KARTASI bo‘lib chiqadi: nima taklif
+${
+  p.canAct
+    ? `   AMAL SO‘RALSA (buyruq, vazifa, topshiriq, «… qilib qo‘y», «… kerak», «… bera olasanmi») —
+   \`${PREPARE_ACTION}\` ni CHAQIRING: qaysi so‘z bilan aytilgani muhim emas, ma’nosi ro‘yxatdagi turga mos bo‘lsa yetadi.
+   Server tasdiq kartasini chiqaradi. Buyurtma raqami aytilmagan-u mijoz aytilgan bo‘lsa — avval buyurtmasini
+   toping, keyin chaqiring. Karta chiqmasa, sababini AYNAN ayting yoki yetishmagan bitta narsani so‘rang.
+   Vositani chaqirmay turib «qila olmayman», «menda bunday amal yo‘q», «o‘zingiz qiling» DEMANG va
+   «qildim/yozib qo‘ydim» ham DEMANG. Savolga (ma’lumot so‘ralgan) chaqirmang.
+   Ro‘yxatda YO‘Q ish (mijoz yoki xodim qo‘shish, narx, maosh, avans, bonus, jarima, chegirma, manzilni
+   o‘zgartirish, buyurtmani yopish) — buni shu yerdan qilib bo‘lmasligini ochiq ayting va uni qaysi sahifada qilishni
+   2–3 qadamda ko‘rsating.
+`
+    : `   «Taklif qilingan amallar» bloki berilsa — ular javob ostida TASDIQ KARTASI bo‘lib chiqadi: nima taklif
    qilinganini bir jumlada ayting va «Bajarish» tugmasini bosishni so‘rang. «Bajarildi/qildim» DEMANG.
    Amal so‘ralgan-u blok yo‘q bo‘lsa — amalni taklif qila olmaganingizni ayting (huquq yo‘q, buyurtma
    topilmadi yoki holati mos emas) va uni qaysi sahifada qilish mumkinligini ayting.
-${
-  ctx.canOpenOrder
-    ? `   YANGI BUYURTMA — bundan mustasno: siz uni tasdiq kartasi bilan ocha olasiz, mijoz bazada bo‘lmasa ham
+`
+}${
+      p.canAct && ctx.canOpenOrder
+        ? `   Yangi buyurtma so‘ralgani ANIQ bo‘lmasagina — AYNAN shunday so‘rang: «Yangi buyurtma ochaymi?».
+`
+        : ctx.canOpenOrder
+          ? `   YANGI BUYURTMA — bundan mustasno: siz uni tasdiq kartasi bilan ocha olasiz, mijoz bazada bo‘lmasa ham
    (yangi mijoz buyurtma bilan birga qo‘shiladi). «Ocholmayman», «bunday amal yo‘q», «sahifada o‘zingiz oching»
    DEMANG. Xodim yangi buyurtma xohlayotganga o‘xshasa — AYNAN shunday so‘rang: «Yangi buyurtma ochaymi?».
 `
-    : ''
-}6) Javob qisqa, tiniq va amaliy:
+          : ''
+    }6) Javob qisqa, tiniq va amaliy:
    - 1-qator: bitta xulosa jumla (**muhim raqamlar qalin**).
    - Keyin savol talab qilgancha: «-» belgili ro‘yxat yoki «1.» raqamli qadamlar (odatda qisqa — xodim ish joyida o‘qiydi).
    - Muqaddima yo‘q («Albatta», «Yaxshi savol»).
@@ -1228,9 +1367,11 @@ ${actions.map((a) => `- ${describeProposalUz(a)}`).join('\n')}
         ? `## Taklif QILINMAGAN amallar — sababini aynan shunday ayting\n${proposed.rejected
             .map((r) => `- ${r}`)
             .join('\n')}\n\n`
-        : wantsAction && !actions.length
-          ? '## Taklif qilingan amallar\nYo‘q: buyruq tanilmadi. SABABI NOMA’LUM — «avval buyum kiritilsin», «tizim ruxsat bermaydi» kabi shart yoki sabab TO‘QIMANG. Buyruqni tushunmaganingizni ayting va aniq gap namunasini bering (masalan «№ 12 ni tezkor qil»).\n\n'
-          : ''
+        : wantsAction && p.canAct
+          ? `## So‘rov turi\nXodim ish BAJARISHNI so‘rayapti — \`${PREPARE_ACTION}\` ni chaqiring.\n\n`
+          : wantsAction && !actions.length
+            ? '## Taklif qilingan amallar\nYo‘q: buyruq tanilmadi. SABABI NOMA’LUM — «avval buyum kiritilsin», «tizim ruxsat bermaydi» kabi shart yoki sabab TO‘QIMANG. Buyruqni tushunmaganingizni ayting va aniq gap namunasini bering (masalan «№ 12 ni tezkor qil»).\n\n'
+            : ''
     }${calendarLine(new Date())}
 
 ${memoryLines(ctx.person.memories)}## Xodim savoli
@@ -1388,7 +1529,7 @@ ${dto.message.trim()}
     user: AuthUser,
   ): Promise<{ audio: Buffer; contentType: string; model: string }> {
     await this.usage.assertWithinLimits(user);
-    const plain = (text || '').replace(/\*\*/g, '').trim();
+    const plain = spokenUzbek((text || '').replace(/\*\*/g, '').trim());
     if (!plain) {
       throw new BadRequestException('O‘qish uchun matn yo‘q.');
     }

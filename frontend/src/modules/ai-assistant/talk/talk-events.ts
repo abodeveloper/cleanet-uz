@@ -2,6 +2,8 @@
  * Google Live hodisalarini suhbat holatiga aylantirish. Sof — tarmoq ham,
  * React ham yo'q. Faqat web (barrel'da emas).
  */
+import { writeTsex } from './spoken-uzbek';
+
 export type TalkPhase = 'listening' | 'thinking' | 'speaking';
 
 export type TalkUsage = {
@@ -85,8 +87,8 @@ export function pendingLine(m: TalkMachine): TalkLine {
   const { user, reply, called } = m.turn;
   return {
     hearing: !user && !called && Object.values(m.sources).includes('user'),
-    user: called ? '' : user.trim(),
-    reply: called ? '' : reply.trim(),
+    user: called ? '' : writeTsex(user.trim()),
+    reply: called ? '' : writeTsex(reply.trim()),
   };
 }
 
@@ -95,8 +97,8 @@ const resting = (m: TalkMachine): TalkPhase =>
 
 /** Yordamchisiz o'tgan juftlik; yordamchi so'ralgan navbatda — yo'q. */
 export function pendingExchange(m: TalkMachine): TalkEffect[] {
-  const user = m.turn.user.trim();
-  const reply = m.turn.reply.trim();
+  const user = writeTsex(m.turn.user.trim());
+  const reply = writeTsex(m.turn.reply.trim());
   return !m.turn.called && user && reply
     ? [{ type: 'exchange', user, reply }]
     : [];
@@ -169,7 +171,7 @@ export function reduceTalk(
             type: 'call',
             callId: str(e.call_id),
             name: str(e.name),
-            question: str(args?.question).trim() || m.turn.user.trim(),
+            question: writeTsex(str(args?.question).trim() || m.turn.user.trim()),
           },
         ],
       };

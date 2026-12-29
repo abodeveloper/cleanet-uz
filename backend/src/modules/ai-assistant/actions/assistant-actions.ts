@@ -39,6 +39,7 @@ import { extractOrderRef } from '../tools/assistant-message.util';
 import type { RatingReason } from '../../../common/settings/customer-bot';
 import { parseComplaintOpen } from './complaint-open-rules';
 import { isCustomerMessage } from './customer-message-rules';
+import { parseNoteRequest } from './explicit-actions';
 import {
   GROUP_UZ,
   parseStaffBroadcast,
@@ -306,7 +307,7 @@ export const RELEASE_DRIVER_INTENT =
  * Tekshirish — `isActionRequest` (kirillcha ham).
  */
 const ACTION_QUESTION =
-  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat(?!ma)|(yodimga|esimga) sol|xabar yubor(?!il|gan)|xabar yoz(?!il|gan)|yozib yubor(?!il|gan)|yozib qo[‘'`’]?y|(ga|ka|qa) ayt(ib qo[‘'`’]?y)?(?![a-z])|bo[‘'`’]?lsa (ayt|bildir)|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|qo[‘'`’]?ng[‘'`’]?iroq(ni|lar)? (qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan)|rejala(b|ng)?(?![a-z]))|eslatma qo[‘'`’]?y(?!il|gan)|rejalashtir(?!il|gan)|запланируй|запланировать|schedule (a )?call|remind me/;
+  /izoh(ga)? (qo[‘'`’]?sh|yoz)|izohiga|eslat(?!ma)|(yodimga|esimga) sol|xabar yubor(?!il|gan)|xabar yoz(?!il|gan)|yozib yubor(?!il|gan)|yozib qo[‘'`’]?y|(ga|ka|qa) ayt(ib qo[‘'`’]?y)?(?![a-z])|bo[‘'`’]?lsa (ayt|bildir)|(ga|ka|qa) (vazifa|topshiriq) (ber|qo[‘'`’]?y|yubor|yoz)(?!il|gan|di|ma|ish)|(ga|ka|qa) yetkaz\s*:|oshsa ayt|добав.*коммент|напомни|напиши|add (a )?note|send (a )?message|qo[‘'`’]?ng[‘'`’]?iroq(ni|lar)? (qo[‘'`’]?y(?!il|gan)|belgila(?!n|gan)|rejala(b|ng)?(?![a-z]))|eslatma qo[‘'`’]?y(?!il|gan)|rejalashtir(?!il|gan)|запланируй|запланировать|schedule (a )?call|remind me/;
 
 /** «Qarzdorlarni menga ayt» — ma'lumot so'rovi, xodimga xabar emas. */
 const TELL_ME = /(menga|bizga)\s+ayt(ib)?\S*(\s+ber\S*)?/g;
@@ -327,6 +328,8 @@ export function isActionRequest(message: string): boolean {
     parseStaffBroadcast(message) !== null ||
     parseAbsence(message) !== null ||
     isLeadAssign(message) ||
+    // «№ 15 ga izoh: uyda it bor» — fe'lsiz.
+    parseNoteRequest(message) !== null ||
     (parseLeadOutcome(message) !== null && !isQuestionLike(message)) ||
     isTypeChange(message) ||
     (extractOrderRef(message) &&

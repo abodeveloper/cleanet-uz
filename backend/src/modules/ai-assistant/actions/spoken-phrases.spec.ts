@@ -287,6 +287,13 @@ const cases = (t: Record<string, string[]>) =>
   );
 
 describe('og‘zaki buyruqlar', () => {
+  // «28-dekabr» haqiqiy soatda 29-dekabrdan boshlab «o'tgan sana» edi va spec
+  // o'z-o'zidan qizarardi (2026-12-29).
+  beforeAll(() =>
+    jest.useFakeTimers({ now: new Date('2026-12-25T05:00:00Z') }),
+  );
+  afterAll(() => jest.useRealTimers());
+
   it.each(cases(NEWER))('«%s» → %s', (q, want) => {
     expect(newer(q)).toBe(want);
     expect(isActionRequest(q)).toBe(true);

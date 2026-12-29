@@ -12,6 +12,8 @@ import {
   type TalkMachine,
 } from './talk-events';
 
+import { sayTsex, writeTsex } from './spoken-uzbek';
+
 function play(events: TalkEvent[], from: TalkMachine = newTalkMachine()) {
   let m = from;
   const effects: TalkEffect[] = [];
@@ -37,6 +39,20 @@ const call = (id: string, question?: string): TalkEvent => ({
   call_id: id,
   name: 'ask_cleanet',
   arguments: { question },
+});
+
+describe('ovozda «sex», yozuvda «tsex»', () => {
+  it('modelga «sex» ketadi, ekran va savolga «tsex» qaytadi', () => {
+    expect(sayTsex('Tsexda 10 ta, tsexga 2 ta')).toBe('Sexda 10 ta, sexga 2 ta');
+    expect(writeTsex('Sexda 10 ta, sexga')).toBe('Tsexda 10 ta, tsexga');
+    expect(writeTsex(sayTsex('tsexdan tsexga'))).toBe('tsexdan tsexga');
+    expect(writeTsex('tsexda, hisse')).toBe('tsexda, hisse');
+    const { m, effects } = play([...say('1', 'user', 'Sexda nima gap?'), call('c', 'Sexda nima gap?')]);
+    expect(effects).toEqual([expect.objectContaining({ question: 'Tsexda nima gap?' })]);
+    expect(m.turn.called).toBe(true);
+    const line = pendingLine(play(say('2', 'model', 'Hozir sexda')).m);
+    expect(line.reply).toBe('Hozir tsexda');
+  });
 });
 
 describe('jonli suhbat hodisalari', () => {

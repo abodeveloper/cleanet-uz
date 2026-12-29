@@ -1,3 +1,5 @@
+import { commandOf, prepareActionSpec, type ActionSource } from './action-form';
+import type { LlmToolSpec } from '../llm/llm-tools.types';
 import { randomUUID } from 'node:crypto';
 import { parseApproval } from './approval-rules';
 import { AssistantAttendanceActionsService } from './assistant-attendance-actions.service';
@@ -679,6 +681,59 @@ ${message.trim()}
     return out;
   }
 
+  /** Model ishlatadigan `prepare_action` — faqat shu xodimga ochiq ishlar. */
+  async prepareSpec(user: AuthUser): Promise<LlmToolSpec | null> {
+    return user.companyId
+      ? prepareActionSpec(await this.allowedActions(user))
+      : null;
+  }
+
+  /** «Chiqim yoza olasanmi?» — shu xodimga ochiqmi, pul o'chirgichi bilan. */
+  async abilityState(
+    type: AssistantActionType,
+    user: AuthUser,
+  ): Promise<'yes' | 'money_off' | 'no'> {
+    if (!user.companyId || !(await this.allowedActions(user)).includes(type)) {
+      return 'no';
+    }
+    return isMoneyAction(type) && !(await this.money.enabled(user.companyId))
+      ? 'money_off'
+      : 'yes';
+  }
+
+  /**
+   * Model ajratgan bo'laklardan karta (`action-form.ts`): qolip buyruq odatdagi
+   * modelsiz yo'ldan o'tadi. Boshqa turdagi karta chiqsa — rad: bo'lak ichidagi
+   * so'z («… deb ayt») buyruqni boshqa amalga burib yubormasin.
+   */
+  async prepare(
+    args: Record<string, unknown>,
+    source: ActionSource,
+    user: AuthUser,
+    llm: LlmConfig,
+  ): Promise<ProposeOutcome> {
+    const none = (reason: string): ProposeOutcome => ({
+      proposals: [],
+      rejected: [reason],
+    });
+    if (!user.companyId) return none('Korxona tanlanmagan');
+    const made = commandOf(args, await this.allowedActions(user), source);
+    if ('reason' in made) return none(made.reason);
+    const out = directCommandOf(made.command)
+      ? await this.propose({
+          message: made.command,
+          user,
+          llm,
+          history: [],
+          toolResults: [],
+        })
+      : await this.proposeExplicit(made.command, user);
+    if (!out) return none('Bo‘laklar tushunarsiz — xodimdan aniqlashtiring');
+    return out.proposals.some((p) => p.type !== made.type)
+      ? none('Bo‘laklar boshqa ishga o‘xshab qoldi — xodimdan aniqlashtiring')
+      : out;
+  }
+
   /**
    * ANIQ so'rov («№ 9 ni shoshilinch qil», «ertaga soat 9 da … eslat») —
    * modelsiz karta. Ilgari bunga uchta model chaqiruvi ketardi (reja, amal,
@@ -1038,7 +1093,11 @@ ${message.trim()}
         user,
         (type, params) => this.sign(user, type, params),
       );
-      if (r) {
+      // «Fikridan qaytdi, buyurtmasini bekor qil» — murojaat emas, buyurtma:
+      // «murojaat topilmadi» deb to'xtamasin.
+      const aboutOrder =
+        r && !r.proposals.length && matchesAny(/buyurtma|zakaz|заказ/, message);
+      if (r && !aboutOrder) {
         // Ochiq murojaati yo'q, lekin bazadagi mijoz «indinga qayta tel qiling»
         // degan — bu qo'ng'iroq rejasi (ilgari «topilmadi» deb to'xtardi).
         const plan =

@@ -21,8 +21,9 @@ copy here. Business checks: [`health-checks.md`](health-checks.md).
   executed in advance with `seedCalls`; model values pass `sanitizeCall`; role permission is
   checked in the executor (`executeEach`).
 - Guard `tools/assistant-tool-planner.spec.ts` carries the case «biznes tahlili savoli» (a business-analysis question must force the tool).
-- An action question (`isActionRequest`) and a failed tool mode (other than a key/quota error)
-  use the old plan path (`answerWithPlan`). The journal's `retrieval_mode` contains `tools`.
+- `prepare_action` is offered next to the data tools: [`any-wording.md`](any-wording.md).
+- A failed tool mode (other than a key/quota error) and an action question for which the model did
+  not call `prepare_action` use the old plan path (`answerWithPlan`). The journal's `retrieval_mode` contains `tools`.
 - The question vector waits 4 s (`QUERY_EMBED_BUDGET_MS`) — a dead search used to hold an answer
   for 15 s.
 - **Period:** a ready one (`period`) OR an arbitrary range (`dateFrom`/`dateTo`,

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { talkApi } from '@/modules/ai-assistant/talk/talk-api';
+import { sayTsex, writeTsex } from '@/modules/ai-assistant/talk/spoken-uzbek';
 import {
   TalkConnection,
   type TalkLink,
@@ -191,7 +192,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
         is_error: !answer.ok,
         result: answer.ok
           ? {
-              answer: spokenAnswer(answer.text),
+              answer: sayTsex(spokenAnswer(answer.text)),
               confirmation_on_screen: answer.card,
               chart_on_screen: answer.visual,
             }
@@ -257,7 +258,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
       s.machine = next;
       if (moved) {
         s.heardAt = Date.now();
-        set({ phase: next.phase, spoken: next.spoken, line: pendingLine(next) });
+        set({ phase: next.phase, spoken: writeTsex(next.spoken), line: pendingLine(next) });
       }
       for (const effect of effects) void apply(s, effect);
     },

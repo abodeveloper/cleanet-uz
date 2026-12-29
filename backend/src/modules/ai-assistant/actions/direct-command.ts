@@ -367,6 +367,21 @@ function contextOf(
 const OTHER_ACTION =
   /eslat|(yodimga|esimga) sol|izoh(iga|ga)|izoh\s+(qosh|yoz)|xabar\s+(yubor|yoz)|yozib qoy|(ga|ka|qa)\s+ayt(?![a-z])|biriktir|tayinla|rejalashtir/;
 
+/** «… yozib qo'y» faqat pul gapining oxiridagi so'z bo'lsa; «Umidga yozib qo'y» — xabar. */
+function moneyToWrite(message: string): boolean {
+  const said = foldText(message);
+  if (!/yozib qoy/.test(said) || /(ga|ka|qa|deb)\s+yozib qoy/.test(said)) {
+    return false;
+  }
+  const rest = said.replace(/[\s,]*yozib qoy\S*/, '');
+  return (
+    !OTHER_ACTION.test(rest) &&
+    extractOrderRef(stripPhones(message)) === null &&
+    isMoneyCommand(rest) &&
+    parseMoneyAmounts(rest).length > 0
+  );
+}
+
 function baseKind(message: string): DirectCommandKind | null {
   // «85 ming benzin chiqimini tasdiqla» — bor so'rovga qaror, YANGI chiqim emas.
   if (parseApproval(message)) return null;
@@ -380,6 +395,8 @@ function baseKind(message: string): DirectCommandKind | null {
   ) {
     return 'create_order';
   }
+  // «Benzinga 85 ming berdik, yozib qo'y» — chiqimning o'zi, izoh emas.
+  if (moneyToWrite(message)) return 'money';
   if (
     OTHER_ACTION.test(foldText(message)) ||
     /напомни|напиши|коммент|remind|add (a )?note|send (a )?message/.test(

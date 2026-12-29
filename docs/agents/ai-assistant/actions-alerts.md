@@ -6,6 +6,7 @@ Last verified: 2026-11-30
 
 Why proposals + signed tokens and why explicit requests run WITHOUT the model:
 [ADR 0005](../../decisions/0005-ai-assistant.md#ai-actions-are-proposals-executed-only-after-confirmation-explicit-requests-never-wait-for-the-model).
+Commands that match no phrase rule: [`any-wording.md`](any-wording.md).
 Which permission gates an action: [permissions-and-rules.md](../permissions-and-rules.md).
 
 ## Actions are PROPOSALS; execution only after CONFIRMATION (`actions/`)

@@ -543,7 +543,7 @@ export class AssistantMoneyActionsService {
     return amounts[0];
   }
 
-  private async enabled(companyId: string): Promise<boolean> {
+  async enabled(companyId: string): Promise<boolean> {
     const c = await this.companies.findOne({
       where: { id: companyId },
       select: ['id', 'aiMoneyActions'],

@@ -146,7 +146,7 @@ const RULES: Rule[] = [
   ),
   // «esimga sol» — eslat
   rule(
-    "(?:esimga|yodimga)\\s+sol(?:ib qo[‘’'`ʻ]?y(?:ing|gin)?|ing|gin|vor|voring)?",
+    "(?:esimga|yodimga|esga|yodga)\\s+(?:sol|tushir)(?:ib qo[‘’'`ʻ]?y(?:ing|gin)?|ing|gin|vor|voring)?",
     'eslat',
   ),
 ];
