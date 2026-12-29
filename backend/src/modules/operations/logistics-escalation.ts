@@ -26,10 +26,13 @@ export type LogisticsProblemKind =
   AttentionKind | 'visit_failed' | 'driver_shortage';
 
 /** Muammoni birinchi bo'lib kim hal qiladi. */
-export const RESPONSIBLE_PARTY: Record<
-  LogisticsProblemKind,
-  Exclude<LogisticsParty, 'owner'>
-> = {
+export const RESPONSIBLE_PARTY: Record<LogisticsProblemKind, LogisticsParty> = {
+  // Yo'lda qolgan haydovchi o'zi hal qila olmaydi — kutmasdan ofisga.
+  vehicle_broken: 'office',
+  // Gilamni olishi kerak bo'lgan hamkasbi.
+  vehicle_rescue: 'driver',
+  // Xavfsizlik: ofis bosqichi yo'q, darrov mashina uchun javobgarga.
+  vehicle_unsafe: 'owner',
   driver_overdue: 'driver',
   stuck_en_route: 'driver',
   stuck_in_van: 'driver',
@@ -70,6 +73,11 @@ export function escalationStages(
   chain: LogisticsChain,
 ): EscalationStage[] {
   const first = RESPONSIBLE_PARTY[kind];
+  if (first === 'owner') {
+    return chain.vehicles.length > 0
+      ? [{ party: 'owner', recipients: chain.vehicles, after: 0 }]
+      : [];
+  }
   const parties: [LogisticsParty, string[], number][] = [
     ...(first === 'driver' && driverId
       ? [['driver', [driverId], 0] as [LogisticsParty, string[], number]]

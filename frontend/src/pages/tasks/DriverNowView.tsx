@@ -5,6 +5,7 @@ import { SceneIllustration, pauseScene, type SceneName } from '@/components/illu
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { useMyBreakdown } from '@/modules/dispatch';
 import { useTasksSummary } from '@/modules/orders';
 import { useDriverRoute, useSetDriverVanFull } from '@/modules/orders/hooks/useDriverRoute';
 import { useDriverTrip } from '@/modules/orders/hooks/useDriverTrip';
@@ -13,6 +14,9 @@ import { DriverRouteView } from './DriverRouteView';
 import { DriverVanSection } from './DriverVanSection';
 import { DriverWorkBar } from './DriverWorkBar';
 import { TransferRequestsCard } from './TransferRequestsCard';
+import { BrokenVehicleView } from './breakdown/BrokenVehicleView';
+import { RescueCard } from './breakdown/RescueCard';
+import { ReturningUnsafe } from './breakdown/ReturningUnsafe';
 
 /**
  * «Hozir» — haydovchining ish ekrani, BITTA savol: hozir nima qilaman?
@@ -30,6 +34,8 @@ export function DriverNowView() {
   const van = driverVanCounts(summary?.driverStages);
   const [vanOpen, setVanOpen] = useState(false);
   const trip = useDriverTrip().data;
+  const breakdown = useMyBreakdown().data;
+  const fault = breakdown?.fault ?? null;
   // To'xtash va sexga qaytish — holatning o'z rasmi (sabab bo'yicha). Matn va
   // tugmalar yuqoridagi ish qatorida; rasm faqat vaziyatni ko'rsatadi.
   const tripScene: SceneName | null = trip?.trip?.pause
@@ -38,14 +44,32 @@ export function DriverNowView() {
       ? 'returning'
       : null;
 
+  const header = (
+    <PageHeader
+      title={t('tasks.driver.nowScreen.title')}
+      description={t('tasks.driver.nowScreen.description')}
+      icon={Navigation}
+    />
+  );
+  // Yo'lda qolgan haydovchiga reys va tugmalar kerak emas: kim kelyapti va
+  // nima uning hisobida. «Tsexga qayting» deyilgan bo'lsa u hali yuradi.
+  if (fault && fault.decision !== 'return') {
+    return (
+      <div className="space-y-4">
+        {header}
+        <BrokenVehicleView fault={fault} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={t('tasks.driver.nowScreen.title')}
-        description={t('tasks.driver.nowScreen.description')}
-        icon={Navigation}
-      />
+      {header}
       <DriverWorkBar />
+      {fault ? <ReturningUnsafe fault={fault} /> : null}
+      {(breakdown?.incoming ?? []).map((c) => (
+        <RescueCard key={c.faultId} cargo={c} />
+      ))}
       {tripScene ? (
         <div className="flex justify-center rounded-xl bg-card px-4 py-2 shadow-[var(--shadow-card)]">
           <SceneIllustration key={tripScene} scene={tripScene} className="max-w-[220px]" />

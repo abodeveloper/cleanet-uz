@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   CalendarClock,
   Info,
+  MapPin,
   MoreHorizontal,
   Navigation,
   Phone,
@@ -54,6 +55,8 @@ const S = `${L}.solve`;
 const ROW =
   "space-y-1.5 @4xl:col-span-4 @4xl:grid @4xl:grid-cols-subgrid @4xl:items-center @4xl:gap-x-5 @4xl:space-y-0";
 
+const isBreakdown = (kind: DeskProblem["kind"]) => kind.startsWith("vehicle_");
+
 /** Muammo qatori. `alone` — guruhsiz: chapda tur belgisi, jumlada muammo nomi. */
 export function ProblemRow({
   problem: p,
@@ -83,8 +86,11 @@ export function ProblemRow({
         icon={alone ? <TodoIcon icon={PROBLEM_ICON[p.kind]} tone={problemTone(p)} /> : null}
         order={o}
         title={text.driverTitle(p)}
+        subtitle={p.item?.vehicleName}
       />
-      <Fact order={o} bad={p.severity === "bad"} text={text.fact(p, alone)} />
+      <Fact
+        strong={isBreakdown(p.kind)}
+        order={o} bad={p.severity === "bad"} text={text.fact(p, alone)} />
       <div className="space-y-1">
         {p.opener === "me" ? <Line icon={UserRound}>{t(`${S}.yourOrder`)}</Line> : null}
         {o && !driverName && p.failed ? (
@@ -100,6 +106,12 @@ export function ProblemRow({
                     .join(": ")
                 : driverName}
           </Line>
+        ) : null}
+        {p.kind === "vehicle_broken" && p.item?.cargoCount && p.item.aheadCount ? (
+          <Line icon={MapPin}>{t(`${S}.fact.aheadLeft`, { count: p.item.aheadCount })}</Line>
+        ) : null}
+        {isBreakdown(p.kind) && p.item?.faultNote ? (
+          <Line icon={Info}>«{p.item.faultNote}»</Line>
         ) : null}
         {suggestion ? <SuggestionLine {...suggestion} /> : null}
         {o ? <PoolNotes order={o} /> : null}
@@ -200,7 +212,17 @@ function callTargets(t: T, p: DeskProblem): CallTarget[] {
   return out;
 }
 
-function Who({ icon, order: o, title }: { icon: ReactNode; order: LogisticsOrderCard | null; title: string }) {
+function Who({
+  icon,
+  order: o,
+  title,
+  subtitle,
+}: {
+  icon: ReactNode;
+  order: LogisticsOrderCard | null;
+  title: string;
+  subtitle?: string | null;
+}) {
   return (
     <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
       {icon}
@@ -218,8 +240,10 @@ function Who({ icon, order: o, title }: { icon: ReactNode; order: LogisticsOrder
           )}
           {o ? <OrderBadges orderType={o.orderType} isUrgent={o.isUrgent} reason={null} /> : null}
         </div>
-        {o?.address ? (
-          <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-muted-foreground">{o.address}</p>
+        {(o?.address ?? subtitle) ? (
+          <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-muted-foreground">
+            {o?.address ?? subtitle}
+          </p>
         ) : null}
       </div>
     </div>
@@ -230,10 +254,13 @@ function Fact({
   order,
   text,
   bad,
+  strong = false,
 }: {
   order: LogisticsOrderCard | null;
   text: string;
   bad: boolean;
+  /** Haydovchi haqidagi muammo ham qizil: yo'lda qolgan mashina shoshilinch. */
+  strong?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 @4xl:flex-col @4xl:items-start">
@@ -242,7 +269,7 @@ function Fact({
         className={cn(
           "min-w-0 text-sm leading-snug",
           bad ? "font-medium text-red-600 dark:text-red-400" : "text-foreground/80",
-          !order && "line-clamp-2 text-muted-foreground",
+          !order && !strong && "line-clamp-2 text-muted-foreground",
         )}
       >
         {text}

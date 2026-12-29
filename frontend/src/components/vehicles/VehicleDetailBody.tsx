@@ -46,6 +46,7 @@ import {
   vehicleStatus,
 } from "@/modules/driver-tracking";
 import { PlateNumber } from "./PlateNumber";
+import { VehicleFaultCard } from "./VehicleFaultCard";
 
 const timeFmt = new Intl.DateTimeFormat("uz-UZ", {
   timeZone: "Asia/Tashkent",
@@ -177,6 +178,9 @@ export function VehicleDetailBody({
         ) : null}
 
         {/* Muammo bo'lsa — nima bo'ldi va nima qilish kerak (faktdan). */}
+        {(vehicle.faults ?? []).map((f) => (
+          <VehicleFaultCard key={f.id} fault={f} canEdit={canEdit} />
+        ))}
         <VehicleAttentionCard vehicle={vehicle} now={now} />
 
         {/* Tracker bor, signal yo'q — ulash qadamlari; trackersiz — oddiy

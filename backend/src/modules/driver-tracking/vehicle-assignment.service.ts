@@ -49,6 +49,7 @@ import {
 import { VehicleNotifier } from './vehicle-notifier.service';
 import { closeOpenVehicleShift, type ShiftEnd, carpetsInVan } from './vehicle-shift';
 import { VehicleZoneService } from './vehicle-zone.service';
+import { brokenVehicleIds, leaveBrokenVehicle } from './vehicle-fault.query';
 import { shouldAskVehicle, suggestVehicleId } from './vehicle-tracking-rules';
 
 export interface DriverLocation {
@@ -74,6 +75,8 @@ export type PickOutcome =
 
 const ROAD_ORDERS_MESSAGE = (n: number) =>
   `Yo‘lda ${n} ta buyurtmangiz bor — gilam shu mashinada. Avval ularni yakunlang.`;
+const BROKEN_MESSAGE =
+  'Mashina buzilgan. Avval «Mashinalar» sahifasida «Tuzaldi» ni bosing.';
 
 /**
  * Mashina ↔ haydovchi: kim qaysi mashinani, qanday (o'zi / so'rov /
@@ -128,7 +131,8 @@ export class VehicleAssignmentService {
       this.rules(companyId),
     ]);
     const ids = vehicles.map((v) => v.id);
-    const [open, trackers, names] = await Promise.all([
+    const [broken, open, trackers, names] = await Promise.all([
+      brokenVehicleIds(this.dataSource.manager, companyId),
       this.openAssignments(companyId, ids),
       this.trackedVehicleIds(companyId, ids),
       this.userNames(
@@ -229,6 +233,7 @@ export class VehicleAssignmentService {
                 }
               : null,
           mine: v.defaultDriverId === userId,
+          broken: broken.has(v.id),
           // Joy tekshiriladimi — ekran oldindan joy so'raydi.
           checksPresence:
             settings.assignment.presenceRadiusM > 0 &&
@@ -264,6 +269,7 @@ export class VehicleAssignmentService {
     if (!vehicleId) {
       await this.dataSource.transaction(async (m) => {
         await this.closeOwnShift(m, companyId, userId, location);
+        await leaveBrokenVehicle(m, companyId, userId, null);
         await this.markAnswered(m, companyId, userId);
       });
       return {
@@ -290,6 +296,7 @@ export class VehicleAssignmentService {
         holderId: holder?.driverId ?? null,
         defaultDriverId: vehicle.defaultDriverId,
         presence: presence.status,
+        broken: (await brokenVehicleIds(m, companyId)).has(vehicleId),
       });
       if (!decision.take) {
         outcome = {
@@ -363,6 +370,8 @@ export class VehicleAssignmentService {
         defaultDriverId: vehicle.defaultDriverId,
         presence: presence.status,
       });
+      if ((await brokenVehicleIds(m, companyId)).has(vehicleId))
+        throw new BadRequestException(BROKEN_MESSAGE);
       // O'zi olsa bo'ladigan mashinaga so'rov shart emas — ekran bunday holatda
       // «Olish» ni ko'rsatadi; eski so'rov qoldig'i bo'lmasin.
       if (decision.take)
@@ -429,7 +438,10 @@ export class VehicleAssignmentService {
     });
     if (!open?.vehicle) return this.mine(userId);
     const road = (await this.orderQuery.driverRoadOrders(userId)).length;
-    if (leaveBlock({ holdsVehicle: true, roadOrders: road }))
+    const broken = (
+      await brokenVehicleIds(this.dataSource.manager, companyId)
+    ).has(open.vehicleId);
+    if (leaveBlock({ holdsVehicle: true, roadOrders: road, broken }))
       throw new BadRequestException(ROAD_ORDERS_MESSAGE(road));
     const vehicle = open.vehicle;
     const end = await this.shiftEnd(companyId, vehicle, location);
@@ -868,6 +880,9 @@ export class VehicleAssignmentService {
       select: ['id'],
     });
     if (!driver) throw new BadRequestException('Haydovchi topilmadi');
+    if ((await brokenVehicleIds(m, companyId)).has(vehicle.id))
+      throw new BadRequestException(BROKEN_MESSAGE);
+    await leaveBrokenVehicle(m, companyId, driverId, vehicle.id);
     const now = new Date();
     const close = {
       endedAt: now,
@@ -986,7 +1001,11 @@ export class VehicleAssignmentService {
     });
     if (!open || open.vehicleId === nextVehicleId) return null;
     const road = (await this.orderQuery.driverRoadOrders(userId)).length;
-    if (!leaveBlock({ holdsVehicle: true, roadOrders: road })) return null;
+    const broken = (
+      await brokenVehicleIds(this.dataSource.manager, companyId)
+    ).has(open.vehicleId);
+    if (!leaveBlock({ holdsVehicle: true, roadOrders: road, broken }))
+      return null;
     return {
       status: 'blocked',
       block: 'roadOrders',

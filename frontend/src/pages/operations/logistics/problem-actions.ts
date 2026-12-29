@@ -9,6 +9,8 @@ import {
   Package,
   PauseCircle,
   Scale,
+  OctagonX,
+  TriangleAlert,
   Truck,
   Undo2,
   UserPlus,
@@ -16,11 +18,12 @@ import {
   UserX,
   Warehouse,
   WifiOff,
+  Wrench,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "@/i18n";
-import { canAccessIntake } from "@/lib/role-access";
+import { canAccessIntake, canManageVehicles } from "@/lib/role-access";
 import { useManagerAccess } from "@/lib/use-manager-access";
 import {
   useCompanyAllowedActions,
@@ -48,10 +51,16 @@ export type DeskHandlers = {
   onPin: (order: LogisticsOrderCard) => void;
   onHandOff: (driver: LogisticsDriver) => void;
   onReject: (problem: DeskProblem) => void;
+  onRescue: (problem: DeskProblem) => void;
+  onManyNewTimes: (problem: DeskProblem) => void;
+  onDecide: (problem: DeskProblem, decision: "stop" | "return") => void;
   onOpenDriver: (driverId: string) => void;
 };
 
 export const PROBLEM_ICON: Record<ProblemKind, LucideIcon> = {
+  vehicle_broken: Wrench,
+  vehicle_rescue: Truck,
+  vehicle_unsafe: TriangleAlert,
   visit_failed: UserX,
   unassigned_overdue: Inbox,
   return_request: Undo2,
@@ -93,7 +102,10 @@ export function useActions(h: DeskHandlers) {
   const { t } = useTranslation();
   const { orders: canDispatch, customers: canPin } = useManagerAccess();
   const role = useAuthStore((s) => s.user?.role);
-  const intake = canAccessIntake(role, useCompanyPermissions(), useCompanyAllowedActions());
+  const perms = useCompanyPermissions();
+  const allowed = useCompanyAllowedActions();
+  const intake = canAccessIntake(role, perms, allowed);
+  const vehicles = canManageVehicles(role, perms, allowed);
 
   return (a: ProblemAction, p: DeskProblem, suggested: LogisticsDriver | null): RowAction | null => {
     const o = p.order;
@@ -114,6 +126,16 @@ export function useActions(h: DeskHandlers) {
           ? { key: a, label, icon: MapPin, run: () => h.onPin(o) }
           : null;
     }
+    if (a === "stopVehicle" || a === "returnVehicle") {
+      if (!vehicles) return null;
+      const stop = a === "stopVehicle";
+      return {
+        key: a,
+        label,
+        icon: stop ? OctagonX : Warehouse,
+        run: () => h.onDecide(p, stop ? "stop" : "return"),
+      };
+    }
     if (!canDispatch) return null;
     switch (a) {
       case "newTime":
@@ -129,6 +151,10 @@ export function useActions(h: DeskHandlers) {
           : null;
       case "reassign":
         return o ? { key: a, label, icon: UserPlus, run: () => h.onAssign(o) } : null;
+      case "rescue":
+        return { key: a, label, icon: Users, run: () => h.onRescue(p) };
+      case "manyNewTimes":
+        return { key: a, label, icon: CalendarClock, run: () => h.onManyNewTimes(p) };
       case "handOff":
         return p.driver ? { key: a, label, icon: Users, run: () => h.onHandOff(p.driver!) } : null;
       case "reject":

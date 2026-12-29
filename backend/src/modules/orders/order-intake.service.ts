@@ -1534,6 +1534,13 @@ export class OrderIntakeService {
     if (!order.pickupInVanAt) {
       throw new BadRequestException('Buyurtma mashinada emas');
     }
+    // Hamkasbi mijozdan olgan gilam: mijozga «qaytarish» bu haydovchining ishi
+    // emas, olib kelish haqi ham noto'g'ri odamga o'tib ketardi.
+    if (order.pickupCollectorId) {
+      throw new BadRequestException(
+        'Bu gilamni boshqa haydovchidan olgansiz, faqat tsexga topshiriladi',
+      );
+    }
     order.pickupInVanAt = null;
     await this.orderRepo.save(order);
     await this.activityLogService.log({

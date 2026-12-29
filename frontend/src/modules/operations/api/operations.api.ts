@@ -68,6 +68,9 @@ export type LogisticsStep =
   | 'returning';
 
 export type LogisticsAttentionKind =
+  | 'vehicle_broken'
+  | 'vehicle_rescue'
+  | 'vehicle_unsafe'
   | 'unassigned_overdue'
   | 'absent_holds'
   | 'driver_overdue'
@@ -132,6 +135,17 @@ export type LogisticsAttentionItem = {
   returnNote?: string | null;
   /** `pickup_imbalance`: ishda va bo'sh turgan haydovchilar. */
   idleDrivers?: string[];
+  /** `vehicle_*`: nosozlik; `vehicle_rescue` da `driverId` — gilamni oladigan hamkasb. */
+  faultId?: string;
+  vehicleId?: string | null;
+  vehicleName?: string | null;
+  faultNote?: string | null;
+  brokenDriverId?: string;
+  brokenDriverName?: string;
+  cargoCount?: number;
+  aheadCount?: number;
+  leftCount?: number;
+  rescueStarted?: boolean;
 };
 
 export type DriverPresence = 'working' | 'left' | 'off';
@@ -195,6 +209,8 @@ export type LogisticsDriver = {
   } | null;
   /** Sexga qaytyapti (eski serverda yo'q). */
   returning?: { reason: string | null; at: string } | null;
+  /** Mashinasi buzilgan — yangi ish berilmaydi (eski serverda yo'q). */
+  broken?: boolean;
   totalActive: number;
   overdue: number;
   pickup: {

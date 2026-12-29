@@ -192,6 +192,17 @@ export interface Vehicle {
   phoneFallback?: { lat: number; lng: number; recordedAt: string } | null;
   /** Dvigatel holati (oxirgi bloklash / yoqish buyrug'idan); bo'sh — buyruq bo'lmagan. */
   engine?: VehicleEngine | null;
+  /** Tuzalmagan nosozliklar, og'iri birinchi (eski serverda yo'q). */
+  faults?: VehicleFault[];
+}
+
+export interface VehicleFault {
+  id: string;
+  kind: 'stuck' | 'unsafe' | 'minor';
+  note: string | null;
+  driverName: string | null;
+  decision: 'stop' | 'return' | null;
+  reportedAt: string;
 }
 
 /** Backenddagi `vehicle-engine-rules.ts` → `EngineState` bilan bir xil. */
@@ -462,7 +473,7 @@ export type VehiclePresence = 'ok' | 'far' | 'unknown' | 'skipped' | 'stale';
  * `noLocation` — joy; `trackerStale` — tracker jim; `roadOrders` — yo'ldagi
  * buyurtma bilan hozirgi mashinani qoldirib bo'lmaydi.
  */
-export type VehiclePickBlock = 'occupied' | 'foreign' | 'far' | 'noLocation' | 'trackerStale' | 'roadOrders';
+export type VehiclePickBlock = 'broken' | 'occupied' | 'foreign' | 'far' | 'noLocation' | 'trackerStale' | 'roadOrders';
 
 export type VehiclePickOutcome =
   | { status: 'taken' | 'released' | 'requested' }
@@ -504,6 +515,8 @@ export interface MyVehicleState {
     holder?: { id: string; name: string } | null;
     /** Doimiy haydovchisi boshqa odam — «begona», so'rov orqali. */
     defaultDriver?: { id: string; name: string } | null;
+    /** Buzilgan yoki xavfli — hozir olinmaydi. */
+    broken?: boolean;
     /** Mening doimiy mashinam. */
     mine?: boolean;
     /** Olishda telefon joyi so'raladi (tracker bor, sozlama yoniq). */

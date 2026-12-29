@@ -1,4 +1,5 @@
 import { businessDayKeyOf } from '../../common/utils/business-time.util';
+import { breakdownWork, isAhead, isCargo, type OpenFault } from './vehicle-breakdown';
 import {
   OrderFulfillmentMode,
   OrderIntakeReason,
@@ -311,6 +312,12 @@ export function stepSince(t: DriverTaskStep, o: StepTimes): Date | null {
  * tiqilib qolgan qadamlar va signal.
  */
 export type AttentionKind =
+  /** Mashina yo'lda qoldi: buyurtmalarni boshqasiga berish kerak. */
+  | 'vehicle_broken'
+  /** Hamkasbi buzilgan mashinadan gilamlarni olishi kerak. */
+  | 'vehicle_rescue'
+  /** Mashina yuradi, lekin xavfli — yursinmi, javob kutilyapti. */
+  | 'vehicle_unsafe'
   | 'unassigned_overdue'
   | 'absent_holds'
   | 'driver_overdue'
@@ -361,6 +368,20 @@ export type AttentionItem = {
   returnNote?: string | null;
   /** `pickup_imbalance`: ishda va bo'sh turgan haydovchilar (ismi). */
   idleDrivers?: string[];
+  /** Nosozlik (`vehicle_*`): `driverId` — `vehicle_rescue` da oluvchi hamkasb. */
+  faultId?: string;
+  vehicleId?: string | null;
+  vehicleName?: string | null;
+  faultNote?: string | null;
+  /** Mashinasi buzilgan haydovchi. */
+  brokenDriverId?: string;
+  brokenDriverName?: string;
+  /** Mashinadagi buyurtmalar, oldindagi manzillar, oluvchiga sig'magani. */
+  cargoCount?: number;
+  aheadCount?: number;
+  leftCount?: number;
+  /** `vehicle_rescue`: oluvchi yo'lga chiqdi. */
+  rescueStarted?: boolean;
 };
 
 /** Bir haydovchida shuncha va undan ko'p kutayotgan olib kelish — notekislik. */
@@ -389,6 +410,8 @@ export type AttentionOrder = {
   overdue: boolean;
   /** Mijozda lat/lng bor-yo‘qligi. */
   hasCoords: boolean;
+  /** Kelishilgan kuni bugundan keyin — buzilgan mashina uni kuttirmaydi. */
+  upcoming?: boolean;
   /** Haydovchi mijozga yetib kelgan (`visitArrivedAt`) — «yo'lda» vaqti to'xtaydi. */
   arrived?: boolean;
 };
@@ -402,6 +425,9 @@ export type LogisticsLimits = {
 };
 
 const ORDER: AttentionKind[] = [
+  'vehicle_unsafe',
+  'vehicle_broken',
+  'vehicle_rescue',
   'unassigned_overdue',
   'return_request',
   'absent_holds',
@@ -456,6 +482,8 @@ export function logisticsAttention(input: {
    * yoki yo'lga chiqilgan so'rov o'z-o'zidan eskirgan.
    */
   returnRequests?: ReturnRequestInput[];
+  /** Tuzalmagan nosozliklar (`openFaults`). */
+  faults?: OpenFault[];
 }): AttentionItem[] {
   const mins = (from: Date | null) =>
     from
@@ -521,6 +549,14 @@ export function logisticsAttention(input: {
 
   for (const d of input.drivers) {
     const who = { driverId: d.id, driverName: d.name, driverPhone: d.phone };
+    // Mashinasi buzilgan haydovchining har buyurtmasi alohida «kechikdi» emas:
+    // hammasining sababi bitta va bitta tugma bilan yopiladi.
+    const broken = (input.faults ?? []).filter((f) => f.driverId === d.id);
+    const items = broken.flatMap((f) => breakdownItems(f, d, input.drivers, mins));
+    if (items.length) {
+      out.push(...items);
+      continue;
+    }
     if (d.pauseOverrun) {
       out.push({
         kind: 'pause_overrun',
@@ -669,6 +705,87 @@ export function logisticsAttention(input: {
       ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) ||
       (b.minutes ?? 0) - (a.minutes ?? 0),
   );
+}
+
+type AttentionDriver = {
+  id: string;
+  name: string;
+  phone: string;
+  orders: AttentionOrder[];
+};
+
+function breakdownItems(
+  f: OpenFault,
+  d: AttentionDriver,
+  drivers: AttentionDriver[],
+  mins: (from: Date | null) => number,
+): AttentionItem[] {
+  const fault = {
+    severity: 'bad' as const,
+    faultId: f.id,
+    vehicleId: f.vehicleId,
+    vehicleName: f.vehicleName,
+    faultNote: f.note,
+    brokenDriverId: d.id,
+    brokenDriverName: d.name,
+  };
+  const who = { driverId: d.id, driverName: d.name, driverPhone: d.phone };
+  if (f.kind === 'unsafe' && !f.decision && !f.driverFreedAt) {
+    return [
+      {
+        kind: 'vehicle_unsafe',
+        ...fault,
+        ...who,
+        minutes: mins(f.createdAt),
+        startedAt: f.createdAt.toISOString(),
+        cargoCount: d.orders.filter((o) => !o.upcoming && isCargo(o)).length,
+        aheadCount: d.orders.filter((o) => !o.upcoming && isAhead(o)).length,
+      },
+    ];
+  }
+  const work = breakdownWork(f, d.orders);
+  if (!work) return [];
+  const numbers = (list: { orderId: string }[]) =>
+    d.orders
+      .filter((o) => list.some((x) => x.orderId === o.orderId))
+      .map((o) => o.orderNumber);
+  const out: AttentionItem[] = [];
+  if (work.cargo.length || work.ahead.length) {
+    out.push({
+      kind: 'vehicle_broken',
+      ...fault,
+      ...who,
+      minutes: mins(work.since),
+      startedAt: work.since.toISOString(),
+      cargoCount: work.cargo.length,
+      aheadCount: work.ahead.length,
+      leftCount: work.left,
+      orderNumbers: numbers([...work.cargo, ...work.ahead]),
+    });
+  }
+  // Odatda bitta hamkasb; ofis bo'lib bersa — har biriga alohida qator.
+  const open = f.handoffs.filter(
+    (h) => h.status === 'pending' && work.rescued.some((o) => o.orderId === h.orderId),
+  );
+  for (const toId of new Set(open.map((h) => h.toDriverId))) {
+    const own = open.filter((h) => h.toDriverId === toId);
+    const first = own[0];
+    out.push({
+      kind: 'vehicle_rescue',
+      ...fault,
+      severity: 'warn',
+      driverId: toId,
+      driverName: first.toDriverName,
+      driverPhone: drivers.find((x) => x.id === toId)?.phone,
+      minutes: mins(first.createdAt),
+      startedAt: first.createdAt.toISOString(),
+      cargoCount: own.length,
+      aheadCount: 0,
+      orderNumbers: numbers(own),
+      rescueStarted: own.some((h) => h.startedAt),
+    });
+  }
+  return out;
 }
 
 // ===== Haydovchi ehtiyoji — «nechta haydovchi kerak» =====

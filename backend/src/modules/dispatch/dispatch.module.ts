@@ -9,6 +9,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { OperationsModule } from '../operations/operations.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PayrollModule } from '../payroll/payroll.module';
+import { BreakdownController } from './breakdown.controller';
+import { BreakdownService } from './breakdown.service';
+import { CargoHandoff } from '../../entities/cargo-handoff.entity';
+import { VehicleFault } from '../../entities/vehicle-fault.entity';
 import { DispatchController } from './dispatch.controller';
 import { DispatchScheduler } from './dispatch.scheduler';
 import { OrderDispatchService } from './order-dispatch.service';
@@ -19,23 +23,26 @@ import { OrderTransferService } from './order-transfer.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([
+      CargoHandoff,
       DriverDutyDay,
       NotificationReminder,
       OrderDriverReturn,
       OrderReturnRequest,
       OrderTransferRequest,
+      VehicleFault,
     ]),
     OperationsModule,
     OrdersModule,
     PayrollModule,
     NotificationsModule,
   ],
-  controllers: [DispatchController],
+  controllers: [DispatchController, BreakdownController],
   providers: [
     OrderDispatchService,
     DriverDutyService,
     DispatchRequestsService,
     OrderTransferService,
+    BreakdownService,
     DispatchScheduler,
   ],
   exports: [OrderDispatchService],

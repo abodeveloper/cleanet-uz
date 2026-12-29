@@ -28,6 +28,13 @@ export type ProblemAction =
   | 'reassign'
   /** Haydovchining hamma ishini boshqasiga. */
   | 'handOff'
+  /** Buzilgan mashinadagi va oldindagi ishni boshqasiga. */
+  | 'rescue'
+  /** Beradigan odam yo'q: hamma mijozga yangi vaqt. */
+  | 'manyNewTimes'
+  /** Xavfli mashina: yurmasin / sekin tsexga qaytsin. */
+  | 'stopVehicle'
+  | 'returnVehicle'
   | 'reject'
   | 'setPin'
   /** Tsexning qabul sahifasi. */
@@ -61,6 +68,10 @@ export const FLAT_PROBLEMS_MAX = 5;
 
 /** Mijoz kutib qolgani tepada, axborot xarakteridagisi pastda. */
 const GROUP_ORDER: ProblemKind[] = [
+  // Odam yo'lda turib javob kutyapti.
+  'vehicle_unsafe',
+  'vehicle_broken',
+  'vehicle_rescue',
   'visit_failed',
   'return_request',
   'unassigned_overdue',
@@ -96,11 +107,36 @@ export function handOffSplit(d: LogisticsDriver): {
   };
 }
 
-function actionsOf(
-  kind: ProblemKind,
+/**
+ * Buzilgan mashina haydovchisining bugungi ishi: `cargo` — gilam mashinada,
+ * borib olish kerak; `ahead` — tayinlash almashsa bo'ldi. Server
+ * `breakdownWork` bilan bir ma'no.
+ */
+export function breakdownSplit(d: LogisticsDriver): {
+  cargo: LogisticsOrderCard[];
+  ahead: LogisticsOrderCard[];
+} {
+  const today = driverRoute(d).filter((o) => o.urgency !== 'upcoming');
+  return {
+    cargo: today.filter(
+      (o) => o.step === 'in_van' || (o.phase === 'delivery' && o.step === 'en_route'),
+    ),
+    ahead: today.filter(canHandOff),
+  };
+}
+
+/** Hozir borib gilamni ola oladigan odam bormi — kichik korxonada yo'q bo'lishi mumkin. */
+export function hasRescuer(driverId: string | undefined, drivers: LogisticsDriver[]): boolean {
+  return drivers.some(
+    (d) => d.workerId !== driverId && d.presence === 'working' && !d.broken,
+  );
+}
+
+function actionsOf(  kind: ProblemKind,
   item: LogisticsAttentionItem | null,
   order: LogisticsOrderCard | null,
   driver: LogisticsDriver | null,
+  drivers: LogisticsDriver[] = [],
 ): Pick<DeskProblem, 'primary' | 'secondary' | 'menu'> {
   const open: ProblemAction[] = item?.orderId ? ['openOrder'] : [];
   const newTime = order && canGiveNewTime(order) ? ('newTime' as const) : null;
@@ -109,6 +145,16 @@ function actionsOf(
   const handOff = driver && handOffSplit(driver).moving.length > 0 ? ('handOff' as const) : null;
 
   switch (kind) {
+    case 'vehicle_broken': {
+      const [first, second] = hasRescuer(item?.brokenDriverId, drivers)
+        ? (['rescue', 'manyNewTimes'] as const)
+        : (['manyNewTimes', 'rescue'] as const);
+      return { primary: first, secondary: null, menu: [second, ...panel] };
+    }
+    case 'vehicle_rescue':
+      return { primary: null, secondary: null, menu: ['rescue', ...panel] };
+    case 'vehicle_unsafe':
+      return { primary: 'stopVehicle', secondary: 'returnVehicle', menu: panel };
     case 'visit_failed':
       return { primary: 'newTime', secondary: null, menu: ['assign', 'declined'] };
     case 'unassigned_overdue':
@@ -180,7 +226,7 @@ export function deskProblems(report: Board): DeskProblem[] {
     const order = findOrder(report, item.orderId);
     const driver = item.driverId ? (drivers.get(item.driverId) ?? null) : null;
     return {
-      key: `${item.kind}:${item.orderId ?? item.driverId ?? ''}`,
+      key: `${item.kind}:${item.orderId ?? item.faultId ?? ''}${item.orderId ? '' : `:${item.driverId ?? ''}`}`,
       kind: item.kind,
       severity: item.severity,
       order,
@@ -189,7 +235,7 @@ export function deskProblems(report: Board): DeskProblem[] {
       failed: null,
       holder: item.holder ?? null,
       opener: item.opener ?? null,
-      ...actionsOf(item.kind, item, order, driver),
+      ...actionsOf(item.kind, item, order, driver, report.drivers),
     };
   });
   return [...failed, ...rest].sort(
@@ -250,6 +296,7 @@ export function suggestDriver(
     (d) =>
       d.presence === 'working' &&
       d.onDuty !== false &&
+      !d.broken &&
       !d.lastOrders &&
       !d.returning &&
       d.workerId !== order.returned?.driverId &&

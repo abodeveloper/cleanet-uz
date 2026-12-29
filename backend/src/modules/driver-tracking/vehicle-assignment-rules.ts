@@ -97,7 +97,13 @@ export function presenceCheck(input: {
 
 /** Nega o'zi ololmaydi — ekran shu kod bilan aniq sababni aytadi. */
 export type PickBlock =
-  'occupied' | 'foreign' | 'far' | 'noLocation' | 'trackerStale' | 'roadOrders';
+  | 'broken'
+  | 'occupied'
+  | 'foreign'
+  | 'far'
+  | 'noLocation'
+  | 'trackerStale'
+  | 'roadOrders';
 
 /**
  * Haydovchi mashinani o'zi oladimi yoki so'rov kerakmi. Sabablar tartibi
@@ -108,8 +114,11 @@ export function pickDecision(input: {
   holderId: string | null;
   defaultDriverId: string | null;
   presence: PresenceStatus;
+  /** Buzilgan mashinani egasi ham, yonidagi odam ham olmaydi. */
+  broken?: boolean;
 }): { take: true } | { take: false; block: PickBlock } {
   const { requesterId, holderId, defaultDriverId, presence } = input;
+  if (input.broken) return { take: false, block: 'broken' };
   if (holderId && holderId !== requesterId)
     return { take: false, block: 'occupied' };
   if (defaultDriverId && defaultDriverId !== requesterId)
@@ -127,12 +136,17 @@ export function pickDecision(input: {
  * keyingi odam yuklangan mashinani bo'sh deb olardi. Chiqish yo'li —
  * buyurtmani yakunlash yoki rahbar almashtirishi (u alohida tasdiqlaydi).
  * Davomatdagi «Ishdan ketdim» bu qoidaga bo'ysunmaydi — u ishni to'xtatmaydi.
+ * BUZILGAN mashina to'smaydi: gilamlarni haydovchi yangi mashinaga o'zi
+ * o'tkazib oladi, aks holda yo'lda qolgan odam boshqa mashina ola olmasdi.
  */
 export function leaveBlock(input: {
   holdsVehicle: boolean;
   roadOrders: number;
+  broken?: boolean;
 }): 'roadOrders' | null {
-  return input.holdsVehicle && input.roadOrders > 0 ? 'roadOrders' : null;
+  return input.holdsVehicle && input.roadOrders > 0 && !input.broken
+    ? 'roadOrders'
+    : null;
 }
 
 /**

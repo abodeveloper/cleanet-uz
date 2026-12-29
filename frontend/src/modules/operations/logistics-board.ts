@@ -215,6 +215,24 @@ export function attentionText(
           orders: (item.orderNumbers ?? []).map((n) => `№ ${n}`).join(', '),
         }),
       };
+    case 'vehicle_broken':
+    case 'vehicle_unsafe':
+      return {
+        title: t(`${A}.title`, params),
+        detail:
+          item.kind === 'vehicle_unsafe'
+            ? t(`${A}.detail`)
+            : item.leftCount
+              ? t(`${A}.left`, { count: item.leftCount })
+              : item.cargoCount
+                ? t(`${A}.detail`, { count: item.cargoCount })
+                : t(`${A}.aheadOnly`, { count: item.aheadCount ?? 0 }),
+      };
+    case 'vehicle_rescue':
+      return {
+        title: t(`${A}.title`, { driver: item.brokenDriverName ?? '' }),
+        detail: t(item.rescueStarted ? `${A}.started` : `${A}.detail`, params),
+      };
     case 'signal_lost':
       return { title: t(`${A}.title`, params), detail: t(`${A}.detail`, params) };
     case 'pickup_imbalance':
@@ -363,8 +381,8 @@ export function canMoveTo(
 
 /**
  * Boshqa haydovchiga BERISH mumkinmi (tayinlangan, navbatdagi, yoki olib
- * kelishda «Yo'lda» — gilam hali mijozda). Mashinadagi gilam berilmaydi:
- * u JISMONAN shu mashinada, boshqa haydovchi uni ololmaydi. «Yo'lda»
+ * kelishda «Yo'lda» — gilam hali mijozda). Mashinadagi gilam bu yo'l bilan
+ * berilmaydi: u JISMONAN shu mashinada (mashina buzilsa — `breakdownSplit`). «Yo'lda»
  * buyurtmada eshikda buyum yozilgan bo'lsa server rad etadi — sababi aytiladi.
  */
 export function canHandOff(

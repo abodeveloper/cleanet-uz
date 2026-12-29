@@ -78,7 +78,9 @@ export function AssignDriverDialog({
   const phase = ref?.phase ?? "pickup";
   const isReassign = !!target && target.step !== "pool";
   const candidates = ref
-    ? rankDrivers(ref, drivers).filter((c) => !bulk || c.driver.workerId !== bulk.fromId)
+    ? rankDrivers(ref, drivers).filter(
+        (c) => !bulk || (c.driver.workerId !== bulk.fromId && !c.driver.broken),
+      )
     : [];
   const pending = assign.isPending || handOff.isPending;
   // Yo‘l ta’siri — usuldan qat’i nazar (qo‘lda ham): pin qarori uchun kerak.

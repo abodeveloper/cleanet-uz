@@ -42,6 +42,8 @@ export type DriverDeskState = {
    */
   key:
     | 'atCustomer'
+    /** Mashinasi buzilgan — qo'lidagi ish yurmayapti. */
+    | 'broken'
     | 'pickupRoad'
     | 'deliveryRoad'
     | 'pickupCarry'
@@ -102,6 +104,8 @@ function baseDeskState(
     tone: DeskTone,
     order: LogisticsOrderCard | null = current,
   ): DriverDeskState => ({ key, order, minutes: order ? minutes : null, tone: issue ?? tone });
+
+  if (d.broken && d.presence === 'working') return pick('broken', 'bad', null);
 
   // Ishda emas — qo'lida ish bo'lsa ham holat SHU (ish to'xtab turibdi,
   // «boshlamagan» deyish uni oddiy kutish qilib ko'rsatardi).

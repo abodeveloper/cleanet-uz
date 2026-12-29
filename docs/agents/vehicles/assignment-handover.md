@@ -71,7 +71,8 @@ order on the road needs `confirmRoadOrders` (the dialog previews the count from
 - **A vehicle with an order on the road cannot be left** (`leaveBlock`): «Topshirish», «Mashinasiz»
   and moving/requesting another vehicle — the carpet is in this vehicle. The block
   `roadOrders` is not lifted by a request (`blockAllowsRequest`); the way out is finishing the order
-  or an owner replacement. «Ishdan ketdim» in attendance does not obey this.
+  or an owner replacement. A BROKEN vehicle is the exception
+  ([logistics/vehicle-breakdown.md](../logistics/vehicle-breakdown.md)). «Ishdan ketdim» in attendance does not obey this.
 - **Assignment TRACE** (`vehicle_assignments`: `start_check`, `start_distance_m`, `end_source`,
   `end_lat/lng`, `end_away_m`, migration `1792890000000-VehicleAssignmentAudit`):
   the position check at taking (`skipped` — no tracker, not checked) and the handover position

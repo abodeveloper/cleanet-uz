@@ -33,6 +33,8 @@ export const LABEL_PROOF_STEPS = [
   'storage',
   'dispatch',
   'load',
+  // Buzilgan mashinadan hamkasbinikiga.
+  'handoff',
   'delivery',
 ] as const;
 export type LabelProofStep = (typeof LABEL_PROOF_STEPS)[number];

@@ -6,6 +6,7 @@ import type {
   LogisticsOrderCard,
 } from './api/operations.api';
 import {
+  breakdownSplit,
   canGiveNewTime,
   deskProblems,
   nameToUz,
@@ -203,5 +204,41 @@ describe('kimga bersa bo‘ladi', () => {
       'Давронга',
       'Фаррухга',
     ]);
+  });
+});
+
+describe('buzilgan mashina', () => {
+  const orders = [
+    order('o1', { step: 'in_van' }),
+    order('o2', { phase: 'delivery', step: 'in_van' }),
+    order('o3', { phase: 'delivery', step: 'en_route' }),
+    order('o4'),
+    order('o5', { step: 'en_route' }),
+    order('o6', { step: 'handed_over' }),
+    order('o7', { phase: 'delivery', step: 'in_van', urgency: 'upcoming' }),
+  ];
+  const broken = item('vehicle_broken', { faultId: 'f1', driverId: 'd1', brokenDriverId: 'd1' });
+  const d1 = driver('d1', orders, { broken: true });
+
+  it('borib olinadigani va darrov o‘tadigani ajratiladi', () => {
+    const { cargo, ahead } = breakdownSplit(d1);
+    expect(cargo.map((o) => o.id).sort()).toEqual(['o1', 'o2', 'o3']);
+    expect(ahead.map((o) => o.id).sort()).toEqual(['o4', 'o5']);
+  });
+
+  it('ishda boshqa odam bo‘lsa — boshqasiga, bo‘lmasa mijozlarga yangi vaqt', () => {
+    const primary = (others: LogisticsDriver[]) =>
+      deskProblems(board([d1, ...others], [broken]))[0].primary;
+    expect(primary([driver('d2')])).toBe('rescue');
+    expect(primary([])).toBe('manyNewTimes');
+    expect(primary([driver('d2', [], { broken: true })])).toBe('manyNewTimes');
+    expect(primary([driver('d2', [], { presence: 'off' })])).toBe('manyNewTimes');
+  });
+
+  it('ro‘yxat tepasida va boshqa ish unga tavsiya qilinmaydi', () => {
+    const late = item('driver_overdue', { orderId: 'o9', driverId: 'd2' });
+    const r = board([d1, driver('d2', [order('o9')])], [late, broken]);
+    expect(deskProblems(r).map((p) => p.kind)).toEqual(['vehicle_broken', 'driver_overdue']);
+    expect(suggestDriver(order('o9'), [driver('d1', [], { broken: true })], null)).toBeNull();
   });
 });

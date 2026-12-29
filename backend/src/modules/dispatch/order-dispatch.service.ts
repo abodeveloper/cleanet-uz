@@ -80,6 +80,7 @@ import {
   isOnDuty,
   type DriverPresence,
 } from '../operations/logistics-rules';
+import { blocksDriver, openFaults } from '../operations/vehicle-breakdown';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
@@ -874,6 +875,7 @@ export class OrderDispatchService {
   ): DriverSkipReason | null {
     if (ctx.presence.get(driverId) !== 'working') return 'off';
     if (!ctx.onDuty.has(driverId)) return 'not_started';
+    if (ctx.broken.has(driverId)) return 'vehicle_broken';
     if (ctx.notReady.has(driverId)) return 'not_ready';
     if (declined.has(driverId)) return 'declined';
     if (ctx.lastOrders.has(driverId)) return 'last_orders';
@@ -929,6 +931,11 @@ export class OrderDispatchService {
     const returning = new Map<string, string | null>();
     const vanFull = new Set<string>();
     const loadFull = new Set<string>();
+    const broken = new Set(
+      (await openFaults(this.dataSource.manager, companyId))
+        .filter(blocksDriver)
+        .map((f) => f.driverId),
+    );
     const loadDone = new Set<string>();
     const loading = new Set<string>();
     const onDeliveryTrip = new Set<string>();
@@ -1053,6 +1060,7 @@ export class OrderDispatchService {
       returning,
       vanFull,
       loadFull,
+      broken,
       loadDone,
       loading,
       onDeliveryTrip,
@@ -1230,6 +1238,8 @@ export interface DispatchContext {
   vanFull: Set<string>;
   /** Sexda «Mashina to'ldi» degan haydovchilar. */
   loadFull: Set<string>;
+  /** Mashinasi buzilgan. */
+  broken: Set<string>;
   /** Sexda «Olib kelishga ketaman» — yangi yetkazish bermaslik. */
   loadDone: Set<string>;
   /** Bazada hali yuklanmagan yetkazishi bor — partiya bronlangan. */

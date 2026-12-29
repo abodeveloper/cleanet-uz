@@ -41,6 +41,8 @@ order is cancelled later — the trip happened (same rule as workshop work). No 
 risk: the amount does not depend on the order sum and is written after a real
 handover/delivery.
 
+- A pickup is paid to whoever took the carpet from the customer, even if another van brought it in
+  (`pickup-payee.ts`, [logistics/vehicle-breakdown.md](../logistics/vehicle-breakdown.md)).
 - The amount is FROZEN on the order during the trip (`orders.driver_*_fee`, `freezeOrderPickupPercent` / `freezeOrderDeliveryPercent` with the percent). An unfrozen old trip = 0, otherwise trips from before the feature was enabled would suddenly turn into money.
 - The seal is separate from the percent (`pickup_fee_payroll_id`, `delivery_fee_payroll_id`): the two are booked on different days and one can be closed while the other is open.
 - Trip counts (`pickups` / `deliveries`) are not double-counted: an order with a trip fee counts the trip on the TRIP day; the percent row has no count.

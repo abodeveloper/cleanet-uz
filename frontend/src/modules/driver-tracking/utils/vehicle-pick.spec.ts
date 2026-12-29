@@ -17,6 +17,17 @@ describe('orderPickOptions', () => {
     });
     expect(ordered.map((v) => v.id)).toEqual(['e', 'c', 'b', 'd', 'a']);
   });
+  it('buzilgan mashina taklif qilinmaydi, o‘ziniki bo‘lsa ham', () => {
+    const ordered = orderPickOptions({
+      suggestedId: 'a',
+      current: null,
+      vehicles: [
+        { id: 'a', name: 'Labo', plateNumber: null, takenBy: null, mine: true, broken: true },
+        { id: 'b', name: 'Damas', plateNumber: null, takenBy: null },
+      ],
+    });
+    expect(ordered.map((v) => v.id)).toEqual(['b']);
+  });
 });
 
 describe('pickKind', () => {
@@ -68,6 +79,7 @@ describe('shiftTrace — «Kim haydadi» izi', () => {
   });
   it('yo‘ldagi buyurtma to‘sig‘ini so‘rov yechmaydi', () => {
     expect(blockAllowsRequest('roadOrders')).toBe(false);
+    expect(blockAllowsRequest('broken')).toBe(false);
     expect(blockAllowsRequest('trackerStale')).toBe(true);
   });
 });

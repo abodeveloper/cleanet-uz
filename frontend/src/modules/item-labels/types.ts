@@ -133,6 +133,7 @@ export type LabelProofStep =
   | 'storage'
   | 'dispatch'
   | 'load'
+  | 'handoff'
   | 'delivery';
 
 /** Yorliq qayerda tekshirilmoqda: mijoz uyida yoki sexga qabulda. */

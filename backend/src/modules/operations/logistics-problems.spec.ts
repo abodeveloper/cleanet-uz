@@ -16,12 +16,14 @@ describe('muammo hozir kimda', () => {
     office: ['op1', 'op2'],
     owner: ['boss'],
     operators: ['op1', 'op2'],
+    vehicles: ['boss', 'garage'],
   };
   const small: LogisticsChain = {
     workshop: ['boss'],
     office: ['boss'],
     owner: ['boss'],
     operators: [],
+    vehicles: ['boss', 'garage'],
   };
   const late: AttentionItem = {
     kind: 'driver_overdue',

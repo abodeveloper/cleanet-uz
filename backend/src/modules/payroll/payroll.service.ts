@@ -1,5 +1,10 @@
 import { hasWork, homeWorkPay } from '../../common/utils/item-works.util';
 import {
+  PICKUP_PAYEE_SQL,
+  pickupPaidTo,
+  pickupPayeeId,
+} from '../orders/pickup-payee';
+import {
   serviceBaseItemName,
   serviceGroupKey,
   serviceItemKind,
@@ -3344,13 +3349,12 @@ export class PayrollService {
 
     const [pickups, deliveries, operated] = await Promise.all([
       this.orderRepo.find({
-        where: {
+        where: pickupPaidTo(workerId, {
           companyId,
-          driverId: workerId,
           status: Not(In(done)),
           pickedUpAt: Not(IsNull()),
           pickupPayrollId: IsNull(),
-        },
+        }),
       }),
       this.orderRepo.find({
         where: {
@@ -5371,11 +5375,12 @@ export class PayrollService {
 
   /** Olib kelish yakunida haydovchi foizini buyurtmaga yozadi (bir marta). */
   async freezeOrderPickupPercent(order: Order): Promise<void> {
-    if (!order.driverId) return;
+    const driverId = pickupPayeeId(order);
+    if (!driverId) return;
     if (order.driverPickupPercent != null && order.driverPickupFee != null) {
       return;
     }
-    const rates = await this.getResolvedRatesForWorker(order.driverId);
+    const rates = await this.getResolvedRatesForWorker(driverId);
     order.driverPickupPercent ??= (rates?.driverPickupPercent ?? 0).toFixed(3);
     // Safar summasi ham SHU paytda muzlaydi: u safar kuni yoziladi va tarif
     // keyin o'zgarsa ham o'tgan safar puli o'zgarmasligi kerak.
@@ -6511,11 +6516,13 @@ export class PayrollService {
               pickupPayrollId: IsNull(),
             }),
       },
-      relations: ['driver'],
+      relations: ['driver', 'pickupCollector'],
     });
     for (const o of pickups) {
-      if (!o.driverId || !o.completedAt) continue;
-      const worker = userById.get(o.driverId) ?? o.driver;
+      const driverId = pickupPayeeId(o);
+      if (!driverId || !o.completedAt) continue;
+      const worker =
+        userById.get(driverId) ?? (o.pickupCollectorId ? o.pickupCollector : o.driver);
       if (!worker) continue;
       const rates = resolveFor(worker);
       if (!rates.workRatesEnabled) continue;
@@ -6525,13 +6532,13 @@ export class PayrollService {
           ? Number(o.driverPickupPercent)
           : rates.driverPickupPercent;
       if (pct <= 0) continue;
-      const e = ensure(o.driverId, worker.fullName);
+      const e = ensure(driverId, worker.fullName);
       // Safar summasi bor bo'lsa safar o'sha kuni sanalgan — ikki marta emas.
       const pickupTrip = Number(o.driverPickupFee) > 0 ? 0 : 1;
       e.variableAmount += (orderPayBase(o) * pct) / 100;
       e.pickupCount += pickupTrip;
       e.pickupOrderIds.push(o.id);
-      credit?.(o.driverId, o.completedAt, {
+      credit?.(driverId, o.completedAt, {
         variable: (orderPayBase(o) * pct) / 100,
         pickups: pickupTrip,
         ref: {
@@ -6647,7 +6654,6 @@ export class PayrollService {
       {
         role: 'pickup' as const,
         driverKey: 'driverId' as const,
-        relation: 'driver' as const,
         atKey: 'pickedUpAt' as const,
         feeKey: 'driverPickupFee' as const,
         sealKey: 'pickupFeePayrollId' as const,
@@ -6655,7 +6661,6 @@ export class PayrollService {
       {
         role: 'delivery' as const,
         driverKey: 'deliveryDriverId' as const,
-        relation: 'deliveryDriver' as const,
         atKey: 'deliveredAt' as const,
         feeKey: 'driverDeliveryFee' as const,
         sealKey: 'deliveryFeePayrollId' as const,
@@ -6671,14 +6676,20 @@ export class PayrollService {
             ? { [leg.atKey]: Between(from, to) }
             : { [leg.atKey]: LessThanOrEqual(to), [leg.sealKey]: IsNull() }),
         },
-        relations: [leg.relation],
+        relations: leg.role === 'pickup' ? ['driver', 'pickupCollector'] : ['deliveryDriver'],
       });
       for (const o of orders) {
-        const driverId = o[leg.driverKey];
+        const driverId = leg.role === 'pickup' ? pickupPayeeId(o) : o.deliveryDriverId;
         const at = o[leg.atKey];
         const fee = Number(o[leg.feeKey]) || 0;
         if (!driverId || !at || fee <= 0) continue;
-        const worker = userById.get(driverId) ?? o[leg.relation];
+        const worker =
+          userById.get(driverId) ??
+          (leg.role === 'delivery'
+            ? o.deliveryDriver
+            : o.pickupCollectorId
+              ? o.pickupCollector
+              : o.driver);
         if (!worker) continue;
         const rates = resolveFor(worker);
         if (!rates.workRatesEnabled) continue;
@@ -6924,15 +6935,16 @@ export class PayrollService {
       const pickupOrders = await this.orderRepo
         .createQueryBuilder('o')
         .where('o.companyId = :companyId', { companyId })
-        .andWhere('o.driverId IN (:...driverIds)', { driverIds })
+        .andWhere(`${PICKUP_PAYEE_SQL} IN (:...driverIds)`, { driverIds })
         .andWhere('o.pickedUpAt BETWEEN :from AND :to', { from, to })
         .andWhere('o.status != :cancelled', {
           cancelled: OrderLifecycleStatus.CANCELLED,
         })
-        .select(['o.id', 'o.driverId', 'o.pickedUpAt'])
+        .select(['o.id', 'o.driverId', 'o.pickupCollectorId', 'o.pickedUpAt'])
         .getMany();
       for (const o of pickupOrders) {
-        if (o.driverId) markDay(o.driverId, o.pickedUpAt);
+        const payee = pickupPayeeId(o);
+        if (payee) markDay(payee, o.pickedUpAt);
       }
 
       const deliveryOrders = await this.orderRepo
@@ -7449,12 +7461,11 @@ export class PayrollService {
     if (worker.role === UserRole.DRIVER) {
       const [pickups, deliveries] = await Promise.all([
         this.orderRepo.find({
-          where: {
+          where: pickupPaidTo(workerId, {
             companyId,
-            driverId: workerId,
             status: OrderLifecycleStatus.COMPLETED,
             completedAt: Between(from, to),
-          },
+          }),
           select: [
             'id',
             'totalAmount',
@@ -7504,12 +7515,11 @@ export class PayrollService {
       // Safar summasi — SAFAR kuni (hisob-kitob bilan bir qoida).
       const [pickupFees, deliveryFees] = await Promise.all([
         this.orderRepo.find({
-          where: {
+          where: pickupPaidTo(workerId, {
             companyId,
-            driverId: workerId,
             driverPickupFee: MoreThan('0'),
             pickedUpAt: Between(from, to),
-          },
+          }),
           select: ['id', 'pickedUpAt', 'driverPickupFee'],
         }),
         this.orderRepo.find({
@@ -7717,12 +7727,11 @@ export class PayrollService {
       }
     } else if (role === 'driver') {
       const pickups = await this.orderRepo.find({
-        where: {
+        where: pickupPaidTo(workerId, {
           companyId,
-          driverId: workerId,
           status: OrderLifecycleStatus.COMPLETED,
           completedAt: Between(from, to),
-        },
+        }),
         select: [
           'id',
           'orderNumber',
@@ -7799,12 +7808,11 @@ export class PayrollService {
       const feeLegs = [
         {
           kind: 'pickup' as const,
-          where: {
+          where: pickupPaidTo(workerId, {
             companyId,
-            driverId: workerId,
             driverPickupFee: MoreThan('0'),
             pickedUpAt: Between(from, to),
-          },
+          }),
           at: (o: Order) => o.pickedUpAt,
           fee: (o: Order) => Number(o.driverPickupFee) || 0,
         },
@@ -8196,13 +8204,12 @@ export class PayrollService {
 
     const [pickups, deliveries, operators] = await Promise.all([
       this.orderRepo.find({
-        where: {
+        where: pickupPaidTo(workerId ?? null, {
           companyId,
-          ...(workerId ? { driverId: workerId } : { driverId: Not(IsNull()) }),
           pickupPayrollId: IsNull(),
           pickedUpAt: LessThanOrEqual(to),
           status: openStatuses,
-        },
+        }),
         select: ['id'],
       }),
       this.orderRepo.find({
@@ -9172,7 +9179,7 @@ export class PayrollService {
         const pickups = await this.orderRepo
           .createQueryBuilder('o')
           .where('o.companyId = :companyId', { companyId })
-          .andWhere('o.driverId = :workerId', { workerId })
+          .andWhere(`${PICKUP_PAYEE_SQL} = :workerId`, { workerId })
           .andWhere('o.pickedUpAt BETWEEN :from AND :to', { from, to })
           .andWhere('o.status != :cancelled', {
             cancelled: OrderLifecycleStatus.CANCELLED,

@@ -47,6 +47,7 @@ import { useFormatDate, useTranslation } from "@/i18n";
 import type { VehicleAction } from "./VehicleActionDialogs";
 import { VEHICLE_BG } from "./vehicle-marker";
 import { PlateNumber } from "./PlateNumber";
+import { FaultFixedButton, faultLabel } from "./VehicleFaultCard";
 
 /**
  * «Mashinalar» ro'yxati — tizimdagi boshqa ro'yxatlar kabi JADVAL. Har
@@ -109,6 +110,7 @@ export function VehicleTable({
       )
       .sort(
         (a, b) =>
+          faultRank(b.v) - faultRank(a.v) ||
           Number(b.s.attention) - Number(a.s.attention) ||
           Number(b.s.state === "moving") - Number(a.s.state === "moving") ||
           a.v.name.localeCompare(b.v.name),
@@ -190,6 +192,30 @@ export function VehicleTable({
                       </span>
                     ) : null}
                   </span>
+                  {v.faults?.[0] ? (
+                    <span className="mt-1.5 block pl-4">
+                      <span
+                        className={cn(
+                          "block text-sm font-semibold",
+                          v.faults[0].kind === "minor"
+                            ? "text-amber-700 dark:text-amber-400"
+                            : "text-red-600 dark:text-red-400",
+                        )}
+                      >
+                        {t(faultLabel(v.faults[0]))}
+                      </span>
+                      {v.faults[0].note ? (
+                        <span className="mt-0.5 line-clamp-2 block whitespace-normal text-xs">
+                          «{v.faults[0].note}»
+                        </span>
+                      ) : null}
+                      {canEdit ? (
+                        <span className="mt-2 block">
+                          <FaultFixedButton faultId={v.faults[0].id} />
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
                   {/* Muddat va manzil — ikonka bilan, ikki qator: bitta
                       kesilgan qator o'qilmas edi. */}
                   {s.detail || place ? (
@@ -399,6 +425,10 @@ export function VehicleTable({
     </ListCard>
   );
 }
+
+/** Yurmaydigani tepada: uni hech kim ololmaydi va kimdir tuzatishi kerak. */
+const faultRank = (v: Vehicle) =>
+  v.faults?.[0] ? (v.faults[0].kind === "minor" ? 1 : 2) : 0;
 
 type DotTone = "live" | "idle" | "warn" | "waiting" | "off";
 

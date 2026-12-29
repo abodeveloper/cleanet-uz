@@ -51,9 +51,11 @@ export function sinceAtText(t: T, at: string, now: number) {
  * birinchi sutkada normal — undan keyin diqqat.
  */
 export function vehicleStatus(t: T, vehicle: Vehicle, now: number) {
+  // Haydovchi yozgan nosozlik trackerdan qat'i nazar e'tibor talab qiladi.
+  const fault = vehicle.faults?.[0] ?? null;
   if (!vehicle.tracker) {
     const text = t('vehicles.state.noTracker');
-    return { state: 'noTracker' as const, text, short: text, attention: false };
+    return { state: 'noTracker' as const, text, short: text, attention: Boolean(fault) };
   }
   const state = vehicleMapState(vehicle.last, now);
   const signalAgo = vehicle.last
@@ -102,7 +104,7 @@ export function vehicleStatus(t: T, vehicle: Vehicle, now: number) {
     /** Ro'yxat uchun — vaqt va tezlik qatorning o'ng tomonida alohida turadi. */
     short: t(`vehicles.short.${shortKey}`),
     detail,
-    attention: state === 'lost' || state === 'offline' || connectOverdue || Boolean(vehicle.phoneFallback),
+    attention: Boolean(fault) || state === 'lost' || state === 'offline' || connectOverdue || Boolean(vehicle.phoneFallback),
   };
 }
 

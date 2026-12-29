@@ -271,6 +271,8 @@ export class NotificationRouterService {
       }
 
       case OrderActivityType.PICKUP_DRIVER_ASSIGNED: {
+        // Ikkala haydovchiga `BreakdownService` o'zi aytgan; mijozga yangilik emas.
+        if (event.metadata?.cargoHandoff === true) break;
         if (event.metadata?.released === true) {
           if (event.metadata?.visitFailed === true) {
             await this.notifyVisitFailed(result, order, event);
@@ -818,6 +820,8 @@ export class NotificationRouterService {
       // ===== Yetkazib berish =====
 
       case OrderActivityType.DELIVERY_DRIVER_ASSIGNED: {
+        // Ikkala haydovchiga `BreakdownService` o'zi aytgan; mijozga yangilik emas.
+        if (event.metadata?.cargoHandoff === true) break;
         const prevDriverId = this.metaId(event, 'previousDriverId');
         const prevScheduled = this.metaStr(event, 'previousScheduledAt');
         const curScheduled = order.deliveryScheduledAt

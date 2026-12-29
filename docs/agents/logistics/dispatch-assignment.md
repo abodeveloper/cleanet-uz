@@ -132,8 +132,9 @@ another working driver free; the action is on the driver panel.
 - A dispatcher-assigned order cannot be given; a driver CANNOT ASK another driver for theirs
   (deliberately — the «tortib olish» "taking away" dispute).
 - Screen: `TransferRequestsCard` above the tasks (web and mobile).
-- «Hammasini boshqasiga berish» (driver panel, `AssignDriverDialog bulk`, `useAssignMany`): the
-  vehicle broke / the driver cannot continue —
+- A broken vehicle has its own path that also moves carpets on board: [vehicle-breakdown.md](vehicle-breakdown.md).
+- «Hammasini boshqasiga berish» (driver panel, `AssignDriverDialog bulk`, `useAssignMany`): the driver
+  cannot continue —
   EVERY transferable order goes to the chosen driver in one action (each through the ordinary assign
   path — same rule and log; one failing does
   not stop the rest, the reason is told). What moves — `canHandOff`: assigned/pool and a pickup

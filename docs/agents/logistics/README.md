@@ -18,6 +18,7 @@ dispatcher board and the customer's pin. Vehicles (GPS tracker, assignment, engi
 | [route-plan.md](route-plan.md) | The route estimate, ordering, hybrid route rule, one-day route, workshop stop, same-spot visits. |
 | [trips-duty-screens.md](trips-duty-screens.md) | Trips, pauses, «Mashina to'ldi», the duty day, the driver «Hozir» / «Reja» screens. |
 | [dispatch-assignment.md](dispatch-assignment.md) | Assigning orders to drivers (`manual` / `suggest` / `auto`), hand-back, hand-over, the automatic tick. |
+| [vehicle-breakdown.md](vehicle-breakdown.md) | «Mashina buzildi», unsafe and minor faults, moving carpets on board to another driver, who gets the pickup pay then. |
 | [desk-menu-demand.md](desk-menu-demand.md) | The dispatcher board, «Sex» / «Logistika» menu, «Bajarilmadi», «nechta haydovchi kerak». |
 | [pin-source-and-service-area.md](pin-source-and-service-area.md) | Customer map pin source (approximate / exact), service area, address search, the «Yo'l» button links. |
 

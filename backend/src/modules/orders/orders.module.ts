@@ -104,6 +104,8 @@ import { RoutingService } from '../driver-tracking/routing.service';
     OrderDeliveryService,
     OrderIntakeService,
     OrderActivityLogService,
+    OrderLabelService,
+    OrderSupportService,
   ],
 })
 export class OrdersModule {}

@@ -43,6 +43,8 @@ export const WATCH_LEVEL_BY_TYPE: Readonly<Record<string, WatchLevel>> = {
   express_stuck_pack: 'problem',
   express_stuck_ready: 'problem',
   logistics_unassigned_overdue: 'problem',
+  logistics_vehicle_broken: 'problem',
+  logistics_vehicle_rescue: 'problem',
   logistics_absent_holds: 'problem',
   logistics_driver_overdue: 'problem',
   logistics_stuck_en_route: 'problem',
