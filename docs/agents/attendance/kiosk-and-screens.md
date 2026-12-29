@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/attendance/attendance-kiosk.controller.ts`, `backend/src/modules/attendance/attendance-kiosk.service.ts`, `backend/src/modules/attendance/attendance-notifier.service.ts`, `frontend/src/pages/KioskPage.tsx`, `frontend/src/pages/AttendancePage.tsx`, `frontend/src/components/attendance/**`, `frontend/src/modules/attendance/**`
 Guard specs: `backend/src/common/settings/attendance-rules.spec.ts`, `backend/src/modules/attendance/attendance-flow.spec.ts`, `frontend/src/modules/attendance/attendance.spec.ts`, `frontend/src/modules/notifications/lib/notification-people.spec.ts`
-Last verified: 2026-12-29
+Last verified: 2026-12-30
 
 Rules for check-in/out itself: [rules.md](rules.md). Why: [ADR 0009](../../decisions/0009-money-attendance.md) (sections «Attendance kiosk…» and «Attendance screens…»).
 After changing a screen, VIEW it (headless screenshot — AGENTS.md).
@@ -113,6 +113,12 @@ Two audiences, by the usual rule:
 - A failed notification does NOT fail the action (`send` swallows the error) — attendance is already written. An employee does not receive a watcher message about themselves.
 - The actor is POSITION + NAME (`employeeRole` + `employee`, renderer `actorText`; Telegram/push `actorLabelUz`; also in `docs/agents/notifications/`). Late/early messages also state the SCHEDULE: «Keldi: 09:25 · Ish boshlanishi: 09:00».
 - **The absent are a LIST, not commas** (`data.people: [{name, role}]` → `peopleLines`, at most `NOTIFICATION_PEOPLE_MAX`, the rest «… va yana N kishi»). `data.people` is general: any new message with a list of people should use it. A person working unmarked is NOT in the list (`workedUnmarked`).
+
+- Planned leave: the employee gets `attendance_leave_set`, `attendance_leave_changed`, `attendance_leave_cancelled` (dates as digits, so one text works in four languages); owner and manager get `attendance_leave_return`.
+
+## Leave screens
+
+`UserLeavesCard` + `LeaveDialog` on the staff page, «Davomat» tab, above the month. The result (days, sum, return date) comes from the server BEFORE saving; «Saqlash» stays off until pay is chosen. «Bugun» has its own group «Ta'tilda va sababli» and the verdict adds «N kishi ta'tilda yoki sababli». The calendar cell is light blue (excused days too). Drawing: `docs/mockups/2026-12-30-tatil.html`.
 
 ## Not done yet
 

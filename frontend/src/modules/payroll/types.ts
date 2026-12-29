@@ -554,6 +554,8 @@ export type WorkerActivityKind =
   | 'office'
   /** «Faqat ishlagan kuni»: davomat bilan kelgan kun (korxona yoqqan bo'lsa). */
   | 'attendance'
+  /** Haq to'lanadigan ta'til kuni. */
+  | 'leave'
   | 'calendar';
 
 export interface WorkerActivityDay {

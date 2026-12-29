@@ -85,6 +85,7 @@ import { PayReadinessService } from '../payroll/pay-readiness.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { } from '../orders/driver-return';
+import { loadLeaves } from '../attendance/leave-days.query';
 
 /** Bir tikda ko'pi bilan shuncha buyurtma taqsimlanadi (yo'l hisobi og'ir). */
 const SWEEP_MAX_ORDERS = 15;
@@ -657,13 +658,22 @@ export class OrderDispatchService {
       [companyId, ids],
     );
     const workDate = workDateOf(now);
+    const onLeave = new Set(
+      (
+        await loadLeaves(this.dataSource.manager, companyId, workDate, workDate, ids)
+      ).map((l) => l.userId),
+    );
     for (const r of rows) {
       const start = driverWorkStartMinute({
         attendanceStart: attendance ? resolveSchedule(attendance, r.attendance_schedule).workStart : null,
         dispatchFrom: rules.from,
       });
       out.set(r.id, {
-        absentFrom: atMinuteOf(workDate, start + DRIVER_ABSENT_AFTER_MINUTES),
+        // Ta'tildagi haydovchi kun boshidan «yo'q» — unga buyurtma berilmasin.
+        absentFrom: atMinuteOf(
+          workDate,
+          onLeave.has(r.id) ? 0 : start + DRIVER_ABSENT_AFTER_MINUTES,
+        ),
         fixedHours: hasFixedHours(r.wage_type, r.configured_at != null),
       });
     }

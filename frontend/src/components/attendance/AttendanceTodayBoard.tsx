@@ -56,6 +56,7 @@ import {
   type AttendanceGroup,
   type AttendanceTodayRow,
   placeText,
+  shownLeave,
 } from '@/modules/attendance';
 import { useAuthStore } from '@/stores/auth-store';
 import { AttendancePhotoButton } from './AttendancePhotoButton';
@@ -84,6 +85,7 @@ const GROUP_DOT: Record<AttendanceGroup, string> = {
   present: 'bg-emerald-500',
   notYet: 'bg-muted-foreground/40',
   left: 'bg-emerald-500/50',
+  leave: 'bg-sky-400',
   off: 'bg-muted-foreground/25',
 };
 
@@ -178,6 +180,16 @@ export function AttendanceTodayBoard() {
 
   /** Vaqti yo'q qator (kelmagan, sababli, dam olish) — holati so'z bilan. */
   const describe = (r: AttendanceTodayRow): string => {
+    const leave = shownLeave(r);
+    if (leave) {
+      const date = (d: string) => formatDateAbsolute(`${d}T12:00:00+05:00`);
+      return [
+        t(`attendance.leave.until.${leave.kind}`, { date: date(leave.to) }),
+        leave.returnsOn && t('attendance.leave.returns', { date: date(leave.returnsOn) }),
+      ]
+        .filter(Boolean)
+        .join('. ');
+    }
     if (r.state === 'excused' && r.record?.absenceKind) {
       return t(`attendance.edit.mode.${r.record.absenceKind}`);
     }
@@ -478,7 +490,13 @@ export function AttendanceTodayBoard() {
           />
         }
         tone={verdict.tone}
-        title={t(verdict.key, verdict.params)}
+        title={[
+          t(verdict.key, verdict.params),
+          data.summary.excused > 0 &&
+            t('attendance.verdict.onLeave', { count: data.summary.excused }),
+        ]
+          .filter(Boolean)
+          .join('. ')}
       >
         {!counted && (
           <p className="text-sm text-muted-foreground">

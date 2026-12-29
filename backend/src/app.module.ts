@@ -27,6 +27,7 @@ import { SeedModule } from './modules/seed/seed.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { FaceAuthModule } from './modules/face-auth/face-auth.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
+import { AttendanceLeaveModule } from './modules/attendance/attendance-leave.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { OperationsModule } from './modules/operations/operations.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
@@ -88,6 +89,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     UploadsModule,
     FaceAuthModule,
     AttendanceModule,
+    AttendanceLeaveModule,
     ReportsModule,
     OperationsModule,
     DispatchModule,

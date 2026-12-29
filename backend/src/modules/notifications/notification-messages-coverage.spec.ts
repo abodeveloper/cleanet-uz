@@ -77,6 +77,8 @@ const NON_MESSAGE_KEYS = new Set(['fmt', 'method']);
  * `amount`/`debt` ATAYLAB valyutasiz: valyuta so'zi shablonda turadi.
  */
 const SAMPLE: Record<string, string> = {
+  until: '14.01.2027',
+  returns: '15.01.2027',
   // AI yuboradigan hisobot (`assistant_report_*`).
   created: '12',
   closed: '9',

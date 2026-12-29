@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LogIn, LogOut, ScanFace, Tablet } from 'lucide-react';
+import { LogIn, LogOut, ScanFace, Tablet, TreePalm } from 'lucide-react';
 import { useFormatDate, useTranslation } from '@/i18n';
 import { InfoCallout } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import {
   formatMinuteOfDay,
   formatTimeOf,
   minutesUntilWorkEnd,
+  shownLeave,
   reviewReasonKey,
   type AttendanceDirection,
   type AttendanceMe,
@@ -27,6 +28,8 @@ function headline(me: TrackedMe, t: TFn) {
   if (r?.checkInAt && r.checkOutAt) return t('attendance.my.leftShort');
   if (r?.checkInAt && day.state !== 'absent') return t('attendance.my.presentShort');
   if (day.state === 'day_off') return t('attendance.my.dayOff');
+  const leave = shownLeave(day);
+  if (leave) return t(`attendance.leave.my.${leave.kind}`);
   if (day.state === 'excused') return t('attendance.my.excused');
   if (day.state === 'absent') return t('attendance.my.absent');
   return t('attendance.my.notYet');
@@ -70,6 +73,8 @@ export function AttendanceMyCard({ me }: { me: TrackedMe }) {
   const worked = r?.workedMinutes != null ? durationText(r.workedMinutes) : null;
   const late = r && r.lateMinutes > 0 ? durationText(r.lateMinutes) : null;
   const early = r && r.checkOutAt && r.earlyLeaveMinutes > 0 ? durationText(r.earlyLeaveMinutes) : null;
+  const leave = shownLeave(day);
+  const date = (d: string) => formatDateAbsolute(`${d}T12:00:00+05:00`);
   const rejected = r?.reviewStatus === 'rejected';
   // Tugmani bosishdan OLDIN aytiladi: hozir ketilsa erta ketish yoziladi.
   const untilEnd =
@@ -89,7 +94,7 @@ export function AttendanceMyCard({ me }: { me: TrackedMe }) {
                 : 'bg-primary/10 text-primary',
             )}
           >
-            {here ? <LogIn className="size-6" /> : <ScanFace className="size-6" />}
+            {leave ? <TreePalm className="size-6" /> : here ? <LogIn className="size-6" /> : <ScanFace className="size-6" />}
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-muted-foreground">
@@ -103,12 +108,18 @@ export function AttendanceMyCard({ me }: { me: TrackedMe }) {
             <Button
               type="button"
               size="lg"
-              variant={next === 'out' ? 'outline' : 'default'}
+              variant={next === 'out' || leave ? 'outline' : 'default'}
               className="h-12 w-full px-6 text-base sm:w-auto"
               onClick={() => setChecking(next)}
             >
               {next === 'out' ? <LogOut className="size-5" /> : <LogIn className="size-5" />}
-              {t(next === 'out' ? 'attendance.my.checkOut' : 'attendance.my.checkIn')}
+              {t(
+                leave
+                  ? 'attendance.leave.my.back'
+                  : next === 'out'
+                    ? 'attendance.my.checkOut'
+                    : 'attendance.my.checkIn',
+              )}
             </Button>
           )}
         </div>
@@ -144,6 +155,23 @@ export function AttendanceMyCard({ me }: { me: TrackedMe }) {
               value={worked ? t(worked.key, worked.params) : '—'}
               hint={worked ? null : t('attendance.my.workedPending')}
             />
+          </div>
+        ) : leave ? (
+          <div className="space-y-1 rounded-xl bg-muted/40 px-3.5 py-3 text-sm">
+            <p>{t('attendance.leave.lastDay', { date: date(leave.to) })}</p>
+            {leave.returnsOn && (
+              <p>
+                {t('attendance.leave.my.returns', {
+                  date: date(leave.returnsOn),
+                  time: formatMinuteOfDay(me.schedule.workStart),
+                })}
+              </p>
+            )}
+            {leave.paid !== null && (
+              <p className="text-muted-foreground">
+                {t(leave.paid ? 'attendance.leave.my.paid' : 'attendance.leave.my.unpaid')}
+              </p>
+            )}
           </div>
         ) : (
           <p className="rounded-xl bg-muted/40 px-3.5 py-3 text-sm text-muted-foreground">

@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/payroll/employment.ts`, `backend/src/modules/users/employment.service.ts`, `backend/src/common/settings/role-pay.ts`, `backend/src/entities/compensation-plan.entity.ts`, `backend/src/modules/payroll/payroll.service.ts`, `frontend/src/components/payroll/CompensationPlanDialog.tsx`, `frontend/src/modules/payroll/base-rate-history.ts`
 Guard specs: `backend/src/modules/payroll/employment-period.spec.ts`, `backend/src/modules/users/pay-change-entry-point.spec.ts`, `backend/src/modules/payroll/base-rate-history.spec.ts`, `backend/src/modules/payroll/wage-type-by-role.spec.ts`, `backend/src/common/settings/role-pay.spec.ts`, `backend/src/modules/payroll/daily-work-days.spec.ts`, `backend/src/modules/payroll/no-percent-pay-model.spec.ts`, `frontend/src/modules/users/employment.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-30
 
 Who is paid, from which days, at which base rate, and how a plan changes. Work-rate
 scheduling is in [rate-changes.md](rate-changes.md); the payout schedule in
@@ -177,6 +177,21 @@ days (earlier it computed its own: an attendance day was paid but absent from th
 calendar, and for a role without work rates — cashier, owner — it showed EVERY day of the
 month). Every calendar day (`mode: 'calendar'`) is now only in «Har kuni» (`daily_fixed`).
 Guard: `daily-work-days.spec.ts`.
+
+## Planned leave — the only attendance rule that lowers pay
+
+The owner marks each leave paid or unpaid (2026-12-30, `loadLeavePayDays`,
+`docs/agents/attendance/rules.md` «Planned leave»):
+
+| Mode | Paid | Unpaid |
+|---|---|---|
+| `daily_fixed` | no change | EVERY calendar day of the leave is dropped, Sundays too — this mode also pays Sundays |
+| `daily` | the WORK days of the leave are added (that day's schedule) | no change |
+| `none` | not asked | not asked |
+
+A day with a confirmed arrival (or recorded work) is an ordinary day. A paid leave day
+is written only once it has come (not in advance). Absence and lateness still never cut
+pay: unpaid leave is a deliberate choice of the owner, not an automatic penalty.
 
 ## Workshop work: unit tariff only
 

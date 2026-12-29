@@ -78,6 +78,9 @@ function daySummary(
   if (day.kinds.includes('attendance')) {
     parts.push(t('workerActivity.attendanceDay'));
   }
+  if (day.kinds.includes('leave')) {
+    parts.push(t('workerActivity.leaveDay'));
+  }
   if (day.kinds.includes('calendar') && parts.length === 0) {
     parts.push(t('workerActivity.calendarDay'));
   }

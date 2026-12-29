@@ -26,6 +26,8 @@ import {
   AttendanceScheduleDialog,
   type AttendanceScheduleTarget,
 } from './AttendanceScheduleDialog';
+import { useAuthStore } from '@/stores/auth-store';
+import { UserLeavesCard } from './UserLeavesCard';
 import { AttendanceMyMonth } from './AttendanceMyMonth';
 import { useManagerAccess } from '@/lib/use-manager-access';
 
@@ -121,6 +123,7 @@ export function UserAttendancePanel({
 }) {
   const { t } = useTranslation();
   const { attendance: mayCorrect } = useManagerAccess();
+  const myId = useAuthStore((s) => s.user?.id);
   const { data, isLoading } = useAttendanceStaff(userId);
   const [scheduling, setScheduling] = useState<AttendanceScheduleTarget | null>(null);
 
@@ -269,6 +272,15 @@ export function UserAttendancePanel({
           </div>
         </CardContent>
       </Card>
+
+      {data.tracked && (
+        <UserLeavesCard
+          userId={userId}
+          fullName={fullName}
+          // O'ziga hech kim ta'til yozmaydi (server ham rad etadi).
+          canEdit={mayCorrect && userId !== myId}
+        />
+      )}
 
       {data.tracked && <AttendanceMyMonth person={{ userId, fullName }} />}
 

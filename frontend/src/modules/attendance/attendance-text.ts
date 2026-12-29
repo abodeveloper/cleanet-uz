@@ -116,7 +116,7 @@ const STATE_TONE: Record<AttendanceDayState, AttendanceTone> = {
  * kechikdi > oddiy holat (har biri alohida chip bo'lsa qator o'qilmaydi).
  */
 export function dayStatus(
-  day: Pick<AttendanceDay, 'state' | 'late' | 'review' | 'earlyLeave' | 'workedUnmarked'>,
+  day: Pick<AttendanceDay, 'state' | 'late' | 'review' | 'earlyLeave' | 'workedUnmarked' | 'leave'>,
 ): {
   key: string;
   tone: AttendanceTone;
@@ -133,6 +133,9 @@ export function dayStatus(
   }
   // Oy ham «Bugun» bilan bir xil aytadi: ishlagan odam «kelmadi» emas.
   if (day.workedUnmarked) return { key: 'attendance.state.unmarked', tone: 'warn' };
+  if (day.state === 'excused' && day.leave) {
+    return { key: `attendance.leave.state.${day.leave.kind}`, tone: 'muted' };
+  }
   return { key: `attendance.state.${day.state}`, tone: STATE_TONE[day.state] };
 }
 
@@ -199,6 +202,7 @@ export const ATTENDANCE_GROUPS = [
   'present',
   'notYet',
   'left',
+  'leave',
   'off',
 ] as const;
 export type AttendanceGroup = (typeof ATTENDANCE_GROUPS)[number];
@@ -218,6 +222,7 @@ export function attendanceGroup(
   if (day.state === 'present') return 'present';
   if (day.state === 'not_yet') return 'notYet';
   if (day.state === 'left') return 'left';
+  if (day.state === 'excused') return 'leave';
   return 'off';
 }
 

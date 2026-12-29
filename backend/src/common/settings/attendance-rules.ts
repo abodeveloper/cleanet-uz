@@ -787,6 +787,8 @@ export interface AttendanceDayInput {
   } | null;
   /** Bu kun sanalmaydi: davomat o'chiq edi yoki xodim ishlamagan/ozod edi. */
   off?: boolean;
+  /** Oldindan yozilgan ta'til (`attendance-leave.ts`). */
+  onLeave?: boolean;
 }
 
 export interface AttendanceDayVerdict {
@@ -838,6 +840,11 @@ export function resolveDayState(
     };
   }
 
+  // Ta'til «sababsiz»dan ustun: rahbar uni o'sha kunni ham qo'shib yozgan.
+  // Dam olish kuni dam olish kuni bo'lib qoladi — uni hech kim kutmagan.
+  if (input.onLeave && !input.off && isWorkDay(schedule, workDate)) {
+    return { ...base, state: 'excused' };
+  }
   if (record?.absenceKind === 'sick' || record?.absenceKind === 'leave') {
     return { ...base, state: 'excused' };
   }

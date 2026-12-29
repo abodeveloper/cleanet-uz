@@ -4,6 +4,8 @@ import type {
   AttendanceEvent,
   AttendanceKiosk,
   AttendanceKioskPairing,
+  AttendanceLeaveList,
+  AttendanceLeavePreview,
   AttendanceMarkResult,
   AttendanceMe,
   AttendanceRecord,
@@ -14,6 +16,7 @@ import type {
   AttendanceToday,
   AttendanceStaffInfo,
   AttendanceUserSchedule,
+  SaveLeaveInput,
   UpsertAttendanceRecordInput,
 } from '../types';
 
@@ -83,6 +86,25 @@ export const attendanceApi = {
 
   staffOne: (userId: string) =>
     api.get<AttendanceStaffInfo>(`/attendance/staff/${userId}`).then((r) => r.data),
+
+  leaves: (userId: string) =>
+    api
+      .get<AttendanceLeaveList>('/attendance/leaves', { params: { userId } })
+      .then((r) => r.data),
+
+  leavePreview: (input: { userId: string; from: string; to: string; leaveId?: string }) =>
+    api
+      .post<AttendanceLeavePreview>('/attendance/leaves/preview', input)
+      .then((r) => r.data),
+
+  saveLeave: ({ id, userId, ...body }: SaveLeaveInput) =>
+    (id
+      ? api.put<AttendanceLeaveList>(`/attendance/leaves/${id}`, body)
+      : api.post<AttendanceLeaveList>('/attendance/leaves', { userId, ...body })
+    ).then((r) => r.data),
+
+  cancelLeave: (id: string) =>
+    api.delete<AttendanceLeaveList>(`/attendance/leaves/${id}`).then((r) => r.data),
 
   setSchedule: (userId: string, schedule: AttendanceUserSchedule | null) =>
     api

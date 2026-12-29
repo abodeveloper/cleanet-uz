@@ -22,6 +22,7 @@ import { Company } from '../../entities/company.entity';
 import type { OrderItem } from '../../entities/order-item.entity';
 import { User } from '../../entities/user.entity';
 import type { JobStaff } from './workshop-signals';
+import { loadLeaves } from '../attendance/leave-days.query';
 
 export type WorkshopStaff = Pick<
   User,
@@ -100,6 +101,13 @@ export async function loadAway(
       workDate: In([addDays(today, -1), today]),
     },
   });
+  const leaves = await loadLeaves(
+    manager,
+    companyId,
+    today,
+    today,
+    staff.map((w) => w.id),
+  );
   return new Set(
     staff
       .filter((w) => {
@@ -120,6 +128,8 @@ export async function loadAway(
           now,
           schedule: resolveSchedule(rules, w.attendanceSchedule),
           trackedFrom: null,
+          // Ta'tildagi odam ertalab «hali kelmagan» emas — bugun yo'q.
+          onLeave: leaves.some((l) => l.userId === w.id),
           record: own.find((r) => r.workDate === today) ?? null,
         });
         return state !== 'present' && state !== 'not_yet';

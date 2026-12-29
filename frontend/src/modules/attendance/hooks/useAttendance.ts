@@ -4,6 +4,7 @@ import { attendanceApi } from '../api/attendance.api';
 import type {
   AttendanceRules,
   AttendanceUserSchedule,
+  SaveLeaveInput,
   UpsertAttendanceRecordInput,
 } from '../types';
 
@@ -20,6 +21,7 @@ export const attendanceKeys = {
   settings: ['attendance', 'settings'] as const,
   staffOne: (userId: string) => ['attendance', 'staff', userId] as const,
   kiosks: ['attendance', 'kiosks'] as const,
+  leaves: (userId: string) => ['attendance', 'leaves', userId] as const,
   workshop: ['attendance', 'workshop'] as const,
 };
 
@@ -128,6 +130,44 @@ export const useUpsertAttendanceRecord = () =>
   useAttendanceMutation((input: UpsertAttendanceRecordInput) =>
     attendanceApi.upsertRecord(input),
   );
+
+export function useAttendanceLeaves(userId: string) {
+  return useQuery({
+    queryKey: attendanceKeys.leaves(userId),
+    queryFn: () => attendanceApi.leaves(userId),
+  });
+}
+
+/** Oynadagi natija: kun va haq o'zgargan sari serverdan qayta so'raladi. */
+export function useLeavePreview(
+  input: { userId: string; from: string; to: string; leaveId?: string } | null,
+) {
+  return useQuery({
+    queryKey: ['attendance', 'leave-preview', input] as const,
+    queryFn: () => attendanceApi.leavePreview(input!),
+    enabled: input !== null,
+    placeholderData: (prev) => prev,
+    retry: false,
+  });
+}
+
+/** Ta'til ish haqini ham o'zgartiradi — hisob va kunlar keshi yangilansin. */
+function useLeaveMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['payroll'] });
+    },
+  });
+}
+
+export const useSaveLeave = () =>
+  useLeaveMutation((input: SaveLeaveInput) => attendanceApi.saveLeave(input));
+
+export const useCancelLeave = () =>
+  useLeaveMutation((id: string) => attendanceApi.cancelLeave(id));
 
 export const useReviewAttendance = () =>
   useAttendanceMutation((v: { id: string; decision: 'approve' | 'reject' }) =>
