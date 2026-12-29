@@ -29,6 +29,8 @@ export interface LogisticsChain {
   owner: string[];
   /** Ofisdagi operatorlar — ularda «Menga tegishli» yorlig'i bor. */
   operators: string[];
+  /** Mashina uchun javobgarlar va rahbar — xavfli nosozlik kutmaydi. */
+  vehicles: string[];
 }
 
 // Rol bo'yicha qabul qiluvchilarni aniqlaydi. Router ham, scheduler ham shu servisdan foydalanadi (DRY).
@@ -168,12 +170,13 @@ export class NotificationRecipientsService {
    * bosqichning o'zida biladi, yana yarim soat kutmaydi.
    */
   async logisticsChain(companyId: string): Promise<LogisticsChain> {
-    const [operators, managers, owner, intake, orderRoles] = await Promise.all([
+    const [operators, managers, owner, intake, orderRoles, vehicles] = await Promise.all([
       this.byRole(companyId, UserRole.OPERATOR),
       this.byRole(companyId, UserRole.MANAGER),
       this.admins(companyId),
       this.intakeReceivers(companyId),
       this.companyPermissions.rolesFor(companyId, COMPANY_ACTIONS.MANAGER_ORDERS),
+      this.vehicleManagers(companyId),
     ]);
     const someoneActs =
       operators.length > 0 || (managers.length > 0 && orderRoles.includes(UserRole.MANAGER));
@@ -184,6 +187,7 @@ export class NotificationRecipientsService {
       office: [...operators, ...managers, ...(someoneActs ? [] : owner)],
       owner,
       operators,
+      vehicles: [...new Set([...owner, ...vehicles])],
     };
   }
 

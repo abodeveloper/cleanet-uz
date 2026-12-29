@@ -37,6 +37,13 @@ export function logisticsAttentionClaimKey(
       return item.driverId && item.pauseStartedAt
         ? `logistics:pause_overrun:${item.driverId}:${item.pauseStartedAt}`
         : null;
+    case 'vehicle_broken':
+    case 'vehicle_rescue':
+    case 'vehicle_unsafe':
+      // Sig'magani qaytsa yoki oluvchi almashsa — yangi hodisa.
+      return item.faultId && item.startedAt && item.driverId
+        ? `logistics:${item.kind}:${item.faultId}:${minuteKey(item.startedAt)}:${item.driverId.slice(0, 8)}`
+        : null;
     case 'signal_lost':
     case 'absent_holds':
       return item.driverId
@@ -59,9 +66,7 @@ export function logisticsAttentionClaimKey(
             `logistics:${item.kind}`,
             item.orderId,
             item.phase,
-            item.startedAt
-              ? Math.floor(new Date(item.startedAt).getTime() / 60_000).toString(36)
-              : null,
+            item.startedAt ? minuteKey(item.startedAt) : null,
             item.driverId?.slice(0, 8),
             item.overnight ? 'overnight' : null,
           ]
@@ -72,6 +77,9 @@ export function logisticsAttentionClaimKey(
       return null;
   }
 }
+
+const minuteKey = (iso: string) =>
+  Math.floor(new Date(iso).getTime() / 60_000).toString(36);
 
 export type Built = Omit<RoutedNotification, 'recipientId'>;
 
@@ -190,6 +198,70 @@ export function buildLogisticsAttentionNotification(
         },
       };
     }
+    case 'vehicle_broken': {
+      if (!driver) return null;
+      const cargo = item.cargoCount ?? 0;
+      const ahead = item.aheadCount ?? 0;
+      const left = item.leftCount ?? 0;
+      const data = {
+        ...base.data,
+        ...faultData(item),
+        cargo,
+        ahead,
+        ...(left ? { msg: 'logistics_vehicle_broken_left', left } : {}),
+      };
+      if (left) {
+        return {
+          ...base,
+          title: `${driver}: ${left} ta buyurtma mashinaga sig‘madi`,
+          body: `Hali buzilgan mashinada: ${cargo} ta buyurtma · Boshqa haydovchi tanlang`,
+          data,
+        };
+      }
+      return {
+        ...base,
+        title: `${driver}: mashina buzildi`,
+        body: [
+          `Mashinada: ${cargo} ta buyurtma`,
+          `Oldinda: ${ahead} ta manzil`,
+          item.vehicleName ? `Mashina: ${item.vehicleName}` : null,
+          item.faultNote ? `Izoh: ${item.faultNote}` : null,
+          'Kimga berishni tanlang',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        data,
+      };
+    }
+    case 'vehicle_rescue':
+      if (!driver || !item.brokenDriverName) return null;
+      return {
+        ...base,
+        title: `${driver} gilamlarni hali olmadi`,
+        body: `Buzilgan mashina: ${item.brokenDriverName} · Unda ${item.cargoCount ?? 0} ta buyurtma kutyapti`,
+        data: { ...base.data, ...faultData(item), cargo: item.cargoCount ?? 0 },
+      };
+    case 'vehicle_unsafe': {
+      if (!driver) return null;
+      const { watch: _watch, ...rest } = base;
+      // Qaror kerak: o'chirib bo'lmaydi.
+      return {
+        ...rest,
+        title: `${driver}: mashina xavfli`,
+        body: [
+          item.vehicleName ? `Mashina: ${item.vehicleName}` : null,
+          item.faultNote ? `Izoh: ${item.faultNote}` : null,
+          'Yursinmi yoki to‘xtasinmi, javob bering',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        data: {
+          ...base.data,
+          ...faultData(item),
+          url: item.vehicleId ? `/vehicles/${item.vehicleId}` : '/operations/logistics',
+        },
+      };
+    }
     case 'missing_coords':
       if (n == null) return null;
       return {
@@ -248,6 +320,15 @@ export function buildDriverOwnNotification(item: AttentionItem): Built | null {
         // «Hozir» sahifasi baribir shundan boshlanadi.
         ...(item.overnight ? { quiet: true } : {}),
       };
+    case 'vehicle_rescue':
+      return make(
+        `${item.brokenDriverName} yoniga borib gilamlarni oling`,
+        text(
+          `Mashinasi buzildi`,
+          `Olinadi: ${item.cargoCount ?? 0} ta buyurtma`,
+          'Joyi «Hozir» sahifasida',
+        ),
+      );
     case 'pause_overrun':
       return make(
         'To‘xtash vaqtingiz tugadi',
@@ -261,6 +342,12 @@ export function buildDriverOwnNotification(item: AttentionItem): Built | null {
       return null;
   }
 }
+
+const faultData = (item: AttentionItem) => ({
+  ...(item.vehicleName ? { vehicle: item.vehicleName } : {}),
+  ...(item.faultNote ? { note: item.faultNote } : {}),
+  ...(item.brokenDriverName ? { brokenDriver: item.brokenDriverName } : {}),
+});
 
 /** Topshirilgan gilamni QABUL QILADIGAN xodimga — bajaruvchi nusxasi. */
 export function buildIntakeOwnNotification(item: AttentionItem): Built | null {
@@ -364,6 +451,9 @@ export function buildVisitMismatchNotification(input: {
 }
 
 export const LOGISTICS_ATTENTION_KINDS: AttentionKind[] = [
+  'vehicle_broken',
+  'vehicle_rescue',
+  'vehicle_unsafe',
   'unassigned_overdue',
   'absent_holds',
   'driver_overdue',

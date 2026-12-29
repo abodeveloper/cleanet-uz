@@ -22,6 +22,6 @@ import { LogisticsAttentionNotifier } from './logistics-attention-notifier.servi
     OpsStreamListener,
     LogisticsAttentionNotifier,
   ],
-  exports: [OperationsService],
+  exports: [OperationsService, LogisticsAttentionNotifier],
 })
 export class OperationsModule {}

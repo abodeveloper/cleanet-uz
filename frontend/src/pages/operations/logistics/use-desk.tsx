@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useDispatchSettings } from "@/modules/dispatch";
+import { useDecideFault, useDispatchSettings, type FaultDecision } from "@/modules/dispatch";
 import {
   deskRows,
   handOffSplit,
@@ -9,7 +9,11 @@ import {
   type LogisticsOrderCard,
   type LogisticsReport,
 } from "@/modules/operations";
+import { ConfirmDialog } from "@/components/common";
+import { useTranslation } from "@/i18n";
 import { AssignDriverDialog } from "./AssignDriverDialog";
+import { BreakdownHandOffDialog } from "./BreakdownHandOffDialog";
+import { ManyNewTimesDialog } from "./ManyNewTimesDialog";
 import { DriverDetailSheet } from "./DriverDetailSheet";
 import { NewTimeDialog } from "./NewTimeDialog";
 import { PinDialog } from "./PinDialog";
@@ -22,6 +26,8 @@ type HandOff = {
   orders: LogisticsOrderCard[];
   staying: LogisticsOrderCard[];
 };
+
+type Broken = { mode: "rescue" | "times"; faultId: string; driverId: string };
 
 /**
  * Muammo qatoridagi tugmalar va ular ochadigan oynalar — «Haydovchilar»
@@ -41,6 +47,17 @@ export function useDesk(
   const [driverId, setDriverId] = useState<string | null>(null);
   const [reject, setReject] = useState<LogisticsAttentionItem | null>(null);
 
+  const { t } = useTranslation();
+  const decide = useDecideFault();
+  const [broken, setBroken] = useState<Broken | null>(null);
+  const [decision, setDecision] = useState<{ item: LogisticsAttentionItem; value: FaultDecision } | null>(null);
+  const openBroken = (mode: Broken["mode"], item: LogisticsAttentionItem | null) => {
+    if (item?.faultId && item.brokenDriverId) {
+      setBroken({ mode, faultId: item.faultId, driverId: item.brokenDriverId });
+    }
+  };
+  const brokenDriver = data?.drivers.find((d) => d.workerId === broken?.driverId) ?? null;
+
   const startHandOff = (d: LogisticsDriver) => {
     const { moving, staying } = handOffSplit(d);
     setHandOff({ fromId: d.workerId, fromName: d.workerName, orders: moving, staying });
@@ -52,6 +69,9 @@ export function useDesk(
     onHandOff: startHandOff,
     onReject: (p) => setReject(p.item),
     onOpenDriver: setDriverId,
+    onRescue: (p) => openBroken("rescue", p.item),
+    onManyNewTimes: (p) => openBroken("times", p.item),
+    onDecide: (p, value) => p.item && setDecision({ item: p.item, value }),
   };
   const open = data
     ? (deskRows(data, now).find((r) => r.driver.workerId === driverId) ?? null)
@@ -82,6 +102,40 @@ export function useDesk(
         }}
       />
       {newTime ? <NewTimeDialog order={newTime} onClose={() => setNewTime(null)} /> : null}
+      {broken && brokenDriver && broken.mode === "rescue" ? (
+        <BreakdownHandOffDialog
+          faultId={broken.faultId}
+          driver={brokenDriver}
+          drivers={data.drivers}
+          now={now}
+          onClose={() => setBroken(null)}
+        />
+      ) : null}
+      {broken && brokenDriver && broken.mode === "times" ? (
+        <ManyNewTimesDialog
+          faultId={broken.faultId}
+          driver={brokenDriver}
+          onClose={() => setBroken(null)}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={decision !== null}
+        onOpenChange={(open) => !open && setDecision(null)}
+        title={t(`dispatch.breakdown.decide.${decision?.value ?? "stop"}Title`, {
+          driver: decision?.item.driverName ?? "",
+        })}
+        description={t(`dispatch.breakdown.decide.${decision?.value ?? "stop"}Text`)}
+        confirmVariant="default"
+        confirmLabel={t(`dispatch.breakdown.decide.${decision?.value ?? "stop"}`)}
+        isLoading={decide.isPending}
+        onConfirm={() =>
+          decision?.item.faultId &&
+          decide.mutate(
+            { faultId: decision.item.faultId, decision: decision.value },
+            { onSuccess: () => setDecision(null) },
+          )
+        }
+      />
       {pin ? <PinDialog order={pin} onClose={() => setPin(null)} /> : null}
     </>
   ) : null;

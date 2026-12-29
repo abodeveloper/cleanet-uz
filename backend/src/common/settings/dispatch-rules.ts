@@ -361,6 +361,7 @@ export const DRIVER_SKIP_REASONS = [
   'returning', // ish kuni tugadi — sexga qaytyapti
   'last_orders', // «Oxirgi buyurtmalar» — qo'lidagilarni tugatyapti
   'shift_end', // oylikdagi haydovchi — ish vaqti ichiga sig'maydi
+  'vehicle_broken', // mashinasi buzilgan
   'not_ready', // ish haqi rejasi tasdiqlanmagan / ishni boshlay olmaydi
 ] as const;
 export type DriverSkipReason = (typeof DRIVER_SKIP_REASONS)[number];

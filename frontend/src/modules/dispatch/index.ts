@@ -1,4 +1,15 @@
 export * from './types';
+export * from './breakdown.types';
+export { breakdownApi } from './api/breakdown.api';
+export {
+  useDecideFault,
+  useFixedByDriver,
+  useMyBreakdown,
+  useReportFault,
+  useStartRescue,
+  useTakeCargo,
+  useVehicleFixed,
+} from './hooks/useBreakdown';
 export { dispatchApi } from './api/dispatch.api';
 export {
   useAnswerTransfer,

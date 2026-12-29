@@ -142,6 +142,19 @@ export class Order extends BaseTenantEntity {
   @JoinColumn({ name: 'driver_id' })
   driver: User | null;
 
+  /**
+   * Gilamni mijozdan OLGAN haydovchi — faqat gilam yo'lda boshqasiga o'tganda
+   * to'ladi (mashina buzildi). `driver_id` u paytda gilam kimning mashinasida
+   * ekanini aytadi, olib kelish haqi esa shu odamniki (egasi, 2026-12-29).
+   */
+  @Index('IDX_orders_pickup_collector', { where: '"pickup_collector_id" IS NOT NULL' })
+  @Column({ name: 'pickup_collector_id', type: 'uuid', nullable: true })
+  pickupCollectorId: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'pickup_collector_id' })
+  pickupCollector: User | null;
+
   @Column({ name: 'delivery_driver_id', type: 'uuid', nullable: true })
   deliveryDriverId: string | null;
 

@@ -42,6 +42,11 @@ import {
 import { formatRemaining } from "@/modules/notifications/lib/notification-format";
 import { businessClock } from "@/modules/orders/utils/time-window";
 import { appToast } from "@/lib/app-toast";
+import { useMyVehicle } from "@/modules/driver-tracking";
+import { BreakdownReportDialog } from "./breakdown/BreakdownReportDialog";
+
+/** «Ta'mir» bu yerda yo'q: u «Mashina buzildi» ning «O'zim tuzataman» javobi. */
+const PAUSE_REASONS = TRIP_PAUSE_REASONS.filter((r) => r !== "repair");
 
 /**
  * Haydovchi SAFARI paneli («Mashinam» ostida). Safar O'ZI boshlanadi
@@ -74,6 +79,9 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
   const [minutes, setMinutes] = useState<number>(15);
   const now = useNow();
 
+  const [brokenOpen, setBrokenOpen] = useState(false);
+  const hasVehicle = !!useMyVehicle(true).data?.current;
+
   const inVan = summary?.driverStages?.pickup?.in_van ?? 0;
   if (!data) return null;
   const pauseDialog = (
@@ -92,7 +100,7 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
         <div className="space-y-2">
           <p className="text-sm font-medium">{t("tasks.driver.trip.pauseReason")}</p>
           <ReasonTiles
-            options={TRIP_PAUSE_REASONS}
+            options={PAUSE_REASONS}
             value={reason}
             onChange={setReason}
             icon={(r) => REASON_ICON[r]}
@@ -122,6 +130,21 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
         </div>
       </ConfirmDialog>
   );
+  const brokenButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="w-full"
+      onClick={() => setBrokenOpen(true)}
+    >
+      <Wrench className="size-3.5" />
+      {t("dispatch.breakdown.button")}
+    </Button>
+  );
+  const brokenDialog = (
+    <BreakdownReportDialog open={brokenOpen} onOpenChange={setBrokenOpen} hasVehicle={hasVehicle} />
+  );
   if (!data.trip) {
     // Reja: panel baribir ko'rinadi — safar qachon boshlanishi va to'xtash
     // qayerda chiqishi aytiladi (yashirilganda haydovchi uni topolmagan).
@@ -139,8 +162,10 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
           <Coffee className="size-3.5" />
           {t("tasks.driver.trip.planBreak")}
         </Button>
+        {brokenButton}
       </Shell>
       {pauseDialog}
+      {brokenDialog}
       </>
     );
   }
@@ -248,9 +273,11 @@ export function DriverTripBar({ embedded = false }: { embedded?: boolean }) {
             </>
           )}
         </div>
+        {brokenButton}
       </Shell>
 
       {pauseDialog}
+      {brokenDialog}
 
       {/* Uzaytirish: avval qancha qolgani, so'ng qancha qo'shiladi va
           yangi taxminiy yo'lga chiqish vaqti — tugmalar qatorida emas. */}

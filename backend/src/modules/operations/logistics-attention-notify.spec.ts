@@ -3,6 +3,7 @@ import { watchLevelForType } from '../notifications/notification-levels';
 import { topicForType } from '../notifications/notification-topics';
 import { notificationEmoji } from '../notifications/notification-emoji';
 import {
+  buildDriverOwnNotification,
   buildLogisticsAttentionNotification,
   buildVisitMismatchNotification,
   logisticsAttentionClaimKey,
@@ -98,6 +99,69 @@ describe('logistics attention → push', () => {
       expect(n!.data?.msg).toBe(type);
       expect(n!.watch).toBe(true);
     }
+  });
+
+  describe('buzilgan mashina', () => {
+    const fault = {
+      severity: 'bad' as const,
+      faultId: 'f1',
+      vehicleId: 'v1',
+      vehicleName: 'Damas 4',
+      driverId: 'd1',
+      driverName: 'Bekzod',
+      brokenDriverId: 'd1',
+      brokenDriverName: 'Bekzod',
+      minutes: 1,
+      startedAt: '2026-12-29T09:20:00.000Z',
+      cargoCount: 3,
+      aheadCount: 4,
+    };
+
+    it('ofisga: nima qolgani va keyingi qadam', () => {
+      const n = buildLogisticsAttentionNotification({ kind: 'vehicle_broken', ...fault })!;
+      expect(n.title).toBe('Bekzod: mashina buzildi');
+      expect(n.body).toContain('Mashinada: 3 ta buyurtma');
+      expect(n.body).toContain('Oldinda: 4 ta manzil');
+      expect(n.data?.msg).toBe('logistics_vehicle_broken');
+    });
+
+    it('sig‘magani qaytsa — boshqa matn va boshqa kalit', () => {
+      const again = {
+        kind: 'vehicle_broken' as const,
+        ...fault,
+        cargoCount: 1,
+        leftCount: 1,
+        startedAt: '2026-12-29T09:52:00.000Z',
+      };
+      expect(buildLogisticsAttentionNotification(again)!.data?.msg).toBe(
+        'logistics_vehicle_broken_left',
+      );
+      expect(logisticsAttentionClaimKey(again)).not.toBe(
+        logisticsAttentionClaimKey({ kind: 'vehicle_broken', ...fault }),
+      );
+    });
+
+    it('xavfli mashina xabarini o‘chirib bo‘lmaydi, qaror mashina sahifasida', () => {
+      const n = buildLogisticsAttentionNotification({ kind: 'vehicle_unsafe', ...fault })!;
+      expect(n.watch).toBeUndefined();
+      expect(watchLevelForType(n.type)).toBeNull();
+      expect(n.data?.url).toBe('/vehicles/v1');
+    });
+
+    it('oluvchiga ko‘rsatma, ofisga holat', () => {
+      const item = {
+        kind: 'vehicle_rescue' as const,
+        ...fault,
+        driverId: 'd2',
+        driverName: 'Davron',
+      };
+      expect(buildDriverOwnNotification(item)!.title).toBe(
+        'Bekzod yoniga borib gilamlarni oling',
+      );
+      expect(buildLogisticsAttentionNotification(item)!.title).toBe(
+        'Davron gilamlarni hali olmadi',
+      );
+    });
   });
 
   it('to‘xtashdan qaytmadi: matn o‘zbekcha, ilovaga KODLAR (o‘z tilida chizadi)', () => {

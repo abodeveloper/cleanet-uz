@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { PICKUP_PAYEE_SQL } from '../orders/pickup-payee';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import {
@@ -1528,11 +1529,12 @@ export class IncentivesService {
       }));
     }
     // Haydovchi: olib kelish + yetkazish, har biri 1 buyurtma.
-    const leg = (driverCol: string, atCol: string) =>
+    // Yo'lda boshqasiga o'tgan gilamda olib kelish mijozdan olganniki (`pickup-payee`).
+    const leg = (driver: string, atCol: string) =>
       m
         .createQueryBuilder(Order, 'o')
-        .innerJoin(User, 'u', `u.id = o.${driverCol}`)
-        .select(`o.${driverCol}`, 'workerId')
+        .innerJoin(User, 'u', `u.id = ${driver}`)
+        .select(driver, 'workerId')
         .addSelect('u.role', 'role')
         .addSelect('COUNT(*)', 'measure')
         .where('o.companyId = :companyId', { companyId })
@@ -1540,12 +1542,12 @@ export class IncentivesService {
           start,
           until,
         })
-        .groupBy(`o.${driverCol}`)
+        .groupBy(driver)
         .addGroupBy('u.role')
         .getRawMany<{ workerId: string; role: string; measure: string }>();
     const [pickups, deliveries] = await Promise.all([
-      leg('driverId', 'pickedUpAt'),
-      leg('deliveryDriverId', 'deliveredAt'),
+      leg(PICKUP_PAYEE_SQL, 'pickedUpAt'),
+      leg('o.deliveryDriverId', 'deliveredAt'),
     ]);
     return [...pickups, ...deliveries].map((r) => ({
       workerId: r.workerId,

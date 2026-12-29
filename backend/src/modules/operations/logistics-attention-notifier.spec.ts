@@ -26,6 +26,7 @@ describe('LogisticsAttentionNotifier', () => {
     office: ['op'],
     owner: ['boss'],
     operators: ['op'],
+    vehicles: ['boss', 'garage'],
   };
 
   function setup(chain = BIG, openers: Record<string, string> = {}) {
@@ -188,6 +189,7 @@ describe('LogisticsAttentionNotifier', () => {
       office: ['boss'],
       owner: ['boss'],
       operators: [],
+      vehicles: ['boss', 'garage'],
     });
     board.failedVisits = [
       {

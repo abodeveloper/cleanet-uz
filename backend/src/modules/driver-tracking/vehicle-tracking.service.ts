@@ -32,6 +32,7 @@ import { DRIVER_TRACK_RETENTION_DAYS, trackDistanceKm } from './driver-tracking-
 import { VehicleEngineService } from './vehicle-engine.service';
 import { VehicleNotifier } from './vehicle-notifier.service';
 import { VehicleZoneService } from './vehicle-zone.service';
+import { vehicleFaults } from './vehicle-fault.query';
 import {
   type TraccarEventForward,
   type TraccarForward,
@@ -519,8 +520,10 @@ export class VehicleTrackingService {
       this.defaultDrivers(companyId, rows),
     ]);
     const fallback = await this.phoneFallbacks(companyId, rows, open, trackers);
+    const faults = await vehicleFaults(this.dataSource.manager, companyId);
     return rows.map((v) => ({
       ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null, defaults),
+      faults: faults.get(v.id) ?? [],
       phoneFallback: fallback.get(v.id) ?? null,
       engine: engines.get(v.id) ?? null,
     }));
@@ -795,7 +798,12 @@ export class VehicleTrackingService {
       this.engine.engineFor(v.companyId, v.id),
       this.defaultDrivers(v.companyId, [v]),
     ]);
-    return { ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null, defaults), engine };
+    const faults = await vehicleFaults(this.dataSource.manager, v.companyId);
+    return {
+      ...this.toView(v, open.get(v.id) ?? null, trackers.get(v.id) ?? null, defaults),
+      engine,
+      faults: faults.get(v.id) ?? [],
+    };
   }
 
   /** Mashinalarga hozir o'rnatilgan trackerlar. */

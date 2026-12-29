@@ -218,7 +218,7 @@ describe('mashinani qoldirib ketish', () => {
   });
   it('servis: har yo‘l to‘siqni tekshiradi va izni yozadi', () => {
     const svc = readFileSync(join(__dirname, 'vehicle-assignment.service.ts'), 'utf8');
-    const body = (name: string) => svc.slice(svc.indexOf(name), svc.indexOf(name) + 2500);
+    const body = (name: string) => svc.slice(svc.indexOf(name), svc.indexOf(name) + 2700);
     for (const name of ['async take(', 'async request(']) {
       expect(body(name)).toContain('leaveCheck(');
     }

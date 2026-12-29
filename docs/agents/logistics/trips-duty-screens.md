@@ -41,6 +41,8 @@ dispatcher got a false «yetib bormadi».
   Vehicle side: [vehicles/assignment-handover.md](../vehicles/assignment-handover.md).
 
 ## «To'xtash» (pause)
+- «Ta'mir» is chosen through «Mashina buzildi» → «O'zim tuzataman» since 2026-12-29
+  ([vehicle-breakdown.md](vehicle-breakdown.md)), not in this dialog.
 - Reason (fuel / lunch / repair / other) + estimated time (5–180, `trip-rules.ts`): the route shifts
   by the minutes
   left; the dispatcher shows no «yetib bormadi» or «signal yo'q» (`logisticsAttention` → `paused`).
@@ -67,8 +69,8 @@ dispatcher got a false «yetib bormadi».
 ## Return to the workshop with a REASON
 `TRIP_RETURN_REASONS` (vehicle full, work time over, other; `driver_trips.return_reason`). «nosoz»
 is deliberately
-absent: a broken vehicle cannot drive to the workshop; one that can be fixed on the road is a pause
-«Ta'mir». The dialog
+absent: a broken vehicle cannot drive to the workshop; every fault goes through «Mashina buzildi»
+([vehicle-breakdown.md](vehicle-breakdown.md)). The dialog
 has icon cells like the pause. Driver panel «Sexga qaytyapsiz: Mashina to'ldi», board «Sexga qaytyapti: …»
 (`returningTripsForCompany`, `drivers[].returning`). The reason is optional — old mobile apps do not
 send it.

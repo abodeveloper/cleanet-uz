@@ -2002,7 +2002,7 @@ export class ReportsService {
       (() => {
         const qb = this.orderRepo
           .createQueryBuilder('o')
-          .select('o.driver_id', 'workerId')
+          .select('COALESCE(o.pickup_collector_id, o.driver_id)', 'workerId')
           .addSelect('COUNT(*)', 'count')
           .addSelect(
             'COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL)',
@@ -2016,7 +2016,7 @@ export class ReportsService {
           .andWhere('o.driver_id IS NOT NULL')
           .andWhere('o.picked_up_at BETWEEN :from AND :to', between);
         this.applyFulfillmentMode(qb, mode);
-        return qb.groupBy('o.driver_id').getRawMany<{
+        return qb.groupBy('COALESCE(o.pickup_collector_id, o.driver_id)').getRawMany<{
           workerId: string;
           count: string;
           scheduled: string;
@@ -2811,7 +2811,7 @@ export class ReportsService {
         .addSelect('c.full_name', 'customerName')
         .addSelect('c.phone_number', 'customerPhone')
         .where('o.company_id = :companyId', { companyId })
-        .andWhere('o.driver_id = :workerId', { workerId })
+        .andWhere('COALESCE(o.pickup_collector_id, o.driver_id) = :workerId', { workerId })
         .andWhere('o.picked_up_at BETWEEN :from AND :to', {
           from: range.from,
           to: range.to,
@@ -3335,7 +3335,7 @@ export class ReportsService {
           .select(dayPickup, 'day')
           .addSelect('COUNT(*)', 'count')
           .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.driver_id = :workerId', { workerId })
+          .andWhere('COALESCE(o.pickup_collector_id, o.driver_id) = :workerId', { workerId })
           .andWhere('o.picked_up_at BETWEEN :from AND :to', {
             from: range.from,
             to: range.to,
@@ -3990,7 +3990,7 @@ export class ReportsService {
               'onTime',
             )
             .where('o.company_id = :companyId', { companyId })
-            .andWhere('o.driver_id = :workerId', { workerId })
+            .andWhere('COALESCE(o.pickup_collector_id, o.driver_id) = :workerId', { workerId })
             .andWhere('o.picked_up_at BETWEEN :from AND :to', between)
             .getRawOne<{ count: string; scheduled: string; onTime: string }>(),
           this.orderRepo
@@ -4032,7 +4032,7 @@ export class ReportsService {
             .createQueryBuilder('o')
             .select(dayPickup, 'day')
             .where('o.company_id = :companyId', { companyId })
-            .andWhere('o.driver_id = :workerId', { workerId })
+            .andWhere('COALESCE(o.pickup_collector_id, o.driver_id) = :workerId', { workerId })
             .andWhere('o.picked_up_at BETWEEN :from AND :to', between)
             .groupBy('day')
             .getRawMany<{ day: string }>(),

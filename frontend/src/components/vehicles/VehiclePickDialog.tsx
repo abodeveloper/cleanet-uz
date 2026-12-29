@@ -57,12 +57,17 @@ export function VehiclePickDialog({
   onOpenChange,
   state,
   dismissLabel,
+  title,
+  notice = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   state: MyVehicleState;
   /** «Keyinroq» (ish boshlanganda so'ralganda) yoki «Bekor qilish». */
   dismissLabel: string;
+  /** Buzilgan mashinadan boshqasiga o'tishda boshqa savol. */
+  title?: string;
+  notice?: string | null;
 }) {
   const { t } = useTranslation();
   const pick = usePickMyVehicle();
@@ -76,7 +81,9 @@ export function VehiclePickDialog({
 
   useOnValueChange(open, (isOpen) => {
     if (!isOpen) return;
-    setChoice(state.current?.vehicleId ?? state.suggestedId ?? NONE);
+    const usable = (id: string | null | undefined) =>
+      state.vehicles.some((v) => v.id === id && !v.broken) ? id : null;
+    setChoice(usable(state.current?.vehicleId) ?? usable(state.suggestedId) ?? NONE);
     setBlocked(null);
     setNote("");
   });
@@ -166,7 +173,7 @@ export function VehiclePickDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("vehicles.mine.question")}</DialogTitle>
+          <DialogTitle>{title ?? t("vehicles.mine.question")}</DialogTitle>
           <DialogDescription>
             {t("vehicles.mine.questionHint")}
           </DialogDescription>
@@ -230,6 +237,8 @@ export function VehiclePickDialog({
               note={t("vehicles.mine.noVehicleHint")}
             />
           </ul>
+
+          {notice ? <InfoCallout tone="warning">{notice}</InfoCallout> : null}
 
           {blockedHere ? (
             <InfoCallout tone="warning">

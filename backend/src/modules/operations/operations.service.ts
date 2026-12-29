@@ -71,6 +71,7 @@ import { User } from '../../entities/user.entity';
 import { Company } from '../../entities/company.entity';
 import { AttendanceRecord } from '../../entities/attendance-record.entity';
 import { VehicleAssignment } from '../../entities/vehicle-assignment.entity';
+import { blocksDriver, openFaults } from './vehicle-breakdown';
 import { OrderVisit } from '../../entities/order-visit.entity';
 import { OrderReturnRequest } from '../../entities/order-return-request.entity';
 import { DriverDutyDay } from '../../entities/driver-duty-day.entity';
@@ -674,12 +675,14 @@ export class OperationsService {
       deadlineAt: c.deadlineAt ? new Date(c.deadlineAt) : null,
       overdue: c.late,
       hasCoords: c.customerLat != null && c.customerLng != null,
+      upcoming: c.urgency === 'upcoming',
       arrived: arrivedKeys.has(`${c.id}:${c.phase}`),
     });
     // Ochiq to'xtashlar: rejada — jim, rejadan oshgan — signal.
     const pauses = await openPausesForCompany(this.orderRepo.manager, companyId, now);
     const returning = await returningTripsForCompany(this.orderRepo.manager, companyId, now);
-    const [returnRequests, returnedToday] = await Promise.all([
+    const [faults, returnRequests, returnedToday] = await Promise.all([
+      openFaults(this.orderRepo.manager, companyId),
       this.orderRepo.manager.find(OrderReturnRequest, {
         where: { companyId, resolvedAt: IsNull() },
         order: { createdAt: 'ASC' },
@@ -722,6 +725,7 @@ export class OperationsService {
         orders: [...d.pickup.orders, ...d.delivery.orders].map(toAttention),
       })),
       returnRequests,
+      faults,
     });
 
     // Bugungi reja: bajarilgani + hali qilinishi kerak bo'lgan (bugungi va
@@ -770,6 +774,8 @@ export class OperationsService {
         ...d,
         pause: pauses.get(d.workerId) ?? null,
         returning: returning.get(d.workerId) ?? null,
+        // Unga yangi ish berilmaydi (tavsiya va «kimga berish» ro'yxati).
+        broken: faults.some((f) => f.driverId === d.workerId && blocksDriver(f)),
       })),
       failedVisits: await this.withFailedVisitDrivers(companyId, failedVisits),
       unassigned: {

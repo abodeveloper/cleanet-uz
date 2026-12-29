@@ -34,7 +34,8 @@ export function orderPickOptions(state: Pick<MyVehicleState, 'vehicles' | 'sugge
     if (v.id === state.suggestedId) return 1;
     return { free: 2, foreign: 3, occupied: 4 }[kind as 'free' | 'foreign' | 'occupied'];
   };
-  return [...state.vehicles].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  // Buzilgani «Tuzaldi» deyilmaguncha olinmaydi — tanlovda chalg'itmasin.
+  return state.vehicles.filter((v) => !v.broken).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
 /** Ro'yxat qatoridagi holat jumlasi. */
@@ -65,6 +66,8 @@ export function pickBlockText(
   },
 ): string {
   switch (block) {
+    case 'broken':
+      return t('vehicles.handover.block.broken');
     case 'occupied':
       return t('vehicles.handover.block.occupied', { name: extra.holderName ?? '—' });
     case 'foreign':
@@ -83,7 +86,8 @@ export function pickBlockText(
 }
 
 /** Bu to'siqni so'rov bilan yechib bo'ladimi (`roadOrders` — yo'q: buyurtmani yakunlash kerak). */
-export const blockAllowsRequest = (block: VehiclePickBlock) => block !== 'roadOrders';
+export const blockAllowsRequest = (block: VehiclePickBlock) =>
+  block !== 'roadOrders' && block !== 'broken';
 
 export type ShiftTraceLine = { text: string; tone: 'muted' | 'warn' };
 

@@ -11,6 +11,7 @@ describe('muammo kimdan kimga chiqadi', () => {
     office: ['op1', 'op2', 'mgr'],
     owner: ['boss'],
     operators: ['op1', 'op2'],
+    vehicles: ['boss', 'garage'],
   };
   /** Operator yo'q, menejer yo'q: rahbar ofis o'rnida. */
   const small: LogisticsChain = {
@@ -18,11 +19,21 @@ describe('muammo kimdan kimga chiqadi', () => {
     office: ['boss'],
     owner: ['boss'],
     operators: ['op1', 'op2'],
+    vehicles: ['boss', 'garage'],
   };
   const path = (kind: LogisticsProblemKind, chain: LogisticsChain) =>
     escalationStages(kind, 'drv', chain).map(
       (s) => `${s.party}+${s.after}: ${s.recipients.join(',')}`,
     );
+
+  it('mashina buzildi: ofis kutmasdan biladi, 30 daqiqadan keyin rahbar', () => {
+    expect(path('vehicle_broken', big)).toEqual(['office+0: op1,op2,mgr', 'owner+30: boss']);
+    expect(path('vehicle_broken', small)).toEqual(['office+0: boss']);
+  });
+
+  it('xavfli mashina: ofis bosqichisiz, darrov javobgarga', () => {
+    expect(path('vehicle_unsafe', big)).toEqual(['owner+0: boss,garage']);
+  });
 
   it('katta korxona: haydovchi → 15 → ofis → 30 → rahbar', () => {
     expect(path('driver_overdue', big)).toEqual([
