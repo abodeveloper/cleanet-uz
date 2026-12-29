@@ -112,6 +112,10 @@ const SAMPLE: Record<string, string> = {
   // Haydovchi ehtiyoji (`logistics_driver_shortage`, `logistics_drivers_called`).
   stops: '18',
   missing: '2',
+  // Buzilgan mashina
+  cargo: '3',
+  ahead: '4',
+  brokenDriver: 'Bekzod Ergashev',
   onDuty: '1',
   // Mijoz boti: buyurtma so'rovi va past baho.
   services: 'Gilam, Parda',

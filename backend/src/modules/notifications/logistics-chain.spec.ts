@@ -15,6 +15,7 @@ describe('logisticsChain', () => {
         admins: () => Promise.resolve(['boss']),
         intakeReceivers: () =>
           Promise.resolve(['boss', ...(opts.intake ?? [])]),
+        vehicleManagers: () => Promise.resolve(['garage', 'boss']),
         companyPermissions: {
           rolesFor: () =>
             Promise.resolve([
@@ -35,6 +36,7 @@ describe('logisticsChain', () => {
       office: ['op', 'mgr'],
       owner: ['boss'],
       operators: ['op'],
+      vehicles: ['boss', 'garage'],
     });
   });
 
@@ -51,6 +53,7 @@ describe('logisticsChain', () => {
       office: ['boss'],
       owner: ['boss'],
       operators: [],
+      vehicles: ['boss', 'garage'],
     });
   });
 });
