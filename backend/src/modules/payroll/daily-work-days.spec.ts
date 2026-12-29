@@ -32,6 +32,8 @@ describe('payroll daily work days', () => {
   it('davomat kuni faqat QO‘SHADI va faqat korxona yoqqanda', () => {
     expect(service).toContain("(c.attendance_rules ->> 'paysWorkDay') = 'true'");
     expect(service).toContain('AND c.attendance_enabled');
+    // Kun — ish kuni: tungi smenaga yarim tundan keyin kelgan kechagi kunda.
+    expect(service).toMatch(/LEAST\(\s*a\.check_in_at,\s*\(\(a\.work_date \+ 1\)::timestamp AT TIME ZONE 'Asia\/Tashkent'\)/);
     // Rad etilgan va qaror kutayotgan belgilash pul bermaydi.
     expect(service).toContain("r.review_status IN ('none', 'approved')");
     expect(service).toContain('r.absence_kind IS NULL');

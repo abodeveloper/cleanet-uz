@@ -97,7 +97,7 @@ an action in the system gives no day (`attendancePaysOfficeFrom`, 2026-11-09). A
 - The removed restriction was worded «Kelgandan keyin N soniya ichida ketib bo'lmaydi» («cannot leave within N seconds of arriving»).
 - **Work past midnight belongs to the day it started** (2026-12-29, `isOpenCheckIn`, `arrivalWorkDate`). A day shift stays open at NIGHT only: until 06:00 and at least 4 hours before
   the next start (`LATE_NIGHT_END_MINUTE`, `NEXT_SHIFT_LEAD_MINUTES`; a 09:00 start — until 05:00). Before that a person leaving at 00:20 could not check out and the device wrote a new arrival.
-  Someone who left and returns the same night continues yesterday's day (a break). A plain "last 20 hours" window stays rejected (it read the next morning's arrival as a departure).
+  Someone who left and returns the same night, within 8 hours (`SAME_NIGHT_RETURN_MS`), continues yesterday's day (a break). A plain "last 20 hours" window stays rejected (it read the next morning's arrival as a departure).
 - **Night shift** (`isOvernight`, end ≤ start): an arrival after midnight goes to the shift that started yesterday (late from ITS start), «ketishi belgilanmagan» appears only after the shift can no longer be closed, and the
   «kelmadi» notice also runs after midnight (`scanBoard` looks at yesterday's board for shifts still going). System actions are assigned to a shift by `activityDayShift`. Pay counts the day by `work_date`, not by the clock of the arrival.
 - **Early leave is the SAME rule as lateness** (`earlyLeaveMinutesFor`): within the allowance (e.g. 10 minutes early) — not early; more — the full time left to the end of work is recorded. It must be SHOWN wherever it is

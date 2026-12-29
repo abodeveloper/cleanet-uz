@@ -965,6 +965,12 @@ export function isOpenCheckIn(
 }
 
 /**
+ * Ketganiga shundan ko'p bo'lsa — qaytish emas, yangi kun: 18:00 da ketib
+ * 04:30 da kelgan odam kechagi kunga 10 soatlik tanaffus bilan qo'shilardi.
+ */
+export const SAME_NIGHT_RETURN_MS = 8 * 60 * 60_000;
+
+/**
  * Hozirgi KELISH qaysi ish kuniga yoziladi. Odatda — bugun; kecha bo'ladi:
  * - tungi smenaga kechikib, yarim tundan keyin kelsa (22:00 dagi ishga 00:15
  *   da) — aks holda o'sha smena «kelmadi», keyingisi esa shu yozuvga qo'shilib
@@ -1000,6 +1006,7 @@ export function arrivalWorkDate(input: {
     return prev;
   }
   return yesterday?.checkOutAt &&
+    now.getTime() - yesterday.checkOutAt.getTime() <= SAME_NIGHT_RETURN_MS &&
     yesterday.reviewStatus !== 'rejected' &&
     isOpenCheckIn(yesterday, now)
     ? prev

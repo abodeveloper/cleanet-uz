@@ -87,6 +87,20 @@ async function worker(
   return ds.getRepository(User).findOneByOrFail({ id });
 }
 
+/** Jurnal qatori; buyurtmaning o'zi shart emas — bog'lanish tekshirilmaydi. */
+async function activity(user: User, createdAt: string) {
+  await ds.transaction(async (m) => {
+    await m.query(`SET LOCAL session_replication_role = replica`);
+    await m.query(
+      `INSERT INTO order_activity_logs
+         (company_id, order_id, performed_by_id, activity_type, created_at)
+       VALUES ($1, '00000000-0000-0000-0000-000000000001', $2, $3,
+               $4::timestamptz AT TIME ZONE current_setting('TimeZone'))`,
+      [companyId, user.id, OrderActivityType.ORDER_STATUS_CHANGED, createdAt],
+    );
+  });
+}
+
 async function mark(
   user: User,
   direction: 'in' | 'out',
@@ -339,16 +353,7 @@ describe('tungi smena (22:00–06:00)', () => {
 describe('oy bo‘yicha', () => {
   it('belgilamasdan ishlagan kun «kelmadi» emas — «Bugun» bilan bir xil', async () => {
     const u = await worker('Belgilamagan');
-    // Jurnal qatori uchun buyurtma shart emas — bog'lanish tekshirilmaydi.
-    await ds.query(`SET session_replication_role = replica`);
-    await insert('order_activity_logs', {
-      company_id: companyId,
-      order_id: '00000000-0000-0000-0000-000000000001',
-      activity_type: OrderActivityType.ORDER_STATUS_CHANGED,
-      performed_by_id: u.id,
-      created_at: new Date('2026-12-02T05:30:00Z'),
-    });
-    await ds.query(`SET session_replication_role = DEFAULT`);
+    await activity(u, '2026-12-02T05:30:00Z');
     at('2026-12-04', '08:00');
     const row = await month(u, '2026-12-01', '2026-12-03');
     expect(row.totals).toMatchObject({ absentDays: 2, unmarkedDays: 1 });
@@ -390,6 +395,14 @@ describe('oy bo‘yicha', () => {
     expect((await day(u, '2026-12-02')).state).toBe('none');
     expect((await day(u, '2026-12-03')).state).toBe('absent');
   });
+});
+
+it('tungi smenada 02:00 dagi amal o‘sha smenaniki', async () => {
+  const u = await worker('Tun', NIGHT);
+  await activity(u, '2026-12-02T21:00:00Z');
+  at('2026-12-04', '12:00');
+  const row = await month(u, '2026-12-02', '2026-12-03');
+  expect(row.days.map((d) => d.workedUnmarked)).toEqual([true, false]);
 });
 
 describe('sozlama o‘tgan kunlarni o‘zgartirmaydi', () => {
