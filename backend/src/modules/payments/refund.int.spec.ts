@@ -1,5 +1,5 @@
 import { join } from 'path';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { splitOrderPayments } from './split-order-payments';
@@ -440,5 +440,166 @@ describe('splitOrderPayments', () => {
   it('avans yo‘q — hech narsa o‘zgarmaydi', async () => {
     const r = await split([60_000, 90_000], [], 'child');
     expect(r.moved).toBe(0);
+  });
+});
+
+/**
+ * Ikki kassir bir vaqtda (2026-12-29). Birinchi tranzaksiya buyurtmani ushlab
+ * turadi, ikkinchi amal o'shani kutadi — navbati kelganda YANGI holatni
+ * ko'rishi shart, qulfdan oldin o'qilganini emas.
+ */
+describe('bir vaqtdagi pul amallari', () => {
+  /** `first` commit bo'lguncha `second` kutadi — ikkinchisi qulfda turganda. */
+  async function overlap(
+    orderId: string,
+    first: (m: EntityManager) => Promise<void>,
+    second: () => Promise<unknown>,
+  ) {
+    const runner = ds.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    let waiting: Promise<unknown>;
+    try {
+      await runner.query(
+        'SELECT 1 FROM orders WHERE id = $1 FOR NO KEY UPDATE',
+        [orderId],
+      );
+      waiting = second();
+      waiting.catch(() => undefined);
+      await untilBlocked(runner);
+      await first(runner.manager);
+      await runner.commitTransaction();
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
+    return waiting;
+  }
+
+  /**
+   * Ikkinchi ulanish chindan qulfda turganini Postgres'ning o'zidan so'raydi.
+   * So'rov ALOHIDA ulanishdan: `pg_stat_activity` tranzaksiya ichida birinchi
+   * o'qilgan holida qotadi va keyin paydo bo'lgan kutishni ko'rsatmaydi.
+   */
+  async function untilBlocked(runner: QueryRunner) {
+    const [me] = (await runner.query('SELECT pg_backend_pid() AS pid')) as {
+      pid: number;
+    }[];
+    for (let i = 0; i < 1000; i++) {
+      const [row] = (await ds.query(
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE $1::int = ANY(pg_blocking_pids(pid))`,
+        [me.pid],
+      )) as { n: number }[];
+      if (row.n > 0) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error('Ikkinchi amal qulfni kutmadi');
+  }
+
+  const cashOf = async (paymentIds: string[]) => {
+    const rows = (await ds.query(
+      `SELECT COALESCE(SUM(debit - credit), 0) AS s FROM ledger_entries
+        WHERE account = 'cash' AND ref_type = 'payment' AND ref_id = ANY($1)`,
+      [paymentIds],
+    )) as { s: string }[];
+    return Number(rows[0].s);
+  };
+
+  it('qabul qilinayotgan pul qaytarilsa kassada qolib ketmaydi', async () => {
+    const order = await makeOrder(300000, 300000);
+    const p = await makePayment(order, 300000, PaymentStatus.PENDING);
+    await overlap(
+      order.id,
+      async (m) => {
+        await m.update(
+          Payment,
+          { id: p.id },
+          {
+            status: PaymentStatus.COMPLETED,
+            confirmedAt: new Date(),
+            confirmedById: CASHIER_ID,
+          },
+        );
+        const done = await m.findOneByOrFail(Payment, { id: p.id });
+        await ledger.postSource(m, LedgerService.deriveFromPayment(done), {
+          createdById: CASHIER_ID,
+        });
+      },
+      () => service.refundPayment(p.id, { reason: 'Bekor' }, cashier),
+    );
+    const after = await ds.getRepository(Order).findOneByOrFail({ id: order.id });
+    expect(Number(after.paidAmount)).toBe(0);
+    expect(await cashOf([p.id])).toBe(0);
+  });
+
+  it('qaytarish paytida olingan boshqa to\'lov yo\'qolmaydi', async () => {
+    const order = await makeOrder(500000, 200000);
+    const p = await makePayment(order, 200000, PaymentStatus.COMPLETED);
+    await overlap(
+      order.id,
+      async (m) => {
+        await m.update(Order, { id: order.id }, { paidAmount: '300000.00' });
+      },
+      () => service.refundPayment(p.id, { reason: 'Bekor' }, cashier),
+    );
+    const after = await ds.getRepository(Order).findOneByOrFail({ id: order.id });
+    expect(Number(after.paidAmount)).toBe(100000);
+  });
+
+  it('ommaviy qabul kutish paytida o\'zgargan summani oladi', async () => {
+    const order = await makeOrder(300000, 300000);
+    const p = await makePayment(order, 300000, PaymentStatus.PENDING);
+    await ds.getRepository(Payment).update({ id: p.id }, { collectedById: CASHIER_ID });
+    await overlap(
+      order.id,
+      async (m) => {
+        await m.update(Payment, { id: p.id }, { amount: '100000.00' });
+        await m.update(Order, { id: order.id }, { paidAmount: '100000.00' });
+      },
+      () => service.confirmDriverHandover(CASHIER_ID, cashier),
+    );
+    expect(await cashOf([p.id])).toBe(100000);
+    const after = await ds.getRepository(Order).findOneByOrFail({ id: order.id });
+    expect(Number(after.paidAmount)).toBe(100000);
+  });
+
+  it('mijozning ikki buyurtmasi birga yopilsa qarz to\'liq', async () => {
+    const mijoz = await ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Ikki buyurtmali',
+        phoneNumber: '+998922222222',
+      }),
+    );
+    const orders: Order[] = [];
+    for (const total of [100000, 300000]) {
+      const o = await makeOrder(total, 0);
+      await ds.getRepository(Order).update(
+        { id: o.id },
+        { customerId: mijoz.id, status: OrderLifecycleStatus.OUT_FOR_DELIVERY },
+      );
+      orders.push(await ds.getRepository(Order).findOneByOrFail({ id: o.id }));
+    }
+    // Birinchi yopish commit bo'lmay turib ikkinchisi yig'indini hisoblaydi.
+    const runner = ds.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    let second: Promise<unknown>;
+    try {
+      await service.closeAndRecordDebt(runner.manager, orders[0], cashier);
+      second = ds.transaction((m) =>
+        service.closeAndRecordDebt(m, orders[1], cashier),
+      );
+      second.catch(() => undefined);
+      await untilBlocked(runner);
+      await runner.commitTransaction();
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
+    await second;
+    const after = await ds.getRepository(Customer).findOneByOrFail({ id: mijoz.id });
+    expect(Number(after.debtBalance)).toBe(400000);
   });
 });

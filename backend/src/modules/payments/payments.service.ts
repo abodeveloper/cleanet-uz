@@ -1876,22 +1876,24 @@ export class PaymentsService {
       let confirmed = 0;
       let total = 0;
 
-      for (const payment of pending) {
+      for (const listed of pending) {
         // Buyurtmani qulflaymiz — barcha oqimlar avval buyurtmani qulflaydi
         // (qulf tartibi bir xil). FOR NO KEY UPDATE — activity-log FK tekshiruvi
         // (FOR KEY SHARE) bilan ziddiyatlashmaydi, shuning uchun osilmaydi.
         await manager.findOne(Order, {
-          where: { id: payment.orderId, companyId },
+          where: { id: listed.orderId, companyId },
           lock: { mode: 'for_no_key_update' },
         });
 
         // Qulf olinmasidan oldin boshqa (yakka) tasdiqlash allaqachon bajargan
         // bo'lishi mumkin — holatni qaytadan tekshiramiz (ikki marta qo'llanmasin).
-        const fresh = await manager.findOne(Payment, {
-          where: { id: payment.id, companyId },
-          select: { id: true, status: true },
+        // To'lov va buyurtma BUTUNLAY qayta o'qiladi: ro'yxatdagi summa ham,
+        // `paidAmount` ham kutish davomida eskirgan bo'lishi mumkin.
+        const payment = await manager.findOne(Payment, {
+          where: { id: listed.id, companyId },
+          relations: ['order', 'order.customer', 'collectedBy'],
         });
-        if (!fresh || fresh.status !== PaymentStatus.PENDING) {
+        if (!payment || payment.status !== PaymentStatus.PENDING) {
           continue;
         }
 
@@ -2088,17 +2090,21 @@ export class PaymentsService {
     const companyId = this.tenantService.requireCompanyId();
 
     return this.dataSource.transaction(async (manager) => {
+      const ref = await manager.findOne(Payment, {
+        where: { id: paymentId, companyId },
+        select: { id: true, orderId: true },
+      });
+      if (!ref) throw new NotFoundException("To'lov topilmadi");
+      // Avval qulf, KEYIN o'qish: to'lov qulfdan oldin o'qilganda boshqa kassir
+      // shu payt qabul qilgan pul yoki qarz to'lovi eski qiymat bilan bosib
+      // yozilardi — pul kassada qolar, buyurtmada «0 to'langan» chiqardi.
+      await this.lockOrderRow(manager, ref.orderId, companyId);
       const payment = await manager.findOne(Payment, {
         where: { id: paymentId, companyId },
         relations: ['order'],
       });
       if (!payment) throw new NotFoundException("To'lov topilmadi");
       const order = payment.order;
-      // Buyurtma qatorini qulflab, paidAmount ustidagi poygani oldini olamiz.
-      await manager.findOne(Order, {
-        where: { id: order.id, companyId },
-        lock: { mode: 'for_no_key_update' },
-      });
 
       if (payment.status === PaymentStatus.REFUNDED) {
         throw new BadRequestException("Bu to'lov allaqachon qaytarilgan");
@@ -2238,7 +2244,20 @@ export class PaymentsService {
       });
       if (!customer) throw new NotFoundException('Mijoz topilmadi');
 
-      const debt = Number(customer.debtBalance);
+      // FIFO: eng eski to'lanmagan yopilgan buyurtmalar. Qatorlarni qulflaymiz —
+      // shu mijoz bo'yicha bir vaqtli qarz to'lovi/refund lost update bermaydi.
+      const orders = await manager.find(Order, {
+        where: {
+          customerId,
+          companyId,
+          status: OrderLifecycleStatus.COMPLETED,
+        },
+        order: { createdAt: 'ASC' },
+        lock: { mode: 'for_no_key_update' },
+      });
+      // Qarz qulfdan keyin qayta hisoblanadi: kutish davomida boshqa kassir
+      // olgan pul shu yerda ko'rinadi, aks holda ortiqcha pul yozuvsiz qolardi.
+      const debt = Number(await this.recomputeCustomerDebt(manager, customerId));
       if (debt <= 0) {
         throw new BadRequestException("Bu mijozda qarz yo'q");
       }
@@ -2307,18 +2326,6 @@ export class PaymentsService {
           waiveType,
         );
       }
-
-      // FIFO: eng eski to'lanmagan yopilgan buyurtmalar. Qatorlarni qulflaymiz —
-      // shu mijoz bo'yicha bir vaqtli qarz to'lovi/refund lost update bermaydi.
-      const orders = await manager.find(Order, {
-        where: {
-          customerId,
-          companyId,
-          status: OrderLifecycleStatus.COMPLETED,
-        },
-        order: { createdAt: 'ASC' },
-        lock: { mode: 'for_no_key_update' },
-      });
 
       const allocations: { orderId: string; amount: string }[] = [];
       let paidLeft = amount;
@@ -2742,6 +2749,13 @@ export class PaymentsService {
     manager: DataSource['manager'],
     customerId: string,
   ): Promise<string> {
+    // Mijoz qatori yig'indidan OLDIN qulflanadi: ikki buyurtmasi bir vaqtda
+    // yopilsa har biri ikkinchisini ko'rmay, qarzning bir qismini yo'qotardi.
+    await manager.findOne(Customer, {
+      where: { id: customerId },
+      select: { id: true },
+      lock: { mode: 'for_no_key_update' },
+    });
     const pendingSub = this.waiverRequests.recomputeCustomerDebtSql();
     const row = await manager
       .createQueryBuilder(Order, 'o')
@@ -2800,7 +2814,10 @@ export class PaymentsService {
 
   /** Tranzaksiyadan tashqari chaqirish uchun (masalan yetkazish yakunlangach). */
   async syncCustomerDebt(customerId: string): Promise<string> {
-    return this.recomputeCustomerDebt(this.dataSource.manager, customerId);
+    // Tranzaksiya shart: mijoz qulfi yig'indi yozilguncha turishi kerak.
+    return this.dataSource.transaction((manager) =>
+      this.recomputeCustomerDebt(manager, customerId),
+    );
   }
 
   // --- Onlayn Click (korxona merchant) ------------------------------------
@@ -3202,6 +3219,14 @@ export class PaymentsService {
       throw new NotFoundException('To‘lov topilmadi');
     }
     await this.withPaymentTenant(companyId, () => this.dataSource.transaction(async (manager) => {
+      // Avval buyurtma, keyin to'lov — hamma pul yo'lida qulf tartibi bir xil,
+      // aks holda qaytarish bilan bir vaqtda ikkalasi bir-birini kutib qolardi.
+      const ref = await manager.findOne(Payment, {
+        where: { id: paymentId },
+        select: { id: true, orderId: true },
+      });
+      if (!ref) throw new NotFoundException('To‘lov topilmadi');
+      await this.lockOrderRow(manager, ref.orderId, companyId);
       // RELATSIYASIZ: `relations: ['order']` LEFT JOIN qo'shadi, Postgres esa
       // outer join ustida `FOR UPDATE` ni rad etadi («cannot be applied to
       // the nullable side of an outer join»). Shu sababdan Complete har doim
@@ -3225,7 +3250,6 @@ export class PaymentsService {
       payment.confirmedAt = new Date();
       await manager.save(payment);
 
-      await this.lockOrderRow(manager, payment.orderId, companyId);
       const fresh = await manager.findOne(Order, {
         where: { id: payment.orderId, companyId },
         relations: ['customer'],

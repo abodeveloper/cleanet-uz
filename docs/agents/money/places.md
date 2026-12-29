@@ -113,6 +113,19 @@ Why: [ADR](../../decisions/0009-money-attendance.md#rebuild-does-not-move-the-ca
   is never the default). In an expense edit the source is sent only when chosen ON PURPOSE — otherwise an old
   expense would move to the editor's drawer. Bank and cards do not check free money: money on a card is not yet recorded.
 
+## Staff pay: whose cash (2026-12-29)
+- A bonus given in cash leaves the GIVER's own place (`actorCashPlace`), like any staff payment. It was written without
+  a place, so the owner's bonus left the cashier's drawer and showed up there as a shortage.
+- The money side of a staff payment (sum, date, type, place) is edited only by whoever manages the place it came from
+  (`assertManagesPlace`): a cashier could raise a sum the owner had paid from owner cash. The note stays editable.
+
+## Two people at once (2026-12-29)
+- Every path that changes `paid_amount` locks the order row FIRST and reads the payment and the order AFTER the lock.
+  A read before the lock overwrote what another cashier had just written. Lock order everywhere: order → payment → customer.
+- `recomputeCustomerDebt` locks the customer row before summing: two orders closed together each missed the other.
+- `SerialWritesInterceptor` is not enough: it queues by order OR by customer OR by person, so different keys still overlap.
+  Rejected: one queue per company, because every payment would wait for every other.
+
 ## Card transfer = manual Click + card (`payments.place_id`)
 
 On a payment line (`TenderLineDto.placeId`) the cashier picks WHICH card the customer paid to; money lands on that card in the ledger

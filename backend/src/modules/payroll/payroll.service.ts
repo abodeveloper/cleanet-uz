@@ -194,7 +194,7 @@ import { User } from '../../entities/user.entity';
 import { Expense } from '../../entities/expense.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
 import { MoneyPlace } from '../../entities/money-place.entity';
-import { isCashierHeld } from '../ledger/money-place-rules';
+import { canManagePlace, isCashierHeld } from '../ledger/money-place-rules';
 import {
   PayrollAdjustment,
   PayrollAdjustmentType,
@@ -845,6 +845,15 @@ export class PayrollService {
         expenseId = expense.id;
       }
 
+      // Pul bergan odamning O'Z joyidan: manba yozilmasa rahbar bergan bonus
+      // kassirning kassasidan yechilib, kassirda kamomad chiqardi (0-qoida).
+      const sourcePlaceId = paidInCash
+        ? await this.ledgerService.actorCashPlace(
+            manager,
+            companyId,
+            user.userId,
+          )
+        : null;
       if (paidInCash) {
         const payment = await manager.save(
           manager.create(EmployeePayment, {
@@ -855,6 +864,7 @@ export class PayrollService {
             paidAt: now,
             note: `Bonus to'lovi: ${note}`,
             recordedById: user.userId,
+            sourcePlaceId,
           }),
         );
         employeePaymentId = payment.id;
@@ -899,7 +909,10 @@ export class PayrollService {
         });
         await this.ledgerService.postSource(
           manager,
-          LedgerService.deriveFromEmployeePayment(payment),
+          LedgerService.deriveFromEmployeePayment(
+            payment,
+            await this.ledgerService.placeKind(manager, sourcePlaceId),
+          ),
           { createdById: user.userId },
         );
         // Cho'ntak chiqimlari taqsimoti XODIMGA berilgan HAR QANDAY pulni
@@ -1311,6 +1324,29 @@ export class PayrollService {
     }
   }
 
+  /**
+   * To'lovning pul tomonini faqat o'sha pul chiqqan joyni boshqaradigan odam
+   * o'zgartiradi: kassir rahbar kassasidan berilgan 1 mln ni 5 mln qila olardi.
+   * Arxivdagi joy ham o'tadi — eski yozuvdagi xatoni egasi tuzata olsin.
+   */
+  private async assertManagesPlace(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string | null,
+    user: AuthUser,
+  ) {
+    if (!placeId) return;
+    const place = await manager.findOne(MoneyPlace, {
+      where: { id: placeId, companyId },
+      select: { id: true, kind: true, userId: true },
+    });
+    if (place && !canManagePlace(place, user)) {
+      throw new ForbiddenException(
+        'Bu pul sizning kassangizdan berilmagan — to‘lovni pulni bergan odam tuzatadi',
+      );
+    }
+  }
+
   async recordPayment(dto: RecordEmployeePaymentDto, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const worker = await this.userRepo.findOne({
@@ -1559,6 +1595,7 @@ export class PayrollService {
       const moneyKey = (p: EmployeePayment) =>
         `${Number(p.amount).toFixed(2)}|${p.type}|${new Date(p.paidAt).toISOString()}|${p.sourcePlaceId ?? ''}`;
       const moneyBefore = moneyKey(payment);
+      const previousPlaceId = payment.sourcePlaceId;
 
       if (dto.amount !== undefined) payment.amount = dto.amount.toFixed(2);
       if (dto.type !== undefined) payment.type = dto.type;
@@ -1568,6 +1605,10 @@ export class PayrollService {
         await this.ledgerService.assertUsableSource(manager, companyId, dto.sourcePlaceId, user);
         if (dto.sourcePlaceId) await this.assertNotCashierHeld(dto.sourcePlaceId, user, companyId);
         payment.sourcePlaceId = dto.sourcePlaceId;
+      }
+
+      if (moneyKey(payment) !== moneyBefore) {
+        await this.assertManagesPlace(manager, companyId, previousPlaceId, user);
       }
 
       const saved = await manager.save(payment);
@@ -1584,7 +1625,11 @@ export class PayrollService {
           saved.id,
           // O'sha kunga: yopilgan bo'lsa daftar rad etadi, ochiq bo'lsa
           // bugungi kassa hisobiga soxta kirim tushmaydi.
-          { note: "To'lov yangilandi (teskari)", occurredAt: previousPaidAt },
+          {
+            note: "To'lov yangilandi (teskari)",
+            occurredAt: previousPaidAt,
+            createdById: user.userId,
+          },
         );
         await this.ledgerService.postSource(
           manager,
@@ -1592,6 +1637,7 @@ export class PayrollService {
             saved,
             await this.ledgerService.placeKind(manager, saved.sourcePlaceId),
           ),
+          { createdById: user.userId },
         );
       }
 
@@ -1635,7 +1681,11 @@ export class PayrollService {
         manager,
         LedgerRefType.EMPLOYEE_PAYMENT,
         payment.id,
-        { note: "To'lov o'chirildi (teskari)", occurredAt: payment.paidAt },
+        {
+          note: "To'lov o'chirildi (teskari)",
+          occurredAt: payment.paidAt,
+          createdById: user.userId,
+        },
       );
       await this.audit.record(
         {
