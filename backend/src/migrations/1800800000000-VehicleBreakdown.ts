@@ -4,8 +4,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * «Mashina buzildi»: nosozlik yozuvi, mashinadagi gilamni boshqa haydovchiga
  * o'tkazish va olib kelish haqi kimga tegishliligi (`pickup_collector_id`).
  */
-export class VehicleBreakdown1800700000000 implements MigrationInterface {
-  name = 'VehicleBreakdown1800700000000';
+export class VehicleBreakdown1800800000000 implements MigrationInterface {
+  name = 'VehicleBreakdown1800800000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
