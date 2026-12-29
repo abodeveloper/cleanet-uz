@@ -24,6 +24,7 @@ import {
   isLocationBound,
   sanitizeUserSchedule,
   isOpenCheckIn,
+  arrivalWorkDate,
   kioskStep,
   kioskConfirmDirection,
   trackingStartDate,
@@ -193,6 +194,42 @@ describe('davomat qoidalari', () => {
       const night = rec('2026-10-11', 1200, 360); // 20:00–06:00
       expect(isOpenCheckIn(night, at(MONDAY, 6, 30))).toBe(true);
       expect(isOpenCheckIn(night, at(MONDAY, 13))).toBe(false);
+    });
+  });
+
+  describe('yarim tundan keyin kelish qaysi kunga (arrivalWorkDate)', () => {
+    const SUNDAY = '2026-10-11';
+    const DAY = { workStart: 540, workEnd: 1080 };
+    const left = (checkOutAt: Date) => ({
+      workDate: SUNDAY,
+      checkOutAt,
+      scheduledStart: 540,
+      scheduledEnd: 1080,
+      reviewStatus: 'none' as const,
+    });
+    const of = (now: Date, checkOutAt: Date) =>
+      arrivalWorkDate({ schedule: DAY, now, yesterday: left(checkOutAt) });
+
+    it('o‘sha tunda qaytgan — kechagi kun davom etadi', () => {
+      expect(of(at(MONDAY, 0, 30), at(SUNDAY, 18))).toBe(SUNDAY);
+    });
+    it('18:00 da ketib 04:30 da kelgan — yangi kun', () => {
+      expect(of(at(MONDAY, 4, 30), at(SUNDAY, 18))).toBe(MONDAY);
+    });
+    it('tungi smenaga kechikkan — o‘sha smena; keyingisi — bugun', () => {
+      const night = { workStart: 1320, workEnd: 360 };
+      const arrive = (now: Date) =>
+        arrivalWorkDate({ schedule: night, now, yesterday: null });
+      expect(arrive(at(MONDAY, 0, 15))).toBe(SUNDAY);
+      expect(arrive(at(MONDAY, 21, 55))).toBe(MONDAY);
+      // Sutkalik navbat (09:00–09:00): 08:50 — yangi navbat.
+      expect(
+        arrivalWorkDate({
+          schedule: { workStart: 540, workEnd: 540 },
+          now: at(MONDAY, 8, 50),
+          yesterday: null,
+        }),
+      ).toBe(MONDAY);
     });
   });
 

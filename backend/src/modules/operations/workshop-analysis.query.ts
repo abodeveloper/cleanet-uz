@@ -1,3 +1,8 @@
+import {
+  attendanceOn,
+  rulesOn,
+  userScheduleOn,
+} from '../../common/settings/attendance-history';
 import { Between, In, type EntityManager } from 'typeorm';
 import {
   addDays,
@@ -60,6 +65,7 @@ export async function loadWorkshopAnalysis(
         'attendanceEnabled',
         'attendanceEnabledAt',
         'attendanceRules',
+        'attendanceHistory',
       ],
     }),
     loadWorkshopStaff(manager, companyId),
@@ -192,7 +198,13 @@ async function loadAwayDays(
   const [users, records] = await Promise.all([
     manager.find(User, {
       where: { companyId: company.id, id: In(ids) },
-      select: ['id', 'role', 'attendanceSchedule', 'createdAt'],
+      select: [
+        'id',
+        'role',
+        'attendanceSchedule',
+        'attendanceScheduleHistory',
+        'createdAt',
+      ],
     }),
     manager.find(AttendanceRecord, {
       where: {
@@ -227,8 +239,17 @@ async function loadAwayDays(
     const { state } = resolveDayState({
       workDate: date,
       now,
-      schedule: resolveSchedule(rules, user.attendanceSchedule),
-      trackedFrom: enabledFrom && enabledFrom > hired ? enabledFrom : hired,
+      // O'sha kunning jadvali — «Davomat» sahifasi bilan bir xil javob.
+      schedule: resolveSchedule(
+        rulesOn(company.attendanceHistory, rules, date),
+        userScheduleOn(
+          user.attendanceScheduleHistory,
+          user.attendanceSchedule,
+          date,
+        ),
+      ),
+      trackedFrom: hired,
+      off: !attendanceOn(company.attendanceHistory, enabledFrom, date),
       record: recordOf.get(key) ?? null,
     });
     if (state === 'none' || state === 'not_yet') return null;

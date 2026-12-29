@@ -68,7 +68,6 @@ export class InsightsAreasService {
   private async staff(companyId: string, range: DateRange) {
     const [facts, [row]] = await Promise.all([
       attendanceFacts(
-        this.db,
         this.attendance,
         companyId,
         businessDateKey(range.from),

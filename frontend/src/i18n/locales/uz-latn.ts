@@ -20334,6 +20334,7 @@ export const uzLatn = {
       hoursMinutes: '{{h}} soat {{m}} daqiqa',
     },
     state: {
+      unmarked: 'Belgilamasdan ishlagan',
       earlyLeave: 'Erta ketdi',
       present: 'Ishda',
       left: 'Ketgan',
@@ -20468,6 +20469,7 @@ export const uzLatn = {
       editDay: 'Tuzatish',
       openDetail: 'Kunlarini ko‘rish',
       metric: {
+        unmarked: 'Belgilamasdan ishlagan',
         absent: 'Kelmagan kunlar',
         late: 'Kechikishlar',
         earlyLeave: 'Erta ketishlar',
@@ -20479,6 +20481,7 @@ export const uzLatn = {
       verdictProblems: '{{total}} kishidan {{people}} tasida kamchilik bor',
       days: 'kun keldi',
       note: {
+        unmarked: '{{count}} kun belgilamasdan ishlagan',
         earlyLeave: '{{count}} marta erta ketdi',
         absent: '{{count}} kun kelmadi',
         late: '{{count}} marta kechikdi',

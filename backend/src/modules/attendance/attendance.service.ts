@@ -1,4 +1,13 @@
 import { CompanyFeaturesService } from '../../common/services/company-features.service';
+import {
+  attendanceOn,
+  rulesOn,
+  trackingFromFor,
+  userScheduleOn,
+  withEnabledChange,
+  withHoursChange,
+  withUserScheduleChange,
+} from '../../common/settings/attendance-history';
 import type { AttendanceBreak } from '../../common/settings/attendance-rules';
 import {
   BadRequestException,
@@ -26,10 +35,16 @@ import {
   UserRole,
 } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { BUSINESS_UTC_OFFSET_MINUTES } from '../../common/utils/date-range.util';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import {
   photoRetentionDays,
+  activityDayShift,
   addDays,
+  arrivalWorkDate,
+  isOvernight,
+  NEXT_SHIFT_LEAD_MINUTES,
+  scheduledEndAt,
   clockOf,
   minuteOfDayOf,
   atMinuteOf,
@@ -76,8 +91,14 @@ import {
   type AttendanceMarkMeta,
 } from '../../entities/attendance-record.entity';
 import { Company } from '../../entities/company.entity';
+import { EmploymentPeriod } from '../../entities/employment-period.entity';
 import { User } from '../../entities/user.entity';
 import { FaceAuthService } from '../face-auth/face-auth.service';
+import {
+  isEmployedOn,
+  openSpan,
+  type EmploymentSpan,
+} from '../payroll/employment';
 import { closeOpenVehicleShift } from '../driver-tracking/vehicle-shift';
 import { endDriverDuty, startDriverDuty } from '../driver-tracking/driver-duty';
 import { AttendanceNotifier } from './attendance-notifier.service';
@@ -167,7 +188,25 @@ export interface AttendanceDayView extends AttendanceDayVerdict {
    * tuzatish oynasi unda «kelmadi» tanlovini bermaydi.
    */
   workDay: boolean;
+  /**
+   * Belgilamasdan ishlagan: kelgani yozilmagan, lekin tizimda amali bor.
+   * «Bugun» ham, oy ham SHUNDAN o'qiydi — bir kun ikki xil sanalmasin.
+   */
+  workedUnmarked: boolean;
+  /** Tizimdagi birinchi amal — rahbar kelgan vaqtini shundan taxmin qiladi. */
+  firstActivityAt: string | null;
   record: AttendanceRecordView | null;
+}
+
+/** Davrdagi xodim va uning ishlagan davrlari. */
+interface StaffMember {
+  user: User;
+  spans: EmploymentSpan[];
+  /**
+   * Bloklangan, lekin ishdan bo'shatilmagan: qachon bloklangani yozilmaydi,
+   * shuning uchun oxirgi yozuvidan keyingi kunlar sanalmaydi.
+   */
+  countedUntil: string | null;
 }
 
 interface CompanyAttendance {
@@ -211,6 +250,8 @@ export class AttendanceService {
     private readonly userRepo: Repository<User>,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
+    @InjectRepository(EmploymentPeriod)
+    private readonly periodRepo: Repository<EmploymentPeriod>,
     private readonly faceAuth: FaceAuthService,
     private readonly domainAudit: DomainAuditService,
     private readonly notifier: AttendanceNotifier,
@@ -232,8 +273,14 @@ export class AttendanceService {
       enabledFrom: company.attendanceEnabledAt
         ? trackingStartDate(company.attendanceEnabledAt, rules)
         : null,
+      // Qayta yoqilgan bo'lsa ham eng birinchi davrgacha varaqlansin.
       enabledDate: company.attendanceEnabledAt
-        ? workDateOf(company.attendanceEnabledAt)
+        ? [
+            workDateOf(company.attendanceEnabledAt),
+            ...(company.attendanceHistory?.enabled ?? [])
+              .map((e) => e.from)
+              .filter((from) => from > '1970-01-01'),
+          ].sort()[0]
         : null,
     };
   }
@@ -570,18 +617,91 @@ export class AttendanceService {
     return candidates.find((r) => isOpenCheckIn(r, now)) ?? null;
   }
 
-  private trackedFrom(user: User, enabledFrom: string | null): string | null {
-    const hired = workDateOf(user.createdAt);
-    return enabledFrom && enabledFrom > hired ? enabledFrom : hired;
+  /**
+   * Shu kuni xodim sanaladimi: davomat yoqilgan va u tizimda bor edi. Ish
+   * boshlangach qo'shilgan xodimning birinchi kuni sanalmaydi — yoqilgan
+   * kundagi qoida bilan bir xil (`trackingStartDate`): ertalab u hali
+   * tizimda yo'q edi, «kelmadi» deyish yolg'on.
+   */
+  private isCounted(ctx: CompanyAttendance, user: User, date: string): boolean {
+    const hired = trackingStartDate(
+      user.createdAt,
+      this.scheduleOn(ctx, user, workDateOf(user.createdAt)),
+    );
+    return (
+      date >= hired &&
+      attendanceOn(ctx.company.attendanceHistory, ctx.enabledFrom, date)
+    );
   }
 
-  private dayView(
-    workDate: string,
-    now: Date,
+  /** O'SHA KUNDA amal qilgan jadval (`attendance-history.ts`). */
+  private scheduleOn(
+    ctx: CompanyAttendance,
+    user: User,
+    date: string,
+  ): ResolvedSchedule {
+    return resolveSchedule(
+      rulesOn(ctx.company.attendanceHistory, ctx.rules, date),
+      userScheduleOn(
+        user.attendanceScheduleHistory,
+        user.attendanceSchedule,
+        date,
+      ),
+    );
+  }
+
+  /** Kelish qaysi ish kuniga yoziladi va o'sha kunning yozuvi. */
+  private async arrivalDay(
+    userId: string,
     schedule: ResolvedSchedule,
-    trackedFrom: string | null,
-    record: AttendanceRecord | null,
-  ): AttendanceDayView {
+    now: Date,
+  ): Promise<{ workDate: string; record: AttendanceRecord | null }> {
+    const today = workDateOf(now);
+    const yesterday = addDays(today, -1);
+    const records = await this.recordRepo.find({
+      where: { userId, workDate: In([yesterday, today]) },
+    });
+    const of = (d: string) => records.find((r) => r.workDate === d) ?? null;
+    const workDate = arrivalWorkDate({
+      schedule,
+      now,
+      yesterday: of(yesterday),
+    });
+    return { workDate, record: of(workDate) };
+  }
+
+  private dayView(input: {
+    ctx: CompanyAttendance;
+    member: StaffMember;
+    workDate: string;
+    now: Date;
+    record: AttendanceRecord | null;
+    firstActivityAt?: Date | null;
+  }): AttendanceDayView {
+    const { ctx, member, workDate, now, record } = input;
+    const { user } = member;
+    const schedule = this.scheduleOn(ctx, user, workDate);
+    const off =
+      !this.isCounted(ctx, user, workDate) ||
+      !isAttendanceTracked(
+        user.role,
+        userScheduleOn(
+          user.attendanceScheduleHistory,
+          user.attendanceSchedule,
+          workDate,
+        ),
+      ) ||
+      !isEmployedOn(member.spans, workDate) ||
+      (member.countedUntil !== null && workDate > member.countedUntil);
+    const verdict = resolveDayState({
+      workDate,
+      now,
+      schedule,
+      trackedFrom: null,
+      off,
+      record,
+    });
+    const firstAt = input.firstActivityAt ?? null;
     const holiday = schedule.holidays?.includes(workDate)
       ? (schedule.holidayNames?.[workDate] ?? '')
       : null;
@@ -589,7 +709,9 @@ export class AttendanceService {
       workDate,
       holiday,
       workDay: isWorkDay(schedule, workDate),
-      ...resolveDayState({ workDate, now, schedule, trackedFrom, record }),
+      ...verdict,
+      workedUnmarked: isWorkedUnmarked(verdict.state, firstAt !== null),
+      firstActivityAt: firstAt?.toISOString() ?? null,
       record: record ? this.toView(record) : null,
     };
   }
@@ -616,14 +738,10 @@ export class AttendanceService {
 
     const now = new Date();
     const open = await this.openRecord(user.id, now);
-    const today = workDateOf(now);
-    const record =
-      open ??
-      (await this.recordRepo.findOne({
-        where: { userId: user.id, workDate: today },
-      }));
     const schedule = resolveSchedule(ctx.rules, user.attendanceSchedule);
-    const workDate = open?.workDate ?? today;
+    const { workDate, record } = open
+      ? { workDate: open.workDate, record: open }
+      : await this.arrivalDay(user.id, schedule, now);
 
     return {
       enabled: true,
@@ -658,13 +776,18 @@ export class AttendanceService {
         // Eslatma kartasi qachondan chiqadi — korxona sozlamasi.
         reminderLeadMinutes: ctx.rules.reminderLeadMinutes,
       },
-      day: this.dayView(
+      day: this.dayView({
+        ctx,
+        member: {
+          user,
+          // O'zi kirib turgan xodim — hozir ishlayapti.
+          spans: [{ startedOn: '0001-01-01', endedOn: null }],
+          countedUntil: null,
+        },
         workDate,
         now,
-        schedule,
-        this.trackedFrom(user, ctx.enabledFrom),
         record,
-      ),
+      }),
     };
   }
 
@@ -682,20 +805,20 @@ export class AttendanceService {
     if (!user || !ctx.rules.checkInRoles.includes(user.role)) return;
 
     const now = new Date();
-    const today = workDateOf(now);
     const schedule = resolveSchedule(ctx.rules, user.attendanceSchedule);
-    const trackedFrom = this.trackedFrom(user, ctx.enabledFrom);
     const open = await this.openRecord(user.id, now);
-    const todayRecord = open
-      ? null
-      : await this.recordRepo.findOne({ where: { userId: user.id, workDate: today } });
+    const { workDate, record: todayRecord } = await this.arrivalDay(
+      user.id,
+      schedule,
+      now,
+    );
     const block = checkInGate({
       enabled: true,
       rules: ctx.rules,
       role: user.role,
       schedule: user.attendanceSchedule,
       countedWorkDay:
-        isWorkDay(schedule, today) && (!trackedFrom || today >= trackedFrom),
+        isWorkDay(schedule, workDate) && this.isCounted(ctx, user, workDate),
       canCheckIn:
         this.faceAuth.engineReady() && (await this.faceAuth.hasProfile(user.id)),
       open: Boolean(open),
@@ -911,25 +1034,23 @@ export class AttendanceService {
    * belgilangan — hech narsa yozilmaydi».
    */
   async kioskStepFor(
-    userId: string,
-    repeatMinutes: number,
+    user: User,
+    rules: AttendanceRules,
     now = new Date(),
   ): Promise<KioskStep> {
-    const open = await this.openRecord(userId, now);
-    const today = open
+    const open = await this.openRecord(user.id, now);
+    const day = open
       ? null
-      : await this.recordRepo.findOne({
-          where: {
-            userId,
-            workDate: workDateOf(now),
-            checkOutAt: Not(IsNull()),
-          },
-        });
+      : await this.arrivalDay(
+          user.id,
+          resolveSchedule(rules, user.attendanceSchedule),
+          now,
+        );
     return kioskStep({
       open,
-      lastCheckOutAt: today?.checkOutAt ?? null,
+      lastCheckOutAt: day?.record?.checkOutAt ?? null,
       now,
-      repeatMinutes,
+      repeatMinutes: rules.repeatMinutes,
     });
   }
 
@@ -978,10 +1099,11 @@ export class AttendanceService {
     let before: AttendanceEventState = this.stateOf(null);
 
     if (direction === 'in') {
-      const workDate = workDateOf(now);
-      const existing = await this.recordRepo.findOne({
-        where: { userId: user.id, workDate },
-      });
+      const { workDate, record: existing } = await this.arrivalDay(
+        user.id,
+        schedule,
+        now,
+      );
       before = this.stateOf(existing);
       if (
         existing?.checkInAt &&
@@ -1013,9 +1135,27 @@ export class AttendanceService {
         existing.checkOutSource = null;
         existing.checkOutMeta = null;
         existing.earlyLeaveMinutes = 0;
-        existing.reviewReasons = (existing.reviewReasons ?? []).filter(
-          (r) => !r.startsWith('out:'),
-        );
+        // Bekor bo'lgan ketishning shubhasi ham ketadi; qaytish joyi esa
+        // o'zi hukm qilinadi. Ilgari uzoqdan «qaytdim» degan odamga «rahbar
+        // ko'rib chiqadi» deyilar, rahbarga esa hech narsa bormasdi.
+        existing.reviewReasons = [
+          ...new Set([
+            ...(existing.reviewReasons ?? []).filter(
+              (r) => !r.startsWith('out:'),
+            ),
+            ...flags,
+          ]),
+        ];
+        if (flags.length > 0) {
+          existing.reviewStatus = 'pending';
+          existing.reviewedById = null;
+          existing.reviewedAt = null;
+        } else if (
+          existing.reviewStatus === 'pending' &&
+          existing.reviewReasons.length === 0
+        ) {
+          existing.reviewStatus = 'none';
+        }
         record = existing;
         resumed = true;
       } else {
@@ -1032,16 +1172,14 @@ export class AttendanceService {
         record.checkOutAt = null;
         record.checkOutSource = null;
         record.checkOutMeta = null;
+        record.breaks = [];
         record.absenceKind = null;
         record.scheduledStart = schedule.workStart;
         record.scheduledEnd = schedule.workEnd;
         record.graceMinutes = schedule.graceMinutes;
         // Sanoq boshlanmagan kunda (davomat ish boshlangach yoqilgan)
         // «kechikdi» degan hukm yo'q — belgilash imkoni endi paydo bo'ldi.
-        const counted =
-          !ctx.enabledFrom ||
-          workDate >= this.trackedFrom(user, ctx.enabledFrom)!;
-        record.lateMinutes = counted
+        record.lateMinutes = this.isCounted(ctx, user, workDate)
           ? lateMinutesFor(schedule, workDate, now)
           : 0;
         record.earlyLeaveMinutes = 0;
@@ -1066,11 +1204,9 @@ export class AttendanceService {
       open.checkOutMeta = meta;
       // Dam olish kunida ishlagan odam «erta ketdi» bo'lmaydi.
       // Sanoq boshlanmagan kunda «erta ketdi» hukmi ham yo'q.
-      const outCounted =
-        !ctx.enabledFrom ||
-        open.workDate >= this.trackedFrom(user, ctx.enabledFrom)!;
       open.earlyLeaveMinutes =
-        outCounted && isWorkDay(schedule, open.workDate)
+        this.isCounted(ctx, user, open.workDate) &&
+        isWorkDay(schedule, open.workDate)
           ? earlyLeaveMinutesFor(
               open.workDate,
               open.scheduledStart ?? schedule.workStart,
@@ -1101,9 +1237,10 @@ export class AttendanceService {
     // Surat HODISAGA bog'lanadi; yozuvda faqat joriy vaqtning surati
     // ko'rsatiladi (`photoId`). Eski suratlar o'chirilmaydi — ular tarixda.
     let photoId: string | null = null;
-    if (!resumed && input.photo) {
+    if (input.photo && (!resumed || returned)) {
       photoId = await this.savePhoto(record, direction, input.photo);
-      if (photoId) {
+      // Qaytish surati faqat tarixda: yozuvdagi kelish — birinchisi.
+      if (photoId && !resumed) {
         if (direction === 'in')
           record.checkInMeta = { ...record.checkInMeta, photoId };
         else record.checkOutMeta = { ...record.checkOutMeta, photoId };
@@ -1129,9 +1266,9 @@ export class AttendanceService {
           record.scheduledEnd,
         );
       }
-      if (flags.length > 0)
-        await this.notifier.reviewPending(ctx.company.id, user);
     }
+    if (flags.length > 0)
+      await this.notifier.reviewPending(ctx.company.id, user);
     await this.logEvent({
       record,
       type: resumed && !returned
@@ -1214,9 +1351,26 @@ export class AttendanceService {
 
   private async scanCompany(companyId: string): Promise<void> {
     const board = await this.today(companyId);
+    await this.scanBoard(companyId, board, board.rows);
+    // Tungi smena yarim tundan keyin ham davom etadi va u KECHAGI kunniki.
     const now = minuteOfDayOf(new Date());
+    const nightOn = (r: (typeof board.rows)[number]) =>
+      isOvernight(r.schedule) && now < r.schedule.workEnd;
+    if (!board.rows.some(nightOn)) return;
+    const night = await this.today(companyId, addDays(board.workDate, -1));
+    await this.scanBoard(companyId, night, night.rows.filter(nightOn));
+  }
+
+  private async scanBoard(
+    companyId: string,
+    board: Awaited<ReturnType<AttendanceService['today']>>,
+    rows: Awaited<ReturnType<AttendanceService['today']>>['rows'],
+  ): Promise<void> {
+    const nowMs = Date.now();
+    const now = minuteOfDayOf(new Date(nowMs));
     const absent: { id: string; fullName: string; role: string }[] = [];
-    for (const row of board.rows) {
+    for (const row of rows) {
+      if (!row.active) continue;
       // Kelgan, lekin ish tugaganiga yarim soat bo'lsa ham ketishini
       // belgilamagan — o'ziga BIR marta eslatma.
       const rec = row.record;
@@ -1242,9 +1396,11 @@ export class AttendanceService {
       if (row.record?.checkInAt || row.record?.absenceKind) continue;
       if (row.state !== 'not_yet' && row.state !== 'absent') continue;
       const start = row.schedule.workStart;
+      const sinceStart =
+        (nowMs - atMinuteOf(board.workDate, start).getTime()) / 60_000;
       if (
-        now >= start &&
-        now < start + AttendanceService.REMINDER_WINDOW_MINUTES
+        sinceStart >= 0 &&
+        sinceStart < AttendanceService.REMINDER_WINDOW_MINUTES
       ) {
         await this.notifier.reminder(
           companyId,
@@ -1258,11 +1414,14 @@ export class AttendanceService {
       if (
         row.state === 'absent' &&
         !row.workedUnmarked &&
-        now >=
-          start +
-            row.graceMinutes +
-            AttendanceService.ABSENT_NOTICE_DELAY_MINUTES &&
-        now < row.schedule.workEnd
+        sinceStart >=
+          row.graceMinutes + AttendanceService.ABSENT_NOTICE_DELAY_MINUTES &&
+        nowMs <
+          scheduledEndAt(
+            board.workDate,
+            start,
+            row.schedule.workEnd,
+          ).getTime()
       ) {
         absent.push({ id: row.userId, fullName: row.fullName, role: row.role });
       }
@@ -1280,18 +1439,65 @@ export class AttendanceService {
 
   // ── Rahbar: kun taxtasi va tabel ────────────────────────────────────────
 
-  private async staff(companyId: string, onlyUserId?: string) {
-    const users = await this.userRepo.find({
-      where: {
-        companyId,
-        isActive: true,
-        ...(onlyUserId ? { id: onlyUserId } : {}),
-      },
-      order: { fullName: 'ASC' },
-    });
-    return users.filter((u) =>
-      isAttendanceTracked(u.role, u.attendanceSchedule),
+  /**
+   * Davrdagi xodimlar va yozuvlari. Hozir davomat so'raladiganlar, yana shu
+   * davrda YOZUVI borlar: ishdan bo'shagan, bloklangan yoki keyin ozod
+   * qilingan odam ilgari ishlagan kunlari bilan birga yo'qolib qolardi.
+   */
+  private async staff(
+    companyId: string,
+    from: string,
+    to: string,
+    onlyUserId?: string,
+  ): Promise<{ members: StaffMember[]; records: AttendanceRecord[] }> {
+    const q = this.userRepo
+      .createQueryBuilder('u')
+      .addSelect('u.attendanceScheduleHistory')
+      .where('u.companyId = :companyId', { companyId })
+      .orderBy('u.fullName', 'ASC');
+    if (onlyUserId) q.andWhere('u.id = :onlyUserId', { onlyUserId });
+    const [users, records] = await Promise.all([
+      q.getMany(),
+      this.recordRepo.find({
+        where: {
+          companyId,
+          workDate: Between(from, to),
+          ...(onlyUserId ? { userId: onlyUserId } : {}),
+        },
+      }),
+    ]);
+    const lastRecord = new Map<string, string>();
+    for (const r of records) {
+      if (r.workDate > (lastRecord.get(r.userId) ?? '')) {
+        lastRecord.set(r.userId, r.workDate);
+      }
+    }
+    const shown = users.filter(
+      (u) =>
+        lastRecord.has(u.id) ||
+        (u.isActive && isAttendanceTracked(u.role, u.attendanceSchedule)),
     );
+    const periods = shown.length
+      ? await this.periodRepo.find({
+          where: { companyId, workerId: In(shown.map((u) => u.id)) },
+        })
+      : [];
+    const members = shown.map((user) => {
+      const own = periods.filter((p) => p.workerId === user.id);
+      // Davri yozilmagan xodim — ishlayapti (ish haqidagi zaxira bilan bir xil).
+      const spans: EmploymentSpan[] = own.length
+        ? own
+        : [{ startedOn: '0001-01-01', endedOn: null }];
+      return {
+        user,
+        spans,
+        countedUntil:
+          !user.isActive && openSpan(spans)
+            ? (lastRecord.get(user.id) ?? null)
+            : null,
+      };
+    });
+    return { members, records };
   }
 
   /** «Bugun» taxtasi: avval xulosa, keyin har xodim. */
@@ -1299,13 +1505,8 @@ export class AttendanceService {
     const ctx = await this.loadCompany(companyId);
     const now = new Date();
     const workDate = date ?? workDateOf(now);
-    const users = await this.staff(companyId);
-    const [records, faces] = await Promise.all([
-      users.length
-        ? this.recordRepo.find({
-            where: { companyId, workDate, userId: In(users.map((u) => u.id)) },
-          })
-        : Promise.resolve([] as AttendanceRecord[]),
+    const [{ members, records }, faces] = await Promise.all([
+      this.staff(companyId, workDate, workDate),
       this.faceAuth.companyEmbeddings(companyId),
     ]);
     const byUser = new Map(records.map((r) => [r.userId, r]));
@@ -1321,20 +1522,27 @@ export class AttendanceService {
     const activity = await this.workActivity(
       companyId,
       workDate,
-      users.map((u) => u.id),
+      workDate,
+      members.map((m) => ({
+        userId: m.user.id,
+        shift: activityDayShift(this.scheduleOn(ctx, m.user, workDate)),
+      })),
     );
 
-    const rows = users.map((u) => {
-      const schedule = resolveSchedule(ctx.rules, u.attendanceSchedule);
-      const view = this.dayView(
+    const rows = members.map((member) => {
+      const u = member.user;
+      const schedule = this.scheduleOn(ctx, u, workDate);
+      const view = this.dayView({
+        ctx,
+        member,
         workDate,
         now,
-        schedule,
-        this.trackedFrom(u, ctx.enabledFrom),
-        byUser.get(u.id) ?? null,
-      );
-      const worked = activity.get(u.id) ?? null;
+        record: byUser.get(u.id) ?? null,
+        firstActivityAt: activity.get(`${u.id}:${workDate}`) ?? null,
+      });
       return {
+        /** Tizimga kira oladi — eslatma va xabar faqat shunga. */
+        active: u.isActive,
         userId: u.id,
         fullName: u.fullName,
         role: u.role,
@@ -1352,9 +1560,6 @@ export class AttendanceService {
           workDays: schedule.workDays,
         },
         ...view,
-        // Tizimdagi birinchi amal — rahbar kelgan vaqtini shundan taxmin qiladi.
-        firstActivityAt: worked?.firstAt.toISOString() ?? null,
-        workedUnmarked: isWorkedUnmarked(view.state, worked !== null),
       };
     });
 
@@ -1369,7 +1574,11 @@ export class AttendanceService {
       isToday: workDate === workDateOf(now),
       // Taxta shu ikki sanaga qarab «hali sanalmaydi» ni «hech kim
       // kutilmaydi» dan ajratadi va orqaga varaqlashni cheklaydi.
-      trackedFrom: ctx.enabledFrom,
+      trackedFrom: trackingFromFor(
+        ctx.company.attendanceHistory,
+        ctx.enabledFrom,
+        workDate,
+      ),
       enabledDate: ctx.enabledDate,
       summary: {
         expected: expected.length,
@@ -1384,7 +1593,7 @@ export class AttendanceService {
         dayOff: count((r) => r.state === 'day_off'),
         review: count((r) => r.review),
         missingCheckout: count((r) => r.missingCheckout),
-        withoutFace: count((r) => !r.hasFace),
+        withoutFace: count((r) => r.active && !r.hasFace),
         workedUnmarked: count((r) => r.workedUnmarked),
       },
       rows,
@@ -1392,41 +1601,49 @@ export class AttendanceService {
   }
 
   /**
-   * Xodimlar o'sha biznes kunida tizimda ISH bajarganmi — buyurtma
+   * Xodimlar davrning qaysi kunida tizimda ISH bajargani (kalit —
+   * `xodim:kun`, qiymat — birinchi amal vaqti) — buyurtma
    * jurnalidagi o'z nomidan yozilgan amallar (qabul, yuvish, qadoqlash,
    * yetkazish, to'lov …). Barcha ish oqimlari shu jurnalga yozadi, shuning
-   * uchun alohida jadvallarni birma-bir so'rash shart emas.
+   * uchun alohida jadvallarni birma-bir so'rash shart emas. `shift` — tungi
+   * smenaning kun chegarasi (`activityDayShift`).
    */
   private async workActivity(
     companyId: string,
-    workDate: string,
-    userIds: string[],
-  ): Promise<Map<string, { firstAt: Date; count: number }>> {
-    const out = new Map<string, { firstAt: Date; count: number }>();
-    if (!userIds.length) return out;
-    const rows: { user_id: string; first_at: Date; count: number }[] =
+    from: string,
+    to: string,
+    people: { userId: string; shift: number }[],
+  ): Promise<Map<string, Date>> {
+    const out = new Map<string, Date>();
+    if (!people.length) return out;
+    const rows: { user_id: string; day: string; first_at: Date }[] =
       await this.recordRepo.manager.query(
         // `created_at` — mintaqasiz ustun (sessiya mintaqasida yoziladi).
         // Chegaralar shu mintaqaga, natija esa aniq vaqtga o'giriladi —
         // ilova jarayonining soat mintaqasi natijaga ta'sir qilmasin.
-        `SELECT performed_by_id AS user_id,
-                MIN(created_at) AT TIME ZONE current_setting('TimeZone') AS first_at,
-                COUNT(*)::int AS count
-           FROM order_activity_logs
-          WHERE company_id = $1
-            AND performed_by_id = ANY($2::uuid[])
-            AND created_at >= ($3::timestamptz AT TIME ZONE current_setting('TimeZone'))
-            AND created_at < ($4::timestamptz AT TIME ZONE current_setting('TimeZone'))
-          GROUP BY performed_by_id`,
+        `SELECT l.performed_by_id AS user_id,
+                to_char((l.created_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'UTC'
+                  + make_interval(mins => $6::int - p.shift), 'YYYY-MM-DD') AS day,
+                MIN(l.created_at) AT TIME ZONE current_setting('TimeZone') AS first_at
+           FROM order_activity_logs l
+           JOIN unnest($2::uuid[], $5::int[]) AS p(user_id, shift)
+             ON p.user_id = l.performed_by_id
+          WHERE l.company_id = $1
+            AND l.created_at >= ($3::timestamptz AT TIME ZONE current_setting('TimeZone'))
+            AND l.created_at < ($4::timestamptz AT TIME ZONE current_setting('TimeZone'))
+          GROUP BY 1, 2`,
         [
           companyId,
-          userIds,
-          atMinuteOf(workDate, 0).toISOString(),
-          atMinuteOf(addDays(workDate, 1), 0).toISOString(),
+          people.map((p) => p.userId),
+          atMinuteOf(from, 0).toISOString(),
+          // Tungi smenaning oxiri ertasi kunga o'tadi.
+          atMinuteOf(addDays(to, 2), 0).toISOString(),
+          people.map((p) => p.shift),
+          BUSINESS_UTC_OFFSET_MINUTES,
         ],
       );
     for (const r of rows) {
-      out.set(r.user_id, { firstAt: new Date(r.first_at), count: r.count });
+      out.set(`${r.user_id}:${r.day}`, new Date(r.first_at));
     }
     return out;
   }
@@ -1450,35 +1667,44 @@ export class AttendanceService {
     }
     const ctx = await this.loadCompany(companyId);
     const now = new Date();
-    const users = await this.staff(companyId, onlyUserId);
-    const records = users.length
-      ? await this.recordRepo.find({
-          where: {
-            companyId,
-            workDate: Between(from, to),
-            userId: In(users.map((u) => u.id)),
-          },
-        })
-      : [];
+    const { members, records } = await this.staff(
+      companyId,
+      from,
+      to,
+      onlyUserId,
+    );
+    const activity = await this.workActivity(
+      companyId,
+      from,
+      to,
+      members.map((m) => ({
+        userId: m.user.id,
+        shift: activityDayShift(
+          resolveSchedule(ctx.rules, m.user.attendanceSchedule),
+        ),
+      })),
+    );
     const byKey = new Map(records.map((r) => [`${r.userId}:${r.workDate}`, r]));
 
-    const rows = users.map((u) => {
-      const schedule = resolveSchedule(ctx.rules, u.attendanceSchedule);
-      const trackedFrom = this.trackedFrom(u, ctx.enabledFrom);
+    const rows = members.map((member) => {
+      const u = member.user;
       const dayViews = days.map((d) =>
-        this.dayView(
-          d,
+        this.dayView({
+          ctx,
+          member,
+          workDate: d,
           now,
-          schedule,
-          trackedFrom,
-          byKey.get(`${u.id}:${d}`) ?? null,
-        ),
+          record: byKey.get(`${u.id}:${d}`) ?? null,
+          firstActivityAt: activity.get(`${u.id}:${d}`) ?? null,
+        }),
       );
       const totals = {
         workedDays: 0,
         lateCount: 0,
         lateMinutes: 0,
         absentDays: 0,
+        /** Belgilamasdan ishlagan kunlar — «kelmadi» EMAS. */
+        unmarkedDays: 0,
         excusedDays: 0,
         earlyLeaveCount: 0,
         earlyLeaveMinutes: 0,
@@ -1488,7 +1714,8 @@ export class AttendanceService {
       };
       for (const d of dayViews) {
         if (d.state === 'present' || d.state === 'left') totals.workedDays += 1;
-        if (d.state === 'absent') totals.absentDays += 1;
+        if (d.workedUnmarked) totals.unmarkedDays += 1;
+        else if (d.state === 'absent') totals.absentDays += 1;
         if (d.state === 'excused') totals.excusedDays += 1;
         if (d.late) {
           totals.lateCount += 1;
@@ -1528,9 +1755,7 @@ export class AttendanceService {
     if (dto.workDate > workDateOf(now)) {
       throw new BadRequestException('Kelajak kunga davomat yozib bo‘lmaydi');
     }
-    const user = await this.userRepo.findOne({
-      where: { id: dto.userId, companyId },
-    });
+    const user = await this.userWithHistory(companyId, dto.userId);
     if (!user) throw new NotFoundException('Xodim topilmadi');
     this.assertNotOwnRecord(actor, user.id);
 
@@ -1579,7 +1804,7 @@ export class AttendanceService {
         userId: user.id,
         workDate: dto.workDate,
       });
-    const schedule = resolveSchedule(ctx.rules, user.attendanceSchedule);
+    const schedule = this.scheduleOn(ctx, user, dto.workDate);
     // Dam olish / bayram kunida «kelmadi» bo'lmaydi — odam kutilmagan edi.
     // Ilgari yozilardi va oy hisobida soxta «kelmagan kun» paydo bo'lardi.
     // KELGANINI yozish esa mumkin: dam olish kuni ham ishlanadi (shoshilinch
@@ -1599,11 +1824,23 @@ export class AttendanceService {
       record.checkOutMeta = null;
       record.lateMinutes = 0;
       record.earlyLeaveMinutes = 0;
+      record.breaks = [];
       record.absenceKind = dto.absenceKind;
     } else {
       const start = record.scheduledStart ?? schedule.workStart;
       const end = record.scheduledEnd ?? schedule.workEnd;
-      const checkIn = atMinuteOf(dto.workDate, dto.checkInMinute as number);
+      const inMinute = dto.checkInMinute as number;
+      // Tungi smenaga yarim tundan keyin kelgan — vaqti ertasi kunniki
+      // (22:00 dagi ishga 00:15), kuni esa o'sha smena.
+      const inDate =
+        isOvernight({ workStart: start, workEnd: end }) &&
+        inMinute < Math.min(end, start - NEXT_SHIFT_LEAD_MINUTES)
+          ? addDays(dto.workDate, 1)
+          : dto.workDate;
+      const checkIn = atMinuteOf(inDate, inMinute);
+      if (checkIn.getTime() > now.getTime()) {
+        throw new BadRequestException('Kelish vaqti kelajakda bo‘lolmaydi');
+      }
       // Eski yozuv: umumiy izoh o'z vaqtiga ko'chiriladi — aks holda
       // pastda `note` tozalanganda sababi yo'qolardi.
       if (record.note && !record.absenceKind) {
@@ -1627,11 +1864,13 @@ export class AttendanceService {
         record.checkInMeta = stamp;
       }
       record.checkInAt = checkIn;
+      // Jadvali muzlatilmagan yozuv («kasal» deb yozilgan kun) — ruxsat ham
+      // hali yo'q: undagi 0 «ruxsat berilmagan» degani emas.
+      if (record.scheduledStart === null || record.scheduledStart === undefined) {
+        record.graceMinutes = schedule.graceMinutes;
+      }
       record.scheduledStart = start;
       record.scheduledEnd = end;
-      record.graceMinutes = existing
-        ? record.graceMinutes
-        : schedule.graceMinutes;
       record.lateMinutes = lateMinutesFor(
         {
           ...schedule,
@@ -1646,9 +1885,7 @@ export class AttendanceService {
         const outMinute = dto.checkOutMinute as number;
         // Ketish kelishdan oldin — tungi smena, ertasi kun.
         const checkOut = atMinuteOf(
-          outMinute > (dto.checkInMinute as number)
-            ? dto.workDate
-            : addDays(dto.workDate, 1),
+          outMinute > inMinute ? inDate : addDays(inDate, 1),
           outMinute,
         );
         if (checkOut.getTime() > now.getTime()) {
@@ -1676,8 +1913,7 @@ export class AttendanceService {
       }
       record.absenceKind = null;
       // Sanoq boshlanmagan kunda (davomat yoqilishidan oldin) hukm yo'q.
-      const trackedFrom = this.trackedFrom(user, ctx.enabledFrom);
-      if (trackedFrom && dto.workDate < trackedFrom) {
+      if (!this.isCounted(ctx, user, dto.workDate)) {
         record.lateMinutes = 0;
         record.earlyLeaveMinutes = 0;
       }
@@ -1711,6 +1947,15 @@ export class AttendanceService {
     });
     await this.notifier.changed(companyId, user, actor, dto.note.trim());
     return { removed: false as const, record: this.toView(saved) };
+  }
+
+  /** Jadval tarixi yashirin ustun — faqat kerakli joyda so'raladi. */
+  private userWithHistory(companyId: string, id: string) {
+    return this.userRepo
+      .createQueryBuilder('u')
+      .addSelect('u.attendanceScheduleHistory')
+      .where('u.id = :id AND u.companyId = :companyId', { id, companyId })
+      .getOne();
   }
 
   /**
@@ -1752,9 +1997,7 @@ export class AttendanceService {
   /** Xodimning shaxsiy jadvali (smena) yoki davomatdan ozod qilish. */
   async setUserSchedule(actor: AuthUser, userId: string, schedule: unknown) {
     const companyId = this.requireCompany(actor);
-    const user = await this.userRepo.findOne({
-      where: { id: userId, companyId },
-    });
+    const user = await this.userWithHistory(companyId, userId);
     if (!user) throw new NotFoundException('Xodim topilmadi');
     if (user.role === UserRole.COMPANY_ADMIN) {
       throw new BadRequestException('Rahbardan davomat so‘ralmaydi');
@@ -1762,7 +2005,19 @@ export class AttendanceService {
     this.assertNotOwnRecord(actor, user.id);
     const clean = sanitizeUserSchedule(schedule);
     const before = user.attendanceSchedule ?? null;
-    await this.userRepo.update({ id: user.id }, { attendanceSchedule: clean });
+    await this.userRepo.update(
+      { id: user.id },
+      {
+        attendanceSchedule: clean,
+        // Yangi jadval bugundan — o'tgan kunlar qayta hukm qilinmasin.
+        attendanceScheduleHistory: withUserScheduleChange(
+          user.attendanceScheduleHistory,
+          before,
+          clean,
+          new Date(),
+        ),
+      },
+    );
     // Jadval kechikishni belgilaydi — kim o'zgartirgani nazorat jurnalida.
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.COMPANY,
@@ -1862,13 +2117,23 @@ export class AttendanceService {
   async updateSettings(actor: AuthUser, dto: UpdateAttendanceSettingsDto) {
     const companyId = this.requireCompany(actor);
     const { company } = await this.loadCompany(companyId);
+    const now = new Date();
     const before = {
       attendanceEnabled: company.attendanceEnabled,
       attendanceRules: resolveAttendanceRules(company.attendanceRules),
     };
 
     if (dto.rules !== undefined) {
+      const stored = company.attendanceRules;
       company.attendanceRules = resolveAttendanceRules(dto.rules);
+      if (company.attendanceEnabledAt) {
+        company.attendanceHistory = withHoursChange(
+          company.attendanceHistory,
+          stored,
+          company.attendanceRules,
+          now,
+        );
+      }
     }
     if (
       dto.enabled !== undefined &&
@@ -1880,9 +2145,18 @@ export class AttendanceService {
           'Yuz modeli serverda o‘rnatilmagan — davomatni yoqib bo‘lmaydi.',
         );
       }
+      company.attendanceHistory = withEnabledChange({
+        history: company.attendanceHistory,
+        enabledAt: company.attendanceEnabledAt,
+        wasOn: company.attendanceEnabled,
+        on: dto.enabled,
+        rules: resolveAttendanceRules(company.attendanceRules),
+        now,
+      });
       company.attendanceEnabled = dto.enabled;
-      // Har yoqilganda sanoq shu kundan: o'chiq turgan kunlar «kelmagan» emas.
-      if (dto.enabled) company.attendanceEnabledAt = new Date();
+      // Ish haqi shu vaqtga qaraydi (`attendancePaysOfficeFrom`); kunlar
+      // sanog'i esa tarixdan — oldingi yoqilgan davr yo'qolmasin.
+      if (dto.enabled) company.attendanceEnabledAt = now;
     }
     await this.companyRepo.save(company);
 

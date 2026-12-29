@@ -1,8 +1,8 @@
 # Attendance rules — check-in/out, location, work-start gate, history
 
-Applies to: `backend/src/modules/attendance/attendance.service.ts`, `backend/src/modules/attendance/attendance.controller.ts`, `backend/src/common/settings/attendance-rules.ts`, `backend/src/entities/attendance-*.entity.ts`, `backend/src/modules/orders/order-workshop.service.ts`, `backend/src/modules/orders/order-on-site.service.ts`, `backend/src/modules/orders/order-intake.service.ts`, `backend/src/modules/orders/order-delivery.service.ts`
-Guard specs: `backend/src/common/settings/attendance-rules.spec.ts`, `backend/src/modules/attendance/attendance-flow.spec.ts`, `backend/src/modules/payroll/daily-work-days.spec.ts`, `frontend/src/modules/attendance/attendance.spec.ts`
-Last verified: 2026-11-30
+Applies to: `backend/src/modules/attendance/attendance.service.ts`, `backend/src/modules/attendance/attendance.controller.ts`, `backend/src/common/settings/attendance-rules.ts`, `backend/src/common/settings/attendance-history.ts`, `backend/src/entities/attendance-*.entity.ts`, `backend/src/modules/orders/order-workshop.service.ts`, `backend/src/modules/orders/order-on-site.service.ts`, `backend/src/modules/orders/order-intake.service.ts`, `backend/src/modules/orders/order-delivery.service.ts`
+Guard specs: `backend/src/common/settings/attendance-rules.spec.ts`, `backend/src/modules/attendance/attendance-flow.spec.ts`, `backend/src/modules/attendance/attendance.int.spec.ts` (real Postgres, run it yourself), `backend/src/modules/payroll/daily-work-days.spec.ts`, `frontend/src/modules/attendance/attendance.spec.ts`
+Last verified: 2026-12-29
 
 Attendance = «keldim / ketdim» (check-in / check-out) by FACE. The device (kiosk) and the screens are in
 [kiosk-and-screens.md](kiosk-and-screens.md). Why each rule exists: [ADR 0009](../../decisions/0009-money-attendance.md)
@@ -45,6 +45,7 @@ an action in the system gives no day (`attendancePaysOfficeFrom`, 2026-11-09). A
    (`order_activity_logs.performed_by_id`) but no arrival. They count as neither «kelmadi» nor «hali kelmagan», and no «kelmadi» notification goes out — the person was at work.
    The row has «Kelgan vaqtini kiritish»: the dialog opens with «Keldi», the time of the first action is a quick pick (not forced). In the figures the cell appears only when
    non-zero (grid 3 × 2).
+   The month says the same (2026-12-29): `workedUnmarked` is decided in `dayView`, `totals.unmarkedDays` is separate from `absentDays` — before, the month called that day «kelmadi». The AI facts read the same totals.
    `created_at` is a timezone-less column: bounds and result are converted with `AT TIME ZONE current_setting('TimeZone')` so the app process's zone does not shift the result.
    Pay-readiness (`assertCanWork`) does NOT look at attendance — a guard checks it.
 3. **«Kelmasdan ish boshlab bo'lmaydi» — the company turns it on ITSELF** (`rules.requireCheckIn`, default off; `rules.checkInRoles`, default washer + packager; choice only from
@@ -91,15 +92,25 @@ an action in the system gives no day (`attendancePaysOfficeFrom`, 2026-11-09). A
 ## Check-out, lateness, days
 
 - **A forgotten check-out day does NOT disappear** (`missingCheckout`); the owner enters the time with a reason. A second «keldim»: within 15 minutes (`CHECKOUT_UNDO_MINUTES`, in code) — a mistaken
-  check-out, undone; later — a real return, the gap goes to `attendance_records.breaks` and is subtracted from worked time (`workedMinutes`). Lateness counts from the FIRST arrival, early leave from the LAST departure.
+  check-out, undone; later — a real return (its place is judged too: a doubtful return waits for the owner's decision), the gap goes to `attendance_records.breaks` and is subtracted from worked time (`workedMinutes`). Lateness counts from the FIRST arrival, early leave from the LAST departure.
   There is NO "cannot leave within N seconds of arriving" restriction (the 60-second guard was removed): on a phone check-out is a separate button and a face check, on the device `kioskStep`.
 - The removed restriction was worded «Kelgandan keyin N soniya ichida ketib bo'lmaydi» («cannot leave within N seconds of arriving»).
+- **Work past midnight belongs to the day it started** (2026-12-29, `isOpenCheckIn`, `arrivalWorkDate`). A day shift stays open at NIGHT only: until 06:00 and at least 4 hours before
+  the next start (`LATE_NIGHT_END_MINUTE`, `NEXT_SHIFT_LEAD_MINUTES`; a 09:00 start — until 05:00). Before that a person leaving at 00:20 could not check out and the device wrote a new arrival.
+  Someone who left and returns the same night, within 8 hours (`SAME_NIGHT_RETURN_MS`), continues yesterday's day (a break). A plain "last 20 hours" window stays rejected (it read the next morning's arrival as a departure).
+- **Night shift** (`isOvernight`, end ≤ start): an arrival after midnight goes to the shift that started yesterday (late from ITS start), «ketishi belgilanmagan» appears only after the shift can no longer be closed, and the
+  «kelmadi» notice also runs after midnight (`scanBoard` looks at yesterday's board for shifts still going). System actions are assigned to a shift by `activityDayShift`. Pay counts the day by `work_date`, not by the clock of the arrival.
 - **Early leave is the SAME rule as lateness** (`earlyLeaveMinutesFor`): within the allowance (e.g. 10 minutes early) — not early; more — the full time left to the end of work is recorded. It must be SHOWN wherever it is
   written: the employee is warned BEFORE pressing (`minutesUntilWorkEnd`), the result screen, the «Izoh» column of the board, the calendar dialog and a separate column in the monthly table. Wherever a verdict
   is recorded there must be a place that shows it — the guard checks it.
 - **No row for an absent day** — counted as «kelmadi» (`resolveDayState`). A row exists only when the owner sets a reason (`absence_kind`).
 - **No attendance is asked of the owner** (`isAttendanceTracked`); exempting one employee or giving a shift — `users.attendance_schedule`.
 - **Counting starts on the enabling day** (`attendance_enabled_at`, `trackingStartDate`): if enabled after work began, that day is not counted either — otherwise the whole team would be «kelmagan» at once.
+- **A person added after work started is not counted that day** (`isCounted`, same `trackingStartDate` rule as switching attendance on).
+- **Past days are judged by THAT day's schedule** (2026-12-29, `attendance-history.ts`: `companies.attendance_history`, `users.attendance_schedule_history`). Absent and off days have no row, so a changed setting used to rewrite them:
+  adding Sunday made every past Sunday «kelmadi», switching attendance off and on erased old absences. Every change is stored from its day; days while attendance was off are not counted. A new place that writes `workDays`/hours must call
+  `withHoursChange` / `withUserScheduleChange`. Holidays are NOT in the history (a holiday carries its own date). `attendance_enabled_at` still moves on every switch-on: office pay (`attendancePaysOfficeFrom`) reads it.
+- **People who left stay in the past** (`staff`): the month and a past day show anyone with a record in that range, even if dismissed, blocked or exempted later; days outside the employment period are not counted. Notices go only to active people.
 - **The schedule is FROZEN at arrival** (`scheduled_*`, `grace_minutes`): changing the setting must not change past verdicts.
 - **A day off can be corrected, but only to «keldi»** (the dialog's `offDay`: instead of a «Keldi/Kelmadi» choice — «Dam olish kuni — xodim kutilmagan. Kelib ishlagan bo'lsa, vaqtini kiriting»;
   server: `upsertManual` rejects `absenceKind` on a day off/holiday). A separate `workDay` field: on a day off an arrived person's state is «keldi», yet the day stays a day off.
@@ -110,7 +121,7 @@ an action in the system gives no day (`attendancePaysOfficeFrom`, 2026-11-09). A
 
 - **Permissions.** `me/*` — everyone. Reads (`today`, `timesheet`, `history`, `photos`, `staff/:userId`) — `@Roles(admin, manager)`. WRITES are gated by `@ManagerGate(COMPANY_ACTIONS.MANAGER_ATTENDANCE)` (`action-permissions.ts`):
   manual correction `PUT /attendance/records`, the review decision `POST /attendance/records/:id/review`, the staff schedule `PUT /attendance/staff/:userId/schedule` — a manager's write right is CONFIGURABLE. `canManageAttendance`
-  (`role-access.ts`) is only the read/menu check. Settings and devices — owner only. Manual correction requires a reason, the trace is on the row itself (`edited_by_id`, `note`); the source becomes `manual`.
+  (`role-access.ts`) is only the read/menu check. Settings and devices — owner only. Manual correction requires a reason and no time in the future (arrival or departure), the trace is on the row itself (`edited_by_id`, `note`); the source becomes `manual`.
 - **The reason is per TIME** (`check_in_meta.note` / `check_out_meta.note` + who and when; `AttendanceEditInfo`). Arrival and departure are two events ("forgot in the morning", "phone off in the evening"). The reason is written only to
   the CHANGED time, so a phone-marked arrival does not turn «manual» when the departure is entered by hand. The correction dialog knows which time changed and asks accordingly; nothing changed → not saved. The common `note` is
   only for an absent day (an old row's note is read as a fallback).

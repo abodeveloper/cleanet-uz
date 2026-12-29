@@ -167,7 +167,8 @@ via «Bugun → Belgilamasdan ishlagan».
 In «faqat ishlagan kuni» mode with the company's «Sozlamalar → Davomat → Ish haqi»
 switch on (`attendance_rules.paysWorkDay`) a confirmed arrival counts as a worked day
 (`collectDailyActivityDays`), closing the hole "came, touched nothing, not written".
-A rejected and a doubtful-place (awaiting decision) mark does not count — it does once
+The day is the attendance `work_date`: someone who reaches a night shift at 00:15 is paid for the shift that
+started yesterday (2026-12-29). A rejected and a doubtful-place (awaiting decision) mark does not count — it does once
 the owner confirms; if confirmed after the period closed, `markDay` skips that day (the
 no-double-pay rule), so confirm BEFORE closing. The «Ish kunlari» calendar
 (`getWorkerActivityDays`) calls the same function for «Faqat ishlagan kuni» pay and

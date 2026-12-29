@@ -549,6 +549,25 @@ export function isWorkDay(
   return schedule.workDays.includes(isoWeekdayOf(workDate));
 }
 
+/** Tungi smena — ish ertasi kuni tugaydi. */
+export function isOvernight(
+  schedule: Pick<ResolvedSchedule, 'workStart' | 'workEnd'>,
+): boolean {
+  return schedule.workEnd <= schedule.workStart;
+}
+
+/**
+ * Tizimdagi amal qaysi ish kuniga tegishli: tungi smenada kun chegarasi
+ * yarim tunda emas, ikki smena O'RTASIDA (22:00–06:00 da — 14:00).
+ */
+export function activityDayShift(
+  schedule: Pick<ResolvedSchedule, 'workStart' | 'workEnd'>,
+): number {
+  return isOvernight(schedule)
+    ? Math.floor((schedule.workStart + schedule.workEnd) / 2)
+    : 0;
+}
+
 /** Tungi smena: tugash vaqti boshlanishdan oldin bo'lsa — ertasi kuni. */
 export function scheduledEndAt(
   workDate: string,
@@ -762,7 +781,12 @@ export interface AttendanceDayInput {
     earlyLeaveMinutes?: number;
     reviewStatus: AttendanceReviewStatus;
     absenceKind: AttendanceAbsenceKind | null;
+    /** Muzlatilgan jadval — tundagi ish hali davom etyaptimi. */
+    scheduledStart?: number | null;
+    scheduledEnd?: number | null;
   } | null;
+  /** Bu kun sanalmaydi: davomat o'chiq edi yoki xodim ishlamagan/ozod edi. */
+  off?: boolean;
 }
 
 export interface AttendanceDayVerdict {
@@ -772,7 +796,7 @@ export interface AttendanceDayVerdict {
   earlyLeave: boolean;
   /** Joyi shubhali — rahbar qarorini kutmoqda. */
   review: boolean;
-  /** O'tgan kun, kelgan, lekin ketishi belgilanmagan. */
+  /** Ish tugagan, kelgan, lekin ketishi belgilanmagan (tundagi smena davom etsa — yo'q). */
   missingCheckout: boolean;
 }
 
@@ -800,7 +824,17 @@ export function resolveDayState(
       earlyLeave:
         Boolean(counted.checkOutAt) && (counted.earlyLeaveMinutes ?? 0) > 0,
       review: counted.reviewStatus === 'pending',
-      missingCheckout: !counted.checkOutAt && workDate < today,
+      missingCheckout:
+        !counted.checkOutAt &&
+        workDate < today &&
+        !isOpenCheckIn(
+          {
+            workDate,
+            scheduledStart: counted.scheduledStart ?? null,
+            scheduledEnd: counted.scheduledEnd ?? null,
+          },
+          now,
+        ),
     };
   }
 
@@ -809,20 +843,17 @@ export function resolveDayState(
   }
   if (record?.absenceKind === 'unexcused') return { ...base, state: 'absent' };
 
-  if (trackedFrom && workDate < trackedFrom) return { ...base, state: 'none' };
+  if (input.off || (trackedFrom && workDate < trackedFrom))
+    return { ...base, state: 'none' };
   if (!isWorkDay(schedule, workDate)) return { ...base, state: 'day_off' };
-  if (workDate > today) return { ...base, state: 'not_yet' };
-  if (workDate === today) {
-    const deadline = atMinuteOf(
-      workDate,
-      schedule.workStart + schedule.graceMinutes,
-    );
-    return {
-      ...base,
-      state: now.getTime() <= deadline.getTime() ? 'not_yet' : 'absent',
-    };
-  }
-  return { ...base, state: 'absent' };
+  const deadline = atMinuteOf(
+    workDate,
+    schedule.workStart + schedule.graceMinutes,
+  );
+  return {
+    ...base,
+    state: now.getTime() <= deadline.getTime() ? 'not_yet' : 'absent',
+  };
 }
 
 /** Ish tugaganidan shuncha daqiqa keyin ketishni eslatadi. */
@@ -887,13 +918,23 @@ export function trackingStartDate(
 /** Tungi smenada ish tugaganidan keyin ham ketishni shuncha vaqt belgilash mumkin. */
 export const OVERNIGHT_CHECKOUT_GRACE_MS = 6 * 60 * 60_000;
 
+/** Kunduzgi ish yarim tundan o'tsa, ketish ko'pi bilan shu paytgacha (06:00). */
+export const LATE_NIGHT_END_MINUTE = 6 * 60;
+/** Ish boshlanishiga shuncha qolganda belgilash — YANGI kunning kelishi. */
+export const NEXT_SHIFT_LEAD_MINUTES = 4 * 60;
+
 /**
  * Ketishi belgilanmagan kelish HALI OCHIQmi — ya'ni keyingi belgilash
  * «ketish» bo'ladimi.
  *
- * Faqat BUGUNGI kelish ochiq. Kechagisi faqat tungi smenada (tugash vaqti
- * boshlanishdan oldin) va ish tugaganidan keyin bir necha soat ichida.
- * Ilgari «oxirgi 20 soat» edi: kecha 14:00 da kelib ketishni unutgan
+ * Bugungi kelish ochiq. Kechagisi:
+ * - tungi smenada (tugash boshlanishdan oldin) — ish tugaganidan keyin bir
+ *   necha soatgacha;
+ * - kunduzgi ishda — faqat TUNDA: 06:00 gacha va keyingi ish boshlanishiga
+ *   kamida 4 soat qolgan bo'lsa (09:00 dagi ishda — 05:00 gacha). Ishi yarim
+ *   tundan o'tgan odam ilgari ketolmasdi, qurilma esa unga yangi kunning
+ *   «keldi»sini yozardi.
+ * «Oxirgi 20 soat» QAYTARILMAYDI: kecha 14:00 da kelib ketishni unutgan
  * xodim bugun 08:50 da kelganda tizim uni «ishdan ketyapti» deb o'ylardi.
  */
 export function isOpenCheckIn(
@@ -908,12 +949,68 @@ export function isOpenCheckIn(
   if (record.workDate === today) return true;
   if (record.workDate !== addDays(today, -1)) return false;
   const { scheduledStart: start, scheduledEnd: end } = record;
-  if (start === null || end === null || end > start) return false;
+  if (start === null || end === null) return false;
+  if (end > start) {
+    const until = Math.min(
+      LATE_NIGHT_END_MINUTE,
+      start - NEXT_SHIFT_LEAD_MINUTES,
+    );
+    return now.getTime() < atMinuteOf(today, until).getTime();
+  }
   return (
     now.getTime() <=
     scheduledEndAt(record.workDate, start, end).getTime() +
       OVERNIGHT_CHECKOUT_GRACE_MS
   );
+}
+
+/**
+ * Ketganiga shundan ko'p bo'lsa — qaytish emas, yangi kun: 18:00 da ketib
+ * 04:30 da kelgan odam kechagi kunga 10 soatlik tanaffus bilan qo'shilardi.
+ */
+export const SAME_NIGHT_RETURN_MS = 8 * 60 * 60_000;
+
+/**
+ * Hozirgi KELISH qaysi ish kuniga yoziladi. Odatda — bugun; kecha bo'ladi:
+ * - tungi smenaga kechikib, yarim tundan keyin kelsa (22:00 dagi ishga 00:15
+ *   da) — aks holda o'sha smena «kelmadi», keyingisi esa shu yozuvga qo'shilib
+ *   ketardi;
+ * - kecha ketgan odam o'sha tunning o'zida qaytsa — kun davom etadi.
+ * Keyingi ish boshlanishiga oz qolgan bo'lsa — har doim bugun.
+ */
+export function arrivalWorkDate(input: {
+  schedule: Pick<ResolvedSchedule, 'workStart' | 'workEnd'>;
+  now: Date;
+  /** Kechagi yozuv (bo'lsa). */
+  yesterday: {
+    workDate: string;
+    checkOutAt: Date | null;
+    scheduledStart: number | null;
+    scheduledEnd: number | null;
+    reviewStatus: AttendanceReviewStatus;
+  } | null;
+}): string {
+  const { schedule, now, yesterday } = input;
+  const today = workDateOf(now);
+  const nextShift = atMinuteOf(
+    today,
+    schedule.workStart - NEXT_SHIFT_LEAD_MINUTES,
+  );
+  if (now.getTime() >= nextShift.getTime()) return today;
+  const prev = addDays(today, -1);
+  if (
+    isOvernight(schedule) &&
+    now.getTime() <
+      scheduledEndAt(prev, schedule.workStart, schedule.workEnd).getTime()
+  ) {
+    return prev;
+  }
+  return yesterday?.checkOutAt &&
+    now.getTime() - yesterday.checkOutAt.getTime() <= SAME_NIGHT_RETURN_MS &&
+    yesterday.reviewStatus !== 'rejected' &&
+    isOpenCheckIn(yesterday, now)
+    ? prev
+    : today;
 }
 
 /** Kun ichidagi tanaffus: xodim ketib, keyin qaytgan (ISO vaqtlar). */

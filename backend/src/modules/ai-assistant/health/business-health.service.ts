@@ -326,7 +326,11 @@ export class BusinessHealthService {
     const byStage = new Map<string, StuckStageRow>();
     for (const { step, delay } of items) {
       if (!step || !delay?.late) continue;
-      const row = byStage.get(step) ?? { stage: step, count: 0, oldestHours: 0 };
+      const row = byStage.get(step) ?? {
+        stage: step,
+        count: 0,
+        oldestHours: 0,
+      };
       row.count += 1;
       row.oldestHours = Math.max(row.oldestHours, delay.minutes / 60);
       byStage.set(step, row);
@@ -363,7 +367,6 @@ export class BusinessHealthService {
       })),
     ]);
   }
-
 
   private async overdueOpen(c: string) {
     // «Kechikkan» ta'rifi ro'yxat va sonlar bilan BIR XIL (`effectiveDeadlineSql`).
@@ -762,16 +765,17 @@ export class BusinessHealthService {
   }
 
   private async lossReason(c: string) {
-    const rows: { reason: string; cur: string; prev: string }[] = await this.db.query(
-      `SELECT r.decline_reason AS reason,
+    const rows: { reason: string; cur: string; prev: string }[] =
+      await this.db.query(
+        `SELECT r.decline_reason AS reason,
               COUNT(*) FILTER (WHERE r.created_at >= now() - make_interval(days => $2)) AS cur,
               COUNT(*) FILTER (WHERE r.created_at < now() - make_interval(days => $2)) AS prev
          FROM customer_order_requests r
         WHERE ${LEAD_SCOPE} AND r.status IN ('declined', 'cancelled') AND r.decline_reason IS NOT NULL
           AND r.created_at >= now() - make_interval(days => $2 * 2)
         GROUP BY r.decline_reason`,
-      [c, LEAD_WINDOW_DAYS],
-    );
+        [c, LEAD_WINDOW_DAYS],
+      );
     const lost = rows.reduce((a, x) => a + this.n(x.cur), 0);
     const top = [...rows].sort((a, b) => this.n(b.cur) - this.n(a.cur))[0];
     return judgeLossReason(
@@ -1031,7 +1035,7 @@ export class BusinessHealthService {
     const prevTo = shiftKey(curFrom, -1);
     const prevFrom = shiftKey(prevTo, -(STAFF_WINDOW_DAYS - 1));
     const facts = (from: string, to: string) =>
-      attendanceFacts(this.db, this.attendance, c, from, to);
+      attendanceFacts(this.attendance, c, from, to);
     const cur = await facts(curFrom, curTo);
     if (!cur.enabled || cur.people.length === 0) return null;
     const prev = await facts(prevFrom, prevTo);
