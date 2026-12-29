@@ -46,6 +46,10 @@ const CELL_CLASS: Record<AttendanceTone, string> = {
 const OFF_CLASS =
   'bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_5px,transparent_5px_10px)] text-muted-foreground ring-1 ring-border/60 ring-inset';
 
+/** Belgilamasdan ishlagan — kechikish (to'q sariq) bilan adashmasin. */
+const UNMARKED_CLASS =
+  'bg-amber-100 font-semibold text-amber-900 ring-1 ring-amber-400 ring-inset dark:bg-amber-400/15 dark:text-amber-200';
+
 const FLAG_CLASS =
   'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 dark:bg-amber-400/12 dark:text-amber-300';
 
@@ -276,7 +280,9 @@ function DayDetail({
               ? t('attendance.holidays.dayIs', {
                   name: day.holiday || t('attendance.holidays.unnamed'),
                 })
-              : t(dayStatus(day).key)}
+              : day.workedUnmarked && day.firstActivityAt
+                ? t('attendance.board.unmarkedHint', { time: formatTimeOf(day.firstActivityAt) })
+                : t(dayStatus(day).key)}
           </p>
         )}
 
@@ -390,7 +396,10 @@ export function AttendanceMonthCalendar({
                   'relative flex h-11 items-center justify-center rounded-xl text-[13px] tabular-nums transition-[box-shadow,filter] duration-150 outline-none sm:h-12 sm:text-sm',
                   'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                   filled
-                    ? cn(CELL_CLASS[status.tone], 'hover:brightness-110')
+                    ? cn(
+                        d.workedUnmarked ? UNMARKED_CLASS : CELL_CLASS[status.tone],
+                        'hover:brightness-110',
+                      )
                     : off
                       ? cn(OFF_CLASS, 'font-medium hover:brightness-95')
                       : cn(
@@ -441,6 +450,12 @@ export function AttendanceMonthCalendar({
           <span className={cn('size-3 rounded', OFF_CLASS)} />
           {t('attendance.legend.dayOff')}
         </li>
+        {row.days.some((d) => d.workedUnmarked) && (
+          <li className="flex items-center gap-1.5">
+            <span className={cn('size-3 rounded', UNMARKED_CLASS)} />
+            {t('attendance.state.unmarked')}
+          </li>
+        )}
         {row.days.some((d) => d.state === 'day_off' && d.holiday != null) && (
           <li className="flex items-center gap-1.5">
             <span className="flex size-3 items-center justify-center">

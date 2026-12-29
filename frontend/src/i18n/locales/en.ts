@@ -20279,6 +20279,7 @@ export const en: TranslationSchema = {
       hoursMinutes: '{{h}} h {{m}} min',
     },
     state: {
+      unmarked: 'Worked without check-in',
       earlyLeave: 'Left early',
       present: 'At work',
       left: 'Left',
@@ -20413,6 +20414,7 @@ export const en: TranslationSchema = {
       editDay: 'Edit',
       openDetail: 'Show days',
       metric: {
+        unmarked: 'Worked without check-in',
         absent: 'Absent days',
         late: 'Late arrivals',
         earlyLeave: 'Early leaves',
@@ -20424,6 +20426,7 @@ export const en: TranslationSchema = {
       verdictProblems: '{{people}} of {{total}} have issues',
       days: 'days in',
       note: {
+        unmarked: 'Worked {{count}} days without check-in',
         earlyLeave: 'Left early {{count}} times',
         absent: 'Absent {{count}} days',
         late: 'Late {{count}} times',

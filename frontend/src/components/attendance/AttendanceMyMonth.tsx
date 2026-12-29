@@ -93,6 +93,7 @@ export function AttendanceMyMonth({
                           fullName: person.fullName,
                           day,
                           focus: day.missingCheckout ? 'checkout' : undefined,
+                          firstActivityAt: day.workedUnmarked ? day.firstActivityAt : null,
                         }),
                     }
                   : { kind: 'self' }

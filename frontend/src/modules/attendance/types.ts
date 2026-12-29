@@ -160,6 +160,10 @@ export interface AttendanceDay {
   earlyLeave?: boolean;
   review: boolean;
   missingCheckout: boolean;
+  /** Tizimda ishlagan, lekin kelgani belgilanmagan (eski serverda yo'q). */
+  workedUnmarked?: boolean;
+  /** Shu kuni tizimdagi birinchi amali (buyurtma jurnali). */
+  firstActivityAt?: string | null;
   record: AttendanceRecord | null;
 }
 
@@ -226,10 +230,6 @@ export interface AttendanceTodayRow extends AttendanceDay {
   /** Bugun shu hisobdan yuz mos kelmay rad etilgan urinishlar soni. */
   rejectedAttempts?: number;
   schedule: { workStart: number; workEnd: number; workDays: number[] };
-  /** Shu kuni tizimdagi birinchi amali (buyurtma jurnali). */
-  firstActivityAt?: string | null;
-  /** Tizimda ishlagan, lekin kelgani belgilanmagan. */
-  workedUnmarked?: boolean;
 }
 
 export interface AttendanceToday {
@@ -249,6 +249,8 @@ export interface AttendanceTimesheetTotals {
   lateCount: number;
   lateMinutes: number;
   absentDays: number;
+  /** Belgilamasdan ishlagan kunlar — «kelmadi»ga kirmaydi. */
+  unmarkedDays?: number;
   excusedDays: number;
   earlyLeaveCount?: number;
   earlyLeaveMinutes?: number;

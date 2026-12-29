@@ -14,6 +14,7 @@ import { sanitizeContactLinks } from '../../common/settings/contact-links';
 import { sanitizeNavigationApp } from '../../common/settings/navigation-app';
 import { normalizeBonusProgram } from '../../common/settings/bonus-program';
 import { sanitizePrintLocale } from '../../common/settings/print-locale';
+import { withHoursChange } from '../../common/settings/attendance-history';
 import {
   resolveAttendanceRules,
   withWorkshopLocation,
@@ -879,10 +880,20 @@ export class CompaniesService {
     }
 
     if (dto.workCalendar !== undefined) {
+      const before = company.attendanceRules;
       company.attendanceRules = withWorkCalendar(
-        company.attendanceRules,
+        before,
         dto.workCalendar,
       ) as Company['attendanceRules'];
+      // Ish kunlari davomatniki bilan bitta — o'tgan kunlar o'zgarmasin.
+      if (company.attendanceEnabledAt) {
+        company.attendanceHistory = withHoursChange(
+          company.attendanceHistory,
+          before,
+          company.attendanceRules,
+          new Date(),
+        );
+      }
     }
 
     if (dto.workshopLocation !== undefined) {
