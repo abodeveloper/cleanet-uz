@@ -287,9 +287,10 @@ const cases = (t: Record<string, string[]>) =>
   );
 
 describe('og‘zaki buyruqlar', () => {
-  // «28-dekabrga» kabi sana bugunga bog'liq — aks holda test o'sha kundan yiqiladi.
+  // «28-dekabr» haqiqiy soatda 29-dekabrdan boshlab «o'tgan sana» edi va spec
+  // o'z-o'zidan qizarardi (2026-12-29).
   beforeAll(() =>
-    jest.useFakeTimers({ now: new Date('2026-12-25T06:00:00Z') }),
+    jest.useFakeTimers({ now: new Date('2026-12-25T05:00:00Z') }),
   );
   afterAll(() => jest.useRealTimers());
 
