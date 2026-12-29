@@ -153,8 +153,11 @@ the AI assistant answers with exactly this company's rule
   `rules.service.ts`).
 - Mobile (`mobile/app/rules.tsx`) is read-only; mobile work is stopped (no new work).
 
-## Company money is closed to the manager (owner, 2026-12-25)
+## Company money is closed to the manager (owner, 2026-12-25) and the operator (2026-12-30)
 - Revenue, profit, expenses, average check and total debt never leave the server for a manager: `withoutCompanyMoney`
   (`reports/company-money-visibility.ts`) zeroes them and sets `moneyHidden`; the web hides those blocks instead of showing «0 so'm».
   Not a switch: the owner decided it for every company. Before, the overview page showed it while the AI refused.
+- Covers the orders and staff reports too (2026-12-30): what an operator, driver or cashier brought in adds up to
+  revenue. The web hides those cards by `moneyHidden` or `useManagerAccess().companyMoney`. An operator keeps their OWN results.
+- Staff pay is a separate switch (`stripStaffPay`); it also drops `payBreakdown` (daily rate, salary).
 - Stays visible: one order's sum, catalog prices, and an ad campaign's result on «Reklama» (the manager runs the ads).

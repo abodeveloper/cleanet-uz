@@ -164,14 +164,16 @@ function OrdersAllView({ data, t }: { data: OrdersReport; t: TFn }) {
             value={data.cancelled.count}
             icon={XCircle}
             tone="red"
-            sub={formatMoney(data.cancelled.value)}
+            sub={data.moneyHidden ? undefined : formatMoney(data.cancelled.value)}
           />
-          <MetricCard
-            label={t("reports.overview.unpaid")}
-            value={formatMoney(data.unpaid)}
-            icon={HandCoins}
-            tone="amber"
-          />
+          {data.moneyHidden ? null : (
+            <MetricCard
+              label={t("reports.overview.unpaid")}
+              value={formatMoney(data.unpaid)}
+              icon={HandCoins}
+              tone="amber"
+            />
+          )}
         </div>
       </div>
 
@@ -241,16 +243,18 @@ function OrdersAllView({ data, t }: { data: OrdersReport; t: TFn }) {
                           {row.completed}
                         </p>
                       </div>
-                      <div className="col-span-2 rounded-lg bg-muted/40 px-2.5 py-2">
-                        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                          <Banknote className="size-3" aria-hidden />
-                          {t("reports.fulfillmentFilter.revenue")}
-                        </p>
-                        <p className="text-sm font-semibold tabular-nums">
-                          {formatMoney(row.completedRevenue)}
-                        </p>
-                      </div>
-                      {row.paidRevenue != null ? (
+                      {data.moneyHidden ? null : (
+                        <div className="col-span-2 rounded-lg bg-muted/40 px-2.5 py-2">
+                          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                            <Banknote className="size-3" aria-hidden />
+                            {t("reports.fulfillmentFilter.revenue")}
+                          </p>
+                          <p className="text-sm font-semibold tabular-nums">
+                            {formatMoney(row.completedRevenue)}
+                          </p>
+                        </div>
+                      )}
+                      {!data.moneyHidden && row.paidRevenue != null ? (
                         <div className="col-span-2 rounded-lg bg-muted/40 px-2.5 py-2">
                           <p className="text-[11px] text-muted-foreground">
                             {t("reports.fulfillmentFilter.paidRevenue")}
@@ -411,24 +415,28 @@ function OrdersWorkshopView({
             value={data.cancelled.count}
             icon={XCircle}
             tone="red"
-            sub={formatMoney(data.cancelled.value)}
+            sub={data.moneyHidden ? undefined : formatMoney(data.cancelled.value)}
           />
-          <MetricCard
-            label={t("reports.overview.unpaid")}
-            value={formatMoney(data.unpaid)}
-            icon={HandCoins}
-            tone="amber"
-          />
-          <MetricCard
-            label={t("reports.overview.collectionRate")}
-            value={
-              data.collectionRate != null
-                ? `${data.collectionRate}%`
-                : t("reports.hints.na")
-            }
-            icon={Percent}
-            tone="green"
-          />
+          {data.moneyHidden ? null : (
+            <MetricCard
+              label={t("reports.overview.unpaid")}
+              value={formatMoney(data.unpaid)}
+              icon={HandCoins}
+              tone="amber"
+            />
+          )}
+          {data.moneyHidden ? null : (
+            <MetricCard
+              label={t("reports.overview.collectionRate")}
+              value={
+                data.collectionRate != null
+                  ? `${data.collectionRate}%`
+                  : t("reports.hints.na")
+              }
+              icon={Percent}
+              tone="green"
+            />
+          )}
         </div>
       </div>
 
@@ -487,9 +495,11 @@ function OrdersWorkshopView({
                       <TableHead className="text-right whitespace-nowrap">
                         {t("reports.orders.avgLeadTime")}
                       </TableHead>
-                      <TableHead className="text-right">
-                        {t("reports.kpi.revenue")}
-                      </TableHead>
+                      {data.moneyHidden ? null : (
+                        <TableHead className="text-right">
+                          {t("reports.kpi.revenue")}
+                        </TableHead>
+                      )}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -508,9 +518,11 @@ function OrdersWorkshopView({
                           {t("reports.orders.hours", {
                             hours: p.avgLeadTimeHours})}
                         </TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">
-                          {formatMoney(p.revenue)}
-                        </TableCell>
+                        {data.moneyHidden ? null : (
+                          <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">
+                            {formatMoney(p.revenue)}
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -574,12 +586,14 @@ function OrdersWorkshopView({
             icon={Clock}
             tone="violet"
           />
-          <MetricCard
-            label={t("reports.orders.cancelLoss")}
-            value={formatMoney(data.cancelled.value)}
-            icon={XCircle}
-            tone="red"
-          />
+          {data.moneyHidden ? null : (
+            <MetricCard
+              label={t("reports.orders.cancelLoss")}
+              value={formatMoney(data.cancelled.value)}
+              icon={XCircle}
+              tone="red"
+            />
+          )}
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           <ChartCard title={t("reports.orders.rewashReasons")}>
@@ -728,7 +742,7 @@ function OrdersOnSiteView({
             value={data.cancelled.count}
             icon={XCircle}
             tone="red"
-            sub={formatMoney(data.cancelled.value)}
+            sub={data.moneyHidden ? undefined : formatMoney(data.cancelled.value)}
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -748,12 +762,14 @@ function OrdersOnSiteView({
             icon={Clock}
             tone="violet"
           />
-          <MetricCard
-            label={t("reports.overview.unpaid")}
-            value={formatMoney(data.unpaid)}
-            icon={HandCoins}
-            tone="amber"
-          />
+          {data.moneyHidden ? null : (
+            <MetricCard
+              label={t("reports.overview.unpaid")}
+              value={formatMoney(data.unpaid)}
+              icon={HandCoins}
+              tone="amber"
+            />
+          )}
         </div>
       </div>
 
@@ -819,9 +835,11 @@ function OrdersOnSiteView({
                     <TableHead className="text-right">
                       {t("reports.orders.count")}
                     </TableHead>
-                    <TableHead className="text-right">
-                      {t("reports.kpi.revenue")}
-                    </TableHead>
+                    {data.moneyHidden ? null : (
+                      <TableHead className="text-right">
+                        {t("reports.kpi.revenue")}
+                      </TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -836,9 +854,11 @@ function OrdersOnSiteView({
                       <TableCell className="text-right tabular-nums">
                         {p.count}
                       </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">
-                        {formatMoney(p.revenue)}
-                      </TableCell>
+                      {data.moneyHidden ? null : (
+                        <TableCell className="text-right font-semibold tabular-nums">
+                          {formatMoney(p.revenue)}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

@@ -11,8 +11,15 @@ const MONEY_KEYS = new Set([
   'penaltyAmount',
   'totalPay',
   'totalEarned',
+  'monthlySalary',
 ]);
-const NULL_KEYS = new Set(['percent', 'perOrder', 'earnedGrowth']);
+// `payBreakdown` butunlay: ichida kunlik stavka va oklad ham bor.
+const NULL_KEYS = new Set([
+  'percent',
+  'perOrder',
+  'earnedGrowth',
+  'payBreakdown',
+]);
 
 export function stripStaffPay<T>(value: T): T {
   if (Array.isArray(value)) return value.map(stripStaffPay) as T;

@@ -119,6 +119,10 @@ Why: [ADR](../../decisions/0009-money-attendance.md#rebuild-does-not-move-the-ca
 - The money side of a staff payment (sum, date, type, place) is edited only by whoever manages the place it came from
   (`assertManagesPlace`): a cashier could raise a sum the owner had paid from owner cash. The note stays editable.
 
+## A payment never exceeds the balance (2026-12-30)
+- `POST /payments` follows the other payment paths: not above the balance, not on a cancelled order, the open Click link
+  is fitted and the customer's debt is recomputed. While the price is unknown (not measured) an advance is free.
+
 ## Two people at once (2026-12-29)
 - Every path that changes `paid_amount` locks the order row FIRST and reads the payment and the order AFTER the lock.
   A read before the lock overwrote what another cashier had just written. Lock order everywhere: order → payment → customer.
