@@ -346,15 +346,39 @@ export class PaymentsService {
     });
   }
 
-  async create(dto: CreatePaymentDto, user?: AuthUser) {
+  /**
+   * Kassirning to'g'ridan-to'g'ri to'lov yozuvi. Qoida boshqa to'lov yo'llari
+   * bilan bir xil: qoldiqdan oshmaydi, ochiq Click havolasi moslanadi va mijoz
+   * qarzi yangilanadi. Ilgari 500 000 lik buyurtmaga 900 000 o'tar, qarz esa
+   * o'sha-o'sha qolardi.
+   */
+  async create(dto: CreatePaymentDto, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     return this.dataSource.transaction(async (manager) => {
       await this.lockOrderRow(manager, dto.orderId, companyId);
       const order = await manager.findOne(Order, {
         where: { id: dto.orderId, companyId },
+        relations: ['items', 'items.service'],
       });
       if (!order) {
         throw new NotFoundException('Buyurtma topilmadi');
+      }
+      if (order.status === OrderLifecycleStatus.CANCELLED) {
+        throw new BadRequestException(
+          'Bekor qilingan buyurtmaga to‘lov yozib bo‘lmaydi',
+        );
+      }
+      // Narx hali noma'lum (o'lchanmagan) — avans erkin, `assertAdvanceWithinTotal` kabi.
+      if (this.isOrderPricingFinalized(order)) {
+        const remaining = this.waiverRequests.orderRemainingBalance(
+          order,
+          await this.waiverRequests.sumPendingForOrder(manager, order.id),
+        );
+        if (dto.amount > remaining + 0.01) {
+          throw new BadRequestException(
+            `To'lov summasi qoldiqdan (${remaining.toFixed(2)}) oshmasligi kerak`,
+          );
+        }
       }
 
       const saved = await manager.save(
@@ -366,15 +390,17 @@ export class PaymentsService {
           status: PaymentStatus.COMPLETED,
           // Kim qabul qilgani yozilmasa naqd hech kimning kassasiga
           // bog'lanmay, umumiy «Asosiy kassa»ga tushib qolardi.
-          recordedById: user?.userId ?? null,
-          confirmedById: user?.userId ?? null,
+          recordedById: user.userId,
+          confirmedById: user.userId,
           confirmedAt: new Date(),
         }),
       );
-      await this.postPaymentToLedger(manager, saved, user?.userId);
+      await this.postPaymentToLedger(manager, saved, user.userId);
 
       order.paidAmount = (Number(order.paidAmount) + dto.amount).toFixed(2);
       await manager.save(order);
+      await this.fitClickLinksToBalance(manager, order, user);
+      await this.recomputeCustomerDebt(manager, order.customerId);
       return saved;
     });
   }

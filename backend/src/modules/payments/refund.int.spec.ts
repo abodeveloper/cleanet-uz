@@ -603,3 +603,48 @@ describe('bir vaqtdagi pul amallari', () => {
     expect(Number(after.debtBalance)).toBe(400000);
   });
 });
+
+describe('kassirning to\'g\'ridan-to\'g\'ri to\'lov yozuvi', () => {
+  const pay = (orderId: string, amount: number) =>
+    service.create({ orderId, amount, paymentMethod: PaymentMethod.CASH }, cashier);
+
+  it('qoldiqdan ortig\'i rad etiladi va hech narsa yozilmaydi', async () => {
+    const order = await makeOrder(500000, 100000);
+    await expect(pay(order.id, 900000)).rejects.toBeInstanceOf(BadRequestException);
+    const after = await ds.getRepository(Order).findOneByOrFail({ id: order.id });
+    expect(Number(after.paidAmount)).toBe(100000);
+    expect(await ds.getRepository(Payment).countBy({ orderId: order.id })).toBe(0);
+  });
+
+  it('yopilgan buyurtmaga to\'lov mijoz qarzini kamaytiradi', async () => {
+    const mijoz = await ds.getRepository(Customer).save(
+      ds.getRepository(Customer).create({
+        companyId: COMPANY,
+        fullName: 'Qarzdor',
+        phoneNumber: '+998933333333',
+        debtBalance: '500000.00',
+      }),
+    );
+    const order = await makeOrder(500000, 0);
+    await ds.getRepository(Order).update(
+      { id: order.id },
+      { customerId: mijoz.id, status: OrderLifecycleStatus.COMPLETED },
+    );
+    await pay(order.id, 200000);
+    const debt = async () =>
+      Number((await ds.getRepository(Customer).findOneByOrFail({ id: mijoz.id })).debtBalance);
+    expect(await debt()).toBe(300000);
+    await pay(order.id, 300000);
+    expect(await debt()).toBe(0);
+  });
+
+  it('narxi hali noma\'lum buyurtmaga avans erkin, bekor qilinganiga — yo\'q', async () => {
+    const open = await makeOrder(0, 0);
+    await pay(open.id, 50000);
+    const cancelled = await makeOrder(100000, 0);
+    await ds
+      .getRepository(Order)
+      .update({ id: cancelled.id }, { status: OrderLifecycleStatus.CANCELLED });
+    await expect(pay(cancelled.id, 1000)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});

@@ -80,6 +80,8 @@ export interface OverviewReport {
 // ─── Orders ───────────────────────────────────────────────────
 
 export interface OrdersReport {
+  /** Menejer: korxona puli serverdan chiqmaydi, summalar nol — ko'rsatilmaydi. */
+  moneyHidden?: true;
   from: string;
   to: string;
   statusCounts: { status: string; count: number }[];

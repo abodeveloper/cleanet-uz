@@ -18,6 +18,8 @@ export function useManagerAccess() {
       orderCancel: managerMay(role, 'manager_order_cancel', allowed),
       customers: managerMay(role, 'manager_customers', allowed),
       staffPay: managerMay(role, 'manager_staff_pay', allowed),
+      // Tushum, qarz va xodim orqali o'tgan summa — sozlama emas, har doim yopiq.
+      companyMoney: role !== 'manager',
       attendance: managerMay(role, 'manager_attendance', allowed),
     }),
     [role, allowed],

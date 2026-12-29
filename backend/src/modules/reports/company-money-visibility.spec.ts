@@ -6,9 +6,10 @@ import {
   withoutCompanyMoney,
 } from './company-money-visibility';
 
-describe('korxona puli menejerga yopiq', () => {
-  it('faqat menejer lavozimiga', () => {
+describe('korxona puli menejer va operatorga yopiq', () => {
+  it('menejer va operatorga yopiq, rahbar va kassirga ochiq', () => {
     expect(companyMoneyHidden(UserRole.MANAGER)).toBe(true);
+    expect(companyMoneyHidden(UserRole.OPERATOR)).toBe(true);
     expect(companyMoneyHidden(UserRole.COMPANY_ADMIN)).toBe(false);
     expect(companyMoneyHidden(UserRole.CASHIER)).toBe(false);
   });
@@ -50,11 +51,48 @@ describe('korxona puli menejerga yopiq', () => {
       'getOverview(query)',
       'getServicesReport(query)',
       'getCustomersReport(query)',
+      'getOrdersReport(query)',
+      'getWorkforce(query)',
+      'getWorkforceDetail(workerId, query)',
     ]) {
       const at = src.indexOf(`this.reportsService.${call}`);
       expect(at).toBeGreaterThan(0);
       expect(src.slice(at - 260, at)).toContain('withCompanyMoney(');
     }
+  });
+
+  it('xodimlar hisoboti: tushum ketadi, ish soni va xodim puli qoladi', () => {
+    const r = withoutCompanyMoney({
+      rows: [
+        {
+          orderCount: 77,
+          revenueGenerated: '17238000.00',
+          revenueDelivered: '8772000.00',
+          paymentsAmount: '15606000.00',
+          cashCollected: '321000.00',
+          earned: '450000.00',
+        },
+      ],
+      roleSummaries: { cashier: { paymentsRecorded: 85, amount: '15606000.00' } },
+      scorecard: {
+        kind: 'cashier',
+        amount: '15606000.00',
+        confirmedAmount: '15606000.00',
+        byMethod: { cash: '15606000.00', click: '7000.00' },
+      },
+      cancelled: { count: 19, value: '3264000.00' },
+      payBreakdown: { baseSegments: [{ amount: '2030000.00' }] },
+    });
+    expect(JSON.stringify(r)).not.toMatch(
+      /17238000|8772000|15606000|321000|7000|3264000/,
+    );
+    expect(r).toMatchObject({
+      rows: [{ orderCount: 77, earned: '450000.00' }],
+      roleSummaries: { cashier: { paymentsRecorded: 85 } },
+      cancelled: { count: 19 },
+      // Maosh — alohida sozlama (`stripStaffPay`), bu yerda tegilmaydi.
+      payBreakdown: { baseSegments: [{ amount: '2030000.00' }] },
+    });
   });
 
   it('bosh sahifadagi «kecha shu vaqtda» kirimi ham menejerga chiqmaydi', () => {

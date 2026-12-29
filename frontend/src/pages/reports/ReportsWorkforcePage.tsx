@@ -74,6 +74,12 @@ function PayMetricCard(props: ComponentProps<typeof MetricCard>) {
   return staffPay ? <MetricCard {...props} /> : null;
 }
 
+/** Korxona puli kartasi (tushum, naqd, kirim): menejerga serverdan ham chiqmaydi. */
+function MoneyMetricCard(props: ComponentProps<typeof MetricCard>) {
+  const { companyMoney } = useManagerAccess();
+  return companyMoney ? <MetricCard {...props} /> : null;
+}
+
 /**
  * Tablar LAVOZIM bo'yicha: yuvuvchi va qadoqlovchi — bitta «Tsex xodimi»
  * (`positionKey`, egasi 2026-12-21). Kim qaysi ishni qilgani — tepadagi
@@ -565,7 +571,7 @@ function RoleSection({
   // Menejerning o'lchanadigan ishi yo'q (sexda ishlamaydi, faqat nazorat) —
   // reyting maosh bo'yicha va «Ish haqi» ustuni ikki marta chizilmaydi.
   const payOnly = !isProduction && !isDriver && !isOperator && !isCashier;
-  const { staffPay } = useManagerAccess();
+  const { staffPay, companyMoney } = useManagerAccess();
   const participateLabel =
     role === "on_site_washer"
       ? t("reports.workforce.itemsParticipatedWasher")
@@ -658,7 +664,11 @@ function RoleSection({
           ? t("reports.workforce.comparePayments")
           : null;
 
-  const secondaryCol = isProduction
+  // Haydovchi va kassirda ikkinchi ustun — pul.
+  const secondaryHidden = !companyMoney && (isDriver || isCashier);
+  const secondaryCol = secondaryHidden
+    ? null
+    : isProduction
     ? t("reports.workforce.rewash")
     : isDriver
       ? t("reports.workforce.cashCollected")
@@ -843,14 +853,14 @@ function RoleSection({
             tone="green"
             hint={t("reports.hints.onTimeRate")}
           />
-          <MetricCard
+          <MoneyMetricCard
             label={t("reports.workforce.cashCollected")}
             value={formatMoney(summary.driver.cashCollected)}
             icon={Banknote}
             tone="violet"
             hint={t("reports.workforce.hintCash")}
           />
-          <MetricCard
+          <MoneyMetricCard
             label={t("reports.workforce.revenueDelivered")}
             value={formatMoney(summary.driver.revenueDelivered)}
             icon={Receipt}
@@ -883,7 +893,7 @@ function RoleSection({
             tone="red"
             hint={t("reports.workforce.hintCancel")}
           />
-          <MetricCard
+          <MoneyMetricCard
             label={t("reports.workforce.revenueGenerated")}
             value={formatMoney(summary.operator.revenue)}
             icon={Receipt}
@@ -909,7 +919,7 @@ function RoleSection({
             tone="blue"
             hint={t("reports.workforce.hintPayments")}
           />
-          <MetricCard
+          <MoneyMetricCard
             label={t("reports.workforce.amount")}
             value={formatMoney(summary.cashier.amount)}
             icon={Banknote}
@@ -1179,7 +1189,7 @@ function RoleSection({
                 <ChartEmpty label={t("reports.empty")} />
               )}
             </ChartCard>
-            {!payOnly && (
+            {!payOnly && !secondaryHidden && (
               <ChartCard title={secondaryTitle} subtitle={secondarySubtitle}>
                 {chartSecondary.some((p) => p.value > 0) ? (
                   <HBarChart
