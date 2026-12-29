@@ -7,6 +7,7 @@ import { AttendanceKiosk } from '../../entities/attendance-kiosk.entity';
 import { AttendancePhoto } from '../../entities/attendance-photo.entity';
 import { AttendanceRecord } from '../../entities/attendance-record.entity';
 import { Company } from '../../entities/company.entity';
+import { EmploymentPeriod } from '../../entities/employment-period.entity';
 import { User } from '../../entities/user.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { FaceAuthModule } from '../face-auth/face-auth.module';
@@ -32,6 +33,7 @@ import { AttendanceService } from './attendance.service';
       NotificationReminder,
       User,
       Company,
+      EmploymentPeriod,
     ]),
     FaceAuthModule,
     NotificationsModule,

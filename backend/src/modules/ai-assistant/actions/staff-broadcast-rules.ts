@@ -22,7 +22,7 @@ const GROUPS: Array<[RegExp, StaffGroup]> = [
 ];
 const Q = "[‘'`’ʻ]?";
 const WHO = `(?:(?:hamma|barcha|butun)\\s+)?(?:joyida\\s+yuvuvchi|haydovchi|shofyor|shofer|yuvuvchi|qadoqlovchi|operator|kassir|menejer|xodim|hodim|ishchi)lar(?:imiz|im)?ga|(?:hamma|barcha)(?:miz|si)?ga|(?:butun\\s+)?jamoaga`;
-const SAY = `(?:xabar\\s+)?(?:ayt|yoz|yubor|yetkaz|ber|qil)(?:ib)?(?:\\s*(?:qo${Q}y|yubor|ber))?(?:gin|ing(?:lar)?)?`;
+const SAY = `(?:(?:xabar|vazifa|topshiriq)\\s+)?(?:ayt|yoz|yubor|yetkaz|ber|qil|qo${Q}y)(?:ib)?(?:\\s*(?:qo${Q}y|yubor|ber))?(?:gin|ing(?:lar)?)?`;
 const DAY =
   '(?:bugun|ertaga|indinga|\\p{L}*shanba\\p{L}*(?:\\s+kuni)?|juma(?:\\s+kuni)?)';
 const FRONT = new RegExp(

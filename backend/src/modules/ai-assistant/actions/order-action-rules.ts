@@ -216,7 +216,7 @@ export function cancelReasonOf(message: string): string {
       ' ',
     )
     .replace(
-      /(?:bekor\s+qil|бекор\s+қил)\S*(?:\s+(?:ber|qo[‘'`’ʻ]?y|yubor|kerak|бер|қўй|юбор|керак)\S*)?|отмен(?:и|ите|ить)(?![а-яё])|\bcancel(?:\s+the)?(?:\s+order)?\b/gi,
+      /(?:bekor\s+qil|бекор\s+қил)[^\s,.;:]*(?:\s+(?:ber|qo[‘'`’ʻ]?y|yubor|kerak|бер|қўй|юбор|керак)\S*)?|отмен(?:и|ите|ить)(?![а-яё])|\bcancel(?:\s+the)?(?:\s+order)?\b/gi,
       ' ',
     )
     .replace(

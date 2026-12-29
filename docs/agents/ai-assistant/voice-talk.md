@@ -36,6 +36,9 @@ Why Gemini Live and not the alternatives:
   recognised. Only new orders: other actions keep the person's own words, a template would change their meaning.
   The form is tested up to the card; whether the live model obeys was NOT checked with a real voice — if it
   does not, the layers in `actions-alerts.md` «Not recognised» catch it.
+- **Written «Tsex», spoken «sex»** (owner 2026-12-29: the voice said «teks»). Only text that goes to a voice changes:
+  `spokenUzbek` on the server (`/speak`, talk seed), `sayTsex` in the browser (tool results); the transcript and the question
+  come back through `writeTsex`. The instruction names the pronunciation too. Not heard on a real voice yet.
 - Thinking level is `minimal`: `low` answered in about 11 s, `minimal` in 3–4 s.
 
 ## Fallback chain (2026-12-25)

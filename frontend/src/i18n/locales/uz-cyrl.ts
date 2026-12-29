@@ -20401,6 +20401,7 @@ export const uzCyrl: TranslationSchema = {
       hoursMinutes: '{{h}} соат {{m}} дақиқа',
     },
     state: {
+      unmarked: 'Белгиламасдан ишлаган',
       earlyLeave: 'Эрта кетди',
       present: 'Ишда',
       left: 'Кетган',
@@ -20535,6 +20536,7 @@ export const uzCyrl: TranslationSchema = {
       editDay: 'Тузатиш',
       openDetail: 'Кунларини кўриш',
       metric: {
+        unmarked: 'Белгиламасдан ишлаган',
         absent: 'Келмаган кунлар',
         late: 'Кечикишлар',
         earlyLeave: 'Эрта кетишлар',
@@ -20546,6 +20548,7 @@ export const uzCyrl: TranslationSchema = {
       verdictProblems: '{{total}} кишидан {{people}} тасида камчилик бор',
       days: 'кун келди',
       note: {
+        unmarked: '{{count}} кун белгиламасдан ишлаган',
         earlyLeave: '{{count}} марта эрта кетди',
         absent: '{{count}} кун келмади',
         late: '{{count}} марта кечикди',

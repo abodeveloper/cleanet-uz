@@ -309,7 +309,7 @@ export class AttendanceKioskService {
       status: 'matched' as const,
       ticket: saved.id,
       user: { id: user.id, fullName: user.fullName, avatarUrl: user.avatarUrl },
-      ...(await this.stepView(user.id, rules.repeatMinutes)),
+      ...(await this.stepView(user, rules)),
     };
   }
 
@@ -317,8 +317,8 @@ export class AttendanceKioskService {
    * Ekranga qadam: `next` (eski sahifalar ham o'qiydi) va `step`. «Qayta
    * qaradi» bo'lsa `next` ham bor — lekin tasdiqlash baribir rad etiladi.
    */
-  private async stepView(userId: string, repeatMinutes: number) {
-    const step = await this.attendance.kioskStepFor(userId, repeatMinutes);
+  private async stepView(user: User, rules: AttendanceRules) {
+    const step = await this.attendance.kioskStepFor(user, rules);
     return {
       next: step.action === 'repeat' ? step.direction : step.action,
       step:
@@ -429,10 +429,7 @@ export class AttendanceKioskService {
       kiosk.companyId,
       row.user_id,
     );
-    const step = await this.attendance.kioskStepFor(
-      user.id,
-      ctx.rules.repeatMinutes,
-    );
+    const step = await this.attendance.kioskStepFor(user, ctx.rules);
     // Yaqinda belgilangan bo'lsa qayta qarash «ketdi» bo'lib yozilmaydi —
     // faqat ATAYLAB bosilgan «Ishdan ketyapman» o'tadi.
     const direction = kioskConfirmDirection(step, requested);

@@ -1,4 +1,5 @@
 import type { AddonPricing } from '../common/utils/addon-pricing.util';
+import type { AttendanceHistory } from '../common/settings/attendance-history';
 import type { ServiceArea } from '../common/settings/service-area';
 import type { HealthRules } from '../common/settings/health-rules';
 import type { StoredVehicleRules } from '../common/settings/vehicle-rules';
@@ -510,6 +511,13 @@ export class Company {
     nullable: true,
   })
   attendanceEnabledAt: Date | null;
+
+  /**
+   * Davomat qachon yoqilgan/o'chirilgan va ish jadvali qachon o'zgargan
+   * (`attendance-history.ts`) — o'tgan kunlar qayta hukm qilinmasin.
+   */
+  @Column({ name: 'attendance_history', type: 'jsonb', nullable: true })
+  attendanceHistory: AttendanceHistory | null;
 
   /**
    * Davomat qoidalari: usullar, ish jadvali, kechikishga ruxsat, sex joyi

@@ -194,7 +194,7 @@ export function parseStaffMessage(message: string): StaffMessageRequest | null {
     message.trim(),
     (text) => {
       const m =
-        /^([^\d#№:]{2,60}?)\s*(?:ga|ka|qa)\s+(?:xabar\s+(?:yubor|yoz)|yozib\s+yubor|ayt|yoz)(?:ib qo.?y|ing|gin)?(?!\p{L})\s*([:,—-]?)\s*(.+)$/isu.exec(
+        /^([^\d#№:]{2,60}?)\s*(?:ga|ka|qa)\s+(?:xabar\s+(?:yubor|yoz)|yozib\s+yubor|(?:vazifa|topshiriq)\s+(?:ber|qo.?y|yubor|yoz)|yetkaz(?=\s*:)|ayt|yoz)(?:ib qo.?y|ing|gin)?(?!\p{L})\s*([:,—-]?)\s*(.+)$/isu.exec(
           text,
         );
       if (!m) return null;

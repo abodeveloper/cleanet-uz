@@ -116,7 +116,7 @@ const STATE_TONE: Record<AttendanceDayState, AttendanceTone> = {
  * kechikdi > oddiy holat (har biri alohida chip bo'lsa qator o'qilmaydi).
  */
 export function dayStatus(
-  day: Pick<AttendanceDay, 'state' | 'late' | 'review' | 'earlyLeave'>,
+  day: Pick<AttendanceDay, 'state' | 'late' | 'review' | 'earlyLeave' | 'workedUnmarked'>,
 ): {
   key: string;
   tone: AttendanceTone;
@@ -131,6 +131,8 @@ export function dayStatus(
     }
     if (day.earlyLeave) return { key: 'attendance.state.earlyLeave', tone: 'warn' };
   }
+  // Oy ham «Bugun» bilan bir xil aytadi: ishlagan odam «kelmadi» emas.
+  if (day.workedUnmarked) return { key: 'attendance.state.unmarked', tone: 'warn' };
   return { key: `attendance.state.${day.state}`, tone: STATE_TONE[day.state] };
 }
 
@@ -243,13 +245,16 @@ type MonthTotals = AttendanceTimesheetTotals;
 /** Xodimning oyida kamchilik bormi (kelmagan, kechikkan, ketishi belgilanmagan). */
 export function monthIssueScore(t: MonthTotals): number {
   return (
-    t.absentDays * 100 + t.lateCount * 10 + (t.earlyLeaveCount ?? 0) * 10 + t.missingCheckout
+    t.absentDays * 100 + t.lateCount * 10 + (t.earlyLeaveCount ?? 0) * 10 +
+    t.missingCheckout + (t.unmarkedDays ?? 0)
   );
 }
 
 /** Oy XULOSASI — bitta jumla: nechta odamda kamchilik bor. */
 export function monthVerdict(rows: { totals: MonthTotals }[]): TextKey & { tone: AttendanceTone } {
-  const active = rows.filter((r) => r.totals.workedDays + r.totals.absentDays > 0);
+  const active = rows.filter(
+    (r) => r.totals.workedDays + r.totals.absentDays + (r.totals.unmarkedDays ?? 0) > 0,
+  );
   if (active.length === 0) return { key: 'attendance.month.verdictEmpty', tone: 'muted' };
   const people = active.filter((r) => monthIssueScore(r.totals) > 0).length;
   if (people === 0) return { key: 'attendance.month.verdictClean', tone: 'ok' };
@@ -295,7 +300,7 @@ export function todayMetrics(
   ];
 }
 
-export type MonthMetricKind = 'absent' | 'late' | 'earlyLeave' | 'missing';
+export type MonthMetricKind = 'absent' | 'late' | 'earlyLeave' | 'missing' | 'unmarked';
 
 export interface MonthMetric {
   kind: MonthMetricKind;
@@ -307,8 +312,8 @@ export interface MonthMetric {
 
 /**
  * Oy xulosasi ostidagi ko'rsatkichlar — xulosa sanagan HAR kamchilik
- * turi (`monthIssueScore` bilan bir xil to'rttasi). Nolga tenglari ham
- * qaytadi: kataklar joyi o'zgarmasin, «0» esa «yaxshi» degan javob.
+ * turi (`monthIssueScore` bilan bir xil). Nolga tenglari ham qaytadi
+ * («belgilamasdan ishlagan»dan tashqari — «Bugun»dagi kabi faqat borida): kataklar joyi o'zgarmasin, «0» esa «yaxshi» degan javob.
  * Ilgari faqat kelmagan va kechikish sanalardi: «6 tasida kamchilik bor»
  * ostida 3 + 2 turar, erta ketgan va ketishni belgilamaganlar hech
  * qayerda ko'rinmasdi.
@@ -319,12 +324,15 @@ export function monthMetrics(rows: { totals: MonthTotals }[]): MonthMetric[] {
     late: (t) => t.lateCount,
     earlyLeave: (t) => t.earlyLeaveCount ?? 0,
     missing: (t) => t.missingCheckout,
+    unmarked: (t) => t.unmarkedDays ?? 0,
   };
-  return (Object.keys(pick) as MonthMetricKind[]).map((kind) => ({
-    kind,
-    count: rows.reduce((n, r) => n + pick[kind](r.totals), 0),
-    people: rows.filter((r) => pick[kind](r.totals) > 0).length,
-  }));
+  return (Object.keys(pick) as MonthMetricKind[])
+    .map((kind) => ({
+      kind,
+      count: rows.reduce((n, r) => n + pick[kind](r.totals), 0),
+      people: rows.filter((r) => pick[kind](r.totals) > 0).length,
+    }))
+    .filter((m) => m.kind !== 'unmarked' || m.count > 0);
 }
 
 /** Xodimning oyi SO'Z bilan: nima bo'lgani, eng og'iri birinchi. */
@@ -347,6 +355,13 @@ export function personMonthNotes(t: MonthTotals): (TextKey & { tone: AttendanceT
     notes.push({
       key: 'attendance.month.note.missing',
       params: { count: t.missingCheckout },
+      tone: 'warn',
+    });
+  }
+  if ((t.unmarkedDays ?? 0) > 0) {
+    notes.push({
+      key: 'attendance.month.note.unmarked',
+      params: { count: t.unmarkedDays ?? 0 },
       tone: 'warn',
     });
   }

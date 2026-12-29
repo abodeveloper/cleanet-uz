@@ -20386,6 +20386,7 @@ export const ru: TranslationSchema = {
       hoursMinutes: '{{h}} ч {{m}} мин',
     },
     state: {
+      unmarked: 'Работал без отметки',
       earlyLeave: 'Ушёл раньше',
       present: 'На работе',
       left: 'Ушёл',
@@ -20520,6 +20521,7 @@ export const ru: TranslationSchema = {
       editDay: 'Исправить',
       openDetail: 'Показать дни',
       metric: {
+        unmarked: 'Работали без отметки',
         absent: 'Пропуски',
         late: 'Опоздания',
         earlyLeave: 'Ранние уходы',
@@ -20531,6 +20533,7 @@ export const ru: TranslationSchema = {
       verdictProblems: 'Замечания у {{people}} из {{total}}',
       days: 'дн. на работе',
       note: {
+        unmarked: 'Работал без отметки: {{count}}',
         earlyLeave: 'Ранних уходов: {{count}}',
         absent: 'Пропусков: {{count}}',
         late: 'Опозданий: {{count}}',

@@ -1770,6 +1770,13 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
   hududini xaritada ko‘rsatadi.
 - Ketishni unutgan xodimning kuni YO‘QOLMAYDI: «ketish belgilanmagan»
   bo‘lib turadi, rahbar vaqtni sabab bilan qo‘lda kiritadi.
+- Ishi yarim tundan o‘tgan odam ketganini o‘sha kechasi belgilasa, vaqt ish
+  BOSHLANGAN kunga yoziladi. Tungi smenada ham shunday: yarim tundan keyin
+  kelgan odam kecha boshlangan smenaga kechikkan bo‘ladi.
+- Ish vaqti yoki ish kunlari o‘zgartirilsa, bu bugundan amal qiladi: o‘tgan
+  kunlar o‘sha paytdagi jadval bilan qoladi. Davomat o‘chiq turgan kunlar
+  sanalmaydi.
+- Ishdan bo‘shagan xodimning ishlagan kunlari «Oy bo‘yicha»da qoladi.
 - Kelmagan kunga rahbar sabab qo‘yadi: «Sababli» (kasal, ruxsat olgan,
   ta’tilda — «kelmadi» deb sanalmaydi) yoki «Sababsiz». Dam olish kuni
   «kelmagan» sanalmaydi.

@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/attendance/attendance-kiosk.controller.ts`, `backend/src/modules/attendance/attendance-kiosk.service.ts`, `backend/src/modules/attendance/attendance-notifier.service.ts`, `frontend/src/pages/KioskPage.tsx`, `frontend/src/pages/AttendancePage.tsx`, `frontend/src/components/attendance/**`, `frontend/src/modules/attendance/**`
 Guard specs: `backend/src/common/settings/attendance-rules.spec.ts`, `backend/src/modules/attendance/attendance-flow.spec.ts`, `frontend/src/modules/attendance/attendance.spec.ts`, `frontend/src/modules/notifications/lib/notification-people.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2026-12-29
 
 Rules for check-in/out itself: [rules.md](rules.md). Why: [ADR 0009](../../decisions/0009-money-attendance.md) (sections «Attendance kiosk…» and «Attendance screens…»).
 After changing a screen, VIEW it (headless screenshot — AGENTS.md).
@@ -25,7 +25,7 @@ its 401 means "the device is disabled", not "the session ended".
 **There is NO picking a name from a list — and do not bring it back.** `kiosk/staff` and `kiosk/verify` are removed; the guards are `attendance-flow.spec.ts` and the frontend `attendance.spec.ts`.
 
 **No «keldim / ketdim» CHOICE on the device.** The SERVER derives the direction from the database (`nextDirection` → `openRecord` → `isOpenCheckIn`): `/kiosk/confirm` IGNORES the client `direction` (the field stays in the DTO for old pages).
-An open check-in is only TODAY's or a night shift's (started yesterday, end + 6 hours) unclosed arrival; a plain "last 20 hours" window would write tomorrow's arrival as «ketdi».
+An open check-in is TODAY's, a night shift's (started yesterday, end + 6 hours) or, at night only, a day shift that ran past midnight (see rules.md); a plain "last 20 hours" window would write tomorrow's arrival as «ketdi».
 - Evidence for the direction rule: with both buttons on screen the owner pointed out «bazadan o'zi bilmaydimi?» («does it not know from the database itself?») — a wrong «ketdim» tap recorded an arrived person as left. A plain «oxirgi 20 soat» window would have recorded the next day's arrival as «ketdi».
 
 **The step is ONE pure function — `kioskStep`** (the ticket and `/kiosk/confirm` both call it, so screen and server never disagree):
@@ -54,7 +54,7 @@ Employee screens do not mention retention (see rules.md).
 **One verdict card on both tabs** (`AttendanceVerdictCard` + `PeriodSwitcher`): period picker on top (framed `‹ | name | ›`), the verdict with a status icon below, at ORDINARY heading size (not `3xl`). It states "counting starts tomorrow"
 on the enabling day: «Davomat bugun yoqildi — sanoq ertadan boshlanadi»; no paging before the enabling day, and no «kechikdi» verdict that day (`trackedFrom`; `mark` → `counted`).
 **Figures are UNDER the verdict, in `MetricCard` cells** (not strung with `·` in the text). «Bugun» (`todayMetrics`): Keldi / Kechikdi / Erta ketdi / Kelmadi + today «Hali kelmagan», on a past day «Ketish belgilanmagan». Monthly (`monthMetrics`):
-four defect types, each with «N xodimda». Zero is drawn too (grey) so cells do not jump. The cells count EXACTLY the types the verdict counts — they are its PROOF, not a diagram.
+four defect types, each with «N xodimda», plus «Belgilamasdan ishlagan» only when there is one (light yellow cell in the calendar, so it is not read as lateness). Zero is drawn too (grey) so cells do not jump. The cells count EXACTLY the types the verdict counts — they are its PROOF, not a diagram.
 - The cells count EXACTLY the kinds the verdict counts: earlier, under «6 tasida kamchilik bor» («6 have a problem») only absent + late (3 + 2) were listed, while early-leavers and unmarked departures were not.
 - Source of the framed picker: `‹ | nom | ›` (previous | period name | next). The owner's reaction to the older layout: «judayam xunuk va tushunarsiz» («very ugly and unclear»; a five-column table with «—» cells plus a 31-column dot grid) and «yozuvlar juda katta, tartib yo'q» («text too big, no order»; `3xl` text with arrows glued to it).
 

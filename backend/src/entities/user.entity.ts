@@ -9,6 +9,7 @@ import {
 import { UserRole } from '../common/enums';
 import type { AttendanceUserSchedule } from '../common/settings/attendance-rules';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import type { AttendanceUserHistory } from '../common/settings/attendance-history';
 import { Company } from './company.entity';
 import { Order } from './order.entity';
 import { OrderItem } from './order-item.entity';
@@ -185,6 +186,18 @@ export class User extends BaseTenantEntity {
    */
   @Column({ name: 'attendance_schedule', type: 'jsonb', nullable: true })
   attendanceSchedule: AttendanceUserSchedule | null;
+
+  /**
+   * Shaxsiy jadval tarixi — o'tgan kun O'Z kunining jadvali bilan baholanadi
+   * (`attendance-history.ts`). Faqat davomat so'raydi, shuning uchun yashirin.
+   */
+  @Column({
+    name: 'attendance_schedule_history',
+    type: 'jsonb',
+    nullable: true,
+    select: false,
+  })
+  attendanceScheduleHistory?: AttendanceUserHistory | null;
 
   @ManyToOne(() => Company, (company) => company.users, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })

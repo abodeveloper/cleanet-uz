@@ -7016,14 +7016,24 @@ export class PayrollService {
     // Kelmagan kun bu yerda HECH NARSANI kesmaydi (`payroll.md`).
     const attendanceRows: { user_id: string; check_in_at: Date | string }[] =
       await this.orderRepo.query(
-        `SELECT r.user_id, r.check_in_at
-           FROM attendance_records r
+        // Kun — ISH kuni (`work_date`): tungi smenaga 00:15 da kelgan odamning
+        // kuni kechagi, aks holda ikki smena bitta kun bo'lib to'lanardi.
+        `SELECT r.user_id, r.at AS check_in_at
+           FROM (
+             SELECT a.*, LEAST(
+                      a.check_in_at,
+                      ((a.work_date + 1)::timestamp AT TIME ZONE 'Asia/Tashkent')
+                        - interval '1 second'
+                    ) AS at
+               FROM attendance_records a
+              WHERE a.company_id = $1
+           ) r
            JOIN companies c ON c.id = r.company_id
           WHERE r.company_id = $1
             AND c.attendance_enabled
             AND (c.attendance_rules ->> 'paysWorkDay') = 'true'
             AND r.user_id = ANY($2::uuid[])
-            AND r.check_in_at BETWEEN $3 AND $4
+            AND r.at BETWEEN $3 AND $4
             AND r.absence_kind IS NULL
             AND r.review_status IN ('none', 'approved')`,
         [companyId, [...dailyIds], from, to],

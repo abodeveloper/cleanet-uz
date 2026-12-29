@@ -223,7 +223,7 @@ describe('davomat oqimi', () => {
 describe('belgilamasdan ishlagan — «kelmadi» deyilmaydi', () => {
   it('«Bugun» buyurtma jurnalidan amalni o\'qiydi va alohida sanaydi', () => {
     expect(service).toContain('FROM order_activity_logs');
-    expect(service).toContain('isWorkedUnmarked(view.state');
+    expect(service).toContain('isWorkedUnmarked(verdict.state');
     expect(service).toMatch(/absent: count\(\(r\) => r\.state === 'absent' && !r\.workedUnmarked\)/);
   });
 

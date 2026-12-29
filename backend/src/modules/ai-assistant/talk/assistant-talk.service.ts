@@ -1,3 +1,4 @@
+import { spokenUzbek } from '../spoken-uzbek';
 import {
   HttpException,
   HttpStatus,
@@ -175,7 +176,7 @@ export class AssistantTalkService {
         apiKey,
         voice: talkVoice(dto.voice),
         locale: dto.locale,
-        seed: talkSeed(dto.history),
+        seed: spokenUzbek(talkSeed(dto.history) ?? '') || null,
         person,
       });
       token = await this.live.token(apiKey, interactionId);

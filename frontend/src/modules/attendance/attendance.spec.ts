@@ -217,6 +217,18 @@ describe('davomat — taxta va tabel mantig‘i', () => {
       'attendance.month.note.absent',
       'attendance.month.note.late',
     ]);
+    // Belgilamasdan ishlagan kun — «kelmadi» emas, alohida kamchilik.
+    const unmarked = totals({ unmarkedDays: 2 });
+    expect(personMonthNotes(unmarked).map((n) => n.key)).toEqual(['attendance.month.note.unmarked']);
+    expect(monthVerdict([{ totals: unmarked }]).tone).toBe('warn');
+    expect(monthMetrics([{ totals: unmarked }]).at(-1)).toEqual({
+      kind: 'unmarked',
+      count: 2,
+      people: 1,
+    });
+    expect(
+      dayStatus({ state: 'absent', late: false, review: false, workedUnmarked: true }),
+    ).toEqual({ key: 'attendance.state.unmarked', tone: 'warn' });
     expect(personMonthNotes(totals())[0].key).toBe('attendance.month.note.clean');
     expect(personMonthNotes(totals({ workedDays: 0, workedMinutes: 0 }))).toEqual([]);
   });

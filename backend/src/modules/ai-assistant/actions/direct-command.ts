@@ -367,6 +367,21 @@ function contextOf(
 const OTHER_ACTION =
   /eslat|(yodimga|esimga) sol|izoh(iga|ga)|izoh\s+(qosh|yoz)|xabar\s+(yubor|yoz)|yozib qoy|(ga|ka|qa)\s+ayt(?![a-z])|biriktir|tayinla|rejalashtir/;
 
+/** «… yozib qo'y» faqat pul gapining oxiridagi so'z bo'lsa; «Umidga yozib qo'y» — xabar. */
+function moneyToWrite(message: string): boolean {
+  const said = foldText(message);
+  if (!/yozib qoy/.test(said) || /(ga|ka|qa|deb)\s+yozib qoy/.test(said)) {
+    return false;
+  }
+  const rest = said.replace(/[\s,]*yozib qoy\S*/, '');
+  return (
+    !OTHER_ACTION.test(rest) &&
+    extractOrderRef(stripPhones(message)) === null &&
+    isMoneyCommand(rest) &&
+    parseMoneyAmounts(rest).length > 0
+  );
+}
+
 function baseKind(message: string): DirectCommandKind | null {
   // «85 ming benzin chiqimini tasdiqla» — bor so'rovga qaror, YANGI chiqim emas.
   if (parseApproval(message)) return null;
@@ -380,6 +395,8 @@ function baseKind(message: string): DirectCommandKind | null {
   ) {
     return 'create_order';
   }
+  // «Benzinga 85 ming berdik, yozib qo'y» — chiqimning o'zi, izoh emas.
+  if (moneyToWrite(message)) return 'money';
   if (
     OTHER_ACTION.test(foldText(message)) ||
     /напомни|напиши|коммент|remind|add (a )?note|send (a )?message/.test(
@@ -596,6 +613,24 @@ const restatedAs = (open: AskId, text: string): AskId =>
     ? 'create_not_found'
     : open;
 
+const kindOfAsk = (ask: AskId): DirectCommandKind | null =>
+  ask.startsWith('create_')
+    ? 'create_order'
+    : ask === 'cancel_reason'
+      ? 'cancel_order'
+      : null;
+
+/** «15 ni o'chir» — bekor qilishda raqam «№» siz ham buyurtma. */
+function bareOrder(
+  kind: DirectCommandKind,
+  text: string,
+): DirectCommand['context'] {
+  const all = stripPhones(text).match(/(?<!\d)\d{1,8}(?!\d)/g) ?? [];
+  return kind === 'cancel_order' && all.length === 1
+    ? { phone: null, name: null, orderRef: all[0] }
+    : undefined;
+}
+
 /**
  * Buyruq yoki AI bergan savolga javob. Zanjir tarixdan tiklanadi: «yangi
  * buyurtma yarat» → «Kimga?» → «901234567» → «Ismini yozing» → «Sardor».
@@ -665,7 +700,14 @@ export function directCommandOf(
     chain.unshift({ ask, text });
     text = history[i - 1].text;
     // «Yangi buyurtma ochaymi?» — «ha»: undan oldingi gap buyruq bo'ladi.
-    const k = ask === 'create_confirm' ? 'create_order' : baseKind(text);
+    // Buyruqni qoida emas, model tushungan bo'lsa (`action-form.ts`) turini
+    // berilgan savolning o'zi aytadi — aks holda javob yo'qolardi.
+    const k =
+      ask === 'create_confirm'
+        ? 'create_order'
+        : (baseKind(text) ??
+          // Zanjirning boshi: undan oldin server savoli yo'q.
+          (askIdOf(history[i - 2]?.text ?? '') ? null : kindOfAsk(ask)));
     if (k) {
       // Buyruq avvalroq boshqacha aytilgan bo'lsa — undagi manzil ham kerak.
       const earlier =
@@ -679,7 +721,7 @@ export function directCommandOf(
         kind: k,
         command: text,
         answers: chain,
-        context: contextOf(text, history.slice(0, i - 1)),
+        context: contextOf(text, history.slice(0, i - 1)) ?? bareOrder(k, text),
       };
     }
   }
