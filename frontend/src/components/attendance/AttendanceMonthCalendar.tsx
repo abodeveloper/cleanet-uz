@@ -9,6 +9,7 @@ import {
   durationText,
   formatTimeOf,
   placeText,
+  shownLeave,
   useAttendanceHistory,
   useMyAttendanceDayHistory,
   type AttendanceDay,
@@ -49,6 +50,10 @@ const OFF_CLASS =
 /** Belgilamasdan ishlagan — kechikish (to'q sariq) bilan adashmasin. */
 const UNMARKED_CLASS =
   'bg-amber-100 font-semibold text-amber-900 ring-1 ring-amber-400 ring-inset dark:bg-amber-400/15 dark:text-amber-200';
+
+/** Ta'til — hukm emas: rahbar oldindan yozgan. */
+const LEAVE_CLASS =
+  'bg-sky-100 font-semibold text-sky-900 ring-1 ring-sky-300 ring-inset dark:bg-sky-400/15 dark:text-sky-200 dark:ring-sky-400/40';
 
 const FLAG_CLASS =
   'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 dark:bg-amber-400/12 dark:text-amber-300';
@@ -107,6 +112,7 @@ function DayDetail({
   const { formatDateAbsolute } = useFormatDate();
   const today = businessToday();
   const r = day.record;
+  const leave = shownLeave(day);
   // Qo'lda o'zgartirilgan kunda tarix darrov ochiq: aynan shu kerak.
   const [open, setOpen] = useState(historyOpen || Boolean(r?.edited));
   const history = useDayHistory(viewer, day.workDate, open);
@@ -282,7 +288,16 @@ function DayDetail({
                 })
               : day.workedUnmarked && day.firstActivityAt
                 ? t('attendance.board.unmarkedHint', { time: formatTimeOf(day.firstActivityAt) })
-                : t(dayStatus(day).key)}
+                : leave
+                  ? t(`attendance.leave.until.${leave.kind}`, {
+                      date: formatDateAbsolute(`${leave.to}T12:00:00+05:00`),
+                    })
+                  : t(dayStatus(day).key)}
+            {leave && leave.paid !== null && (
+              <span className="block">
+                {t(leave.paid ? 'attendance.leave.paid' : 'attendance.leave.unpaid')}
+              </span>
+            )}
           </p>
         )}
 
@@ -373,7 +388,7 @@ export function AttendanceMonthCalendar({
           ))}
           {row.days.map((d) => {
             const status = dayStatus(d);
-            // Holati bor kun to'ldiriladi; kelajak, dam olish va
+            // Holati bor kun to'ldiriladi (oldindan yozilgan ta'til ham); kelajak, dam olish va
             // sanalmaydigan kun — faqat raqam.
             const filled =
               d.state === 'present' ||
@@ -397,7 +412,11 @@ export function AttendanceMonthCalendar({
                   'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                   filled
                     ? cn(
-                        d.workedUnmarked ? UNMARKED_CLASS : CELL_CLASS[status.tone],
+                        d.workedUnmarked
+                          ? UNMARKED_CLASS
+                          : d.state === 'excused'
+                            ? LEAVE_CLASS
+                            : CELL_CLASS[status.tone],
                         'hover:brightness-110',
                       )
                     : off
@@ -438,7 +457,6 @@ export function AttendanceMonthCalendar({
             ['ok', 'attendance.legend.present'],
             ['warn', 'attendance.legend.lateOrEarly'],
             ['bad', 'attendance.state.absent'],
-            ['muted', 'attendance.state.excused'],
           ] as const
         ).map(([tone, key]) => (
           <li key={key} className="flex items-center gap-1.5">
@@ -449,6 +467,10 @@ export function AttendanceMonthCalendar({
         <li className="flex items-center gap-1.5">
           <span className={cn('size-3 rounded', OFF_CLASS)} />
           {t('attendance.legend.dayOff')}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className={cn('size-3 rounded', LEAVE_CLASS)} />
+          {t('attendance.leave.legend')}
         </li>
         {row.days.some((d) => d.workedUnmarked) && (
           <li className="flex items-center gap-1.5">

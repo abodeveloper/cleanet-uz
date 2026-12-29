@@ -1,3 +1,5 @@
+import type { AttendanceLeaveKind } from './leave';
+
 /**
  * Davomat — backend shartnomasi (`backend/src/modules/attendance`).
  * Hukm serverda: bu yerda faqat tiplar.
@@ -164,7 +166,53 @@ export interface AttendanceDay {
   workedUnmarked?: boolean;
   /** Shu kuni tizimdagi birinchi amali (buyurtma jurnali). */
   firstActivityAt?: string | null;
+  /** Shu kunni qoplagan ta'til (eski serverda yo'q). */
+  leave?: AttendanceDayLeave | null;
   record: AttendanceRecord | null;
+}
+
+export interface AttendanceDayLeave {
+  id: string;
+  kind: AttendanceLeaveKind;
+  from: string;
+  to: string;
+  paid: boolean | null;
+  /** Ta'tildan keyingi birinchi ish kuni. */
+  returnsOn: string | null;
+}
+
+export interface AttendanceLeave extends AttendanceDayLeave {
+  days: number;
+  note: string | null;
+  /** Ish haqi yopilgan oydagi ta'til o'zgarmaydi. */
+  editable: boolean;
+}
+
+export interface AttendanceLeaveList {
+  sealedThrough: string | null;
+  today: string;
+  leaves: AttendanceLeave[];
+}
+
+export interface AttendanceLeavePreview {
+  days: number;
+  workDays: number;
+  /** Kunlik haq qanday yoziladi: har kuni, faqat ishlagan kuni, yo'q. */
+  basis: 'every' | 'worked' | 'none';
+  /** Menejerga `null` — u xodimning haqini ko'rmaydi. */
+  amount: number | null;
+  before: { days: number; amount: number | null } | null;
+  returnsOn: string | null;
+}
+
+export interface SaveLeaveInput {
+  id?: string;
+  userId: string;
+  kind: AttendanceLeaveKind;
+  from: string;
+  to: string;
+  paid: boolean | null;
+  note: string | null;
 }
 
 export type AttendanceMe =

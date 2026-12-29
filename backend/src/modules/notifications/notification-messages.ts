@@ -295,6 +295,14 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'attendance_reminder',
   'attendance_checkout_reminder',
   'attendance_changed',
+  'attendance_leave_set',
+  'attendance_leave_set_paid',
+  'attendance_leave_set_unpaid',
+  'attendance_leave_changed',
+  'attendance_leave_changed_paid',
+  'attendance_leave_changed_unpaid',
+  'attendance_leave_cancelled',
+  'attendance_leave_return',
   // Mashinalar: tracker signallari (boshqarish huquqi borlarga) va
   // haydovchi almashinuvi (ajratilgan haydovchiga / yo'lda qolgan bo'lsa)
   'vehicle_power_cut',

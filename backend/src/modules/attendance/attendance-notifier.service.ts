@@ -24,6 +24,15 @@ function clockUz(minute: number): string {
   return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 }
 
+/** «05.01.2027» */
+function dateText(day: string): string {
+  return day.split('-').reverse().join('.');
+}
+
+function periodText(from: string, to: string): string {
+  return from === to ? dateText(from) : `${dateText(from)} – ${dateText(to)}`;
+}
+
 /**
  * Xodim har doim LAVOZIM + ISM bilan («Yuvuvchi Azizbek Usmonov»):
  * korxonada bir ismli ikki odam bo'ladi va rahbar ko'z bilan avval
@@ -211,6 +220,81 @@ export class AttendanceNotifier {
         },
       },
       actor.userId,
+    );
+  }
+
+  /**
+   * Xodimning o'ziga: ta'til berildi, o'zgardi yoki bekor qilindi. Sana
+   * raqam bilan (`05.01.2027`) — to'rt tilda ham bir xil o'qiladi.
+   */
+  async leave(
+    companyId: string,
+    user: Person,
+    actor: AuthUser,
+    change: 'set' | 'changed' | 'cancelled',
+    leave: { fromDate: string; toDate: string; paid: boolean | null; days: number; returnsOn: string | null },
+  ) {
+    const period = periodText(leave.fromDate, leave.toDate);
+    const returns = leave.returnsOn ? dateText(leave.returnsOn) : '';
+    const pay = leave.paid === null ? '' : leave.paid ? '_paid' : '_unpaid';
+    const type = `attendance_leave_${change}`;
+    const title = {
+      set: 'Sizga ta’til yozildi',
+      changed: 'Ta’tilingiz o‘zgardi',
+      cancelled: 'Ta’tilingiz bekor qilindi',
+    }[change];
+    const payText = leave.paid === null ? '' : leave.paid ? ' Haq to‘lanadi.' : ' Haq to‘lanmaydi.';
+    await this.send(
+      companyId,
+      [user.id],
+      {
+        type,
+        title,
+        body:
+          change === 'cancelled'
+            ? `Bekor qilingan kunlar: ${period}`
+            : `${period}, ${leave.days} kun.${payText}${returns ? ` Ishga chiqish: ${returns}` : ''}`,
+        data: {
+          msg: change === 'cancelled' ? type : `${type}${pay}`,
+          url: '/attendance?view=my',
+          period,
+          days: leave.days,
+          returns,
+          actorRole: actor.role,
+          actorName: actor.fullName,
+        },
+      },
+      actor.userId,
+    );
+  }
+
+  /**
+   * Ta'tildagi xodim erta chiqdi — rahbarga: oxirgi kunni o'zgartirsin, aks
+   * holda qolgan kunlar ta'til bo'lib (haqsiz ham) turaveradi. Bir ta'tilga
+   * bir marta.
+   */
+  async returnedFromLeave(
+    companyId: string,
+    user: Person,
+    leave: { id: string; toDate: string },
+  ) {
+    if (!(await this.claim(companyId, `attLeaveBack:${leave.id}`))) return;
+    const until = dateText(leave.toDate);
+    await this.send(
+      companyId,
+      await this.watchers(companyId, user.id),
+      {
+        type: 'attendance_leave_return',
+        title: `${actorLabelUz(user.role, user.fullName)} ta’tildan erta chiqdi`,
+        body: `Ta’tili ${until} gacha yozilgan. Ishlayotgan bo‘lsa, oxirgi kunini o‘zgartiring`,
+        data: {
+          msg: 'attendance_leave_return',
+          url: `/users/${user.id}?tab=attendance`,
+          ...employeeData(user),
+          until,
+        },
+      },
+      user.id,
     );
   }
 

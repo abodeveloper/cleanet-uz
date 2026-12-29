@@ -41,6 +41,6 @@ import { AttendanceService } from './attendance.service';
   ],
   controllers: [AttendanceController, AttendanceKioskController],
   providers: [AttendanceService, AttendanceKioskService, AttendanceNotifier],
-  exports: [AttendanceService],
+  exports: [AttendanceService, AttendanceNotifier],
 })
 export class AttendanceModule {}

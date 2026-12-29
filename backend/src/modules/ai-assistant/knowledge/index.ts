@@ -1780,6 +1780,18 @@ o‘chiq); o‘chiq bo‘lsa menyu bandi ham yo‘q.
 - Kelmagan kunga rahbar sabab qo‘yadi: «Sababli» (kasal, ruxsat olgan,
   ta’tilda — «kelmadi» deb sanalmaydi) yoki «Sababsiz». Dam olish kuni
   «kelmagan» sanalmaydi.
+- Ta’til, kasallik va javob olishni OLDINDAN yozish: xodim sahifasi →
+  «Davomat» → «Ta’til va sababli kunlar» → «Ta’til qo‘shish» (rahbar va
+  davomatni tuzatish huquqi bor menejer; o‘ziga hech kim yozmaydi). Sabab,
+  birinchi va oxirgi kun, haq to‘lanadimi yoki yo‘qmi tanlanadi — haq har
+  safar so‘raladi, umumiy sozlamasi yo‘q. Bu kunlar «kelmadi» emas, eslatma
+  va xabar ketmaydi, «Bugun»da «Ta’tilda va sababli» guruhida turadi.
+  Ish haqi: «har kuni» maoshda haq to‘lanmasa ta’tilning har kuni (yakshanba
+  ham) yozilmaydi; «faqat ishlagan kuni» maoshda haq to‘lansa ta’tildagi ish
+  kunlari yoziladi. Ta’til kuni kelgan bo‘lsa, o‘sha kun oddiy ish kuni.
+  Erta qaytsa oxirgi kuni o‘zgartiriladi. Ish haqi yopilgan kunlarga
+  tegib bo‘lmaydi. Xodim o‘z ta’tilini «Mening davomatim»da ko‘radi,
+  o‘zi so‘rab yubora olmaydi.
 - Rahbar va menejer: «Bugun» (kim keldi, kim kechikdi, kim yo‘q) va
   «Oy bo‘yicha» (har xodimga bitta qator; bosilsa oyi kalendar bo‘lib ochiladi).
   Qo‘lda tuzatishda sabab MAJBURIY, har vaqtning (kelish, ketish) o‘z

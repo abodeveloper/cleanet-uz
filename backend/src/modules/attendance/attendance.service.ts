@@ -8,6 +8,7 @@ import {
   withHoursChange,
   withUserScheduleChange,
 } from '../../common/settings/attendance-history';
+import { leaveOn, returnDateOf } from '../../common/settings/attendance-leave';
 import type { AttendanceBreak } from '../../common/settings/attendance-rules';
 import {
   BadRequestException,
@@ -102,6 +103,7 @@ import {
 import { closeOpenVehicleShift } from '../driver-tracking/vehicle-shift';
 import { endDriverDuty, startDriverDuty } from '../driver-tracking/driver-duty';
 import { AttendanceNotifier } from './attendance-notifier.service';
+import { loadLeaves, type LeaveRow } from './leave-days.query';
 import { toStoredFacePhoto } from '../face-auth/face-photo';
 import {
   FACE_CHALLENGE_ACTIONS,
@@ -123,6 +125,8 @@ import type {
  * ketishni unutgan kun: yangi kunga ulanmaydi, rahbar tuzatadi.
  */
 const OPEN_RECORD_MAX_MS = 48 * 60 * 60_000;
+/** Ta'tildan qaytish kunini topish uchun oldinga qaraladigan kunlar. */
+const LEAVE_LOOKAHEAD_DAYS = 400;
 /** Tabel bir so'rovda shuncha kundan ko'p emas. */
 const TIMESHEET_MAX_DAYS = 62;
 
@@ -195,7 +199,19 @@ export interface AttendanceDayView extends AttendanceDayVerdict {
   workedUnmarked: boolean;
   /** Tizimdagi birinchi amal — rahbar kelgan vaqtini shundan taxmin qiladi. */
   firstActivityAt: string | null;
+  /** Shu kunni qoplagan ta'til (kelgan kunda ham — odam erta chiqqan). */
+  leave: AttendanceDayLeave | null;
   record: AttendanceRecordView | null;
+}
+
+export interface AttendanceDayLeave {
+  id: string;
+  kind: string;
+  from: string;
+  to: string;
+  paid: boolean | null;
+  /** Ta'tildan keyingi birinchi ish kuni. */
+  returnsOn: string | null;
 }
 
 /** Davrdagi xodim va uning ishlagan davrlari. */
@@ -207,6 +223,7 @@ interface StaffMember {
    * shuning uchun oxirgi yozuvidan keyingi kunlar sanalmaydi.
    */
   countedUntil: string | null;
+  leaves: LeaveRow[];
 }
 
 interface CompanyAttendance {
@@ -650,6 +667,20 @@ export class AttendanceService {
     );
   }
 
+  /**
+   * Shu kun atrofidagi ta'tillar. Oldinga ham olinadi: «qachon chiqadi»
+   * ulanib ketgan keyingi ta'tilni o'tkazib yuborishi kerak.
+   */
+  private leavesAround(user: User, date: string): Promise<LeaveRow[]> {
+    return loadLeaves(
+      this.recordRepo.manager,
+      user.companyId as string,
+      date,
+      addDays(date, LEAVE_LOOKAHEAD_DAYS),
+      [user.id],
+    );
+  }
+
   /** Kelish qaysi ish kuniga yoziladi va o'sha kunning yozuvi. */
   private async arrivalDay(
     userId: string,
@@ -693,12 +724,14 @@ export class AttendanceService {
       ) ||
       !isEmployedOn(member.spans, workDate) ||
       (member.countedUntil !== null && workDate > member.countedUntil);
+    const leave = leaveOn(member.leaves, workDate);
     const verdict = resolveDayState({
       workDate,
       now,
       schedule,
       trackedFrom: null,
       off,
+      onLeave: leave !== null,
       record,
     });
     const firstAt = input.firstActivityAt ?? null;
@@ -712,6 +745,16 @@ export class AttendanceService {
       ...verdict,
       workedUnmarked: isWorkedUnmarked(verdict.state, firstAt !== null),
       firstActivityAt: firstAt?.toISOString() ?? null,
+      leave: leave
+        ? {
+            id: leave.id,
+            kind: leave.kind,
+            from: leave.fromDate,
+            to: leave.toDate,
+            paid: leave.paid,
+            returnsOn: returnDateOf(schedule, leave.toDate, member.leaves),
+          }
+        : null,
       record: record ? this.toView(record) : null,
     };
   }
@@ -742,6 +785,7 @@ export class AttendanceService {
     const { workDate, record } = open
       ? { workDate: open.workDate, record: open }
       : await this.arrivalDay(user.id, schedule, now);
+    const leaves = await this.leavesAround(user, workDate);
 
     return {
       enabled: true,
@@ -783,6 +827,7 @@ export class AttendanceService {
           // O'zi kirib turgan xodim — hozir ishlayapti.
           spans: [{ startedOn: '0001-01-01', endedOn: null }],
           countedUntil: null,
+          leaves,
         },
         workDate,
         now,
@@ -818,7 +863,10 @@ export class AttendanceService {
       role: user.role,
       schedule: user.attendanceSchedule,
       countedWorkDay:
-        isWorkDay(schedule, workDate) && this.isCounted(ctx, user, workDate),
+        isWorkDay(schedule, workDate) &&
+        this.isCounted(ctx, user, workDate) &&
+        // Ta'tildan erta chiqqan odam to'silmaydi — bugun u kutilmagan edi.
+        !leaveOn(await this.leavesAround(user, workDate), workDate),
       canCheckIn:
         this.faceAuth.engineReady() && (await this.faceAuth.hasProfile(user.id)),
       open: Boolean(open),
@@ -1097,6 +1145,7 @@ export class AttendanceService {
     let resumed = false;
     let returned = false;
     let before: AttendanceEventState = this.stateOf(null);
+    let leave: LeaveRow | null = null;
 
     if (direction === 'in') {
       const { workDate, record: existing } = await this.arrivalDay(
@@ -1179,9 +1228,12 @@ export class AttendanceService {
         record.graceMinutes = schedule.graceMinutes;
         // Sanoq boshlanmagan kunda (davomat ish boshlangach yoqilgan)
         // «kechikdi» degan hukm yo'q — belgilash imkoni endi paydo bo'ldi.
-        record.lateMinutes = this.isCounted(ctx, user, workDate)
-          ? lateMinutesFor(schedule, workDate, now)
-          : 0;
+        // Ta'tildan erta chiqqan odam «kechikdi» emas — uni kutishmagan.
+        leave = leaveOn(await this.leavesAround(user, workDate), workDate);
+        record.lateMinutes =
+          this.isCounted(ctx, user, workDate) && !leave
+            ? lateMinutesFor(schedule, workDate, now)
+            : 0;
         record.earlyLeaveMinutes = 0;
         record.reviewStatus = flags.length > 0 ? 'pending' : 'none';
         record.reviewReasons = flags;
@@ -1206,7 +1258,8 @@ export class AttendanceService {
       // Sanoq boshlanmagan kunda «erta ketdi» hukmi ham yo'q.
       open.earlyLeaveMinutes =
         this.isCounted(ctx, user, open.workDate) &&
-        isWorkDay(schedule, open.workDate)
+        isWorkDay(schedule, open.workDate) &&
+        !leaveOn(await this.leavesAround(user, open.workDate), open.workDate)
           ? earlyLeaveMinutesFor(
               open.workDate,
               open.scheduledStart ?? schedule.workStart,
@@ -1269,6 +1322,9 @@ export class AttendanceService {
     }
     if (flags.length > 0)
       await this.notifier.reviewPending(ctx.company.id, user);
+    // Ta'tilning oxirgi kunida chiqqan bo'lsa o'zgartiradigan narsa yo'q.
+    if (leave && leave.toDate > record.workDate)
+      await this.notifier.returnedFromLeave(ctx.company.id, user, leave);
     await this.logEvent({
       record,
       type: resumed && !returned
@@ -1482,6 +1538,15 @@ export class AttendanceService {
           where: { companyId, workerId: In(shown.map((u) => u.id)) },
         })
       : [];
+    const leaves = shown.length
+      ? await loadLeaves(
+          this.recordRepo.manager,
+          companyId,
+          from,
+          addDays(to, LEAVE_LOOKAHEAD_DAYS),
+          shown.map((u) => u.id),
+        )
+      : [];
     const members = shown.map((user) => {
       const own = periods.filter((p) => p.workerId === user.id);
       // Davri yozilmagan xodim — ishlayapti (ish haqidagi zaxira bilan bir xil).
@@ -1495,6 +1560,7 @@ export class AttendanceService {
           !user.isActive && openSpan(spans)
             ? (lastRecord.get(user.id) ?? null)
             : null,
+        leaves: leaves.filter((l) => l.userId === user.id),
       };
     });
     return { members, records };
@@ -1815,6 +1881,16 @@ export class AttendanceService {
       );
     }
 
+    const leave = leaveOn(
+      await this.leavesAround(user, dto.workDate),
+      dto.workDate,
+    );
+    if (dto.absenceKind && leave) {
+      throw new BadRequestException(
+        'Bu kuni xodimga ta’til yoki sababli kun yozilgan. Uni xodim sahifasidagi «Ta’til va sababli kunlar»da o‘zgartiring.',
+      );
+    }
+
     if (dto.absenceKind) {
       record.checkInAt = null;
       record.checkOutAt = null;
@@ -1913,7 +1989,8 @@ export class AttendanceService {
       }
       record.absenceKind = null;
       // Sanoq boshlanmagan kunda (davomat yoqilishidan oldin) hukm yo'q.
-      if (!this.isCounted(ctx, user, dto.workDate)) {
+      // Ta'til kuni ishlagan odamni ham hech kim aniq vaqtda kutmagan.
+      if (leave || !this.isCounted(ctx, user, dto.workDate)) {
         record.lateMinutes = 0;
         record.earlyLeaveMinutes = 0;
       }

@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/attendance/attendance.service.ts`, `backend/src/modules/attendance/attendance.controller.ts`, `backend/src/common/settings/attendance-rules.ts`, `backend/src/common/settings/attendance-history.ts`, `backend/src/entities/attendance-*.entity.ts`, `backend/src/modules/orders/order-workshop.service.ts`, `backend/src/modules/orders/order-on-site.service.ts`, `backend/src/modules/orders/order-intake.service.ts`, `backend/src/modules/orders/order-delivery.service.ts`
 Guard specs: `backend/src/common/settings/attendance-rules.spec.ts`, `backend/src/modules/attendance/attendance-flow.spec.ts`, `backend/src/modules/attendance/attendance.int.spec.ts` (real Postgres, run it yourself), `backend/src/modules/payroll/daily-work-days.spec.ts`, `frontend/src/modules/attendance/attendance.spec.ts`
-Last verified: 2026-12-29
+Last verified: 2026-12-30
 
 Attendance = «keldim / ketdim» (check-in / check-out) by FACE. The device (kiosk) and the screens are in
 [kiosk-and-screens.md](kiosk-and-screens.md). Why each rule exists: [ADR 0009](../../decisions/0009-money-attendance.md)
@@ -116,6 +116,18 @@ an action in the system gives no day (`attendancePaysOfficeFrom`, 2026-11-09). A
   server: `upsertManual` rejects `absenceKind` on a day off/holiday). A separate `workDay` field: on a day off an arrived person's state is «keldi», yet the day stays a day off.
 - **Holidays** (`rules.holidays`, «Sozlamalar → Davomat»): a date and name, company-wide. Nobody is «kelmadi» that day and an arriver is not late (`isWorkDay` checks holidays too). Uzbekistan's fixed-date holidays
   are added with one button (`UZ_FIXED_HOLIDAYS`, identical in backend and frontend — a guard compares); Ramadan and Qurbon hayit move every year, so they are NOT automatic, entered by hand.
+
+## Planned leave (`attendance_leaves`, owner 2026-12-30)
+
+Leave, sickness and an agreed day off are written AHEAD as a range (`AttendanceLeaveService`, pure rules in `common/settings/attendance-leave.ts`), not as daily records: a future day has no record, and an early return would mean deleting rows one by one.
+- **Pay is chosen by the owner on EVERY leave** («haq to'lanadi / to'lanmaydi»). No default and no company setting — both were rejected. An employee without a daily rate is not asked (`paid = null`).
+- The pay effect is read by payroll itself (`loadLeavePayDays`) — see `docs/agents/payroll/employment-wage.md`.
+- **A day the person came is stronger than the leave**: an ordinary day, paid, never late or early (nobody expected them), and the work-start gate does not block. The owner is told once per leave (`attendance_leave_return`) to change the last day; the system does not shorten it by itself.
+- State is `excused` on work days; a day off inside the leave stays a day off. Leave wins over «sababsiz»; `upsertManual` refuses an absence reason on a leave day — the leave is the one home of that fact.
+- Ranges of one person never overlap (advisory lock). Days up to the last sealed pay day cannot change (`firstChangedLeaveDay`), but the open tail of such a leave can be shortened. Cancelled leaves are kept (`cancelled_at`).
+- Writing uses the same right as manual correction (`MANAGER_ATTENDANCE`), nobody writes their own. A manager gets no sums in the preview (they do not see staff pay).
+- Workshop team and driver dispatch treat a person on leave as away from the start of the day. An employee's own request is NOT built (later, if asked).
+- Guard: `backend/src/modules/attendance/attendance-leave.int.spec.ts` (real Postgres, run it yourself).
 
 ## Manual correction, history, permissions
 

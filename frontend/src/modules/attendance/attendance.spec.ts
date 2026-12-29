@@ -135,7 +135,7 @@ describe('davomat — taxta va tabel mantig‘i', () => {
     expect(attendanceGroup({ ...d, review: true })).toBe('review');
     expect(attendanceGroup({ ...d, missingCheckout: true })).toBe('missingCheckout');
     expect(attendanceGroup(d)).toBe('present');
-    expect(attendanceGroup({ ...d, state: 'excused' })).toBe('off');
+    expect(attendanceGroup({ ...d, state: 'excused' })).toBe('leave');
     expect(attendanceGroup({ ...d, state: 'none' })).toBeNull();
   });
 

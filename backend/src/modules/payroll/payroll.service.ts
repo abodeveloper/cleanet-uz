@@ -200,6 +200,7 @@ import {
   PayrollAdjustmentType,
 } from '../../entities/payroll-adjustment.entity';
 import { StaffLiability } from '../../entities/staff-liability.entity';
+import { loadLeavePayDays } from '../attendance/leave-days.query';
 import {
   attendancePaysOfficeFrom,
   resolveAttendanceRules,
@@ -5669,6 +5670,48 @@ export class PayrollService {
     return this.spansOf(worker, rows);
   }
 
+  /**
+   * Ta'til kunlarining puli — oyna saqlashdan OLDIN aytadi. Tarif tarixi
+   * bilan: oldindan rejalashtirilgan yangi tarif ham hisobga olinadi.
+   * `every` — har kalendar kuniga yoziladigan haq, `worked` — faqat ish kuniga.
+   */
+  async leavePay(
+    worker: User,
+    days: string[],
+    workDays: string[],
+  ): Promise<{ basis: 'every' | 'worked' | 'none'; amount: number }> {
+    const [settings, plan, timeline] = await Promise.all([
+      this.getSettings(),
+      this.planRepo.findOne({
+        where: { companyId: worker.companyId, workerId: worker.id },
+      }),
+      this.baseRateRepo.find({
+        where: { companyId: worker.companyId, workerId: worker.id },
+        order: { effectiveFrom: 'ASC' },
+      }),
+    ]);
+    const rates = this.resolveRates(worker, settings, plan);
+    const base = this.computeBaseWithHistory({
+      rates,
+      timeline,
+      periodDayKeys: days,
+      workDayKeys: new Set(workDays),
+      from: new Date(),
+      to: new Date(),
+    });
+    const rate =
+      rates.wageType === WageType.MONTHLY ? rates.baseMonthly : rates.dailyRate;
+    return {
+      basis:
+        rates.wageType === WageType.NONE || !(rate > 0)
+          ? 'none'
+          : rates.wageType === WageType.DAILY
+            ? 'worked'
+            : 'every',
+      amount: roundMoney(base.amount),
+    };
+  }
+
   private async computeEmployeePay(
     from: Date,
     to: Date,
@@ -5957,6 +6000,15 @@ export class PayrollService {
     // 4) Baza (oylik yoki kunlik) + bonus.
     // Kunlik xodimlar: ularning `workDays` i — to'langan kunlar (pastda).
     const dailyWorkers = new Set<string>();
+    // Haq to'lanmaydigan ta'til — asosiy haqdan chiqadigan YAGONA davomat
+    // qoidasi: rahbar uni ataylab belgilagan (owner 2026-12-30).
+    const { unpaid } = await loadLeavePayDays(
+      this.orderRepo.manager,
+      companyId,
+      this.businessDayKey(from),
+      this.businessDayKey(to),
+      workerIds,
+    );
     for (const u of users) {
       const rates = resolveFor(u);
       const e = ensure(u.id, u.fullName);
@@ -5996,7 +6048,12 @@ export class PayrollService {
           from,
           to,
           includePaid ? [] : closed,
-        ).filter((key) => isEmployedOn(spans, key)),
+        ).filter(
+          (key) =>
+            isEmployedOn(spans, key) &&
+            // Ta'til kuni ishlagan bo'lsa — oddiy kun.
+            (!unpaid.get(u.id)?.has(key) || workDayKeys.has(key)),
+        ),
         workDayKeys,
         from,
         to,
@@ -6913,6 +6970,7 @@ export class PayrollService {
       userById,
       resolveFor,
       markDay,
+      markDayKey,
     } = input;
 
     const dailyUsers = users.filter((u) => {
@@ -6922,6 +6980,21 @@ export class PayrollService {
     if (!dailyUsers.length) return;
 
     const dailyIds = new Set(dailyUsers.map((u) => u.id));
+
+    // Haq to'lanadigan ta'til — ish kunlari ishlangan kunday yoziladi.
+    // Kelajak kun hali yozilmaydi: hisob oy oxirigacha so'ralsa ham.
+    const todayKey = this.businessDayKey(new Date());
+    const toKey = this.businessDayKey(to);
+    const { paid } = await loadLeavePayDays(
+      this.orderRepo.manager,
+      companyId,
+      this.businessDayKey(from),
+      toKey < todayKey ? toKey : todayKey,
+      [...dailyIds],
+    );
+    for (const [workerId, days] of paid) {
+      for (const key of days) markDayKey(workerId, key);
+    }
 
     // OFIS xodimi davomat bilan sanaladigan korxonada — tizimdagi amal kun
     // BERMAYDI (`attendancePaysOfficeFrom`): amal kelganini isbotlamaydi.
@@ -9190,11 +9263,20 @@ export class PayrollService {
       if (rates.dailyRate > 0) {
         const startKey = this.businessDayKey(from);
         const endKey = this.businessDayKey(to);
+        const { unpaid } = await loadLeavePayDays(
+          this.orderRepo.manager,
+          companyId,
+          startKey,
+          endKey,
+          [workerId],
+        );
         let [y, m, d] = startKey.split('-').map(Number);
         for (;;) {
           const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           if (key > endKey) break;
-          ensureDay(key).kinds.add('calendar');
+          if (!unpaid.get(workerId)?.has(key)) {
+            ensureDay(key).kinds.add('calendar');
+          }
           const next = new Date(Date.UTC(y, m - 1, d + 1));
           y = next.getUTCFullYear();
           m = next.getUTCMonth() + 1;
@@ -9287,7 +9369,7 @@ export class PayrollService {
         markDay: (_id, at, source) => {
           if (source) addAt(at, source);
         },
-        markDayKey: () => undefined,
+        markDayKey: (_id, key) => ensureDay(key).kinds.add('leave'),
       });
     }
 
