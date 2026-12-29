@@ -440,6 +440,8 @@ export function AiAssistantWidget({ mode = "floating" }: { mode?: WidgetMode }) 
         text: res.answer,
         links: res.links,
         actions: res.actions?.length ? res.actions : undefined,
+        cardPrompt:
+          (res.actions?.length && res.model === "template") || undefined,
         suggestions: res.suggestions?.length ? res.suggestions : undefined,
         charts: res.charts?.length ? res.charts : undefined,
         ui: res.ui || undefined,

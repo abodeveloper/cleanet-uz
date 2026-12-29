@@ -146,7 +146,9 @@ describe('Telegram AI suhbati', () => {
     session = null;
     assistant.ask.mockResolvedValue({ answer: 'x', actions: [expense(2_000)] });
     await chat.chat('1', 'b', staff);
-    expect(await lastCards()).toEqual([{ state: 'pending' }]);
+    expect(await lastCards()).toEqual([
+      expect.objectContaining({ state: 'pending', type: 'record_expense' }),
+    ]);
 
     session = null;
     assistant.ask.mockResolvedValue({ answer: 'x', actions: [expense(3_000)] });

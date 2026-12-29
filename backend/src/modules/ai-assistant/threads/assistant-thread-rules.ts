@@ -22,6 +22,9 @@ const KEEP_FIELDS = [
   'error',
   'retryText',
   'stopped',
+  // Karta natijasi xabari va «kartani tekshiring» matni.
+  'result',
+  'cardPrompt',
   'links',
   'actions',
   'suggestions',

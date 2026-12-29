@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { aiAssistantApi } from '@/modules/ai-assistant/api';
 import { talkApi } from '@/modules/ai-assistant/talk/talk-api';
 import { sayTsex, writeTsex } from '@/modules/ai-assistant/talk/spoken-uzbek';
 import {
@@ -89,6 +90,7 @@ const IDLE_MS = 3 * 60_000;
 const STEPS_MAX_MS = 30 * 60_000;
 /** Shu sabablarda zaxiraga o'tiladi; daqiqa yoki AI chegarasi tugaganda — yo'q. */
 const FALL_BACK = ['TALK_BUSY', 'TALK_UNAVAILABLE', 'TALK_NOT_CONFIGURED'];
+const SAY_MAX_MS = 20_000;
 const RECONNECT_WAITS = [400, 1000, 2000, 4000, 8000];
 /** Server aytgan sabab → ekrandagi gap. */
 const END_OF = {
@@ -140,6 +142,10 @@ type Session = {
   heardAt: number;
   timers: number[];
   reconnecting: boolean;
+  /** Oxirgi javobdan beri bosilgan kartalar natijasi — modelga keyingi javob bilan. */
+  done: string[];
+  saying: number;
+  voice: { locale: string; voice?: string };
 };
 
 /**
@@ -159,8 +165,57 @@ export function bindTalkChat(next: AskBridge): () => void {
   };
 }
 
-/** Suhbat paytida karta bosildi — natijasi ovozda ham aytilsin. */
-export const tellTalk = (text: string) => session?.link.tell?.(text);
+/**
+ * Suhbat paytida karta bosildi — natijasi ovozda ham aytilsin. Zaxira zanjir
+ * uni o'zi aytadi. Jonli Google'ga voqea yuborish shakli hujjatda yo'q,
+ * shuning uchun gapni ILOVA o'qiydi (mikrofon o'chirib: model o'z suhbatdoshi
+ * deb eshitmasin), modelga esa keyingi javob bilan fakt bo'lib boradi.
+ */
+export function tellTalk(text: string): void {
+  const s = session;
+  if (!s) return;
+  if (!s.live) {
+    s.link.tell?.(text);
+    return;
+  }
+  s.done.push(text);
+  // Odam yoki model gapiryapti — ustidan gapirilmaydi, matn ekranda bor.
+  if (useAssistantTalkStore.getState().phase !== 'listening') return;
+  s.saying += 1;
+  const mine = s.saying;
+  void sayAloud(text, s.voice, () => session === s && s.saying === mine, (on) => {
+    if (session === s) s.link.mute(on || useAssistantTalkStore.getState().muted);
+  });
+}
+
+async function sayAloud(
+  text: string,
+  voice: { locale: string; voice?: string },
+  current: () => boolean,
+  hold: (on: boolean) => void,
+): Promise<void> {
+  let url: string | null = null;
+  try {
+    const blob = await aiAssistantApi.speak(text, voice.locale, voice.voice);
+    if (!current() || useAssistantTalkStore.getState().phase !== 'listening') return;
+    url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    hold(true);
+    const ended = new Promise<void>((done) => {
+      audio.onended = audio.onerror = () => done();
+      // Ovoz tugamay qotib qolsa ham mikrofon yopiq qolmasin.
+      window.setTimeout(done, SAY_MAX_MS);
+    });
+    await audio.play();
+    await ended;
+    audio.pause();
+  } catch {
+    // Ovoz sozlanmagan yoki chegara tugagan — natija ekranda yozilgan.
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+    hold(false);
+  }
+}
 
 export const talkLevels = () => session?.link.levels() ?? { mic: 0, voice: 0 };
 
@@ -185,6 +240,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
         (): TalkAnswer => ({ ok: false, error: 'failed' }),
       );
       if (session !== s) return;
+      const done = s.done.splice(0).map(sayTsex);
       s.link.send({
         event_type: 'function_result',
         call_id: effect.callId,
@@ -195,6 +251,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
               answer: sayTsex(spokenAnswer(answer.text)),
               confirmation_on_screen: answer.card,
               chart_on_screen: answer.visual,
+              ...(done.length ? { done_since_last_answer: done } : {}),
             }
           : { error: SPOKEN_ERROR[answer.error] ?? answer.error },
       });
@@ -268,7 +325,10 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
     },
   });
 
-  const newSession = (auth: string | null): Session => ({
+  const newSession = (
+    auth: string | null,
+    voice: Session['voice'],
+  ): Session => ({
     live: null,
     auth,
     link: null as never,
@@ -277,6 +337,9 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
     heardAt: Date.now(),
     timers: [],
     reconnecting: false,
+    done: [],
+    saying: 0,
+    voice,
   });
 
   const begin = (s: Session, engine: 'live' | 'steps', ms: number, beatSeconds: number) => {
@@ -293,7 +356,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
     input: { locale: string; voice?: string; steps: StepPhrases | null },
     auth: string | null,
   ) => {
-    const s = newSession(auth);
+    const s = newSession(auth, { locale: input.locale, voice: input.voice });
     const link = new StepTalk(mic, listeners(s), {
       locale: input.locale,
       voice: input.voice,
@@ -391,7 +454,7 @@ export const useAssistantTalkStore = create<TalkState>()((set, get) => {
           drop();
           return null;
         }
-        const s = newSession(auth);
+        const s = newSession(auth, { locale: input.locale, voice: input.voice });
         link = new TalkConnection(mic, listeners(s));
         s.link = link;
         s.live = { id: ticket.id, interactionId: ticket.interactionId, link };

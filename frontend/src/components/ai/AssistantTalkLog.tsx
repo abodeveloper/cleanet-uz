@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import type { AssistantChatMessage } from '@/stores/assistant-ui-store';
 import { useAssistantTalkStore } from '@/stores/assistant-talk-store';
 import { AssistantActionCard } from './AssistantActionCard';
+import { answerText } from '@/modules/ai-assistant/card-text';
 import { AssistantMessageBody } from './AssistantMessageBody';
 import { RichUiSlot } from './rich-ui/RichUiSlot';
 
@@ -138,8 +139,9 @@ function TalkAnswerCard({
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
-  const lead = answer.isError ? null : leadNumber(answer.text);
-  const text = lead ? lead.rest : answer.text;
+  const said = answerText(answer);
+  const lead = answer.isError ? null : leadNumber(said);
+  const text = lead ? lead.rest : said;
   if (answer.stopped && !text && !answer.ui)
     return <p className="text-sm text-muted-foreground">{t('assistant.stopped')}</p>;
   return (

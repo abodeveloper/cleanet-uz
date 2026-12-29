@@ -91,6 +91,7 @@ function setup(
           description: '',
           parameters: { type: 'object', properties: {} },
         }),
+      recentDone: () => Promise.resolve([]),
       abilityState: () => Promise.resolve('yes'),
       prepare: spec.prepare,
       propose: () => Promise.resolve({ proposals: [], rejected: [] }),
@@ -201,7 +202,7 @@ describe('model yiqilganda idoraga xabar', () => {
 
   it('karta baribir chiqadi', async () => {
     const r = (await say(true)) as { actions?: unknown[]; answer: string };
-    expect(r.actions).toEqual([card]);
+    expect(r.actions).toMatchObject([card]);
     expect(r.answer).toContain('Kartani tekshiring');
   });
 
@@ -307,7 +308,7 @@ describe('amal: model gapni bo‘laklaydi, kartani server chiqaradi (2026-12-29)
       .mockResolvedValue({ proposals: [CARD], rejected: [] });
     const args = { kind: 'assign_worker', order: '15', person: 'Sardor' };
     const r = await go('№ 15 ga Sardorni yubor', [args], prepare);
-    expect(r.actions).toEqual([CARD]);
+    expect(r.actions).toMatchObject([CARD]);
     expect(r.answer).toMatch(/^Kartani tekshiring/);
     expect(prepare.mock.calls[0][0]).toEqual(args);
     expect((prepare.mock.calls[0][1] as { said: string }).said).toContain(
@@ -373,7 +374,7 @@ describe('amal: model gapni bo‘laklaydi, kartani server chiqaradi (2026-12-29)
         { message: '№ 15 ga Sardorni yubor', richUi: true },
         user,
       )) as { actions?: unknown[]; cached?: boolean };
-      expect(r.actions).toEqual([CARD]);
+      expect(r.actions).toMatchObject([CARD]);
       expect(r.cached).toBe(false);
     }
   });

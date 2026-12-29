@@ -34,6 +34,10 @@ export type AssistantChatMessage = {
   error?: AskErrorView;
   /** Xato bo'lgan savol — «Qayta urinish» shuni yana yuboradi. */
   retryText?: string;
+  /** «Tasdiqladingiz, bajarildi» — karta natijasi; tarixga karta holati bilan ketadi. */
+  result?: boolean;
+  /** Matn faqat «kartani tekshiring» — karta hal bo'lgach eskiradi. */
+  cardPrompt?: boolean;
   /** Foydalanuvchi javobni to'xtatdi — ko'rsatilgan qismi saqlangan. */
   stopped?: boolean;
   /** Javob qanday tayyorlangani: o'tilgan bosqichlar va vaqt (ms). */
@@ -150,6 +154,8 @@ type AssistantUiState = {
     token: string,
     patch: Pick<AssistantActionCard, 'state' | 'note' | 'undo' | 'orderId'>,
   ) => void;
+  /** Karta natijasi shu karta turgan SUHBATNING oxiriga yoziladi. */
+  appendResult: (cardMessageId: string, text: string) => void;
   clearAll: () => void;
 };
 
@@ -339,6 +345,21 @@ export const useAssistantUiStore = create<AssistantUiState>()(
                         }
                       : m,
                   ),
+                }
+              : thread,
+          ),
+        })),
+      appendResult: (cardMessageId, text) =>
+        set((s) => ({
+          threads: (s.threads ?? []).map((thread) =>
+            thread.messages.some((m) => m.id === cardMessageId)
+              ? {
+                  ...thread,
+                  updatedAt: Date.now(),
+                  messages: [
+                    ...thread.messages,
+                    { id: newId(), role: 'assistant' as const, text, result: true },
+                  ].slice(-MAX_MESSAGES),
                 }
               : thread,
           ),

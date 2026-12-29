@@ -17,6 +17,7 @@ import type { AssistantStageKey } from '@/modules/ai-assistant/ask-stages';
 import type { AssistantChatMessage } from '@/stores/assistant-ui-store';
 import { cn } from '@/lib/utils';
 import { AssistantActionCard } from './AssistantActionCard';
+import { answerText } from '@/modules/ai-assistant/card-text';
 import { AssistantChartView } from './AssistantChartView';
 import { AssistantMessageBody } from './AssistantMessageBody';
 import { AssistantMessageFooter } from './AssistantMessageFooter';
@@ -72,7 +73,7 @@ export const AssistantAnswer = memo(function AssistantAnswer({
   /** Shu yerda tug'ilgan javob — ochilib boradi; tarixdagisi darhol to'liq. */
   const [fresh] = useState(() => !!live);
 
-  const text = live ? visibleAnswer(live.raw) : message.text;
+  const text = live ? visibleAnswer(live.raw) : answerText(message);
   const liveBlock = live && live.ui !== null ? liveRichUi(live.raw) : null;
   const ui = live ? (live.ui ?? undefined) : message.ui;
   const blockAt = live
@@ -175,7 +176,7 @@ export const AssistantAnswer = memo(function AssistantAnswer({
           {extras}
         </AssistantMessageBody>
       </div>
-      {done && (
+      {done && !message.result && (
         <div className={tailClassName}>
           <AssistantMessageFooter
             message={message}

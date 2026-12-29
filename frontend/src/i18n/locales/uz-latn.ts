@@ -19564,6 +19564,13 @@ export const uzLatn = {
     expand: 'Kattalashtirish',
     collapse: 'Kichraytirish',
     actions: {
+      say: {
+        done: 'Tasdiqladingiz, bajarildi. {{what}}.',
+        change: 'O‘zgartirish kerak bo‘lsa, shunchaki ayting.',
+        cancelled: 'Bekor qildim, hech narsa yozilmadi.',
+        failed: 'Bajarilmadi, hech narsa yozilmadi. Birozdan keyin qayta urinib ko‘ring.',
+        failedWhy: 'Bajarilmadi, hech narsa yozilmadi. Sababi: {{why}}.',
+      },
       watchOrder: {
         doneReaches: 'Shu bosqichga yetganda xabar keladi ({{until}} gacha kuzatiladi)',
         titleStays: '№ {{n}} {{duration}}dan keyin ham shu holatda bo‘lsa xabar berish',

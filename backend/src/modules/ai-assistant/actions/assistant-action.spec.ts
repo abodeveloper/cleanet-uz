@@ -141,7 +141,7 @@ describe('AI yordamchi amallari', () => {
   };
   const actionUses = {
     insert: jest.fn().mockResolvedValue(undefined),
-    update: jest.fn().mockResolvedValue(undefined),
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
     delete: jest.fn().mockResolvedValue(undefined),
   };
   const customers = { markNameUnknown: jest.fn().mockResolvedValue(undefined) };
@@ -194,6 +194,7 @@ describe('AI yordamchi amallari', () => {
     userRepo as never,
     new AssistantCustomerFinderService(customerRepo as never),
     customerMessages as never,
+    new AssistantActionUseService(actionUses as never),
   );
 
   const admin: AuthUser = {

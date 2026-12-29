@@ -371,6 +371,7 @@ export class AiAssistantController {
       throw new BadRequestException('Noma’lum tur');
     }
     await this.alerts.remove(kind as AlertKind, id, user);
+    await this.actions.forget(id, user);
     return { ok: true };
   }
 

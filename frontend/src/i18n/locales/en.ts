@@ -19509,6 +19509,13 @@ export const en: TranslationSchema = {
     expand: 'Expand',
     collapse: 'Collapse',
     actions: {
+      say: {
+        done: 'Confirmed and done. {{what}}.',
+        change: 'If something should change, just say so.',
+        cancelled: 'Cancelled, nothing was recorded.',
+        failed: 'It was not done and nothing was recorded. Please try again shortly.',
+        failedWhy: 'It was not done and nothing was recorded. Reason: {{why}}.',
+      },
       watchOrder: {
         doneReaches: 'You will be told when it reaches this stage (watched until {{until}})',
         titleStays: 'Notify if order № {{n}} is still in the same status after {{duration}}',

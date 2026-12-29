@@ -43,6 +43,7 @@ import {
   isActionExpired,
   type AssistantActionCard as Card,
 } from '@/modules/ai-assistant';
+import { actionSpoken } from '@/modules/ai-assistant/action-spoken';
 import { tellTalk } from '@/stores/assistant-talk-store';
 import { useAssistantUiStore } from '@/stores/assistant-ui-store';
 
@@ -110,6 +111,13 @@ export function AssistantActionCard({
   const { formatDateTime } = useFormatDate();
   const queryClient = useQueryClient();
   const updateAction = useAssistantUiStore((s) => s.updateAction);
+  const appendResult = useAssistantUiStore((s) => s.appendResult);
+  /** Natija suhbatda AYTILADI: kartadagi mayda yozuvni odam ko'rmay qolardi. */
+  const announce = (state: 'done' | 'failed' | 'cancelled', note?: string) => {
+    const text = actionSpoken(t, state, action.type, note);
+    appendResult(messageId, text);
+    tellTalk(text);
+  };
   const [running, setRunning] = useState(false);
 
   const { title, lines } = actionCardText(action, t, formatDateTime);
@@ -130,7 +138,7 @@ export function AssistantActionCard({
         undo: actionUndoOf(result),
         orderId: result.type === 'create_order_draft' ? result.orderId : undefined,
       });
-      tellTalk(note);
+      announce('done', note);
       void queryClient.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
       // Ro'yxatlar yangi holatni ko'rsatsin (shoshilinch belgisi, qo'ng'iroqlar navbati).
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
@@ -152,10 +160,11 @@ export function AssistantActionCard({
     } catch (err: unknown) {
       const raw = (err as { response?: { data?: { message?: string | string[] } } })
         ?.response?.data?.message;
-      updateAction(messageId, action.token, {
-        state: 'failed',
-        note: Array.isArray(raw) ? raw.join(', ') : raw || t('assistant.actions.failed'),
-      });
+      const note = Array.isArray(raw)
+        ? raw.join(', ')
+        : raw || t('assistant.actions.failed');
+      updateAction(messageId, action.token, { state: 'failed', note });
+      announce('failed', raw ? note : undefined);
     } finally {
       setRunning(false);
     }
@@ -171,6 +180,7 @@ export function AssistantActionCard({
       toast.message(t('assistant.alerts.gone'));
     } finally {
       updateAction(messageId, action.token, { state: 'cancelled', undo: undefined });
+      announce('cancelled');
       void queryClient.invalidateQueries({ queryKey: ASSISTANT_ALERTS_KEY });
       setRunning(false);
     }
@@ -220,7 +230,10 @@ export function AssistantActionCard({
             size="sm"
             variant="outline"
             disabled={running}
-            onClick={() => updateAction(messageId, action.token, { state: 'cancelled' })}
+            onClick={() => {
+              updateAction(messageId, action.token, { state: 'cancelled' });
+              announce('cancelled');
+            }}
           >
             {t('assistant.actions.cancel')}
           </Button>

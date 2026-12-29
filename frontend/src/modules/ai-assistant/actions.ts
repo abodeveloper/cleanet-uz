@@ -465,6 +465,8 @@ export type AssistantActionState = 'pending' | 'running' | 'done' | 'cancelled' 
 /** Suhbat tarixida saqlanadigan karta — holati bilan. */
 export type AssistantActionCard = AssistantActionProposal & {
   state?: AssistantActionState;
+  /** Karta nima haqida (server matni) — tuzatish shu kartaga bog'lansin. */
+  about?: string;
   /** Natija yoki xato matni (bajarilgandan keyin). */
   note?: string;
   /** Qo'yilgan eslatma/kuzatuv — kartadan darhol bekor qilish uchun. */
@@ -472,6 +474,14 @@ export type AssistantActionCard = AssistantActionProposal & {
   /** Ochilgan buyurtma — kartadan shu sahifaga o'tiladi. */
   orderId?: string;
 };
+
+/** Bitta buyurtmada bir vaqtda bittasi amal qiladi: ikkinchisi birinchisini almashtiradi. */
+const ONE_AT_A_TIME: ReadonlySet<string> = new Set([
+  'assign_driver',
+  'reschedule_order',
+  'change_order',
+  'mark_urgent',
+]);
 
 /**
  * Tuzatilgan karta keldi — oldingi bosilmagan buyurtma kartasi yopiladi.
@@ -482,6 +492,19 @@ export function withReplacedCards<M extends { actions?: AssistantActionCard[] }>
   messages: M[],
   next: AssistantActionCard[] | undefined,
 ): M[] {
+  // «Yo'q, soat 17 da» — shu buyurtmaning o'sha turdagi kutayotgan kartasi eskirdi.
+  const orderOf = (a: AssistantActionCard) =>
+    'orderId' in a.params && ONE_AT_A_TIME.has(a.type) ? `${a.type}:${a.params.orderId}` : null;
+  const fresh = new Set((next ?? []).map(orderOf).filter(Boolean));
+  if (fresh.size) {
+    const stale = (a: AssistantActionCard) =>
+      (!a.state || a.state === 'pending') && fresh.has(orderOf(a));
+    messages = messages.map((m) =>
+      m.actions?.some(stale)
+        ? { ...m, actions: m.actions.map((a) => (stale(a) ? { ...a, state: 'replaced' as const } : a)) }
+        : m,
+    );
+  }
   const type = next?.find((a) => 'replaces' in a.params && a.params.replaces)?.type;
   if (!type) return messages;
   const open = (a: AssistantActionCard) =>

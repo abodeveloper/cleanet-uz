@@ -1,4 +1,5 @@
 import { commandOf, prepareActionSpec, type ActionSource } from './action-form';
+import { doneSummaryUz, resultRef } from './done-actions';
 import type { LlmToolSpec } from '../llm/llm-tools.types';
 import { randomUUID } from 'node:crypto';
 import { parseApproval } from './approval-rules';
@@ -679,6 +680,16 @@ ${message.trim()}
       );
     }
     return out;
+  }
+
+  /** Xodim o'zi tasdiqlagan oxirgi ishlar — prompt va «bajarildimi?» uchun. */
+  recentDone(user: AuthUser) {
+    return user.companyId ? this.uses.recent(user) : Promise.resolve([]);
+  }
+
+  /** Eslatma yoki kuzatuv ro'yxatdan o'chirildi. */
+  forget(refId: string, user: AuthUser): Promise<void> {
+    return this.uses.undone(refId, user);
   }
 
   /** Model ishlatadigan `prepare_action` — faqat shu xodimga ochiq ishlar. */
@@ -2328,6 +2339,28 @@ ${message.trim()}
   // ─── Bajarish ────────────────────────────────────────────────────────────
 
   async confirm(token: string, user: AuthUser): Promise<AssistantActionResult> {
+    const p = await this.readToken(token, user);
+    const result = await this.execute(p, user);
+    const params = p.params as {
+      jti?: string;
+      orderId?: string;
+    };
+    await this.uses.remember(
+      {
+        jti: params.jti,
+        type: p.type,
+        refId: resultRef(result) ?? params.orderId ?? null,
+        summary: doneSummaryUz(result, p.params),
+      },
+      user,
+    );
+    return result;
+  }
+
+  private async readToken(
+    token: string,
+    user: AuthUser,
+  ): Promise<TokenPayload> {
     let p: TokenPayload;
     try {
       p = await this.jwt.verifyAsync<TokenPayload>(token, {
@@ -2347,7 +2380,13 @@ ${message.trim()}
     ) {
       throw new ForbiddenException('Bu amalga ruxsat yo‘q');
     }
+    return p;
+  }
 
+  private async execute(
+    p: TokenPayload,
+    user: AuthUser,
+  ): Promise<AssistantActionResult> {
     // Pul — o'chirgich, bir martalik karta va ekrandagi o'sha servis.
     if (isMoneyAction(p.type)) {
       return this.money.confirm(
@@ -2662,6 +2701,12 @@ ${message.trim()}
           user,
         ),
       ]);
+      for (const x of [
+        ...(params.reminders ?? []),
+        ...(params.orderWatches ?? []),
+      ]) {
+        await this.uses.undone(x.id, user);
+      }
       return { ok: true, type: 'stop_metric_watch', stopped: m + r + o };
     }
 

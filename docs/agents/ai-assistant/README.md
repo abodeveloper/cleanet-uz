@@ -24,6 +24,7 @@ Money actions exist since 2026-12-07, off by default per company — rules in
 | `chat-answers-and-ui.md` | Tables, charts, OpenUI block, streaming, threads, error notices, `/assistant` page |
 | `actions-alerts.md` | New AI action, moving an order's time, watches, metric watches |
 | `any-wording.md` | The assistant says «qila olmayman»; a new action's kind for the model |
+| `after-the-card.md` | What happens after «Bajarish»: result message, memory of done work, corrections |
 | `role-help.md` | Help for a driver, washer, operator…: problem report to the office, phone numbers, suggestion buttons |
 | `reminders-reports.md` | Repeating reminders, reports by schedule, reminder for a colleague, «Eslatmalar» list |
 
