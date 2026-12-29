@@ -173,6 +173,8 @@ describe('Menejer huquqlari', () => {
         rows: [{ earned: '100.00', workCount: '3', perOrder: 5 }],
         daily: [{ earned: 40 }],
         earnedGrowth: 12,
+        monthlySalary: '3000000.00',
+        payBreakdown: { baseSegments: [{ rate: '70000.00' }] },
       }),
     ).toEqual({
       at,
@@ -180,6 +182,8 @@ describe('Menejer huquqlari', () => {
       rows: [{ earned: '0.00', workCount: '3', perOrder: null }],
       daily: [{ earned: 0 }],
       earnedGrowth: null,
+      monthlySalary: '0.00',
+      payBreakdown: null,
     });
   });
 });

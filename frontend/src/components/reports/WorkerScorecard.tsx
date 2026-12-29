@@ -17,6 +17,7 @@ import { MetricCard, SectionHeading, WorkCountShareValue } from '@/pages/dashboa
 import { GrowthPill } from '@/components/charts';
 import type { RoleScorecard } from '@/modules/reports';
 import { formatMoney, formatNumber } from '@/lib/utils';
+import { useManagerAccess } from '@/lib/use-manager-access';
 import { useTranslation } from '@/i18n';
 
 /** Oldingi davrga nisbatan o‘sish — WorkforceDetail growth maydonlari. */
@@ -70,6 +71,7 @@ export function WorkerScorecard({
   compare?: string | null;
 }) {
   const { t } = useTranslation();
+  const { companyMoney } = useManagerAccess();
   const sc = scorecard;
   const g = growth ?? {};
 
@@ -248,19 +250,23 @@ export function WorkerScorecard({
             tone="violet"
             sub={withGrowth(undefined, g.cancelRateGrowth, true)}
           />
-          <MetricCard
-            label={t('reports.workforce.revenueGenerated')}
-            value={formatMoney(sc.revenue)}
-            icon={TrendingUp}
-            tone="green"
-            sub={withGrowth(undefined, g.revenueGrowth)}
-          />
-          <MetricCard
-            label={t('reports.kpi.avgCheck')}
-            value={formatMoney(sc.avgCheck)}
-            icon={Receipt}
-            tone="teal"
-          />
+          {companyMoney ? (
+            <MetricCard
+              label={t('reports.workforce.revenueGenerated')}
+              value={formatMoney(sc.revenue)}
+              icon={TrendingUp}
+              tone="green"
+              sub={withGrowth(undefined, g.revenueGrowth)}
+            />
+          ) : null}
+          {companyMoney ? (
+            <MetricCard
+              label={t('reports.kpi.avgCheck')}
+              value={formatMoney(sc.avgCheck)}
+              icon={Receipt}
+              tone="teal"
+            />
+          ) : null}
           {/* Qo'ng'iroq jurnali yuritilmasa bu «—, 0/0» edi: ko'rsatkich emas. */}
           {sc.followUps > 0 ? (
             <MetricCard
@@ -307,26 +313,30 @@ export function WorkerScorecard({
             icon={Receipt}
             tone="blue"
           />
-          <MetricCard
-            label={t('reports.workforce.amount')}
-            value={formatMoney(sc.amount)}
-            icon={Wallet}
-            tone="green"
-          />
+          {companyMoney ? (
+            <MetricCard
+              label={t('reports.workforce.amount')}
+              value={formatMoney(sc.amount)}
+              icon={Wallet}
+              tone="green"
+            />
+          ) : null}
           <MetricCard
             label={t('reports.workforce.confirmed')}
             value={sc.confirmed}
             icon={PhoneCall}
             tone="teal"
-            sub={formatMoney(sc.confirmedAmount)}
+            sub={companyMoney ? formatMoney(sc.confirmedAmount) : undefined}
           />
-          <MetricCard
-            label={t('reports.workforce.byMethodCash')}
-            value={formatMoney(sc.byMethod.cash)}
-            icon={Wallet}
-            tone="violet"
-            sub={`${t('reports.workforce.byMethodClick')}: ${formatMoney(sc.byMethod.click)}`}
-          />
+          {companyMoney ? (
+            <MetricCard
+              label={t('reports.workforce.byMethodCash')}
+              value={formatMoney(sc.byMethod.cash)}
+              icon={Wallet}
+              tone="violet"
+              sub={`${t('reports.workforce.byMethodClick')}: ${formatMoney(sc.byMethod.click)}`}
+            />
+          ) : null}
         </div>
       </div>
     );
@@ -368,24 +378,28 @@ export function WorkerScorecard({
             hint={t('reports.hints.onTimeRate')}
             sub={withGrowth(undefined, g.onTimeRateGrowth)}
           />
-          <MetricCard
-            label={t('reports.workforce.revenueDelivered')}
-            value={formatMoney(sc.revenueDelivered)}
-            icon={TrendingUp}
-            tone="violet"
-          />
-          <MetricCard
-            label={t('reports.workforce.cashCollected')}
-            value={formatMoney(sc.cashCollected)}
-            icon={Wallet}
-            tone="green"
-            sub={withGrowth(
-              t('reports.workforce.cashPaymentsSub', {
-                count: sc.cashPayments,
-              }),
-              g.cashCollectedGrowth,
-            )}
-          />
+          {companyMoney ? (
+            <MetricCard
+              label={t('reports.workforce.revenueDelivered')}
+              value={formatMoney(sc.revenueDelivered)}
+              icon={TrendingUp}
+              tone="violet"
+            />
+          ) : null}
+          {companyMoney ? (
+            <MetricCard
+              label={t('reports.workforce.cashCollected')}
+              value={formatMoney(sc.cashCollected)}
+              icon={Wallet}
+              tone="green"
+              sub={withGrowth(
+                t('reports.workforce.cashPaymentsSub', {
+                  count: sc.cashPayments,
+                }),
+                g.cashCollectedGrowth,
+              )}
+            />
+          ) : null}
           <MetricCard
             label={t('reports.workforce.compareTrips')}
             value={sc.pickups + sc.deliveries}

@@ -158,7 +158,8 @@ function sales({ summary: c, previous: { summary: p } }: InsightsKpi): Draft {
     sentences: [text],
     metrics: [
       main,
-      metric('avgCheck', 'money', c.avgCheck, p.avgCheck),
+      // Menejerda pul yopiq (`revenue: null`) — bo'sh ko'rsatkich chizilmaydi.
+      ...(c.revenue == null ? [] : [metric('avgCheck', 'money', c.avgCheck, p.avgCheck)]),
       metric('newCustomers', 'count', c.newCustomers, p.newCustomers),
     ],
     more: [

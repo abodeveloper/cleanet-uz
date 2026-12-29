@@ -22,6 +22,7 @@ import { SectionHeading } from '@/pages/dashboard/_components';
 import { OperatorDayOrdersDialog } from '@/components/reports/OperatorDayOrdersDialog';
 import type { DateRangeParams, RoleScorecard } from '@/modules/reports';
 import { cn, formatMoney, formatNumber } from '@/lib/utils';
+import { useManagerAccess } from '@/lib/use-manager-access';
 
 export type OperatorDailyTrendPoint = {
   day: string;
@@ -51,6 +52,7 @@ export function OperatorProductivityCharts({
   withPay = true,
 }: OperatorProductivityChartsProps) {
   const { t } = useTranslation();
+  const { companyMoney } = useManagerAccess();
   const { formatDate } = useFormatDate();
   const { customerCallLogTypeOptions } = useLabels();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -120,24 +122,26 @@ export function OperatorProductivityCharts({
           )}
         </ChartCard>
 
-        <ChartCard
-          title={t('myReports.operatorDailyRevenueTitle')}
-          subtitle={t('myReports.operatorDailyRevenueSub', {
-            total: formatMoney(totalRevenue),
-            avg: formatMoney(avgRevenue),
-          })}
-        >
-          {revenueTrend.some((p) => p.value > 0) ? (
-            <TrendChart
-              data={revenueTrend}
-              colorVar="var(--c3)"
-              formatValue={(n) => formatMoney(n)}
-              formatLabel={(s) => s.slice(5)}
-            />
-          ) : (
-            <ChartEmpty label={t('reports.empty')} />
-          )}
-        </ChartCard>
+        {companyMoney ? (
+          <ChartCard
+            title={t('myReports.operatorDailyRevenueTitle')}
+            subtitle={t('myReports.operatorDailyRevenueSub', {
+              total: formatMoney(totalRevenue),
+              avg: formatMoney(avgRevenue),
+            })}
+          >
+            {revenueTrend.some((p) => p.value > 0) ? (
+              <TrendChart
+                data={revenueTrend}
+                colorVar="var(--c3)"
+                formatValue={(n) => formatMoney(n)}
+                formatLabel={(s) => s.slice(5)}
+              />
+            ) : (
+              <ChartEmpty label={t('reports.empty')} />
+            )}
+          </ChartCard>
+        ) : null}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -203,9 +207,11 @@ export function OperatorProductivityCharts({
                       <TableHead className="text-right">
                         {t('myReports.operatorColCompleted')}
                       </TableHead>
-                      <TableHead className="text-right">
-                        {t('myReports.operatorColCompletedRevenue')}
-                      </TableHead>
+                      {companyMoney ? (
+                        <TableHead className="text-right">
+                          {t('myReports.operatorColCompletedRevenue')}
+                        </TableHead>
+                      ) : null}
                       <TableHead className="text-right">
                         {t('myReports.earned')}
                       </TableHead>
@@ -245,11 +251,13 @@ export function OperatorProductivityCharts({
                             ? d.completedCount
                             : '—'}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {Number(d.completedRevenue ?? 0) > 0
-                            ? formatMoney(d.completedRevenue ?? 0)
-                            : '—'}
-                        </TableCell>
+                        {companyMoney ? (
+                          <TableCell className="text-right tabular-nums">
+                            {Number(d.completedRevenue ?? 0) > 0
+                              ? formatMoney(d.completedRevenue ?? 0)
+                              : '—'}
+                          </TableCell>
+                        ) : null}
                         <TableCell className="text-right tabular-nums">
                           {Number(d.earned ?? 0) > 0
                             ? formatMoney(d.earned ?? 0)

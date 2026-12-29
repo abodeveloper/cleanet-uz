@@ -229,8 +229,14 @@ export class ReportsController {
   @ApiOperation({
     summary: 'Buyurtmalar tahlili: holat, bekor, rewash, yetkazish',
   })
-  getOrdersReport(@Query() query: ReportsQueryDto) {
-    return this.reportsService.getOrdersReport(query);
+  getOrdersReport(
+    @Query() query: ReportsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.withCompanyMoney(
+      user,
+      this.reportsService.getOrdersReport(query),
+    );
   }
 
   @Get('services')
@@ -363,7 +369,10 @@ export class ReportsController {
     @Query() query: ReportsQueryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.withStaffPay(user, this.reportsService.getWorkforce(query));
+    return this.withStaffPay(
+      user,
+      this.withCompanyMoney(user, this.reportsService.getWorkforce(query)),
+    );
   }
 
   @Get('workforce/:workerId/lines')
@@ -432,7 +441,10 @@ export class ReportsController {
   ) {
     return this.withStaffPay(
       user,
-      this.reportsService.getWorkforceDetail(workerId, query),
+      this.withCompanyMoney(
+        user,
+        this.reportsService.getWorkforceDetail(workerId, query),
+      ),
     );
   }
 

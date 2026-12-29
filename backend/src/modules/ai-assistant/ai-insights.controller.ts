@@ -189,15 +189,17 @@ function periodOf(from?: string, to?: string): { start: string; end: string } {
 }
 
 /** «0» emas, `null`: menejer ekranida «tushum 0» yolg'on raqam bo'lardi. */
-type MoneyHidden<T> = Omit<T, 'revenue' | 'expenses'> & {
+type MoneyHidden<T> = Omit<T, 'revenue' | 'expenses' | 'completedAmount'> & {
   revenue: number | null;
   expenses: number | null;
+  completedAmount?: number | null;
 };
 
 function hideMoney(s: PeriodSummary): MoneyHidden<PeriodSummary> {
-  return { ...s, revenue: null, expenses: null };
+  // O'rtacha chek × yopilgan buyurtma = tushum, shuning uchun u ham yopiq.
+  return { ...s, revenue: null, expenses: null, avgCheck: null };
 }
 
 function hideMoneyDay(d: BusinessDay): MoneyHidden<BusinessDay> {
-  return { ...d, revenue: null, expenses: null };
+  return { ...d, revenue: null, expenses: null, completedAmount: null };
 }
