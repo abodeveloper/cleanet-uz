@@ -1,4 +1,10 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 /** `left` — oluvchi keldi, lekin bu buyurtma sig'madi. */
 export type CargoHandoffStatus = 'pending' | 'taken' | 'left' | 'cancelled';

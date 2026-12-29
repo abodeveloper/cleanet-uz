@@ -1,5 +1,8 @@
 import type { EntityManager } from 'typeorm';
-import type { VehicleFaultDecision, VehicleFaultKind } from '../../entities/vehicle-fault.entity';
+import type {
+  VehicleFaultDecision,
+  VehicleFaultKind,
+} from '../../entities/vehicle-fault.entity';
 import type { DriverTaskStep } from './logistics-rules';
 
 /**
@@ -52,12 +55,16 @@ export function blocksDriver(f: OpenFault): boolean {
 
 /** Gilam JISMONAN mashinada: boshqa haydovchi yoniga borib oladi. */
 export function isCargo(o: Pick<BreakdownOrder, 'phase' | 'step'>): boolean {
-  return o.step === 'in_van' || (o.phase === 'delivery' && o.step === 'en_route');
+  return (
+    o.step === 'in_van' || (o.phase === 'delivery' && o.step === 'en_route')
+  );
 }
 
 /** Gilam hali mijozda yoki tsexda: tayinlash o'zgarsa bo'ldi. */
 export function isAhead(o: Pick<BreakdownOrder, 'phase' | 'step'>): boolean {
-  return o.step === 'assigned' || (o.phase === 'pickup' && o.step === 'en_route');
+  return (
+    o.step === 'assigned' || (o.phase === 'pickup' && o.step === 'en_route')
+  );
 }
 
 export interface BreakdownWork {
@@ -77,20 +84,26 @@ export interface BreakdownWork {
  * mijozlarga yangi vaqt berilgan. «Tsexga qaytsin» deyilganda gilamlar o'sha
  * mashinada qaytadi, faqat oldindagi manzillar beriladi.
  */
-export function breakdownWork(f: OpenFault, orders: BreakdownOrder[]): BreakdownWork | null {
+export function breakdownWork(
+  f: OpenFault,
+  orders: BreakdownOrder[],
+): BreakdownWork | null {
   const returning = f.kind === 'unsafe' && f.decision === 'return';
   if (f.kind !== 'stuck' && !returning) return null;
   if (f.driverFreedAt || f.deskClosedAt) return null;
   const today = orders.filter((o) => !o.upcoming);
   const pending = new Set(
-    f.handoffs.filter((h) => h.status === 'pending').map((h) => `${h.orderId}:${h.leg}`),
+    f.handoffs
+      .filter((h) => h.status === 'pending')
+      .map((h) => `${h.orderId}:${h.leg}`),
   );
   const onBoard = returning ? [] : today.filter(isCargo);
   const has = (o: BreakdownOrder) => pending.has(`${o.orderId}:${o.phase}`);
   const cargo = onBoard.filter((o) => !has(o));
   const leftRows = f.handoffs.filter(
     (h) =>
-      h.status === 'left' && cargo.some((o) => o.orderId === h.orderId && o.phase === h.leg),
+      h.status === 'left' &&
+      cargo.some((o) => o.orderId === h.orderId && o.phase === h.leg),
   );
   const since = leftRows.reduce(
     (max, h) => (h.decidedAt && h.decidedAt > max ? h.decidedAt : max),

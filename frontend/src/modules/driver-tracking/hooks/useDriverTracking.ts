@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appToast } from '@/lib/app-toast';
 import type {
@@ -299,6 +300,8 @@ export function usePickMyVehicle() {
     onSuccess: (data) => {
       qc.setQueryData(MY_VEHICLE_KEY, data);
       qc.invalidateQueries({ queryKey: ['driver-tracking'] });
+      // Buzilgan mashinadan tushdi — «Hozir» yana reysni ko'rsatadi.
+      qc.invalidateQueries({ queryKey: queryKeys.orders.all });
       // Mashinani o'zi oldi — server ish kunini ochdi.
       qc.invalidateQueries({ queryKey: ['orders', 'driver-duty'] });
     },

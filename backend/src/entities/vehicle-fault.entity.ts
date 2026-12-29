@@ -1,4 +1,10 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 /**
  * `stuck` — yura olmaydi, `unsafe` — yuradi, lekin xavfli (qaror kutadi),
@@ -18,7 +24,9 @@ export type VehicleFaultDecision = (typeof VEHICLE_FAULT_DECISIONS)[number];
  * (`driver_freed_at`), ofis buyurtmalarni hal qildi (`desk_closed_at`).
  */
 @Entity('vehicle_faults')
-@Index('IDX_vehicle_faults_company_open', ['companyId'], { where: `"fixed_at" IS NULL` })
+@Index('IDX_vehicle_faults_company_open', ['companyId'], {
+  where: `"fixed_at" IS NULL`,
+})
 @Index('IDX_vehicle_faults_vehicle', ['vehicleId'])
 export class VehicleFault {
   @PrimaryGeneratedColumn('uuid')

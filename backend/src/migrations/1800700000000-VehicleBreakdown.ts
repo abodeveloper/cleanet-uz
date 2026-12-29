@@ -80,7 +80,9 @@ export class VehicleBreakdown1800700000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_orders_pickup_collector"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_orders_pickup_collector"`,
+    );
     await queryRunner.query(
       `ALTER TABLE "orders" DROP COLUMN IF EXISTS "pickup_collector_id"`,
     );

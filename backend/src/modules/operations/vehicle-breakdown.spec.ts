@@ -25,7 +25,11 @@ const fault = (over: Partial<OpenFault> = {}): OpenFault => ({
   handoffs: [],
   ...over,
 });
-const hand = (orderId: string, status: FaultHandoff['status'], decided?: string): FaultHandoff => ({
+const hand = (
+  orderId: string,
+  status: FaultHandoff['status'],
+  decided?: string,
+): FaultHandoff => ({
   id: `h-${orderId}`,
   orderId,
   leg: 'delivery',
@@ -62,25 +66,38 @@ describe('mashina buzilganda ofis ishi', () => {
   });
 
   it('hamkasbi oladigani ofis ishidan chiqadi', () => {
-    const w = breakdownWork(fault({ handoffs: [hand('d1', 'pending')] }), orders)!;
+    const w = breakdownWork(
+      fault({ handoffs: [hand('d1', 'pending')] }),
+      orders,
+    )!;
     expect(ids(w.cargo)).toEqual(['p1', 'd2']);
     expect(ids(w.rescued)).toEqual(['d1']);
   });
 
   it('sig‘magani ofisga qaytadi va vaqt yangidan boshlanadi', () => {
-    const w = breakdownWork(fault({ handoffs: [hand('d1', 'left', '09:52')] }), [orders[1]])!;
+    const w = breakdownWork(
+      fault({ handoffs: [hand('d1', 'left', '09:52')] }),
+      [orders[1]],
+    )!;
     expect(w.left).toBe(1);
     expect(w.since).toEqual(at('09:52'));
   });
 
   it('boshqa mashinaga o‘tgan yoki mijozlarga yangi vaqt berilgan — ish yo‘q', () => {
-    expect(breakdownWork(fault({ driverFreedAt: at('09:40') }), orders)).toBeNull();
-    expect(breakdownWork(fault({ deskClosedAt: at('09:40') }), orders)).toBeNull();
+    expect(
+      breakdownWork(fault({ driverFreedAt: at('09:40') }), orders),
+    ).toBeNull();
+    expect(
+      breakdownWork(fault({ deskClosedAt: at('09:40') }), orders),
+    ).toBeNull();
   });
 
   it('xavfli: javobgacha ofis ishi yo‘q; «tsexga qaytsin» da faqat oldindagilar', () => {
     expect(breakdownWork(fault({ kind: 'unsafe' }), orders)).toBeNull();
-    const w = breakdownWork(fault({ kind: 'unsafe', decision: 'return' }), orders)!;
+    const w = breakdownWork(
+      fault({ kind: 'unsafe', decision: 'return' }),
+      orders,
+    )!;
     expect(w.cargo).toEqual([]);
     expect(ids(w.ahead)).toEqual(['a1', 'a2']);
   });

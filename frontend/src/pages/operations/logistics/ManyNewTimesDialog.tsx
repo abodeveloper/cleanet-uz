@@ -19,6 +19,7 @@ import { breakdownApi } from "@/modules/dispatch";
 import { breakdownSplit, type LogisticsDriver, type LogisticsOrderCard } from "@/modules/operations";
 import { ordersApi } from "@/modules/orders/api/orders.api";
 import {
+  addDaysKey,
   defaultTimeWindowDraft,
   timeWindowDraftError,
   type TimeWindowDraft,
@@ -48,7 +49,11 @@ export function ManyNewTimesDialog({
     return [...ahead, ...cargo.filter((o) => o.phase === "delivery")];
   });
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [draft, setDraft] = useState<TimeWindowDraft | null>(defaultTimeWindowDraft());
+  const [draft, setDraft] = useState<TimeWindowDraft | null>(() => {
+    // Bugun boradigan odam yo'q — odatda ertaga.
+    const today = defaultTimeWindowDraft();
+    return { ...today, date: addDaysKey(today.date, 1) };
+  });
   const error = draft ? timeWindowDraftError(draft) : "timeWindow.errors.date";
   const keyOf = (o: LogisticsOrderCard) => `${o.phase}:${o.id}`;
   const chosen = orders.filter((o) => !skipped.includes(keyOf(o)));

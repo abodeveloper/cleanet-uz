@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -12,7 +20,10 @@ import {
   MaxLength,
 } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { ManagerGate, RequiresAction } from '../../common/decorators/requires-action.decorator';
+import {
+  ManagerGate,
+  RequiresAction,
+} from '../../common/decorators/requires-action.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
@@ -63,7 +74,11 @@ class DecideFaultDto {
   decision: VehicleFaultDecision;
 }
 
-const DISPATCHERS = [UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN];
+const DISPATCHERS = [
+  UserRole.OPERATOR,
+  UserRole.MANAGER,
+  UserRole.COMPANY_ADMIN,
+];
 
 /** «Mashina buzildi»: haydovchi aytadi, ofis va mashina uchun javobgar hal qiladi. */
 @ApiTags('Breakdown')
@@ -75,7 +90,9 @@ export class BreakdownController {
 
   @Get('me')
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: 'Mening nosozligim va hamkasbimdan olishim kerak gilamlar' })
+  @ApiOperation({
+    summary: 'Mening nosozligim va hamkasbimdan olishim kerak gilamlar',
+  })
   mine(@CurrentUser() user: AuthUser) {
     return this.breakdowns.mine(user);
   }
@@ -108,7 +125,10 @@ export class BreakdownController {
   @Post(':id/fixed-by-driver')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: '«Mashina tuzaldi» — nosozlikni yozgan haydovchi' })
-  fixedByDriver(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+  fixedByDriver(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.breakdowns.fix(user, id, false);
   }
 

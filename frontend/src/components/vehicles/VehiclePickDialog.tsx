@@ -179,6 +179,7 @@ export function VehiclePickDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-3">
+          {notice ? <InfoCallout tone="warning">{notice}</InfoCallout> : null}
           {outgoing ? (
             <div className="flex items-center gap-3 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2.5 dark:border-amber-900/60 dark:bg-amber-400/12">
               <KeyRound className="size-4 shrink-0 text-amber-600" />
@@ -237,8 +238,6 @@ export function VehiclePickDialog({
               note={t("vehicles.mine.noVehicleHint")}
             />
           </ul>
-
-          {notice ? <InfoCallout tone="warning">{notice}</InfoCallout> : null}
 
           {blockedHere ? (
             <InfoCallout tone="warning">
@@ -311,7 +310,7 @@ function Option({
   badge?: string | null;
   note: string;
   tone?: "muted" | "warn" | "primary";
-  /** O'ng tomondagi kichik yorliq («So'rov yuborish» — so'rov bilan olinadi). */
+  /** Izoh ostidagi kichik yorliq («So'rov yuborish» — so'rov bilan olinadi). */
   tag?: string | null;
 }) {
   return (
@@ -336,13 +335,14 @@ function Option({
           <Icon className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold">{title}</span>
+          {/* 360 px da nom, raqam va yorliq bir qatorga sig'maydi: o'raladi. */}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="break-words text-sm font-semibold">{title}</span>
             <PlateNumber value={badge} />
           </span>
           <span
             className={cn(
-              "block truncate text-xs",
+              "mt-0.5 block text-xs leading-snug",
               tone === "warn"
                 ? "text-amber-600"
                 : tone === "primary"
@@ -352,12 +352,12 @@ function Option({
           >
             {note}
           </span>
+          {tag ? (
+            <span className="mt-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              {tag}
+            </span>
+          ) : null}
         </span>
-        {tag ? (
-          <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-            {tag}
-          </span>
-        ) : null}
         <span
           className={cn(
             "flex size-5 shrink-0 items-center justify-center rounded-full border",

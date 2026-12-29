@@ -28,6 +28,8 @@ export interface MyFault {
   reportedAt: string;
   /** Beradigan odam yo'q edi — mijozlarga yangi vaqt berilgan. */
   deskClosed: boolean;
+  /** Korxona telefoni; kiritilmagan bo'lsa tugma chiqmaydi. */
+  officePhone: string | null;
   cargo: (CargoOrder & { rescued: boolean })[];
   /** Oldindagi manzillar soni. */
   ahead: number;

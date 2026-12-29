@@ -76,6 +76,14 @@ export function BrokenVehicleView({ fault: f }: { fault: MyFault }) {
         />
         {f.note ? <p className="text-sm">«{f.note}»</p> : null}
         <div className="space-y-2">
+          {f.officePhone && !f.rescuers.length && !done ? (
+            <Button asChild className="w-full">
+              <a href={`tel:${f.officePhone}`}>
+                <Phone />
+                {t(`${B}.callOffice`)}
+              </a>
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant={done ? "default" : "outline"}
@@ -128,7 +136,7 @@ export function BrokenVehicleView({ fault: f }: { fault: MyFault }) {
           </p>
         </Card>
       ) : null}
-      {done ? (
+      {done || f.deskClosed ? (
         <Card className="overflow-hidden p-0">
           <DriverDutyRow />
         </Card>

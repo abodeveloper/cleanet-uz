@@ -11,7 +11,10 @@ import { DriverTripPause } from '../../entities/driver-trip-pause.entity';
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
 import { Vehicle } from '../../entities/vehicle.entity';
-import { brokenVehicleIds, leaveBrokenVehicle } from '../driver-tracking/vehicle-fault.query';
+import {
+  brokenVehicleIds,
+  leaveBrokenVehicle,
+} from '../driver-tracking/vehicle-fault.query';
 import { DriverTripService } from '../orders/driver-trip.service';
 import { PICKUP_PAYEE_SQL, pickupPaidTo } from '../orders/pickup-payee';
 import { BreakdownService } from './breakdown.service';
@@ -45,13 +48,24 @@ const bekzod = as(BEKZOD, UserRole.DRIVER);
 const davron = as(DAVRON, UserRole.DRIVER);
 const operator = as(OPERATOR, UserRole.OPERATOR);
 const run = <T>(fn: () => Promise<T>) =>
-  TenantContext.run({ companyId: COMPANY, userId: OPERATOR, role: 'operator' }, fn);
+  TenantContext.run(
+    { companyId: COMPANY, userId: OPERATOR, role: 'operator' },
+    fn,
+  );
 
 beforeAll(async () => {
-  const admin = new DataSource({ type: 'postgres', ...DB, database: 'postgres' });
+  const admin = new DataSource({
+    type: 'postgres',
+    ...DB,
+    database: 'postgres',
+  });
   await admin.initialize();
-  const exists = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [DB.database]);
-  if (exists.length === 0) await admin.query(`CREATE DATABASE "${DB.database}"`);
+  const exists = await admin.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0)
+    await admin.query(`CREATE DATABASE "${DB.database}"`);
   await admin.destroy();
   ds = new DataSource({
     type: 'postgres',
@@ -68,7 +82,12 @@ beforeAll(async () => {
     { assertAssignableDriver: () => Promise.resolve() } as never,
     { assertCanWork: () => Promise.resolve() } as never,
     { log: () => Promise.resolve() } as never,
-    new DriverTripService(ds, tenant, ds.getRepository(DriverTrip), ds.getRepository(DriverTripPause)),
+    new DriverTripService(
+      ds,
+      tenant,
+      ds.getRepository(DriverTrip),
+      ds.getRepository(DriverTripPause),
+    ),
     {
       required: () => Promise.resolve(false),
       assertOrderProof: () => Promise.resolve(null),
@@ -76,11 +95,16 @@ beforeAll(async () => {
     } as never,
     {
       deliver: (_c: string, list: { recipientId: string; type: string }[]) => {
-        told.push(...list.map((n) => ({ recipientId: n.recipientId, type: n.type })));
+        told.push(
+          ...list.map((n) => ({ recipientId: n.recipientId, type: n.type })),
+        );
         return Promise.resolve();
       },
     } as never,
-    { actorById: () => Promise.resolve({ name: 'Davron', role: 'driver', phone: null }) } as never,
+    {
+      actorById: () =>
+        Promise.resolve({ name: 'Davron', role: 'driver', phone: null }),
+    } as never,
     { scanCompany: () => Promise.resolve(0) } as never,
   );
   await ds.getRepository(Company).save({ id: COMPANY, name: 'Test' } as never);
@@ -93,7 +117,14 @@ beforeAll(async () => {
       ] as const
     ).map(
       ([id, fullName, role], i) =>
-        ({ id, companyId: COMPANY, fullName, phone: `+99890000020${i}`, passwordHash: 'x', role }) as never,
+        ({
+          id,
+          companyId: COMPANY,
+          fullName,
+          phone: `+99890000020${i}`,
+          passwordHash: 'x',
+          role,
+        }) as never,
     ),
   );
   await ds.getRepository(Customer).save({
@@ -102,7 +133,9 @@ beforeAll(async () => {
     fullName: 'Mijoz',
     phoneNumber: '+998911111111',
   } as never);
-  await ds.getRepository(Vehicle).save({ id: VEHICLE, companyId: COMPANY, name: 'Damas 4' } as never);
+  await ds
+    .getRepository(Vehicle)
+    .save({ id: VEHICLE, companyId: COMPANY, name: 'Damas 4' } as never);
 });
 
 afterAll(async () => {
@@ -111,7 +144,14 @@ afterAll(async () => {
 
 beforeEach(async () => {
   told = [];
-  for (const t of ['cargo_handoffs', 'vehicle_faults', 'vehicle_assignments', 'driver_trip_pauses', 'driver_trips', 'orders']) {
+  for (const t of [
+    'cargo_handoffs',
+    'vehicle_faults',
+    'vehicle_assignments',
+    'driver_trip_pauses',
+    'driver_trips',
+    'orders',
+  ]) {
     await ds.query(`DELETE FROM ${t}`);
   }
   await ds.query(
@@ -137,7 +177,11 @@ async function order(over: Partial<Order>): Promise<string> {
   return (saved as unknown as Order).id;
 }
 const pickupInVan = () =>
-  order({ driverId: BEKZOD, status: OrderLifecycleStatus.IN_TRANSIT, pickupInVanAt: new Date() });
+  order({
+    driverId: BEKZOD,
+    status: OrderLifecycleStatus.IN_TRANSIT,
+    pickupInVanAt: new Date(),
+  });
 const deliveryOnRoad = () =>
   order({
     deliveryDriverId: BEKZOD,
@@ -145,7 +189,8 @@ const deliveryOnRoad = () =>
     workshopReleasedAt: new Date(),
     deliveryEnRouteAt: new Date(),
   });
-const get = (id: string) => ds.getRepository(Order).findOneOrFail({ where: { id } });
+const get = (id: string) =>
+  ds.getRepository(Order).findOneOrFail({ where: { id } });
 
 /** Buzildi, ofis Davronni tanladi. */
 async function brokenAndAssigned(): Promise<string> {
@@ -156,14 +201,21 @@ async function brokenAndAssigned(): Promise<string> {
 
 describe('mashina buzildi', () => {
   it('«Oldim» gacha gilam eskisida; olingani o‘tadi, sig‘magani qoladi', async () => {
-    const [p, d, stays] = [await pickupInVan(), await deliveryOnRoad(), await pickupInVan()];
+    const [p, d, stays] = [
+      await pickupInVan(),
+      await deliveryOnRoad(),
+      await pickupInVan(),
+    ];
     const id = await brokenAndAssigned();
     expect((await get(p)).driverId).toBe(BEKZOD);
     const incoming = (await run(() => service.mine(davron))).incoming;
     expect(incoming[0].orders).toHaveLength(3);
 
     await run(() => service.take(davron, id, [p, d]));
-    expect(await get(p)).toMatchObject({ driverId: DAVRON, pickupCollectorId: BEKZOD });
+    expect(await get(p)).toMatchObject({
+      driverId: DAVRON,
+      pickupCollectorId: BEKZOD,
+    });
     expect(await get(d)).toMatchObject({
       deliveryDriverId: DAVRON,
       status: OrderLifecycleStatus.READY_FOR_DELIVERY,
@@ -171,8 +223,13 @@ describe('mashina buzildi', () => {
     });
     expect((await get(stays)).driverId).toBe(BEKZOD);
     expect((await run(() => service.mine(davron))).incoming).toEqual([]);
-    expect((await run(() => service.mine(bekzod))).fault?.cargo).toHaveLength(1);
-    expect(told).toContainEqual({ recipientId: BEKZOD, type: 'vehicle_rescue_done' });
+    expect((await run(() => service.mine(bekzod))).fault?.cargo).toHaveLength(
+      1,
+    );
+    expect(told).toContainEqual({
+      recipientId: BEKZOD,
+      type: 'vehicle_rescue_done',
+    });
   });
 
   it('olib kelish haqi gilamni mijozdan olganniki, ikkinchi marta o‘tsa ham', async () => {
@@ -180,7 +237,9 @@ describe('mashina buzildi', () => {
     const id = await brokenAndAssigned();
     await run(() => service.take(davron, id, [p]));
     const paid = (worker: string) =>
-      ds.getRepository(Order).count({ where: pickupPaidTo(worker, { companyId: COMPANY }) });
+      ds
+        .getRepository(Order)
+        .count({ where: pickupPaidTo(worker, { companyId: COMPANY }) });
     expect([await paid(BEKZOD), await paid(DAVRON)]).toEqual([1, 0]);
     const rows = await ds
       .getRepository(Order)
@@ -201,11 +260,17 @@ describe('mashina buzildi', () => {
   });
 
   it('xavfli: javob bir marta beriladi va haydovchiga aytiladi', async () => {
-    const id = (await run(() => service.report(bekzod, { kind: 'unsafe', note: 'Rul' }))).fault!.id;
+    const id = (
+      await run(() => service.report(bekzod, { kind: 'unsafe', note: 'Rul' }))
+    ).fault!.id;
     await run(() => service.decide(operator, id, 'stop'));
-    await expect(run(() => service.decide(operator, id, 'return'))).rejects.toThrow('javob berilgan');
+    await expect(
+      run(() => service.decide(operator, id, 'return')),
+    ).rejects.toThrow('javob berilgan');
     expect((await run(() => service.mine(bekzod))).fault?.kind).toBe('stuck');
-    expect(told).toEqual([{ recipientId: BEKZOD, type: 'vehicle_unsafe_stop' }]);
+    expect(told).toEqual([
+      { recipientId: BEKZOD, type: 'vehicle_unsafe_stop' },
+    ]);
   });
 
   it('boshqa mashinaga o‘tsa ish o‘zida qoladi, hamkasbi bormaydi; mashina band', async () => {
@@ -215,21 +280,29 @@ describe('mashina buzildi', () => {
     expect((await run(() => service.mine(bekzod))).fault).toBeNull();
     expect((await run(() => service.mine(davron))).incoming).toEqual([]);
     expect((await get(p)).driverId).toBe(BEKZOD);
-    expect([...(await brokenVehicleIds(ds.manager, COMPANY))]).toEqual([VEHICLE]);
+    expect([...(await brokenVehicleIds(ds.manager, COMPANY))]).toEqual([
+      VEHICLE,
+    ]);
   });
 
   it('«Tuzaldi» — faqat yozgan haydovchi yoki huquqli odam; hamkasbiga aytiladi', async () => {
     await pickupInVan();
     const id = await brokenAndAssigned();
-    await expect(run(() => service.fix(davron, id, false))).rejects.toThrow('siz yozmagansiz');
+    await expect(run(() => service.fix(davron, id, false))).rejects.toThrow(
+      'siz yozmagansiz',
+    );
     told = [];
     await run(() => service.fix(bekzod, id, false));
-    expect(told).toEqual([{ recipientId: DAVRON, type: 'vehicle_rescue_cancelled' }]);
+    expect(told).toEqual([
+      { recipientId: DAVRON, type: 'vehicle_rescue_cancelled' },
+    ]);
     expect((await brokenVehicleIds(ds.manager, COMPANY)).size).toBe(0);
   });
 
   it('kichik nosozlik haydovchini to‘xtatmaydi va mashinani band qilmaydi', async () => {
-    const mine = await run(() => service.report(bekzod, { kind: 'minor', note: 'Chiroq' }));
+    const mine = await run(() =>
+      service.report(bekzod, { kind: 'minor', note: 'Chiroq' }),
+    );
     expect(mine.fault).toBeNull();
     expect((await brokenVehicleIds(ds.manager, COMPANY)).size).toBe(0);
   });
