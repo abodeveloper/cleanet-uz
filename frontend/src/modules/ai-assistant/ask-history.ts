@@ -6,9 +6,16 @@ type Turn = {
   role: 'user' | 'assistant';
   text: string;
   isError?: boolean;
+  /** Karta natijasi — o'sha kartaning `cards` ida bor, ikkinchi marta ketmaydi. */
+  result?: boolean;
   stopped?: boolean;
   links?: Array<{ label: string }>;
-  actions?: Array<{ state?: AssistantActionState; note?: string }>;
+  actions?: Array<{
+    state?: AssistantActionState;
+    note?: string;
+    type?: string;
+    about?: string;
+  }>;
 };
 
 /**
@@ -25,7 +32,7 @@ export function historyOf(messages: Turn[]): AssistantTurn[] {
       .map((m) =>
         m.stopped && !m.text.trim() ? { ...m, text: STOPPED_NOTE } : m,
       )
-      .filter((m) => !m.isError && m.text.trim())
+      .filter((m) => !m.isError && !m.result && m.text.trim())
       // Boshida aytilgan ism va manzil ham borsin; qancha va qanday qisqartirib
       // modelga berishni server hal qiladi (`dialog-memory.ts`).
       .slice(-24)
@@ -42,10 +49,16 @@ export function historyOf(messages: Turn[]): AssistantTurn[] {
         // desa AI «hali tasdiqlanmagan» deb o'ylardi (owner, 2026-12-25).
         ...(m.actions?.length
           ? {
-              cards: m.actions.slice(0, 5).map((a) => ({
+              cards: m.actions
+                // Tuzatilgan (eskirgan) karta modelni adashtirmasin; buyurtma
+                // ochish suhbatining zanjiri esa unga tayanadi.
+                .filter((a) => a.state !== 'replaced' || a.type === 'create_order_draft')
+                .slice(0, 5)
+                .map((a) => ({
                 // «Bajarilmoqda» — natija hali noma'lum.
                 state: !a.state || a.state === 'running' || a.state === 'replaced' ? ('pending' as const) : a.state,
-                ...(a.note ? { text: a.note.slice(0, 300) } : {}),
+                ...(a.type ? { type: a.type } : {}),
+                ...(a.note || a.about ? { text: (a.note || a.about)!.slice(0, 300) } : {}),
               })),
             }
           : {}),

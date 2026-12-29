@@ -52,6 +52,7 @@ const FULL: Record<ActionKind, Record<string, string>> = {
   cancel_order: { order: '12', text: 'fikridan qaytdi' },
   new_order: { text: 'Aziz, 90 123 45 67, 2 ta gilam' },
   remind_me: { when: 'ertaga soat 9 da', text: 'soliqni tolash' },
+  move_reminder: { when: 'ertaga soat 10', text: 'soliq' },
   report: { when: 'har kuni soat 19 da', text: 'bugungi tushum' },
   remind_staff: {
     person: 'Umid',

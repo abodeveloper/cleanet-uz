@@ -221,7 +221,7 @@ Three causes, all fixed:
   newest orders; `seedCalls` runs it for every result question, so the model cannot answer from memory — an old open
   page that sends no cards still gets the truth.
 - Voice: the fallback chain says the result aloud (`tellTalk`); the Google Live model is told to always ask
-  `ask_cleanet`. Not done: pushing the result into the Live talk — the event shape is not documented.
+  `ask_cleanet`. The result in the Live talk: [`after-the-card.md`](after-the-card.md).
 
 ## Spoken time and fixing an order card (owner, 2026-12-25)
 Owner: «ertaga obedga soat 1larda» became 01:00, «13:00 ga o'zgartir» was answered «o'zgartirdim» while the card kept 01:00,

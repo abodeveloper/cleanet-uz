@@ -7,6 +7,7 @@ import { SubscriptionAccessMode } from '../../common/enums';
 import type { User } from '../../entities/user.entity';
 import { AssistantActionService } from '../ai-assistant/actions/assistant-action.service';
 import {
+  describeProposalUz,
   describeResultUz,
   proposalTextUz,
   type AssistantActionProposal,
@@ -100,9 +101,11 @@ export class TelegramAiChatService {
                 text: answer.slice(0, 600),
                 ...(proposals.length
                   ? {
-                      cards: proposals
-                        .slice(0, 5)
-                        .map(() => ({ state: 'pending' as const })),
+                      cards: proposals.slice(0, 5).map((a) => ({
+                        state: 'pending' as const,
+                        type: a.type,
+                        text: describeProposalUz(a).slice(0, 300),
+                      })),
                     }
                   : {}),
               },

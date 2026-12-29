@@ -29,7 +29,16 @@ export class AssistantCardResultDto {
   @IsIn(CARD_STATES)
   state: CardState;
 
-  @ApiPropertyOptional({ description: 'Natija matni: «Buyurtma № 45 ochildi»' })
+  @ApiPropertyOptional({ description: 'Amal turi (`assign_driver` …)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  type?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Natija («Buyurtma № 45 ochildi») yoki kutayotgan karta nima haqida (`about`)',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(300)

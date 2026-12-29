@@ -198,11 +198,12 @@ export class AssistantDeskToolsService {
           type: string;
           ref_id: string | null;
           created_at: Date;
+          summary: string | null;
           order_number: number | null;
           full_name: string | null;
         }[]
       >(
-        `SELECT u.type, u.ref_id, u.created_at, o.order_number, c.full_name
+        `SELECT u.type, u.ref_id, u.created_at, u.summary, o.order_number, c.full_name
            FROM assistant_action_uses u
            LEFT JOIN orders o ON o.id::text = u.ref_id AND o.company_id = u.company_id
            LEFT JOIN customers c ON c.id = o.customer_id
@@ -231,17 +232,17 @@ export class AssistantDeskToolsService {
       summary: [
         uses.length
           ? 'Savol bergan xodim oxirgi 24 soatda AI kartasi orqali tasdiqlab BAJARGAN amallar (yangisi birinchi):'
-          : 'Oxirgi 24 soatda AI kartasi orqali buyurtma, pul yoki murojaat amali TASDIQLANMAGAN (karta chiqqan bo‘lsa ham, «Bajarish» bosilmaguncha hech narsa yozilmaydi).',
-        ...uses.map(
-          (u) =>
-            `- ${ACTION_DONE_UZ[u.type] ?? 'Amal bajarildi'}${u.order_number ? ` № ${u.order_number}` : ''}${u.full_name ? `, mijoz ${clean(u.full_name, 40)}` : ''}, ${shortStamp(u.created_at)}`,
+          : 'Oxirgi 24 soatda AI kartasi orqali hech qanday amal TASDIQLANMAGAN (karta chiqqan bo‘lsa ham, «Bajarish» bosilmaguncha hech narsa yozilmaydi).',
+        ...uses.map((u) =>
+          u.summary
+            ? `- ${clean(u.summary, 300)}, ${shortStamp(u.created_at)}`
+            : `- ${ACTION_DONE_UZ[u.type] ?? 'Amal bajarildi'}${u.order_number ? ` № ${u.order_number}` : ''}${u.full_name ? `, mijoz ${clean(u.full_name, 40)}` : ''}, ${shortStamp(u.created_at)}`,
         ),
         rows.length ? 'Korxonada eng oxirgi ochilgan buyurtmalar:' : '',
         ...rows.map(
           (o) =>
             `- № ${o.orderNumber}, mijoz ${clean(o.customer?.fullName, 40) || 'yozilmagan'}, holat: ${ORDER_STAGE_LABEL_UZ[o.status] ?? o.status}, ochilgan ${shortStamp(o.createdAt)}`,
         ),
-        'Shoshilinch qilish, haydovchi tayinlash, vaqt ko‘chirish kabi amallar bu ro‘yxatda yo‘q — ularning natijasi suhbatdagi karta yonida yozilgan.',
       ]
         .filter(Boolean)
         .join('\n'),

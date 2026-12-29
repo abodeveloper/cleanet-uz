@@ -371,4 +371,38 @@ describe('AI pul amallari', () => {
     expect(out.proposals).toHaveLength(0);
     expect(out.rejected[0]).toContain('Rahbarning o‘z puli');
   });
+
+  it('bajarilgan ishlar: mazmuni bilan, faqat o‘ziniki, o‘chirilgani belgilanadi', async () => {
+    const uses = new AssistantActionUseService(
+      ds.getRepository(AssistantActionUse),
+    );
+    await ds.getRepository(AssistantActionUse).clear();
+    const jti = '66666666-6666-6666-6666-6666666666d1';
+    // Bir martalik karta: qator bor — ikkinchisi yozilmaydi, mazmuni to'ladi.
+    await uses.once(jti, 'create_order_draft', owner, () =>
+      Promise.resolve({ result: 1, refId: 'o1' }),
+    );
+    await uses.remember(
+      { jti, type: 'create_order_draft', refId: 'o1', summary: '№ 17 ochildi' },
+      owner,
+    );
+    await uses.remember(
+      { type: 'remind_me', refId: 'r1', summary: 'Eslatma qo‘yildi' },
+      owner,
+    );
+    await uses.remember(
+      { type: 'assign_driver', refId: 'o1', summary: 'boshqa xodimniki' },
+      cashier,
+    );
+    expect((await uses.recent(owner)).map((d) => d.text)).toEqual([
+      'Eslatma qo‘yildi',
+      '№ 17 ochildi',
+    ]);
+    await uses.undone('r1', cashier);
+    expect((await uses.recent(owner))[0].text).toBe('Eslatma qo‘yildi');
+    await uses.undone('r1', owner);
+    expect((await uses.recent(owner))[0].text).toBe(
+      'Eslatma qo‘yildi (keyin o‘chirilgan)',
+    );
+  });
 });

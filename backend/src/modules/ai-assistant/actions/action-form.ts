@@ -124,6 +124,13 @@ const RULES = {
     need: ['when', 'text'],
     command: (f) => `${f.when} eslat: ${f.text}`,
   },
+  move_reminder: {
+    type: 'remind_me',
+    about:
+      'QO‘YILGAN eslatmaning vaqtini o‘zgartirish; text — o‘sha eslatma matni, when — yangi vaqti',
+    need: ['when'],
+    command: (f) => `${f.text} eslatmasini ${f.when} ga sur`,
+  },
   report: {
     type: 'remind_me',
     about:
@@ -376,9 +383,13 @@ export function commandOf(
     text:
       kind === 'new_order'
         ? groundedOrder(raw('text'), source.said)
-        : kind === 'report' || kind === 'watch_metric' || kind === 'watch_order'
-          ? (grounded(raw('text'), withDigits(source.said)) ?? '')
-          : quoted(raw('text'), source.said),
+        : kind === 'move_reminder'
+          ? (grounded(raw('text'), any) ?? '')
+          : kind === 'report' ||
+              kind === 'watch_metric' ||
+              kind === 'watch_order'
+            ? (grounded(raw('text'), withDigits(source.said)) ?? '')
+            : quoted(raw('text'), source.said),
   };
   // Aytilmagan so'z qo'shilgan bo'lak jimgina tushib qolmasin: karta chala
   // yoki boshqacha ma'noda chiqardi.
