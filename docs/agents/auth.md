@@ -195,6 +195,13 @@ setting are web-only. Pure layer shared by web and mobile:
 - Guards: `auth-security.int.spec.ts` (real Postgres, run it yourself),
   `login-attempts.spec.ts`, `common-password.spec.ts`.
 
+## A staff record inside another response (2026-12-29)
+- `User` is joined into orders, payments and the activity log and goes out whole. `passwordHash` is `select: false`
+  (read only by `AuthService.passwordMatches`) and `User.toJSON` drops `USER_PRIVATE_FIELDS`: salary, chat id, schedule.
+- A new private column on `User` goes into `USER_PRIVATE_FIELDS`. Spreading (`{ ...user }`) skips `toJSON`: do it only
+  where the role check already allows those fields (`UsersService`).
+- Rejected: a `select` list in every query; over 60 places join a staff record and one forgotten list leaks again.
+
 ## Device sessions: a password change signs the others OUT
 
 Every login is a `user_sessions` row; the token carries `sid`; `JwtStrategy` checks
