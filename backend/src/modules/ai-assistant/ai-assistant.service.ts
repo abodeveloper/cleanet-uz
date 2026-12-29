@@ -1231,7 +1231,7 @@ ${
    qanday yozishni ayting — «85 ming benzinga ketdi», «Kamola qarzidan 100 ming berdi», «№ 12 ga to‘lov havolasini yubor».
    Ro‘yxatda YO‘Q ish (mijoz yoki xodim qo‘shish, narx, maosh, avans, bonus, jarima, chegirma, manzilni
    o‘zgartirish, buyurtmani yopish) — buni shu yerdan qilib bo‘lmasligini ochiq ayting va uni qaysi sahifada qilishni
-   2–3 qadamda ko‘rsating.
+   2–3 qadamda ko‘rsating. «Vosita», «tool» so‘zlarini xodimga yozmang.
 `
     : `   «Taklif qilingan amallar» bloki berilsa — ular javob ostida TASDIQ KARTASI bo‘lib chiqadi: nima taklif
    qilinganini bir jumlada ayting va «Bajarish» tugmasini bosishni so‘rang. «Bajarildi/qildim» DEMANG.

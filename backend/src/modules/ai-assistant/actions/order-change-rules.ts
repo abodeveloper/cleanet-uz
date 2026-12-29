@@ -52,6 +52,10 @@ export function parseOrderChange(
   const more =
     /(?<![\p{L}\d])(\d{1,2}|bir|ikki|uch|tort|besh|yetti|on)\s*kun(ga)?\s+(uzaytir|sur|kechiktir|kochir|qosh)/u.exec(
       foldText(message),
+    ) ??
+    // «Muddatini uzaytir ikki kunga» — og'zaki tartib.
+    /(?:uzaytir|kechiktir)\S*\s+(?:yana\s+)?(\d{1,2}|bir|ikki|uch|tort|besh|yetti|on)\s*kun(?!i)/u.exec(
+      foldText(message),
     );
   if (more) {
     const days =

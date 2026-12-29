@@ -30,3 +30,6 @@ the tool loop WITHOUT any action, and the prompt told the model to say it could 
 - Rejected: more phrases (added five times, still 45% missed); letting the model give ids, amounts or dates.
 - Still not actions, the assistant says so and names the page: adding a customer or an employee, prices, salary, advance,
   bonus, penalty, discount, changing an address, closing an order.
+- Real model run (owner's yes, 2026-12-29): 80 sentences, about $0.10, no false card. Reading the answers found six faults;
+  a ban written only in the kind's description was ignored once («yangi mijoz qo'sh» opened an order), so `onlyCustomer`
+  checks it on the server.

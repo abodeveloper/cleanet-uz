@@ -24,10 +24,18 @@ const FRONT = new RegExp(
   'isu',
 );
 /** «mijozga 10 daqiqada boraman deb ayt». */
-const BACK = new RegExp(
-  `^(.{0,60}?)(?:ga|ka|qa)[\\s,:]+(.+?)\\s*,?\\s+(?:deb|degin|deya)\\s+${SAY}[.!]?$`,
-  'isu',
-);
+const back = (dative: string) =>
+  new RegExp(
+    `^(.{0,60}?)(?:${dative})[\\s,:]+(.+?)\\s*,?\\s+(?:deb|degin|deya)\\s+${SAY}[.!]?$`,
+    'isu',
+  );
+/**
+ * «Malika Rahimovaga … deb yoz»: «-ka» faqat «k» dan, «-qa» faqat «q» dan
+ * keyin qo'shimcha — aks holda mijoz «Mali» bo'lib qolardi (2026-12-29).
+ * Shevadagi «-ka» — ikkinchi navbatda.
+ */
+const BACK = back('ga|(?<=k)ka|(?<=q)qa');
+const BACK_LOOSE = back('ga|ka|qa');
 const CLIENT = /(?:mijoz|klient|zakazchik|xaridor)(?:i|imiz|im)?(?:n?i?ng)?$/i;
 
 /** Uchinchi shaxs mijozga o'qilganda ikkinchi bo'ladi: «gilami» → «gilamingiz». */
@@ -41,8 +49,7 @@ const yours = (t: string): string =>
 function parse(message: string): CustomerMessageRequest | null {
   const m = message.trim();
   if (/\?\s*$/.test(m)) return null;
-  const back = BACK.exec(m);
-  const hit = back ?? FRONT.exec(m);
+  const hit = BACK.exec(m) ?? BACK_LOOSE.exec(m) ?? FRONT.exec(m);
   if (!hit) return null;
   const head = hit[1].trim();
   const text = hit[2]

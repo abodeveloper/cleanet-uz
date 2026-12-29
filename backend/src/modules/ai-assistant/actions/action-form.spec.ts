@@ -223,6 +223,16 @@ describe('model o‘zidan qo‘sha olmaydi', () => {
     ).toContain('90 123 45 67');
   });
 
+  it('faqat mijoz qo‘shish — buyurtma emas', () => {
+    const form = { kind: 'new_order', text: 'Aziz, 90 123 45 67' };
+    expect(make("Yangi mijoz qo'sh: Aziz, 90 123 45 67", form)).toEqual({
+      reason: expect.stringContaining('Mijozlar'),
+    });
+    expect(
+      command("Yangi mijoz qo'sh: Aziz, 90 123 45 67, gilam yuvdiradi", form),
+    ).toMatch(/^Yangi buyurtma och/);
+  });
+
   it('yetishmagan narsa nomi bilan aytiladi, huquqsiz tur — rad', () => {
     expect(make('haydovchi biriktir', { kind: 'assign_worker' })).toEqual({
       reason: expect.stringMatching(/qaysi buyurtma.*kim/),
@@ -318,6 +328,22 @@ describe('qoidalarning o‘zi tuzatilgan joylar', () => {
     ).toBe(true);
     expect(isActionRequest('Umidga qanday vazifa berilgan?')).toBe(false);
     expect(isActionRequest('Umidga vazifa berma')).toBe(false);
+  });
+  it('«Malika» ning «-ka» si qo‘shimcha emas', () => {
+    expect(
+      parseCustomerMessage('Malika Rahimovaga buyurtmangiz tayyor deb yoz'),
+    ).toMatchObject({
+      who: 'Malika Rahimova',
+      text: 'buyurtmangiz tayyor',
+    });
+    expect(
+      parseCustomerMessage('Otabekka ertaga boramiz deb yoz'),
+    ).toMatchObject({ who: 'Otabek' });
+  });
+  it('«uzaytir ikki kunga» — tartibi boshqacha', () => {
+    expect(
+      parseOrderChange('№ 4 ning muddatini uzaytir ikki kunga'),
+    ).toMatchObject({ addDays: 2 });
   });
   it('izoh fe’lsiz, «esimga tushir» — eslatma', () => {
     expect(isActionRequest('№ 15 ga izoh: uyda it bor')).toBe(true);

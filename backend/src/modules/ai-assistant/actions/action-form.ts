@@ -97,13 +97,15 @@ const RULES = {
   },
   order_note: {
     type: 'add_order_note',
-    about: 'buyurtmaga izoh yozish; text — izoh matni',
+    about:
+      'buyurtmaga izoh yozish; text — izoh matni. Manzil, telefon yoki narxni O‘ZGARTIRISH uchun EMAS — u vositada yo‘q',
     need: ['order', 'text'],
     command: (f) => `${ORDER(f.order)} izohiga yoz: ${f.text}`,
   },
   cancel_order: {
     type: 'cancel_order',
-    about: 'buyurtmani bekor qilish; text — sababi (aytilgan bo‘lsa)',
+    about:
+      'buyurtmani bekor qilish; text — sababi (aytilgan bo‘lsa). Mijoz fikridan qaytgan, kerak emas degan bo‘lsa, «yop», «o‘chir», «olib tashla» ham shu',
     need: ['order'],
     command: (f) =>
       `${ORDER(f.order)} ni bekor qil${f.text ? `. Sababi: ${f.text}` : ''}`,
@@ -111,7 +113,7 @@ const RULES = {
   new_order: {
     type: 'create_order_draft',
     about:
-      'YANGI buyurtma ochish (mijoz bazada bo‘lmasa ham); text — aytilgan hammasi: ism, telefon, manzil, nima yuviladi, qachon',
+      'YANGI buyurtma ochish (mijoz bazada bo‘lmasa ham); text — aytilgan hammasi: ism, telefon, manzil, nima yuviladi, qachon. FAQAT mijozni bazaga qo‘shish so‘ralsa EMAS — u vositada yo‘q',
     need: ['text'],
     command: (f) => `Yangi buyurtma och: ${f.text}`,
   },
@@ -151,7 +153,8 @@ const RULES = {
   },
   message_customer: {
     type: 'message_customer',
-    about: 'MIJOZGA xabar yuborish; order yoki person kerak',
+    about:
+      'MIJOZGA xabar yuborish; person — ismi YOKI order: ism aytilgan bo‘lsa, raqam shart emas',
     need: ['text'],
     command: (f) =>
       f.order
@@ -160,9 +163,10 @@ const RULES = {
   },
   tell_office: {
     type: 'tell_office',
-    about: 'rahbar, menejer yoki operatorga xabar yetkazish',
+    about:
+      'rahbar, menejer yoki operatorga xabar yetkazish; person — kimga aytilgan bo‘lsa («operator»), text — faqat yetkaziladigan gap, «… deb ayt» siz',
     need: ['text'],
-    command: (f) => `${f.person ? to(f.person) : 'Rahbarga'} ayt: ${f.text}`,
+    command: (f) => `${f.person ? to(f.person) : 'Idoraga'} ayt: ${f.text}`,
   },
   watch_order: {
     type: 'watch_order',
@@ -314,6 +318,18 @@ function withDigits(source: string): string {
   return `${source} ${extra.join(' ')}`;
 }
 
+/**
+ * «Yangi mijoz qo'sh: Aziz, 90…» — buyurtma so'ralmagan. Modelga aytilgan
+ * taqiq yetmadi (jonli sinov, 2026-12-29): u buyurtma savollarini ochardi.
+ */
+function onlyCustomer(said: string): boolean {
+  const now = foldText(said.split('\n').at(-1) ?? '');
+  return (
+    /(?:mijoz|klient)\S*\s+(?:\S+\s+){0,2}(?:qosh|kirit|yarat|och)/.test(now) &&
+    !/buyurtma|zakaz|gilam|palos|korpa|parda|adyol|yuv|olib/.test(now)
+  );
+}
+
 export type ActionSource = {
   /** Xodimning o'z gaplari: hozirgisi va oldingi bir nechtasi. */
   said: string;
@@ -337,6 +353,12 @@ export function commandOf(
   const rule = ACTION_KIND_RULES[kind];
   if (!allowed.includes(rule.type)) {
     return { reason: 'Bu ishga xodimning huquqi yo‘q' };
+  }
+  if (kind === 'new_order' && onlyCustomer(source.said)) {
+    return {
+      reason:
+        'Xodim buyurtma emas, faqat MIJOZ qo‘shishni so‘rayapti. Buni shu yerdan qilib bo‘lmaydi: «Mijozlar» sahifasida «Yangi mijoz» tugmasi',
+    };
   }
   const any = `${source.said}\n${source.shown}`;
   const raw = (k: Slot): string => {
