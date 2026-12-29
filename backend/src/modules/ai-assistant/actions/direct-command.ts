@@ -613,6 +613,24 @@ const restatedAs = (open: AskId, text: string): AskId =>
     ? 'create_not_found'
     : open;
 
+const kindOfAsk = (ask: AskId): DirectCommandKind | null =>
+  ask.startsWith('create_')
+    ? 'create_order'
+    : ask === 'cancel_reason'
+      ? 'cancel_order'
+      : null;
+
+/** «15 ni o'chir» — bekor qilishda raqam «№» siz ham buyurtma. */
+function bareOrder(
+  kind: DirectCommandKind,
+  text: string,
+): DirectCommand['context'] {
+  const all = stripPhones(text).match(/(?<!\d)\d{1,8}(?!\d)/g) ?? [];
+  return kind === 'cancel_order' && all.length === 1
+    ? { phone: null, name: null, orderRef: all[0] }
+    : undefined;
+}
+
 /**
  * Buyruq yoki AI bergan savolga javob. Zanjir tarixdan tiklanadi: «yangi
  * buyurtma yarat» → «Kimga?» → «901234567» → «Ismini yozing» → «Sardor».
@@ -682,7 +700,14 @@ export function directCommandOf(
     chain.unshift({ ask, text });
     text = history[i - 1].text;
     // «Yangi buyurtma ochaymi?» — «ha»: undan oldingi gap buyruq bo'ladi.
-    const k = ask === 'create_confirm' ? 'create_order' : baseKind(text);
+    // Buyruqni qoida emas, model tushungan bo'lsa (`action-form.ts`) turini
+    // berilgan savolning o'zi aytadi — aks holda javob yo'qolardi.
+    const k =
+      ask === 'create_confirm'
+        ? 'create_order'
+        : (baseKind(text) ??
+          // Zanjirning boshi: undan oldin server savoli yo'q.
+          (askIdOf(history[i - 2]?.text ?? '') ? null : kindOfAsk(ask)));
     if (k) {
       // Buyruq avvalroq boshqacha aytilgan bo'lsa — undagi manzil ham kerak.
       const earlier =
@@ -696,7 +721,7 @@ export function directCommandOf(
         kind: k,
         command: text,
         answers: chain,
-        context: contextOf(text, history.slice(0, i - 1)),
+        context: contextOf(text, history.slice(0, i - 1)) ?? bareOrder(k, text),
       };
     }
   }

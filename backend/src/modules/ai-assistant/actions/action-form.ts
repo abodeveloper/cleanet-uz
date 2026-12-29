@@ -185,25 +185,9 @@ const RULES = {
     need: ['person'],
     command: (f) => `${to(f.person)} ${f.when} qo‘ng‘iroq rejalashtir`,
   },
-  expense: {
-    type: 'record_expense',
-    about: 'chiqim yozish; text — summa va nima uchun, xodim aytganidek',
-    need: ['text'],
-    command: (f) => `Chiqim: ${f.text}`,
-  },
-  receive_debt: {
-    type: 'receive_debt',
-    about: 'mijoz qarzini to‘ladi; text — summa va usuli, person — mijoz',
-    need: ['text'],
-    command: (f) =>
-      `${f.order ? ORDER(f.order) : bare(f.person)} qarzini to‘ladi: ${f.text}`,
-  },
-  pay_link: {
-    type: 'send_pay_link',
-    about: 'mijozga to‘lov havolasini yuborish',
-    need: ['order'],
-    command: (f) => `${ORDER(f.order)} ga to‘lov havolasini yubor`,
-  },
+  // Pul (`record_expense`, `receive_debt`, `send_pay_link`, `decide_request`)
+  // ataylab YO'Q: turini ham, summasini ham model tanlamaydi (`actions-alerts.md`
+  // «Money actions») — model to'g'ri yozish namunasini aytadi.
   complaint_open: {
     type: 'open_complaint',
     about: 'mijoz shikoyatini qayd etish; text — nimadan norozi',
@@ -280,15 +264,44 @@ const SLOT_UZ: Record<Slot, string> = {
 };
 
 /**
- * Matn bo'lagi: telefon alohida solishtiriladi — model «901234567» ni «90 123
- * 45 67» deb yozadi, bu boshqa raqam emas.
+ * Yangi buyurtma matni: telefon alohida solishtiriladi — model «901234567» ni
+ * «90 123 45 67» deb yozadi, bu boshqa raqam emas.
  */
-function groundedText(value: string, said: string): string {
+function groundedOrder(value: string, said: string): string {
   const known = allPhones(said);
   if (allPhones(value).some((p) => !known.includes(p))) return '';
   const rest = stripPhones(value).trim();
   if (!/[\p{L}\d]/u.test(rest)) return value;
   return grounded(rest, withDigits(said)) ? value.slice(0, 380) : '';
+}
+
+const wordsIn = (text: string): string[] =>
+  foldText(text)
+    .split(/[^\p{L}\d]+/u)
+    .filter(Boolean);
+const NOUN_END = /^(?:ni|ga|da|dan|ning|i|si)$/;
+
+/**
+ * Izoh, xabar, sabab — bitta gapdan UZLUKSIZ parcha. So'zlar to'plami yetmaydi:
+ * «kelmasin» yoki «kerak emas» dan inkor tushib qolsa, xodimga teskari gap
+ * borardi. Oxirgi so'zning qo'shimchasi («olishni») tushishi mumkin.
+ */
+function quoted(value: string, said: string): string {
+  const need = wordsIn(value);
+  if (!need.length) return '';
+  const same = (have: string, w: string, last: boolean) =>
+    have === w ||
+    (last && have.startsWith(w) && NOUN_END.test(have.slice(w.length)));
+  const hit = said.split('\n').some((turn) => {
+    const have = wordsIn(turn);
+    return have.some(
+      (_, i) =>
+        need.every((w, k) =>
+          same(have[i + k] ?? '', w, k === need.length - 1),
+        ) && !/^(?:emas|yoq|kerakmas|не)$/.test(have[i + need.length] ?? ''),
+    );
+  });
+  return hit ? value.slice(0, 380) : '';
 }
 
 /** «Soat uchga» → manbada «3» va «15» ham bor deb qaraladi. */
@@ -338,7 +351,12 @@ export function commandOf(
       order && new RegExp(`(?<!\\d)${order}(?!\\d)`).test(any) ? order : '',
     person: grounded(raw('person'), any) ?? '',
     when: grounded(raw('when'), withDigits(source.said)) ?? '',
-    text: raw('text') ? groundedText(raw('text'), source.said) : '',
+    text:
+      kind === 'new_order'
+        ? groundedOrder(raw('text'), source.said)
+        : kind === 'report' || kind === 'watch_metric' || kind === 'watch_order'
+          ? (grounded(raw('text'), withDigits(source.said)) ?? '')
+          : quoted(raw('text'), source.said),
   };
   // Aytilmagan so'z qo'shilgan bo'lak jimgina tushib qolmasin: karta chala
   // yoki boshqacha ma'noda chiqardi.
@@ -347,14 +365,11 @@ export function commandOf(
   );
   if (foreign.length) {
     return {
-      reason: `Xodim aytmagan so‘z qo‘shilgan: ${foreign.join(', ')}. Faqat xodimning o‘z so‘zlari bilan qayta chaqiring; aytilmagan bo‘lsa, xodimdan so‘rang`,
+      reason: `Xodim aytmagan so‘z qo‘shilgan: ${foreign.join(', ')}. Matnni xodim gapidan uzluksiz ko‘chirib qayta chaqiring; aytilmagan bo‘lsa, xodimdan so‘rang`,
     };
   }
   const missing = rule.need.filter((k) => !slots[k]);
   if (kind === 'message_customer' && !slots.order && !slots.person) {
-    missing.unshift('person');
-  }
-  if (kind === 'receive_debt' && !slots.order && !slots.person) {
     missing.unshift('person');
   }
   if (missing.length) {
@@ -394,11 +409,14 @@ type Lang = 'uz' | 'cyrl' | 'ru' | 'en';
 /** Mavzu → amal va namuna: savolga modelsiz, aniq javob. */
 const ABILITIES: Array<{
   ask: RegExp;
+  /** Ish fe'li: «chiqimlarni AYTA olasanmi» — ma'lumot so'rovi, bu emas. */
+  verb: RegExp;
   type: AssistantActionType;
   example: Record<Lang, string>;
 }> = [
   {
     ask: /chiqim|xarajat|harajat|расход|expense/,
+    verb: /yoz|kirit|qosh|qayd|запис|внес|record|add|write/,
     type: 'record_expense',
     example: {
       uz: '85 ming benzinga ketdi',
@@ -409,6 +427,7 @@ const ABILITIES: Array<{
   },
   {
     ask: /eslat|напомин|напомни|remind/,
+    verb: /eslat|qoy|qosh|напомн|постав|remind|set/,
     type: 'remind_me',
     example: {
       uz: 'ertaga soat 10 da eslat: soliqni to‘lash',
@@ -419,6 +438,7 @@ const ABILITIES: Array<{
   },
   {
     ask: /bekor|отмен|cancel/,
+    verb: /bekor|отмен|cancel/,
     type: 'cancel_order',
     example: {
       uz: '№ 12 ni bekor qil, mijoz fikridan qaytdi',
@@ -429,6 +449,7 @@ const ABILITIES: Array<{
   },
   {
     ask: /shoshilinch|срочн|urgent/,
+    verb: /qil|belgila|qoy|otkaz|сдел|отмет|make|mark/,
     type: 'mark_urgent',
     example: {
       uz: '№ 12 ni shoshilinch qil',
@@ -439,6 +460,7 @@ const ABILITIES: Array<{
   },
   {
     ask: /haydovchi|водител|driver/,
+    verb: /biriktir|tayinla|almashtir|назнач|assign/,
     type: 'assign_driver',
     example: {
       uz: '№ 12 ga Bekzodni biriktir',
@@ -449,6 +471,7 @@ const ABILITIES: Array<{
   },
   {
     ask: /mijoz\S*\s+(?:\S+\s+)?(?:xabar|sms|yoz)|сообщен\S* клиент|message (?:a |the )?customer/,
+    verb: /yubor|yoz|ayt|отправ|напис|send|message|write/,
     type: 'message_customer',
     example: {
       uz: '№ 12 mijoziga yoz: tushdan keyin boramiz',
@@ -458,7 +481,8 @@ const ABILITIES: Array<{
     },
   },
   {
-    ask: /xodim|ishchi|xabar|vazifa|topshiriq|сотрудник|сообщени|задани|staff|message|task/,
+    ask: /(?:xodim|ishchi)\S*ga(?![a-z])|xabar|vazifa|topshiriq|сообщени|задани|message|task/,
+    verb: /ber|yubor|yoz|ayt|qoy|отправ|напис|дать|send|give|message/,
     type: 'message_staff',
     example: {
       uz: 'Umidga ayt: ertaga soat 8 da kelsin',
@@ -469,6 +493,7 @@ const ABILITIES: Array<{
   },
   {
     ask: /buyurtma|zakaz|заказ|order/,
+    verb: /(?<![a-z])och|yarat|kirit|qosh|rasmiy|откр|созда|оформ|open|create/,
     type: 'create_order_draft',
     example: {
       uz: 'yangi buyurtma och: Aziz, 90 123 45 67, 2 ta gilam, ertaga soat 14 da',
@@ -516,7 +541,18 @@ export function abilityOf(message: string): AssistantActionType | null {
   if (!polite && !CAN_YOU_RU_EN.test(message)) return null;
   // «Umidga ayta olasanmi, …» — kimga ekani aytilgan: buyruq.
   if (/[,:]/.test(message)) return null;
-  return ABILITIES.find((a) => matchesAny(a.ask, message))?.type ?? null;
+  if (
+    matchesAny(
+      /haqida|royxat|hisobot|bugungi|korsat|kechagi|про |about/,
+      message,
+    )
+  )
+    return null;
+  return (
+    ABILITIES.find(
+      (a) => matchesAny(a.ask, message) && matchesAny(a.verb, message),
+    )?.type ?? null
+  );
 }
 
 export function abilityAnswer(

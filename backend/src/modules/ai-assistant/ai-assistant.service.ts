@@ -1,5 +1,9 @@
 import { redactPii, spokenOrderToDigits } from './tools/assistant-message.util';
-import { matchesAny, spokenPhoneToDigits } from './actions/action-text.util';
+import {
+  isQuestionLike,
+  matchesAny,
+  spokenPhoneToDigits,
+} from './actions/action-text.util';
 import {
   askIdOf,
   askLang,
@@ -214,6 +218,8 @@ type AnswerOutcome = {
   planFailed: boolean;
   /** Savolga bosiladigan tayyor javoblar (`askSuggestions`). */
   suggestions?: string[];
+  /** `prepare_action` chaqirilgan: karta va rad sababi keshlanmaydi. */
+  acted?: boolean;
   /** Jurnal belgisi: `tools` — model tool'ni o'zi chaqirdi. */
   mode: 'tools' | null;
 };
@@ -620,7 +626,11 @@ export class AiAssistantService {
       };
       if (!explicit && !directCommand) {
         try {
-          outcome = await this.answerWithTools(ctx, wantsAction);
+          // «Kim … deb yozib qo'ygan?» — savol: amal vositasi majburlanmaydi.
+          outcome = await this.answerWithTools(
+            ctx,
+            wantsAction && !isQuestionLike(dto.message),
+          );
         } catch (err) {
           const reason = llmFailureReason(err);
           if (err instanceof ToolLoopAbortedError) throw err;
@@ -778,6 +788,7 @@ export class AiAssistantService {
         !falseDenial &&
         outcome.toolResults.length === 0 &&
         !outcome.planFailed &&
+        !outcome.acted &&
         history.length === 0 &&
         companyRules.length === 0
       ) {
@@ -1006,6 +1017,7 @@ export class AiAssistantService {
         toolResults: [...seeded, ...result.results],
         actions: prepared.proposals,
         planFailed: false,
+        acted: true,
         mode: 'tools',
       };
     }
@@ -1022,6 +1034,7 @@ export class AiAssistantService {
       toolResults: [...seeded, ...result.results],
       actions: [],
       planFailed: false,
+      acted: actionCalled,
       mode: 'tools',
     };
   }
@@ -1214,6 +1227,8 @@ ${
    toping, keyin chaqiring. Karta chiqmasa, sababini AYNAN ayting yoki yetishmagan bitta narsani so‘rang.
    Vositani chaqirmay turib «qila olmayman», «menda bunday amal yo‘q», «o‘zingiz qiling» DEMANG va
    «qildim/yozib qo‘ydim» ham DEMANG. Savolga (ma’lumot so‘ralgan) chaqirmang.
+   PUL (chiqim, qarz to‘lovi, to‘lov havolasi) vositada yo‘q, lekin bor imkoniyat: «qila olmayman» demang,
+   qanday yozishni ayting — «85 ming benzinga ketdi», «Kamola qarzidan 100 ming berdi», «№ 12 ga to‘lov havolasini yubor».
    Ro‘yxatda YO‘Q ish (mijoz yoki xodim qo‘shish, narx, maosh, avans, bonus, jarima, chegirma, manzilni
    o‘zgartirish, buyurtmani yopish) — buni shu yerdan qilib bo‘lmasligini ochiq ayting va uni qaysi sahifada qilishni
    2–3 qadamda ko‘rsating.

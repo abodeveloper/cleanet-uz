@@ -12,8 +12,9 @@ import {
   ASSISTANT_ACTION_TYPES,
   actionsForRole,
   isActionRequest,
+  isMoneyAction,
 } from './assistant-actions';
-import { directCommandOf } from './direct-command';
+import { askText, directCommandOf } from './direct-command';
 import {
   parseCallRequest,
   parseNoteRequest,
@@ -21,7 +22,6 @@ import {
   parseStaffMessage,
 } from './explicit-actions';
 import { parseCustomerMessage } from './customer-message-rules';
-import { parseMoneyAmounts } from './money-action-rules';
 import { parseCancelRequest } from './order-action-rules';
 import { parseReportRequest } from './report-rules';
 import { parseReschedule } from './schedule-rules';
@@ -65,9 +65,6 @@ const FULL: Record<ActionKind, Record<string, string>> = {
   watch_order: { order: '12', text: 'tayyor bolsa' },
   watch_metric: { text: 'tushum 5 mln dan oshsa' },
   plan_call: { person: 'Malika Rahimova', when: 'ertaga soat 11 da' },
-  expense: { text: '85 ming benzinga' },
-  receive_debt: { person: 'Kamola', text: '100 ming naqd' },
-  pay_link: { order: '12' },
   complaint_open: { order: '12', text: 'dogi ketmabdi' },
   complaint_close: { order: '12', text: 'qayta yuvib berdik' },
   absent: { person: 'Umid', text: 'kasal' },
@@ -109,9 +106,6 @@ describe('model bo‘laklari → qolip buyruq', () => {
     expect(parseOrderChange(of('deadline'))).toMatchObject({
       kind: 'deadline',
     });
-    expect(parseMoneyAmounts(of('expense'))).toEqual([85_000]);
-    expect(directCommandOf(of('expense'))?.kind).toBe('money');
-    expect(directCommandOf(of('receive_debt'))?.kind).toBe('money');
     expect(directCommandOf(of('cancel_order'))?.kind).toBe('cancel_order');
     expect(directCommandOf(of('new_order'))?.kind).toBe('create_order');
   });
@@ -155,7 +149,6 @@ describe('model bo‘laklari → qolip buyruq', () => {
 describe('model o‘zidan qo‘sha olmaydi', () => {
   it.each([
     // Summa, manzil, ism, kun, raqam — hech biri aytilmagan.
-    ['benzinga berdim', { kind: 'expense', text: '85 ming benzinga' }],
     [
       'Aziz 90 123 45 67 gilami bor',
       { kind: 'new_order', text: 'Aziz, 90 123 45 67, Chilonzor 5' },
@@ -177,10 +170,30 @@ describe('model o‘zidan qo‘sha olmaydi', () => {
     );
   });
 
-  it('summa va vaqt oldingi JAVOBDAN olinmaydi, raqam va ism — olinadi', () => {
+  it('pul turi modelga berilmaydi (egasining qoidasi)', () => {
+    for (const k of ACTION_KINDS) {
+      expect(isMoneyAction(ACTION_KIND_RULES[k].type)).toBe(false);
+    }
+  });
+
+  it.each([
+    ['Umidga ayt ertaga kelmasin', 'ertaga kel'],
+    ['Umidga ayt № 6 ni yuvish kerak emas', '№ 6 ni yuvish kerak'],
+    ['Umidga ayt bugun emas ertaga kelsin', 'bugun ertaga kelsin'],
+  ])('inkori tushgan matn yuborilmaydi: %s', (said, text) => {
+    expect(
+      make(said, { kind: 'message_staff', person: 'Umid', text }),
+    ).toHaveProperty('reason');
+  });
+
+  it('vaqt oldingi JAVOBDAN olinmaydi, raqam va ism — olinadi', () => {
     const shown = 'Eng yaqini — Javohir Rahmonov. № 15, qarzi 300 ming';
     expect(
-      make('unga chiqim yoz', { kind: 'expense', text: '300 ming' }, shown),
+      make(
+        'shuni ko‘chir',
+        { kind: 'move_order', order: '15', when: 'ertaga' },
+        `${shown}, ertaga`,
+      ),
     ).toHaveProperty('reason');
     expect(
       command(
@@ -215,8 +228,8 @@ describe('model o‘zidan qo‘sha olmaydi', () => {
       reason: expect.stringMatching(/qaysi buyurtma.*kim/),
     });
     expect(
-      commandOf({ kind: 'expense', text: '5 ming' }, ['remind_me'], {
-        said: '5 ming',
+      commandOf({ kind: 'urgent', order: '5' }, ['remind_me'], {
+        said: '5',
         shown: '',
       }),
     ).toEqual({ reason: expect.stringContaining('huquqi') });
@@ -257,6 +270,10 @@ describe('«… olasanmi?»', () => {
     ['Eslatma qo‘ya olasanmi?', 'remind_me'],
     ['Ты можешь записать расход?', 'record_expense'],
     ['№ 15 ni bekor qila olasanmi?', null],
+    ['Buyurtmalarni ko‘rsata olasanmi?', null],
+    ['Bugungi chiqimlarni ayta olasanmi?', null],
+    ['Xodimlar haqida ayta olasanmi?', null],
+    ['Buyurtmani topa olasanmi?', null],
     ['Bugun nechta buyurtma bor?', null],
     ['Buyurtmani kim ochgan?', null],
   ])('%s → %s', (said, type) => expect(abilityOf(said)).toBe(type));
@@ -309,5 +326,69 @@ describe('qoidalarning o‘zi tuzatilgan joylar', () => {
         plainUzbek('Menga ertaga soat 9 da soliqni to‘lashni esimga tushir'),
       ),
     ).toMatchObject({ time: '09:00' });
+  });
+});
+
+describe('server savolidan keyin: buyruqni qoida o‘qimagan bo‘lsa ham davom etadi', () => {
+  const after = (
+    said: string,
+    ask: Parameters<typeof askText>[0],
+    answer: string,
+  ) =>
+    directCommandOf(answer, [
+      { role: 'user', text: said },
+      { role: 'assistant', text: askText(ask, 'uz-latn') },
+    ]);
+  const SAID = 'Karim aka 90 123 45 67 shu odamnikiga borib kelish kerak ekan';
+
+  it('misollarni qoidaning o‘zi tanimaydi', () => {
+    expect(directCommandOf(SAID)).toBeNull();
+    expect(directCommandOf('15 ni o‘chir')).toBeNull();
+  });
+  it('yangi buyurtma: tugma va tafsilot', () => {
+    const ask = { id: 'create_details' as const, missing: ['items' as const] };
+    for (const t of [
+      'Bilmayman, shundayligicha och',
+      '3 ta gilam, ertaga soat 14 da',
+    ]) {
+      expect(after(SAID, ask, t)).toMatchObject({
+        kind: 'create_order',
+        command: SAID,
+        answers: [{ ask: 'create_details', text: t }],
+      });
+    }
+    expect(
+      after(SAID, { id: 'create_ready' }, 'vaqti ertaga 15:00'),
+    ).toMatchObject({
+      kind: 'create_order',
+      command: SAID,
+    });
+  });
+  it('ikkinchi savoldan keyin ham boshlang‘ich gap topiladi', () => {
+    expect(
+      directCommandOf('3 ta gilam', [
+        { role: 'user', text: SAID },
+        { role: 'assistant', text: askText({ id: 'create_name' }, 'uz-latn') },
+        { role: 'user', text: 'Karim' },
+        {
+          role: 'assistant',
+          text: askText(
+            { id: 'create_details', missing: ['items'] },
+            'uz-latn',
+          ),
+        },
+      ]),
+    ).toMatchObject({
+      command: SAID,
+      answers: [{ text: 'Karim' }, { text: '3 ta gilam' }],
+    });
+  });
+  it('bekor qilish sababi', () => {
+    expect(
+      after('15 ni o‘chir', { id: 'cancel_reason' }, 'mijoz fikridan qaytdi'),
+    ).toMatchObject({
+      kind: 'cancel_order',
+      context: { orderRef: '15' },
+    });
   });
 });

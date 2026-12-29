@@ -14,6 +14,12 @@ the tool loop WITHOUT any action, and the prompt told the model to say it could 
   (`grounded`; an order number and a name may also come from an earlier answer or a tool result; an amount and a time may
   not) and writes ONE template command, which goes through the same model-free path (`AssistantActionService.prepare` →
   `propose` / `proposeExplicit`). A card of another type than the kind is refused.
+- Money kinds are NOT offered: neither the kind nor the amount of a money action comes from the model
+  ([`actions-alerts.md`](actions-alerts.md) «Money actions»); the model shows how to type it.
+- The text of a message, note, reminder or reason must be one UNBROKEN piece of the employee's sentence (`quoted`): with a
+  plain word check «emas» could be dropped and the opposite sent.
+- After a server question the question itself says which command goes on (`kindOfAsk`): the first sentence was read by the
+  model, no rule knows it. Card answers and refusals are never cached (`acted`).
 - A card or a server question → template text, the model's text is dropped. A refusal → its reason goes back to the
   model, which looks up the missing order or asks. Several jobs in one sentence → up to `MAX_ACTION_CARDS` cards.
 - An action question that no rule reads goes to the tool loop first; the old plan path is the fallback.

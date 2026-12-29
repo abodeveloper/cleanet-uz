@@ -360,6 +360,24 @@ describe('amal: model gapni bo‘laklaydi, kartani server chiqaradi (2026-12-29)
     expect(r.actions).toEqual([]);
   });
 
+  it('karta javobi keshlanmaydi — ikkinchi safar ham karta bor', async () => {
+    const prepare = jest
+      .fn()
+      .mockResolvedValue({ proposals: [CARD], rejected: [] });
+    const service = setup('', {
+      act: [{ kind: 'assign_worker', order: '15', person: 'Sardor' }],
+      prepare,
+    });
+    for (let i = 0; i < 2; i += 1) {
+      const r = (await service.ask(
+        { message: '№ 15 ga Sardorni yubor', richUi: true },
+        user,
+      )) as { actions?: unknown[]; cached?: boolean };
+      expect(r.actions).toEqual([CARD]);
+      expect(r.cached).toBe(false);
+    }
+  });
+
   it('«Chiqim yoza olasanmi?» — modelsiz aniq javob', async () => {
     const sent = jest.fn();
     const r = (await setup('Yo‘q, qila olmayman.', { sent }).ask(
