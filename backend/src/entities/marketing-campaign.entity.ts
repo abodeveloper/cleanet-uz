@@ -4,12 +4,12 @@ import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 /**
  * Reklama (kampaniya) — «mijoz qaysi reklamadan keldi?» savolining kaliti.
  *
- * Ikki xil kuzatiladi, bittasida ikkalasi ham bo'lishi mumkin:
+ * Uch xil kuzatiladi, bittasida hammasi ham bo'lishi mumkin:
  * - bot havolasi: `t.me/<bot>?start=c_<code>` — reklama tugmasi yoki QR;
  *   bosgan odam botga kirgach murojaati va odami shu reklamaga yoziladi;
  * - reklama raqami (`phone_number`): shu raqamga tushgan qo'ng'iroq
  *   (Zadarma `callee_number`) shu reklamaniki.
- * Instagram Direct (Meta ulanishi) hali yo'q — 3-bosqich.
+ * Uchinchisi — Instagram «Xabar yozish» reklamasi (`meta_ad_ids`).
  */
 export const MARKETING_CHANNELS = [
   'instagram',

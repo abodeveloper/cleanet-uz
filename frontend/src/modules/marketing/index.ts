@@ -19,6 +19,8 @@ export interface CampaignRow {
   code: string;
   phoneNumber: string | null;
   archived: boolean;
+  /** Bog'langan Meta reklama ID lari. */
+  adIds: string[];
   /** `t.me/<bot>?start=c_<code>`; bot ulanmagan bo'lsa — null. */
   link: string | null;
   visits: number;
@@ -34,7 +36,8 @@ export interface CampaignsReport {
   to: string;
   botUsername: string | null;
   campaigns: CampaignRow[];
-  organic: { requests: number; converted: number; revenue: number };
+  /** `revenue` menejerga kelmaydi (`null`): bu korxona puli. */
+  organic: { requests: number; converted: number; revenue: number | null };
 }
 
 export interface CampaignSpend {
@@ -96,6 +99,19 @@ export function useLinkAd() {
   });
 }
 
+/** Xato bog'langan Meta reklama ID sini ajratish (rahbar). */
+export function useUnlinkAd() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ campaignId, adId }: { campaignId: string; adId: string }) =>
+      api
+        .delete(`/marketing/campaigns/${campaignId}/ads/${encodeURIComponent(adId)}`)
+        .then((r) => r.data),
+    onSuccess: () => void invalidate(),
+    onError: (e) => appToast.fromError(e),
+  });
+}
+
 export function useSaveCampaign() {
   const invalidate = useInvalidate();
   return useMutation({
@@ -145,7 +161,7 @@ export function useRemoveSpend() {
   });
 }
 
-/** Bitta buyurtma narxi ↔ konversiya — sahifa xulosasi uchun. */
+/** Hamma reklama yig'indisi — sahifa xulosasi uchun. */
 export function campaignsTotals(rows: CampaignRow[]) {
   return rows.reduce(
     (acc, r) => ({

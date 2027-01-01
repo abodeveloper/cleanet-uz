@@ -225,16 +225,24 @@ export class MissedCallRequestsService {
         customer?.id ?? null,
         key,
       );
+      // Reklama raqamiga qo'ng'iroq — ochiq murojaat ham shu reklamaniki.
+      const campaign = await campaignForCalledNumber(
+        manager,
+        call.company_id,
+        call.callee_number,
+      );
       let requestId: string;
       if (open) {
         requestId = open.id;
+        if (campaign) {
+          await manager.query(
+            `UPDATE customer_order_requests SET campaign_id = $2
+              WHERE id = $1 AND campaign_id IS NULL`,
+            [open.id, campaign.id],
+          );
+        }
       } else {
         const canonical = normalizeUzPhone(call.caller_number);
-        const campaign = await campaignForCalledNumber(
-          manager,
-          call.company_id,
-          call.callee_number,
-        );
         let isNew = false;
         if (!customer && canonical) {
           customer = await this.createUnknownPerson(

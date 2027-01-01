@@ -12,7 +12,10 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { campaignForRecentCall } from '../marketing/marketing-attribution';
+import {
+  campaignForRecentCall,
+  creditAdPeople,
+} from '../marketing/marketing-attribution';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -1459,6 +1462,11 @@ export class OrderRequestsService {
     } catch (err) {
       this.logger.error('Murojaatlarni birlashtirib bo‘lmadi', err as Error);
     }
+    try {
+      await creditAdPeople(this.repo.manager);
+    } catch (err) {
+      this.logger.error('Odamlar reklamaga yozilmadi', err as Error);
+    }
   }
 
   /**
@@ -2520,6 +2528,14 @@ export class OrderRequestsService {
         customer: { ...outcome.order.customer, ...customer },
       });
       const converted = await this.convertForOrder(order);
+      // Ochiq murojaat shu buyurtma bilan yopilgan (hozir yoki navbatda) —
+      // reklamasi yo'qolmasin.
+      if (campaign) {
+        await this.repo.update(
+          { companyId, orderId: order.id, campaignId: IsNull() },
+          campaignFields,
+        );
+      }
       if (converted > 0) return;
       const linked = await this.repo.exist({
         where: { companyId, orderId: order.id },

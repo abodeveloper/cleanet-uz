@@ -67,6 +67,63 @@ export async function recordCampaignVisit(
   return toCampaign(campaign);
 }
 
+/**
+ * «Bu odamni reklama olib keldi» — YAGONA qoida (owner, 2027-01-01): reklama
+ * murojaati odamning BIRINCHI buyurtmasidan oldin bo'lsa, odam o'sha
+ * reklamaniki. Bot, qo'ng'iroq va Instagram uchun bir xil.
+ *
+ * Rejected: har yo'l o'zi yozishi. Bot va qo'ng'iroq faqat YANGI odamga,
+ * Instagram esa buyurtmasi yo'q har kimga yozardi: bazada turgan qiziqqan
+ * odamning murojaati reklamaga, buyurtmasi «reklamasiz» ga tushardi.
+ *
+ * Murojaatning o'z buyurtmasi to'siq emas: operator natijani yozganda buyurtma
+ * murojaatdan OLDIN ochilgan bo'ladi. «Shu odammi?» tasdiqlanmagan murojaat
+ * kutadi. Har daqiqa ishlaydi (`joinPeopleTick`), shuning uchun murojaat odamga
+ * keyin bog'lansa ham yozuv to'g'ri chiqadi.
+ */
+export async function creditAdPeople(
+  manager: EntityManager,
+  companyId: string | null = null,
+): Promise<void> {
+  await manager.query(
+    `UPDATE customers c SET campaign_id = f.campaign_id
+       FROM (
+         SELECT DISTINCT ON (r.customer_id) r.customer_id, r.campaign_id
+           FROM customer_order_requests r
+           JOIN customers p ON p.id = r.customer_id
+            AND p.company_id = r.company_id AND p.campaign_id IS NULL
+          WHERE r.campaign_id IS NOT NULL
+            AND ($1::uuid IS NULL OR r.company_id = $1)
+            AND r.status NOT IN ('fake', 'merged')
+            AND NOT r.customer_match_check
+            AND NOT EXISTS (
+              SELECT 1 FROM orders o
+               WHERE o.customer_id = r.customer_id AND o.status <> 'cancelled'
+                 AND o.created_at < r.created_at
+                 AND o.id IS DISTINCT FROM r.order_id)
+          ORDER BY r.customer_id, r.created_at
+          LIMIT 500
+       ) f
+      WHERE c.id = f.customer_id AND c.campaign_id IS NULL`,
+    [companyId],
+  );
+}
+
+type MergedCard = { campaignId: string | null; firstOrderAt: number | null };
+
+/**
+ * Ikki karta bitta odam bo'lib chiqdi: reklama BIRINCHI buyurtma bergan
+ * kartadan olinadi. Aks holda eski mijoz reklamadan yozib, yangi karta ochsa,
+ * birlashtirish uni «reklama olib kelgan» qilib qo'yardi.
+ */
+export function mergedCampaignId(a: MergedCard, b: MergedCard): string | null {
+  if (a.firstOrderAt == null && b.firstOrderAt == null)
+    return a.campaignId ?? b.campaignId;
+  if (a.firstOrderAt == null) return b.campaignId;
+  if (b.firstOrderAt == null) return a.campaignId;
+  return a.firstOrderAt <= b.firstOrderAt ? a.campaignId : b.campaignId;
+}
+
 /** Chatning eng oxirgi bosgan reklamasi (`CAMPAIGN_ATTRIBUTION_DAYS` ichida). */
 export async function campaignForChat(
   manager: EntityManager,

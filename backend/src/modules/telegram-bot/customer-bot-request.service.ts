@@ -332,20 +332,21 @@ export class CustomerBotRequestService {
           : { companyId: input.companyId, chatId: input.chatId, status: 'pending' },
         order: { createdAt: 'DESC' },
       });
+      const campaign = await campaignForChat(manager, input.companyId, input.chatId);
       if (open) {
         await manager.query(
           `UPDATE customer_order_requests
               SET updated_at = now(),
+                  campaign_id = COALESCE(campaign_id, $4),
                   -- Kabinet kaliti o'rniga haqiqiy chat: operator javob yoza olsin.
                   chat_id = CASE WHEN chat_id IS NULL
                                    OR (chat_id LIKE $3 AND $2 NOT LIKE $3)
                                  THEN $2 ELSE chat_id END
             WHERE id = $1`,
-          [open.id, input.chatId, `${KABINET_CHAT_PREFIX}%`],
+          [open.id, input.chatId, `${KABINET_CHAT_PREFIX}%`, campaign?.id ?? null],
         );
         return;
       }
-      const campaign = await campaignForChat(manager, input.companyId, input.chatId);
       await manager.save(
         manager.create(CustomerOrderRequest, {
           companyId: input.companyId,

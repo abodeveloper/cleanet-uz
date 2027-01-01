@@ -161,6 +161,6 @@ the AI assistant answers with exactly this company's rule
   revenue. The web hides those cards by `moneyHidden` or `useManagerAccess().companyMoney`. An operator keeps their OWN results.
 - Lead results, one operator's lead results and the won-back total on «Yo'qotilgan» too (owner, 2027-01-02): order sums by
   source add up to revenue. AI `lead_results` uses the same filter.
-  «Reklama»: the total of people who came WITHOUT an ad is dropped for the manager on the server as well.
 - Staff pay is a separate switch (`stripStaffPay`); it also drops `payBreakdown` (daily rate, salary).
 - Stays visible: one order's sum, catalog prices, and an ad campaign's result on «Reklama» (the manager runs the ads).
+  The order total of people who came WITHOUT an ad is company money: the server sends `null`, the AI tool leaves it out (2027-01-01).
