@@ -53,7 +53,9 @@ money in the owner's pocket; money reaches it only when a cashier hands it over.
 - Written by someone else (operator; owner) → the money counts as not left the drawer
   until the cashier presses «Pul berildi» (`PATCH /expenses/:id/cash-ack`; or rejects with a reason).
   Such an expense is NOT subtracted and the day cannot be closed until resolved.
-- Salary: the payer writes it, it leaves immediately, no approval. From the drawer only
+- Salary: the payer writes it, it leaves immediately, no approval — EXCEPT money a cashier writes to
+  THEMSELVES (owner, 2027-01-01): the owner approves it first, see
+  [payout-payday.md](../payroll/payout-payday.md#a-cashier-paying-themselves). From the drawer only
   a cashier pays salary; the owner pays from owner cash, a card or the bank.
 - Pocket expense (does not touch a drawer; the company owes the employee) → the owner
   approves, because it is a DEBT decision (`EXPENSE_APPROVE`; the owner's red queue is only this).
@@ -128,7 +130,8 @@ approves) and «Rahbar tasdig'i kutilmoqda» (pocket money, debt). The single wo
 
 ## Scenario table
 
-Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts`.
+Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts` (row 28 — in
+`backend/src/modules/payroll/self-payout.int.spec.ts`).
 
 | # | Situation | What happens |
 |---|---|---|
@@ -159,6 +162,7 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts`.
 | 25 | An order with a cash advance is split into two (2026-12-23) | The money does not move: the drawer, the day and the cashier stay the same, only the entry is divided between the two orders ([split-and-repeat.md](../orders/split-and-repeat.md)) |
 | 26 | An expense is dated into a day before a closed day, after that day's own count or on a day never closed (2026-12-23) | Refused, sent to «Yopilgan kunni tuzatish» of the closed day that counted the money. Money given after the LAST count is written as usual and lowers the next morning's balance |
 | 27 | A cashier closes tomorrow, or types an expense with tomorrow's date (2026-12-23) | Refused |
+| 28 | A cashier writes salary, a reimbursement or a bonus to themselves (2027-01-01) | Nothing leaves the drawer: the owner gets a request. On approval the money leaves the cashier's own place at THAT moment, in the cashier's name; on rejection nothing is written (`self-payout.int.spec.ts`) |
 
 **Through the AI assistant (2026-12-07).** An expense, a debt payment or a pay link proposed by AI
 is executed by the SAME service as the screen (`AssistantMoneyActionsService`), so every rule and

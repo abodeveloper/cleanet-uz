@@ -1105,6 +1105,11 @@ Pul modeli MUHIM — qoldiq JONLI, yopish pulni harakatlantirmaydi:
    chiqimi − berilgan. Oy yopilishini kutish SHART EMAS.
 2) Pul berish — «Maosh berish» sahifasidan «Pul berish», yoki istalgan
    kuni xodim hisobidan «To‘lov berish» (xodim o‘zi so‘rab kelsa ham).
+   Kassir O‘ZIGA maosh yoki mukofot yozsa, pul darhol chiqmaydi: so‘rov
+   rahbarga boradi va «Maosh berish» sahifasining tepasida turadi. Rahbar
+   «Tasdiqlash» ni bossa, pul o‘sha paytda kassirning kassasidan chiqadi;
+   «Rad etish» ni bossa, hech narsa yozilmaydi. Buni o‘chirib bo‘lmaydi.
+   Boshqa xodimga pul berishda tasdiq so‘ralmaydi.
 3) «Ish haqi varaqalari» — tizim TO‘LOV DAVRI bo‘yicha O‘ZI muhrlaydi:
    haftalik jadvalda har to‘lov kuni o‘tgan hafta uchun bitta varaqa
    (kassir chop etib imzolatadi), oylik jadvalda — oyma-oy. Ish haqi

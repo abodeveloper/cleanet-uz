@@ -642,10 +642,11 @@ export class BusinessHealthService {
           WHERE company_id = $1 AND status = 'pending' AND created_at < now() - interval '1 day'`,
         [c],
       );
-    const [expenses, waivers, transfers] = await Promise.all([
+    const [expenses, waivers, transfers, selfPayouts] = await Promise.all([
       q('expenses'),
       q('waiver_requests'),
       q('money_transfers'),
+      q('self_payout_requests'),
     ]);
     const toMetrics = (r?: Record<string, string>) => ({
       count: this.n(r?.count),
@@ -658,6 +659,7 @@ export class BusinessHealthService {
       judgePendingMoney('expenses', toMetrics(expenses)),
       judgePendingMoney('waivers', toMetrics(waivers)),
       judgePendingMoney('transfers', toMetrics(transfers)),
+      judgePendingMoney('selfPayouts', toMetrics(selfPayouts)),
     ].filter((f): f is HealthFinding => !!f);
     if (found.length === 0) return null;
     const [first, ...rest] = sortFindings(found);

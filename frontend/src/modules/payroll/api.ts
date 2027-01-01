@@ -27,6 +27,7 @@ import type {
   ServiceRatesResult,
   PayGroup,
   BaseRateHistory,
+  SelfPayoutRequest,
 } from './types';
 
 export interface RecordPaymentInput {
@@ -325,6 +326,19 @@ export const payrollApi = {
 
   recordAdjustment: (data: RecordAdjustmentInput) =>
     api.post('/payroll/adjustments', data).then((r) => r.data),
+
+  /** Kassir o'ziga yozgan, rahbar tasdig'ini kutayotgan pul. */
+  selfPayouts: () =>
+    api.get<SelfPayoutRequest[]>('/payroll/self-payouts').then((r) => r.data),
+
+  approveSelfPayout: (id: string) =>
+    api.post(`/payroll/self-payouts/${id}/approve`).then((r) => r.data),
+
+  rejectSelfPayout: (id: string, reason: string) =>
+    api.post(`/payroll/self-payouts/${id}/reject`, { reason }).then((r) => r.data),
+
+  cancelSelfPayout: (id: string) =>
+    api.post(`/payroll/self-payouts/${id}/cancel`).then((r) => r.data),
 
   deleteAdjustment: (id: string) =>
     api.delete(`/payroll/adjustments/${id}`).then((r) => r.data),

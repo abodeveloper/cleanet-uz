@@ -193,6 +193,9 @@ const TYPE_EMOJI: Record<string, string> = {
   payroll_bonus_recorded: '🎁',
   payroll_penalty_deleted: '✅',
   payroll_bonus_deleted: '↩️',
+  self_payout_requested: '✋',
+  self_payout_approved: '✅',
+  self_payout_rejected: '🚫',
   // Qarz
   debt_reminder: '📅',
   // Xavfsizlik

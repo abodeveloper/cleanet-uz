@@ -15,7 +15,7 @@ import { useIntakeCount, useWarehouseCounts, type Order } from '@/modules/orders
 import { ordersApi } from '@/modules/orders/api/orders.api';
 import { useOrderViewCounts } from '@/modules/orders/hooks/useOrders';
 import { daysPast } from '@/modules/orders/utils/days-past';
-import { usePayday } from '@/modules/payroll/hooks';
+import { usePayday, useSelfPayouts } from '@/modules/payroll/hooks';
 import { useQualityComplaintCounts } from '@/modules/quality-complaints';
 import { officeTodo } from './office-todo';
 
@@ -45,13 +45,14 @@ export function useOfficeTodo(owner: boolean) {
   const debtorsQ = useDebtorsSummary(owner);
   const intakeQ = useIntakeCount(owner);
   const paydayQ = usePayday(undefined, owner);
+  const selfPayoutsQ = useSelfPayouts(owner);
   const workshopQ = useWorkshopOverview();
   const findingsQ = useInsightFindings('open');
   // Ro'yxat BIRDAN chiqadi: bo'lak-bo'lak kelganda tahlil gapi jonli sondan oldin
   // ko'rinib, keyin yo'qolardi. Xato bergan so'rov kutilmaydi — o'sha soha tushib qoladi.
   const loading = [
     viewsQ, oldestQ, leadsQ, tripsQ, warehouseQ, qualityQ, attendanceQ,
-    complaintsQ, expensesQ, debtorsQ, intakeQ, paydayQ, workshopQ, findingsQ,
+    complaintsQ, expensesQ, debtorsQ, intakeQ, paydayQ, selfPayoutsQ, workshopQ, findingsQ,
   ].some((q) => q.isLoading);
   const oldest = oldestQ.data;
   const quality = qualityQ.data?.queue;
@@ -66,6 +67,10 @@ export function useOfficeTodo(owner: boolean) {
   const dueAt = oldest ? lateSince(oldest) : null;
   const result = officeTodo(
     {
+      selfPayouts: selfPayoutsQ.data && {
+        count: selfPayoutsQ.data.length,
+        total: String(selfPayoutsQ.data.reduce((sum, r) => sum + r.amount, 0)),
+      },
       payday: payday && { count: payday.overdueCount, total: payday.overdueTotal },
       late:
         lateCount === undefined

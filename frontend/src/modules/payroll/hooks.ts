@@ -13,6 +13,7 @@ import { payPeriodToDate } from './period-range';
 import type { RateChangeSource } from './rate-changes';
 
 const KEY = 'payroll';
+const SELF_PAYOUTS = [KEY, 'self-payouts'];
 
 export function usePayrollSettings() {
   return useQuery({
@@ -395,13 +396,21 @@ export function useRecordPayment() {
   return useMutation({
     mutationFn: (data: Parameters<typeof payrollApi.recordPayment>[0]) =>
       payrollApi.recordPayment(data),
-    onSuccess: (res: { split?: { salary: number; advance: number } | null }) => {
+    onSuccess: (res: {
+      split?: { salary: number; advance: number } | null;
+      pendingApproval?: boolean;
+    }) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
       qc.invalidateQueries({ queryKey: [KEY, 'payday'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
       qc.invalidateQueries({ queryKey: ['ledger'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
+      if (res?.pendingApproval) {
+        void qc.invalidateQueries({ queryKey: SELF_PAYOUTS });
+        appToast.success('toast.payroll.selfPayoutSent');
+        return;
+      }
       // Oylikdan ortig'i avans bo'lib yozilgan — kassir buni bilsin.
       if (res?.split) {
         const n = (v: number) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -422,7 +431,12 @@ export function useRecordAdjustment() {
   return useMutation({
     mutationFn: (data: Parameters<typeof payrollApi.recordAdjustment>[0]) =>
       payrollApi.recordAdjustment(data),
-    onSuccess: (_data, vars) => {
+    onSuccess: (data: { pendingApproval?: boolean }, vars) => {
+      if (data?.pendingApproval) {
+        void qc.invalidateQueries({ queryKey: SELF_PAYOUTS });
+        appToast.success('toast.payroll.selfPayoutSent');
+        return;
+      }
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
       qc.invalidateQueries({ queryKey: [KEY, 'payday'] });
@@ -516,3 +530,45 @@ export function useDeletePayment() {
     onError: appToast.fromError,
   });
 }
+
+/** Kutayotgan «o'ziga pul» so'rovlari: rahbarga hammasi, kassirga o'ziniki. */
+export function useSelfPayouts(enabled = true) {
+  return useQuery({
+    queryKey: SELF_PAYOUTS,
+    queryFn: payrollApi.selfPayouts,
+    enabled,
+  });
+}
+
+/** Qaror qoldiq, kassa, chiqim va kun yopishni birdan o'zgartiradi. */
+function useSelfPayoutDecision<V>(run: (v: V) => Promise<unknown>, done: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () => {
+      for (const queryKey of [
+        [KEY],
+        ['money'],
+        ['ledger'],
+        ['reports', 'finance', 'cash-close'],
+        queryKeys.expenses.all,
+      ]) {
+        void qc.invalidateQueries({ queryKey });
+      }
+      appToast.success(done);
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export const useApproveSelfPayout = () =>
+  useSelfPayoutDecision(payrollApi.approveSelfPayout, 'toast.payroll.selfPayoutApproved');
+
+export const useRejectSelfPayout = () =>
+  useSelfPayoutDecision(
+    ({ id, reason }: { id: string; reason: string }) => payrollApi.rejectSelfPayout(id, reason),
+    'toast.payroll.selfPayoutRejected',
+  );
+
+export const useCancelSelfPayout = () =>
+  useSelfPayoutDecision(payrollApi.cancelSelfPayout, 'toast.payroll.selfPayoutCancelled');

@@ -788,6 +788,24 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Rahbar yoki kassir mukofot yozuvini o‘chirganda',
       },
       {
+        id: 'self_payout_requested',
+        text: 'Kassir o‘ziga pul olish uchun ruxsat so‘radi',
+        who: 'Korxona rahbari',
+        when: 'Kassir o‘ziga maosh yoki mukofot yozganda',
+      },
+      {
+        id: 'self_payout_approved',
+        text: 'So‘rovingiz tasdiqlandi, pulni olishingiz mumkin',
+        who: 'So‘rov yuborgan kassir',
+        when: 'Rahbar so‘rovni tasdiqlaganda',
+      },
+      {
+        id: 'self_payout_rejected',
+        text: 'So‘rovingiz rad etildi',
+        who: 'So‘rov yuborgan kassir',
+        when: 'Rahbar so‘rovni rad etganda',
+      },
+      {
         id: 'order_closed',
         text: 'Buyurtma yopildi',
         who: 'Operator, hisobchi va rahbar',
@@ -1932,6 +1950,9 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   payroll_bonus_recorded: 'payments',
   payroll_penalty_deleted: 'payments',
   payroll_bonus_deleted: 'payments',
+  self_payout_requested: 'payments',
+  self_payout_approved: 'payments',
+  self_payout_rejected: 'payments',
 
   storage_requested: 'warehouse',
   storage_confirmed: 'warehouse',

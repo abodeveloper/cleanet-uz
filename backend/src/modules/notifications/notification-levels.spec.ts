@@ -31,6 +31,7 @@ describe('notification levels', () => {
     const decisions = [
       'waiver_requested',
       'expense_pending',
+      'self_payout_requested',
       'money_transfer_pending',
       'cash_close_shortage',
       'cash_close_surplus',

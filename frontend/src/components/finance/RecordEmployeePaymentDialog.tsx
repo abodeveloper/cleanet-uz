@@ -1,6 +1,6 @@
 import { MoneyPlaceOptionLabel } from '@/components/finance/MoneyPlaceOptionLabel';
 import { useState, type ComponentType } from 'react';
-import { CalendarCheck2, Info, Loader2, LogOut, Receipt, Wallet } from 'lucide-react';
+import { CalendarCheck2, Info, Loader2, LogOut, Receipt, ShieldCheck, Wallet } from 'lucide-react';
 import {
   Dialog,
   DialogBody,
@@ -26,6 +26,7 @@ import { todayIso } from '@/modules/payroll/open-period';
 import { hasAdvance } from '@/modules/payroll/account-statement';
 import { allowedPaymentKinds, splitSalaryPayment } from '@/modules/payroll/payment-kinds';
 import { InfoCallout } from '@/components/common';
+import { useAuthStore } from '@/stores/auth-store';
 import {
   defaultMoneySource as defaultSource,
   sortMoneyPlaces,
@@ -128,6 +129,8 @@ export function RecordEmployeePaymentDialog({
   const record = useRecordPayment();
   const update = useUpdatePayment();
   const isEdit = !!payment;
+  // O'ziga pul — rahbar tasdig'idan keyin chiqadi (server `SelfPayoutService`).
+  const needsApproval = useAuthStore((s) => s.user?.id) === workerId && !isEdit;
   const [amount, setAmount] = useState('');
   const [type, setType] = useState<PaymentType>('advance');
   const [note, setNote] = useState('');
@@ -364,6 +367,9 @@ export function RecordEmployeePaymentDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-5">
+          {needsApproval ? (
+            <InfoCallout icon={ShieldCheck}>{t('selfPayout.dialogHint')}</InfoCallout>
+          ) : null}
           {!isEdit ? (
             <div className="overflow-hidden rounded-2xl border border-border/60 bg-muted/25">
               <div className={cn('grid', side && 'grid-cols-2 divide-x divide-border/60')}>
@@ -530,7 +536,7 @@ export function RecordEmployeePaymentDialog({
           </Button>
           <Button onClick={() => void submit()} disabled={!canSubmit}>
             {isPending && <Loader2 className="size-4 animate-spin" />}
-            {t('payroll.accounts.save')}
+            {t(needsApproval ? 'selfPayout.send' : 'payroll.accounts.save')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -553,14 +559,15 @@ function ContextCell({
   negative?: boolean;
 }) {
   return (
-    <div className="min-w-0 px-4 py-3">
+    <div className="min-w-0 px-3 py-3 sm:px-4">
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Icon className="size-3.5 shrink-0" />
         <span className="truncate">{label}</span>
       </p>
       <p
         className={cn(
-          'mt-1 truncate text-lg font-semibold tabular-nums',
+          // Summa kesilmaydi: 360px da «1 530 00…» bo'lib qolardi.
+          'mt-1 break-words text-sm font-semibold tabular-nums sm:text-lg',
           negative && 'text-red-600 dark:text-red-400',
         )}
       >
