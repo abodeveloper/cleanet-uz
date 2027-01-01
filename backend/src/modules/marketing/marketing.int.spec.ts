@@ -366,6 +366,39 @@ describe('xatoni tuzatish', () => {
     await expect(service.unlinkAd(insta.id, '777')).rejects.toThrow();
   });
 
+  it('odam shu reklamadan boshqa yo‘l bilan ham kelgan bo‘lsa — ajratilganda qoladi', async () => {
+    const c = await service.create(
+      { name: 'Ikki yo‘l', channel: 'instagram' },
+      null as never,
+    );
+    const people: { id: string }[] = await ds.query(
+      `INSERT INTO customers (company_id, full_name, phone_number, telegram_chat_id)
+       VALUES ($1, 'Botdan', '+998900000081', '8801'), ($1, 'Qo‘ng‘iroqdan', '+998900000082', NULL)
+       RETURNING id`,
+      [COMPANY],
+    );
+    for (const p of people) {
+      await ds.query(
+        `INSERT INTO customer_order_requests (company_id, customer_id, source, status, ad_id)
+         VALUES ($1, $2, 'instagram', 'pending', '888')`,
+        [COMPANY, p.id],
+      );
+    }
+    await service.linkAd(c.id, '888');
+    await recordCampaignVisit(ds.manager, COMPANY, c.code, '8801');
+    await ds.query(
+      `INSERT INTO customer_order_requests (company_id, customer_id, source, status, campaign_id)
+       VALUES ($1, $2, 'call', 'declined', $3)`,
+      [COMPANY, people[1].id, c.id],
+    );
+    await service.unlinkAd(c.id, '888');
+    const rows: { campaign_id: string | null }[] = await ds.query(
+      'SELECT campaign_id FROM customers WHERE id = ANY($1)',
+      [people.map((p) => p.id)],
+    );
+    expect(rows.map((r) => r.campaign_id)).toEqual([c.id, c.id]);
+  });
+
   it('reklamasiz kelganlar summasi menejerga chiqmaydi', async () => {
     expect((await service.list({}, false)).organic.revenue).toBeNull();
     expect(typeof (await service.list({})).organic.revenue).toBe('number');

@@ -17,7 +17,13 @@ import {
   Target,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ConfirmDialog, InfoCallout, LoadingState, PageHeader } from '@/components/common';
+import {
+  ConfirmDialog,
+  EmptyState,
+  InfoCallout,
+  LoadingState,
+  PageHeader,
+} from '@/components/common';
 import { FacebookGlyph, InstagramGlyph, type SocialIcon } from '@/components/common/social-icons';
 import {
   DateRangeFilter,
@@ -152,47 +158,45 @@ export function MarketingPage() {
 
           <UnlinkedAdsCard campaigns={data.campaigns} canLink={isOwner} />
 
-          <Card>
-            <CardContent className="space-y-1 p-4">
-              {data.campaigns.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('marketing.empty')}</p>
-              ) : (
-                <>
-                  <p className="text-base font-semibold">
-                    {totals.converted > 0
-                      ? t('marketing.verdict', { orders: totals.converted })
-                      : t('marketing.verdictNone')}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {totals.converted > 0
-                      ? t('marketing.verdictFacts', {
-                          requests: totals.requests,
-                          revenue: formatMoney(totals.revenue),
+          {data.campaigns.length === 0 ? (
+            <EmptyState title={t('marketing.emptyTitle')} description={t('marketing.empty')} />
+          ) : (
+            <Card>
+              <CardContent className="space-y-1 p-4">
+                <p className="text-base font-semibold">
+                  {totals.converted > 0
+                    ? t('marketing.verdict', { orders: totals.converted })
+                    : t('marketing.verdictNone')}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {totals.converted > 0
+                    ? t('marketing.verdictFacts', {
+                        requests: totals.requests,
+                        revenue: formatMoney(totals.revenue),
+                      })
+                    : t('marketing.verdictRequests', { requests: totals.requests })}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {totals.spend > 0
+                    ? totals.converted > 0
+                      ? t('marketing.verdictSpend', {
+                          spend: formatMoney(totals.spend),
+                          perOrder: formatMoney(Math.round(totals.spend / totals.converted)),
                         })
-                      : t('marketing.verdictRequests', { requests: totals.requests })}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {totals.spend > 0
-                      ? totals.converted > 0
-                        ? t('marketing.verdictSpend', {
-                            spend: formatMoney(totals.spend),
-                            perOrder: formatMoney(Math.round(totals.spend / totals.converted)),
-                          })
-                        : t('marketing.verdictSpendNoOrders', {
-                            spend: formatMoney(totals.spend),
-                          })
-                      : t('marketing.verdictNoSpend')}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {t('marketing.organic', {
-                      requests: data.organic.requests,
-                      orders: data.organic.converted,
-                    })}
-                  </p>
-                </>
-              )}
-            </CardContent>
-          </Card>
+                      : t('marketing.verdictSpendNoOrders', {
+                          spend: formatMoney(totals.spend),
+                        })
+                    : t('marketing.verdictNoSpend')}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {t('marketing.organic', {
+                    requests: data.organic.requests,
+                    orders: data.organic.converted,
+                  })}
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
           {data.campaigns.length ? (
             <Card>
@@ -438,7 +442,9 @@ function LinkDialog({
               </div>
               {/* Telefonda havola to'liq ko'rinsin: tugma yonida yarmi kesilardi. */}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Input readOnly value={campaign.link} className="text-sm" />
+                <p className="min-w-0 flex-1 select-all break-all rounded-md border border-input bg-muted/40 px-3 py-2 text-sm">
+                  {campaign.link}
+                </p>
                 <Button variant="outline" onClick={() => void copy()}>
                   <Copy className="size-4" />
                   {t('marketing.link.copy')}

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { campaignForAd, creditAdPeople } from '../marketing/marketing-attribution';
+import { campaignForAd } from '../marketing/marketing-attribution';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository, type EntityManager } from 'typeorm';
 import { NotificationCategory } from '../../common/enums';
@@ -266,9 +266,8 @@ export class InstagramInboxService {
             WHERE id = $1`,
           [request.id, msg.adId ?? null, campaign?.id ?? null],
         );
-        // Odamga yozish — umumiy qoida (`creditAdPeople`): eski mijozni yozish
-        // «reklama yangi mijoz olib keldi» degan yolg'on bo'lardi.
-        if (campaign) await creditAdPeople(m, companyId);
+        // Odamga bu yerda yozilmaydi: umumiy qoida (`creditAdPeople`) har
+        // daqiqa ishlaydi. Uning xatosi mijoz xabarini qaytarib yubormasin.
       }
       // Korxona Instagram ilovasidan javob yozgan — bu ham gaplashish va
       // «Operator kerak» hal bo'ldi.
