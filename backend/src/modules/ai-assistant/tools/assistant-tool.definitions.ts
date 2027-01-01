@@ -750,8 +750,8 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: 'ads_report',
     description:
-      'REKLAMALAR natijasi: har reklama (Instagram, Telegram …) nechta murojaat va buyurtma olib keldi, tushumi, sarflangan pul, ' +
-      'bitta buyurtma narxi; reklamasiz kelganlar bilan solishtirish. «Qaysi reklama foyda beryapti», «reklamaga qancha ketdi» ' +
+      'REKLAMALAR natijasi: har reklama (Instagram, Telegram …) nechta murojaat va yangi mijoz olib keldi, ularning buyurtmalari summasi, sarflangan pul, ' +
+      'bitta yangi mijoz narxi; reklamasiz kelganlar bilan solishtirish. «Qaysi reklama foyda beryapti», «reklamaga qancha ketdi» ' +
       'savollariga. Promokod va bonus — promotions_report; kanallar bo‘yicha murojaat — lead_results.',
     allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
     defaultPeriod: DateRangePeriod.LAST30,

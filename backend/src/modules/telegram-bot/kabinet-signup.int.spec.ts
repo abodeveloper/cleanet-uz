@@ -1,4 +1,5 @@
 import { PromotionsService } from '../promotions/promotions.service';
+import { creditAdPeople, recordCampaignVisit } from '../marketing/marketing-attribution';
 import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { OrderFulfillmentMode, OrderType } from '../../common/enums';
@@ -188,6 +189,32 @@ describe('Oila a`zosi onasining kartasidan so`rov yuboradi', () => {
     // Onaning karta raqami va telegrami o'zgarmadi (o'g'ilning chati ulanmaydi).
     expect((await repo.findOneByOrFail({ id: mom.id })).telegramChatId).toBeNull();
     expect(await service.cancelByCustomer(COMPANY, mom.id, created.id)).toBeTruthy();
+  });
+});
+
+describe('Reklama havolasi — bazada turgan odam', () => {
+  it('ochiq murojaati bor odam havoladan kirsa — murojaati ham, o`zi ham reklamaniki', async () => {
+    const repo = ds.getRepository(Customer);
+    const lead = await repo.save(
+      repo.create({ companyId: COMPANY, fullName: 'Nodira', phoneNumber: '+998907776699', telegramChatId: '7901' }),
+    );
+    await service.ensureChatRequest({ companyId: COMPANY, chatId: '7901', customer: lead });
+    const [campaign] = await ds.query(
+      `INSERT INTO marketing_campaigns (company_id, name, channel, code)
+       VALUES ($1, 'Flayer', 'offline', 'fly777') RETURNING id`,
+      [COMPANY],
+    );
+    await recordCampaignVisit(ds.manager, COMPANY, 'fly777', '7901');
+    await service.ensureChatRequest({ companyId: COMPANY, chatId: '7901', customer: lead });
+    const rows = await ds.getRepository(CustomerOrderRequest).findBy({ customerId: lead.id });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].campaignId).toBe(campaign.id);
+    await creditAdPeople(ds.manager);
+    const after = await repo.findOneByOrFail({ id: lead.id });
+    expect(after.campaignId).toBe(campaign.id);
+    expect(after.sourceNote).toBe(lead.sourceNote);
+    // «Soxta» uni o'chira olmaydi: karta qo'lda ochilgan, reklama uni yangi qilmaydi.
+    expect(await isUnusedKabinetSignup(ds.manager, after)).toBe(false);
   });
 });
 

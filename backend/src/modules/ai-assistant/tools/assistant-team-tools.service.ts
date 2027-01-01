@@ -10,6 +10,7 @@ import { serviceBaseItemName } from '../../../common/settings/service-catalog';
 import { User } from '../../../entities/user.entity';
 import { OrderQueryService } from '../../orders/order-query.service';
 import { MarketingService } from '../../marketing/marketing.service';
+import { companyMoneyHidden } from '../../reports/company-money-visibility';
 import { CashCloseService } from '../../reports/cash-close.service';
 import { placeLabelUz } from '../../ledger/money-transfer-notification';
 import { businessDateKey } from '../../../common/utils/business-time.util';
@@ -84,7 +85,7 @@ export class AssistantTeamToolsService {
       case 'cash_day':
         return this.cashDay(user, call);
       case 'ads_report':
-        return this.adsReport(call);
+        return this.adsReport(user, call);
     }
   }
 
@@ -348,9 +349,15 @@ export class AssistantTeamToolsService {
   }
 
   /** «Reklama» sahifasi bilan bir hisob (`MarketingService.list`). */
-  private async adsReport(call: AssistantToolCall): Promise<ToolPayload> {
+  private async adsReport(
+    user: AuthUser,
+    call: AssistantToolCall,
+  ): Promise<ToolPayload> {
     const range = resolveToolRange(call.params, DateRangePeriod.LAST30);
-    const r = await this.marketing.list(range.query);
+    const r = await this.marketing.list(
+      range.query,
+      !companyMoneyHidden(user.role),
+    );
     if (!r.campaigns.length) {
       return {
         summary:
@@ -360,9 +367,9 @@ export class AssistantTeamToolsService {
     const line = (s: {
       requests: number;
       converted: number;
-      revenue: number;
+      revenue: number | null;
     }) =>
-      `murojaat ${s.requests}, buyurtma ${s.converted}, tushum ${formatSom(s.revenue)}`;
+      `murojaat ${s.requests}, yangi mijoz ${s.converted}${s.revenue == null ? '' : `, ularning 90 kunlik buyurtmalari ${formatSom(s.revenue)}`}`;
     const list = [...r.campaigns].sort(
       (a, b) => b.converted - a.converted || b.requests - a.requests,
     );
@@ -373,7 +380,7 @@ export class AssistantTeamToolsService {
           .slice(0, 10)
           .map(
             (c) =>
-              `- «${clean(c.name, 40)}» (${clean(c.channel, 20)}${c.archived ? ', arxivda' : ''}): ${line(c)}, sarf ${c.spend > 0 ? formatSom(c.spend) : 'kiritilmagan'}${c.costPerOrder ? `, bitta buyurtma ${formatSom(c.costPerOrder)} ga tushgan` : ''}`,
+              `- «${clean(c.name, 40)}» (${clean(c.channel, 20)}${c.archived ? ', arxivda' : ''}): ${line(c)}, sarf ${c.spend > 0 ? formatSom(c.spend) : 'kiritilmagan'}${c.costPerOrder ? `, bitta yangi mijoz ${formatSom(c.costPerOrder)} ga tushgan` : ''}`,
           ),
         `- Reklamasiz kelganlar: ${line(r.organic)}`,
       ].join('\n'),

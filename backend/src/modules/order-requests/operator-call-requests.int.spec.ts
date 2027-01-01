@@ -181,6 +181,53 @@ describe("operator qo'ng'irog'i → murojaat", () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  it('reklama raqamiga qo‘ng‘iroq qilgan qiziqqan odam — murojaati ham, o‘zi ham reklamaniki', async () => {
+    const [campaign] = await ds.query(
+      `INSERT INTO marketing_campaigns (company_id, name, channel, code, phone_number)
+       VALUES ($1, 'Banner', 'offline', 'ban123', '+998905554433') RETURNING id`,
+      [COMPANY],
+    );
+    await ds.query(
+      `INSERT INTO telephony_calls
+         (company_id, provider, external_id, direction, status, caller_number, callee_number, started_at, ended_at, duration_sec)
+       VALUES ($1, 'zadarma', 'ad-1', 'incoming', 'answered', '998901112233', '998905554433',
+               now() - interval '10 minutes', now() - interval '8 minutes', 120)`,
+      [COMPANY],
+    );
+    // Odam bazada bor, murojaati ochiq, buyurtmasi yo'q.
+    await ds.getRepository(CustomerOrderRequest).save(
+      ds.getRepository(CustomerOrderRequest).create({
+        companyId: COMPANY,
+        customerId: customer.id,
+        source: 'call',
+        status: 'pending',
+      }),
+    );
+    const order = await ds.getRepository(Order).save(
+      ds.getRepository(Order).create({
+        companyId: COMPANY,
+        orderNumber: 7,
+        customerId: customer.id,
+      }),
+    );
+    await service.recordOperatorCall({
+      customer,
+      userId: operatorId,
+      isNewCustomer: false,
+      outcome: { kind: 'order', order },
+    });
+    const all = await rows();
+    expect(all).toHaveLength(1);
+    expect(all[0].campaignId).toBe(campaign.id);
+    await service.joinPeopleTick();
+    const person = await ds
+      .getRepository(Customer)
+      .findOneByOrFail({ id: customer.id });
+    expect(person.campaignId).toBe(campaign.id);
+    // «Qayerdan bildi» — operator so'ragani, reklama uni almashtirmaydi.
+    expect(person.source).toBe(customer.source);
+  });
+
   it('rejalashtirilgan qo‘ng‘iroq — gaplashilmagan, ochiq murojaati bor odamga yo‘q', async () => {
     const at = new Date(Date.now() + 3_600_000);
     expect(

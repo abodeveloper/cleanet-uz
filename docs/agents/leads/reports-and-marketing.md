@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/reports/reports.service.ts`, `backend/src/modules/reports/reports.controller.ts`, `backend/src/modules/marketing/**`, `backend/src/entities/marketing-campaign.entity.ts`, `backend/src/entities/marketing-spend.entity.ts`, `backend/src/entities/marketing-visit.entity.ts`, `backend/src/entities/customer.entity.ts`, `backend/src/modules/ai-assistant/health/lead-health-rules.ts`, `backend/src/modules/ai-assistant/tools/assistant-lead-results.ts`, `frontend/src/pages/CustomerResultsPage.tsx`, `frontend/src/pages/LeadOperatorPage.tsx`, `frontend/src/pages/reports/MarketingPage.tsx`, `frontend/src/components/customer-results/**`, `frontend/src/components/customers/WinbackPanel.tsx`, `frontend/src/modules/follow-ups/contact-channels.ts`
 Guard specs: `backend/src/modules/reports/lead-funnel.int.spec.ts`, `backend/src/modules/ai-assistant/health/lead-health-rules.spec.ts`, `backend/src/modules/marketing/marketing.int.spec.ts`, `frontend/src/modules/follow-ups/contact-channels.spec.ts`, `backend/src/modules/meta/instagram-inbox.int.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2027-01-01
 
 Read before changing the «Murojaatlar bo'yicha» page, the lead funnel, winback, the AI lead findings, the
 «Reklama» page, the channel/source model, or revenue attribution. Lead mechanics:
@@ -136,17 +136,30 @@ link mark and an optional ad phone number. Two paths, neither needs Meta verific
   (`customer_order_requests.campaign_id`).
 - **Ad phone number** — Zadarma `callee_number` equals it: the missed-call lead and an operator-
   written call (the person phoned that number within 3 hours — `campaignForRecentCall`). One number
-  cannot be in two active campaigns.
+  cannot be in two active campaigns, also checked when an ended one is turned back on; an ended campaign keeps its
+  link and number working.
 
-The campaign that FIRST brought a person is `customers.campaign_id` (never changes); for a new
-person the source also comes from the campaign channel («Qayerdan bildi» = campaign name). Linking
+The campaign that FIRST brought a person is `customers.campaign_id`. ONE rule for the bot, calls and
+Instagram — `creditAdPeople` (2027-01-01, owner): the person belongs to the campaign of their first ad
+lead if that lead came before their first (not cancelled) order; the lead's own order does not block,
+because an operator writes the outcome after opening the order. A person already in the base counts too.
+It runs every minute (`joinPeopleTick`) and after linking an ad, so a lead attached to a person later is
+also counted, and old rows are corrected by the same rule. Skipped: fake leads and an unconfirmed
+«Shu odammi?». Rejected: each path writing it for itself — bot and calls wrote only to a NEW person,
+Instagram to anyone without an order, so a known lead counted in «Murojaat» but ordered as
+«reklamasiz». When two cards are merged the campaign comes from the card with the earlier first order
+(`mergedCampaignId`). An already open lead also gets the campaign (bot chat, answered call, operator
+outcome). Only for a person created by that contact the source also comes from the campaign channel
+(«Qayerdan bildi» = campaign name); for a known person it stays what the operator asked. Linking
 functions are PLAIN functions (`marketing-attribution.ts`) — bot and order-requests call them
 without a module cycle. Spend (`marketing_spends`) is entered by hand from Meta by the owner and is
-NOT written to the cash register. Page: a summary first (leads, new customers, revenue, price of
-one new customer) with a no-campaign row; table: clicks, leads, new customers, revenue (90 days),
-spend, price per new customer — BY PERSON since 2026-11-20 (the channel/source section above);
+NOT written to the cash register; a future date is refused and deleting asks first (2027-01-01). Page: a summary first (leads, new customers, revenue, price of
+one new customer) with a no-campaign row; table: people who started the bot («Botga kirganlar», not link clicks — Telegram does not report those),
+leads, new customers, order total (90 days, not money received), spend, price per new customer — BY PERSON since 2026-11-20 (the channel/source section above);
 «⋯» — link and QR, spend, edit, finish. Migration `1793410000000`. Guards:
-`marketing.int.spec.ts`, `missed-call-requests.int.spec.ts`.
+`marketing.int.spec.ts`, `missed-call-requests.int.spec.ts`, `operator-call-requests.int.spec.ts`,
+`kabinet-signup.int.spec.ts`. The summary opens with ONE short fact (new customers), facts follow in plain text; the
+channel has a small coloured mark (`CHANNEL_MARK`), the badge itself stays grey. On phone the table is cards (`phone="cards"`), not a sideways scroll.
 
 **Instagram ad referral** (2026-11-20, stage 4). A «Xabar yozish» (Click to Direct) ad sends Meta
 `message.referral` (`ad_id`, optional `ref`) in the first message — within the `messages`
@@ -155,7 +168,8 @@ subscription, no extra field. `parseInstagramMessages` → `adId`/`adRef`, on th
 `marketing_campaigns.meta_ad_ids`, or `ref` = the campaign mark (`c_<code>` / `<code>`). An
 unrecognized ad is NOT guessed: «Reklama» shows `UnlinkedAdsCard`, the owner links it once
 (`POST /marketing/campaigns/:id/ads`) — earlier leads and the NEW people they brought join that
-campaign too. A campaign is written to a person only if they have no order (an old customer must
+campaign too. A wrong link is undone with «Ajratish» in «Havola va QR» (`unlinkAd`): its leads return to
+`UnlinkedAdsCard`, people leave too unless another lead or a bot visit of that campaign supports them. A campaign is written to a person only if they have no order (an old customer must
 not become "brought by an ad"). Migration `1793560000000`. Guard: `instagram-inbox.int.spec.ts`
 («referral»). Direct writers without a referral are linked to no campaign — resolved by this
 referral path, no Meta connection stage needed. Scope decisions (target analysis, WhatsApp):

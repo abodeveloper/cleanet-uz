@@ -205,19 +205,20 @@ function DateRangePopover({
   const triggerLabel = (() => {
     if (showRangeHint && !inToolbar) {
       return (
-        <span className="flex min-w-0 flex-1 items-center gap-2">
+        // Telefonda ikki qator: bir qatorda davr nomi «Oxirgi…» bo'lib kesilardi.
+        <span className="flex min-w-0 flex-1 flex-col items-start sm:flex-row sm:items-center sm:gap-2">
           <span
             className={cn(
-              "min-w-0 truncate rounded-md px-1.5 py-0.5 text-xs font-medium",
+              "text-xs font-medium leading-4 text-muted-foreground sm:min-w-0 sm:truncate sm:rounded-md sm:px-1.5 sm:py-0.5 sm:text-foreground",
               isSolid
-                ? "bg-muted/80 text-foreground"
-                : "bg-background/60 text-foreground",
+                ? "sm:bg-muted/80"
+                : "sm:bg-background/60",
             )}
           >
             {label}
           </span>
-          <span className="h-3.5 w-px shrink-0 bg-border" aria-hidden />
-          <span className="shrink-0 tabular-nums text-sm font-medium tracking-tight text-foreground">
+          <span className="hidden h-3.5 w-px shrink-0 bg-border sm:block" aria-hidden />
+          <span className="shrink-0 tabular-nums text-sm font-medium leading-5 tracking-tight text-foreground">
             {rangeText}
           </span>
         </span>
@@ -258,6 +259,7 @@ function DateRangePopover({
               )
             : cn(
                 "h-10 justify-start",
+                showRangeHint && "h-auto min-h-10 py-1.5 sm:h-10 sm:py-0",
                 isSolid
                   ? "px-2.5 sm:w-auto"
                   : cn(

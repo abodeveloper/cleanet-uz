@@ -56,6 +56,8 @@ Most staff work from a phone, so every screen is checked at 360 px, per role.
   row, bordered or borderless (it sticks to the icon, «xunuk»); a round white button; a thin
   divider; back in the logo row (takes the logo's place on phone); a 20 px link (hard to tap);
   a full-width «Orqaga» button on forms.
+- The date range button on a report page has two lines on phone: the period name above, the dates below (`DateRangeFilter`,
+  2027-01-01). In one line the name was cut to «Oxirgi…».
 - `MetricCard` goes two per row, the label wraps
   and is never cut, an odd last card takes the full row.
 - A mark stays with its word (owner, 2026-12-23): «?» after a label or a star after a name is

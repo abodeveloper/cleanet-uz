@@ -393,6 +393,29 @@ describe("javobsiz qo'ng'iroq → murojaat", () => {
     expect(person.source).toBe('instagram');
     expect(person.sourceNote).toBe('Instagram noyabr');
   });
+
+  it('ochiq murojaati bor odam reklama raqamida gaplashsa — murojaat reklamaga yoziladi', async () => {
+    await ds.query('DELETE FROM marketing_campaigns');
+    const [campaign] = await ds.query(
+      `INSERT INTO marketing_campaigns (company_id, name, channel, code, phone_number)
+       VALUES ($1, 'Flayer', 'offline', 'fly123', '+998905554433') RETURNING id`,
+      [COMPANY],
+    );
+    await call({ caller: '998907778800', endedMinutesAgo: 40 });
+    await service.sweep(NOW);
+    expect((await openRequests())[0].campaignId).toBeNull();
+    await call({
+      caller: '998907778800',
+      callee: '998905554433',
+      endedMinutesAgo: 20,
+      status: CallStatus.ANSWERED,
+      durationSec: 60,
+    });
+    await service.sweepAnswered(NOW);
+    const rows = await openRequests();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].campaignId).toBe(campaign.id);
+  });
 });
 
 describe("javob berilgan, natijasi yozilmagan qo'ng'iroq → murojaat (2-bosqich)", () => {

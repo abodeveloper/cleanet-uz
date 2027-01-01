@@ -60,6 +60,7 @@ import {
 } from '../../common/utils/customer-stage.util';
 import { loadCustomerHistories } from '../ai-assistant/health/customer-history.query';
 import { lapsedForStage } from '../ai-assistant/health/customer-health-rules';
+import { mergedCampaignId } from '../marketing/marketing-attribution';
 
 /**
  * `customers.id` ga ishora qiluvchi HAMMA ustunlar (birlashtirishda ko'chadi).
@@ -882,6 +883,18 @@ export class CustomersService {
         );
       }
       const before = { target: this.customerSnapshot(target), source: this.customerSnapshot(source) };
+      const firstOrderAt = async (cid: string): Promise<number | null> => {
+        const [row]: { at: Date | null }[] = await m.query(
+          `SELECT MIN(created_at) AS at FROM orders
+            WHERE customer_id = $1 AND status <> 'cancelled'`,
+          [cid],
+        );
+        return row?.at ? new Date(row.at).getTime() : null;
+      };
+      const campaignId = mergedCampaignId(
+        { campaignId: target.campaignId, firstOrderAt: await firstOrderAt(target.id) },
+        { campaignId: source.campaignId, firstOrderAt: await firstOrderAt(source.id) },
+      );
       // Oila a'zolari: ikkala kartada bir xil kuzatuvchi bo'lsa — bittasi
       // qoladi (faol bog'lanish kartada raqam bo'yicha yagona).
       await m.query(
@@ -963,7 +976,7 @@ export class CustomersService {
         target.locationLng = source.locationLng;
         target.locationSource = source.locationSource;
       }
-      target.campaignId = target.campaignId ?? source.campaignId;
+      target.campaignId = campaignId;
       if (!target.sourceAskedAt && source.sourceAskedAt) {
         target.source = source.source;
         target.sourceNote = source.sourceNote;
