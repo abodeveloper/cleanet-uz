@@ -26,7 +26,7 @@ import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { toNumberValue } from '@/lib/number-format';
 import { useCreateExpense, useExpensePayers } from '@/modules/expenses';
-import { useRecordPayment } from '@/modules/payroll';
+import { needsOwnerApproval, useRecordPayment } from '@/modules/payroll';
 
 type Kind = 'expense' | 'salary';
 
@@ -60,9 +60,15 @@ export function CloseCorrectionDialog({
   const [workerId, setWorkerId] = useState('');
   const [payType, setPayType] = useState<'advance' | 'settlement'>('advance');
   const [note, setNote] = useState('');
-  const userId = useAuthStore((s) => s.user?.id);
-  // O'ziga berilgan deb yozish — rahbar tasdig'i bilan (server hal qiladi).
-  const toSelf = kind === 'salary' && !!workerId && workerId === userId;
+  const me = useAuthStore((s) => s.user);
+  // Kassirga berilgan deb yozish — rahbar tasdig'i bilan (server hal qiladi).
+  const needsApproval =
+    kind === 'salary'
+      ? needsOwnerApproval(me, {
+          id: workerId,
+          role: staff.data?.find((p) => p.id === workerId)?.role,
+        })
+      : null;
   const busy = createExpense.isPending || recordPayment.isPending;
   const value = toNumberValue(amount) ?? 0;
   const valid =
@@ -104,7 +110,7 @@ export function CloseCorrectionDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
-          {toSelf ? <InfoCallout>{t('selfPayout.closedDayHint')}</InfoCallout> : null}
+          {needsApproval ? <InfoCallout>{t('selfPayout.closedDayHint')}</InfoCallout> : null}
           <div className="grid grid-cols-2 gap-2">
             {(['expense', 'salary'] as const).map((k) => (
               <Button

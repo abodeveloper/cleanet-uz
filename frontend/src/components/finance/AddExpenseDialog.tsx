@@ -167,6 +167,9 @@ export function AddExpenseDialog({
   const canSubmit =
     amountNum > 0 &&
     !!effectiveCategory &&
+    // Pulni o'zi beradigan odam yo'q pulni yozolmaydi (server ham rad etadi);
+    // kassir beradigan chiqimda qoldiq «Pul berildi» paytida tekshiriladi.
+    !(cashShort && source?.kind === 'cash_drawer' && source.instantIn !== false) &&
     (!payerRequired || !!payerId) &&
     !isPending &&
     !uploadReceipt.isPending;
@@ -313,8 +316,6 @@ export function AddExpenseDialog({
           ) : null}
 
           {cashShort && source ? (
-            // TO'SMAYDI (oylik oynasi bilan bir xil): pul haqiqatan berilgan
-            // bo'lishi mumkin — lekin kassa manfiyga tushishini OLDINDAN aytadi.
             <InfoCallout tone="warning">
               {t('expenses.form.cashShort', {
                 place: t(moneyPlaceLabel(source).key, moneyPlaceLabel(source).params),

@@ -152,6 +152,12 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'self_payout_requested_closed',
   'self_payout_approved_closed',
   'self_payout_rejected_closed',
+  'self_payout_requested_other',
+  'self_payout_requested_bonus_other',
+  'self_payout_requested_closed_other',
+  'self_payout_approved_other',
+  'self_payout_approved_bonus_other',
+  'self_payout_approved_closed_other',
   // Sexga qo'shilish
   'washer_join_requested',
   'washer_join_rejected',

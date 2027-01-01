@@ -395,6 +395,19 @@ describe('Bugun (7, 9, 10–11)', () => {
     expect(await expected(today())).toBe(420_000);
   });
 
+  it('29. kassada yo‘q pulni chiqim qilib bo‘lmaydi — yozuv ham, «Pul berildi» ham', async () => {
+    const before = await balance(main);
+    const tooMuch = Math.max(0, before) + 1;
+    await expect(
+      expenses.create({ amount: tooMuch, category: ExpenseCategory.RENT } as any, cashier),
+    ).rejects.toThrow('Kassada buncha naqd yo‘q');
+    // Operator yozishi mumkin (pul hali chiqmagan), berish esa — yo'q.
+    const e = await expenses.create({ amount: tooMuch, category: ExpenseCategory.RENT } as any, operator);
+    await expect(expenses.cashAck(e!.id, true, undefined, cashier)).rejects.toThrow('Kassada buncha naqd yo‘q');
+    await expenses.cashAck(e!.id, false, 'Kassada pul yo‘q', cashier);
+    expect(await balance(main)).toBe(before);
+  });
+
   it('11. rahbar Asosiy kassadan pulni o‘zi ololmaydi', async () => {
     await expect(
       money.create({ fromPlaceId: main, toPlaceId: ownerCash, amount: 10_000 }, admin),

@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/ledger/**`, `backend/src/modules/expenses/**`, `backend/src/modules/payments/**`, `backend/src/modules/reports/cash-close*`, `backend/src/common/settings/company-readiness.ts`
 Guard specs: `backend/src/modules/ledger/cash-scenarios.int.spec.ts`, `backend/src/modules/ledger/cash-integrity.spec.ts`, `backend/src/modules/expenses/expense-model.spec.ts`
-Last verified: 2026-12-23
+Last verified: 2027-01-02
 
 This file is the SINGLE source of the cash rules. Other money docs link here and
 never restate a rule. Status: IN FORCE (introduced 2026-10-06; 2026-10-07 added
@@ -54,8 +54,8 @@ money in the owner's pocket; money reaches it only when a cashier hands it over.
   until the cashier presses «Pul berildi» (`PATCH /expenses/:id/cash-ack`; or rejects with a reason).
   Such an expense is NOT subtracted and the day cannot be closed until resolved.
 - Salary: the payer writes it, it leaves immediately, no approval — EXCEPT money a cashier writes to
-  THEMSELVES (owner, 2027-01-01): the owner approves it first, see
-  [payout-payday.md](../payroll/payout-payday.md#a-cashier-paying-themselves). From the drawer only
+  THEMSELVES or to another cashier (owner, 2027-01-01): the owner approves it first, see
+  [payout-payday.md](../payroll/payout-payday.md#a-cashier-paying-themselves-or-another-cashier). From the drawer only
   a cashier pays salary; the owner pays from owner cash, a card or the bank.
 - Pocket expense (does not touch a drawer; the company owes the employee) → the owner
   approves, because it is a DEBT decision (`EXPENSE_APPROVE`; the owner's red queue is only this).
@@ -162,7 +162,16 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts` (r
 | 25 | An order with a cash advance is split into two (2026-12-23) | The money does not move: the drawer, the day and the cashier stay the same, only the entry is divided between the two orders ([split-and-repeat.md](../orders/split-and-repeat.md)) |
 | 26 | An expense is dated into a day before a closed day, after that day's own count or on a day never closed (2026-12-23) | Refused, sent to «Yopilgan kunni tuzatish» of the closed day that counted the money. Money given after the LAST count is written as usual and lowers the next morning's balance |
 | 27 | A cashier closes tomorrow, or types an expense with tomorrow's date (2026-12-23) | Refused |
-| 28 | A cashier writes salary, a reimbursement or a bonus to themselves (2027-01-01) | Nothing leaves the drawer: the owner gets a request. On approval the money leaves the cashier's own place at THAT moment, in the cashier's name; on rejection nothing is written (`self-payout.int.spec.ts`) |
+| 28 | A cashier writes salary, a reimbursement or a bonus to themselves (2027-01-01) or to another cashier (2027-01-02) | Nothing leaves the drawer: the owner gets a request. On approval the money leaves the cashier's own place at THAT moment, in the cashier's name; on rejection nothing is written (`self-payout.int.spec.ts`) |
+| 29 | An expense, salary or cash bonus is larger than the cash in that DRAWER (2027-01-02) | Refused (`LedgerService.withCashCover`): money that is not there cannot be given. An operator's expense may still be written — the check runs at «Pul berildi» |
+
+Row 29 details:
+- Compared AFTER the entry is posted: on an edit the old sum returns first. A change that makes an already negative
+  drawer better passes. Money handed over but not yet accepted is not free.
+- Not checked: «Rahbar kassasi» (the owner may pay from their own pocket — only a warning), card and bank (their income is not fully recorded), «Yopilgan kunni tuzatish» (touches no cash), a refund
+  to a customer (it also undoes a wrongly recorded payment).
+- A company that never entered its opening balance is stopped here: the message says to record the income or the opening
+  money. Rejected: the earlier warning only — people saved anyway and the drawer went negative.
 
 **Through the AI assistant (2026-12-07).** An expense, a debt payment or a pay link proposed by AI
 is executed by the SAME service as the screen (`AssistantMoneyActionsService`), so every rule and

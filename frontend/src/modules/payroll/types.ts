@@ -685,6 +685,8 @@ export interface SelfPayoutRequest {
   workerName: string;
   role: string;
   avatarUrl: string | null;
+  /** Boshqa kassir so'ragan bo'lsa — uning ismi. */
+  requestedBy: string | null;
   kind: 'payment' | 'bonus';
   amount: number;
   paymentType: PaymentType | null;

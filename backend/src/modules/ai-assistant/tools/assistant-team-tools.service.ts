@@ -1,3 +1,4 @@
+import { companyMoneyHidden } from '../../reports/company-money-visibility';
 import { nearStaffText } from './near-staff';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -84,7 +85,7 @@ export class AssistantTeamToolsService {
       case 'cash_day':
         return this.cashDay(user, call);
       case 'ads_report':
-        return this.adsReport(call);
+        return this.adsReport(user, call);
     }
   }
 
@@ -348,7 +349,10 @@ export class AssistantTeamToolsService {
   }
 
   /** «Reklama» sahifasi bilan bir hisob (`MarketingService.list`). */
-  private async adsReport(call: AssistantToolCall): Promise<ToolPayload> {
+  private async adsReport(
+    user: AuthUser,
+    call: AssistantToolCall,
+  ): Promise<ToolPayload> {
     const range = resolveToolRange(call.params, DateRangePeriod.LAST30);
     const r = await this.marketing.list(range.query);
     if (!r.campaigns.length) {
@@ -375,7 +379,10 @@ export class AssistantTeamToolsService {
             (c) =>
               `- «${clean(c.name, 40)}» (${clean(c.channel, 20)}${c.archived ? ', arxivda' : ''}): ${line(c)}, sarf ${c.spend > 0 ? formatSom(c.spend) : 'kiritilmagan'}${c.costPerOrder ? `, bitta buyurtma ${formatSom(c.costPerOrder)} ga tushgan` : ''}`,
           ),
-        `- Reklamasiz kelganlar: ${line(r.organic)}`,
+        // Reklamasizlarning jami puli — korxona tushumi, menejerga aytilmaydi.
+        companyMoneyHidden(user.role)
+          ? `- Reklamasiz kelganlar: murojaat ${r.organic.requests}, buyurtma ${r.organic.converted}`
+          : `- Reklamasiz kelganlar: ${line(r.organic)}`,
       ].join('\n'),
     };
   }

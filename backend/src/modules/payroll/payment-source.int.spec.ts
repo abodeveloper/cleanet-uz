@@ -141,6 +141,19 @@ beforeAll(async () => {
   ownerCash = await ds.transaction((m) =>
     resolver.ownerCashFor(m, COMPANY, ids.admin),
   );
+  // Yo'q pul berilmaydi (2027-01-02) — ikki kassaga ham boshlang'ich pul.
+  for (const place of [drawer, ownerCash]) {
+    for (const [account, placeId, debit, credit] of [
+      ['cash', place, 9_000_000, 0],
+      ['opening_equity', null, 0, 9_000_000],
+    ] as const) {
+      await ds.query(
+        `INSERT INTO ledger_entries (company_id, transaction_id, account, place_id, debit, credit, entry_type, ref_type, occurred_at)
+         VALUES ($1, $1, $2, $3, $4, $5, 'adjustment', 'manual', now() - interval '3 days')`,
+        [COMPANY, account, placeId, debit, credit],
+      );
+    }
+  }
 }, 120000);
 
 afterAll(async () => {

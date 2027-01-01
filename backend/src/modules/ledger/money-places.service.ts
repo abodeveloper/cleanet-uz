@@ -1123,9 +1123,7 @@ export class MoneyPlacesService {
 
   /** Bir kassadan bir vaqtda ikki o'tkazma bo'sh puldan oshib ketmasin. */
   async lockPlace(manager: EntityManager, placeId: string) {
-    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-      `money_place_out:${placeId}`,
-    ]);
+    await this.ledger.lockCashPlace(manager, placeId);
   }
 
   private async lockPending(manager: EntityManager, companyId: string, id: string) {

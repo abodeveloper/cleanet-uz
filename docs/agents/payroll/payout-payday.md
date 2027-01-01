@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/common/utils/payout-rhythm.util.ts`, `backend/src/modules/payroll/payroll.service.ts`, `backend/src/modules/expenses/expense-reimbursement.service.ts`, `frontend/src/pages/PaydayPage.tsx`, `frontend/src/modules/payroll/payday-reason.ts`, `frontend/src/modules/payroll/payout-rhythm.ts`, `frontend/src/components/finance/RecordEmployeePaymentDialog.tsx`
 Guard specs: `backend/src/common/utils/payout-rhythm.spec.ts`, `backend/src/common/utils/payout-overdue.spec.ts`, `backend/src/modules/payroll/payment-record.spec.ts`, `frontend/src/modules/payroll/payout-rhythm.spec.ts`, `frontend/src/modules/payroll/payday-reason.spec.ts`, `frontend/src/modules/payroll/payment-kinds.spec.ts`
-Last verified: 2027-01-01
+Last verified: 2027-01-02
 
 When money is given and how the payday list is built. The balance and the calculation
 are in [account-statement.md](account-statement.md); the payout source place and the
@@ -86,17 +86,22 @@ Guards: `common/utils/payout-overdue.spec.ts`.
 ## Payment dialog
 
 - **A payment enters the audit log.** `recordPayment` was the only one not recorded (`updatePayment` and `deletePayment` were) — so the most important event, money leaving the drawer, was missing from the audit (`this.audit.record(… EMPLOYEE_PAYMENT, CREATE)`).
-- **Not enough cash in the drawer — a WARNING, not a block.** The dialog (web `RecordEmployeePaymentDialog`, mobile `EmployeeAccountView`) reads the chosen place's free cash (`GET /money/places`) and shows `payDialog.cashShort` (i18n `payroll.accounts.payDialog.cashShort`) when the amount is larger. It does NOT block, deliberately. The original reason ("no way to top up the drawer") is outdated: the owner can now hand money to the cashier (`money_transfers`, `OwnerMoneyService`; see `docs/agents/money/`). The rule is unchanged: the recorded free cash may lag the real drawer, and a block would stop paying an employee. The warning is per CHOSEN source (the place's free cash); not for card or bank.
+- **Not enough cash in the drawer — BLOCKED (owner, 2027-01-02; it was a warning before).** Rule and exceptions:
+  [cash-model.md](../money/cash-model.md), scenario 29. The history below explains the old choice.
+- **(History) Not enough cash — a warning, not a block.** The dialog (web `RecordEmployeePaymentDialog`, mobile `EmployeeAccountView`) reads the chosen place's free cash (`GET /money/places`) and shows `payDialog.cashShort` (i18n `payroll.accounts.payDialog.cashShort`) when the amount is larger. It does NOT block, deliberately. The original reason ("no way to top up the drawer") is outdated: the owner can now hand money to the cashier (`money_transfers`, `OwnerMoneyService`; see `docs/agents/money/`). The rule is unchanged: the recorded free cash may lag the real drawer, and a block would stop paying an employee. The warning is per CHOSEN source (the place's free cash); not for card or bank.
 - **Source of the money is chosen** (`employee_payments.source_place_id`, `assertUsableSource`, `defaultMoneySource`) — details in `docs/agents/money/`.
 - **Reimbursement allocation obeys the payment TYPE.** `ExpenseReimbursementService.reallocate` used to ignore the type and ran FIFO by date: a payment of «Ish haqi 500 000» marked the oldest out-of-pocket expense «qaytarilgan», and a deliberate reimbursement then found nothing — the dialog asked the cashier a question and dropped the answer. Now rows of type `reimbursement` are allocated FIRST. Other types are allocated too, deliberately: the balance is one pot and overpaid money also covers an out-of-pocket expense — excluded entirely, an employee who got enough money would keep an expense «Qaytarilmagan» forever.
 
-## A cashier paying themselves
+## A cashier paying themselves or another cashier
 
 Owner, 2027-01-01: a cashier used to write a salary or a cash bonus to themselves with no
 second person. Now it waits for the owner (`SelfPayoutService`, table `self_payout_requests`).
 
-- The test is «recipient = the person writing» (`workerId === user.userId`), not the role. Paying
-  another employee is still immediate.
+- `SelfPayoutService.applies`: recipient = the person writing, or a cashier writing to ANOTHER cashier
+  (owner, 2027-01-02: two cashiers could pay each other with no one watching). Paying any other
+  employee is still immediate; so is the owner paying a cashier.
+- `worker_id` receives, `requested_by_id` asked: the money leaves the ASKER's place, in their name; only
+  the asker cancels. Texts for the second case are the `*_other` keys.
 - Covered: every payment type (also the closed-day correction — otherwise a cashier explains their
   own shortage as their salary) and a bonus, in cash or only to the account (an unapproved accrual
   would make the next payout look earned). A penalty to oneself is not held.
@@ -107,7 +112,7 @@ second person. Now it waits for the owner (`SelfPayoutService`, table `self_payo
 - Approver: only the owner (`COMPANY_ADMIN`), never the requester, even after a role change. NOT in
   `COMPANY_ACTION_CATALOG` and no switch — a switch would reopen the hole.
 - One pending request per person and kind (partial unique index): a double tap must not pay twice.
-- A cashier cannot change the money of a payment made to themselves (`updatePayment`); the owner
+- A cashier cannot change the money of a payment made to any cashier (`updatePayment`); the owner
   deletes it and the cashier asks again.
 - Rejected: a «pending» status on `employee_payments` — the balance, payday list, statement and
   ledger all read that table; one forgotten filter would count unapproved money as given.

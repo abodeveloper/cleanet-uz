@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Not, Repository, In } from 'typeorm';
 import { randomUUID } from 'crypto';
 import {
   ExpenseCategory,
@@ -27,12 +27,13 @@ import {
 } from '../../common/utils/business-time.util';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { CashShiftCount } from '../../entities/cash-shift-count.entity';
+import { formatSom } from '../../common/utils/money.util';
 import { MoneyPlace } from '../../entities/money-place.entity';
-import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { OwnerMovement } from '../../entities/owner-movement.entity';
 import { MoneyPlaceResolver } from './money-place-resolver.service';
 import { canManagePlace } from './money-place-rules';
 import { LedgerEntry } from '../../entities/ledger-entry.entity';
+import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { Payment } from '../../entities/payment.entity';
 import { Expense } from '../../entities/expense.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
@@ -971,6 +972,74 @@ export class LedgerService {
    * Bitta kassadagi naqd. Joysiz eski qatorlar «Asosiy kassa»niki
    * hisoblanadi — kassalar kiritilgunga qadar naqd bitta umumiy kassa edi.
    */
+  /** Kassadan pul chiqaradigan amallar navbat bilan: ikki parallel chiqim bitta qoldiqni ko'rmasin. */
+  async lockCashPlace(manager: EntityManager, placeId: string): Promise<void> {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `money_place_out:${placeId}`,
+    ]);
+  }
+
+  /**
+   * Kassada YO'Q pul berilmaydi (egasi, 2027-01-02): chiqim, maosh va naqd
+   * mukofot. Tekshiruv yozuvdan KEYINGI qoldiqdan — tahrirda eski summa avval
+   * qaytadi, shuning uchun «summa ≤ qoldiq» noto'g'ri javob berardi. Allaqachon
+   * manfiy kassani yaxshilaydigan tuzatish o'tadi. Karta va bank tekshirilmaydi
+   * (ularga tushgan pul tizimda to'liq emas), «Rahbar kassasi» ham: rahbar o'z
+   * cho'ntagidan bersa to'sib qo'yardi.
+   */
+  async withCashCover<T>(
+    manager: EntityManager,
+    companyId: string,
+    placeIds: (string | null | undefined)[],
+    write: () => Promise<T>,
+  ): Promise<T> {
+    const ids = [...new Set(placeIds.filter((id): id is string => !!id))];
+    const places = ids.length
+      ? await manager.find(MoneyPlace, {
+          where: {
+            companyId,
+            id: In(ids),
+            kind: MoneyPlaceKind.CASH_DRAWER,
+          },
+          select: { id: true },
+          // Bir xil tartib — ikki tahrir bir-birini kutib qolmasin.
+          order: { id: 'ASC' },
+        })
+      : [];
+    for (const p of places) await this.lockCashPlace(manager, p.id);
+    const free = (id: string) => this.freeCashOfPlace(manager, companyId, id);
+    const before: number[] = [];
+    for (const p of places) before.push(await free(p.id));
+    const result = await write();
+    for (const [i, p] of places.entries()) {
+      const after = await free(p.id);
+      if (after < -0.01 && after < before[i] - 0.01) {
+        throw new BadRequestException(
+          `Kassada buncha naqd yo‘q: hozir ${formatSom(Math.max(0, before[i]))} bor. ` +
+            'Pul boshqa joydan berilgan bo‘lsa, o‘sha joyni tanlang. Kassada pul bor, lekin tizimda ko‘rinmasa, avval kirimni yoki boshlang‘ich pulni yozing',
+        );
+      }
+    }
+    return result;
+  }
+
+  /** Bo'sh naqd: qoldiq − topshirilgan, lekin hali qabul qilinmagan pul. */
+  async freeCashOfPlace(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+  ): Promise<number> {
+    const balance = await this.cashBalanceOfPlace(manager, companyId, placeId);
+    const row = await manager
+      .createQueryBuilder(MoneyTransfer, 't')
+      .select('COALESCE(SUM(CAST(t.amount AS DECIMAL)), 0)', 'total')
+      .where('t.company_id = :companyId', { companyId })
+      .andWhere('t.from_place_id = :placeId', { placeId })
+      .andWhere('t.status = :st', { st: MoneyTransferStatus.PENDING })
+      .getRawOne<{ total: string }>();
+    return balance - Number(row?.total ?? 0);
+  }
+
   async cashBalanceOfPlace(
     manager: EntityManager,
     companyId: string,

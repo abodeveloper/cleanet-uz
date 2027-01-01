@@ -138,6 +138,7 @@ export function PaydayPage() {
           }}
           workerId={payRow.workerId}
           workerName={payRow.workerName}
+          workerRole={payRow.role}
           balance={Number(payRow.balance)}
           leftOn={payRow.leftOn ?? null}
           reimbursable={Number(payRow.reimbursable)}

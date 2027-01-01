@@ -23,6 +23,7 @@ import {
   LinkAdDto,
   UpdateCampaignDto,
 } from './dto/marketing.dto';
+import { companyMoneyHidden } from '../reports/company-money-visibility';
 import { MarketingService } from './marketing.service';
 
 /** Ko'rish — rahbar va menejer; reklama va pul yozish — faqat rahbar. */
@@ -36,8 +37,16 @@ export class MarketingController {
   @Get('campaigns')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Reklamalar va natijasi (davr bo‘yicha)' })
-  list(@Query() query: DateRangeQueryDto) {
-    return this.service.list(query);
+  async list(
+    @Query() query: DateRangeQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const data = await this.service.list(query);
+    // Reklamasiz kelganlarning jami puli — korxona tushumi: ekranda yo'q edi,
+    // lekin javobda menejerga borardi.
+    return companyMoneyHidden(user.role)
+      ? { ...data, organic: { ...data.organic, revenue: 0 } }
+      : data;
   }
 
   @Post('campaigns')
