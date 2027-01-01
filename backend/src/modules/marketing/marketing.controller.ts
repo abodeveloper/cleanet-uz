@@ -24,6 +24,7 @@ import {
   UpdateCampaignDto,
 } from './dto/marketing.dto';
 import { MarketingService } from './marketing.service';
+import { companyMoneyHidden } from '../reports/company-money-visibility';
 
 /** Ko'rish — rahbar va menejer; reklama va pul yozish — faqat rahbar. */
 @ApiTags('Reklama')
@@ -36,8 +37,8 @@ export class MarketingController {
   @Get('campaigns')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Reklamalar va natijasi (davr bo‘yicha)' })
-  list(@Query() query: DateRangeQueryDto) {
-    return this.service.list(query);
+  list(@Query() query: DateRangeQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.list(query, !companyMoneyHidden(user.role));
   }
 
   @Post('campaigns')
@@ -57,7 +58,9 @@ export class MarketingController {
 
   @Get('unlinked-ads')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
-  @ApiOperation({ summary: 'Reklamaga bog‘lanmagan Instagram reklamalari (Meta ID)' })
+  @ApiOperation({
+    summary: 'Reklamaga bog‘lanmagan Instagram reklamalari (Meta ID)',
+  })
   unlinkedAds() {
     return this.service.unlinkedAds();
   }
@@ -67,6 +70,16 @@ export class MarketingController {
   @ApiOperation({ summary: 'Meta reklama ID sini reklamaga bog‘lash' })
   linkAd(@Param('id', ParseUUIDPipe) id: string, @Body() dto: LinkAdDto) {
     return this.service.linkAd(id, dto.adId);
+  }
+
+  @Delete('campaigns/:id/ads/:adId')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Xato bog‘langan Meta reklama ID sini ajratish' })
+  unlinkAd(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('adId') adId: string,
+  ) {
+    return this.service.unlinkAd(id, adId);
   }
 
   @Get('campaigns/:id/spends')

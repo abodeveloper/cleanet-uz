@@ -161,3 +161,4 @@ the AI assistant answers with exactly this company's rule
   revenue. The web hides those cards by `moneyHidden` or `useManagerAccess().companyMoney`. An operator keeps their OWN results.
 - Staff pay is a separate switch (`stripStaffPay`); it also drops `payBreakdown` (daily rate, salary).
 - Stays visible: one order's sum, catalog prices, and an ad campaign's result on «Reklama» (the manager runs the ads).
+  The order total of people who came WITHOUT an ad is company money: the server sends `null`, the AI tool leaves it out (2027-01-01).

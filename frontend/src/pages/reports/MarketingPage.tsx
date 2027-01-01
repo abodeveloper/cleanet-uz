@@ -5,16 +5,20 @@ import {
   ArchiveRestore,
   Copy,
   Link2,
+  Megaphone,
   MoreHorizontal,
+  Newspaper,
   Pencil,
   Phone,
   Plus,
+  Send,
   Trash2,
   Wallet,
   Target,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { InfoCallout, LoadingState, PageHeader } from '@/components/common';
+import { ConfirmDialog, InfoCallout, LoadingState, PageHeader } from '@/components/common';
+import { FacebookGlyph, InstagramGlyph, type SocialIcon } from '@/components/common/social-icons';
 import {
   DateRangeFilter,
   type DateRangeValue,
@@ -68,16 +72,38 @@ import {
   useCampaigns,
   useLinkAd,
   useRemoveSpend,
+  useUnlinkAd,
   useUnlinkedAds,
   useSaveCampaign,
   type CampaignRow,
+  type CampaignSpend,
   type MarketingChannel,
 } from '@/modules/marketing';
 
+/** Rang faqat kichik kanal belgisida (`LeadAvatar` bilan bir qoida). */
+const CHANNEL_MARK: Record<MarketingChannel, { Icon: SocialIcon; tone: string }> = {
+  instagram: { Icon: InstagramGlyph, tone: 'text-pink-600 dark:text-pink-400' },
+  telegram: { Icon: Send, tone: 'text-sky-600 dark:text-sky-400' },
+  facebook: { Icon: FacebookGlyph, tone: 'text-blue-600 dark:text-blue-400' },
+  offline: { Icon: Newspaper, tone: 'text-amber-600 dark:text-amber-400' },
+  other: { Icon: Megaphone, tone: 'text-muted-foreground' },
+};
+
+function ChannelBadge({ channel }: { channel: MarketingChannel }) {
+  const { t } = useTranslation();
+  const { Icon, tone } = CHANNEL_MARK[channel];
+  return (
+    <Badge variant="muted" className="gap-1.5">
+      <Icon size={13} className={tone} />
+      {t(`marketing.channels.${channel}`)}
+    </Badge>
+  );
+}
+
 /**
  * «Reklama» — har reklamaga bot havolasi (QR bilan) va ixtiyoriy alohida
- * telefon raqam; natija: bosganlar → murojaat → buyurtma → tushum, sarf va
- * bitta buyurtma narxi. Avval XULOSA so'z bilan, keyin jadval.
+ * telefon raqam; natija: botga kirganlar → murojaat → yangi mijoz → ularning
+ * buyurtmalari summasi, sarf va bitta yangi mijoz narxi. Avval XULOSA so'z bilan, keyin jadval.
  */
 export function MarketingPage() {
   const { t } = useTranslation();
@@ -133,11 +159,17 @@ export function MarketingPage() {
               ) : (
                 <>
                   <p className="text-base font-semibold">
-                    {t('marketing.verdict', {
-                      requests: totals.requests,
-                      orders: totals.converted,
-                      revenue: formatMoney(totals.revenue),
-                    })}
+                    {totals.converted > 0
+                      ? t('marketing.verdict', { orders: totals.converted })
+                      : t('marketing.verdictNone')}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {totals.converted > 0
+                      ? t('marketing.verdictFacts', {
+                          requests: totals.requests,
+                          revenue: formatMoney(totals.revenue),
+                        })
+                      : t('marketing.verdictRequests', { requests: totals.requests })}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {totals.spend > 0
@@ -165,16 +197,24 @@ export function MarketingPage() {
           {data.campaigns.length ? (
             <Card>
               <CardContent className="p-0">
-                <Table>
+                <Table phone="cards" phoneHideEmpty>
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t('marketing.cols.name')}</TableHead>
-                      <TableHead className="text-right">{t('marketing.cols.visits')}</TableHead>
+                      <TableHead className="min-w-20 whitespace-normal py-2 text-right">
+                        {t('marketing.cols.visits')}
+                      </TableHead>
                       <TableHead className="text-right">{t('marketing.cols.requests')}</TableHead>
-                      <TableHead className="text-right">{t('marketing.cols.orders')}</TableHead>
-                      <TableHead className="text-right">{t('marketing.cols.revenue')}</TableHead>
+                      <TableHead className="min-w-20 whitespace-normal py-2 text-right">
+                        {t('marketing.cols.orders')}
+                      </TableHead>
+                      <TableHead className="min-w-32 whitespace-normal py-2 text-right">
+                        {t('marketing.cols.revenue')}
+                      </TableHead>
                       <TableHead className="text-right">{t('marketing.cols.spend')}</TableHead>
-                      <TableHead className="text-right">{t('marketing.cols.perOrder')}</TableHead>
+                      <TableHead className="min-w-28 whitespace-normal py-2 text-right">
+                        {t('marketing.cols.perOrder')}
+                      </TableHead>
                       <TableHead className="w-10" />
                     </TableRow>
                   </TableHeader>
@@ -184,13 +224,13 @@ export function MarketingPage() {
                         <TableCell className="min-w-[200px]">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-medium">{c.name}</span>
-                            <Badge variant="muted">{t(`marketing.channels.${c.channel}`)}</Badge>
+                            <ChannelBadge channel={c.channel} />
                             {c.archived ? (
                               <Badge variant="muted">{t('marketing.archived')}</Badge>
                             ) : null}
                           </div>
                           {c.phoneNumber ? (
-                            <p className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+                            <p className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-xs font-normal text-muted-foreground">
                               <Phone className="size-3" />
                               {formatPhoneOrDash(c.phoneNumber)}
                             </p>
@@ -264,7 +304,14 @@ export function MarketingPage() {
           onClose={() => setEditing(null)}
         />
       ) : null}
-      {linkOf ? <LinkDialog campaign={linkOf} onClose={() => setLinkOf(null)} /> : null}
+      {linkOf ? (
+        <LinkDialog
+          // Ajratilgan reklama ro'yxatdan darhol yo'qolsin — yangi ma'lumotdan.
+          campaign={data?.campaigns.find((c) => c.id === linkOf.id) ?? linkOf}
+          canEdit={isOwner}
+          onClose={() => setLinkOf(null)}
+        />
+      ) : null}
       {spendOf ? (
         <SpendDialog campaign={spendOf} canEdit={isOwner} onClose={() => setSpendOf(null)} />
       ) : null}
@@ -358,8 +405,18 @@ function CampaignDialog({
   );
 }
 
-function LinkDialog({ campaign, onClose }: { campaign: CampaignRow; onClose: () => void }) {
+function LinkDialog({
+  campaign,
+  canEdit,
+  onClose,
+}: {
+  campaign: CampaignRow;
+  canEdit: boolean;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
+  const unlink = useUnlinkAd();
+  const [unlinking, setUnlinking] = useState<string | null>(null);
   const copy = async () => {
     if (!campaign.link) return;
     await navigator.clipboard.writeText(campaign.link);
@@ -367,7 +424,8 @@ function LinkDialog({ campaign, onClose }: { campaign: CampaignRow; onClose: () 
   };
   return (
     <Dialog open onOpenChange={(o) => (!o ? onClose() : undefined)}>
-      <DialogContent className="sm:max-w-md">
+      {/* Ochilganda havola belgilanib, ko'k bo'lib turmasin. */}
+      <DialogContent className="sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{campaign.name}</DialogTitle>
           <DialogDescription>{t('marketing.link.description')}</DialogDescription>
@@ -378,8 +436,9 @@ function LinkDialog({ campaign, onClose }: { campaign: CampaignRow; onClose: () 
               <div className="flex justify-center rounded-lg bg-white p-4">
                 <QRCodeSVG value={campaign.link} size={180} />
               </div>
-              <div className="flex items-center gap-2">
-                <Input readOnly value={campaign.link} className="font-mono text-xs" />
+              {/* Telefonda havola to'liq ko'rinsin: tugma yonida yarmi kesilardi. */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Input readOnly value={campaign.link} className="text-sm" />
                 <Button variant="outline" onClick={() => void copy()}>
                   <Copy className="size-4" />
                   {t('marketing.link.copy')}
@@ -395,7 +454,47 @@ function LinkDialog({ campaign, onClose }: { campaign: CampaignRow; onClose: () 
               {t('marketing.link.phone', { phone: formatPhoneOrDash(campaign.phoneNumber) })}
             </p>
           ) : null}
+          {campaign.adIds.length ? (
+            <div>
+              <p className="text-sm font-medium">{t('marketing.link.adsTitle')}</p>
+              <ul className="divide-y divide-border/60 text-sm">
+                {campaign.adIds.map((adId) => (
+                  <li key={adId} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0 break-all tabular-nums">ID {adId}</span>
+                    {canEdit ? (
+                      <Button variant="outline" size="sm" onClick={() => setUnlinking(adId)}>
+                        {t('marketing.link.unlink')}
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </DialogBody>
+        <ConfirmDialog
+          open={!!unlinking}
+          onOpenChange={(o) => (!o ? setUnlinking(null) : undefined)}
+          title={t('marketing.link.unlinkTitle')}
+          description={t('marketing.link.unlinkText', {
+            id: unlinking ?? '',
+            name: campaign.name,
+          })}
+          confirmLabel={t('marketing.link.unlink')}
+          isLoading={unlink.isPending}
+          onConfirm={() => {
+            if (!unlinking) return;
+            unlink.mutate(
+              { campaignId: campaign.id, adId: unlinking },
+              {
+                onSuccess: () => {
+                  setUnlinking(null);
+                  toast.success(t('marketing.toast.adUnlinked'));
+                },
+              },
+            );
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -415,6 +514,7 @@ function SpendDialog({
   const { data: spends } = useCampaignSpends(campaign.id);
   const add = useAddSpend();
   const remove = useRemoveSpend();
+  const [removing, setRemoving] = useState<CampaignSpend | null>(null);
   // Toshkent bugungi sanasi — bir marta, render paytida emas.
   const [today] = useState(() =>
     new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10),
@@ -476,7 +576,7 @@ function SpendDialog({
                       variant="ghost"
                       size="icon"
                       aria-label={t('common.actions.delete')}
-                      onClick={() => remove.mutate({ id: campaign.id, spendId: s.id })}
+                      onClick={() => setRemoving(s)}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -488,6 +588,24 @@ function SpendDialog({
             <p className="text-sm text-muted-foreground">{t('marketing.spend.empty')}</p>
           )}
         </DialogBody>
+        <ConfirmDialog
+          open={!!removing}
+          onOpenChange={(o) => (!o ? setRemoving(null) : undefined)}
+          title={t('marketing.spend.removeTitle')}
+          description={t('marketing.spend.removeText', {
+            date: removing ? formatDateAbsolute(removing.spentOn) : '',
+            amount: removing ? formatMoney(removing.amount) : '',
+          })}
+          confirmLabel={t('common.actions.delete')}
+          isLoading={remove.isPending}
+          onConfirm={() => {
+            if (!removing) return;
+            remove.mutate(
+              { id: campaign.id, spendId: removing.id },
+              { onSuccess: () => setRemoving(null) },
+            );
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -519,28 +637,34 @@ function UnlinkedAdsCard({
       <ul className="grid gap-2">
         {data.map((ad) => (
           <li key={ad.adId} className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs">ID {ad.adId}</span>
+            <span className="break-all font-medium tabular-nums">ID {ad.adId}</span>
             <span className="text-muted-foreground">
               {t('marketing.unlinkedAds.requests', { count: ad.requests })},{' '}
               {formatDate(ad.lastAt)}
             </span>
             {canLink && active.length ? (
-              <span className="flex items-center gap-1.5">
-                <select
-                  className="h-8 rounded-md border border-border bg-background px-2 text-sm"
+              // Telefonda o'z qatorida: yonma-yon tursa maydon kartadan chiqib,
+              // «Bog'lash» tugmasi ko'rinmay qolardi.
+              <span className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                <Select
                   value={choice[ad.adId] ?? ''}
-                  onChange={(e) => setChoice((c) => ({ ...c, [ad.adId]: e.target.value }))}
-                  aria-label={t('marketing.unlinkedAds.pick')}
+                  onValueChange={(v) => setChoice((c) => ({ ...c, [ad.adId]: v }))}
                 >
-                  <option value="">{t('marketing.unlinkedAds.pick')}</option>
-                  {active.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    className="w-full min-w-0 sm:w-64"
+                    aria-label={t('marketing.unlinkedAds.pick')}
+                  >
+                    <SelectValue placeholder={t('marketing.unlinkedAds.pick')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {active.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Button
-                  size="sm"
                   disabled={!choice[ad.adId] || link.isPending}
                   onClick={() => link.mutate({ campaignId: choice[ad.adId], adId: ad.adId })}
                 >

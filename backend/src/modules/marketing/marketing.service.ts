@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { FIRST_ORDER_SQL } from '../../common/utils/customer-stage.util';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import {
   DateRangePeriod,
   type DateRangeQueryDto,
@@ -18,7 +18,7 @@ import { Company } from '../../entities/company.entity';
 import { MarketingCampaign } from '../../entities/marketing-campaign.entity';
 import { MarketingSpend } from '../../entities/marketing-spend.entity';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
-import { CAMPAIGN_START_PREFIX } from './marketing-attribution';
+import { CAMPAIGN_START_PREFIX, creditAdPeople } from './marketing-attribution';
 import type {
   CreateCampaignDto,
   CreateSpendDto,
@@ -38,11 +38,11 @@ type Stats = {
 
 /**
  * «Reklama» sahifasi: reklamalar (bot havolasi, reklama raqami), sarf va
- * natija — davrda nechta odam havolani bosdi, nechta murojaat, nechta
- * buyurtma, qancha tushum va bitta buyurtma necha pulga tushdi.
+ * natija — davrda nechta odam botga kirdi, nechta murojaat, nechta yangi
+ * mijoz, ularning buyurtmalari summasi va bitta yangi mijoz narxi.
  *
- * Natija MUROJAATDAN: reklama raqami yoki havolasidan kelgan murojaat
- * `campaign_id` bilan; buyurtma — o'sha murojaat «Kelishildi» bo'lganda.
+ * Murojaat — `customer_order_requests.campaign_id`; yangi mijoz va summa ODAM
+ * bo'yicha (`customers.campaign_id`, qoidasi `creditAdPeople` da).
  */
 @Injectable()
 export class MarketingService {
@@ -56,7 +56,8 @@ export class MarketingService {
     private readonly tenant: TenantService,
   ) {}
 
-  async list(query: DateRangeQueryDto) {
+  /** `companyMoney = false` — menejer: reklamasiz kelganlar summasi chiqmaydi. */
+  async list(query: DateRangeQueryDto, companyMoney = true) {
     const companyId = this.tenant.requireCompanyId();
     const range =
       resolveDateRange(query) ??
@@ -75,6 +76,7 @@ export class MarketingService {
       }),
     ]);
     const stats = await this.statsFor(companyId, range);
+    const organic = stats.get('');
     const bot = company?.telegramBotUsername?.replace(/^@/, '') || null;
     const empty: Stats = {
       visits: 0,
@@ -96,6 +98,7 @@ export class MarketingService {
           code: c.code,
           phoneNumber: c.phoneNumber,
           archived: !!c.archivedAt,
+          adIds: c.metaAdIds ?? [],
           link: bot
             ? `https://t.me/${bot}?start=${CAMPAIGN_START_PREFIX}${c.code}`
             : null,
@@ -107,7 +110,11 @@ export class MarketingService {
         };
       }),
       // Reklamasiz kelgan murojaatlar — taqqoslash uchun bitta qator.
-      organic: stats.get('') ?? empty,
+      organic: {
+        requests: organic?.requests ?? 0,
+        converted: organic?.converted ?? 0,
+        revenue: companyMoney ? (organic?.revenue ?? 0) : null,
+      },
     };
   }
 
@@ -221,11 +228,17 @@ export class MarketingService {
     if (!c) throw new NotFoundException('Reklama topilmadi');
     if (dto.name !== undefined) c.name = dto.name.trim();
     if (dto.channel !== undefined) c.channel = dto.channel;
-    if (dto.phoneNumber !== undefined) {
-      c.phoneNumber = await this.checkedPhone(companyId, dto.phoneNumber, c.id);
-    }
     if (dto.archived !== undefined)
       c.archivedAt = dto.archived ? new Date() : null;
+    // Qayta yoqilganda ham tekshiriladi: tugagan paytida raqami boshqa
+    // reklamaga berilgan bo'lishi mumkin.
+    if (dto.phoneNumber !== undefined || dto.archived === false) {
+      c.phoneNumber = await this.checkedPhone(
+        companyId,
+        dto.phoneNumber !== undefined ? dto.phoneNumber : c.phoneNumber,
+        c.id,
+      );
+    }
     return this.campaigns.save(c);
   }
 
@@ -281,19 +294,54 @@ export class MarketingService {
         [campaignId, companyId, adId],
       );
       await m.query(
-        `UPDATE customers c SET campaign_id = $3
-           FROM customer_order_requests r
-          WHERE r.company_id = $1 AND r.ad_id = $2 AND r.campaign_id IS NULL
-            AND c.id = r.customer_id AND c.campaign_id IS NULL
-            AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id
-                              AND o.status <> 'cancelled' AND o.created_at < r.created_at)`,
-        [companyId, adId, campaignId],
-      );
-      await m.query(
         `UPDATE customer_order_requests SET campaign_id = $3
           WHERE company_id = $1 AND ad_id = $2 AND campaign_id IS NULL`,
         [companyId, adId, campaignId],
       );
+      await creditAdPeople(m, companyId);
+    });
+    return { ok: true };
+  }
+
+  /**
+   * Xato bog'langan Meta reklamasini ajratadi: uning murojaatlari yana
+   * «bog'lanmagan» ro'yxatiga qaytadi. Odam ham ajraladi, lekin shu reklamadan
+   * boshqa yo'l bilan ham kelgan bo'lsa (murojaat yoki bot havolasi) — qoladi.
+   */
+  async unlinkAd(campaignId: string, adId: string) {
+    const companyId = this.tenant.requireCompanyId();
+    await this.campaigns.manager.transaction(async (m) => {
+      const c = await m.findOne(MarketingCampaign, {
+        where: { id: campaignId, companyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!c?.metaAdIds?.includes(adId)) {
+        throw new NotFoundException('Bu reklama ID si bog‘lanmagan');
+      }
+      await m.query(
+        `UPDATE marketing_campaigns SET meta_ad_ids = array_remove(meta_ad_ids, $3)
+          WHERE id = $1 AND company_id = $2`,
+        [campaignId, companyId, adId],
+      );
+      await m.query(
+        `UPDATE customers c SET campaign_id = NULL
+          WHERE c.company_id = $1 AND c.campaign_id = $2
+            AND EXISTS (SELECT 1 FROM customer_order_requests r
+                         WHERE r.customer_id = c.id AND r.campaign_id = $2 AND r.ad_id = $3)
+            AND NOT EXISTS (SELECT 1 FROM customer_order_requests r
+                             WHERE r.customer_id = c.id AND r.campaign_id = $2
+                               AND r.ad_id IS DISTINCT FROM $3)
+            AND NOT EXISTS (SELECT 1 FROM marketing_visits v
+                             WHERE v.campaign_id = $2 AND v.chat_id = c.telegram_chat_id)`,
+        [companyId, campaignId, adId],
+      );
+      await m.query(
+        `UPDATE customer_order_requests SET campaign_id = NULL
+          WHERE company_id = $1 AND campaign_id = $2 AND ad_id = $3`,
+        [companyId, campaignId, adId],
+      );
+      // Boshqa reklamadan ham kelgan bo'lsa — endi o'shaniki.
+      await creditAdPeople(m, companyId);
     });
     return { ok: true };
   }
@@ -311,6 +359,10 @@ export class MarketingService {
   async addSpend(campaignId: string, dto: CreateSpendDto, userId: string) {
     const companyId = this.tenant.requireCompanyId();
     await this.mustExist(companyId, campaignId);
+    // Kelajak sanasi bugungi hisobga tushmay, «qo'shdim, lekin yo'q» bo'lardi.
+    if (dto.spentOn.slice(0, 10) > businessDateKey(new Date())) {
+      throw new BadRequestException('Sarf sanasi kelajakda bo‘lmaydi');
+    }
     return this.spends.save(
       this.spends.create({
         companyId,
@@ -349,10 +401,15 @@ export class MarketingService {
     const phone = normalizeUzPhone(raw);
     if (!phone) throw new BadRequestException('Telefon raqam noto‘g‘ri');
     const taken = await this.campaigns.findOne({
-      where: { companyId, phoneNumber: phone },
-      select: ['id', 'name', 'archivedAt'],
+      where: {
+        companyId,
+        phoneNumber: phone,
+        archivedAt: IsNull(),
+        ...(selfId ? { id: Not(selfId) } : {}),
+      },
+      select: ['id', 'name'],
     });
-    if (taken && taken.id !== selfId && !taken.archivedAt) {
+    if (taken) {
       throw new ConflictException(`Bu raqam «${taken.name}» reklamasida`);
     }
     return phone;
