@@ -677,3 +677,22 @@ export interface PaydayResult {
   paidToday?: PaydayPaidRow[];
   paidTodayTotal?: string;
 }
+
+/** Kassirning o'ziga pul so'rovi — rahbar tasdiqlaguncha to'lov emas. */
+export interface SelfPayoutRequest {
+  id: string;
+  workerId: string;
+  workerName: string;
+  role: string;
+  avatarUrl: string | null;
+  kind: 'payment' | 'bonus';
+  amount: number;
+  paymentType: PaymentType | null;
+  paidInCash: boolean;
+  closedDay: boolean;
+  sourcePlaceId: string | null;
+  note: string | null;
+  createdAt: string;
+  /** Hozirgi qoldig'i — so'ralgan summa bilan solishtirish uchun. */
+  balance: number;
+}

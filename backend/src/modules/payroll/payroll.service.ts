@@ -1,3 +1,7 @@
+import {
+  SelfPayoutService,
+  type SelfPayoutApproval,
+} from './self-payout.service';
 import { hasWork, homeWorkPay } from '../../common/utils/item-works.util';
 import {
   PICKUP_PAYEE_SQL,
@@ -705,6 +709,7 @@ export class PayrollService {
     private readonly lossCases: LossCaseService,
     private readonly notifications: NotificationsService,
     private readonly notifRecipients: NotificationRecipientsService,
+    private readonly selfPayouts: SelfPayoutService,
   ) {}
 
   private payrollSettingsSnapshot(
@@ -753,7 +758,11 @@ export class PayrollService {
   // ─── Xodim hisobi (buxgalteriya) ──────────────────────────────
 
   /** Istalgan paytda bonus/jarima. Bonusda default: naqd berilgan (to'lov ham yoziladi). */
-  async recordAdjustment(dto: RecordPayrollAdjustmentDto, user: AuthUser) {
+  async recordAdjustment(
+    dto: RecordPayrollAdjustmentDto,
+    user: AuthUser,
+    approval?: SelfPayoutApproval,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const worker = await this.userRepo.findOne({
       where: { id: dto.workerId, companyId },
@@ -800,6 +809,19 @@ export class PayrollService {
     if (paidInCash) assertMoneyNotInFuture(now);
     await this.periodLock.assertOpen(now, 'bonus/jarima');
 
+    // Hisobga yoziladigan mukofot ham kutadi: qoldiq oshsa, keyingi «maosh»
+    // haqiqiydek ko'rinardi.
+    if (
+      dto.type === PayrollAdjustmentType.BONUS &&
+      dto.workerId === user.userId &&
+      !approval
+    ) {
+      return this.selfPayouts.open(
+        { kind: 'bonus', amount: dto.amount.toFixed(2), paidInCash, note },
+        user,
+      );
+    }
+
     // Buyumga bog'langan jarima — yo'qotish ISHIGA ham bog'lanadi, aks holda
     // ish bo'yicha «xodimdan undirilgan» ustuni bo'sh qolib, sof zarar
     // yolg'on ko'rsatilardi.
@@ -824,7 +846,7 @@ export class PayrollService {
       cashCloseId = close.id;
     }
 
-    const adjustment = await this.dataSource.transaction(async (manager) => {
+    const write = async (manager: EntityManager) => {
       let expenseId: string | null = null;
       let employeePaymentId: string | null = null;
 
@@ -839,7 +861,7 @@ export class PayrollService {
             status: ExpenseStatus.APPROVED,
             createdById: user.userId,
             createdByRole: user.role,
-            reviewedById: user.userId,
+            reviewedById: approval?.approverId ?? user.userId,
             reviewedAt: now,
           }),
         );
@@ -929,7 +951,10 @@ export class PayrollService {
       );
 
       return saved;
-    });
+    };
+    const adjustment = approval
+      ? await write(approval.manager)
+      : await this.dataSource.transaction(write);
 
     // Xodim o'z hisobidagi o'zgarishni ko'rsin — chiqim kabi buyurtma
     // jurnali emas, shuning uchun to'g'ridan-to'g'ri yetkaziladi.
@@ -1348,7 +1373,11 @@ export class PayrollService {
     }
   }
 
-  async recordPayment(dto: RecordEmployeePaymentDto, user: AuthUser) {
+  async recordPayment(
+    dto: RecordEmployeePaymentDto,
+    user: AuthUser,
+    approval?: SelfPayoutApproval,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const worker = await this.userRepo.findOne({
       where: { id: dto.workerId, companyId },
@@ -1394,6 +1423,23 @@ export class PayrollService {
         )
       : null;
 
+    // Tekshiruvlardan KEYIN: xato so'rov rahbargacha bormaydi. Yopilgan kunni
+    // tuzatish ham shu yerda to'xtaydi — kassir o'z kamomadini «o'zimga maosh
+    // bergandim» deb izohlab qo'ya olmasin.
+    if (dto.workerId === user.userId && !approval) {
+      return this.selfPayouts.open(
+        {
+          kind: 'payment',
+          amount: dto.amount.toFixed(2),
+          paymentType: dto.type,
+          sourcePlaceId: dto.sourcePlaceId ?? null,
+          cashCloseId: dto.cashCloseId ?? null,
+          note: dto.note?.trim() || null,
+        },
+        user,
+      );
+    }
+
     // Oylikchiga «Oylik» deb to'lov kuni beriladigan summadan KO'P
     // berilsa — ortig'i AVANS bo'lib yoziladi (`splitSalaryPayment`).
     // Qaror SERVERDA: ekran faqat oldindan aytadi, mobil/eski mijoz ham
@@ -1430,7 +1476,7 @@ export class PayrollService {
       }
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const write = async (manager: EntityManager) => {
       const saved: EmployeePayment[] = [];
       for (const part of parts) {
         saved.push(
@@ -1464,7 +1510,69 @@ export class PayrollService {
               }
             : null,
       };
-    });
+    };
+    return approval
+      ? write(approval.manager)
+      : this.dataSource.transaction(write);
+  }
+
+  /** Kutayotgan so'rovlar — rahbar qaror qilishi uchun hisobidagi qoldiq bilan. */
+  async listSelfPayouts(user: AuthUser) {
+    const rows = await this.selfPayouts.pending(user);
+    return Promise.all(
+      rows.map(async (r) => ({
+        id: r.id,
+        workerId: r.workerId,
+        workerName: r.worker.fullName,
+        role: r.worker.role,
+        avatarUrl: r.worker.avatarUrl ?? null,
+        kind: r.kind,
+        amount: Number(r.amount),
+        paymentType: r.paymentType,
+        paidInCash: r.paidInCash,
+        closedDay: !!r.cashCloseId,
+        sourcePlaceId: r.sourcePlaceId,
+        note: r.note,
+        createdAt: r.createdAt,
+        balance: Number((await this.loadAccountCore(r.workerId)).view.balance),
+      })),
+    );
+  }
+
+  /** Pul so'ralgan kuni emas, TASDIQLANGAN paytda va kassirning nomidan chiqadi. */
+  approveSelfPayout(id: string, approver: AuthUser) {
+    return this.selfPayouts.approve(
+      id,
+      approver,
+      async (r, requester, approval) => {
+        const saved =
+          r.kind === 'bonus'
+            ? await this.recordAdjustment(
+                {
+                  workerId: r.workerId,
+                  type: PayrollAdjustmentType.BONUS,
+                  amount: Number(r.amount),
+                  note: r.note ?? undefined,
+                  paidInCash: r.paidInCash,
+                },
+                requester,
+                approval,
+              )
+            : await this.recordPayment(
+                {
+                  workerId: r.workerId,
+                  type: r.paymentType!,
+                  amount: Number(r.amount),
+                  note: r.note ?? undefined,
+                  sourcePlaceId: r.sourcePlaceId ?? undefined,
+                  cashCloseId: r.cashCloseId ?? undefined,
+                },
+                requester,
+                approval,
+              );
+        return saved as { id: string };
+      },
+    );
   }
 
   /** Bitta to'lov yozuvi: yozuv + defter + nazorat jurnali. */
@@ -1609,6 +1717,12 @@ export class PayrollService {
       }
 
       if (moneyKey(payment) !== moneyBefore) {
+        // Tasdiqlangan 100 000 ni keyin 5 000 000 qilib bo'lmasin.
+        if (payment.workerId === user.userId) {
+          throw new ForbiddenException(
+            'O‘zingizga berilgan pulni o‘zgartira olmaysiz. Xato bo‘lsa, rahbar yozuvni o‘chiradi, keyin qayta so‘raysiz',
+          );
+        }
         await this.assertManagesPlace(manager, companyId, previousPlaceId, user);
       }
 

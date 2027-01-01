@@ -5,6 +5,7 @@ import {
   ClockAlert,
   Coins,
   Factory,
+  HandCoins,
   Inbox,
   MessagesSquare,
   ReceiptText,
@@ -26,6 +27,8 @@ const K = 'roleHome.todo';
 /** `undefined` — bu odamga tegishli emas yoki hali yuklanmagan: na ish, na «joyida». */
 export type OfficeFacts = {
   payday?: { count: number; total: string };
+  /** Kassir o'ziga pul so'ragan — faqat rahbar hal qiladi. */
+  selfPayouts?: { count: number; total: string };
   late?: { count: number; oldest: { orderNumber: number | string; days: number } | null };
   leads?: { count: number; waited: string | null };
   /** Tsexda buyum uzoq turib qolgan joylar (`WorkshopOverview.lines[].signals`). */
@@ -83,6 +86,13 @@ export function officeTodo(
     const count = countOf(facts[key]) ?? 0;
     if (count) rows.push({ key, title: t(`${K}.${key}.title`, { count: formatNumber(count) }), ...row });
   };
+  add('selfPayouts', {
+    icon: HandCoins,
+    tone: 'red',
+    text: facts.selfPayouts ? t(`${K}.sum`, { amount: formatMoney(facts.selfPayouts.total) }) : null,
+    to: '/payroll/payday',
+    action: t('nav.payday'),
+  });
   add('payday', {
     icon: CalendarClock,
     tone: 'red',

@@ -1,6 +1,6 @@
 import { withRole } from '@/modules/text/join-text';
 import { useState } from 'react';
-import { Check, HandCoins, Loader2, Wallet } from 'lucide-react';
+import { Check, HandCoins, Loader2, ShieldCheck, Wallet } from 'lucide-react';
 import {
   Dialog,
   DialogBody,
@@ -26,6 +26,8 @@ import { useRecordAdjustment } from '@/modules/payroll';
 import { manualPenaltyTypesForRole } from '@/lib/penalty-types';
 import { cn } from '@/lib/utils';
 import type { PenaltyTypeId } from '@/modules/payroll/penalty-type-ids';
+import { InfoCallout } from '@/components/common';
+import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/i18n';
 
 /**
@@ -144,6 +146,9 @@ export function RecordAdjustmentDialog({
     ? staffOptions!.find((s) => s.id === pickedWorkerId)
     : null;
   const workerId = pickStaff ? (selected?.id ?? '') : (fixedWorkerId ?? '');
+  // O'ziga mukofot — rahbar tasdig'idan keyin (server `SelfPayoutService`).
+  const needsApproval =
+    useAuthStore((s) => s.user?.id) === workerId && kind === 'bonus';
   const workerName = pickStaff
     ? (selected?.fullName ?? '')
     : (fixedWorkerName ?? '');
@@ -234,6 +239,9 @@ export function RecordAdjustmentDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-4">
+          {needsApproval ? (
+            <InfoCallout icon={ShieldCheck}>{t('selfPayout.dialogHint')}</InfoCallout>
+          ) : null}
           {pickStaff ? (
             <div>
               <Label className="mb-1.5">{t('losses.detail.penaltyTo')}</Label>
@@ -408,7 +416,7 @@ export function RecordAdjustmentDialog({
             {record.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              t('common.actions.save')
+              t(needsApproval ? 'selfPayout.send' : 'common.actions.save')
             )}
           </Button>
         </DialogFooter>

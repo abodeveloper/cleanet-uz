@@ -18,6 +18,8 @@ import { Service } from '../../entities/service.entity';
 import { Company } from '../../entities/company.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { PayrollService } from './payroll.service';
+import { SelfPayoutService } from './self-payout.service';
+import { SelfPayoutRequest } from '../../entities/self-payout-request.entity';
 import { PayReadinessService } from './pay-readiness.service';
 import { PayrollCloseScheduler } from './payroll-close.scheduler';
 import { PayRateChange } from '../../entities/pay-rate-change.entity';
@@ -60,6 +62,7 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
       EventOutbox,
       PayRateChange,
       EmploymentPeriod,
+      SelfPayoutRequest,
     ]),
     LedgerModule,
     RewashPenaltyModule,
@@ -74,6 +77,7 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
   controllers: [PayrollController],
   providers: [
     PayrollService,
+    SelfPayoutService,
     PayrollCloseScheduler,
     OrderActivityLogService,
     PayRateChangeService,

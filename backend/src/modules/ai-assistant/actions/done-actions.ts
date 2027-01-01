@@ -289,11 +289,11 @@ export function correctionOf(
   if (namesSomeone(message)) return null;
   const direct = `${about} ni ${message.trim()}`;
   if (parseOrderChange(direct)) return direct;
-  const move = parseReschedule(direct)?.window ? direct : null;
+  const move = parseReschedule(direct, now)?.window ? direct : null;
   // Faqat vaqt aytilgan: kun oldingi kartadan olinadi.
   if (onlyTime && (move || TIMED.has(last.type))) {
     const kept = `${about} vaqtini ${time} ga ko‘chir`;
-    if (parseReschedule(kept)?.window) return kept;
+    if (parseReschedule(kept, now)?.window) return kept;
   }
   return time === null ? null : move;
 }

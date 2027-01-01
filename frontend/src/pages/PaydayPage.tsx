@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { MetricCard } from '@/pages/dashboard/_components';
 import { LoadingState, PageHeader, UserAvatar } from '@/components/common';
+import { SelfPayoutRequests } from '@/components/payroll/SelfPayoutRequests';
 import { RecordEmployeePaymentDialog } from '@/components/finance/RecordEmployeePaymentDialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +23,7 @@ import {
   paydayReasons,
   paydayToday,
   usePayday,
+  useSelfPayouts,
   type PaydayPaidRow,
   type PaydayReason,
   type PaydayResult,
@@ -55,6 +57,11 @@ export function PaydayPage() {
   const { data, isLoading } = usePayday();
   const [payRow, setPayRow] = useState<PaydayRow | null>(null);
 
+  // So'rovi turgan kassirga ro'yxatdan ikkinchi marta pul berilmasin.
+  const waiting = new Set(
+    (useSelfPayouts().data ?? []).filter((r) => r.kind === 'payment').map((r) => r.workerId),
+  );
+
   const rows = data?.rows ?? [];
   const overdueRows = rows.filter((r) => r.overdue);
   const dueRows = rows.filter((r) => !r.overdue);
@@ -69,6 +76,7 @@ export function PaydayPage() {
         help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
+      <SelfPayoutRequests />
       {isLoading || !data ? <LoadingState kind="data" /> : null}
       {data ? <PaydayMetrics data={data} /> : null}
       {data ? <TodayCard data={data} /> : null}
@@ -85,14 +93,24 @@ export function PaydayPage() {
               tone="red"
             >
               {overdueRows.map((r) => (
-                <PaydayLine key={r.workerId} row={r} onPay={() => setPayRow(r)} />
+                <PaydayLine
+                  key={r.workerId}
+                  row={r}
+                  waiting={waiting.has(r.workerId)}
+                  onPay={() => setPayRow(r)}
+                />
               ))}
             </ListCard>
           ) : null}
           {dueRows.length > 0 ? (
             <ListCard title={t('payday.sections.due')} count={dueRows.length}>
               {dueRows.map((r) => (
-                <PaydayLine key={r.workerId} row={r} onPay={() => setPayRow(r)} />
+                <PaydayLine
+                  key={r.workerId}
+                  row={r}
+                  waiting={waiting.has(r.workerId)}
+                  onPay={() => setPayRow(r)}
+                />
               ))}
             </ListCard>
           ) : null}
@@ -360,7 +378,15 @@ function useReasonText() {
   };
 }
 
-function PaydayLine({ row: r, onPay }: { row: PaydayRow; onPay: () => void }) {
+function PaydayLine({
+  row: r,
+  waiting,
+  onPay,
+}: {
+  row: PaydayRow;
+  waiting: boolean;
+  onPay: () => void;
+}) {
   const { t } = useTranslation();
   // Lavozim nomi: yuvuvchi/qadoqlovchi — «Tsex xodimi».
   const { positions: roles } = useLabels();
@@ -401,15 +427,21 @@ function PaydayLine({ row: r, onPay }: { row: PaydayRow; onPay: () => void }) {
         <p className="text-base font-semibold tabular-nums sm:text-right">
           {formatMoney(r.payable)}
         </p>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={onPay}
-          className="gap-1.5 rounded-lg border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground"
-        >
-          <HandCoins className="size-3.5" />
-          {t('payday.pay')}
-        </Button>
+        {waiting ? (
+          <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+            {t('selfPayout.waiting')}
+          </span>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onPay}
+            className="gap-1.5 rounded-lg border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground"
+          >
+            <HandCoins className="size-3.5" />
+            {t('payday.pay')}
+          </Button>
+        )}
       </div>
     </div>
   );

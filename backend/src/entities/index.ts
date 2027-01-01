@@ -23,6 +23,7 @@ export { ItemLabelEvent } from './item-label-event.entity';
 export { OrderContractPhoto } from './order-contract-photo.entity';
 export { OrderItemLossCase } from './order-item-loss-case.entity';
 export { Payment } from './payment.entity';
+export { SelfPayoutRequest } from './self-payout-request.entity';
 export { WaiverRequest } from './waiver-request.entity';
 export { StaffLiability } from './staff-liability.entity';
 export { OrderSequence } from './order-sequence.entity';

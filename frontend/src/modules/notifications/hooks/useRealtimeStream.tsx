@@ -158,6 +158,11 @@ export function useRealtimeStream() {
       if (waiverType.startsWith('money_transfer_')) {
         void queryClient.invalidateQueries({ queryKey: ['money'] });
       }
+      // Kassirning o'ziga pul so'rovi: ro'yxat, hisob va kassa balansi.
+      if (waiverType.startsWith('self_payout_')) {
+        void queryClient.invalidateQueries({ queryKey: ['payroll'] });
+        void queryClient.invalidateQueries({ queryKey: ['money'] });
+      }
       if (waiverType === 'waiver_requested') {
         queryClient.invalidateQueries({
           queryKey: queryKeys.payments.waiverRequestsCount,

@@ -541,6 +541,17 @@ export class RecordEmployeePaymentDto {
   cashCloseId?: string;
 }
 
+export class RejectSelfPayoutDto {
+  @ApiProperty({ description: 'Rad etish sababi — so‘ragan odamga boradi' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MinLength(2, { message: 'Rad etish sababini yozing' })
+  @MaxLength(500)
+  reason: string;
+}
+
 export class UpdateEmployeePaymentDto {
   @ApiPropertyOptional({ description: 'Berilgan summa' })
   @IsOptional()

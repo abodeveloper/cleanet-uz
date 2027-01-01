@@ -558,7 +558,7 @@ export type PendingQueueMetrics = {
 
 /** Rahbar qarorini kutayotgan pul ishlari (chiqim, kechish, o‘tkazma). */
 export function judgePendingMoney(
-  kind: 'expenses' | 'waivers' | 'transfers',
+  kind: 'expenses' | 'waivers' | 'transfers' | 'selfPayouts',
   m: PendingQueueMetrics,
 ): HealthFinding | null {
   if (m.count === 0) return null;
@@ -593,6 +593,15 @@ export function judgePendingMoney(
       action:
         'Oluvchi «Qabul qildim» deyishi kerak — shungacha pul beruvchida hisoblanadi.',
       href: '/finance/cashboxes',
+    },
+    selfPayouts: {
+      title: many
+        ? `Kassirning ${m.count} ta so‘rovi javobsiz, eng uzog‘i ${age}dan beri`
+        : `Kassirning o‘ziga pul olish so‘rovi ${age}dan beri javobsiz`,
+      amount: 'So‘ralgan summa',
+      action:
+        '«Maosh berish» sahifasida so‘rovni tasdiqlang yoki rad eting. Shungacha kassir o‘z maoshini ololmaydi.',
+      href: '/payroll/payday',
     },
   }[kind];
   return {

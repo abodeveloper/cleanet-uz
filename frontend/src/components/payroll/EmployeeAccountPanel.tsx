@@ -8,6 +8,7 @@ import {
 } from '@/components/finance/RecordEmployeePaymentDialog';
 import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
+import { SelfPayoutRequests } from '@/components/payroll/SelfPayoutRequests';
 import { CancelAdjustmentDialog } from '@/components/payroll/CancelAdjustmentDialog';
 import { CompensationPlanDialog } from '@/components/payroll/CompensationPlanDialog';
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,8 @@ export function EmployeeAccountPanel({ workerId }: { workerId: string }) {
   const role = useAuthStore((s) => s.user?.role);
   const isAdmin = role === 'company_admin';
   const canEditPayment = isAdmin || role === 'cashier';
+  // O'ziga berilgan pulni kassir tahrirlamaydi (server ham rad etadi).
+  const isSelf = useAuthStore((s) => s.user?.id) === workerId;
 
   const [payOpen, setPayOpen] = useState(false);
   const [adjKind, setAdjKind] = useState<'bonus' | 'penalty' | null>(null);
@@ -152,6 +155,8 @@ export function EmployeeAccountPanel({ workerId }: { workerId: string }) {
         </div>
       ) : null}
 
+      {canEditPayment ? <SelfPayoutRequests workerId={workerId} className="mb-4" /> : null}
+
       {isLoading || !data ? (
         <LoadingState kind="data" />
       ) : (
@@ -166,7 +171,7 @@ export function EmployeeAccountPanel({ workerId }: { workerId: string }) {
             baseRates={rateHistory.data?.rates}
             onEditPlan={isAdmin ? () => setPlanOpen(true) : undefined}
             actions={{
-              onEditPayout: canEditPayment
+              onEditPayout: canEditPayment && !isSelf
                 ? (row) => {
                     if (!row.id) return;
                     setPayPrefill(null);

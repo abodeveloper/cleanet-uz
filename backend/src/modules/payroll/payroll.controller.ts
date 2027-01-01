@@ -26,6 +26,7 @@ import {
   PayrollPeriodQueryDto,
   RecordEmployeePaymentDto,
   RecordPayrollAdjustmentDto,
+  RejectSelfPayoutDto,
   CancelPayrollAdjustmentDto,
   UpdateCompensationPlanDto,
   UpdateEmployeePaymentDto,
@@ -33,6 +34,7 @@ import {
   UpdateServiceRatesDto,
 } from './dto/payroll.dto';
 import { PayrollService } from './payroll.service';
+import { SelfPayoutService } from './self-payout.service';
 import { PayRateChangeService } from './rate-change/pay-rate-change.service';
 import { RewashOverviewService } from './rewash-overview.service';
 import { RewashRuleService } from './rewash-rule.service';
@@ -55,6 +57,7 @@ export class PayrollController {
     private readonly rewashOverview: RewashOverviewService,
     private readonly rewashRules: RewashRuleService,
     private readonly tenant: TenantService,
+    private readonly selfPayouts: SelfPayoutService,
   ) {}
 
   /**
@@ -466,6 +469,36 @@ export class PayrollController {
     @Query('month') month?: string,
   ) {
     return this.payrollService.getStatement(workerId, month);
+  }
+
+  // Kassir o'ziga yozgan pul — tasdiq faqat rahbarda, sozlama ATAYLAB yo'q.
+  @Get('self-payouts')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Rahbar tasdig'ini kutayotgan «o'ziga» to'lovlar" })
+  listSelfPayouts(@CurrentUser() user: AuthUser) {
+    return this.payrollService.listSelfPayouts(user);
+  }
+
+  @Post('self-payouts/:id/approve')
+  @Roles(UserRole.COMPANY_ADMIN)
+  approveSelfPayout(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.payrollService.approveSelfPayout(id, user);
+  }
+
+  @Post('self-payouts/:id/reject')
+  @Roles(UserRole.COMPANY_ADMIN)
+  rejectSelfPayout(
+    @Param('id') id: string,
+    @Body() dto: RejectSelfPayoutDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.selfPayouts.reject(id, dto.reason, user);
+  }
+
+  @Post('self-payouts/:id/cancel')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  cancelSelfPayout(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.selfPayouts.cancel(id, user);
   }
 
   @Post('payments')
