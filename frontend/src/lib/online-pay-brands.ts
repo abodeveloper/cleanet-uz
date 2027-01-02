@@ -1,4 +1,5 @@
 export const RAHMAT_ICON = '/payment-brands/icons/rahmat.svg';
+export const CLICK_ICON = '/payment-brands/icons/click.svg';
 
 /**
  * Rahmat sahifasida mijoz tanlay oladigan karta va ilovalar. Bu FAQAT ma'lumot:

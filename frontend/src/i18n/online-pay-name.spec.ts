@@ -15,7 +15,7 @@ describe('onlinePayText', () => {
   });
   it('obuna, sozlama va kassadagi «Click» — boshqa hisob, tegilmaydi', () => {
     setOnlinePayProvider('rahmat');
-    for (const key of ['subscription.methods.click', 'settings.companyClick.title', 'cashboxes.place.click', 'payment.click']) {
+    for (const key of ['subscription.methods.click', 'settings.companyClick.keysTitle', 'cashboxes.place.click', 'payment.click']) {
       expect(onlinePayText(key, 'Click')).toBe('Click');
     }
   });

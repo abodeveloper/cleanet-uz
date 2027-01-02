@@ -115,8 +115,7 @@ import { MyNotificationsTab } from "@/components/notifications/MyNotificationsTa
 import { canTuneWatchNotifications } from "@/modules/notifications";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
 import { InstagramConnectTab } from "@/components/instagram/InstagramConnectTab";
-import { CompanyClickSettingsTab } from "@/components/company-click/CompanyClickSettingsTab";
-import { CompanyRahmatSettings } from "@/components/company-click/CompanyRahmatSettings";
+import { OnlinePaySettings } from "@/components/company-click/OnlinePaySettings";
 import { CompanyAiSettingsTab } from "@/components/company-ai/CompanyAiSettingsTab";
 import { FaceLoginSettingsTab } from "@/components/face-auth/FaceLoginSettingsTab";
 import { StaffFacesCard } from "@/components/face-auth/StaffFacesCard";
@@ -1928,8 +1927,7 @@ export function SettingsPage() {
           {isCompanyAdmin && (
             <TabsContent value="company-click" className="mt-0">
               <PlanFeatureNotice features={["click_online"]} className="mb-4" />
-              <CompanyRahmatSettings />
-              <CompanyClickSettingsTab />
+              <OnlinePaySettings />
             </TabsContent>
           )}
 
