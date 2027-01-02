@@ -25,6 +25,7 @@ export function useUpdateCompanyClickSettings() {
       queryClient.setQueryData(SETTINGS_KEY, data);
       appToast.success('settings.companyClick.saved');
     },
+    onError: appToast.fromError,
   });
 }
 

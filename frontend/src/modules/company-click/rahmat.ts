@@ -57,6 +57,8 @@ export function useUpdateCompanyRahmatSettings() {
       void qc.invalidateQueries({ queryKey: ['company-branding'] });
       appToast.success('settings.companyRahmat.saved');
     },
+    // Yoqishda kalitni Rahmat tekshiradi — rad etsa sababi ko'rinsin.
+    onError: appToast.fromError,
   });
 }
 
@@ -64,6 +66,7 @@ export function useCheckRahmat() {
   return useMutation({
     mutationFn: () => api.post('/company-rahmat/check').then((r) => r.data),
     onSuccess: () => appToast.success('settings.companyRahmat.checkOk'),
+    onError: appToast.fromError,
   });
 }
 
@@ -83,6 +86,7 @@ export function useRahmatIssueAction() {
     onSuccess: (_data, v) => {
       appToast.success(`settings.companyRahmat.${v.action === 'confirm' ? 'confirmed' : 'resolved'}`);
     },
+    onError: appToast.fromError,
     // Rad etilganda ham holat o'zgargan bo'lishi mumkin — ro'yxat yangilanadi.
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ISSUES_KEY });
