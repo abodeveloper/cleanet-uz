@@ -29,6 +29,7 @@ import {
   OrderRequestPlanCallDto,
   OrderRequestPlanCallsDto,
 } from './dto/order-request.dto';
+import { companyMoneyHidden } from '../reports/company-money-visibility';
 import { OrderRequestsService } from './order-requests.service';
 import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
@@ -163,8 +164,13 @@ export class OrderRequestsController {
   @ApiOperation({
     summary: 'Odatdagi vaqtida qaytmagan mijozlar va qaytarish holati',
   })
-  winback() {
-    return this.service.winbackList();
+  async winback(@CurrentUser() user: AuthUser) {
+    const list = await this.service.winbackList();
+    // Qaytganlar buyurtmalarining JAMI summasi — korxona tushumi; bitta
+    // mijozning xarajati (`items[].spent`) ish uchun kerak, u qoladi.
+    return companyMoneyHidden(user.role)
+      ? { ...list, returned: { ...list.returned, revenue: null } }
+      : list;
   }
 
   @Post('plan-calls')

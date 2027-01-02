@@ -3,6 +3,8 @@ import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import {
   LedgerAccount,
+  LedgerEntryType,
+  LedgerRefType,
   MoneyPlaceKind,
   PayrollPaymentType,
   UserRole,
@@ -41,6 +43,7 @@ const ids = {
   admin: '22222222-2222-4222-8222-222222222221',
   cashier: '22222222-2222-4222-8222-222222222222',
   washer: '22222222-2222-4222-8222-222222222223',
+  cashier2: '22222222-2222-4222-8222-222222222224',
 };
 const actor = (userId: string, role: UserRole) =>
   ({
@@ -60,19 +63,43 @@ let drawer: string;
 let company = COMPANY;
 const deliver = jest.fn().mockResolvedValue(undefined);
 
+/** Kassadagi boshlang'ich pul — yo'q pulni berib bo'lmaydi. */
+const START = 1_000_000;
+const fill = async (amount: number) => {
+  for (const [account, placeId, debit, credit] of [
+    [LedgerAccount.CASH, drawer, amount, 0],
+    [LedgerAccount.OPENING_EQUITY, null, 0, amount],
+  ] as const) {
+    await ds.query(
+      `INSERT INTO ledger_entries (company_id, transaction_id, account, place_id, debit, credit, entry_type, ref_type, occurred_at)
+       VALUES ($1, $1, $2, $3, $4, $5, $6, $7, now() - interval '3 days')`,
+      [
+        COMPANY,
+        account,
+        placeId,
+        debit,
+        credit,
+        LedgerEntryType.ADJUSTMENT,
+        LedgerRefType.MANUAL,
+      ],
+    );
+  }
+};
+/** Boshlang'ich puldan farqi. */
 const drawerBalance = async () => {
   const rows = await ds.query<{ s: string }[]>(
     `SELECT COALESCE(SUM(debit - credit), 0) AS s FROM ledger_entries
       WHERE account = 'cash' AND place_id = $1`,
     [drawer],
   );
-  return Number(rows[0].s);
+  return Number(rows[0].s) - START;
 };
 const counts = async () => ({
   payments: await ds.getRepository(EmployeePayment).count(),
   adjustments: await ds.getRepository(PayrollAdjustment).count(),
   expenses: await ds.getRepository(Expense).count(),
-  ledger: await ds.getRepository(LedgerEntry).count(),
+  // Boshlang'ich pulning ikki qatoridan tashqari.
+  ledger: (await ds.getRepository(LedgerEntry).count()) - 2,
 });
 const NOTHING = { payments: 0, adjustments: 0, expenses: 0, ledger: 0 };
 
@@ -135,6 +162,7 @@ beforeAll(async () => {
     [ids.admin, UserRole.COMPANY_ADMIN],
     [ids.cashier, UserRole.CASHIER],
     [ids.washer, UserRole.WASHER],
+    [ids.cashier2, UserRole.CASHIER],
   ] as const) {
     await users.save(
       users.create({
@@ -167,6 +195,7 @@ beforeAll(async () => {
     { deliver } as never,
     {
       byRole: () => Promise.resolve([ids.admin]),
+      nameById: () => Promise.resolve('Ikkinchi kassir'),
       actorById: (_: string, id: string) =>
         Promise.resolve({
           name: 'Aziz',
@@ -221,6 +250,7 @@ beforeEach(async () => {
   ]) {
     await ds.query(`DELETE FROM ${table}`);
   }
+  await fill(START);
   await ds.getRepository(User).update(ids.cashier, {
     role: UserRole.CASHIER,
     isActive: true,
@@ -324,7 +354,7 @@ describe('rahbar qarori', () => {
     expect(await drawerBalance()).toBe(-300_000);
     const cash = await ds
       .getRepository(LedgerEntry)
-      .findBy({ account: LedgerAccount.CASH });
+      .findBy({ account: LedgerAccount.CASH, refId: rows[0].id });
     expect(cash.map((l) => l.createdById)).toEqual([ids.cashier]);
     expect(await onlyRequest()).toMatchObject({
       status: 'approved',
@@ -415,7 +445,136 @@ it('tasdiqlangan summani kassir keyin o‘zgartira olmaydi, izohini tuzatadi', a
   const [row] = await ds.getRepository(EmployeePayment).find();
   await expect(
     payroll.updatePayment(row.id, { amount: 5_000_000 }, cashier),
-  ).rejects.toThrow('o‘zgartira olmaysiz');
+  ).rejects.toThrow('kassir o‘zgartira olmaydi');
   await payroll.updatePayment(row.id, { note: 'Dekabr' }, cashier);
   expect(await drawerBalance()).toBe(-300_000);
+});
+
+describe('kassir boshqa kassirga — bir-biriga yozib berish ham kutadi', () => {
+  const other = actor(ids.cashier2, UserRole.CASHIER);
+
+  it('pul so‘ragan kassirning nomidan chiqadi, matni «o‘ziga» demaydi', async () => {
+    expect(await pay(ids.cashier2, cashier)).toMatchObject({
+      pendingApproval: true,
+    });
+    expect(await counts()).toEqual(NOTHING);
+    const row = await onlyRequest();
+    expect(row).toMatchObject({
+      workerId: ids.cashier2,
+      requestedById: ids.cashier,
+    });
+    // Oluvchi so'rovni bekor qila olmaydi — u uniki emas.
+    await expect(selfPayouts.cancel(row.id, other)).rejects.toThrow();
+    await payroll.approveSelfPayout(row.id, admin);
+    const [paid] = await ds.getRepository(EmployeePayment).find();
+    expect(paid).toMatchObject({
+      workerId: ids.cashier2,
+      recordedById: ids.cashier,
+    });
+    expect(await drawerBalance()).toBe(-300_000);
+    const sent = deliver.mock.calls.map(
+      (c: [string, { recipientId: string; data: { msg: string } }[]]) => [
+        c[1][0].recipientId,
+        c[1][0].data.msg,
+      ],
+    );
+    expect(sent).toEqual([
+      [ids.admin, 'self_payout_requested_other'],
+      [ids.cashier, 'self_payout_approved_other'],
+    ]);
+    await expect(
+      payroll.updatePayment(paid.id, { amount: 900_000 }, cashier),
+    ).rejects.toThrow('kassir o‘zgartira olmaydi');
+  });
+
+  it('eski so‘rov (so‘ragani yozilmagan) kassirning ro‘yxatida qoladi, bekor qila oladi', async () => {
+    await pay(ids.cashier, cashier);
+    const { id } = await onlyRequest();
+    await ds
+      .getRepository(SelfPayoutRequest)
+      .update(id, { requestedById: null });
+    expect((await selfPayouts.pending(cashier)).map((r) => r.id)).toEqual([id]);
+    expect(await selfPayouts.pending(other)).toEqual([]);
+    await selfPayouts.cancel(id, cashier);
+  });
+
+  it('rahbar kassirga o‘zi bersa — darhol', async () => {
+    await payroll.recordAdjustment(
+      {
+        workerId: ids.cashier,
+        type: PayrollAdjustmentType.BONUS,
+        amount: 50_000,
+        note: 'Rahmat',
+      },
+      admin,
+    );
+    expect(await ds.getRepository(SelfPayoutRequest).count()).toBe(0);
+    expect(await ds.getRepository(PayrollAdjustment).count()).toBe(1);
+  });
+});
+
+describe('kassada yo‘q pul berilmaydi', () => {
+  it('rahbar o‘z kassasidan bersa — to‘silmaydi (o‘z cho‘ntagi bo‘lishi mumkin)', async () => {
+    await pay(ids.washer, admin);
+    expect(await ds.getRepository(EmployeePayment).count()).toBe(1);
+    expect(await drawerBalance()).toBe(0);
+  });
+
+  it('maosh va naqd mukofot rad etiladi, hech narsa yozilmaydi', async () => {
+    await expect(
+      pay(ids.washer, cashier, { amount: START + 1 }),
+    ).rejects.toThrow('Kassada buncha naqd yo‘q');
+    await expect(
+      payroll.recordAdjustment(
+        {
+          workerId: ids.washer,
+          type: PayrollAdjustmentType.BONUS,
+          amount: START + 1,
+          note: 'Yaxshi ish',
+          paidInCash: true,
+        },
+        cashier,
+      ),
+    ).rejects.toThrow('Kassada buncha naqd yo‘q');
+    expect(await counts()).toEqual(NOTHING);
+    // Oxirgi so'migacha bersa bo'ladi.
+    await pay(ids.washer, cashier, { amount: START });
+    expect(await drawerBalance()).toBe(-START);
+  });
+
+  it('ikki parallel to‘lov bitta qoldiqni ikki marta ishlatmaydi', async () => {
+    const both = await Promise.allSettled([
+      pay(ids.washer, cashier, { amount: 700_000 }),
+      pay(ids.washer, cashier, { amount: 700_000 }),
+    ]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await drawerBalance()).toBe(-700_000);
+  });
+
+  it('tahrirda eski summa avval qaytadi; oshirish esa qoldiqdan o‘tmaydi', async () => {
+    await pay(ids.washer, cashier, { amount: 800_000 });
+    const [row] = await ds.getRepository(EmployeePayment).find();
+    await payroll.updatePayment(row.id, { amount: 1_000_000 }, cashier);
+    expect(await drawerBalance()).toBe(-1_000_000);
+    await expect(
+      payroll.updatePayment(row.id, { amount: 1_100_000 }, cashier),
+    ).rejects.toThrow('Kassada buncha naqd yo‘q');
+    expect(await drawerBalance()).toBe(-1_000_000);
+  });
+
+  it('allaqachon manfiy kassani yaxshilaydigan tuzatish o‘tadi', async () => {
+    await pay(ids.washer, cashier, { amount: 900_000 });
+    await fill(-500_000);
+    const [row] = await ds.getRepository(EmployeePayment).find();
+    await payroll.updatePayment(row.id, { amount: 600_000 }, cashier);
+    expect(await drawerBalance()).toBe(-1_100_000);
+  });
+
+  it('tasdiq paytida pul yetmasa — so‘rov kutayotganicha qoladi', async () => {
+    await pay(ids.cashier, cashier, { amount: START + 1 });
+    await expect(
+      payroll.approveSelfPayout((await onlyRequest()).id, admin),
+    ).rejects.toThrow('Kassada buncha naqd yo‘q');
+    expect((await onlyRequest()).status).toBe('pending');
+  });
 });

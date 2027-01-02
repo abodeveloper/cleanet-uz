@@ -816,11 +816,11 @@ export class PayrollService {
     // haqiqiydek ko'rinardi.
     if (
       dto.type === PayrollAdjustmentType.BONUS &&
-      dto.workerId === user.userId &&
+      SelfPayoutService.applies(worker, user) &&
       !approval
     ) {
       return this.selfPayouts.open(
-        { kind: 'bonus', amount: dto.amount.toFixed(2), paidInCash, note },
+        { workerId: worker.id, kind: 'bonus', amount: dto.amount.toFixed(2), paidInCash, note },
         user,
       );
     }
@@ -938,13 +938,17 @@ export class PayrollService {
         const payment = await manager.findOneByOrFail(EmployeePayment, {
           id: employeePaymentId,
         });
-        await this.ledgerService.postSource(
+        const kind = await this.ledgerService.placeKind(manager, sourcePlaceId);
+        await this.ledgerService.withCashCover(
           manager,
-          LedgerService.deriveFromEmployeePayment(
-            payment,
-            await this.ledgerService.placeKind(manager, sourcePlaceId),
-          ),
-          { createdById: user.userId },
+          companyId,
+          [sourcePlaceId],
+          () =>
+            this.ledgerService.postSource(
+              manager,
+              LedgerService.deriveFromEmployeePayment(payment, kind),
+              { createdById: user.userId },
+            ),
         );
         // Cho'ntak chiqimlari taqsimoti XODIMGA berilgan HAR QANDAY pulni
         // hisobga oladi (`reallocate` turga qaramaydi), shuning uchun naqd
@@ -967,8 +971,12 @@ export class PayrollService {
     // Xodim o'z hisobidagi o'zgarishni ko'rsin — chiqim kabi buyurtma
     // jurnali emas, shuning uchun to'g'ridan-to'g'ri yetkaziladi.
     // Naqd mukofotda xodimga BITTA xabar: «berdi, oldingizmi?».
-    if (receipt) await this.payReceipts.notifyGiven(receipt);
-    else await this.notifyAdjustment(companyId, adjustment, user, 'recorded');
+    const tell = () =>
+      receipt
+        ? this.payReceipts.notifyGiven(receipt)
+        : this.notifyAdjustment(companyId, adjustment, user, 'recorded');
+    if (approval) approval.afterCommit.push(tell);
+    else await tell();
 
     return adjustment;
   }
@@ -1437,9 +1445,10 @@ export class PayrollService {
     // Tekshiruvlardan KEYIN: xato so'rov rahbargacha bormaydi. Yopilgan kunni
     // tuzatish ham shu yerda to'xtaydi — kassir o'z kamomadini «o'zimga maosh
     // bergandim» deb izohlab qo'ya olmasin.
-    if (dto.workerId === user.userId && !approval) {
+    if (SelfPayoutService.applies(worker, user) && !approval) {
       return this.selfPayouts.open(
         {
+          workerId: worker.id,
           kind: 'payment',
           amount: dto.amount.toFixed(2),
           paymentType: dto.type,
@@ -1490,20 +1499,28 @@ export class PayrollService {
     let receipt: EmployeePayReceipt | null = null;
     const write = async (manager: EntityManager) => {
       const saved: EmployeePayment[] = [];
-      for (const part of parts) {
-        saved.push(
-          await this.savePaymentRecord(
-            manager,
-            companyId,
-            worker,
-            part,
-            dto,
-            paidAt,
-            user,
-            sourceKind,
-          ),
-        );
-      }
+      // Yopilgan kun tuzatishi naqdga tegmaydi — u yerda qoldiq so'ralmaydi.
+      await this.ledgerService.withCashCover(
+        manager,
+        companyId,
+        [dto.cashCloseId ? null : dto.sourcePlaceId],
+        async () => {
+          for (const part of parts) {
+            saved.push(
+              await this.savePaymentRecord(
+                manager,
+                companyId,
+                worker,
+                part,
+                dto,
+                paidAt,
+                user,
+                sourceKind,
+              ),
+            );
+          }
+        },
+      );
 
       await this.reimbursements.reallocate(manager, companyId, dto.workerId);
       receipt = await this.payReceipts.open(manager, saved, user, {
@@ -1529,7 +1546,9 @@ export class PayrollService {
     const result = approval
       ? await write(approval.manager)
       : await this.dataSource.transaction(write);
-    await this.payReceipts.notifyGiven(receipt);
+    const tell = () => this.payReceipts.notifyGiven(receipt);
+    if (approval) approval.afterCommit.push(tell);
+    else await tell();
     return result;
   }
 
@@ -1542,6 +1561,11 @@ export class PayrollService {
         workerId: r.workerId,
         workerName: r.worker.fullName,
         role: r.worker.role,
+        // Boshqa kassir so'ragan bo'lsa — kim; o'zi so'raganda `null`.
+        requestedBy:
+          r.requestedById && r.requestedById !== r.workerId
+            ? (r.requestedBy?.fullName ?? null)
+            : null,
         avatarUrl: r.worker.avatarUrl ?? null,
         kind: r.kind,
         amount: Number(r.amount),
@@ -1742,9 +1766,13 @@ export class PayrollService {
 
       if (moneyKey(payment) !== moneyBefore) {
         // Tasdiqlangan 100 000 ni keyin 5 000 000 qilib bo'lmasin.
-        if (payment.workerId === user.userId) {
+        const receiver = await manager.findOne(User, {
+          where: { id: payment.workerId, companyId },
+          select: { id: true, role: true },
+        });
+        if (receiver && SelfPayoutService.applies(receiver, user)) {
           throw new ForbiddenException(
-            'O‘zingizga berilgan pulni o‘zgartira olmaysiz. Xato bo‘lsa, rahbar yozuvni o‘chiradi, keyin qayta so‘raysiz',
+            'Kassirga berilgan pulni kassir o‘zgartira olmaydi. Xato bo‘lsa, rahbar yozuvni o‘chiradi, keyin qayta so‘raysiz',
           );
         }
         await this.assertManagesPlace(manager, companyId, previousPlaceId, user);
@@ -1760,7 +1788,7 @@ export class PayrollService {
       // Defter yozuvini yangi summaga moslaymiz (teskari + qayta) — faqat
       // PUL tomoni o'zgarganda. Izoh tuzatilsa daftarga tegilmaydi: aks holda
       // yopilgan kundagi to'lovning izohini ham o'zgartirib bo'lmas edi.
-      if (moneyKey(saved) !== moneyBefore) {
+      const repost = async () => {
         await this.ledgerService.reverseByRef(
           manager,
           LedgerRefType.EMPLOYEE_PAYMENT,
@@ -1780,6 +1808,14 @@ export class PayrollService {
             await this.ledgerService.placeKind(manager, saved.sourcePlaceId),
           ),
           { createdById: user.userId },
+        );
+      };
+      if (moneyKey(saved) !== moneyBefore) {
+        await this.ledgerService.withCashCover(
+          manager,
+          companyId,
+          [previousPlaceId, saved.sourcePlaceId],
+          repost,
         );
       }
 

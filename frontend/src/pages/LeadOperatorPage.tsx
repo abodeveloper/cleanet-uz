@@ -107,7 +107,7 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
         question={t(`${K}.question`)}
         verdict={verdict.length ? verdict.join(' ') : t(`${K}.verdictGood`)}
       >
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className={cn('grid grid-cols-2 gap-3', data.moneyHidden ? 'lg:grid-cols-4' : 'lg:grid-cols-5')}>
           <MetricCard
             label={t(`${K}.took`)}
             value={formatNumber(k.took)}
@@ -150,12 +150,14 @@ function OperatorBody({ data }: { data: LeadOperatorReport }) {
             icon={PhoneMissed}
             hint={t(`${K}.missedHint`)}
           />
-          <MetricCard
-            label={t(`${K}.revenue`)}
-            value={formatMoney(k.revenue)}
-            icon={Wallet}
-            sub={sub(t(`${K}.ordersSub`, { count: k.orders }))}
-          />
+          {data.moneyHidden ? null : (
+            <MetricCard
+              label={t(`${K}.revenue`)}
+              value={formatMoney(k.revenue)}
+              icon={Wallet}
+              sub={sub(t(`${K}.ordersSub`, { count: k.orders }))}
+            />
+          )}
         </div>
       </Section>
 

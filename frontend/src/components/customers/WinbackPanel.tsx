@@ -144,10 +144,12 @@ export function WinbackPanel() {
           <p className="mt-1 text-sm text-muted-foreground">
             {t(`${K}.rule`)}
             {data && data.returned.count > 0
-              ? ` ${t(`${K}.returned`, {
-                  count: data.returned.count,
-                  revenue: formatMoney(data.returned.revenue),
-                })}`
+              ? data.returned.revenue == null
+                ? ` ${t(`${K}.returnedCount`, { count: data.returned.count })}`
+                : ` ${t(`${K}.returned`, {
+                    count: data.returned.count,
+                    revenue: formatMoney(data.returned.revenue),
+                  })}`
               : ''}
           </p>
         </div>

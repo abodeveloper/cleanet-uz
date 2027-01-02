@@ -114,7 +114,8 @@ export class Payment extends BaseTenantEntity {
   /**
    * Rahmat bilan bizdagi holat FARQ qilsa: `unconfirmed` — Rahmat'da to'langan
    * ko'rinadi, xabari kelmagan; `reverted` — bizda to'langan, Rahmat'da
-   * qaytarilgan; `unmatched` — Rahmat'da to'langan, bizda yozib bo'lmaydi. Pul
+   * qaytarilgan; `unmatched` — Rahmat'da to'langan, bizda yozib bo'lmaydi;
+   * `unchecked` — to'langan, Rahmat holatini aytmadi (ko'rsatilmaydi). Pul
    * o'zicha tuzatilmaydi — rahbar sozlamada ko'radi va o'zi hal qiladi.
    */
   @Column({ name: 'external_issue', type: 'varchar', length: 32, nullable: true })

@@ -54,8 +54,8 @@ money in the owner's pocket; money reaches it only when a cashier hands it over.
   until the cashier presses «Pul berildi» (`PATCH /expenses/:id/cash-ack`; or rejects with a reason).
   Such an expense is NOT subtracted and the day cannot be closed until resolved.
 - Salary: the payer writes it, it leaves immediately, no approval — EXCEPT money a cashier writes to
-  THEMSELVES (owner, 2027-01-01): the owner approves it first, see
-  [payout-payday.md](../payroll/payout-payday.md#a-cashier-paying-themselves). From the drawer only
+  THEMSELVES or to another cashier (owner, 2027-01-01): the owner approves it first, see
+  [payout-payday.md](../payroll/payout-payday.md#a-cashier-paying-themselves-or-another-cashier). From the drawer only
   a cashier pays salary; the owner pays from owner cash, a card or the bank.
 - Pocket expense (does not touch a drawer; the company owes the employee) → the owner
   approves, because it is a DEBT decision (`EXPENSE_APPROVE`; the owner's red queue is only this).
@@ -162,11 +162,20 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts` (r
 | 25 | An order with a cash advance is split into two (2026-12-23) | The money does not move: the drawer, the day and the cashier stay the same, only the entry is divided between the two orders ([split-and-repeat.md](../orders/split-and-repeat.md)) |
 | 26 | An expense is dated into a day before a closed day, after that day's own count or on a day never closed (2026-12-23) | Refused, sent to «Yopilgan kunni tuzatish» of the closed day that counted the money. Money given after the LAST count is written as usual and lowers the next morning's balance |
 | 27 | A cashier closes tomorrow, or types an expense with tomorrow's date (2026-12-23) | Refused |
-| 28 | A cashier writes salary, a reimbursement or a bonus to themselves (2027-01-01) | Nothing leaves the drawer: the owner gets a request. On approval the money leaves the cashier's own place at THAT moment, in the cashier's name; on rejection nothing is written (`self-payout.int.spec.ts`) |
+| 28 | A cashier writes salary, a reimbursement or a bonus to themselves (2027-01-01) or to another cashier (2027-01-02) | Nothing leaves the drawer: the owner gets a request. On approval the money leaves the cashier's own place at THAT moment, in the cashier's name; on rejection nothing is written (`self-payout.int.spec.ts`) |
+| 29 | An expense, salary or cash bonus is larger than the cash in that DRAWER (2027-01-02) | Refused (`LedgerService.withCashCover`): money that is not there cannot be given. An operator's expense may still be written — the check runs at «Pul berildi» |
 | 30 | The driver presses «Topshirdim» (2027-01-02) | The drawer does not change: it is a dated claim on every cash payment in their hands. The cashier is notified; until «Qabul qildim» the driver can undo it. Optional — the cashier can accept without it |
 | 31 | The cashier accepted less than expected (2027-01-02) | The counted cash enters the drawer at once. The driver is told and answers «Roziman» or «Noto'g'ri»; on «Noto'g'ri» the owner says who has the money. Neither the answer nor the verdict moves money: if the cashier has it, the CASHIER accepts the remainder |
 | 32 | An employee says «Olmadim» about money written as given to them (2027-01-02) | The ledger does not change: the payment already left the drawer. The owner decides; «Berilmagan» tells the giver to hand over that same money and the question stays open until the employee presses «Oldim» ([payout-payday.md](../payroll/payout-payday.md#the-employee-confirms-the-money)) |
 | 33 | The customer paid online through Rahmat (2027-01-02) | Does not hit a drawer: lands at the «Rahmat» place; the owner moves it to the bank with «Bankka tushdi» and the fee becomes an expense, exactly like Click |
+
+Row 29 details:
+- Compared AFTER the entry is posted: on an edit the old sum returns first. A change that makes an already negative
+  drawer better passes. Money handed over but not yet accepted is not free.
+- Not checked: «Rahbar kassasi» (the owner may pay from their own pocket — only a warning), card and bank (their income is not fully recorded), «Yopilgan kunni tuzatish» (touches no cash), a refund
+  to a customer (it also undoes a wrongly recorded payment).
+- A company that never entered its opening balance is stopped here: the message says to record the income or the opening
+  money. Rejected: the earlier warning only — people saved anyway and the drawer went negative.
 
 Rows 30–31 details (`CashHandoverService`, `cash-handover.int.spec.ts`):
 - Evidence only: no ledger row, no block on accepting money or closing the day. Rejected: the owner's verdict

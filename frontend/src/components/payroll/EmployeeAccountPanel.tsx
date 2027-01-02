@@ -19,6 +19,7 @@ import {
   useDeletePayment,
   useDeleteAdjustment,
   useCancelAdjustment,
+  needsOwnerApproval,
   type PaymentType,
   type StatementRow,
 } from '@/modules/payroll';
@@ -50,8 +51,9 @@ export function EmployeeAccountPanel({ workerId }: { workerId: string }) {
   const role = useAuthStore((s) => s.user?.role);
   const isAdmin = role === 'company_admin';
   const canEditPayment = isAdmin || role === 'cashier';
-  // O'ziga berilgan pulni kassir tahrirlamaydi (server ham rad etadi).
-  const isSelf = useAuthStore((s) => s.user?.id) === workerId;
+  // Kassirga berilgan pulni kassir tahrirlamaydi (server ham rad etadi).
+  const me = useAuthStore((s) => s.user);
+  const held = !!needsOwnerApproval(me, { id: workerId, role: data?.role });
 
   const [payOpen, setPayOpen] = useState(false);
   const [adjKind, setAdjKind] = useState<'bonus' | 'penalty' | null>(null);
@@ -171,7 +173,7 @@ export function EmployeeAccountPanel({ workerId }: { workerId: string }) {
             baseRates={rateHistory.data?.rates}
             onEditPlan={isAdmin ? () => setPlanOpen(true) : undefined}
             actions={{
-              onEditPayout: canEditPayment && !isSelf
+              onEditPayout: canEditPayment && !held
                 ? (row) => {
                     if (!row.id) return;
                     setPayPrefill(null);
@@ -217,6 +219,7 @@ export function EmployeeAccountPanel({ workerId }: { workerId: string }) {
             }}
             workerId={data.workerId}
             workerName={data.workerName}
+            workerRole={data.role}
             payout={data.payout ?? null}
             leftOn={data.leftOn ?? null}
             balance={data.balance}
