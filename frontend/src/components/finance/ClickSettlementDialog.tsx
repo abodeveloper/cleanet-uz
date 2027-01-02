@@ -18,6 +18,7 @@ import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/utils';
 import { useSettleClick } from '@/modules/money';
+import { withPayName } from '@/modules/payments/utils/pay-name';
 
 /**
  * Click → bank tushumi. Click yig'ilgan pulni komissiyani ushlab bankka
@@ -30,13 +31,18 @@ export function ClickSettlementDialog({
   open,
   onOpenChange,
   balance,
+  kind = 'click',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Click hisobidagi qoldiq (daftar bo'yicha). */
   balance: number | null;
+  /** Qaysi onlayn hisob. Tartib bitta, faqat nomi boshqa. */
+  kind?: 'click' | 'rahmat';
 }) {
-  const { t } = useTranslation();
+  const { t: translate } = useTranslation();
+  const t = (key: string, params?: Record<string, string>) =>
+    withPayName(translate(key, params), kind);
   const settle = useSettleClick();
   const [received, setReceived] = useState('');
   const [fee, setFee] = useState('');
@@ -58,7 +64,7 @@ export function ClickSettlementDialog({
 
   const submit = () =>
     settle.mutate(
-      { received: receivedNum, fee: feeNum || undefined, note: note.trim() || undefined },
+      { kind, received: receivedNum, fee: feeNum || undefined, note: note.trim() || undefined },
       { onSuccess: () => onOpenChange(false) },
     );
 

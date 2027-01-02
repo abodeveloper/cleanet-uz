@@ -1,4 +1,4 @@
-export type MoneyPlaceKind = 'cash_drawer' | 'owner_cash' | 'bank' | 'card' | 'click';
+export type MoneyPlaceKind = 'cash_drawer' | 'owner_cash' | 'bank' | 'card' | 'click' | 'rahmat';
 export type MoneyTransferStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled';
 
 /** Kassa (pul joyi). Balans `null` — bu kassaning pulini ko'rish huquqi yo'q. */

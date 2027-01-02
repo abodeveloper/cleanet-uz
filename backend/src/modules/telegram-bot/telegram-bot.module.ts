@@ -17,7 +17,7 @@ import { CustomerOrderRequest } from '../../entities/customer-order-request.enti
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
 import { PortfolioItem } from '../../entities/portfolio-item.entity';
 import { Announcement } from '../../entities/announcement.entity';
-import { CompanyClickModule } from '../click/company-click.module';
+import { CompanyRahmatModule } from '../rahmat/company-rahmat.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { CustomerBotRequestService } from './customer-bot-request.service';
@@ -63,7 +63,7 @@ import { KabinetWebLoginService } from './kabinet-web-login.service';
     OrdersModule,
     PromotionsModule,
     PaymentsModule,
-    CompanyClickModule,
+    CompanyRahmatModule,
     NotificationsModule,
     TypeOrmModule.forFeature([
       CustomerAppTgLogin,

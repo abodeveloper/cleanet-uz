@@ -30,6 +30,7 @@ import {
   newRequestId,
   useCreateMoneyTransfer,
   type MoneyPlace,
+  isMerchantPlace,
 } from '@/modules/money';
 
 /**
@@ -60,7 +61,7 @@ export function MoneyTransferDialog({
   // Manba — o'tkazma qila oladigan joy (`canTransferFrom`): kassir ishlaydigan
   // umumiy kassadan rahbar pulni o'zi olmaydi, kassir topshiradi.
   const sources = places.filter(
-    (p) => (p.canTransferFrom ?? p.canSend) && p.kind !== 'click',
+    (p) => (p.canTransferFrom ?? p.canSend) && !isMerchantPlace(p.kind),
   );
   const [from, setFrom] = useState<string>('');
   // Bitta oyna — bitta o'tkazma: qayta bosish yoki tarmoq uzilishida server
@@ -91,7 +92,7 @@ export function MoneyTransferDialog({
 
   const source = places.find((p) => p.id === from) ?? null;
   const target = places.find((p) => p.id === to) ?? null;
-  const targets = places.filter((p) => p.id !== from && p.kind !== 'click');
+  const targets = places.filter((p) => p.id !== from && !isMerchantPlace(p.kind));
   const available = source?.available != null ? Number(source.available) : null;
   const value = Number(amount);
   // Bank va karta server tomonda ham tekshirilmaydi (tushum hali tizimda

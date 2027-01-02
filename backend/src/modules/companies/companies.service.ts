@@ -100,6 +100,8 @@ import { AuthService } from '../auth/auth.service';
 import { SessionsService } from '../auth/sessions.service';
 import { NotificationSettingsService } from '../notifications/notification-settings.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { pickOnlineProvider } from '../rahmat/company-online-pay.service';
+import { ONLINE_PAY_COLUMNS } from '../rahmat/company-rahmat.service';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { CreateCompanyDto, UpdateCompanyDto } from './dto/company.dto';
 import {
@@ -634,6 +636,13 @@ export class CompaniesService {
   async getBranding(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const company = await this.findOne(companyId);
+    const onlinePayProvider = pickOnlineProvider(
+      await this.companyRepo.findOne({
+        where: { id: companyId },
+        select: [...ONLINE_PAY_COLUMNS],
+      }),
+      await this.platformSettings.getPublicApiBaseUrl(),
+    );
     return {
       name: company.name,
       logoUrl: company.logoUrl,
@@ -695,13 +704,11 @@ export class CompaniesService {
       instagramConnected: await this.hasInstagram(companyId),
       // IP telefoniya yoqilganmi — xodimda ichki raqam maydoni shu bayroqqa qaraydi.
       telephonyEnabled: company.telephonyEnabled,
-      // Click onlayn — tenderda QR/havola; o‘chirilgan = qo‘lda Click.
-      clickOnlineReady: Boolean(
-        company.clickOnlineEnabled &&
-        company.clickMerchantId?.trim() &&
-        company.clickServiceId?.trim() &&
-        company.clickSecretKey?.trim(),
-      ),
+      // Onlayn to'lov (Click yoki Rahmat) — tenderda QR/havola; yo'q bo'lsa qo'lda
+      // Click. Nomi eski: mobil ilova shu maydonni o'qiydi.
+      clickOnlineReady: onlinePayProvider !== null,
+      // Qaysi tizim — ekrandagi nom uchun.
+      onlinePayProvider,
     };
   }
 

@@ -79,6 +79,7 @@ import {
   type MoneyPlaceKind,
   type MoneyPlaceRef,
   type MoneyTransfer,
+  isMerchantPlace,
 } from "@/modules/money";
 
 /**
@@ -122,11 +123,11 @@ export function CashboxesPage() {
   );
   const incoming = pending.filter((tr) => tr.canConfirm);
   const canSendAny = sorted.some(
-    (p) => (p.canTransferFrom ?? p.canSend) && p.kind !== "click",
+    (p) => (p.canTransferFrom ?? p.canSend) && !isMerchantPlace(p.kind),
   );
   // Balansi ko'rinmaydigan Click hisobi kassirga hech narsa aytmaydi.
   const visible = sorted.filter(
-    (p) => !(p.kind === "click" && p.balance == null),
+    (p) => !(isMerchantPlace(p.kind) && p.balance == null),
   );
   const groups = (["cash", "nonCash"] as const)
     .map((key) => ({
@@ -338,7 +339,7 @@ export function CashboxesPage() {
                     onSendTo={
                       !(p.canTransferFrom ?? p.canSend) &&
                       canSendAny &&
-                      p.kind !== "click"
+                      !isMerchantPlace(p.kind)
                         ? () => setDialog({ fromId: null, toId: p.id })
                         : undefined
                     }

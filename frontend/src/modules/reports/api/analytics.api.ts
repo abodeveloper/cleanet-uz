@@ -377,7 +377,7 @@ export type RoleScorecard =
       amount: string;
       confirmed: number;
       confirmedAmount: string;
-      byMethod: { cash: string; click: string };
+      byMethod: { cash: string; click: string; rahmat?: string };
     }
   | {
       kind: 'driver';
@@ -671,7 +671,7 @@ export interface PnlReport {
     total: string;
     percentOfRevenue?: string;
   }[];
-  incomeByMethod: { cash: string; click: string };
+  incomeByMethod: { cash: string; click: string; rahmat?: string };
   incomeByType: { type: string; total: string }[];
   revenueByService: { name: string; revenue: string }[];
   /** To‘lov daromadi — Sex / Joyida taqqoslash (foyda emas). */
@@ -710,6 +710,7 @@ export interface PnlReport {
 export type CashFlowAccount =
   | 'cash'
   | 'click'
+  | 'rahmat'
   | 'bank'
   | 'card';
 

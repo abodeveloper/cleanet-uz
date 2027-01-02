@@ -140,7 +140,7 @@ export class ReadinessService {
       cashPlacesWithoutOpening: placeCodes,
       workshopLocation: !!resolveAttendanceRules(company.attendanceRules)
         .location,
-      clickEnabled: !!company.clickOnlineEnabled,
+      clickEnabled: !!company.clickOnlineEnabled || !!company.rahmatOnlineEnabled,
       customerBot: !!company.telegramBotToken,
     });
     return { items, ...readinessSummary(items) };

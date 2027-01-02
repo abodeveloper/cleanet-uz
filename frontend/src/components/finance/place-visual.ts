@@ -15,6 +15,7 @@ export const PLACE_ICON: Record<MoneyPlaceKind, LucideIcon> = {
   bank: Landmark,
   card: CreditCard,
   click: Smartphone,
+  rahmat: Smartphone,
 };
 
 export const PLACE_TONE: Record<MoneyPlaceKind, string> = {
@@ -23,6 +24,7 @@ export const PLACE_TONE: Record<MoneyPlaceKind, string> = {
   bank: 'bg-sky-100 text-sky-600 dark:bg-sky-400/12 dark:text-sky-400',
   card: 'bg-violet-100 text-violet-600 dark:bg-violet-400/12 dark:text-violet-400',
   click: 'bg-sky-100 text-sky-600 dark:bg-sky-400/12 dark:text-sky-400',
+  rahmat: 'bg-sky-100 text-sky-600 dark:bg-sky-400/12 dark:text-sky-400',
 };
 
 /** Naqd (kassalar) ↔ naqdsiz (bank, karta, Click). */

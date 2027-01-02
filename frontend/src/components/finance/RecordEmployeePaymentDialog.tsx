@@ -33,6 +33,7 @@ import {
   sortMoneyPlaces,
   useMoneyPlaces,
   type MoneyPlace,
+  isMerchantPlace,
 } from '@/modules/money';
 import {
   Select,
@@ -239,7 +240,7 @@ export function RecordEmployeePaymentDialog({
   // doim naqd deb yozilardi — kartaga o'tkazilgan oylik kechqurun kassada
   // yolg'on kamomad chiqarardi. Tanlov faqat o'zi boshqaradigan joylardan.
   const { data: places } = useMoneyPlaces(open && !isEdit);
-  const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && p.kind !== 'click'));
+  const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && !isMerchantPlace(p.kind)));
   const source: MoneyPlace | null =
     sources.find((p) => p.id === sourcePick) ?? defaultSource(sources);
   // Naqd kassadan berilsa — bo'sh puli yetadimi. Kassada yetmasa saqlanmaydi (egasi, 2027-01-02);

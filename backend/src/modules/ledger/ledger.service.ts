@@ -31,7 +31,7 @@ import { formatSom } from '../../common/utils/money.util';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { OwnerMovement } from '../../entities/owner-movement.entity';
 import { MoneyPlaceResolver } from './money-place-resolver.service';
-import { canManagePlace } from './money-place-rules';
+import { canManagePlace, isMerchantPlace, MERCHANT_PLACE_NAME } from './money-place-rules';
 import { LedgerEntry } from '../../entities/ledger-entry.entity';
 import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { Payment } from '../../entities/payment.entity';
@@ -123,6 +123,7 @@ export class LedgerService {
     if (kind === MoneyPlaceKind.BANK) return { account: LedgerAccount.BANK, placeId: null };
     // Click merchant hisobi korxonada bitta — joy yozilmaydi.
     if (kind === MoneyPlaceKind.CLICK) return { account: LedgerAccount.CLICK, placeId: null };
+    if (kind === MoneyPlaceKind.RAHMAT) return { account: LedgerAccount.RAHMAT, placeId: null };
     if (kind === MoneyPlaceKind.CARD) return { account: LedgerAccount.CARD, placeId };
     return { account: LedgerAccount.CASH, placeId };
   }
@@ -149,8 +150,10 @@ export class LedgerService {
       );
     }
     // Click merchant hisobidan oylik/chiqim berilmaydi — pul avval bankka tushadi.
-    if (place.kind === MoneyPlaceKind.CLICK) {
-      throw new BadRequestException('Click hisobidan to‘g‘ridan-to‘g‘ri pul berib bo‘lmaydi');
+    if (isMerchantPlace(place.kind)) {
+      throw new BadRequestException(
+        `${MERCHANT_PLACE_NAME[place.kind]} hisobidan to‘g‘ridan-to‘g‘ri pul berib bo‘lmaydi`,
+      );
     }
     return place.kind;
   }
@@ -1137,6 +1140,7 @@ export class LedgerService {
     const moneyAccounts = [
       LedgerAccount.CASH,
       LedgerAccount.CLICK,
+      LedgerAccount.RAHMAT,
       LedgerAccount.BANK,
       LedgerAccount.CARD,
     ];

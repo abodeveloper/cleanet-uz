@@ -699,6 +699,50 @@ describe('Yopilgan kun orqa sanali yozuv bilan o‘zgarmaydi (26–27)', () => {
   });
 });
 
+describe('Rahmat onlayn to‘lovi — kassaga tushmaydi, o‘z hisobidan bankka o‘tadi (33)', () => {
+  const kind = async (k: MoneyPlaceKind) =>
+    (await money.list(admin)).places.find((p) => p.kind === k);
+
+  it('pul Rahmat joyiga tushadi, kassa va Click o‘zgarmaydi; bankka o‘tgani va komissiya yoziladi', async () => {
+    expect(await kind(MoneyPlaceKind.RAHMAT)).toBeUndefined();
+    const [drawer, click] = [await balance(main), await kind(MoneyPlaceKind.CLICK)];
+    const bankBefore = Number((await kind(MoneyPlaceKind.BANK))?.balance ?? 0);
+    const order = await ds.getRepository(Order).findOneByOrFail({ companyId: COMPANY });
+    const repo = ds.getRepository(Payment);
+    const paid = await repo.save(
+      repo.create({
+        companyId: COMPANY,
+        orderId: order.id,
+        amount: '100000.00',
+        paymentMethod: PaymentMethod.RAHMAT,
+        status: PaymentStatus.COMPLETED,
+        type: PaymentType.ORDER,
+        externalProvider: 'rahmat',
+        confirmedAt: new Date(),
+      }),
+    );
+    await ds.transaction((m) =>
+      ledger.postSource(m, LedgerService.deriveFromPayment(paid), { companyId: COMPANY, createdById: null }),
+    );
+    expect(Number((await kind(MoneyPlaceKind.RAHMAT))!.balance)).toBe(100_000);
+    expect(await balance(main)).toBe(drawer);
+    expect((await kind(MoneyPlaceKind.CLICK))?.balance).toBe(click?.balance);
+
+    await money.settleClick({ kind: MoneyPlaceKind.RAHMAT, received: 98_000, fee: 2_000 }, admin);
+    expect(Number((await kind(MoneyPlaceKind.RAHMAT))!.balance)).toBe(0);
+    expect(Number((await kind(MoneyPlaceKind.BANK))!.balance)).toBe(bankBefore + 98_000);
+    expect(await balance(main)).toBe(drawer);
+  });
+
+  it('Rahmat hisobiga qo‘lda pul qo‘yilmaydi va kassir undan pul bera olmaydi', async () => {
+    const place = (await kind(MoneyPlaceKind.RAHMAT))!;
+    await expect(money.setOpening(place.id, 5_000, admin)).rejects.toThrow('Rahmat hisobiga');
+    await expect(
+      ds.transaction((m) => ledger.assertUsableSource(m, COMPANY, place.id, admin)),
+    ).rejects.toThrow('Rahmat hisobidan');
+  });
+});
+
 /**
  * «Ishga tayyorlik» faqat ro'yxatda KO'RINADIGAN kassani so'raydi: ketgan
  * rahbarning bo'sh kassasi sanalardi-yu, summa kiritadigan joy ekranda yo'q edi.
