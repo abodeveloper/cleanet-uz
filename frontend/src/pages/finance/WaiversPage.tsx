@@ -1,4 +1,5 @@
 import { HandHeart } from 'lucide-react';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { PageHeader } from '@/components/common';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
@@ -24,7 +25,15 @@ export function WaiversPage() {
         title={t('finance.waivers.title')}
         description={t('finance.waivers.description')}
         icon={HandHeart}
-        help={(compact) => <StatusGlossaryDialog compact={compact} variant="waiver" />}
+        help={(compact) => (
+          <StaffGuideButton
+            now={{ cashier: 'waive' }}
+            money
+            compact={compact}
+            glossary="waiver"
+            fallback={<StatusGlossaryDialog compact={compact} variant="waiver" />}
+          />
+        )}
       />
 
       <WaiversPageBody

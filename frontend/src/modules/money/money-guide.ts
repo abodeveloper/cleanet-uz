@@ -1,6 +1,7 @@
 /**
- * «Qanday ishlaydi?» — moliya yo'riqnomasi. Sof ma'lumot (UI yo'q): web
- * va mobil shu bitta ro'yxatni chizadi, matnlar `moneyGuide.*` dan.
+ * «Qanday ishlaydi?» — moliya yo'riqnomasi, endi FAQAT mobil ilova uchun
+ * (`MoneyGuideSheet`, muzlatilgan). Veb 2027-01-02 dan lavozim yo'riqnomalarini
+ * ko'rsatadi (`modules/guide`). Matnlar `moneyGuide.*` dan.
  *
  * Ilgari tizimda har bir ekran bor edi, lekin «haydovchi pul olib keldi —
  * endi nima qilaman?» degan savolga hech qayerda javob yo'q edi va odam

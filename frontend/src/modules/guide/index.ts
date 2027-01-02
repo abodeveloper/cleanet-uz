@@ -1,6 +1,10 @@
+export { guideForRoutes } from './types';
 export type { GuideGroup, GuideNeed, GuideScenario, GuideStep } from './types';
 export { currentDriverGuide, type DriverGuideId } from './driver-guide';
 export { guideForNeeds, type WorkerGuideId } from './worker-guide';
+export type { CashierGuideId } from './cashier-guide';
+export type { ManagerGuideId } from './manager-guide';
 export type { OperatorGuideId } from './operator-guide';
+export type { OwnerGuideId } from './owner-guide';
 export { STAFF_GUIDES, type StaffGuide, type StaffGuideName } from './staff-guides';
 export { guidePlainText, guideStepText, guideTextParts } from './guide-text';

@@ -25,6 +25,7 @@ import {
   segmentTabsTrigger,
   InfoCallout,
 } from '@/components/common';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -333,6 +334,7 @@ export function LossesPage() {
         title={t('losses.title')}
         description={t('losses.subtitle')}
         icon={PackageX}
+        help={(compact) => <StaffGuideButton now={{ manager: 'missing' }} compact={compact} />}
       />
 
       <Tabs

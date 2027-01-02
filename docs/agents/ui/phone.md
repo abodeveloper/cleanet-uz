@@ -111,7 +111,11 @@ next to the main action.
 `docs/manual` was never linked from the app and went stale in 18 days. Staff now learn on the page they work
 on: «?» by the title opens ready steps, it does not ask the assistant. One sheet (`GuideButton`), one registry
 (`STAFF_GUIDES`): driver («Hozir»), workshop worker (line pages, «Tsexga qabul», «Tsexdan berish»), operator
-(home, «Suhbatlar», new order, ready orders, ratings). Cashier, manager and owner follow the same way.
+(home, «Suhbatlar», new order, ready orders, ratings), cashier, manager and owner (home and the pages where they decide).
+- Office positions share `StaffGuideButton`: the page passes `now` per position, a position missing there keeps the
+  page's old help (`fallback`). `money` adds the «Pul yo'li» drawing at the bottom.
+- «Kassaga topshirish» (`MyCashGuideButton`): a driver sees the whole driver guide, other collectors only the cash
+  situation, because they have no guide of their own yet.
 - Organised by SITUATION, not by screen. The one the person is in now stands on top and open (`currentDriverGuide`;
   for the others the page decides); the rest is closed in «Kun tartibi» and «Kutilmagan holat».
   It is fixed when the sheet opens: rows must not jump while someone reads.

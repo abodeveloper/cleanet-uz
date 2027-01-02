@@ -15,6 +15,7 @@ export type DriverGuideId =
   | 'deliver'
   | 'back'
   | 'end'
+  | 'cash'
   | 'notHome'
   | 'waive'
   | 'cantGo'
@@ -83,12 +84,26 @@ export const DRIVER_GUIDE: GuideScenario<DriverGuideId>[] = [
       { key: 'step1', names: { last: `${D}.duty.lastOrders` } },
       {
         key: 'step2',
+        names: { page: 'nav.myCash' },
+        href: '/my-cash',
+        hrefLabelKey: 'nav.myCash',
+      },
+      { key: 'step3', names: { end: `${D}.duty.end` } },
+    ],
+  },
+  {
+    // `/my-cash` da ham shu: joyida yuvuvchiga faqat bittasi (`MyCashGuideButton`).
+    id: 'cash',
+    group: 'day',
+    steps: [
+      {
+        key: 'step1',
         names: { page: 'nav.myCash', handed: 'driverCash.claim.button' },
         href: '/my-cash',
         hrefLabelKey: 'nav.myCash',
       },
-      { key: 'step3', names: { wrong: 'driverCash.short.dispute' } },
-      { key: 'step4', names: { end: `${D}.duty.end` } },
+      { key: 'step2', names: { wrong: 'driverCash.short.dispute' } },
+      { key: 'step3' },
     ],
   },
   {

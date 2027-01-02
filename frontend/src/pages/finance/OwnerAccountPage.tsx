@@ -1,4 +1,4 @@
-import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { UserRound } from 'lucide-react';
 import { PageHeader, LoadingState } from '@/components/common';
 import { OwnerAccountCard } from '@/components/finance/OwnerAccountCard';
@@ -27,7 +27,7 @@ export function OwnerAccountPage() {
         title={t('nav.ownerAccount')}
         description={t('cashboxes.owner.pageDescription')}
         icon={UserRound}
-        help={(compact) => <MoneyGuideButton compact={compact} />}
+        help={(compact) => <StaffGuideButton now={{ owner: 'take' }} money compact={compact} />}
       />
       {isLoading ? <LoadingState kind="data" /> : <OwnerAccountCard places={sortMoneyPlaces(places ?? [])} />}
       <section className="space-y-3">

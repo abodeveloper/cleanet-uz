@@ -687,6 +687,98 @@ ${STAFF_GUIDE_TEXT.operator}
 `.trim(),
   },
   {
+    id: 'cashier-guide',
+    title:
+      'Kassir uchun «Qanday ishlaydi?» — pul qabul qilish, kunni yopish, maosh',
+    pathPrefixes: ['/cash-handover', '/finance', '/payroll', '/debtors'],
+    keywords: [
+      'kassir',
+      'pul olib keldi',
+      'kam berdi',
+      'kunni yop',
+      'smena',
+      'qarzini to‘la',
+      'pul qaytar',
+      'chiqim yoz',
+      'maosh ber',
+      'oylik ber',
+      'o‘zimga pul',
+      'pulni rahbarga',
+      'kassada farq',
+    ],
+    content: `
+Faqat KASSIR ish tartibi: pulni faqat kassir qabul qiladi.
+Shu matn pul sahifalari va bosh sahifada, nomi yonidagi «?» ichida ham bor.
+
+${STAFF_GUIDE_TEXT.cashier}
+`.trim(),
+  },
+  {
+    id: 'manager-guide',
+    title:
+      'Menejer uchun «Qanday ishlaydi?» — nazorat va muammolarni hal qilish',
+    pathPrefixes: [
+      '/order-requests/overview',
+      '/workshop/overview',
+      '/operations',
+      '/attendance',
+      '/follow-ups/complaints',
+      '/losses',
+    ],
+    keywords: [
+      'menejer',
+      'ulgurmay',
+      'ulguryapti',
+      'kim ishga keldi',
+      'kelmagan xodim',
+      'ta’til',
+      'shikoyatni yop',
+      'topilmay',
+      'tugma chiqmay',
+      'tugma yo‘q',
+      'kimga beray',
+      'egasiz mijoz',
+    ],
+    content: `
+Faqat MENEJER ish tartibi. Yozish tugmalari rahbar yoqqan huquqqa bog‘liq.
+Shu matn menejerning ish sahifalarida, nomi yonidagi «?» ichida ham bor.
+
+${STAFF_GUIDE_TEXT.manager}
+`.trim(),
+  },
+  {
+    id: 'owner-guide',
+    title: 'Rahbar uchun «Qanday ishlaydi?» — pul, xodim, narx va nizolar',
+    pathPrefixes: [
+      '/finance/owner',
+      '/finance/closed-days',
+      '/finance/cashboxes',
+      '/users',
+      '/services',
+      '/insights',
+    ],
+    keywords: [
+      'rahbar',
+      'o‘zimga pul',
+      'pul olsam',
+      'kamomad',
+      'xodim qo‘sh',
+      'narxni o‘zgartir',
+      'bankka tush',
+      'olmaganini ayt',
+      'kelisha olma',
+      'kassir pul so‘ra',
+      'ishni boshla',
+      'chiqimlarni ko‘r',
+    ],
+    content: `
+Faqat RAHBAR ish tartibi.
+Shu matn rahbarning bosh sahifasi va pul, xodim, xizmat sahifalarida, nomi yonidagi «?» ichida ham bor.
+
+${STAFF_GUIDE_TEXT.owner}
+`.trim(),
+  },
+  {
     id: 'operations',
     title: 'Operatsiya panellari',
     pathPrefixes: [

@@ -19,7 +19,7 @@ import { useListFilters } from '@/hooks/useListFilters';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { OperatorReadyCard } from './tasks/TaskCards';
-import { OperatorGuideButton } from '@/components/guide/OperatorGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
 
 const READY_TABS = ['unscheduled', 'scheduled'] as const;
@@ -202,8 +202,8 @@ export function ReadyOrdersPage() {
         description={t('tasks.operator.description')}
         icon={PackageCheck}
         help={(compact) => (
-          <OperatorGuideButton
-            now="ready"
+          <StaffGuideButton
+            now={{ operator: 'ready' }}
             compact={compact}
             glossary="operator"
             fallback={<StatusGlossaryDialog compact={compact} variant="operator" />}

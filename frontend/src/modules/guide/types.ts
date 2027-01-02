@@ -28,3 +28,12 @@ export interface GuideScenario<Id extends string = string> {
   steps: GuideStep[];
   needs?: GuideNeed[];
 }
+
+/**
+ * Odam ocha olmaydigan sahifaga olib boradigan holat unga ko'rsatilmaydi: menejerga
+ * «Topilmagan buyumlar» faqat rahbar huquq bergan korxonada ochiladi, aks holda
+ * yo'riqnomadagi tugma uni bosh sahifaga qaytarardi.
+ */
+export function guideForRoutes<S extends GuideScenario>(scenarios: S[], canOpen: (path: string) => boolean): S[] {
+  return scenarios.filter((s) => s.steps.every((step) => !step.href || canOpen(step.href.split('?')[0])));
+}

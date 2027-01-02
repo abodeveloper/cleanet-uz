@@ -8,7 +8,7 @@ import {
   DateRangeFilter,
   FilterCountChips,
 } from '@/components/common';
-import { OperatorGuideButton } from '@/components/guide/OperatorGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
 import { queryKeys } from '@/api';
@@ -129,7 +129,7 @@ export function FollowUpsPage({ section }: Props) {
         title={t(pageTitleKey)}
         description={t(pageDescriptionKey)}
         icon={section === 'telephony' ? PhoneCall : BadgeCheck}
-        help={isQuality ? (compact) => <OperatorGuideButton now="rating" compact={compact} /> : undefined}
+        help={isQuality ? (compact) => <StaffGuideButton now={{ operator: 'rating', manager: 'complaint' }} compact={compact} /> : undefined}
         primary={section === 'logs' && canLogCall ? { label: t('followUps.allCalls.logCall'), shortLabel: t('followUps.allCalls.logCallShort'), icon: Phone, to: '/order-requests?call=new' } : null}
       />
 

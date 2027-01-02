@@ -7,6 +7,7 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
 } from '@/components/common';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { AreaCard } from '@/components/insights/AreaCards';
 import { FirstActionsCard } from '@/components/insights/FirstActionsCard';
 import { HealthRulesDialog } from '@/components/insights/HealthRulesDialog';
@@ -79,6 +80,7 @@ export function InsightsPage() {
         title={t('insights.title')}
         description={t('insights.description')}
         icon={Lightbulb}
+        help={(compact) => <StaffGuideButton now={{ manager: 'start', owner: 'start' }} compact={compact} />}
         primary={
           aiEnabled
             ? {

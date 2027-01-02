@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { IdCard, Map as MapIcon, RefreshCw } from "lucide-react";
+import { StaffGuideButton } from "@/components/guide/StaffGuideButton";
 import { ErrorAlert, LoadingState, PageHeader } from "@/components/common";
 import {
   segmentTabsCountBadge,
@@ -98,6 +99,7 @@ export function OperationsLogisticsPage() {
       }
       meta={data ? t(`${L}.refreshedAt`, { time: formatDateTime(data.refreshedAt) }) : null}
       action={<DispatchModeChip />}
+      help={(compact) => <StaffGuideButton now={{ manager: 'drivers' }} compact={compact} />}
       primary={{
         label: t("nav.logisticsMap"),
         shortLabel: t("nav.logisticsMap"),

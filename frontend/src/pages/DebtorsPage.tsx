@@ -13,6 +13,7 @@ import {
   TableIndexHead,
   TableIndexCell,
 } from '@/components/common';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,7 @@ export function DebtorsPage() {
         title={t('debtors.title')}
         description={t('debtors.description')}
         icon={Coins}
+        help={(compact) => <StaffGuideButton now={{ cashier: 'debt' }} money compact={compact} />}
       />
 
       <div className="grid gap-3 sm:grid-cols-3">

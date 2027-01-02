@@ -107,6 +107,15 @@ describe('AI bilim bazasi ↔ kod sinxronligi', () => {
     ['operator', '/order-requests', 'mijoz keyinroq dedi', '«Keyinroq»'],
     ['operator', '/', 'mijoz norozi, shikoyat qilyapti', 'Shikoyatni qayd'],
     ['operator', '/', 'buyurtma kechikyapti nima qilaman', 'Yangi kun'],
+    ['driver', '/my-cash', 'pulni kassirga qanday topshiraman', '«Topshirdim»'],
+    ['cashier', '/', 'haydovchi pulni kam berdi nima qilaman', 'Naqdni qabul'],
+    ['cashier', '/', 'smenani qanday topshiraman', '«Smenani topshirish»'],
+    ['cashier', '/', 'kunni qanday yopaman', '«Kunni yopish»'],
+    ['manager', '/', 'tsex ulgurmayapti nima qilaman', '«Yechim tanlash»'],
+    ['manager', '/', 'menejerda tugma chiqmayapti', '«Menejer huquqlari»'],
+    ['owner', '/', 'o‘zimga pul olsam bo‘ladimi, qanday', '«Pul olish»'],
+    ['owner', '/', 'kassada kamomad chiqdi nima qilaman', 'Javobgarlikka'],
+    ['owner', '/', 'yangi xodim qo‘shish qanday', '«Yangi xodim»'],
   ])('%s, %s: «%s» — yo‘riqnomadagi qadam topiladi', (who, path, q, step) => {
     const guide = selectKnowledge(path, q).find((s) => s.id === `${who}-guide`);
     expect(guide?.content).toContain(step);

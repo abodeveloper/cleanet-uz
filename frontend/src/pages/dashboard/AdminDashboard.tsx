@@ -1,4 +1,5 @@
 import { CircleCheck, Coins, Droplets, HandCoins, Plus, ShoppingBag, TrendingUp, Users, Wallet } from 'lucide-react';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { HOME_CARDS, HomeCard } from '@/components/common/HomeCard';
 import { IncentiveDashboardSummary } from '@/components/incentives/IncentiveDashboardSummary';
 import { ReadinessCard } from '@/components/readiness/ReadinessCard';
@@ -69,7 +70,7 @@ export function AdminDashboard() {
           };
   return (
     <div className="space-y-6">
-      <DashboardHero scene="heroOwner" eyebrow={waiting ? undefined : hello} sideBySide {...hero} />
+      <DashboardHero help={<StaffGuideButton now={{ owner: blockers.length ? 'setup' : 'start' }} money hero />} scene="heroOwner" eyebrow={waiting ? undefined : hello} sideBySide {...hero} />
       {blockers.length ? <ReadinessCard /> : null}
       {fresh ? (
         blockers.length ? <NoNumbersYet text={t('roleHome.empty.text')} /> : null

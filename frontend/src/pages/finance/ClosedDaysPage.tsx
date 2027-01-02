@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { CalendarX2 } from 'lucide-react';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { PageHeader } from '@/components/common';
 import { CashCloseHistory } from '@/components/finance/CashCloseHistory';
 import { useTranslation } from '@/i18n';
@@ -23,6 +24,7 @@ export function ClosedDaysPage() {
         title={t('nav.closedDays')}
         description={t('finance.cashClose.history.pageDescription')}
         icon={CalendarX2}
+        help={(compact) => <StaffGuideButton now={{ cashier: 'correct', owner: 'shortage' }} money compact={compact} />}
       />
       <CashCloseHistory
         onOpenDay={(date, placeId) =>

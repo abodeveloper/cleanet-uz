@@ -1,5 +1,5 @@
 import { joinSentences, savedNote } from "@/modules/text/join-text";
-import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -276,7 +276,7 @@ export function CashClosePage() {
         title={t("finance.cashClose.title")}
         description={t("finance.cashClose.description")}
         icon={LockKeyhole}
-        help={(compact) => <MoneyGuideButton compact={compact} />}
+        help={(compact) => <StaffGuideButton now={{ cashier: 'closeDay', owner: 'shortage' }} money compact={compact} />}
       />
 
       {/* BITTA boshqaruv qatori: ko'rinish (Kun / Tarix), sana va kassa.
