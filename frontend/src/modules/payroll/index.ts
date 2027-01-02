@@ -25,3 +25,4 @@ export * from './schedule-headline';
 export * from './payment-kinds';
 export * from './base-rate-history';
 export * from './rate-changes';
+export * from './needs-owner-approval';

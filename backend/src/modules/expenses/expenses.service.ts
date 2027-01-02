@@ -630,7 +630,13 @@ export class ExpensesService {
       );
       await this.assertPendingCashDayOpen(manager, expense);
       // Darhol tasdiqlangan bo'lsa — darhol defterga (aks holda PENDING, no-op).
-      await this.syncExpenseLedger(manager, expense, user.userId);
+      // Yopilgan kun tuzatishi naqdga tegmaydi — u yerda qoldiq so'ralmaydi.
+      await this.ledgerService.withCashCover(
+        manager,
+        companyId,
+        approved && !expense.cashCloseId ? [source] : [],
+        () => this.syncExpenseLedger(manager, expense, user.userId),
+      );
       if (expense.status === ExpenseStatus.APPROVED) {
         await this.resyncReimbursements(manager, companyId, expense.payerId);
       }
@@ -758,9 +764,15 @@ export class ExpensesService {
       // tegilmaydi, ya'ni yopilgan kundagi chiqimning izohini ham tuzatsa bo'ladi.
       if (cashAfter !== cashBefore || expense.status !== statusBefore) {
         await this.assertPendingCashDayOpen(manager, expense);
-        await this.syncExpenseLedger(manager, expense, user.userId, {
-          reverseAt: previousSpentAt,
-        });
+        await this.ledgerService.withCashCover(
+          manager,
+          companyId,
+          [before.sourcePlaceId as string | null, expense.sourcePlaceId],
+          () =>
+            this.syncExpenseLedger(manager, expense, user.userId, {
+              reverseAt: previousSpentAt,
+            }),
+        );
       }
       await this.resyncReimbursements(
         manager,
@@ -1045,7 +1057,12 @@ export class ExpensesService {
       await manager.save(e);
       // Yopilgan kunga tushmaydi: kutayotgan bunday chiqim bor kassa kuni
       // yopilmaydi (`CashCloseService.save`), kechroq yozilgani esa sanoqdan keyin.
-      await this.syncExpenseLedger(manager, e, user.userId);
+      await this.ledgerService.withCashCover(
+        manager,
+        companyId,
+        accept ? [e.sourcePlaceId] : [],
+        () => this.syncExpenseLedger(manager, e, user.userId),
+      );
       await this.audit.record(
         {
           entityType: FinancialAuditEntityType.EXPENSE,

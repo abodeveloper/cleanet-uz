@@ -597,10 +597,10 @@ export function judgePendingMoney(
     selfPayouts: {
       title: many
         ? `Kassirning ${m.count} ta so‘rovi javobsiz, eng uzog‘i ${age}dan beri`
-        : `Kassirning o‘ziga pul olish so‘rovi ${age}dan beri javobsiz`,
+        : `Kassirning pul so‘rovi ${age}dan beri javobsiz`,
       amount: 'So‘ralgan summa',
       action:
-        '«Maosh berish» sahifasida so‘rovni tasdiqlang yoki rad eting. Shungacha kassir o‘z maoshini ololmaydi.',
+        '«Maosh berish» sahifasida so‘rovni tasdiqlang yoki rad eting. Shungacha pul berilmaydi.',
       href: '/payroll/payday',
     },
   }[kind];

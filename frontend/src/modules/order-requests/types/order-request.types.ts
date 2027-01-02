@@ -535,6 +535,7 @@ export interface WinbackItem {
 export interface WinbackList {
   total: number;
   states: { none: number; planned: number; talked: number; declined: number };
-  returned: { count: number; revenue: number };
+  /** `revenue` — menejer va operatorga chiqmaydi (korxona tushumi). */
+  returned: { count: number; revenue: number | null };
   items: WinbackItem[];
 }

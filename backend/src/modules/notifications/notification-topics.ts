@@ -789,9 +789,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'self_payout_requested',
-        text: 'Kassir o‘ziga pul olish uchun ruxsat so‘radi',
+        text: 'Kassir o‘ziga yoki boshqa kassirga pul berish uchun ruxsat so‘radi',
         who: 'Korxona rahbari',
-        when: 'Kassir o‘ziga maosh yoki mukofot yozganda',
+        when: 'Kassir o‘ziga yoki boshqa kassirga maosh yoki mukofot yozganda',
       },
       {
         id: 'self_payout_approved',

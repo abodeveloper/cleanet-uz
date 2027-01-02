@@ -19,7 +19,7 @@ import { joinSentences } from '@/modules/text/join-text';
 import { useAuthStore } from '@/stores/auth-store';
 
 /**
- * Kassir O'ZIGA so'ragan pul: rahbarda — «Tasdiqlash / Rad etish», kassirda —
+ * Kassir O'ZIGA yoki boshqa kassirga so'ragan pul: rahbarda — «Tasdiqlash / Rad etish», kassirda —
  * so'rovi qayerda turgani va «Bekor qilish». So'rov bo'lmasa hech narsa
  * chizilmaydi. `workerId` — xodim hisobida faqat shu odamniki.
  */
@@ -168,13 +168,25 @@ function RequestRow({
       </div>
       <div className="min-w-0 flex-1 pl-11 sm:pl-0">
         <p className="text-sm">
-          {t(r.kind === 'bonus' ? 'selfPayout.kindBonus' : `selfPayout.kind.${r.paymentType}`)}{' '}
+          {t(
+            `selfPayout.${r.requestedBy ? 'kindOther' : 'kind'}.${r.kind === 'bonus' ? 'bonus' : r.paymentType}`,
+          )}{' '}
           <span className="font-semibold tabular-nums">{formatMoney(r.amount)}</span>
         </p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
           {isAdmin
-            ? joinSentences([effect, r.note ? t('selfPayout.note', { note: r.note }) : null])
-            : t(r.closedDay ? 'selfPayout.closedDayHint' : 'selfPayout.mineHint')}
+            ? joinSentences([
+                r.requestedBy ? t('selfPayout.requestedBy', { name: r.requestedBy }) : null,
+                effect,
+                r.note ? t('selfPayout.note', { note: r.note }) : null,
+              ])
+            : t(
+                r.closedDay
+                  ? 'selfPayout.closedDayHint'
+                  : r.requestedBy
+                    ? 'selfPayout.mineHintOther'
+                    : 'selfPayout.mineHint',
+              )}
         </p>
         {isAdmin ? (
           <p

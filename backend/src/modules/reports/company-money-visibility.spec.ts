@@ -44,6 +44,33 @@ describe('korxona puli menejer va operatorga yopiq', () => {
     });
   });
 
+  it('murojaat natijalari: ichma-ich summa ham ketadi, shakli qoladi', () => {
+    expect(
+      withoutCompanyMoney({
+        revenue: { current: 700, previous: 500 },
+        sources: [{ source: 'call', total: 4, revenue: 700 }],
+        lapsed: { total: 3, revenue: 200 },
+      }),
+    ).toEqual({
+      moneyHidden: true,
+      revenue: { current: 0, previous: 0 },
+      sources: [{ source: 'call', total: 4, revenue: 0 }],
+      lapsed: { total: 3, revenue: 0 },
+    });
+  });
+
+  it('reklamasiz kelganlar va qaytarilganlar jami ham serverda yopiladi', () => {
+    const read = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8');
+    for (const f of [
+      'marketing/marketing.controller.ts',
+      'order-requests/order-requests.controller.ts',
+      'ai-assistant/tools/assistant-team-tools.service.ts',
+      'ai-assistant/tools/assistant-data-tools.service.ts',
+    ]) {
+      expect(read(f)).toContain('companyMoneyHidden(user.role)');
+    }
+  });
+
   it('menejer oladigan pulli hisobotlarning hammasi shu qoidadan o‘tadi', () => {
     const src = readFileSync(join(__dirname, 'reports.controller.ts'), 'utf8');
     for (const call of [
@@ -54,6 +81,8 @@ describe('korxona puli menejer va operatorga yopiq', () => {
       'getOrdersReport(query)',
       'getWorkforce(query)',
       'getWorkforceDetail(workerId, query)',
+      'getLeadResults(query)',
+      'getLeadOperatorResults(userId, query)',
     ]) {
       const at = src.indexOf(`this.reportsService.${call}`);
       expect(at).toBeGreaterThan(0);
@@ -73,7 +102,9 @@ describe('korxona puli menejer va operatorga yopiq', () => {
           earned: '450000.00',
         },
       ],
-      roleSummaries: { cashier: { paymentsRecorded: 85, amount: '15606000.00' } },
+      roleSummaries: {
+        cashier: { paymentsRecorded: 85, amount: '15606000.00' },
+      },
       scorecard: {
         kind: 'cashier',
         amount: '15606000.00',

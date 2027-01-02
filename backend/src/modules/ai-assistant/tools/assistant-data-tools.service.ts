@@ -1,3 +1,7 @@
+import {
+  companyMoneyHidden,
+  withoutCompanyMoney,
+} from '../../reports/company-money-visibility';
 import { OrdersListQueryDto } from '../../orders/dto/orders-list-query.dto';
 import { WorkshopBriefService } from '../health/workshop-brief.service';
 import { placeLabelUz } from '../../ledger/money-transfer-notification';
@@ -694,7 +698,11 @@ export class AssistantDataToolsService {
         const range = this.resolveRange(call.name, call.params);
         return {
           summary: summarizeLeadResults(
-            await this.reports.getLeadResults({ ...range.query }),
+            companyMoneyHidden(user.role)
+              ? withoutCompanyMoney(
+                  await this.reports.getLeadResults({ ...range.query }),
+                )
+              : await this.reports.getLeadResults({ ...range.query }),
             range.label,
           ),
         };

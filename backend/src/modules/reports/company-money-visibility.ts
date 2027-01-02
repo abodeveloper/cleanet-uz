@@ -58,6 +58,15 @@ function localMoneyKeys(parentKey: string, value: object): readonly string[] {
   return parentKey === 'cashier' || kind === 'cashier' ? ['amount'] : [];
 }
 
+/** Shakl saqlanadi: `{ current, previous }` satrga aylansa ekran yiqilardi. */
+function zeroed(field: unknown): unknown {
+  if (typeof field === 'number') return 0;
+  if (field && typeof field === 'object' && !Array.isArray(field)) {
+    return Object.fromEntries(Object.keys(field).map((k) => [k, 0]));
+  }
+  return '0.00';
+}
+
 function strip<T>(value: T, parentKey = ''): T {
   if (Array.isArray(value)) {
     return value.map((v: unknown) => strip(v, parentKey)) as T;
@@ -78,7 +87,7 @@ function strip<T>(value: T, parentKey = ''): T {
         Object.keys((field ?? {}) as object).map((k) => [k, '0.00']),
       );
     } else if (MONEY_KEYS.has(key) || local.includes(key)) {
-      out[key] = typeof field === 'number' ? 0 : '0.00';
+      out[key] = zeroed(field);
     } else if (NULL_KEYS.has(key)) out[key] = null;
     else if (key === 'share') out[key] = typeof field === 'number' ? 0 : '0';
     else out[key] = strip(field, key);

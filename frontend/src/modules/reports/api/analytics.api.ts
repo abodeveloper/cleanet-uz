@@ -811,6 +811,8 @@ export interface LeadResultsTotals {
 }
 /** «Natijalar → Operatorlar → <xodim>». */
 export interface LeadOperatorReport {
+  /** Menejerga korxona tushumi chiqmaydi. */
+  moneyHidden?: true;
   from: string;
   to: string;
   person: { id: string; name: string; role: string; avatarUrl: string | null };
@@ -863,6 +865,8 @@ export interface MyLeadReport {
 }
 
 export interface LeadResultsReport {
+  /** Menejerga korxona tushumi chiqmaydi. */
+  moneyHidden?: true;
   from: string;
   to: string;
   prevFrom: string;

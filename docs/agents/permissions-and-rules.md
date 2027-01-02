@@ -159,6 +159,8 @@ the AI assistant answers with exactly this company's rule
   Not a switch: the owner decided it for every company. Before, the overview page showed it while the AI refused.
 - Covers the orders and staff reports too (2026-12-30): what an operator, driver or cashier brought in adds up to
   revenue. The web hides those cards by `moneyHidden` or `useManagerAccess().companyMoney`. An operator keeps their OWN results.
+- Lead results, one operator's lead results and the won-back total on «Yo'qotilgan» too (owner, 2027-01-02): order sums by
+  source add up to revenue. AI `lead_results` uses the same filter.
 - Staff pay is a separate switch (`stripStaffPay`); it also drops `payBreakdown` (daily rate, salary).
 - Stays visible: one order's sum, catalog prices, and an ad campaign's result on «Reklama» (the manager runs the ads).
   The order total of people who came WITHOUT an ad is company money: the server sends `null`, the AI tool leaves it out (2027-01-01).

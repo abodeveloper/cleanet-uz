@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import {
   useRecordPayment,
   useUpdatePayment,
+  needsOwnerApproval,
   type PaymentType,
 } from '@/modules/payroll';
 import { useTranslation, useFormatDate } from '@/i18n';
@@ -54,6 +55,8 @@ interface RecordEmployeePaymentDialogProps {
   onOpenChange: (open: boolean) => void;
   workerId: string;
   workerName: string;
+  /** Kassirga kassir bersa — rahbar tasdig'i kerak (`needsOwnerApproval`). */
+  workerRole?: string;
   balance: number;
   reimbursable: number;
   /** Berilsa — tahrirlash rejimi. */
@@ -102,6 +105,7 @@ export function RecordEmployeePaymentDialog({
   onOpenChange,
   workerId,
   workerName,
+  workerRole,
   balance,
   reimbursable,
   payment,
@@ -131,7 +135,8 @@ export function RecordEmployeePaymentDialog({
   const update = useUpdatePayment();
   const isEdit = !!payment;
   // O'ziga pul — rahbar tasdig'idan keyin chiqadi (server `SelfPayoutService`).
-  const needsApproval = useAuthStore((s) => s.user?.id) === workerId && !isEdit;
+  const me = useAuthStore((s) => s.user);
+  const needsApproval = isEdit ? null : needsOwnerApproval(me, { id: workerId, role: workerRole });
   const [amount, setAmount] = useState('');
   const [type, setType] = useState<PaymentType>('advance');
   const [note, setNote] = useState('');
@@ -238,8 +243,8 @@ export function RecordEmployeePaymentDialog({
   const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && !isMerchantPlace(p.kind)));
   const source: MoneyPlace | null =
     sources.find((p) => p.id === sourcePick) ?? defaultSource(sources);
-  // Naqd kassadan berilsa — bo'sh puli yetadimi. TO'SMAYDI, faqat aytadi:
-  // daftardagi qoldiq kirim kiritilmagan bo'lsa haqiqatdan kam bo'lishi mumkin.
+  // Naqd kassadan berilsa — bo'sh puli yetadimi. Kassada yetmasa saqlanmaydi (egasi, 2027-01-02);
+  // rahbar o'z kassasidan bersa — faqat ogohlantirish.
   const isCashSource = source?.kind === 'cash_drawer' || source?.kind === 'owner_cash';
   const cashAvailable = source?.available != null ? Number(source.available) : null;
   const cashShort =
@@ -263,7 +268,8 @@ export function RecordEmployeePaymentDialog({
       : null;
   const after = balance - amountNum;
   const isPending = record.isPending || update.isPending;
-  const canSubmit = amountNum > 0 && !isPending;
+  // Yo'q pul berilmaydi (server ham rad etadi); so'rovda pul tasdiq paytida tekshiriladi.
+  const canSubmit = amountNum > 0 && !isPending && !(cashShort && source?.kind === 'cash_drawer' && !needsApproval);
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -369,7 +375,7 @@ export function RecordEmployeePaymentDialog({
 
         <DialogBody className="space-y-5">
           {needsApproval ? (
-            <InfoCallout icon={ShieldCheck}>{t('selfPayout.dialogHint')}</InfoCallout>
+            <InfoCallout icon={ShieldCheck}>{t(needsApproval === 'self' ? 'selfPayout.dialogHint' : 'selfPayout.dialogHintCashier')}</InfoCallout>
           ) : null}
           {!isEdit ? (
             <div className="overflow-hidden rounded-2xl border border-border/60 bg-muted/25">
