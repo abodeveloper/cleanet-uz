@@ -37,6 +37,11 @@ const MIN_LEFT_MS = 15 * MINUTE;
 
 /** Rahbarga ko'rinadigan farqlar (`payments.external_issue`). */
 const OPEN_ISSUES = ['unconfirmed', 'reverted', 'unmatched'] as const;
+/** To'langan, lekin Rahmat holatini aytmadi — farq emas, rahbarga ko'rinmaydi. */
+const UNCHECKED = 'unchecked';
+/** Holati bilinmagan to'lov shu oraliqda qayta so'raladi, shu muddatdan keyin to'xtaydi. */
+const RECHECK_MS = 60 * MINUTE;
+const RECHECK_FOR_MS = 7 * 24 * 60 * MINUTE;
 
 export type RahmatOpenResult =
   { kind: 'redirect'; url: string } | { kind: 'paid' | 'gone' | 'unavailable' };
@@ -178,12 +183,13 @@ export class RahmatPayService {
     const base = {
       externalProvider: 'rahmat',
       externalId: Not(IsNull()),
-      externalIssue: IsNull(),
     };
+    const paid = { ...base, status: PaymentStatus.COMPLETED };
     const [open, done] = await Promise.all([
       this.paymentRepo.find({
         where: {
           ...base,
+          externalIssue: IsNull(),
           status: PaymentStatus.PENDING,
           externalCheckedAt: Or(IsNull(), LessThan(ago(10 * MINUTE))),
           externalExpiresAt: MoreThan(ago(INVOICE_TTL_MS)),
@@ -192,38 +198,49 @@ export class RahmatPayService {
         take: 50,
       }),
       // Bir marta, to'langandan 15 daqiqa keyin: javobimiz yetmagan bo'lsa Rahmat
-      // pulni qaytargan, bizda esa «to'langan» bo'lib turardi.
+      // pulni qaytargan, bizda esa «to'langan» bo'lib turardi. Holati bilinmagani
+      // `UNCHECKED` bo'lib navbat OXIRIGA o'tadi: ilgari belgisiz qolar, ellikta
+      // yig'ilsa keyingi to'lovlar umuman tekshirilmasdi (2027-01-02).
       this.paymentRepo.find({
-        where: {
-          ...base,
-          status: PaymentStatus.COMPLETED,
-          externalCheckedAt: IsNull(),
-          confirmedAt: LessThan(ago(15 * MINUTE)),
+        where: [
+          {
+            ...paid,
+            externalIssue: IsNull(),
+            externalCheckedAt: IsNull(),
+            confirmedAt: LessThan(ago(15 * MINUTE)),
+          },
+          {
+            ...paid,
+            externalIssue: UNCHECKED,
+            externalCheckedAt: LessThan(ago(RECHECK_MS)),
+            confirmedAt: MoreThan(ago(RECHECK_FOR_MS)),
+          },
+        ],
+        order: {
+          externalCheckedAt: { direction: 'ASC', nulls: 'FIRST' },
+          confirmedAt: 'ASC',
         },
-        order: { confirmedAt: 'ASC' },
         take: 50,
       }),
     ]);
     const configOf = await this.configs([...open, ...done]);
     let issues = 0;
     for (const p of [...open, ...done]) {
+      // Kalitlari o'chirilgan korxonaniki ham belgilanadi — navbatni to'smasin.
       const cfg = configOf.get(p.companyId);
-      if (!cfg) continue;
-      const remote = await this.client.remoteStatus(cfg, p.externalId!);
-      if (remote === null && p.status === PaymentStatus.COMPLETED) continue;
-      const issue =
-        p.status === PaymentStatus.COMPLETED
-          ? remote === 'reverted'
-            ? 'reverted'
-            : null
-          : remote === 'paid'
-            ? 'unconfirmed'
-            : null;
-      if (issue) issues += 1;
+      const remote = cfg
+        ? await this.client.remoteStatus(cfg, p.externalId!)
+        : null;
+      let issue: string | null = null;
+      if (p.status === PaymentStatus.COMPLETED) {
+        if (remote === 'reverted') issue = 'reverted';
+        else if (remote === null) issue = UNCHECKED;
+      } else if (remote === 'paid') issue = 'unconfirmed';
+      if (issue && issue !== UNCHECKED) issues += 1;
       // Holat sharti: shu orada xabar kelib to'lov yopilgan bo'lsa ustiga yozilmasin.
       await this.paymentRepo.update(
         { id: p.id, status: p.status },
-        { externalCheckedAt: now, ...(issue ? { externalIssue: issue } : {}) },
+        { externalCheckedAt: now, externalIssue: issue },
       );
     }
     return { issues };

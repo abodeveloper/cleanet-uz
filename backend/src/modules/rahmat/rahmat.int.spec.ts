@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { createServer, type Server } from 'http';
 import type { AddressInfo } from 'net';
 import { join } from 'path';
@@ -611,6 +612,40 @@ describe('Rahmat bilan solishtirish', () => {
     await rahmat.resolveIssue(COMPANY, link.paymentId);
     await rahmat.reconcile(later(90));
     expect(await issueOf(link.paymentId)).toBeUndefined();
+  });
+
+  it('holati bilinmagan eski to‘lovlar keyingilarini to‘sib qo‘ymaydi, o‘zi esa keyin qayta so‘raladi', async () => {
+    const first = await openLink((await makeOrder(18_000)).id);
+    expect((await callback(first.invoice)).success).toBe(true);
+    const repo = ds.getRepository(Payment);
+    const row = await payment(first.link.paymentId);
+    const ago = (min: number) => new Date(Date.now() - min * 60_000);
+    // Rahmat bu raqamlarni tanimaydi (404) — bir yurishga sig'adigan ellikta.
+    await repo.insert(
+      Array.from({ length: 50 }, (_, i) => ({
+        ...row,
+        id: randomUUID(),
+        externalId: `nomalum-${i}`,
+        confirmedAt: ago(600 - i),
+      })),
+    );
+    first.invoice.status = 'revert';
+
+    await rahmat.reconcile(later());
+    await rahmat.reconcile(later(35));
+    expect(await issueOf(first.link.paymentId)).toBe('reverted');
+    // Bilib bo'lmagani rahbarga farq deb ko'rsatilmaydi.
+    expect(await repo.countBy({ externalIssue: 'unchecked' })).toBe(50);
+    const shown = (await rahmat.issues(COMPANY)).map((i) => i.issue as string);
+    expect(shown).not.toContain('unchecked');
+
+    // Rahmat keyinroq javob berdi: «qaytarilgan» — endi ko'rinadi.
+    const late = await repo.findOneByOrFail({ externalId: 'nomalum-0' });
+    await repo.update(late.id, { externalId: first.invoice.uuid });
+    await rahmat.reconcile(later(40));
+    expect(await issueOf(late.id)).toBeUndefined();
+    await rahmat.reconcile(later(120));
+    expect(await issueOf(late.id)).toBe('reverted');
   });
 
   it('bekor qilingan va summasi o‘zgargan havolaning hisobi Rahmat’da yopiladi, amaldagisi — yo‘q', async () => {
