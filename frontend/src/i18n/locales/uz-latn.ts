@@ -19143,9 +19143,9 @@ export const uzLatn = {
         when: 'Olib ketish, yetkazish yoki tashrifdan oldin buyurtma bekor qilinganda',
       },
       customer_paid: {
-        text: 'To‘lov qabul qilindi — Click yoki qarz to‘lovi summasi',
+        text: 'To‘lov qabul qilindi — Click, avans yoki qarz to‘lovi summasi',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Mijoz Click orqali to‘laganda yoki qarz to‘lovi qabul qilinganda',
+        when: 'Mijoz Click orqali to‘laganda, xodim mijozdan avans olganda (yoki avans summasi o‘zgarganda) va qarz to‘lovi qabul qilinganda',
       },
       pickup_to_customer: {
         text: 'Olib kelish yoki yetkazish sizdan olindi — mijozning o‘zi',
