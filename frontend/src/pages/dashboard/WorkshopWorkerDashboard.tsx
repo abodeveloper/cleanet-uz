@@ -1,3 +1,4 @@
+import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { Archive, ArrowRight, CalendarCheck, CalendarClock, ChevronRight, ClockAlert, Droplets, Hand, Inbox, Package, PackageOpen, Shirt, Split, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { LoadingState } from '@/components/common';
@@ -86,6 +87,7 @@ export function WorkshopWorkerDashboard({ job }: { job: 'wash' | 'pack' | 'work'
       ) : (
         <LoadingState kind="data" />
       )}
+      <PayReceiptTodo />
       <WaitingActions />
       <MyResultSection kind={job} />
     </div>

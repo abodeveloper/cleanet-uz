@@ -332,6 +332,7 @@ export function useRenderNotification() {
     ] as const) {
       if (typeof data[key] === 'number') params[key] = formatNumber(String(data[key]));
     }
+    if (typeof data.paidOn === 'string') params.paidOn = formatDateAbsolute(data.paidOn);
     if (typeof data.nextDay === 'string') params.nextDay = formatDateAbsolute(data.nextDay);
     if (typeof data.scheduledAt === 'string') {
       // Oraliq bo'lsa — mijoz aytganidek («Bugun, 14:00–17:00»,

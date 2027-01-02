@@ -12,6 +12,11 @@ describe('kassirning o‘ziga pul so‘rovi rahbar ro‘yxatida', () => {
     );
     expect(rows[0]).toMatchObject({ key: 'selfPayouts', tone: 'red', to: '/payroll/payday' });
   });
+  it('xodim olmagan pul «Maosh berish»ga olib boradi', () => {
+    expect(officeTodo({ unpaid: 1 }, t, (h) => h).rows).toMatchObject([
+      { key: 'unpaid', tone: 'red', to: '/payroll/payday' },
+    ]);
+  });
   it('kelishilmagan va kutib qolgan naqd «To‘lov qabul qilish»ga olib boradi', () => {
     const { rows } = officeTodo(
       { cashDisputes: 2, handedCash: { count: 1, total: '200' } },
