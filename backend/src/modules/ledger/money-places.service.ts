@@ -52,6 +52,9 @@ import {
   placeUserName,
   visibleMoneyPlaces,
   type PlaceRef,
+  isMerchantPlace,
+  MERCHANT_PLACE_NAME,
+  type MerchantPlaceKind,
 } from './money-place-rules';
 
 const CENT = 0.005;
@@ -102,7 +105,10 @@ export class MoneyPlacesService {
       });
       const balances = await this.ledger.cashBalancesByPlace(manager, companyId);
       const bank = await this.accountBalance(manager, companyId, 'bank');
-      const click = await this.accountBalance(manager, companyId, 'click');
+      const merchant = {
+        [MoneyPlaceKind.CLICK]: await this.accountBalance(manager, companyId, 'click'),
+        [MoneyPlaceKind.RAHMAT]: await this.accountBalance(manager, companyId, 'rahmat'),
+      };
       const cards = await this.cardBalances(manager, companyId);
       const pending = await manager.find(MoneyTransfer, {
         where: { companyId, status: MoneyTransferStatus.PENDING },
@@ -133,8 +139,8 @@ export class MoneyPlacesService {
           const balance =
             p.kind === MoneyPlaceKind.BANK
               ? bank
-              : p.kind === MoneyPlaceKind.CLICK
-                ? click
+              : isMerchantPlace(p.kind)
+                ? merchant[p.kind]
                 : p.kind === MoneyPlaceKind.CARD
                 ? (cards.get(p.id) ?? 0)
                 : (balances.get(p.id) ?? 0);
@@ -168,7 +174,7 @@ export class MoneyPlacesService {
             // Boshlang'ich qoldiq — faqat rahbarga (Click'da yo'q: u yerga
             // pul faqat onlayn to'lovdan tushadi).
             openingBalance:
-              user.role === UserRole.COMPANY_ADMIN && p.kind !== MoneyPlaceKind.CLICK
+              user.role === UserRole.COMPANY_ADMIN && !isMerchantPlace(p.kind)
                 ? Number(p.openingBalance).toFixed(2)
                 : null,
             moveHint: moveHints.get(p.id) ?? null,
@@ -332,8 +338,10 @@ export class MoneyPlacesService {
         throw new ForbiddenException(CASHIER_HELD_MESSAGE);
       }
       // Click merchant hisobiga pul faqat onlayn to'lovdan tushadi.
-      if (to.kind === MoneyPlaceKind.CLICK) {
-        throw new BadRequestException('Click hisobiga pul topshirib bo‘lmaydi');
+      if (isMerchantPlace(to.kind)) {
+        throw new BadRequestException(
+          `${MERCHANT_PLACE_NAME[to.kind]} hisobiga pul topshirib bo‘lmaydi`,
+        );
       }
       await this.lockPlace(manager, from.id);
       await this.assertAvailable(manager, companyId, from, amount, null);
@@ -627,7 +635,7 @@ export class MoneyPlacesService {
     if (
       from.kind === MoneyPlaceKind.BANK ||
       from.kind === MoneyPlaceKind.CARD ||
-      from.kind === MoneyPlaceKind.CLICK
+      isMerchantPlace(from.kind)
     ) {
       return;
     }
@@ -685,13 +693,17 @@ export class MoneyPlacesService {
     } else {
       await this.resolver.defaultOwnerCash(manager, companyId);
     }
-    const clickUsed = await manager
-      .createQueryBuilder(LedgerEntry, 'l')
-      .where('l.company_id = :companyId', { companyId })
-      .andWhere('l.account = :click', { click: LedgerAccount.CLICK })
-      .getExists();
-    if (clickUsed) {
-      await this.activatePlace(manager, companyId, MoneyPlaceKind.CLICK);
+    for (const [account, kind] of [
+      [LedgerAccount.CLICK, MoneyPlaceKind.CLICK],
+      [LedgerAccount.RAHMAT, MoneyPlaceKind.RAHMAT],
+    ] as const) {
+      const used = await manager
+        .createQueryBuilder(LedgerEntry, 'l')
+        .where('l.company_id = :companyId', { companyId })
+        .andWhere('l.account = :account', { account })
+        .getExists();
+      if (!used) continue;
+      await this.activatePlace(manager, companyId, kind);
       await this.activatePlace(manager, companyId, MoneyPlaceKind.BANK);
     }
   }
@@ -700,7 +712,7 @@ export class MoneyPlacesService {
   private async activatePlace(
     manager: EntityManager,
     companyId: string,
-    kind: MoneyPlaceKind.BANK | MoneyPlaceKind.CLICK,
+    kind: MoneyPlaceKind.BANK | MerchantPlaceKind,
   ): Promise<string> {
     const id = await this.resolver.singleton(manager, companyId, kind);
     await manager.update(MoneyPlace, { id, archivedAt: Not(IsNull()) }, { archivedAt: null });
@@ -824,11 +836,18 @@ export class MoneyPlacesService {
    * ko'rinmasdi.
    */
   async settleClick(
-    input: { received: number; fee?: number; note?: string | null },
+    input: {
+      received: number;
+      fee?: number;
+      note?: string | null;
+      /** Qaysi onlayn hisob; eski mijoz yubormaydi — Click. */
+      kind?: MerchantPlaceKind;
+    },
     user: AuthUser,
   ) {
+    const kind = input.kind ?? MoneyPlaceKind.CLICK;
     if (user.role !== UserRole.COMPANY_ADMIN) {
-      throw new ForbiddenException('Click tushumini faqat rahbar yozadi');
+      throw new ForbiddenException(`${MERCHANT_PLACE_NAME[kind]} tushumini faqat rahbar yozadi`);
     }
     const companyId = this.tenantService.requireCompanyId();
     const received = Math.round(Number(input.received) * 100) / 100;
@@ -839,7 +858,7 @@ export class MoneyPlacesService {
     const note = input.note?.trim() || null;
 
     await this.dataSource.transaction(async (manager) => {
-      const clickId = await this.activatePlace(manager, companyId, MoneyPlaceKind.CLICK);
+      const clickId = await this.activatePlace(manager, companyId, kind);
       const bankId = await this.activatePlace(manager, companyId, MoneyPlaceKind.BANK);
       const [from, to] = await Promise.all([
         this.loadPlace(manager, companyId, clickId),
@@ -867,7 +886,7 @@ export class MoneyPlacesService {
             companyId,
             amount: fee.toFixed(2),
             category: ExpenseCategory.BANK_FEE,
-            note: note ?? 'Click komissiyasi',
+            note: note ?? `${MERCHANT_PLACE_NAME[kind]} komissiyasi`,
             spentAt: now,
             status: ExpenseStatus.APPROVED,
             paidBy: ExpensePaidBy.COMPANY_CASH,
@@ -884,7 +903,7 @@ export class MoneyPlacesService {
         );
         await this.ledger.postSource(
           manager,
-          LedgerService.deriveFromExpense(expense, MoneyPlaceKind.CLICK),
+          LedgerService.deriveFromExpense(expense, kind),
           { companyId, createdById: user.userId },
         );
       }
@@ -910,8 +929,10 @@ export class MoneyPlacesService {
     }
     await this.dataSource.transaction(async (manager) => {
       const place = await this.loadPlace(manager, companyId, placeId);
-      if (place.kind === MoneyPlaceKind.CLICK) {
-        throw new BadRequestException('Click hisobiga boshlang‘ich qoldiq kiritilmaydi');
+      if (isMerchantPlace(place.kind)) {
+        throw new BadRequestException(
+          `${MERCHANT_PLACE_NAME[place.kind]} hisobiga boshlang‘ich qoldiq kiritilmaydi`,
+        );
       }
       await this.lockPlace(manager, place.id);
       // Boshlang'ich qoldiq — tizimgacha bo'lgan pul, ya'ni joyning BIRINCHI
@@ -969,7 +990,7 @@ export class MoneyPlacesService {
   private async accountBalance(
     manager: EntityManager,
     companyId: string,
-    account: 'bank' | 'click',
+    account: 'bank' | 'click' | 'rahmat',
   ) {
     const row = await manager
       .createQueryBuilder()

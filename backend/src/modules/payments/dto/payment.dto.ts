@@ -19,7 +19,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { PaymentMethod, WaiverType } from '../../../common/enums';
+import { MANUAL_PAYMENT_METHODS, PaymentMethod, WaiverType } from '../../../common/enums';
 import { HandoverDisputeReason } from '../../../common/settings/handover-dispute';
 import { IsUploadPath } from '../../../common/decorators/is-upload-path.decorator';
 
@@ -29,8 +29,8 @@ import { IsUploadPath } from '../../../common/decorators/is-upload-path.decorato
  * Har bir qator alohida `Payment` yozuviga aylanadi.
  */
 export class TenderLineDto {
-  @ApiProperty({ enum: PaymentMethod })
-  @IsEnum(PaymentMethod)
+  @ApiProperty({ enum: [...MANUAL_PAYMENT_METHODS] })
+  @IsIn(MANUAL_PAYMENT_METHODS)
   paymentMethod: PaymentMethod;
 
   @ApiProperty()
@@ -118,8 +118,8 @@ export class CreatePaymentDto {
   @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount: number;
 
-  @ApiProperty({ enum: PaymentMethod })
-  @IsEnum(PaymentMethod)
+  @ApiProperty({ enum: [...MANUAL_PAYMENT_METHODS] })
+  @IsIn(MANUAL_PAYMENT_METHODS)
   paymentMethod: PaymentMethod;
 }
 
@@ -176,9 +176,9 @@ export class CollectAdvanceDto {
   @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
 
-  @ApiPropertyOptional({ enum: PaymentMethod })
+  @ApiPropertyOptional({ enum: [...MANUAL_PAYMENT_METHODS] })
   @ValidateIf((o: CollectAdvanceDto) => !(o.lines && o.lines.length > 0))
-  @IsEnum(PaymentMethod)
+  @IsIn(MANUAL_PAYMENT_METHODS)
   paymentMethod?: PaymentMethod;
 
   /** Bitta usul rejimida — Click uchun chek majburiy. */
@@ -323,12 +323,12 @@ export class RepayDebtDto extends WaiverFieldsDto {
   @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
 
-  @ApiPropertyOptional({ enum: PaymentMethod })
+  @ApiPropertyOptional({ enum: [...MANUAL_PAYMENT_METHODS] })
   @ValidateIf(
     (o: RepayDebtDto) =>
       !(o.lines && o.lines.length > 0) && Number(o.amount) > 0,
   )
-  @IsEnum(PaymentMethod)
+  @IsIn(MANUAL_PAYMENT_METHODS)
   paymentMethod?: PaymentMethod;
 
   /** Naqd + Click kabi aralash to'lov. */

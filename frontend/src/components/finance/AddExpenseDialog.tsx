@@ -19,6 +19,7 @@ import {
   moneyPlaceLabel,
   sortMoneyPlaces,
   useMoneyPlaces,
+  isMerchantPlace,
 } from '@/modules/money';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -118,7 +119,7 @@ export function AddExpenseDialog({
   // to'langan ijara kechqurun kassada yolg'on kamomad chiqarardi.
   const canPickSource = role === 'company_admin' || role === 'cashier';
   const { data: places } = useMoneyPlaces(open && canPickSource && paidBy === 'company_cash');
-  const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && p.kind !== 'click'));
+  const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && !isMerchantPlace(p.kind)));
   const source =
     sources.find((p) => p.id === sourcePick) ?? defaultMoneySource(sources);
 

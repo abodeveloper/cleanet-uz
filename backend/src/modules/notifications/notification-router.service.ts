@@ -1538,6 +1538,7 @@ export class NotificationRouterService {
         const method = this.metaStr(event, 'paymentMethod');
         const isAdvance = event.metadata?.advance === true;
         const online = event.metadata?.onlineClick === true;
+        const payName = method === 'rahmat' ? 'Rahmat' : 'Click';
         const recipients = new Set(staff);
         // Onlayn Click: havolani ochgan haydovchi/xodim ham bilishi kerak —
         // aks holda kartada «kutilmoqda» qotib qoladi (SSE faqat xabar
@@ -1569,7 +1570,7 @@ export class NotificationRouterService {
               },
               facts: this.customerFacts(() => [
                 [L('To‘landi', 'Оплачено'), formatSomL(amount)],
-                [L('Usul', 'Способ'), 'Click'],
+                [L('Usul', 'Способ'), payName],
               ]),
             },
           );
@@ -1579,8 +1580,8 @@ export class NotificationRouterService {
             category: NotificationCategory.PAYMENT,
             type: event.activityType,
             title: isAdvance
-              ? `Mijoz Click orqali avans to‘ladi — № ${n}`
-              : `Mijoz Click orqali to‘ladi — № ${n}`,
+              ? `Mijoz ${payName} orqali avans to‘ladi — № ${n}`
+              : `Mijoz ${payName} orqali to‘ladi — № ${n}`,
             body: facts(
               amount ? formatSom(amount) : null,
               customerLine,
@@ -1593,6 +1594,7 @@ export class NotificationRouterService {
               {
                 ...(amount ? { amount } : {}),
                 onlineClick: true,
+                payName,
               },
             ),
           }, recordedBy ? [recordedBy] : []);

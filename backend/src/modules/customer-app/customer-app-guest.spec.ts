@@ -57,7 +57,7 @@ describe('Kabinet: mehmon tokeni', () => {
       const s = Object.create(svc) as typeof svc;
       Object.assign(s, {
         companyRepo: { findOne: async () => ({ id: 'co', name: 'K', customerBotSettings: {} }) },
-        companyClick: { isCheckoutReady: async () => false },
+        onlinePay: { isCheckoutReady: async () => false },
         smsGate: { promoOff: async () => true },
         ratingSummary: async () => null,
         aiChat: { isOn: async () => on },

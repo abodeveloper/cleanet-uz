@@ -248,7 +248,19 @@ export enum ServiceFulfillmentScope {
 export enum PaymentMethod {
   CASH = 'cash',
   CLICK = 'click',
+  /**
+   * Rahmat (Multicard) — faqat ONLAYN: pul Rahmat hisobiga tushadi, xodim qo'lda
+   * yozmaydi (`MANUAL_PAYMENT_METHODS`). Mijoz Payme/Click/kartani Rahmat
+   * sahifasida tanlaydi, daftarda esa hammasi «Rahmat» — pul shu yerdan bankka keladi.
+   */
+  RAHMAT = 'rahmat',
 }
+
+/** Xodim qo'lda yoza oladigan usullar. Rahmat'ni faqat uning xabari yozadi. */
+export const MANUAL_PAYMENT_METHODS: readonly PaymentMethod[] = [
+  PaymentMethod.CASH,
+  PaymentMethod.CLICK,
+];
 
 export enum CustomerSegment {
   NARX = 'narx',
@@ -941,6 +953,8 @@ export enum LedgerAccount {
   CASH = 'cash',
   /** Click/e-wallet qoldig'i (aktiv). */
   CLICK = 'click',
+  /** Rahmat (Multicard) hisobidagi, hali bankka o'tmagan pul (aktiv). */
+  RAHMAT = 'rahmat',
   /** Bank/seyf: kassadan inkassatsiya qilingan naqd (aktiv). */
   BANK = 'bank',
   /** Xizmat daromadi (kirim) — cash-basis: to'lov tushganda tan olinadi. */
@@ -991,6 +1005,7 @@ export const LEDGER_ACCOUNT_NORMAL_SIDE: Record<
 > = {
   [LedgerAccount.CASH]: LedgerNormalSide.DEBIT,
   [LedgerAccount.CLICK]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.RAHMAT]: LedgerNormalSide.DEBIT,
   [LedgerAccount.BANK]: LedgerNormalSide.DEBIT,
   [LedgerAccount.OPERATING_EXPENSE]: LedgerNormalSide.DEBIT,
   [LedgerAccount.SALARY_EXPENSE]: LedgerNormalSide.DEBIT,
@@ -1010,6 +1025,7 @@ export const PAYMENT_METHOD_LEDGER_ACCOUNT: Record<
 > = {
   [PaymentMethod.CASH]: LedgerAccount.CASH,
   [PaymentMethod.CLICK]: LedgerAccount.CLICK,
+  [PaymentMethod.RAHMAT]: LedgerAccount.RAHMAT,
 };
 
 /** Defter yozuvining moliyaviy hodisa turi (audit/filtr uchun). */
@@ -1084,6 +1100,8 @@ export enum MoneyPlaceKind {
    * bitta, o'zi ochiladi.
    */
   CLICK = 'click',
+  /** Rahmat hisobi (daftarda `rahmat`) — Click bilan bir xil qoidada. */
+  RAHMAT = 'rahmat',
 }
 
 /**

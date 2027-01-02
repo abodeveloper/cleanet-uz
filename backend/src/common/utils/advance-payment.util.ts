@@ -1,3 +1,4 @@
+import { isOnlineProvider } from '../payments/online-provider';
 import {
   PaymentMethod,
   PaymentStatus,
@@ -64,7 +65,13 @@ export function sumSettledPaidByMethod(payments: AdvancePaymentLike[]): {
     if (!isSettledTowardPaid(pay)) continue;
     const n = Number(pay.amount) || 0;
     if (pay.paymentMethod === PaymentMethod.CASH) cash += n;
-    else if (pay.paymentMethod === PaymentMethod.CLICK) click += n;
+    // Kartada naqd bo'lmagan pul bitta qatorda; nomi korxonaning tizimidan olinadi.
+    else if (
+      pay.paymentMethod === PaymentMethod.CLICK ||
+      pay.paymentMethod === PaymentMethod.RAHMAT
+    ) {
+      click += n;
+    }
   }
   return {
     cash: cash.toFixed(2),
@@ -80,7 +87,7 @@ export function isOnlinePendingClick(
   return (
     pay.type === type &&
     pay.status === PaymentStatus.PENDING &&
-    pay.externalProvider === 'click'
+    isOnlineProvider(pay.externalProvider)
   );
 }
 

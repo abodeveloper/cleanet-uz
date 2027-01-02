@@ -79,9 +79,11 @@ export function ReportsFinancePage() {
         colorVar: `var(--c${(i % 8) + 1})`})) ?? [];
 
   const methodSlices = data
-    ? (["cash", "click"] as const).map((m, i) => ({
+    ? (["cash", "click", "rahmat"] as const)
+        .filter((m) => m !== "rahmat" || Number(data.incomeByMethod.rahmat ?? 0) > 0)
+        .map((m, i) => ({
         label: methodLabel(m),
-        value: Number(data.incomeByMethod[m]),
+        value: Number(data.incomeByMethod[m] ?? 0),
         colorVar: `var(--c${i + 1})`}))
     : [];
 

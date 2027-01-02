@@ -1,3 +1,4 @@
+import { withPayName } from '@/modules/payments/utils/pay-name';
 import type { OrderActivityLog } from '@/modules/orders';
 import { formatMoney, formatSqMeterLabel } from '@/lib/utils';
 import { formatWaiverReason } from '@/lib/waiver-types';
@@ -85,6 +86,8 @@ export function describeOrderActivity(
   orderStatus: StatusLabels,
 ): string {
   const meta = log.metadata ?? {};
+  // Jurnal o'sha paytdagi tizim nomi bilan qoladi, korxona keyin almashtirsa ham.
+  const tp: typeof t = (key, params) => withPayName(t(key, params), meta.paymentMethod);
   const isOnSite =
     meta.fulfillmentMode === 'on_site' ||
     'onSiteWasherId' in meta ||
@@ -319,17 +322,17 @@ export function describeOrderActivity(
         // Naqd olingach havola qoldiqqa moslandi: kamaytirildi yoki
         // (qoldiq qolmagani uchun) yopildi.
         return meta.cancelled === true
-          ? t('orderDetail.activity.onlineLinkClosedByCash', {
+          ? tp('orderDetail.activity.onlineLinkClosedByCash', {
               amount: moneyLabel(meta.amount),
             })
-          : t('orderDetail.activity.onlineLinkShrunkByCash', {
+          : tp('orderDetail.activity.onlineLinkShrunkByCash', {
               from: moneyLabel(meta.oldAmount),
               amount: moneyLabel(meta.amount),
             });
       }
       if (meta.fittedToBalance === true && meta.onlineClick) {
         // Narx o'zgargani uchun havola qoldiqqa kamaytirildi (tizim).
-        return t('orderDetail.activity.onlineLinkShrunkToBalance', {
+        return tp('orderDetail.activity.onlineLinkShrunkToBalance', {
           from: moneyLabel(meta.oldAmount),
           amount: moneyLabel(meta.amount),
         });
@@ -338,12 +341,12 @@ export function describeOrderActivity(
         // «Bitta havola» qoidasi: yangisi bilan almashtirildi yoki buyurtma
         // yopilgani uchun yopildi — sababi bilan, umumiy «bekor» emas.
         if (meta.replaced === true) {
-          return t('orderDetail.activity.onlineLinkReplaced', {
+          return tp('orderDetail.activity.onlineLinkReplaced', {
             amount: moneyLabel(meta.amount),
           });
         }
         if (meta.orderClosed === true || meta.closedAsDebt === true) {
-          return t('orderDetail.activity.onlineLinkClosedWithOrder', {
+          return tp('orderDetail.activity.onlineLinkClosedWithOrder', {
             amount: moneyLabel(meta.amount),
           });
         }
@@ -353,19 +356,19 @@ export function describeOrderActivity(
           // Havola keraksiz bo'lib qolgani uchun yopildi (naqd olingan,
           // buyurtma to'langan yoki bekor) — mijoz eski havolani to'lab
           // ortiqcha pul bermasin.
-          return t('orderDetail.activity.onlineLinkNotPayable', {
+          return tp('orderDetail.activity.onlineLinkNotPayable', {
             amount: moneyLabel(meta.amount),
           });
         }
         if (meta.expired === true && meta.onlineClick) {
-          return t(
+          return tp(
             meta.advance
               ? 'orderDetail.activity.onlineAdvanceExpired'
               : 'orderDetail.activity.onlinePaymentExpired',
             { amount: moneyLabel(meta.amount) },
           );
         }
-        return t(
+        return tp(
           meta.onlineClick
             ? 'orderDetail.activity.onlineAdvanceCancelled'
             : meta.advance
@@ -377,7 +380,7 @@ export function describeOrderActivity(
         );
       }
       if (meta.edited === true) {
-        return t(
+        return tp(
           meta.onlineClick && meta.advance
             ? 'orderDetail.activity.onlineAdvanceEdited'
             : meta.advance
@@ -390,11 +393,11 @@ export function describeOrderActivity(
         );
       }
       if (meta.onlineLinkCreated === true) {
-        return t('orderDetail.activity.onlineAdvanceCreated', {
+        return tp('orderDetail.activity.onlineAdvanceCreated', {
           amount: moneyLabel(meta.amount),
         });
       }
-      return t(
+      return tp(
         isOnSite || log.activityType === 'payment_collected_by_on_site_washer'
           ? 'orderDetail.activity.paymentCollectedByOnSite'
           : 'orderDetail.activity.paymentCollectedByDriver',

@@ -284,8 +284,7 @@ beforeAll(async () => {
     ds,
     support,
     {
-      getConfigForCompany: () => Promise.resolve(null),
-      buildPaymentUrl: () => null,
+      payUrlBuilder: () => Promise.resolve(() => null),
     } as never,
     { get: () => undefined } as never,
     payReadinessStub,

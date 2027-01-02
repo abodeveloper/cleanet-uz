@@ -1,3 +1,4 @@
+import { setOnlinePayProvider } from '@/i18n/online-pay-name';
 import type { LeadDeclineReasons } from '@/modules/order-requests/utils/decline-reasons';
 import type { AddonPricing } from '@/modules/services/utils/addon-pricing';
 import type { ActiveServiceArea } from '@/modules/customers/service-area';
@@ -52,8 +53,10 @@ export interface CompanyBranding {
   instagramConnected?: boolean;
   /** IP telefoniya yoqilganmi — xodim ichki raqami shu bayroqqa qaraydi. */
   telephonyEnabled?: boolean;
-  /** Click onlayn tayyor — QR/havola; aks holda qo‘lda Click. */
+  /** Onlayn to'lov (Click yoki Rahmat) tayyor — QR/havola; aks holda qo‘lda Click. */
   clickOnlineReady?: boolean;
+  /** Qaysi tizim — ekrandagi nom va logotip uchun. */
+  onlinePayProvider?: 'click' | 'rahmat' | null;
   /** «Yo'l» / «Xaritada ochish» tugmalari qaysi ilovani ochadi. */
   navigationApp?: NavigationApp;
   /** Aksiya SMS'i ochiq (Cleanet ruxsati) — buyurtma formasida rozilik so'raladi. Buyurtma SMS'lari o'chirgichiga bog'liq emas. */
@@ -76,7 +79,11 @@ export function useCompanyBranding() {
   const query = useQuery({
     queryKey: ['company-branding', user?.companyId],
     queryFn: () =>
-      api.get<CompanyBranding>('/companies/branding').then((r) => r.data),
+      api.get<CompanyBranding>('/companies/branding').then((r) => {
+        // Ma'lumot ekranga chiqishidan OLDIN: birinchi chizilishda ham nom to'g'ri bo'lsin.
+        setOnlinePayProvider(r.data.onlinePayProvider);
+        return r.data;
+      }),
     enabled,
     staleTime: 5 * 60 * 1000,
   });

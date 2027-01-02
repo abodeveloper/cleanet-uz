@@ -26,7 +26,7 @@ export {
   useCreateOwnerMovement,
   useCancelOwnerMovement,
 } from './hooks';
-export { defaultMoneySource, moneyPlaceLabel, moneyPlacePurposeKey, sortMoneyPlaces } from './place-label';
+export { defaultMoneySource, isMerchantPlace, moneyPlaceLabel, moneyPlacePurposeKey, sortMoneyPlaces } from './place-label';
 export { describeMovement } from './movement-text';
 export { MONEY_GUIDE, guideFor, type GuideScenario } from './money-guide';
 export { MONEY_GUIDE_FLOW, MONEY_GUIDE_SCENARIO_ICON } from './money-guide-icons';

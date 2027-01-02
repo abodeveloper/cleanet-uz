@@ -166,6 +166,7 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts` (r
 | 30 | The driver presses «Topshirdim» (2027-01-02) | The drawer does not change: it is a dated claim on every cash payment in their hands. The cashier is notified; until «Qabul qildim» the driver can undo it. Optional — the cashier can accept without it |
 | 31 | The cashier accepted less than expected (2027-01-02) | The counted cash enters the drawer at once. The driver is told and answers «Roziman» or «Noto'g'ri»; on «Noto'g'ri» the owner says who has the money. Neither the answer nor the verdict moves money: if the cashier has it, the CASHIER accepts the remainder |
 | 32 | An employee says «Olmadim» about money written as given to them (2027-01-02) | The ledger does not change: the payment already left the drawer. The owner decides; «Berilmagan» tells the giver to hand over that same money and the question stays open until the employee presses «Oldim» ([payout-payday.md](../payroll/payout-payday.md#the-employee-confirms-the-money)) |
+| 33 | The customer paid online through Rahmat (2027-01-02) | Does not hit a drawer: lands at the «Rahmat» place; the owner moves it to the bank with «Bankka tushdi» and the fee becomes an expense, exactly like Click |
 
 Rows 30–31 details (`CashHandoverService`, `cash-handover.int.spec.ts`):
 - Evidence only: no ledger row, no block on accepting money or closing the day. Rejected: the owner's verdict

@@ -8,7 +8,7 @@ import {
 } from '../../common/enums';
 import type { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { LedgerService } from './ledger.service';
-import { canManagePlace, canSeePlaceBalance, placeUserName } from './money-place-rules';
+import { canManagePlace, canSeePlaceBalance, isMerchantPlace, placeUserName } from './money-place-rules';
 
 /**
  * Kassalar (pul joylari). Ilgari naqd korxona bo'yicha bitta edi va
@@ -173,7 +173,7 @@ describe('Boshlang‘ich qoldiq', () => {
     const svc = readFileSync(join(__dirname, 'money-places.service.ts'), 'utf8');
     const fn = svc.slice(svc.indexOf('async setOpening('), svc.indexOf('private async accountBalance('));
     expect(fn).toContain('user.role !== UserRole.COMPANY_ADMIN');
-    expect(fn).toContain('place.kind === MoneyPlaceKind.CLICK');
+    expect(fn).toContain('isMerchantPlace(place.kind)');
     expect(fn).toContain('reverseByRef(manager, LedgerRefType.MONEY_PLACE, place.id');
     // Sana: tuzatishda O'SHA sana, birinchi kiritishda — joyning birinchi
     // harakatidan oldin (tarixda manfiy qoldiq chiqmasin).
@@ -312,7 +312,7 @@ describe('Rahbar pul oladi / kiritadi', () => {
     // Davr ham, foyda ham yo'q — ish haqi ritmi kalendar oyga bog'liq emas.
     expect(fn).not.toMatch(/getPnl|profit|THIS_MONTH/);
     // Click'dan to'g'ridan-to'g'ri olib bo'lmaydi — qo'ldagi pulga kirmaydi.
-    expect(fn).toContain('p.kind !== MoneyPlaceKind.CLICK');
+    expect(fn).toContain('!isMerchantPlace(p.kind)');
   });
 
   it('kunlik yopishda alohida qator — kirim/chiqimga aralashmaydi', () => {
@@ -381,7 +381,10 @@ describe('Bank va Click — kerak bo‘lganda', () => {
   it('doim faqat ikki kassa ochiladi; Bank/Click — Click harakati yoki qo‘lda', () => {
     const fn = svc.slice(svc.indexOf('private async ensurePlaces('), svc.indexOf('private async activatePlace('));
     expect(fn).not.toContain('MoneyPlaceKind.BANK);\n    await');
-    expect(fn).toContain('if (clickUsed)');
+    // Onlayn hisob (Click, Rahmat) faqat unda HARAKAT bo'lsa ochiladi.
+    expect(fn).toContain('if (!used) continue;');
+    expect(fn).toContain('[LedgerAccount.CLICK, MoneyPlaceKind.CLICK]');
+    expect(fn).toContain('[LedgerAccount.RAHMAT, MoneyPlaceKind.RAHMAT]');
     expect(svc).toContain('async addBank(');
     // Click tushumi bankni o'zi ochadi.
     const settle = svc.slice(svc.indexOf('async settleClick('));
@@ -536,9 +539,23 @@ describe('Click → bank tushumi', () => {
     expect(settle).toContain('this.dataSource.transaction(');
     expect(settle).toContain('ExpenseCategory.BANK_FEE');
     expect(settle).toContain('this.applyConfirm(');
-    expect(svc).toContain("throw new BadRequestException('Click hisobiga pul topshirib bo‘lmaydi')");
+    expect(svc).toContain('if (isMerchantPlace(to.kind)) {');
+    expect(svc).toContain('hisobiga pul topshirib bo‘lmaydi`');
     const ledger = readFileSync(join(__dirname, 'ledger.service.ts'), 'utf8');
-    expect(ledger).toContain('Click hisobidan to‘g‘ridan-to‘g‘ri pul berib bo‘lmaydi');
+    expect(ledger).toContain('if (isMerchantPlace(place.kind)) {');
+    expect(ledger).toContain('hisobidan to‘g‘ridan-to‘g‘ri pul berib bo‘lmaydi`');
+  });
+
+  it('Rahmat — Click bilan bir xil qoidada, lekin O‘Z hisobida', () => {
+    expect(isMerchantPlace(MoneyPlaceKind.CLICK)).toBe(true);
+    expect(isMerchantPlace(MoneyPlaceKind.RAHMAT)).toBe(true);
+    for (const k of [MoneyPlaceKind.BANK, MoneyPlaceKind.CARD, MoneyPlaceKind.CASH_DRAWER, MoneyPlaceKind.OWNER_CASH]) {
+      expect(isMerchantPlace(k)).toBe(false);
+    }
+    expect(LedgerService.sourceLine('k', MoneyPlaceKind.RAHMAT)).toEqual({ account: LedgerAccount.RAHMAT, placeId: null });
+    const place = { kind: MoneyPlaceKind.RAHMAT, userId: null };
+    expect(canManagePlace(place, admin)).toBe(true);
+    expect(canManagePlace(place, cashier)).toBe(false);
   });
 });
 

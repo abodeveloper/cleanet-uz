@@ -140,6 +140,7 @@ export function ordersListLink(
 const PAYMENT_METHOD_UZ: Record<PaymentMethod, string> = {
   [PaymentMethod.CASH]: 'naqd',
   [PaymentMethod.CLICK]: 'Click yoki karta',
+  [PaymentMethod.RAHMAT]: 'Rahmat (onlayn)',
 };
 /** Tasdiqlangan to'lov — izohsiz; qolgani «to'langan» deb o'qilmasin. */
 const PAYMENT_NOTE_UZ: Partial<Record<PaymentStatus, string>> = {

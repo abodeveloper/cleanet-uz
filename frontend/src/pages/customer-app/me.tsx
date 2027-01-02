@@ -462,6 +462,7 @@ const KIND_KEYS: Record<string, string> = {
 const METHOD_KEYS: Record<string, string> = {
   cash: 'customerApp.payments.method.cash',
   click: 'customerApp.payments.method.click',
+  rahmat: 'customerApp.payments.method.rahmat',
 };
 
 /** To'lovlarim — o'z buyurtmalari bo'yicha, eng yangisi tepada. */

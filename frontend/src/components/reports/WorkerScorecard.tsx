@@ -334,7 +334,12 @@ export function WorkerScorecard({
               value={formatMoney(sc.byMethod.cash)}
               icon={Wallet}
               tone="violet"
-              sub={`${t('reports.workforce.byMethodClick')}: ${formatMoney(sc.byMethod.click)}`}
+              sub={[
+                `${t('reports.workforce.byMethodClick')}: ${formatMoney(sc.byMethod.click)}`,
+                ...(Number(sc.byMethod.rahmat ?? 0) > 0
+                  ? [`${t('payment.rahmat')}: ${formatMoney(sc.byMethod.rahmat!)}`]
+                  : []),
+              ].join(', ')}
             />
           ) : null}
         </div>

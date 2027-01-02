@@ -113,7 +113,10 @@ import {
   type WorkshopLocationSection,
 } from './dto/workshop-locations-query.dto';
 import { DriverTasksQueryDto } from './dto/driver-tasks-query.dto';
-import { CompanyClickService } from '../click/company-click.service';
+import {
+  CompanyOnlinePayService,
+  type PayUrlRow,
+} from '../rahmat/company-online-pay.service';
 import { Customer } from '../../entities/customer.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
@@ -341,6 +344,8 @@ function withAlwaysWorks(order: Order): OrderServiceAddon[] | null {
   return out.length ? out : order.serviceAddons;
 }
 
+type PendingPayUrl = (row: PayUrlRow, orderId: string) => string | null;
+
 /** Yuvishdan keyin nechta qo'shimcha ish («Dazmol») bajarilishi kerak. */
 const afterWorkCountOf = (item: OrderItem, order: Order): number =>
   requiredWorks(
@@ -379,7 +384,7 @@ export class OrderQueryService {
     // Haydovchi ro'yxatida `phase=on_site` shu servisga o'tadi.
     private readonly onSite: OrderOnSiteService,
     private readonly companyFieldRules: CompanyFieldRulesService,
-    private readonly companyClick: CompanyClickService,
+    private readonly onlinePay: CompanyOnlinePayService,
     private readonly config: ConfigService,
   ) {}
 
@@ -387,35 +392,19 @@ export class OrderQueryService {
    * Onlayn Click PENDING uchun havola — modal yopilsa ham kartada qoladi.
    * So‘rov bir korxonaga tegishli, config bir marta o‘qiladi.
    */
-  private async clickPaymentUrlBuilder(): Promise<
-    (paymentId: string, amount: string | number, orderId: string) => string | null
-  > {
-    const companyId = this.tenantService.requireCompanyId();
-    const cfg = await this.companyClick.getConfigForCompany(companyId);
+  private async clickPaymentUrlBuilder(): Promise<PendingPayUrl> {
+    const build = await this.onlinePay.payUrlBuilder(this.tenantService.requireCompanyId());
     const frontendUrl =
       this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
       null;
-    return (paymentId, amount, orderId) => {
-      const returnUrl = frontendUrl
-        ? `${frontendUrl}/orders/${orderId}?clickPaid=1`
-        : null;
-      return this.companyClick.buildPaymentUrl({
-        cfg,
-        paymentId,
-        amount,
-        returnUrl,
-      });
-    };
+    return (row, orderId) =>
+      build(row, frontendUrl ? `${frontendUrl}/orders/${orderId}?clickPaid=1` : null);
   }
 
   private mapPendingOnlineClick(
     payments: Parameters<typeof findOnlinePendingAdvance>[0],
     orderId: string,
-    buildUrl: (
-      paymentId: string,
-      amount: string | number,
-      orderId: string,
-    ) => string | null,
+    buildUrl: PendingPayUrl,
     kind: 'advance' | 'order',
   ) {
     const row =
@@ -426,7 +415,7 @@ export class OrderQueryService {
     return {
       id: row.id,
       amount: String(row.amount),
-      paymentUrl: buildUrl(row.id, row.amount, orderId),
+      paymentUrl: buildUrl(row, orderId),
       createdAt: row.createdAt
         ? new Date(row.createdAt).toISOString()
         : null,
@@ -437,11 +426,7 @@ export class OrderQueryService {
   private mapPendingOnlineAdvance(
     payments: Parameters<typeof findOnlinePendingAdvance>[0],
     orderId: string,
-    buildUrl: (
-      paymentId: string,
-      amount: string | number,
-      orderId: string,
-    ) => string | null,
+    buildUrl: PendingPayUrl,
   ) {
     return this.mapPendingOnlineClick(payments, orderId, buildUrl, 'advance');
   }
@@ -449,11 +434,7 @@ export class OrderQueryService {
   private mapPendingOnlinePayment(
     payments: Parameters<typeof findOnlinePendingAdvance>[0],
     orderId: string,
-    buildUrl: (
-      paymentId: string,
-      amount: string | number,
-      orderId: string,
-    ) => string | null,
+    buildUrl: PendingPayUrl,
   ) {
     return this.mapPendingOnlineClick(payments, orderId, buildUrl, 'order');
   }
@@ -4572,11 +4553,7 @@ export class OrderQueryService {
   mapIntakeOrder(
     order: Order,
     userId?: string,
-    buildClickUrl?: (
-      paymentId: string,
-      amount: string | number,
-      orderId: string,
-    ) => string | null,
+    buildClickUrl?: PendingPayUrl,
     lines: { id: string; name: string }[] = [],
     intakeAreaOf?: (lineId: string | null | undefined) => PlaceArea | null,
   ) {

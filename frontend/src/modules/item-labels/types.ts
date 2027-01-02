@@ -121,7 +121,7 @@ export interface OrderSummaryLabel {
   discounts: CustomerDiscountLine[];
   total: number;
   paid: number;
-  paidMethods: ('cash' | 'click')[];
+  paidMethods: ('cash' | 'click' | 'rahmat')[];
   remaining: number;
 }
 
