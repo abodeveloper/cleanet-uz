@@ -34,6 +34,6 @@ export interface GuideScenario<Id extends string = string> {
  * «Topilmagan buyumlar» faqat rahbar huquq bergan korxonada ochiladi, aks holda
  * yo'riqnomadagi tugma uni bosh sahifaga qaytarardi.
  */
-export function guideForRoutes<S extends GuideScenario>(scenarios: S[], canOpen: (path: string) => boolean): S[] {
+export function guideForRoutes(scenarios: GuideScenario[], canOpen: (path: string) => boolean): GuideScenario[] {
   return scenarios.filter((s) => s.steps.every((step) => !step.href || canOpen(step.href.split('?')[0])));
 }
