@@ -8,10 +8,10 @@ yoki bir vazifa. O'zingizga tegishli bo'limni topib, bosqichma-bosqich bajaring.
 | # | Bo'lim | Kim uchun |
 |---|---|---|
 | 1 | [Tez boshlash](01-tez-boshlash.md) | Har kim — tizimga kirish, asosiy menyu |
-| 2 | [Operator](02-operator.md) | Buyurtma qabul qilish, «Murojaatlar», buyurtmalarni kuzatish |
+| 2 | Operator | Dasturning o'zida: «Bosh sahifa» va ish sahifalari nomi yonidagi «?» |
 | 3 | [Kassir](03-kassir.md) | Naqd pul, kunlik yopish, pul topshirish |
 | 4 | Haydovchi | Dasturning o'zida: «Hozir» sahifasi nomi yonidagi «?» |
-| 5 | [Sex xodimlari](05-sex-xodimlari.md) | Yorliqlar, yuvish, qadoqlash, ombor |
+| 5 | Tsex xodimlari | Dasturning o'zida: bo'lim sahifasi nomi yonidagi «?» |
 | 6 | [Menejer va rahbar](06-menejer-rahbar.md) | Hisobotlar, AI yordamchi, sozlamalar |
 | 7 | [Tizim qanday ishlaydi](07-tizim-qanday-ishlaydi.md) | Butun oqim: murojaatdan pulgacha, rollar, kundalik tartib |
 | 8 | [Sozlamalar](08-sozlamalar.md) | Har bir sozlama kartasi va nima qilishi |

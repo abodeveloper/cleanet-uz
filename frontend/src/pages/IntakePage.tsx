@@ -12,6 +12,7 @@ import {
   segmentTabsTrigger,
   segmentTabsCountBadge,
 } from '@/components/common';
+import { WorkerGuideButton } from '@/components/guide/WorkerGuideButton';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useListFilters } from '@/hooks/useListFilters';
@@ -67,7 +68,14 @@ function IntakeQueue() {
         title={t('tasks.intake.title')}
         description={t('tasks.intake.description')}
         icon={Inbox}
-        help={(compact) => <StatusGlossaryDialog compact={compact} variant="intake" />}
+        help={(compact) => (
+          <WorkerGuideButton
+            now="intake"
+            compact={compact}
+            glossary="intake"
+            fallback={<StatusGlossaryDialog compact={compact} variant="intake" />}
+          />
+        )}
       />
 
       <div className="space-y-2">

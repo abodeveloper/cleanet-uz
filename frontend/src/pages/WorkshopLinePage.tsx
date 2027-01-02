@@ -4,6 +4,7 @@ import { Droplets, Hand, Info, LayoutDashboard, MapPinned, Package, Settings2, S
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { queryKeys } from '@/api';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
+import { WorkerGuideButton } from '@/components/guide/WorkerGuideButton';
 import { IncentiveStrip } from '@/components/incentives/IncentiveStrip';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
 import { Button } from '@/components/ui/button';
@@ -158,7 +159,7 @@ function HandPage({ line, known }: { line: WorkshopLineView; known: string[] }) 
   const name = lineName(line, t);
   return (
     <div className="space-y-6">
-      <PageHeader title={t('linePage.hand')} description={pageIntro(name, t('linePage.intro.hand'), t)} icon={Hand} primary={aboutLink(line, t)} />
+      <PageHeader title={t('linePage.hand')} description={pageIntro(name, t('linePage.intro.hand'), t)} icon={Hand} primary={aboutLink(line, t)} help={(compact) => <WorkerGuideButton now={null} compact={compact} />} />
       <JobRow line={line} current={HAND_STEP} />
       <HandStep line={line} known={known} />
     </div>
@@ -169,7 +170,7 @@ function WorkerOverviewPage({ line }: { line: WorkshopLineView }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-6">
-      <PageHeader title={lineName(line, t) ?? t('nav.workshopFloor')} description={t('linePage.worker.hint')} icon={Split} primary={aboutLink(line, t)} />
+      <PageHeader title={lineName(line, t) ?? t('nav.workshopFloor')} description={t('linePage.worker.hint')} icon={Split} primary={aboutLink(line, t)} help={(compact) => <WorkerGuideButton now="first" compact={compact} />} />
       <JobRow line={line} current={MAIN_STEP} />
       <WorkerOverview lineId={line.id} />
     </div>
@@ -229,13 +230,25 @@ function StepPage({
               }
         }
         menu={office || step.kind === 'work' ? undefined : [aboutLink(line, t)]}
-        help={
-          step.kind === 'work'
-            ? undefined
-            : (compact) => (
-                <StatusGlossaryDialog compact={compact} variant={step.kind === 'wash' ? 'washer' : 'packager'} />
-              )
-        }
+        help={(compact) => {
+          const glossary = step.kind === 'work' ? undefined : step.kind === 'wash' ? 'washer' : 'packager';
+          return (
+            <WorkerGuideButton
+              compact={compact}
+              glossary={glossary}
+              now={
+                step.kind === 'work'
+                  ? 'extraWork'
+                  : step.kind === 'pack'
+                    ? 'pack'
+                    : params.get('tab') === 'washing'
+                      ? 'washDone'
+                      : 'washStart'
+              }
+              fallback={glossary ? <StatusGlossaryDialog compact={compact} variant={glossary} /> : null}
+            />
+          );
+        }}
       />
       {office ? null : <JobRow line={line} current={step.key} />}
       {step.kind === 'work' ? (

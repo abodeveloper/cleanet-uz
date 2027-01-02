@@ -87,15 +87,29 @@ describe('AI bilim bazasi ↔ kod sinxronligi', () => {
   });
 
   it.each([
-    ['mijoz uyda yo‘q, nima qilaman?', '«Bajarilmadi»'],
-    ['mashinam buzildi, nima qilay', '«Yura olmayman»'],
-    ['gilamlar mashinaga sig‘madi', '«Mashina to‘ldi»'],
-    ['mijoz kam to‘ladi, qolgani nima bo‘ladi', 'qarzga yoziladi'],
-  ])('haydovchi savoli «%s» — yo‘riqnomadagi qadam topiladi', (q, expected) => {
-    const guide = selectKnowledge('/tasks', q).find(
-      (s) => s.id === 'driver-guide',
-    );
-    expect(guide?.content).toContain(expected);
+    ['driver', '/tasks', 'mijoz uyda yo‘q, nima qilaman?', '«Bajarilmadi»'],
+    ['driver', '/tasks', 'mashinam buzildi, nima qilay', '«Yura olmayman»'],
+    ['driver', '/tasks', 'gilamlar mashinaga sig‘madi', '«Mashina to‘ldi»'],
+    [
+      'driver',
+      '/tasks',
+      'mijoz kam to‘ladi, qolgani nima bo‘ladi',
+      'qarzga yoziladi',
+    ],
+    ['worker', '/workshop/line/all', 'yuvib bo‘ldim, endi nima', '«Quruq'],
+    [
+      'worker',
+      '/workshop/line/all/pack',
+      'gilam toza chiqmabdi',
+      '«Qayta yuvish»',
+    ],
+    ['worker', '/', 'yorliq o‘qilmayapti nima qilaman', 'kodni qo‘lda'],
+    ['operator', '/order-requests', 'mijoz keyinroq dedi', '«Keyinroq»'],
+    ['operator', '/', 'mijoz norozi, shikoyat qilyapti', 'Shikoyatni qayd'],
+    ['operator', '/', 'buyurtma kechikyapti nima qilaman', 'Yangi kun'],
+  ])('%s, %s: «%s» — yo‘riqnomadagi qadam topiladi', (who, path, q, step) => {
+    const guide = selectKnowledge(path, q).find((s) => s.id === `${who}-guide`);
+    expect(guide?.content).toContain(step);
   });
 
   it('formatKnowledgeContext auto fakt blokini kiritadi', () => {

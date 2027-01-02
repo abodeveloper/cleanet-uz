@@ -9,12 +9,15 @@ const CLOSE = '\uE001';
 /** «Mashinadagilarni topshirish (3)» — son tugmaning o'zida, matnda kerak emas. */
 const withoutCount = (label: string) => label.replace(/\s*\(\{\{\w+\}\}\)/g, '');
 
+/** «Yuvildi»ni bekor qilish — nomning o'zida qo'shtirnoq bor, ikkinchisi chalkashtiradi. */
+const quoted = (label: string) => (label.includes('«') ? label : `«${label}»`);
+
 /** Qadam matni, tugma nomlari belgilangan holda. */
 export function guideStepText(t: Translate, baseKey: string, step: GuideStep): string {
   const names = Object.fromEntries(
     Object.entries(step.names ?? {}).map(([name, key]) => [
       name,
-      `${OPEN}«${withoutCount(t(key))}»${CLOSE}`,
+      `${OPEN}${quoted(withoutCount(t(key)))}${CLOSE}`,
     ]),
   );
   return t(`${baseKey}.${step.key}`, names);

@@ -1,7 +1,7 @@
 # Phone screens and page help
 
 Applies to: `frontend/src/components/common/ListToolbar.tsx`, `frontend/src/components/common/FilterSheet.tsx`, `frontend/src/components/common/list-sort.ts`, `frontend/src/components/common/HeaderActions.tsx`, `frontend/src/components/orders/OrderPhoneCard.tsx`, `frontend/src/pages/tasks/TaskCardFooter.tsx`, `frontend/src/components/layout/HeaderUserMenu.tsx`, `frontend/src/modules/guide/**`, `frontend/src/components/guide/**`, `frontend/src/index.css`
-Guard specs: `frontend/src/modules/guide/driver-guide.spec.ts`; the look — `scripts/ui-check.mjs` (skill `ui-check`)
+Guard specs: `frontend/src/modules/guide/staff-guides.spec.ts`; the look — `scripts/ui-check.mjs` (skill `ui-check`)
 Last verified: 2027-01-02
 
 ## Phone
@@ -106,19 +106,24 @@ The assistant window offers that question first on every page (`pageHow`). On `/
 status glossary is a small «?» by the title (`StatusGlossaryDialog compact`), not a button
 next to the main action.
 
-## «Qanday ishlaydi?»: the driver guide (owner, 2027-01-02)
+## «Qanday ishlaydi?»: staff guides (owner, 2027-01-02)
 
 `docs/manual` was never linked from the app and went stale in 18 days. Staff now learn on the page they work
-on: «?» by the title of «Hozir» (`DriverGuideButton`, through `PageHeader` `help`) opens ready steps, it does not
-ask the assistant. Drivers first; other positions follow the same way.
-- Organised by SITUATION (11), not by screen. The situation the driver is in now (`currentDriverGuide`, the same
-  data as «Hozir») stands on top and open; the rest is closed in «Kun tartibi» and «Kutilmagan holat».
+on: «?» by the title opens ready steps, it does not ask the assistant. One sheet (`GuideButton`), one registry
+(`STAFF_GUIDES`): driver («Hozir»), workshop worker (line pages, «Tsexga qabul», «Tsexdan berish»), operator
+(home, «Suhbatlar», new order, ready orders, ratings). Cashier, manager and owner follow the same way.
+- Organised by SITUATION, not by screen. The one the person is in now stands on top and open (`currentDriverGuide`;
+  for the others the page decides); the rest is closed in «Kun tartibi» and «Kutilmagan holat».
   It is fixed when the sheet opens: rows must not jump while someone reads.
+- **A worker sees only their own work** (`GuideNeed`, `guideForNeeds`): jobs come from `useMyWorkshopLines`, intake and
+  dispatch from the configurable permission, never from the role name.
+- **One «?» per page.** Where a page already had the status glossary (`StatusGlossaryDialog`), these roles open it from the
+  bottom of the guide; other roles keep the old «?» (`fallback`). Rejected: two «?» side by side.
 - **A button name is never typed into a step.** The text holds `{{name}}`, `GuideStep.names` maps it to the
   button's own translation key, so a renamed button renames itself in the guide.
-- `driver-guide.spec.ts` starts from the DRIVER's pages and fails when a named button is not drawn there: a key that
-  exists in the dictionary may be dead (`dispatch.duty.startAttendance`, `tasks.driver.nowScreen.startTrip`).
-  It cannot see a changed RULE: whoever changes driver behaviour edits the step too.
-- The AI reads the same text: `cd frontend && npm run gen:guide` writes `driver-guide.generated.ts` (one situation = one
+- `staff-guides.spec.ts` starts from the pages of THAT position and fails when a named button is not drawn there: a key
+  that exists in the dictionary may be dead (`dispatch.duty.startAttendance`, `tasks.driver.nowScreen.startTrip`).
+  It cannot see a changed RULE: whoever changes the behaviour edits the step too.
+- The AI reads the same text: `cd frontend && npm run gen:guide` writes `staff-guide.generated.ts` (one situation = one
   line, because `focusContent` picks lines and used to cut the steps in half). The spec is red when it is stale.
 - Rejected: fixing `docs/manual` chapter by chapter; tours on first sign-in (people skip them); a second copy for the AI.

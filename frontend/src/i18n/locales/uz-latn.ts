@@ -6920,11 +6920,13 @@ export const uzLatn = {
       },
     },
   },
-  driverGuide: {
+  staffGuide: {
     title: "Qanday ishlaydi?",
     description: "Har bir holatda nima qilish kerak",
     now: "Hozirgi ishingiz",
     groups: { day: "Kun tartibi", trouble: "Kutilmagan holat" },
+  },
+  driverGuide: {
     scenarios: {
       start: {
         title: "Ish kunini boshlayapman",
@@ -7000,6 +7002,141 @@ export const uzLatn = {
         step3: "Tormoz, rul yoki shina nosoz bo‘lsa, {{unsafe}}ni tanlang va javob kelguncha haydamang.",
         step4: "Buyumlarni boshqa haydovchi olsa, u «Oldim» deguncha ular sizning hisobingizda turadi.",
         step5: "Tuzatib bo‘lingach, {{fixed}}ni bosing.",
+      },
+    },
+  },
+  workerGuide: {
+    scenarios: {
+      first: {
+        title: "Nimadan boshlayman",
+        step1: "Bo‘limingizni oching. Birinchi qilinadigan buyum tepada turadi: avval shoshilinch, keyin muddati o‘tgan, keyin bugungisi.",
+        step2: "Bu maslahat, boshqa buyumni ham olsangiz bo‘ladi.",
+      },
+      washStart: {
+        title: "Yuvishni boshlayapman",
+        step1: "Buyumda {{start}}ni bosing. Yorliq ishlatilsa, avval uni skanerlang.",
+        step2: "O‘lchami yoki vaznini tekshiring, xato bo‘lsa to‘g‘rilang.",
+        step3: "Birga yuvadigan odam bo‘lsa, uni ham belgilang.",
+      },
+      washDone: {
+        title: "Yuvib bo‘ldim",
+        step1: "{{done}}ni bosing.",
+        step2: "Ho‘l bo‘lsa, {{wet}}ni tanlab, joyini ko‘rsating. Quruq bo‘lsa, {{dry}}ni tanlang.",
+      },
+      pack: {
+        title: "Qadoqlayapman",
+        step1: "Buyumni qo‘lda tekshirib, {{start}}ni bosing. Tizim hali qurimagan bo‘lishi mumkin desa va buyum nam bo‘lsa, {{wait}}ni bosing.",
+        step2: "Tugatgach, {{done}}ni bosib, javonini ko‘rsating.",
+        step3: "Yorliq ishlatilsa, {{label}}ni bosing.",
+      },
+      extraWork: {
+        title: "Dazmol yoki boshqa qo‘shimcha ish",
+        step1: "Buyum navbati kelganda o‘zi chiqadi. Boshlash va tugatish tugmasini bosing.",
+        step2: "Keyingi ishni ham o‘zingiz qilsangiz, tugatish oynasida uni darhol boshlashingiz mumkin.",
+      },
+      intake: {
+        title: "Tsexga qabul qilyapman",
+        step1: "{{page}} sahifasida yorliqni skanerlang. Buyum to‘g‘ri bo‘lsa {{yes}}ni, bo‘lmasa {{no}}ni bosing.",
+        step2: "Yetib kelmagan buyumni {{missing}} deb belgilang.",
+        step3: "Joyini ko‘rsatib, {{accept}}ni bosing.",
+      },
+      dispatch: {
+        title: "Haydovchiga beryapman",
+        step1: "{{page}} sahifasida buyumlarni sanab bering va {{given}}ni bosing. Haydovchi ham qabulni tasdiqlaydi.",
+        step2: "Buyum joyida bo‘lmasa, yaxshilab qidiring, keyin {{missing}}ni bosing.",
+        step3: "Xato bosgan bo‘lsangiz, {{undo}}ni bosing.",
+      },
+      together: {
+        title: "Hamkasbim bilan birga ishlayapmiz",
+        joinWash: "U boshlagan yuvishda {{join}}ni bosing.",
+        joinPack: "U boshlagan qadoqlashda {{join}}ni bosing.",
+        share: "Ishni boshlagan odam {{approve}}ni bosgach, haq ikkingizga teng bo‘linadi. Ulushni u {{team}}da o‘zgartiradi.",
+      },
+      notClean: {
+        title: "Buyum toza chiqmabdi",
+        step1: "Qadoqlashdan oldin {{rewash}}ni bosing, sababini yozing, kerak bo‘lsa rasmga oling.",
+        step2: "Buyum yuvish navbatiga qaytadi.",
+      },
+      undo: {
+        title: "Xato bosdim",
+        washStart: "Yuvishni endi boshlagan bo‘lsangiz, {{undo}}ni bosing. O‘lcham saqlanib qoladi.",
+        washDone: "Yuvishni tugatgan bo‘lsangiz, {{undo}} tugmasini bosing. Bu keyingi ish boshlanguncha mumkin.",
+        pack: "Qadoqlashni endi boshlagan bo‘lsangiz {{start}}, tugatgan bo‘lsangiz {{done}} tugmasini bosing.",
+      },
+      label: {
+        title: "Yorliq o‘qilmayapti",
+        step1: "Yorliqdagi kodni qo‘lda yozing.",
+        step2: "Yorliq umuman yo‘q bo‘lsa, buyumni alohida qo‘ying va ofisga ayting. Kimniki ekanini taxmin qilmang.",
+      },
+      pay: {
+        title: "Haqim qancha bo‘ladi",
+        step1: "Ish haqi yoqilgan bo‘lsa, buyum kartasida shu ish uchun haqingiz yozilgan.",
+        step2: "Yig‘ilgani {{account}}da, bo‘lim ishlari {{about}}da turadi.",
+      },
+    },
+  },
+  operatorGuide: {
+    scenarios: {
+      start: {
+        title: "Ish kunini boshlayapman",
+        step1: "{{page}}da sizni kutayotgan mijozlar turadi. Avval eng ko‘p kutganiga javob bering.",
+        step2: "{{unowned}} guruhidagi mijozga kim birinchi javob bersa, mijoz o‘shaniki bo‘ladi.",
+      },
+      wrote: {
+        title: "Mijoz yozdi",
+        step1: "{{write}}ni bosing yoki suhbatni oching. Siz yozgach, AI jim bo‘ladi.",
+        step2: "Javobga qiynalsangiz, «+» ichidan {{draft}}ni tanlang va yuborishdan oldin o‘qib chiqing.",
+        step3: "Suhbatni yana AI davom ettirsin desangiz, «+» ichidan {{resume}}ni tanlang.",
+      },
+      called: {
+        title: "Mijoz qo‘ng‘iroq qildi",
+        step1: "{{call}}ni bosib, raqamini yozing. Mijoz bazada bo‘lsa, o‘zi topiladi.",
+        step2: "Gaplashib bo‘lgach, natijani tanlang: {{order}}, {{later}} yoki {{close}}.",
+      },
+      newOrder: {
+        title: "Yangi buyurtma ochyapman",
+        step1: "Mijoz, manzil va nima yuvilishini yozing. Aniq o‘lcham shart emas, uni haydovchi yoki tsex yozadi.",
+        step2: "Olib kelish vaqtini kelishing. Promokod bo‘lsa, saqlashdan oldin tekshiriladi.",
+        step3: "{{save}}ni bosing.",
+      },
+      ready: {
+        title: "Buyurtma tayyor bo‘ldi",
+        step1: "{{page}} sahifasini oching va mijozga qo‘ng‘iroq qiling.",
+        step2: "{{schedule}}da vaqt va haydovchini belgilang.",
+      },
+      rating: {
+        title: "Mijozdan baho so‘rayapman",
+        step1: "{{page}} sahifasidan qo‘ng‘iroq qiling va {{write}}ni bosing.",
+        step2: "Javob bermasa, {{failed}}ni bosing.",
+      },
+      later: {
+        title: "Mijoz hozir gaplasha olmaydi",
+        step1: "{{later}}ni bosib, vaqtini tanlang. O‘sha vaqtda eslatma keladi.",
+        step2: "Ko‘tarmasa, shu oynada {{noAnswer}}ni tanlang. Belgilangan urinishlar tugasa, murojaat o‘zi yopiladi.",
+      },
+      declined: {
+        title: "Mijoz voz kechdi",
+        step1: "{{close}}ni bosib, sababini tanlang. Sabab hisobotda ko‘rinadi.",
+      },
+      late: {
+        title: "Buyurtma kechikyapti",
+        step1: "{{page}}dagi {{orders}} ichida muddati o‘tganini toping.",
+        step2: "Mijozga qo‘ng‘iroq qiling va {{newDay}}ni bosing.",
+      },
+      notFound: {
+        title: "Haydovchi mijozni topmabdi",
+        step1: "Buyurtma bosh sahifangizda chiqadi. Mijozga qo‘ng‘iroq qiling.",
+        step2: "Kelishgach, {{newTime}}ni bosib yozing.",
+      },
+      unhappy: {
+        title: "Mijoz norozi",
+        step1: "Buyurtmani ochib, {{complaint}}ni bosing va gapini yozing.",
+        step2: "Shikoyatni rahbar yoki menejer hal qiladi. O‘zingizdan tovon va’da qilmang.",
+      },
+      cancel: {
+        title: "Buyurtmani bekor qilish kerak",
+        step1: "Buyurtma ichida {{cancel}}ni bosib, sababini tanlang.",
+        step2: "Mijozdan pul olingan bo‘lsa, uni kassir qaytaradi.",
       },
     },
   },

@@ -11,6 +11,7 @@ import {
   segmentTabsTrigger,
   segmentTabsCountBadge,
 } from '@/components/common';
+import { WorkerGuideButton } from '@/components/guide/WorkerGuideButton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useListFilters } from '@/hooks/useListFilters';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
@@ -74,6 +75,7 @@ export function DispatchPage() {
         title={t('tasks.dispatchPage.title')}
         description={t('tasks.dispatchPage.description')}
         icon={PackageOpen}
+        help={(compact) => <WorkerGuideButton now="dispatch" compact={compact} />}
       />
 
       <div className={segmentTabsShell}>
