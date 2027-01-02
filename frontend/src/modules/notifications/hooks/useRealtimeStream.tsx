@@ -163,6 +163,10 @@ export function useRealtimeStream() {
         void queryClient.invalidateQueries({ queryKey: ['payroll'] });
         void queryClient.invalidateQueries({ queryKey: ['money'] });
       }
+      // Yozilgan pul: xodimda savol, rahbarda «olmadim» darhol ko'rinsin.
+      if (['pay_given', 'pay_not_received', 'pay_receipt_decided'].includes(waiverType)) {
+        void queryClient.invalidateQueries({ queryKey: ['payroll'] });
+      }
       // Naqd topshirish: kassir, xodim va rahbar ro'yxati darhol yangilansin.
       if (waiverType.startsWith('cash_hand')) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.payments.pendingHandover });

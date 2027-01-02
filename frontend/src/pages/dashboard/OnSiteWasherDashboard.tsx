@@ -1,3 +1,4 @@
+import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { useMyCashRows } from './use-my-cash-rows';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -128,6 +129,7 @@ export function OnSiteWasherDashboard() {
           </ul>
         </HomeSection>
       ) : null}
+      <PayReceiptTodo />
       {cashRows.length ? (
         <HomeSection title={t('roleHome.todoTitle')}>
           <TodoList rows={cashRows} />

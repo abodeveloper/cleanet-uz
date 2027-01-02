@@ -1,3 +1,4 @@
+import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { useState } from 'react';
 import {
   Archive,
@@ -121,6 +122,7 @@ export function OperatorHome() {
           now={trips.dataUpdatedAt}
         />
       ) : null}
+      <PayReceiptTodo />
       <StageCards />
       {/* Yuqorida turgan buyurtma pastda ikkinchi marta chiqmasin. */}
       <OwnOrdersCard

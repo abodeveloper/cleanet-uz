@@ -552,6 +552,32 @@ export class RejectSelfPayoutDto {
   reason: string;
 }
 
+/** Xodim javobi: yozilgan pulni oldimi. */
+export class AnswerPayReceiptDto {
+  @ApiProperty({ enum: ['received', 'not_received'] })
+  @IsIn(['received', 'not_received'])
+  answer: 'received' | 'not_received';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/** Rahbar qarori: pul xodimga berilganmi. */
+export class DecidePayReceiptDto {
+  @ApiProperty({ enum: ['given', 'not_given'] })
+  @IsIn(['given', 'not_given'])
+  decision: 'given' | 'not_given';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
 export class UpdateEmployeePaymentDto {
   @ApiPropertyOptional({ description: 'Berilgan summa' })
   @IsOptional()

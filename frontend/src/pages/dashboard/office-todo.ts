@@ -30,6 +30,8 @@ export type OfficeFacts = {
   payday?: { count: number; total: string };
   /** Kassir o'ziga pul so'ragan — faqat rahbar hal qiladi. */
   selfPayouts?: { count: number; total: string };
+  /** Xodim yozilgan pulni olmaganini aytgan. */
+  unpaid?: number;
   /** Xodim kassir kam qabul qilganiga rozi emas — kimdaligini faqat rahbar aytadi. */
   cashDisputes?: number;
   /** «Topshirdim» bosilgan, kassir bir soatdan beri qabul qilmagan. */
@@ -98,6 +100,7 @@ export function officeTodo(
     to: '/payroll/payday',
     action: t('nav.payday'),
   });
+  add('unpaid', { icon: HandCoins, tone: 'red', to: '/payroll/payday', action: t('nav.payday') });
   add('cashDisputes', {
     icon: Banknote,
     tone: 'red',

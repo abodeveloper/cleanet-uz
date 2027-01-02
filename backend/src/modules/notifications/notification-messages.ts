@@ -152,6 +152,16 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'self_payout_requested_closed',
   'self_payout_approved_closed',
   'self_payout_rejected_closed',
+  // Xodimga berilgan pulni xodim tasdiqlaydi
+  'pay_given',
+  'pay_given_bonus',
+  'pay_given_changed',
+  'pay_not_received',
+  'pay_not_received_giver',
+  'pay_decided_given',
+  'pay_decided_not_given',
+  'pay_decided_given_giver',
+  'pay_decided_not_given_giver',
   // Naqdni kassirga topshirish
   'cash_handed_over',
   'cash_handover_short',

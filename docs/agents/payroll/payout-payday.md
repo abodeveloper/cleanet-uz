@@ -116,6 +116,28 @@ second person. Now it waits for the owner (`SelfPayoutService`, table `self_payo
   take it» would invite a second payout.
 - The frozen mobile app shows its usual «saved» message for a request.
 
+## The employee confirms the money
+
+Owner, 2027-01-02: an employee was not told at all when a payment was written to them, so a cashier
+could write money nobody received. Now every payment and cash bonus opens a receipt
+(`PayReceiptService`, table `employee_pay_receipts`) and the employee answers «Oldim» or «Olmadim».
+
+- Evidence only: no ledger row, no effect on the balance, the payday list or closing the day. An
+  unanswered receipt blocks nothing, and payments written before this feature are not asked about.
+- No receipt when the recipient wrote the payment themselves (an approved self-payout).
+- One receipt per handover: a payment split into salary + advance is one question with the full sum.
+  A cash bonus sends the receipt message INSTEAD of the bonus message, not both.
+- «Olmadim» goes to the owners and to the person who wrote the payment. The owner says «Berilgan» (the
+  question ends) or «Berilmagan» (the giver is told to hand the money over; it ends when the employee
+  presses «Oldim»). The employee can press «Oldim» any time before «Berilgan».
+- Rejected: «Berilmagan» deleting the payment. People answer the next day, when the drawer is already
+  counted, and a closed day's cash is never edited. The money did leave the books, so the giver owes it
+  to the employee. A record written by mistake is deleted as before, in the employee's account.
+- Changing the SUM closes the receipt and asks again with the new sum, otherwise a cashier could raise it after
+  «Oldim». While «Olmadim» is undecided only the owner can change the sum. Deleting the payment closes it.
+- Screens: the employee's home and «Hisobim» (`PayReceiptCards`); «Maosh berish» (top) for the owner and
+  the cashier; the state on each payment row; the owner's home list.
+
 ## Advance rules (legacy `monthly` only)
 
 Advance, «Oylik» (past month only; the excess is an advance), final settlement for a

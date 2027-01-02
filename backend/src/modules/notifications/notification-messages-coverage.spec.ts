@@ -147,6 +147,7 @@ const SAMPLE: Record<string, string> = {
   // Naqd topshirish: kutilgan va kassir qabul qilgan summa.
   expected: '500 000',
   accepted: '300 000',
+  paidOn: '28.12.2026',
   n: '16',
   actor: 'Kassir Sevara Karimova',
   customer: 'Nodira Yusupova',
