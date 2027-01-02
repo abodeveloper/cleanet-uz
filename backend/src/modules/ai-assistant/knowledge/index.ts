@@ -16,7 +16,7 @@ import {
  *  2) knowledge-retriever.service — embedding (semantik) bilan gibrid.
  */
 
-import { DRIVER_GUIDE_TEXT } from './driver-guide.generated';
+import { STAFF_GUIDE_TEXT } from './staff-guide.generated';
 import { buildSystemFactsBlock } from './system-facts';
 
 export type KnowledgeSection = {
@@ -618,7 +618,72 @@ tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
 Faqat HAYDOVCHI ish tartibi (joyida yuvuvchi va tsex xodimiga tegishli emas).
 Shu matn haydovchining «Hozir» sahifasida, sahifa nomi yonidagi «?» ichida ham bor.
 
-${DRIVER_GUIDE_TEXT}
+${STAFF_GUIDE_TEXT.driver}
+`.trim(),
+  },
+  {
+    id: 'worker-guide',
+    title:
+      'Tsex xodimi uchun «Qanday ishlaydi?» — yuvish, qadoqlash, qo‘shimcha ish',
+    pathPrefixes: ['/workshop', '/intake', '/dispatch'],
+    keywords: [
+      'yuvuvchi',
+      'qadoqlovchi',
+      'yuvishni boshla',
+      'yuvib bo‘ldim',
+      'qadoqla',
+      'qurima',
+      'ho‘l',
+      'dazmol',
+      'qayta yuvish',
+      'toza chiqma',
+      'dog‘i ket',
+      'yorliq',
+      'hamkasb',
+      'ulush',
+      'xato bos',
+      'nimadan boshla',
+      'haqim',
+    ],
+    content: `
+Faqat TSEX XODIMI (yuvuvchi, qadoqlovchi) ish tartibi. Qabul va haydovchiga berish — faqat ruxsati bor xodimda.
+Shu matn bo‘lim sahifasida, nomi yonidagi «?» ichida ham bor.
+
+${STAFF_GUIDE_TEXT.worker}
+`.trim(),
+  },
+  {
+    id: 'operator-guide',
+    title: 'Operator uchun «Qanday ishlaydi?» — har holatda nima qilinadi',
+    pathPrefixes: [
+      '/order-requests',
+      '/ready-orders',
+      '/follow-ups',
+      '/orders/new',
+    ],
+    keywords: [
+      'operator',
+      'mijoz yozdi',
+      'qo‘ng‘iroq qildi',
+      'javob berma',
+      'ko‘tarma',
+      'keyinroq',
+      'voz kech',
+      'yangi buyurtma',
+      'kechikyapti',
+      'kechikdi',
+      'norozi',
+      'shikoyat',
+      'bekor qil',
+      'baho so‘ra',
+      'topmabdi',
+      'topa olma',
+    ],
+    content: `
+Faqat OPERATOR ish tartibi.
+Shu matn operatorning bosh sahifasi, «Suhbatlar» va boshqa ish sahifalarida nomi yonidagi «?» ichida ham bor.
+
+${STAFF_GUIDE_TEXT.operator}
 `.trim(),
   },
   {

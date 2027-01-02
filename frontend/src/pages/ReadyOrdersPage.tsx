@@ -19,6 +19,7 @@ import { useListFilters } from '@/hooks/useListFilters';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { OperatorReadyCard } from './tasks/TaskCards';
+import { OperatorGuideButton } from '@/components/guide/OperatorGuideButton';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
 
 const READY_TABS = ['unscheduled', 'scheduled'] as const;
@@ -200,7 +201,14 @@ export function ReadyOrdersPage() {
         title={t('tasks.operator.title')}
         description={t('tasks.operator.description')}
         icon={PackageCheck}
-        help={(compact) => <StatusGlossaryDialog compact={compact} variant="operator" />}
+        help={(compact) => (
+          <OperatorGuideButton
+            now="ready"
+            compact={compact}
+            glossary="operator"
+            fallback={<StatusGlossaryDialog compact={compact} variant="operator" />}
+          />
+        )}
       />
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
         <div className={segmentTabsShell}>

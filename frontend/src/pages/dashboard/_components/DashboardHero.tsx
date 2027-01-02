@@ -18,6 +18,8 @@ export interface HeroCta {
 export interface DashboardHeroProps {
   /** Sarlavha ustidagi kichik gap (salom) — sarlavhaning o'zi ishni aytganda. */
   eyebrow?: string;
+  /** Salom yonidagi kichik «?» — bosh sahifada sarlavha qatori yo'q. */
+  help?: ReactNode;
   title: string;
   subtitle?: string;
   icon?: LucideIcon;
@@ -37,6 +39,7 @@ export interface DashboardHeroProps {
 
 export function DashboardHero({
   eyebrow,
+  help,
   title,
   subtitle,
   icon: Icon,
@@ -55,7 +58,13 @@ export function DashboardHero({
               <Icon className="mt-0.5 size-5 shrink-0 text-white/85" />
             ) : null}
             <div className="min-w-0">
-              {eyebrow ? <p className="mb-0.5 text-sm text-white/80">{eyebrow}</p> : null}
+              {eyebrow || help ? (
+                // «?» matn ichida: yonma-yon turganda telefonda salom ikki qatorga bo'linardi.
+                <div className="mb-0.5 text-sm text-white/80">
+                  {eyebrow}
+                  {help ? <span className="ml-1 inline-flex align-middle">{help}</span> : null}
+                </div>
+              ) : null}
               <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
                 {title}
               </h2>

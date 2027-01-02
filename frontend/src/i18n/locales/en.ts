@@ -6890,11 +6890,13 @@ export const en: TranslationSchema = {
       },
     },
   },
-  driverGuide: {
+  staffGuide: {
     title: "How does it work?",
     description: "What to do in each situation",
     now: "Your work now",
     groups: { day: "The working day", trouble: "When something goes wrong" },
+  },
+  driverGuide: {
     scenarios: {
       start: {
         title: "I am starting my day",
@@ -6970,6 +6972,141 @@ export const en: TranslationSchema = {
         step3: "If the brakes, steering or a tyre are faulty, choose {{unsafe}} and do not drive until you get an answer.",
         step4: "If another driver takes the items, they stay on your account until that driver confirms taking them.",
         step5: "After the repair, press {{fixed}}.",
+      },
+    },
+  },
+  workerGuide: {
+    scenarios: {
+      first: {
+        title: "What do I start with",
+        step1: "Open your line. The first item to do is on top: urgent ones first, then overdue, then today's.",
+        step2: "This is advice, you may take another item too.",
+      },
+      washStart: {
+        title: "I am starting a wash",
+        step1: "Press {{start}} on the item. If labels are used, scan the label first.",
+        step2: "Check the size or weight and correct it if it is wrong.",
+        step3: "If someone washes with you, mark them too.",
+      },
+      washDone: {
+        title: "I have finished washing",
+        step1: "Press {{done}}.",
+        step2: "If the item is wet, choose {{wet}} and show its place. If it is dry, choose {{dry}}.",
+      },
+      pack: {
+        title: "I am packing",
+        step1: "Check the item by hand and press {{start}}. If the system says it may not be dry yet and it is damp, press {{wait}}.",
+        step2: "When you finish, press {{done}} and show the rack.",
+        step3: "If labels are used, press {{label}}.",
+      },
+      extraWork: {
+        title: "Ironing or other extra work",
+        step1: "The item appears by itself when its turn comes. Press the start button, then the finish button.",
+        step2: "If you also do the next job, you can start it at once in the finish window.",
+      },
+      intake: {
+        title: "I am accepting items into the workshop",
+        step1: "On the {{page}} page scan the label. If the item is right press {{yes}}, if not press {{no}}.",
+        step2: "Mark an item that did not come as {{missing}}.",
+        step3: "Show the place and press {{accept}}.",
+      },
+      dispatch: {
+        title: "I am handing over to the driver",
+        step1: "On the {{page}} page count the items, hand them over and press {{given}}. The driver confirms too.",
+        step2: "If an item is not in its place, search well, then press {{missing}}.",
+        step3: "If you pressed by mistake, press {{undo}}.",
+      },
+      together: {
+        title: "I work together with a colleague",
+        joinWash: "If they started the wash, press {{join}}.",
+        joinPack: "If they started packing, press {{join}}.",
+        share: "When the person who started presses {{approve}}, the pay is split equally. They change the shares in {{team}}.",
+      },
+      notClean: {
+        title: "The item did not come out clean",
+        step1: "Before packing press {{rewash}}, write the reason and take a photo if needed.",
+        step2: "The item goes back to the wash queue.",
+      },
+      undo: {
+        title: "I pressed the wrong button",
+        washStart: "If you have just started the wash, press {{undo}}. The size is kept.",
+        washDone: "If you have finished the wash, press {{undo}}. This is possible until the next job starts.",
+        pack: "If you have just started packing press {{start}}, if you have finished press {{done}}.",
+      },
+      label: {
+        title: "The label cannot be read",
+        step1: "Type the code from the label by hand.",
+        step2: "If there is no label at all, put the item aside and tell the office. Do not guess whose it is.",
+      },
+      pay: {
+        title: "How much will I earn",
+        step1: "If pay per work is on, the item card shows your pay for that job.",
+        step2: "The total is in {{account}}, the line's work is in {{about}}.",
+      },
+    },
+  },
+  operatorGuide: {
+    scenarios: {
+      start: {
+        title: "I am starting my day",
+        step1: "On the {{page}} page you see the customers waiting for you. Answer the one who has waited longest first.",
+        step2: "A customer in {{unowned}} belongs to whoever answers first.",
+      },
+      wrote: {
+        title: "A customer wrote",
+        step1: "Press {{write}} or open the conversation. Once you write, the AI goes quiet.",
+        step2: "If you are not sure what to say, choose {{draft}} under «+» and read it before sending.",
+        step3: "To let the AI continue the conversation, choose {{resume}} under «+».",
+      },
+      called: {
+        title: "A customer called",
+        step1: "Press {{call}} and enter the number. If the customer is in the base, they are found automatically.",
+        step2: "After the talk choose the result: {{order}}, {{later}} or {{close}}.",
+      },
+      newOrder: {
+        title: "I am opening a new order",
+        step1: "Write the customer, the address and what to wash. The exact size is not needed, the driver or the workshop will write it.",
+        step2: "Agree the pickup time. A promo code is checked before saving.",
+        step3: "Press {{save}}.",
+      },
+      ready: {
+        title: "An order is ready",
+        step1: "Open {{page}} and call the customer.",
+        step2: "Set the time and the driver in {{schedule}}.",
+      },
+      rating: {
+        title: "I am asking for a rating",
+        step1: "Call from the {{page}} page and press {{write}}.",
+        step2: "If there is no answer, press {{failed}}.",
+      },
+      later: {
+        title: "The customer cannot talk now",
+        step1: "Press {{later}} and choose a time. You get a reminder then.",
+        step2: "If nobody picks up, choose {{noAnswer}} in the same window. When the set number of attempts runs out, the inquiry closes by itself.",
+      },
+      declined: {
+        title: "The customer said no",
+        step1: "Press {{close}} and choose the reason. It is shown in the report.",
+      },
+      late: {
+        title: "An order is late",
+        step1: "On the {{page}} page find the overdue order in {{orders}}.",
+        step2: "Call the customer and press {{newDay}}.",
+      },
+      notFound: {
+        title: "The driver did not find the customer",
+        step1: "The order appears on your home page. Call the customer.",
+        step2: "When you agree, press {{newTime}} and write it.",
+      },
+      unhappy: {
+        title: "The customer is unhappy",
+        step1: "Open the order, press {{complaint}} and write what they said.",
+        step2: "The owner or a manager decides the complaint. Do not promise compensation yourself.",
+      },
+      cancel: {
+        title: "An order has to be cancelled",
+        step1: "In the order press {{cancel}} and choose the reason.",
+        step2: "If the customer has paid, the cashier returns the money.",
       },
     },
   },
