@@ -36,6 +36,7 @@ export {
   useRestoreCompany,
   useDeleteCompany,
   useSetCompanyDemo,
+  useSetCompanyRahmat,
 } from './hooks/useCompanies';
 export { useUploadCompanyLogo, useRemoveCompanyLogo } from './hooks/useCompanyLogo';
 export {

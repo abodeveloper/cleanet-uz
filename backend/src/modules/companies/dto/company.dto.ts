@@ -180,6 +180,12 @@ export class UpdateCompanyDto {
   @IsBoolean()
   smsAllowed?: boolean;
 
+  /** Super admin: korxona Rahmat onlayn to'lovini ulay oladimi. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  rahmatAllowed?: boolean;
+
   /**
    * Korxonaga alohida oylik SMS chegarasi (qismlar). `null` — platformadagi
    * umumiy qiymat; 0 — cheklanmagan.

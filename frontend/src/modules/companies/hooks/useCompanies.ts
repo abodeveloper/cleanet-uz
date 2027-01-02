@@ -143,6 +143,15 @@ export function useSetCompanySmsControl(id: string) {
   };
 }
 
+/** Rahmat onlayn to'lovini korxonaga ochish yoki yopish (super admin). */
+export function useSetCompanyRahmat(id: string) {
+  return useCompanyMutation(
+    id,
+    (allowed: boolean) => companiesApi.setRahmatAllowed(id, allowed),
+    'toast.companies.rahmatUpdated',
+  );
+}
+
 export function useSetCompanyDemo(id: string) {
   return useCompanyMutation(
     id,

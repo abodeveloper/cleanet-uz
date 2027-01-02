@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { Gauge, MessageSquareText, Sparkles, type LucideIcon } from 'lucide-react';
-import { DetailSection } from '@/components/common';
+import { ConfirmDialog, DetailSection } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/i18n';
 import { formatMoney, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
-import { useCompanySms } from '@/modules/companies';
+import { RAHMAT_ICON } from '@/lib/online-pay-brands';
+import { useCompanySms, useSetCompanyRahmat } from '@/modules/companies';
 import { usePlatformSettings } from '@/modules/platform-settings';
 import { useCompanySmsBalance } from '@/modules/sms-balance';
 import { CompanyAiCard } from './CompanyAiCard';
@@ -29,6 +32,9 @@ export type CompanyAiLimits = {
   ownKey: boolean;
 };
 
+/** Rahmat: Cleanet ruxsati va rahbar mijozlarga yoqqani. */
+export type CompanyRahmatState = { allowed: boolean; enabled: boolean };
+
 /** Yon oyna ichidagi karta: ramka va soyasiz, sarlavhasi «×» ostiga kirmaydi. */
 const IN_SHEET = 'rounded-none border-0 shadow-none [&>*:first-child]:pr-14';
 
@@ -45,11 +51,13 @@ const effective = (own: number | null, plan: number | null, platform: number | n
 export function CompanyLimitsSection({
   id,
   ai,
+  rahmat,
   open,
   onOpenChange,
 }: {
   id: string;
   ai?: CompanyAiLimits;
+  rahmat?: CompanyRahmatState;
   open: LimitsPanel | null;
   onOpenChange: (panel: LimitsPanel | null) => void;
 }) {
@@ -117,6 +125,7 @@ export function CompanyLimitsSection({
               </Button>
             </li>
           ))}
+          {rahmat && <RahmatRow id={id} state={rahmat} />}
         </ul>
       </DetailSection>
 
@@ -151,5 +160,43 @@ export function CompanyLimitsSection({
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+/**
+ * Rahmat ruxsati — bitta o'chirgich, oynasiz: kalitlarni rahbar o'zi kiritadi.
+ * Mijozlarga yoqilgan korxonada yopish tasdiq so'raydi: tugma darhol yo'qoladi.
+ */
+function RahmatRow({ id, state }: { id: string; state: CompanyRahmatState }) {
+  const { t } = useTranslation();
+  const save = useSetCompanyRahmat(id);
+  const [confirm, setConfirm] = useState(false);
+  const status = !state.allowed ? 'closed' : state.enabled ? 'live' : 'open';
+  return (
+    <li className="flex items-center gap-3 px-4 py-3 sm:px-5">
+      <img src={RAHMAT_ICON} alt="" className="size-8 shrink-0 rounded-lg" draggable={false} />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">{t('companies.detail.limits.rahmat.title')}</p>
+        <p className={cn('text-sm', state.allowed ? 'text-foreground/80' : 'text-muted-foreground')}>
+          {t(`companies.detail.limits.rahmat.${status}`)}
+        </p>
+      </div>
+      <Switch
+        checked={state.allowed}
+        disabled={save.isPending}
+        onCheckedChange={(next) => (!next && state.enabled ? setConfirm(true) : save.mutate(next))}
+        aria-label={t('companies.detail.limits.rahmat.title')}
+      />
+      <ConfirmDialog
+        open={confirm}
+        onOpenChange={setConfirm}
+        title={t('companies.detail.limits.rahmat.closeTitle')}
+        description={t('companies.detail.limits.rahmat.closeText')}
+        confirmLabel={t('companies.detail.limits.rahmat.closeConfirm')}
+        confirmVariant="destructive"
+        isLoading={save.isPending}
+        onConfirm={() => save.mutate(false, { onSuccess: () => setConfirm(false) })}
+      />
+    </li>
   );
 }
