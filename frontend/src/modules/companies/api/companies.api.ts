@@ -87,6 +87,9 @@ export const companiesApi = {
     },
   ) => api.patch<Company>(`/companies/${id}`, data).then((r) => r.data),
 
+  setRahmatAllowed: (id: string, rahmatAllowed: boolean) =>
+    api.patch<Company>(`/companies/${id}`, { rahmatAllowed }).then((r) => r.data),
+
   disableFaceLogin: (id: string) =>
     api
       .patch<Company>(`/companies/${id}`, { faceLoginRequired: false })

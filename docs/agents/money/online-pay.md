@@ -31,8 +31,10 @@ Last verified: 2027-01-02
 ## Keys and access
 - `rahmatSecretKey` is `select: false`: endpoints that return a whole company never carry it. Code that needs it asks
   with `ONLINE_PAY_COLUMNS`.
-- `RAHMAT_ONLINE_ALLOWED=true` opens the section for companies; closed by default until a real callback was seen.
-  Turning it off hides the section but does not stop a company that already works.
+- The super admin opens Rahmat per company (`companies.rahmat_allowed`, closed by default): company page →
+  «Imkoniyatlar» → «Chegaralar» (owner, 2027-01-02). Closing it also turns off `rahmatOnlineEnabled`: the button goes
+  back to Click; keys stay, and a payment under way is still accepted (`configFor` ignores both flags). Rejected: one
+  server variable — it opened every company at once, a first try needs exactly one.
 - A 403 without JSON is their firewall, not a wrong key (`RAHMAT_BLOCKED`).
 
 ## Not verified yet

@@ -322,6 +322,14 @@ export function CompanyDetailPage() {
         <TabsContent value="entitlements" className="mt-6">
           <CompanyEntitlementsTab
             id={id}
+            rahmat={
+              overview
+                ? {
+                    allowed: overview.profile.rahmatAllowed === true,
+                    enabled: overview.profile.rahmatEnabled === true,
+                  }
+                : undefined
+            }
             ai={
               overview
                 ? {

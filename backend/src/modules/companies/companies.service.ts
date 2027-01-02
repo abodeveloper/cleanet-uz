@@ -339,6 +339,8 @@ export class CompaniesService {
       aiRoleLimits: company.aiRoleLimits,
       aiTalkMinutes: company.aiTalkMinutes,
       smsAllowed: company.smsAllowed,
+      rahmatAllowed: company.rahmatAllowed,
+      rahmatOnlineEnabled: company.rahmatOnlineEnabled,
       smsMonthlyLimit: company.smsMonthlyLimit,
       smsBilling: company.smsBilling,
       smsMarkupPct: company.smsMarkupPct,
@@ -1838,6 +1840,8 @@ export class CompaniesService {
         // korxonani faqat shu yerdan qutqarish mumkin.
         faceLoginRequired: company.faceLoginRequired,
         // AI — platforma qarori (yoqish/o‘chirish va korxona hisobi).
+        rahmatAllowed: company.rahmatAllowed,
+        rahmatEnabled: company.rahmatOnlineEnabled,
         aiEnabled: company.aiEnabled !== false,
         aiMonthlyUsd:
           company.aiMonthlyUsd != null ? Number(company.aiMonthlyUsd) : null,
@@ -2490,6 +2494,12 @@ export class CompaniesService {
       // Ruxsat olinsa korxonaning o'z o'chirgichi ham o'chadi — qayta
       // ruxsat berilganda SMS o'z-o'zidan yana ketib qolmasin.
       if (!dto.smsAllowed) company.customerSmsEnabled = false;
+    }
+    if (dto.rahmatAllowed !== undefined) {
+      company.rahmatAllowed = dto.rahmatAllowed;
+      // Ruxsat olinsa to'lov tugmasi ham yo'qoladi (Click bo'lsa o'rniga u chiqadi);
+      // qayta ochilganda rahbar o'zi yoqadi. Kalitlar va yo'ldagi to'lov qoladi.
+      if (!dto.rahmatAllowed) company.rahmatOnlineEnabled = false;
     }
     if (dto.smsMonthlyLimit !== undefined) {
       company.smsMonthlyLimit = dto.smsMonthlyLimit;

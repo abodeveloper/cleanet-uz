@@ -95,6 +95,9 @@ export interface CompanyOverview {
     primaryAdmin: PrimaryAdminContact | null;
     /** Yuz orqali kirish yoqilganmi — platforma uni faqat o'chira oladi. */
     faceLoginRequired?: boolean;
+    /** Rahmat onlayn to'lovi: Cleanet ruxsati va rahbar yoqqani. */
+    rahmatAllowed?: boolean;
+    rahmatEnabled?: boolean;
     /** AI yordamchi yoqiqmi — platforma qarori. */
     aiEnabled?: boolean;
     /** Korxonaga alohida berilgan oylik AI hisobi ($); `null` — umumiy. */
