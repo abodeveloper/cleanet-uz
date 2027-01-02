@@ -35,6 +35,7 @@ import {
   useMoneyPlaces,
   usePlaceStatement,
   type PlaceStatementPeriod,
+  isMerchantPlace,
 } from '@/modules/money';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -149,13 +150,13 @@ export function CashboxDetailPage() {
         }
         actions={
           <>
-            {isAdmin && kind === 'click' ? (
+            {isAdmin && isMerchantPlace(kind) ? (
               <Button type="button" className={heroPrimaryButton} onClick={() => setClickOpen(true)}>
                 <Landmark className="size-4" />
                 {t('cashboxes.click.action')}
               </Button>
             ) : (sorted.find((p) => p.id === data.place.id)?.canTransferFrom ??
-                data.place.canSend) && kind !== 'click' ? (
+                data.place.canSend) && !isMerchantPlace(kind) ? (
               <Button type="button" className={heroPrimaryButton} onClick={() => setSendOpen(true)}>
                 <Send className="size-4" />
                 {t('cashboxes.send')}
@@ -251,7 +252,12 @@ export function CashboxDetailPage() {
         card={place}
         kind={kind === 'card' ? 'card' : 'cash_drawer'}
       />
-      <ClickSettlementDialog open={clickOpen} onOpenChange={setClickOpen} balance={balance} />
+      <ClickSettlementDialog
+        open={clickOpen}
+        onOpenChange={setClickOpen}
+        balance={balance}
+        kind={kind === 'rahmat' ? 'rahmat' : 'click'}
+      />
     </div>
   );
 }

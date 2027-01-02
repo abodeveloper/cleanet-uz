@@ -1,7 +1,7 @@
 import { MAX_MONEY_AMOUNT, MAX_MONEY_MESSAGE } from '../../../common/constants/money';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { OwnerMovementKind } from '../../../common/enums';
+import { MoneyPlaceKind, OwnerMovementKind } from '../../../common/enums';
 import {
   IsBoolean,
   IsEnum,
@@ -126,6 +126,11 @@ export class CancelOwnerMovementDto {
 
 /** Click → bank tushumi: bankka tushgan summa va ushlangan komissiya. */
 export class ClickSettlementDto {
+  @ApiPropertyOptional({ enum: [MoneyPlaceKind.CLICK, MoneyPlaceKind.RAHMAT] })
+  @IsOptional()
+  @IsIn([MoneyPlaceKind.CLICK, MoneyPlaceKind.RAHMAT])
+  kind?: MoneyPlaceKind.CLICK | MoneyPlaceKind.RAHMAT;
+
   @ApiProperty({ description: 'Bankka tushgan summa', example: 980000 })
   @Type(() => Number)
   @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })

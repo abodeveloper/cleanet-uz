@@ -73,6 +73,14 @@ export function IncomePage() {
           value={formatMoney(summary?.revenueByMethod.click ?? 0)}
           tone="blue"
         />
+        {Number(summary?.revenueByMethod.rahmat ?? 0) > 0 ? (
+          <FinanceSummaryCard
+            icon={Smartphone}
+            label={t('payment.rahmat')}
+            value={formatMoney(summary!.revenueByMethod.rahmat!)}
+            tone="blue"
+          />
+        ) : null}
       </div>
 
       <PaginatedListView<IncomeRecord>

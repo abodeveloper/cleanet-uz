@@ -22,7 +22,12 @@ import { TenantService } from '../../common/services/tenant.service';
 import { MoneyPlace } from '../../entities/money-place.entity';
 import { OwnerMovement } from '../../entities/owner-movement.entity';
 import { LedgerService } from './ledger.service';
-import { CASHIER_HELD_MESSAGE, isCashierHeld, placeUserName } from './money-place-rules';
+import {
+  CASHIER_HELD_MESSAGE,
+  isCashierHeld,
+  isMerchantPlace,
+  placeUserName,
+} from './money-place-rules';
 import { MoneyPlacesService } from './money-places.service';
 
 /**
@@ -74,10 +79,10 @@ export class OwnerMoneyService {
     const companyId = this.tenantService.requireCompanyId();
     const { places } = await this.places.list(user);
     const money = places
-      .filter((p) => p.kind !== MoneyPlaceKind.CLICK)
+      .filter((p) => !isMerchantPlace(p.kind))
       .reduce((s, p) => s + Number(p.balance ?? 0), 0);
     const click = places
-      .filter((p) => p.kind === MoneyPlaceKind.CLICK)
+      .filter((p) => isMerchantPlace(p.kind))
       .reduce((s, p) => s + Number(p.balance ?? 0), 0);
     const payable = Number(
       (await this.ledger.getBalances()).find((b) => b.account === LedgerAccount.EMPLOYEE_PAYABLE)

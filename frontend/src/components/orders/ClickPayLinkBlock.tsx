@@ -6,6 +6,7 @@ import {
   MessageSquare,
   Send,
   Pencil,
+  QrCode,
   RefreshCw,
   Share2,
   X,
@@ -303,6 +304,8 @@ export function ClickPayLinkBlock({
         {!compact ? (
           provider === 'payme' ? (
             <PaymeLogo className="h-8" />
+          ) : isRahmatLink(url) ? (
+            <span className="text-lg font-semibold">Rahmat</span>
           ) : (
             <ClickLogo className="h-8" />
           )
@@ -494,6 +497,11 @@ export function ClickPayLinkBlock({
   );
 }
 
+/** Rahmat havolasi — bizning manzilimiz (`RahmatPayController`), Click'niki emas. */
+function isRahmatLink(url: string): boolean {
+  return url.includes('/rahmat/pay/');
+}
+
 type TriggerProps = {
   paymentUrl: string;
   amount?: string | number | null;
@@ -544,16 +552,20 @@ export function PendingClickPayTrigger({
         )}
       >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/15">
-          <img
-            src={
-              provider === 'payme'
-                ? '/payment-brands/payme.svg'
-                : '/payment-brands/click-icon.svg'
-            }
-            alt=""
-            className="size-4 object-contain"
-            draggable={false}
-          />
+          {isRahmatLink(paymentUrl) ? (
+            <QrCode className="size-4 text-sky-600 dark:text-sky-400" />
+          ) : (
+            <img
+              src={
+                provider === 'payme'
+                  ? '/payment-brands/payme.svg'
+                  : '/payment-brands/click-icon.svg'
+              }
+              alt=""
+              className="size-4 object-contain"
+              draggable={false}
+            />
+          )}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-xs leading-snug text-muted-foreground">
@@ -568,6 +580,8 @@ export function PendingClickPayTrigger({
         <span className="flex shrink-0 items-center self-center">
           {provider === 'payme' ? (
             <PaymeLogo className="h-5" />
+          ) : isRahmatLink(paymentUrl) ? (
+            <span className="text-sm font-semibold">Rahmat</span>
           ) : (
             <ClickLogo className="h-5" />
           )}

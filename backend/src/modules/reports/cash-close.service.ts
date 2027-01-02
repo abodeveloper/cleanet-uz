@@ -45,6 +45,7 @@ import {
   canSeePlaceBalance,
   isCashierHeld,
   placeUserName,
+  isMerchantPlace,
 } from '../ledger/money-place-rules';
 
 const CENT = 0.005;
@@ -924,7 +925,7 @@ export class CashCloseService {
       !place ||
       place.kind === MoneyPlaceKind.BANK ||
       place.kind === MoneyPlaceKind.CARD ||
-      place.kind === MoneyPlaceKind.CLICK
+      isMerchantPlace(place.kind)
     ) {
       throw new NotFoundException('Kassa topilmadi');
     }
@@ -1137,24 +1138,24 @@ export class CashCloseService {
         }>(),
     ]);
 
-    const incomeByMethod = { cash: '0.00', click: '0.00' };
-    const incomeCountByMethod = { cash: 0, click: 0 };
+    const incomeByMethod = { cash: '0.00', click: '0.00', rahmat: '0.00' };
+    const incomeCountByMethod = { cash: 0, click: 0, rahmat: 0 };
     let totalIncome = 0;
     for (const r of methodRows) {
       totalIncome += Number(r.total);
       if (r.method in incomeByMethod) {
-        incomeByMethod[r.method as 'cash' | 'click'] = Number(r.total).toFixed(2);
-        incomeCountByMethod[r.method as 'cash' | 'click'] = Number(r.count);
+        incomeByMethod[r.method as 'cash' | 'click' | 'rahmat'] = Number(r.total).toFixed(2);
+        incomeCountByMethod[r.method as 'cash' | 'click' | 'rahmat'] = Number(r.count);
       }
     }
     let pendingCount = 0;
     let pendingTotal = 0;
-    const pendingByMethod = { cash: '0.00', click: '0.00' };
+    const pendingByMethod = { cash: '0.00', click: '0.00', rahmat: '0.00' };
     for (const r of pendingRows) {
       pendingCount += Number(r.count);
       pendingTotal += Number(r.total);
       if (r.method in pendingByMethod) {
-        pendingByMethod[r.method as 'cash' | 'click'] = Number(r.total).toFixed(2);
+        pendingByMethod[r.method as 'cash' | 'click' | 'rahmat'] = Number(r.total).toFixed(2);
       }
     }
     return {

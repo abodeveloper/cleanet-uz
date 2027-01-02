@@ -54,6 +54,7 @@ export function actorLabelUz(
 export const PAYMENT_METHOD_LABEL_UZ: Record<string, string> = {
   [PaymentMethod.CASH]: 'Naqd',
   [PaymentMethod.CLICK]: 'Click',
+  [PaymentMethod.RAHMAT]: 'Rahmat',
 };
 
 export function paymentMethodLabelUz(method: string | null | undefined): string {

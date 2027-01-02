@@ -33,7 +33,7 @@ import { OrderStopRouteService } from './order-stop-route.service';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayrollModule } from '../payroll/payroll.module';
 import { LossesModule } from '../losses/losses.module';
-import { CompanyClickModule } from '../click/company-click.module';
+import { CompanyRahmatModule } from '../rahmat/company-rahmat.module';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { ItemWorksController } from './item-works.controller';
@@ -70,7 +70,7 @@ import { RoutingService } from '../driver-tracking/routing.service';
     // Yo'qotish ISHI buyum yo'qolgan joyda ochiladi — shuning uchun
     // buyurtma sohalari yo'qotish modulini biladi, teskarisi emas.
     LossesModule,
-    CompanyClickModule,
+    CompanyRahmatModule,
   ],
   controllers: [OrdersController, ItemWorksController],
   providers: [

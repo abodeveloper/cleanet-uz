@@ -1,3 +1,4 @@
+import { isOnlineProvider } from '../../common/payments/online-provider';
 import {
   BadRequestException,
   ForbiddenException,
@@ -105,6 +106,7 @@ export class CustomerPayLinkService {
           amount: formatSom(payment.amount),
           advance: payment.type === PaymentType.ADVANCE,
           from: actor.fullName ?? null,
+          provider: payment.externalProvider === 'rahmat' ? 'rahmat' : 'click',
         }),
         {
           token: company.telegramBotToken!.trim(),
@@ -163,7 +165,7 @@ export class CustomerPayLinkService {
     if (!ctx.order.customer?.telegramChatId) return 'not_linked';
     if (
       ctx.payment.status !== PaymentStatus.PENDING ||
-      ctx.payment.externalProvider !== 'click'
+      !isOnlineProvider(ctx.payment.externalProvider)
     ) {
       return 'not_pending';
     }

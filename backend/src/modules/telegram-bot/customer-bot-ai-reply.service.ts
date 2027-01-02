@@ -23,7 +23,7 @@ import {
   CustomerOrderRequest,
 } from '../../entities/customer-order-request.entity';
 import { Service } from '../../entities/service.entity';
-import { CompanyClickService } from '../click/company-click.service';
+import { CompanyOnlinePayService } from '../rahmat/company-online-pay.service';
 import {
   aboutText,
   cleanQuestion,
@@ -205,7 +205,7 @@ export class CustomerBotAiReplyService {
     private readonly api: TelegramApiService,
     private readonly flow: TelegramCustomerFlowService,
     private readonly requests: CustomerBotRequestService,
-    private readonly companyClick: CompanyClickService,
+    private readonly onlinePay: CompanyOnlinePayService,
     private readonly chat: TelegramChatService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
@@ -760,9 +760,9 @@ export class CustomerBotAiReplyService {
       // 40 edi: 42 xizmatli korxonada oxirgi ikkitasini AI bilmasdi (2026-12-26).
       take: 120,
     });
-    const [ordering, canPayOnline, rating, portfolioCount] = await Promise.all([
+    const [ordering, payProvider, rating, portfolioCount] = await Promise.all([
       this.flow.orderingFor(companyId, chatId),
-      this.companyClick.isCheckoutReady(companyId).catch(() => false),
+      this.onlinePay.provider(companyId).catch(() => null),
       companyRatingSummary(this.orderRepo, companyId),
       this.portfolioRepo.count({ where: { companyId, published: true } }),
     ]);
@@ -814,7 +814,9 @@ export class CustomerBotAiReplyService {
           : null,
       announcements: await this.announcementLines(companyId, customer),
       orderingEnabled: ordering,
-      canPayOnline,
+      canPayOnline: payProvider !== null,
+      onlinePayName:
+        payProvider === 'rahmat' ? 'Rahmat: karta yoki to‘lov ilovasi' : 'Click',
     };
   }
 

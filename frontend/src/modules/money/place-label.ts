@@ -1,6 +1,14 @@
 import type { MoneyPlaceKind } from './types';
 
 /**
+ * Onlayn to'lov hisobi (Click, Rahmat): pul faqat mijozdan tushadi va faqat
+ * bankka chiqadi — chiqim, oylik va o'tkazma ro'yxatlarida ko'rinmaydi.
+ */
+export function isMerchantPlace(kind: MoneyPlaceKind): kind is 'click' | 'rahmat' {
+  return kind === 'click' || kind === 'rahmat';
+}
+
+/**
  * Kassa nomi — tarjima kaliti va parametrlari. Nom bazada SAQLANMAYDI:
  * u turi va egasidan chiqadi, shuning uchun til almashganda ham, kassir
  * ismi o'zgarganda ham to'g'ri o'qiladi. Sof fayl — mobil ham ishlatadi.
@@ -24,6 +32,8 @@ export function moneyPlaceLabel(place: {
       return { key: 'cashboxes.place.bank' };
     case 'click':
       return { key: 'cashboxes.place.click' };
+    case 'rahmat':
+      return { key: 'cashboxes.place.rahmat' };
     default:
       // Qo'lda ochilgan qo'shimcha kassa — o'z nomi bilan.
       if (place.name) return { key: 'cashboxes.place.named', params: { name: place.name } };
@@ -47,7 +57,7 @@ export function sortMoneyPlaces<
     if (p.mine) return 0;
     if (p.kind === 'cash_drawer') return p.userId ? 1 : 2;
     if (p.kind === 'card') return 4;
-    return p.kind === 'click' ? 5 : 6;
+    return isMerchantPlace(p.kind) ? 5 : 6;
   };
   return [...places].sort((a, b) => rank(a) - rank(b));
 }
@@ -101,6 +111,8 @@ export function moneyPlacePurposeKey(place: {
       return 'cashboxes.purpose.card';
     case 'click':
       return 'cashboxes.purpose.click';
+    case 'rahmat':
+      return 'cashboxes.purpose.rahmat';
     default:
       return place.name || place.userId ? 'cashboxes.purpose.drawer' : 'cashboxes.purpose.main';
   }

@@ -12,6 +12,7 @@ import { CompanyFeaturesService } from '../../common/services/company-features.s
 import { sanitizeCustomerBotSettings } from '../../common/settings/customer-bot';
 import { Company } from '../../entities/company.entity';
 import { companyHasCustomerBot } from '../companies/company-telegram.util';
+import { readRahmatConfig } from '../rahmat/company-rahmat.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { enabledSmsGroups } from '../sms/customer-sms';
 
@@ -57,6 +58,13 @@ export class CompanyEntitlementsService {
         'clickMerchantId',
         'clickServiceId',
         'clickSecretKey',
+        'rahmatOnlineEnabled',
+        'rahmatApplicationId',
+        'rahmatSecretKey',
+        'rahmatStoreId',
+        'rahmatMxik',
+        'rahmatPackageCode',
+        'rahmatVatPercent',
       ],
     });
     if (!company) throw new NotFoundException('Korxona topilmadi');
@@ -100,12 +108,15 @@ export class CompanyEntitlementsService {
         faceLoginRequired: company.faceLoginRequired,
         attendanceEnabled: company.attendanceEnabled,
         telephonyEnabled: company.telephonyEnabled,
-        clickOnlineEnabled: company.clickOnlineEnabled,
-        clickConfigured: Boolean(
-          company.clickMerchantId?.trim() &&
-          company.clickServiceId?.trim() &&
-          company.clickSecretKey?.trim(),
-        ),
+        clickOnlineEnabled: company.clickOnlineEnabled || company.rahmatOnlineEnabled,
+        // Bitta huquq — «onlayn to'lov»: yoqilgan tizimning kalitlari to'liqmi.
+        clickConfigured:
+          (company.rahmatOnlineEnabled && readRahmatConfig(company) !== null) ||
+          Boolean(
+            company.clickMerchantId?.trim() &&
+            company.clickServiceId?.trim() &&
+            company.clickSecretKey?.trim(),
+          ),
       },
     };
   }

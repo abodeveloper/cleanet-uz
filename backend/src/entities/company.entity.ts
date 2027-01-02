@@ -703,6 +703,46 @@ export class Company {
   clickSecretKey: string | null;
 
   /**
+   * Mijoz to'lovlari uchun Rahmat (Multicard) onlayn. Yoqilsa mijozga BITTA
+   * «Onlayn to'lash» tugmasi chiqadi va u Rahmat'ga olib boradi; korxonaning
+   * Click'i ko'rinmaydi (egasi, 2027-01-02). Qaror — `CompanyOnlinePayService`.
+   */
+  @Column({ name: 'rahmat_online_enabled', type: 'boolean', default: false })
+  rahmatOnlineEnabled: boolean;
+
+  @Column({ name: 'rahmat_application_id', type: 'varchar', length: 128, nullable: true })
+  rahmatApplicationId: string | null;
+
+  /**
+   * API'ga kirish va xabar imzosi uchun bitta kalit. `select: false` — korxona
+   * yozuvi javobda butunicha qaytadigan joylar bor (super admin), kalit ularga
+   * tushmasin. Kerak joyda ustun NOMI bilan so'raladi (`ONLINE_PAY_COLUMNS`).
+   */
+  @Column({
+    name: 'rahmat_secret_key',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    select: false,
+  })
+  rahmatSecretKey?: string | null;
+
+  /** Kassa raqami: butun son yoki UUID — Multicard ikkalasini ham beradi. */
+  @Column({ name: 'rahmat_store_id', type: 'varchar', length: 64, nullable: true })
+  rahmatStoreId: string | null;
+
+  /** Soliq cheki uchun xizmat kodi (MXIK/IKPU, tasnif.soliq.uz). */
+  @Column({ name: 'rahmat_mxik', type: 'varchar', length: 32, nullable: true })
+  rahmatMxik: string | null;
+
+  @Column({ name: 'rahmat_package_code', type: 'varchar', length: 32, nullable: true })
+  rahmatPackageCode: string | null;
+
+  /** QQS stavkasi, %. 0 — QQS'siz. */
+  @Column({ name: 'rahmat_vat_percent', type: 'int', default: 0 })
+  rahmatVatPercent: number;
+
+  /**
    * Suhbat yozuvlari necha kun saqlanadi. Yozuv — shaxsiy ma'lumot, shuning
    * uchun muddati cheksiz bo'lmasligi kerak. Sukut bo'yicha 6 oy.
    */

@@ -413,8 +413,10 @@ export type CustomerBotAiFacts = {
   orderingEnabled: boolean;
   /** Hozirgi xabarda rasm bor — rasm qoidasi promptga qo'shiladi. */
   photo?: boolean;
-  /** Onlayn Click yoqilgan — «To'lash» tugmasi bor. */
+  /** Onlayn to'lov (Click yoki Rahmat) yoqilgan — «To'lash» tugmasi bor. */
   canPayOnline: boolean;
+  /** Mijozga aytiladigan nom; yo'q — Click. */
+  onlinePayName?: string;
 };
 
 const fmt = (v: number) =>
@@ -520,7 +522,7 @@ export function factsText(f: CustomerBotAiFacts): string {
       : `Buyurtma berish: ${f.orderingEnabled ? 'botda mumkin (intent order)' : "botda yo'q — operator bilan (intent contact)"}`,
   );
   lines.push(
-    `To'lov: naqd${f.canPayOnline ? "; onlayn Click — bor, lekin FAQAT summasi yakuniy buyurtmaga («onlayn to'lash mumkin» deb yozilgani; yuvilayotganiga emas)" : " (onlayn to'lov yo'q)"}`,
+    `To'lov: naqd${f.canPayOnline ? `; onlayn ${f.onlinePayName ?? "Click"} — bor, lekin FAQAT summasi yakuniy buyurtmaga («onlayn to'lash mumkin» deb yozilgani; yuvilayotganiga emas)` : " (onlayn to'lov yo'q)"}`,
   );
   if (f.continuing) {
     lines.push(
@@ -844,7 +846,7 @@ export function howToLines(f: CustomerBotAiFacts): string[] {
     "- Holat va summa: «📦 Buyurtmalarim». Botga o'zi xabar keladi: haydovchi yo'lga chiqqanda, buyurtma tayyor bo'lganda, yetkazish vaqti belgilanganda va buyurtma yopilganda.",
     `- Qarz va to'lov: «💳 Hisobim» — yopilgan buyurtmalar qarzi va joriy buyurtmalar qoldig'i alohida ko'rinadi. ${
       f.canPayOnline
-        ? "Onlayn (Click): «💳 Hisobim» ostidagi «💳 № …: summa» tugmasi — summasi yakuniy buyurtmaga va qarzga; yuvilayotgan (o'lchanmagan) buyurtmaga hali emas"
+        ? `Onlayn (${f.onlinePayName ?? "Click"}): «💳 Hisobim» ostidagi «💳 № …: summa» tugmasi — summasi yakuniy buyurtmaga va qarzga; yuvilayotgan (o'lchanmagan) buyurtmaga hali emas`
         : "Onlayn to'lov yo'q — naqd; qarzni qanday to'lashni operator kelishadi"
     }.`,
     `- Manzil: «📍 Manzilim» — joylashuvni yuborib saqlaydi.`,
@@ -895,7 +897,7 @@ export function kabinetHowToLines(f: CustomerBotAiFacts): string[] {
     f.orderingEnabled
       ? '- Buyurtma: o‘rtadagi «+» yoki shu suhbatda nima, nechta, qayerdan ekanini yozish — javob ostida «Buyurtma berish» chiqadi.'
       : '- Buyurtma: Kabinetda yo‘q — operator bilan (intent contact).',
-    `- Qarz va to'lov: «Bosh» dagi qarz kartasi${f.canPayOnline ? ' — onlayn (Click) to‘lash tugmasi bilan; yuvilayotgan (o‘lchanmagan) buyurtmaga hali emas' : " — onlayn to'lov yo'q, naqd; qanday to'lashni operator kelishadi"}; to'lovlar tarixi — Profil → «To‘lovlarim».`,
+    `- Qarz va to'lov: «Bosh» dagi qarz kartasi${f.canPayOnline ? ` — onlayn (${f.onlinePayName ?? 'Click'}) to‘lash tugmasi bilan; yuvilayotgan (o‘lchanmagan) buyurtmaga hali emas` : " — onlayn to'lov yo'q, naqd; qanday to'lashni operator kelishadi"}; to'lovlar tarixi — Profil → «To‘lovlarim».`,
     ...(f.customer?.perks
       ? ["- Bonus va sovg'alar — Profil → «Bonus» (summasi, tarixi)."]
       : []),

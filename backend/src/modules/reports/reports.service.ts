@@ -781,7 +781,7 @@ export class ReportsService {
         .getRawOne<{ total: string }>(),
     ]);
 
-    const byMethod = { cash: '0.00', click: '0.00' };
+    const byMethod = { cash: '0.00', click: '0.00', rahmat: '0.00' };
     for (const row of methodRows) {
       if (row.method in byMethod) {
         byMethod[row.method as keyof typeof byMethod] = Number(
@@ -3955,7 +3955,7 @@ export class ReportsService {
           .groupBy('p.payment_method')
           .getRawMany<{ method: string; count: string; amount: string }>(),
       ]);
-      const byMethod = { cash: '0.00', click: '0.00' };
+      const byMethod = { cash: '0.00', click: '0.00', rahmat: '0.00' };
       for (const m of methodRows) {
         if (m.method in byMethod) {
           byMethod[m.method as keyof typeof byMethod] = Number(
@@ -5180,7 +5180,7 @@ export class ReportsService {
       .addSelect('SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL))', 'net')
       .where('l.company_id = :companyId', { companyId })
       .andWhere('l.account IN (:...accounts)', {
-        accounts: [LedgerAccount.CASH, LedgerAccount.CLICK, LedgerAccount.BANK, LedgerAccount.CARD],
+        accounts: [LedgerAccount.CASH, LedgerAccount.CLICK, LedgerAccount.RAHMAT, LedgerAccount.BANK, LedgerAccount.CARD],
       })
       .andWhere('l.occurred_at BETWEEN :from AND :to', { from, to })
       .andWhere('(l.ref_type IS NULL OR l.ref_type != :opening)', {
@@ -5434,7 +5434,7 @@ export class ReportsService {
       };
     });
 
-    const byMethod = { cash: '0.00', click: '0.00' };
+    const byMethod = { cash: '0.00', click: '0.00', rahmat: '0.00' };
     for (const r of methodRows) {
       if (r.method in byMethod) {
         byMethod[r.method as keyof typeof byMethod] = Number(r.total).toFixed(

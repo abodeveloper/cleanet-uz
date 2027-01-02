@@ -63,6 +63,7 @@ import { PromoSmsModule } from './modules/promo-sms/promo-sms.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
 import { BonusModule } from './modules/bonus/bonus.module';
 import { ClickModule } from './modules/click/click.module';
+import { RahmatModule } from './modules/rahmat/rahmat.module';
 import { CommonModule } from './common/common.module';
 import { SecurityAuditModule } from './common/services/security-audit.module';
 
@@ -126,6 +127,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     PromotionsModule,
     BonusModule,
     ClickModule,
+    RahmatModule,
   ],
   controllers: [AppController],
   providers: [

@@ -5,6 +5,7 @@
  * mijoz ko'radigan narsa: aralashtirilsa yangi mijoz matni o'zbekcha
  * qolib ketardi va ruscha tanlagan odam yarim tarjima ko'rardi.
  */
+import type { OnlinePayProvider } from '../../common/payments/online-provider';
 import type { CustomerBotHours } from '../../common/settings/customer-bot';
 import {
   clockText,
@@ -1919,7 +1920,11 @@ export const CUSTOMER_COPY = {
    * mijoz bilan qismini Click'da kelishgan (qolgani naqd) — mijoz nega
    * butun summa emasligini ko'rsin.
    */
-  payLink: (amount: string, orderRemaining?: string | null) =>
+  payLink: (
+    amount: string,
+    orderRemaining?: string | null,
+    provider: OnlinePayProvider = 'click',
+  ) =>
     [
       head(L('To‘lov', 'Оплата')),
       '',
@@ -1935,14 +1940,22 @@ export const CUSTOMER_COPY = {
               'Bu summani xodim siz bilan kelishgan. Hammasini bir to‘lovda to‘lamoqchi bo‘lsangiz — pastdagi ikkinchi tugma.',
               'Эту сумму согласовал с вами сотрудник. Чтобы оплатить всё сразу — вторая кнопка ниже.',
             )
-          : L(
+          : provider === 'rahmat'
+            ? L(
+                'Pastdagi tugma to‘lov sahifasini ochadi. U yerda karta yoki to‘lov ilovangizni tanlaysiz. To‘lov tushgach hisobingiz o‘zi yangilanadi.',
+                'Кнопка ниже откроет страницу оплаты. Там вы выберете карту или платёжное приложение. После оплаты счёт обновится сам.',
+              )
+            : L(
               'Pastdagi tugma Click sahifasini ochadi. To‘lov tushgach hisobingiz o‘zi yangilanadi.',
               'Кнопка ниже откроет Click. После оплаты счёт обновится сам.',
             ),
       ),
     ].join('\n'),
 
-  payOpen: () => L('💳 Click’da to‘lash', '💳 Оплатить в Click'),
+  payOpen: (provider: OnlinePayProvider = 'click') =>
+    provider === 'rahmat'
+      ? L('💳 Onlayn to‘lash', '💳 Оплатить онлайн')
+      : L('💳 Click’da to‘lash', '💳 Оплатить в Click'),
 
   /** Xodim kelishgan qism — «💳 20 000 so'm to'lash». */
   payPartBtn: (amount: string) =>
@@ -1962,6 +1975,7 @@ export const CUSTOMER_COPY = {
     amount: string;
     advance: boolean;
     from: string | null;
+    provider?: OnlinePayProvider;
   }) =>
     [
       head(
@@ -1976,10 +1990,15 @@ export const CUSTOMER_COPY = {
         opts.from ? fact(L('So‘radi', 'Запросил'), opts.from) : '',
       ]),
       muted(
-        L(
-          'Pastdagi tugma Click to‘lov sahifasini ochadi.',
-          'Кнопка ниже откроет страницу оплаты Click.',
-        ),
+        opts.provider === 'rahmat'
+          ? L(
+              'Pastdagi tugma to‘lov sahifasini ochadi. U yerda karta yoki to‘lov ilovangizni tanlaysiz.',
+              'Кнопка ниже откроет страницу оплаты. Там вы выберете карту или платёжное приложение.',
+            )
+          : L(
+              'Pastdagi tugma Click to‘lov sahifasini ochadi.',
+              'Кнопка ниже откроет страницу оплаты Click.',
+            ),
       ),
     ].join('\n'),
 

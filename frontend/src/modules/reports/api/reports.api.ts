@@ -29,6 +29,7 @@ export interface FinanceSummary {
   revenueByMethod: {
     cash: string;
     click: string;
+    rahmat?: string;
   };
   totalExpenses: string;
   netProfit: string;
@@ -171,7 +172,7 @@ export interface CashCloseHistory {
   };
 }
 
-type MoneyPlaceKindCode = 'cash_drawer' | 'owner_cash' | 'bank' | 'card' | 'click';
+type MoneyPlaceKindCode = 'cash_drawer' | 'owner_cash' | 'bank' | 'card' | 'click' | 'rahmat';
 
 export interface CashCloseReport {
   date: string;
@@ -185,8 +186,8 @@ export interface CashCloseReport {
   /** Faqat oxirgi yopilgan kun qayta ochiladi (rahbar). */
   canReopen?: boolean;
   places: CashClosePlace[];
-  incomeByMethod: { cash: string; click: string };
-  incomeCountByMethod: { cash: number; click: number };
+  incomeByMethod: { cash: string; click: string; rahmat?: string };
+  incomeCountByMethod: { cash: number; click: number; rahmat?: number };
   totalIncome: string;
   openingBalance: string;
   cashIn: string;
@@ -226,7 +227,7 @@ export interface CashCloseReport {
   pending: {
     count: number;
     total: string;
-    byMethod: { cash: string; click: string };
+    byMethod: { cash: string; click: string; rahmat?: string };
   };
   payments: {
     id: string;

@@ -49,7 +49,8 @@ import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
 import { PortfolioItem } from '../../entities/portfolio-item.entity';
 import { PENDING_WAIVER_SUM_SQL } from '../payments/waiver-requests.service';
 import { withPendingWaiver, withPendingWaivers } from './customer-balance';
-import { CompanyClickService } from '../click/company-click.service';
+import { ONLINE_PAY_PROVIDERS, type OnlinePayProvider } from '../../common/payments/online-provider';
+import { CompanyOnlinePayService } from '../rahmat/company-online-pay.service';
 import { GeocodeService } from '../driver-tracking/geocode.service';
 import { PaymentsService } from '../payments/payments.service';
 import {
@@ -203,6 +204,7 @@ export type PayLinkDecision =
       url: string;
       amount: number;
       remaining: number;
+      provider: OnlinePayProvider;
     };
 
 function isCustomerCancelReason(v: string): v is CustomerCancelReason {
@@ -231,7 +233,7 @@ export class TelegramCustomerFlowService {
     private readonly requests: CustomerBotRequestService,
     private readonly rating: CustomerRatingService,
     private readonly payments: PaymentsService,
-    private readonly companyClick: CompanyClickService,
+    private readonly onlinePay: CompanyOnlinePayService,
     private readonly geocode: GeocodeService,
     private readonly savedAddresses: CustomerAddressesService,
     @InjectRepository(Company)
@@ -2095,7 +2097,7 @@ export class TelegramCustomerFlowService {
    * (`PAYABLE_STATUSES`) va faqat onlayn Click sozlangan korxonada.
    */
   async payButtons(customer: Customer) {
-    if (!(await this.companyClick.isCheckoutReady(customer.companyId)))
+    if (!(await this.onlinePay.isCheckoutReady(customer.companyId)))
       return [];
     const orders = await this.orderRepo
       .createQueryBuilder('o')
@@ -2181,7 +2183,7 @@ export class TelegramCustomerFlowService {
         orderId: order.id,
         companyId: customer.companyId,
         status: PaymentStatus.PENDING,
-        externalProvider: 'click',
+        externalProvider: In([...ONLINE_PAY_PROVIDERS]),
       },
     });
     const inProgress = pending.find((p) => p.externalPrepareId != null);
@@ -2209,6 +2211,7 @@ export class TelegramCustomerFlowService {
         url: checkout.paymentUrl,
         amount: Number(checkout.amount) || 0,
         remaining,
+        provider: checkout.provider,
       };
     } catch (err) {
       if (!(err instanceof HttpException)) throw err;
@@ -2260,6 +2263,7 @@ export class TelegramCustomerFlowService {
       CUSTOMER_COPY.payLink(
         formatSom(d.amount),
         partial ? formatSom(d.remaining) : null,
+        d.provider,
       ),
       {
         replyMarkup: this.api.inlineKeyboard([
@@ -2267,7 +2271,7 @@ export class TelegramCustomerFlowService {
             {
               text: partial
                 ? CUSTOMER_COPY.payPartBtn(formatSom(d.amount))
-                : CUSTOMER_COPY.payOpen(),
+                : CUSTOMER_COPY.payOpen(d.provider),
               url: d.url,
               style: 'success',
             },

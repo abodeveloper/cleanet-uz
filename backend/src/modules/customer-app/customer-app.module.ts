@@ -10,7 +10,7 @@ import { Service } from '../../entities/service.entity';
 import { TelegramChatPref } from '../../entities/telegram-chat-pref.entity';
 import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
 import { PortfolioModule } from '../portfolio/portfolio.module';
-import { CompanyClickModule } from '../click/company-click.module';
+import { CompanyRahmatModule } from '../rahmat/company-rahmat.module';
 import { CustomerAppController } from './customer-app.controller';
 import { CustomerAppService } from './customer-app.service';
 import { CustomerEtaService } from '../notifications/customer-eta.service';
@@ -36,7 +36,7 @@ import { PromotionsModule } from '../promotions/promotions.module';
     ConfigModule,
     // Sir har chaqiruvda beriladi — xodim tokeni sozlamasidan mustaqil.
     JwtModule.register({}),
-    CompanyClickModule,
+    CompanyRahmatModule,
     TelegramBotModule,
     PortfolioModule,
     CustomerFamilyModule,

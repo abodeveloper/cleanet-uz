@@ -1,3 +1,4 @@
+import { withPayName } from '@/modules/payments/utils/pay-name';
 import { rewashRuleSentence, type RewashRule } from '@/modules/payroll/rewash';
 import { useTranslation } from '@/i18n';
 import { tierLines } from '@/modules/incentives/tier-text';
@@ -390,7 +391,8 @@ export function useRenderNotification() {
         kind === 'owner_cash' ||
         kind === 'bank' ||
         kind === 'card' ||
-        kind === 'click'
+        kind === 'click' ||
+        kind === 'rahmat'
       ) {
         // Kartada bu karta NOMI, kassada — egasining ismi.
         const raw = data[`${side}Name`];
@@ -634,8 +636,9 @@ export function useRenderNotification() {
       }
     }
 
+    const payProvider = data.payName === 'Rahmat' ? 'rahmat' : null;
     const titleKey = `notif.${msg}.title`;
-    const titleTpl = t(titleKey);
+    const titleTpl = withPayName(t(titleKey), payProvider);
     // Sarlavha bo'linmaydi: to'ldirib bo'lmasa (eski yozuvda aktyor yo'q)
     // saqlangan sarlavha ishonchliroq.
     const title =
@@ -644,7 +647,7 @@ export function useRenderNotification() {
         : stripTitleEmoji(fill(titleTpl, params));
 
     const bodyKey = `notif.${msg}.body`;
-    const bodyTpl = t(bodyKey);
+    const bodyTpl = withPayName(t(bodyKey), payProvider);
     const lines =
       bodyTpl === bodyKey ? [] : fillSegments(bodyTpl, params);
     // Odamlar RO'YXATI (masalan, ishga kelmaganlar) — har kishi o'z

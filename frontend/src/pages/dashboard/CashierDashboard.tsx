@@ -121,6 +121,9 @@ function TodayCash({
     { key: 'in', value: cashIn, tone: cashIn ? 'text-primary' : '' },
     { key: 'other', value: other, tone: other < 0 ? 'text-red-700 dark:text-red-400' : '' },
     { key: 'click', value: Number(cash.incomeByMethod.click) },
+    ...(Number(cash.incomeByMethod.rahmat ?? 0) > 0
+      ? [{ key: 'rahmat', value: Number(cash.incomeByMethod.rahmat) }]
+      : []),
   ];
   return (
     <HomeSection
