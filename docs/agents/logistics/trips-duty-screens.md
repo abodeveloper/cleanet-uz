@@ -14,7 +14,7 @@ Pure rules in `orders/trip-rules.ts`; state from ONE query, `trip-state.query.ts
 returned to
 the workshop, or the driver went for fuel, times were still computed "from now, in sequence" («hozirdan ketma-ket») and the
 dispatcher got a false «yetib bormadi».
-- A trip STARTS by itself — the first «Yo'ldaman» / «Yetkazishni boshlash» (`ensureStarted`, same
+- A trip STARTS by itself — the first «Yo'ldaman» / «Yo'lga chiqdim» (`ensureStarted`, same
   transaction).
 - It ENDS by itself when the vehicle is empty (`endIfVanEmpty` — after a handover and after the last
   delivery).
@@ -125,8 +125,7 @@ now", not "which stage" («qaysi bosqich?»).
 ## Day stages — one sequence (`driverFlowStep`, `useDriverFlow`)
 Loading → Route → On the road → To the workshop → Done (2026-10-30).
 - The owner rejected the earlier layout: «reja ham, hozir ham chalkash» («both the plan and now are confusing»).
-- A trip starts ONLY with «Yo'lga chiqish» (the route's first customer, `firstRouteStop`) or the
-  card's «Yo'ldaman».
+- A trip starts ONLY from a card: «Yo'ldaman» (pickup) or «Yo'lga chiqdim» (delivery); short names, owner 2027-01-02.
   When all carpets are taken the Route stage opens itself. With an empty vehicle: «Olmasdan chiqish»
   (`skip`,
   `loadDone`, with a warning); the rest go to the next trip.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, Navigation, Truck } from 'lucide-react';
 import { InfoCallout, PageHeader } from '@/components/common';
+import { DriverGuideButton } from '@/components/guide/DriverGuideButton';
 import { SceneIllustration, pauseScene, type SceneName } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
@@ -49,6 +50,7 @@ export function DriverNowView() {
       title={t('tasks.driver.nowScreen.title')}
       description={t('tasks.driver.nowScreen.description')}
       icon={Navigation}
+      help={(compact) => <DriverGuideButton compact={compact} />}
     />
   );
   // Yo'lda qolgan haydovchiga reys va tugmalar kerak emas: kim kelyapti va
