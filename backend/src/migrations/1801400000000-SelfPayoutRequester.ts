@@ -1,8 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** Kassir boshqa kassirga pul so'raganda so'ragan odam oluvchidan boshqa bo'ladi. */
-export class SelfPayoutRequester1801200000000 implements MigrationInterface {
-  name = 'SelfPayoutRequester1801200000000';
+export class SelfPayoutRequester1801400000000 implements MigrationInterface {
+  name = 'SelfPayoutRequester1801400000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

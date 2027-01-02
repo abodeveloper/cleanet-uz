@@ -56,7 +56,7 @@ export function TodoList({ rows, clear }: { rows: TodoRow[]; clear?: ReactNode }
             {/* Butun qator — havola: telefonda tugma sig'maydi, barmoqqa katta joy. */}
             <Link
               to={row.to}
-              className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3.5 sm:px-5"
+              className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3.5 sm:px-5"
             >
               <TodoIcon icon={row.icon} tone={row.tone} />
               <span className="min-w-0 flex-1">
@@ -79,7 +79,7 @@ export function TodoList({ rows, clear }: { rows: TodoRow[]; clear?: ReactNode }
       {rest > 0 ? (
         <button
           type="button"
-          className="flex min-h-11 w-full items-center justify-center border-t border-divider px-4 py-3 text-sm font-medium transition-colors hover:bg-muted/40"
+          className="flex min-h-11 w-full items-center justify-center border-t border-divider px-4 py-3 text-sm font-medium transition-colors hover:bg-row-hover"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >

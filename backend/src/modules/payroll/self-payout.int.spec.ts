@@ -219,6 +219,13 @@ beforeAll(async () => {
       loadAccountCore: () => Promise.resolve({ view: { balance: 300_000 } }),
       salariedPayoutDue: () => Promise.resolve(null),
       selfPayouts,
+      // Xodim tasdig'i — o'z testida (`pay-receipt.int.spec.ts`).
+      payReceipts: {
+        open: () => Promise.resolve(null),
+        resync: () => Promise.resolve(null),
+        notifyGiven: () => Promise.resolve(),
+        assertAmountEditable: () => Promise.resolve(),
+      },
     } as object,
   );
   drawer = await ds.transaction((m) =>

@@ -572,3 +572,30 @@ export const useRejectSelfPayout = () =>
 
 export const useCancelSelfPayout = () =>
   useSelfPayoutDecision(payrollApi.cancelSelfPayout, 'toast.payroll.selfPayoutCancelled');
+
+/** Xodim: tasdiqlashi kerak bo'lgan pullar. */
+export const useMyPayReceipts = (enabled = true) =>
+  useQuery({ queryKey: [KEY, 'receipts', 'mine'], queryFn: payrollApi.myReceipts, enabled });
+
+/** Rahbar va kassir: xodim olmaganini aytgan pullar. */
+export const useDisputedPayReceipts = (enabled = true) =>
+  useQuery({ queryKey: [KEY, 'receipts', 'disputed'], queryFn: payrollApi.disputedReceipts, enabled });
+
+/** Pul qimirlamaydi: faqat ish haqi so'rovlari yangilanadi (xatoda ham — savol yopilgan bo'lishi mumkin). */
+function useReceiptMutation<V>(run: (v: V) => Promise<unknown>, done: (v: V) => string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (_, v) => appToast.success(done(v)),
+    onError: appToast.fromError,
+    onSettled: () => qc.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export const useAnswerPayReceipt = () =>
+  useReceiptMutation(payrollApi.answerReceipt, (v) =>
+    v.answer === 'received' ? 'toast.payroll.receiptReceived' : 'toast.payroll.receiptNotReceived',
+  );
+
+export const useDecidePayReceipt = () =>
+  useReceiptMutation(payrollApi.decideReceipt, () => 'toast.payroll.receiptDecided');

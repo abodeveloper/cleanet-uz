@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { HandCoins } from 'lucide-react';
 import { PageHeader, LoadingState } from '@/components/common';
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
+import { PayReceiptCards } from '@/components/payroll/PayReceiptCards';
 import { MyRewashCard } from '@/components/payroll/MyRewashCard';
 import {
   useMyBaseRateHistory,
@@ -40,6 +41,8 @@ export function MyAccountSelfPage() {
         description={t('myAccountSelf.description')}
         icon={HandCoins}
       />
+
+      <PayReceiptCards className="mb-4" />
 
       {/* Qayta yuvish — bir qator: shu oy qancha ushlangani; batafsil «Natijalarim» da. */}
       <MyRewashCard compact className="mb-4" />

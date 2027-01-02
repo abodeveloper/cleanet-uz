@@ -1,3 +1,4 @@
+import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { Archive, ArrowRight, CalendarCheck, CalendarClock, ChevronRight, ClockAlert, Droplets, Hand, Inbox, Package, PackageOpen, Shirt, Split, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { LoadingState } from '@/components/common';
@@ -86,6 +87,7 @@ export function WorkshopWorkerDashboard({ job }: { job: 'wash' | 'pack' | 'work'
       ) : (
         <LoadingState kind="data" />
       )}
+      <PayReceiptTodo />
       <WaitingActions />
       <MyResultSection kind={job} />
     </div>
@@ -133,7 +135,7 @@ function StartNow({ data }: { data: WorkshopToday }) {
       <HomeSection title={t('roleHome.worker.first')}>
         <Link
           to={workshopLinePath(first.lineId, first.stepKey)}
-          className={cn(HOME_LIST, 'flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:gap-3.5 sm:px-5')}
+          className={cn(HOME_LIST, 'flex items-center gap-3 px-4 py-3.5 card-hover sm:gap-3.5 sm:px-5')}
         >
           <ServiceArt flat name={first.kindName} kind={first.itemKind} size={48} />
           <span className="min-w-0 flex-1">
@@ -165,7 +167,7 @@ function InHand({ hand }: { hand: WorkshopToday['hand'] }) {
     <HomeSection title={t('workToday.hand')} hint={t('linePage.status.pieces', { count: hand.count })}>
       <Link
         to={`${workshopLinePath(first.lineId, first.stepKey)}?tab=${HAND_TAB[first.job]}`}
-        className={cn(HOME_LIST, 'flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:gap-3.5 sm:px-5')}
+        className={cn(HOME_LIST, 'flex items-center gap-3 px-4 py-3.5 card-hover sm:gap-3.5 sm:px-5')}
       >
         <ServiceArt flat name={first.kindName} kind={first.itemKind} size={48} />
         <span className="min-w-0 flex-1">
@@ -192,7 +194,7 @@ function MyLines({ lines }: { lines: MyWorkshopLine[] }) {
       <ul className={cn(HOME_LIST, 'divide-y divide-divider')}>
         {lines.map((line) => (
           <li key={line.id}>
-            <Link to={workshopLinePath(line.id)} className="flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:px-5">
+            <Link to={workshopLinePath(line.id)} className="flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-row-hover sm:px-5">
               <TodoIcon icon={Split} tone="none" />
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-semibold leading-snug">

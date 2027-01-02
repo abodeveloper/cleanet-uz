@@ -10,10 +10,11 @@ import {
   Smartphone,
 } from 'lucide-react';
 import {
+  cashStage,
   useMyPendingHandovers,
   useMyWaiversPendingCount,
 } from '@/modules/payments';
-import type { PendingHandoverPayment } from '@/modules/payments';
+import type { CashStage, PendingHandoverPayment } from '@/modules/payments';
 import {
   PageHeader,
   EmptyState,
@@ -21,9 +22,9 @@ import {
   segmentTabsList,
   segmentTabsShell,
   segmentTabsTrigger,
-  InfoCallout,
   LoadingState,
 } from '@/components/common';
+import { MyCashHandover } from '@/components/payments/MyCashHandover';
 import { MyWaiversTab } from '@/components/payments/MyWaiversTab';
 import { TaskCardOrderRef } from '@/pages/tasks/taskCardParts';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +40,15 @@ import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 
 const DRIVER_CASH_TABS = ['handover', 'waivers'] as const;
 type DriverCashTab = (typeof DRIVER_CASH_TABS)[number];
+
+const STATUS: Record<CashStage, string> = {
+  digital: 'confirmPending',
+  hand: 'cashPending',
+  handed: 'cashHanded',
+  answer: 'shortAnswer',
+  disputed: 'shortDisputed',
+  atCashier: 'shortAtCashier',
+};
 
 function methodIcon(method: string) {
   if (method === 'cash') return Banknote;
@@ -68,15 +78,11 @@ function HandoverTab() {
 
   const summary = useMemo(() => {
     const list = payments ?? [];
-    const cash = list
-      .filter((p) => p.paymentMethod === 'cash')
-      .reduce((s, p) => s + Number(p.amount), 0);
     const nonCash = list
       .filter((p) => p.paymentMethod !== 'cash')
       .reduce((s, p) => s + Number(p.amount), 0);
     const orderIds = new Set(list.map((p) => p.order.id));
     return {
-      cash,
       nonCash,
       orders: orderIds.size,
       payments: list.length,
@@ -100,15 +106,9 @@ function HandoverTab() {
 
   return (
     <div className="space-y-6">
+      <MyCashHandover payments={payments ?? []} />
       {(payments?.length ?? 0) > 0 ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          <FinanceSummaryCard
-            icon={Banknote}
-            label={t('driverCash.summary.cash')}
-            value={formatMoney(String(summary.cash))}
-            tone="amber"
-            hint={t('driverCash.summary.cashHint')}
-          />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FinanceSummaryCard
             icon={Smartphone}
             label={t('driverCash.summary.nonCash')}
@@ -132,14 +132,6 @@ function HandoverTab() {
             }
           />
         </div>
-      ) : null}
-
-      {summary.cash > 0 ? (
-        <InfoCallout tone="warning" title={t('driverCash.cashBannerTitle')}>
-          {t('driverCash.cashBannerDesc', {
-            amount: formatMoney(String(summary.cash)),
-          })}
-        </InfoCallout>
       ) : null}
 
       {!payments?.length ? (
@@ -183,7 +175,6 @@ function HandoverTab() {
                 <CardContent className="divide-y divide-border/40 p-0">
                   {group.map((payment) => {
                     const Icon = methodIcon(payment.paymentMethod);
-                    const isCash = payment.paymentMethod === 'cash';
                     return (
                       <div
                         key={payment.id}
@@ -210,9 +201,7 @@ function HandoverTab() {
                                 {methodLabel(payment.paymentMethod)}
                               </Badge>
                               <span className="text-xs text-muted-foreground">
-                                {isCash
-                                  ? t('driverCash.status.cashPending')
-                                  : t('driverCash.status.confirmPending')}
+                                {t(`driverCash.status.${STATUS[cashStage(payment)]}`)}
                               </span>
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

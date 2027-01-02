@@ -32,6 +32,8 @@ describe('notification levels', () => {
       'waiver_requested',
       'expense_pending',
       'self_payout_requested',
+      'cash_handover_disputed',
+      'pay_not_received',
       'money_transfer_pending',
       'cash_close_shortage',
       'cash_close_surplus',

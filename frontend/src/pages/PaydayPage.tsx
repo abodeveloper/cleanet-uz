@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { MetricCard } from '@/pages/dashboard/_components';
 import { LoadingState, PageHeader, UserAvatar } from '@/components/common';
+import { PayReceiptChip } from '@/components/payroll/PayReceiptChip';
+import { PayReceiptDisputes } from '@/components/payroll/PayReceiptDisputes';
 import { SelfPayoutRequests } from '@/components/payroll/SelfPayoutRequests';
 import { RecordEmployeePaymentDialog } from '@/components/finance/RecordEmployeePaymentDialog';
 import { Button } from '@/components/ui/button';
@@ -76,6 +78,7 @@ export function PaydayPage() {
         help={(compact) => <MoneyGuideButton compact={compact} />}
       />
 
+      <PayReceiptDisputes />
       <SelfPayoutRequests />
       {isLoading || !data ? <LoadingState kind="data" /> : null}
       {data ? <PaydayMetrics data={data} /> : null}
@@ -471,9 +474,12 @@ function PaidLine({ row: p }: { row: PaydayPaidRow }) {
           .filter(Boolean)
           .join(', ')}
       </p>
-      <p className="ml-auto shrink-0 text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-        {formatMoney(p.amount)}
-      </p>
+      <div className="ml-auto flex max-w-[50%] shrink-0 flex-col items-end gap-1">
+        <p className="text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+          {formatMoney(p.amount)}
+        </p>
+        {p.receipt ? <PayReceiptChip state={p.receipt} /> : null}
+      </div>
     </div>
   );
 }

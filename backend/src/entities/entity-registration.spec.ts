@@ -25,9 +25,9 @@ it('har entity forFeature orqali ro‘yxatdan o‘tgan', () => {
     .flatMap((f) => {
       const text = readFileSync(join(SRC, 'entities', f), 'utf8');
       return [
-        ...text.matchAll(
-          /@Entity\([^)]*\)\s*(?:@[^\n]*\n\s*)*export class (\w+)/g,
-        ),
+        // Oradagi izoh va ko'p qatorli `@Index({...})` ham o'tkaziladi: ilgari
+        // bunday entity topilmay, ro'yxatdan o'tmagani sezilmasdi (2027-01-02).
+        ...text.matchAll(/^@Entity\([\s\S]*?^export class (\w+)/gm),
       ].map((m) => m[1]);
     });
   expect(entityClasses.length).toBeGreaterThan(0);

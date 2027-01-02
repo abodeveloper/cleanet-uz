@@ -26,6 +26,8 @@ import {
   PayrollPeriodQueryDto,
   RecordEmployeePaymentDto,
   RecordPayrollAdjustmentDto,
+  AnswerPayReceiptDto,
+  DecidePayReceiptDto,
   RejectSelfPayoutDto,
   CancelPayrollAdjustmentDto,
   UpdateCompensationPlanDto,
@@ -34,6 +36,7 @@ import {
   UpdateServiceRatesDto,
 } from './dto/payroll.dto';
 import { PayrollService } from './payroll.service';
+import { PayReceiptService } from './pay-receipt.service';
 import { SelfPayoutService } from './self-payout.service';
 import { PayRateChangeService } from './rate-change/pay-rate-change.service';
 import { RewashOverviewService } from './rewash-overview.service';
@@ -58,6 +61,7 @@ export class PayrollController {
     private readonly rewashRules: RewashRuleService,
     private readonly tenant: TenantService,
     private readonly selfPayouts: SelfPayoutService,
+    private readonly payReceipts: PayReceiptService,
   ) {}
 
   /**
@@ -423,6 +427,40 @@ export class PayrollController {
     return this.payrollService.getAccount(user.userId);
   }
 
+  @Get('me/receipts')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: 'Xodim tasdiqlashi kerak bo‘lgan pullar' })
+  myReceipts(@CurrentUser() user: AuthUser) {
+    return this.payReceipts.mine(user);
+  }
+
+  @Post('me/receipts/:id/answer')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: '«Oldim» yoki «Olmadim»' })
+  answerReceipt(
+    @Param('id') id: string,
+    @Body() dto: AnswerPayReceiptDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payReceipts.answer(id, dto, user);
+  }
+
   @Get('me/statement')
   @Roles(
     UserRole.WASHER,
@@ -469,6 +507,23 @@ export class PayrollController {
     @Query('month') month?: string,
   ) {
     return this.payrollService.getStatement(workerId, month);
+  }
+
+  @Get('receipts/disputed')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Xodim «olmadim» degan pullar' })
+  disputedReceipts() {
+    return this.payReceipts.disputed();
+  }
+
+  @Post('receipts/:id/decide')
+  @Roles(UserRole.COMPANY_ADMIN)
+  decideReceipt(
+    @Param('id') id: string,
+    @Body() dto: DecidePayReceiptDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payReceipts.decide(id, dto, user);
   }
 
   // Kassir o'ziga yozgan pul — tasdiq faqat rahbarda, sozlama ATAYLAB yo'q.

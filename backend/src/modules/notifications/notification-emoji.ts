@@ -196,6 +196,13 @@ const TYPE_EMOJI: Record<string, string> = {
   self_payout_requested: '✋',
   self_payout_approved: '✅',
   self_payout_rejected: '🚫',
+  pay_given: '💵',
+  pay_not_received: '⚠️',
+  pay_receipt_decided: '⚖️',
+  cash_handed_over: '💵',
+  cash_handover_short: '⚠️',
+  cash_handover_disputed: '⚠️',
+  cash_handover_decided: '⚖️',
   // Qarz
   debt_reminder: '📅',
   // Xavfsizlik

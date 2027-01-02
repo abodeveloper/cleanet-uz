@@ -14,6 +14,9 @@ import {
   Users,
 } from "lucide-react";
 import {
+  cashStage,
+  inStage,
+  sumAmount,
   useConfirmHandover,
   useResolveDigitalHandover,
   useConfirmDriverHandover,
@@ -27,6 +30,7 @@ import {
   DateRangeFilter,
   LoadingState,
 } from "@/components/common";
+import { HandoverDisputes } from "@/components/payments/HandoverDisputes";
 import { HandoverConfirmDialog } from "@/components/payments/HandoverConfirmDialog";
 import { TaskCardOrderRef } from "@/pages/tasks/taskCardParts";
 import { Pagination } from "@/modules/pagination/components/Pagination";
@@ -73,7 +77,6 @@ function OrderHandoverBlock({
   customerName,
   payments,
   onConfirm,
-  isConfirming,
   methodLabel,
 }: {
   orderId: string;
@@ -82,7 +85,6 @@ function OrderHandoverBlock({
   payments: PendingHandoverPayment[];
   /** `undefined` — ko'rish rejimi (rahbar): pulni faqat kassir qabul qiladi. */
   onConfirm?: (p: PendingHandoverPayment) => void;
-  isConfirming: boolean;
   methodLabel: (method: string) => string;
 }) {
   const { t } = useTranslation();
@@ -113,6 +115,7 @@ function OrderHandoverBlock({
         {payments.map((payment) => {
           const Icon = methodIcon(payment.paymentMethod);
           const isCash = payment.paymentMethod === "cash";
+          const stage = cashStage(payment);
           return (
             <li
               key={payment.id}
@@ -128,6 +131,11 @@ function OrderHandoverBlock({
                   <Icon className="size-3.5" />
                 </div>
                 <div className="min-w-0 space-y-1">
+                  {stage === "answer" || stage === "disputed" || stage === "atCashier" ? (
+                    <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                      {t(`cashHandover.shortState.${stage}`)}
+                    </p>
+                  ) : null}
                   <p className="text-sm font-medium">
                     {methodLabel(payment.paymentMethod)}
                     {/* Kartaga o'tkazma — kassir AYNAN shu kartani tekshiradi. */}
@@ -165,7 +173,6 @@ function OrderHandoverBlock({
                   variant={isCash ? "default" : "outline"}
                   className="w-full shrink-0 sm:w-auto sm:justify-self-end"
                   onClick={() => onConfirm(payment)}
-                  disabled={isConfirming}
                 >
                   <CheckCircle2 className="size-3.5" />
                   {isCash
@@ -181,15 +188,54 @@ function OrderHandoverBlock({
   );
 }
 
+/** Bitta to'lovni qabul qilish: naqd sanaladi, Click chek bo'yicha tekshiriladi. */
+function AcceptPaymentDialog({
+  payment,
+  onClose,
+}: {
+  payment: PendingHandoverPayment | null;
+  onClose: () => void;
+}) {
+  const confirmHandover = useConfirmHandover();
+  const resolveDigital = useResolveDigitalHandover();
+  if (!payment) return null;
+  return (
+    <HandoverConfirmDialog
+      open
+      onOpenChange={(v) => {
+        if (!v) onClose();
+      }}
+      orderNumber={payment.order.orderNumber}
+      fullAmount={payment.amount}
+      paymentMethod={payment.paymentMethod}
+      customerName={payment.order.customer?.fullName}
+      receiptUrl={mediaUrl(payment.receiptUrl)}
+      cardName={payment.place?.name ?? null}
+      isLoading={confirmHandover.isPending || resolveDigital.isPending}
+      onConfirmCash={(amount, note) =>
+        confirmHandover.mutate(
+          { paymentId: payment.id, amount, note },
+          { onSuccess: onClose },
+        )
+      }
+      onResolveDigital={(payload) =>
+        resolveDigital.mutate(
+          { paymentId: payment.id, ...payload },
+          { onSuccess: onClose },
+        )
+      }
+    />
+  );
+}
+
 function DriverHandoverCard({
   payments,
 }: {
   payments: PendingHandoverPayment[];
 }) {
   const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
   const { paymentMethods } = useLabels();
-  const confirmHandover = useConfirmHandover();
-  const resolveDigital = useResolveDigitalHandover();
   const confirmDriverHandover = useConfirmDriverHandover();
   const [open, setOpen] = useState(false);
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
@@ -211,6 +257,16 @@ function DriverHandoverCard({
   const cashTotal = payments
     .filter((p) => p.paymentMethod === "cash")
     .reduce((s, p) => s + Number(p.amount), 0);
+  // Bitta tugma AYNAN ko'rsatilgan pulni qabul qiladi: «Topshirdim» bosilgan
+  // bo'lsa — o'shani, bo'lmasa qo'lidagi hammasini. Kelishilmagan pul alohida.
+  const handed = inStage(payments, "handed");
+  const bulk = handed.length ? handed : inStage(payments, "hand");
+  const bulkTotal = sumAmount(bulk);
+  const isPart = bulk.length > 0 && bulkTotal < cashTotal;
+  const bulkLabel = isPart
+    ? t("cashHandover.acceptSome", { amount: formatMoney(bulkTotal) })
+    : t("cashHandover.confirmAll");
+  const handedAt = handed.map((p) => p.handedOverAt ?? "").sort().pop();
   const nonCashCount = payments.filter(
     (p) => p.paymentMethod !== "cash",
   ).length;
@@ -255,6 +311,14 @@ function DriverHandoverCard({
                     orders: String(orderGroups.length),
                   })}
                 </p>
+                {handedAt ? (
+                  <p className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-400">
+                    {t("cashHandover.handedAt", {
+                      amount: formatMoney(bulkTotal),
+                      time: formatDateTime(handedAt),
+                    })}
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -300,11 +364,11 @@ function DriverHandoverCard({
                   disabled={
                     confirmDriverHandover.isPending ||
                     !driverId ||
-                    cashTotal <= 0
+                    bulkTotal <= 0
                   }
                 >
                   <CheckCircle2 className="size-4" />
-                  {t("cashHandover.confirmAll")}
+                  {bulkLabel}
                 </Button>
               ) : null}
             </div>
@@ -344,7 +408,6 @@ function DriverHandoverCard({
                   customerName={first.order.customer?.fullName}
                   payments={group}
                   onConfirm={canReceive ? setConfirmSingle : undefined}
-                  isConfirming={confirmHandover.isPending}
                   methodLabel={methodLabel}
                 />
               );
@@ -356,60 +419,28 @@ function DriverHandoverCard({
       <ConfirmDialog
         open={confirmAllOpen}
         onOpenChange={setConfirmAllOpen}
-        title={t("cashHandover.confirmAllTitle")}
+        title={t(isPart ? "cashHandover.partial.title" : "cashHandover.confirmAllTitle")}
         description={t("cashHandover.confirmAllDriverDesc", {
           driver: driverName,
-          total: formatMoney(String(cashTotal)),
-          count: String(
-            payments.filter((p) => p.paymentMethod === "cash").length,
-          ),
+          total: formatMoney(bulkTotal),
+          count: String(bulk.length),
         })}
-        confirmLabel={t("cashHandover.confirmAll")}
+        confirmLabel={bulkLabel}
         confirmVariant="default"
         isLoading={confirmDriverHandover.isPending}
         onConfirm={() =>
-          confirmDriverHandover.mutate(driverId, {
-            onSuccess: () => setConfirmAllOpen(false),
-          })
+          confirmDriverHandover.mutate(
+            {
+              driverId,
+              paymentIds: bulk.map((p) => p.id),
+              expectedTotal: bulkTotal,
+            },
+            { onSettled: () => setConfirmAllOpen(false) },
+          )
         }
       />
 
-      {confirmSingle ? (
-        <HandoverConfirmDialog
-          open={!!confirmSingle}
-          onOpenChange={(v) => {
-            if (!v) setConfirmSingle(null);
-          }}
-          orderNumber={confirmSingle.order.orderNumber}
-          fullAmount={confirmSingle.amount}
-          paymentMethod={confirmSingle.paymentMethod}
-          customerName={confirmSingle.order.customer?.fullName}
-          receiptUrl={mediaUrl(confirmSingle.receiptUrl)}
-          cardName={confirmSingle.place?.name ?? null}
-          isLoading={
-            confirmHandover.isPending || resolveDigital.isPending
-          }
-          onConfirmCash={(acceptedAmount, note) => {
-            confirmHandover.mutate(
-              {
-                paymentId: confirmSingle.id,
-                amount: acceptedAmount,
-                note,
-              },
-              { onSuccess: () => setConfirmSingle(null) },
-            );
-          }}
-          onResolveDigital={(payload) => {
-            resolveDigital.mutate(
-              {
-                paymentId: confirmSingle.id,
-                ...payload,
-              },
-              { onSuccess: () => setConfirmSingle(null) },
-            );
-          }}
-        />
-      ) : null}
+      <AcceptPaymentDialog payment={confirmSingle} onClose={() => setConfirmSingle(null)} />
     </>
   );
 }
@@ -417,6 +448,8 @@ function DriverHandoverCard({
 export function CashHandoverPage() {
   const { t } = useTranslation();
   const { data: payments, isLoading } = usePendingHandovers();
+  const role = useAuthStore((st) => st.user?.role);
+  const [accepting, setAccepting] = useState<PendingHandoverPayment | null>(null);
   const filters = useListFilters(
     { driver: "", period: "", dateFrom: "", dateTo: "" },
     300,
@@ -553,6 +586,13 @@ export function CashHandoverPage() {
         icon={Banknote}
         help={(compact) => <MoneyGuideButton compact={compact} />}
       />
+
+      <HandoverDisputes
+        payments={payments ?? []}
+        canDecide={role === "company_admin"}
+        onAccept={canReceiveCash(role) ? setAccepting : undefined}
+      />
+      <AcceptPaymentDialog payment={accepting} onClose={() => setAccepting(null)} />
 
       {payments?.length ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

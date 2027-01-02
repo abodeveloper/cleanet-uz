@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useNow } from '@/hooks/useNow';
 import { useFindingPageLabel } from '@/components/insights/insight-findings';
 import { useTranslation } from '@/i18n';
 import { formatDurationMinutes } from '@/lib/stage-duration';
@@ -15,7 +16,8 @@ import { useIntakeCount, useWarehouseCounts, type Order } from '@/modules/orders
 import { ordersApi } from '@/modules/orders/api/orders.api';
 import { useOrderViewCounts } from '@/modules/orders/hooks/useOrders';
 import { daysPast } from '@/modules/orders/utils/days-past';
-import { usePayday, useSelfPayouts } from '@/modules/payroll/hooks';
+import { ownerCashFacts, usePendingHandovers } from '@/modules/payments';
+import { useDisputedPayReceipts, usePayday, useSelfPayouts } from '@/modules/payroll/hooks';
 import { useQualityComplaintCounts } from '@/modules/quality-complaints';
 import { officeTodo } from './office-todo';
 
@@ -46,13 +48,16 @@ export function useOfficeTodo(owner: boolean) {
   const intakeQ = useIntakeCount(owner);
   const paydayQ = usePayday(undefined, owner);
   const selfPayoutsQ = useSelfPayouts(owner);
+  const handoversQ = usePendingHandovers(owner);
+  const receiptsQ = useDisputedPayReceipts(owner);
+  const now = useNow();
   const workshopQ = useWorkshopOverview();
   const findingsQ = useInsightFindings('open');
   // Ro'yxat BIRDAN chiqadi: bo'lak-bo'lak kelganda tahlil gapi jonli sondan oldin
   // ko'rinib, keyin yo'qolardi. Xato bergan so'rov kutilmaydi — o'sha soha tushib qoladi.
   const loading = [
     viewsQ, oldestQ, leadsQ, tripsQ, warehouseQ, qualityQ, attendanceQ,
-    complaintsQ, expensesQ, debtorsQ, intakeQ, paydayQ, selfPayoutsQ, workshopQ, findingsQ,
+    complaintsQ, expensesQ, debtorsQ, intakeQ, paydayQ, selfPayoutsQ, handoversQ, receiptsQ, workshopQ, findingsQ,
   ].some((q) => q.isLoading);
   const oldest = oldestQ.data;
   const quality = qualityQ.data?.queue;
@@ -71,6 +76,8 @@ export function useOfficeTodo(owner: boolean) {
         count: selfPayoutsQ.data.length,
         total: String(selfPayoutsQ.data.reduce((sum, r) => sum + r.amount, 0)),
       },
+      unpaid: receiptsQ.data?.filter((r) => r.state === 'not_received').length,
+      ...(handoversQ.data ? ownerCashFacts(handoversQ.data, now) : {}),
       payday: payday && { count: payday.overdueCount, total: payday.overdueTotal },
       late:
         lateCount === undefined

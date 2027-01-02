@@ -1,3 +1,4 @@
+import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { CalendarCheck2, Factory, Plus, ShoppingBag, Truck, Users } from 'lucide-react';
 import { HOME_CARDS, HomeCard } from '@/components/common/HomeCard';
 import { useTranslation } from '@/i18n';
@@ -69,6 +70,7 @@ export function ManagerDashboard() {
         }
       />
 
+      <PayReceiptTodo />
       {rows.length ? (
         <HomeSection
           title={t('roleHome.todoTitle')}

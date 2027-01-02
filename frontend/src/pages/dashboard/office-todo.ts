@@ -1,6 +1,7 @@
 import {
   Archive,
   BadgeCheck,
+  Banknote,
   CalendarClock,
   ClockAlert,
   Coins,
@@ -29,6 +30,12 @@ export type OfficeFacts = {
   payday?: { count: number; total: string };
   /** Kassir o'ziga pul so'ragan — faqat rahbar hal qiladi. */
   selfPayouts?: { count: number; total: string };
+  /** Xodim yozilgan pulni olmaganini aytgan. */
+  unpaid?: number;
+  /** Xodim kassir kam qabul qilganiga rozi emas — kimdaligini faqat rahbar aytadi. */
+  cashDisputes?: number;
+  /** «Topshirdim» bosilgan, kassir bir soatdan beri qabul qilmagan. */
+  handedCash?: { count: number; total: string };
   late?: { count: number; oldest: { orderNumber: number | string; days: number } | null };
   leads?: { count: number; waited: string | null };
   /** Tsexda buyum uzoq turib qolgan joylar (`WorkshopOverview.lines[].signals`). */
@@ -92,6 +99,20 @@ export function officeTodo(
     text: facts.selfPayouts ? t(`${K}.sum`, { amount: formatMoney(facts.selfPayouts.total) }) : null,
     to: '/payroll/payday',
     action: t('nav.payday'),
+  });
+  add('unpaid', { icon: HandCoins, tone: 'red', to: '/payroll/payday', action: t('nav.payday') });
+  add('cashDisputes', {
+    icon: Banknote,
+    tone: 'red',
+    to: '/cash-handover',
+    action: t('nav.cashHandover'),
+  });
+  add('handedCash', {
+    icon: Banknote,
+    tone: 'amber',
+    text: facts.handedCash ? t(`${K}.handedCash.text`, { amount: formatMoney(facts.handedCash.total) }) : null,
+    to: '/cash-handover',
+    action: t('nav.cashHandover'),
   });
   add('payday', {
     icon: CalendarClock,

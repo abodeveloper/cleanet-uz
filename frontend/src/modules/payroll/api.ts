@@ -28,6 +28,7 @@ import type {
   PayGroup,
   BaseRateHistory,
   SelfPayoutRequest,
+  PayReceipt,
 } from './types';
 
 export interface RecordPaymentInput {
@@ -326,6 +327,17 @@ export const payrollApi = {
 
   recordAdjustment: (data: RecordAdjustmentInput) =>
     api.post('/payroll/adjustments', data).then((r) => r.data),
+
+  myReceipts: () => api.get<PayReceipt[]>('/payroll/me/receipts').then((r) => r.data),
+
+  answerReceipt: ({ id, ...data }: { id: string; answer: 'received' | 'not_received'; note?: string }) =>
+    api.post(`/payroll/me/receipts/${id}/answer`, data).then((r) => r.data),
+
+  disputedReceipts: () =>
+    api.get<PayReceipt[]>('/payroll/receipts/disputed').then((r) => r.data),
+
+  decideReceipt: ({ id, ...data }: { id: string; decision: 'given' | 'not_given'; note?: string }) =>
+    api.post(`/payroll/receipts/${id}/decide`, data).then((r) => r.data),
 
   /** Kassir o'ziga yozgan, rahbar tasdig'ini kutayotgan pul. */
   selfPayouts: () =>

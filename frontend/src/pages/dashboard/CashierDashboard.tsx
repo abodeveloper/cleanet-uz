@@ -1,3 +1,4 @@
+import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { Banknote, CalendarClock, Coins, House, LockKeyhole, ReceiptText, TrendingUp, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -84,6 +85,7 @@ export function CashierDashboard() {
           />
         </HomeSection>
       ) : null}
+      <PayReceiptTodo />
       {cash ? <TodayCash cash={cash} closed={closed} closeHref={closeHref} heroCloses={!people.length} /> : null}
       <OtherMoney />
       <MyPayLine />

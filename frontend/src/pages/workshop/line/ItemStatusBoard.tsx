@@ -121,7 +121,7 @@ function Count({ children }: { children: number }) {
 function StageCard({ to, value, label, sub, late }: { to: Stage['to']; value: number; label: string; sub: string | null; late: boolean }) {
   const { t } = useTranslation();
   const className = cn(
-    'flex h-full min-w-0 flex-1 flex-col rounded-xl border bg-card px-3 py-2.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-4 xl:px-3 2xl:px-4',
+    'flex h-full min-w-0 flex-1 flex-col rounded-xl border bg-card px-3 py-2.5 text-left shadow-[var(--shadow-card)] card-hover sm:px-4 xl:px-3 2xl:px-4',
     late ? 'border-amber-500' : 'border-transparent',
   );
   const body = (

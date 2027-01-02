@@ -332,6 +332,7 @@ export function useRenderNotification() {
     ] as const) {
       if (typeof data[key] === 'number') params[key] = formatNumber(String(data[key]));
     }
+    if (typeof data.paidOn === 'string') params.paidOn = formatDateAbsolute(data.paidOn);
     if (typeof data.nextDay === 'string') params.nextDay = formatDateAbsolute(data.nextDay);
     if (typeof data.scheduledAt === 'string') {
       // Oraliq bo'lsa — mijoz aytganidek («Bugun, 14:00–17:00»,
@@ -363,6 +364,10 @@ export function useRenderNotification() {
     }
     if (data.verified != null) {
       params.verified = formatNumber(String(data.verified));
+    }
+    // Naqd topshirish: kutilgan va kassir qabul qilgan summa.
+    for (const key of ['expected', 'accepted'] as const) {
+      if (data[key] != null) params[key] = formatNumber(String(data[key]));
     }
     // To'lov usuli xom kod bo'lib keladi (`cash`/`click`/`terminal`). Eski
     // yozuvlarda tayyor nom saqlangan — o'shanda uni o'zini ko'rsatamiz.

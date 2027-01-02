@@ -27,6 +27,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 export interface SelfPayoutApproval {
   manager: EntityManager;
   approverId: string;
+  /** Xodimga xabarlar: tranzaksiya saqlangandan keyin. Tasdiq o'tmasa, xabar ham ketmasin. */
+  afterCommit: (() => Promise<unknown>)[];
 }
 
 /** Pul hali chiqmadi — mijoz «yozildi» demasin. */
@@ -153,6 +155,7 @@ export class SelfPayoutService {
       approval: SelfPayoutApproval,
     ) => Promise<{ id: string }>,
   ): Promise<{ ok: true }> {
+    const afterCommit: SelfPayoutApproval['afterCommit'] = [];
     const request = await this.dataSource.transaction(async (manager) => {
       const row = await this.lockPending(manager, id);
       // Kassir keyin rahbar bo'lib qolsa ham o'z so'rovini o'zi tasdiqlamaydi.
@@ -183,6 +186,7 @@ export class SelfPayoutService {
       const result = await execute(row, requester, {
         manager,
         approverId: approver.userId,
+        afterCommit,
       });
       row.status = 'approved';
       row.reviewedById = approver.userId;
@@ -209,6 +213,7 @@ export class SelfPayoutService {
       );
       return row;
     });
+    for (const send of afterCommit) await send();
     await this.notify(
       request,
       approver,

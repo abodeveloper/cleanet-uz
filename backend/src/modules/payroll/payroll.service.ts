@@ -2,6 +2,8 @@ import {
   SelfPayoutService,
   type SelfPayoutApproval,
 } from './self-payout.service';
+import { PayReceiptService } from './pay-receipt.service';
+import type { EmployeePayReceipt } from '../../entities/employee-pay-receipt.entity';
 import { hasWork, homeWorkPay } from '../../common/utils/item-works.util';
 import {
   PICKUP_PAYEE_SQL,
@@ -710,6 +712,7 @@ export class PayrollService {
     private readonly notifications: NotificationsService,
     private readonly notifRecipients: NotificationRecipientsService,
     private readonly selfPayouts: SelfPayoutService,
+    private readonly payReceipts: PayReceiptService,
   ) {}
 
   private payrollSettingsSnapshot(
@@ -846,6 +849,7 @@ export class PayrollService {
       cashCloseId = close.id;
     }
 
+    let receipt: EmployeePayReceipt | null = null;
     const write = async (manager: EntityManager) => {
       let expenseId: string | null = null;
       let employeePaymentId: string | null = null;
@@ -891,6 +895,10 @@ export class PayrollService {
           }),
         );
         employeePaymentId = payment.id;
+        receipt = await this.payReceipts.open(manager, [payment], user, {
+          isBonus: true,
+          note,
+        });
       }
 
       const saved = await manager.save(
@@ -962,7 +970,13 @@ export class PayrollService {
 
     // Xodim o'z hisobidagi o'zgarishni ko'rsin — chiqim kabi buyurtma
     // jurnali emas, shuning uchun to'g'ridan-to'g'ri yetkaziladi.
-    await this.notifyAdjustment(companyId, adjustment, user, 'recorded');
+    // Naqd mukofotda xodimga BITTA xabar: «berdi, oldingizmi?».
+    const tell = () =>
+      receipt
+        ? this.payReceipts.notifyGiven(receipt)
+        : this.notifyAdjustment(companyId, adjustment, user, 'recorded');
+    if (approval) approval.afterCommit.push(tell);
+    else await tell();
 
     return adjustment;
   }
@@ -1114,6 +1128,7 @@ export class PayrollService {
           id: adj.employeePaymentId,
           companyId,
         });
+        await this.payReceipts.resync(manager, adj.employeePaymentId, user);
       }
       // PENALTY tuzatishning teskarisi (bonusda derive null edi — no-op).
       await this.ledgerService.reverseByRef(
@@ -1481,6 +1496,7 @@ export class PayrollService {
       }
     }
 
+    let receipt: EmployeePayReceipt | null = null;
     const write = async (manager: EntityManager) => {
       const saved: EmployeePayment[] = [];
       // Yopilgan kun tuzatishi naqdga tegmaydi — u yerda qoldiq so'ralmaydi.
@@ -1507,6 +1523,9 @@ export class PayrollService {
       );
 
       await this.reimbursements.reallocate(manager, companyId, dto.workerId);
+      receipt = await this.payReceipts.open(manager, saved, user, {
+        note: dto.note,
+      });
 
       const salary = saved.find(
         (p) => p.type === PayrollPaymentType.SETTLEMENT,
@@ -1524,9 +1543,13 @@ export class PayrollService {
             : null,
       };
     };
-    return approval
-      ? write(approval.manager)
-      : this.dataSource.transaction(write);
+    const result = approval
+      ? await write(approval.manager)
+      : await this.dataSource.transaction(write);
+    const tell = () => this.payReceipts.notifyGiven(receipt);
+    if (approval) approval.afterCommit.push(tell);
+    else await tell();
+    return result;
   }
 
   /** Kutayotgan so'rovlar — rahbar qaror qilishi uchun hisobidagi qoldiq bilan. */
@@ -1686,7 +1709,8 @@ export class PayrollService {
   ) {
     const companyId = this.tenantService.requireCompanyId();
 
-    return this.dataSource.transaction(async (manager) => {
+    let receipt: EmployeePayReceipt | null = null;
+    const result = await this.dataSource.transaction(async (manager) => {
       const payment = await manager.findOne(EmployeePayment, {
         where: { id, companyId },
         lock: { mode: 'pessimistic_write' },
@@ -1724,6 +1748,12 @@ export class PayrollService {
       const moneyBefore = moneyKey(payment);
       const previousPlaceId = payment.sourcePlaceId;
 
+      const amountChanged =
+        dto.amount !== undefined &&
+        dto.amount.toFixed(2) !== Number(payment.amount).toFixed(2);
+      if (amountChanged) {
+        await this.payReceipts.assertAmountEditable(manager, id, user);
+      }
       if (dto.amount !== undefined) payment.amount = dto.amount.toFixed(2);
       if (dto.type !== undefined) payment.type = dto.type;
       if (dto.note !== undefined) payment.note = dto.note.trim() || null;
@@ -1749,6 +1779,9 @@ export class PayrollService {
       }
 
       const saved = await manager.save(payment);
+      if (amountChanged) {
+        receipt = await this.payReceipts.resync(manager, saved.id, user);
+      }
 
       await this.reimbursements.reallocate(manager, companyId, saved.workerId);
 
@@ -1808,12 +1841,15 @@ export class PayrollService {
 
       return saved;
     });
+    await this.payReceipts.notifyGiven(receipt, true);
+    return result;
   }
 
   async deletePayment(id: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
 
-    return this.dataSource.transaction(async (manager) => {
+    let receipt: EmployeePayReceipt | null = null;
+    await this.dataSource.transaction(async (manager) => {
       const payment = await manager.findOne(EmployeePayment, {
         where: { id, companyId },
       });
@@ -1849,9 +1885,12 @@ export class PayrollService {
         manager,
       );
       await manager.remove(payment);
+      receipt = await this.payReceipts.resync(manager, id, user);
       await this.reimbursements.reallocate(manager, companyId, workerId);
-      return { ok: true };
     });
+    // Bo'lingan to'lovning bir qismi o'chsa, qolgan summa qaytadan so'raladi.
+    await this.payReceipts.notifyGiven(receipt, true);
+    return { ok: true };
   }
 
   /**
@@ -2648,6 +2687,9 @@ export class PayrollService {
             order: { paidAt: 'DESC' },
           })
         : [];
+    const receipts = await this.payReceipts.states(
+      paidTodayRows.map((p) => p.id),
+    );
     const paidToday = paidTodayRows.map((p) => ({
       id: p.id,
       workerId: p.workerId,
@@ -2658,6 +2700,7 @@ export class PayrollService {
       type: p.type,
       paidAt: p.paidAt,
       recordedByName: p.recordedBy?.fullName ?? null,
+      receipt: receipts.get(p.id) ?? null,
     }));
     const due = rows.filter((r) => r.due);
     const overdue = rows.filter((r) => r.overdue);
@@ -3334,6 +3377,7 @@ export class PayrollService {
     // Mukofot/jarima manbasi — buyum, qayta yuvish, kim yozgan.
     const detailByAdj = await this.adjustmentDetails(companyId, adjustments);
     const payById = new Map(payments.map((p) => [p.id, p]));
+    const receipts = await this.payReceipts.states([...payById.keys()]);
     const expById = new Map(employeeExpenses.map((e) => [e.id, e]));
     // Qaytarish taqsimoti tartibi (`ExpenseReimbursementService.reallocate`):
     // spent_at, created_at. Har qatorga — undan oldingi va o'zining qolgan
@@ -3369,6 +3413,8 @@ export class PayrollService {
               removal: removalById.get(id),
               cancelledAt: a.cancelledAt ?? null,
               detail: detailByAdj.get(a.id) ?? null,
+              // Naqd mukofotning to'lovi shu qator ichida — javobi ham.
+              receipt: receipts.get(a.employeePaymentId ?? '') ?? null,
             };
           },
           cancellation: (id) => {
@@ -3385,6 +3431,7 @@ export class PayrollService {
               note: p.note,
               paymentType: p.type,
               by: p.recordedBy?.fullName ?? null,
+              receipt: receipts.get(id) ?? null,
             };
           },
           expense: (id) => {

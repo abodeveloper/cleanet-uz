@@ -178,6 +178,13 @@ beforeAll(async () => {
       }),
     } as any,
     { get: () => null } as any,
+    // Topshirish dalillari: o'z testida (`cash-handover.int.spec.ts`).
+    {
+      closeShort: async () => undefined,
+      recordShort: async () => null,
+      withShorts: async (rows: unknown[]) => rows,
+      assertEditable: async () => undefined,
+    } as any,
   );
 
   await ds.getRepository(Company).save(

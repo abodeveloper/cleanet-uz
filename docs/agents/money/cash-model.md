@@ -138,7 +138,7 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts` (r
 | 1 | Cashier took cash from a customer | Main drawer («Asosiy kassa») |
 | 2 | Customer handed money to the owner | Owner does not receive — redirects the customer to the cashier (the system has no receive button for the owner) |
 | 3 | Owner took an advance at the workshop desk | Owner is a COLLECTOR: the advance is «topshirilishi kutilmoqda», the cashier receives it |
-| 4 | Driver brought money | Cashier «Qabul qildim» → main drawer. If short — reason mandatory, the remainder stays with the driver |
+| 4 | Driver brought money | Cashier «Qabul qildim» → main drawer. If short — reason mandatory, the remainder stays with the driver and the driver answers it (rows 30–31) |
 | 5 | Cashier paid an expense from the drawer | Leaves immediately. The owner reviews later |
 | 6 | Operator wrote an expense, the cashier paid | Cashier «Pul berildi» → leaves; «Berilmadi» → rejected with a reason |
 | 7 | Owner wrote an expense from the main drawer | Same as 6 |
@@ -164,6 +164,9 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts` (r
 | 27 | A cashier closes tomorrow, or types an expense with tomorrow's date (2026-12-23) | Refused |
 | 28 | A cashier writes salary, a reimbursement or a bonus to themselves (2027-01-01) or to another cashier (2027-01-02) | Nothing leaves the drawer: the owner gets a request. On approval the money leaves the cashier's own place at THAT moment, in the cashier's name; on rejection nothing is written (`self-payout.int.spec.ts`) |
 | 29 | An expense, salary or cash bonus is larger than the cash in that DRAWER (2027-01-02) | Refused (`LedgerService.withCashCover`): money that is not there cannot be given. An operator's expense may still be written — the check runs at «Pul berildi» |
+| 30 | The driver presses «Topshirdim» (2027-01-02) | The drawer does not change: it is a dated claim on every cash payment in their hands. The cashier is notified; until «Qabul qildim» the driver can undo it. Optional — the cashier can accept without it |
+| 31 | The cashier accepted less than expected (2027-01-02) | The counted cash enters the drawer at once. The driver is told and answers «Roziman» or «Noto'g'ri»; on «Noto'g'ri» the owner says who has the money. Neither the answer nor the verdict moves money: if the cashier has it, the CASHIER accepts the remainder |
+| 32 | An employee says «Olmadim» about money written as given to them (2027-01-02) | The ledger does not change: the payment already left the drawer. The owner decides; «Berilmagan» tells the giver to hand over that same money and the question stays open until the employee presses «Oldim» ([payout-payday.md](../payroll/payout-payday.md#the-employee-confirms-the-money)) |
 
 Row 29 details:
 - Compared AFTER the entry is posted: on an edit the old sum returns first. A change that makes an already negative
@@ -172,6 +175,20 @@ Row 29 details:
   to a customer (it also undoes a wrongly recorded payment).
 - A company that never entered its opening balance is stopped here: the message says to record the income or the opening
   money. Rejected: the earlier warning only — people saved anyway and the drawer went negative.
+
+Rows 30–31 details (`CashHandoverService`, `cash-handover.int.spec.ts`):
+- Evidence only: no ledger row, no block on accepting money or closing the day. Rejected: the owner's verdict
+  booking the remainder into the drawer — rule 0, money does not move on the owner's word alone (same as `ownerMoveHint`).
+- The collector is anyone in `my-pending-handover` (driver, on-site washer, workshop desk, owner), so texts say «xodim».
+- «Topshirdim» stamps `payments.handed_over_at` and carries the total the person saw; a different sum on the server is
+  refused. Cash collected later is not covered and needs its own press. Money still in dispute is never covered.
+- A stamped payment and a remainder with a short record (`cash_handover_shorts`) cannot be edited or cancelled as an
+  advance by its collector: the disputed sum would disappear.
+- The short record closes when the remainder is accepted. A second short acceptance opens a new record.
+- The cashier's bulk button sends the payment ids and the total on screen, so cash collected a minute ago is not
+  accepted unseen; disputed money is accepted only one by one.
+- Rejected: a code or QR for every handover (owner, 2027-01-02) — it proves two people stood together, not how much
+  money was given, and a code is easily read out over the phone.
 
 **Through the AI assistant (2026-12-07).** An expense, a debt payment or a pay link proposed by AI
 is executed by the SAME service as the screen (`AssistantMoneyActionsService`), so every rule and

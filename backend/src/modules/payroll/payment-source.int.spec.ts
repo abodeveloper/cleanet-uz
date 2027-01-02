@@ -124,6 +124,13 @@ beforeAll(async () => {
   payroll = Object.assign(
     Object.create(PayrollService.prototype) as PayrollService,
     {
+      // Xodim tasdig'i — o'z testida (`pay-receipt.int.spec.ts`).
+      payReceipts: {
+        open: () => Promise.resolve(null),
+        resync: () => Promise.resolve(null),
+        notifyGiven: () => Promise.resolve(),
+        assertAmountEditable: () => Promise.resolve(),
+      },
       tenantService,
       dataSource: ds,
       userRepo: users,

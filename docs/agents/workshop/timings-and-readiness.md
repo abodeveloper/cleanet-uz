@@ -106,7 +106,12 @@ stop).
 the full list is on the web dashboard (`ReadinessCard`), the top of «Sozlamalar» has ONE line that
 opens it in place (`ReadinessLine`, owner approved the mockup 2026-12-23). The full card on every
 settings page was rejected: on a phone it was taller than the screen. A row says what is missing;
-only a blocker also says why; optional and finished items are folded. «Sozlash» leads to the exact
+every blocker and review item adds ONE short consequence (`readiness.why`, owner 2027-01-02; rejected:
+the consequence only on blockers — the owner could not see why to fill the rest in). It must hold for a
+partly filled item too: with no customer phone the customer still sees `company.phone`, so the text never
+says «ko'rmaydi». The summary gives the count behind the bar («6 tadan 4 tasi tayyor»). Optional and
+finished items are folded; a single optional item is named on the fold. The button is «Kiritish» on a
+review item, «Sozlash» elsewhere, and leads to the exact
 place (`readinessHref`): `?focus=` scrolls to a field and marks it (`useFocusTarget`), `?add=` /
 `?opening=` open the dialog (`useUrlAction`) — before that the button on the company page reopened
 the same page, and the opening-money action was hidden in a menu of another page. Keys and levels live in

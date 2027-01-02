@@ -14,9 +14,12 @@ import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
 import { User } from '../../entities/user.entity';
 import { PaymentsController } from './payments.controller';
 import { PlatformOrderClickController } from './platform-order-click.controller';
+import { CashHandoverShort } from '../../entities/cash-handover-short.entity';
+import { CashHandoverService } from './cash-handover.service';
 import { PaymentsService } from './payments.service';
 import { WaiverRequestsService } from './waiver-requests.service';
 import { PaymentSchedulerService } from './payment-scheduler.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { PayrollModule } from '../payroll/payroll.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
@@ -37,7 +40,9 @@ import { CompanyClickModule } from '../click/company-click.module';
       WaiverRequest,
       StaffLiability,
       PayrollAdjustment,
+      CashHandoverShort,
     ]),
+    NotificationsModule,
     PayrollModule,
     LedgerModule,
     FinancialAuditModule,
@@ -46,6 +51,7 @@ import { CompanyClickModule } from '../click/company-click.module';
   ],
   controllers: [PaymentsController, PlatformOrderClickController],
   providers: [
+    CashHandoverService,
     PaymentsService,
     WaiverRequestsService,
     OrderActivityLogService,
