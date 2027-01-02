@@ -12,9 +12,22 @@ import { MoneyPlaceKind, UserRole } from '../../common/enums';
  * - «Rahbar kassasi» → faqat O'SHA rahbar. Bir nechta rahbar bo'lsa har
  *   birining puli o'z cho'ntagida: umumiy quti yo'q, shuning uchun biri
  *   ikkinchisining kassasidan ola olmaydi (topshiradi → qabul qiladi);
- * - «Bank» va «Click» (merchant hisobi) → rahbar;
+ * - «Bank», «Click» va «Rahmat» (onlayn to'lov hisoblari) → rahbar;
  * - karta → rahbar va kartaning egasi (karta kimning qo'lida bo'lsa).
  */
+/**
+ * Onlayn to'lov hisoblari: pul faqat mijoz to'lovidan tushadi va faqat bankka
+ * chiqadi. Qo'lda pul solinmaydi, chiqim yoki oylik berilmaydi, sanalmaydi.
+ */
+export type MerchantPlaceKind = MoneyPlaceKind.CLICK | MoneyPlaceKind.RAHMAT;
+export const MERCHANT_PLACE_NAME: Record<MerchantPlaceKind, string> = {
+  [MoneyPlaceKind.CLICK]: 'Click',
+  [MoneyPlaceKind.RAHMAT]: 'Rahmat',
+};
+export function isMerchantPlace(kind: MoneyPlaceKind): kind is MerchantPlaceKind {
+  return kind === MoneyPlaceKind.CLICK || kind === MoneyPlaceKind.RAHMAT;
+}
+
 export interface PlaceRef {
   kind: MoneyPlaceKind;
   userId: string | null;
@@ -36,6 +49,7 @@ export function canManagePlace(place: PlaceRef, user: PlaceActor): boolean {
       return place.userId ? place.userId === user.userId : admin;
     case MoneyPlaceKind.BANK:
     case MoneyPlaceKind.CLICK:
+    case MoneyPlaceKind.RAHMAT:
       return admin;
     case MoneyPlaceKind.CARD:
       return admin || (!!place.userId && place.userId === user.userId);

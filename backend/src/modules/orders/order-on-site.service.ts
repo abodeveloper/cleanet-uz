@@ -32,7 +32,10 @@ import {
   onlineClickLinkState,
 } from '../../common/utils/advance-payment.util';
 import { ConfigService } from '@nestjs/config';
-import { CompanyClickService } from '../click/company-click.service';
+import {
+  CompanyOnlinePayService,
+  type PayUrlRow,
+} from '../rahmat/company-online-pay.service';
 import {
   resolvePagination,
   buildPaginatedResult,
@@ -55,6 +58,8 @@ import {
 import { DriverTasksQueryDto } from './dto/driver-tasks-query.dto';
 import { PayReadinessService } from '../payroll/pay-readiness.service';
 import { AttendanceService } from '../attendance/attendance.service';
+
+type PendingPayUrl = (row: PayUrlRow, orderId: string) => string | null;
 
 /**
  * JOYIDA yuvish oqimi (`fulfillment_mode = on_site`).
@@ -84,7 +89,7 @@ export class OrderOnSiteService {
     private readonly paymentsService: PaymentsService,
     private readonly dataSource: DataSource,
     private readonly support: OrderSupportService,
-    private readonly companyClick: CompanyClickService,
+    private readonly onlinePay: CompanyOnlinePayService,
     private readonly config: ConfigService,
     // Ishga qo'yish/tayinlashda ish haqi tayyorligi (`company-readiness.ts`).
     private readonly payReadiness: PayReadinessService,
@@ -175,42 +180,26 @@ export class OrderOnSiteService {
   }
 
   /** Onlayn Click PENDING uchun havola — modal yopilsa ham qayta chiqsin. */
-  private async clickPaymentUrlBuilder(): Promise<
-    (paymentId: string, amount: string | number, orderId: string) => string | null
-  > {
-    const companyId = this.tenantService.requireCompanyId();
-    const cfg = await this.companyClick.getConfigForCompany(companyId);
+  private async clickPaymentUrlBuilder(): Promise<PendingPayUrl> {
+    const build = await this.onlinePay.payUrlBuilder(this.tenantService.requireCompanyId());
     const frontendUrl =
       this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
       null;
-    return (paymentId, amount, orderId) => {
-      const returnUrl = frontendUrl
-        ? `${frontendUrl}/orders/${orderId}?clickPaid=1`
-        : null;
-      return this.companyClick.buildPaymentUrl({
-        cfg,
-        paymentId,
-        amount,
-        returnUrl,
-      });
-    };
+    return (row, orderId) =>
+      build(row, frontendUrl ? `${frontendUrl}/orders/${orderId}?clickPaid=1` : null);
   }
 
   private mapPendingOnlinePayment(
     payments: Parameters<typeof findOnlinePendingOrderPayment>[0],
     orderId: string,
-    buildUrl: (
-      paymentId: string,
-      amount: string | number,
-      orderId: string,
-    ) => string | null,
+    buildUrl: PendingPayUrl,
   ) {
     const row = findOnlinePendingOrderPayment(payments);
     if (!row) return null;
     return {
       id: row.id,
       amount: String(row.amount),
-      paymentUrl: buildUrl(row.id, row.amount, orderId),
+      paymentUrl: buildUrl(row, orderId),
       createdAt: row.createdAt
         ? new Date(row.createdAt).toISOString()
         : null,

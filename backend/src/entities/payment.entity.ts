@@ -70,7 +70,7 @@ export class Payment extends BaseTenantEntity {
   receiptUrl: string | null;
 
   /**
-   * Onlayn Click: `external_provider = 'click'`.
+   * Onlayn to'lov: `external_provider` = 'click' yoki 'rahmat' (`ONLINE_PAY_PROVIDERS`).
    * Qo‘lda yozilgan Click da bo‘sh — kassa handover shu bilan ajratiladi.
    */
   @Column({
@@ -81,7 +81,7 @@ export class Payment extends BaseTenantEntity {
   })
   externalProvider: string | null;
 
-  /** Click `click_trans_id`. */
+  /** Click `click_trans_id`; Rahmat'da — oxirgi (to'langach: to'langan) hisob `uuid` si. */
   @Column({ name: 'external_id', type: 'varchar', length: 128, nullable: true })
   externalId: string | null;
 
@@ -92,6 +92,32 @@ export class Payment extends BaseTenantEntity {
     nullable: true,
   })
   externalPrepareId: string | null;
+
+  /**
+   * Rahmat to'lov sahifasi. Summa Rahmat tomonda QOTIB turadi, shuning uchun
+   * hisob faqat mijoz havolani bosganda ochiladi va `external_amount` bilan
+   * solishtiriladi: bizda summa o'zgargan bo'lsa keyingi bosishda yangisi ochiladi.
+   */
+  @Column({ name: 'external_url', type: 'text', nullable: true })
+  externalUrl: string | null;
+
+  @Column({ name: 'external_amount', type: 'decimal', precision: 12, scale: 2, nullable: true })
+  externalAmount: string | null;
+
+  @Column({ name: 'external_expires_at', type: 'timestamptz', nullable: true })
+  externalExpiresAt: Date | null;
+
+  /** Rahmat'dan oxirgi marta holat so'ralgan payt (`RahmatReconcileService`). */
+  @Column({ name: 'external_checked_at', type: 'timestamptz', nullable: true })
+  externalCheckedAt: Date | null;
+
+  /**
+   * Rahmat bilan bizdagi holat FARQ qilsa: `reverted` — bizda to'langan, Rahmat'da
+   * qaytarilgan; `unmatched` — Rahmat'da to'langan, bizda yozib bo'lmaydi. Pul
+   * o'zicha tuzatilmaydi — rahbar sozlamada ko'radi va o'zi hal qiladi.
+   */
+  @Column({ name: 'external_issue', type: 'varchar', length: 32, nullable: true })
+  externalIssue: string | null;
 
   /**
    * Qo'lda kiritilgan Click (kartaga o'tkazma) — mijoz QAYSI kartaga

@@ -3,6 +3,7 @@ import { api } from '@/api';
 export type LedgerAccount =
   | 'cash'
   | 'click'
+  | 'rahmat'
   | 'bank'
   | 'revenue'
   | 'operating_expense'

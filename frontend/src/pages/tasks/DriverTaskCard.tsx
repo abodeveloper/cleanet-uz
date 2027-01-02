@@ -2342,7 +2342,8 @@ export function DriverTaskCard({
               options={
                 onlineClick
                   ? paymentMethods.filter((m) => m.value === "cash")
-                  : [...paymentMethods]
+                  : // Rahmat'ni qo'lda yozib bo'lmaydi — u faqat onlayn keladi.
+                    paymentMethods.filter((m) => m.value !== "rahmat")
               }
             />
             {advancePaymentMethod !== "cash" && (

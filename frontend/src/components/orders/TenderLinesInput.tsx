@@ -73,8 +73,10 @@ export function TenderLinesInput({
   }, [soleCard, value, onChange]);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 
-  const methodOptions = paymentMethods.filter((m) =>
-    (methods as readonly string[]).includes(m.value),
+  // Rahmat bu ro'yxatda yo'q — uni qo'lda yozib bo'lmaydi.
+  const methodOptions = paymentMethods.filter(
+    (m): m is Extract<typeof m, { value: (typeof ALL_METHODS)[number] }> =>
+      (methods as readonly string[]).includes(m.value),
   );
 
   const usedMethods = new Set(value.map((l) => l.paymentMethod));

@@ -30,6 +30,7 @@ import {
   useCreateOwnerMovement,
   type MoneyPlace,
   type OwnerMovementKind,
+  isMerchantPlace,
 } from '@/modules/money';
 
 /**
@@ -56,7 +57,7 @@ export function OwnerMovementDialog({
   // Faqat rahbar boshqaradigan joylar; Click'dan olinmaydi va unga kiritilmaydi.
   // Kassir ishlaydigan umumiy kassaga rahbar o'zicha tegmaydi (server ham rad etadi).
   const usable = places.filter(
-    (p) => (p.canTransferFrom ?? p.canSend) && p.kind !== 'click',
+    (p) => (p.canTransferFrom ?? p.canSend) && !isMerchantPlace(p.kind),
   );
   const [placeId, setPlaceId] = useState('');
   const [amount, setAmount] = useState('');

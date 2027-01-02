@@ -197,7 +197,7 @@ beforeAll(async () => {
       sumPendingForOrder: async () => 0,
     }) as WaiverRequestsService,
     { can: async () => true } as any,
-    { isCheckoutReady: async () => false } as any,
+    { provider: async () => null } as any,
     { get: () => null } as any,
     handover,
   );

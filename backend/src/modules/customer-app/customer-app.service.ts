@@ -83,7 +83,8 @@ import {
   companyBotDeepLink,
   companyHasCustomerBot,
 } from '../companies/company-telegram.util';
-import { CompanyClickService } from '../click/company-click.service';
+import { ONLINE_PAY_PROVIDERS } from '../../common/payments/online-provider';
+import { CompanyOnlinePayService } from '../rahmat/company-online-pay.service';
 import { CustomerBotRequestService } from '../telegram-bot/customer-bot-request.service';
 import { CustomerRatingService } from '../telegram-bot/customer-rating.service';
 import { companyRatingSummary } from '../telegram-bot/company-rating-summary';
@@ -260,7 +261,7 @@ export class CustomerAppService {
   constructor(
     config: ConfigService,
     private readonly jwt: JwtService,
-    private readonly companyClick: CompanyClickService,
+    private readonly onlinePay: CompanyOnlinePayService,
     private readonly flow: TelegramCustomerFlowService,
     private readonly requests: CustomerBotRequestService,
     private readonly rating: CustomerRatingService,
@@ -628,7 +629,7 @@ export class CustomerAppService {
         where: { id: companyId },
         select: ['id', 'name', 'logoUrl', 'phone', 'customerPhone', 'customerBotSettings', 'telegramBotUsername'],
       }),
-      this.companyClick.isCheckoutReady(companyId),
+      this.onlinePay.isCheckoutReady(companyId),
       chatId ? this.requests.isChatBlocked(companyId, chatId) : false,
       this.aiChat.isOn(companyId),
     ]);
@@ -729,7 +730,7 @@ export class CustomerAppService {
           order: { orderNumber: 'DESC' },
           take: ORDERS_LIMIT,
         }),
-        this.companyClick.isCheckoutReady(ctx.companyId),
+        this.onlinePay.isCheckoutReady(ctx.companyId),
         this.requests.pendingRequest(ctx.companyId, ctx.customerId),
         ctx.chatId
           ? this.requests.isChatBlocked(ctx.companyId, ctx.chatId)
@@ -886,7 +887,7 @@ export class CustomerAppService {
 
   async order(ctx: CustomerAppContext, orderNumber: number, app: AppLocale) {
     const locale = baseLocaleOf(app);
-    const [rawOrder, company, canPayOnline] = await Promise.all([
+    const [rawOrder, company, payProvider] = await Promise.all([
       this.orderRepo.findOne({
         where: {
           companyId: ctx.companyId,
@@ -899,9 +900,10 @@ export class CustomerAppService {
         where: { id: ctx.companyId },
         select: ['id', 'customerBotSettings', 'bonusProgram'],
       }),
-      this.companyClick.isCheckoutReady(ctx.companyId),
+      this.onlinePay.provider(ctx.companyId),
     ]);
     if (!rawOrder) throw new NotFoundException('Buyurtma topilmadi');
+    const canPayOnline = payProvider !== null;
     const bonusOn = normalizeBonusProgram(company?.bonusProgram).enabled;
     const settings = await this.botSettings(ctx.companyId, company?.customerBotSettings);
     const order = await withPendingWaiver(this.orderRepo.manager, rawOrder);
@@ -972,7 +974,7 @@ export class CustomerAppService {
           ((summary.remaining > 0 &&
             PAYABLE_STATUSES.includes(order.status as OrderLifecycleStatus)) ||
             summary.advancePay != null),
-        payMethods: customerPayMethods({ clickReady: canPayOnline }),
+        payMethods: customerPayMethods(payProvider),
         rating:
           order.customerRating != null
             ? { stars: order.customerRating, comment: order.customerRatingComment }
@@ -1614,7 +1616,7 @@ export class CustomerAppService {
     ]);
     if (!customer) throw new UnauthorizedException();
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
-    if (!(await this.companyClick.isCheckoutReady(ctx.companyId))) {
+    if (!(await this.onlinePay.isCheckoutReady(ctx.companyId))) {
       return { kind: 'unavailable' as const };
     }
     const d = await this.flow.resolvePayLink(customer, order.id, {
@@ -1907,7 +1909,7 @@ export class CustomerAppService {
         companyId,
         orderId: In(orderIds),
         status: PaymentStatus.PENDING,
-        externalProvider: 'click',
+        externalProvider: In([...ONLINE_PAY_PROVIDERS]),
         type: PaymentType.ADVANCE,
       },
       order: { createdAt: 'DESC' },

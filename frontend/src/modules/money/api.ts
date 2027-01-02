@@ -35,7 +35,7 @@ export const moneyApi = {
     api.post(kind === 'card' ? '/money/cards' : '/money/drawers', input).then((r) => r.data),
   updateCard: (id: string, input: SaveCardInput, kind: 'card' | 'cash_drawer' = 'card') =>
     api.patch(`/money/${kind === 'card' ? 'cards' : 'drawers'}/${id}`, input).then((r) => r.data),
-  settleClick: (input: { received: number; fee?: number; note?: string }) =>
+  settleClick: (input: { kind?: 'click' | 'rahmat'; received: number; fee?: number; note?: string }) =>
     api.post('/money/click-settlement', input).then((r) => r.data),
   shifts: (placeId: string) =>
     api.get<CashShiftList>('/money/shifts', { params: { placeId } }).then((r) => r.data),

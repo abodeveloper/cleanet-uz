@@ -87,7 +87,9 @@ export class PlaceStatementService {
         ? LedgerAccount.BANK
         : place.kind === MoneyPlaceKind.CLICK
           ? LedgerAccount.CLICK
-          : place.kind === MoneyPlaceKind.CARD
+          : place.kind === MoneyPlaceKind.RAHMAT
+            ? LedgerAccount.RAHMAT
+            : place.kind === MoneyPlaceKind.CARD
             ? LedgerAccount.CARD
             : LedgerAccount.CASH;
     const byPlace = account === LedgerAccount.CASH || account === LedgerAccount.CARD;

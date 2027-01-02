@@ -24,7 +24,7 @@ import { PayrollModule } from '../payroll/payroll.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
-import { CompanyClickModule } from '../click/company-click.module';
+import { CompanyRahmatModule } from '../rahmat/company-rahmat.module';
 
 @Module({
   imports: [
@@ -47,7 +47,7 @@ import { CompanyClickModule } from '../click/company-click.module';
     LedgerModule,
     FinancialAuditModule,
     DomainAuditModule,
-    CompanyClickModule,
+    CompanyRahmatModule,
   ],
   controllers: [PaymentsController, PlatformOrderClickController],
   providers: [

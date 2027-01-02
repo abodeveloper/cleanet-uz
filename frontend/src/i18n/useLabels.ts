@@ -83,6 +83,7 @@ export function useLabels() {
       paymentMethods: [
         { value: 'cash', label: t('payment.cash') },
         { value: 'click', label: t('payment.click') },
+        { value: 'rahmat', label: t('payment.rahmat') },
       ] as const,
       expenseCategories: (
         [

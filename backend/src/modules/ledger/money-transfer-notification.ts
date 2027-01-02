@@ -1,4 +1,5 @@
 import { MoneyPlaceKind, UserRole } from '../../common/enums';
+import { isMerchantPlace, MERCHANT_PLACE_NAME } from './money-place-rules';
 import type { NotificationMessageKey } from '../notifications/notification-messages';
 
 /** O'tkazma bo'yicha qaysi hodisa haqida xabar. */
@@ -32,7 +33,7 @@ export function placeLabelUz(kind: MoneyPlaceKind, userName: string | null): str
     return userName ? `Rahbar kassasi (${userName})` : 'Rahbar kassasi';
   }
   if (kind === MoneyPlaceKind.BANK) return 'Bank';
-  if (kind === MoneyPlaceKind.CLICK) return 'Click';
+  if (isMerchantPlace(kind)) return MERCHANT_PLACE_NAME[kind];
   return userName ? `${userName} kassasi` : 'Asosiy kassa';
 }
 

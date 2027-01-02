@@ -17,7 +17,7 @@ import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { Company } from '../../../entities/company.entity';
 import { Customer } from '../../../entities/customer.entity';
 import { Order } from '../../../entities/order.entity';
-import { CompanyClickService } from '../../click/company-click.service';
+import { CompanyOnlinePayService } from '../../rahmat/company-online-pay.service';
 import { companyHasCustomerBot } from '../../companies/company-telegram.util';
 import { ExpensesService, FIELD_ROLES } from '../../expenses/expenses.service';
 import {
@@ -85,7 +85,7 @@ export class AssistantMoneyActionsService {
     private readonly expenses: ExpensesService,
     private readonly payments: PaymentsService,
     private readonly waivers: WaiverRequestsService,
-    private readonly click: CompanyClickService,
+    private readonly onlinePay: CompanyOnlinePayService,
     private readonly payLinks: CustomerPayLinkService,
     private readonly finder: AssistantCustomerFinderService,
     private readonly uses: AssistantActionUseService,
@@ -558,7 +558,7 @@ export class AssistantMoneyActionsService {
     if (order.status === OrderLifecycleStatus.CANCELLED) {
       return `№ ${order.orderNumber} bekor qilingan`;
     }
-    if (!(await this.click.isCheckoutReady(companyId))) {
+    if (!(await this.onlinePay.isCheckoutReady(companyId))) {
       return 'Click onlayn to‘lov yoqilmagan yoki sozlanmagan';
     }
     const company = await this.companies.findOne({

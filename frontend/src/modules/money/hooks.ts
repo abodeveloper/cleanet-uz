@@ -1,3 +1,5 @@
+import { translate } from '@/i18n';
+import { withPayName } from '@/modules/payments/utils/pay-name';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appToast } from '@/lib/app-toast';
 import { moneyApi } from './api';
@@ -262,11 +264,11 @@ export function useSettleClick() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: moneyApi.settleClick,
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: ['ledger'] });
       qc.invalidateQueries({ queryKey: ['expenses'] });
-      appToast.success('cashboxes.toast.clickSettled');
+      appToast.success(withPayName(translate('cashboxes.toast.clickSettled'), input.kind));
     },
     onError: appToast.fromError,
   });
