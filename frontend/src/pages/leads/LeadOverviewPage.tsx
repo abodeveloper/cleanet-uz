@@ -1,6 +1,7 @@
 import { ChevronRight, MessageSquareText } from 'lucide-react';
 import { useDeclineReasons } from '@/modules/order-requests/hooks/useDeclineReasons';
 import { Link } from 'react-router-dom';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { EmptyState, LoadingState, PageHeader } from '@/components/common';
 import { AssignManyMenu } from '@/components/order-requests/AssignRequestMenu';
 import { LeadTeamTable } from '@/components/order-requests/LeadTeamTable';
@@ -54,6 +55,7 @@ export function LeadOverviewPage() {
       <PageHeader
         title={verdict.title}
         description={verdict.text}
+        help={(compact) => <StaffGuideButton now={{ manager: 'leads' }} compact={compact} />}
       />
       {/* Telefonda suhbatlar menyuning ichida qoladi — bu yerdan bir bosishda. */}
       <Button asChild className="h-11 w-full sm:hidden">

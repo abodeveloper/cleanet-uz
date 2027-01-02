@@ -6950,9 +6950,14 @@ export const en: TranslationSchema = {
       end: {
         title: "I am finishing my day",
         step1: "If you do not need new orders, press {{last}} and finish the ones you have.",
-        step2: "Give the cash to the cashier and press {{handed}} on the {{page}} page.",
-        step3: "If the cashier records less, you get a message. If you disagree, press {{wrong}} and the owner decides.",
-        step4: "Press {{end}}. If items are still in the van, handing them over is the first job in the morning.",
+        step2: "If you have cash, hand it over on the {{page}} page.",
+        step3: "Press {{end}}. If items are still in the van, handing them over is the first job in the morning.",
+      },
+      cash: {
+        title: "I am handing over the money I hold",
+        step1: "Give the cash to the cashier and press {{handed}} on the {{page}} page. Until the cashier accepts it, the money stays on your account.",
+        step2: "If the cashier records less, you get a message. If you disagree, press {{wrong}} and the owner decides.",
+        step3: "A Click payment is not taken to the cashbox, the cashier checks it by the receipt.",
       },
       notHome: {
         title: "The customer is not home",
@@ -7124,6 +7129,183 @@ export const en: TranslationSchema = {
       },
     },
   },
+  cashierGuide: {
+    scenarios: {
+      receive: {
+        title: "A staff member brought money",
+        step1: "Open {{page}} and count the money.",
+        step2: "If it is right, press {{all}}. The money goes into your cashbox.",
+      },
+      verify: {
+        title: "I am checking a Click or card payment",
+        step1: "On a payment written by staff open {{check}} and compare the amount with the receipt.",
+        step2: "If the customer paid by the link, the payment arrives by itself and needs no check.",
+      },
+      debt: {
+        title: "A customer is paying a debt",
+        step1: "On the {{page}} page find the customer and press {{repay}}.",
+      },
+      expense: {
+        title: "I am spending from the cashbox",
+        step1: "On the {{page}} page press {{add}}, write the amount and the kind, attach the receipt.",
+        step2: "You cannot write more than the cash in the cashbox.",
+      },
+      pay: {
+        title: "I am paying wages",
+        step1: "On the {{page}} page find the person and press {{pay}}. It says who gets how much.",
+        step2: "The person answers {{got}} or {{notGot}} on their own page.",
+      },
+      closeDay: {
+        title: "I am closing the day",
+        step1: "Open {{page}}, count the cash and write the amount.",
+        step2: "If there is a difference, write the reason and press {{close}}.",
+        step3: "Handing money over is separate: press {{send}}. The rest stays in the cashbox for tomorrow.",
+      },
+      short: {
+        title: "A staff member gave less",
+        step1: "Press {{accept}}, write what you really received and why.",
+        step2: "If the person disagrees, the owner decides who has the money.",
+      },
+      otherExpense: {
+        title: "Someone else wrote a cashbox expense",
+        step1: "If you gave the money press {{given}}, if not press {{reject}}.",
+        step2: "Until this is settled the day cannot be closed.",
+      },
+      selfPay: {
+        title: "Money for myself or another cashier",
+        step1: "Write it as usual. The money does not leave the cashbox until the owner approves, so do not give it in advance.",
+      },
+      shift: {
+        title: "I am handing over my shift",
+        step1: "On the {{page}} page press {{shift}} and write the counted amount.",
+        step2: "The next cashier counts and presses {{accept}}. The button appears when there are at least two cashiers.",
+      },
+      correct: {
+        title: "I found an unwritten expense from yesterday",
+        step1: "On the {{page}} page open that day and press {{fix}}.",
+        step2: "Today's cashbox does not change, it explains that day's difference.",
+      },
+      refund: {
+        title: "I am returning money to a customer",
+        step1: "Open the order and press refund next to the payment. In the {{refund}} window write the amount and the reason. The money leaves today's cashbox.",
+      },
+      waive: {
+        title: "A staff member asks for a waiver",
+        step1: "Open {{page}}, read the reason, then approve or reject.",
+        step2: "If you reject, the amount is taken from the staff member's account.",
+      },
+      ownerCash: {
+        title: "A customer wants to give money to the owner",
+        step1: "Only the cashier receives money. Take it from the customer yourself and write it.",
+      },
+    },
+  },
+  managerGuide: {
+    scenarios: {
+      start: {
+        title: "I am starting my day",
+        step1: "On the {{page}} page start with the {{todo}} list. The most important is on top.",
+      },
+      leads: {
+        title: "Are customers being answered",
+        step1: "In the inquiries open {{page}}.",
+        step2: "Give a customer with no owner through {{give}}, a late one through {{move}}.",
+      },
+      workshop: {
+        title: "Is the workshop on time",
+        step1: "In the workshop section the {{page}} page shows the orders that will be late.",
+        step2: "Press {{solve}}: send the ready part, agree a new day or assign a person.",
+        step3: "The customer is not told about the new day automatically, call them.",
+      },
+      drivers: {
+        title: "Do drivers have problems",
+        step1: "Open the problems on the {{page}} page. The button next to a problem solves it.",
+      },
+      attendance: {
+        title: "Who came to work",
+        step1: "Open {{page}}. If someone forgot to check in, press {{time}} and write the reason.",
+        step2: "Write leave or sickness in advance on the person's page with {{leave}}.",
+      },
+      complaint: {
+        title: "A customer complained",
+        step1: "On the {{page}} page open the complaint and press {{take}}.",
+        step2: "After talking to the customer use {{close}} to write how it was solved. After 24 hours you get a reminder.",
+      },
+      missing: {
+        title: "An item cannot be found",
+        step1: "On the {{page}} page see where the item was last.",
+        step2: "If it is found press {{found}}, if not press {{close}} and write a conclusion. Compensation and penalties are written by the owner.",
+      },
+      noButton: {
+        title: "A button is missing",
+        step1: "Then this right is not turned on. Tell the owner, they turn it on in settings under {{rights}}.",
+      },
+    },
+  },
+  ownerGuide: {
+    scenarios: {
+      setup: {
+        title: "I am only getting started",
+        step1: "Open the {{list}} list. First solve what stops the work.",
+        step2: "The {{open}} button opens the right place itself. Without a cashier no money can be received, so add one first.",
+      },
+      start: {
+        title: "I am starting the day",
+        step1: "On the {{page}} page start with the {{todo}} list.",
+        step2: "Then look at {{insights}}: where there is growth and where a problem.",
+      },
+      receive: {
+        title: "The cashier handed me money",
+        step1: "On the {{page}} page count the money and press {{accept}}. If it is short, press {{reject}}.",
+      },
+      take: {
+        title: "I am taking money for myself",
+        step1: "The {{page}} page says how much you can take.",
+        step2: "Press {{draw}}. It is not an expense and does not lower the profit. If you add your own money, press {{put}}.",
+      },
+      review: {
+        title: "I am reviewing expenses",
+        step1: "On the {{page}} page open {{check}}.",
+        step2: "If the entry is wrong choose {{wrong}}, if the money was wasted choose {{unjustified}}.",
+      },
+      pay: {
+        title: "I am paying wages",
+        step1: "Pay the person on the {{page}} page.",
+        step2: "You pay from your own cash, a card or the bank. Only the cashier pays from the main cashbox.",
+      },
+      hire: {
+        title: "I am adding a staff member",
+        step1: "On the {{page}} page press {{add}}, set the position and the pay.",
+        step2: "Turn on what they may do in settings on the {{who}} page.",
+      },
+      price: {
+        title: "I am changing a price",
+        step1: "On the {{page}} page open {{prices}} of the category.",
+        step2: "If the express price is empty, the system warns you.",
+      },
+      shortage: {
+        title: "The cashbox is short",
+        step1: "On the {{page}} page open that day and see the reason and the movements.",
+        step2: "If you want to recover it, press {{penalty}}. It is not required.",
+      },
+      selfPay: {
+        title: "The cashier asks for money for themselves",
+        step1: "See the amount and the reason, then press {{approve}} or {{reject}}. The money leaves after approval.",
+      },
+      dispute: {
+        title: "Staff and cashier disagree about money",
+        step1: "Ask both, then mark {{cashier}} or {{worker}}.",
+      },
+      notReceived: {
+        title: "A staff member says they were not paid",
+        step1: "If the money was given mark {{given}}, if not mark {{notGiven}}.",
+      },
+      online: {
+        title: "Online payment money reached the bank",
+        step1: "On the {{page}} page open the place of that payment, press {{settle}} and write the amount from the bank statement.",
+      },
+    },
+  },
   moneyGuide: {
     flowTitle: 'How money moves',
     flow: {
@@ -7164,7 +7346,7 @@ export const en: TranslationSchema = {
         title: 'Pay salary or an advance',
         step1: 'On the “Payday” page, choose the staff member.',
         step2: 'Enter the amount and choose where the money comes from (cashbox or card).',
-        step3: 'The money leaves the cashbox and is deducted from the staff member’s balance.',
+        step3: "The money leaves the cashbox and is deducted from the staff member’s balance. Money a cashier writes to themselves waits for the owner’s approval first.",
       },
       closeDay: {
         title: 'End of day: close the cashbox',

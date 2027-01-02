@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOME_CARDS, HomeCard } from '@/components/common/HomeCard';
-import { OperatorGuideButton } from '@/components/guide/OperatorGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { CallStartDialog } from '@/components/order-requests/CallStartDialog';
 import { OperatorTodo } from '@/components/order-requests/OperatorTodo';
 import { OwnOrdersCard } from '@/components/orders/OwnOrdersCard';
@@ -102,13 +102,7 @@ export function OperatorHome() {
       <DashboardHero
         scene="heroOperator"
         eyebrow={loading ? undefined : hello}
-        help={
-          <OperatorGuideButton
-            now="start"
-            compact
-            className="-my-1 size-6 text-white/80 hover:bg-white/15 hover:text-white"
-          />
-        }
+        help={<StaffGuideButton now={{ operator: 'start' }} hero />}
         title={loading ? hello : need ? t(`${K}.title`, { count: need }) : t(`${K}.titleClear`)}
         subtitle={loading ? undefined : text}
         sideBySide

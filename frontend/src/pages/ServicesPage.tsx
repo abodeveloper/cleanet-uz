@@ -2,6 +2,7 @@ import { joinLabels } from '@/modules/text/join-text';
 import { useEffect, useMemo, useState } from 'react';
 import { Archive, Banknote, LayoutGrid, Pencil, Plus, Tags } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { ConfirmDialog, EmptyState, ListToolbar, LoadingState, PageHeader } from '@/components/common';
 import { ServiceArt } from '@/components/illustrations/ServiceArt';
 import { ServiceArchiveDialog } from '@/components/services/ServiceArchiveDialog';
@@ -85,6 +86,7 @@ export function ServicesPage() {
         title={t('servicesPage.title')}
         description={t('servicesPage.description')}
         icon={Tags}
+        help={(compact) => <StaffGuideButton now={{ owner: 'price' }} compact={compact} />}
         primary={
           isAdmin
             ? {

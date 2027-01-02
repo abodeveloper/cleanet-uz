@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { LOCALES, resources } from '@/i18n';
 import { getNestedValue } from '@/i18n/utils';
 import { translateIn } from '@/i18n/translate';
+import { canAccessRoute } from '@/lib/role-access';
 import { currentDriverGuide } from './driver-guide';
 import { renderGuideKnowledgeFile } from './guide-knowledge-file';
 import { guidePlainText, guideStepText, guideTextParts } from './guide-text';
 import { STAFF_GUIDES, type StaffGuide, type StaffGuideName } from './staff-guides';
+import { guideForRoutes } from './types';
 import { guideForNeeds, WORKER_GUIDE } from './worker-guide';
 
 const SRC = resolve(__dirname, '../..');
@@ -27,6 +29,45 @@ const PAGES: Record<StaffGuideName, string[]> = {
     'pages/ReadyOrdersPage.tsx',
     'pages/FollowUpsPage.tsx',
     'pages/OrderDetailPage.tsx',
+  ],
+  cashier: [
+    'pages/dashboard/CashierDashboard.tsx',
+    'pages/CashHandoverPage.tsx',
+    'pages/PaydayPage.tsx',
+    'pages/DebtorsPage.tsx',
+    'pages/OrderDetailPage.tsx',
+    'pages/finance/CashClosePage.tsx',
+    'pages/finance/ClosedDaysPage.tsx',
+    'pages/finance/CashboxesPage.tsx',
+    'pages/finance/ExpensesPage.tsx',
+    'pages/finance/WaiversPage.tsx',
+    'pages/me/MyAccountSelfPage.tsx',
+  ],
+  manager: [
+    'pages/dashboard/ManagerDashboard.tsx',
+    'pages/leads/LeadOverviewPage.tsx',
+    'pages/WorkshopOverviewPage.tsx',
+    'pages/operations/OperationsLogisticsPage.tsx',
+    'pages/AttendancePage.tsx',
+    'pages/FollowUpsPage.tsx',
+    'pages/LossesPage.tsx',
+    'pages/UserDetailPage.tsx',
+    'pages/SettingsPage.tsx',
+  ],
+  owner: [
+    'pages/dashboard/AdminDashboard.tsx',
+    'pages/InsightsPage.tsx',
+    'pages/CashHandoverPage.tsx',
+    'pages/PaydayPage.tsx',
+    'pages/UsersPage.tsx',
+    'pages/ServicesPage.tsx',
+    'pages/SettingsPage.tsx',
+    'pages/finance/CashClosePage.tsx',
+    'pages/finance/ClosedDaysPage.tsx',
+    'pages/finance/CashboxesPage.tsx',
+    'pages/finance/CashboxDetailPage.tsx',
+    'pages/finance/ExpensesPage.tsx',
+    'pages/finance/OwnerAccountPage.tsx',
   ],
 };
 
@@ -166,6 +207,23 @@ describe('kimga nima ko‘rinadi', () => {
     expect(all).toHaveLength(WORKER_GUIDE.length);
     expect(ids('pack', 'dispatch').map((s) => s.id)).toContain('dispatch');
     expect(ids('pack', 'dispatch').map((s) => s.id)).not.toContain('intake');
+  });
+
+  it.each([
+    ['operator', 'operator'],
+    ['cashier', 'cashier'],
+    ['manager', 'manager'],
+    ['owner', 'company_admin'],
+  ] as const)('%s: yo‘riqnomadagi har sahifa unga ochiq', (name, role) => {
+    const { scenarios } = STAFF_GUIDES[name];
+    const open = guideForRoutes(scenarios, (path) => canAccessRoute(role, path, undefined, ['loss_resolve']));
+    expect(open.map((s) => s.id)).toEqual(scenarios.map((s) => s.id));
+  });
+
+  it('menejerga huquq berilmagan bo‘lsa, «Buyum topilmayapti» chiqmaydi', () => {
+    const open = guideForRoutes(STAFF_GUIDES.manager.scenarios, (path) => canAccessRoute('manager', path, undefined, []));
+    expect(open.map((s) => s.id)).not.toContain('missing');
+    expect(open).toHaveLength(STAFF_GUIDES.manager.scenarios.length - 1);
   });
 
   it('haydovchi: buzilish va to‘xtash bosqichdan oldin turadi', () => {

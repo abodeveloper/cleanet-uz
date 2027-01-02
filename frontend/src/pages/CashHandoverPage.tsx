@@ -1,5 +1,5 @@
 import { lowerFirst } from '@/modules/text/join-text';
-import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { useMemo, useState } from "react";
 import {
   Banknote,
@@ -584,7 +584,7 @@ export function CashHandoverPage() {
         title={t("cashHandover.title")}
         description={t("cashHandover.description")}
         icon={Banknote}
-        help={(compact) => <MoneyGuideButton compact={compact} />}
+        help={(compact) => <StaffGuideButton now={{ cashier: 'receive', owner: 'dispute' }} money compact={compact} />}
       />
 
       <HandoverDisputes

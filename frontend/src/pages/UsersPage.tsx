@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { useStaffFace } from '@/components/face-auth/useStaffFace';
 import { Plus, UserCog, Eye, Trash2, Ban, CircleCheck, ScanFace } from 'lucide-react';
 import { queryKeys } from '@/api';
@@ -192,6 +193,7 @@ export function UsersPage() {
         title={t('users.title')}
         description={t('users.description')}
         icon={UserCog}
+        help={(compact) => <StaffGuideButton now={{ owner: 'hire' }} compact={compact} />}
         primary={isAdmin ? { label: t('users.actions.new'), shortLabel: t('common.actions.new'), icon: Plus, onClick: () => setModalOpen(true) } : null}
       />
 

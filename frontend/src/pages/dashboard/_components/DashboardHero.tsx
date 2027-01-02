@@ -49,6 +49,8 @@ export function DashboardHero({
   scene,
   sideBySide = false,
 }: DashboardHeroProps) {
+  // «?» oxirgi so'zga bog'langan: uzun ismda yolg'iz o'zi pastki qatorga tushardi.
+  const words = eyebrow?.split(' ') ?? [];
   return (
     <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#002a30] to-[#0a7a32] p-5 text-white shadow-lg shadow-[rgb(0_42_48_/0.2)] dark:border dark:border-border dark:from-card dark:to-[#14432a] dark:shadow-none sm:p-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -58,11 +60,15 @@ export function DashboardHero({
               <Icon className="mt-0.5 size-5 shrink-0 text-white/85" />
             ) : null}
             <div className="min-w-0">
-              {eyebrow || help ? (
+              {eyebrow ? (
+                // Yuklanayotganda salom sarlavhada — «?» yolg'iz qator bo'lib turmasin.
                 // «?» matn ichida: yonma-yon turganda telefonda salom ikki qatorga bo'linardi.
                 <div className="mb-0.5 text-sm text-white/80">
-                  {eyebrow}
-                  {help ? <span className="ml-1 inline-flex align-middle">{help}</span> : null}
+                  {words.slice(0, -1).join(' ')}{' '}
+                  <span className="whitespace-nowrap">
+                    {words.at(-1)}
+                    {help ? <span className="ml-1 inline-flex align-middle">{help}</span> : null}
+                  </span>
                 </div>
               ) : null}
               <h2 className="text-xl font-bold tracking-tight sm:text-2xl">

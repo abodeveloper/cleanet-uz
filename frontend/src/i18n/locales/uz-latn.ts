@@ -6967,9 +6967,14 @@ export const uzLatn = {
       end: {
         title: "Ish kunini tugatyapman",
         step1: "Yangi buyurtma kerak bo‘lmasa, {{last}}ni bosing va qo‘lingizdagilarini tugating.",
-        step2: "Naqd pulni kassirga bering va {{page}} sahifasida {{handed}}ni bosing.",
-        step3: "Kassir kam yozsa, sizga xabar keladi. Rozi bo‘lmasangiz, {{wrong}}ni bosing, qarorni rahbar qiladi.",
-        step4: "{{end}}ni bosing. Mashinada buyum qolgan bo‘lsa, ertalab birinchi ish uni topshirish bo‘ladi.",
+        step2: "Qo‘lingizda naqd pul bo‘lsa, uni {{page}} sahifasida topshiring.",
+        step3: "{{end}}ni bosing. Mashinada buyum qolgan bo‘lsa, ertalab birinchi ish uni topshirish bo‘ladi.",
+      },
+      cash: {
+        title: "Qo‘limdagi pulni topshiryapman",
+        step1: "Naqd pulni kassirga bering va {{page}} sahifasida {{handed}}ni bosing. Kassir qabul qilguncha pul sizning hisobingizda turadi.",
+        step2: "Kassir kam yozsa, sizga xabar keladi. Rozi bo‘lmasangiz, {{wrong}}ni bosing, qarorni rahbar qiladi.",
+        step3: "Click to‘lovi kassaga olib borilmaydi, kassir uni chek bo‘yicha tekshiradi.",
       },
       notHome: {
         title: "Mijoz uyda yo‘q",
@@ -7141,6 +7146,183 @@ export const uzLatn = {
       },
     },
   },
+  cashierGuide: {
+    scenarios: {
+      receive: {
+        title: "Xodim pul olib keldi",
+        step1: "{{page}} sahifasini oching va pulni sanang.",
+        step2: "To‘g‘ri bo‘lsa, {{all}}ni bosing. Pul kassangizga tushadi.",
+      },
+      verify: {
+        title: "Click yoki karta to‘lovini tekshiryapman",
+        step1: "Xodim yozgan to‘lovda {{check}}ni oching va summani chek bilan solishtiring.",
+        step2: "Mijoz havola orqali o‘zi to‘lagan bo‘lsa, bu to‘lov o‘zi tushadi, tekshirish shart emas.",
+      },
+      debt: {
+        title: "Mijoz qarzini to‘layapti",
+        step1: "{{page}} sahifasidan mijozni toping va {{repay}}ni bosing.",
+      },
+      expense: {
+        title: "Kassadan xarajat qilyapman",
+        step1: "{{page}} sahifasida {{add}}ni bosing, summa va turini yozing, chekni biriktiring.",
+        step2: "Kassadagi naqddan ko‘p yozib bo‘lmaydi.",
+      },
+      pay: {
+        title: "Xodimga maosh beryapman",
+        step1: "{{page}} sahifasida xodimni toping va {{pay}}ni bosing. Kimga qancha berish kerakligi yozilgan.",
+        step2: "Xodim o‘z sahifasida {{got}} yoki {{notGot}} deb javob beradi.",
+      },
+      closeDay: {
+        title: "Kunni yopyapman",
+        step1: "{{page}} sahifasini oching va kassadagi naqdni sanab yozing.",
+        step2: "Farq chiqsa, sababini yozing va {{close}}ni bosing.",
+        step3: "Pulni topshirish alohida ish: {{send}}ni bosing. Qolgani ertaga kassada turadi.",
+      },
+      short: {
+        title: "Xodim pulni kam berdi",
+        step1: "{{accept}}ni bosib, haqiqatda olgan summangizni va sababini yozing.",
+        step2: "Xodim rozi bo‘lmasa, pul kimda ekanini rahbar belgilaydi.",
+      },
+      otherExpense: {
+        title: "Boshqa odam kassadan chiqim yozdi",
+        step1: "Pulni bergan bo‘lsangiz {{given}}ni, bermagan bo‘lsangiz {{reject}}ni bosing.",
+        step2: "Bu hal bo‘lmaguncha kun yopilmaydi.",
+      },
+      selfPay: {
+        title: "O‘zimga yoki boshqa kassirga pul",
+        step1: "Odatdagidek yozing. Rahbar tasdiqlamaguncha pul kassadan chiqmaydi, shuning uchun oldindan bermang.",
+      },
+      shift: {
+        title: "Smenani topshiryapman",
+        step1: "{{page}} sahifasida {{shift}}ni bosib, sanagan pulingizni yozing.",
+        step2: "Keyingi kassir sanab, {{accept}}ni bosadi. Bu tugma kamida ikki kassir bo‘lsa chiqadi.",
+      },
+      correct: {
+        title: "Kecha yozilmagan chiqim topildi",
+        step1: "{{page}} sahifasidan o‘sha kunni ochib, {{fix}}ni bosing.",
+        step2: "Bugungi kassaga tegmaydi, o‘sha kundagi farqni izohlaydi.",
+      },
+      refund: {
+        title: "Mijozga pul qaytaryapman",
+        step1: "Buyurtmani ochib, to‘lov yonidagi qaytarish tugmasini bosing. {{refund}} oynasida summa va sababini yozing. Pul bugungi kassadan chiqadi.",
+      },
+      waive: {
+        title: "Xodim kechish so‘rayapti",
+        step1: "{{page}} sahifasini ochib, sababini o‘qing, keyin tasdiqlang yoki rad eting.",
+        step2: "Rad etsangiz, summa xodim hisobidan ayriladi.",
+      },
+      ownerCash: {
+        title: "Mijoz pulni rahbarga bermoqchi",
+        step1: "Pulni faqat kassir qabul qiladi. Mijozdan o‘zingiz olib, yozing.",
+      },
+    },
+  },
+  managerGuide: {
+    scenarios: {
+      start: {
+        title: "Ish kunini boshlayapman",
+        step1: "{{page}}dagi {{todo}} ro‘yxatidan boshlang. Eng muhimi tepada.",
+      },
+      leads: {
+        title: "Mijozlarga javob berilyaptimi",
+        step1: "Murojaatlar ichidagi {{page}}ni oching.",
+        step2: "Egasiz mijozni {{give}}, kechikayotganini {{move}} orqali bering.",
+      },
+      workshop: {
+        title: "Tsex ulguryaptimi",
+        step1: "Tsex ichidagi {{page}}da ulgurmaydigan buyurtmalar turadi.",
+        step2: "{{solve}}ni bosing: tayyor qismini yuborish, yangi kun kelishish yoki xodim tayinlash.",
+        step3: "Yangi kun haqida mijozga xabar o‘zi bormaydi, qo‘ng‘iroq qiling.",
+      },
+      drivers: {
+        title: "Haydovchilarda muammo bormi",
+        step1: "{{page}} sahifasidagi muammolarni oching. Yonidagi tugma uni hal qiladi.",
+      },
+      attendance: {
+        title: "Kim ishga keldi",
+        step1: "{{page}} sahifasini oching. Belgilashni unutgan xodimga {{time}}ni bosing va sababini yozing.",
+        step2: "Ta’til yoki kasallikni oldindan xodim sahifasida {{leave}} orqali yozing.",
+      },
+      complaint: {
+        title: "Mijoz shikoyat qildi",
+        step1: "{{page}} sahifasida shikoyatni ochib, {{take}}ni bosing.",
+        step2: "Mijoz bilan gaplashgach, {{close}} orqali qanday hal bo‘lganini yozing. 24 soatdan oshsa, eslatma keladi.",
+      },
+      missing: {
+        title: "Buyum topilmayapti",
+        step1: "{{page}} sahifasida buyum oxirgi marta qayerda bo‘lganini ko‘ring.",
+        step2: "Topilsa {{found}}ni, topilmasa {{close}}ni bosib, xulosa yozing. Tovon va jarimani rahbar yozadi.",
+      },
+      noButton: {
+        title: "Tugma chiqmayapti",
+        step1: "Demak, bu huquq yoqilmagan. Rahbarga ayting, u sozlamalardagi {{rights}}da yoqadi.",
+      },
+    },
+  },
+  ownerGuide: {
+    scenarios: {
+      setup: {
+        title: "Ishni endi boshlayapman",
+        step1: "{{list}} ro‘yxatini oching. Avval ishni to‘xtatib turganlarini hal qiling.",
+        step2: "{{open}} tugmasi kerakli joyni o‘zi ochadi. Kassirsiz pul qabul qilib bo‘lmaydi, uni birinchi qo‘shing.",
+      },
+      start: {
+        title: "Kunni boshlayapman",
+        step1: "{{page}}dagi {{todo}} ro‘yxatidan boshlang.",
+        step2: "Keyin {{insights}}ga qarang: qayerda o‘sish, qayerda muammo borligi yozilgan.",
+      },
+      receive: {
+        title: "Kassir menga pul topshirdi",
+        step1: "{{page}} sahifasida pulni sanab, {{accept}}ni bosing. Kam bo‘lsa, {{reject}}ni bosing.",
+      },
+      take: {
+        title: "O‘zimga pul olyapman",
+        step1: "{{page}} sahifasida qancha olish mumkinligi yozilgan.",
+        step2: "{{draw}}ni bosing. Bu chiqim emas, foydani kamaytirmaydi. O‘z pulingizni qo‘shsangiz, {{put}}ni bosing.",
+      },
+      review: {
+        title: "Chiqimlarni ko‘rib chiqyapman",
+        step1: "{{page}} sahifasida {{check}} bo‘limini oching.",
+        step2: "Yozuv xato bo‘lsa {{wrong}}ni, pul keraksiz sarflangan bo‘lsa {{unjustified}}ni tanlang.",
+      },
+      pay: {
+        title: "Maosh beryapman",
+        step1: "{{page}} sahifasida xodimga pul bering.",
+        step2: "Siz o‘z kassangiz, karta yoki bankdan berasiz. Asosiy kassadan faqat kassir beradi.",
+      },
+      hire: {
+        title: "Xodim qo‘shyapman",
+        step1: "{{page}} sahifasida {{add}}ni bosing, lavozimi va haqini belgilang.",
+        step2: "Nima qila olishini sozlamalardagi {{who}} sahifasida yoqing.",
+      },
+      price: {
+        title: "Narxni o‘zgartiryapman",
+        step1: "{{page}} sahifasida kategoriyaning {{prices}}ini oching.",
+        step2: "Tezkor narxi bo‘sh qolsa, tizim ogohlantiradi.",
+      },
+      shortage: {
+        title: "Kassada kamomad chiqdi",
+        step1: "{{page}} sahifasida o‘sha kunni ochib, sabab va harakatlarni ko‘ring.",
+        step2: "Undirmoqchi bo‘lsangiz, {{penalty}}ni bosing. Bu majburiy emas.",
+      },
+      selfPay: {
+        title: "Kassir o‘ziga pul so‘rayapti",
+        step1: "Summa va sababni ko‘rib, {{approve}} yoki {{reject}} tugmasini bosing. Pul tasdiqdan keyin chiqadi.",
+      },
+      dispute: {
+        title: "Xodim va kassir pulda kelisha olmadi",
+        step1: "Ikkalasidan so‘rang, keyin {{cashier}} yoki {{worker}} deb belgilang.",
+      },
+      notReceived: {
+        title: "Xodim maoshini olmaganini aytyapti",
+        step1: "Pul berilgan bo‘lsa {{given}}, berilmagan bo‘lsa {{notGiven}} deb belgilang.",
+      },
+      online: {
+        title: "Onlayn to‘lov puli bankka tushdi",
+        step1: "{{page}} sahifasida o‘sha to‘lov joyini ochib, {{settle}}ni bosing va bank ko‘chirmasidagi summani yozing.",
+      },
+    },
+  },
   moneyGuide: {
     flowTitle: 'Pul yo‘li',
     flow: {
@@ -7181,7 +7363,7 @@ export const uzLatn = {
         title: 'Xodimga oylik yoki avans berish',
         step1: '«Maosh berish» sahifasida xodimni tanlang.',
         step2: 'Summani yozing va pul qayerdan berilayotganini (kassa yoki karta) belgilang.',
-        step3: 'Pul kassadan chiqadi va xodimning hisobidagi qoldiqdan ayiriladi.',
+        step3: "Pul kassadan chiqadi va xodimning hisobidagi qoldiqdan ayiriladi. Kassir o‘ziga yozgan pul avval rahbar tasdig‘ini kutadi.",
       },
       closeDay: {
         title: 'Kun oxiri: kassani yopish',

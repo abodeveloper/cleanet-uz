@@ -8,7 +8,7 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
 } from '@/components/common/segment-tabs';
-import { OperatorGuideButton } from '@/components/guide/OperatorGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { BulkAssignBar } from '@/components/order-requests/AssignRequestMenu';
 import { CallStartDialog } from '@/components/order-requests/CallStartDialog';
 import { InboxFilter } from '@/components/order-requests/InboxFilter';
@@ -220,7 +220,7 @@ function LeadChats({ supervisor }: { supervisor: boolean }) {
           title={t('nav.leadChats')}
           description={t(`${K}.about`)}
           icon={MessageSquareText}
-          help={(compact) => <OperatorGuideButton now="wrote" compact={compact} />}
+          help={(compact) => <StaffGuideButton now={{ operator: 'wrote' }} compact={compact} />}
           inline={
             <>
               {phone ? (

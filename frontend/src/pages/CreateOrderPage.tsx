@@ -56,7 +56,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { OperatorGuideButton } from "@/components/guide/OperatorGuideButton";
+import { StaffGuideButton } from "@/components/guide/StaffGuideButton";
 import { cn } from "@/lib/utils";
 import { formatPhoneOrDash } from "@/lib/phone";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -1023,7 +1023,7 @@ export function CreateOrderPage({ embedded }: { embedded?: EmbeddedOrderForm } =
         description={t("operatorCall.description")}
         icon={ShoppingBag}
         back={{ to: "/orders", label: t("nav.orders") }}
-        titleAdornment={<OperatorGuideButton now="newOrder" compact />}
+        titleAdornment={<StaffGuideButton now={{ operator: "newOrder" }} compact />}
       />
       )}
 

@@ -1,6 +1,7 @@
 import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { Banknote, CalendarClock, Coins, House, LockKeyhole, ReceiptText, TrendingUp, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/i18n';
 import { useNow } from '@/hooks/useNow';
@@ -58,7 +59,7 @@ export function CashierDashboard() {
           };
   return (
     <div className="space-y-6">
-      <DashboardHero scene="heroCashier" eyebrow={hero.title === hello ? undefined : hello} sideBySide {...hero} />
+      <DashboardHero help={<StaffGuideButton now={{ cashier: 'receive' }} money hero />} scene="heroCashier" eyebrow={hero.title === hello ? undefined : hello} sideBySide {...hero} />
       {people.length ? (
         <HomeSection
           title={t('roleHome.cashier.title')}

@@ -1,8 +1,34 @@
 import {
+  ArrowDownToLine,
   Banknote,
   BellPlus,
   CalendarClock,
+  CircleHelp,
   CirclePause,
+  CirclePlay,
+  ClipboardList,
+  Coins,
+  CreditCard,
+  Factory,
+  HandHeart,
+  IdCard,
+  Landmark,
+  LockKeyhole,
+  MessagesSquare,
+  PackageX,
+  PiggyBank,
+  Repeat,
+  Scale,
+  SearchCheck,
+  Settings2,
+  Tags,
+  TrendingDown,
+  UserPlus,
+  UserRound,
+  Wallet,
+  CalendarCheck2,
+  CalendarX2,
+  MessageCircleQuestion,
   CircleX,
   Droplets,
   HandCoins,
@@ -31,8 +57,11 @@ import {
   Waves,
   type LucideIcon,
 } from 'lucide-react';
+import { CASHIER_GUIDE, type CashierGuideId } from './cashier-guide';
 import { DRIVER_GUIDE, type DriverGuideId } from './driver-guide';
+import { MANAGER_GUIDE, type ManagerGuideId } from './manager-guide';
 import { OPERATOR_GUIDE, type OperatorGuideId } from './operator-guide';
+import { OWNER_GUIDE, type OwnerGuideId } from './owner-guide';
 import type { GuideScenario } from './types';
 import { WORKER_GUIDE, type WorkerGuideId } from './worker-guide';
 
@@ -53,6 +82,7 @@ const driver: StaffGuide<DriverGuideId> = {
     deliver: PackageCheck,
     back: Warehouse,
     end: Moon,
+    cash: HandCoins,
     notHome: UserX,
     waive: Banknote,
     cantGo: Undo2,
@@ -99,6 +129,62 @@ const operator: StaffGuide<OperatorGuideId> = {
   },
 };
 
+const cashier: StaffGuide<CashierGuideId> = {
+  root: 'cashierGuide',
+  scenarios: CASHIER_GUIDE,
+  icons: {
+    receive: HandCoins,
+    verify: CreditCard,
+    debt: Coins,
+    expense: TrendingDown,
+    pay: Wallet,
+    closeDay: LockKeyhole,
+    short: Scale,
+    otherExpense: Inbox,
+    selfPay: UserRound,
+    shift: Repeat,
+    correct: CalendarX2,
+    refund: Undo2,
+    waive: HandHeart,
+    ownerCash: Banknote,
+  },
+};
+
+const manager: StaffGuide<ManagerGuideId> = {
+  root: 'managerGuide',
+  scenarios: MANAGER_GUIDE,
+  icons: {
+    start: ClipboardList,
+    leads: MessagesSquare,
+    workshop: Factory,
+    drivers: IdCard,
+    attendance: CalendarCheck2,
+    complaint: MessageSquareWarning,
+    missing: PackageX,
+    noButton: CircleHelp,
+  },
+};
+
+const owner: StaffGuide<OwnerGuideId> = {
+  root: 'ownerGuide',
+  scenarios: OWNER_GUIDE,
+  icons: {
+    setup: Settings2,
+    start: CirclePlay,
+    receive: ArrowDownToLine,
+    take: PiggyBank,
+    review: SearchCheck,
+    pay: Wallet,
+    hire: UserPlus,
+    price: Tags,
+    shortage: Scale,
+    selfPay: UserRound,
+    dispute: UsersRound,
+    notReceived: MessageCircleQuestion,
+    online: Landmark,
+  },
+};
+
 /** Lavozim yo'riqnomalari. Yangisi qo'shilsa — AI bilimi va guard uni o'zi oladi. */
-export const STAFF_GUIDES = { driver, worker, operator };
+export const STAFF_GUIDES = { driver, worker, operator, cashier, manager, owner };
 export type StaffGuideName = keyof typeof STAFF_GUIDES;

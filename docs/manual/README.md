@@ -9,10 +9,10 @@ yoki bir vazifa. O'zingizga tegishli bo'limni topib, bosqichma-bosqich bajaring.
 |---|---|---|
 | 1 | [Tez boshlash](01-tez-boshlash.md) | Har kim — tizimga kirish, asosiy menyu |
 | 2 | Operator | Dasturning o'zida: «Bosh sahifa» va ish sahifalari nomi yonidagi «?» |
-| 3 | [Kassir](03-kassir.md) | Naqd pul, kunlik yopish, pul topshirish |
+| 3 | Kassir | Dasturning o'zida: «Bosh sahifa» va pul sahifalari nomi yonidagi «?» |
 | 4 | Haydovchi | Dasturning o'zida: «Hozir» sahifasi nomi yonidagi «?» |
 | 5 | Tsex xodimlari | Dasturning o'zida: bo'lim sahifasi nomi yonidagi «?» |
-| 6 | [Menejer va rahbar](06-menejer-rahbar.md) | Hisobotlar, AI yordamchi, sozlamalar |
+| 6 | Menejer va rahbar | Dasturning o'zida: «Bosh sahifa» va ish sahifalari nomi yonidagi «?» |
 | 7 | [Tizim qanday ishlaydi](07-tizim-qanday-ishlaydi.md) | Butun oqim: murojaatdan pulgacha, rollar, kundalik tartib |
 | 8 | [Sozlamalar](08-sozlamalar.md) | Har bir sozlama kartasi va nima qilishi |
 | 9 | [Mijozlar bilan ishlash](09-mijozlar-va-murojaatlar.md) | Murojaatlar, qo'ng'iroq natijalari, bosqichlar, reklama |

@@ -7,6 +7,7 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
 } from '@/components/common';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
@@ -103,7 +104,11 @@ function TodayWork() {
   const options = order ? solveOptions(order, who) : null;
   return (
     <>
-      <PageHeader title={verdict.title} description={verdict.text || undefined} />
+      <PageHeader
+        title={verdict.title}
+        description={verdict.text || undefined}
+        help={(compact) => <StaffGuideButton now={{ manager: 'workshop' }} compact={compact} />}
+      />
       <AttentionList
         rows={rows}
         title={t('workshopOverview.solve.heading')}

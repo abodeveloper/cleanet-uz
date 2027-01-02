@@ -1,4 +1,4 @@
-import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -495,7 +495,7 @@ export function ExpensesPage() {
           onClick: () => setAddOpen(true),
         }}
         menu={[{ label: t('statusGlossary.button'), icon: CircleHelp, onClick: () => setGlossaryOpen(true) }]}
-        help={(compact) => <MoneyGuideButton compact={compact} />}
+        help={(compact) => <StaffGuideButton now={{ cashier: 'expense', owner: 'review' }} money compact={compact} />}
       />
       <StatusGlossaryDialog variant="expense" hideTrigger open={glossaryOpen} onOpenChange={setGlossaryOpen} />
 

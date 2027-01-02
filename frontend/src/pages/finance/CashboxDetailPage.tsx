@@ -13,7 +13,7 @@ import { MetricCard } from '@/pages/dashboard/_components';
 import { BackButton, DetailHeader, InfoCallout, LoadingState } from '@/components/common';
 import { ClickSettlementDialog } from '@/components/finance/ClickSettlementDialog';
 import { MoneyCardDialog } from '@/components/finance/MoneyCardDialog';
-import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { MoneyOpeningDialog } from '@/components/finance/MoneyOpeningDialog';
 import { MoneyTransferDialog } from '@/components/finance/MoneyTransferDialog';
 import { isCashPlace, PLACE_ICON } from '@/components/finance/place-visual';
@@ -103,8 +103,8 @@ export function CashboxDetailPage() {
         icon={PLACE_ICON[kind]}
         actions={
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <span className="sm:hidden"><MoneyGuideButton compact /></span>
-            <span className="max-sm:hidden"><MoneyGuideButton /></span>
+            <span className="sm:hidden"><StaffGuideButton now={{ cashier: null, owner: null }} money compact /></span>
+            <span className="max-sm:hidden"><StaffGuideButton now={{ cashier: null, owner: null }} money /></span>
             {/* Sozlash amallari — kamdan-kam kerak bo'ladi, shuning uchun
                 «⋯» ichida. Boshlang'ich qoldiq BIR MARTALIK sozlash: u tepada
                 doim turganda har kuni ko'rinadigan, ma'nosi noaniq tushuncha

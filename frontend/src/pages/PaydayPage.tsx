@@ -1,5 +1,5 @@
 import { lowerFirst } from '@/modules/text/join-text';
-import { MoneyGuideButton } from '@/components/finance/MoneyGuideButton';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { SceneIllustration } from '@/components/illustrations';
 import { LeftOnLine } from '@/components/users/LeftOnLine';
 import { useState, type ReactNode } from 'react';
@@ -75,7 +75,7 @@ export function PaydayPage() {
         title={t('payday.title')}
         description={t('payday.subtitle')}
         icon={CalendarClock}
-        help={(compact) => <MoneyGuideButton compact={compact} />}
+        help={(compact) => <StaffGuideButton now={{ cashier: 'pay', owner: 'pay' }} money compact={compact} />}
       />
 
       <PayReceiptDisputes />

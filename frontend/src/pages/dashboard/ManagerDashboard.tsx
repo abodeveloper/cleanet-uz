@@ -1,5 +1,6 @@
 import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { CalendarCheck2, Factory, Plus, ShoppingBag, Truck, Users } from 'lucide-react';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { HOME_CARDS, HomeCard } from '@/components/common/HomeCard';
 import { useTranslation } from '@/i18n';
 import { formatNumber } from '@/lib/number-format';
@@ -46,6 +47,7 @@ export function ManagerDashboard() {
     <div className="space-y-6">
       <DashboardHero
         scene="heroOwner"
+        help={<StaffGuideButton now={{ manager: 'start' }} hero />}
         eyebrow={loading ? undefined : hello}
         title={loading ? hello : first ? first.title : t(fresh ? 'roleHome.noOrders' : rows.length ? 'roleHome.calmForYou' : 'roleHome.calm')}
         subtitle={

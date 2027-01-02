@@ -1,7 +1,7 @@
 import { joinSentences } from "@/modules/text/join-text";
 import { CashAckExpenses } from "@/components/finance/CashAckExpenses";
 import { CompactEmpty } from "@/components/finance/CompactEmpty";
-import { MoneyGuideButton } from "@/components/finance/MoneyGuideButton";
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -152,7 +152,7 @@ export function CashboxesPage() {
         title={t("cashboxes.title")}
         description={t("cashboxes.description")}
         icon={ArrowLeftRight}
-        help={(compact) => <MoneyGuideButton compact={compact} />}
+        help={(compact) => <StaffGuideButton now={{ cashier: null, owner: 'receive' }} money compact={compact} />}
       />
 
       {isLoading ? (

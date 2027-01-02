@@ -93,10 +93,12 @@ on top: period start → came in → went out → period end.
 
 ## Money guide («Qanday ishlaydi?»)
 
-`MoneyGuideButton`, mobile `MoneyGuideSheet`; data in ONE place — `modules/money/money-guide.ts`. Organized by SITUATION, not by screen («Haydovchi pul olib keldi», «Kun oxiri: kassani yopish», «Rahbar o'ziga pul oladi» …):
-steps with a link to the page where the work is done. Only situations for the user's role; the current page's situation is FIRST and open. Not an always-visible block — a button in every money page header opens it in a side panel.
-No role name for a configurable action in step text. A new money flow = add a situation and text in all four languages. Guard: `modules/money/money-guide.spec.ts`.
-Money-page headers carry ONE help button (`showHelp={false}` on `PageHeader`).
+Since 2027-01-02 money has no guide of its own on the web: its situations live in the cashier, owner and driver guides
+(`docs/agents/ui/phone.md` «Qanday ishlaydi?»), and the «Pul yo'li» drawing (`MoneyFlow`) stands at the bottom of them on money
+pages. Rejected: keeping ~~`MoneyGuideButton`~~ next to them, two guides with the same name told the same thing differently.
+`modules/money/money-guide.ts` and the `moneyGuide.*` texts stay only for the frozen mobile app (`MoneyGuideSheet`);
+`moneyGuide.flow*` is used by both.
+A new money flow = a situation in the guide of whoever does it, in all four languages.
 
 ## `MoneyHero` visual language
 

@@ -8,6 +8,7 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
 } from '@/components/common';
+import { StaffGuideButton } from '@/components/guide/StaffGuideButton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AttendanceMyCard } from '@/components/attendance/AttendanceMyCard';
 import { AttendanceMyMonth } from '@/components/attendance/AttendanceMyMonth';
@@ -43,6 +44,7 @@ export function AttendancePage() {
       title={t('attendance.title')}
       description={t('attendance.subtitle')}
       icon={CalendarCheck2}
+      help={(compact) => <StaffGuideButton now={{ manager: 'attendance' }} compact={compact} />}
     />
   );
 
