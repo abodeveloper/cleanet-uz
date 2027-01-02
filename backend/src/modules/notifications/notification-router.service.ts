@@ -1792,6 +1792,9 @@ export class NotificationRouterService {
         const isAdvance = event.metadata?.advance === true;
         const amount = this.metaAmount(event);
         const method = this.metaStr(event, 'paymentMethod');
+        if (isAdvance) {
+          await this.notifyCustomerAdvance(result, order, event, actor);
+        }
 
         // Bekor: «oldi» xabari EMAS — alohida matn.
         if (event.metadata?.cancelled === true) {
@@ -3274,6 +3277,129 @@ export class NotificationRouterService {
         hasTelegram: Boolean(customer.telegramChatId),
       },
     });
+  }
+
+  /**
+   * Xodim mijozdan olgan avans — mijozning o'ziga, summasi bilan (egasi,
+   * 2027-01-02): kam yozilgan pulni faqat bergan odam ko'ra oladi. Keyin
+   * summa o'zgarsa yoki avans bekor qilinsa ham aytiladi, aks holda avval
+   * to'g'ri yozib, xabar ketgach kamaytirish mumkin edi.
+   */
+  private async notifyCustomerAdvance(
+    result: RoutingResult,
+    order: Order,
+    event: OrderActivityEvent,
+    actor: NotificationActor,
+  ): Promise<void> {
+    const n = order.orderNumber;
+    const amount = this.metaNum(event, 'amount');
+    if (!amount || amount <= 0) return;
+    const wrongSum = {
+      uz: 'Summa siz bergan puldan farq qilsa, bizga ayting.',
+      ru: 'Если сумма отличается от той, что вы дали, сообщите нам.',
+    };
+    const paidSms = {
+      template: 'paid' as const,
+      text: (company: string | null) =>
+        smsPaid({ company, orderNumber: n, amount, paidFor: 'advance' }),
+    };
+
+    if (event.metadata?.cancelled === true) {
+      await this.notifyCustomer(
+        result,
+        order,
+        {
+          uz: `№ ${n}: oldindan to‘lov bekor qilindi`,
+          ru: `№ ${n}: предоплата отменена`,
+        },
+        'customer_status',
+        {
+          kind: 'refund',
+          sms: {
+            template: 'refund',
+            text: (company) => smsRefund({ company, orderNumber: n, amount }),
+          },
+          facts: this.customerFacts(() => [
+            [L('Summa', 'Сумма'), formatSomL(amount)],
+          ]),
+          note: {
+            uz: 'Pulingiz qaytarilmagan bo‘lsa, bizga ayting.',
+            ru: 'Если деньги вам не вернули, сообщите нам.',
+          },
+        },
+      );
+      return;
+    }
+
+    if (event.metadata?.edited === true) {
+      const old = this.metaNum(event, 'oldAmount');
+      // Faqat usul o'zgargan — mijoz uchun yangilik emas.
+      if (old == null || Math.abs(old - amount) < 0.01) return;
+      await this.notifyCustomer(
+        result,
+        order,
+        {
+          uz: `№ ${n}: oldindan to‘lov summasi o‘zgartirildi`,
+          ru: `№ ${n}: сумма предоплаты изменена`,
+        },
+        'customer_status',
+        {
+          kind: 'paid',
+          sms: paidSms,
+          facts: this.customerFacts(() => [
+            [L('Yangi summa', 'Новая сумма'), formatSomL(amount)],
+            [L('Avvalgi summa', 'Прежняя сумма'), formatSomL(old)],
+          ]),
+          note: wrongSum,
+        },
+      );
+      return;
+    }
+
+    const tender = this.tenderLines(event);
+    const methodL = (method: string | null | undefined) =>
+      (method as PaymentMethod) === PaymentMethod.CASH
+        ? L('Naqd', 'Наличные')
+        : 'Click';
+    const name = actor.name?.trim();
+    await this.notifyCustomer(
+      result,
+      order,
+      {
+        uz: `№ ${n}: oldindan to‘lov qabul qilindi`,
+        ru: `№ ${n}: предоплата получена`,
+      },
+      'customer_status',
+      {
+        kind: 'paid',
+        sms: paidSms,
+        facts: this.customerFacts(() => [
+          [L('To‘landi', 'Оплачено'), formatSomL(amount)],
+          ...(tender.length > 1
+            ? tender.map(
+                (t) =>
+                  [methodL(t.method), formatSomL(t.amount)] as [string, string],
+              )
+            : [
+                [
+                  L('Usul', 'Способ'),
+                  methodL(
+                    tender[0]?.method ?? this.metaStr(event, 'paymentMethod'),
+                  ),
+                ] as [string, string],
+              ]),
+          name
+            ? [
+                (actor.role as UserRole) === UserRole.DRIVER
+                  ? L('Haydovchi', 'Водитель')
+                  : L('Qabul qildi', 'Принял(а)'),
+                name,
+              ]
+            : null,
+        ]),
+        note: wrongSum,
+      },
+    );
   }
 
   /**

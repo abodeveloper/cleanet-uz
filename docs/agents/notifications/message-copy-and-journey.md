@@ -103,6 +103,11 @@ self-pickup order.
     washer) gets `order_cancelled_field` «borish shart emas»;
   - driver marks «Bajarilmadi» (customer not found) → customer «haydovchimiz sizni topa olmadi, bog'lanamiz» (`customer_pickup`);
   - refund → customer, with the amount (`customer_status`).
+- Staff took an ADVANCE from the customer (at pickup or at the workshop desk) → the customer gets the sum, the
+  method and who took it, with «Summa siz bergan puldan farq qilsa, bizga ayting» (`notifyCustomerAdvance`;
+  owner, 2027-01-02): only the person who gave the money can see that less was written. A later change of the sum
+  and a cancellation are sent too — otherwise the sum could be lowered after the message. A change of the method only
+  is not news. SMS uses the approved `paid` (advance) and `refund` templates, no new text for Eskiz.
 - Customer pays via Click, or a debt payment is accepted → confirmation (`customer_status`,
   `kind: 'paid'`). A cash payment at closing gets NO separate message (the closing message
   suffices).
