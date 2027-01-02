@@ -975,6 +975,7 @@ export class CustomerAppService {
             PAYABLE_STATUSES.includes(order.status as OrderLifecycleStatus)) ||
             summary.advancePay != null),
         payMethods: customerPayMethods(payProvider),
+        payProvider,
         rating:
           order.customerRating != null
             ? { stars: order.customerRating, comment: order.customerRatingComment }

@@ -231,6 +231,8 @@ export interface CustomerAppOrderDetail
   canPay: boolean;
   /** «Qanday to'laysiz?» — server ro'yxati (`customerPayMethods`). Eski serverda yo'q. */
   payMethods?: CustomerPayMethod[];
+  /** Korxonaning onlayn to'lov tizimi; `rahmat` — tanlovsiz oyna. Eski serverda yo'q. */
+  payProvider?: 'click' | 'rahmat' | null;
   rating: { stars: number; comment: string | null } | null;
   /** Buyumsiz bekor qilinganda — nima so'ralgan edi (so'rov xizmatlari, manzil). Eski serverda yo'q. */
   requested?: { services: string[]; address: string | null } | null;

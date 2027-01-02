@@ -6,7 +6,6 @@ import {
   MessageSquare,
   Send,
   Pencil,
-  QrCode,
   RefreshCw,
   Share2,
   X,
@@ -28,6 +27,7 @@ import {
   ClickLogo,
   PaymeLogo,
 } from '@/components/subscription/payment-method-logos';
+import { RAHMAT_ICON, RAHMAT_PAY_BRANDS } from '@/lib/online-pay-brands';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCancelAdvance } from '@/modules/payments';
 import {
@@ -305,7 +305,10 @@ export function ClickPayLinkBlock({
           provider === 'payme' ? (
             <PaymeLogo className="h-8" />
           ) : isRahmatLink(url) ? (
-            <span className="text-lg font-semibold">Rahmat</span>
+            <span className="flex items-center gap-2 text-lg font-semibold">
+              <img src={RAHMAT_ICON} alt="" className="size-8 rounded-lg" draggable={false} />
+              Rahmat
+            </span>
           ) : (
             <ClickLogo className="h-8" />
           )
@@ -318,8 +321,16 @@ export function ClickPayLinkBlock({
             marginSize={1}
           />
         </div>
+        {/* «Payme bilan bo'ladimi?» — xodim javobni shu oynaning o'zida ko'rsatadi. */}
+        {isRahmatLink(url) ? (
+          <div className="mt-1 flex flex-wrap justify-center gap-1.5">
+            {RAHMAT_PAY_BRANDS.map((b) => (
+              <img key={b.id} src={b.src} alt={b.name} className="size-7 rounded-[7px]" draggable={false} />
+            ))}
+          </div>
+        ) : null}
         <p className="max-w-[18rem] text-center text-xs text-muted-foreground">
-          {t('payment.clickOnline.showQrHint')}
+          {t(isRahmatLink(url) ? 'payment.clickOnline.rahmatAccepts' : 'payment.clickOnline.showQrHint')}
         </p>
       </div>
 
@@ -553,7 +564,7 @@ export function PendingClickPayTrigger({
       >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/15">
           {isRahmatLink(paymentUrl) ? (
-            <QrCode className="size-4 text-sky-600 dark:text-sky-400" />
+            <img src={RAHMAT_ICON} alt="" className="size-5 rounded-[5px]" draggable={false} />
           ) : (
             <img
               src={

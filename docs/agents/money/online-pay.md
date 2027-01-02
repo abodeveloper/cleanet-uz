@@ -23,6 +23,8 @@ Last verified: 2027-01-02
   `unconfirmed`: the owner presses «To'langan deb yozish» (`confirmIssue` asks Rahmat again first). Paid here but
   reverted there → `reverted`; paid there but no longer needed → `unmatched`. Rejected: crediting from the poll —
   the docs do not say how a frozen debit looks in it.
+- A paid payment whose status Rahmat does not tell is marked `unchecked` and asked again hourly for 7 days; the owner
+  does not see it. Rejected: leaving it unmarked — fifty of them blocked the check for every later payment.
 - `closeStaleInvoices` (every minute) cancels the invoice of a closed link or a changed sum, so nobody pays in vain.
 - The fiscal receipt carries one line equal to the payment: an advance or a partial payment does not match item prices.
 
