@@ -11,6 +11,16 @@ Last verified: 2027-01-02
 - An unopened link moves to the company's current provider on the next request (`moveLinkTo`); sum and type stay.
 - `ONLINE_PAY_PROVIDERS` is the list behind every overpayment guard. Never write `'click'` in a new guard.
 
+## Settings page (owner picked layout A, 2027-01-02)
+- «Sozlamalar → Onlayn to‘lov» (`OnlinePaySettings`): one sentence on top says which system customers pay through now, below
+  it one row per system with its state and ONE button. «Ulash» opens that system in the same place (`?pay=rahmat`).
+- The guide is not a separate card: each step (contract, keys, tax codes or the address, turning on) holds its own fields.
+  Turning Rahmat on checks the keys on the server; a wrong key saves nothing and the typed values stay.
+- States come from one pure function, `onlinePayOverview`. Rahmat is not mentioned at all until Cleanet opens it.
+- Loading is one card in the shape of this page; a failed load says so with a retry. Before, each form drew its own big
+  «yuklanmoqda» card and a failed load spun forever.
+- Rejected: two tabs, and choice cards «qaysi tizim» — a card looks as if pressing it turns the system on.
+
 ## How Rahmat (Multicard) differs from Click
 - No Prepare step: the callback comes AFTER the debit and our answer decides the money. `success: false` returns it to
   the customer; an unexpected error must be thrown (HTTP 500), never turned into a refusal.
