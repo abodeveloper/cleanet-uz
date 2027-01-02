@@ -48,6 +48,8 @@ const NOT_GATED = new Set([
   'expenses/expenses.controller.ts POST ', // hamma xodim o'z chiqimini yozadi
   'expenses/expenses.controller.ts PATCH :id',
   'expenses/expenses.controller.ts DELETE :id',
+  // O'ziga berilgan pulni tasdiqlaydi; begona pulni servis rad etadi (`workerId`).
+  'payroll/payroll.controller.ts POST me/receipts/:id/answer',
 ]);
 
 /** Xodim O'Z hisobi bilan ishlaydigan yoki token bilan kiriladigan bo'limlar. */
