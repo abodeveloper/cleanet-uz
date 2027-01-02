@@ -205,6 +205,58 @@ export class ConfirmDriverHandoverDto {
   @ApiProperty()
   @IsUUID()
   driverId: string;
+
+  @ApiPropertyOptional({
+    description: 'Kassir ekranda ko‘rgan to‘lovlar (bo‘sh — hammasi)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsUUID('all', { each: true })
+  paymentIds?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Ekrandagi jami: boshqacha bo‘lsa qabul qilinmaydi',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  expectedTotal?: number;
+}
+
+/** «Topshirdim»: xodim ekranda ko‘rgan naqd jami. */
+export class HandOverCashDto {
+  @ApiProperty()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  amount: number;
+}
+
+/** Kassir kam qabul qilgan pulga xodim javobi. */
+export class AnswerHandoverShortDto {
+  @ApiProperty({ enum: ['agreed', 'disputed'] })
+  @IsIn(['agreed', 'disputed'])
+  answer: 'agreed' | 'disputed';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/** Rahbar qarori: qolgan pul kimda. */
+export class DecideHandoverShortDto {
+  @ApiProperty({ enum: ['cashier', 'worker'] })
+  @IsIn(['cashier', 'worker'])
+  holder: 'cashier' | 'worker';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
 }
 
 /**

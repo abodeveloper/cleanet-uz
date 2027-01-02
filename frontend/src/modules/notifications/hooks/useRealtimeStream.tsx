@@ -163,6 +163,11 @@ export function useRealtimeStream() {
         void queryClient.invalidateQueries({ queryKey: ['payroll'] });
         void queryClient.invalidateQueries({ queryKey: ['money'] });
       }
+      // Naqd topshirish: kassir, xodim va rahbar ro'yxati darhol yangilansin.
+      if (waiverType.startsWith('cash_hand')) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.payments.pendingHandover });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.payments.myPendingHandover });
+      }
       if (waiverType === 'waiver_requested') {
         queryClient.invalidateQueries({
           queryKey: queryKeys.payments.waiverRequestsCount,

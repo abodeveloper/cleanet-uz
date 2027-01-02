@@ -113,14 +113,52 @@ export function useRefundPayment() {
 export function useConfirmDriverHandover() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (driverId: string) => paymentsApi.confirmDriverHandover(driverId),
+    mutationFn: paymentsApi.confirmDriverHandover,
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       appToast.success('toast.payments.driverHandoverConfirmed');
     },
-    onError: appToast.fromError,
+    onError: (e) => {
+      // Summa orada o'zgargan bo'lsa — yangi ro'yxat ko'rinsin.
+      invalidatePaymentQueries(queryClient);
+      appToast.fromError(e);
+    },
   });
 }
+
+/** Topshirish dalillari: xatoda ham ro'yxat yangilanadi — summa orada o'zgargan bo'lishi mumkin. */
+function useHandoverEvidence<T>(mutationFn: (v: T) => Promise<unknown>, toast: (v: T) => string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: (_, v) => appToast.success(toast(v)),
+    onError: appToast.fromError,
+    onSettled: () => invalidatePaymentQueries(queryClient),
+  });
+}
+
+/** Xodim: «Topshirdim» — ekranda ko'rgan summasi bilan. */
+export const useHandOverCash = () =>
+  useHandoverEvidence(paymentsApi.handOverCash, () => 'toast.payments.handedOver');
+
+export const useUndoHandOver = () =>
+  useHandoverEvidence<void>(paymentsApi.undoHandOver, () => 'toast.payments.handOverUndone');
+
+/** Xodim: kassir kam qabul qilgan pulga javob. */
+export const useAnswerShort = () =>
+  useHandoverEvidence(
+    ({ id, ...data }: { id: string; answer: 'agreed' | 'disputed'; note?: string }) =>
+      paymentsApi.answerShort(id, data),
+    (v) => (v.answer === 'agreed' ? 'toast.payments.shortAgreed' : 'toast.payments.shortDisputed'),
+  );
+
+/** Rahbar: qolgan pul kimda. */
+export const useDecideShort = () =>
+  useHandoverEvidence(
+    ({ id, ...data }: { id: string; holder: 'cashier' | 'worker'; note?: string }) =>
+      paymentsApi.decideShort(id, data),
+    () => 'toast.payments.shortDecided',
+  );
 
 /**
  * Naqd olingach server ochiq Click havolasini qoldiqqa moslagan bo'lsa —

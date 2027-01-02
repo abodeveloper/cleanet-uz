@@ -1,6 +1,22 @@
 import { api } from '@/api';
 import type { OrderDetail } from '@/modules/orders/types/order.types';
 
+/** Kassir kam qabul qilgan pul: kim nima degani (faqat dalil, pulni ko'chirmaydi). */
+export interface HandoverShort {
+  id: string;
+  expectedAmount: string;
+  acceptedAmount: string;
+  shortAmount: string;
+  cashierName: string | null;
+  cashierNote: string | null;
+  createdAt: string;
+  handedOverAt: string | null;
+  answer: 'agreed' | 'disputed' | null;
+  answerNote: string | null;
+  decision: 'cashier' | 'worker' | null;
+  decisionNote: string | null;
+}
+
 export interface PendingHandoverPayment {
   id: string;
   amount: string;
@@ -8,6 +24,9 @@ export interface PendingHandoverPayment {
   status: string;
   createdAt: string;
   receiptUrl?: string | null;
+  /** Xodim «Topshirdim» bosgan payt. */
+  handedOverAt?: string | null;
+  short?: HandoverShort | null;
   /** Kartaga o'tkazmada — mijoz qaysi kartaga o'tkazgani (kassir o'shani tekshiradi). */
   placeId?: string | null;
   place?: { id: string; name: string | null } | null;
@@ -63,8 +82,22 @@ export const paymentsApi = {
       .post(`/payments/${paymentId}/resolve-digital-handover`, data)
       .then((r) => r.data),
 
-  confirmDriverHandover: (driverId: string) =>
-    api.post<{ confirmed: number; total: string }>('/payments/confirm-driver-handover', { driverId }).then((r) => r.data),
+  /** `paymentIds` va `expectedTotal` — kassir ekranda ko'rgan pul, boshqasi qabul qilinmaydi. */
+  confirmDriverHandover: (data: { driverId: string; paymentIds: string[]; expectedTotal: number }) =>
+    api
+      .post<{ confirmed: number; total: string }>('/payments/confirm-driver-handover', data)
+      .then((r) => r.data),
+
+  handOverCash: (amount: number) =>
+    api.post<{ total: string }>('/payments/my-handover', { amount }).then((r) => r.data),
+
+  undoHandOver: () => api.delete('/payments/my-handover').then((r) => r.data),
+
+  answerShort: (id: string, data: { answer: 'agreed' | 'disputed'; note?: string }) =>
+    api.post(`/payments/handover-shorts/${id}/answer`, data).then((r) => r.data),
+
+  decideShort: (id: string, data: { holder: 'cashier' | 'worker'; note?: string }) =>
+    api.post(`/payments/handover-shorts/${id}/decide`, data).then((r) => r.data),
 
   collectFromCustomer: (
     orderId: string,

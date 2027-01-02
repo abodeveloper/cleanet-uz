@@ -1,6 +1,7 @@
+import { useMyCashRows } from './use-my-cash-rows';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, ChevronRight, ClipboardList, Map as MapIcon, Navigation, Phone } from 'lucide-react';
+import { ChevronRight, ClipboardList, Map as MapIcon, Navigation, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { queryKeys } from '@/api';
 import { ConfirmDialog } from '@/components/common';
@@ -67,7 +68,7 @@ export function OnSiteWasherDashboard() {
   const loading = !tasks || !working || !enRoute || !assigned;
   const { today, next } = loading ? { today: [], next: null } : onSiteDay({ working, enRoute, assigned }, now);
   const done = tasks?.doneToday ?? 0;
-  const cash = tasks?.pendingCashCount ?? 0;
+  const { rows: cashRows } = useMyCashRows();
   const isToday = (at: string | null) => !at || businessDayKey(at) <= todayKey;
 
   const hello = t('dashboard.welcome.title', { name: user?.fullName?.split(' ')[0] ?? '' });
@@ -127,21 +128,9 @@ export function OnSiteWasherDashboard() {
           </ul>
         </HomeSection>
       ) : null}
-      {cash ? (
+      {cashRows.length ? (
         <HomeSection title={t('roleHome.todoTitle')}>
-          <TodoList
-            rows={[
-              {
-                key: 'cash',
-                icon: Banknote,
-                tone: 'amber',
-                title: t('roleHome.inHand', { amount: formatMoney(tasks?.pendingCashAmount ?? '0') }),
-                text: t('roleHome.inHandCount', { count: cash }),
-                to: '/my-cash',
-                action: t('nav.myCash'),
-              },
-            ]}
-          />
+          <TodoList rows={cashRows} />
         </HomeSection>
       ) : null}
       {pool?.length ? (

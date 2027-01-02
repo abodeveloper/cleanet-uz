@@ -1,6 +1,6 @@
+import { useMyCashRows } from './use-my-cash-rows';
 import { Banknote, CalendarDays, Map as MapIcon, Navigation, Package, TriangleAlert } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-import { formatMoney } from '@/lib/utils';
 import { useNavigationApp } from '@/modules/companies';
 import { isDutyActive, useMyDuty } from '@/modules/dispatch';
 import { useDeliveryUrgencyCounts, useTasksSummary } from '@/modules/orders';
@@ -37,7 +37,7 @@ export function DriverDashboard() {
     Boolean(active),
   );
   const done = duty?.doneToday ?? 0;
-  const cash = tasks?.pendingCashCount ?? 0;
+  const { rows: cashRows, hasCash: cash } = useMyCashRows();
   const loading = !tasks || !duty || !route;
   const K = 'roleHome.driver';
 
@@ -99,16 +99,7 @@ export function DriverDashboard() {
       to: '/tasks',
       action: t('nav.driverNow'),
     });
-  if (cash)
-    rows.push({
-      key: 'cash',
-      icon: Banknote,
-      tone: 'amber',
-      title: t('roleHome.inHand', { amount: formatMoney(tasks?.pendingCashAmount ?? '0') }),
-      text: t('roleHome.inHandCount', { count: cash }),
-      to: '/my-cash',
-      action: t('nav.myCash'),
-    });
+  rows.push(...cashRows);
 
   const total = done + left;
   return (

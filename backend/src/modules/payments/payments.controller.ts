@@ -23,17 +23,21 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
+  AnswerHandoverShortDto,
   CollectAdvanceDto,
   CollectPaymentDto,
   CompleteOrderDto,
   ConfirmDriverHandoverDto,
   ConfirmHandoverDto,
   CreatePaymentDto,
+  DecideHandoverShortDto,
+  HandOverCashDto,
   RefundPaymentDto,
   RepayDebtDto,
   ResolveDigitalHandoverDto,
   ReconcileClickPaymentDto,
 } from './dto/payment.dto';
+import { CashHandoverService } from './cash-handover.service';
 import { PaymentsService } from './payments.service';
 import { WaiverRequestsService } from './waiver-requests.service';
 import {
@@ -46,6 +50,15 @@ import { ManagerGate } from '../../common/decorators/requires-action.decorator';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
 
+/** Mijozdan pul yig'ib, kassirga topshiradiganlar. */
+const CASH_COLLECTOR_ROLES = [
+  UserRole.DRIVER,
+  UserRole.ON_SITE_WASHER,
+  UserRole.PACKAGER,
+  UserRole.WASHER,
+  UserRole.COMPANY_ADMIN,
+];
+
 @ApiTags("To'lovlar")
 @ApiBearerAuth()
 @Controller('payments')
@@ -56,6 +69,7 @@ export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,
     private readonly waiverRequestsService: WaiverRequestsService,
+    private readonly cashHandover: CashHandoverService,
   ) { }
 
   @Get()
@@ -72,19 +86,51 @@ export class PaymentsController {
   }
 
   @Get('my-pending-handover')
-  @Roles(
-    UserRole.DRIVER,
-    UserRole.ON_SITE_WASHER,
-    UserRole.PACKAGER,
-    UserRole.WASHER,
-    UserRole.COMPANY_ADMIN,
-  )
+  @Roles(...CASH_COLLECTOR_ROLES)
   @ApiOperation({
     summary:
       "Xodimning o'zi yig'gan, kassaga topshirilishi kutilayotgan to'lovlar",
   })
   findMyPendingHandovers(@CurrentUser() user: AuthUser) {
     return this.paymentsService.findMyPendingHandovers(user);
+  }
+
+  @Post('my-handover')
+  @Roles(...CASH_COLLECTOR_ROLES)
+  @ApiOperation({
+    summary: '«Topshirdim»: qo‘lidagi naqdni kassirga berganini belgilash',
+  })
+  handOverMyCash(@Body() dto: HandOverCashDto, @CurrentUser() user: AuthUser) {
+    return this.cashHandover.handOver(user, dto.amount);
+  }
+
+  @Delete('my-handover')
+  @Roles(...CASH_COLLECTOR_ROLES)
+  @ApiOperation({ summary: '«Topshirdim» belgisini bekor qilish' })
+  undoMyHandOver(@CurrentUser() user: AuthUser) {
+    return this.cashHandover.undoHandOver(user);
+  }
+
+  @Post('handover-shorts/:id/answer')
+  @Roles(...CASH_COLLECTOR_ROLES)
+  @ApiOperation({ summary: 'Kam qabul qilingan pulga xodim javobi' })
+  answerHandoverShort(
+    @Param('id') id: string,
+    @Body() dto: AnswerHandoverShortDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.cashHandover.answer(id, dto, user);
+  }
+
+  @Post('handover-shorts/:id/decide')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Rahbar qarori: qolgan pul kimda' })
+  decideHandoverShort(
+    @Param('id') id: string,
+    @Body() dto: DecideHandoverShortDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.cashHandover.decide(id, dto, user);
   }
 
   @Post()
@@ -256,7 +302,7 @@ export class PaymentsController {
     @Body() dto: ConfirmDriverHandoverDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.paymentsService.confirmDriverHandover(dto.driverId, user);
+    return this.paymentsService.confirmDriverHandover(dto.driverId, user, dto);
   }
 
   @Post('orders/:orderId/complete')

@@ -152,6 +152,15 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'self_payout_requested_closed',
   'self_payout_approved_closed',
   'self_payout_rejected_closed',
+  // Naqdni kassirga topshirish
+  'cash_handed_over',
+  'cash_handover_short',
+  'cash_handover_disputed',
+  'cash_handover_disputed_cashier',
+  'cash_handover_decided_accept',
+  'cash_handover_decided_with_worker',
+  'cash_handover_decided_with_cashier',
+  'cash_handover_decided_return',
   // Sexga qo'shilish
   'washer_join_requested',
   'washer_join_rejected',

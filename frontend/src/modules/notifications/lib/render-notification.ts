@@ -364,6 +364,10 @@ export function useRenderNotification() {
     if (data.verified != null) {
       params.verified = formatNumber(String(data.verified));
     }
+    // Naqd topshirish: kutilgan va kassir qabul qilgan summa.
+    for (const key of ['expected', 'accepted'] as const) {
+      if (data[key] != null) params[key] = formatNumber(String(data[key]));
+    }
     // To'lov usuli xom kod bo'lib keladi (`cash`/`click`/`terminal`). Eski
     // yozuvlarda tayyor nom saqlangan — o'shanda uni o'zini ko'rsatamiz.
     if (typeof data.method === 'string' && data.method) {

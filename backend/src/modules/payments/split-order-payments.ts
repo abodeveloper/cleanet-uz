@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
-import { Order, Payment } from '../../entities';
+import { IsNull, type EntityManager } from 'typeorm';
+import { CashHandoverShort, Order, Payment } from '../../entities';
 import { PaymentStatus } from '../../common/enums';
 import { splitPaymentEntries } from '../ledger/split-payment-entries';
 
@@ -94,8 +94,10 @@ export async function splitOrderPayments(
         placeId: source.placeId,
         cashPlaceId: source.cashPlaceId,
         recordedById: source.recordedById,
+        handedOverAt: source.handedOverAt,
       }),
     );
+    await splitOpenShort(manager, source.id, twin.id, left);
     await manager.update(
       Payment,
       { id: source.id },
@@ -131,4 +133,30 @@ export async function splitOrderPayments(
     { paidAmount: moved.toFixed(2) },
   );
   return moved;
+}
+
+/** Bahsli qoldiq bo'linsa, ajralgan qismi ham bahsli qoladi. */
+async function splitOpenShort(
+  manager: EntityManager,
+  fromPaymentId: string,
+  toPaymentId: string,
+  moved: number,
+): Promise<void> {
+  const open = await manager.findOne(CashHandoverShort, {
+    where: { remainderPaymentId: fromPaymentId, closedAt: IsNull() },
+  });
+  if (!open) return;
+  const { id, createdAt, updatedAt, ...rest } = open;
+  await manager.insert(CashHandoverShort, {
+    ...rest,
+    createdAt,
+    updatedAt,
+    remainderPaymentId: toPaymentId,
+    shortAmount: moved.toFixed(2),
+  });
+  await manager.update(
+    CashHandoverShort,
+    { id },
+    { shortAmount: (Number(open.shortAmount) - moved).toFixed(2) },
+  );
 }
