@@ -80,6 +80,8 @@ export function ReadinessCard() {
 
   const { done, blockers, pending } = readinessParts(data.items);
   const missing = pending.length - blockers.length;
+  // Chiziqdagi bo'laklar nimani bildirishi shu gapda: jami, tayyor, qolgani.
+  const counts = { done: done.length, total: done.length + pending.length };
   return (
     <Card>
       <SectionHeader
@@ -87,10 +89,10 @@ export function ReadinessCard() {
         title={t('readiness.title')}
         description={
           blockers.length === 0
-            ? t('readiness.summary.missing', { count: missing })
+            ? t('readiness.summary.missing', { ...counts, count: missing })
             : missing === 0
-              ? t('readiness.summary.blocked', { count: blockers.length })
-              : t('readiness.summary.both', { count: blockers.length, missing })
+              ? t('readiness.summary.blocked', { ...counts, count: blockers.length })
+              : t('readiness.summary.both', { ...counts, count: blockers.length, missing })
         }
       >
         {/* Har band — bitta bo'lak: nechtasi qolgani bir qarashda. */}
@@ -199,19 +201,18 @@ function ReadinessList({ items, onNavigate }: { items: ReadinessItem[]; onNaviga
   const { pending, optional, done } = readinessParts(items);
   return (
     <>
-      <div className="divide-y divide-border/60">
-        {pending.map((item) => (
-          <ReadinessRow key={item.key} item={item} onNavigate={onNavigate} />
-        ))}
-      </div>
+      <ReadinessRows items={pending} onNavigate={onNavigate} />
       <div className="mt-3 divide-y divide-border/60 border-t border-border/60">
         {optional.length > 0 ? (
-          <Fold label={t('readiness.showOptional', { count: optional.length })}>
-            <div className="divide-y divide-border/60 pb-3">
-              {optional.map((item) => (
-                <ReadinessRow key={item.key} item={item} onNavigate={onNavigate} />
-              ))}
-            </div>
+          <Fold
+            label={
+              // Bittasi qolsa nomi aytiladi: nima ekanini bilish uchun bosish shart emas.
+              optional.length === 1
+                ? t('readiness.showOptionalOne', { name: t(`readiness.items.${optional[0].key}.title`) })
+                : t('readiness.showOptional', { count: optional.length })
+            }
+          >
+            <ReadinessRows items={optional} onNavigate={onNavigate} className="pb-3" />
           </Fold>
         ) : null}
         {done.length > 0 ? (
@@ -238,7 +239,7 @@ function Fold({ label, children }: { label: string; children: ReactNode }) {
       <button
         type="button"
         aria-expanded={open}
-        className="flex min-h-10 w-full items-center justify-between gap-3 rounded-md text-left text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="flex min-h-10 w-full items-center justify-between gap-3 rounded-md py-2 text-left text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
         onClick={() => setOpen(!open)}
       >
         {label}
@@ -249,9 +250,30 @@ function Fold({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** Chiziq `li` da: havolaning o'zi yumaloq, chiziq uchlari qayrilib qolardi. */
+function ReadinessRows({
+  items,
+  onNavigate,
+  className,
+}: {
+  items: ReadinessItem[];
+  onNavigate?: () => void;
+  className?: string;
+}) {
+  return (
+    <ul className={cn('divide-y divide-border/60', className)}>
+      {items.map((item) => (
+        <li key={item.key} className="[&:first-child>a]:pt-0">
+          <ReadinessRow item={item} onNavigate={onNavigate} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * Butun qator — bitta havola. Sabab faqat ishni to'xtatadigan bandda
- * yoziladi: har qatorda uzun izoh bo'lganda muhimi ajralmasdi.
+ * Butun qator — bitta havola. Oqibati bitta qisqa gapda: busiz rahbar
+ * nega kiritish kerakligini bilmay, keyinga surardi (egasi, 2027-01-02).
  */
 function ReadinessRow({ item, onNavigate }: { item: ReadinessItem; onNavigate?: () => void }) {
   const { t } = useTranslation();
@@ -264,18 +286,23 @@ function ReadinessRow({ item, onNavigate }: { item: ReadinessItem; onNavigate?: 
       to={readinessHref(item)}
       onClick={onNavigate}
       className={cn(
-        'group flex items-center gap-3 rounded-md py-3 outline-none first:pt-0 focus-visible:ring-2 focus-visible:ring-ring/60',
+        'group flex items-center gap-3 rounded-md py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
         blocker && 'max-sm:flex-wrap',
       )}
     >
-      <span className={cn('flex size-8 shrink-0 items-center justify-center self-start rounded-lg', wrap)}>
+      <span className={cn('flex size-9 shrink-0 items-center justify-center self-start rounded-lg', wrap)}>
         <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1 text-sm">
         <span className="block font-medium">
           {t(noCashier ? 'readiness.noCashier' : `readiness.items.${item.key}.title`)}
         </span>
-        {missing ? (
+        {item.level === 'review' ? (
+          <span className="block break-words text-muted-foreground first-letter:uppercase">
+            {missing ? <span className={text}>{missing}.</span> : null}{' '}
+            <span className="max-sm:block">{t(`readiness.why.${item.key}`)}</span>
+          </span>
+        ) : missing ? (
           <span className={cn('block break-words first-letter:uppercase', text)}>{missing}</span>
         ) : null}
         {blocker ? (
@@ -294,7 +321,13 @@ function ReadinessRow({ item, onNavigate }: { item: ReadinessItem; onNavigate?: 
           blocker ? 'max-sm:h-10 max-sm:w-full' : 'group-hover:bg-muted max-sm:hidden',
         )}
       >
-        {t(noCashier ? 'readiness.actions.addCashier' : 'readiness.actions.open')}
+        {t(
+          noCashier
+            ? 'readiness.actions.addCashier'
+            : item.level === 'review'
+              ? 'readiness.actions.enter'
+              : 'readiness.actions.open',
+        )}
         <ArrowRight className="size-3.5" />
       </span>
       {blocker ? null : (

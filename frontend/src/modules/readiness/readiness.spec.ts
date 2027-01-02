@@ -49,17 +49,21 @@ describe('ishga tayyorlik — backend bilan sinxronlik', () => {
     expect(read('frontend/src/pages/finance/CashboxesPage.tsx')).toContain('useUrlAction("opening"');
   });
 
-  /** To'siqning sababi va bir qatorli yozuvi — har to'siq uchun, to'rt tilda. */
-  it('har to‘siqning `why` va `line` matni bor', () => {
-    const blockers = [...backend.matchAll(/item\(\s*'([a-z_]+)',\s*'blocker'/g)].map((m) => m[1]);
+  /** Oqibati har majburiy bandda, bir qatorli yozuvi har to'siqda, to'rt tilda. */
+  it('majburiy bandning `why`, to‘siqning `line` matni bor', () => {
+    const ofLevel = (level: string) =>
+      [...backend.matchAll(new RegExp(`item\\(\\s*'([a-z_]+)',\\s*'${level}'`, 'g'))].map((m) => m[1]);
+    const blockers = ofLevel('blocker');
+    const review = ofLevel('review');
     expect(blockers.length).toBeGreaterThan(0);
+    expect(review.length).toBeGreaterThan(0);
     for (const locale of ['uz-latn', 'uz-cyrl', 'ru', 'en']) {
       const src = read(`frontend/src/i18n/locales/${locale}.ts`);
       const block = src.slice(src.indexOf('\n  readiness: {'), src.indexOf('\n  compensationPlan: {'));
-      for (const group of ['why', 'line']) {
+      for (const [group, groupKeys] of [['why', [...blockers, ...review]], ['line', blockers]] as const) {
         const at = block.indexOf(`\n    ${group}: {`);
         const part = block.slice(at, block.indexOf('\n    },', at));
-        for (const key of blockers) expect(part, `${locale}.${group}`).toContain(`\n      ${key}: '`);
+        for (const key of groupKeys) expect(part, `${locale}.${group}`).toContain(`\n      ${key}: '`);
       }
     }
   });
