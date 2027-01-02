@@ -19088,9 +19088,9 @@ export const en: TranslationSchema = {
         when: 'When an order is cancelled before pickup, delivery or visit',
       },
       customer_paid: {
-        text: 'Payment received — Click or debt payment amount',
+        text: 'Payment received — Click, advance or debt payment amount',
         who: 'Customer (SMS/Telegram)',
-        when: 'When the customer pays via Click or a debt payment is received',
+        when: 'When the customer pays via Click, when staff take an advance from the customer (or its amount changes) and when a debt payment is accepted',
       },
       pickup_to_customer: {
         text: 'Pickup or delivery removed from you — customer handles it',
