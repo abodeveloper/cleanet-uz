@@ -49,7 +49,7 @@ export function LogisticsSection({
           {rest > 0 ? (
             <Link
               to="/operations/logistics"
-              className="flex min-h-11 w-full items-center justify-center gap-1 border-t border-divider px-4 py-3 text-sm font-medium transition-colors hover:bg-muted/40"
+              className="flex min-h-11 w-full items-center justify-center gap-1 border-t border-divider px-4 py-3 text-sm font-medium transition-colors hover:bg-row-hover"
             >
               {t('roleHome.more', { count: rest })}
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />

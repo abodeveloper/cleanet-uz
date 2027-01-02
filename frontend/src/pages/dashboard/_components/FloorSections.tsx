@@ -44,7 +44,7 @@ export function LinesHomeSection({ lines }: { lines: WorkshopOverview['lines'] }
           const cells = STEPS.filter((s) => s.key !== 'extra' || line.hasWork);
           return (
             <li key={line.id}>
-              <Link to={workshopLinePath(line.id)} className="block px-4 py-3.5 transition-colors hover:bg-muted/40 sm:px-5">
+              <Link to={workshopLinePath(line.id)} className="block px-4 py-3.5 transition-colors hover:bg-row-hover sm:px-5">
                 <span className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 break-words font-semibold">{lineName(line, t)}</span>
                   <span

@@ -310,7 +310,7 @@ function RuleStrip({
       <button
         type="button"
         onClick={onOpenRule}
-        className="flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 text-left shadow-sm transition-colors hover:bg-muted/40"
+        className="flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 text-left shadow-sm card-hover"
       >
         <span
           className={cn(

@@ -211,7 +211,7 @@ function VisitRow({ visit: { task, stage, at }, todayKey }: { visit: OnSiteVisit
     <li className="flex items-center gap-2 pr-4 sm:pr-5">
       <Link
         to={`/tasks?stage=${stage}`}
-        className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 transition-colors hover:bg-muted/40 sm:items-center sm:gap-4 sm:pl-5"
+        className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 transition-colors hover:bg-row-hover sm:items-center sm:gap-4 sm:pl-5"
       >
         <span
           className={cn(

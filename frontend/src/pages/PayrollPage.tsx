@@ -366,7 +366,7 @@ function CurrentPeriodCard() {
   return (
     <Link
       to={`/payroll/accounts?month=${view.key}`}
-      className="group flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-amber-300/80 bg-card px-4 py-3 transition-colors hover:bg-muted/40 dark:border-amber-500/40 sm:flex-nowrap"
+      className="group flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-amber-300/80 bg-card px-4 py-3 card-hover dark:border-amber-500/40 sm:flex-nowrap"
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
         <Hourglass className="size-4" />
