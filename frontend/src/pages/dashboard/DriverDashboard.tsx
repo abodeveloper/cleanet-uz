@@ -1,3 +1,4 @@
+import { PayReceiptTodo } from './_components/PayReceiptTodo';
 import { useMyCashRows } from './use-my-cash-rows';
 import { Banknote, CalendarDays, Map as MapIcon, Navigation, Package, TriangleAlert } from 'lucide-react';
 import { useTranslation } from '@/i18n';
@@ -118,6 +119,7 @@ export function DriverDashboard() {
           </div>
         </HomeSection>
       ) : null}
+      <PayReceiptTodo />
       {rows.length ? (
         <HomeSection title={t('roleHome.todoTitle')}>
           <TodoList rows={rows} />

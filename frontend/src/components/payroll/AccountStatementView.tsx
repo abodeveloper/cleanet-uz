@@ -1,3 +1,4 @@
+import { PayReceiptChip } from './PayReceiptChip';
 import { joinLabels, lowerFirst } from '@/modules/text/join-text';
 import { todayIso } from '@/modules/payroll/open-period';
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
@@ -1100,6 +1101,10 @@ export function AccountStatementView({
                         <PenaltyTypeBadge key="penalty" type={row.penaltyType} />
                       ) : null,
                       row.kind === 'expense' ? <ExpenseStatusChip key="expense" row={row} /> : null,
+                      // O'z sahifasida javobsiz pul tepadagi kartada turadi.
+                      row.receipt && !(selfView && row.receipt === 'waiting') ? (
+                        <PayReceiptChip key="receipt" state={row.receipt} />
+                      ) : null,
                       row.cancelledAt ? (
                         <span
                           key="cancelled"

@@ -658,6 +658,8 @@ export interface PaydayPaidRow {
   type: PaymentType;
   paidAt: string;
   recordedByName: string | null;
+  /** `null` — eski to'lov yoki o'ziga yozilgan: so'ralmagan. */
+  receipt?: PayReceiptState | null;
 }
 
 export interface PaydayResult {
@@ -676,6 +678,25 @@ export interface PaydayResult {
   grandTotal?: string;
   paidToday?: PaydayPaidRow[];
   paidTodayTotal?: string;
+}
+
+/** Xodim pulni olganini tasdiqlashi: `to_give` — rahbar «berilmagan» degan, `given` — «berilgan». */
+export type PayReceiptState = 'waiting' | 'received' | 'not_received' | 'to_give' | 'given';
+
+export interface PayReceipt {
+  id: string;
+  workerId: string;
+  workerName: string;
+  role: string;
+  avatarUrl: string | null;
+  giverName: string | null;
+  amount: number;
+  paidAt: string;
+  isBonus: boolean;
+  note: string | null;
+  answerNote: string | null;
+  decisionNote: string | null;
+  state: PayReceiptState;
 }
 
 /** Kassirning o'ziga pul so'rovi — rahbar tasdiqlaguncha to'lov emas. */

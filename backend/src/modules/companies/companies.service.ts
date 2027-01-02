@@ -177,6 +177,7 @@ const OTHER_BUSINESS_TABLES = [
   'employee_payments',
   'payroll_adjustments',
   'self_payout_requests',
+  'employee_pay_receipts',
   'cash_handover_shorts',
   'payrolls',
   'staff_liabilities',

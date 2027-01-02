@@ -1,3 +1,4 @@
+import type { PayReceiptState } from './types';
 /**
  * Xodim hisobi — OYLIK KO'CHIRMA (web va mobil ulashadi).
  *
@@ -113,6 +114,8 @@ export interface StatementRow {
   penaltyType?: string | null;
   /** Berildi: advance | settlement | reimbursement (tahrir uchun). */
   paymentType?: string;
+  /** Berildi va naqd mukofot: xodim olganini tasdiqlaganmi. */
+  receipt?: PayReceiptState | null;
   by?: string | null;
   /** Xarajat: turkum va hali qaytarilmagan qismi. */
   category?: string;

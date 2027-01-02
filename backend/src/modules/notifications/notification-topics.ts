@@ -806,6 +806,24 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Rahbar so‘rovni rad etganda',
       },
       {
+        id: 'pay_given',
+        text: 'Sizga pul berilgani yozildi',
+        who: 'Pul yozilgan xodim',
+        when: 'Kassir yoki rahbar xodimga maosh yoki naqd mukofot yozganda',
+      },
+      {
+        id: 'pay_not_received',
+        text: 'Xodim pulni olmaganini aytdi',
+        who: 'Korxona rahbari va pulni yozgan odam',
+        when: 'Xodim yozilgan pulga «Olmadim» deb javob berganda',
+      },
+      {
+        id: 'pay_receipt_decided',
+        text: 'Rahbar pul berilgan yoki berilmaganini belgiladi',
+        who: 'Xodim va pulni yozgan odam',
+        when: 'Rahbar «Olmadim» degan xodim bo‘yicha qaror qilganda',
+      },
+      {
         id: 'cash_handed_over',
         text: 'Xodim naqd pul topshirdi',
         who: 'Kassirlar',
@@ -1830,9 +1848,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'customer_paid',
-        text: 'To‘lov qabul qilindi — Click yoki qarz to‘lovi summasi',
+        text: 'To‘lov qabul qilindi — Click, avans yoki qarz to‘lovi summasi',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Mijoz Click orqali to‘laganda yoki qarz to‘lovi qabul qilinganda',
+        when: 'Mijoz Click orqali to‘laganda, xodim mijozdan avans olganda (yoki avans summasi o‘zgarganda) va qarz to‘lovi qabul qilinganda',
       },
       {
         id: 'customer_refund',
@@ -1977,6 +1995,9 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   self_payout_requested: 'payments',
   self_payout_approved: 'payments',
   self_payout_rejected: 'payments',
+  pay_given: 'payments',
+  pay_not_received: 'payments',
+  pay_receipt_decided: 'payments',
   cash_handed_over: 'payments',
   cash_handover_short: 'payments',
   cash_handover_disputed: 'payments',

@@ -61,6 +61,7 @@ const recipients = {
   operatorsAndAdmins: async () => ['operator-1'],
   logisticsOffice: async () => ['operator-1'],
   financeStaffAndAdmins: async () => ['cashier-1'],
+  cashReceivers: async () => ['cashier-1'],
   intakeReceivers: async () => ['intake-1'],
   byRole: async () => ['washer-1'],
   forWorkshop: async () => ['washer-1'],
@@ -488,6 +489,92 @@ describe('Mijozga to‘lov tasdig‘i, haydovchiga usul o‘zgargani', () => {
       order(),
     );
     expect(customerMessages(r)).toHaveLength(0);
+  });
+
+  describe('xodim olgan avans — summani mijozning o‘zi ko‘radi', () => {
+    const advance = (metadata: Record<string, unknown>) =>
+      router.resolve(
+        event(OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER, {
+          performedById: 'driver-1',
+          metadata: {
+            amount: '100000.00',
+            paymentMethod: 'cash',
+            advance: true,
+            ...metadata,
+          },
+        }),
+        order(),
+      );
+    const sms = (r: Awaited<ReturnType<typeof advance>>) =>
+      r.outbound.filter((o) => o.channel === NotificationChannel.SMS);
+
+    it('olindi: summa, usul, kim olgani va «farq qilsa ayting»', async () => {
+      const r = await advance({});
+      const c = customerMessages(r);
+      expect(c).toHaveLength(1);
+      expect(c[0].text).toContain('oldindan to‘lov qabul qilindi');
+      expect(c[0].text).toContain('100 000');
+      expect(c[0].text).toContain('Naqd');
+      expect(c[0].text).toContain('Aziz');
+      expect(c[0].text).toContain('bizga ayting');
+      // Kassirga avvalgidek xabar boradi.
+      expect(r.inApp.map((x) => x.recipientId)).toEqual(['cashier-1']);
+    });
+
+    it('aralash avansda har usul alohida', async () => {
+      const r = await advance({
+        tender: [
+          { method: 'cash', amount: '60000.00' },
+          { method: 'click', amount: '40000.00' },
+        ],
+      });
+      const { text } = customerMessages(r)[0];
+      expect(text).toContain('60 000');
+      expect(text).toContain('40 000');
+    });
+
+    it('keyin kamaytirilsa — yangi va avvalgi summa', async () => {
+      const r = await advance({ amount: '50000.00', oldAmount: '100000.00', edited: true });
+      const { text } = customerMessages(r)[0];
+      expect(text).toContain('o‘zgartirildi');
+      expect(text).toContain('50 000');
+      expect(text).toContain('100 000');
+    });
+
+    it('faqat usul o‘zgarsa — mijozga xabar yo‘q', async () => {
+      const r = await advance({ oldAmount: '100000.00', edited: true });
+      expect(customerMessages(r)).toHaveLength(0);
+    });
+
+    it('bekor qilinsa — «pulingiz qaytarilmagan bo‘lsa»', async () => {
+      const r = await advance({ cancelled: true });
+      const { text } = customerMessages(r)[0];
+      expect(text).toContain('bekor qilindi');
+      expect(text).toContain('qaytarilmagan bo‘lsa');
+    });
+
+    it('SMS faqat tayyor shablon bilan', async () => {
+      const phone = { customer: { fullName: 'S', phoneNumber: '+998901112233' } };
+      const send = (metadata: Record<string, unknown>) =>
+        router.resolve(
+          event(OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER, {
+            metadata: { amount: '100000.00', advance: true, ...metadata },
+          }),
+          order(phone as Partial<Order>),
+        );
+      expect(sms(await send({}))[0]).toMatchObject({
+        text: expect.stringContaining("oldindan to'lov qabul qilindi"),
+        meta: { smsKind: 'paid' },
+      });
+      expect(sms(await send({ cancelled: true }))[0]).toMatchObject({
+        meta: { smsKind: 'refund' },
+      });
+    });
+
+    it('yakuniy to‘lov va Click havolasi — bu yerdan xabar yo‘q', async () => {
+      expect(customerMessages(await advance({ advance: false }))).toHaveLength(0);
+      expect(customerMessages(await advance({ onlineClick: true }))).toHaveLength(0);
+    });
   });
 
   it('qarz to‘lovi — mijozga tasdiq', async () => {
