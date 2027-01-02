@@ -28,6 +28,7 @@ import { useDriverRoute } from '@/modules/orders/hooks/useDriverRoute';
 import { driverRemainingStops, driverTodayKeys } from '@/modules/orders/utils/driver-now';
 import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
 import {
+  inStage,
   useMyPendingHandovers,
   usePendingHandovers,
   usePendingWaiverRequestsCount,
@@ -179,7 +180,10 @@ export function useNavBadges(): NavBadges {
     }
 
     if (myCashEnabled && myHandovers.data) {
-      const count = new Set(myHandovers.data.map((p) => p.order.id)).size;
+      const count = new Set(
+        // Topshirilgan va bahsli pul endi bu odamning ishi emas.
+        inStage(myHandovers.data, 'digital', 'hand', 'answer').map((p) => p.order.id),
+      ).size;
       if (count > 0) {
         badges.myCash = { count, overdue: false };
       }

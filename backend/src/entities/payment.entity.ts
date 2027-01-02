@@ -119,6 +119,19 @@ export class Payment extends BaseTenantEntity {
   @Column({ name: 'cash_place_id', type: 'uuid', nullable: true, update: false })
   cashPlaceId: string | null;
 
+  /**
+   * Yig'gan xodim «Topshirdim» bosgan payt (naqd). Faqat dalil — pul kassir
+   * qabul qilganda o'tadi. `update: false`: qabul qilayotgan `save()` shu
+   * orada bosilgan belgini o'chirib yubormasin (`CashHandoverService` yozadi).
+   */
+  @Column({
+    name: 'handed_over_at',
+    type: 'timestamptz',
+    nullable: true,
+    update: false,
+  })
+  handedOverAt: Date | null;
+
   /** To'lovni tizimga kiritgan (qayd etgan) foydalanuvchi. */
   @Column({ name: 'recorded_by_id', type: 'uuid', nullable: true })
   recordedById: string | null;

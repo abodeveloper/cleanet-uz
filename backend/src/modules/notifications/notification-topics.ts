@@ -806,6 +806,30 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Rahbar so‘rovni rad etganda',
       },
       {
+        id: 'cash_handed_over',
+        text: 'Xodim naqd pul topshirdi',
+        who: 'Kassirlar',
+        when: 'Haydovchi yoki boshqa xodim «Topshirdim»ni bosganda',
+      },
+      {
+        id: 'cash_handover_short',
+        text: 'Topshirgan pulingiz kam qabul qilindi',
+        who: 'Pulni topshirgan xodim',
+        when: 'Kassir kutilganidan kam summani qabul qilganda',
+      },
+      {
+        id: 'cash_handover_disputed',
+        text: 'Xodim kam qabul qilinganiga rozi emas',
+        who: 'Korxona rahbari va pulni qabul qilgan kassir',
+        when: 'Xodim kassir yozgan kamlikka «Noto‘g‘ri» deb javob berganda',
+      },
+      {
+        id: 'cash_handover_decided',
+        text: 'Rahbar qolgan pul kimdaligini belgiladi',
+        who: 'Kassir va pulni topshirgan xodim',
+        when: 'Rahbar kelishilmagan summa bo‘yicha qaror qilganda',
+      },
+      {
         id: 'order_closed',
         text: 'Buyurtma yopildi',
         who: 'Operator, hisobchi va rahbar',
@@ -1953,6 +1977,10 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   self_payout_requested: 'payments',
   self_payout_approved: 'payments',
   self_payout_rejected: 'payments',
+  cash_handed_over: 'payments',
+  cash_handover_short: 'payments',
+  cash_handover_disputed: 'payments',
+  cash_handover_decided: 'payments',
 
   storage_requested: 'warehouse',
   storage_confirmed: 'warehouse',

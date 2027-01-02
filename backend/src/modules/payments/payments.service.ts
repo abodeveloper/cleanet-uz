@@ -11,6 +11,7 @@ import {
   Brackets,
   DataSource,
   EntityManager,
+  In,
   IsNull,
   LessThan,
   Not,
@@ -78,6 +79,8 @@ import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { WaiverRequest } from '../../entities/waiver-request.entity';
 import { StaffLiability } from '../../entities/staff-liability.entity';
 import { WaiverRequestsService } from './waiver-requests.service';
+import { CashHandoverService } from './cash-handover.service';
+import type { CashHandoverShort } from '../../entities/cash-handover-short.entity';
 import { CompanyClickService } from '../click/company-click.service';
 import {
   buildClickPaymentUrl,
@@ -129,6 +132,7 @@ export class PaymentsService {
     private readonly companyPermissions: CompanyPermissionsService,
     private readonly companyClick: CompanyClickService,
     private readonly config: ConfigService,
+    private readonly cashHandover: CashHandoverService,
   ) {}
 
   /**
@@ -313,7 +317,7 @@ export class PaymentsService {
 
     const companyId = this.tenantService.requireCompanyId();
     // Onlayn Click (external_provider) — webhook kutadi, kassa handover emas.
-    return this.paymentRepo.find({
+    const rows = await this.paymentRepo.find({
       where: {
         companyId,
         status: PaymentStatus.PENDING,
@@ -324,6 +328,7 @@ export class PaymentsService {
       relations: ['order', 'order.customer', 'collectedBy', 'place'],
       order: { createdAt: 'ASC' },
     });
+    return this.cashHandover.withShorts(rows);
   }
 
   /**
@@ -332,7 +337,7 @@ export class PaymentsService {
    */
   async findMyPendingHandovers(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    return this.paymentRepo.find({
+    const rows = await this.paymentRepo.find({
       where: {
         companyId,
         collectedById: user.userId,
@@ -344,6 +349,7 @@ export class PaymentsService {
       relations: ['order', 'order.customer', 'collectedBy', 'place'],
       order: { createdAt: 'ASC' },
     });
+    return this.cashHandover.withShorts(rows);
   }
 
   /**
@@ -1162,6 +1168,7 @@ export class PaymentsService {
         'Buyumlar mashinada — avans uchun avval mashinadan qaytaring',
       );
     }
+    await this.cashHandover.assertEditable(manager, payment);
     return payment;
   }
 
@@ -1536,7 +1543,8 @@ export class PaymentsService {
 
     const companyId = this.tenantService.requireCompanyId();
 
-    return this.dataSource.transaction(async (manager) => {
+    let short: CashHandoverShort | null = null;
+    const result = await this.dataSource.transaction(async (manager) => {
       const ref = await manager.findOne(Payment, {
         where: { id: paymentId, companyId },
         select: { id: true, orderId: true },
@@ -1586,6 +1594,7 @@ export class PaymentsService {
         throw new BadRequestException('Nega kam qabul qilinganini yozing');
       }
 
+      await this.cashHandover.closeShort(manager, payment.id);
       let remainingAmount: string | null = null;
       let remainderPaymentId: string | null = null;
 
@@ -1611,6 +1620,13 @@ export class PaymentsService {
           }),
         );
         remainderPaymentId = remainder.id;
+        short = await this.cashHandover.recordShort(manager, {
+          payment,
+          remainderId: remainder.id,
+          expected: fullAmount,
+          cashierNote: partialNote,
+          cashier: user,
+        });
       }
 
       payment.status = PaymentStatus.COMPLETED;
@@ -1650,6 +1666,13 @@ export class PaymentsService {
         relations: ['order', 'order.customer', 'collectedBy', 'confirmedBy'],
       });
     });
+    if (short) {
+      await this.cashHandover.notifyShort(
+        short,
+        result?.order?.orderNumber ?? null,
+      );
+    }
+    return result;
   }
 
   /**
@@ -1874,7 +1897,15 @@ export class PaymentsService {
     });
   }
 
-  async confirmDriverHandover(driverId: string, user: AuthUser) {
+  /**
+   * `seen` — kassir ekranda ko'rgan to'lovlar va summa: shu orada yig'ilgan
+   * pul ko'rilmay qabul qilinib ketmasin. Eski mijoz yubormaydi — hammasi.
+   */
+  async confirmDriverHandover(
+    driverId: string,
+    user: AuthUser,
+    seen: { paymentIds?: string[]; expectedTotal?: number } = {},
+  ) {
     // Pulni faqat kassir qabul qiladi / qaytaradi (kassa-model.md, 0-qoida).
     if (!isCashReceiver(user)) {
       throw new ForbiddenException(CASH_RECEIVER_MESSAGE);
@@ -1889,6 +1920,7 @@ export class PaymentsService {
           collectedById: driverId,
           status: PaymentStatus.PENDING,
           paymentMethod: PaymentMethod.CASH,
+          ...(seen.paymentIds?.length ? { id: In(seen.paymentIds) } : {}),
         },
         relations: ['order', 'order.customer', 'collectedBy'],
       });
@@ -1927,6 +1959,7 @@ export class PaymentsService {
         payment.confirmedById = user.userId;
         payment.confirmedAt = new Date();
         await manager.save(payment);
+        await this.cashHandover.closeShort(manager, payment.id);
 
         await this.applyConfirmedPayment(manager, payment, user);
 
@@ -1959,6 +1992,14 @@ export class PaymentsService {
       if (!confirmed) {
         throw new BadRequestException(
           "Bu xodimda kutilayotgan to'lov yo'q",
+        );
+      }
+      if (
+        seen.expectedTotal != null &&
+        Math.abs(seen.expectedTotal - total) > 0.01
+      ) {
+        throw new BadRequestException(
+          'Summa o‘zgargan — sahifani yangilab, qayta sanang',
         );
       }
       return { confirmed, total: total.toFixed(2) };
