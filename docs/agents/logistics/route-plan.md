@@ -147,7 +147,7 @@ active customer without a pin → no estimate, and it says so.
   the on-the-road / at-customer order (`activeStop`) is a FULL card on top, «Keyin — bugungi reys»
   below. If the
   route has no other stop — «bugungi reysdagi oxirgi manzil».
-- Bypassing the order = pressing «Yo'ldaman» / «Yetkazishni boshlash»: the stop becomes active,
+- Bypassing the order = pressing «Yo'ldaman» / «Yo'lga chiqdim»: the stop becomes active,
   leaves the route and
   the REST are reordered from there. This is SERVER-side (`DriverRouteService.get`): when the queue
   BASIS

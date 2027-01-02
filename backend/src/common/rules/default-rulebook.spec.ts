@@ -53,7 +53,7 @@ const UI_TERMS = [
   'Mashinada',
   'Nuqson kiritish',
   'Avans qabul qilish',
-  'Yetkazishni boshlash',
+  "Yo'lga chiqdim",
   'Biriktirilmagan',
   'Egallashni bekor qilish',
   "To'lov bilan yakunlash",

@@ -86,6 +86,18 @@ describe('AI bilim bazasi ↔ kod sinxronligi', () => {
     expect(missing).toEqual([]);
   });
 
+  it.each([
+    ['mijoz uyda yo‘q, nima qilaman?', '«Bajarilmadi»'],
+    ['mashinam buzildi, nima qilay', '«Yura olmayman»'],
+    ['gilamlar mashinaga sig‘madi', '«Mashina to‘ldi»'],
+    ['mijoz kam to‘ladi, qolgani nima bo‘ladi', 'qarzga yoziladi'],
+  ])('haydovchi savoli «%s» — yo‘riqnomadagi qadam topiladi', (q, expected) => {
+    const guide = selectKnowledge('/tasks', q).find(
+      (s) => s.id === 'driver-guide',
+    );
+    expect(guide?.content).toContain(expected);
+  });
+
   it('formatKnowledgeContext auto fakt blokini kiritadi', () => {
     const ctx = formatKnowledgeContext(
       selectKnowledge('/', 'test'),
