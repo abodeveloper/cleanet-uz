@@ -155,6 +155,71 @@ function inspect({ minTarget }) {
   return found;
 }
 
+/**
+ * Karta ustiga borilganda orqa fonga qo'shilib ketmaydimi (egasi, 2027-01-02).
+ * Rangni klassdan o'qib bo'lmaydi: yarim shaffof rang ostidagiga qarab o'zgaradi —
+ * shuning uchun sichqon haqiqatan olib boriladi va ranglar qatlamma-qatlam qo'shiladi.
+ */
+async function hoverBlends(page) {
+  // Mavzu hisobga bog'liq: bir rolda faqat qorong'i tekshirilib, yorug'dagi xato o'tib ketardi.
+  const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+  const setDark = (on) => page.evaluate((v) => document.documentElement.classList.toggle('dark', v), on);
+  const found = [...(await blendsNow(page, setDark, false)), ...(await blendsNow(page, setDark, true))];
+  await setDark(dark);
+  const names = new Set();
+  return found.filter(([, , cls]) => !names.has(cls) && names.add(cls));
+}
+
+async function blendsNow(page, setDark, dark) {
+  const still = await page.addStyleTag({ content: '*{transition:none!important}' });
+  await setDark(dark);
+  await page.evaluate(() => {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const paint = (e) => {
+      const layers = [];
+      for (let x = e; x; x = x.parentElement) layers.unshift(getComputedStyle(x).backgroundColor);
+      for (const c of ['#fff', ...layers]) {
+        pen.fillStyle = c;
+        pen.fillRect(0, 0, 1, 1);
+      }
+      return [...pen.getImageData(0, 0, 1, 1).data];
+    };
+    /** Kartaning rangi orqasidagidan necha birlik farq qiladi. */
+    window.__gap = (e) => {
+      const behind = paint(e.parentElement);
+      return Math.max(...paint(e).map((v, i) => Math.abs(v - behind[i])));
+    };
+    const click = 'a[href],button,[role=button]';
+    const seen = new Set();
+    document.querySelectorAll('main *').forEach((e) => {
+      const r = e.getBoundingClientRect();
+      if (r.width < 120 || r.height < 48 || seen.has(e.className)) return;
+      if (!e.matches(click) && !e.parentElement.matches(click) && !e.querySelector(':scope > button.absolute')) return;
+      if (window.__gap(e) <= 6) return;
+      seen.add(e.className);
+      e.setAttribute('data-hover-check', '');
+    });
+  });
+  const found = [];
+  for (const card of (await page.$$('[data-hover-check]')).slice(0, 40)) {
+    const at = await card.evaluate((e) => {
+      e.scrollIntoView({ block: 'center' });
+      const r = e.getBoundingClientRect();
+      return [r.left + 10, r.top + r.height / 2];
+    });
+    await page.mouse.move(...at);
+    const bad = await card.evaluate((e) =>
+      e.matches(':hover') && window.__gap(e) <= 6 ? [e.innerText.trim().replace(/\s+/g, ' ').slice(0, 50), String(e.className)] : null);
+    if (bad) found.push(['FONGA QO\'SHILDI', ...bad]);
+  }
+  await page.mouse.move(0, 0);
+  await page.evaluate(() =>
+    document.querySelectorAll('[data-hover-check]').forEach((e) => e.removeAttribute('data-hover-check')));
+  await still.evaluate((e) => e.remove());
+  await page.evaluate(() => scrollTo(0, 0));
+  return found;
+}
+
 /** Uzun ism va manzil kelsa ham sahifa kengaymasligi kerak. */
 const stretch = () =>
   document.querySelectorAll('main .truncate, main [class*=line-clamp]').forEach((e) => {
@@ -179,10 +244,15 @@ if (selftest) {
     <button style="width:24px;height:24px;padding:0">x</button>
     <p>orders.filters.title</p>
     <h2 style="width:80px;overflow:hidden;white-space:nowrap">Juda uzun sarlavha matni</h2>
+    <style>body{background:#eef2f2}.karta{display:block;width:200px;height:60px;background:#fff}
+      .yomon:hover{background:rgb(226 234 234/.4)}.yaxshi:hover{box-shadow:0 2px 9px #0003}</style>
+    <a href="#" class="karta yomon">Yomon</a><a href="#" class="karta yaxshi">Yaxshi</a>
     <div style="width:700px">cho'zilgan</div></main>`);
   const kinds = new Set((await page.evaluate(inspect, { minTarget: 36 })).map(([k]) => k));
+  const blends = (await hoverBlends(page)).map(([, t]) => t).join();
   await browser.close();
   const missing = ['KENG', 'KESILGAN', 'TARJIMASIZ', 'KICHIK TUGMA'].filter((k) => !kinds.has(k));
+  if (blends !== 'Yomon') missing.push(`FONGA QO'SHILDI (${blends})`);
   if (missing.length) stop(`Topqich ishlamadi: ${missing.join(', ')}`);
   console.log('Topqichlar ishlayapti.');
   process.exit(0);
@@ -247,6 +317,8 @@ for (const [i, entry] of paths.entries()) {
   }
   const found = await page.evaluate(inspect, { minTarget });
   const at = new URL(page.url()).pathname;
+  // Barmoqda «ustiga borish» yo'q — faqat kompyuter kengligida.
+  if (!MOBILE) found.push(...(await hoverBlends(page)));
   // Guruh sahifasi o'z ichki sahifasiga o'tsa — bu odatiy holat.
   if (!clicks.length && !at.startsWith(path.split('?')[0])) found.push(['BOSHQA SAHIFA', `${path} → ${at}`]);
   const file = join(OUT, `${i}.png`);
@@ -278,7 +350,7 @@ if (shots.length) {
 }
 await browser.close();
 
-const order = ['XATO', 'SERVER', 'KENG', 'UZUN MATNDA KENG', 'BOSHQA SAHIFA', 'TARJIMASIZ', 'KESILGAN', 'KICHIK TUGMA'];
+const order = ['XATO', 'SERVER', 'KENG', 'UZUN MATNDA KENG', 'BOSHQA SAHIFA', 'TARJIMASIZ', 'KESILGAN', "FONGA QO'SHILDI", 'KICHIK TUGMA'];
 const lines = [...seen.values()]
   .sort(({ key: a }, { key: b }) => order.indexOf(a.split(':')[0]) - order.indexOf(b.split(':')[0]))
   .map(({ key, where }) => `${key}  [${where.size > 3 ? `${where.size} sahifa` : [...where].join(' ')}]`);

@@ -260,6 +260,8 @@ Palette from the logo: green, black, white.
 - A card standing on the page is plain `Card`: white, solid line (owner, 2026-12-20). No
   dashed line, fade to grey or see-through fill there: it melted into the page. Dashed is only
   for an «add» button. Rejected: the faded dashed card `EmptyState` used to draw.
+- Hover (owner, 2027-01-02): a clickable card on the page stays white, only its shadow grows (`card-hover`); a row in a borderless home list takes
+  `hover:bg-row-hover`. Rejected: `hover:bg-muted/40` on a card, the page shows through. `scripts/ui-check.mjs` checks it at `--width=1280`.
 - Every order stage has its own colour and icon in the status badge. A restyle never drops
   icons, warnings or units that were already there.
 - Date range: presets plus a two-month calendar (`range-calendar.tsx`, one month on a

@@ -54,7 +54,7 @@ export function MyRewashCard({
       <Link
         to="/my-work?view=rewash"
         className={cn(
-          'flex items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 shadow-sm transition-colors hover:bg-muted/40',
+          'flex items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 shadow-sm card-hover',
           className,
         )}
       >

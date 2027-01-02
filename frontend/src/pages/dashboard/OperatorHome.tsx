@@ -230,7 +230,7 @@ function AiTalks() {
   return (
     <Link
       to="/order-requests?scope=all"
-      className="flex items-start gap-2.5 rounded-xl bg-card px-4 py-3.5 text-sm leading-snug shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-5"
+      className="flex items-start gap-2.5 rounded-xl bg-card px-4 py-3.5 text-sm leading-snug shadow-[var(--shadow-card)] card-hover sm:px-5"
     >
       <Sparkles className="mt-px size-[18px] shrink-0 text-violet-700 dark:text-violet-300" aria-hidden />
       {t(`${K}.aiTalks`, { count })}
@@ -305,7 +305,7 @@ function OtherWork() {
           <Link
             key={key}
             to={to}
-            className="flex items-center gap-3 bg-card px-4 py-3.5 transition-colors hover:bg-muted/40 sm:rounded-xl sm:shadow-[var(--shadow-card)]"
+            className="flex items-center gap-3 bg-card px-4 py-3.5 card-hover sm:rounded-xl sm:shadow-[var(--shadow-card)]"
           >
             <span
               className={cn(
