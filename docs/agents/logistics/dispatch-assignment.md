@@ -95,7 +95,7 @@ another working driver free; the action is on the driver panel.
   when in doubt).
 - Writers: dispatcher assignment and the choice at intake — `manual` (only when the driver CHANGES;
   editing the time does not pin);
-  taking from the pool / «Yetkazishni boshlash» / accepting a hand-over offer — `claim`; automatic —
+  taking from the pool / «Yo'lga chiqdim» / accepting a hand-over offer — `claim`; automatic —
   `auto`
   (`opts.source` of `assignDriver` / `assignDeliveryDriver`).
 - Shown on the board (`assignSource`), the driver card and the panel: «Tizim berdi» / «Dispetcher biriktirgan»
