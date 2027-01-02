@@ -88,7 +88,7 @@ function Line({
     red: 'bg-red-500/10 text-red-600 dark:text-red-400',
   }[tone];
   return (
-    <Link to={to} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40">
+    <Link to={to} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-row-hover">
       <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', toneCls)}>
         <Icon className="size-4" strokeWidth={1.75} />
       </span>

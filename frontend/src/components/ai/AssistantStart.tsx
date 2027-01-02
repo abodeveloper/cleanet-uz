@@ -67,7 +67,7 @@ export function AssistantStart({ role, name, onPick, onHelp }: Props) {
               key={kind}
               type="button"
               onClick={() => onPick(ask)}
-              className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
                 <Icon className="size-4.5" />

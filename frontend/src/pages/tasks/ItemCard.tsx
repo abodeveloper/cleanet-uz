@@ -176,7 +176,7 @@ export function ItemCard({
     <div
       className={cn(
         'relative flex items-start gap-3 rounded-lg border bg-card p-3',
-        onOpen && 'transition-colors hover:bg-muted/40',
+        onOpen && 'card-hover',
         highlight && 'border-primary/40 bg-primary/[0.03]',
       )}
     >

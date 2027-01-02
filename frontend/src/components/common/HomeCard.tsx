@@ -53,8 +53,8 @@ export function HomeCard({
   const className = cn(
     'flex h-full w-full min-w-0 flex-col rounded-xl bg-card p-3 text-left shadow-[var(--shadow-card)] sm:px-4 sm:py-3.5',
     (to || onClick) &&
-      'transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-    pressed && 'ring-2 ring-foreground/70 hover:bg-card',
+      'card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    pressed && 'ring-2 ring-foreground/70',
   );
   const body = (
     <>

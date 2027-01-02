@@ -51,7 +51,7 @@ export function PromotionTemplatePicker({ promotions }: { promotions: Promotion[
             key={tpl.id}
             to={taken ? `/promotions/${taken.id}` : `/promotions/new?template=${tpl.id}`}
             className={cn(
-              'group flex flex-col rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-muted/30',
+              'group flex flex-col rounded-xl border border-border bg-card p-4 card-hover hover:border-primary/50',
               tpl.id === 'custom' && 'border-dashed',
             )}
           >

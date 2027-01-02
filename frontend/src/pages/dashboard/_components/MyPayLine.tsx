@@ -23,7 +23,7 @@ export function MyPayLine() {
     >
       <Link
         to="/my-account"
-        className="flex items-center gap-3 rounded-xl bg-card px-4 py-3.5 shadow-[var(--shadow-card)] transition-colors hover:bg-muted/40 sm:px-5"
+        className="flex items-center gap-3 rounded-xl bg-card px-4 py-3.5 shadow-[var(--shadow-card)] card-hover sm:px-5"
       >
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] text-muted-foreground">
