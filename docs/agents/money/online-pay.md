@@ -19,11 +19,23 @@ Last verified: 2027-01-02
 - The sum is frozen on their side, so the customer gets OUR address (`/rahmat/pay/:paymentId`) and the invoice opens on
   tap. `isInvoiceUsable` compares sum and expiry. Rejected: putting their URL in the QR — it dies after a day and
   survives a changed sum.
-- `RahmatPayService.reconcile` (every 5 minutes) asks for payments whose callback never came and closes invoices of
-  rejected links. A mismatch is only flagged (`external_issue`) and shown to the owner; money is never moved by itself.
+- `RahmatPayService.reconcile` (every 5 minutes) never writes money. Paid on their side without a callback →
+  `unconfirmed`: the owner presses «To'langan deb yozish» (`confirmIssue` asks Rahmat again first). Paid here but
+  reverted there → `reverted`; paid there but no longer needed → `unmatched`. Rejected: crediting from the poll —
+  the docs do not say how a frozen debit looks in it.
+- `closeStaleInvoices` (every minute) cancels the invoice of a closed link or a changed sum, so nobody pays in vain.
 - The fiscal receipt carries one line equal to the payment: an advance or a partial payment does not match item prices.
+
+## Keys and access
+- `rahmatSecretKey` is `select: false`: endpoints that return a whole company never carry it. Code that needs it asks
+  with `ONLINE_PAY_COLUMNS`.
+- `RAHMAT_ONLINE_ALLOWED=true` opens the section for companies; closed by default until a real callback was seen.
+  Turning it off hides the section but does not stop a company that already works.
+- A 403 without JSON is their firewall, not a wrong key (`RAHMAT_BLOCKED`).
 
 ## Not verified yet
 Written from docs.multicard.uz on 2027-01-02 while their sandbox answered 403. Before the first company turns it on,
-check against the sandbox (`RAHMAT_API_URL`): sign-in, invoice, callback signature, behaviour on HTTP 500, refund.
+check against the sandbox (`RAHMAT_API_URL`): sign-in, invoice, callback signature, behaviour on HTTP 500, what a
+frozen debit looks like in the invoice status, refund, and whether their firewall lets our server in.
+Mobile (frozen) reads `clickOnlineReady` and still says «Click» on a Rahmat link; the link itself works.
 Keys are stored per company, which fits both one shared application and one per company.

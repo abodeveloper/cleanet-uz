@@ -5,26 +5,36 @@ import { RahmatPayService } from './rahmat-pay.service';
 @Injectable()
 export class RahmatScheduler {
   private readonly logger = new Logger(RahmatScheduler.name);
-  private running = false;
+  private readonly running = new Set<string>();
 
   constructor(private readonly rahmat: RahmatPayService) {}
 
+  /** Har daqiqa: keraksiz hisob uzoq ochiq tursa mijoz bekorga to'laydi. */
+  @Cron(CronExpression.EVERY_MINUTE)
+  closeStaleInvoices(): Promise<void> {
+    return this.once('yopish', async () => {
+      await this.rahmat.closeStaleInvoices();
+    });
+  }
+
   @Cron(CronExpression.EVERY_5_MINUTES)
-  async reconcile(): Promise<void> {
-    // Rahmat sekin javob bersa navbatdagi ishga tushish ustma-ust kelmasin.
-    if (this.running) return;
-    this.running = true;
+  reconcile(): Promise<void> {
+    return this.once('solishtirish', async () => {
+      const { issues } = await this.rahmat.reconcile();
+      if (issues) this.logger.warn(`Rahmat bilan farq: ${issues} ta to'lov`);
+    });
+  }
+
+  /** Rahmat sekin javob bersa bitta ish ustma-ust ishga tushmasin. */
+  private async once(name: string, job: () => Promise<void>): Promise<void> {
+    if (this.running.has(name)) return;
+    this.running.add(name);
     try {
-      const { confirmed, issues } = await this.rahmat.reconcile();
-      if (confirmed || issues) {
-        this.logger.warn(
-          `Rahmat solishtirish: tasdiq=${confirmed}, farq=${issues}`,
-        );
-      }
+      await job();
     } catch (err) {
-      this.logger.error(`Rahmat solishtirish xatoligi: ${String(err)}`);
+      this.logger.error(`Rahmat ${name} xatoligi: ${String(err)}`);
     } finally {
-      this.running = false;
+      this.running.delete(name);
     }
   }
 }

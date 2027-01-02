@@ -101,6 +101,7 @@ import { SessionsService } from '../auth/sessions.service';
 import { NotificationSettingsService } from '../notifications/notification-settings.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { pickOnlineProvider } from '../rahmat/company-online-pay.service';
+import { ONLINE_PAY_COLUMNS } from '../rahmat/company-rahmat.service';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { CreateCompanyDto, UpdateCompanyDto } from './dto/company.dto';
 import {
@@ -636,7 +637,10 @@ export class CompaniesService {
     const companyId = this.tenantService.requireCompanyId();
     const company = await this.findOne(companyId);
     const onlinePayProvider = pickOnlineProvider(
-      company,
+      await this.companyRepo.findOne({
+        where: { id: companyId },
+        select: [...ONLINE_PAY_COLUMNS],
+      }),
       await this.platformSettings.getPublicApiBaseUrl(),
     );
     return {

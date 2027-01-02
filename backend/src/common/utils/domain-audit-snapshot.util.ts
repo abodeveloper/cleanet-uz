@@ -1,6 +1,8 @@
 const SENSITIVE_KEYS = new Set([
   'telegramBotToken',
   'telegramWebhookSecret',
+  'clickSecretKey',
+  'rahmatSecretKey',
   'password',
   'passwordHash',
 ]);

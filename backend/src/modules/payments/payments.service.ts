@@ -3343,6 +3343,9 @@ export class PaymentsService {
     payment.status = PaymentStatus.COMPLETED;
     payment.externalId = externalId;
     payment.confirmedAt = new Date();
+    // Yangi bosqich: to'langandan keyin Rahmat holati bir marta qayta so'raladi.
+    payment.externalCheckedAt = null;
+    payment.externalIssue = null;
     await manager.save(payment);
 
     const fresh = await manager.findOne(Order, {

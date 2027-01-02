@@ -22,7 +22,7 @@ import {
   useCheckRahmat,
   useCompanyRahmatSettings,
   useRahmatIssues,
-  useResolveRahmatIssue,
+  useRahmatIssueAction,
   useUpdateCompanyRahmatSettings,
 } from '@/modules/company-click/rahmat';
 
@@ -45,6 +45,7 @@ export function CompanyRahmatSettings() {
   });
 
   if (!settings) return <LoadingState kind="data" />;
+  if (!settings.available) return null;
 
   const dirty =
     form.enabled !== settings.enabled ||
@@ -192,7 +193,7 @@ export function CompanyRahmatSettings() {
 function RahmatIssues() {
   const { t } = useTranslation();
   const { data } = useRahmatIssues();
-  const resolve = useResolveRahmatIssue();
+  const act = useRahmatIssueAction();
   if (!data?.length) return null;
   return (
     <Card>
@@ -216,16 +217,27 @@ function RahmatIssues() {
               </p>
               <p className="text-sm text-muted-foreground">{t(`settings.companyRahmat.${row.issue}`)}</p>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="shrink-0 self-start sm:self-center"
-              disabled={resolve.isPending}
-              onClick={() => resolve.mutate(row.paymentId)}
-            >
-              {t('settings.companyRahmat.resolve')}
-            </Button>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {row.issue === 'unconfirmed' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={act.isPending}
+                  onClick={() => act.mutate({ paymentId: row.paymentId, action: 'confirm' })}
+                >
+                  {t('settings.companyRahmat.confirm')}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={act.isPending}
+                onClick={() => act.mutate({ paymentId: row.paymentId, action: 'resolve' })}
+              >
+                {t('settings.companyRahmat.resolve')}
+              </Button>
+            </div>
           </div>
         ))}
       </CardContent>

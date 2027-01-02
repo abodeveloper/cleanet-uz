@@ -112,7 +112,8 @@ export class Payment extends BaseTenantEntity {
   externalCheckedAt: Date | null;
 
   /**
-   * Rahmat bilan bizdagi holat FARQ qilsa: `reverted` — bizda to'langan, Rahmat'da
+   * Rahmat bilan bizdagi holat FARQ qilsa: `unconfirmed` — Rahmat'da to'langan
+   * ko'rinadi, xabari kelmagan; `reverted` — bizda to'langan, Rahmat'da
    * qaytarilgan; `unmatched` — Rahmat'da to'langan, bizda yozib bo'lmaydi. Pul
    * o'zicha tuzatilmaydi — rahbar sozlamada ko'radi va o'zi hal qiladi.
    */

@@ -102,4 +102,12 @@ export class RahmatPayController {
   resolveIssue(@Param('paymentId', ParseUUIDPipe) paymentId: string) {
     return this.rahmat.resolveIssue(this.tenant.requireCompanyId(), paymentId);
   }
+
+  @Post('issues/:paymentId/confirm')
+  @HttpCode(200)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.COMPANY_ADMIN)
+  confirmIssue(@Param('paymentId', ParseUUIDPipe) paymentId: string) {
+    return this.rahmat.confirmIssue(this.tenant.requireCompanyId(), paymentId);
+  }
 }

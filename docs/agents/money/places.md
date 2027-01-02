@@ -46,6 +46,7 @@ Why: [ADR](../../decisions/0009-money-attendance.md#a-cash-place-is-a-place-not-
 - When no handover place is chosen, the money goes to the closing owner's own cash, otherwise to the oldest owner cash (`defaultOwnerCash`).
 
 **Bank and Click — ON DEMAND** (`ensurePlaces`, `activatePlace`, `POST /money/bank`).
+Rahmat works the same way in its own place (`isMerchantPlace`, [online-pay.md](online-pay.md)).
 Always present: only «Asosiy kassa» and «Rahbar kassasi». The first online Click payment opens
 Click AND Bank automatically (Click settles to the bank); a company with an account number gets
 Bank via the owner's «Bank qo'shish». Migration `1792440000000-HideUnusedBankClick` archived never-used Bank/Click.

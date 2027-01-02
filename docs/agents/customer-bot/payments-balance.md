@@ -5,6 +5,7 @@ Guard specs: `backend/src/modules/telegram-bot/customer-pay-link.spec.ts`, `back
 Last verified: 2026-11-30
 
 Read before touching a customer-facing balance, discount, pay button or Click link.
+«Click link» here means the online payment link of either system, Click or Rahmat ([online-pay.md](../money/online-pay.md)).
 Cash rules themselves are in the money docs; this file is only the customer channel.
 Rationale: [ADR 0007 — payment request](../../decisions/0007-customer-channels.md#one-payment-request-the-staff-sets-the-amount).
 

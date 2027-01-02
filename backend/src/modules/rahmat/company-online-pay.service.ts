@@ -8,7 +8,7 @@ import {
   type CompanyClickConfig,
 } from '../click/company-click.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
-import { readRahmatConfig } from './company-rahmat.service';
+import { ONLINE_PAY_COLUMNS, readRahmatConfig } from './company-rahmat.service';
 
 export type PayUrlRow = {
   id: string;
@@ -56,7 +56,10 @@ export class CompanyOnlinePayService {
 
   async provider(companyId: string): Promise<OnlinePayProvider | null> {
     const [company, base] = await Promise.all([
-      this.companyRepo.findOne({ where: { id: companyId } }),
+      this.companyRepo.findOne({
+        where: { id: companyId },
+        select: [...ONLINE_PAY_COLUMNS],
+      }),
       this.platformSettings.getPublicApiBaseUrl(),
     ]);
     return pickOnlineProvider(company, base);

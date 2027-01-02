@@ -5,12 +5,14 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
 import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { Company } from '../../entities/company.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { UpdateCompanyRahmatSettingsDto } from './dto/company-rahmat.dto';
 import {
+  RAHMAT_BLOCKED,
   RahmatApiError,
   RahmatClient,
   type RahmatCredentials,
@@ -21,6 +23,25 @@ export type CompanyRahmatConfig = RahmatCredentials & {
   packageCode: string;
   vatPercent: number;
 };
+
+/**
+ * «Qaysi onlayn to'lov» qaroriga kerak ustunlar. Rahmat kaliti oddiy `findOne` da
+ * kelmaydi (`select: false`), shuning uchun ro'yxat bilan so'raladi.
+ */
+export const ONLINE_PAY_COLUMNS = [
+  'id',
+  'clickOnlineEnabled',
+  'clickMerchantId',
+  'clickServiceId',
+  'clickSecretKey',
+  'rahmatOnlineEnabled',
+  'rahmatApplicationId',
+  'rahmatSecretKey',
+  'rahmatStoreId',
+  'rahmatMxik',
+  'rahmatPackageCode',
+  'rahmatVatPercent',
+] as const satisfies readonly (keyof Company)[];
 
 type RahmatColumns = Pick<
   Company,
@@ -61,7 +82,17 @@ export class CompanyRahmatService {
     private readonly platformSettings: PlatformSettingsService,
     private readonly features: CompanyFeaturesService,
     private readonly client: RahmatClient,
+    private readonly config: ConfigService,
   ) {}
+
+  /**
+   * Cleanet bo'yicha umumiy ruxsat, sukut bo'yicha YOPIQ: kod hujjatga qarab
+   * yozilgan, Rahmat'ning haqiqiy xabari hali sinalmagan (2027-01-02). Yopiq
+   * turganda bo'lim ko'rinmaydi va yoqib bo'lmaydi; yoqilganiga tegmaydi.
+   */
+  private allowed(): boolean {
+    return this.config.get<string>('RAHMAT_ONLINE_ALLOWED')?.trim() === 'true';
+  }
 
   async getSettings() {
     const c = await this.requireCompany();
@@ -70,6 +101,7 @@ export class CompanyRahmatService {
       await this.platformSettings.getPublicApiBaseUrl(),
     );
     return {
+      available: this.allowed() || c.rahmatOnlineEnabled,
       enabled: c.rahmatOnlineEnabled,
       applicationId: c.rahmatApplicationId,
       storeId: c.rahmatStoreId,
@@ -104,6 +136,11 @@ export class CompanyRahmatService {
         'Rahmat’ni yoqish uchun ilova raqami, maxfiy kalit, kassa raqami, MXIK va qadoq kodini kiriting',
       );
     }
+    if (turningOn && !this.allowed()) {
+      throw new BadRequestException(
+        'Rahmat hali ochilmagan — Cleanet bilan bog‘laning',
+      );
+    }
     if (turningOn) {
       // Tarifda bitta «onlayn to'lov» huquqi — qaysi tizim ekani muhim emas.
       await this.features.assert(c.id, 'click_online');
@@ -132,13 +169,13 @@ export class CompanyRahmatService {
     try {
       await this.client.checkCredentials(cfg);
     } catch (err) {
-      const rejected =
-        err instanceof RahmatApiError &&
-        /^(HTTP_40[013]|ERROR_)/.test(err.code);
+      const code = err instanceof RahmatApiError ? err.code : '';
       throw new BadRequestException(
-        rejected
-          ? 'Rahmat kalitlarni qabul qilmadi — ilova raqami va maxfiy kalitni tekshiring'
-          : 'Rahmat javob bermadi — birozdan keyin qayta urinib ko‘ring',
+        code === RAHMAT_BLOCKED
+          ? 'Rahmat Cleanet serveriga ruxsat bermadi. Kalitlaringiz to‘g‘ri bo‘lishi mumkin — Cleanet bilan bog‘laning'
+          : /^(HTTP_40[013]|ERROR_)/.test(code)
+            ? 'Rahmat kalitlarni qabul qilmadi — ilova raqami va maxfiy kalitni tekshiring'
+            : 'Rahmat javob bermadi — birozdan keyin qayta urinib ko‘ring',
       );
     }
   }
@@ -148,13 +185,18 @@ export class CompanyRahmatService {
    * ochilgan hisobning xabari kelishi mumkin, imzosini tekshirish shart.
    */
   async configFor(companyId: string): Promise<CompanyRahmatConfig | null> {
-    const c = await this.companyRepo.findOne({ where: { id: companyId } });
+    const c = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: [...ONLINE_PAY_COLUMNS],
+    });
     return c ? readRahmatConfig(c) : null;
   }
 
   private async requireCompany(): Promise<Company> {
     const c = await this.companyRepo.findOne({
       where: { id: this.tenantService.requireCompanyId() },
+      // Faqat shu ustunlar: saqlashda ham boshqa sozlamalarga tegilmaydi.
+      select: [...ONLINE_PAY_COLUMNS],
     });
     if (!c) throw new NotFoundException('Korxona topilmadi');
     return c;

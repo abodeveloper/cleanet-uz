@@ -62,13 +62,20 @@ type Invoice = {
   status: string | null;
   deleted: boolean;
 };
-const remote = { invoices: [] as Invoice[], auth: 0, down: false };
+const remote = {
+  invoices: [] as Invoice[],
+  auth: 0,
+  down: false,
+  blocked: false,
+};
 
 let server: Server;
 let ds: DataSource;
 let payments: PaymentsService;
 let rahmat: RahmatPayService;
 let ledger: LedgerService;
+let settings: CompanyRahmatService;
+let allow = 'true';
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -81,6 +88,10 @@ beforeAll(async () => {
       };
       const fail = (code: number, c: string) =>
         send(code, { success: false, error: { code: c, details: c } });
+      if (remote.blocked) {
+        res.writeHead(403, { 'Content-Type': 'text/html' });
+        return res.end('<html>Access Forbidden</html>');
+      }
       if (remote.down) return fail(502, 'DOWN');
       const body = raw ? JSON.parse(raw) : {};
       if (req.url === '/auth') {
@@ -164,12 +175,13 @@ beforeAll(async () => {
   const client = new RahmatClient({
     get: (k: string) => (k === 'RAHMAT_API_URL' ? apiUrl : undefined),
   } as any);
-  const settings = new CompanyRahmatService(
+  settings = new CompanyRahmatService(
     companies,
     tenant,
     platform,
     features,
     client,
+    { get: () => allow } as any,
   );
   const click = new CompanyClickService(companies, tenant, platform, features);
   const waivers = Object.assign(
@@ -533,52 +545,131 @@ describe('Rahmat to‘lovi', () => {
 });
 
 describe('Rahmat bilan solishtirish', () => {
-  const later = () => new Date(Date.now() + 30 * 60_000);
+  const later = (min = 30) => new Date(Date.now() + min * 60_000);
+  const issueOf = async (id: string) =>
+    (await rahmat.issues(COMPANY)).find((i) => i.paymentId === id)?.issue;
 
-  it('xabar yetib kelmagan to‘lov o‘zi yoziladi', async () => {
+  it('xabari kelmagan to‘lov O‘ZI yozilmaydi — rahbar tasdiqlaydi', async () => {
     const o = await makeOrder(33_000);
-    const { invoice } = await openLink(o.id);
+    const { link, invoice } = await openLink(o.id);
     invoice.status = 'success';
     await rahmat.reconcile(later());
+    expect(Number((await order(o.id)).paidAmount)).toBe(0);
+    expect(await issueOf(link.paymentId)).toBe('unconfirmed');
+
+    await rahmat.confirmIssue(COMPANY, link.paymentId);
+    expect(Number((await order(o.id)).paidAmount)).toBe(33_000);
+    expect(await issueOf(link.paymentId)).toBeUndefined();
+    // Xabar kechikib kelsa — ikkinchi marta yozilmaydi.
+    expect((await callback(invoice)).success).toBe(true);
     expect(Number((await order(o.id)).paidAmount)).toBe(33_000);
   });
 
-  it('bizda yozib bo‘lmaydigan to‘lov va qaytarilgan to‘lov rahbarga ko‘rinadi, pul o‘zgarmaydi', async () => {
+  it('xabar kechikib kelsa farq o‘zi yopiladi', async () => {
+    const o = await makeOrder(21_000);
+    const { link, invoice } = await openLink(o.id);
+    invoice.status = 'success';
+    await rahmat.reconcile(later());
+    expect((await callback(invoice)).success).toBe(true);
+    expect(await issueOf(link.paymentId)).toBeUndefined();
+    expect(Number((await order(o.id)).paidAmount)).toBe(21_000);
+  });
+
+  it('tasdiqlash paytida pul qaytgan yoki kerak bo‘lmay qolgan — yozilmaydi', async () => {
     const a = await makeOrder(11_000);
     const one = await openLink(a.id);
     one.invoice.status = 'success';
-    await ds.getRepository(Order).update(a.id, { paidAmount: '11000.00' });
-
-    const b = await makeOrder(12_000);
+    const b = await makeOrder(13_000);
     const two = await openLink(b.id);
-    expect((await callback(two.invoice)).success).toBe(true);
-    two.invoice.status = 'revert';
-
+    two.invoice.status = 'success';
     await rahmat.reconcile(later());
-    const issues = await rahmat.issues(COMPANY);
-    expect(issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          paymentId: one.link.paymentId,
-          issue: 'unmatched',
-        }),
-        expect.objectContaining({
-          paymentId: two.link.paymentId,
-          issue: 'reverted',
-        }),
-      ]),
-    );
-    expect(issues).toHaveLength(2);
-    expect(Number((await order(a.id)).paidAmount)).toBe(11_000);
-    expect(Number((await order(b.id)).paidAmount)).toBe(12_000);
+
+    one.invoice.status = 'revert';
+    await expect(
+      rahmat.confirmIssue(COMPANY, one.link.paymentId),
+    ).rejects.toThrow('tasdiqlamadi');
+    await ds.getRepository(Order).update(b.id, { paidAmount: '13000.00' });
+    await expect(
+      rahmat.confirmIssue(COMPANY, two.link.paymentId),
+    ).rejects.toThrow('endi kerak emas');
+    expect(await issueOf(two.link.paymentId)).toBe('unmatched');
+    expect(Number((await order(a.id)).paidAmount)).toBe(0);
+    expect(Number((await order(b.id)).paidAmount)).toBe(13_000);
   });
 
-  it('yopilgan so‘rovning hisobi Rahmat’da ham yopiladi', async () => {
-    const o = await makeOrder(15_000);
+  it('to‘lashdan OLDIN ham tekshirilgan havola qaytarilsa — farq baribir ko‘rinadi', async () => {
+    const o = await makeOrder(12_000);
     const { link, invoice } = await openLink(o.id);
-    await payments.cancelAdvance(link.paymentId, cashier);
+    await rahmat.reconcile(new Date());
+    expect((await payment(link.paymentId)).externalCheckedAt).not.toBeNull();
+    expect((await callback(invoice)).success).toBe(true);
+    invoice.status = 'revert';
     await rahmat.reconcile(later());
-    expect(invoice.deleted).toBe(true);
-    expect((await payment(link.paymentId)).externalUrl).toBeNull();
+    expect(await issueOf(link.paymentId)).toBe('reverted');
+    // Pul o'zicha o'zgarmaydi; rahbar hal qilgach ro'yxatdan chiqadi.
+    expect(Number((await order(o.id)).paidAmount)).toBe(12_000);
+    await rahmat.resolveIssue(COMPANY, link.paymentId);
+    await rahmat.reconcile(later(90));
+    expect(await issueOf(link.paymentId)).toBeUndefined();
+  });
+
+  it('bekor qilingan va summasi o‘zgargan havolaning hisobi Rahmat’da yopiladi, amaldagisi — yo‘q', async () => {
+    const cancelled = await openLink((await makeOrder(15_000)).id);
+    await payments.cancelAdvance(cancelled.link.paymentId, cashier);
+    const shrunkOrder = await makeOrder(16_000);
+    const shrunk = await openLink(shrunkOrder.id);
+    await ds
+      .getRepository(Order)
+      .update(shrunkOrder.id, { paidAmount: '6000.00' });
+    await payments.reconcileClickLink(shrunk.link.paymentId);
+    const live = await openLink((await makeOrder(17_000)).id);
+
+    await rahmat.closeStaleInvoices();
+    expect(cancelled.invoice.deleted).toBe(true);
+    expect(shrunk.invoice.deleted).toBe(true);
+    expect(live.invoice.deleted).toBe(false);
+    expect((await payment(shrunk.link.paymentId)).externalUrl).toBeNull();
+  });
+});
+
+describe('Rahmat kaliti va ruxsat', () => {
+  it('kalit oddiy korxona so‘rovida kelmaydi', async () => {
+    const c = await ds.getRepository(Company).findOneByOrFail({ id: COMPANY });
+    expect(c.rahmatApplicationId).toBe('app');
+    expect(JSON.stringify(c)).not.toContain(SECRET);
+    expect(JSON.stringify(await settings.getSettings())).not.toContain(SECRET);
+  });
+
+  it('sozlama saqlanganda korxonaning boshqa maydonlari o‘zgarmaydi', async () => {
+    await ds
+      .getRepository(Company)
+      .update(COMPANY, { telegramBotUsername: 'sinov_bot' });
+    await settings.updateSettings({ packageCode: '1501319' });
+    const c = await ds.getRepository(Company).findOneByOrFail({ id: COMPANY });
+    expect(c).toMatchObject({
+      name: 'Test',
+      telegramBotUsername: 'sinov_bot',
+      rahmatPackageCode: '1501319',
+    });
+  });
+
+  it('Cleanet ruxsatisiz yoqib bo‘lmaydi, bo‘lim ko‘rinmaydi', async () => {
+    allow = '';
+    await ds
+      .getRepository(Company)
+      .update(COMPANY, { rahmatOnlineEnabled: false });
+    expect((await settings.getSettings()).available).toBe(false);
+    await expect(settings.updateSettings({ enabled: true })).rejects.toThrow(
+      'hali ochilmagan',
+    );
+    allow = 'true';
+    expect((await settings.updateSettings({ enabled: true })).ready).toBe(true);
+  });
+
+  it('tarmoq himoyasi rad etsa — ayb kalitda emasligi aytiladi', async () => {
+    remote.blocked = true;
+    await expect(settings.check()).rejects.toThrow('serveriga ruxsat bermadi');
+    remote.blocked = false;
+    await expect(settings.check()).resolves.toEqual({ ok: true });
   });
 });

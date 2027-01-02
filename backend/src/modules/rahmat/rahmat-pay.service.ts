@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, LessThan, MoreThan, Not, Or, Repository } from 'typeorm';
 import { PaymentStatus } from '../../common/enums';
@@ -29,6 +34,9 @@ const MINUTE = 60_000;
 const INVOICE_TTL_MS = 24 * 60 * MINUTE;
 /** Mijoz kartasini terib ulgursin: tugashiga oz qolgan hisob qayta ishlatilmaydi. */
 const MIN_LEFT_MS = 15 * MINUTE;
+
+/** Rahbarga ko'rinadigan farqlar (`payments.external_issue`). */
+const OPEN_ISSUES = ['unconfirmed', 'reverted', 'unmatched'] as const;
 
 export type RahmatOpenResult =
   { kind: 'redirect'; url: string } | { kind: 'paid' | 'gone' | 'unavailable' };
@@ -161,31 +169,29 @@ export class RahmatPayService {
   }
 
   /**
-   * Xabar yetib kelmagan yoki javobimiz yo'qolgan holatlarni Rahmat'dan so'rab
-   * tuzatadi. Pul harakatini o'zi boshlamaydi: mos kelmasa belgilab, rahbarga ko'rsatadi.
+   * Xabar yetib kelmagan yoki javobimiz yo'qolgan holatlarni topadi. Pulni O'ZI
+   * yozmaydi: hujjatda javobsiz qolgan to'lov «muzlatiladi» deyilgan, so'rovda u
+   * qanday ko'rinishi esa aytilmagan — belgilab, rahbarga ko'rsatiladi.
    */
-  async reconcile(
-    now = new Date(),
-  ): Promise<{ confirmed: number; issues: number; closed: number }> {
+  async reconcile(now = new Date()): Promise<{ issues: number }> {
     const ago = (ms: number) => new Date(now.getTime() - ms);
-    const stale = Or(IsNull(), LessThan(ago(10 * MINUTE)));
     const base = {
       externalProvider: 'rahmat',
       externalId: Not(IsNull()),
       externalIssue: IsNull(),
     };
-    const [open, done, rejected] = await Promise.all([
+    const [open, done] = await Promise.all([
       this.paymentRepo.find({
         where: {
           ...base,
           status: PaymentStatus.PENDING,
-          externalCheckedAt: stale,
+          externalCheckedAt: Or(IsNull(), LessThan(ago(10 * MINUTE))),
           externalExpiresAt: MoreThan(ago(INVOICE_TTL_MS)),
         },
         order: { externalCheckedAt: { direction: 'ASC', nulls: 'FIRST' } },
         take: 50,
       }),
-      // Bir marta, xabardan 15 daqiqa keyin: javobimiz yetmagan bo'lsa Rahmat
+      // Bir marta, to'langandan 15 daqiqa keyin: javobimiz yetmagan bo'lsa Rahmat
       // pulni qaytargan, bizda esa «to'langan» bo'lib turardi.
       this.paymentRepo.find({
         where: {
@@ -197,69 +203,74 @@ export class RahmatPayService {
         order: { confirmedAt: 'ASC' },
         take: 50,
       }),
-      this.paymentRepo.find({
-        where: {
-          ...base,
-          status: PaymentStatus.REJECTED,
-          externalUrl: Not(IsNull()),
-        },
-        order: { externalExpiresAt: 'ASC' },
-        take: 50,
-      }),
     ]);
-
-    const cfgs = new Map<string, CompanyRahmatConfig | null>();
-    for (const id of new Set(
-      [...open, ...done, ...rejected].map((p) => p.companyId),
-    )) {
-      cfgs.set(id, await this.settings.configFor(id));
-    }
-    let confirmed = 0;
+    const configOf = await this.configs([...open, ...done]);
     let issues = 0;
-    let closed = 0;
+    for (const p of [...open, ...done]) {
+      const cfg = configOf.get(p.companyId);
+      if (!cfg) continue;
+      const remote = await this.client.remoteStatus(cfg, p.externalId!);
+      if (remote === null && p.status === PaymentStatus.COMPLETED) continue;
+      const issue =
+        p.status === PaymentStatus.COMPLETED
+          ? remote === 'reverted'
+            ? 'reverted'
+            : null
+          : remote === 'paid'
+            ? 'unconfirmed'
+            : null;
+      if (issue) issues += 1;
+      // Holat sharti: shu orada xabar kelib to'lov yopilgan bo'lsa ustiga yozilmasin.
+      await this.paymentRepo.update(
+        { id: p.id, status: p.status },
+        { externalCheckedAt: now, ...(issue ? { externalIssue: issue } : {}) },
+      );
+    }
+    return { issues };
+  }
 
-    for (const p of open) {
-      const cfg = cfgs.get(p.companyId);
-      if (!cfg) continue;
-      const status = await this.client.remoteStatus(cfg, p.externalId!);
-      await this.paymentRepo.update(p.id, { externalCheckedAt: now });
-      if (status !== 'paid') continue;
-      const res = await this.payments.settleRahmatPayment({
-        paymentId: p.id,
-        uuid: p.externalId!,
-        tiyin: toTiyin(p.externalAmount ?? p.amount),
-      });
-      if (res.ok) {
-        confirmed += 1;
-        continue;
-      }
-      issues += 1;
-      await this.paymentRepo.update(p.id, { externalIssue: 'unmatched' });
-    }
-    for (const p of done) {
-      const cfg = cfgs.get(p.companyId);
-      if (!cfg) continue;
-      const status = await this.client.remoteStatus(cfg, p.externalId!);
-      if (status === null) continue;
-      const reverted = status === 'reverted';
-      if (reverted) issues += 1;
-      await this.paymentRepo.update(p.id, {
-        externalCheckedAt: now,
-        ...(reverted ? { externalIssue: 'reverted' } : {}),
-      });
-    }
-    for (const p of rejected) {
-      const cfg = cfgs.get(p.companyId);
+  /**
+   * Kerak bo'lmay qolgan hisoblarni Rahmat'da yopadi: havola bekor qilingan yoki
+   * summasi o'zgargan. Ochiq qolsa mijoz bekorga to'lab, pul qaytishini kutardi.
+   */
+  async closeStaleInvoices(now = new Date()): Promise<number> {
+    const rows = await this.paymentRepo
+      .createQueryBuilder('p')
+      .where("p.external_provider = 'rahmat'")
+      .andWhere('p.external_url IS NOT NULL')
+      .andWhere(
+        '(p.status = :rejected OR (p.status = :pending AND p.external_amount <> p.amount))',
+        { rejected: PaymentStatus.REJECTED, pending: PaymentStatus.PENDING },
+      )
+      .orderBy('p.externalExpiresAt', 'ASC')
+      .take(50)
+      .getMany();
+    const configOf = await this.configs(rows);
+    let closed = 0;
+    for (const p of rows) {
+      const cfg = configOf.get(p.companyId);
       const expired = !p.externalExpiresAt || p.externalExpiresAt <= now;
       if (
         !expired &&
         !(cfg && (await this.client.cancelInvoice(cfg, p.externalId!)))
-      )
+      ) {
         continue;
-      await this.paymentRepo.update(p.id, { externalUrl: null });
+      }
+      await this.paymentRepo.update(
+        { id: p.id, externalId: p.externalId! },
+        { externalUrl: null },
+      );
       closed += 1;
     }
-    return { confirmed, issues, closed };
+    return closed;
+  }
+
+  private async configs(rows: Payment[]) {
+    const map = new Map<string, CompanyRahmatConfig | null>();
+    for (const id of new Set(rows.map((p) => p.companyId))) {
+      map.set(id, await this.settings.configFor(id));
+    }
+    return map;
   }
 
   /** Rahbar ko'rishi kerak bo'lgan farqlar (sozlama sahifasi). */
@@ -268,7 +279,7 @@ export class RahmatPayService {
       where: {
         companyId,
         externalProvider: 'rahmat',
-        externalIssue: In(['reverted', 'unmatched']),
+        externalIssue: In([...OPEN_ISSUES]),
         // To'lov buyurtmada qaytarilgan bo'lsa farq ham yopilgan.
         status: Not(PaymentStatus.REFUNDED),
       },
@@ -281,9 +292,39 @@ export class RahmatPayService {
       orderId: p.orderId,
       orderNumber: p.order?.orderNumber ?? null,
       amount: p.externalAmount ?? p.amount,
-      issue: p.externalIssue as 'reverted' | 'unmatched',
+      issue: p.externalIssue as (typeof OPEN_ISSUES)[number],
       createdAt: p.createdAt,
     }));
+  }
+
+  /**
+   * «To'langan deb yozish»: rahbar tasdiqladi. Avval Rahmat'dan qayta so'raladi —
+   * ro'yxat ochilganidan beri pul mijozga qaytgan bo'lishi mumkin.
+   */
+  async confirmIssue(
+    companyId: string,
+    paymentId: string,
+  ): Promise<{ ok: true }> {
+    const p = await this.paymentRepo.findOne({
+      where: { id: paymentId, companyId, externalIssue: 'unconfirmed' },
+    });
+    const cfg = p?.externalId ? await this.settings.configFor(companyId) : null;
+    if (!p || !cfg) throw new NotFoundException('To‘lov topilmadi');
+    if ((await this.client.remoteStatus(cfg, p.externalId!)) !== 'paid') {
+      throw new BadRequestException(
+        'Rahmat bu to‘lovni hozir tasdiqlamadi — Rahmat kabinetida tekshiring',
+      );
+    }
+    const res = await this.payments.settleRahmatPayment({
+      paymentId: p.id,
+      uuid: p.externalId!,
+      tiyin: toTiyin(p.externalAmount ?? p.amount),
+    });
+    if (res.ok) return { ok: true };
+    await this.paymentRepo.update(p.id, { externalIssue: 'unmatched' });
+    throw new BadRequestException(
+      'Buyurtmada bu summa endi kerak emas — pulni Rahmat kabinetida mijozga qaytaring',
+    );
   }
 
   /** Rahbar hal qildi — ro'yxatdan chiqadi va qayta tekshirilmaydi. */
@@ -295,7 +336,7 @@ export class RahmatPayService {
       {
         id: paymentId,
         companyId,
-        externalIssue: In(['reverted', 'unmatched']),
+        externalIssue: In([...OPEN_ISSUES]),
       },
       { externalIssue: 'resolved' },
     );

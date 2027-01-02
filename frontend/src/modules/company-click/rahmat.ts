@@ -3,6 +3,8 @@ import { api } from '@/api';
 import { appToast } from '@/lib/app-toast';
 
 export interface CompanyRahmatSettings {
+  /** Cleanet bu bo'limni ochganmi; yo'q bo'lsa hech narsa chizilmaydi. */
+  available: boolean;
   enabled: boolean;
   applicationId: string | null;
   storeId: string | null;
@@ -31,7 +33,7 @@ export interface RahmatIssue {
   orderId: string;
   orderNumber: number | null;
   amount: string;
-  issue: 'reverted' | 'unmatched';
+  issue: 'unconfirmed' | 'reverted' | 'unmatched';
 }
 
 const SETTINGS_KEY = ['company-rahmat', 'settings'] as const;
@@ -72,13 +74,19 @@ export function useRahmatIssues() {
   });
 }
 
-export function useResolveRahmatIssue() {
+/** `confirm` — pul tushgan, buyurtmaga yoziladi; `resolve` — ro'yxatdan chiqadi. */
+export function useRahmatIssueAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (paymentId: string) => api.post(`/rahmat/issues/${paymentId}/resolve`).then((r) => r.data),
-    onSuccess: () => {
+    mutationFn: (v: { paymentId: string; action: 'confirm' | 'resolve' }) =>
+      api.post(`/rahmat/issues/${v.paymentId}/${v.action}`).then((r) => r.data),
+    onSuccess: (_data, v) => {
+      appToast.success(`settings.companyRahmat.${v.action === 'confirm' ? 'confirmed' : 'resolved'}`);
+    },
+    // Rad etilganda ham holat o'zgargan bo'lishi mumkin — ro'yxat yangilanadi.
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: ISSUES_KEY });
-      appToast.success('settings.companyRahmat.resolved');
+      void qc.invalidateQueries({ queryKey: ['orders'] });
     },
   });
 }

@@ -27,6 +27,9 @@ export type RahmatInvoiceInput = {
 /** Holat: `paid` / `reverted` / `open`; `null` — bilib bo'lmadi (tarmoq, noma'lum javob). */
 export type RahmatRemoteStatus = 'paid' | 'reverted' | 'open' | null;
 
+/** 403, lekin API javobi emas: so'rov ularning tarmoq himoyasida to'xtagan. */
+export const RAHMAT_BLOCKED = 'BLOCKED';
+
 export class RahmatApiError extends Error {
   constructor(
     readonly code: string,
@@ -205,6 +208,9 @@ export class RahmatClient {
     status: number;
     json: Record<string, unknown> | null;
   }): RahmatApiError {
+    if (res.status === 403 && !res.json) {
+      return new RahmatApiError(RAHMAT_BLOCKED, 'tarmoq himoyasi');
+    }
     const e = res.json?.error as Record<string, unknown> | undefined;
     return new RahmatApiError(
       asText(e?.code) || `HTTP_${res.status}`,

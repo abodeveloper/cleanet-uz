@@ -713,9 +713,19 @@ export class Company {
   @Column({ name: 'rahmat_application_id', type: 'varchar', length: 128, nullable: true })
   rahmatApplicationId: string | null;
 
-  /** API'ga kirish va xabar imzosi uchun bitta kalit. Tashqariga chiqmaydi. */
-  @Column({ name: 'rahmat_secret_key', type: 'varchar', length: 255, nullable: true })
-  rahmatSecretKey: string | null;
+  /**
+   * API'ga kirish va xabar imzosi uchun bitta kalit. `select: false` — korxona
+   * yozuvi javobda butunicha qaytadigan joylar bor (super admin), kalit ularga
+   * tushmasin. Kerak joyda ustun NOMI bilan so'raladi (`ONLINE_PAY_COLUMNS`).
+   */
+  @Column({
+    name: 'rahmat_secret_key',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    select: false,
+  })
+  rahmatSecretKey?: string | null;
 
   /** Kassa raqami: butun son yoki UUID — Multicard ikkalasini ham beradi. */
   @Column({ name: 'rahmat_store_id', type: 'varchar', length: 64, nullable: true })
