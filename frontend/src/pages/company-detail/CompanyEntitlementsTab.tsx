@@ -46,6 +46,7 @@ import {
 import {
   CompanyLimitsSection,
   type CompanyAiLimits,
+  type CompanyRahmatState,
   type LimitsPanel,
 } from './CompanyLimitsSection';
 
@@ -118,9 +119,11 @@ const needsCleanet = (e: FeatureEntitlement) =>
 export function CompanyEntitlementsTab({
   id,
   ai,
+  rahmat,
 }: {
   id: string;
   ai?: CompanyAiLimits;
+  rahmat?: CompanyRahmatState;
 }) {
   const { t } = useTranslation();
   const { data, isLoading } = useCompanyEntitlements(id);
@@ -309,7 +312,7 @@ export function CompanyEntitlementsTab({
             </section>
           );
         })}
-        <CompanyLimitsSection id={id} ai={ai} open={panel} onOpenChange={setPanel} />
+        <CompanyLimitsSection id={id} ai={ai} rahmat={rahmat} open={panel} onOpenChange={setPanel} />
       </div>
     </div>
   );

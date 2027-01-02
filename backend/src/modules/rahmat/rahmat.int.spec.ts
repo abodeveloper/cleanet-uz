@@ -13,6 +13,7 @@ import {
 } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
+import { CompaniesService } from '../companies/companies.service';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
@@ -76,7 +77,6 @@ let payments: PaymentsService;
 let rahmat: RahmatPayService;
 let ledger: LedgerService;
 let settings: CompanyRahmatService;
-let allow = 'true';
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -182,7 +182,6 @@ beforeAll(async () => {
     platform,
     features,
     client,
-    { get: () => allow } as any,
   );
   const click = new CompanyClickService(companies, tenant, platform, features);
   const waivers = Object.assign(
@@ -268,7 +267,7 @@ beforeEach(async () => {
   remote.down = false;
   await ds
     .getRepository(Company)
-    .update(COMPANY, { rahmatOnlineEnabled: true });
+    .update(COMPANY, { rahmatAllowed: true, rahmatOnlineEnabled: true });
 });
 
 let seq = 1;
@@ -688,16 +687,38 @@ describe('Rahmat kaliti va ruxsat', () => {
     });
   });
 
-  it('Cleanet ruxsatisiz yoqib bo‘lmaydi, bo‘lim ko‘rinmaydi', async () => {
-    allow = '';
-    await ds
-      .getRepository(Company)
-      .update(COMPANY, { rahmatOnlineEnabled: false });
-    expect((await settings.getSettings()).available).toBe(false);
+  it('super admin yopsa bo‘lim ham, tugma ham yo‘qoladi; yo‘ldagi to‘lov baribir qabul qilinadi', async () => {
+    const repo = ds.getRepository(Company);
+    const companies = Object.assign(
+      Object.create(CompaniesService.prototype) as CompaniesService,
+      {
+        companyRepo: repo,
+        companyAccess: { invalidate: () => undefined },
+        domainAudit: { record: async () => undefined },
+      },
+    );
+    const { link, invoice } = await openLink((await makeOrder(19_000)).id);
+
+    await companies.update(COMPANY, { rahmatAllowed: false });
+    expect(await settings.getSettings()).toMatchObject({
+      available: false,
+      enabled: false,
+      hasSecretKey: true,
+    });
     await expect(settings.updateSettings({ enabled: true })).rejects.toThrow(
       'hali ochilmagan',
     );
-    allow = 'true';
+    expect((await callback(invoice)).success).toBe(true);
+    expect((await payment(link.paymentId)).status).toBe(
+      PaymentStatus.COMPLETED,
+    );
+
+    // Ochish rahbar o'rniga yoqmaydi — u o'zi yoqadi.
+    await companies.update(COMPANY, { rahmatAllowed: true });
+    expect(await settings.getSettings()).toMatchObject({
+      available: true,
+      enabled: false,
+    });
     expect((await settings.updateSettings({ enabled: true })).ready).toBe(true);
   });
 
