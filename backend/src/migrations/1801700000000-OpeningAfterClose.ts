@@ -6,8 +6,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * hisoblanmasligi uchun summaning naqdga tushmaydigan qismi va u izohlaydigan
  * yopish saqlanadi. Eski yozuvlar o'zgarmaydi.
  */
-export class OpeningAfterClose1801600000000 implements MigrationInterface {
-  name = 'OpeningAfterClose1801600000000';
+export class OpeningAfterClose1801700000000 implements MigrationInterface {
+  name = 'OpeningAfterClose1801700000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
