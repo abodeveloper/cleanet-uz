@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, BookOpenText, ChevronDown, ChevronRight, CircleHelp } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { ArrowRight, BookOpenText, ChevronDown, CircleHelp } from 'lucide-react';
+import { GuideSteps } from '@/components/guide/GuideSteps';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -135,35 +136,15 @@ export function MoneyGuideButton({ compact = false }: { compact?: boolean } = {}
                         />
                       </button>
                       {isOpen ? (
-                        <ol className="px-4 pb-4">
-                          {s.steps.map((step, i) => {
-                            const last = i === s.steps.length - 1;
-                            return (
-                              <li key={step.key} className="relative flex gap-3 pb-4 last:pb-0">
-                                {/* Qadamlarni ulovchi chiziq */}
-                                {!last ? (
-                                  <span className="absolute left-[13px] top-7 bottom-0 w-px bg-border" aria-hidden />
-                                ) : null}
-                                <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-primary/30 bg-card text-xs font-semibold text-primary">
-                                  {i + 1}
-                                </span>
-                                <div className="min-w-0 space-y-2 pt-0.5">
-                                  <p className="text-sm leading-relaxed">
-                                    {t(`moneyGuide.scenarios.${s.id}.${step.key}`)}
-                                  </p>
-                                  {step.href && !pathname.startsWith(step.href) ? (
-                                    <Button asChild variant="outline" size="sm" className="h-8">
-                                      <Link to={step.href} onClick={() => setOpen(false)}>
-                                        {t('moneyGuide.goTo')}
-                                        <ChevronRight className="size-3.5" />
-                                      </Link>
-                                    </Button>
-                                  ) : null}
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ol>
+                        <GuideSteps
+                          onNavigate={() => setOpen(false)}
+                          steps={s.steps.map((step) => ({
+                            key: step.key,
+                            text: t(`moneyGuide.scenarios.${s.id}.${step.key}`),
+                            href: step.href,
+                            hrefLabel: t('moneyGuide.goTo'),
+                          }))}
+                        />
                       ) : null}
                     </li>
                   );

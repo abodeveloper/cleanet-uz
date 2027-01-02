@@ -16,6 +16,7 @@ import {
  *  2) knowledge-retriever.service — embedding (semantik) bilan gibrid.
  */
 
+import { DRIVER_GUIDE_TEXT } from './driver-guide.generated';
 import { buildSystemFactsBlock } from './system-facts';
 
 export type KnowledgeSection = {
@@ -560,8 +561,8 @@ Joyida (on_site) qisqaroq: pending → in_transit → washing → completed
 /tasks — haydovchi va joyida yuvuvchining asosiy ish paneli (yuvish/qadoqlash — /workshop/*).
 Haydovchi:
 - pickup (olib kelish) / delivery (yetkazish) ro‘yxatlari.
-  Olib kelish: yo‘lda (buyum yozish, tahrir, nuqson, avans; standart ↔ tezkor o‘tkazish) → «Mashinaga oldim» (status hali in_transit, tsex /intake ko‘rmaydi) → mashinada faqat «Olib kelindi» (tsexga topshirish). Tahrir/avans/tur uchun avval «Mashinadan qaytarish».
-  Yetkazish: ochiq navbatdan olish (olib kelishdagi kabi) → «Menga biriktirilgan» (tsexdan dual qabul) → «Mashinada» → «Yetkazishni boshlash» → yo‘lda (to‘lov bilan yakunlash yoki «Tsexga qaytarish»). Xato yo‘lga chiqish: buyumlar hali yetkazilmaguncha «Yo‘lda»ni bekor.
+  Olib kelish: yo‘lda (buyum yozish, tahrir, nuqson, avans; standart ↔ tezkor o‘tkazish) → «Mashinaga oldim» (status hali in_transit, tsex /intake ko‘rmaydi) → mashinada faqat «Tsexga topshirish». Tahrir/avans/tur uchun avval «Mashinadan qaytarish».
+  Yetkazish: ochiq navbatdan olish (olib kelishdagi kabi) → «Menga biriktirilgan» (tsexdan dual qabul) → «Mashinada» → «Yo‘lga chiqdim» → yo‘lda (to‘lov bilan yakunlash yoki «Tsexga qaytarish»). Xato yo‘lga chiqish: buyumlar hali yetkazilmaguncha «Yo‘lda»ni bekor.
 - Yig‘ilgan naqdni oxirida kassaga topshirish (handover).
 - Xato egallash: «Egallashni bekor qilish» / «Qaytarish» (olib kelishda yo‘lga chiqmaguncha; yetkazishda tsexdan olinmaguncha va dual boshlanmaguncha); xato olib kelish «yo‘lda»: buyum yozilmaguncha «Yo‘lda»ni bekor. Mashinadan qaytarish — yana yo‘ldaga (tahrir/avans).
 - Mijoz boshqa vaqt aytsa: «Qaytarish»dagi «Mijoz boshqa vaqt aytdi» yoki kechikayotganlar ro‘yxatidagi «Yangi vaqt» — yangi kelishilgan vaqt yoziladi, biriktirish SAQLANADI; ertaga/keyinroq qo‘yilsa bugungi reysdan chiqadi (navbatga qaytmaydi).
@@ -586,6 +587,38 @@ tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
   ro‘yxati, har qatorda qancha kutgani va bitta tugma (javob yozish yoki qo‘ng‘iroq);
   keyin «Bugungi ishim» (oldingiz, buyurtma bo‘ldi, birinchi javobingiz), «Boshqa ishlar»
   (yetkazish, ombor, baho qo‘ng‘iroqlari) va «Mening haqim».
+`.trim(),
+  },
+  {
+    // Ekrandagi «Qanday ishlaydi?» matnining o'zi (`npm run gen:guide`).
+    id: 'driver-guide',
+    title: 'Haydovchi uchun «Qanday ishlaydi?» — har holatda nima qilinadi',
+    pathPrefixes: ['/tasks'],
+    keywords: [
+      'haydovchi',
+      'yo‘lga chiq',
+      'yetib kel',
+      'uyda yo‘q',
+      'ochmayapti',
+      'sig‘ma',
+      'mashina to‘ldi',
+      'mashinam buzil',
+      'mashina buzil',
+      'yoqilg‘i',
+      'tushlik',
+      'bora olmay',
+      'ishni boshla',
+      'ishni tugat',
+      'olib kelish',
+      'yetkazish',
+      'yorliq',
+      'topshirdim',
+    ],
+    content: `
+Faqat HAYDOVCHI ish tartibi (joyida yuvuvchi va tsex xodimiga tegishli emas).
+Shu matn haydovchining «Hozir» sahifasida, sahifa nomi yonidagi «?» ichida ham bor.
+
+${DRIVER_GUIDE_TEXT}
 `.trim(),
   },
   {
