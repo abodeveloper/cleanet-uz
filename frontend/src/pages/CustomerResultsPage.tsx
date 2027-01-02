@@ -310,7 +310,12 @@ function SummarySection({ data }: { data: LeadResultsReport }) {
           .join(" ");
   return (
     <Section question={t(`${K}.summary.question`)} verdict={verdict}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-3",
+          data.moneyHidden ? "lg:grid-cols-4" : "lg:grid-cols-5",
+        )}
+      >
         <MetricCard
           label={t(`${K}.summary.requests`)}
           value={formatNumber(s.requests)}
@@ -338,7 +343,7 @@ function SummarySection({ data }: { data: LeadResultsReport }) {
             ),
           )}
         />
-        <MetricCard
+        {data.moneyHidden ? null : <MetricCard
           label={t(`${K}.summary.revenue`)}
           value={formatMoney(data.revenue.current)}
           icon={Wallet}
@@ -353,7 +358,7 @@ function SummarySection({ data }: { data: LeadResultsReport }) {
             ),
             data.daily.map((d) => d.revenue),
           )}
-        />
+        />}
         <MetricCard
           label={t(`${K}.summary.firstReply`)}
           value={minutesText(s.medianFirstContactMin, t)}

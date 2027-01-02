@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useRecordAdjustment } from '@/modules/payroll';
+import { needsOwnerApproval, useRecordAdjustment } from '@/modules/payroll';
 import { manualPenaltyTypesForRole } from '@/lib/penalty-types';
 import { cn } from '@/lib/utils';
 import type { PenaltyTypeId } from '@/modules/payroll/penalty-type-ids';
@@ -146,15 +146,16 @@ export function RecordAdjustmentDialog({
     ? staffOptions!.find((s) => s.id === pickedWorkerId)
     : null;
   const workerId = pickStaff ? (selected?.id ?? '') : (fixedWorkerId ?? '');
-  // O'ziga mukofot — rahbar tasdig'idan keyin (server `SelfPayoutService`).
-  const needsApproval =
-    useAuthStore((s) => s.user?.id) === workerId && kind === 'bonus';
+  const me = useAuthStore((s) => s.user);
   const workerName = pickStaff
     ? (selected?.fullName ?? '')
     : (fixedWorkerName ?? '');
   const workerRole = pickStaff
     ? (selected?.role ?? '')
     : (fixedWorkerRole ?? '');
+  // Kassirga mukofot — rahbar tasdig'idan keyin (server `SelfPayoutService`).
+  const needsApproval =
+    kind === 'bonus' ? needsOwnerApproval(me, { id: workerId, role: workerRole }) : null;
   const workerRoleLabel = pickStaff
     ? workerRole
       ? (roleLabel?.(workerRole) ?? workerRole)
@@ -240,7 +241,7 @@ export function RecordAdjustmentDialog({
 
         <DialogBody className="space-y-4">
           {needsApproval ? (
-            <InfoCallout icon={ShieldCheck}>{t('selfPayout.dialogHint')}</InfoCallout>
+            <InfoCallout icon={ShieldCheck}>{t(needsApproval === 'self' ? 'selfPayout.dialogHint' : 'selfPayout.dialogHintCashier')}</InfoCallout>
           ) : null}
           {pickStaff ? (
             <div>

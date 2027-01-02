@@ -260,8 +260,8 @@ export class ReportsController {
   @ApiOperation({
     summary: '«Mijozlar → Natijalar»: voronka, kanallar, tezlik, operatorlar, qaytish, baho',
   })
-  getLeadResults(@Query() query: ReportsQueryDto) {
-    return this.reportsService.getLeadResults(query);
+  getLeadResults(@Query() query: ReportsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.withCompanyMoney(user, this.reportsService.getLeadResults(query));
   }
 
   @Get('lead-results/operator/:userId')
@@ -270,8 +270,12 @@ export class ReportsController {
   getLeadOperatorResults(
     @Param('userId', ParseUUIDPipe) userId: string,
     @Query() query: ReportsQueryDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.reportsService.getLeadOperatorResults(userId, query);
+    return this.withCompanyMoney(
+      user,
+      this.reportsService.getLeadOperatorResults(userId, query),
+    );
   }
 
   @Get('customers')

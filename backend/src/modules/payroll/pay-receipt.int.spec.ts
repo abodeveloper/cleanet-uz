@@ -3,6 +3,8 @@ import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import {
   LedgerAccount,
+  LedgerEntryType,
+  LedgerRefType,
   MoneyPlaceKind,
   PayrollPaymentType,
   UserRole,
@@ -43,6 +45,7 @@ const ids = {
   admin: '22222222-2222-4222-8222-222222222221',
   cashier: '22222222-2222-4222-8222-222222222222',
   washer: '22222222-2222-4222-8222-222222222223',
+  cashier2: '22222222-2222-4222-8222-222222222224',
 };
 const actor = (userId: string, role: UserRole) =>
   ({
@@ -63,13 +66,36 @@ let drawer: string;
 let company = COMPANY;
 const deliver = jest.fn().mockResolvedValue(undefined);
 
+/** Kassadagi boshlang'ich pul — yo'q pulni berib bo'lmaydi. */
+const START = 1_000_000;
+const fill = async (amount: number) => {
+  for (const [account, placeId, debit, credit] of [
+    [LedgerAccount.CASH, drawer, amount, 0],
+    [LedgerAccount.OPENING_EQUITY, null, 0, amount],
+  ] as const) {
+    await ds.query(
+      `INSERT INTO ledger_entries (company_id, transaction_id, account, place_id, debit, credit, entry_type, ref_type, occurred_at)
+       VALUES ($1, $1, $2, $3, $4, $5, $6, $7, now() - interval '3 days')`,
+      [
+        COMPANY,
+        account,
+        placeId,
+        debit,
+        credit,
+        LedgerEntryType.ADJUSTMENT,
+        LedgerRefType.MANUAL,
+      ],
+    );
+  }
+};
+/** Boshlang'ich puldan farqi. */
 const drawerBalance = async () => {
   const rows = await ds.query<{ s: string }[]>(
     `SELECT COALESCE(SUM(debit - credit), 0) AS s FROM ledger_entries
       WHERE account = 'cash' AND place_id = $1`,
     [drawer],
   );
-  return Number(rows[0].s);
+  return Number(rows[0].s) - START;
 };
 
 const pay = (
@@ -143,6 +169,7 @@ beforeAll(async () => {
     [ids.admin, UserRole.COMPANY_ADMIN],
     [ids.cashier, UserRole.CASHIER],
     [ids.washer, UserRole.WASHER],
+    [ids.cashier2, UserRole.CASHIER],
   ] as const) {
     await users.save(
       users.create({
@@ -176,6 +203,7 @@ beforeAll(async () => {
     { deliver } as never,
     (recipients = {
       byRole: () => Promise.resolve([ids.admin]),
+      nameById: () => Promise.resolve('Ikkinchi kassir'),
       actorById: (_: string, id: string) =>
         Promise.resolve({
           name: 'Aziz',
@@ -231,6 +259,7 @@ beforeEach(async () => {
   ]) {
     await ds.query(`DELETE FROM ${table}`);
   }
+  await fill(START);
   await ds.getRepository(User).update(ids.cashier, {
     role: UserRole.CASHIER,
     isActive: true,
@@ -272,6 +301,38 @@ describe('pul yozilganda xodimga savol boradi', () => {
     );
     await payroll.approveSelfPayout(id, admin);
     expect(await ds.getRepository(EmployeePayment).count()).toBe(1);
+    expect(await ds.getRepository(EmployeePayReceipt).count()).toBe(0);
+  });
+});
+
+describe('kassirdan kassirga — rahbar tasdig‘i bilan', () => {
+  const second = actor(ids.cashier2, UserRole.CASHIER);
+  const approve = async () => {
+    const [{ id }] = await ds.query<{ id: string }[]>(
+      'SELECT id FROM self_payout_requests',
+    );
+    return payroll.approveSelfPayout(id, admin);
+  };
+
+  it('tasdiqqacha savol yo‘q, tasdiqdan keyin oluvchi kassirdan so‘raladi', async () => {
+    await pay(ids.cashier2, cashier);
+    expect(await receipts.mine(second)).toEqual([]);
+    deliver.mockClear();
+    await approve();
+    expect(sent()).toEqual([
+      ['pay_given', ids.cashier2, 300_000],
+      ['self_payout_approved_other', ids.cashier, 300_000],
+    ]);
+    expect(await receipts.mine(second)).toMatchObject([
+      { amount: 300_000, state: 'waiting' },
+    ]);
+  });
+
+  it('kassada pul yetmay tasdiq o‘tmasa — na savol, na «berdi» xabari', async () => {
+    await pay(ids.cashier2, cashier, { amount: START + 1 });
+    deliver.mockClear();
+    await expect(approve()).rejects.toThrow('Kassada buncha naqd yo‘q');
+    expect(sent()).toEqual([]);
     expect(await ds.getRepository(EmployeePayReceipt).count()).toBe(0);
   });
 });

@@ -8,7 +8,7 @@ export type SelfPayoutStatus =
   'pending' | 'approved' | 'rejected' | 'cancelled';
 
 /**
- * Kassir O'ZIGA yozgan pul — rahbar tasdiqlaguncha shu yerda turadi.
+ * Kassir O'ZIGA yoki BOSHQA KASSIRGA yozgan pul — rahbar tasdiqlaguncha shu yerda turadi.
  *
  * `employee_payments` ga «kutilmoqda» holati qo'shilmagan: qoldiq, to'lov
  * kuni, ko'chirma va daftar o'sha jadvalni o'qiydi, bittasida filtr unutilsa
@@ -22,13 +22,21 @@ export type SelfPayoutStatus =
   where: `"status" = 'pending'`,
 })
 export class SelfPayoutRequest extends BaseTenantEntity {
-  /** So'ragan odam — pulni oladigan ham, kassasidan beradigan ham shu. */
+  /** Pulni oladigan kassir. */
   @Column({ name: 'worker_id', type: 'uuid' })
   workerId: string;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'worker_id' })
   worker: User;
+
+  /** So'ragan kassir — pul SHU odamning kassasidan chiqadi. Bo'sh: oluvchining o'zi. */
+  @Column({ name: 'requested_by_id', type: 'uuid', nullable: true })
+  requestedById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'requested_by_id' })
+  requestedBy: User | null;
 
   @Column({ type: 'varchar', length: 16 })
   kind: SelfPayoutKind;
