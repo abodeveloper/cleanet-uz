@@ -58,7 +58,7 @@ export function InsightsHeadlineCard({
               e.preventDefault();
               document.getElementById(areaAnchor(a.key))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }}
-            className="-ml-px -mt-px min-w-0 border-l border-t border-divider px-4 py-3 transition-colors hover:bg-muted/40"
+            className="-ml-px -mt-px min-w-0 border-l border-t border-divider px-4 py-3 transition-colors hover:bg-row-hover"
           >
             <span className="block text-sm font-semibold">{t(`${K}.name.${a.key}`)}</span>
             <AreaStateText state={a.state} className="mt-0.5" />

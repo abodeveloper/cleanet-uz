@@ -1370,9 +1370,9 @@ function MonthTile({
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'flex min-w-0 flex-col gap-2 rounded-xl border bg-card px-2.5 py-2.5 text-left sm:px-3',
+        'flex min-w-0 flex-col gap-2 rounded-xl border bg-card px-2.5 py-2.5 text-left sm:px-3 transition-colors',
         strong ? 'border-primary/35 bg-primary/5' : 'border-border/60',
-        onClick && 'card-hover hover:border-primary/40',
+        onClick && 'hover:border-primary/40 hover:bg-primary/5',
         active && 'border-primary ring-1 ring-primary/40',
       )}
     >
