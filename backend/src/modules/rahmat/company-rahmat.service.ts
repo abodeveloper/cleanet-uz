@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
 import { CompanyFeaturesService } from '../../common/services/company-features.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { Company } from '../../entities/company.entity';
@@ -34,6 +33,7 @@ export const ONLINE_PAY_COLUMNS = [
   'clickMerchantId',
   'clickServiceId',
   'clickSecretKey',
+  'rahmatAllowed',
   'rahmatOnlineEnabled',
   'rahmatApplicationId',
   'rahmatSecretKey',
@@ -82,17 +82,7 @@ export class CompanyRahmatService {
     private readonly platformSettings: PlatformSettingsService,
     private readonly features: CompanyFeaturesService,
     private readonly client: RahmatClient,
-    private readonly config: ConfigService,
   ) {}
-
-  /**
-   * Cleanet bo'yicha umumiy ruxsat, sukut bo'yicha YOPIQ: kod hujjatga qarab
-   * yozilgan, Rahmat'ning haqiqiy xabari hali sinalmagan (2027-01-02). Yopiq
-   * turganda bo'lim ko'rinmaydi va yoqib bo'lmaydi; yoqilganiga tegmaydi.
-   */
-  private allowed(): boolean {
-    return this.config.get<string>('RAHMAT_ONLINE_ALLOWED')?.trim() === 'true';
-  }
 
   async getSettings() {
     const c = await this.requireCompany();
@@ -101,7 +91,8 @@ export class CompanyRahmatService {
       await this.platformSettings.getPublicApiBaseUrl(),
     );
     return {
-      available: this.allowed() || c.rahmatOnlineEnabled,
+      // Super admin korxona sahifasida ochadi.
+      available: c.rahmatAllowed,
       enabled: c.rahmatOnlineEnabled,
       applicationId: c.rahmatApplicationId,
       storeId: c.rahmatStoreId,
@@ -136,7 +127,7 @@ export class CompanyRahmatService {
         'Rahmat’ni yoqish uchun ilova raqami, maxfiy kalit, kassa raqami, MXIK va qadoq kodini kiriting',
       );
     }
-    if (turningOn && !this.allowed()) {
+    if (turningOn && !c.rahmatAllowed) {
       throw new BadRequestException(
         'Rahmat hali ochilmagan — Cleanet bilan bog‘laning',
       );

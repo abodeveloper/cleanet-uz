@@ -703,6 +703,13 @@ export class Company {
   clickSecretKey: string | null;
 
   /**
+   * Super admin ruxsati: bo'lmasa korxona Rahmat bo'limini ko'rmaydi va yoqa
+   * olmaydi. Sukut bo'yicha YOPIQ — avval bitta korxonada sinaladi (2027-01-02).
+   */
+  @Column({ name: 'rahmat_allowed', type: 'boolean', default: false })
+  rahmatAllowed: boolean;
+
+  /**
    * Mijoz to'lovlari uchun Rahmat (Multicard) onlayn. Yoqilsa mijozga BITTA
    * «Onlayn to'lash» tugmasi chiqadi va u Rahmat'ga olib boradi; korxonaning
    * Click'i ko'rinmaydi (egasi, 2027-01-02). Qaror — `CompanyOnlinePayService`.
