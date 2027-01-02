@@ -28,6 +28,11 @@ Same for the bot list/card, «Hisobim», the AI and the cabinet.
   small dimmed logos under the button, a greyed-out Payme, and a permanent «To'lov usuli» row above
   the button (it covered the page). Not hidden when not ready — customers should see Payme is coming.
   To'lovlarim shows the same logo for an online payment.
+- With Rahmat (`payProvider: 'rahmat'`) the button opens `RahmatPaySheet`: eight systems with names
+  (`RAHMAT_PAY_BRANDS`), nothing to choose, because the choice happens on Rahmat's page (owner, 2027-01-02, drawing
+  A). The staff QR window shows the same icons under the code. Rejected: icons inside the button (only three fit) and
+  Rahmat's badge in the middle of the QR (denser code, harder for old cameras). An app cached before this has no
+  `payProvider` and opens Rahmat's page directly.
 - Texts (status, size, price, date, contact) share ONE source with the bot: `telegram-order-format.ts`
   (`customerFacingStatus`, `customerItemView`, `customerScheduleFact`), `companyContactOf`,
   `hoursText`. Also the bot's wording: driver/washer name and phone only once he SET OFF, not when

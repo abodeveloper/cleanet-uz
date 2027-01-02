@@ -20,6 +20,7 @@ import {
   type CustomerAppPayResult,
   type CustomerPayMethod,
 } from '@/modules/customer-app';
+import { RAHMAT_PAY_BRANDS } from '@/lib/online-pay-brands';
 import { PayBrandLogo } from './pay-brands';
 import { payBrandName } from './pay-brand-data';
 import { keepNumbersWhole, LIVE_REFRESH, backToChat, dateTimeLabel, dayLabel, haptic, money, Retry, type T, useApp, useBackButton } from './shared';
@@ -799,7 +800,15 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
   const [choosing, setChoosing] = useState(false);
   const methods: CustomerPayMethod[] = order.payMethods ?? [{ id: 'click', state: 'ready' }];
   const [method, setMethod] = useState(() => methods.find((m) => m.state === 'ready')?.id ?? 'click');
+  const viaRahmat = order.payProvider === 'rahmat';
   const dueAmount = order.advancePay && order.remaining <= 0 ? order.advancePay.amount : order.remaining;
+
+  const payLabel = t(
+    order.advancePay && order.remaining <= 0
+      ? 'customerApp.pay.advanceButton'
+      : 'customerApp.pay.mainButton',
+    { amount: money(t, dueAmount) },
+  );
 
   const open = (url: string) => {
     haptic(webApp, 'tap');
@@ -863,18 +872,27 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
             onClick={() => {
               haptic(webApp, 'tap');
               // Eski server ro'yxat bermasa — avvalgidek to'g'ridan-to'g'ri Click.
-              if (order.payMethods) setChoosing(true);
+              if (order.payMethods || viaRahmat) setChoosing(true);
               else void request(false);
             }}
           >
             <CreditCard className="size-5" />
-            {order.advancePay && order.remaining <= 0
-              ? t('customerApp.pay.advanceButton', { amount: money(t, order.advancePay.amount) })
-              : t('customerApp.pay.mainButton', { amount: money(t, order.remaining) })}
+            {payLabel}
           </PrimaryButton>
         </>
       )}
-      {choosing ? (
+      {choosing && viaRahmat ? (
+        <RahmatPaySheet
+          amount={dueAmount}
+          label={payLabel}
+          busy={busy !== null}
+          onClose={() => setChoosing(false)}
+          onPay={() => {
+            setChoosing(false);
+            void request(false);
+          }}
+        />
+      ) : choosing ? (
         <PayMethodSheet
           methods={methods}
           selected={method}
@@ -889,6 +907,50 @@ function PayAction({ order }: { order: CustomerAppOrderDetail }) {
         />
       ) : null}
     </FloatingAction>
+  );
+}
+
+/**
+ * Rahmat: nima bilan to'lash mumkinligi, TANLOVSIZ. Karta yoki ilova Rahmat'ning
+ * o'z sahifasida tanlanadi — shuning uchun belgilar tugma emas (egasi, 2027-01-02,
+ * A variant). Rad etilgan: belgilar «To'lash» tugmasining ichida — uchtasi sig'adi,
+ * qolganlari borligi bilinmaydi.
+ */
+function RahmatPaySheet({
+  amount,
+  label,
+  busy,
+  onClose,
+  onPay,
+}: {
+  amount: number;
+  label: string;
+  busy: boolean;
+  onClose: () => void;
+  onPay: () => void;
+}) {
+  const { t } = useApp();
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetHeader
+        title={t('customerApp.pay.onlineTitle')}
+        text={t('customerApp.pay.chooseAmount', { amount: money(t, amount) })}
+        onClose={onClose}
+      />
+      <ul className="mt-2 grid grid-cols-4 gap-x-1 gap-y-4 rounded-[16px] bg-(--card-2) px-1 py-4">
+        {RAHMAT_PAY_BRANDS.map((b) => (
+          <li key={b.id} className="flex min-w-0 flex-col items-center gap-1.5">
+            <img src={b.src} alt="" className="size-[46px] rounded-[12px]" draggable={false} />
+            <span className="whitespace-nowrap text-[12px] font-medium">{b.name}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="my-3.5 text-center text-[13px] text-(--muted)">{t('customerApp.pay.pickNext')}</p>
+      <PrimaryButton busy={busy} onClick={onPay}>
+        <CreditCard className="size-5" />
+        {label}
+      </PrimaryButton>
+    </BottomSheet>
   );
 }
 
