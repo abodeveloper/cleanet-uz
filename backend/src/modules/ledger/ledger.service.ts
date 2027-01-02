@@ -68,6 +68,16 @@ export interface LedgerPosting {
 
 const CENT = 0.005;
 
+/** Bitta manbaning defterdagi hozirgi holati (qayta qurishda solishtirish uchun). */
+interface PostedSource {
+  /** `hisob|joy` → debit − credit. */
+  nets: Map<string, number>;
+  transactions: number;
+  occurredAt: Date;
+  /** Naqdi birinchi tushgan kassa. */
+  cashPlaceId: string | null;
+}
+
 /**
  * Kassa farqi yozuvining vaqti — o'sha biznes kunining OXIRI (Toshkent
  * 23:59:59.999). Kun boshidagi qoldiq `occurred_at < kun boshi` bilan
@@ -549,6 +559,45 @@ export class LedgerService {
   }
 
   /**
+   * Kassaning BIRINCHI sanog'i va eng oxirgi yopilgan payt. Boshlang'ich pul
+   * hamma harakatdan oldin bo'lgan, demak uni birinchi sanoq ko'rgan — kun
+   * harakatsiz yopilgan bo'lsa ham (`closedRecordAt` vaqtga qarab o'tkazardi).
+   */
+  async closeSpan(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+  ): Promise<{ first: CashCloseRecord; lastClosedAt: Date } | null> {
+    const first = await this.closedRecordAt(manager, companyId, placeId, new Date(0));
+    if (!first) return null;
+    const main = this.places
+      ? await this.places.singleton(manager, companyId, MoneyPlaceKind.CASH_DRAWER)
+      : null;
+    const last = await manager.findOne(CashCloseRecord, {
+      where: [
+        { companyId, closedAt: Not(IsNull()), placeId },
+        ...(placeId === main ? [{ companyId, closedAt: Not(IsNull()), placeId: IsNull() }] : []),
+      ],
+      select: { id: true, closedAt: true },
+      order: { closedAt: 'DESC' },
+    });
+    return { first, lastClosedAt: last!.closedAt! };
+  }
+
+  /**
+   * Yopilgan kunni izohlaydigan yozuvning vaqti: sanoqdan OLDIN, o'sha biznes
+   * kun ichida (kun ertasi yopilgan bo'lsa ham).
+   */
+  static closeExplainedAt(record: Pick<CashCloseRecord, 'businessDate' | 'closedAt'>): Date {
+    const day =
+      typeof record.businessDate === 'string'
+        ? record.businessDate
+        : new Date(record.businessDate).toISOString().slice(0, 10);
+    const dayEnd = cashCloseOccurredAt(day).getTime() - 1000;
+    return new Date(Math.min(new Date(record.closedAt!).getTime() - 1000, dayEnd));
+  }
+
+  /**
    * «Yopilgan kunni tuzatish» yozuvi qayerga va qachon tushadi (4-qoida).
    * Yopish yopilgan bo'lsin va odam o'sha kassani boshqarsin. Vaqt — sanoqdan
    * OLDIN, o'sha biznes kun ichida: yozuv shu kunning farqini izohlaydi.
@@ -572,12 +621,7 @@ export class LedgerService {
     if (!place || !canManagePlace(place, user)) {
       throw new BadRequestException('Bu kassaning kunini tuzatish huquqingiz yo‘q');
     }
-    const day = typeof record.businessDate === 'string'
-      ? record.businessDate
-      : new Date(record.businessDate).toISOString().slice(0, 10);
-    const dayEnd = cashCloseOccurredAt(day).getTime() - 1000;
-    const at = new Date(Math.min(new Date(record.closedAt).getTime() - 1000, dayEnd));
-    return { placeId: place.id, at };
+    return { placeId: place.id, at: LedgerService.closeExplainedAt(record) };
   }
 
   /**
@@ -907,18 +951,29 @@ export class LedgerService {
    * kiritilmagan bo'lsa — null.
    */
   static deriveFromOpening(p: MoneyPlace): LedgerPosting | null {
+    if (!p.openingAt) return null;
     const amount = Number(p.openingBalance);
-    if (!(amount > 0) || !p.openingAt) return null;
+    // Sanoqdan keyin kiritilgan qism: pul sanalgan pulda ALLAQACHON bor
+    // (ortiqcha deb yozilgan) — naqdga emas, o'sha ortiqchani izohlaydi.
+    const counted = Number(p.openingCloseAmount ?? 0);
+    const line = (
+      base: Pick<LedgerLineInput, 'account' | 'placeId'>,
+      net: number,
+    ): LedgerLineInput =>
+      net > 0 ? { ...base, debit: net } : { ...base, credit: -net };
+    const lines = [
+      line(LedgerService.sourceLine(p.id, p.kind), amount - counted),
+      line({ account: LedgerAccount.CASH_OVER_SHORT }, counted),
+      line({ account: LedgerAccount.OPENING_EQUITY }, -amount),
+    ].filter((l) => (l.debit ?? 0) >= CENT || (l.credit ?? 0) >= CENT);
+    if (!lines.length) return null;
     return {
       entryType: LedgerEntryType.OPENING,
       refType: LedgerRefType.MONEY_PLACE,
       refId: p.id,
       occurredAt: p.openingAt,
       note: 'Boshlang‘ich qoldiq',
-      lines: [
-        { ...LedgerService.sourceLine(p.id, p.kind), debit: amount },
-        { account: LedgerAccount.OPENING_EQUITY, credit: amount },
-      ],
+      lines,
     };
   }
 
@@ -1305,7 +1360,9 @@ export class LedgerService {
        + COALESCE((SELECT SUM(CAST(amount AS DECIMAL)) FROM employee_payments
                     WHERE company_id = $1 AND cash_close_id IS NOT NULL), 0) AS "out",
          COALESCE((SELECT SUM(CAST(amount AS DECIMAL)) FROM expenses
-                    WHERE company_id = $1 AND voided_close_id IS NOT NULL), 0) AS "in"`,
+                    WHERE company_id = $1 AND voided_close_id IS NOT NULL), 0)
+       + COALESCE((SELECT SUM(opening_close_amount) FROM money_places
+                    WHERE company_id = $1 AND opening_at IS NOT NULL), 0) AS "in"`,
       [companyId],
     );
     // Smena topshirishdagi farqlar ham shu hisobda.
@@ -1387,50 +1444,55 @@ export class LedgerService {
   // ---------------------------------------------------------------------------
 
   /**
-   * Joriy kompaniya defterini o'chirib, mavjud jadvallardan qayta quradi.
-   * Idempotent — istalgancha qayta ishlatish mumkin. Faqat backfill/tuzatish
-   * uchun (admin). Jonli yozuvlar ham xuddi shu derive'dan kelgani uchun natija
-   * bir xil bo'ladi.
+   * Joriy kompaniya defterini manba jadvallar bilan TENGLASHTIRADI: manbasiga
+   * mos kelmagan (buzilgan, yo'qolgan, egasiz) yozuvlargina qayta yoziladi.
+   *
+   * Ilgari butun defter o'chirilib noldan qurilardi. Manbada faqat HOZIRGI
+   * holat bor: 1-kun olinib, 4-kun qaytarilgan to'lov ikkala kundan ham
+   * yo'qolar, yopilgan 2-kunning boshidagi pul orqadan o'zgarar edi —
+   * tekshiruv esa jami bo'yicha «mos» derdi (2027-01-02).
+   *
+   * Idempotent: hammasi mos bo'lsa hech narsa yozilmaydi (`inserted: 0`).
    */
   async rebuild(): Promise<{ inserted: number; reconcile: Awaited<ReturnType<LedgerService['reconcile']>> }> {
     const companyId = this.tenantService.requireCompanyId();
 
     const inserted = await this.dataSource.transaction(async (manager) => {
-      // O'chirishdan OLDIN: har manbaning naqdi hozir qaysi kassada turgani.
-      // Kassa manbada saqlanmagan yozuvlar (manbasi tanlanmagan eski chiqim
-      // va oylik) qayta qurilganda xodimning HOZIRGI roliga qarab boshqa
-      // kassaga ko'chib ketmasin — yopilgan kunlar buzilardi. Joysiz eski
-      // qatorlar bu yerda yo'q, ular avvalgidek aktyorga taqsimlanadi.
-      const placed = await manager.find(LedgerEntry, {
-        where: { companyId, account: LedgerAccount.CASH, placeId: Not(IsNull()) },
-        select: { id: true, refType: true, refId: true, placeId: true },
-        order: { createdAt: 'ASC' },
-      });
-      const cashPlaceOf = new Map<string, string>();
-      for (const e of placed) {
-        const key = `${e.refType}|${e.refId}`;
-        if (e.refId && e.placeId && !cashPlaceOf.has(key)) cashPlaceOf.set(key, e.placeId);
-      }
-
-      // Manba jadvallardan kelgan (va ularning teskari) yozuvlarni o'chiramiz,
-      // lekin INKASSATSIYA — manbasiz, defter-ichi harakat — saqlanadi.
+      // Ikki marta bosilsa ikkinchisi kutadi — yo'qolgan yozuv ikkilanmasin.
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `ledger_rebuild:${companyId}`,
+      ]);
+      // Manbasi ko'rsatilmagan yozuv tiklanmaydi. INKASSATSIYA bundan mustasno:
+      // u defter-ichi harakat, manba jadvali yo'q.
       await manager.delete(LedgerEntry, {
         companyId,
+        refId: IsNull(),
         entryType: Not(LedgerEntryType.ENCASHMENT),
       });
+      // Defter manbalardan OLDIN o'qiladi: shu orada yozilgan yangi to'lov
+      // «egasiz» bo'lib ko'rinmaydi.
+      const posted = await this.postedSources(manager, companyId);
 
       let count = 0;
       // Har yozuv AKTYORI bilan: naqd qatori o'sha odamning kassasiga
       // tushadi (eski joysiz qatorlar ham shu yerda taqsimlanadi).
       const postAll = async (
-        rows: { posting: LedgerPosting | null; actor?: string | null }[],
+        refType: LedgerRefType,
+        rows: { refId: string; posting: LedgerPosting | null; actor?: string | null }[],
       ) => {
-        for (const { posting, actor } of rows) {
+        for (const { refId, posting, actor } of rows) {
+          const key = `${refType}|${refId}`;
+          const now = posted.get(key);
+          posted.delete(key);
+          if (this.sameAsPosted(posting, now)) continue;
+          if (now) await manager.delete(LedgerEntry, { companyId, refType, refId });
           if (!posting) continue;
           await this.post(manager, posting, {
             companyId,
             createdById: actor ?? null,
-            cashPlaceHint: cashPlaceOf.get(`${posting.refType}|${posting.refId}`) ?? null,
+            // Kassa manbada saqlanmagan eski yozuv xodimning HOZIRGI roliga
+            // qarab boshqa kassaga ko'chib ketmasin — o'z joyida qoladi.
+            cashPlaceHint: now?.cashPlaceId ?? null,
             // Qayta qurish mavjud tarixni tiklaydi — yangi yozuv emas.
             allowClosedDay: true,
           });
@@ -1440,7 +1502,9 @@ export class LedgerService {
 
       const payments = await manager.find(Payment, { where: { companyId } });
       await postAll(
+        LedgerRefType.PAYMENT,
         payments.map((p) => ({
+          refId: p.id,
           posting: LedgerService.deriveFromPayment(p),
           actor: p.confirmedById ?? p.recordedById ?? p.collectedById,
         })),
@@ -1450,7 +1514,9 @@ export class LedgerService {
       const placeRows = await manager.find(MoneyPlace, { where: { companyId } });
       // Boshlang'ich qoldiqlar — joyning o'zidan.
       await postAll(
+        LedgerRefType.MONEY_PLACE,
         placeRows.map((pl) => ({
+          refId: pl.id,
           posting: LedgerService.deriveFromOpening(pl),
           actor: pl.openingById,
         })),
@@ -1460,7 +1526,9 @@ export class LedgerService {
 
       const expenses = await manager.find(Expense, { where: { companyId } });
       await postAll(
+        LedgerRefType.EXPENSE,
         expenses.map((e) => ({
+          refId: e.id,
           posting: LedgerService.deriveFromExpense(e, kindOf(e.sourcePlaceId)),
           // Naqdni YOZGAN odam bergan — tasdiqlagan rahbar emas (aks holda
           // manbasiz eski chiqim rahbar kassasidan ayirilardi).
@@ -1472,7 +1540,9 @@ export class LedgerService {
         where: { companyId },
       });
       await postAll(
+        LedgerRefType.EMPLOYEE_PAYMENT,
         empPayments.map((ep) => ({
+          refId: ep.id,
           posting: LedgerService.deriveFromEmployeePayment(ep, kindOf(ep.sourcePlaceId)),
           actor: ep.recordedById,
         })),
@@ -1482,7 +1552,9 @@ export class LedgerService {
         where: { companyId },
       });
       await postAll(
+        LedgerRefType.PAYROLL_ADJUSTMENT,
         adjustments.map((a) => ({
+          refId: a.id,
           posting: LedgerService.deriveFromAdjustment(a),
           actor: a.recordedById,
         })),
@@ -1492,7 +1564,9 @@ export class LedgerService {
         where: { companyId },
       });
       await postAll(
+        LedgerRefType.CASH_CLOSE,
         closes.map((c) => ({
+          refId: c.id,
           posting: LedgerService.deriveFromCashClose(c),
           actor: c.closedById,
         })),
@@ -1503,7 +1577,9 @@ export class LedgerService {
         where: { companyId, status: CashShiftStatus.ACCEPTED },
       });
       await postAll(
+        LedgerRefType.CASH_SHIFT,
         shifts.map((s) => ({
+          refId: s.id,
           posting: LedgerService.deriveFromCashShift(s),
           actor: s.resolvedById,
         })),
@@ -1514,7 +1590,9 @@ export class LedgerService {
         where: { companyId, cancelledAt: IsNull() },
       });
       await postAll(
+        LedgerRefType.OWNER_MOVEMENT,
         ownerMoves.map((m) => ({
+          refId: m.id,
           posting: LedgerService.deriveFromOwnerMovement(
             m,
             kinds.get(m.placeId) ?? MoneyPlaceKind.OWNER_CASH,
@@ -1528,13 +1606,90 @@ export class LedgerService {
         where: { companyId, status: MoneyTransferStatus.CONFIRMED },
       });
       await postAll(
-        transfers.map((t) => ({ posting: LedgerService.deriveFromTransfer(t, kinds) })),
+        LedgerRefType.MONEY_TRANSFER,
+        transfers.map((t) => ({ refId: t.id, posting: LedgerService.deriveFromTransfer(t, kinds) })),
       );
+
+      // Manbasi yo'q, lekin hisobda pul bo'lib turgan yozuv. Sof nol bo'lsa
+      // qoladi: o'chirilgan chiqimning «yozildi» va «bekor qilindi» izi.
+      for (const [key, now] of posted) {
+        if (this.sameAsPosted(null, now)) continue;
+        const [refType, refId] = key.split('|') as [LedgerRefType, string];
+        await manager.delete(LedgerEntry, { companyId, refType, refId });
+      }
 
       return count;
     });
 
     const reconcile = await this.reconcile();
     return { inserted, reconcile };
+  }
+
+  /** Defterdagi holat manba bo'yicha: har hisob va joyda sof summa. */
+  private async postedSources(
+    manager: EntityManager,
+    companyId: string,
+  ): Promise<Map<string, PostedSource>> {
+    const rows: {
+      key: string;
+      nets: Record<string, string>;
+      transactions: number;
+      occurredAt: Date;
+      cashPlaceId: string | null;
+    }[] = await manager.query(
+      `WITH own AS (
+         SELECT ref_type || '|' || ref_id AS key, account, place_id, debit - credit AS net,
+                transaction_id, occurred_at, created_at
+           FROM ledger_entries
+          WHERE company_id = $1 AND ref_id IS NOT NULL
+       ), nets AS (
+         SELECT key, jsonb_object_agg(line, net) AS nets
+           FROM (SELECT key, account || '|' || COALESCE(place_id::text, '') AS line, SUM(net)::text AS net
+                   FROM own GROUP BY 1, 2) x
+          GROUP BY key
+       )
+       SELECT o.key, n.nets,
+              COUNT(DISTINCT o.transaction_id)::int AS transactions,
+              MIN(o.occurred_at) AS "occurredAt",
+              (ARRAY_AGG(o.place_id ORDER BY o.created_at)
+                FILTER (WHERE o.account = 'cash' AND o.place_id IS NOT NULL))[1] AS "cashPlaceId"
+         FROM own o JOIN nets n ON n.key = o.key
+        GROUP BY o.key, n.nets`,
+      [companyId],
+    );
+    return new Map(
+      rows.map(({ key, nets, ...rest }) => [
+        key,
+        { ...rest, nets: new Map(Object.entries(nets).map(([line, net]) => [line, Number(net)])) },
+      ]),
+    );
+  }
+
+  /**
+   * Defterdagi yozuv manbadagi holatga mosmi. Tuzatilgan yozuvda (bir necha
+   * tranzaksiya) faqat sof summa solishtiriladi — uning sanalari tarix; bitta
+   * yozuvda sana ham manbaniki bo'lishi shart.
+   */
+  private sameAsPosted(posting: LedgerPosting | null, now: PostedSource | undefined): boolean {
+    if (!now) return !posting;
+    const left = new Map(now.nets);
+    for (const l of posting?.lines ?? []) {
+      let placeId: string | null = null;
+      if (l.account === LedgerAccount.CASH) {
+        placeId = l.placeId === undefined ? now.cashPlaceId : l.placeId;
+        // Joysiz eski qator — kassasiga taqsimlansin.
+        if (!placeId && this.places) return false;
+      } else if (l.account === LedgerAccount.CARD) {
+        placeId = l.placeId ?? null;
+      }
+      const line = `${l.account}|${placeId ?? ''}`;
+      left.set(line, (left.get(line) ?? 0) - (l.debit ?? 0) + (l.credit ?? 0));
+    }
+    if ([...left.values()].some((net) => Math.abs(net) >= CENT)) return false;
+    return (
+      !posting ||
+      now.transactions > 1 ||
+      now.occurredAt.getTime() === posting.occurredAt.getTime()
+    );
   }
 }

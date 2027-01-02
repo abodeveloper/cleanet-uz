@@ -222,8 +222,12 @@ describe('Daftarni qayta qurish kassani ko‘chirmaydi', () => {
 
   it('boshqa manbalar (eski chiqim, oylik) — o‘chirishdan OLDINGI kassasida qoladi', () => {
     const rebuild = ledger.slice(ledger.indexOf('async rebuild('));
-    expect(rebuild.indexOf('cashPlaceOf.set(')).toBeLessThan(rebuild.indexOf('manager.delete(LedgerEntry'));
-    expect(rebuild).toContain('cashPlaceHint: cashPlaceOf.get(');
+    // Manba yozuvi o'chirilishidan oldin kassasi o'qib olinadi.
+    expect(rebuild.indexOf('this.postedSources(')).toBeLessThan(
+      rebuild.indexOf('manager.delete(LedgerEntry, { companyId, refType, refId })'),
+    );
+    expect(rebuild).toContain('cashPlaceHint: now?.cashPlaceId ?? null');
+    expect(rebuild).toContain(`FILTER (WHERE o.account = 'cash' AND o.place_id IS NOT NULL))[1] AS "cashPlaceId"`);
     // Tartib: oldingi qator → eslab qolingan kassa → aktyorning roli.
     const resolver = ledger.slice(ledger.indexOf('private async placeResolverFor('));
     expect(resolver.indexOf('opts?.cashPlaceHint')).toBeLessThan(resolver.indexOf('placeForActor('));

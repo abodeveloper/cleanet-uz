@@ -14,7 +14,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
-import { useTranslation } from '@/i18n';
+import { useFormatDate, useTranslation } from '@/i18n';
 import { moneyPlaceLabel, useSetOpeningBalance, type MoneyPlace } from '@/modules/money';
 
 /**
@@ -32,6 +32,7 @@ export function MoneyOpeningDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const { formatDate } = useFormatDate();
   const save = useSetOpeningBalance();
   const [amount, setAmount] = useState('');
 
@@ -66,7 +67,13 @@ export function MoneyOpeningDialog({
               className="h-11 text-lg font-semibold tabular-nums"
             />
           </div>
-          <InfoCallout tone="info">{t(place?.openingConfirmed === false ? 'cashboxes.opening.hintFirst' : 'cashboxes.opening.hint')}</InfoCallout>
+          {/* Kassa sanalgan bo'lsa bu pul sanoqda bor: qoldiq o'zgarmasligini
+              OLDINDAN aytamiz, aks holda «saqladim, pul qo'shilmadi» bo'lardi. */}
+          <InfoCallout tone="info">
+            {place?.openingCountedOn
+              ? t('cashboxes.opening.hintCounted', { date: formatDate(place.openingCountedOn) })
+              : t(place?.openingConfirmed === false ? 'cashboxes.opening.hintFirst' : 'cashboxes.opening.hint')}
+          </InfoCallout>
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>

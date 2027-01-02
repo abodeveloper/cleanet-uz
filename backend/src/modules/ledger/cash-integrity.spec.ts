@@ -201,7 +201,7 @@ describe('Smena topshirish — farq topshirgan kassirga (6-qoida)', () => {
   it('farq qabulda daftarga tushadi; qayta qurish va tekshiruv qamraydi', () => {
     expect(svc).toContain('LedgerService.deriveFromCashShift(saved)');
     const ledger = read('ledger.service.ts');
-    expect(ledger).toMatch(/shifts\.map\(\(s\) => \(\{\s*posting: LedgerService\.deriveFromCashShift\(s\)/);
+    expect(ledger).toMatch(/shifts\.map\(\(s\) => \(\{\s*refId: s\.id,\s*posting: LedgerService\.deriveFromCashShift\(s\)/);
     expect(ledger).toContain('- Number(shiftRow?.total ?? 0)');
   });
 

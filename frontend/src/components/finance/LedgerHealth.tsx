@@ -13,7 +13,7 @@ import { useLedgerRebuild, useLedgerReconcile } from '@/modules/reports';
  * farqini tekshiradi — «hammasi to'g'ri» deyish bundan kengroq va'da
  * bo'lardi. Farq bo'lsa qaysi hisobda ekani ko'rsatiladi.
  *
- * «Qayta hisoblash» butun daftarni o'chirib qaytadan quradi, shuning
+ * «Qayta hisoblash» manbasiga mos kelmagan yozuvlarni qayta yozadi, shuning
  * uchun TASDIQ bilan: ilgari u bitta bosishda ishlardi.
  */
 export function LedgerHealth() {

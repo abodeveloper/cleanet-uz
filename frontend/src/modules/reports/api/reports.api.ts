@@ -103,7 +103,7 @@ export interface CashCloseRecordView {
     out: string;
     in: string;
     remaining: string;
-    items: { kind: 'expense' | 'salary' | 'void'; id: string; amount: string; label: string | null; note: string | null }[];
+    items: { kind: 'expense' | 'salary' | 'void' | 'opening'; id: string; amount: string; label: string | null; note: string | null }[];
   };
   isClosed: boolean;
   /** Yopishda topshirilgan pul — holati bilan. */

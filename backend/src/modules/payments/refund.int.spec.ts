@@ -1,5 +1,5 @@
 import { join } from 'path';
-import { DataSource, EntityManager, QueryRunner } from 'typeorm';
+import { DataSource, EntityManager, In, QueryRunner } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { splitOrderPayments } from './split-order-payments';
@@ -24,6 +24,7 @@ import {
   PaymentType,
   UserRole,
 } from '../../common/enums';
+import { HandoverDisputeReason } from '../../common/settings/handover-dispute';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 
 /**
@@ -646,5 +647,191 @@ describe('kassirning to\'g\'ridan-to\'g\'ri to\'lov yozuvi', () => {
       .getRepository(Order)
       .update({ id: cancelled.id }, { status: OrderLifecycleStatus.CANCELLED });
     await expect(pay(cancelled.id, 1000)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+/**
+ * «Qayta hisoblash» faqat BUZILGAN manbani qayta yozadi: qaytarilgan pulning
+ * «olindi» va «qaytarildi» kunlari yo'qolsa, yopilgan kunlarning boshidagi
+ * qoldiq orqadan o'zgarardi.
+ */
+describe('daftarni qayta qurish tarixni saqlaydi', () => {
+  const DAY = 86_400_000;
+  const old = () => new Date(Date.now() - 3 * DAY);
+  const dayAfter = () => new Date(Date.now() - 2 * DAY);
+  const cashThen = () =>
+    ledger.accountBalanceAsOf(LedgerAccount.CASH, dayAfter());
+  const entries = (refId: string) =>
+    ds.getRepository(LedgerEntry).find({ where: { refId } });
+
+  async function oldPayment(amount: number): Promise<Payment> {
+    const order = await makeOrder(amount, amount);
+    const p = await makePayment(order, amount, PaymentStatus.COMPLETED);
+    p.confirmedAt = old();
+    await ds.getRepository(Payment).save(p);
+    await ds.transaction((m) =>
+      ledger.postSource(m, LedgerService.deriveFromPayment(p), {
+        companyId: COMPANY,
+        createdById: CASHIER_ID,
+      }),
+    );
+    return p;
+  }
+
+  beforeAll(async () => {
+    await ledger.rebuild();
+  });
+
+  it("qaytarilgan to'lov o'z kunida ham, qaytarilgan kunda ham turadi", async () => {
+    const base = await cashThen();
+    const full = await oldPayment(300_000);
+    const part = await oldPayment(50_000);
+    await service.refundPayment(full.id, { reason: 'x' }, cashier);
+    await service.refundPayment(
+      part.id,
+      { amount: 20_000, reason: 'x' },
+      cashier,
+    );
+    expect(await cashThen()).toBe(base + 350_000);
+    const now = bal(await ledger.getBalances(), LedgerAccount.CASH);
+
+    const { inserted, reconcile } = await ledger.rebuild();
+
+    expect(inserted).toBe(0);
+    expect(reconcile.ok).toBe(true);
+    expect(await cashThen()).toBe(base + 350_000);
+    expect(bal(await ledger.getBalances(), LedgerAccount.CASH)).toBe(now);
+  });
+
+  it("buzilgan, yo'qolgan va egasiz yozuvlar to'g'rilanadi", async () => {
+    const wrong = await oldPayment(10_000);
+    const lost = await oldPayment(20_000);
+    const moved = await oldPayment(30_000);
+    const before = await ledger.getBalances();
+    const then = await cashThen();
+    const repo = ds.getRepository(LedgerEntry);
+    await repo.update(
+      { refId: wrong.id, account: LedgerAccount.CASH },
+      { debit: '99.00' },
+    );
+    await repo.delete({ refId: lost.id });
+    await repo.update({ refId: moved.id }, { occurredAt: new Date() });
+    // Manbasi o'chirilgan, lekin daftarda pul bo'lib qolgan yozuv.
+    const ghost = await oldPayment(40_000);
+    await ds.getRepository(Payment).delete({ id: ghost.id });
+
+    const { reconcile } = await ledger.rebuild();
+
+    expect(reconcile.ok).toBe(true);
+    expect(await ledger.getBalances()).toEqual(before);
+    expect(await cashThen()).toBe(then);
+    expect(await entries(ghost.id)).toHaveLength(0);
+  });
+
+  it('ikki marta birdan bosilsa yozuv ikkilanmaydi', async () => {
+    const p = await oldPayment(15_000);
+    await ds.getRepository(LedgerEntry).delete({ refId: p.id });
+    await Promise.all([ledger.rebuild(), ledger.rebuild()]);
+    expect(await entries(p.id)).toHaveLength(2);
+  });
+});
+
+/**
+ * Xodimdan undirilgan Click farqi mijozga ham qarz bo'lib yozilmasin: qarzdorlar
+ * ro'yxati ochilganda `paidAmount` to'lovlar yig'indisiga tenglashtirilardi,
+ * undirilgan qism esa to'lov emas, jarima.
+ */
+describe('Click farqi xodimdan undirildi, naqd qismi hali topshirilmagan', () => {
+  const DRIVER = '44444444-4444-4444-4444-444444444444';
+  let orderId: string;
+  let cashPart: Payment;
+
+  const paidAmount = async () =>
+    Number(
+      (await ds.getRepository(Order).findOneByOrFail({ id: orderId }))
+        .paidAmount,
+    );
+  const debt = async () =>
+    Number(
+      (await ds.getRepository(Customer).findOneByOrFail({ id: CUSTOMER }))
+        .debtBalance,
+    );
+
+  async function mixedOrder(reason: HandoverDisputeReason) {
+    const order = await makeOrder(150_000, 150_000);
+    orderId = order.id;
+    cashPart = await makePayment(order, 50_000, PaymentStatus.PENDING);
+    const click = await makePayment(order, 100_000, PaymentStatus.PENDING);
+    await ds
+      .getRepository(Payment)
+      .update(
+        { id: In([cashPart.id, click.id]) },
+        { collectedById: DRIVER },
+      );
+    await ds
+      .getRepository(Payment)
+      .update({ id: click.id }, { paymentMethod: PaymentMethod.CLICK });
+    await service.resolveDigitalHandover(
+      click.id,
+      { verifiedAmount: 60_000, reason, note: 'chek soxta' },
+      cashier,
+    );
+  }
+
+  beforeAll(async () => {
+    await ds.getRepository(User).save(
+      ds.getRepository(User).create({
+        id: DRIVER,
+        companyId: COMPANY,
+        fullName: 'Haydovchi',
+        phone: '+998900000044',
+        passwordHash: 'x',
+        role: UserRole.DRIVER,
+      }),
+    );
+  });
+
+  it("firibgarlik: mijozga qarz yozilmaydi, naqd qabul qilingandan keyin ham", async () => {
+    const before = await debt();
+    await mixedOrder(HandoverDisputeReason.FRAUD);
+    expect(await paidAmount()).toBe(150_000);
+    await service.syncLegacyPendingCredits();
+    expect(await paidAmount()).toBe(150_000);
+    expect(await debt()).toBe(before);
+
+    await service.confirmHandover(cashPart.id, cashier);
+    await service.syncLegacyPendingCredits();
+    expect(await paidAmount()).toBe(150_000);
+    expect(await debt()).toBe(before);
+  });
+
+  it('jarima keyin bekor qilinsa ham mijoz qarzdor bo‘lib qolmaydi', async () => {
+    const before = await debt();
+    await mixedOrder(HandoverDisputeReason.FRAUD);
+    await ds
+      .getRepository(PayrollAdjustment)
+      .update({ orderId }, { cancelledAt: new Date() });
+    await service.syncLegacyPendingCredits();
+    expect(await paidAmount()).toBe(150_000);
+    expect(await debt()).toBe(before);
+  });
+
+  it('ilgari mijozga ham yozilib qolgan qarz ro‘yxat ochilganda o‘zi tuzaladi', async () => {
+    const before = await debt();
+    await mixedOrder(HandoverDisputeReason.FRAUD);
+    await ds
+      .getRepository(Order)
+      .update({ id: orderId }, { paidAmount: '110000.00' });
+    await service.syncLegacyPendingCredits();
+    expect(await paidAmount()).toBe(150_000);
+    expect(await debt()).toBe(before);
+  });
+
+  it("mijoz kam to'lagan bo'lsa — farq avvalgidek mijoz qarzi", async () => {
+    const before = await debt();
+    await mixedOrder(HandoverDisputeReason.UNDERPAID);
+    await service.syncLegacyPendingCredits();
+    expect(await paidAmount()).toBe(110_000);
+    expect(await debt()).toBe(before + 40_000);
   });
 });

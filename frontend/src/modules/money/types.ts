@@ -36,6 +36,11 @@ export interface MoneyPlace {
    * ko'rsatilmaydi (rahbar emas yoki Click hisobi).
    */
   openingBalance?: string | null;
+  /**
+   * Kassa birinchi marta sanalgan kun (YYYY-MM-DD, faqat rahbarga). Bor bo'lsa
+   * boshlang'ich pul qoldiqni o'zgartirmaydi — shu kunning farqini izohlaydi.
+   */
+  openingCountedOn?: string | null;
 }
 
 export interface MoneyPlaceRef {
