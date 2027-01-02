@@ -2,7 +2,7 @@
 
 Applies to: `backend/src/modules/ledger/**`, `backend/src/entities/money-place.entity.ts`, `backend/src/entities/money-transfer.entity.ts`, `backend/src/entities/payment.entity.ts`, `backend/src/entities/ledger-entry.entity.ts`, `backend/src/modules/payments/**`, `frontend/src/modules/money/**`
 Guard specs: `backend/src/modules/ledger/money-places.spec.ts`, `backend/src/modules/ledger/cash-integrity.spec.ts`
-Last verified: 2026-11-30
+Last verified: 2027-01-02
 
 The cash rules (who receives money, expense approval, closed days, shift handover)
 are only in [cash-model.md](cash-model.md). This file covers the place model.
@@ -88,8 +88,19 @@ show existing money as «surplus».
 - A correction = reversing entry + a new one with the SAME date (`opening_at` unchanged); otherwise the balance moves
   to the correction day and shows up as income in day close.
 - Day close adds it to «Kun boshidagi pul» (even if entered mid-day), not to the income row.
+- Entered after the drawer was counted → it does not change the cash: scenario 34 in [cash-model.md](cash-model.md).
 - Dated BEFORE the place's FIRST movement (`firstMovementBefore`): otherwise earlier movements would show a negative
   balance in history.
+
+## Rebuild fixes only what does not match (2027-01-02)
+
+«Qayta hisoblash» (`LedgerService.rebuild`) compares each source with its ledger rows (net per account and place; the date
+too when there is a single entry) and rewrites only the sources that differ, are missing, or have no source row any more.
+- Why: a source row holds only its CURRENT state. Deleting the whole ledger lost the history: a payment taken on day 1 and
+  refunded on day 4 vanished from both days, the opening cash of the closed days in between changed, and `reconcile` still
+  said everything matched because it compares totals.
+- Two rebuilds at once wait for each other (advisory lock). Rejected: storing the refund date on the payment — every other
+  correction (expense, pay, opening balance) has the same problem.
 
 ## Rebuild does NOT move the cash place (IMPORTANT)
 
@@ -98,7 +109,7 @@ only the card of a card transfer). `LedgerService.post()` stamps it on the first
 so it is written with a raw `UPDATE` (a `save()` on a stale in-memory copy would blank it).
 - Edit/reverse: money returns to THE SAME drawer — `post()` first looks at the source's previous cash row;
   `reverseByRef` reverses by account + place.
-- For an old expense/salary with no source, `rebuild()` remembers each source's current drawer BEFORE deleting
+- For an old expense/salary with no source, `rebuild()` keeps each source's current drawer
   (`cashPlaceHint`). Resolution order: previous ledger row → remembered drawer → the actor's role.
 Why: [ADR](../../decisions/0009-money-attendance.md#rebuild-does-not-move-the-cash-place).
 
@@ -130,6 +141,12 @@ Why: [ADR](../../decisions/0009-money-attendance.md#rebuild-does-not-move-the-ca
 - `recomputeCustomerDebt` locks the customer row before summing: two orders closed together each missed the other.
 - `SerialWritesInterceptor` is not enough: it queues by order OR by customer OR by person, so different keys still overlap.
   Rejected: one queue per company, because every payment would wait for every other.
+
+## Click shortfall charged to the employee (2027-01-02)
+- «Firibgarlik» / other: the customer counts as paid in full, the missing part is the employee's penalty. That part has no
+  payment row, so `sumCollectedPaymentAmounts` adds it (`DIGITAL_HANDOVER_PENALTY_TYPE`); otherwise opening the debtors
+  list (`syncLegacyPendingCredits`) also made it the CUSTOMER's debt. A cancelled penalty still counts: that is between
+  the company and the employee.
 
 ## Card transfer = manual Click + card (`payments.place_id`)
 

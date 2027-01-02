@@ -735,8 +735,10 @@ export function CashClosePage() {
                                 {c.note ? `, ${savedNote(c.note)}` : ""}
                               </span>
                               <span className="shrink-0 tabular-nums">
-                                {c.kind === "void" ? "−" : "+"}
-                                {formatMoney(Number(c.amount))}
+                                {/* «void» va boshlang'ich pul ortiqchani izohlaydi (kamaytiradi);
+                                    kamaytirilgan boshlang'ich pul — manfiy, teskarisi. */}
+                                {(c.kind === "void" || c.kind === "opening") === Number(c.amount) >= 0 ? "−" : "+"}
+                                {formatMoney(Math.abs(Number(c.amount)))}
                               </span>
                             </li>
                           ))}

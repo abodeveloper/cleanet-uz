@@ -77,6 +77,19 @@ export class MoneyPlace extends BaseTenantEntity {
   @Column({ name: 'opening_by_id', type: 'uuid', nullable: true })
   openingById: string | null;
 
+  /**
+   * Kassa allaqachon sanab yopilgandan KEYIN kiritilgan boshlang'ich pul
+   * izohlaydigan yopish — kassaning BIRINCHI sanog'i (34-holat). Sanoq bu
+   * pulni ko'rgan, shuning uchun `opening_close_amount` qismi naqdga emas,
+   * o'sha kunning farqiga yoziladi. Kun qayta ochilsa tozalanadi.
+   */
+  @Column({ name: 'opening_close_id', type: 'uuid', nullable: true })
+  openingCloseId: string | null;
+
+  /** `opening_balance` ning naqdga TUSHMAGAN qismi (kamaytirilgan bo'lsa manfiy). */
+  @Column({ name: 'opening_close_amount', type: 'decimal', precision: 14, scale: 2, default: 0 })
+  openingCloseAmount: string;
+
   @Column({ name: 'archived_at', type: 'timestamptz', nullable: true })
   archivedAt: Date | null;
 

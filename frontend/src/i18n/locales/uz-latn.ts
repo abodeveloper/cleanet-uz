@@ -6891,7 +6891,7 @@ export const uzLatn = {
         penaltyLeft: 'Bu kun uchun {{amount}} jarima yozilgan va u hali kuchda. Kamomad qolmagan bo‘lsa, uni xodim hisobidan bekor qiling.',
         open: 'Yopilgan kunni tuzatish',
         kind: { expense: 'Chiqim', salary: 'Xodimga berilgan pul' },
-        item: { expense: 'Chiqim', salary: 'Xodimga berildi', void: 'Xato yozuv bekor qilindi' },
+        item: { expense: 'Chiqim', salary: 'Xodimga berildi', void: 'Xato yozuv bekor qilindi', opening: 'Boshlang‘ich pul keyin kiritildi' },
       },
       incomingWarn: 'Sizga {{count}} ta topshirilgan pul qabul qilinishini kutmoqda — u kassangizga hali tushmagan.',
       afterCloseMoves:
@@ -7406,7 +7406,7 @@ export const uzLatn = {
     health: {
       ok: 'Daftar manba yozuvlari bilan mos',
       drift: 'Daftar manba yozuvlaridan farq qilmoqda',
-      driftHint: 'Quyidagi hisoblarda daftar va manba jadvallari bir xil emas. «Qayta hisoblash» daftarni manbalardan qaytadan quradi.',
+      driftHint: 'Quyidagi hisoblarda daftar va manba jadvallari bir xil emas. «Qayta hisoblash» faqat shu mos kelmagan yozuvlarni tuzatadi.',
       colLedger: 'Daftarda',
       colSource: 'Manbada',
       rebuild: 'Qayta hisoblash',
@@ -7440,6 +7440,7 @@ export const uzLatn = {
       amount: 'Summa',
       hint: 'Keyin tuzatsangiz, eski yozuv bekor qilinib yangisi yoziladi. 0 kiritsangiz — olib tashlanadi.',
       hintFirst: 'Kassada pul bo‘lmagan bo‘lsa, 0 so‘m deb saqlang.',
+      hintCounted: 'Bu kassa {{date}} kuni sanab yopilgan, ya’ni bu pul o‘sha sanoqda bor. Yozgan summangiz shu kunning farqini izohlaydi, kassadagi qoldiq o‘zgarmaydi.',
       toast: 'Boshlang‘ich qoldiq saqlandi',
     },
     title: 'Kassalar',

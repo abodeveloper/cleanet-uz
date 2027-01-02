@@ -1371,7 +1371,22 @@ export class PaymentsService {
         }),
       )
       .getRawOne<{ sum: string }>();
-    return Number(row?.sum ?? 0);
+    // Click farqi XODIMDAN undirilgan qism: to'lov yozuvida yo'q, lekin mijoz
+    // uni to'lagan hisoblanadi. Sanalmasa shu farq mijozga ham qarz bo'lardi —
+    // bitta kamomad ikki kishidan undirilardi. Jarima keyin bekor qilinsa ham
+    // qoladi: bu xodim bilan hisob, mijozga aloqasi yo'q.
+    const charged = await manager
+      .createQueryBuilder(PayrollAdjustment, 'a')
+      .select('COALESCE(SUM(CAST(a.amount AS DECIMAL)), 0)', 'sum')
+      .where('a.order_id = :orderId', { orderId })
+      .andWhere('a.company_id = :companyId', { companyId })
+      .andWhere('a.type = :penalty', { penalty: PayrollAdjustmentType.PENALTY })
+      .andWhere('a.penalty_type = :dispute', {
+        dispute: DIGITAL_HANDOVER_PENALTY_TYPE,
+      })
+      .andWhere('a.payment_id IS NOT NULL')
+      .getRawOne<{ sum: string }>();
+    return Number(row?.sum ?? 0) + Number(charged?.sum ?? 0);
   }
 
   /** paidAmount ni haqiqiy yig‘ilgan to‘lovlarga qayta tenglashtiradi. */

@@ -119,6 +119,16 @@ export class MoneyPlacesService {
 
       const visible = visibleMoneyPlaces(places, balances);
 
+      // Kassa birinchi marta qachon sanalgan — boshlang'ich pul oynasi uchun.
+      const firstCounts = new Map<string, string>();
+      if (user.role === UserRole.COMPANY_ADMIN) {
+        for (const p of visible) {
+          if (p.kind !== MoneyPlaceKind.CASH_DRAWER) continue;
+          const closes = await this.ledger.closeSpan(manager, companyId, p.id);
+          if (closes) firstCounts.set(p.id, String(closes.first.businessDate).slice(0, 10));
+        }
+      }
+
       // Bir martalik savol — faqat so'rovchi rahbarning O'Z kassasi uchun.
       const moveHints = new Map<string, { amount: string }>();
       for (const p of visible) {
@@ -177,6 +187,9 @@ export class MoneyPlacesService {
               user.role === UserRole.COMPANY_ADMIN && !isMerchantPlace(p.kind)
                 ? Number(p.openingBalance).toFixed(2)
                 : null,
+            // Sanalgan kassada boshlang'ich pul qoldiqni o'zgartirmaydi, shu
+            // kunning farqini izohlaydi — oyna buni oldindan aytadi.
+            openingCountedOn: firstCounts.get(p.id) ?? null,
             moveHint: moveHints.get(p.id) ?? null,
           };
         }),
@@ -934,31 +947,92 @@ export class MoneyPlacesService {
           `${MERCHANT_PLACE_NAME[place.kind]} hisobiga boshlang‘ich qoldiq kiritilmaydi`,
         );
       }
+      // Kun yopish bilan navbat: sanoq va boshlang'ich pul bir-birini ko'rsin.
+      await this.lockClose(manager, companyId, place.id);
       await this.lockPlace(manager, place.id);
+      // Kassa allaqachon SANALGAN bo'lsa bu pul sanoqda bor («ortiqcha» bo'lib
+      // chiqqan). Naqdga yana qo'shilsa ikki marta hisoblanardi (34-holat):
+      // sanoqqa kirgan qismi joyida qoladi, qolgani o'sha kun farqini izohlaydi.
+      const closes =
+        place.kind === MoneyPlaceKind.CASH_DRAWER
+          ? await this.ledger.closeSpan(manager, companyId, place.id)
+          : null;
+      let inCash = amount;
+      if (closes) {
+        const posted = Number(place.openingBalance) - Number(place.openingCloseAmount);
+        // Kiritilgandan keyin kassa sanalganmi: sanalmagan bo'lsa naqddagi
+        // qism hech qaysi sanoqqa kirmagan — ikki marta yozilgani shu yerda ketadi.
+        const counted =
+          !!place.openingConfirmedAt && closes.lastClosedAt > place.openingConfirmedAt;
+        inCash = place.openingCloseId || counted ? posted : 0;
+      }
+      const explained = Math.round((amount - inCash) * 100) / 100;
       // Boshlang'ich qoldiq — tizimgacha bo'lgan pul, ya'ni joyning BIRINCHI
       // harakatidan OLDIN turadi. Kiritilgan kun bilan yozilsa, undan oldingi
       // harakatlar tarixda manfiy qoldiq bo'lib ko'rinardi («−360 000» —
-      // aslida pul bor edi, faqat hali yozilmagan edi).
-      const at = place.openingAt ?? (await this.firstMovementBefore(manager, companyId, place));
-      await this.ledger.reverseByRef(manager, LedgerRefType.MONEY_PLACE, place.id, {
-        companyId,
-        createdById: user.userId,
-        occurredAt: at,
-        entryType: LedgerEntryType.OPENING,
-        note: 'Boshlang‘ich qoldiq tuzatildi',
-      });
+      // aslida pul bor edi, faqat hali yozilmagan edi). Naqdga tegmaydigan
+      // yozuv esa ortiqcha chiqqan kunga tushadi — foyda o'sha oyda tuzaladi.
+      const at =
+        closes && !inCash
+          ? LedgerService.closeExplainedAt(closes.first)
+          : (place.openingAt ?? (await this.firstMovementBefore(manager, companyId, place)));
       place.openingBalance = amount.toFixed(2);
-      place.openingAt = amount > 0 ? at : null;
+      place.openingCloseAmount = explained.toFixed(2);
+      place.openingCloseId = explained ? closes!.first.id : null;
       place.openingById = amount > 0 ? user.userId : null;
       // 0 so'm ham javob: «kassa bo'sh edi». Birinchi kiritilgan payt qoladi.
       place.openingConfirmedAt ??= new Date();
-      const saved = await manager.save(MoneyPlace, place);
-      await this.ledger.postSource(manager, LedgerService.deriveFromOpening(saved), {
-        companyId,
-        createdById: user.userId,
-      });
+      await this.repostOpening(
+        manager,
+        place,
+        amount > 0 || explained ? at : null,
+        user.userId,
+        'Boshlang‘ich qoldiq tuzatildi',
+      );
     });
     return this.list(user);
+  }
+
+  /**
+   * Kun qayta ochildi: sanoq bekor, demak boshlang'ich pul yana ODDIY yozuv —
+   * to'liq naqdda, birinchi harakatdan oldin (`CashCloseService.reopen`).
+   */
+  async openingBackToCash(manager: EntityManager, closeId: string, userId: string) {
+    for (const place of await manager.find(MoneyPlace, { where: { openingCloseId: closeId } })) {
+      place.openingCloseAmount = '0.00';
+      place.openingCloseId = null;
+      const at =
+        Number(place.openingBalance) > 0
+          ? await this.firstMovementBefore(manager, place.companyId, place)
+          : null;
+      await this.repostOpening(
+        manager,
+        place,
+        at,
+        userId,
+        'Kun qayta ochildi — boshlang‘ich pul oddiy yozuvga qaytdi',
+      );
+    }
+  }
+
+  /** Eski yozuvni o'z sanasida teskari qilib, joyning hozirgi holatini yozadi. */
+  private async repostOpening(
+    manager: EntityManager,
+    place: MoneyPlace,
+    at: Date | null,
+    userId: string,
+    note: string,
+  ) {
+    const opts = { companyId: place.companyId, createdById: userId };
+    await this.ledger.reverseByRef(manager, LedgerRefType.MONEY_PLACE, place.id, {
+      ...opts,
+      occurredAt: place.openingAt ?? at ?? new Date(),
+      entryType: LedgerEntryType.OPENING,
+      note,
+    });
+    place.openingAt = at;
+    const saved = await manager.save(MoneyPlace, place);
+    await this.ledger.postSource(manager, LedgerService.deriveFromOpening(saved), opts);
   }
 
   /** Joyning birinchi daftar harakatidan 1 soniya oldin; harakat yo'q — hozir. */
@@ -1145,6 +1219,13 @@ export class MoneyPlacesService {
   /** Bir kassadan bir vaqtda ikki o'tkazma bo'sh puldan oshib ketmasin. */
   async lockPlace(manager: EntityManager, placeId: string) {
     await this.ledger.lockCashPlace(manager, placeId);
+  }
+
+  /** `CashCloseService` ham shu qulfni oladi: kunlar zanjiri bitta kassa bo'yicha navbatda. */
+  async lockClose(manager: EntityManager, companyId: string, placeId: string) {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `cash_close:${companyId}:${placeId}`,
+    ]);
   }
 
   private async lockPending(manager: EntityManager, companyId: string, id: string) {

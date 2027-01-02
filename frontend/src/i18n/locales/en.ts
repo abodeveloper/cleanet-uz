@@ -6874,7 +6874,7 @@ export const en: TranslationSchema = {
         penaltyLeft: 'A penalty of {{amount}} was recorded for this day and is still in force. If the shortage is gone, cancel it in the employee account.',
         open: 'Correct a closed day',
         kind: { expense: 'Expense', salary: 'Paid to an employee' },
-        item: { expense: 'Expense', salary: 'Paid to employee', void: 'Wrong entry cancelled' },
+        item: { expense: 'Expense', salary: 'Paid to employee', void: 'Wrong entry cancelled', opening: 'Opening balance entered later' },
       },
       incomingWarn: '{{count}} handover(s) to you are waiting to be accepted — they are not in your cashbox yet.',
       afterCloseMoves:
@@ -7389,7 +7389,7 @@ export const en: TranslationSchema = {
     health: {
       ok: 'Ledger matches the source records',
       drift: 'Ledger differs from the source records',
-      driftHint: 'For these accounts the ledger and the source tables disagree. “Recalculate” rebuilds the ledger from the sources.',
+      driftHint: 'For these accounts the ledger and the source tables disagree. “Recalculate” fixes only the entries that do not match.',
       colLedger: 'In ledger',
       colSource: 'In source',
       rebuild: 'Recalculate',
@@ -7423,6 +7423,7 @@ export const en: TranslationSchema = {
       amount: 'Amount',
       hint: 'If you correct it later, the old entry is reversed and a new one is posted. Enter 0 to remove it.',
       hintFirst: 'If the drawer was empty, save 0 so‘m.',
+      hintCounted: 'This drawer was counted and closed on {{date}}, so that count already includes this money. The amount you enter explains that day’s difference; the drawer balance does not change.',
       toast: 'Opening balance saved',
     },
     title: 'Cash drawers',

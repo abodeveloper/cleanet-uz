@@ -66,7 +66,11 @@ describe('Kassa farqi → daftar', () => {
     expect(save).toContain('LedgerService.deriveFromCashClose(saved)');
     // Ikki kishi bir vaqtda yopsa farq ikki marta yozilmasin.
     expect(save).toContain('await this.lockPlace(manager, companyId, place.id);');
-    expect(svc).toContain('pg_advisory_xact_lock');
+    // Qulf boshlang'ich pul bilan BITTA (`MoneyPlacesService.lockClose`).
+    expect(svc).toContain('this.moneyPlaces.lockClose(manager, companyId, placeId)');
+    const places = readFileSync(join(__dirname, 'money-places.service.ts'), 'utf8');
+    expect(places.slice(places.indexOf('async lockClose('))).toContain('pg_advisory_xact_lock');
+    expect(places).toContain('await this.lockClose(manager, companyId, place.id);');
     const reopen = svc.slice(svc.indexOf('async reopen('), svc.indexOf('private async build('));
     expect(reopen).toContain('LedgerRefType.CASH_CLOSE');
     expect(reopen).toContain('cashCloseOccurredAt(date)');

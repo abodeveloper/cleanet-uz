@@ -86,7 +86,8 @@ describe('Yopilgan kunni tuzatish — naqdga tegmaydi', () => {
   it('tuzatish o‘sha kassaga, sanoqdan oldingi vaqt bilan; kassani boshqaradigan odam', () => {
     const fn = ledger.slice(ledger.indexOf('  async closeCorrectionTarget('), ledger.indexOf('  async resyncExpense('));
     expect(fn).toContain('canManagePlace(place, user)');
-    expect(fn).toContain('new Date(record.closedAt).getTime() - 1000');
+    expect(fn).toContain('at: LedgerService.closeExplainedAt(record)');
+    expect(ledger).toContain('new Date(record.closedAt!).getTime() - 1000');
   });
 
   it('kun qayta ochilsa tuzatishlar oddiy yozuvga qaytadi', () => {

@@ -168,6 +168,7 @@ Each row is tested in `backend/src/modules/ledger/cash-scenarios.int.spec.ts` (r
 | 31 | The cashier accepted less than expected (2027-01-02) | The counted cash enters the drawer at once. The driver is told and answers «Roziman» or «Noto'g'ri»; on «Noto'g'ri» the owner says who has the money. Neither the answer nor the verdict moves money: if the cashier has it, the CASHIER accepts the remainder |
 | 32 | An employee says «Olmadim» about money written as given to them (2027-01-02) | The ledger does not change: the payment already left the drawer. The owner decides; «Berilmagan» tells the giver to hand over that same money and the question stays open until the employee presses «Oldim» ([payout-payday.md](../payroll/payout-payday.md#the-employee-confirms-the-money)) |
 | 33 | The customer paid online through Rahmat (2027-01-02) | Does not hit a drawer: lands at the «Rahmat» place; the owner moves it to the bank with «Bankka tushdi» and the fee becomes an expense, exactly like Click |
+| 34 | The opening balance is entered (or changed) AFTER the drawer was already counted (2027-01-02) | The drawer balance does not change — the count saw that money and booked it as a surplus. The sum explains the difference of the FIRST closed day |
 
 Row 29 details:
 - Compared AFTER the entry is posted: on an edit the old sum returns first. A change that makes an already negative
@@ -176,6 +177,16 @@ Row 29 details:
   to a customer (it also undoes a wrongly recorded payment).
 - A company that never entered its opening balance is stopped here: the message says to record the income or the opening
   money. Rejected: the earlier warning only — people saved anyway and the drawer went negative.
+
+Row 34 details (`MoneyPlacesService.setOpening`, `money_places.opening_close_id`, `opening_close_amount`):
+- Before, the sum was added to the cash on top of the count: 600 000 counted, 500 000 entered → the drawer showed
+  1 100 000, and the surplus stayed in the profit. Same idea as rule 4: a correction explains, cash is not touched.
+- The part already in cash when the drawer was counted stays there; only the change goes to `CASH_OVER_SHORT`.
+- Reopening that day turns it back into a plain opening balance (`openingBackToCash`); the day is counted afresh.
+- Old double entries are not touched by themselves. If the drawer was not counted since, changing the sum to 0 and back
+  removes the extra cash; if it was counted, that count has already booked the difference.
+- Rejected: refusing the entry and asking to reopen the day — only the last day can be reopened, so after a week of
+  closed days the owner could never enter it.
 
 Rows 30–31 details (`CashHandoverService`, `cash-handover.int.spec.ts`):
 - Evidence only: no ledger row, no block on accepting money or closing the day. Rejected: the owner's verdict

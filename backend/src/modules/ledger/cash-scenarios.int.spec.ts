@@ -819,3 +819,129 @@ describe('Boshlang‘ich puli kiritilmagan kassalar ro‘yxat bilan bir xil', ()
     expect(await asked()).toEqual([]);
   });
 });
+
+describe('Boshlang‘ich pul kassa sanalgandan KEYIN kiritildi (34)', () => {
+  const key = (back: number) => businessDayKeyOf(new Date(Date.now() - back * DAY));
+  const D1 = key(3);
+  const D2 = key(2);
+  let phone = 50;
+
+  /** Mas'uli bor alohida kassa — boshqa holatlarning puli aralashmasin. */
+  async function drawerWithCashier() {
+    const id = randomUUID();
+    await ds.getRepository(User).save(
+      ds.getRepository(User).create({
+        id,
+        companyId: COMPANY,
+        fullName: 'Kassir',
+        phone: `+9989000000${phone++}`,
+        passwordHash: 'x',
+        role: UserRole.CASHIER,
+      }),
+    );
+    const place = await ds.getRepository(MoneyPlace).save(
+      ds.getRepository(MoneyPlace).create({
+        companyId: COMPANY,
+        kind: MoneyPlaceKind.CASH_DRAWER,
+        userId: id,
+      }),
+    );
+    return { placeId: place.id, user: { userId: id, role: UserRole.CASHIER } as AuthUser };
+  }
+  const closeDay = async (d: { placeId: string; user: AuthUser }, date: string, counted: number, note?: string) => {
+    await cashClose.save({ date, placeId: d.placeId, countedCash: counted, note, close: true }, d.user);
+    await ds
+      .getRepository(CashCloseRecord)
+      .update({ companyId: COMPANY, businessDate: date, placeId: d.placeId }, { closedAt: at(date, '19:00') });
+  };
+  const day = (placeId: string, date: string) => cashClose.get({ date, placeId }, admin);
+  const remaining = async (placeId: string, date: string) =>
+    Number((await day(placeId, date)).record!.corrections.remaining);
+  const ledgerOk = async () => expect((await ledger.reconcile()).checks.filter((c) => Number(c.diff))).toEqual([]);
+
+  let d: { placeId: string; user: AuthUser };
+  beforeAll(async () => {
+    d = await drawerWithCashier();
+    // Sexda 500 000 bor edi, tizimga kiritilmagan; mijozdan 100 000 olindi.
+    await cashPayment(100_000, at(D1, '10:00'), d.user.userId);
+    await closeDay(d, D1, 600_000, 'Oldingi pul');
+  });
+
+  it('pul ikki marta sanalmaydi: qoldiq sanoqqa teng, ortiqcha izohlanadi', async () => {
+    expect(await remaining(d.placeId, D1)).toBe(500_000);
+    await money.setOpening(d.placeId, 500_000, admin);
+    expect(await balance(d.placeId)).toBe(600_000);
+    expect(await remaining(d.placeId, D1)).toBe(0);
+    expect((await day(d.placeId, D1)).record!.corrections.items.map((i) => i.kind)).toEqual(['opening']);
+    await ledgerOk();
+  });
+
+  it('summa tuzatilsa ham, keyingi kun yopilsa ham sanoq o‘zgarmaydi', async () => {
+    await money.setOpening(d.placeId, 480_000, admin);
+    expect(await balance(d.placeId)).toBe(600_000);
+    expect(await remaining(d.placeId, D1)).toBe(20_000);
+    await closeDay(d, D2, 600_000);
+    await money.setOpening(d.placeId, 500_000, admin);
+    expect(await balance(d.placeId)).toBe(600_000);
+    expect(await remaining(d.placeId, D1)).toBe(0);
+    await ledger.rebuild();
+    expect(await balance(d.placeId)).toBe(600_000);
+    await ledgerOk();
+  });
+
+  it('kun qayta ochilsa oddiy boshlang‘ich pulga qaytadi va kun farqsiz yopiladi', async () => {
+    await cashClose.reopen(D2, d.placeId, admin);
+    await cashClose.reopen(D1, d.placeId, admin);
+    expect(Number((await day(d.placeId, D1)).netCashExpected)).toBe(600_000);
+    await closeDay(d, D1, 600_000);
+    expect(await balance(d.placeId)).toBe(600_000);
+    await ledgerOk();
+  });
+
+  it('sanoqqa kirgan boshlang‘ich pul keyin o‘zgartirilsa — faqat kun farqi o‘zgaradi', async () => {
+    // Sinovda yopish vaqti orqaga surilgan — kiritilgan payt undan ham oldin.
+    await ds
+      .getRepository(MoneyPlace)
+      .update({ id: d.placeId }, { openingConfirmedAt: at(D1, '08:00') });
+    await money.setOpening(d.placeId, 520_000, admin);
+    expect(await balance(d.placeId)).toBe(600_000);
+    expect(await remaining(d.placeId, D1)).toBe(-20_000);
+    await money.setOpening(d.placeId, 0, admin);
+    expect(await balance(d.placeId)).toBe(600_000);
+    expect(await remaining(d.placeId, D1)).toBe(500_000);
+    await ledger.rebuild();
+    expect(await balance(d.placeId)).toBe(600_000);
+    await ledgerOk();
+  });
+
+  it('harakatsiz yopilgan kun ham hisobga olinadi', async () => {
+    const empty = await drawerWithCashier();
+    await closeDay(empty, D1, 300_000, 'Oldingi pul');
+    await money.setOpening(empty.placeId, 300_000, admin);
+    expect(await balance(empty.placeId)).toBe(300_000);
+    expect(await remaining(empty.placeId, D1)).toBe(0);
+    await cashClose.reopen(D1, empty.placeId, admin);
+    expect(Number((await day(empty.placeId, D1)).netCashExpected)).toBe(300_000);
+  });
+
+  it('ilgari ikki marta sanalgan pul summa qayta saqlansa to‘g‘rilanadi', async () => {
+    const old = await drawerWithCashier();
+    await closeDay(old, D1, 300_000, 'Oldingi pul');
+    // Eski xatti-harakat: sanoqdan keyin to'liq naqd bo'lib yozilgan.
+    const place = await ds.getRepository(MoneyPlace).findOneByOrFail({ id: old.placeId });
+    Object.assign(place, {
+      openingBalance: '300000.00',
+      openingAt: at(D1, '09:00'),
+      openingById: ADMIN,
+      openingConfirmedAt: new Date(),
+    });
+    await ds.getRepository(MoneyPlace).save(place);
+    await ds.transaction((m) =>
+      ledger.postSource(m, LedgerService.deriveFromOpening(place), { companyId: COMPANY, createdById: ADMIN }),
+    );
+    expect(await balance(old.placeId)).toBe(600_000);
+    await money.setOpening(old.placeId, 300_000, admin);
+    expect(await balance(old.placeId)).toBe(300_000);
+    await ledgerOk();
+  });
+});

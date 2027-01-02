@@ -74,8 +74,8 @@ Why: [ADR](../../decisions/0009-money-attendance.md#money-screens-state-the-verd
   «… kelyapti — «Qabul qildim» kutilmoqda». The list is cards (`PlaceTile`); a place row is COMPACT (name · balance · ›). Setup actions (opening balance, card edit, Click settlement) live on the place history page.
 - Everything awaiting acceptance, totals, places and transfers are in ONE list — pending on top. «Kassalar» answers only one question: where is the money.
 - **«Pul qoldiqlari» page does NOT exist** — merged into «Kassalar». Its unique parts moved: the debts row (to `OwnerAccountCard`) and the ledger check (`LedgerHealth`, page bottom, owner only).
-  The check text is deliberately NARROW («manba yozuvlari bilan mos»): it compares only income, employee debt, opening balance and cash difference. «Qayta hisoblash» needs CONFIRMATION (it deletes
-  and rebuilds the whole ledger) and is web-only. `/finance/ledger` redirects to `/finance/cashboxes`.
+  The check text is deliberately NARROW («manba yozuvlari bilan mos»): it compares only income, employee debt, opening balance and cash difference. «Qayta hisoblash» needs CONFIRMATION (it rewrites
+  the entries that do not match their source) and is web-only. `/finance/ledger` redirects to `/finance/cashboxes`.
 - Why «Pul qoldiqlari» was merged: the old page repeated the total from «Kassalar» with less detail and the owner got an answer to «qancha pulim bor?» («how much money do I have?») from two menu items. The owner's history used to sit in a «Topshirishlar» tab inside «Kassalar» — he said «bir-biriga aloqasi yo'q narsalar qorishib ketgan» («unrelated things are mixed up»); «Kassalar» now answers one question: where the money IS.
 - **Opening balance on screen is a ONE-TIME setup, not an always-visible concept:** only two places — one row on its own date in history (with the note «tizimni ishlata boshlagan paytda bo'lgan pul — daromad emas») and entry/correction in the
   header «⋯» menu (owner only). Not shown in the places list (web and mobile). Read-only on mobile; entry is web.

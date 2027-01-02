@@ -280,6 +280,7 @@ export class CashCloseService {
         entryType: LedgerEntryType.CASH_DIFFERENCE,
         note: 'Kassa qayta ochildi — farq bekor qilindi',
       });
+      await this.moneyPlaces.openingBackToCash(manager, record.id, user.userId);
       return this.build(manager, companyId, { date, placeId: place.id }, user);
     });
   }
@@ -766,7 +767,7 @@ export class CashCloseService {
       {
         out: number;
         in: number;
-        items: { kind: 'expense' | 'salary' | 'void'; id: string; amount: string; label: string | null; note: string | null }[];
+        items: { kind: 'expense' | 'salary' | 'void' | 'opening'; id: string; amount: string; label: string | null; note: string | null }[];
       }
     >();
     if (!closeIds.length) return out;
@@ -796,6 +797,13 @@ export class CashCloseService {
       const c = get(p.cashCloseId!);
       c.out += Number(p.amount);
       c.items.push({ kind: 'salary', id: p.id, amount: Number(p.amount).toFixed(2), label: p.worker?.fullName ?? null, note: p.note });
+    }
+    // Sanoqdan keyin kiritilgan boshlang'ich pul: o'sha kunning ortiqchasi shu.
+    const openings = await manager.find(MoneyPlace, { where: { openingCloseId: In(closeIds) } });
+    for (const p of openings) {
+      const c = get(p.openingCloseId!);
+      c.in += Number(p.openingCloseAmount);
+      c.items.push({ kind: 'opening', id: p.id, amount: Number(p.openingCloseAmount).toFixed(2), label: null, note: null });
     }
     return out;
   }
@@ -934,9 +942,7 @@ export class CashCloseService {
 
   /** Shu kassani yopish va qayta ochish navbat bilan boradi. */
   private async lockPlace(manager: EntityManager, companyId: string, placeId: string) {
-    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-      `cash_close:${companyId}:${placeId}`,
-    ]);
+    await this.moneyPlaces.lockClose(manager, companyId, placeId);
   }
 
   private mainPlaceId(manager: EntityManager, companyId: string) {
